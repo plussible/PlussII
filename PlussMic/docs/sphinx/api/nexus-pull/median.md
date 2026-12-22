@@ -7,121 +7,459 @@
 ## Signature
 
 ```cpp
-NexusPull& NexusPull::median(std::string_view source, std::string_view alias = {})
+pluss::bundle::NexusPull& pluss::bundle::NexusPull::median(std::string_view source, std::string_view alias = {})
 ```
 
 ## What It Does
 
-Adds a `median` aggregate directly on this `NexusPull`, with no scoping
-step — `source` must already be a fully qualified `"table.feature"` path
-(e.g. `"events.spend"`, meaning table `"events"`, feature `"spend"`). This is
-the key difference from [`NexusPullAgg::median`](agg-median.md): calling
-`.median(...)` through a scope opened by `.agg("events")` auto-prefixes a
-bare feature name with `"events."`, but calling `.median(...)` directly on
-`NexusPull` has no scope to inherit a table name from, so the table must be
-spelled out in `source` every time.
-
-Internally, this builds a `PullSpec` via the free
-[`nexus::median(source, alias)`](take.md) factory (in namespace
-`pluss::bundle::nexus`) and appends it with [`add()`](add.md) — the same
-mechanism `NexusPullAgg::median` uses once it has prefixed `source` itself.
-Reach for this unscoped form for a single reducer on a related table; reach
-for `.agg(table)` when stacking several reducers on the same table.
+Adds a field that takes the median of a related feature for each root case. The source is `table.feature`, and the root must have a primary key declared in its metadata. The result is named `<table>_<feature>_median` unless an alias is given. The call adds to the fields already requested and returns the builder.
 
 ## Parameters
 
-**source** (`std::string_view`)
-
-The feature to take the median of. Typically `"table.feature"` for a
-related table (e.g. `"events.spend"`); a bare root feature name is
-accepted syntactically but rarely useful, per
-[`Nexus::pull`](../nexus/pull.md)'s restriction against aggregate fields
-targeting `root` itself.
-
-**alias** (`std::string_view`, default empty)
-
-The output column name. When omitted, the default alias is
-`<table>_<feature>_median` (dots replaced by underscores) — see
-[`NexusPull::sum`](sum.md) for the auto-alias pattern in detail.
+| Parameter | Meaning |
+|---|---|
+| `source` | The related feature, as `table.feature`. |
+| `alias` | The name of the result feature; left out, `<table>_<feature>_median`. |
 
 ## Returns
 
-`NexusPull&`
-    A reference to the same builder, so calls chain in place.
+The same `NexusPull` builder.
 
-## Examples
+## Errors
 
-Example 1. A single unscoped median, with an explicit alias.
+A call never raises; the errors come from [`collect`](collect.md), which names a feature that is not in its table, a table that is the root, and a root with no usable primary key.
 
+## Practical Examples
+
+### Example 1
+
+One field with an alias.
+
+<!-- example: bundle/reference/nexus_pull/median_1.cpp -->
 ```cpp
-using namespace pluss::table;
-using namespace pluss::bundle;
+#include <pluss/pluss.h>
 
-auto pulled = nx.pull("customers")
-    .take("customer_id")
-    .median("events.spend", "median_spend")
-    .collect();
+#include <iostream>
 
-std::cout << pulled.to_string();
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto base = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+      {"cities", DataFrame({{"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}, {"region", Shelf(pluss::make_note({"Greater Accra", "Greater Accra", "Ashanti"}))}})},
+  });
+  pluss::bundle::nexus::TableMeta customers_meta;
+  customers_meta.grain = "one row per customer";
+  customers_meta.primary_key = {"customer_id"};
+  pluss::bundle::nexus::TableMeta orders_meta;
+  orders_meta.grain = "one row per order";
+  orders_meta.primary_key = {"order_id"};
+  pluss::bundle::nexus::TableMeta cities_meta;
+  cities_meta.grain = "one row per city";
+  cities_meta.primary_key = {"city"};
+  pluss::bundle::nexus::Relationship orders_customers;
+  orders_customers.name = "orders_customers";
+  orders_customers.left_table = "orders";
+  orders_customers.right_table = "customers";
+  orders_customers.keys = {{"customer_id", "customer_id"}};
+  orders_customers.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  orders_customers.left_optional = true;
+  pluss::bundle::nexus::Relationship customers_cities;
+  customers_cities.name = "customers_cities";
+  customers_cities.left_table = "customers";
+  customers_cities.right_table = "cities";
+  customers_cities.keys = {{"city", "city"}};
+  customers_cities.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  const auto data = base.meta({{"customers", customers_meta}, {"orders", orders_meta}, {"cities", cities_meta}}).add_relationships({orders_customers, customers_cities});
+  std::cout << data.pull("customers").take("name").median("orders.total", "middle").collect() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
+
+```text
+===================
+     | name  middle
+-------------------
+0    | Ada   32.5  
+1    | Ben   22.5  
+2    | Cy    NULL  
+-------------------
+[3 cs x 2 feat]
+```
+<!-- /example -->
+
+### Example 2
+
+Without an alias the name says where it came from.
+
+<!-- example: bundle/reference/nexus_pull/median_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto base = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+      {"cities", DataFrame({{"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}, {"region", Shelf(pluss::make_note({"Greater Accra", "Greater Accra", "Ashanti"}))}})},
+  });
+  pluss::bundle::nexus::TableMeta customers_meta;
+  customers_meta.grain = "one row per customer";
+  customers_meta.primary_key = {"customer_id"};
+  pluss::bundle::nexus::TableMeta orders_meta;
+  orders_meta.grain = "one row per order";
+  orders_meta.primary_key = {"order_id"};
+  pluss::bundle::nexus::TableMeta cities_meta;
+  cities_meta.grain = "one row per city";
+  cities_meta.primary_key = {"city"};
+  pluss::bundle::nexus::Relationship orders_customers;
+  orders_customers.name = "orders_customers";
+  orders_customers.left_table = "orders";
+  orders_customers.right_table = "customers";
+  orders_customers.keys = {{"customer_id", "customer_id"}};
+  orders_customers.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  orders_customers.left_optional = true;
+  pluss::bundle::nexus::Relationship customers_cities;
+  customers_cities.name = "customers_cities";
+  customers_cities.left_table = "customers";
+  customers_cities.right_table = "cities";
+  customers_cities.keys = {{"city", "city"}};
+  customers_cities.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  const auto data = base.meta({{"customers", customers_meta}, {"orders", orders_meta}, {"cities", cities_meta}}).add_relationships({orders_customers, customers_cities});
+  std::cout << data.pull("customers").take("name").median("orders.total").collect() << "\n";
+  return 0;
+}
+```
+
+Output
 
 ```text
 ================================
-     | customer_id  median_spend
+     | name  orders_total_median
 --------------------------------
-0    | 1            7.5         
-1    | 2            4           
-2    | 3            NULL        
+0    | Ada   32.5               
+1    | Ben   22.5               
+2    | Cy    NULL               
 --------------------------------
 [3 cs x 2 feat]
 ```
+<!-- /example -->
 
-Customer 1's group is `{10, 5}` (median of the two is `7.5`), customer 2's is
-`{2, 8, 4}` (median `4`), and customer 3 has no `events` rows at all — median
-over an empty group is `NULL`, not `0`.
+### Example 3
 
-Example 2. Omitting `alias` falls back to the default
-`<table>_<feature>_median` naming.
+Chained with plain fields and another aggregate.
 
+<!-- example: bundle/reference/nexus_pull/median_3.cpp -->
 ```cpp
-auto pulled = nx.pull("customers")
-    .take("customer_id")
-    .median("events.spend")
-    .collect();
+#include <pluss/pluss.h>
 
-for (const auto& name : pulled.features()) std::cout << name << " ";
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto base = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+      {"cities", DataFrame({{"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}, {"region", Shelf(pluss::make_note({"Greater Accra", "Greater Accra", "Ashanti"}))}})},
+  });
+  pluss::bundle::nexus::TableMeta customers_meta;
+  customers_meta.grain = "one row per customer";
+  customers_meta.primary_key = {"customer_id"};
+  pluss::bundle::nexus::TableMeta orders_meta;
+  orders_meta.grain = "one row per order";
+  orders_meta.primary_key = {"order_id"};
+  pluss::bundle::nexus::TableMeta cities_meta;
+  cities_meta.grain = "one row per city";
+  cities_meta.primary_key = {"city"};
+  pluss::bundle::nexus::Relationship orders_customers;
+  orders_customers.name = "orders_customers";
+  orders_customers.left_table = "orders";
+  orders_customers.right_table = "customers";
+  orders_customers.keys = {{"customer_id", "customer_id"}};
+  orders_customers.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  orders_customers.left_optional = true;
+  pluss::bundle::nexus::Relationship customers_cities;
+  customers_cities.name = "customers_cities";
+  customers_cities.left_table = "customers";
+  customers_cities.right_table = "cities";
+  customers_cities.keys = {{"city", "city"}};
+  customers_cities.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  const auto data = base.meta({{"customers", customers_meta}, {"orders", orders_meta}, {"cities", cities_meta}}).add_relationships({orders_customers, customers_cities});
+  std::cout << data.pull("customers").take("name").median("orders.total", "middle").max("orders.total", "other").collect() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-customer_id events_spend_median
+==========================
+     | name  middle  other
+--------------------------
+0    | Ada   32.5    40   
+1    | Ben   22.5    30   
+2    | Cy    NULL    NULL 
+--------------------------
+[3 cs x 3 feat]
+```
+<!-- /example -->
+
+### Example 4
+
+A root case with no related cases (Cy has no orders).
+
+<!-- example: bundle/reference/nexus_pull/median_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto base = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+      {"cities", DataFrame({{"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}, {"region", Shelf(pluss::make_note({"Greater Accra", "Greater Accra", "Ashanti"}))}})},
+  });
+  pluss::bundle::nexus::TableMeta customers_meta;
+  customers_meta.grain = "one row per customer";
+  customers_meta.primary_key = {"customer_id"};
+  pluss::bundle::nexus::TableMeta orders_meta;
+  orders_meta.grain = "one row per order";
+  orders_meta.primary_key = {"order_id"};
+  pluss::bundle::nexus::TableMeta cities_meta;
+  cities_meta.grain = "one row per city";
+  cities_meta.primary_key = {"city"};
+  pluss::bundle::nexus::Relationship orders_customers;
+  orders_customers.name = "orders_customers";
+  orders_customers.left_table = "orders";
+  orders_customers.right_table = "customers";
+  orders_customers.keys = {{"customer_id", "customer_id"}};
+  orders_customers.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  orders_customers.left_optional = true;
+  pluss::bundle::nexus::Relationship customers_cities;
+  customers_cities.name = "customers_cities";
+  customers_cities.left_table = "customers";
+  customers_cities.right_table = "cities";
+  customers_cities.keys = {{"city", "city"}};
+  customers_cities.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  const auto data = base.meta({{"customers", customers_meta}, {"orders", orders_meta}, {"cities", cities_meta}}).add_relationships({orders_customers, customers_cities});
+  std::cout << data.pull("customers").take("name").median("orders.total", "middle").collect().features({"middle"}) << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- `median` on an empty group is `NULL` — the same rule as
-  `sum`/`mean`/`min`/`max`/`std`/`var`, and unlike `count`/`ndistinct`,
-  which produce `0`.
-- `median` is not supported for windowed pulls yet, only ordinary grouped
-  ones — see [`Nexus::pull`](../nexus/pull.md)'s windowed-aggregate
-  callout. This applies here too, even though the windowed form can only be
-  reached via [`add()`](add.md) with a `PullSpec` built through
-  `.windowed(...)`.
-- `source` is used verbatim — there is no table-name prefixing here, unlike
-  [`NexusPullAgg::median`](agg-median.md).
+```text
+=============
+     | middle
+-------------
+0    | 32.5  
+1    | 22.5  
+2    | NULL  
+-------------
+[3 cs x 1 feat]
+```
+<!-- /example -->
+
+### Example 5
+
+An error: the table is the root itself.
+
+<!-- example: bundle/reference/nexus_pull/median_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto base = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+      {"cities", DataFrame({{"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}, {"region", Shelf(pluss::make_note({"Greater Accra", "Greater Accra", "Ashanti"}))}})},
+  });
+  pluss::bundle::nexus::TableMeta customers_meta;
+  customers_meta.grain = "one row per customer";
+  customers_meta.primary_key = {"customer_id"};
+  pluss::bundle::nexus::TableMeta orders_meta;
+  orders_meta.grain = "one row per order";
+  orders_meta.primary_key = {"order_id"};
+  pluss::bundle::nexus::TableMeta cities_meta;
+  cities_meta.grain = "one row per city";
+  cities_meta.primary_key = {"city"};
+  pluss::bundle::nexus::Relationship orders_customers;
+  orders_customers.name = "orders_customers";
+  orders_customers.left_table = "orders";
+  orders_customers.right_table = "customers";
+  orders_customers.keys = {{"customer_id", "customer_id"}};
+  orders_customers.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  orders_customers.left_optional = true;
+  pluss::bundle::nexus::Relationship customers_cities;
+  customers_cities.name = "customers_cities";
+  customers_cities.left_table = "customers";
+  customers_cities.right_table = "cities";
+  customers_cities.keys = {{"city", "city"}};
+  customers_cities.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  const auto data = base.meta({{"customers", customers_meta}, {"orders", orders_meta}, {"cities", cities_meta}}).add_relationships({orders_customers, customers_cities});
+  try {
+    std::cout << data.pull("customers").take("name").median("customers.name", "x").collect() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "median: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+median: Nexus::pull: aggregate field 'customers.name.median' must target a related table, not the root table
+```
+<!-- /example -->
+
+### Example 6
+
+An error: the root has no primary key declared.
+
+<!-- example: bundle/reference/nexus_pull/median_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto base = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+  });
+  pluss::bundle::nexus::TableMeta customers_meta;
+  customers_meta.grain = "one row per customer";
+  customers_meta.primary_key = {"customer_id"};
+  pluss::bundle::nexus::TableMeta orders_meta;
+  orders_meta.grain = "one row per order";
+  orders_meta.primary_key = {"order_id"};
+  pluss::bundle::nexus::TableMeta cities_meta;
+  cities_meta.grain = "one row per city";
+  cities_meta.primary_key = {"city"};
+  pluss::bundle::nexus::Relationship orders_customers;
+  orders_customers.name = "orders_customers";
+  orders_customers.left_table = "orders";
+  orders_customers.right_table = "customers";
+  orders_customers.keys = {{"customer_id", "customer_id"}};
+  orders_customers.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  orders_customers.left_optional = true;
+  pluss::bundle::nexus::Relationship customers_cities;
+  customers_cities.name = "customers_cities";
+  customers_cities.left_table = "customers";
+  customers_cities.right_table = "cities";
+  customers_cities.keys = {{"city", "city"}};
+  customers_cities.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  const auto data = base.add_relationship(orders_customers);
+  try {
+    std::cout << data.pull("customers").median("orders.total").collect() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "median: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+median: Nexus::pull: no metadata declared for table 'customers'
+```
+<!-- /example -->
+
+### Example 7
+
+An error: a feature that is not in the table.
+
+<!-- example: bundle/reference/nexus_pull/median_7.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto base = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+      {"cities", DataFrame({{"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}, {"region", Shelf(pluss::make_note({"Greater Accra", "Greater Accra", "Ashanti"}))}})},
+  });
+  pluss::bundle::nexus::TableMeta customers_meta;
+  customers_meta.grain = "one row per customer";
+  customers_meta.primary_key = {"customer_id"};
+  pluss::bundle::nexus::TableMeta orders_meta;
+  orders_meta.grain = "one row per order";
+  orders_meta.primary_key = {"order_id"};
+  pluss::bundle::nexus::TableMeta cities_meta;
+  cities_meta.grain = "one row per city";
+  cities_meta.primary_key = {"city"};
+  pluss::bundle::nexus::Relationship orders_customers;
+  orders_customers.name = "orders_customers";
+  orders_customers.left_table = "orders";
+  orders_customers.right_table = "customers";
+  orders_customers.keys = {{"customer_id", "customer_id"}};
+  orders_customers.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  orders_customers.left_optional = true;
+  pluss::bundle::nexus::Relationship customers_cities;
+  customers_cities.name = "customers_cities";
+  customers_cities.left_table = "customers";
+  customers_cities.right_table = "cities";
+  customers_cities.keys = {{"city", "city"}};
+  customers_cities.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  const auto data = base.meta({{"customers", customers_meta}, {"orders", orders_meta}, {"cities", cities_meta}}).add_relationships({orders_customers, customers_cities});
+  try {
+    std::cout << data.pull("customers").median("orders.nope").collect() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "median: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+median: Nexus::pull: unknown feature 'nope' on table 'orders'
+```
+<!-- /example -->
 
 ## See Also
 
-- [`NexusPullAgg::median`](agg-median.md): the scoped equivalent, for when
-  you want several reducers on the same related table without repeating its
-  name.
-- [`NexusPull::mean`](mean.md): the average alternative, more sensitive to
-  outliers than `median`.
-- [`NexusPull::min`](min.md) / [`max`](max.md): the extremes bracketing the
-  same distribution.
+- [`agg`](agg.md): several aggregates of one table
+- [`take`](take.md): plain fields
+- [`collect`](collect.md): run the pull
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="mean.html">

@@ -7,86 +7,190 @@
 ## Signature
 
 ```cpp
-std::int64_t Nexus::ntables() const
+std::int64_t pluss::bundle::Nexus::ntables() const
 ```
 
 ## What It Does
 
-Returns the number of tables currently held in the workspace. This is the canonical
-count — [`size()`](size.md) is an exact synonym that delegates to this method.
+Counts the tables in the nexus. It is [`size`](size.md) under the name the other `n` counts use.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`std::int64_t`
-    The number of tables in the workspace.
+An `int64_t`: the number of tables, 0 for a nexus with none.
 
-## Examples
+## Errors
 
-Example 1. A two-table workspace reports `2`.
+Raises `pluss::Error` when the nexus was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Two tables.
+
+<!-- example: bundle/reference/nexus/ntables_1.cpp -->
 ```cpp
-using namespace pluss::table;
-using namespace pluss::bundle;
+#include <pluss/pluss.h>
 
-auto customers = DataFrame({
-    {"customer_id", pluss::make_series({1.0, 2.0, 3.0})},
-    {"name",        pluss::make_note({"Ada", "Bola", "Chen"})},
-});
+#include <iostream>
 
-auto orders = DataFrame({
-    {"order_id",    pluss::make_series({100.0, 101.0, 102.0})},
-    {"customer_id", pluss::make_series({1.0, 2.0, 2.0})},
-    {"amount",      pluss::make_series({50.0, 75.0, 20.0})},
-});
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
 
-auto biz = Nexus({
-    {"customers", customers},
-    {"orders", orders},
-});
-
-std::cout << biz.ntables();
+int main() {
+  const auto data = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+  });
+  std::cout << data.ntables() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 2
 ```
+<!-- /example -->
 
-Example 2. Adding a table with `inject_()` increases the count.
+### Example 2
 
+Three tables.
+
+<!-- example: bundle/reference/nexus/ntables_2.cpp -->
 ```cpp
-auto products = DataFrame({
-    {"product_id", pluss::make_series({1.0, 2.0})},
-    {"label",      pluss::make_note({"Widget", "Gadget"})},
-});
+#include <pluss/pluss.h>
 
-biz.inject_("products", products);
-std::cout << biz.ntables();
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+      {"cities", DataFrame({{"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}, {"region", Shelf(pluss::make_note({"Greater Accra", "Greater Accra", "Ashanti"}))}})},
+  });
+  std::cout << data.ntables() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 3
 ```
+<!-- /example -->
 
-## Notes
+### Example 3
 
-- `ntables()` needs a defined handle — calling it on an undefined (e.g. moved-from)
-  `Nexus` throws `"Nexus: undefined handle"`, same as most other methods. See
-  [`defined()`](defined.md).
-- [`size()`](size.md) is a pure alias, provided for STL-style familiarity.
+A nexus with no tables.
+
+<!-- example: bundle/reference/nexus/ntables_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+
+int main() {
+  const auto data = Nexus(std::vector<std::pair<std::string, DataFrame>>{});
+  std::cout << data.ntables() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+0
+```
+<!-- /example -->
+
+### Example 4
+
+Keeping fewer tables shrinks the count.
+
+<!-- example: bundle/reference/nexus/ntables_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+      {"cities", DataFrame({{"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}, {"region", Shelf(pluss::make_note({"Greater Accra", "Greater Accra", "Ashanti"}))}})},
+  });
+  std::cout << data.head(1).ntables() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+1
+```
+<!-- /example -->
+
+### Example 5
+
+An error: a nexus without a value cannot be used.
+
+<!-- example: bundle/reference/nexus/ntables_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  auto data = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+  });
+  const auto taken = std::move(data);
+  try {
+    std::cout << data.ntables() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "ntables: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+ntables: Nexus: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Nexus::size`](size.md): an exact synonym for this value.
-- [`Nexus::empty`](empty.md): a boolean shortcut for `ntables() == 0` (or undefined).
-- [`Nexus::keys`](keys.md): the table names themselves, in the same count.
+- [`size`](size.md): the same count
+- [`keys`](keys.md): the names behind it
+- [`empty`](empty.md): whether it is zero
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="nrelationships.html">

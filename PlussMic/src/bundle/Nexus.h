@@ -347,8 +347,12 @@ public:
   NexusPull& take(const NameRange& sources) {
     return take(StackArray<std::string_view>(sources));
   }
-  NexusPull& take(std::initializer_list<std::string_view> sources) {
-    return take(pluss::msharp::RangeView::Of<std::string_view>(sources));
+  // A template, so that a brace list of pairs, {{"a", "x"}, {"b", "y"}}, is never read as a list of names.
+  template <class Name>
+    requires std::convertible_to<const Name&, std::string_view>
+  NexusPull& take(std::initializer_list<Name> sources) {
+    const std::vector<std::string_view> names(sources.begin(), sources.end());
+    return take(pluss::msharp::RangeView::Of<std::string_view>(names));
   }
   NexusPull& take(pluss::msharp::RangeView::Of<std::pair<std::string_view, std::string_view>> fields);
   NexusPull& take(std::string_view table,

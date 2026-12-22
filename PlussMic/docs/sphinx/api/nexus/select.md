@@ -7,248 +7,271 @@
 ## Signature
 
 ```cpp
-Nexus Nexus::select(std::initializer_list<std::string_view> keys) const
-Nexus Nexus::select(pluss::RangeView<std::string_view> keys) const
-template <class NameRange>
-Nexus Nexus::select(const NameRange& keys) const
+pluss::bundle::Nexus pluss::bundle::Nexus::select(std::initializer_list<std::string_view> keys) const
+pluss::bundle::Nexus pluss::bundle::Nexus::select(pluss::msharp::RangeView::Of<std::string_view> keys) const
+template <typename NameRange> pluss::bundle::Nexus pluss::bundle::Nexus::select(const NameRange& keys) const
 ```
 
 ## What It Does
 
-Builds a new workspace containing exactly the named tables you request, in the
-exact order you request them.
-
-This makes `select()` more than a simple filter. It is both:
-
-- a **projection** operation, because it drops every unmentioned table, and
-- a **reordering** operation, because the result follows the request list rather
-  than the source workspace's original order.
-
-That second point is the easy one to miss. If the source workspace is
-`customers, orders, payments, refunds`, then `select({"payments", "customers"})`
-does not preserve source order among the survivors; it intentionally returns
-`payments, customers`.
-
-Like the other subset-building methods, `select()` carries forward metadata for
-surviving tables and keeps only the relationships and saved views that remain
-valid on the selected key set.
+Keeps the named tables, in the order the names are given, and drops the others. The names can be a braced list, a vector, a span or any range of names. A relationship stays only while both of its tables are kept.
 
 ## Parameters
 
-**keys** (a range of `std::string_view` — a brace literal, a named
-container such as `std::vector<std::string_view>`/`std::vector<std::string>`,
-or any other range whose elements convert to `std::string_view`)
-
-The table names to keep, in iteration order.
-
-- Each key must be non-empty.
-- Each key must be unique within the request itself.
-- Each key must already exist in the source workspace.
-- **Iteration order becomes output order** — not necessarily *your* intended
-  order. A brace literal or `std::vector` iterates in the order you wrote it;
-  an *ordered* container like `std::set` iterates in *its own* sorted order
-  regardless of how you inserted into it — see Example 4.
-
-An empty range is allowed and produces a defined but empty workspace.
-
-:::{note} `pluss::RangeView` is never spelled out in these examples
-`pluss::RangeView<std::string_view>` has implicit constructors from a brace
-list, a `std::vector<std::string_view>`, and other contiguous containers, so
-passing any of those at a call site works without ever naming `RangeView`
-yourself. Example 1 below uses a brace literal (the dedicated
-`initializer_list` overload exists specifically to keep that call
-unambiguous); Examples 2 and 3 pass a named container instead, to exercise
-the `RangeView` and templated overloads respectively without naming either.
-:::
+| Parameter | Meaning |
+|---|---|
+| `keys` | The table names to keep: `std::initializer_list<std::string_view>`, `std::span<const std::string_view>`, or any range of strings. |
 
 ## Returns
 
-`Nexus`
-    A new workspace containing exactly the requested tables, in request order.
+A `Nexus` with just those tables.
 
-    The source `Nexus` is unchanged.
+## Errors
 
-## Examples
+Raises `pluss::Error` when a name is not in the nexus, and when the nexus was declared without a value.
 
-Example 1. Keep two named tables and reorder them deliberately.
+## Practical Examples
 
+### Example 1
+
+A braced list of names.
+
+<!-- example: bundle/reference/nexus/select_1.cpp -->
 ```cpp
-using namespace pluss::table;
-using namespace pluss::bundle;
+#include <pluss/pluss.h>
 
-auto print_keys = [](const Nexus& nx) {
-  for (std::int64_t i = 0; i < nx.ntables(); ++i) {
-    if (i > 0) {
-      std::cout << ", ";
-    }
-    std::cout << nx.keys()[static_cast<std::size_t>(i)];
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+      {"cities", DataFrame({{"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}, {"region", Shelf(pluss::make_note({"Greater Accra", "Greater Accra", "Ashanti"}))}})},
+  });
+  {
+    const auto kept = data.select({"orders", "customers"});
+    for (const auto& key : kept.keys()) std::cout << key << "\n";
   }
-  std::cout << "\n";
-};
-
-auto customers = DataFrame({
-    {"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))},
-    {"name",        Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))},
-});
-
-auto orders = DataFrame({
-    {"order_id",    Shelf(pluss::make_series({101.0, 102.0}))},
-    {"customer_id", Shelf(pluss::make_series({1.0, 2.0}))},
-});
-
-auto payments = DataFrame({
-    {"payment_id", Shelf(pluss::make_series({9001.0, 9002.0}))},
-    {"order_id",   Shelf(pluss::make_series({101.0, 102.0}))},
-});
-
-auto refunds = DataFrame({
-    {"refund_id", Shelf(pluss::make_series({77.0}))},
-    {"order_id",  Shelf(pluss::make_series({102.0}))},
-});
-
-auto biz = Nexus({
-    {"customers", customers},
-    {"orders", orders},
-    {"payments", payments},
-    {"refunds", refunds},
-});
-
-auto out = biz.select({"payments", "customers"});
-print_keys(out);
-print_keys(biz);
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-payments, customers
-customers, orders, payments, refunds
+orders
+customers
 ```
+<!-- /example -->
 
-Example 2. Continuing from Example 1: the same request via a named
-`std::vector<std::string_view>` — the `RangeView` overload, reached without
-naming `RangeView` anywhere.
+### Example 2
 
+A vector of names.
+
+<!-- example: bundle/reference/nexus/select_2.cpp -->
 ```cpp
-std::vector<std::string_view> keep = {"payments", "customers"};
-auto out = biz.select(keep);
-for (std::int64_t i = 0; i < out.ntables(); ++i) {
-  if (i > 0) std::cout << ", ";
-  std::cout << out.keys()[static_cast<std::size_t>(i)];
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+      {"cities", DataFrame({{"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}, {"region", Shelf(pluss::make_note({"Greater Accra", "Greater Accra", "Ashanti"}))}})},
+  });
+  const std::vector<std::string_view> wanted{"cities"};
+  {
+    const auto kept = data.select(wanted);
+    for (const auto& key : kept.keys()) std::cout << key << "\n";
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
-payments, customers
+cities
 ```
+<!-- /example -->
 
-Example 3. Continuing from Example 1: a named `std::vector<std::string>`
-(owning strings, not views) reaches the templated overload instead, since
-`RangeView`'s vector constructor requires the exact element type
-`std::string_view` — `std::vector<std::string>` doesn't match it, but does
-satisfy the broader `StringViewNameRange` concept. Same result either way.
+### Example 3
 
+A span of names.
+
+<!-- example: bundle/reference/nexus/select_3.cpp -->
 ```cpp
-std::vector<std::string> keep = {"payments", "customers"};
-auto out = biz.select(keep);
-for (std::int64_t i = 0; i < out.ntables(); ++i) {
-  if (i > 0) std::cout << ", ";
-  std::cout << out.keys()[static_cast<std::size_t>(i)];
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+      {"cities", DataFrame({{"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}, {"region", Shelf(pluss::make_note({"Greater Accra", "Greater Accra", "Ashanti"}))}})},
+  });
+  const std::vector<std::string_view> wanted{"cities", "orders"};
+  {
+    const auto kept = data.select(std::span<const std::string_view>(wanted));
+    for (const auto& key : kept.keys()) std::cout << key << "\n";
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
-payments, customers
+cities
+orders
 ```
+<!-- /example -->
 
-Example 4. The iteration-order gotcha: a `std::set<std::string_view>` also
-reaches the templated overload, but a `std::set` iterates in *sorted* order —
-not insertion order — so the request `{"payments", "customers"}` produces
-`customers, payments`, not `payments, customers`.
+### Example 4
 
+Relationships between kept tables stay.
+
+<!-- example: bundle/reference/nexus/select_4.cpp -->
 ```cpp
-std::set<std::string_view> keep = {"payments", "customers"};
-auto out = biz.select(keep);
-for (std::int64_t i = 0; i < out.ntables(); ++i) {
-  if (i > 0) std::cout << ", ";
-  std::cout << out.keys()[static_cast<std::size_t>(i)];
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto base = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+      {"cities", DataFrame({{"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}, {"region", Shelf(pluss::make_note({"Greater Accra", "Greater Accra", "Ashanti"}))}})},
+  });
+  pluss::bundle::nexus::TableMeta customers_meta;
+  customers_meta.grain = "one row per customer";
+  customers_meta.primary_key = {"customer_id"};
+  pluss::bundle::nexus::TableMeta orders_meta;
+  orders_meta.grain = "one row per order";
+  orders_meta.primary_key = {"order_id"};
+  pluss::bundle::nexus::TableMeta cities_meta;
+  cities_meta.grain = "one row per city";
+  cities_meta.primary_key = {"city"};
+  pluss::bundle::nexus::Relationship orders_customers;
+  orders_customers.name = "orders_customers";
+  orders_customers.left_table = "orders";
+  orders_customers.right_table = "customers";
+  orders_customers.keys = {{"customer_id", "customer_id"}};
+  orders_customers.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  orders_customers.left_optional = true;
+  pluss::bundle::nexus::Relationship customers_cities;
+  customers_cities.name = "customers_cities";
+  customers_cities.left_table = "customers";
+  customers_cities.right_table = "cities";
+  customers_cities.keys = {{"city", "city"}};
+  customers_cities.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  const auto data = base.meta({{"customers", customers_meta}, {"orders", orders_meta}, {"cities", cities_meta}}).add_relationships({orders_customers, customers_cities});
+  std::cout << data.select({"orders", "customers"}).nrelationships() << "\n";
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
-customers, payments
+1
 ```
+<!-- /example -->
 
-Example 5. Continuing from Example 1, selecting an empty key list produces an
-empty but still defined workspace.
+### Example 5
 
+An error: a table that is not there.
+
+<!-- example: bundle/reference/nexus/select_5.cpp -->
 ```cpp
-std::cout << biz.select({}).ntables();
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+      {"cities", DataFrame({{"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}, {"region", Shelf(pluss::make_note({"Greater Accra", "Greater Accra", "Ashanti"}))}})},
+  });
+  try {
+    std::cout << data.select({"items"}).size() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "select: " << e.message() << "\n";
+  }
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-0
+select: Nexus::select: unknown key 'items'
 ```
+<!-- /example -->
 
-Example 6. Continuing from Example 1, validation is strict: empty request keys,
-duplicate request keys, and unknown keys all throw.
+### Example 6
 
+An error: a nexus without a value cannot be used.
+
+<!-- example: bundle/reference/nexus/select_6.cpp -->
 ```cpp
-try {
-  auto bad = biz.select({"", "orders"});
-} catch (const pluss::Error& e) {
-  std::string msg(e.message());
-  std::cout << msg.substr(0, msg.find('\n')) << "\n";
-}
+#include <pluss/pluss.h>
 
-try {
-  auto dup = biz.select({"orders", "orders"});
-} catch (const pluss::Error& e) {
-  std::string msg(e.message());
-  std::cout << msg.substr(0, msg.find('\n')) << "\n";
-}
+#include <iostream>
 
-try {
-  auto missing = biz.select({"orders", "missing"});
-} catch (const pluss::Error& e) {
-  std::string msg(e.message());
-  std::cout << msg.substr(0, msg.find('\n')) << "\n";
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  auto data = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+  });
+  const auto taken = std::move(data);
+  try {
+    std::cout << data.select({"orders"}).size() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "select: " << e.message() << "\n";
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
-Nexus::select: key cannot be empty
-Nexus::select: duplicate key 'orders'
-Nexus::select: unknown key 'missing'
+select: Nexus: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
 ```
-
-## Notes
-
-- `select()` is non-mutating.
-- Request order controls output order. This is the key semantic difference from
-  [`drop()`](drop.md), which preserves the original order of survivors.
-- Surviving table metadata is preserved.
-- Relationships and saved views are pruned to the subset that remains fully
-  supported by the selected tables.
-- If you naturally think in terms of "remove these few tables" rather than "keep
-  exactly these tables", [`drop()`](drop.md) is often the shorter expression.
+<!-- /example -->
 
 ## See Also
 
-- [`Nexus::drop`](drop.md): remove named tables and keep everything else.
-- [`Nexus::head`](head.md): keep a positional prefix instead of an explicit key
-  list.
-- [`Nexus::keys`](keys.md): inspect the final order after projection.
+- [`drop`](drop.md): the opposite choice
+- [`head`](head.md): the first tables
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="schema.html">

@@ -74,7 +74,7 @@ print_error("on execute", [&] { (void)lazy.execute(); });
 
 ```text
 prepared
-on execute: DataFrame::sql().execute: sqlite prepare failed: no such table: absent_table
+on execute: DataFrame::sql().execute: the statement could not be prepared: no such table: absent_table
 ```
 
 Example 3. A prepared object created from a temporary workspace owns everything

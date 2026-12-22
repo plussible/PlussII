@@ -143,6 +143,7 @@ api/nexus/select
 api/nexus/show
 api/nexus/size
 api/nexus/store
+api/nexus/stores
 api/nexus/summary
 api/nexus/table_meta
 api/nexus/tail

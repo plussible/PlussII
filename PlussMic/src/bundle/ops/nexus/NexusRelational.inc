@@ -391,6 +391,7 @@ pluss::table::Shelf aggregate_pull_field(const pluss::table::DataFrame& root_fra
 } // namespace
 
 pluss::table::DataFrame Nexus::join(std::string_view left, std::string_view right, const JoinSpec& spec) const {
+  try {
   const auto& src = impl_ref_();
   require_known_table(src, left, "Nexus::join");
   require_known_table(src, right, "Nexus::join");
@@ -414,6 +415,9 @@ pluss::table::DataFrame Nexus::join(std::string_view left, std::string_view righ
                           resolved.right_suffix,
                           resolved.validate)
       .title(resolved.result_name);
+  } catch (const pluss::Error& error) {
+    pluss::mic::rethrow_calling(error, "Nexus", "DataFrame::unify", "Nexus::join");
+  }
 }
 
 pluss::table::DataFrame nexus_pull_impl(const detail::NexusImpl& src,
@@ -587,10 +591,11 @@ JoinPlan Nexus::plan(std::string_view from, std::string_view to, JoinHow how) co
   const auto& src = impl_ref_();
   require_known_table(src, from, "Nexus::plan");
   require_known_table(src, to, "Nexus::plan");
-  return src.link_cache_.plan(src.keys_, src.relationships_, from, to, how, "Nexus::path");
+  return src.link_cache_.plan(src.keys_, src.relationships_, from, to, how, "Nexus::plan");
 }
 
 pluss::table::DataFrame Nexus::materialize(const JoinPlan& plan_value) const {
+  try {
   const auto& src = impl_ref_();
   PLUSS_CHECK(!plan_value.root_table.empty(), "Nexus::materialize: root_table cannot be empty");
   require_known_table(src, plan_value.root_table, "Nexus::materialize");
@@ -628,4 +633,7 @@ pluss::table::DataFrame Nexus::materialize(const JoinPlan& plan_value) const {
       ? stable_plan_result_name(plan_value.root_table, plan_value.steps)
       : plan_value.result_name;
   return current.title(result_name);
+  } catch (const pluss::Error& error) {
+    pluss::mic::rethrow_calling(error, "Nexus", "DataFrame::unify", "Nexus::materialize");
+  }
 }

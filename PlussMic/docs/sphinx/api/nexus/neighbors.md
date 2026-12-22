@@ -7,138 +7,367 @@
 ## Signature
 
 ```cpp
-DataFrame Nexus::neighbors(std::string_view table) const
+pluss::table::DataFrame pluss::bundle::Nexus::neighbors(std::string_view table) const
 ```
 
 ## What It Does
 
-Lists every relationship directly touching a table — both relationships declared *from*
-it and relationships declared *to* it — as a `DataFrame`, one row per edge, from that
-table's point of view. This is a one-hop view into the same relationship graph
-[`path()`](path.md) searches across multiple hops.
+Lists the relationships that touch a table, one line for each, with the table at the other end. A relationship is listed from the point of view of the table asked about: `reversed` says that the table is on the right of it.
 
 ## Parameters
 
-**table** (`std::string_view`)
-
-The table to inspect. Must already exist in the workspace.
+| Parameter | Meaning |
+|---|---|
+| `table` | The table whose neighbours are wanted. |
 
 ## Returns
 
-`DataFrame`
-    One row per relationship touching `table`, with columns:
+A `DataFrame` with the features `table`, `relationship`, `other`, `cardinality`, `keys`, `reversed`, `from_optional`, `to_optional`, `confidence`, `status` and `note`.
 
-    - `table` — the anchor table (repeated on every row; always equal to the `table`
-      argument).
-    - `relationship` — the relationship's declared name.
-    - `other` — the table on the far end of the edge.
-    - `cardinality` — the relationship's cardinality, reoriented if needed so it reads
-      correctly from `table`'s perspective (see `reversed` below).
-    - `keys` — the join key pairs, as `"left -> right"` strings, also reoriented.
-    - `reversed` — `true` if this relationship was declared with `table` as
-      `right_table` rather than `left_table`. When `reversed` is `true`, `cardinality` and
-      `keys` are flipped so they still read correctly as "from `table`'s perspective",
-      rather than forcing you to mentally invert a `left_table`-oriented declaration.
-    - `from_optional`/`to_optional` — whether the `table` side, and the `other` side, are
-      each allowed to go unmatched (reoriented the same way as `cardinality`).
-    - `confidence`, `status`, `note` — echoed from the declaration.
+## Errors
 
-    Empty (but defined) if no relationship touches `table` at all.
+Raises `pluss::Error` when the table is not in the nexus, and when the nexus was declared without a value, or its value was moved to another variable.
 
-## Examples
+## Practical Examples
 
-Example 1. A table with two relationships — one declared from it, one declared to it.
+### Example 1
 
+The tables next to the orders.
+
+<!-- example: bundle/reference/nexus/neighbors_1.cpp -->
 ```cpp
-using namespace pluss::table;
-using namespace pluss::bundle;
+#include <pluss/pluss.h>
 
-auto customers = DataFrame({
-    {"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))},
-    {"name",        Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))},
-});
-auto orders = DataFrame({
-    {"order_id",    Shelf(pluss::make_series({101.0, 102.0, 103.0}))},
-    {"customer_id", Shelf(pluss::make_series({1.0, 2.0, 2.0}))},
-});
-auto payments = DataFrame({
-    {"payment_id", Shelf(pluss::make_series({9001.0, 9002.0}))},
-    {"order_id",   Shelf(pluss::make_series({101.0, 102.0}))},
-});
+#include <iostream>
 
-auto biz = Nexus({
-    {"customers", customers},
-    {"orders", orders},
-    {"payments", payments},
-});
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
 
-Relationship orders_to_customers;
-orders_to_customers.name = "orders_to_customers";
-orders_to_customers.left_table = "orders";
-orders_to_customers.right_table = "customers";
-orders_to_customers.keys = {{"customer_id", "customer_id"}};
-
-Relationship payments_to_orders;
-payments_to_orders.name = "payments_to_orders";
-payments_to_orders.left_table = "payments";
-payments_to_orders.right_table = "orders";
-payments_to_orders.keys = {{"order_id", "order_id"}};
-
-auto linked = biz.add_relationships({orders_to_customers, payments_to_orders});
-
-auto n = linked.neighbors("orders");
-std::cout << n.features({"table", "relationship", "other", "reversed"});
+int main() {
+  const auto base = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+      {"cities", DataFrame({{"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}, {"region", Shelf(pluss::make_note({"Greater Accra", "Greater Accra", "Ashanti"}))}})},
+  });
+  pluss::bundle::nexus::TableMeta customers_meta;
+  customers_meta.grain = "one row per customer";
+  customers_meta.primary_key = {"customer_id"};
+  pluss::bundle::nexus::TableMeta orders_meta;
+  orders_meta.grain = "one row per order";
+  orders_meta.primary_key = {"order_id"};
+  pluss::bundle::nexus::TableMeta cities_meta;
+  cities_meta.grain = "one row per city";
+  cities_meta.primary_key = {"city"};
+  pluss::bundle::nexus::Relationship orders_customers;
+  orders_customers.name = "orders_customers";
+  orders_customers.left_table = "orders";
+  orders_customers.right_table = "customers";
+  orders_customers.keys = {{"customer_id", "customer_id"}};
+  orders_customers.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  orders_customers.left_optional = true;
+  pluss::bundle::nexus::Relationship customers_cities;
+  customers_cities.name = "customers_cities";
+  customers_cities.left_table = "customers";
+  customers_cities.right_table = "cities";
+  customers_cities.keys = {{"city", "city"}};
+  customers_cities.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  const auto data = base.meta({{"customers", customers_meta}, {"orders", orders_meta}, {"cities", cities_meta}}).add_relationships({orders_customers, customers_cities});
+  std::cout << data.neighbors("orders").features({"table", "relationship", "other", "reversed"}) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-=======================================================
-     | table   relationship         other      reversed
--------------------------------------------------------
-0    | orders  orders_to_customers  customers  false
-1    | orders  payments_to_orders   payments   true
--------------------------------------------------------
+====================================================
+     | table   relationship      other      reversed
+----------------------------------------------------
+0    | orders  orders_customers  customers  false   
+----------------------------------------------------
+[1 cs x 4 feat]
+```
+<!-- /example -->
+
+### Example 2
+
+A table with two neighbours.
+
+<!-- example: bundle/reference/nexus/neighbors_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto base = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+      {"cities", DataFrame({{"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}, {"region", Shelf(pluss::make_note({"Greater Accra", "Greater Accra", "Ashanti"}))}})},
+  });
+  pluss::bundle::nexus::TableMeta customers_meta;
+  customers_meta.grain = "one row per customer";
+  customers_meta.primary_key = {"customer_id"};
+  pluss::bundle::nexus::TableMeta orders_meta;
+  orders_meta.grain = "one row per order";
+  orders_meta.primary_key = {"order_id"};
+  pluss::bundle::nexus::TableMeta cities_meta;
+  cities_meta.grain = "one row per city";
+  cities_meta.primary_key = {"city"};
+  pluss::bundle::nexus::Relationship orders_customers;
+  orders_customers.name = "orders_customers";
+  orders_customers.left_table = "orders";
+  orders_customers.right_table = "customers";
+  orders_customers.keys = {{"customer_id", "customer_id"}};
+  orders_customers.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  orders_customers.left_optional = true;
+  pluss::bundle::nexus::Relationship customers_cities;
+  customers_cities.name = "customers_cities";
+  customers_cities.left_table = "customers";
+  customers_cities.right_table = "cities";
+  customers_cities.keys = {{"city", "city"}};
+  customers_cities.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  const auto data = base.meta({{"customers", customers_meta}, {"orders", orders_meta}, {"cities", cities_meta}}).add_relationships({orders_customers, customers_cities});
+  std::cout << data.neighbors("customers").features({"relationship", "other", "cardinality", "reversed"}) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+======================================================
+     | relationship      other   cardinality  reversed
+------------------------------------------------------
+0    | orders_customers  orders  one_to_many  true    
+1    | customers_cities  cities  many_to_one  false   
+------------------------------------------------------
 [2 cs x 4 feat]
 ```
+<!-- /example -->
 
-`orders` is `orders_to_customers`'s own `left_table`, so that edge shows `reversed = false`.
-It's `payments_to_orders`'s `right_table` instead, so that edge shows `reversed = true` —
-the relationship still reads correctly (`orders` connects to `payments`), just noting the
-declaration ran the other way.
+### Example 3
 
-Example 2. A table with no relationships declared to or from it returns an empty frame.
+The keys and flags of the links.
 
+<!-- example: bundle/reference/nexus/neighbors_3.cpp -->
 ```cpp
-auto standalone = DataFrame({{"note", Shelf(pluss::make_note({"unrelated"}))}});
-auto with_standalone = linked.inject("standalone", standalone);
+#include <pluss/pluss.h>
 
-std::cout << with_standalone.neighbors("standalone").ncases();
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto base = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+      {"cities", DataFrame({{"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}, {"region", Shelf(pluss::make_note({"Greater Accra", "Greater Accra", "Ashanti"}))}})},
+  });
+  pluss::bundle::nexus::TableMeta customers_meta;
+  customers_meta.grain = "one row per customer";
+  customers_meta.primary_key = {"customer_id"};
+  pluss::bundle::nexus::TableMeta orders_meta;
+  orders_meta.grain = "one row per order";
+  orders_meta.primary_key = {"order_id"};
+  pluss::bundle::nexus::TableMeta cities_meta;
+  cities_meta.grain = "one row per city";
+  cities_meta.primary_key = {"city"};
+  pluss::bundle::nexus::Relationship orders_customers;
+  orders_customers.name = "orders_customers";
+  orders_customers.left_table = "orders";
+  orders_customers.right_table = "customers";
+  orders_customers.keys = {{"customer_id", "customer_id"}};
+  orders_customers.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  orders_customers.left_optional = true;
+  pluss::bundle::nexus::Relationship customers_cities;
+  customers_cities.name = "customers_cities";
+  customers_cities.left_table = "customers";
+  customers_cities.right_table = "cities";
+  customers_cities.keys = {{"city", "city"}};
+  customers_cities.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  const auto data = base.meta({{"customers", customers_meta}, {"orders", orders_meta}, {"cities", cities_meta}}).add_relationships({orders_customers, customers_cities});
+  std::cout << data.neighbors("customers").features({"other", "keys", "from_optional", "to_optional"}) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
+
+```text
+=================================================================
+     | other   keys                    from_optional  to_optional
+-----------------------------------------------------------------
+0    | orders  customer_id -> custom~  false          true       
+1    | cities  city -> city            false          false      
+-----------------------------------------------------------------
+[2 cs x 4 feat]
+```
+<!-- /example -->
+
+### Example 4
+
+A table nobody points to has no neighbours.
+
+<!-- example: bundle/reference/nexus/neighbors_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto base = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+      {"cities", DataFrame({{"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}, {"region", Shelf(pluss::make_note({"Greater Accra", "Greater Accra", "Ashanti"}))}})},
+  });
+  pluss::bundle::nexus::TableMeta customers_meta;
+  customers_meta.grain = "one row per customer";
+  customers_meta.primary_key = {"customer_id"};
+  pluss::bundle::nexus::TableMeta orders_meta;
+  orders_meta.grain = "one row per order";
+  orders_meta.primary_key = {"order_id"};
+  pluss::bundle::nexus::TableMeta cities_meta;
+  cities_meta.grain = "one row per city";
+  cities_meta.primary_key = {"city"};
+  pluss::bundle::nexus::Relationship orders_customers;
+  orders_customers.name = "orders_customers";
+  orders_customers.left_table = "orders";
+  orders_customers.right_table = "customers";
+  orders_customers.keys = {{"customer_id", "customer_id"}};
+  orders_customers.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  orders_customers.left_optional = true;
+  pluss::bundle::nexus::Relationship customers_cities;
+  customers_cities.name = "customers_cities";
+  customers_cities.left_table = "customers";
+  customers_cities.right_table = "cities";
+  customers_cities.keys = {{"city", "city"}};
+  customers_cities.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  const auto linked = base.meta({{"customers", customers_meta}, {"orders", orders_meta}, {"cities", cities_meta}}).add_relationships({orders_customers, customers_cities});
+  const auto data = linked.inject("items", DataFrame({{"item", Shelf(pluss::make_note({"pen"}))}}));
+  std::cout << data.neighbors("items").ncases() << "\n";
+  return 0;
+}
+```
+
+Output
 
 ```text
 0
 ```
+<!-- /example -->
 
-## Notes
+### Example 5
 
-- Reorients `cardinality`, `keys`, and the optional flags so every row reads correctly
-  from `table`'s own perspective, regardless of whether the underlying relationship was
-  declared with `table` as `left_table` or `right_table`.
-- Results are cached internally per table.
-- One row per direct edge — does not traverse multiple hops. For that, see
-  [`path()`](path.md).
+An error: a table that is not in the nexus.
+
+<!-- example: bundle/reference/nexus/neighbors_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto base = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+      {"cities", DataFrame({{"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}, {"region", Shelf(pluss::make_note({"Greater Accra", "Greater Accra", "Ashanti"}))}})},
+  });
+  pluss::bundle::nexus::TableMeta customers_meta;
+  customers_meta.grain = "one row per customer";
+  customers_meta.primary_key = {"customer_id"};
+  pluss::bundle::nexus::TableMeta orders_meta;
+  orders_meta.grain = "one row per order";
+  orders_meta.primary_key = {"order_id"};
+  pluss::bundle::nexus::TableMeta cities_meta;
+  cities_meta.grain = "one row per city";
+  cities_meta.primary_key = {"city"};
+  pluss::bundle::nexus::Relationship orders_customers;
+  orders_customers.name = "orders_customers";
+  orders_customers.left_table = "orders";
+  orders_customers.right_table = "customers";
+  orders_customers.keys = {{"customer_id", "customer_id"}};
+  orders_customers.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  orders_customers.left_optional = true;
+  pluss::bundle::nexus::Relationship customers_cities;
+  customers_cities.name = "customers_cities";
+  customers_cities.left_table = "customers";
+  customers_cities.right_table = "cities";
+  customers_cities.keys = {{"city", "city"}};
+  customers_cities.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  const auto data = base.meta({{"customers", customers_meta}, {"orders", orders_meta}, {"cities", cities_meta}}).add_relationships({orders_customers, customers_cities});
+  try {
+    std::cout << data.neighbors("items") << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "neighbors: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+neighbors: Nexus::neighbors: unknown table 'items'
+```
+<!-- /example -->
+
+### Example 6
+
+An error: a nexus without a value cannot be used.
+
+<!-- example: bundle/reference/nexus/neighbors_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  auto data = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+  });
+  const auto taken = std::move(data);
+  try {
+    std::cout << data.neighbors("orders") << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "neighbors: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+neighbors: Nexus: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Nexus::path`](path.md): find a multi-hop route between two tables, built from the same
-  underlying adjacency this method exposes one hop at a time.
-- [`Nexus::relationships`](relationships.md): every declared relationship in the workspace,
-  unfiltered by table.
-- [`Nexus::graph`](graph.md): the full relationship graph as a `DataFrame`, one row per
-  relationship rather than one row per edge-from-a-given-table.
+- [`path`](path.md): follow relationships to another table
+- [`relationships`](relationships.md): all of them
+- [`join`](join.md): join along one
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="names.html">

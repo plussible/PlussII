@@ -4,81 +4,446 @@
 
 [Back to Nexus API Reference](../../nexus_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
-DataFrame Nexus::duplicates(std::string_view table) const
-
-DataFrame Nexus::duplicates(std::string_view table, std::initializer_list<std::string_view> keys) const
-DataFrame Nexus::duplicates(std::string_view table, pluss::RangeView<std::string_view> keys) const
-template <class NameRange>
-DataFrame Nexus::duplicates(std::string_view table, const NameRange& keys) const
+pluss::table::DataFrame pluss::bundle::Nexus::duplicates(std::string_view table) const
+pluss::table::DataFrame pluss::bundle::Nexus::duplicates(std::string_view table, std::initializer_list<std::string_view> keys) const
+pluss::table::DataFrame pluss::bundle::Nexus::duplicates(std::string_view table, pluss::msharp::RangeView::Of<std::string_view> keys) const
+template <typename NameRange> pluss::table::DataFrame pluss::bundle::Nexus::duplicates(std::string_view table, const NameRange& keys) const
 ```
 
 ## What It Does
 
-An exact alias for [`detect_duplicates()`](detect_duplicates.md) — both overloads call
-straight through with no behavioral difference. `duplicates` is the shorter, more
-conversational spelling.
+Returns the cases of a table whose key values repeat. It is [`detect_duplicates`](detect_duplicates.md) under a shorter name: the keys, the result and the errors are the same.
 
 ## Parameters
 
-See [`detect_duplicates()`](detect_duplicates.md) — identical here.
+| Parameter | Meaning |
+|---|---|
+| `table` | The table whose keys are checked. |
+| `keys` | The features that make up the key: a brace list, a `RangeView` or a vector of names. Left out, the primary key declared in the metadata is used. |
 
 ## Returns
 
-Identical to [`detect_duplicates()`](detect_duplicates.md).
+A `DataFrame` of the repeated cases, with all the features of the table. It has no cases when the key is unique.
 
-## Examples
+## Errors
 
-Example 1. `duplicates()` and `detect_duplicates()` return identical results.
+Raises `pluss::Error` when the table is not in the nexus, when no keys are given and the table has no primary key declared in its metadata, when a named feature is not in the table, and when the nexus was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+The repeats of the declared primary key.
+
+<!-- example: bundle/reference/nexus/duplicates_1.cpp -->
 ```cpp
-using namespace pluss::table;
-using namespace pluss::bundle;
+#include <pluss/pluss.h>
 
-auto customers = DataFrame({
-    {"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0, 3.0}))},
-    {"name",        Shelf(pluss::make_note({"Ada", "Ben", "Cy", "Cy2"}))},
-});
+#include <iostream>
 
-auto biz = Nexus({{"customers", customers}});
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
 
-auto dups = biz.duplicates("customers", {"customer_id"});
-std::cout << dups.ncases();
+int main() {
+  const auto base = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 2.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Bo"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Tema"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+      {"cities", DataFrame({{"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}, {"region", Shelf(pluss::make_note({"Greater Accra", "Greater Accra", "Ashanti"}))}})},
+  });
+  pluss::bundle::nexus::TableMeta customers_meta;
+  customers_meta.grain = "one row per customer";
+  customers_meta.primary_key = {"customer_id"};
+  pluss::bundle::nexus::TableMeta orders_meta;
+  orders_meta.grain = "one row per order";
+  orders_meta.primary_key = {"order_id"};
+  pluss::bundle::nexus::TableMeta cities_meta;
+  cities_meta.grain = "one row per city";
+  cities_meta.primary_key = {"city"};
+  pluss::bundle::nexus::Relationship orders_customers;
+  orders_customers.name = "orders_customers";
+  orders_customers.left_table = "orders";
+  orders_customers.right_table = "customers";
+  orders_customers.keys = {{"customer_id", "customer_id"}};
+  orders_customers.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  orders_customers.left_optional = true;
+  pluss::bundle::nexus::Relationship customers_cities;
+  customers_cities.name = "customers_cities";
+  customers_cities.left_table = "customers";
+  customers_cities.right_table = "cities";
+  customers_cities.keys = {{"city", "city"}};
+  customers_cities.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  const auto data = base.meta({{"customers", customers_meta}, {"orders", orders_meta}, {"cities", cities_meta}}).add_relationships({orders_customers, customers_cities});
+  std::cout << data.duplicates("customers") << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-2
+==============================
+     | customer_id  name  city
+------------------------------
+1    | 2            Ben   Tema
+2    | 2            Bo    Tema
+------------------------------
+[2 cs x 3 feat]
 ```
+<!-- /example -->
 
-Example 2. The named-container forms alias through identically too — see
-[`detect_duplicates()`](detect_duplicates.md#examples)'s own Example 3 for
-why a `std::vector<std::string_view>` and a `std::vector<std::string>` reach
-different overloads (`RangeView` vs. the templated form) but produce the
-same result.
+### Example 2
 
+The key is unique, so nothing is returned.
+
+<!-- example: bundle/reference/nexus/duplicates_2.cpp -->
 ```cpp
-std::vector<std::string_view> as_view = {"customer_id"};
-std::cout << biz.duplicates("customers", as_view).ncases();
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto base = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+      {"cities", DataFrame({{"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}, {"region", Shelf(pluss::make_note({"Greater Accra", "Greater Accra", "Ashanti"}))}})},
+  });
+  pluss::bundle::nexus::TableMeta customers_meta;
+  customers_meta.grain = "one row per customer";
+  customers_meta.primary_key = {"customer_id"};
+  pluss::bundle::nexus::TableMeta orders_meta;
+  orders_meta.grain = "one row per order";
+  orders_meta.primary_key = {"order_id"};
+  pluss::bundle::nexus::TableMeta cities_meta;
+  cities_meta.grain = "one row per city";
+  cities_meta.primary_key = {"city"};
+  pluss::bundle::nexus::Relationship orders_customers;
+  orders_customers.name = "orders_customers";
+  orders_customers.left_table = "orders";
+  orders_customers.right_table = "customers";
+  orders_customers.keys = {{"customer_id", "customer_id"}};
+  orders_customers.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  orders_customers.left_optional = true;
+  pluss::bundle::nexus::Relationship customers_cities;
+  customers_cities.name = "customers_cities";
+  customers_cities.left_table = "customers";
+  customers_cities.right_table = "cities";
+  customers_cities.keys = {{"city", "city"}};
+  customers_cities.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  const auto data = base.meta({{"customers", customers_meta}, {"orders", orders_meta}, {"cities", cities_meta}});
+  std::cout << data.duplicates("customers").ncases() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-2
+0
+```
+<!-- /example -->
+
+### Example 3
+
+A brace list of features.
+
+<!-- example: bundle/reference/nexus/duplicates_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto base = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+      {"cities", DataFrame({{"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}, {"region", Shelf(pluss::make_note({"Greater Accra", "Greater Accra", "Ashanti"}))}})},
+  });
+  pluss::bundle::nexus::TableMeta customers_meta;
+  customers_meta.grain = "one row per customer";
+  customers_meta.primary_key = {"customer_id"};
+  pluss::bundle::nexus::TableMeta orders_meta;
+  orders_meta.grain = "one row per order";
+  orders_meta.primary_key = {"order_id"};
+  pluss::bundle::nexus::TableMeta cities_meta;
+  cities_meta.grain = "one row per city";
+  cities_meta.primary_key = {"city"};
+  pluss::bundle::nexus::Relationship orders_customers;
+  orders_customers.name = "orders_customers";
+  orders_customers.left_table = "orders";
+  orders_customers.right_table = "customers";
+  orders_customers.keys = {{"customer_id", "customer_id"}};
+  orders_customers.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  orders_customers.left_optional = true;
+  pluss::bundle::nexus::Relationship customers_cities;
+  customers_cities.name = "customers_cities";
+  customers_cities.left_table = "customers";
+  customers_cities.right_table = "cities";
+  customers_cities.keys = {{"city", "city"}};
+  customers_cities.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  const auto data = base.meta({{"customers", customers_meta}, {"orders", orders_meta}, {"cities", cities_meta}});
+  std::cout << data.duplicates("orders", {"customer_id"}) << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- Purely a naming alternative — see [`detect_duplicates()`](detect_duplicates.md) for the
-  full documentation.
+```text
+===================================
+     | order_id  customer_id  total
+-----------------------------------
+0    | 10        1            25   
+1    | 11        1            40   
+2    | 12        2            15   
+3    | 13        2            30   
+-----------------------------------
+[4 cs x 3 feat]
+```
+<!-- /example -->
+
+### Example 4
+
+A vector of names.
+
+<!-- example: bundle/reference/nexus/duplicates_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto base = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+      {"cities", DataFrame({{"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}, {"region", Shelf(pluss::make_note({"Greater Accra", "Greater Accra", "Ashanti"}))}})},
+  });
+  pluss::bundle::nexus::TableMeta customers_meta;
+  customers_meta.grain = "one row per customer";
+  customers_meta.primary_key = {"customer_id"};
+  pluss::bundle::nexus::TableMeta orders_meta;
+  orders_meta.grain = "one row per order";
+  orders_meta.primary_key = {"order_id"};
+  pluss::bundle::nexus::TableMeta cities_meta;
+  cities_meta.grain = "one row per city";
+  cities_meta.primary_key = {"city"};
+  pluss::bundle::nexus::Relationship orders_customers;
+  orders_customers.name = "orders_customers";
+  orders_customers.left_table = "orders";
+  orders_customers.right_table = "customers";
+  orders_customers.keys = {{"customer_id", "customer_id"}};
+  orders_customers.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  orders_customers.left_optional = true;
+  pluss::bundle::nexus::Relationship customers_cities;
+  customers_cities.name = "customers_cities";
+  customers_cities.left_table = "customers";
+  customers_cities.right_table = "cities";
+  customers_cities.keys = {{"city", "city"}};
+  customers_cities.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  const auto data = base.meta({{"customers", customers_meta}, {"orders", orders_meta}, {"cities", cities_meta}});
+  const std::vector<std::string_view> keys{"customer_id"};
+  std::cout << data.duplicates("orders", keys) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+===================================
+     | order_id  customer_id  total
+-----------------------------------
+0    | 10        1            25   
+1    | 11        1            40   
+2    | 12        2            15   
+3    | 13        2            30   
+-----------------------------------
+[4 cs x 3 feat]
+```
+<!-- /example -->
+
+### Example 5
+
+A range of names.
+
+<!-- example: bundle/reference/nexus/duplicates_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto base = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+      {"cities", DataFrame({{"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}, {"region", Shelf(pluss::make_note({"Greater Accra", "Greater Accra", "Ashanti"}))}})},
+  });
+  pluss::bundle::nexus::TableMeta customers_meta;
+  customers_meta.grain = "one row per customer";
+  customers_meta.primary_key = {"customer_id"};
+  pluss::bundle::nexus::TableMeta orders_meta;
+  orders_meta.grain = "one row per order";
+  orders_meta.primary_key = {"order_id"};
+  pluss::bundle::nexus::TableMeta cities_meta;
+  cities_meta.grain = "one row per city";
+  cities_meta.primary_key = {"city"};
+  pluss::bundle::nexus::Relationship orders_customers;
+  orders_customers.name = "orders_customers";
+  orders_customers.left_table = "orders";
+  orders_customers.right_table = "customers";
+  orders_customers.keys = {{"customer_id", "customer_id"}};
+  orders_customers.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  orders_customers.left_optional = true;
+  pluss::bundle::nexus::Relationship customers_cities;
+  customers_cities.name = "customers_cities";
+  customers_cities.left_table = "customers";
+  customers_cities.right_table = "cities";
+  customers_cities.keys = {{"city", "city"}};
+  customers_cities.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  const auto data = base.meta({{"customers", customers_meta}, {"orders", orders_meta}, {"cities", cities_meta}});
+  const std::vector<std::string_view> keys{"customer_id"};
+  std::cout << data.duplicates("orders", pluss::RangeView<std::string_view>(keys)).ncases() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+4
+```
+<!-- /example -->
+
+### Example 6
+
+An error: the table has no metadata, so there is no key to use.
+
+<!-- example: bundle/reference/nexus/duplicates_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+  });
+  try {
+    std::cout << data.duplicates("orders") << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "duplicates: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+duplicates: Nexus::detect_duplicates: no metadata declared for table 'orders'
+```
+<!-- /example -->
+
+### Example 7
+
+An error: a feature that is not in the table.
+
+<!-- example: bundle/reference/nexus/duplicates_7.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+  });
+  try {
+    std::cout << data.duplicates("orders", {"buyer"}) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "duplicates: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+duplicates: Nexus::detect_duplicates: unknown feature 'buyer'
+```
+<!-- /example -->
+
+### Example 8
+
+An error: a nexus without a value cannot be used.
+
+<!-- example: bundle/reference/nexus/duplicates_8.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  auto data = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+  });
+  const auto taken = std::move(data);
+  try {
+    std::cout << data.duplicates("orders", {"order_id"}) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "duplicates: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+duplicates: Nexus: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Nexus::detect_duplicates`](detect_duplicates.md): the canonical name this aliases.
+- [`detect_duplicates`](detect_duplicates.md): the same call
+- [`validate_keys`](validate_keys.md): only the yes or no
+- [`grain_audit`](grain_audit.md): every declared key at once
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="dropposinf.html">

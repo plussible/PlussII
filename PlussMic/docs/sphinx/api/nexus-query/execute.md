@@ -7,136 +7,394 @@
 ## Signature
 
 ```cpp
-DataFrame NexusQuery::execute(std::string_view statement) const
+pluss::table::DataFrame pluss::bundle::NexusQuery::execute(std::string_view statement) const
 ```
 
 ## What It Does
 
-Executes one SQL statement against the tables loaded into the `Nexus`
-workspace and returns the materialized result as a `DataFrame`. This is the
-one-shot entry point — for a statement that runs more than once with
-different bound values, [`.prepare(statement)`](prepare.md) is the better
-fit, since it parses the statement once and lets later calls only supply
-new parameter values.
-
-`FROM`/`JOIN` must name real workspace tables (`customers`, `orders`, and so
-on, matching whatever names the `Nexus` was constructed with), but there is
-no special root-table requirement the way [`pull()`](../nexus/pull.md)'s
-root-preserving path rule has — any workspace table can appear in `FROM`, a
-`JOIN`, a common table expression, or a subquery, and ordinary grouped
-queries, CTEs, and multi-way joins are valid as long as the statement
-produces a result set.
+Runs one SQL statement over the tables of the nexus and returns its result. Each table is a table of the statement under its name in the nexus.
 
 ## Parameters
 
-**statement** (`std::string_view`)
-
-A SQL `SELECT` statement (or a statement shape that produces a result
-set, such as a `WITH ... SELECT`). Table names inside it refer to the
-workspace's own table names.
+| Parameter | Meaning |
+|---|---|
+| `statement` | The SQL statement. |
 
 ## Returns
 
-`DataFrame`
-    One row per matched record, one column per selected expression. A
-    qualified `SELECT table.feature` keeps the `table.feature` spelling as
-    the output column name — see Example 1.
+A `DataFrame` with the result of the statement.
 
-## Examples
+## Errors
 
-Example 1. A join across two workspace tables.
+Raises `pluss::Error` when the statement is not valid SQL, and when it names a table or a feature that is not there.
 
+## Practical Examples
+
+### Example 1
+
+A selection.
+
+<!-- example: bundle/reference/nexus_query/execute_1.cpp -->
 ```cpp
-using namespace pluss::table;
-using namespace pluss::bundle;
+#include <pluss/pluss.h>
 
-auto customers = DataFrame({
-    {"customer_id", pluss::make_series({1.0, 2.0, 3.0})},
-    {"name", pluss::make_note({"Ada", "Bola", "Chen"})},
-});
-auto orders = DataFrame({
-    {"order_id", pluss::make_series({100.0, 101.0, 102.0})},
-    {"customer_id", pluss::make_series({1.0, 2.0, 2.0})},
-    {"amount", pluss::make_series({50.0, 75.0, 20.0})},
-});
-auto nx = Nexus({{"customers", customers}, {"orders", orders}});
+#include <iostream>
 
-auto out = nx.query().execute(
-    "SELECT customers.customer_id, orders.amount "
-    "FROM customers "
-    "JOIN orders ON customers.customer_id = orders.customer_id "
-    "ORDER BY orders.amount DESC");
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
 
-std::cout << out.to_string();
-```
-
-### Output
-
-```text
-===========================================
-     | customers.customer_id  orders.amount
--------------------------------------------
-0    | 2                      75           
-1    | 1                      50           
-2    | 2                      20           
--------------------------------------------
-[3 cs x 2 feat]
-```
-
-Example 2. A statement that matches nothing still returns a defined,
-zero-row `DataFrame` rather than throwing.
-
-```cpp
-auto out = nx.query().execute("SELECT customer_id FROM customers WHERE customer_id > 100");
-std::cout << out.ncases() << " rows";
-```
-
-### Output
-
-```text
-0 rows
-```
-
-Example 3. Malformed SQL throws with the underlying SQLite error message.
-
-```cpp
-try {
-  auto out = nx.query().execute("SELEKT customer_id FROM customers");
-} catch (const pluss::Error& e) {
-  std::string msg(e.message());
-  std::cout << msg.substr(0, msg.find('\n'));
+int main() {
+  const auto base = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+      {"cities", DataFrame({{"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}, {"region", Shelf(pluss::make_note({"Greater Accra", "Greater Accra", "Ashanti"}))}})},
+  });
+  pluss::bundle::nexus::TableMeta customers_meta;
+  customers_meta.grain = "one row per customer";
+  customers_meta.primary_key = {"customer_id"};
+  pluss::bundle::nexus::TableMeta orders_meta;
+  orders_meta.grain = "one row per order";
+  orders_meta.primary_key = {"order_id"};
+  pluss::bundle::nexus::TableMeta cities_meta;
+  cities_meta.grain = "one row per city";
+  cities_meta.primary_key = {"city"};
+  pluss::bundle::nexus::Relationship orders_customers;
+  orders_customers.name = "orders_customers";
+  orders_customers.left_table = "orders";
+  orders_customers.right_table = "customers";
+  orders_customers.keys = {{"customer_id", "customer_id"}};
+  orders_customers.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  orders_customers.left_optional = true;
+  pluss::bundle::nexus::Relationship customers_cities;
+  customers_cities.name = "customers_cities";
+  customers_cities.left_table = "customers";
+  customers_cities.right_table = "cities";
+  customers_cities.keys = {{"city", "city"}};
+  customers_cities.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  const auto data = base.meta({{"customers", customers_meta}, {"orders", orders_meta}, {"cities", cities_meta}}).add_relationships({orders_customers, customers_cities});
+  std::cout << data.query().execute("select name, city from customers order by name") << "\n";
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
-DataFrame::sql().execute: sqlite prepare failed: near "SELEKT": syntax error
+===================
+     | name  city  
+-------------------
+0    | Ada   Accra 
+1    | Ben   Tema  
+2    | Cy    Kumasi
+-------------------
+[3 cs x 2 feat]
+```
+<!-- /example -->
+
+### Example 2
+
+A join and a group.
+
+<!-- example: bundle/reference/nexus_query/execute_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto base = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+      {"cities", DataFrame({{"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}, {"region", Shelf(pluss::make_note({"Greater Accra", "Greater Accra", "Ashanti"}))}})},
+  });
+  pluss::bundle::nexus::TableMeta customers_meta;
+  customers_meta.grain = "one row per customer";
+  customers_meta.primary_key = {"customer_id"};
+  pluss::bundle::nexus::TableMeta orders_meta;
+  orders_meta.grain = "one row per order";
+  orders_meta.primary_key = {"order_id"};
+  pluss::bundle::nexus::TableMeta cities_meta;
+  cities_meta.grain = "one row per city";
+  cities_meta.primary_key = {"city"};
+  pluss::bundle::nexus::Relationship orders_customers;
+  orders_customers.name = "orders_customers";
+  orders_customers.left_table = "orders";
+  orders_customers.right_table = "customers";
+  orders_customers.keys = {{"customer_id", "customer_id"}};
+  orders_customers.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  orders_customers.left_optional = true;
+  pluss::bundle::nexus::Relationship customers_cities;
+  customers_cities.name = "customers_cities";
+  customers_cities.left_table = "customers";
+  customers_cities.right_table = "cities";
+  customers_cities.keys = {{"city", "city"}};
+  customers_cities.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  const auto data = base.meta({{"customers", customers_meta}, {"orders", orders_meta}, {"cities", cities_meta}}).add_relationships({orders_customers, customers_cities});
+  std::cout << data.query().execute("select c.name, sum(o.total) as spent from orders o join customers c on o.customer_id = c.customer_id group by c.name order by c.name") << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- `execute()` parses and runs `statement` fresh every call — for a
-  statement reused with different bound values, prefer
-  [`.prepare(statement)`](prepare.md) once and call `.execute(params)` on
-  the result, rather than re-interpolating a new statement string by hand
-  on every call.
-- Column names in the result mirror the statement's own `SELECT` list
-  verbatim — alias with `AS` in the statement if a table-qualified name
-  like `customers.customer_id` isn't the column name you want.
+```text
+====================
+     | c.name  spent
+--------------------
+0    | Ada     65   
+1    | Ben     45   
+--------------------
+[2 cs x 2 feat]
+```
+<!-- /example -->
+
+### Example 3
+
+A count.
+
+<!-- example: bundle/reference/nexus_query/execute_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto base = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+      {"cities", DataFrame({{"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}, {"region", Shelf(pluss::make_note({"Greater Accra", "Greater Accra", "Ashanti"}))}})},
+  });
+  pluss::bundle::nexus::TableMeta customers_meta;
+  customers_meta.grain = "one row per customer";
+  customers_meta.primary_key = {"customer_id"};
+  pluss::bundle::nexus::TableMeta orders_meta;
+  orders_meta.grain = "one row per order";
+  orders_meta.primary_key = {"order_id"};
+  pluss::bundle::nexus::TableMeta cities_meta;
+  cities_meta.grain = "one row per city";
+  cities_meta.primary_key = {"city"};
+  pluss::bundle::nexus::Relationship orders_customers;
+  orders_customers.name = "orders_customers";
+  orders_customers.left_table = "orders";
+  orders_customers.right_table = "customers";
+  orders_customers.keys = {{"customer_id", "customer_id"}};
+  orders_customers.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  orders_customers.left_optional = true;
+  pluss::bundle::nexus::Relationship customers_cities;
+  customers_cities.name = "customers_cities";
+  customers_cities.left_table = "customers";
+  customers_cities.right_table = "cities";
+  customers_cities.keys = {{"city", "city"}};
+  customers_cities.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  const auto data = base.meta({{"customers", customers_meta}, {"orders", orders_meta}, {"cities", cities_meta}}).add_relationships({orders_customers, customers_cities});
+  std::cout << data.query().execute("select count(*) as n from orders where total > 20") << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+===========
+     | n   
+-----------
+0    | 3   
+-----------
+[1 cs x 1 feat]
+```
+<!-- /example -->
+
+### Example 4
+
+A statement with no match.
+
+<!-- example: bundle/reference/nexus_query/execute_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto base = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+      {"cities", DataFrame({{"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}, {"region", Shelf(pluss::make_note({"Greater Accra", "Greater Accra", "Ashanti"}))}})},
+  });
+  pluss::bundle::nexus::TableMeta customers_meta;
+  customers_meta.grain = "one row per customer";
+  customers_meta.primary_key = {"customer_id"};
+  pluss::bundle::nexus::TableMeta orders_meta;
+  orders_meta.grain = "one row per order";
+  orders_meta.primary_key = {"order_id"};
+  pluss::bundle::nexus::TableMeta cities_meta;
+  cities_meta.grain = "one row per city";
+  cities_meta.primary_key = {"city"};
+  pluss::bundle::nexus::Relationship orders_customers;
+  orders_customers.name = "orders_customers";
+  orders_customers.left_table = "orders";
+  orders_customers.right_table = "customers";
+  orders_customers.keys = {{"customer_id", "customer_id"}};
+  orders_customers.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  orders_customers.left_optional = true;
+  pluss::bundle::nexus::Relationship customers_cities;
+  customers_cities.name = "customers_cities";
+  customers_cities.left_table = "customers";
+  customers_cities.right_table = "cities";
+  customers_cities.keys = {{"city", "city"}};
+  customers_cities.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  const auto data = base.meta({{"customers", customers_meta}, {"orders", orders_meta}, {"cities", cities_meta}}).add_relationships({orders_customers, customers_cities});
+  std::cout << data.query().execute("select name from customers where customer_id > 99") << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+===========
+     | name
+-----------
+-----------
+[0 cs x 1 feat]
+```
+<!-- /example -->
+
+### Example 5
+
+An error: a table that is not in the nexus.
+
+<!-- example: bundle/reference/nexus_query/execute_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto base = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+      {"cities", DataFrame({{"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}, {"region", Shelf(pluss::make_note({"Greater Accra", "Greater Accra", "Ashanti"}))}})},
+  });
+  pluss::bundle::nexus::TableMeta customers_meta;
+  customers_meta.grain = "one row per customer";
+  customers_meta.primary_key = {"customer_id"};
+  pluss::bundle::nexus::TableMeta orders_meta;
+  orders_meta.grain = "one row per order";
+  orders_meta.primary_key = {"order_id"};
+  pluss::bundle::nexus::TableMeta cities_meta;
+  cities_meta.grain = "one row per city";
+  cities_meta.primary_key = {"city"};
+  pluss::bundle::nexus::Relationship orders_customers;
+  orders_customers.name = "orders_customers";
+  orders_customers.left_table = "orders";
+  orders_customers.right_table = "customers";
+  orders_customers.keys = {{"customer_id", "customer_id"}};
+  orders_customers.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  orders_customers.left_optional = true;
+  pluss::bundle::nexus::Relationship customers_cities;
+  customers_cities.name = "customers_cities";
+  customers_cities.left_table = "customers";
+  customers_cities.right_table = "cities";
+  customers_cities.keys = {{"city", "city"}};
+  customers_cities.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  const auto data = base.meta({{"customers", customers_meta}, {"orders", orders_meta}, {"cities", cities_meta}}).add_relationships({orders_customers, customers_cities});
+  try {
+    std::cout << data.query().execute("select * from items") << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "execute: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+execute: NexusQuery::execute: the statement could not be prepared: no such table: items
+```
+<!-- /example -->
+
+### Example 6
+
+An error: a statement that is not valid.
+
+<!-- example: bundle/reference/nexus_query/execute_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto base = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+      {"cities", DataFrame({{"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}, {"region", Shelf(pluss::make_note({"Greater Accra", "Greater Accra", "Ashanti"}))}})},
+  });
+  pluss::bundle::nexus::TableMeta customers_meta;
+  customers_meta.grain = "one row per customer";
+  customers_meta.primary_key = {"customer_id"};
+  pluss::bundle::nexus::TableMeta orders_meta;
+  orders_meta.grain = "one row per order";
+  orders_meta.primary_key = {"order_id"};
+  pluss::bundle::nexus::TableMeta cities_meta;
+  cities_meta.grain = "one row per city";
+  cities_meta.primary_key = {"city"};
+  pluss::bundle::nexus::Relationship orders_customers;
+  orders_customers.name = "orders_customers";
+  orders_customers.left_table = "orders";
+  orders_customers.right_table = "customers";
+  orders_customers.keys = {{"customer_id", "customer_id"}};
+  orders_customers.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  orders_customers.left_optional = true;
+  pluss::bundle::nexus::Relationship customers_cities;
+  customers_cities.name = "customers_cities";
+  customers_cities.left_table = "customers";
+  customers_cities.right_table = "cities";
+  customers_cities.keys = {{"city", "city"}};
+  customers_cities.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  const auto data = base.meta({{"customers", customers_meta}, {"orders", orders_meta}, {"cities", cities_meta}}).add_relationships({orders_customers, customers_cities});
+  try {
+    std::cout << data.query().execute("select from") << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "execute: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+execute: NexusQuery::execute: the statement could not be prepared: near "from": syntax error
+```
+<!-- /example -->
 
 ## See Also
 
-- [`NexusQuery::prepare`](prepare.md): build a reusable statement template
-  instead of executing once.
-- [`Nexus::query`](../../nexus_api_reference.md): the entry point that returns
-  this `NexusQuery`.
+- [`prepare`](prepare.md): keep a statement to run with values
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="../../nexus_query_api_reference.html">
-    <span class="label">Previous</span>
-    <span class="title">NexusQuery API Reference</span>
-  </a>
   <a class="next-link" href="prepare.html">
     <span class="label">Next</span>
     <span class="title">prepare</span>

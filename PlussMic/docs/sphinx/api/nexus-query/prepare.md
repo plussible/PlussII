@@ -7,91 +7,277 @@
 ## Signature
 
 ```cpp
-NexusQueryPrepared NexusQuery::prepare(std::string_view statement) const
+pluss::bundle::NexusQueryPrepared pluss::bundle::NexusQuery::prepare(std::string_view statement) const
 ```
 
 ## What It Does
 
-Builds a reusable prepared workspace query from a SQL statement template,
-returned as a `NexusQueryPrepared`. The statement is parsed once; its own
-[`.execute(...)`](prepared-execute.md) overloads then bind runtime values
-(and, separately, runtime identifiers) into the same template on every
-call, instead of re-interpolating a new statement string by hand each time
-— see [`NexusQueryPrepared::execute`](prepared-execute.md) for the full
-placeholder grammar (`{name}` value placeholders, `{@name}` identifier
-placeholders, `{{` for a literal brace).
-
-`prepare()` itself does not touch the workspace or validate the statement
-against it — statement text and brace-balance are checked here, but
-whether a named table/column actually exists is only checked once
-`.execute(...)` runs.
+Keeps a statement as a template so it can be run again and again with different values. Values go in at `{name}` and column or table names at `{@name}`; [`execute`](prepared-execute.md) fills them in.
 
 ## Parameters
 
-**statement** (`std::string_view`)
-
-A SQL statement template, with `{name}`/`{@name}` placeholders anywhere
-a bound value or identifier belongs.
+| Parameter | Meaning |
+|---|---|
+| `statement` | The SQL statement with its placeholders. |
 
 ## Returns
 
-`NexusQueryPrepared`
-    A reusable prepared query bound to this workspace and statement
-    template.
+A `NexusQueryPrepared`.
 
-## Examples
+## Errors
 
-Example 1. Prepare once, then execute with a bound threshold.
+A call does not raise; a statement that is not valid is reported when it is run.
 
+## Practical Examples
+
+### Example 1
+
+A statement with a value to fill in.
+
+<!-- example: bundle/reference/nexus_query/prepare_1.cpp -->
 ```cpp
-using namespace pluss::table;
-using namespace pluss::bundle;
+#include <pluss/pluss.h>
 
-auto orders = DataFrame({
-    {"order_id", pluss::make_series({100.0, 101.0, 102.0})},
-    {"customer_id", pluss::make_series({1.0, 2.0, 2.0})},
-    {"amount", pluss::make_series({50.0, 75.0, 20.0})},
-});
-auto nx = Nexus({{"orders", orders}});
+#include <iostream>
 
-auto stmt = nx.query().prepare(
-    "SELECT orders.amount "
-    "FROM orders "
-    "WHERE orders.amount >= {min_amount} "
-    "ORDER BY orders.amount DESC");
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
 
-auto out = stmt.execute({{"min_amount", 50.0}});
-std::cout << out.to_string();
+int main() {
+  const auto base = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+      {"cities", DataFrame({{"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}, {"region", Shelf(pluss::make_note({"Greater Accra", "Greater Accra", "Ashanti"}))}})},
+  });
+  pluss::bundle::nexus::TableMeta customers_meta;
+  customers_meta.grain = "one row per customer";
+  customers_meta.primary_key = {"customer_id"};
+  pluss::bundle::nexus::TableMeta orders_meta;
+  orders_meta.grain = "one row per order";
+  orders_meta.primary_key = {"order_id"};
+  pluss::bundle::nexus::TableMeta cities_meta;
+  cities_meta.grain = "one row per city";
+  cities_meta.primary_key = {"city"};
+  pluss::bundle::nexus::Relationship orders_customers;
+  orders_customers.name = "orders_customers";
+  orders_customers.left_table = "orders";
+  orders_customers.right_table = "customers";
+  orders_customers.keys = {{"customer_id", "customer_id"}};
+  orders_customers.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  orders_customers.left_optional = true;
+  pluss::bundle::nexus::Relationship customers_cities;
+  customers_cities.name = "customers_cities";
+  customers_cities.left_table = "customers";
+  customers_cities.right_table = "cities";
+  customers_cities.keys = {{"city", "city"}};
+  customers_cities.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  const auto data = base.meta({{"customers", customers_meta}, {"orders", orders_meta}, {"cities", cities_meta}}).add_relationships({orders_customers, customers_cities});
+  const auto prepared = data.query().prepare("select name from customers where customer_id = {id} order by name");
+  std::cout << prepared.execute({{"id", std::int64_t{2}}}) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-====================
-     | orders.amount
---------------------
-0    | 75           
-1    | 50           
---------------------
-[2 cs x 1 feat]
+===========
+     | name
+-----------
+0    | Ben 
+-----------
+[1 cs x 1 feat]
+```
+<!-- /example -->
+
+### Example 2
+
+A statement with a name to fill in.
+
+<!-- example: bundle/reference/nexus_query/prepare_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto base = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+      {"cities", DataFrame({{"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}, {"region", Shelf(pluss::make_note({"Greater Accra", "Greater Accra", "Ashanti"}))}})},
+  });
+  pluss::bundle::nexus::TableMeta customers_meta;
+  customers_meta.grain = "one row per customer";
+  customers_meta.primary_key = {"customer_id"};
+  pluss::bundle::nexus::TableMeta orders_meta;
+  orders_meta.grain = "one row per order";
+  orders_meta.primary_key = {"order_id"};
+  pluss::bundle::nexus::TableMeta cities_meta;
+  cities_meta.grain = "one row per city";
+  cities_meta.primary_key = {"city"};
+  pluss::bundle::nexus::Relationship orders_customers;
+  orders_customers.name = "orders_customers";
+  orders_customers.left_table = "orders";
+  orders_customers.right_table = "customers";
+  orders_customers.keys = {{"customer_id", "customer_id"}};
+  orders_customers.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  orders_customers.left_optional = true;
+  pluss::bundle::nexus::Relationship customers_cities;
+  customers_cities.name = "customers_cities";
+  customers_cities.left_table = "customers";
+  customers_cities.right_table = "cities";
+  customers_cities.keys = {{"city", "city"}};
+  customers_cities.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  const auto data = base.meta({{"customers", customers_meta}, {"orders", orders_meta}, {"cities", cities_meta}}).add_relationships({orders_customers, customers_cities});
+  const auto prepared = data.query().prepare("select {@column} from customers order by {@column}");
+  std::cout << prepared.execute({}, {{"column", "city"}}) << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- `prepare()` is cheap and side-effect-free relative to `.execute(...)`:
-  build the `NexusQueryPrepared` once, near where the statement text is
-  authored, and keep it around for as long as you intend to bind and
-  re-execute it.
-- See [`NexusQueryPrepared::execute`](prepared-execute.md) for the full
-  placeholder grammar and worked examples of both value and identifier
-  binding.
+```text
+=============
+     | city  
+-------------
+0    | Accra 
+1    | Kumasi
+2    | Tema  
+-------------
+[3 cs x 1 feat]
+```
+<!-- /example -->
+
+### Example 3
+
+A statement with no placeholders.
+
+<!-- example: bundle/reference/nexus_query/prepare_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto base = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+      {"cities", DataFrame({{"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}, {"region", Shelf(pluss::make_note({"Greater Accra", "Greater Accra", "Ashanti"}))}})},
+  });
+  pluss::bundle::nexus::TableMeta customers_meta;
+  customers_meta.grain = "one row per customer";
+  customers_meta.primary_key = {"customer_id"};
+  pluss::bundle::nexus::TableMeta orders_meta;
+  orders_meta.grain = "one row per order";
+  orders_meta.primary_key = {"order_id"};
+  pluss::bundle::nexus::TableMeta cities_meta;
+  cities_meta.grain = "one row per city";
+  cities_meta.primary_key = {"city"};
+  pluss::bundle::nexus::Relationship orders_customers;
+  orders_customers.name = "orders_customers";
+  orders_customers.left_table = "orders";
+  orders_customers.right_table = "customers";
+  orders_customers.keys = {{"customer_id", "customer_id"}};
+  orders_customers.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  orders_customers.left_optional = true;
+  pluss::bundle::nexus::Relationship customers_cities;
+  customers_cities.name = "customers_cities";
+  customers_cities.left_table = "customers";
+  customers_cities.right_table = "cities";
+  customers_cities.keys = {{"city", "city"}};
+  customers_cities.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  const auto data = base.meta({{"customers", customers_meta}, {"orders", orders_meta}, {"cities", cities_meta}}).add_relationships({orders_customers, customers_cities});
+  const auto prepared = data.query().prepare("select count(*) as n from orders");
+  std::cout << prepared.execute() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+===========
+     | n   
+-----------
+0    | 4   
+-----------
+[1 cs x 1 feat]
+```
+<!-- /example -->
+
+### Example 4
+
+An error: a statement that is not valid is found when it is run.
+
+<!-- example: bundle/reference/nexus_query/prepare_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto base = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+      {"cities", DataFrame({{"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}, {"region", Shelf(pluss::make_note({"Greater Accra", "Greater Accra", "Ashanti"}))}})},
+  });
+  pluss::bundle::nexus::TableMeta customers_meta;
+  customers_meta.grain = "one row per customer";
+  customers_meta.primary_key = {"customer_id"};
+  pluss::bundle::nexus::TableMeta orders_meta;
+  orders_meta.grain = "one row per order";
+  orders_meta.primary_key = {"order_id"};
+  pluss::bundle::nexus::TableMeta cities_meta;
+  cities_meta.grain = "one row per city";
+  cities_meta.primary_key = {"city"};
+  pluss::bundle::nexus::Relationship orders_customers;
+  orders_customers.name = "orders_customers";
+  orders_customers.left_table = "orders";
+  orders_customers.right_table = "customers";
+  orders_customers.keys = {{"customer_id", "customer_id"}};
+  orders_customers.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  orders_customers.left_optional = true;
+  pluss::bundle::nexus::Relationship customers_cities;
+  customers_cities.name = "customers_cities";
+  customers_cities.left_table = "customers";
+  customers_cities.right_table = "cities";
+  customers_cities.keys = {{"city", "city"}};
+  customers_cities.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  const auto data = base.meta({{"customers", customers_meta}, {"orders", orders_meta}, {"cities", cities_meta}}).add_relationships({orders_customers, customers_cities});
+  const auto prepared = data.query().prepare("select from");
+  try {
+    std::cout << prepared.execute() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "prepare: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+prepare: NexusQueryPrepared::execute: the statement could not be prepared: near "from": syntax error
+```
+<!-- /example -->
 
 ## See Also
 
-- [`NexusQueryPrepared::execute`](prepared-execute.md): run the prepared
-  statement, with or without bound parameters.
-- [`NexusQuery::execute`](execute.md): the one-shot equivalent, for a
-  statement that only runs once.
+- [`execute`](execute.md): run a statement at once
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="execute.html">

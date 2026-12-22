@@ -8,235 +8,254 @@
 ## Signature
 
 ```cpp
-Nexus Nexus::dropnan() const
+pluss::bundle::Nexus pluss::bundle::Nexus::dropnan() const
 ```
 
 ## What It Does
 
-Removes every row that holds a `NaN` and returns the rest, in their original order. Nothing is repaired or replaced: the offending rows are simply taken out.
-
-The cells of the other kinds are left exactly as they were. Here is what `dropnan()` does to each kind of cell:
-
-| A cell holding | After `dropnan()` |
-|---|---|
-| An ordinary number (`1`, `5`) | kept |
-| `NaN` | removed |
-| `+inf` | kept |
-| `-inf` | kept |
-| `NULL` (missing) | kept |
-
-It is the exact counterpart of the matching `is...` method: `x.dropnan()` keeps the positions where `x.isnan()` is `false`.
-
-`Nexus` applies the [`DataFrame`](../dataframe/dropnan.md) method to every table in the workspace and returns a new `Nexus`; relationships and table metadata are kept.
+Removes, from every table, the cases where any feature holds NaN.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`Nexus`
-    A workspace with the same names and relationships; each table is filtered on its own, so tables may end up with different numbers of rows. Relationships are by key, so they stay declared.
+A `Nexus` with the same table names; each table is shortened on its own.
 
-## Examples
+## Errors
 
-Example 1. Remove the rows that hold NaN.
+Raises `pluss::Error` when the nexus was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Remove the cases that hold a NaN, in each table separately.
+
+<!-- example: bundle/reference/nexus/dropnan_1.cpp -->
 ```cpp
-using namespace pluss::bundle;
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-const double nan = std::numeric_limits<double>::quiet_NaN();
-const double inf = std::numeric_limits<double>::infinity();
+#include <iostream>
 
-auto values = pluss::make_series({1.0, nan, inf, -inf, 0.0, 5.0});
-auto present = pluss::make_series(std::vector<bool>{true, true, true, true, false, true});
-auto a = DataFrame({
-    {"a", Shelf(values, present)},
-    {"b", Shelf(pluss::make_series({10.0, nan, nan, 40.0, 50.0, 60.0}))},
-});
-auto b = DataFrame({
-    {"a", Shelf(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0, 6.0}))},
-    {"b", Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0, 60.0}))},
-});
-auto x = Nexus({{"a", a}, {"b", b}});
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
 
-auto out = x.dropnan();
-std::cout << out.frame("a") << "\n" << out.frame("b") << "\n";
+int main() {
+  const auto data = Nexus({
+      {"readings", DataFrame({{"score", Shelf(pluss::make_series({-std::numeric_limits<double>::infinity(), std::numeric_limits<double>::quiet_NaN(), std::numeric_limits<double>::infinity(), 3.0, 5.0}), pluss::make_series({true, true, true, true, false}))}, {"visits", Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}))}})},
+      {"extra", DataFrame({{"score", Shelf(pluss::make_series({1.0, 2.0, std::numeric_limits<double>::quiet_NaN(), 4.0, 5.0}), pluss::make_series({true, false, true, true, true}))}})},
+  });
+  std::cout << data.dropnan().frame("readings") << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-=================
-     | a     b
------------------
-0    |  1    10
-3    | -inf  40
-4    | NULL  50
-5    |  5    60
------------------
+====================
+     | score  visits
+--------------------
+0    | -inf   10    
+2    |  inf   30    
+3    |  3     40    
+4    | NULL   50    
+--------------------
 [4 cs x 2 feat]
-=================
-     | a     b
------------------
-0    | 1     10
-1    | 2     20
-2    | 3     30
-3    | 4     40
-4    | 5     50
-5    | 6     60
------------------
-[6 cs x 2 feat]
 ```
+<!-- /example -->
 
-A row goes when **any** of its features holds the targeted kind: rows 1, 2 are removed and rows 0, 3, 4, 5 remain, in their original order. The table `b` has no value other than ordinary numbers, so nothing is removed.
+### Example 2
 
-Example 2. `dropnull` and `dropnan` remove different things.
+A table with nothing to remove is returned as it was.
 
+<!-- example: bundle/reference/nexus/dropnan_2.cpp -->
 ```cpp
-using namespace pluss::bundle;
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-const double nan = std::numeric_limits<double>::quiet_NaN();
-const double inf = std::numeric_limits<double>::infinity();
+#include <iostream>
 
-auto values = pluss::make_series({1.0, nan, inf, -inf, 0.0, 5.0});
-auto present = pluss::make_series(std::vector<bool>{true, true, true, true, false, true});
-auto a = DataFrame({
-    {"a", Shelf(values, present)},
-    {"b", Shelf(pluss::make_series({10.0, nan, nan, 40.0, 50.0, 60.0}))},
-});
-auto b = DataFrame({
-    {"a", Shelf(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0, 6.0}))},
-    {"b", Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0, 60.0}))},
-});
-auto x = Nexus({{"a", a}, {"b", b}});
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
 
-auto without_missing = x.dropnull();
-auto without_this = x.dropnan();
-std::cout << "dropnull\n";
-std::cout << without_missing.frame("a") << "\n" << without_missing.frame("b") << "\n";
-std::cout << "dropnan\n";
-std::cout << without_this.frame("a") << "\n" << without_this.frame("b") << "\n";
+int main() {
+  const auto data = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+  });
+  std::cout << data.dropnan().frame("orders") << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-dropnull
-=================
-     | a     b
------------------
-0    |  1    10
-1    |  NaN  NaN
-2    |  inf  NaN
-3    | -inf  40
-5    |  5    60
------------------
-[5 cs x 2 feat]
-=================
-     | a     b
------------------
-0    | 1     10
-1    | 2     20
-2    | 3     30
-3    | 4     40
-4    | 5     50
-5    | 6     60
------------------
-[6 cs x 2 feat]
-dropnan
-=================
-     | a     b
------------------
-0    |  1    10
-3    | -inf  40
-4    | NULL  50
-5    |  5    60
------------------
-[4 cs x 2 feat]
-=================
-     | a     b
------------------
-0    | 1     10
-1    | 2     20
-2    | 3     30
-3    | 4     40
-4    | 5     50
-5    | 6     60
------------------
-[6 cs x 2 feat]
+===================================
+     | order_id  customer_id  total
+-----------------------------------
+0    | 10        1            25   
+1    | 11        1            40   
+2    | 12        2            15   
+3    | 13        2            30   
+-----------------------------------
+[4 cs x 3 feat]
 ```
+<!-- /example -->
 
-`dropnull()` removes only the `NULL` position (4) and leaves the `NaN` and the infinities where they are. `dropnan()` removes only the NaN positions and leaves the `NULL` in place. Neither one is a replacement for the other.
+### Example 3
 
-Example 3. Data with nothing to remove comes back unchanged.
+Every table is shortened, not only the first.
 
+<!-- example: bundle/reference/nexus/dropnan_3.cpp -->
 ```cpp
-using namespace pluss::bundle;
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto a = DataFrame({
-    {"a", Shelf(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0, 6.0}))},
-    {"b", Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0, 60.0}))},
-});
-auto b = DataFrame({
-    {"a", Shelf(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0, 6.0}))},
-    {"b", Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0, 60.0}))},
-});
-auto x = Nexus({{"a", a}, {"b", b}});
+#include <iostream>
 
-auto out = x.dropnan();
-std::cout << out.frame("a") << "\n" << out.frame("b") << "\n";
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Nexus({
+      {"readings", DataFrame({{"score", Shelf(pluss::make_series({-std::numeric_limits<double>::infinity(), std::numeric_limits<double>::quiet_NaN(), std::numeric_limits<double>::infinity(), 3.0, 5.0}), pluss::make_series({true, true, true, true, false}))}, {"visits", Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}))}})},
+      {"extra", DataFrame({{"score", Shelf(pluss::make_series({1.0, 2.0, std::numeric_limits<double>::quiet_NaN(), 4.0, 5.0}), pluss::make_series({true, false, true, true, true}))}})},
+  });
+  std::cout << data.dropnan().frame("extra") << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-=================
-     | a     b
------------------
-0    | 1     10
-1    | 2     20
-2    | 3     30
-3    | 4     40
-4    | 5     50
-5    | 6     60
------------------
-[6 cs x 2 feat]
-=================
-     | a     b
------------------
-0    | 1     10
-1    | 2     20
-2    | 3     30
-3    | 4     40
-4    | 5     50
-5    | 6     60
------------------
-[6 cs x 2 feat]
+============
+     | score
+------------
+0    | 1    
+1    | NULL 
+3    | 4    
+4    | 5    
+------------
+[4 cs x 1 feat]
+```
+<!-- /example -->
+
+### Example 4
+
+A feature that is text never causes a drop.
+
+<!-- example: bundle/reference/nexus/dropnan_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Nexus({
+      {"places", DataFrame({{"city", Shelf(pluss::make_note({"Accra", "Tema"}))}, {"score", Shelf(pluss::make_series({1.0, 2.0}))}})},
+  });
+  std::cout << data.dropnan().frame("places") << "\n";
+  return 0;
+}
 ```
 
-Every value is an ordinary number, so there is nothing to drop and every row is still there.
+Output
 
-## Notes
+```text
+===================
+     | city   score
+-------------------
+0    | Accra  1    
+1    | Tema   2    
+-------------------
+[2 cs x 2 feat]
+```
+<!-- /example -->
 
-- `NULL` is **not** `NaN`: this method does not look at the validity mask. `dropnull` / `fillnull` handle missing cells; `dropinvalid` / `fillinvalid` handle all three kinds at once.
-- Data whose type cannot hold `NaN` or an infinity (integers, booleans, text, timestamps, durations) is never affected: it has none to find, so it is reported as having none, kept whole, and left unchanged.
-- Statistics skip `NULL` cells and **do not** skip `NaN`: a `NaN` makes `sum()`, `mean()`, `min()`, `max()`, `median()` and `std()` of its column `NaN`, and `count()` counts it as a value. An infinity propagates the way arithmetic says it should (`sum` of a column holding `+inf` is `+inf`). Use `dropnan()` (or `dropinvalid()`) first when a statistic should ignore them.
-- Each member of the stack is processed independently, so one member's answer never depends on another's. In the examples the table `a` is built from the six-row data and the table `b` from clean data, which is why the second printed result differs.
-- A `Timeline`'s "not a time" (`NaT`) is a separate thing from `NaN`: it is asked about with `isnat`, never with this method.
-- Printing keeps the kinds apart: `head()`, `tail()` and `std::cout` show `NULL`, `NaN`, `inf` and `-inf`, and a PlussView window shows `NULL` on a red background and `NAN`, `INF` and `-INF` on a neutral one.
+### Example 5
+
+The table names are kept.
+
+<!-- example: bundle/reference/nexus/dropnan_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Nexus({
+      {"readings", DataFrame({{"score", Shelf(pluss::make_series({-std::numeric_limits<double>::infinity(), std::numeric_limits<double>::quiet_NaN(), std::numeric_limits<double>::infinity(), 3.0, 5.0}), pluss::make_series({true, true, true, true, false}))}, {"visits", Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}))}})},
+      {"extra", DataFrame({{"score", Shelf(pluss::make_series({1.0, 2.0, std::numeric_limits<double>::quiet_NaN(), 4.0, 5.0}), pluss::make_series({true, false, true, true, true}))}})},
+  });
+  std::cout << data.dropnan().size() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+2
+```
+<!-- /example -->
+
+### Example 6
+
+An error: a nexus without a value cannot be used.
+
+<!-- example: bundle/reference/nexus/dropnan_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  auto data = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+  });
+  const auto taken = std::move(data);
+  try {
+    std::cout << data.dropnan() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "dropnan: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+dropnan: Nexus: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Nexus::isnan`](isnan.md)
-- [`Nexus::fillnan`](fillnan.md)
-- [`Nexus::dropnull`](dropnull.md)
-- [`Nexus::dropinf`](dropinf.md)
-- [`Nexus::dropinvalid`](dropinvalid.md)
-- [`DataFrame::dropnan`](../dataframe/dropnan.md): the one-dimensional rule this type delegates to.
+- [`isnull`](isnull.md): a neighbour
+- [`isnan`](isnan.md): a neighbour
+- [`isinf`](isinf.md): a neighbour
+- [`invalid`](invalid.md): a neighbour
+- [`dropnull`](dropnull.md): a neighbour
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="dropinvalid.html">

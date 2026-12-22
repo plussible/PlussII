@@ -1,4 +1,5 @@
 std::string Nexus::to_string(const pluss::table::display::DisplayOptions&) const {
+  if (!defined()) return "bundle::Nexus <undefined>\n";
   const auto& src = impl_ref_();
   std::ostringstream os;
   os << "Nexus\n";

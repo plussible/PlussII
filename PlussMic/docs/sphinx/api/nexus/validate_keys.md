@@ -4,169 +4,516 @@
 
 [Back to Nexus API Reference](../../nexus_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
-bool Nexus::validate_keys(std::string_view table) const
-
-bool Nexus::validate_keys(std::string_view table, std::initializer_list<std::string_view> keys) const
-bool Nexus::validate_keys(std::string_view table, pluss::RangeView<std::string_view> keys) const
-template <class NameRange>
-bool Nexus::validate_keys(std::string_view table, const NameRange& keys) const
+bool pluss::bundle::Nexus::validate_keys(std::string_view table) const
+bool pluss::bundle::Nexus::validate_keys(std::string_view table, std::initializer_list<std::string_view> keys) const
+bool pluss::bundle::Nexus::validate_keys(std::string_view table, pluss::msharp::RangeView::Of<std::string_view> keys) const
+template <typename NameRange> bool pluss::bundle::Nexus::validate_keys(std::string_view table, const NameRange& keys) const
 ```
 
 ## What It Does
 
-Checks whether a candidate key set is both **complete** (no row has a missing value in any
-of the key features) and **unique** (no two rows share the same combination of key values)
-for a table. This is the underlying check every other key-auditing method on this class
-([`detect_duplicates()`](detect_duplicates.md), [`grain_audit()`](grain_audit.md)) builds
-on, collapsed down to a single `bool`.
-
-Two overloads, differing in where the key set comes from:
-
-- The one-argument overload uses the table's declared
-  [`TableMeta::primary_key`](table_meta.md) — the table must already have metadata
-  declared, with a non-empty `primary_key`, or the call throws.
-- The two-argument overload takes an explicit `keys` list instead, ignoring whatever
-  metadata (if any) is declared for the table.
+Tells whether a set of features identifies the cases of a table: no case misses a value in them and no two cases carry the same values. Without keys it checks the primary key declared in the metadata of the table; with keys it checks those features.
 
 ## Parameters
 
-**table** (`std::string_view`)
-
-The table to check. Must already exist in the workspace.
-
-**keys** (a range of `std::string_view` — a brace literal, a named container
-such as `std::vector<std::string_view>`/`std::vector<std::string>`, or any
-other range whose elements convert to `std::string_view`; two-argument
-overload only)
-
-The candidate key features to check for completeness and uniqueness. Each name must be
-non-empty, unique within the request, and must name a real feature on `table`.
-
-:::{note} `pluss::RangeView` is never spelled out in these examples
-`pluss::RangeView<std::string_view>` has implicit constructors from a brace
-list, a `std::vector<std::string_view>`, and other contiguous containers, so
-passing any of those at a call site works without ever naming `RangeView`
-yourself. Example 3 below uses a brace literal (the dedicated
-`initializer_list` overload exists specifically to keep that call
-unambiguous); Example 4 passes named containers instead, to exercise the
-`RangeView`/templated overloads without naming either.
-:::
+| Parameter | Meaning |
+|---|---|
+| `table` | The table whose keys are checked. |
+| `keys` | The features that make up the key: a brace list, a `RangeView` or a vector of names. Left out, the primary key declared in the metadata is used. |
 
 ## Returns
 
-`bool`
-    `true` if every row has a non-missing value for every key feature *and* no two rows
-    share the same key combination; `false` if either condition fails.
+true when every case has all of its key values and no two cases share them.
 
-## Examples
+## Errors
 
-Example 1. Using the declared `primary_key`, on a table with a duplicate key value.
+Raises `pluss::Error` when the table is not in the nexus, when no keys are given and the table has no primary key declared in its metadata, when a named feature is not in the table, and when the nexus was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+The declared primary key of a table.
+
+<!-- example: bundle/reference/nexus/validate_keys_1.cpp -->
 ```cpp
-using namespace pluss::table;
-using namespace pluss::bundle;
+#include <pluss/pluss.h>
 
-auto customers = DataFrame({
-    {"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0, 3.0}))},
-    {"name",        Shelf(pluss::make_note({"Ada", "Ben", "Cy", "Cy2"}))},
-});
+#include <iostream>
 
-auto biz = Nexus({{"customers", customers}});
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
 
-TableMeta meta;
-meta.primary_key = {"customer_id"};
-auto tagged = biz.meta("customers", meta);
-
-std::cout << std::boolalpha << tagged.validate_keys("customers");
-```
-
-### Output
-
-```text
-false
-```
-
-`customer_id = 3.0` appears twice, so the declared primary key is not unique.
-
-Example 2. Calling the one-argument overload without declared metadata throws.
-
-```cpp
-try {
-  auto bad = biz.validate_keys("customers");
-} catch (const pluss::Error& e) {
-  std::cout << e.message();
+int main() {
+  const auto base = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+      {"cities", DataFrame({{"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}, {"region", Shelf(pluss::make_note({"Greater Accra", "Greater Accra", "Ashanti"}))}})},
+  });
+  pluss::bundle::nexus::TableMeta customers_meta;
+  customers_meta.grain = "one row per customer";
+  customers_meta.primary_key = {"customer_id"};
+  pluss::bundle::nexus::TableMeta orders_meta;
+  orders_meta.grain = "one row per order";
+  orders_meta.primary_key = {"order_id"};
+  pluss::bundle::nexus::TableMeta cities_meta;
+  cities_meta.grain = "one row per city";
+  cities_meta.primary_key = {"city"};
+  pluss::bundle::nexus::Relationship orders_customers;
+  orders_customers.name = "orders_customers";
+  orders_customers.left_table = "orders";
+  orders_customers.right_table = "customers";
+  orders_customers.keys = {{"customer_id", "customer_id"}};
+  orders_customers.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  orders_customers.left_optional = true;
+  pluss::bundle::nexus::Relationship customers_cities;
+  customers_cities.name = "customers_cities";
+  customers_cities.left_table = "customers";
+  customers_cities.right_table = "cities";
+  customers_cities.keys = {{"city", "city"}};
+  customers_cities.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  const auto data = base.meta({{"customers", customers_meta}, {"orders", orders_meta}, {"cities", cities_meta}});
+  std::cout << std::boolalpha << (data.validate_keys("customers")) << "\n";
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
-Nexus::validate_keys: no metadata declared for table 'customers'
+true
 ```
+<!-- /example -->
 
-Example 3. The two-argument overload checks an explicit key set instead, independent of
-any declared metadata.
+### Example 2
 
+A brace list of features.
+
+<!-- example: bundle/reference/nexus/validate_keys_2.cpp -->
 ```cpp
-std::cout << std::boolalpha << biz.validate_keys("customers", {"customer_id"}) << "\n";
+#include <pluss/pluss.h>
 
-auto orders = DataFrame({
-    {"order_id",    Shelf(pluss::make_series({101.0, 102.0}))},
-    {"customer_id", Shelf(pluss::make_series({1.0, 2.0}))},
-});
-auto with_orders = biz.inject("orders", orders);
-std::cout << std::boolalpha << with_orders.validate_keys("orders", {"order_id"});
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto base = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+      {"cities", DataFrame({{"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}, {"region", Shelf(pluss::make_note({"Greater Accra", "Greater Accra", "Ashanti"}))}})},
+  });
+  pluss::bundle::nexus::TableMeta customers_meta;
+  customers_meta.grain = "one row per customer";
+  customers_meta.primary_key = {"customer_id"};
+  pluss::bundle::nexus::TableMeta orders_meta;
+  orders_meta.grain = "one row per order";
+  orders_meta.primary_key = {"order_id"};
+  pluss::bundle::nexus::TableMeta cities_meta;
+  cities_meta.grain = "one row per city";
+  cities_meta.primary_key = {"city"};
+  pluss::bundle::nexus::Relationship orders_customers;
+  orders_customers.name = "orders_customers";
+  orders_customers.left_table = "orders";
+  orders_customers.right_table = "customers";
+  orders_customers.keys = {{"customer_id", "customer_id"}};
+  orders_customers.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  orders_customers.left_optional = true;
+  pluss::bundle::nexus::Relationship customers_cities;
+  customers_cities.name = "customers_cities";
+  customers_cities.left_table = "customers";
+  customers_cities.right_table = "cities";
+  customers_cities.keys = {{"city", "city"}};
+  customers_cities.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  const auto data = base.meta({{"customers", customers_meta}, {"orders", orders_meta}, {"cities", cities_meta}});
+  std::cout << std::boolalpha << (data.validate_keys("orders", {"customer_id"})) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 false
-true
 ```
+<!-- /example -->
 
-`orders.order_id` has no duplicates and no missing values, so it validates as a key even
-though `orders` never had `TableMeta` declared at all.
+### Example 3
 
-Example 4. Continuing from Example 3: the same explicit-key check via named
-containers — a `std::vector<std::string_view>` (the `RangeView` overload) and
-a `std::vector<std::string>` (the templated overload).
+A vector of names.
 
+<!-- example: bundle/reference/nexus/validate_keys_3.cpp -->
 ```cpp
-std::vector<std::string_view> as_view = {"order_id"};
-std::vector<std::string> as_owned = {"order_id"};
+#include <pluss/pluss.h>
 
-std::cout << std::boolalpha
-          << with_orders.validate_keys("orders", as_view) << " "
-          << with_orders.validate_keys("orders", as_owned);
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto base = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+      {"cities", DataFrame({{"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}, {"region", Shelf(pluss::make_note({"Greater Accra", "Greater Accra", "Ashanti"}))}})},
+  });
+  pluss::bundle::nexus::TableMeta customers_meta;
+  customers_meta.grain = "one row per customer";
+  customers_meta.primary_key = {"customer_id"};
+  pluss::bundle::nexus::TableMeta orders_meta;
+  orders_meta.grain = "one row per order";
+  orders_meta.primary_key = {"order_id"};
+  pluss::bundle::nexus::TableMeta cities_meta;
+  cities_meta.grain = "one row per city";
+  cities_meta.primary_key = {"city"};
+  pluss::bundle::nexus::Relationship orders_customers;
+  orders_customers.name = "orders_customers";
+  orders_customers.left_table = "orders";
+  orders_customers.right_table = "customers";
+  orders_customers.keys = {{"customer_id", "customer_id"}};
+  orders_customers.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  orders_customers.left_optional = true;
+  pluss::bundle::nexus::Relationship customers_cities;
+  customers_cities.name = "customers_cities";
+  customers_cities.left_table = "customers";
+  customers_cities.right_table = "cities";
+  customers_cities.keys = {{"city", "city"}};
+  customers_cities.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  const auto data = base.meta({{"customers", customers_meta}, {"orders", orders_meta}, {"cities", cities_meta}});
+  const std::vector<std::string_view> keys{"order_id", "customer_id"};
+  std::cout << std::boolalpha << (data.validate_keys("orders", keys)) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-true true
+true
+```
+<!-- /example -->
+
+### Example 4
+
+A range of names.
+
+<!-- example: bundle/reference/nexus/validate_keys_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto base = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+      {"cities", DataFrame({{"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}, {"region", Shelf(pluss::make_note({"Greater Accra", "Greater Accra", "Ashanti"}))}})},
+  });
+  pluss::bundle::nexus::TableMeta customers_meta;
+  customers_meta.grain = "one row per customer";
+  customers_meta.primary_key = {"customer_id"};
+  pluss::bundle::nexus::TableMeta orders_meta;
+  orders_meta.grain = "one row per order";
+  orders_meta.primary_key = {"order_id"};
+  pluss::bundle::nexus::TableMeta cities_meta;
+  cities_meta.grain = "one row per city";
+  cities_meta.primary_key = {"city"};
+  pluss::bundle::nexus::Relationship orders_customers;
+  orders_customers.name = "orders_customers";
+  orders_customers.left_table = "orders";
+  orders_customers.right_table = "customers";
+  orders_customers.keys = {{"customer_id", "customer_id"}};
+  orders_customers.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  orders_customers.left_optional = true;
+  pluss::bundle::nexus::Relationship customers_cities;
+  customers_cities.name = "customers_cities";
+  customers_cities.left_table = "customers";
+  customers_cities.right_table = "cities";
+  customers_cities.keys = {{"city", "city"}};
+  customers_cities.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  const auto data = base.meta({{"customers", customers_meta}, {"orders", orders_meta}, {"cities", cities_meta}});
+  const std::vector<std::string_view> keys{"customer_id"};
+  std::cout << std::boolalpha << (data.validate_keys("orders", pluss::RangeView<std::string_view>(keys))) << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- The one-argument overload requires declared `TableMeta` with a non-empty `primary_key`;
-  the two-argument overload needs neither.
-- Both completeness (no missing values) and uniqueness (no duplicate combinations) must
-  hold for the result to be `true`.
-- Results are cached internally per `(table, key set)` — repeated calls with the same
-  arguments are cheap.
+```text
+false
+```
+<!-- /example -->
+
+### Example 5
+
+A key that repeats is not valid.
+
+<!-- example: bundle/reference/nexus/validate_keys_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto base = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 2.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Bo"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Tema"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+      {"cities", DataFrame({{"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}, {"region", Shelf(pluss::make_note({"Greater Accra", "Greater Accra", "Ashanti"}))}})},
+  });
+  pluss::bundle::nexus::TableMeta customers_meta;
+  customers_meta.grain = "one row per customer";
+  customers_meta.primary_key = {"customer_id"};
+  pluss::bundle::nexus::TableMeta orders_meta;
+  orders_meta.grain = "one row per order";
+  orders_meta.primary_key = {"order_id"};
+  pluss::bundle::nexus::TableMeta cities_meta;
+  cities_meta.grain = "one row per city";
+  cities_meta.primary_key = {"city"};
+  pluss::bundle::nexus::Relationship orders_customers;
+  orders_customers.name = "orders_customers";
+  orders_customers.left_table = "orders";
+  orders_customers.right_table = "customers";
+  orders_customers.keys = {{"customer_id", "customer_id"}};
+  orders_customers.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  orders_customers.left_optional = true;
+  pluss::bundle::nexus::Relationship customers_cities;
+  customers_cities.name = "customers_cities";
+  customers_cities.left_table = "customers";
+  customers_cities.right_table = "cities";
+  customers_cities.keys = {{"city", "city"}};
+  customers_cities.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  const auto data = base.meta({{"customers", customers_meta}, {"orders", orders_meta}, {"cities", cities_meta}}).add_relationships({orders_customers, customers_cities});
+  std::cout << std::boolalpha << (data.validate_keys("customers")) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+false
+```
+<!-- /example -->
+
+### Example 6
+
+A key with a missing value is not valid.
+
+<!-- example: bundle/reference/nexus/validate_keys_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto base = Nexus({
+      {"readings", DataFrame({{"id", Shelf(pluss::make_series({1.0, 2.0, 3.0}), pluss::make_series({true, false, true}))}})},
+  });
+  pluss::bundle::nexus::TableMeta meta;
+  meta.primary_key = {"id"};
+  const auto data = base.meta("readings", meta);
+  std::cout << std::boolalpha << (data.validate_keys("readings")) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+false
+```
+<!-- /example -->
+
+### Example 7
+
+An error: the table has no metadata, so there is no key to use.
+
+<!-- example: bundle/reference/nexus/validate_keys_7.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+  });
+  try {
+    std::cout << std::boolalpha << (data.validate_keys("orders")) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "validate_keys: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+validate_keys: Nexus::validate_keys: no metadata declared for table 'orders'
+```
+<!-- /example -->
+
+### Example 8
+
+An error: a feature that is not in the table.
+
+<!-- example: bundle/reference/nexus/validate_keys_8.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+  });
+  try {
+    std::cout << std::boolalpha << (data.validate_keys("orders", {"buyer"})) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "validate_keys: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+validate_keys: Nexus::validate_keys: unknown feature 'buyer'
+```
+<!-- /example -->
+
+### Example 9
+
+An error: a table that is not in the nexus.
+
+<!-- example: bundle/reference/nexus/validate_keys_9.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto base = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+      {"cities", DataFrame({{"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}, {"region", Shelf(pluss::make_note({"Greater Accra", "Greater Accra", "Ashanti"}))}})},
+  });
+  pluss::bundle::nexus::TableMeta customers_meta;
+  customers_meta.grain = "one row per customer";
+  customers_meta.primary_key = {"customer_id"};
+  pluss::bundle::nexus::TableMeta orders_meta;
+  orders_meta.grain = "one row per order";
+  orders_meta.primary_key = {"order_id"};
+  pluss::bundle::nexus::TableMeta cities_meta;
+  cities_meta.grain = "one row per city";
+  cities_meta.primary_key = {"city"};
+  pluss::bundle::nexus::Relationship orders_customers;
+  orders_customers.name = "orders_customers";
+  orders_customers.left_table = "orders";
+  orders_customers.right_table = "customers";
+  orders_customers.keys = {{"customer_id", "customer_id"}};
+  orders_customers.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  orders_customers.left_optional = true;
+  pluss::bundle::nexus::Relationship customers_cities;
+  customers_cities.name = "customers_cities";
+  customers_cities.left_table = "customers";
+  customers_cities.right_table = "cities";
+  customers_cities.keys = {{"city", "city"}};
+  customers_cities.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  const auto data = base.meta({{"customers", customers_meta}, {"orders", orders_meta}, {"cities", cities_meta}});
+  try {
+    std::cout << std::boolalpha << (data.validate_keys("items")) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "validate_keys: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+validate_keys: Nexus::validate_keys: unknown table 'items'
+```
+<!-- /example -->
+
+### Example 10
+
+An error: a nexus without a value cannot be used.
+
+<!-- example: bundle/reference/nexus/validate_keys_10.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  auto data = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+  });
+  const auto taken = std::move(data);
+  try {
+    std::cout << std::boolalpha << (data.validate_keys("orders", {"order_id"})) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "validate_keys: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+validate_keys: Nexus: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Nexus::detect_duplicates`](detect_duplicates.md): get the actual duplicate rows instead
-  of a single `bool`.
-- [`Nexus::grain_audit`](grain_audit.md): run this same check against every declared key
-  set (primary and candidate) on a table at once, as a `DataFrame`.
-- [`Nexus::table_meta`](table_meta.md): declare the `primary_key` this method's
-  one-argument overload reads.
+- [`detect_duplicates`](detect_duplicates.md): the cases that repeat
+- [`grain_audit`](grain_audit.md): every declared key at once
+- [`meta`](meta.md): declare the primary key
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="unique.html">

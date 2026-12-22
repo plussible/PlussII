@@ -2,145 +2,549 @@
 
 # NexusPullAgg::var
 
-[Back to NexusPull API Reference](../../nexus_pull_api_reference)
+[Back to NexusPullAgg API Reference](../../nexus_pull_api_reference)
 
 ## Signature
 
 ```cpp
-NexusPullAgg& NexusPullAgg::var(std::string_view feature, std::string_view alias = {})
-NexusPullAgg& NexusPullAgg::var(pluss::RangeView<std::pair<std::string_view, std::string_view>> fields)
-NexusPullAgg& NexusPullAgg::var(std::initializer_list<std::pair<std::string_view, std::string_view>> fields)
+pluss::bundle::NexusPullAgg& pluss::bundle::NexusPullAgg::var(std::string_view feature, std::string_view alias = {})
+pluss::bundle::NexusPullAgg& pluss::bundle::NexusPullAgg::var(pluss::msharp::RangeView::Of<std::pair<std::string_view, std::string_view>> fields)
+pluss::bundle::NexusPullAgg& pluss::bundle::NexusPullAgg::var(std::initializer_list<std::pair<std::string_view, std::string_view>> fields)
+pluss::bundle::NexusPullAgg& pluss::bundle::NexusPullAgg::var(const std::map<Key, Value, Compare, Alloc>& fields)
+pluss::bundle::NexusPullAgg& pluss::bundle::NexusPullAgg::var(const std::unordered_map<Key, Value, Hash, Eq, Alloc>& fields)
 ```
 
 ## What It Does
 
-Adds a `var` aggregate over the table this `NexusPullAgg` is scoped to — the
-variance of `feature` per root row, using the same convention as
-`DataFrame`'s own grouped `var` — equivalent to calling
-[`NexusPull::var`](var.md) with `feature` already prefixed by
-`"<table>."`. The batch overloads add several `var` aggregates on the same
-scoped table in one call.
-
-This page does not commit to whether that convention is the sample or
-population variance — see [`DataFrame`'s own `var`
-reference](../dataframe/var.md) for that detail. The examples below print
-only column names, not computed values, so nothing here depends on it.
+Adds an aggregate of the group's table that takes the variance of a related feature for each root case. The feature is named without the table. A batch of `{feature, alias}` pairs adds several at once. The result is named `<table>_<feature>_var` unless an alias is given.
 
 ## Parameters
 
-**feature** (`std::string_view`)
-
-The scoped table's own numeric feature to take the variance of.
-
-**alias** (`std::string_view`, default empty)
-
-The output column name.
-
-**fields** (a range of `(feature, alias)` pairs)
-
-Several `var` requests on the same scoped table, added in order.
+| Parameter | Meaning |
+|---|---|
+| `feature` | The feature of the group's table. |
+| `alias` | The name of the result feature. |
+| `fields` | `{feature, alias}` pairs, as a brace list, a `RangeView`, a `std::map` or a `std::unordered_map`. |
 
 ## Returns
 
-`NexusPullAgg&`
-    A reference to the same sub-builder, so calls chain in place.
+The same `NexusPullAgg` group.
 
-## Examples
+## Errors
 
-Example 1. A single scoped `var`, with an explicit alias, alongside `sum`
-and `count` in the same `.agg(...)` scope.
+A call never raises; a feature that is not in the table is reported by [`collect`](collect.md).
 
+## Practical Examples
+
+### Example 1
+
+One feature with an alias.
+
+<!-- example: bundle/reference/nexus_pull/agg_var_1.cpp -->
 ```cpp
-using namespace pluss::table;
-using namespace pluss::bundle;
+#include <pluss/pluss.h>
 
-auto pulled = nx.pull("customers")
-    .take("customer_id")
-    .agg("events")
-        .count("event_id", "event_count")
-        .sum("spend", "total_spend")
-        .var("spend", "var_spend")
-    .end()
-    .collect();
+#include <iostream>
 
-for (const auto& name : pulled.features()) std::cout << name << " ";
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto base = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+      {"cities", DataFrame({{"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}, {"region", Shelf(pluss::make_note({"Greater Accra", "Greater Accra", "Ashanti"}))}})},
+  });
+  pluss::bundle::nexus::TableMeta customers_meta;
+  customers_meta.grain = "one row per customer";
+  customers_meta.primary_key = {"customer_id"};
+  pluss::bundle::nexus::TableMeta orders_meta;
+  orders_meta.grain = "one row per order";
+  orders_meta.primary_key = {"order_id"};
+  pluss::bundle::nexus::TableMeta cities_meta;
+  cities_meta.grain = "one row per city";
+  cities_meta.primary_key = {"city"};
+  pluss::bundle::nexus::Relationship orders_customers;
+  orders_customers.name = "orders_customers";
+  orders_customers.left_table = "orders";
+  orders_customers.right_table = "customers";
+  orders_customers.keys = {{"customer_id", "customer_id"}};
+  orders_customers.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  orders_customers.left_optional = true;
+  pluss::bundle::nexus::Relationship customers_cities;
+  customers_cities.name = "customers_cities";
+  customers_cities.left_table = "customers";
+  customers_cities.right_table = "cities";
+  customers_cities.keys = {{"city", "city"}};
+  customers_cities.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  const auto data = base.meta({{"customers", customers_meta}, {"orders", orders_meta}, {"cities", cities_meta}}).add_relationships({orders_customers, customers_cities});
+  std::cout << data.pull("customers").take("name").agg("orders").var("total", "variance").end().collect() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-customer_id event_count total_spend var_spend
+=====================
+     | name  variance
+---------------------
+0    | Ada   112.5   
+1    | Ben   112.5   
+2    | Cy    NULL    
+---------------------
+[3 cs x 2 feat]
 ```
+<!-- /example -->
 
-Customer 1's group has two `spend` values and customer 2's has three, so
-`var_spend` is well defined for both; customer 3's group is empty, so its
-`var_spend` is `NULL` — the same empty-group rule `sum`/`mean`/`median`/
-`min`/`max` follow (see [Notes](#notes) below).
+### Example 2
 
-Example 2. A brace-literal batch of two `var` requests scoped to the same
-table.
+Without an alias.
 
+<!-- example: bundle/reference/nexus_pull/agg_var_2.cpp -->
 ```cpp
-auto pulled = nx.pull("customers")
-    .take("customer_id")
-    .agg("events")
-        .var({{"spend", "var_spend"}, {"event_id", "var_event_id"}})
-    .end()
-    .collect();
+#include <pluss/pluss.h>
 
-for (const auto& name : pulled.features()) std::cout << name << " ";
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto base = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+      {"cities", DataFrame({{"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}, {"region", Shelf(pluss::make_note({"Greater Accra", "Greater Accra", "Ashanti"}))}})},
+  });
+  pluss::bundle::nexus::TableMeta customers_meta;
+  customers_meta.grain = "one row per customer";
+  customers_meta.primary_key = {"customer_id"};
+  pluss::bundle::nexus::TableMeta orders_meta;
+  orders_meta.grain = "one row per order";
+  orders_meta.primary_key = {"order_id"};
+  pluss::bundle::nexus::TableMeta cities_meta;
+  cities_meta.grain = "one row per city";
+  cities_meta.primary_key = {"city"};
+  pluss::bundle::nexus::Relationship orders_customers;
+  orders_customers.name = "orders_customers";
+  orders_customers.left_table = "orders";
+  orders_customers.right_table = "customers";
+  orders_customers.keys = {{"customer_id", "customer_id"}};
+  orders_customers.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  orders_customers.left_optional = true;
+  pluss::bundle::nexus::Relationship customers_cities;
+  customers_cities.name = "customers_cities";
+  customers_cities.left_table = "customers";
+  customers_cities.right_table = "cities";
+  customers_cities.keys = {{"city", "city"}};
+  customers_cities.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  const auto data = base.meta({{"customers", customers_meta}, {"orders", orders_meta}, {"cities", cities_meta}}).add_relationships({orders_customers, customers_cities});
+  std::cout << data.pull("customers").take("name").agg("orders").var("total").end().collect() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-customer_id var_spend var_event_id
+=============================
+     | name  orders_total_var
+-----------------------------
+0    | Ada   112.5           
+1    | Ben   112.5           
+2    | Cy    NULL            
+-----------------------------
+[3 cs x 2 feat]
 ```
+<!-- /example -->
 
-Example 3. The same batch via a named `std::vector` of pairs, exercising the
-`RangeView` overload without naming it.
+### Example 3
 
+A brace list of `{feature, alias}` pairs.
+
+<!-- example: bundle/reference/nexus_pull/agg_var_3.cpp -->
 ```cpp
-std::vector<std::pair<std::string_view, std::string_view>> fields = {
-    {"spend", "var_spend"}};
-auto pulled = nx.pull("customers")
-    .take("customer_id")
-    .agg("events").var(fields).end()
-    .collect();
+#include <pluss/pluss.h>
 
-for (const auto& name : pulled.features()) std::cout << name << " ";
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto base = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+      {"cities", DataFrame({{"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}, {"region", Shelf(pluss::make_note({"Greater Accra", "Greater Accra", "Ashanti"}))}})},
+  });
+  pluss::bundle::nexus::TableMeta customers_meta;
+  customers_meta.grain = "one row per customer";
+  customers_meta.primary_key = {"customer_id"};
+  pluss::bundle::nexus::TableMeta orders_meta;
+  orders_meta.grain = "one row per order";
+  orders_meta.primary_key = {"order_id"};
+  pluss::bundle::nexus::TableMeta cities_meta;
+  cities_meta.grain = "one row per city";
+  cities_meta.primary_key = {"city"};
+  pluss::bundle::nexus::Relationship orders_customers;
+  orders_customers.name = "orders_customers";
+  orders_customers.left_table = "orders";
+  orders_customers.right_table = "customers";
+  orders_customers.keys = {{"customer_id", "customer_id"}};
+  orders_customers.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  orders_customers.left_optional = true;
+  pluss::bundle::nexus::Relationship customers_cities;
+  customers_cities.name = "customers_cities";
+  customers_cities.left_table = "customers";
+  customers_cities.right_table = "cities";
+  customers_cities.keys = {{"city", "city"}};
+  customers_cities.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  const auto data = base.meta({{"customers", customers_meta}, {"orders", orders_meta}, {"cities", cities_meta}}).add_relationships({orders_customers, customers_cities});
+  std::cout << data.pull("customers").take("name").agg("orders").var({{"total", "variance"}, {"order_id", "second"}}).end().collect() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-customer_id var_spend
+=============================
+     | name  variance  second
+-----------------------------
+0    | Ada   112.5     0.5   
+1    | Ben   112.5     0.5   
+2    | Cy    NULL      NULL  
+-----------------------------
+[3 cs x 3 feat]
+```
+<!-- /example -->
+
+### Example 4
+
+A range of pairs.
+
+<!-- example: bundle/reference/nexus_pull/agg_var_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto base = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+      {"cities", DataFrame({{"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}, {"region", Shelf(pluss::make_note({"Greater Accra", "Greater Accra", "Ashanti"}))}})},
+  });
+  pluss::bundle::nexus::TableMeta customers_meta;
+  customers_meta.grain = "one row per customer";
+  customers_meta.primary_key = {"customer_id"};
+  pluss::bundle::nexus::TableMeta orders_meta;
+  orders_meta.grain = "one row per order";
+  orders_meta.primary_key = {"order_id"};
+  pluss::bundle::nexus::TableMeta cities_meta;
+  cities_meta.grain = "one row per city";
+  cities_meta.primary_key = {"city"};
+  pluss::bundle::nexus::Relationship orders_customers;
+  orders_customers.name = "orders_customers";
+  orders_customers.left_table = "orders";
+  orders_customers.right_table = "customers";
+  orders_customers.keys = {{"customer_id", "customer_id"}};
+  orders_customers.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  orders_customers.left_optional = true;
+  pluss::bundle::nexus::Relationship customers_cities;
+  customers_cities.name = "customers_cities";
+  customers_cities.left_table = "customers";
+  customers_cities.right_table = "cities";
+  customers_cities.keys = {{"city", "city"}};
+  customers_cities.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  const auto data = base.meta({{"customers", customers_meta}, {"orders", orders_meta}, {"cities", cities_meta}}).add_relationships({orders_customers, customers_cities});
+  const std::vector<std::pair<std::string_view, std::string_view>> fields{{"total", "variance"}};
+  std::cout << data.pull("customers").take("name").agg("orders").var(pluss::RangeView<std::pair<std::string_view, std::string_view>>(fields)).end().collect() << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- `var` on an empty group is `NULL`, the same rule as `sum`/`mean`/
-  `median`/`min`/`max`/`std`, and unlike `count`/`ndistinct`, which produce
-  `0`.
-- `var` on a group of exactly one value is `NaN` (0 divided by 1 - 1), the same as
-  [`DataFrame`'s own grouped `var`](../dataframe/var.md).
-- `var` and [`std`](agg-std.md) are related the same way they are on
-  `DataFrame`: `var` is `std` squared, computed under the same convention.
+```text
+=====================
+     | name  variance
+---------------------
+0    | Ada   112.5   
+1    | Ben   112.5   
+2    | Cy    NULL    
+---------------------
+[3 cs x 2 feat]
+```
+<!-- /example -->
+
+### Example 5
+
+A `std::map`.
+
+<!-- example: bundle/reference/nexus_pull/agg_var_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto base = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+      {"cities", DataFrame({{"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}, {"region", Shelf(pluss::make_note({"Greater Accra", "Greater Accra", "Ashanti"}))}})},
+  });
+  pluss::bundle::nexus::TableMeta customers_meta;
+  customers_meta.grain = "one row per customer";
+  customers_meta.primary_key = {"customer_id"};
+  pluss::bundle::nexus::TableMeta orders_meta;
+  orders_meta.grain = "one row per order";
+  orders_meta.primary_key = {"order_id"};
+  pluss::bundle::nexus::TableMeta cities_meta;
+  cities_meta.grain = "one row per city";
+  cities_meta.primary_key = {"city"};
+  pluss::bundle::nexus::Relationship orders_customers;
+  orders_customers.name = "orders_customers";
+  orders_customers.left_table = "orders";
+  orders_customers.right_table = "customers";
+  orders_customers.keys = {{"customer_id", "customer_id"}};
+  orders_customers.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  orders_customers.left_optional = true;
+  pluss::bundle::nexus::Relationship customers_cities;
+  customers_cities.name = "customers_cities";
+  customers_cities.left_table = "customers";
+  customers_cities.right_table = "cities";
+  customers_cities.keys = {{"city", "city"}};
+  customers_cities.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  const auto data = base.meta({{"customers", customers_meta}, {"orders", orders_meta}, {"cities", cities_meta}}).add_relationships({orders_customers, customers_cities});
+  const std::map<std::string, std::string> fields{{"total", "variance"}};
+  std::cout << data.pull("customers").take("name").agg("orders").var(fields).end().collect() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+=====================
+     | name  variance
+---------------------
+0    | Ada   112.5   
+1    | Ben   112.5   
+2    | Cy    NULL    
+---------------------
+[3 cs x 2 feat]
+```
+<!-- /example -->
+
+### Example 6
+
+A `std::unordered_map`.
+
+<!-- example: bundle/reference/nexus_pull/agg_var_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto base = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+      {"cities", DataFrame({{"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}, {"region", Shelf(pluss::make_note({"Greater Accra", "Greater Accra", "Ashanti"}))}})},
+  });
+  pluss::bundle::nexus::TableMeta customers_meta;
+  customers_meta.grain = "one row per customer";
+  customers_meta.primary_key = {"customer_id"};
+  pluss::bundle::nexus::TableMeta orders_meta;
+  orders_meta.grain = "one row per order";
+  orders_meta.primary_key = {"order_id"};
+  pluss::bundle::nexus::TableMeta cities_meta;
+  cities_meta.grain = "one row per city";
+  cities_meta.primary_key = {"city"};
+  pluss::bundle::nexus::Relationship orders_customers;
+  orders_customers.name = "orders_customers";
+  orders_customers.left_table = "orders";
+  orders_customers.right_table = "customers";
+  orders_customers.keys = {{"customer_id", "customer_id"}};
+  orders_customers.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  orders_customers.left_optional = true;
+  pluss::bundle::nexus::Relationship customers_cities;
+  customers_cities.name = "customers_cities";
+  customers_cities.left_table = "customers";
+  customers_cities.right_table = "cities";
+  customers_cities.keys = {{"city", "city"}};
+  customers_cities.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  const auto data = base.meta({{"customers", customers_meta}, {"orders", orders_meta}, {"cities", cities_meta}}).add_relationships({orders_customers, customers_cities});
+  const std::unordered_map<std::string, std::string> fields{{"total", "variance"}};
+  std::cout << data.pull("customers").take("name").agg("orders").var(fields).end().collect() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+=====================
+     | name  variance
+---------------------
+0    | Ada   112.5   
+1    | Ben   112.5   
+2    | Cy    NULL    
+---------------------
+[3 cs x 2 feat]
+```
+<!-- /example -->
+
+### Example 7
+
+Chained with another aggregate of the same table.
+
+<!-- example: bundle/reference/nexus_pull/agg_var_7.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto base = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+      {"cities", DataFrame({{"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}, {"region", Shelf(pluss::make_note({"Greater Accra", "Greater Accra", "Ashanti"}))}})},
+  });
+  pluss::bundle::nexus::TableMeta customers_meta;
+  customers_meta.grain = "one row per customer";
+  customers_meta.primary_key = {"customer_id"};
+  pluss::bundle::nexus::TableMeta orders_meta;
+  orders_meta.grain = "one row per order";
+  orders_meta.primary_key = {"order_id"};
+  pluss::bundle::nexus::TableMeta cities_meta;
+  cities_meta.grain = "one row per city";
+  cities_meta.primary_key = {"city"};
+  pluss::bundle::nexus::Relationship orders_customers;
+  orders_customers.name = "orders_customers";
+  orders_customers.left_table = "orders";
+  orders_customers.right_table = "customers";
+  orders_customers.keys = {{"customer_id", "customer_id"}};
+  orders_customers.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  orders_customers.left_optional = true;
+  pluss::bundle::nexus::Relationship customers_cities;
+  customers_cities.name = "customers_cities";
+  customers_cities.left_table = "customers";
+  customers_cities.right_table = "cities";
+  customers_cities.keys = {{"city", "city"}};
+  customers_cities.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  const auto data = base.meta({{"customers", customers_meta}, {"orders", orders_meta}, {"cities", cities_meta}}).add_relationships({orders_customers, customers_cities});
+  std::cout << data.pull("customers").take("name").agg("orders").var("total", "variance").max("total", "other").end().collect() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+============================
+     | name  variance  other
+----------------------------
+0    | Ada   112.5     40   
+1    | Ben   112.5     30   
+2    | Cy    NULL      NULL 
+----------------------------
+[3 cs x 3 feat]
+```
+<!-- /example -->
+
+### Example 8
+
+An error: a feature that is not in the table.
+
+<!-- example: bundle/reference/nexus_pull/agg_var_8.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto base = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+      {"cities", DataFrame({{"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}, {"region", Shelf(pluss::make_note({"Greater Accra", "Greater Accra", "Ashanti"}))}})},
+  });
+  pluss::bundle::nexus::TableMeta customers_meta;
+  customers_meta.grain = "one row per customer";
+  customers_meta.primary_key = {"customer_id"};
+  pluss::bundle::nexus::TableMeta orders_meta;
+  orders_meta.grain = "one row per order";
+  orders_meta.primary_key = {"order_id"};
+  pluss::bundle::nexus::TableMeta cities_meta;
+  cities_meta.grain = "one row per city";
+  cities_meta.primary_key = {"city"};
+  pluss::bundle::nexus::Relationship orders_customers;
+  orders_customers.name = "orders_customers";
+  orders_customers.left_table = "orders";
+  orders_customers.right_table = "customers";
+  orders_customers.keys = {{"customer_id", "customer_id"}};
+  orders_customers.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  orders_customers.left_optional = true;
+  pluss::bundle::nexus::Relationship customers_cities;
+  customers_cities.name = "customers_cities";
+  customers_cities.left_table = "customers";
+  customers_cities.right_table = "cities";
+  customers_cities.keys = {{"city", "city"}};
+  customers_cities.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  const auto data = base.meta({{"customers", customers_meta}, {"orders", orders_meta}, {"cities", cities_meta}}).add_relationships({orders_customers, customers_cities});
+  try {
+    std::cout << data.pull("customers").take("name").agg("orders").var("nope").end().collect() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "var: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+var: Nexus::pull: unknown feature 'nope' on table 'orders'
+```
+<!-- /example -->
 
 ## See Also
 
-- [`NexusPull::var`](var.md): the unscoped equivalent, taking an
-  already-qualified `"table.feature"` source.
-- [`NexusPullAgg::std`](agg-std.md): the square-rooted counterpart.
-- [`NexusPullAgg::end`](end.md): return to the parent `NexusPull`.
+- [`end`](end.md): return to the pull
+- [`agg`](agg.md): start a group
+- [`collect`](collect.md): run the pull
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="agg-sum.html">
     <span class="label">Previous</span>
     <span class="title">agg-sum</span>
   </a>
-  <a class="next-link" href="collect.html">
+  <a class="next-link" href="agg.html">
     <span class="label">Next</span>
-    <span class="title">collect</span>
+    <span class="title">agg</span>
   </a>
 </div>

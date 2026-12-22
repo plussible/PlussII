@@ -7,213 +7,89 @@
 ## Signature
 
 ```cpp
-DataFrame Nexus::deduce(double min_confidence = 0.5) const
+pluss::table::DataFrame pluss::bundle::Nexus::deduce(double min_confidence = 0.5) const
 ```
 
 ## What It Does
 
-Scans the workspace for plausible relationship candidates and returns them as an
-advisory `DataFrame`.
-
-`deduce()` does not create relationships, mutate the workspace, or validate that
-the suggested joins are semantically correct for your domain. Its job is narrower:
-surface "these two tables share a feature name that looks structurally joinable"
-signals so you can inspect them before you declare anything with the relationship
-APIs.
-
-The current implementation scores candidates from four pieces of evidence:
-
-- shared feature name: base score `0.35`
-- left feature is unique: `+0.20`
-- right feature is unique: `+0.20`
-- left feature is declared as a single-column key: `+0.125`
-- right feature is declared as a single-column key: `+0.125`
-
-The result is capped at `1.0`. Composite key declarations do **not** count toward
-the declared-key bonus here; the implementation only treats exact one-column key
-declarations as evidence for `deduce()`.
-
-```{important} deduce() is name-and-key-structure driven
-In the current implementation, `deduce()` does not compare actual value overlap
-between the two columns. It reasons from shared feature names, uniqueness, and
-declared one-column keys.
-```
+Looks for relationships that are not declared. It compares the feature names of the tables, keeps the pairs where one side is unique, and gives each proposal a confidence. Nothing is added to the nexus: declare the ones you accept with [`add_relationship`](add_relationship.md).
 
 ## Parameters
 
-**min_confidence** (`double`, default `0.5`)
-
-Minimum score a candidate row must reach before it is included in the output.
-
-- Must be in the closed interval `[0.0, 1.0]`.
-- Lower thresholds admit weaker suggestions.
-- Higher thresholds filter the result down to only the strongest structural
-  matches.
-- Values outside `[0.0, 1.0]` throw immediately.
+| Parameter | Meaning |
+|---|---|
+| `min_confidence` | The lowest confidence to report, from 0 to 1. Raising it keeps only the surest proposals. |
 
 ## Returns
 
-`DataFrame`
-    One row per surviving candidate relationship.
+A `DataFrame` with one case for each proposal and the features `name`, `left`, `right`, `left_key`, `right_key`, `cardinality`, `left_unique`, `right_unique`, `left_declared`, `right_declared`, `confidence` and `basis`.
 
-    The output frame has these columns:
+## Errors
 
-    - `name`: a stable suggestion label in the shape `left_right_feature`
-    - `left`, `right`: the participating table names
-    - `left_key`, `right_key`: the shared feature name on each side
-    - `cardinality`: the inferred cardinality from the two uniqueness flags
-    - `left_unique`, `right_unique`: whether each side is unique by that feature
-    - `left_declared`, `right_declared`: whether each side declares that feature
-      as a one-column primary or candidate key
-    - `confidence`: the computed score
-    - `basis`: a compact explanation string showing which evidence contributed
+Raises `pluss::Error` when `min_confidence` is outside 0 to 1, and when the nexus was declared without a value, or its value was moved to another variable.
 
-## Examples
+## Practical Examples
 
-Example 1. Default-threshold deduction returns every candidate at or above `0.5`.
+### Example 1
 
-The fixture below is intentionally small but slightly noisy: `loan` and `trans`
-share both `account_id` and `amount`, so `deduce()` emits two separate suggestions
-for that pair. This is an important behavior to understand. The result is not
-"one row per table pair"; it is "one row per plausible shared feature".
+Proposals for the three tables.
 
-```cpp
-using namespace pluss::table;
-using namespace pluss::bundle;
+<!-- example: bundle/reference/nexus/deduce_1.cpp -->
+<!-- /example -->
 
-auto loan = DataFrame({
-    {"loan_id",    Shelf(pluss::make_series({1.0, 2.0, 3.0}))},
-    {"account_id", Shelf(pluss::make_series({10.0, 20.0, 30.0}))},
-    {"amount",     Shelf(pluss::make_series({100.0, 150.0, 120.0}))},
-});
+### Example 2
 
-auto account = DataFrame({
-    {"account_id",  Shelf(pluss::make_series({10.0, 20.0, 30.0}))},
-    {"district_id", Shelf(pluss::make_series({1.0, 1.0, 2.0}))},
-    {"segment",     Shelf(pluss::make_note({"retail", "retail", "vip"}))},
-});
+The basis of each proposal.
 
-auto trans = DataFrame({
-    {"trans_id",   Shelf(pluss::make_series({1001.0, 1002.0, 1003.0}))},
-    {"account_id", Shelf(pluss::make_series({10.0, 10.0, 20.0}))},
-    {"amount",     Shelf(pluss::make_series({50.0, 20.0, 80.0}))},
-});
+<!-- example: bundle/reference/nexus/deduce_2.cpp -->
+<!-- /example -->
 
-TableMeta loan_meta{};
-loan_meta.grain = "loan";
-loan_meta.primary_key = {"loan_id"};
-loan_meta.candidate_keys = {{"loan_id"}, {"account_id", "loan_id"}};
-loan_meta.time_field = "loan_id";
-loan_meta.case_labels = CaseLabelPolicy::Structured;
-loan_meta.source = "core.loan";
-loan_meta.note = "loan book";
+### Example 3
 
-TableMeta account_meta{};
-account_meta.grain = "account";
-account_meta.primary_key = {"account_id"};
-account_meta.source = "core.account";
+A higher bar leaves fewer proposals.
 
-Relationship loan_account{};
-loan_account.name = "loan_account";
-loan_account.left_table = "loan";
-loan_account.right_table = "account";
-loan_account.keys = {{"account_id", "account_id"}};
-loan_account.cardinality = RelationshipCardinality::ManyToOne;
-loan_account.confidence = 0.95;
-loan_account.status = RelationshipValidationStatus::Declared;
+<!-- example: bundle/reference/nexus/deduce_3.cpp -->
+<!-- /example -->
 
-auto nx = Nexus({
-    {"loan", loan},
-    {"account", account},
-    {"trans", trans},
-}).meta("loan", loan_meta)
-  .meta("account", account_meta)
-  .links({loan_account});
+### Example 4
 
-auto deduced = nx.deduce();
+A bar between the two confidences keeps only the surer proposal.
 
-std::cout << deduced.ncases() << " " << deduced.nfeatures() << "\n";
-for (std::int64_t i = 0; i < deduced.ncases(); ++i) {
-  auto idx = static_cast<std::size_t>(i);
-  std::cout << deduced.features("name").as_note().at(idx) << " "
-            << deduced.features("left").as_note().at(idx) << " "
-            << deduced.features("right").as_note().at(idx) << " "
-            << deduced.features("left_key").as_note().at(idx) << " "
-            << deduced.features("confidence").as_series().host<double>()[idx] << " "
-            << deduced.features("basis").as_note().at(idx) << "\n";
-}
-```
+<!-- example: bundle/reference/nexus/deduce_4.cpp -->
+<!-- /example -->
 
-### Output
+### Example 5
 
-```text
-4 12
-loan_account_account_id loan account account_id 0.875 shared_name+left_unique+right_unique+right_declared
-loan_trans_account_id loan trans account_id 0.55 shared_name+left_unique
-loan_trans_amount loan trans amount 0.75 shared_name+left_unique+right_unique
-account_trans_account_id account trans account_id 0.675 shared_name+left_unique+left_declared
-```
+With the metadata declared the keys are known.
 
-Example 2. Raising `min_confidence` filters out weaker structural guesses.
+<!-- example: bundle/reference/nexus/deduce_5.cpp -->
+<!-- /example -->
 
-At `0.9`, the same fixture yields no candidates at all. That does not mean the
-workspace is unjoinable; it only means none of the suggestions reached that
-stricter score cutoff.
+### Example 6
 
-```cpp
-std::cout << nx.deduce(0.9).ncases();
-```
+Two tables with nothing in common give no proposals.
 
-### Output
+<!-- example: bundle/reference/nexus/deduce_6.cpp -->
+<!-- /example -->
 
-```text
-0
-```
+### Example 7
 
-Example 3. Threshold validation is strict.
+An error: the bar is outside 0 to 1.
 
-```cpp
-try {
-  (void)nx.deduce(-0.1);
-} catch (const pluss::Error& e) {
-  std::string msg(e.message());
-  std::cout << msg.substr(0, msg.find('\n')) << "\n";
-}
+<!-- example: bundle/reference/nexus/deduce_7.cpp -->
+<!-- /example -->
 
-try {
-  (void)nx.deduce(1.1);
-} catch (const pluss::Error& e) {
-  std::string msg(e.message());
-  std::cout << msg.substr(0, msg.find('\n')) << "\n";
-}
-```
+### Example 8
 
-### Output
+An error: a nexus without a value cannot be used.
 
-```text
-Nexus::deduce: min_confidence must be in [0, 1]
-Nexus::deduce: min_confidence must be in [0, 1]
-```
-
-## Notes
-
-- `deduce()` is non-mutating and purely advisory.
-- One table pair can produce multiple rows when several shared feature names look
-  structurally plausible.
-- The `name` column is feature-specific, so those multi-row pair suggestions stay
-  distinguishable.
-- Only the default call path `deduce()` / `deduce(0.5)` is cached in the current
-  implementation. Non-default thresholds recompute.
-- Existing declared relationships do not suppress suggestions. `deduce()` is about
-  plausible structure, not "only relationships not already present".
+<!-- example: bundle/reference/nexus/deduce_8.cpp -->
+<!-- /example -->
 
 ## See Also
 
-- [`Nexus::scan`](scan.md): inspect declared relationships and their computed
-  validation status.
-- [`Nexus::profile`](profile.md): inspect per-table declared-key health.
-- [`Nexus::summary`](summary.md): get the compact table inventory without any
-  relationship inference.
+- [`add_relationship`](add_relationship.md): declare one
+- [`scan`](scan.md): check what is declared
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="check.html">

@@ -7,144 +7,338 @@
 ## Signature
 
 ```cpp
-NexusPull& NexusPull::add(const nexus::PullSpec& spec)
-NexusPull& NexusPull::add(std::initializer_list<nexus::PullSpec> specs)
+pluss::bundle::NexusPull& pluss::bundle::NexusPull::add(const pluss::bundle::nexus::PullSpec& spec)
+pluss::bundle::NexusPull& pluss::bundle::NexusPull::add(std::initializer_list<pluss::bundle::nexus::PullSpec> specs)
 ```
 
 ## What It Does
 
-Appends one or more already-built `PullSpec` values to the builder's
-accumulated request list, verbatim — no parsing, no qualification, no
-implicit aliasing beyond whatever the spec already carries.
-
-Every other builder method (`.take(...)`, `.sum(...)`, `.agg(table).count(...)`,
-and so on) is sugar over this: each one builds a `PullSpec` internally (via
-the free [`nexus::take`/`nexus::sum`/etc. factories](take.md)) and calls
-`add()` with it. `add()` is the one method that lets you hand the builder a
-spec you built yourself, which is the *only* way to reach
-[`PullSpec::windowed(...)`/`::root_windowed(...)`](../nexus/pull.md) — those
-live on `PullSpec`, not on `NexusPull`, so a windowed aggregate has to be
-constructed as a spec first and added, rather than expressed as a plain
-`.sum(...)` call.
+Adds typed field specifications, built with `pluss::bundle::nexus::take`, `count`, `sum` and the others, to the pull. A spec can carry an output name (`named`) and a trailing window (`windowed`, `root_windowed`), which the string forms of the other methods cannot. A brace list adds several at once.
 
 ## Parameters
 
-**spec** (`const nexus::PullSpec&`)
-
-A single pre-built spec to append.
-
-**specs** (`std::initializer_list<nexus::PullSpec>`)
-
-Several pre-built specs to append in one call, in list order.
-
-Neither overload validates `spec`/`specs` against the workspace at this
-point — an unknown source or a malformed table path only surfaces later,
-when [`.collect()`](collect.md) actually executes the pull.
+| Parameter | Meaning |
+|---|---|
+| `spec` | One `PullSpec`. |
+| `specs` | A brace list of `PullSpec`. |
 
 ## Returns
 
-`NexusPull&`
-    A reference to the same builder, so calls chain in place.
+The same `NexusPull` builder.
 
-## Examples
+## Errors
 
-Example 1. A single spec, built via the free `nexus::take` factory.
+A call never raises; the errors of the specs come from [`collect`](collect.md).
 
+## Practical Examples
+
+### Example 1
+
+One spec.
+
+<!-- example: bundle/reference/nexus_pull/add_1.cpp -->
 ```cpp
-using namespace pluss::table;
-using namespace pluss::bundle;
-using namespace pluss::bundle::nexus;
+#include <pluss/pluss.h>
 
-// nx: a workspace with a "customers" root table and an "events" table
-// related OneToMany via customer_id, matching Nexus::pull's own example.
-auto pulled = nx.pull("customers")
-    .add(take("customer_id"))
-    .collect();
-for (const auto& name : pulled.features()) std::cout << name << " ";
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto base = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+      {"cities", DataFrame({{"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}, {"region", Shelf(pluss::make_note({"Greater Accra", "Greater Accra", "Ashanti"}))}})},
+  });
+  pluss::bundle::nexus::TableMeta customers_meta;
+  customers_meta.grain = "one row per customer";
+  customers_meta.primary_key = {"customer_id"};
+  pluss::bundle::nexus::TableMeta orders_meta;
+  orders_meta.grain = "one row per order";
+  orders_meta.primary_key = {"order_id"};
+  pluss::bundle::nexus::TableMeta cities_meta;
+  cities_meta.grain = "one row per city";
+  cities_meta.primary_key = {"city"};
+  pluss::bundle::nexus::Relationship orders_customers;
+  orders_customers.name = "orders_customers";
+  orders_customers.left_table = "orders";
+  orders_customers.right_table = "customers";
+  orders_customers.keys = {{"customer_id", "customer_id"}};
+  orders_customers.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  orders_customers.left_optional = true;
+  pluss::bundle::nexus::Relationship customers_cities;
+  customers_cities.name = "customers_cities";
+  customers_cities.left_table = "customers";
+  customers_cities.right_table = "cities";
+  customers_cities.keys = {{"city", "city"}};
+  customers_cities.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  const auto data = base.meta({{"customers", customers_meta}, {"orders", orders_meta}, {"cities", cities_meta}}).add_relationships({orders_customers, customers_cities});
+  using namespace pluss::bundle::nexus;
+  std::cout << data.pull("customers").add(take("name")).collect() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-customer_id
+===========
+     | name
+-----------
+0    | Ada 
+1    | Ben 
+2    | Cy  
+-----------
+[3 cs x 1 feat]
 ```
+<!-- /example -->
 
-Example 2. A batch of specs in one call, mixing a plain field with an
-aggregate.
+### Example 2
 
+A brace list of specs.
+
+<!-- example: bundle/reference/nexus_pull/add_2.cpp -->
 ```cpp
-auto pulled = nx.pull("customers")
-    .add(take("customer_id"))
-    .add({take("region_id"), sum("events.spend", "total_spend")})
-    .collect();
+#include <pluss/pluss.h>
 
-std::cout << pulled.to_string();
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto base = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+      {"cities", DataFrame({{"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}, {"region", Shelf(pluss::make_note({"Greater Accra", "Greater Accra", "Ashanti"}))}})},
+  });
+  pluss::bundle::nexus::TableMeta customers_meta;
+  customers_meta.grain = "one row per customer";
+  customers_meta.primary_key = {"customer_id"};
+  pluss::bundle::nexus::TableMeta orders_meta;
+  orders_meta.grain = "one row per order";
+  orders_meta.primary_key = {"order_id"};
+  pluss::bundle::nexus::TableMeta cities_meta;
+  cities_meta.grain = "one row per city";
+  cities_meta.primary_key = {"city"};
+  pluss::bundle::nexus::Relationship orders_customers;
+  orders_customers.name = "orders_customers";
+  orders_customers.left_table = "orders";
+  orders_customers.right_table = "customers";
+  orders_customers.keys = {{"customer_id", "customer_id"}};
+  orders_customers.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  orders_customers.left_optional = true;
+  pluss::bundle::nexus::Relationship customers_cities;
+  customers_cities.name = "customers_cities";
+  customers_cities.left_table = "customers";
+  customers_cities.right_table = "cities";
+  customers_cities.keys = {{"city", "city"}};
+  customers_cities.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  const auto data = base.meta({{"customers", customers_meta}, {"orders", orders_meta}, {"cities", cities_meta}}).add_relationships({orders_customers, customers_cities});
+  using namespace pluss::bundle::nexus;
+  std::cout << data.pull("customers").add({take("name"), sum("orders.total").named("spent")}).collect() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-==========================================
-     | customer_id  region_id  total_spend
-------------------------------------------
-0    | 1            10         15         
-1    | 2            20         14         
-2    | 3            10         NULL       
-------------------------------------------
-[3 cs x 3 feat]
+==================
+     | name  spent
+------------------
+0    | Ada   65   
+1    | Ben   45   
+2    | Cy    NULL 
+------------------
+[3 cs x 2 feat]
 ```
+<!-- /example -->
 
-Customer 3 has no rows in `events` at all, so its `total_spend` aggregate is
-`NULL` rather than `0` — an aggregate over an empty group produces a missing
-value, not a zero.
+### Example 3
 
-Example 3. The one thing `add()` unlocks that no fluent shorthand does:
-attaching a windowed aggregate spec.
+A spec with a window.
 
+<!-- example: bundle/reference/nexus_pull/add_3.cpp -->
 ```cpp
-using pluss::bundle::nexus::sum;
+#include <pluss/pluss.h>
 
-auto pulled = nx.pull("customers")
-    .take("customer_id")
-    .add({sum("events.spend", "recent_spend").windowed(30, "d")})
-    .collect();
-for (const auto& name : pulled.features()) std::cout << name << " ";
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto base = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({101.0, 102.0, 103.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0}))}, {"amount", Shelf(pluss::make_series({50.0, 30.0, 75.0}))}, {"ordered_at", Shelf(pluss::make_timeline({"2024-01-01T00:00:00Z", "2024-01-11T00:00:00Z", "2024-01-01T00:00:00Z"}))}})},
+  });
+  pluss::bundle::nexus::TableMeta customers_meta;
+  customers_meta.primary_key = {"customer_id"};
+  pluss::bundle::nexus::TableMeta orders_meta;
+  orders_meta.time_field = "ordered_at";
+  pluss::bundle::nexus::Relationship rel;
+  rel.name = "orders_customers";
+  rel.left_table = "orders";
+  rel.right_table = "customers";
+  rel.keys = {{"customer_id", "customer_id"}};
+  const auto data = base.meta({{"customers", customers_meta}, {"orders", orders_meta}}).add_relationship(rel);
+  using namespace pluss::bundle::nexus;
+  std::cout << data.pull("customers").add({take("name"), sum("orders.amount").windowed(7, "d").named("recent")}).collect() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-customer_id recent_spend
+===================
+     | name  recent
+-------------------
+0    | Ada   30    
+1    | Ben   75    
+-------------------
+[2 cs x 2 feat]
+```
+<!-- /example -->
+
+### Example 4
+
+Specs and other calls together.
+
+<!-- example: bundle/reference/nexus_pull/add_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto base = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+      {"cities", DataFrame({{"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}, {"region", Shelf(pluss::make_note({"Greater Accra", "Greater Accra", "Ashanti"}))}})},
+  });
+  pluss::bundle::nexus::TableMeta customers_meta;
+  customers_meta.grain = "one row per customer";
+  customers_meta.primary_key = {"customer_id"};
+  pluss::bundle::nexus::TableMeta orders_meta;
+  orders_meta.grain = "one row per order";
+  orders_meta.primary_key = {"order_id"};
+  pluss::bundle::nexus::TableMeta cities_meta;
+  cities_meta.grain = "one row per city";
+  cities_meta.primary_key = {"city"};
+  pluss::bundle::nexus::Relationship orders_customers;
+  orders_customers.name = "orders_customers";
+  orders_customers.left_table = "orders";
+  orders_customers.right_table = "customers";
+  orders_customers.keys = {{"customer_id", "customer_id"}};
+  orders_customers.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  orders_customers.left_optional = true;
+  pluss::bundle::nexus::Relationship customers_cities;
+  customers_cities.name = "customers_cities";
+  customers_cities.left_table = "customers";
+  customers_cities.right_table = "cities";
+  customers_cities.keys = {{"city", "city"}};
+  customers_cities.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  const auto data = base.meta({{"customers", customers_meta}, {"orders", orders_meta}, {"cities", cities_meta}}).add_relationships({orders_customers, customers_cities});
+  using namespace pluss::bundle::nexus;
+  std::cout << data.pull("customers").take("name").add(mean("orders.total").named("average")).collect() << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- `add()` never deduplicates or reorders — specs execute and materialize
-  columns in the order they were added, across every method that ultimately
-  calls it.
-- Because every fluent method is built on `add()`, [`.specs()`](specs.md)
-  after a chain of `.take(...)`/`.sum(...)`/`.agg(...)` calls shows exactly
-  the `PullSpec` values those calls constructed — there is no separate
-  internal representation.
+```text
+====================
+     | name  average
+--------------------
+0    | Ada   32.5   
+1    | Ben   22.5   
+2    | Cy    NULL   
+--------------------
+[3 cs x 2 feat]
+```
+<!-- /example -->
+
+### Example 5
+
+An error: a spec with no source.
+
+<!-- example: bundle/reference/nexus_pull/add_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+using pluss::bundle::nexus::PullSpec;
+
+int main() {
+  const auto base = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+      {"cities", DataFrame({{"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}, {"region", Shelf(pluss::make_note({"Greater Accra", "Greater Accra", "Ashanti"}))}})},
+  });
+  pluss::bundle::nexus::TableMeta customers_meta;
+  customers_meta.grain = "one row per customer";
+  customers_meta.primary_key = {"customer_id"};
+  pluss::bundle::nexus::TableMeta orders_meta;
+  orders_meta.grain = "one row per order";
+  orders_meta.primary_key = {"order_id"};
+  pluss::bundle::nexus::TableMeta cities_meta;
+  cities_meta.grain = "one row per city";
+  cities_meta.primary_key = {"city"};
+  pluss::bundle::nexus::Relationship orders_customers;
+  orders_customers.name = "orders_customers";
+  orders_customers.left_table = "orders";
+  orders_customers.right_table = "customers";
+  orders_customers.keys = {{"customer_id", "customer_id"}};
+  orders_customers.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  orders_customers.left_optional = true;
+  pluss::bundle::nexus::Relationship customers_cities;
+  customers_cities.name = "customers_cities";
+  customers_cities.left_table = "customers";
+  customers_cities.right_table = "cities";
+  customers_cities.keys = {{"city", "city"}};
+  customers_cities.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  const auto data = base.meta({{"customers", customers_meta}, {"orders", orders_meta}, {"cities", cities_meta}}).add_relationships({orders_customers, customers_cities});
+  using namespace pluss::bundle::nexus;
+  try {
+    std::cout << data.pull("customers").add(PullSpec{}).collect() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "add: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+add: Nexus::pull: pull spec source cannot be empty
+```
+<!-- /example -->
 
 ## See Also
 
-- [`NexusPull::take`](take.md): the common case (`add(nexus::take(...))`)
-  spelled as one call instead of two.
-- [`NexusPull::agg`](agg.md): scopes several reducer specs under one related
-  table without repeating its name.
-- [`NexusPull::specs`](specs.md): inspect everything accumulated via `add()`
-  (directly or through another builder method) before collecting.
-- [`Nexus::pull`](../nexus/pull.md): the full field-expression grammar and
-  windowed-aggregate semantics `PullSpec` implements.
+- [`specs`](specs.md): read the specs back
+- [`take`](take.md): plain fields by name
+- [`collect`](collect.md): run the pull
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="../../nexus_pull_api_reference.html">
-    <span class="label">Previous</span>
-    <span class="title">NexusPull API Reference</span>
-  </a>
-  <a class="next-link" href="agg.html">
+  <a class="next-link" href="agg-count.html">
     <span class="label">Next</span>
-    <span class="title">agg</span>
+    <span class="title">agg-count</span>
   </a>
 </div>

@@ -7,86 +7,67 @@
 ## Signature
 
 ```cpp
-std::string Nexus::to_string(const display::DisplayOptions& options = {}) const
+std::string pluss::bundle::Nexus::to_string(const pluss::table::display::DisplayOptions& options = {}) const
 ```
 
 ## What It Does
 
-Renders a short, human-readable text summary of the workspace: a header, and one line per
-table naming its key and shape (`ncases() x nfeatures()`). This is what
-`operator<<(std::ostream&, const Nexus&)` uses, and what [`show()`](show.md) prints.
-
-```{note} options is accepted but currently unused
-The `display::DisplayOptions` parameter exists for signature consistency with
-`to_string()` methods elsewhere in `PlussMic`, but `Nexus::to_string()` doesn't currently
-read anything from it — the output is the same regardless of what's passed.
-```
+Gives the nexus as text: the number of tables and, for each, its name, cases and features. The text ends with a line break, and `operator<<` writes exactly this text.
 
 ## Parameters
 
-**options** (`const display::DisplayOptions&`, default `{}`)
-
-Accepted but currently unused — see the note above.
+| Parameter | Meaning |
+|---|---|
+| `options` | A `pluss::table::display::DisplayOptions`. It is accepted so the call matches the other containers; the text of a nexus is the same whatever it holds. |
 
 ## Returns
 
-`std::string`
-    A multi-line summary: a two-line header (`"Nexus\n-----\n"`), a `"tables: N"` line,
-    then one `"<key> -> [<rows> cs x <cols> feat]"` line per table.
+A `std::string`.
 
-## Examples
+## Errors
 
-Example 1. A two-table workspace.
+None: a nexus declared without a value gives the text of an undefined nexus.
 
-```cpp
-using namespace pluss::table;
-using namespace pluss::bundle;
+## Practical Examples
 
-auto customers = DataFrame({
-    {"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))},
-    {"name",        Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))},
-});
-auto orders = DataFrame({
-    {"order_id",    Shelf(pluss::make_series({101.0, 102.0, 103.0}))},
-    {"customer_id", Shelf(pluss::make_series({1.0, 2.0, 2.0}))},
-});
+### Example 1
 
-auto biz = Nexus({
-    {"customers", customers},
-    {"orders", orders},
-});
+The text of a three-table nexus.
 
-std::cout << biz.to_string();
-```
+<!-- example: bundle/reference/nexus/to_string_1.cpp -->
+<!-- /example -->
 
-### Output
+### Example 2
 
-```text
-Nexus
------
-tables: 2
-customers -> [3 cs x 2 feat]
-orders -> [3 cs x 2 feat]
-```
+`operator<<` writes the same text.
 
-## Notes
+<!-- example: bundle/reference/nexus/to_string_2.cpp -->
+<!-- /example -->
 
-- `options` is currently a no-op — see the note above.
-- Summarizes shape only — no cell values, no declared metadata, no relationships. See
-  [`schema()`](schema.md)/[`graph()`](graph.md) for those.
-- `std::cout << nexus` (via `operator<<`) and [`show()`](show.md) both produce exactly
-  this same text.
-- `pluss::bundle::output_render(std::ostream& os, const Nexus& nexus)` is a third,
-  free-function spelling of the exact same one-line forward — `output_render(os, nexus)`,
-  `os << nexus`, and `nexus.show(os)` are all interchangeable. `output_render` exists to
-  satisfy generic/templated printing code that looks for an `output_render(stream, value)`
-  customization point rather than assuming `operator<<` is available.
+### Example 3
+
+A nexus with no tables.
+
+<!-- example: bundle/reference/nexus/to_string_3.cpp -->
+<!-- /example -->
+
+### Example 4
+
+Options given explicitly: the text does not depend on them.
+
+<!-- example: bundle/reference/nexus/to_string_4.cpp -->
+<!-- /example -->
+
+### Example 5
+
+A nexus without a value gives the text of an undefined nexus.
+
+<!-- example: bundle/reference/nexus/to_string_5.cpp -->
+<!-- /example -->
 
 ## See Also
 
-- [`Nexus::show`](show.md): print this same text directly to a stream.
-- [`Nexus::schema`](schema.md) / [`graph`](graph.md): far more detailed structured
-  summaries, as `DataFrame`s.
+- [`show`](show.md): write the text to a stream
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="to_atlas.html">

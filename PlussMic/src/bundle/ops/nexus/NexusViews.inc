@@ -5,7 +5,7 @@ JoinPlan normalize_view_plan(const detail::NexusImpl& src,
                              const JoinPlan& plan,
                              std::string_view where) {
   const auto view_name = std::string(name);
-  PLUSS_CHECK(!view_name.empty(), std::string(where) + ": view name cannot be empty");
+  PLUSS_CHECK(!view_name.empty(), std::string(where) + ": store name cannot be empty");
   PLUSS_CHECK(!plan.root_table.empty(), std::string(where) + ": plan root_table cannot be empty");
   require_known_table(src, plan.root_table, where);
 

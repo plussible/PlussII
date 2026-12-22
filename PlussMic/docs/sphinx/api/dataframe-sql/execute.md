@@ -105,7 +105,7 @@ try {
 ### Output
 
 ```text
-DataFrame::sql().execute: sqlite prepare failed: no such column: nope
+DataFrame::sql().execute: the statement could not be prepared: no such column: nope
 ```
 
 ## Notes

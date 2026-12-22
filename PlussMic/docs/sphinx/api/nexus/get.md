@@ -7,98 +7,197 @@
 ## Signature
 
 ```cpp
-std::optional<DataFrame> Nexus::get(std::string_view key) const
+std::optional<pluss::table::DataFrame> pluss::bundle::Nexus::get(std::string_view key) const
 ```
 
 ## What It Does
 
-Fetches a table by name, the same as [`frame(key)`](frame.md), but returns
-`std::nullopt` for an unknown key instead of throwing. This is the non-throwing
-counterpart to `frame()` — reach for `get()` when a missing table is an expected,
-handled case rather than a programming error.
+Looks a table up by name and gives it back inside a `std::optional`: empty when there is no such table. Use it where a missing table is an ordinary answer; [`frame`](frame.md) raises instead.
 
 ## Parameters
 
-**key** (`std::string_view`)
-
-The table name to look up.
+| Parameter | Meaning |
+|---|---|
+| `key` | The table name. |
 
 ## Returns
 
-`std::optional<DataFrame>`
-    The table if `key` exists; `std::nullopt` otherwise.
+A `std::optional<DataFrame>`: the table, or no value.
 
-## Examples
+## Errors
 
-Example 1. A present key returns the table wrapped in an engaged `optional`.
+Raises `pluss::Error` when the nexus was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+A table that is there.
+
+<!-- example: bundle/reference/nexus/get_1.cpp -->
 ```cpp
-using namespace pluss::table;
-using namespace pluss::bundle;
+#include <pluss/pluss.h>
 
-auto customers = DataFrame({
-    {"customer_id", pluss::make_series({1.0, 2.0, 3.0})},
-    {"name",        pluss::make_note({"Ada", "Bola", "Chen"})},
-});
+#include <iostream>
 
-auto orders = DataFrame({
-    {"order_id",    pluss::make_series({100.0, 101.0, 102.0})},
-    {"customer_id", pluss::make_series({1.0, 2.0, 2.0})},
-    {"amount",      pluss::make_series({50.0, 75.0, 20.0})},
-});
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
 
-auto biz = Nexus({
-    {"customers", customers},
-    {"orders", orders},
-});
-
-auto found = biz.get("customers");
-std::cout << std::boolalpha << found.has_value() << "\n";
-std::cout << *found;
+int main() {
+  const auto data = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+  });
+  std::cout << data.get("orders").value().ncases() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-true
-========================
-     | customer_id  name
-------------------------
-0    | 1            Ada 
-1    | 2            Bola
-2    | 3            Chen
-------------------------
-[3 cs x 2 feat]
+4
 ```
+<!-- /example -->
 
-Example 2. An absent key returns `std::nullopt`, not a throw.
+### Example 2
 
+A table that is not there gives no value.
+
+<!-- example: bundle/reference/nexus/get_2.cpp -->
 ```cpp
-auto missing = biz.get("products");
-std::cout << std::boolalpha << missing.has_value();
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+  });
+  std::cout << std::boolalpha << (data.get("items").has_value()) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 false
 ```
+<!-- /example -->
 
-Compare this with [`frame("products")`](frame.md), which would throw
-`"Nexus::frame: unknown key 'products'"` for the same input instead of returning a
-disengaged `optional`.
+### Example 3
 
-## Notes
+Branch on the answer.
 
-- `get()` only has a name-based overload — there's no positional `get(int64_t)`.
-  Use [`frame(index)`](frame.md) or [`dloc(index)`](dloc.md) for positional access.
-- [`has(key)`](has.md) answers the same presence question without materializing the
-  `DataFrame` at all, when you don't need the table itself.
+<!-- example: bundle/reference/nexus/get_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+  });
+  if (const auto table = data.get("customers")) {
+    std::cout << table->nfeatures() << " features\n";
+  } else {
+    std::cout << "no such table\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+3 features
+```
+<!-- /example -->
+
+### Example 4
+
+A dropped table is no longer found.
+
+<!-- example: bundle/reference/nexus/get_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+  });
+  std::cout << std::boolalpha << (data.drop({"orders"}).get("orders").has_value()) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+false
+```
+<!-- /example -->
+
+### Example 5
+
+An error: a nexus without a value cannot be used.
+
+<!-- example: bundle/reference/nexus/get_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  auto data = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+  });
+  const auto taken = std::move(data);
+  try {
+    std::cout << data.get("orders").has_value() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "get: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+get: Nexus: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Nexus::frame`](frame.md): the throwing counterpart, plus positional access.
-- [`Nexus::has`](has.md): a presence-only check, without fetching the table.
+- [`frame`](frame.md): the lookup that raises
+- [`has`](has.md): a yes or no answer
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="from_atlas.html">

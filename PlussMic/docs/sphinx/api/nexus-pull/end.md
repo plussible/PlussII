@@ -2,31 +2,17 @@
 
 # NexusPullAgg::end
 
-[Back to NexusPull API Reference](../../nexus_pull_api_reference)
+[Back to NexusPullAgg API Reference](../../nexus_pull_api_reference)
 
 ## Signature
 
 ```cpp
-NexusPull& NexusPullAgg::end() const
+pluss::bundle::NexusPull& pluss::bundle::NexusPullAgg::end() const
 ```
 
 ## What It Does
 
-Closes the scoped reducer sub-builder opened by [`NexusPull::agg(table)`](agg.md)
-and returns the *same* parent `NexusPull` the sub-builder was created from —
-not a copy, and not a new builder. Every reducer call made through the
-`NexusPullAgg` (`.count(...)`, `.sum(...)`, `.mean(...)`, and the rest) has
-already accumulated its spec on that parent via [`add()`](add.md) by the
-time `.end()` runs; `.end()` itself adds nothing. Its only job is handing
-control back so the chain can keep using plain `NexusPull` methods —
-`.take(...)`, another `.agg(...)`, or [`.collect()`](collect.md) — after an
-`.agg(...)` scope.
-
-Calling `.end()` is required to get back to those methods: `NexusPullAgg`
-does not itself expose `.take(...)` or `.collect()`, only the nine scoped
-reducers plus `.end()`. A chain that opens `.agg("events")` must close it
-with `.end()` before it can call `.collect()` or start a second `.agg(...)`
-scope.
+Ends the group and returns the pull, so more fields can be added or the pull collected.
 
 ## Parameters
 
@@ -34,111 +20,204 @@ None.
 
 ## Returns
 
-`NexusPull&`
-    A reference to the exact same `NexusPull` builder that
-    [`.agg(table)`](agg.md) was called on — the same object, with every spec
-    added through the closed `NexusPullAgg` now part of its accumulated
-    list.
+A reference to the `NexusPull` the group belongs to.
 
-## Examples
+## Errors
 
-Example 1. The common case: one `.agg(...)` scope, closed immediately before
-`.collect()`.
+Does not raise.
 
+## Practical Examples
+
+### Example 1
+
+Return to the pull and add a plain field.
+
+<!-- example: bundle/reference/nexus_pull/end_1.cpp -->
 ```cpp
-using namespace pluss::table;
-using namespace pluss::bundle;
+#include <pluss/pluss.h>
 
-auto pulled = nx.pull("customers")
-    .take("customer_id")
-    .agg("events").sum("spend", "total_spend").end()
-    .collect();
+#include <iostream>
 
-std::cout << pulled.to_string();
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto base = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+      {"cities", DataFrame({{"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}, {"region", Shelf(pluss::make_note({"Greater Accra", "Greater Accra", "Ashanti"}))}})},
+  });
+  pluss::bundle::nexus::TableMeta customers_meta;
+  customers_meta.grain = "one row per customer";
+  customers_meta.primary_key = {"customer_id"};
+  pluss::bundle::nexus::TableMeta orders_meta;
+  orders_meta.grain = "one row per order";
+  orders_meta.primary_key = {"order_id"};
+  pluss::bundle::nexus::TableMeta cities_meta;
+  cities_meta.grain = "one row per city";
+  cities_meta.primary_key = {"city"};
+  pluss::bundle::nexus::Relationship orders_customers;
+  orders_customers.name = "orders_customers";
+  orders_customers.left_table = "orders";
+  orders_customers.right_table = "customers";
+  orders_customers.keys = {{"customer_id", "customer_id"}};
+  orders_customers.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  orders_customers.left_optional = true;
+  pluss::bundle::nexus::Relationship customers_cities;
+  customers_cities.name = "customers_cities";
+  customers_cities.left_table = "customers";
+  customers_cities.right_table = "cities";
+  customers_cities.keys = {{"city", "city"}};
+  customers_cities.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  const auto data = base.meta({{"customers", customers_meta}, {"orders", orders_meta}, {"cities", cities_meta}}).add_relationships({orders_customers, customers_cities});
+  std::cout << data.pull("customers").take("name").agg("orders").sum("total", "spent").end().take("city").collect() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-===============================
-     | customer_id  total_spend
--------------------------------
-0    | 1            15         
-1    | 2            14         
-2    | 3            NULL       
--------------------------------
-[3 cs x 2 feat]
-```
-
-Example 2. Two separate `.agg("events")...end()` scopes chained in the same
-pull, matching the note on [`NexusPull::agg`](agg.md) that nothing stops
-opening `.agg(table)` more than once for the same table — each call returns
-an independent `NexusPullAgg`, and `.end()` returns to the same parent both
-times.
-
-```cpp
-auto pulled = nx.pull("customers")
-    .take("customer_id")
-    .agg("events").sum("spend", "total_spend").end()
-    .agg("events").count("event_id", "event_count").end()
-    .collect();
-
-std::cout << pulled.to_string();
-```
-
-### Output
-
-```text
-============================================
-     | customer_id  total_spend  event_count
---------------------------------------------
-0    | 1            15           2          
-1    | 2            14           3          
-2    | 3            NULL         0          
---------------------------------------------
+==========================
+     | name  spent  city  
+--------------------------
+0    | Ada   65     Accra 
+1    | Ben   45     Tema  
+2    | Cy    NULL   Kumasi
+--------------------------
 [3 cs x 3 feat]
 ```
+<!-- /example -->
 
-Example 3. `.end()` hands back the *same* builder, so the chain can keep
-requesting plain fields afterward, not just `.collect()` directly —
-continuing to `.take("region_id")` after the scope closes.
+### Example 2
 
+Collect straight away.
+
+<!-- example: bundle/reference/nexus_pull/end_2.cpp -->
 ```cpp
-auto pulled = nx.pull("customers")
-    .take("customer_id")
-    .agg("events").sum("spend", "total_spend").end()
-    .take("region_id")
-    .collect();
+#include <pluss/pluss.h>
 
-for (const auto& name : pulled.features()) std::cout << name << " ";
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto base = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+      {"cities", DataFrame({{"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}, {"region", Shelf(pluss::make_note({"Greater Accra", "Greater Accra", "Ashanti"}))}})},
+  });
+  pluss::bundle::nexus::TableMeta customers_meta;
+  customers_meta.grain = "one row per customer";
+  customers_meta.primary_key = {"customer_id"};
+  pluss::bundle::nexus::TableMeta orders_meta;
+  orders_meta.grain = "one row per order";
+  orders_meta.primary_key = {"order_id"};
+  pluss::bundle::nexus::TableMeta cities_meta;
+  cities_meta.grain = "one row per city";
+  cities_meta.primary_key = {"city"};
+  pluss::bundle::nexus::Relationship orders_customers;
+  orders_customers.name = "orders_customers";
+  orders_customers.left_table = "orders";
+  orders_customers.right_table = "customers";
+  orders_customers.keys = {{"customer_id", "customer_id"}};
+  orders_customers.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  orders_customers.left_optional = true;
+  pluss::bundle::nexus::Relationship customers_cities;
+  customers_cities.name = "customers_cities";
+  customers_cities.left_table = "customers";
+  customers_cities.right_table = "cities";
+  customers_cities.keys = {{"city", "city"}};
+  customers_cities.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  const auto data = base.meta({{"customers", customers_meta}, {"orders", orders_meta}, {"cities", cities_meta}}).add_relationships({orders_customers, customers_cities});
+  std::cout << data.pull("customers").take("name").agg("orders").count("order_id", "n").end().collect() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-customer_id total_spend region_id
+=================
+     | name  n   
+-----------------
+0    | Ada   2   
+1    | Ben   2   
+2    | Cy    0   
+-----------------
+[3 cs x 2 feat]
+```
+<!-- /example -->
+
+### Example 3
+
+Start a second group.
+
+<!-- example: bundle/reference/nexus_pull/end_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto base = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+      {"cities", DataFrame({{"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}, {"region", Shelf(pluss::make_note({"Greater Accra", "Greater Accra", "Ashanti"}))}})},
+  });
+  pluss::bundle::nexus::TableMeta customers_meta;
+  customers_meta.grain = "one row per customer";
+  customers_meta.primary_key = {"customer_id"};
+  pluss::bundle::nexus::TableMeta orders_meta;
+  orders_meta.grain = "one row per order";
+  orders_meta.primary_key = {"order_id"};
+  pluss::bundle::nexus::TableMeta cities_meta;
+  cities_meta.grain = "one row per city";
+  cities_meta.primary_key = {"city"};
+  pluss::bundle::nexus::Relationship orders_customers;
+  orders_customers.name = "orders_customers";
+  orders_customers.left_table = "orders";
+  orders_customers.right_table = "customers";
+  orders_customers.keys = {{"customer_id", "customer_id"}};
+  orders_customers.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  orders_customers.left_optional = true;
+  pluss::bundle::nexus::Relationship customers_cities;
+  customers_cities.name = "customers_cities";
+  customers_cities.left_table = "customers";
+  customers_cities.right_table = "cities";
+  customers_cities.keys = {{"city", "city"}};
+  customers_cities.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  const auto data = base.meta({{"customers", customers_meta}, {"orders", orders_meta}, {"cities", cities_meta}}).add_relationships({orders_customers, customers_cities});
+  std::cout << data.pull("customers").take("name").agg("orders").sum("total", "spent").end().agg("orders").max("total", "largest").end().collect() << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- `.end()` never validates anything and never touches the workspace — like
-  every other builder method except `.collect()`, an unknown table or
-  feature named inside the closed `.agg(...)` scope only surfaces when
-  [`.collect()`](collect.md) actually executes.
-- Because `.end()` returns the same `NexusPull&` object rather than a copy,
-  storing its return value in a second named variable does not create an
-  independent builder — both names refer to the same accumulated spec list.
-- `NexusPullAgg` has no destructor-based "auto-close" behavior: forgetting
-  `.end()` simply leaves the sub-builder as a live, unused temporary — it
-  does not implicitly return to `NexusPull` on its own.
+```text
+===========================
+     | name  spent  largest
+---------------------------
+0    | Ada   65     40     
+1    | Ben   45     30     
+2    | Cy    NULL   NULL   
+---------------------------
+[3 cs x 3 feat]
+```
+<!-- /example -->
 
 ## See Also
 
-- [`NexusPull::agg`](agg.md): opens the scoped sub-builder `.end()` closes.
-- [`NexusPullAgg::count`](agg-count.md), [`::sum`](agg-sum.md), and the other
-  seven scoped reducers that accumulate specs before `.end()` is called.
-- [`NexusPull::collect`](collect.md): typically the next call after the
-  final `.end()` in a chain.
+- [`agg`](agg.md): start a group
+- [`collect`](collect.md): run the pull
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="count.html">

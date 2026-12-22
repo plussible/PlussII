@@ -7,342 +7,495 @@
 ## Signature
 
 ```cpp
-static Nexus Nexus::load(std::string_view directory, const LoadOptions& options = {})
+static pluss::bundle::Nexus pluss::bundle::Nexus::load(std::string_view directory, const pluss::bundle::nexus::LoadOptions& options = {})
 ```
 
 ## What It Does
 
-Loads a raw table directory into a `Nexus` workbench.
-
-This is the canonical “MySQL-workbench-style” entry point for in-memory table coordination:
-
-- scan a directory
-- discover supported tabular files
-- load them in parallel batches
-- return one `Nexus` where each file becomes one named table
-
-`load()` does **not** restore a previously saved Nexus store. That persistence-side inverse of
-[`save()`](save.md) now lives on [`read()`](read.md).
-
-## Supported Formats
-
-By default, `load()` discovers these file types directly from extension:
-
-- `.csv`
-- `.txt`
-- `.text`
-- `.tsv`
-- `.json`
-- `.parquet`
-- `.pq`
-
-Excel is intentionally excluded from directory loading. A workbook is not naturally “one file =
-one table” because sheet selection becomes part of the contract, so it stays a `DataFrame`
-concern instead of the default Nexus bulk-loader path.
+Starts a nexus from the tabular files of a directory: one table for each file, named by the file name. It reads CSV, text, JSON and Parquet files, reading several at once unless told not to. It does not restore a saved nexus: for that use [`read`](read.md).
 
 ## Parameters
 
-**directory** (`std::string_view`)
+| Parameter | Meaning |
+|---|---|
+| `directory` | The folder to scan. |
+| `options` | A `LoadOptions`; see the fields below. |
 
-Directory to scan for raw tabular files.
+### LoadOptions
 
-**options** (`const LoadOptions&`, default `{}`)
-
-Controls discovery, filtering, and dispatch.
-
-## LoadOptions
-
-### `LoadOptions` fields
-
-| Field | Type | Default |
-|---|---|---|
-| `load` | `std::vector<std::string>` | empty |
-| `ignore` | `std::vector<std::string>` | empty |
-| `formats` | `std::vector<std::string>` | `"csv", "txt", "json", "parquet"` |
-| `recursive` | `bool` | `false` |
-| `keep_extension` | `bool` | `false` |
-| `parallel` | `bool` | `true` |
-| `max_workers` | `std::optional<std::size_t>` | empty |
-| `config` | `pluss::loader::Config` | default constructed |
-
-### Field Semantics
-
-**load**
-
-Explicit allow-list. If non-empty, only those tables/files are loaded.
-
-**ignore**
-
-Explicit deny-list. If non-empty, everything else is loaded except those tables/files.
-
-```{important} `load` and `ignore` are mutually exclusive
-Use one or the other. Supplying both is rejected.
-```
-
-**formats**
-
-Allowed source types for discovery. This filters by normalized format tokens, not only by
-literal extension spelling. For example, `"parquet"` covers both `.parquet` and `.pq`.
-
-**recursive**
-
-If `true`, descend into subdirectories. Otherwise only the top level is scanned.
-
-**keep_extension**
-
-Controls how file names become Nexus table keys.
-
-- `false` (default): `orders.csv` -> `orders`
-- `true`: `orders.csv` -> `orders.csv`
-
-**parallel**
-
-Enables concurrent file loading across the directory. In other words, Nexus can load
-`account.csv`, `loan.csv`, and `trans.json` at the same time instead of loading one file,
-then the next, then the next. The heavy parsing still delegates to
-`DataFrame::load(...)` for each individual file.
-
-**max_workers**
-
-Caps concurrent file loads. Leave empty to let Nexus choose a bounded worker count from
-hardware concurrency.
-
-**config**
-
-Passed through to the underlying `DataFrame::load(source_type, filepath, config)` calls.
-This is how you tune delimiter/header-style behavior for text-like formats while keeping
-Nexus as the coordinator rather than the parser.
+| Field | Type | Default | Effect and when to change it |
+|---|---|---|---|
+| `load` | ``std::vector<std::string>`` | `empty` | Only these tables, named by table name or file name. Cannot be combined with `ignore`. |
+| `ignore` | ``std::vector<std::string>`` | `empty` | All but these tables. Cannot be combined with `load`. |
+| `formats` | ``std::vector<std::string>`` | ``csv`, `txt`, `json`, `parquet`` | The kinds of file to read. `parquet` covers `.parquet` and `.pq`. |
+| `recursive` | ``bool`` | `false` | Go down into the folders of the directory. |
+| `keep_extension` | ``bool`` | `false` | Name a table `orders.csv` instead of `orders`. |
+| `parallel` | ``bool`` | `true` | Read several files at once. |
+| `max_workers` | ``std::optional<std::size_t>`` | `empty` | The most files read at once; left empty, a number is chosen from the machine. |
+| `config` | ``pluss::loader::Config`` | `empty` | Settings handed to the file readers, such as the separator of a text file. |
 
 ## Returns
 
-`Nexus`
-    A workbench whose table keys come from the discovered file names.
+A `Nexus` with one table for each file loaded, in the order of the file names.
 
-## Naming Rules
+## Errors
 
-By default, each file’s stem becomes the table name:
+Raises `pluss::Error` when the directory is not there, when `load` and `ignore` are both given, when two files give the same table name, and when a file cannot be read.
 
-- `account.csv` -> `account`
-- `district.json` -> `district`
-- `loan.parquet` -> `loan`
+## Practical Examples
 
-If two discovered files collapse to the same key, `load()` fails rather than silently picking
-one. Use `keep_extension=true` or narrower `load`/`ignore` filters when you need to disambiguate.
+### Example 1
 
-## Examples
+Every file of a directory.
 
-Every example below writes its own real files to a scratch directory first
-(via `DataFrame::save_csv`/`save_json`/`save_parquet`), so each one is a
-complete, self-contained, copy-pasteable unit rather than assuming
-files already exist somewhere. Each example uses its own directory, so
-running them in any order (or more than once) never leaves stale files from
-one example interfering with another.
-
-Example 1. Load every supported top-level file.
-
+<!-- example: bundle/reference/nexus/load_1.cpp -->
 ```cpp
-using namespace pluss::table;
-using namespace pluss::bundle;
+#include <pluss/pluss.h>
 
-std::filesystem::remove_all("/tmp/pluss_nexus_load_ex1");
-std::filesystem::create_directories("/tmp/pluss_nexus_load_ex1");
+#include <algorithm>
+#include <filesystem>
+#include <iostream>
 
-DataFrame({
-    {"account_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))},
-    {"balance",    Shelf(pluss::make_series({100.0, 250.0, 75.0}))},
-}).save_csv("/tmp/pluss_nexus_load_ex1/account.csv");
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
 
-DataFrame({
-    {"district_id", Shelf(pluss::make_series({10.0, 20.0}))},
-    {"name",        Shelf(pluss::make_note({"North", "South"}))},
-}).save_json("/tmp/pluss_nexus_load_ex1/district.json");
-
-DataFrame({
-    {"trans_id",   Shelf(pluss::make_series({1000.0, 1001.0}))},
-    {"account_id", Shelf(pluss::make_series({1.0, 2.0}))},
-    {"amount",     Shelf(pluss::make_series({50.0, -20.0}))},
-}).save_csv("/tmp/pluss_nexus_load_ex1/trans.csv");
-
-auto nx = Nexus::load("/tmp/pluss_nexus_load_ex1");
-std::cout << nx.ntables() << "\n";
-std::cout << std::boolalpha << nx.has("account") << " "
-          << nx.has("district") << " "
-          << nx.has("trans") << "\n";
-```
-
-### Output
-
-```text
-3
-true true true
-```
-
-Example 2. Load only the files you name. `options.load` entries can name
-either the resulting table key (`"account"`) or the literal file name
-(`"loan.json"`) — both spellings are checked when matching a discovered
-file.
-
-```cpp
-std::filesystem::remove_all("/tmp/pluss_nexus_load_ex2");
-std::filesystem::create_directories("/tmp/pluss_nexus_load_ex2");
-
-DataFrame({
-    {"account_id", Shelf(pluss::make_series({1.0, 2.0}))},
-}).save_csv("/tmp/pluss_nexus_load_ex2/account.csv");
-
-DataFrame({
-    {"district_id", Shelf(pluss::make_series({10.0}))},
-}).save_json("/tmp/pluss_nexus_load_ex2/district.json");
-
-DataFrame({
-    {"loan_id",    Shelf(pluss::make_series({500.0}))},
-    {"account_id", Shelf(pluss::make_series({1.0}))},
-}).save_json("/tmp/pluss_nexus_load_ex2/loan.json");
-
-LoadOptions options;
-options.load = {"account", "loan.json"};
-options.formats = {"csv", "json"};
-
-auto nx = Nexus::load("/tmp/pluss_nexus_load_ex2", options);
-std::cout << nx.ntables() << "\n";
-std::cout << nx.keys().at(0) << " " << nx.keys().at(1) << "\n";
-```
-
-### Output
-
-```text
-2
-account loan
-```
-
-`district.json` is discovered (it matches `options.formats`) but excluded, since
-neither `"account"` nor `"loan.json"` matches it. Table keys come back sorted
-alphabetically, so `"account"` precedes `"loan"` regardless of the files'
-directory-listing order.
-
-Example 3. Ignore a few tables but load the rest.
-
-```cpp
-std::filesystem::remove_all("/tmp/pluss_nexus_load_ex3");
-std::filesystem::create_directories("/tmp/pluss_nexus_load_ex3");
-
-DataFrame({
-    {"account_id", Shelf(pluss::make_series({1.0, 2.0}))},
-}).save_csv("/tmp/pluss_nexus_load_ex3/account.csv");
-
-DataFrame({
-    {"trans_id", Shelf(pluss::make_series({1.0}))},
-}).save_csv("/tmp/pluss_nexus_load_ex3/trans.csv");
-
-DataFrame({
-    {"order_id", Shelf(pluss::make_series({1.0}))},
-}).save_csv("/tmp/pluss_nexus_load_ex3/order.csv");
-
-LoadOptions options;
-options.ignore = {"trans", "order"};
-
-auto nx = Nexus::load("/tmp/pluss_nexus_load_ex3", options);
-std::cout << nx.ntables() << "\n";
-std::cout << std::boolalpha << nx.has("trans") << " "
-          << nx.has("account") << "\n";
-```
-
-### Output
-
-```text
-1
-false true
-```
-
-Example 4. Recursive scan plus stable file-name keys. The files live one
-level down, in a `raw/` subdirectory — `options.recursive = true` is what
-makes them discoverable at all; without it, only the top-level directory
-(empty here) would be scanned.
-
-```cpp
-std::filesystem::remove_all("/tmp/pluss_nexus_load_ex4");
-std::filesystem::create_directories("/tmp/pluss_nexus_load_ex4/raw");
-
-DataFrame({
-    {"customer_id", Shelf(pluss::make_series({1.0, 2.0}))},
-    {"name",        Shelf(pluss::make_note({"Ada", "Ben"}))},
-}).save_csv("/tmp/pluss_nexus_load_ex4/raw/customers.csv");
-
-DataFrame({
-    {"event_id",    Shelf(pluss::make_series({1.0, 2.0, 3.0}))},
-    {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0}))},
-}).save_parquet("/tmp/pluss_nexus_load_ex4/raw/events.parquet");
-
-LoadOptions options;
-options.recursive = true;
-options.keep_extension = true;
-
-auto nx = Nexus::load("/tmp/pluss_nexus_load_ex4", options);
-std::cout << std::boolalpha << nx.has("customers.csv") << " "
-          << nx.has("events.parquet") << "\n";
-```
-
-### Output
-
-```text
-true true
-```
-
-`keep_extension = true` is what makes `"customers.csv"`/`"events.parquet"`
-the table keys here — without it, they'd collapse to `"customers"`/`"events"`
-the same as every other example on this page.
-
-Example 5. Invalid mixed selection mode.
-
-```cpp
-std::filesystem::remove_all("/tmp/pluss_nexus_load_ex5");
-std::filesystem::create_directories("/tmp/pluss_nexus_load_ex5");
-DataFrame({
-    {"account_id", Shelf(pluss::make_series({1.0}))},
-}).save_csv("/tmp/pluss_nexus_load_ex5/account.csv");
-
-LoadOptions options;
-options.load = {"account"};
-options.ignore = {"loan"};
-
-try {
-  auto nx = Nexus::load("/tmp/pluss_nexus_load_ex5", options);
-} catch (const pluss::Error& e) {
-  std::cout << e.message();
+int main() {
+  std::filesystem::create_directories("raw");
+  DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}}).save_csv("raw/customers.csv");
+  DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}}).save_csv("raw/orders.csv");
+  DataFrame({{"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}, {"region", Shelf(pluss::make_note({"Greater Accra", "Greater Accra", "Ashanti"}))}}).save_json("raw/cities.json");
+  const auto data = Nexus::load("raw");
+  for (const auto& key : data.keys()) std::cout << key << "\n";
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
-Nexus::load: choose either LoadOptions.load or LoadOptions.ignore, not both
+cities
+customers
+orders
+```
+<!-- /example -->
+
+### Example 2
+
+Only the tables named in `load`.
+
+<!-- example: bundle/reference/nexus/load_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <algorithm>
+#include <filesystem>
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+using pluss::bundle::nexus::LoadOptions;
+
+int main() {
+  std::filesystem::create_directories("raw");
+  DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}}).save_csv("raw/customers.csv");
+  DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}}).save_csv("raw/orders.csv");
+  DataFrame({{"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}, {"region", Shelf(pluss::make_note({"Greater Accra", "Greater Accra", "Ashanti"}))}}).save_json("raw/cities.json");
+  LoadOptions options;
+  options.load = {"customers", "orders"};
+  const auto data = Nexus::load("raw", options);
+  for (const auto& key : data.keys()) std::cout << key << "\n";
+  return 0;
+}
 ```
 
-This check runs after confirming `directory` exists and is actually a
-directory, but before any file inside it is scanned or parsed — so a
-mixed `load`/`ignore` request fails fast once the directory itself is
-valid, regardless of what files it actually contains.
+Output
 
-## Notes
+```text
+customers
+orders
+```
+<!-- /example -->
 
-- `load()` is for raw file ingestion into an in-memory Nexus workbench.
-- [`read()`](read.md) is the persisted-store restore path.
-- `parallel=true` means outer file-level concurrency across the discovered tables, not
-  “parallel parsing inside one csv file”.
-- Actual per-file parsing still remains delegated to `DataFrame::load(...)`.
-- The `config` field lets you stay format-flexible without exposing Nexus parser-specific knobs.
-- Validation order: `directory` must exist and be an actual directory first;
-  only then is the `load`/`ignore` mutual-exclusivity check applied; only
-  after both pass does the directory actually get scanned.
-- Discovered candidates are sorted by resulting table key before loading, so
-  the final `Nexus`'s table order is always alphabetical by key — never
-  directory-listing order, which the OS/filesystem doesn't guarantee.
+### Example 3
+
+Everything but the tables named in `ignore`.
+
+<!-- example: bundle/reference/nexus/load_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <algorithm>
+#include <filesystem>
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+using pluss::bundle::nexus::LoadOptions;
+
+int main() {
+  std::filesystem::create_directories("raw");
+  DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}}).save_csv("raw/customers.csv");
+  DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}}).save_csv("raw/orders.csv");
+  DataFrame({{"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}, {"region", Shelf(pluss::make_note({"Greater Accra", "Greater Accra", "Ashanti"}))}}).save_json("raw/cities.json");
+  LoadOptions options;
+  options.ignore = {"cities"};
+  const auto data = Nexus::load("raw", options);
+  for (const auto& key : data.keys()) std::cout << key << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+customers
+orders
+```
+<!-- /example -->
+
+### Example 4
+
+Only some formats.
+
+<!-- example: bundle/reference/nexus/load_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <algorithm>
+#include <filesystem>
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+using pluss::bundle::nexus::LoadOptions;
+
+int main() {
+  std::filesystem::create_directories("raw");
+  DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}}).save_csv("raw/customers.csv");
+  DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}}).save_csv("raw/orders.csv");
+  DataFrame({{"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}, {"region", Shelf(pluss::make_note({"Greater Accra", "Greater Accra", "Ashanti"}))}}).save_json("raw/cities.json");
+  LoadOptions options;
+  options.formats = {"csv"};
+  const auto data = Nexus::load("raw", options);
+  for (const auto& key : data.keys()) std::cout << key << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+customers
+orders
+```
+<!-- /example -->
+
+### Example 5
+
+Keep the extension in the name.
+
+<!-- example: bundle/reference/nexus/load_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <algorithm>
+#include <filesystem>
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+using pluss::bundle::nexus::LoadOptions;
+
+int main() {
+  std::filesystem::create_directories("raw");
+  DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}}).save_csv("raw/customers.csv");
+  DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}}).save_csv("raw/orders.csv");
+  DataFrame({{"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}, {"region", Shelf(pluss::make_note({"Greater Accra", "Greater Accra", "Ashanti"}))}}).save_json("raw/cities.json");
+  LoadOptions options;
+  options.keep_extension = true;
+  const auto data = Nexus::load("raw", options);
+  for (const auto& key : data.keys()) std::cout << key << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+cities.json
+customers.csv
+orders.csv
+```
+<!-- /example -->
+
+### Example 6
+
+Go down into folders.
+
+<!-- example: bundle/reference/nexus/load_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <algorithm>
+#include <filesystem>
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+using pluss::bundle::nexus::LoadOptions;
+
+int main() {
+  std::filesystem::create_directories("raw");
+  DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}}).save_csv("raw/customers.csv");
+  DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}}).save_csv("raw/orders.csv");
+  DataFrame({{"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}, {"region", Shelf(pluss::make_note({"Greater Accra", "Greater Accra", "Ashanti"}))}}).save_json("raw/cities.json");
+  std::filesystem::create_directories("raw/more");
+  DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}}).save_csv("raw/more/archive.csv");
+  LoadOptions options;
+  options.recursive = true;
+  const auto data = Nexus::load("raw", options);
+  std::cout << data.size() << "\n";
+  std::cout << std::boolalpha << data.has("archive") << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+4
+true
+```
+<!-- /example -->
+
+### Example 7
+
+Without recursion the folders are left alone.
+
+<!-- example: bundle/reference/nexus/load_7.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <algorithm>
+#include <filesystem>
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  std::filesystem::create_directories("raw");
+  DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}}).save_csv("raw/customers.csv");
+  DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}}).save_csv("raw/orders.csv");
+  DataFrame({{"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}, {"region", Shelf(pluss::make_note({"Greater Accra", "Greater Accra", "Ashanti"}))}}).save_json("raw/cities.json");
+  std::filesystem::create_directories("raw/more");
+  DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}}).save_csv("raw/more/archive.csv");
+  const auto data = Nexus::load("raw");
+  std::cout << data.size() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+3
+```
+<!-- /example -->
+
+### Example 8
+
+One file at a time.
+
+<!-- example: bundle/reference/nexus/load_8.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <algorithm>
+#include <filesystem>
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+using pluss::bundle::nexus::LoadOptions;
+
+int main() {
+  std::filesystem::create_directories("raw");
+  DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}}).save_csv("raw/customers.csv");
+  DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}}).save_csv("raw/orders.csv");
+  DataFrame({{"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}, {"region", Shelf(pluss::make_note({"Greater Accra", "Greater Accra", "Ashanti"}))}}).save_json("raw/cities.json");
+  LoadOptions options;
+  options.parallel = false;
+  const auto data = Nexus::load("raw", options);
+  std::cout << data.size() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+3
+```
+<!-- /example -->
+
+### Example 9
+
+At most two files at a time.
+
+<!-- example: bundle/reference/nexus/load_9.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <algorithm>
+#include <filesystem>
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+using pluss::bundle::nexus::LoadOptions;
+
+int main() {
+  std::filesystem::create_directories("raw");
+  DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}}).save_csv("raw/customers.csv");
+  DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}}).save_csv("raw/orders.csv");
+  DataFrame({{"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}, {"region", Shelf(pluss::make_note({"Greater Accra", "Greater Accra", "Ashanti"}))}}).save_json("raw/cities.json");
+  LoadOptions options;
+  options.max_workers = 2;
+  const auto data = Nexus::load("raw", options);
+  std::cout << data.size() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+3
+```
+<!-- /example -->
+
+### Example 10
+
+Settings passed to the file readers: a semicolon as the separator.
+
+<!-- example: bundle/reference/nexus/load_10.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <algorithm>
+#include <filesystem>
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+using pluss::bundle::nexus::LoadOptions;
+
+int main() {
+  std::filesystem::create_directories("raw");
+  pluss::table::DataFrame({{"id", Shelf(pluss::make_series({1.0, 2.0}))}, {"label", Shelf(pluss::make_note({"a", "b"}))}}).save_csv("raw/codes.csv", pluss::loader::Config{{"sep", ";"}});
+  LoadOptions options;
+  options.config = pluss::loader::Config{{"sep", ";"}};
+  const auto data = Nexus::load("raw", options);
+  std::cout << data.frame("codes").nfeatures() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+2
+```
+<!-- /example -->
+
+### Example 11
+
+An error: `load` and `ignore` together.
+
+<!-- example: bundle/reference/nexus/load_11.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <algorithm>
+#include <filesystem>
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+using pluss::bundle::nexus::LoadOptions;
+
+int main() {
+  std::filesystem::create_directories("raw");
+  DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}}).save_csv("raw/customers.csv");
+  DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}}).save_csv("raw/orders.csv");
+  DataFrame({{"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}, {"region", Shelf(pluss::make_note({"Greater Accra", "Greater Accra", "Ashanti"}))}}).save_json("raw/cities.json");
+  LoadOptions options;
+  options.load = {"orders"};
+  options.ignore = {"cities"};
+  try {
+    const auto data = Nexus::load("raw", options);
+  } catch (const pluss::Error& e) {
+    std::cout << "load: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+load: Nexus::load: choose either LoadOptions.load or LoadOptions.ignore, not both
+```
+<!-- /example -->
+
+### Example 12
+
+An error: a folder that is not there.
+
+<!-- example: bundle/reference/nexus/load_12.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <algorithm>
+#include <filesystem>
+#include <iostream>
+
+using pluss::bundle::Nexus;
+
+int main() {
+  try {
+    const auto data = Nexus::load("nowhere");
+  } catch (const pluss::Error& e) {
+    std::cout << "load: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+load: Nexus::load: directory 'nowhere' does not exist
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Nexus::read`](read.md): restore a saved Nexus store.
-- [`Nexus::save`](save.md): persist a Nexus store that `read()` can reconstruct.
-- [`Nexus::pull`](pull.md): once the tables are loaded, lift root-grain features safely.
+- [`read`](read.md): restore a saved nexus
+- [`save`](save.md): write a nexus
+- [`add_relationship`](add_relationship.md): declare how the loaded tables relate
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="links.html">

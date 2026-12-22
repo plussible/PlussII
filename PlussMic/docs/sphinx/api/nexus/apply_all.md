@@ -7,144 +7,311 @@
 ## Signature
 
 ```cpp
-Nexus Nexus::apply_all(const std::function<DataFrame(const DataFrame&)>& fn) const
+pluss::bundle::Nexus pluss::bundle::Nexus::apply_all(const std::function<pluss::table::DataFrame(const pluss::table::DataFrame&)>& fn) const
 ```
 
 ## What It Does
 
-Rewrites every table in the workspace by applying the same callback to each
-table, returning a new `Nexus` with the transformed tables under the original
-keys.
-
-`apply_all()` is the broad "rewrite the whole workspace uniformly" counterpart to
-[`apply(key, fn)`](apply.md). The callback sees each table independently; the
-method itself preserves the workspace key set and key order.
-
-This method overlaps intentionally with [`map_frames()`](map_frames.md). Their
-core transformation behavior is the same, but `apply_all()` reads more naturally
-when your mental model is "apply one table-rewrite rule everywhere", while
-`map_frames()` reads more naturally when you are thinking in terms of functional
-mapping.
+Replaces every table by the result of a function that receives it, keeping the table names, the relationships and the metadata. When a relationship is `enforced` and the new tables break it, the call is refused. It runs the same function as [`map_frames`](map_frames.md).
 
 ## Parameters
 
-**fn** (`const std::function<DataFrame(const DataFrame&)>&`)
-
-Callback applied to each table in the workspace.
-
-- Must be non-empty.
-- Receives each `DataFrame` by `const` reference.
-- Must return a **defined** `DataFrame` for every table.
-- May change table shape; `apply_all()` does not require schema preservation.
+| Parameter | Meaning |
+|---|---|
+| `fn` | A function from a table to its replacement. |
 
 ## Returns
 
-`Nexus`
-    A new workspace containing one transformed replacement table for every source
-    table, under the same keys and in the same order.
+A `Nexus` with every table replaced.
 
-    The source `Nexus` is unchanged.
+## Errors
 
-## Examples
+Raises `pluss::Error` when the function is empty or returns an undefined table, when an enforced relationship would no longer hold, and when the nexus was declared without a value.
 
-Example 1. Apply the same row-trimming rule to every table.
+## Practical Examples
 
+### Example 1
+
+Keep the first two cases of every table.
+
+<!-- example: bundle/reference/nexus/apply_all_1.cpp -->
 ```cpp
-using namespace pluss::table;
-using namespace pluss::bundle;
+#include <pluss/pluss.h>
 
-auto customers = DataFrame({
-    {"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))},
-    {"name",        Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))},
-});
+#include <iostream>
 
-auto orders = DataFrame({
-    {"order_id",    Shelf(pluss::make_series({101.0, 102.0}))},
-    {"customer_id", Shelf(pluss::make_series({1.0, 2.0}))},
-});
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
 
-auto payments = DataFrame({
-    {"payment_id", Shelf(pluss::make_series({9001.0, 9002.0}))},
-    {"order_id",   Shelf(pluss::make_series({101.0, 102.0}))},
-});
-
-auto refunds = DataFrame({
-    {"refund_id", Shelf(pluss::make_series({77.0}))},
-    {"order_id",  Shelf(pluss::make_series({102.0}))},
-});
-
-auto biz = Nexus({
-    {"customers", customers},
-    {"orders", orders},
-    {"payments", payments},
-    {"refunds", refunds},
-});
-
-auto out = biz.apply_all([](const DataFrame& frame) {
-  return frame.head(1, false);
-});
-
-std::cout << out.frame("customers").ncases() << " "
-          << out.frame("orders").ncases() << " "
-          << out.frame("payments").ncases() << " "
-          << out.frame("refunds").ncases();
-```
-
-### Output
-
-```text
-1 1 1 1
-```
-
-Example 2. Continuing from Example 1, empty callbacks and undefined callback
-results throw with `apply_all`-specific messages.
-
-```cpp
-try {
-  std::function<DataFrame(const DataFrame&)> empty;
-  auto bad = biz.apply_all(empty);
-} catch (const pluss::Error& e) {
-  std::string msg(e.message());
-  std::cout << msg.substr(0, msg.find('\n')) << "\n";
-}
-
-try {
-  auto bad = biz.apply_all([](const DataFrame&) {
-    return DataFrame();
+int main() {
+  const auto data = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
   });
-} catch (const pluss::Error& e) {
-  std::string msg(e.message());
-  std::cout << msg.substr(0, msg.find('\n')) << "\n";
+  std::cout << data.apply_all([](const DataFrame& table) { return table.head(2); }).frame("orders") << "\n";
+  std::cout << data.apply_all([](const DataFrame& table) { return table.head(2); }).frame("customers") << "\n";
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
-Nexus::apply_all: callback is empty
-Nexus::apply_all: callback returned undefined DataFrame
+===================================
+     | order_id  customer_id  total
+-----------------------------------
+0    | 10        1            25   
+1    | 11        1            40   
+-----------------------------------
+[2 cs x 3 feat]
+===============================
+     | customer_id  name  city 
+-------------------------------
+0    | 1            Ada   Accra
+1    | 2            Ben   Tema 
+-------------------------------
+[2 cs x 3 feat]
+```
+<!-- /example -->
+
+### Example 2
+
+The names are kept.
+
+<!-- example: bundle/reference/nexus/apply_all_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+  });
+  {
+    const auto kept = data.apply_all([](const DataFrame& table) { return table.head(2); });
+    for (const auto& key : kept.keys()) std::cout << key << "\n";
+  }
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- `apply_all()` is non-mutating.
-- Table keys and their order are preserved exactly.
-- The callback may change each table's shape; there is no row-count or
-  feature-count contract imposed by `apply_all()`.
-- Like [`apply()`](apply.md), this method preserves workspace metadata by table
-  key rather than by column signature. If your callback removes columns that
-  relationships or saved views depend on, review those structures afterward.
-- `apply_all()` and [`map_frames()`](map_frames.md) are behaviorally near-twins;
-  the difference is mostly naming intent and, now, their method-specific error
-  messages.
+```text
+customers
+orders
+```
+<!-- /example -->
+
+### Example 3
+
+Relationships and metadata are kept.
+
+<!-- example: bundle/reference/nexus/apply_all_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto base = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+      {"cities", DataFrame({{"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}, {"region", Shelf(pluss::make_note({"Greater Accra", "Greater Accra", "Ashanti"}))}})},
+  });
+  pluss::bundle::nexus::TableMeta customers_meta;
+  customers_meta.grain = "one row per customer";
+  customers_meta.primary_key = {"customer_id"};
+  pluss::bundle::nexus::TableMeta orders_meta;
+  orders_meta.grain = "one row per order";
+  orders_meta.primary_key = {"order_id"};
+  pluss::bundle::nexus::TableMeta cities_meta;
+  cities_meta.grain = "one row per city";
+  cities_meta.primary_key = {"city"};
+  pluss::bundle::nexus::Relationship orders_customers;
+  orders_customers.name = "orders_customers";
+  orders_customers.left_table = "orders";
+  orders_customers.right_table = "customers";
+  orders_customers.keys = {{"customer_id", "customer_id"}};
+  orders_customers.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  orders_customers.left_optional = true;
+  pluss::bundle::nexus::Relationship customers_cities;
+  customers_cities.name = "customers_cities";
+  customers_cities.left_table = "customers";
+  customers_cities.right_table = "cities";
+  customers_cities.keys = {{"city", "city"}};
+  customers_cities.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  const auto data = base.meta({{"customers", customers_meta}, {"orders", orders_meta}, {"cities", cities_meta}}).add_relationships({orders_customers, customers_cities});
+  std::cout << data.apply_all([](const DataFrame& table) { return table.head(2); }).nrelationships() << "\n";
+  std::cout << data.apply_all([](const DataFrame& table) { return table.head(2); }).has_meta("orders") << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+2
+1
+```
+<!-- /example -->
+
+### Example 4
+
+The original is untouched.
+
+<!-- example: bundle/reference/nexus/apply_all_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+  });
+  const auto shorter = data.apply_all([](const DataFrame& table) { return table.head(2); });
+  std::cout << data.frame("orders").ncases() << "\n";
+  std::cout << shorter.frame("orders").ncases() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+4
+2
+```
+<!-- /example -->
+
+### Example 5
+
+An error: an empty function.
+
+<!-- example: bundle/reference/nexus/apply_all_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+  });
+  try {
+    std::cout << data.apply_all(std::function<DataFrame(const DataFrame&)>{}) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "apply_all: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+apply_all: Nexus::apply_all: callback is empty. Pass a function here, such as a lambda: [](const auto& x) { return ...; }.
+```
+<!-- /example -->
+
+### Example 6
+
+An error: the function returns an undefined table.
+
+<!-- example: bundle/reference/nexus/apply_all_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+  });
+  try {
+    std::cout << data.apply_all([](const DataFrame&) { return DataFrame(); }) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "apply_all: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+apply_all: Nexus::apply_all: callback returned undefined DataFrame
+```
+<!-- /example -->
+
+### Example 7
+
+An error: a nexus without a value cannot be used.
+
+<!-- example: bundle/reference/nexus/apply_all_7.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  auto data = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+  });
+  const auto taken = std::move(data);
+  try {
+    std::cout << data.apply_all([](const DataFrame& table) { return table.head(2); }) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "apply_all: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+apply_all: Nexus: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Nexus::apply`](apply.md): rewrite one named table instead of every table.
-- [`Nexus::map_frames`](map_frames.md): the same workspace-wide rewrite idea with
-  functional naming.
-- [`Nexus::flow`](flow.md): transform the whole workspace with a callback that
-  receives the entire `Nexus`, not one table at a time.
+- [`map_frames`](map_frames.md): the same call
+- [`apply`](apply.md): change one table
+- [`flow`](flow.md): a step that takes the whole nexus
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="apply.html">

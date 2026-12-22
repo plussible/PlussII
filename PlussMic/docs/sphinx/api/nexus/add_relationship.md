@@ -1,242 +1,567 @@
 <!-- pluss-hand-authored -->
 
-# Nexus::add_relationship
+# Nexus::add_relationship, Nexus::add_relationship_, Nexus::add_relationships, Nexus::add_relationships_
 
 [Back to Nexus API Reference](../../nexus_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
-Nexus Nexus::add_relationship(const Relationship& rel) const
-Nexus& Nexus::add_relationship_(const Relationship& rel)
-
-Nexus Nexus::add_relationships(std::initializer_list<Relationship> rels) const
-Nexus& Nexus::add_relationships_(std::initializer_list<Relationship> rels)
+pluss::bundle::Nexus pluss::bundle::Nexus::add_relationship(const pluss::bundle::nexus::Relationship& rel) const
+pluss::bundle::Nexus& pluss::bundle::Nexus::add_relationship_(const pluss::bundle::nexus::Relationship& rel)
+pluss::bundle::Nexus pluss::bundle::Nexus::add_relationships(std::initializer_list<pluss::bundle::nexus::Relationship> rels) const
+pluss::bundle::Nexus& pluss::bundle::Nexus::add_relationships_(std::initializer_list<pluss::bundle::nexus::Relationship> rels)
 ```
 
 ## What It Does
 
-Declares one or more relationships between tables already in the workspace. Follows this
-class's usual naming and mutability conventions: singular `add_relationship` for one
-relationship at a time, plural `add_relationships` for a batch in one call; the plain form
-returns a new `Nexus` and the `_`-suffixed form mutates the current handle in place.
-
-Declaring a relationship never touches the underlying tables or their data — it only
-records an edge in the workspace's relationship graph, which downstream methods
-([`path()`](path.md), [`plan()`](plan.md), [`neighbors()`](neighbors.md),
-[`relationship_audit()`](relationship_audit.md), [`pull()`](pull.md),
-[`NexusTraverse::join`](../../nexus_traverse_api_reference)) then use to find and validate join
-paths without you having to restate the join keys every time.
+Declares relationships. `add_relationship` takes one and `add_relationships` a brace list; the plain forms return a new nexus and leave this one as it was, and the forms ending in `_` change this nexus in place. Both tables must be in the nexus, the key features must exist in their tables, and the name must be new. Metadata is not needed to declare a link, though the audits and key checks read it. A relationship whose `enforced` flag is on must also hold on the data now. [`links`](links.md) is the same call under another name.
 
 ## Parameters
 
-**rel** (`const Relationship&`, singular overload)
-
-The relationship to declare. See [`relationships()`](relationships.md) for the full
-field-by-field breakdown of `Relationship`. Validated before being added:
-
-- `name` must be non-empty and not already used by another declared relationship in
-  this workspace.
-- `left_table` and `right_table` must both be non-empty and must both already exist in
-  the workspace.
-- `keys` must contain at least one `(left_feature, right_feature)` pair, and no pair
-  may have an empty feature name on either side.
-- `confidence` must be in `[0, 1]`.
-
-Note that the named features in `keys` are **not** checked against the tables'
-actual columns at declaration time — only when something actually joins on them (see
-[`join()`](join.md)/[`materialize()`](materialize.md)).
-
-**rels** (`std::initializer_list<Relationship>`, plural overload)
-
-A batch of relationships, each validated the same way as the singular overload and
-added in the order given. If any entry fails validation, none of the batch's earlier
-entries are un-added on the mutating `_` overload — validation happens as each entry is
-processed, so a failure partway through the list leaves the workspace with however many
-relationships were successfully added before the failure. Prefer the non-mutating form
-if you need all-or-nothing behavior; check each `Relationship` yourself first, or wrap
-the call and discard the result on failure.
+| Parameter | Meaning |
+|---|---|
+| `rel` | The relationship to declare. |
+| `rels` | A brace list of relationships. |
 
 ## Returns
 
-For the plain overloads: `Nexus`
-    A new workspace with the relationship(s) added; the source `Nexus` is unchanged.
+A `Nexus` with the relationships added, or a reference to this nexus for the `_` forms.
 
-For the `_`-suffixed overloads: `Nexus&`
-    A reference to the same, now-mutated workspace.
+## Errors
 
-## Examples
+Raises `pluss::Error` when a table of the relationship is not in the nexus, when a key feature is not in its table, when the name is empty or already declared, when an `enforced` relationship does not hold on the data, and when the nexus was declared without a value, or its value was moved to another variable.
 
-Example 1. Declare a single relationship, non-mutating form.
+## Practical Examples
 
+### Example 1
+
+Declare one link.
+
+<!-- example: bundle/reference/nexus/add_relationship_1.cpp -->
 ```cpp
-using namespace pluss::table;
-using namespace pluss::bundle;
+#include <pluss/pluss.h>
 
-auto customers = DataFrame({
-    {"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))},
-    {"name",        Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))},
-});
-auto orders = DataFrame({
-    {"order_id",    Shelf(pluss::make_series({101.0, 102.0}))},
-    {"customer_id", Shelf(pluss::make_series({1.0, 2.0}))},
-});
+#include <iostream>
 
-auto biz = Nexus({
-    {"customers", customers},
-    {"orders", orders},
-});
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
 
-Relationship rel;
-rel.name = "orders_to_customers";
-rel.left_table = "orders";
-rel.right_table = "customers";
-rel.keys = {{"customer_id", "customer_id"}};
-rel.cardinality = RelationshipCardinality::ManyToOne;
-
-auto linked = biz.add_relationship(rel);
-
-std::cout << biz.nrelationships() << " " << linked.nrelationships();
-```
-
-### Output
-
-```text
-0 1
-```
-
-`biz` is left with no relationships — `add_relationship()` is non-mutating.
-
-Example 2. `add_relationship_` mutates the current handle in place.
-
-```cpp
-auto mutable_biz = biz;
-mutable_biz.add_relationship_(rel);
-
-std::cout << biz.nrelationships() << " " << mutable_biz.nrelationships();
-```
-
-### Output
-
-```text
-0 1
-```
-
-Example 3. Declaring a relationship with a name that's already in use throws.
-
-```cpp
-try {
-  auto dup = linked.add_relationship(rel);
-} catch (const pluss::Error& e) {
-  std::cout << e.message();
+int main() {
+  const auto base = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+      {"cities", DataFrame({{"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}, {"region", Shelf(pluss::make_note({"Greater Accra", "Greater Accra", "Ashanti"}))}})},
+  });
+  pluss::bundle::nexus::TableMeta customers_meta;
+  customers_meta.grain = "one row per customer";
+  customers_meta.primary_key = {"customer_id"};
+  pluss::bundle::nexus::TableMeta orders_meta;
+  orders_meta.grain = "one row per order";
+  orders_meta.primary_key = {"order_id"};
+  pluss::bundle::nexus::TableMeta cities_meta;
+  cities_meta.grain = "one row per city";
+  cities_meta.primary_key = {"city"};
+  pluss::bundle::nexus::Relationship orders_customers;
+  orders_customers.name = "orders_customers";
+  orders_customers.left_table = "orders";
+  orders_customers.right_table = "customers";
+  orders_customers.keys = {{"customer_id", "customer_id"}};
+  orders_customers.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  orders_customers.left_optional = true;
+  pluss::bundle::nexus::Relationship customers_cities;
+  customers_cities.name = "customers_cities";
+  customers_cities.left_table = "customers";
+  customers_cities.right_table = "cities";
+  customers_cities.keys = {{"city", "city"}};
+  customers_cities.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  const auto data = base.meta({{"customers", customers_meta}, {"orders", orders_meta}, {"cities", cities_meta}});
+  const auto linked = data.add_relationship(orders_customers);
+  std::cout << linked.nrelationships() << "\n";
+  for (const auto& rel : linked.relationships()) std::cout << rel.name << ": " << rel.left_table << " -> " << rel.right_table << "\n";
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
-Nexus::add_relationship: duplicate relationship 'orders_to_customers'
+1
+orders_customers: orders -> customers
 ```
+<!-- /example -->
 
-Example 4. Validation failures: empty name, unknown table, empty key list.
+### Example 2
 
+Declare two together.
+
+<!-- example: bundle/reference/nexus/add_relationship_2.cpp -->
 ```cpp
-try {
-  Relationship bad;
-  bad.name = "";
-  bad.left_table = "orders";
-  bad.right_table = "customers";
-  bad.keys = {{"customer_id", "customer_id"}};
-  auto x = biz.add_relationship(bad);
-} catch (const pluss::Error& e) {
-  std::cout << e.message() << "\n";
-}
+#include <pluss/pluss.h>
 
-try {
-  Relationship bad;
-  bad.name = "r2";
-  bad.left_table = "orders";
-  bad.right_table = "missing_table";
-  bad.keys = {{"customer_id", "customer_id"}};
-  auto x = biz.add_relationship(bad);
-} catch (const pluss::Error& e) {
-  std::cout << e.message() << "\n";
-}
+#include <iostream>
 
-try {
-  Relationship bad;
-  bad.name = "r3";
-  bad.left_table = "orders";
-  bad.right_table = "customers";
-  auto x = biz.add_relationship(bad);
-} catch (const pluss::Error& e) {
-  std::cout << e.message() << "\n";
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto base = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+      {"cities", DataFrame({{"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}, {"region", Shelf(pluss::make_note({"Greater Accra", "Greater Accra", "Ashanti"}))}})},
+  });
+  pluss::bundle::nexus::TableMeta customers_meta;
+  customers_meta.grain = "one row per customer";
+  customers_meta.primary_key = {"customer_id"};
+  pluss::bundle::nexus::TableMeta orders_meta;
+  orders_meta.grain = "one row per order";
+  orders_meta.primary_key = {"order_id"};
+  pluss::bundle::nexus::TableMeta cities_meta;
+  cities_meta.grain = "one row per city";
+  cities_meta.primary_key = {"city"};
+  pluss::bundle::nexus::Relationship orders_customers;
+  orders_customers.name = "orders_customers";
+  orders_customers.left_table = "orders";
+  orders_customers.right_table = "customers";
+  orders_customers.keys = {{"customer_id", "customer_id"}};
+  orders_customers.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  orders_customers.left_optional = true;
+  pluss::bundle::nexus::Relationship customers_cities;
+  customers_cities.name = "customers_cities";
+  customers_cities.left_table = "customers";
+  customers_cities.right_table = "cities";
+  customers_cities.keys = {{"city", "city"}};
+  customers_cities.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  const auto data = base.meta({{"customers", customers_meta}, {"orders", orders_meta}, {"cities", cities_meta}});
+  const auto linked = data.add_relationships({orders_customers, customers_cities});
+  std::cout << linked.nrelationships() << "\n";
+  return 0;
 }
 ```
 
-### Output
-
-```text
-Nexus::add_relationship: relationship name cannot be empty
-Nexus::add_relationship: unknown table 'missing_table'
-Nexus::add_relationship: relationship keys cannot be empty
-```
-
-Example 5. Declare several relationships in one batch call.
-
-```cpp
-Relationship second;
-second.name = "orders_to_customers_2";
-second.left_table = "orders";
-second.right_table = "customers";
-second.keys = {{"customer_id", "customer_id"}};
-
-auto batch = biz.add_relationships({rel, second});
-std::cout << batch.nrelationships();
-```
-
-### Output
+Output
 
 ```text
 2
 ```
+<!-- /example -->
 
-Example 6. `add_relationships_` mutates the current handle in place with the
-same batch semantics.
+### Example 3
 
+The original is untouched.
+
+<!-- example: bundle/reference/nexus/add_relationship_3.cpp -->
 ```cpp
-auto mutable_biz = biz;
-mutable_biz.add_relationships_({rel, second});
+#include <pluss/pluss.h>
 
-std::cout << biz.nrelationships() << " " << mutable_biz.nrelationships();
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto base = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+      {"cities", DataFrame({{"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}, {"region", Shelf(pluss::make_note({"Greater Accra", "Greater Accra", "Ashanti"}))}})},
+  });
+  pluss::bundle::nexus::TableMeta customers_meta;
+  customers_meta.grain = "one row per customer";
+  customers_meta.primary_key = {"customer_id"};
+  pluss::bundle::nexus::TableMeta orders_meta;
+  orders_meta.grain = "one row per order";
+  orders_meta.primary_key = {"order_id"};
+  pluss::bundle::nexus::TableMeta cities_meta;
+  cities_meta.grain = "one row per city";
+  cities_meta.primary_key = {"city"};
+  pluss::bundle::nexus::Relationship orders_customers;
+  orders_customers.name = "orders_customers";
+  orders_customers.left_table = "orders";
+  orders_customers.right_table = "customers";
+  orders_customers.keys = {{"customer_id", "customer_id"}};
+  orders_customers.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  orders_customers.left_optional = true;
+  pluss::bundle::nexus::Relationship customers_cities;
+  customers_cities.name = "customers_cities";
+  customers_cities.left_table = "customers";
+  customers_cities.right_table = "cities";
+  customers_cities.keys = {{"city", "city"}};
+  customers_cities.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  const auto data = base.meta({{"customers", customers_meta}, {"orders", orders_meta}, {"cities", cities_meta}});
+  const auto linked = data.add_relationship(orders_customers);
+  std::cout << data.nrelationships() << "\n";
+  std::cout << linked.nrelationships() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-0 2
+0
+1
+```
+<!-- /example -->
+
+### Example 4
+
+In place with `add_relationship_`.
+
+<!-- example: bundle/reference/nexus/add_relationship_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto base = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+      {"cities", DataFrame({{"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}, {"region", Shelf(pluss::make_note({"Greater Accra", "Greater Accra", "Ashanti"}))}})},
+  });
+  pluss::bundle::nexus::TableMeta customers_meta;
+  customers_meta.grain = "one row per customer";
+  customers_meta.primary_key = {"customer_id"};
+  pluss::bundle::nexus::TableMeta orders_meta;
+  orders_meta.grain = "one row per order";
+  orders_meta.primary_key = {"order_id"};
+  pluss::bundle::nexus::TableMeta cities_meta;
+  cities_meta.grain = "one row per city";
+  cities_meta.primary_key = {"city"};
+  pluss::bundle::nexus::Relationship orders_customers;
+  orders_customers.name = "orders_customers";
+  orders_customers.left_table = "orders";
+  orders_customers.right_table = "customers";
+  orders_customers.keys = {{"customer_id", "customer_id"}};
+  orders_customers.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  orders_customers.left_optional = true;
+  pluss::bundle::nexus::Relationship customers_cities;
+  customers_cities.name = "customers_cities";
+  customers_cities.left_table = "customers";
+  customers_cities.right_table = "cities";
+  customers_cities.keys = {{"city", "city"}};
+  customers_cities.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  auto data = base.meta({{"customers", customers_meta}, {"orders", orders_meta}, {"cities", cities_meta}});
+  data.add_relationship_(orders_customers);
+  std::cout << data.nrelationships() << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- `name` must be unique across the whole workspace; both tables named must already exist.
-- `keys` feature names are validated for non-emptiness only at declaration time — not
-  checked against the tables' actual columns until something joins on them.
-- The batch (`add_relationships`) overload validates and inserts one entry at a time; a
-  failure partway through leaves the mutating handle with the entries added before the
-  failure — see the Parameters section above.
-- [`links()`](links.md)/[`links_()`](links.md) are exact aliases for these four overloads.
+```text
+1
+```
+<!-- /example -->
+
+### Example 5
+
+In place with `add_relationships_`.
+
+<!-- example: bundle/reference/nexus/add_relationship_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto base = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+      {"cities", DataFrame({{"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}, {"region", Shelf(pluss::make_note({"Greater Accra", "Greater Accra", "Ashanti"}))}})},
+  });
+  pluss::bundle::nexus::TableMeta customers_meta;
+  customers_meta.grain = "one row per customer";
+  customers_meta.primary_key = {"customer_id"};
+  pluss::bundle::nexus::TableMeta orders_meta;
+  orders_meta.grain = "one row per order";
+  orders_meta.primary_key = {"order_id"};
+  pluss::bundle::nexus::TableMeta cities_meta;
+  cities_meta.grain = "one row per city";
+  cities_meta.primary_key = {"city"};
+  pluss::bundle::nexus::Relationship orders_customers;
+  orders_customers.name = "orders_customers";
+  orders_customers.left_table = "orders";
+  orders_customers.right_table = "customers";
+  orders_customers.keys = {{"customer_id", "customer_id"}};
+  orders_customers.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  orders_customers.left_optional = true;
+  pluss::bundle::nexus::Relationship customers_cities;
+  customers_cities.name = "customers_cities";
+  customers_cities.left_table = "customers";
+  customers_cities.right_table = "cities";
+  customers_cities.keys = {{"city", "city"}};
+  customers_cities.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  auto data = base.meta({{"customers", customers_meta}, {"orders", orders_meta}, {"cities", cities_meta}});
+  data.add_relationships_({orders_customers, customers_cities});
+  std::cout << data.nrelationships() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+2
+```
+<!-- /example -->
+
+### Example 6
+
+An error: the name is already declared.
+
+<!-- example: bundle/reference/nexus/add_relationship_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto base = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+      {"cities", DataFrame({{"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}, {"region", Shelf(pluss::make_note({"Greater Accra", "Greater Accra", "Ashanti"}))}})},
+  });
+  pluss::bundle::nexus::TableMeta customers_meta;
+  customers_meta.grain = "one row per customer";
+  customers_meta.primary_key = {"customer_id"};
+  pluss::bundle::nexus::TableMeta orders_meta;
+  orders_meta.grain = "one row per order";
+  orders_meta.primary_key = {"order_id"};
+  pluss::bundle::nexus::TableMeta cities_meta;
+  cities_meta.grain = "one row per city";
+  cities_meta.primary_key = {"city"};
+  pluss::bundle::nexus::Relationship orders_customers;
+  orders_customers.name = "orders_customers";
+  orders_customers.left_table = "orders";
+  orders_customers.right_table = "customers";
+  orders_customers.keys = {{"customer_id", "customer_id"}};
+  orders_customers.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  orders_customers.left_optional = true;
+  pluss::bundle::nexus::Relationship customers_cities;
+  customers_cities.name = "customers_cities";
+  customers_cities.left_table = "customers";
+  customers_cities.right_table = "cities";
+  customers_cities.keys = {{"city", "city"}};
+  customers_cities.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  const auto data = base.meta({{"customers", customers_meta}, {"orders", orders_meta}, {"cities", cities_meta}}).add_relationships({orders_customers, customers_cities});
+  try {
+    std::cout << data.add_relationship(orders_customers).nrelationships() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "add_relationship: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+add_relationship: Nexus::add_relationship: duplicate relationship 'orders_customers'
+```
+<!-- /example -->
+
+### Example 7
+
+An error: a key feature that is not in the table.
+
+<!-- example: bundle/reference/nexus/add_relationship_7.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto base = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+      {"cities", DataFrame({{"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}, {"region", Shelf(pluss::make_note({"Greater Accra", "Greater Accra", "Ashanti"}))}})},
+  });
+  pluss::bundle::nexus::TableMeta customers_meta;
+  customers_meta.grain = "one row per customer";
+  customers_meta.primary_key = {"customer_id"};
+  pluss::bundle::nexus::TableMeta orders_meta;
+  orders_meta.grain = "one row per order";
+  orders_meta.primary_key = {"order_id"};
+  pluss::bundle::nexus::TableMeta cities_meta;
+  cities_meta.grain = "one row per city";
+  cities_meta.primary_key = {"city"};
+  pluss::bundle::nexus::Relationship orders_customers;
+  orders_customers.name = "orders_customers";
+  orders_customers.left_table = "orders";
+  orders_customers.right_table = "customers";
+  orders_customers.keys = {{"customer_id", "customer_id"}};
+  orders_customers.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  orders_customers.left_optional = true;
+  pluss::bundle::nexus::Relationship customers_cities;
+  customers_cities.name = "customers_cities";
+  customers_cities.left_table = "customers";
+  customers_cities.right_table = "cities";
+  customers_cities.keys = {{"city", "city"}};
+  customers_cities.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  const auto data = base.meta({{"customers", customers_meta}, {"orders", orders_meta}, {"cities", cities_meta}});
+  orders_customers.keys = {{"buyer", "customer_id"}};
+  try {
+    std::cout << data.add_relationship(orders_customers).nrelationships() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "add_relationship: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+add_relationship: Nexus::add_relationship: table 'orders' has no feature 'buyer'
+```
+<!-- /example -->
+
+### Example 8
+
+An error: an enforced link that the data breaks.
+
+<!-- example: bundle/reference/nexus/add_relationship_8.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto base = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 9.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+      {"cities", DataFrame({{"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}, {"region", Shelf(pluss::make_note({"Greater Accra", "Greater Accra", "Ashanti"}))}})},
+  });
+  pluss::bundle::nexus::TableMeta customers_meta;
+  customers_meta.grain = "one row per customer";
+  customers_meta.primary_key = {"customer_id"};
+  pluss::bundle::nexus::TableMeta orders_meta;
+  orders_meta.grain = "one row per order";
+  orders_meta.primary_key = {"order_id"};
+  pluss::bundle::nexus::TableMeta cities_meta;
+  cities_meta.grain = "one row per city";
+  cities_meta.primary_key = {"city"};
+  pluss::bundle::nexus::Relationship orders_customers;
+  orders_customers.name = "orders_customers";
+  orders_customers.left_table = "orders";
+  orders_customers.right_table = "customers";
+  orders_customers.keys = {{"customer_id", "customer_id"}};
+  orders_customers.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  orders_customers.left_optional = true;
+  pluss::bundle::nexus::Relationship customers_cities;
+  customers_cities.name = "customers_cities";
+  customers_cities.left_table = "customers";
+  customers_cities.right_table = "cities";
+  customers_cities.keys = {{"city", "city"}};
+  customers_cities.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  const auto spare = base.meta({{"customers", customers_meta}, {"orders", orders_meta}, {"cities", cities_meta}}).add_relationships({orders_customers, customers_cities});
+  orders_customers.name = "strict";
+  orders_customers.enforced = true;
+  orders_customers.left_optional = false;
+  try {
+    std::cout << spare.add_relationship(orders_customers).nrelationships() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "add_relationship: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+add_relationship: Nexus::add_relationship: enforced relationship 'strict' would be violated
+```
+<!-- /example -->
+
+### Example 9
+
+An error: a nexus without a value cannot be used.
+
+<!-- example: bundle/reference/nexus/add_relationship_9.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  auto data = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+  });
+  const auto taken = std::move(data);
+  pluss::bundle::nexus::TableMeta customers_meta;
+  customers_meta.grain = "one row per customer";
+  customers_meta.primary_key = {"customer_id"};
+  pluss::bundle::nexus::TableMeta orders_meta;
+  orders_meta.grain = "one row per order";
+  orders_meta.primary_key = {"order_id"};
+  pluss::bundle::nexus::TableMeta cities_meta;
+  cities_meta.grain = "one row per city";
+  cities_meta.primary_key = {"city"};
+  pluss::bundle::nexus::Relationship orders_customers;
+  orders_customers.name = "orders_customers";
+  orders_customers.left_table = "orders";
+  orders_customers.right_table = "customers";
+  orders_customers.keys = {{"customer_id", "customer_id"}};
+  orders_customers.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  orders_customers.left_optional = true;
+  pluss::bundle::nexus::Relationship customers_cities;
+  customers_cities.name = "customers_cities";
+  customers_cities.left_table = "customers";
+  customers_cities.right_table = "cities";
+  customers_cities.keys = {{"city", "city"}};
+  customers_cities.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  try {
+    std::cout << data.add_relationship(orders_customers).nrelationships() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "add_relationship: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+add_relationship: Nexus: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Nexus::relationships`](relationships.md): read back every declared relationship,
-  including the full `Relationship` field breakdown.
-- [`Nexus::relationship`](relationship.md) / [`has_relationship`](has_relationship.md):
-  look up one relationship by name.
-- [`Nexus::deduce`](deduce.md): suggest relationships automatically instead of declaring
-  them by hand.
-- [`Nexus::relationship_audit`](relationship_audit.md): check whether a declared
-  relationship actually holds against the current data.
+- [`links`](links.md): the same call
+- [`relationships`](relationships.md): list them
+- [`validate_relationship`](validate_relationship.md): test one against the data
 
 <div class="pluss-inline-prev-next">
   <a class="next-link" href="apply.html">

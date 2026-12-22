@@ -5,352 +5,351 @@
 
 [Back to Nexus API Reference](../../nexus_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
-Nexus Nexus::fillnull(double value) const
-
-Nexus Nexus::fillnull(std::string_view value) const
-
-Nexus Nexus::fillnull(const char* value) const
-
-Nexus Nexus::fillnull(const pluss::Timeline& value) const
-
-Nexus Nexus::fillnull(const pluss::Duration& value) const
+pluss::bundle::Nexus pluss::bundle::Nexus::fillnull(double value) const
+template <std::integral T> pluss::bundle::Nexus pluss::bundle::Nexus::fillnull(T value) const
+pluss::bundle::Nexus pluss::bundle::Nexus::fillnull(const pluss::mic::FillValue& value) const
+pluss::bundle::Nexus pluss::bundle::Nexus::fillnull(std::string_view value) const
+pluss::bundle::Nexus pluss::bundle::Nexus::fillnull(const char* value) const
+pluss::bundle::Nexus pluss::bundle::Nexus::fillnull(const pluss::Timeline& value) const
+pluss::bundle::Nexus pluss::bundle::Nexus::fillnull(const pluss::Duration& value) const
 ```
 
 ## What It Does
 
-Replaces every missing (`NULL`) cell and leaves everything else alone. The value you pass decides which features are filled: a number fills numeric features, a string fills text features, a `Timeline` fills timestamp features and a `Duration` fills duration features.
-
-A `NaN` or an infinity is a value, not a missing cell, so `fillnull` does not touch it; use `fillnan`, `fillposinf`, `fillneginf` or `fillinf` for those.
-
-`Nexus` applies the [`DataFrame`](../dataframe/fillnull.md) method to every table in the workspace and returns a new `Nexus`; relationships and table metadata are kept.
+Replaces every missing value in every table with a value, in each feature that can hold it: a number goes into numeric features, text into text features, a timeline value into time features and a duration into duration features. NaN and infinity are values, not missing cells; use [`fillnan`](fillnan.md) and [`fillinf`](fillinf.md) for those. Relationships and metadata are kept.
 
 ## Parameters
 
-**value** (`double` / `std::string_view` / `const char*` / `const pluss::Timeline&` / `const pluss::Duration&`)
-
-    The replacement. Its C++ type selects which features are filled. A `Timeline` or `Duration` value must be a single value.
+| Parameter | Meaning |
+|---|---|
+| `value` | The replacement: a `double`, any integer, a `pluss::mic::FillValue`, text (`std::string_view` or a string literal), a `pluss::Timeline` or a `pluss::Duration`. |
 
 ## Returns
 
-`Nexus`
-    A workspace with the same names and relationships; every table is filled.
+A `Nexus` with the same table names and the missing cells filled.
 
-## Examples
+## Errors
 
-Example 1. Fill every missing number with `0.0`.
+Raises `pluss::Error` when the nexus was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+A number (`double`) fills the numeric features.
+
+<!-- example: bundle/reference/nexus/fillnull_1.cpp -->
 ```cpp
-using namespace pluss::bundle;
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-const double nan = std::numeric_limits<double>::quiet_NaN();
-const double inf = std::numeric_limits<double>::infinity();
+#include <iostream>
 
-auto values = pluss::make_series({1.0, nan, inf, -inf, 0.0, 5.0});
-auto present = pluss::make_series(std::vector<bool>{true, true, true, true, false, true});
-auto a = DataFrame({
-    {"a", Shelf(values, present)},
-    {"b", Shelf(pluss::make_series({10.0, nan, nan, 40.0, 50.0, 60.0}))},
-});
-auto b = DataFrame({
-    {"a", Shelf(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0, 6.0}))},
-    {"b", Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0, 60.0}))},
-});
-auto x = Nexus({{"a", a}, {"b", b}});
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
 
-auto out = x.fillnull(0.0);
-std::cout << out.frame("a") << "\n" << out.frame("b") << "\n";
+int main() {
+  const auto data = Nexus({
+      {"readings", DataFrame({{"score", Shelf(pluss::make_series({3.0, 9.0, 4.0, 9.0, 5.0}), pluss::make_series({false, true, true, false, true}))}})},
+      {"places", DataFrame({{"city", Shelf(pluss::make_note({"Accra", "", "Ho"}), pluss::make_series({true, false, true}))}, {"score", Shelf(pluss::make_series({3.0, 9.0, 4.0}), pluss::make_series({true, false, true}))}})},
+  });
+  std::cout << data.fillnull(0.5).frame("readings") << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-=================
-     | a     b
------------------
-0    |  1    10
-1    |  NaN  NaN
-2    |  inf  NaN
-3    | -inf  40
-4    |  0    50
-5    |  5    60
------------------
-[6 cs x 2 feat]
-=================
-     | a     b
------------------
-0    | 1     10
-1    | 2     20
-2    | 3     30
-3    | 4     40
-4    | 5     50
-5    | 6     60
------------------
-[6 cs x 2 feat]
+============
+     | score
+------------
+0    | 0.5  
+1    | 9    
+2    | 4    
+3    | 0.5  
+4    | 5    
+------------
+[5 cs x 1 feat]
 ```
+<!-- /example -->
 
-Only the `NULL` at position 4 of `a` becomes `0`. The `NaN` and the infinities are values, not missing cells, so `fillnull` leaves them alone. The table `b` has no value other than ordinary numbers, so nothing changes.
+### Example 2
 
-Example 2. `fillnull` never fills a NaN: the NaN positions are still NaN afterwards.
+A whole number fills them too.
 
+<!-- example: bundle/reference/nexus/fillnull_2.cpp -->
 ```cpp
-using namespace pluss::bundle;
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-const double nan = std::numeric_limits<double>::quiet_NaN();
-const double inf = std::numeric_limits<double>::infinity();
+#include <iostream>
 
-auto values = pluss::make_series({1.0, nan, inf, -inf, 0.0, 5.0});
-auto present = pluss::make_series(std::vector<bool>{true, true, true, true, false, true});
-auto a = DataFrame({
-    {"a", Shelf(values, present)},
-    {"b", Shelf(pluss::make_series({10.0, nan, nan, 40.0, 50.0, 60.0}))},
-});
-auto b = DataFrame({
-    {"a", Shelf(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0, 6.0}))},
-    {"b", Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0, 60.0}))},
-});
-auto x = Nexus({{"a", a}, {"b", b}});
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
 
-auto out = x.fillnull(0.0);
-auto nans = out.isnan();
-std::cout << out.frame("a") << "\n" << out.frame("b") << "\n";
-std::cout << "isnan\n";
-std::cout << nans.frame("a") << "\n" << nans.frame("b") << "\n";
+int main() {
+  const auto data = Nexus({
+      {"readings", DataFrame({{"score", Shelf(pluss::make_series({3.0, 9.0, 4.0, 9.0, 5.0}), pluss::make_series({false, true, true, false, true}))}})},
+      {"places", DataFrame({{"city", Shelf(pluss::make_note({"Accra", "", "Ho"}), pluss::make_series({true, false, true}))}, {"score", Shelf(pluss::make_series({3.0, 9.0, 4.0}), pluss::make_series({true, false, true}))}})},
+  });
+  std::cout << data.fillnull(0).frame("readings") << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-=================
-     | a     b
------------------
-0    |  1    10
-1    |  NaN  NaN
-2    |  inf  NaN
-3    | -inf  40
-4    |  0    50
-5    |  5    60
------------------
-[6 cs x 2 feat]
-=================
-     | a     b
------------------
-0    | 1     10
-1    | 2     20
-2    | 3     30
-3    | 4     40
-4    | 5     50
-5    | 6     60
------------------
-[6 cs x 2 feat]
-isnan
-===================
-     | a      b
--------------------
-0    | false  false
-1    | true   true
-2    | false  true
-3    | false  false
-4    | false  false
-5    | false  false
--------------------
-[6 cs x 2 feat]
-===================
-     | a      b
--------------------
-0    | false  false
-1    | false  false
-2    | false  false
-3    | false  false
-4    | false  false
-5    | false  false
--------------------
-[6 cs x 2 feat]
+============
+     | score
+------------
+0    | 0    
+1    | 9    
+2    | 4    
+3    | 0    
+4    | 5    
+------------
+[5 cs x 1 feat]
 ```
+<!-- /example -->
 
-After `fillnull(0.0)` the `isnan` check still finds the same `NaN` cells. Filling `NaN` is the job of `fillnan`.
+### Example 3
 
-Example 3. Give each kind its own value by chaining the fills.
+A `pluss::mic::FillValue` holding a number.
 
+<!-- example: bundle/reference/nexus/fillnull_3.cpp -->
 ```cpp
-using namespace pluss::bundle;
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-const double nan = std::numeric_limits<double>::quiet_NaN();
-const double inf = std::numeric_limits<double>::infinity();
+#include <iostream>
 
-auto values = pluss::make_series({1.0, nan, inf, -inf, 0.0, 5.0});
-auto present = pluss::make_series(std::vector<bool>{true, true, true, true, false, true});
-auto a = DataFrame({
-    {"a", Shelf(values, present)},
-    {"b", Shelf(pluss::make_series({10.0, nan, nan, 40.0, 50.0, 60.0}))},
-});
-auto b = DataFrame({
-    {"a", Shelf(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0, 6.0}))},
-    {"b", Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0, 60.0}))},
-});
-auto x = Nexus({{"a", a}, {"b", b}});
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
 
-auto out = x.fillnull(0.0).fillnan(-1.0).fillposinf(100.0).fillneginf(-100.0);
-std::cout << out.frame("a") << "\n" << out.frame("b") << "\n";
+int main() {
+  const auto data = Nexus({
+      {"readings", DataFrame({{"score", Shelf(pluss::make_series({3.0, 9.0, 4.0, 9.0, 5.0}), pluss::make_series({false, true, true, false, true}))}})},
+      {"places", DataFrame({{"city", Shelf(pluss::make_note({"Accra", "", "Ho"}), pluss::make_series({true, false, true}))}, {"score", Shelf(pluss::make_series({3.0, 9.0, 4.0}), pluss::make_series({true, false, true}))}})},
+  });
+  std::cout << data.fillnull(pluss::mic::FillValue(-1.0)).frame("readings") << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-=================
-     | a     b
------------------
-0    |  1     10
-1    | -1    -1
-2    |  100  -1
-3    | -100   40
-4    |  0     50
-5    |  5     60
------------------
-[6 cs x 2 feat]
-=================
-     | a     b
------------------
-0    | 1     10
-1    | 2     20
-2    | 3     30
-3    | 4     40
-4    | 5     50
-5    | 6     60
------------------
-[6 cs x 2 feat]
+============
+     | score
+------------
+0    | -1   
+1    |  9   
+2    |  4   
+3    | -1   
+4    |  5   
+------------
+[5 cs x 1 feat]
 ```
+<!-- /example -->
 
-`NULL` becomes 0, `NaN` becomes -1, `+inf` becomes 100 and `-inf` becomes -100: every cell ends up an ordinary number with a value chosen for what it was.
+### Example 4
 
-Example 4. Fill missing text with a string (`std::string_view` / `const char*`).
+Text (`std::string_view`) fills the text features and leaves the numbers as they are.
 
+<!-- example: bundle/reference/nexus/fillnull_4.cpp -->
 ```cpp
-using namespace pluss::bundle;
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto frame = DataFrame({{"city", Shelf(pluss::make_note({"Accra", "", "Tema"}), pluss::make_series(std::vector<bool>{true, false, true}))}});
-auto x = Nexus({{"a", frame}, {"b", frame}});
+#include <iostream>
 
-auto out = x.fillnull("Unknown");
-std::cout << out.frame("a") << "\n" << out.frame("b") << "\n";
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Nexus({
+      {"readings", DataFrame({{"score", Shelf(pluss::make_series({3.0, 9.0, 4.0, 9.0, 5.0}), pluss::make_series({false, true, true, false, true}))}})},
+      {"places", DataFrame({{"city", Shelf(pluss::make_note({"Accra", "", "Ho"}), pluss::make_series({true, false, true}))}, {"score", Shelf(pluss::make_series({3.0, 9.0, 4.0}), pluss::make_series({true, false, true}))}})},
+  });
+  std::cout << data.fillnull(std::string_view("unknown")).frame("places") << "\n";
+  return 0;
+}
 ```
 
-### Output
-
-```text
-==============
-     | city
---------------
-0    | Accra
-1    | Unknown
-2    | Tema
---------------
-[3 cs x 1 feat]
-==============
-     | city
---------------
-0    | Accra
-1    | Unknown
-2    | Tema
---------------
-[3 cs x 1 feat]
-```
-
-The empty entry at position 1 is marked missing, and the string fills it. A string only ever fills text features; numeric features are not touched by it.
-
-Example 5. Fill missing timestamps with a `Timeline` value.
-
-```cpp
-using namespace pluss::bundle;
-using namespace pluss::table;
-
-auto frame = DataFrame({{"opened", Shelf(pluss::make_timeline({"2024-01-01T00:00:00Z", "2024-02-01T00:00:00Z", "2024-03-01T00:00:00Z"}), pluss::make_series(std::vector<bool>{true, false, true}))}});
-auto x = Nexus({{"a", frame}, {"b", frame}});
-
-auto out = x.fillnull(pluss::make_timeline({"2000-01-01T00:00:00Z"}));
-std::cout << out.frame("a") << "\n" << out.frame("b") << "\n";
-```
-
-### Output
-
-```text
-=================
-     | opened
------------------
-0    | 2024-01-01
-1    | 2000-01-01
-2    | 2024-03-01
------------------
-[3 cs x 1 feat]
-=================
-     | opened
------------------
-0    | 2024-01-01
-1    | 2000-01-01
-2    | 2024-03-01
------------------
-[3 cs x 1 feat]
-```
-
-Position 1 is marked missing and takes the scalar `Timeline` value. A `Timeline` only fills timestamp features.
-
-Example 6. Fill missing durations with a `Duration` value.
-
-```cpp
-using namespace pluss::bundle;
-using namespace pluss::table;
-
-auto frame = DataFrame({{"elapsed", Shelf(pluss::duration::nanos({1'000'000'000LL, 2'000'000'000LL, 3'000'000'000LL}), pluss::make_series(std::vector<bool>{true, false, true}))}});
-auto x = Nexus({{"a", frame}, {"b", frame}});
-
-auto out = x.fillnull(pluss::duration::nanos(9));
-std::cout << out.frame("a") << "\n" << out.frame("b") << "\n";
-```
-
-### Output
+Output
 
 ```text
 =====================
-     | elapsed
+     | city     score
 ---------------------
-0    | PT1S
-1    | PT0.000000009S
-2    | PT3S
+0    | Accra    3    
+1    | unknown  NULL 
+2    | Ho       4    
 ---------------------
-[3 cs x 1 feat]
-=====================
-     | elapsed
----------------------
-0    | PT1S
-1    | PT0.000000009S
-2    | PT3S
----------------------
-[3 cs x 1 feat]
+[3 cs x 2 feat]
+```
+<!-- /example -->
+
+### Example 5
+
+A string literal reads as text.
+
+<!-- example: bundle/reference/nexus/fillnull_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Nexus({
+      {"readings", DataFrame({{"score", Shelf(pluss::make_series({3.0, 9.0, 4.0, 9.0, 5.0}), pluss::make_series({false, true, true, false, true}))}})},
+      {"places", DataFrame({{"city", Shelf(pluss::make_note({"Accra", "", "Ho"}), pluss::make_series({true, false, true}))}, {"score", Shelf(pluss::make_series({3.0, 9.0, 4.0}), pluss::make_series({true, false, true}))}})},
+  });
+  std::cout << data.fillnull("unknown").frame("places") << "\n";
+  return 0;
+}
 ```
 
-Position 1 is marked missing and takes the scalar `Duration` value. A `Duration` only fills duration features.
+Output
 
-## Notes
+```text
+=====================
+     | city     score
+---------------------
+0    | Accra    3    
+1    | unknown  NULL 
+2    | Ho       4    
+---------------------
+[3 cs x 2 feat]
+```
+<!-- /example -->
 
-- Data whose type cannot hold `NaN` or an infinity (integers, booleans, text, timestamps, durations) is never affected: it has none to find, so it is reported as having none, kept whole, and left unchanged.
-- Each member of the stack is processed independently, so one member's answer never depends on another's. In the examples the table `a` is built from the six-row data and the table `b` from clean data, which is why the second printed result differs.
-- A `Timeline`'s "not a time" (`NaT`) is a separate thing from `NaN`: it is asked about with `isnat`, never with this method.
-- Printing keeps the kinds apart: `head()`, `tail()` and `std::cout` show `NULL`, `NaN`, `inf` and `-inf`, and a PlussView window shows `NULL` on a red background and `NAN`, `INF` and `-INF` on a neutral one.
+### Example 6
+
+A `pluss::Timeline` fills the time features.
+
+<!-- example: bundle/reference/nexus/fillnull_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Nexus({
+      {"events", DataFrame({{"when", Shelf(pluss::make_timeline({"2025-01-01T00:00:00Z", "2025-02-01T00:00:00Z", "2025-03-01T00:00:00Z"}), pluss::make_series({true, false, true}))}})},
+  });
+  std::cout << data.fillnull(pluss::make_timeline({"2000-01-01T00:00:00Z"})).frame("events") << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+=================
+     | when      
+-----------------
+0    | 2025-01-01
+1    | 2000-01-01
+2    | 2025-03-01
+-----------------
+[3 cs x 1 feat]
+```
+<!-- /example -->
+
+### Example 7
+
+A `pluss::Duration` fills the duration features.
+
+<!-- example: bundle/reference/nexus/fillnull_7.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Nexus({
+      {"jobs", DataFrame({{"took", Shelf(pluss::duration::seconds(std::vector<std::int64_t>{30, 0, 90}), pluss::make_series({true, false, true}))}})},
+  });
+  std::cout << data.fillnull(pluss::duration::seconds(std::vector<std::int64_t>{60})).frame("jobs") << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+==============
+     | took   
+--------------
+0    | PT30S  
+1    | PT1M   
+2    | PT1M30S
+--------------
+[3 cs x 1 feat]
+```
+<!-- /example -->
+
+### Example 8
+
+An error: a nexus without a value cannot be used.
+
+<!-- example: bundle/reference/nexus/fillnull_8.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  auto data = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+  });
+  const auto taken = std::move(data);
+  try {
+    std::cout << data.fillnull(0.0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "fillnull: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+fillnull: Nexus: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Nexus::isnull`](isnull.md)
-- [`Nexus::dropnull`](dropnull.md)
-- [`Nexus::fillnan`](fillnan.md)
-- [`Nexus::fillinf`](fillinf.md)
-- [`Nexus::fillinvalid`](fillinvalid.md)
-- [`DataFrame::fillnull`](../dataframe/fillnull.md): the one-dimensional rule this type delegates to.
+- [`isnull`](isnull.md): a neighbour
+- [`isnan`](isnan.md): a neighbour
+- [`isinf`](isinf.md): a neighbour
+- [`invalid`](invalid.md): a neighbour
+- [`dropnull`](dropnull.md): a neighbour
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="fillneginf.html">

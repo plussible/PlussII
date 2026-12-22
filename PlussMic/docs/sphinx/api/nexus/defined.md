@@ -7,120 +7,159 @@
 ## Signature
 
 ```cpp
-bool Nexus::defined() const noexcept
+bool pluss::bundle::Nexus::defined() const noexcept
 ```
 
 ## What It Does
 
-Reports whether the `Nexus` handle currently owns a usable backing workspace at all —
-not whether it holds zero tables. Every ordinary constructor (the `vector<pair<...>>`
-form and the brace-init form) produces a defined handle; the main way to end up with
-an undefined one is moving from an existing `Nexus`, since `Nexus` has no public
-default constructor of its own (unlike [`DataFrame`](../dataframe/defined.md), which
-does).
-
-```{important} defined() is about handle existence, not table count
-A `Nexus` built from an empty table list is still `defined() == true` — it owns a
-real, usable workspace that just happens to hold zero tables. For "does this
-workspace hold any tables?", use [`empty()`](empty.md) instead.
-```
+Tells whether the nexus holds a value. A nexus whose value was moved to another variable holds none, and every other call on it raises. `defined()` is the one question that is safe to ask of it.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`bool`
-    `true` if the handle owns a usable backing workspace; `false` for a moved-from
-    handle.
+A `bool`: true when the nexus holds a value (even one with no tables).
 
-## Examples
+## Errors
 
-Example 1. An ordinarily constructed `Nexus` is defined.
+Does not raise.
 
+## Practical Examples
+
+### Example 1
+
+A nexus built from tables is defined.
+
+<!-- example: bundle/reference/nexus/defined_1.cpp -->
 ```cpp
-using namespace pluss::table;
-using namespace pluss::bundle;
+#include <pluss/pluss.h>
 
-auto customers = DataFrame({
-    {"customer_id", pluss::make_series({1.0, 2.0, 3.0})},
-    {"name",        pluss::make_note({"Ada", "Bola", "Chen"})},
-});
+#include <iostream>
 
-auto orders = DataFrame({
-    {"order_id",    pluss::make_series({100.0, 101.0, 102.0})},
-    {"customer_id", pluss::make_series({1.0, 2.0, 2.0})},
-    {"amount",      pluss::make_series({50.0, 75.0, 20.0})},
-});
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
 
-auto biz = Nexus({
-    {"customers", customers},
-    {"orders", orders},
-});
-
-std::cout << std::boolalpha << biz.defined();
+int main() {
+  const auto data = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+  });
+  std::cout << std::boolalpha << (data.defined()) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 true
 ```
+<!-- /example -->
 
-Example 2. A moved-from handle is not.
+### Example 2
 
+A nexus with no tables is still defined.
+
+<!-- example: bundle/reference/nexus/defined_2.cpp -->
 ```cpp
-auto moved_out = std::move(biz);
-std::cout << std::boolalpha << biz.defined();
-```
+#include <pluss/pluss.h>
 
-### Output
+#include <iostream>
 
-```text
-false
-```
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
 
-`biz` no longer owns the underlying workspace — `moved_out` does. `defined()` itself
-is safe to call on the moved-from handle (it's `noexcept`, just a pointer check), but
-almost everything else on `biz` is not, as the next example shows.
-
-Example 3. Calling an ordinary method on a moved-from handle throws.
-
-```cpp
-try {
-  auto n = biz.ntables();
-} catch (const pluss::Error& e) {
-  std::string msg(e.message());
-  std::cout << msg.substr(0, msg.find('\n')) << "\n";
+int main() {
+  const auto data = Nexus(std::vector<std::pair<std::string, DataFrame>>{});
+  std::cout << std::boolalpha << (data.defined()) << "\n";
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
-Nexus: undefined handle
+true
+```
+<!-- /example -->
+
+### Example 3
+
+After the value was moved away the original holds none.
+
+<!-- example: bundle/reference/nexus/defined_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  auto data = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+  });
+  const auto taken = std::move(data);
+  std::cout << std::boolalpha << (data.defined()) << "\n";
+  std::cout << std::boolalpha << (taken.defined()) << "\n";
+  return 0;
+}
 ```
 
-`ntables()` (like nearly every other `Nexus` method) needs a real backing workspace
-to read from. Checking `defined()` first, as this page recommends, lets calling code
-sidestep this throw entirely — useful after a move, or around any code path that
-might have handed the workspace off elsewhere.
+Output
 
-## Notes
+```text
+false
+true
+```
+<!-- /example -->
 
-- `defined()` is `noexcept` and cheap — it's a pointer check, not a workspace scan.
-- Unlike [`DataFrame`](../dataframe/defined.md), `Nexus` has no public default
-  constructor — you cannot write `Nexus nexus;` and get an undefined handle directly.
-  Moving from an existing `Nexus` is the ordinary way to observe `defined() == false`.
-- A `Nexus` constructed from an empty table list is defined but empty — see
-  [`empty()`](empty.md) for that distinction.
+### Example 4
+
+Guarding a call that would raise.
+
+<!-- example: bundle/reference/nexus/defined_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  auto data = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+  });
+  const auto taken = std::move(data);
+  if (data.defined()) {
+    std::cout << data.size() << "\n";
+  } else {
+    std::cout << "no value\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+no value
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Nexus::unique`](unique.md): a related but different existence question — whether
-  this handle is the *sole* owner of its workspace, not whether it owns one at all.
-- [`Nexus::empty`](empty.md): whether a defined workspace holds zero tables.
+- [`unique`](unique.md): whether the handle is the only one
+- [`empty`](empty.md): whether there are no tables
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="deduce.html">

@@ -95,7 +95,13 @@ NexusTraverse NexusTraverse::join(std::string_view right, const JoinSpec& spec) 
 }
 
 NexusTraverse NexusTraverse::via(std::string_view to, JoinHow how) const {
-  const auto subplan = nexus_.plan(anchor_table_, to, how);
+  const auto subplan = [&] {
+    try {
+      return nexus_.plan(anchor_table_, to, how);
+    } catch (const pluss::Error& error) {
+      pluss::mic::rethrow_calling(error, "Nexus", "Nexus::plan", "NexusTraverse::via");
+    }
+  }();
   auto next_plan = append_join_plan(plan_, plan_.root_table, subplan.steps);
   return NexusTraverse(nexus_, std::move(next_plan), std::string(to), picked_, dropped_, title_);
 }
@@ -135,14 +141,35 @@ NexusTraverse NexusTraverse::name(std::string_view value) const {
 }
 
 pluss::table::DataFrame NexusTraverse::collect() const {
-  auto out = nexus_.materialize(plan_);
+  // An error from a step is reported under the call that asked for the step.
+  const auto renamed = [](const pluss::Error& error, std::string_view table_call, std::string_view builder_call) {
+    const std::string message = error.message();
+    const auto text = pluss::mic::replace_word(message, table_call, builder_call);
+    if (text != message) PLUSS_FAIL(text);
+    throw;
+  };
+  auto out = [&] {
+    try {
+      return nexus_.materialize(plan_);
+    } catch (const pluss::Error& error) {
+      pluss::mic::rethrow_calling(error, "Nexus", "Nexus::materialize", "NexusTraverse::collect");
+    }
+  }();
   if (picked_.has_value()) {
     const auto picked_views = query_name_views(*picked_);
-    out = out.features(pluss::msharp::RangeView::Of<std::string_view>(picked_views));
+    try {
+      out = out.features(pluss::msharp::RangeView::Of<std::string_view>(picked_views));
+    } catch (const pluss::Error& error) {
+      renamed(error, "DataFrame::features", "NexusTraverse::pick");
+    }
   }
   if (dropped_.has_value()) {
     const auto dropped_views = query_name_views(*dropped_);
-    out = out.drop(pluss::msharp::RangeView::Of<std::string_view>(dropped_views));
+    try {
+      out = out.drop(pluss::msharp::RangeView::Of<std::string_view>(dropped_views));
+    } catch (const pluss::Error& error) {
+      renamed(error, "DataFrame::drop", "NexusTraverse::drop");
+    }
   }
   if (title_.has_value()) {
     out = out.title(*title_);
@@ -176,7 +203,11 @@ pluss::table::DataFrame NexusQuery::execute(std::string_view statement) const {
   }
 
   const auto seed = src.frames_.empty() ? pluss::table::DataFrame{} : src.frames_.front();
-  return seed.sql(std::move(sql_options)).execute(statement);
+  try {
+    return seed.sql(std::move(sql_options)).execute(statement);
+  } catch (const pluss::Error& error) {
+    pluss::mic::rethrow_calling(error, "Nexus", "DataFrame::sql().execute", "NexusQuery::execute");
+  }
 }
 
 NexusQueryPrepared NexusQuery::prepare(std::string_view statement) const {
@@ -190,8 +221,18 @@ NexusQueryPrepared::NexusQueryPrepared(Nexus nexus,
       options_(std::move(options)),
       statement_template_(std::move(statement_template)) {}
 
+namespace {
+pluss::table::DataFrame run_prepared(const Nexus& nexus, pluss::table::DataFrame::SqlOptions options, const std::string& statement) {
+  try {
+    return NexusQuery(nexus, std::move(options)).execute(statement);
+  } catch (const pluss::Error& error) {
+    pluss::mic::rethrow_calling(error, "Nexus", "NexusQuery::execute", "NexusQueryPrepared::execute");
+  }
+}
+}  // namespace
+
 pluss::table::DataFrame NexusQueryPrepared::execute() const {
-  return NexusQuery(nexus_, options_).execute(statement_template_);
+  return run_prepared(nexus_, options_, statement_template_);
 }
 
 pluss::table::DataFrame NexusQueryPrepared::execute(
@@ -200,7 +241,7 @@ pluss::table::DataFrame NexusQueryPrepared::execute(
   for (auto& [k, v] : params) {
     opts.params[k] = std::move(v);
   }
-  return NexusQuery(nexus_, std::move(opts)).execute(statement_template_);
+  return run_prepared(nexus_, std::move(opts), statement_template_);
 }
 
 pluss::table::DataFrame NexusQueryPrepared::execute(
@@ -213,5 +254,5 @@ pluss::table::DataFrame NexusQueryPrepared::execute(
   for (auto& [k, v] : identifier_params) {
     opts.identifier_params[k] = std::move(v);
   }
-  return NexusQuery(nexus_, std::move(opts)).execute(statement_template_);
+  return run_prepared(nexus_, std::move(opts), statement_template_);
 }

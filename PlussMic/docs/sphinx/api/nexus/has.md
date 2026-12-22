@@ -7,74 +7,193 @@
 ## Signature
 
 ```cpp
-bool Nexus::has(std::string_view key) const
+bool pluss::bundle::Nexus::has(std::string_view key) const
 ```
 
 ## What It Does
 
-Reports whether a table with the given name exists in the workspace, in constant
-time (a hash-map lookup, not a linear scan of [`keys()`](keys.md)). This is the
-non-throwing way to check for a table's presence before calling
-[`frame(key)`](frame.md), which throws for an unknown key.
+Tells whether a table of that name is in the nexus. The name must match exactly, including case.
 
 ## Parameters
 
-**key** (`std::string_view`)
-
-The table name to look up.
+| Parameter | Meaning |
+|---|---|
+| `key` | The table name to look for. |
 
 ## Returns
 
-`bool`
-    `true` if a table with this name exists; `false` otherwise.
+A `bool`.
 
-## Examples
+## Errors
 
-Example 1. Check both a present and an absent key.
+Raises `pluss::Error` when the nexus was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+A name that is there.
+
+<!-- example: bundle/reference/nexus/has_1.cpp -->
 ```cpp
-using namespace pluss::table;
-using namespace pluss::bundle;
+#include <pluss/pluss.h>
 
-auto customers = DataFrame({
-    {"customer_id", pluss::make_series({1.0, 2.0, 3.0})},
-    {"name",        pluss::make_note({"Ada", "Bola", "Chen"})},
-});
+#include <iostream>
 
-auto orders = DataFrame({
-    {"order_id",    pluss::make_series({100.0, 101.0, 102.0})},
-    {"customer_id", pluss::make_series({1.0, 2.0, 2.0})},
-    {"amount",      pluss::make_series({50.0, 75.0, 20.0})},
-});
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
 
-auto biz = Nexus({
-    {"customers", customers},
-    {"orders", orders},
-});
-
-std::cout << std::boolalpha << biz.has("customers") << " " << biz.has("products");
+int main() {
+  const auto data = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+  });
+  std::cout << std::boolalpha << (data.has("orders")) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-true false
+true
+```
+<!-- /example -->
+
+### Example 2
+
+A name that is not.
+
+<!-- example: bundle/reference/nexus/has_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+  });
+  std::cout << std::boolalpha << (data.has("items")) << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- Lookup is by exact name match — no pattern matching or case-insensitivity.
-- Prefer `has(key)` over a `try`/`catch` around [`frame(key)`](frame.md) when you
-  only need to know presence, not fetch the table itself.
-- [`get(key)`](get.md) combines both concerns in one call — it returns
-  `std::optional<DataFrame>`, so a single call answers "does it exist" and "here it
-  is" together.
+```text
+false
+```
+<!-- /example -->
+
+### Example 3
+
+Names are case sensitive.
+
+<!-- example: bundle/reference/nexus/has_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+  });
+  std::cout << std::boolalpha << (data.has("Orders")) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+false
+```
+<!-- /example -->
+
+### Example 4
+
+After `drop` the name is gone.
+
+<!-- example: bundle/reference/nexus/has_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+  });
+  std::cout << std::boolalpha << (data.drop({"orders"}).has("orders")) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+false
+```
+<!-- /example -->
+
+### Example 5
+
+An error: a nexus without a value cannot be used.
+
+<!-- example: bundle/reference/nexus/has_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  auto data = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+  });
+  const auto taken = std::move(data);
+  try {
+    std::cout << std::boolalpha << (data.has("orders")) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "has: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+has: Nexus: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Nexus::get`](get.md): fetch the table itself as an `optional`, folding this
-  presence check into the fetch.
-- [`Nexus::frame`](frame.md): fetch the table directly, throwing on an unknown key.
+- [`get`](get.md): read a table that may not be there
+- [`keys`](keys.md): every name
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="graph.html">

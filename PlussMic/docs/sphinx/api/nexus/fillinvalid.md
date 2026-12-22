@@ -8,213 +8,263 @@
 ## Signature
 
 ```cpp
-Nexus Nexus::fillinvalid(double value) const
+pluss::bundle::Nexus pluss::bundle::Nexus::fillinvalid(const pluss::mic::FillValue& value) const
 ```
 
 ## What It Does
 
-Returns the same structure with every `NULL`, `NaN` and infinity cell replaced by `value`. The shape does not change: nothing is removed, only replaced.
-
-Here is what `fillinvalid(value)` does to each kind of cell:
-
-| A cell holding | After `fillinvalid(value)` |
-|---|---|
-| An ordinary number (`1`, `5`) | unchanged |
-| `NaN` | `value` |
-| `+inf` | `value` |
-| `-inf` | `value` |
-| `NULL` (missing) | `value` |
-
-`fillinvalid` is the **all-in-one** filler: it puts the same value everywhere. If a missing reading, an invalid computation and an unbounded one should become different values, chain the single-kind fills instead: `x.fillnull(a).fillnan(b).fillposinf(c).fillneginf(d)`.
-
-`Nexus` applies the [`DataFrame`](../dataframe/fillinvalid.md) method to every table in the workspace and returns a new `Nexus`; relationships and table metadata are kept.
+Replaces every missing value, NaN and infinity in every table with a number.
 
 ## Parameters
 
-**value** (`double`)
-
-    The number written into every matching cell.
+| Parameter | Meaning |
+|---|---|
+| `value` | The replacement, a `pluss::mic::FillValue` holding a number. |
 
 ## Returns
 
-`Nexus`
-    A workspace with the same names and relationships; every table is filled.
+A `Nexus` with the same table names and the values replaced.
 
-## Examples
+## Errors
 
-Example 1. Replace every NULL, NaN and infinity with `0.0`.
+Raises `pluss::Error` when the replacement is not a number, and when the nexus was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Replace the missing, NaN and infinite values with a number.
+
+<!-- example: bundle/reference/nexus/fillinvalid_1.cpp -->
 ```cpp
-using namespace pluss::bundle;
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-const double nan = std::numeric_limits<double>::quiet_NaN();
-const double inf = std::numeric_limits<double>::infinity();
+#include <iostream>
 
-auto values = pluss::make_series({1.0, nan, inf, -inf, 0.0, 5.0});
-auto present = pluss::make_series(std::vector<bool>{true, true, true, true, false, true});
-auto a = DataFrame({
-    {"a", Shelf(values, present)},
-    {"b", Shelf(pluss::make_series({10.0, nan, nan, 40.0, 50.0, 60.0}))},
-});
-auto b = DataFrame({
-    {"a", Shelf(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0, 6.0}))},
-    {"b", Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0, 60.0}))},
-});
-auto x = Nexus({{"a", a}, {"b", b}});
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
 
-auto out = x.fillinvalid(0.0);
-std::cout << out.frame("a") << "\n" << out.frame("b") << "\n";
+int main() {
+  const auto data = Nexus({
+      {"readings", DataFrame({{"score", Shelf(pluss::make_series({-std::numeric_limits<double>::infinity(), std::numeric_limits<double>::quiet_NaN(), std::numeric_limits<double>::infinity(), 3.0, 5.0}), pluss::make_series({true, true, true, true, false}))}, {"visits", Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}))}})},
+      {"extra", DataFrame({{"score", Shelf(pluss::make_series({1.0, 2.0, std::numeric_limits<double>::quiet_NaN(), 4.0, 5.0}), pluss::make_series({true, false, true, true, true}))}})},
+  });
+  std::cout << data.fillinvalid(pluss::mic::FillValue(0.0)).frame("readings") << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-=================
-     | a     b
------------------
-0    | 1     10
-1    | 0     0
-2    | 0     0
-3    | 0     40
-4    | 0     50
-5    | 5     60
------------------
-[6 cs x 2 feat]
-=================
-     | a     b
------------------
-0    | 1     10
-1    | 2     20
-2    | 3     30
-3    | 4     40
-4    | 5     50
-5    | 6     60
------------------
-[6 cs x 2 feat]
+====================
+     | score  visits
+--------------------
+0    | 0      10    
+1    | 0      20    
+2    | 0      30    
+3    | 3      40    
+4    | 0      50    
+--------------------
+[5 cs x 2 feat]
 ```
+<!-- /example -->
 
-Every matching cell now holds `0.0`: feature `a` is [1, 0, 0, 0, 0, 5] and feature `b` is [10, 0, 0, 40, 50, 60]. The `NULL` is filled too, because `fillinvalid` covers all three kinds. The table `b` has no value other than ordinary numbers, so nothing changes.
+### Example 2
 
-Example 2. A different value for each kind: chain the single-kind fills instead.
+The replacement can be negative or fractional.
 
+<!-- example: bundle/reference/nexus/fillinvalid_2.cpp -->
 ```cpp
-using namespace pluss::bundle;
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-const double nan = std::numeric_limits<double>::quiet_NaN();
-const double inf = std::numeric_limits<double>::infinity();
+#include <iostream>
 
-auto values = pluss::make_series({1.0, nan, inf, -inf, 0.0, 5.0});
-auto present = pluss::make_series(std::vector<bool>{true, true, true, true, false, true});
-auto a = DataFrame({
-    {"a", Shelf(values, present)},
-    {"b", Shelf(pluss::make_series({10.0, nan, nan, 40.0, 50.0, 60.0}))},
-});
-auto b = DataFrame({
-    {"a", Shelf(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0, 6.0}))},
-    {"b", Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0, 60.0}))},
-});
-auto x = Nexus({{"a", a}, {"b", b}});
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
 
-auto out = x.fillnull(0.0).fillnan(-1.0).fillposinf(100.0).fillneginf(-100.0);
-std::cout << out.frame("a") << "\n" << out.frame("b") << "\n";
+int main() {
+  const auto data = Nexus({
+      {"readings", DataFrame({{"score", Shelf(pluss::make_series({-std::numeric_limits<double>::infinity(), std::numeric_limits<double>::quiet_NaN(), std::numeric_limits<double>::infinity(), 3.0, 5.0}), pluss::make_series({true, true, true, true, false}))}, {"visits", Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}))}})},
+      {"extra", DataFrame({{"score", Shelf(pluss::make_series({1.0, 2.0, std::numeric_limits<double>::quiet_NaN(), 4.0, 5.0}), pluss::make_series({true, false, true, true, true}))}})},
+  });
+  std::cout << data.fillinvalid(pluss::mic::FillValue(-1.5)).frame("readings") << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-=================
-     | a     b
------------------
-0    |  1     10
-1    | -1    -1
-2    |  100  -1
-3    | -100   40
-4    |  0     50
-5    |  5     60
------------------
-[6 cs x 2 feat]
-=================
-     | a     b
------------------
-0    | 1     10
-1    | 2     20
-2    | 3     30
-3    | 4     40
-4    | 5     50
-5    | 6     60
------------------
-[6 cs x 2 feat]
+====================
+     | score  visits
+--------------------
+0    | -1.5   10    
+1    | -1.5   20    
+2    | -1.5   30    
+3    |  3     40    
+4    | -1.5   50    
+--------------------
+[5 cs x 2 feat]
 ```
+<!-- /example -->
 
-`fillinvalid(value)` puts the **same** value everywhere, which is rarely what an analysis wants: a missing reading, an invalid computation and an unbounded one mean different things. Chaining `fillnull`, `fillnan`, `fillposinf` and `fillneginf` lets each kind get its own value: here `NULL` becomes 0, `NaN` becomes -1, `+inf` becomes 100 and `-inf` becomes -100.
+### Example 3
 
-Example 3. Integer data holds nothing to fill (and has no NULL here), so it is unchanged.
+Every table is filled, not only the first.
 
+<!-- example: bundle/reference/nexus/fillinvalid_3.cpp -->
 ```cpp
-using namespace pluss::bundle;
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto a = DataFrame({
-    {"a", Shelf(pluss::make_series(std::vector<std::int64_t>{1, 2, 3, 4, 5, 6}))},
-    {"b", Shelf(pluss::make_series(std::vector<std::int64_t>{10, 20, 30, 40, 50, 60}))},
-});
-auto b = DataFrame({
-    {"a", Shelf(pluss::make_series(std::vector<std::int64_t>{1, 2, 3, 4, 5, 6}))},
-    {"b", Shelf(pluss::make_series(std::vector<std::int64_t>{10, 20, 30, 40, 50, 60}))},
-});
-auto x = Nexus({{"a", a}, {"b", b}});
+#include <iostream>
 
-auto out = x.fillinvalid(0.0);
-std::cout << out.frame("a") << "\n" << out.frame("b") << "\n";
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Nexus({
+      {"readings", DataFrame({{"score", Shelf(pluss::make_series({-std::numeric_limits<double>::infinity(), std::numeric_limits<double>::quiet_NaN(), std::numeric_limits<double>::infinity(), 3.0, 5.0}), pluss::make_series({true, true, true, true, false}))}, {"visits", Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}))}})},
+      {"extra", DataFrame({{"score", Shelf(pluss::make_series({1.0, 2.0, std::numeric_limits<double>::quiet_NaN(), 4.0, 5.0}), pluss::make_series({true, false, true, true, true}))}})},
+  });
+  std::cout << data.fillinvalid(pluss::mic::FillValue(0.0)).frame("extra") << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-=================
-     | a     b
------------------
-0    | 1     10
-1    | 2     20
-2    | 3     30
-3    | 4     40
-4    | 5     50
-5    | 6     60
------------------
-[6 cs x 2 feat]
-=================
-     | a     b
------------------
-0    | 1     10
-1    | 2     20
-2    | 3     30
-3    | 4     40
-4    | 5     50
-5    | 6     60
------------------
-[6 cs x 2 feat]
+============
+     | score
+------------
+0    | 1    
+1    | 0    
+2    | 0    
+3    | 4    
+4    | 5    
+------------
+[5 cs x 1 feat]
+```
+<!-- /example -->
+
+### Example 4
+
+A feature that is text is left as it is.
+
+<!-- example: bundle/reference/nexus/fillinvalid_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Nexus({
+      {"places", DataFrame({{"city", Shelf(pluss::make_note({"Accra", "Tema"}))}, {"score", Shelf(pluss::make_series({1.0, 2.0}))}})},
+  });
+  std::cout << data.fillinvalid(pluss::mic::FillValue(0.0)).frame("places") << "\n";
+  return 0;
+}
 ```
 
-An integer cell cannot be `NaN` or infinite, and this data has no missing entries, so the call changes nothing.
+Output
 
-## Notes
+```text
+===================
+     | city   score
+-------------------
+0    | Accra  1    
+1    | Tema   2    
+-------------------
+[2 cs x 2 feat]
+```
+<!-- /example -->
 
-- This is the catch-all for the three kinds: it also handles `NULL`. To treat the kinds differently, use the single-kind methods (`dropnull`, `dropnan`, `dropinf`, `fillnull`, `fillnan`, `fillinf`) one after another.
-- Data whose type cannot hold `NaN` or an infinity (integers, booleans, text, timestamps, durations) is never affected: it has none to find, so it is reported as having none, kept whole, and left unchanged.
-- Each member of the stack is processed independently, so one member's answer never depends on another's. In the examples the table `a` is built from the six-row data and the table `b` from clean data, which is why the second printed result differs.
-- A `Timeline`'s "not a time" (`NaT`) is a separate thing from `NaN`: it is asked about with `isnat`, never with this method.
-- Printing keeps the kinds apart: `head()`, `tail()` and `std::cout` show `NULL`, `NaN`, `inf` and `-inf`, and a PlussView window shows `NULL` on a red background and `NAN`, `INF` and `-INF` on a neutral one.
+### Example 5
+
+An error: the replacement must be a number.
+
+<!-- example: bundle/reference/nexus/fillinvalid_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Nexus({
+      {"readings", DataFrame({{"score", Shelf(pluss::make_series({-std::numeric_limits<double>::infinity(), std::numeric_limits<double>::quiet_NaN(), std::numeric_limits<double>::infinity(), 3.0, 5.0}), pluss::make_series({true, true, true, true, false}))}, {"visits", Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}))}})},
+      {"extra", DataFrame({{"score", Shelf(pluss::make_series({1.0, 2.0, std::numeric_limits<double>::quiet_NaN(), 4.0, 5.0}), pluss::make_series({true, false, true, true, true}))}})},
+  });
+  try {
+    std::cout << data.fillinvalid(pluss::mic::FillValue("n/a")) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "fillinvalid: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+fillinvalid: Nexus::fillinvalid: this fill needs a number, not text
+```
+<!-- /example -->
+
+### Example 6
+
+An error: a nexus without a value cannot be used.
+
+<!-- example: bundle/reference/nexus/fillinvalid_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  auto data = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+  });
+  const auto taken = std::move(data);
+  try {
+    std::cout << data.fillinvalid(pluss::mic::FillValue(0.0)) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "fillinvalid: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+fillinvalid: Nexus: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Nexus::invalid`](invalid.md)
-- [`Nexus::dropinvalid`](dropinvalid.md)
-- [`Nexus::fillnull`](fillnull.md)
-- [`Nexus::fillnan`](fillnan.md)
-- [`Nexus::fillinf`](fillinf.md)
-- [`DataFrame::fillinvalid`](../dataframe/fillinvalid.md): the one-dimensional rule this type delegates to.
+- [`isnull`](isnull.md): a neighbour
+- [`isnan`](isnan.md): a neighbour
+- [`isinf`](isinf.md): a neighbour
+- [`invalid`](invalid.md): a neighbour
+- [`dropnull`](dropnull.md): a neighbour
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="fillinf.html">

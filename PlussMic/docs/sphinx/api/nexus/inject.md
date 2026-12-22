@@ -1,354 +1,493 @@
 <!-- pluss-hand-authored -->
 
-# Nexus::inject
+# Nexus::inject, Nexus::inject_
 
 [Back to Nexus API Reference](../../nexus_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
-Nexus Nexus::inject(std::string_view key, const DataFrame& frame) const
-
-Nexus Nexus::inject(std::initializer_list<std::pair<std::string_view, DataFrame>> tables) const
-
-Nexus Nexus::inject(const DataFrame& frame) const
-
-Nexus Nexus::inject(std::initializer_list<DataFrame> tables) const
+pluss::bundle::Nexus pluss::bundle::Nexus::inject(std::string_view key, const pluss::table::DataFrame& frame) const
+pluss::bundle::Nexus pluss::bundle::Nexus::inject(std::initializer_list<std::pair<std::string_view, pluss::table::DataFrame>> tables) const
+pluss::bundle::Nexus pluss::bundle::Nexus::inject(const pluss::table::DataFrame& frame) const
+pluss::bundle::Nexus pluss::bundle::Nexus::inject(std::initializer_list<pluss::table::DataFrame> tables) const
+pluss::bundle::Nexus pluss::bundle::Nexus::inject(const pluss::table::Atlas& atlas) const
+pluss::bundle::Nexus& pluss::bundle::Nexus::inject_(std::string_view key, const pluss::table::DataFrame& frame)
+pluss::bundle::Nexus& pluss::bundle::Nexus::inject_(std::initializer_list<std::pair<std::string_view, pluss::table::DataFrame>> tables)
+pluss::bundle::Nexus& pluss::bundle::Nexus::inject_(const pluss::table::DataFrame& frame)
+pluss::bundle::Nexus& pluss::bundle::Nexus::inject_(std::initializer_list<pluss::table::DataFrame> tables)
+pluss::bundle::Nexus& pluss::bundle::Nexus::inject_(const pluss::table::Atlas& atlas)
 ```
 
 ## What It Does
 
-Appends one or more tables to a `Nexus` workspace and returns the expanded
-workspace as a new `Nexus`.
-
-`inject(...)` is the main "grow this workspace" API when you want to stay
-pipeline-friendly and non-mutating. Instead of editing the current workspace in
-place, it gives you a new handle with the appended tables while leaving the
-source `Nexus` untouched. That makes it a natural fit for expression-style
-construction:
-
-```cpp
-auto nx = Nexus({{"customers", customers}})
-  .inject("orders", orders)
-  .inject(payments);
-```
-
-The four overloads split cleanly into two naming modes:
-
-- **Named injection**: you supply table names explicitly.
-- **Unnamed injection**: `Nexus` manufactures names for you as `table_0`,
-  `table_1`, `table_2`, and so on.
-
-Every overload appends. None of them replace an existing table in place. If the
-target name already exists, the call throws rather than overwriting anything.
+Adds tables to the nexus. `inject` returns a new nexus and leaves this one as it was; `inject_` changes this nexus in place and returns it. A table can be added under a name, as a brace list of name and table pairs, as a table that is given a generated name (`table_0`, `table_1`, ...), as a brace list of such tables, or as an `Atlas`, whose frames are named by its depth labels when it has them and by generated names when it has not. A name that is already taken is refused: injection never replaces a table; use [`apply`](apply.md) for that.
 
 ## Parameters
 
-**key** (`std::string_view`)
-
-The explicit name to assign to the injected table in the single-table named
-overload.
-
-- Must not be empty.
-- Must not already exist in the workspace.
-- If it has the auto-key shape `table_N`, it also advances the internal
-  auto-naming counter so later unnamed injections continue from there rather than
-  reusing an older number.
-
-**frame** (`const DataFrame&`)
-
-The single table to append.
-
-- Must be defined.
-- The table is appended at the end of the workspace.
-- In the unnamed overload, `Nexus` chooses the new key automatically.
-
-**tables** (`std::initializer_list<std::pair<std::string_view, DataFrame>>`)
-
-Batch named injection. Each pair is `(table_name, frame)`.
-
-- Tables are appended in the exact order you supply them.
-- Each name must be non-empty.
-- Each name must be unique relative to the existing workspace and the rest of
-  the batch.
-- Each `DataFrame` must be defined.
-
-**tables** (`std::initializer_list<DataFrame>`)
-
-Batch unnamed injection.
-
-- Each frame is appended in the exact order you supply it.
-- Each frame receives the next available auto-generated key.
-- Each `DataFrame` must be defined.
+| Parameter | Meaning |
+|---|---|
+| `key` | The name for the new table. |
+| `tables` | A brace list of `{name, table}` pairs, or of tables. |
+| `frame` | A table to add under a generated name. |
+| `atlas` | An `Atlas` whose frames are added. |
 
 ## Returns
 
-`Nexus`
-    A new workspace containing the original tables followed by the injected
-    tables.
+A `Nexus` with the tables added (`inject`), or a reference to this nexus (`inject_`).
 
-    Existing table order is preserved. New tables are always appended, never
-    inserted into the middle and never used to overwrite an existing key.
+## Errors
 
-## Examples
+Raises `pluss::Error` when a name is empty or already taken, when a table is not defined, and when the nexus was declared without a value, or its value was moved to another variable.
 
-Example 1. Inject one named table.
+## Practical Examples
 
-This is the most explicit overload: you choose the key and the frame together.
-It is also the clearest way to demonstrate that `inject(...)` is non-mutating.
-The original workspace still only knows about `"customers"`; the returned one has
-both `"customers"` and `"orders"`.
+### Example 1
 
+One table under a name.
+
+<!-- example: bundle/reference/nexus/inject_1.cpp -->
 ```cpp
-using namespace pluss::table;
-using namespace pluss::bundle;
+#include <pluss/pluss.h>
 
-auto print_keys = [](const Nexus& nx) {
-  for (std::int64_t i = 0; i < nx.ntables(); ++i) {
-    if (i > 0) {
-      std::cout << ", ";
-    }
-    std::cout << nx.keys()[static_cast<std::size_t>(i)];
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+  });
+  {
+    const auto kept = data.inject("items", DataFrame({{"item", Shelf(pluss::make_note({"pen", "ink"}))}, {"price", Shelf(pluss::make_series({2.0, 5.0}))}}));
+    for (const auto& key : kept.keys()) std::cout << key << "\n";
   }
-  std::cout << "\n";
-};
-
-auto customers = DataFrame({
-    {"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))},
-    {"name",        Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))},
-});
-
-auto orders = DataFrame({
-    {"order_id",    Shelf(pluss::make_series({101.0, 102.0}))},
-    {"customer_id", Shelf(pluss::make_series({1.0, 2.0}))},
-});
-
-auto payments = DataFrame({
-    {"payment_id", Shelf(pluss::make_series({9001.0, 9002.0}))},
-    {"order_id",   Shelf(pluss::make_series({101.0, 102.0}))},
-});
-
-auto refunds = DataFrame({
-    {"refund_id", Shelf(pluss::make_series({77.0}))},
-    {"order_id",  Shelf(pluss::make_series({102.0}))},
-});
-
-auto biz = Nexus({
-    {"customers", customers},
-});
-
-auto out = biz.inject("orders", orders);
-
-print_keys(biz);
-print_keys(out);
-std::cout << std::boolalpha << biz.has("orders") << " " << out.has("orders");
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 customers
-customers, orders
-false true
+orders
+items
 ```
+<!-- /example -->
 
-Example 2. Inject several named tables in one call.
+### Example 2
 
-The batch-named overload is the right fit when all incoming tables already have
-stable business names. The supplied order is preserved exactly, so the new
-workspace ends in `"orders"`, then `"payments"`, then `"refunds"`.
+Several tables as name and table pairs.
 
+<!-- example: bundle/reference/nexus/inject_2.cpp -->
 ```cpp
-auto out = biz.inject({
-    {"orders", orders},
-    {"payments", payments},
-    {"refunds", refunds},
-});
+#include <pluss/pluss.h>
 
-for (std::int64_t i = 0; i < out.ntables(); ++i) {
-  if (i > 0) std::cout << ", ";
-  std::cout << out.keys()[static_cast<std::size_t>(i)];
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+  });
+  {
+    const auto kept = data.inject({{"items", DataFrame({{"item", Shelf(pluss::make_note({"pen", "ink"}))}, {"price", Shelf(pluss::make_series({2.0, 5.0}))}})}, {"cities", DataFrame({{"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}, {"region", Shelf(pluss::make_note({"Greater Accra", "Greater Accra", "Ashanti"}))}})}});
+    for (const auto& key : kept.keys()) std::cout << key << "\n";
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
-customers, orders, payments, refunds
-```
-
-Example 3. Inject one unnamed table and let `Nexus` generate the key.
-
-This overload is convenient for scratch work, temporary workspaces, or any flow
-where the table identity matters less than the table data. The first unnamed
-injection into this workspace becomes `table_0`.
-
-```cpp
-auto out = biz.inject(orders);
-
-for (std::int64_t i = 0; i < out.ntables(); ++i) {
-  if (i > 0) {
-    std::cout << ", ";
-  }
-  std::cout << out.keys()[static_cast<std::size_t>(i)];
-}
-```
-
-### Output
-
-```text
-customers, table_0
-```
-
-Example 4. Inject several unnamed tables in one call.
-
-The batch unnamed overload simply repeats the same auto-naming rule for each
-incoming frame. Names are assigned left to right in the same order as the
-initializer list.
-
-```cpp
-auto out = biz.inject({orders, payments, refunds});
-
-for (std::int64_t i = 0; i < out.ntables(); ++i) {
-  if (i > 0) {
-    std::cout << ", ";
-  }
-  std::cout << out.keys()[static_cast<std::size_t>(i)];
-}
-```
-
-### Output
-
-```text
-customers, table_0, table_1, table_2
-```
-
-Example 5. Mixing explicit auto-style names with unnamed injection changes the
-future auto-generated names.
-
-This subtle behavior matters when you intentionally name a table `table_N`
-yourself. `Nexus` notices that pattern and advances its internal counter, so the
-next unnamed injection starts after `N` instead of trying to reuse lower numbers.
-
-```cpp
-auto out = biz
-  .inject("table_7", orders)
-  .inject(payments)
-  .inject(refunds);
-
-for (std::int64_t i = 0; i < out.ntables(); ++i) {
-  if (i > 0) {
-    std::cout << ", ";
-  }
-  std::cout << out.keys()[static_cast<std::size_t>(i)];
-}
-```
-
-### Output
-
-```text
-customers, table_7, table_8, table_9
-```
-
-Example 6. Injecting an explicitly typed empty list is a no-op.
-
-This example is less about data work and more about overload selection. A plain
-`inject({})` is ambiguous to a reader because two initializer-list overloads exist.
-If you really mean "inject nothing", spell the list type explicitly.
-
-```cpp
-auto same_named =
-  biz.inject(std::initializer_list<std::pair<std::string_view, DataFrame>>{});
-auto same_unnamed =
-  biz.inject(std::initializer_list<DataFrame>{});
-
-std::cout << same_named.ntables() << " " << same_unnamed.ntables() << "\n";
-
-for (std::int64_t i = 0; i < same_named.ntables(); ++i) {
-  if (i > 0) {
-    std::cout << ", ";
-  }
-  std::cout << same_named.keys()[static_cast<std::size_t>(i)];
-}
-std::cout << "\n";
-
-for (std::int64_t i = 0; i < same_unnamed.ntables(); ++i) {
-  if (i > 0) {
-    std::cout << ", ";
-  }
-  std::cout << same_unnamed.keys()[static_cast<std::size_t>(i)];
-}
-```
-
-### Output
-
-```text
-1 1
 customers
-customers
+orders
+items
+cities
 ```
+<!-- /example -->
 
-Example 7. Validation failures: empty key, duplicate key, and undefined frame.
+### Example 3
 
-`inject(...)` is append-only, but it is not permissive. It rejects invalid names,
-duplicate names, and undefined frames immediately rather than silently guessing at
-what the caller meant.
+A table with a title is still named by the nexus, not by its title.
 
+<!-- example: bundle/reference/nexus/inject_3.cpp -->
 ```cpp
-try {
-  auto bad = biz.inject("", orders);
-} catch (const pluss::Error& e) {
-  std::string msg(e.message());
-  std::cout << msg.substr(0, msg.find('\n')) << "\n";
-}
+#include <pluss/pluss.h>
 
-try {
-  auto dup = biz.inject("customers", orders);
-} catch (const pluss::Error& e) {
-  std::string msg(e.message());
-  std::cout << msg.substr(0, msg.find('\n')) << "\n";
-}
+#include <iostream>
 
-try {
-  DataFrame undefined;
-  auto ghost = biz.inject("ghost", undefined);
-} catch (const pluss::Error& e) {
-  std::string msg(e.message());
-  std::cout << msg.substr(0, msg.find('\n')) << "\n";
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+  });
+  {
+    const auto kept = data.inject(DataFrame({{"city", Shelf(pluss::make_note({"Accra", "Tema"}))}}).title("shops"));
+    for (const auto& key : kept.keys()) std::cout << key << "\n";
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
-Nexus::inject: key cannot be empty
-Nexus::inject: duplicate key 'customers'
-Nexus::inject: frame is undefined
+customers
+orders
+table_0
+```
+<!-- /example -->
+
+### Example 4
+
+A table given alone gets a generated name.
+
+<!-- example: bundle/reference/nexus/inject_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+  });
+  {
+    const auto kept = data.inject(DataFrame({{"item", Shelf(pluss::make_note({"pen", "ink"}))}, {"price", Shelf(pluss::make_series({2.0, 5.0}))}}));
+    for (const auto& key : kept.keys()) std::cout << key << "\n";
+  }
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- `inject(...)` is non-mutating. The source `Nexus` is left unchanged; the result
-  is a new handle.
-- New tables are always appended at the end of the workspace. If you care about
-  the final table order, the order of the initializer list is the order that will
-  appear in [`keys()`](keys.md) and [`frames()`](frames.md).
-- Unnamed injection uses auto-generated keys of the form `table_N`.
-- Explicitly naming a table `table_N` is not cosmetic only; it advances the
-  internal auto-key counter used by later unnamed injections.
-- `inject(...)` never overwrites an existing table name. Duplicate keys are always
-  an error.
-- If you want to mutate an existing `Nexus` in place instead of receiving a new
-  one, the corresponding mutating surface is `inject_(...)`.
+```text
+customers
+orders
+table_0
+```
+<!-- /example -->
+
+### Example 5
+
+Several untitled tables get consecutive generated names.
+
+<!-- example: bundle/reference/nexus/inject_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+  });
+  {
+    const auto kept = data.inject({DataFrame({{"item", Shelf(pluss::make_note({"pen", "ink"}))}, {"price", Shelf(pluss::make_series({2.0, 5.0}))}}), DataFrame({{"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}, {"region", Shelf(pluss::make_note({"Greater Accra", "Greater Accra", "Ashanti"}))}})});
+    for (const auto& key : kept.keys()) std::cout << key << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+customers
+orders
+table_0
+table_1
+```
+<!-- /example -->
+
+### Example 6
+
+An atlas with depth labels adds one table for each frame, named by the labels.
+
+<!-- example: bundle/reference/nexus/inject_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+using pluss::table::Atlas;
+
+int main() {
+  const auto data = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+  });
+  const auto atlas = pluss::table::Atlas({
+      DataFrame({{"a", Shelf(pluss::make_series({1.0, 2.0}))}}),
+      DataFrame({{"a", Shelf(pluss::make_series({3.0, 4.0}))}}),
+  }, Shelf(pluss::make_note({"mon", "tue"})));
+  {
+    const auto kept = data.inject(atlas);
+    for (const auto& key : kept.keys()) std::cout << key << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+customers
+orders
+mon
+tue
+```
+<!-- /example -->
+
+### Example 7
+
+An atlas without labels gets generated names.
+
+<!-- example: bundle/reference/nexus/inject_7.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+using pluss::table::Atlas;
+
+int main() {
+  const auto data = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+  });
+  const auto atlas = pluss::table::Atlas({
+      DataFrame({{"a", Shelf(pluss::make_series({1.0, 2.0}))}}),
+      DataFrame({{"a", Shelf(pluss::make_series({3.0, 4.0}))}}),
+  });
+  {
+    const auto kept = data.inject(atlas);
+    for (const auto& key : kept.keys()) std::cout << key << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+customers
+orders
+table_0
+table_1
+```
+<!-- /example -->
+
+### Example 8
+
+In place with `inject_`: the nexus itself grows.
+
+<!-- example: bundle/reference/nexus/inject_8.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  auto data = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+  });
+  data.inject_("orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}}));
+  {
+    const auto kept = data;
+    for (const auto& key : kept.keys()) std::cout << key << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+customers
+orders
+```
+<!-- /example -->
+
+### Example 9
+
+The original is untouched by `inject`.
+
+<!-- example: bundle/reference/nexus/inject_9.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+  });
+  const auto bigger = data.inject("items", DataFrame({{"item", Shelf(pluss::make_note({"pen", "ink"}))}, {"price", Shelf(pluss::make_series({2.0, 5.0}))}}));
+  std::cout << data.size() << "\n";
+  std::cout << bigger.size() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+2
+3
+```
+<!-- /example -->
+
+### Example 10
+
+An error: the name is already taken.
+
+<!-- example: bundle/reference/nexus/inject_10.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+  });
+  try {
+    std::cout << data.inject("orders", DataFrame({{"item", Shelf(pluss::make_note({"pen", "ink"}))}, {"price", Shelf(pluss::make_series({2.0, 5.0}))}})).size() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "inject: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+inject: Nexus::inject: duplicate key 'orders'. Each name may appear only once: rename one of them, or drop the extra one.
+```
+<!-- /example -->
+
+### Example 11
+
+An error: the name is empty.
+
+<!-- example: bundle/reference/nexus/inject_11.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+  });
+  try {
+    std::cout << data.inject("", DataFrame({{"item", Shelf(pluss::make_note({"pen", "ink"}))}, {"price", Shelf(pluss::make_series({2.0, 5.0}))}})).size() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "inject: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+inject: Nexus::inject: key cannot be empty
+```
+<!-- /example -->
+
+### Example 12
+
+An error: a nexus without a value cannot be used.
+
+<!-- example: bundle/reference/nexus/inject_12.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  auto data = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+  });
+  const auto taken = std::move(data);
+  try {
+    std::cout << data.inject("items", DataFrame({{"item", Shelf(pluss::make_note({"pen", "ink"}))}, {"price", Shelf(pluss::make_series({2.0, 5.0}))}})).size() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "inject: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+inject: Nexus: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Nexus::keys`](keys.md): inspect the final key order after injection.
-- [`Nexus::frames`](frames.md): inspect the corresponding frame sequence.
-- [`Nexus::has`](has.md): confirm whether a named injection succeeded under the new
-  workspace handle.
-- [`Nexus::ntables`](ntables.md): verify how many tables the expanded workspace now
-  contains.
+- [`apply`](apply.md): replace a table that is there
+- [`rename`](rename.md): change a name
+- [`from_atlas`](from_atlas.md): start a nexus from an atlas
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="head.html">

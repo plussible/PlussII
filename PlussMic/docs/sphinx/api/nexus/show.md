@@ -4,85 +4,72 @@
 
 [Back to Nexus API Reference](../../nexus_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
-void Nexus::show(const display::DisplayOptions& options = {}) const
-
-void Nexus::show(std::ostream& os, const display::DisplayOptions& options = {}) const
+void pluss::bundle::Nexus::show(const pluss::table::display::DisplayOptions& options = {}) const
+void pluss::bundle::Nexus::show(std::ostream& os, const pluss::table::display::DisplayOptions& options = {}) const
 ```
 
 ## What It Does
 
-Prints [`to_string()`](to_string.md)'s summary directly to a stream — `std::cout` for the
-one-argument overload, or an explicit `std::ostream&` for the two-argument overload.
+Writes the text of the nexus, the same as [`to_string`](to_string.md), to a stream: to standard output when no stream is given.
 
 ## Parameters
 
-**os** (`std::ostream&`, two-argument overload)
-
-The stream to print to.
-
-**options** (`const display::DisplayOptions&`, default `{}`)
-
-Accepted but currently unused, same as [`to_string()`](to_string.md)'s own `options`.
+| Parameter | Meaning |
+|---|---|
+| `os` | The output stream to write the text to; standard output when left out. |
+| `options` | A `pluss::table::display::DisplayOptions`; see [`to_string`](to_string.md). |
 
 ## Returns
 
-`void`
+Nothing (`void`).
 
-## Examples
+## Errors
 
-Example 1. Printing to `std::cout`.
+None: a nexus declared without a value shows as undefined.
 
-```cpp
-using namespace pluss::table;
-using namespace pluss::bundle;
+## Practical Examples
 
-auto customers = DataFrame({
-    {"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))},
-    {"name",        Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))},
-});
+### Example 1
 
-auto biz = Nexus({{"customers", customers}});
+Write the text to standard output.
 
-biz.show(); // writes directly to std::cout
-```
+<!-- example: bundle/reference/nexus/show_1.cpp -->
+<!-- /example -->
 
-### Output
+### Example 2
 
-```text
-Nexus
------
-tables: 1
-customers -> [3 cs x 2 feat]
-```
+To a stream.
 
-Example 2. Printing to an explicit stream — here, a `std::ostringstream`, to capture the
-output as a string rather than writing to `std::cout` directly.
+<!-- example: bundle/reference/nexus/show_2.cpp -->
+<!-- /example -->
 
-```cpp
-std::ostringstream oss;
-biz.show(oss);
-std::cout << (oss.str() == biz.to_string());
-```
+### Example 3
 
-### Output
+A stream and options together.
 
-```text
-1
-```
+<!-- example: bundle/reference/nexus/show_3.cpp -->
+<!-- /example -->
 
-## Notes
+### Example 4
 
-- Both overloads are thin wrappers over [`to_string()`](to_string.md) — see that page for
-  exactly what the printed text contains.
-- `options` is currently a no-op.
+Write to any output stream, here a string buffer.
+
+<!-- example: bundle/reference/nexus/show_4.cpp -->
+<!-- /example -->
+
+### Example 5
+
+A nexus without a value shows as undefined.
+
+<!-- example: bundle/reference/nexus/show_5.cpp -->
+<!-- /example -->
 
 ## See Also
 
-- [`Nexus::to_string`](to_string.md): get the same text back as a `std::string` instead of
-  printing it.
+- [`to_string`](to_string.md): the text as a string
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="select.html">

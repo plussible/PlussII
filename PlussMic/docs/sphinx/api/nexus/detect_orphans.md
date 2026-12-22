@@ -7,119 +7,372 @@
 ## Signature
 
 ```cpp
-DataFrame Nexus::detect_orphans(std::string_view relationship_name, RelationshipSide side = RelationshipSide::Left) const
+pluss::table::DataFrame pluss::bundle::Nexus::detect_orphans(std::string_view relationship_name, pluss::bundle::nexus::RelationshipSide side = pluss::bundle::nexus::RelationshipSide::Left) const
 ```
 
 ## What It Does
 
-Returns the rows on one side of a declared relationship that have no match on the other
-side — the actual rows behind [`validate_relationship()`](validate_relationship.md)'s
-coverage check. `side` picks which table's unmatched rows you get back:
-
-### `RelationshipSide` values
-
-| Value | Numeric value | Description |
-|---|---|---|
-| `Left` | `0` | — |
-| `Right` | `1` | — |
-
-`RelationshipSide::Left` (the default) returns rows from `Relationship::left_table` that
-have no matching row in `right_table`; `Right` returns the mirror image — rows from
-`right_table` with no match in `left_table`.
+Lists the cases that have no partner across a relationship, so they can be looked at. On the left side these are the cases of the left table whose key is not found in the right table; on the right side the reverse. [`orphans`](orphans.md) is the same call under a shorter name.
 
 ## Parameters
 
-**relationship_name** (`std::string_view`)
+| Parameter | Meaning |
+|---|---|
+| `name` | The relationship to test, as declared. |
+| `side` | Which side to list: `Left` (the default), the cases of the left table with no partner on the right, or `Right`, the cases of the right table with no partner on the left. |
 
-The relationship to check, matching [`Relationship::name`](relationships.md). Must
-already be declared — an unknown name throws
-`"Nexus::detect_orphans: unknown relationship '<name>'"`.
+### RelationshipSide
 
-**side** (`RelationshipSide`, default `Left`)
-
-Which side's unmatched rows to return.
+| Field | Type | Default | Effect and when to change it |
+|---|---|---|---|
+| `Left` | ``RelationshipSide`` | `the default` | The cases of the left table that have no partner in the right table. |
+| `Right` | ``RelationshipSide`` | `` | The cases of the right table that have no partner in the left table. |
 
 ## Returns
 
-`DataFrame`
-    The unmatched rows from the requested side, with the same features as that side's own
-    table. Empty (but defined) if every row on that side has a match.
+A `DataFrame` of the cases without a partner, with the features of their own table. It has no cases when every case has a partner.
 
-## Examples
+## Errors
 
-Example 1. An order referencing a customer that doesn't exist.
+Raises `pluss::Error` when no relationship has that name, and when the nexus was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+The orders whose customer is not in the nexus.
+
+<!-- example: bundle/reference/nexus/detect_orphans_1.cpp -->
 ```cpp
-using namespace pluss::table;
-using namespace pluss::bundle;
+#include <pluss/pluss.h>
 
-auto customers = DataFrame({
-    {"customer_id", Shelf(pluss::make_series({1.0, 2.0}))},
-    {"name",        Shelf(pluss::make_note({"Ada", "Ben"}))},
-});
-auto orders = DataFrame({
-    {"order_id",    Shelf(pluss::make_series({101.0, 102.0, 103.0}))},
-    {"customer_id", Shelf(pluss::make_series({1.0, 2.0, 4.0}))},
-});
+#include <iostream>
 
-auto biz = Nexus({
-    {"customers", customers},
-    {"orders", orders},
-});
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
 
-Relationship rel;
-rel.name = "orders_to_customers";
-rel.left_table = "orders";
-rel.right_table = "customers";
-rel.keys = {{"customer_id", "customer_id"}};
-
-auto linked = biz.add_relationship(rel);
-
-auto left_orphans = linked.detect_orphans("orders_to_customers", RelationshipSide::Left);
-std::cout << left_orphans.ncases() << "\n";
-std::cout << left_orphans.features("order_id");
+int main() {
+  const auto base = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 9.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+      {"cities", DataFrame({{"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}, {"region", Shelf(pluss::make_note({"Greater Accra", "Greater Accra", "Ashanti"}))}})},
+  });
+  pluss::bundle::nexus::TableMeta customers_meta;
+  customers_meta.grain = "one row per customer";
+  customers_meta.primary_key = {"customer_id"};
+  pluss::bundle::nexus::TableMeta orders_meta;
+  orders_meta.grain = "one row per order";
+  orders_meta.primary_key = {"order_id"};
+  pluss::bundle::nexus::TableMeta cities_meta;
+  cities_meta.grain = "one row per city";
+  cities_meta.primary_key = {"city"};
+  pluss::bundle::nexus::Relationship orders_customers;
+  orders_customers.name = "orders_customers";
+  orders_customers.left_table = "orders";
+  orders_customers.right_table = "customers";
+  orders_customers.keys = {{"customer_id", "customer_id"}};
+  orders_customers.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  orders_customers.left_optional = true;
+  pluss::bundle::nexus::Relationship customers_cities;
+  customers_cities.name = "customers_cities";
+  customers_cities.left_table = "customers";
+  customers_cities.right_table = "cities";
+  customers_cities.keys = {{"city", "city"}};
+  customers_cities.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  const auto data = base.meta({{"customers", customers_meta}, {"orders", orders_meta}, {"cities", cities_meta}}).add_relationships({orders_customers, customers_cities});
+  std::cout << data.detect_orphans("orders_customers") << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-1
-0  103
-Name: order_id, ptype: Series
+===================================
+     | order_id  customer_id  total
+-----------------------------------
+0    | 13        9            30   
+-----------------------------------
+[1 cs x 3 feat]
 ```
+<!-- /example -->
 
-Order `103` (the third row, at position `0` in the returned frame) references
-`customer_id = 4.0`, which has no matching row in `customers`.
+### Example 2
 
-Example 2. The `Right` side, using `RelationshipSide::Left`'s default omitted — every
-customer with no orders at all would show up here; in this data every customer has at
-least one order, so it's empty.
+The same, naming the side.
 
+<!-- example: bundle/reference/nexus/detect_orphans_2.cpp -->
 ```cpp
-auto right_orphans = linked.detect_orphans("orders_to_customers", RelationshipSide::Right);
-std::cout << right_orphans.ncases();
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto base = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 9.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+      {"cities", DataFrame({{"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}, {"region", Shelf(pluss::make_note({"Greater Accra", "Greater Accra", "Ashanti"}))}})},
+  });
+  pluss::bundle::nexus::TableMeta customers_meta;
+  customers_meta.grain = "one row per customer";
+  customers_meta.primary_key = {"customer_id"};
+  pluss::bundle::nexus::TableMeta orders_meta;
+  orders_meta.grain = "one row per order";
+  orders_meta.primary_key = {"order_id"};
+  pluss::bundle::nexus::TableMeta cities_meta;
+  cities_meta.grain = "one row per city";
+  cities_meta.primary_key = {"city"};
+  pluss::bundle::nexus::Relationship orders_customers;
+  orders_customers.name = "orders_customers";
+  orders_customers.left_table = "orders";
+  orders_customers.right_table = "customers";
+  orders_customers.keys = {{"customer_id", "customer_id"}};
+  orders_customers.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  orders_customers.left_optional = true;
+  pluss::bundle::nexus::Relationship customers_cities;
+  customers_cities.name = "customers_cities";
+  customers_cities.left_table = "customers";
+  customers_cities.right_table = "cities";
+  customers_cities.keys = {{"city", "city"}};
+  customers_cities.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  const auto data = base.meta({{"customers", customers_meta}, {"orders", orders_meta}, {"cities", cities_meta}}).add_relationships({orders_customers, customers_cities});
+  std::cout << data.detect_orphans("orders_customers", pluss::bundle::nexus::RelationshipSide::Left) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
+
+```text
+===================================
+     | order_id  customer_id  total
+-----------------------------------
+0    | 13        9            30   
+-----------------------------------
+[1 cs x 3 feat]
+```
+<!-- /example -->
+
+### Example 3
+
+The customers who have no order.
+
+<!-- example: bundle/reference/nexus/detect_orphans_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto base = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 9.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+      {"cities", DataFrame({{"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}, {"region", Shelf(pluss::make_note({"Greater Accra", "Greater Accra", "Ashanti"}))}})},
+  });
+  pluss::bundle::nexus::TableMeta customers_meta;
+  customers_meta.grain = "one row per customer";
+  customers_meta.primary_key = {"customer_id"};
+  pluss::bundle::nexus::TableMeta orders_meta;
+  orders_meta.grain = "one row per order";
+  orders_meta.primary_key = {"order_id"};
+  pluss::bundle::nexus::TableMeta cities_meta;
+  cities_meta.grain = "one row per city";
+  cities_meta.primary_key = {"city"};
+  pluss::bundle::nexus::Relationship orders_customers;
+  orders_customers.name = "orders_customers";
+  orders_customers.left_table = "orders";
+  orders_customers.right_table = "customers";
+  orders_customers.keys = {{"customer_id", "customer_id"}};
+  orders_customers.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  orders_customers.left_optional = true;
+  pluss::bundle::nexus::Relationship customers_cities;
+  customers_cities.name = "customers_cities";
+  customers_cities.left_table = "customers";
+  customers_cities.right_table = "cities";
+  customers_cities.keys = {{"city", "city"}};
+  customers_cities.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  const auto data = base.meta({{"customers", customers_meta}, {"orders", orders_meta}, {"cities", cities_meta}}).add_relationships({orders_customers, customers_cities});
+  std::cout << data.detect_orphans("orders_customers", pluss::bundle::nexus::RelationshipSide::Right) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+================================
+     | customer_id  name  city  
+--------------------------------
+0    | 3            Cy    Kumasi
+--------------------------------
+[1 cs x 3 feat]
+```
+<!-- /example -->
+
+### Example 4
+
+Every case has a partner, so nothing is returned.
+
+<!-- example: bundle/reference/nexus/detect_orphans_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto base = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+      {"cities", DataFrame({{"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}, {"region", Shelf(pluss::make_note({"Greater Accra", "Greater Accra", "Ashanti"}))}})},
+  });
+  pluss::bundle::nexus::TableMeta customers_meta;
+  customers_meta.grain = "one row per customer";
+  customers_meta.primary_key = {"customer_id"};
+  pluss::bundle::nexus::TableMeta orders_meta;
+  orders_meta.grain = "one row per order";
+  orders_meta.primary_key = {"order_id"};
+  pluss::bundle::nexus::TableMeta cities_meta;
+  cities_meta.grain = "one row per city";
+  cities_meta.primary_key = {"city"};
+  pluss::bundle::nexus::Relationship orders_customers;
+  orders_customers.name = "orders_customers";
+  orders_customers.left_table = "orders";
+  orders_customers.right_table = "customers";
+  orders_customers.keys = {{"customer_id", "customer_id"}};
+  orders_customers.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  orders_customers.left_optional = true;
+  pluss::bundle::nexus::Relationship customers_cities;
+  customers_cities.name = "customers_cities";
+  customers_cities.left_table = "customers";
+  customers_cities.right_table = "cities";
+  customers_cities.keys = {{"city", "city"}};
+  customers_cities.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  const auto data = base.meta({{"customers", customers_meta}, {"orders", orders_meta}, {"cities", cities_meta}}).add_relationships({orders_customers, customers_cities});
+  std::cout << data.detect_orphans("orders_customers").ncases() << "\n";
+  return 0;
+}
+```
+
+Output
 
 ```text
 0
 ```
+<!-- /example -->
 
-## Notes
+### Example 5
 
-- `side` defaults to `RelationshipSide::Left`.
-- Returned rows use the source table's own features and original row content — no key
-  renaming or suffixing.
-- An unknown `relationship_name` throws; there's no `std::optional`-returning form.
+An error: no relationship has that name.
+
+<!-- example: bundle/reference/nexus/detect_orphans_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto base = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+      {"cities", DataFrame({{"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}, {"region", Shelf(pluss::make_note({"Greater Accra", "Greater Accra", "Ashanti"}))}})},
+  });
+  pluss::bundle::nexus::TableMeta customers_meta;
+  customers_meta.grain = "one row per customer";
+  customers_meta.primary_key = {"customer_id"};
+  pluss::bundle::nexus::TableMeta orders_meta;
+  orders_meta.grain = "one row per order";
+  orders_meta.primary_key = {"order_id"};
+  pluss::bundle::nexus::TableMeta cities_meta;
+  cities_meta.grain = "one row per city";
+  cities_meta.primary_key = {"city"};
+  pluss::bundle::nexus::Relationship orders_customers;
+  orders_customers.name = "orders_customers";
+  orders_customers.left_table = "orders";
+  orders_customers.right_table = "customers";
+  orders_customers.keys = {{"customer_id", "customer_id"}};
+  orders_customers.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  orders_customers.left_optional = true;
+  pluss::bundle::nexus::Relationship customers_cities;
+  customers_cities.name = "customers_cities";
+  customers_cities.left_table = "customers";
+  customers_cities.right_table = "cities";
+  customers_cities.keys = {{"city", "city"}};
+  customers_cities.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  const auto data = base.meta({{"customers", customers_meta}, {"orders", orders_meta}, {"cities", cities_meta}}).add_relationships({orders_customers, customers_cities});
+  try {
+    std::cout << data.detect_orphans("nope") << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "detect_orphans: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+detect_orphans: Nexus::detect_orphans: unknown relationship 'nope'
+```
+<!-- /example -->
+
+### Example 6
+
+An error: a nexus without a value cannot be used.
+
+<!-- example: bundle/reference/nexus/detect_orphans_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  auto data = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+  });
+  const auto taken = std::move(data);
+  try {
+    std::cout << data.detect_orphans("orders_customers") << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "detect_orphans: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+detect_orphans: Nexus: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Nexus::orphans`](orphans.md): an exact alias.
-- [`Nexus::validate_relationship`](validate_relationship.md): the coverage check these
-  rows feed into, collapsed to a `bool`.
-- [`Nexus::relationship_audit`](relationship_audit.md): orphan counts for both sides at
-  once, alongside every other relationship-health metric.
+- [`orphans`](orphans.md): the same call
+- [`relationship_audit`](relationship_audit.md): the counts of orphans
+- [`check`](check.md): only the yes or no
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="detect_duplicates.html">

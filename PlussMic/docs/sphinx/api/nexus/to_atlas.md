@@ -7,114 +7,271 @@
 ## Signature
 
 ```cpp
-Atlas Nexus::to_atlas(std::initializer_list<std::string_view> keys, std::optional<Shelf> labels = std::nullopt) const
-Atlas Nexus::to_atlas(pluss::RangeView<std::string_view> keys, std::optional<Shelf> labels = std::nullopt) const
-template <class NameRange>
-Atlas Nexus::to_atlas(const NameRange& keys, std::optional<Shelf> labels = std::nullopt) const
+pluss::table::Atlas pluss::bundle::Nexus::to_atlas(std::initializer_list<std::string_view> keys, std::optional<pluss::table::Shelf> labels = std::nullopt) const
+pluss::table::Atlas pluss::bundle::Nexus::to_atlas(pluss::msharp::RangeView::Of<std::string_view> keys, std::optional<pluss::table::Shelf> labels = std::nullopt) const
+template <typename NameRange> pluss::table::Atlas pluss::bundle::Nexus::to_atlas(const NameRange& keys, std::optional<pluss::table::Shelf> labels = std::nullopt) const
 ```
 
 ## What It Does
 
-Collects selected workspace tables back into an [`Atlas`](../../atlas_api_reference) — the
-inverse of [`from_atlas()`](from_atlas.md). Since an `Atlas` requires every frame in the
-stack to share identical column names and order, `keys` must name tables that are actually
-same-shaped; mixing tables with different schemas throws (from `Atlas`'s own constructor,
-not from `to_atlas()` itself).
+Stacks tables of the nexus into an `Atlas`, one frame for each table, in the order of the keys. The tables must have the same shape, as every atlas does. The labels, when given, become the depth labels.
 
 ## Parameters
 
-**keys** (a range of `std::string_view` — a brace literal, a named container
-such as `std::vector<std::string_view>`/`std::vector<std::string>`, or any
-other range whose elements convert to `std::string_view`)
-
-The tables to collect, in iteration order. Same
-validation as [`select()`](select.md)'s key list: non-empty, unique, and each must
-already exist in the workspace.
-
-:::{note} `pluss::RangeView` is never spelled out in these examples
-See [`Nexus::select`](select.md)'s own note on this — the same
-three-overload pattern (brace literal / named `RangeView`-convertible
-container / any other qualifying range) applies here identically, including
-the same "iteration order becomes output order" rule (an ordered container
-like `std::set` iterates sorted, not in insertion order).
-:::
-
-**labels** (`std::optional<Shelf>`, default `std::nullopt`)
-
-Axis-0 labels for the resulting atlas. Left at the default, `to_atlas()` uses the
-requested `keys` themselves as the labels (as Note-kind text) — so the atlas remembers
-which table each layer came from even without you supplying labels explicitly.
+| Parameter | Meaning |
+|---|---|
+| `keys` | The tables to stack, as a brace list, a vector or a `RangeView` of names. |
+| `labels` | A `Shelf` with one label for each table; left out, the atlas has no depth labels. |
 
 ## Returns
 
-`Atlas`
-    A stack containing the requested tables' frames, in request order.
+An `Atlas` with one frame for each key named.
 
-## Examples
+## Errors
 
-Example 1. Collecting two same-shaped tables into an atlas, using the default (key-derived)
-labels.
+Raises `pluss::Error` when a table is not in the nexus, when the tables do not share a shape, and when the nexus was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Two tables of the same shape.
+
+<!-- example: bundle/reference/nexus/to_atlas_1.cpp -->
 ```cpp
-using namespace pluss::table;
-using namespace pluss::bundle;
+#include <pluss/pluss.h>
 
-auto orders_q1 = DataFrame({
-    {"order_id", Shelf(pluss::make_series({101.0, 102.0}))},
-    {"amount",   Shelf(pluss::make_series({50.0, 75.0}))},
-});
-auto orders_q2 = DataFrame({
-    {"order_id", Shelf(pluss::make_series({201.0, 202.0}))},
-    {"amount",   Shelf(pluss::make_series({40.0, 60.0}))},
-});
+#include <iostream>
 
-auto biz = Nexus({
-    {"orders_q1", orders_q1},
-    {"orders_q2", orders_q2},
-});
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
 
-auto atlas = biz.to_atlas({"orders_q1", "orders_q2"});
-std::cout << atlas.depth();
+int main() {
+  const auto data = Nexus({
+      {"first", DataFrame({{"a", Shelf(pluss::make_series({1.0, 2.0}))}, {"b", Shelf(pluss::make_series({3.0, 4.0}))}})},
+      {"second", DataFrame({{"a", Shelf(pluss::make_series({5.0, 6.0}))}, {"b", Shelf(pluss::make_series({7.0, 8.0}))}})},
+  });
+  std::cout << data.to_atlas({"first", "second"}).depth() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 2
 ```
+<!-- /example -->
 
-Example 2. The same request via named containers — a
-`std::vector<std::string_view>` (the `RangeView` overload) and a
-`std::vector<std::string>` (the templated overload).
+### Example 2
 
+Labels for the depth.
+
+<!-- example: bundle/reference/nexus/to_atlas_2.cpp -->
 ```cpp
-std::vector<std::string_view> as_view = {"orders_q1", "orders_q2"};
-std::vector<std::string> as_owned = {"orders_q1", "orders_q2"};
+#include <pluss/pluss.h>
 
-std::cout << biz.to_atlas(as_view).depth() << " "
-          << biz.to_atlas(as_owned).depth();
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Nexus({
+      {"first", DataFrame({{"a", Shelf(pluss::make_series({1.0, 2.0}))}, {"b", Shelf(pluss::make_series({3.0, 4.0}))}})},
+      {"second", DataFrame({{"a", Shelf(pluss::make_series({5.0, 6.0}))}, {"b", Shelf(pluss::make_series({7.0, 8.0}))}})},
+  });
+  const auto labels = Shelf(pluss::make_note({"a", "b"}));
+  const auto atlas = data.to_atlas({"first", "second"}, labels);
+  std::cout << atlas.axis0_labels().has_value() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-2 2
+1
+```
+<!-- /example -->
+
+### Example 3
+
+A vector of names.
+
+<!-- example: bundle/reference/nexus/to_atlas_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Nexus({
+      {"first", DataFrame({{"a", Shelf(pluss::make_series({1.0, 2.0}))}, {"b", Shelf(pluss::make_series({3.0, 4.0}))}})},
+      {"second", DataFrame({{"a", Shelf(pluss::make_series({5.0, 6.0}))}, {"b", Shelf(pluss::make_series({7.0, 8.0}))}})},
+  });
+  const std::vector<std::string_view> keys{"second", "first"};
+  const auto atlas = data.to_atlas(keys);
+  std::cout << atlas.depth() << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- Every named table must share identical feature names and order — `Atlas`'s own
-  constructor throws `"Atlas: all frames must have identical column names/order"`
-  otherwise.
-- Without explicit `labels`, the requested `keys` themselves become the atlas's axis-0
-  labels, so [`from_atlas()`](from_atlas.md) run on the result recovers the original table
-  names automatically.
+```text
+2
+```
+<!-- /example -->
+
+### Example 4
+
+A range of names.
+
+<!-- example: bundle/reference/nexus/to_atlas_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Nexus({
+      {"first", DataFrame({{"a", Shelf(pluss::make_series({1.0, 2.0}))}, {"b", Shelf(pluss::make_series({3.0, 4.0}))}})},
+      {"second", DataFrame({{"a", Shelf(pluss::make_series({5.0, 6.0}))}, {"b", Shelf(pluss::make_series({7.0, 8.0}))}})},
+  });
+  const std::vector<std::string_view> keys{"first"};
+  const auto atlas = data.to_atlas(pluss::RangeView<std::string_view>(keys));
+  std::cout << atlas.depth() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+1
+```
+<!-- /example -->
+
+### Example 5
+
+An error: a table that is not in the nexus.
+
+<!-- example: bundle/reference/nexus/to_atlas_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Nexus({
+      {"first", DataFrame({{"a", Shelf(pluss::make_series({1.0, 2.0}))}, {"b", Shelf(pluss::make_series({3.0, 4.0}))}})},
+      {"second", DataFrame({{"a", Shelf(pluss::make_series({5.0, 6.0}))}, {"b", Shelf(pluss::make_series({7.0, 8.0}))}})},
+  });
+  try {
+    std::cout << data.to_atlas({"first", "third"}).depth() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "to_atlas: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+to_atlas: Nexus::to_atlas: unknown key 'third'
+```
+<!-- /example -->
+
+### Example 6
+
+An error: tables of different shapes.
+
+<!-- example: bundle/reference/nexus/to_atlas_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+  });
+  try {
+    std::cout << data.to_atlas({"customers", "orders"}).depth() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "to_atlas: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+to_atlas: Atlas: all frames must have identical row count (strict cube)
+```
+<!-- /example -->
+
+### Example 7
+
+An error: a nexus without a value cannot be used.
+
+<!-- example: bundle/reference/nexus/to_atlas_7.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  auto data = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+  });
+  const auto taken = std::move(data);
+  try {
+    std::cout << data.to_atlas({"customers"}).depth() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "to_atlas: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+to_atlas: Nexus: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Nexus::from_atlas`](from_atlas.md): the inverse — build a `Nexus` from an `Atlas`.
-- [`Nexus::select`](select.md): the same key-list validation, for the table-subsetting
-  (non-`Atlas`) case.
+- [`from_atlas`](from_atlas.md): the other way
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="tail.html">

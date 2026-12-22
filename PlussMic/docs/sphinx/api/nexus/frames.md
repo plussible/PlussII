@@ -7,75 +7,194 @@
 ## Signature
 
 ```cpp
-const std::vector<DataFrame>& Nexus::frames() const
+const std::vector<pluss::table::DataFrame>& pluss::bundle::Nexus::frames() const
 ```
 
 ## What It Does
 
-Returns every table in the workspace as a plain vector of `DataFrame`, in the same
-order as [`keys()`](keys.md)/[`names()`](names.md) — `frames()[i]` is always the
-table named `keys()[i]`. Useful for iterating over every table without knowing (or
-caring about) their names, or for zipping the two vectors together.
+Gives every table, in the same order as [`keys`](keys.md).
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`const std::vector<DataFrame>&`
-    The tables, in workspace order.
+A `const std::vector<DataFrame>&`.
 
-## Examples
+## Errors
 
-Example 1. Iterate over both vectors together to print each table's shape.
+Raises `pluss::Error` when the nexus was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Loop over the tables.
+
+<!-- example: bundle/reference/nexus/frames_1.cpp -->
 ```cpp
-using namespace pluss::table;
-using namespace pluss::bundle;
+#include <pluss/pluss.h>
 
-auto customers = DataFrame({
-    {"customer_id", pluss::make_series({1.0, 2.0, 3.0})},
-    {"name",        pluss::make_note({"Ada", "Bola", "Chen"})},
-});
+#include <iostream>
 
-auto orders = DataFrame({
-    {"order_id",    pluss::make_series({100.0, 101.0, 102.0})},
-    {"customer_id", pluss::make_series({1.0, 2.0, 2.0})},
-    {"amount",      pluss::make_series({50.0, 75.0, 20.0})},
-});
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
 
-auto biz = Nexus({
-    {"customers", customers},
-    {"orders", orders},
-});
-
-const auto& keys = biz.keys();
-const auto& frames = biz.frames();
-for (std::size_t i = 0; i < frames.size(); ++i) {
-  std::cout << keys[i] << ": " << frames[i].ncases() << " cases, "
-            << frames[i].nfeatures() << " features\n";
+int main() {
+  const auto data = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+  });
+  for (const auto& table : data.frames()) {
+    std::cout << table.ncases() << " cases, " << table.nfeatures() << " features\n";
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
-customers: 3 cases, 2 features
-orders: 3 cases, 3 features
+3 cases, 3 features
+4 cases, 3 features
+```
+<!-- /example -->
+
+### Example 2
+
+The count is the size.
+
+<!-- example: bundle/reference/nexus/frames_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+      {"cities", DataFrame({{"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}, {"region", Shelf(pluss::make_note({"Greater Accra", "Greater Accra", "Ashanti"}))}})},
+  });
+  std::cout << data.frames().size() << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- Returned by reference — reading it doesn't copy any table.
-- Order always matches [`keys()`](keys.md)/[`names()`](names.md) positionally.
-- To get one table by name (rather than iterating all of them), prefer
-  [`frame(key)`](frame.md) or [`get(key)`](get.md).
+```text
+3
+```
+<!-- /example -->
+
+### Example 3
+
+A nexus with no tables gives an empty vector.
+
+<!-- example: bundle/reference/nexus/frames_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+
+int main() {
+  const auto data = Nexus(std::vector<std::pair<std::string, DataFrame>>{});
+  std::cout << std::boolalpha << (data.frames().empty()) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+true
+```
+<!-- /example -->
+
+### Example 4
+
+The tables line up with the names.
+
+<!-- example: bundle/reference/nexus/frames_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+  });
+  for (std::size_t i = 0; i < data.keys().size(); ++i) {
+    std::cout << data.keys()[i] << ": " << data.frames()[i].ncases() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+customers: 3
+orders: 4
+```
+<!-- /example -->
+
+### Example 5
+
+An error: a nexus without a value cannot be used.
+
+<!-- example: bundle/reference/nexus/frames_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  auto data = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+  });
+  const auto taken = std::move(data);
+  try {
+    std::cout << data.frames().size() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "frames: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+frames: Nexus: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Nexus::keys`](keys.md): the matching table names, in the same order.
-- [`Nexus::frame`](frame.md): fetch exactly one table, by name or position.
+- [`keys`](keys.md): the names that go with them
+- [`frame`](frame.md): one table by name or position
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="frame.html">

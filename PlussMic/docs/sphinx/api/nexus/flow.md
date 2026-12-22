@@ -7,173 +7,239 @@
 ## Signature
 
 ```cpp
-Nexus Nexus::flow(const std::function<Nexus(const Nexus&)>& fn) const
+pluss::bundle::Nexus pluss::bundle::Nexus::flow(const std::function<pluss::bundle::Nexus(const pluss::bundle::Nexus&)>& fn) const
 ```
 
 ## What It Does
 
-Passes the entire workspace through a callback and returns whatever valid `Nexus`
-the callback produces.
-
-`flow()` is the broadest chainable transformation surface on `Nexus`. Unlike
-[`apply()`](apply.md), [`apply_all()`](apply_all.md), or
-[`map_frames()`](map_frames.md), it does not operate table-by-table. Instead, it
-hands the whole workspace to your callback so the callback can decide whether to
-select tables, rename tables, inject tables, drop tables, or compose several of
-those operations together before returning the next workspace.
-
-Use it when you want to keep a fluent chain but need a short custom block of
-logic in the middle.
+Hands the whole nexus to a function and returns what it gives back, so a chain of steps reads in order. Use it for a step that works on the workspace as a whole, such as [`select`](select.md) or [`join`](join.md); [`apply`](apply.md) and [`map_frames`](map_frames.md) are for steps on tables.
 
 ## Parameters
 
-**fn** (`const std::function<Nexus(const Nexus&)>&`)
-
-Callback that receives the current workspace and returns the next workspace.
-
-- Must be non-empty.
-- Receives the current `Nexus` by `const` reference.
-- Must return a **defined** `Nexus`.
-- May return the input unchanged, a derived subset, an expanded workspace, or any
-  other valid `Nexus`.
+| Parameter | Meaning |
+|---|---|
+| `fn` | A function from the nexus to a nexus. |
 
 ## Returns
 
-`Nexus`
-    Whatever valid workspace the callback returns.
+The `Nexus` the function returned.
 
-    The source `Nexus` is unchanged unless the callback explicitly returns a
-    modified copy derived from it.
+## Errors
 
-## Examples
+Raises `pluss::Error` when the function is empty, when it returns a nexus without a value, and when the nexus was declared without a value.
 
-Example 1. Use `flow()` to insert a short workspace-level branch in the middle
-of a chain.
+## Practical Examples
 
+### Example 1
+
+A step that keeps one table.
+
+<!-- example: bundle/reference/nexus/flow_1.cpp -->
 ```cpp
-using namespace pluss::table;
-using namespace pluss::bundle;
+#include <pluss/pluss.h>
 
-auto print_keys = [](const Nexus& nx) {
-  for (std::int64_t i = 0; i < nx.ntables(); ++i) {
-    if (i > 0) {
-      std::cout << ", ";
-    }
-    std::cout << nx.keys()[static_cast<std::size_t>(i)];
-  }
-  std::cout << "\n";
-};
+#include <iostream>
 
-auto customers = DataFrame({
-    {"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))},
-    {"name",        Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))},
-});
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
 
-auto orders = DataFrame({
-    {"order_id",    Shelf(pluss::make_series({101.0, 102.0}))},
-    {"customer_id", Shelf(pluss::make_series({1.0, 2.0}))},
-});
-
-auto payments = DataFrame({
-    {"payment_id", Shelf(pluss::make_series({9001.0, 9002.0}))},
-    {"order_id",   Shelf(pluss::make_series({101.0, 102.0}))},
-});
-
-auto refunds = DataFrame({
-    {"refund_id", Shelf(pluss::make_series({77.0}))},
-    {"order_id",  Shelf(pluss::make_series({102.0}))},
-});
-
-auto biz = Nexus({
-    {"customers", customers},
-    {"orders", orders},
-    {"payments", payments},
-    {"refunds", refunds},
-});
-
-auto out = biz.flow([](const Nexus& value) {
-  return value.select({"payments", "customers"}).drop({"customers"});
-});
-
-print_keys(out);
-```
-
-### Output
-
-```text
-payments
-```
-
-Example 2. Continuing from Example 1, the callback can compose several ordinary
-`Nexus` methods and return the result as one expression.
-
-```cpp
-auto out = biz.flow([](const Nexus& value) {
-  return value.rename("orders", "purchases").head(3);
-});
-
-for (std::int64_t i = 0; i < out.ntables(); ++i) {
-  if (i > 0) std::cout << ", ";
-  std::cout << out.keys()[static_cast<std::size_t>(i)];
-}
-```
-
-### Output
-
-```text
-customers, purchases, payments
-```
-
-Example 3. Continuing from Example 1, empty callbacks and undefined callback
-results both throw.
-
-```cpp
-try {
-  std::function<Nexus(const Nexus&)> empty;
-  auto bad = biz.flow(empty);
-} catch (const pluss::Error& e) {
-  std::string msg(e.message());
-  std::cout << msg.substr(0, msg.find('\n')) << "\n";
-}
-
-try {
-  auto bad = biz.flow([](const Nexus& value) {
-    auto copy = value;
-    auto moved = std::move(copy);
-    (void)moved;
-    return copy;
+int main() {
+  const auto data = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
   });
-} catch (const pluss::Error& e) {
-  std::string msg(e.message());
-  std::cout << msg.substr(0, msg.find('\n')) << "\n";
+  {
+    const auto kept = data.flow([](const Nexus& workspace) { return workspace.select({"orders"}); });
+    for (const auto& key : kept.keys()) std::cout << key << "\n";
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
-Nexus::flow: callback is empty
-Nexus::flow: callback returned undefined Nexus
+orders
+```
+<!-- /example -->
+
+### Example 2
+
+The function can be named, so the chain reads in order.
+
+<!-- example: bundle/reference/nexus/flow_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+  });
+  const auto keep_orders = [](const Nexus& workspace) { return workspace.select({"orders"}); };
+  {
+    const auto kept = data.flow(keep_orders).flow([](const Nexus& workspace) { return workspace.rename("orders", "sales"); });
+    for (const auto& key : kept.keys()) std::cout << key << "\n";
+  }
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- `flow()` is non-mutating.
-- The callback is not constrained to preserve any particular aspect of the
-  workspace. It can return a subset, a renamed workspace, an injected workspace,
-  or the input unchanged.
-- Because the callback works at the workspace level, `flow()` is the right tool
-  for logic that depends on multiple tables or on method composition, not just
-  on transforming one table body.
-- If the callback's logic is really "rewrite one table" or "rewrite every table",
-  [`apply()`](apply.md) or [`apply_all()`](apply_all.md) usually communicates
-  intent more clearly than `flow()`.
+```text
+sales
+```
+<!-- /example -->
+
+### Example 3
+
+The input is passed unchanged.
+
+<!-- example: bundle/reference/nexus/flow_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+  });
+  std::cout << data.flow([](const Nexus& workspace) { return workspace; }).size() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+2
+```
+<!-- /example -->
+
+### Example 4
+
+An error: an empty function.
+
+<!-- example: bundle/reference/nexus/flow_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+  });
+  try {
+    std::cout << data.flow(std::function<Nexus(const Nexus&)>{}) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "flow: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+flow: Nexus::flow: callback is empty. Pass a function here, such as a lambda: [](const auto& x) { return ...; }.
+```
+<!-- /example -->
+
+### Example 5
+
+An error: a function that returns a nexus without a value.
+
+<!-- example: bundle/reference/nexus/flow_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+  });
+  try {
+    std::cout << data.flow([](const Nexus& workspace) { auto copy = workspace; const auto taken = std::move(copy); return copy; }).size() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "flow: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+flow: Nexus::flow: callback returned undefined Nexus
+```
+<!-- /example -->
+
+### Example 6
+
+An error: a nexus without a value cannot be used.
+
+<!-- example: bundle/reference/nexus/flow_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  auto data = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+  });
+  const auto taken = std::move(data);
+  try {
+    std::cout << data.flow([](const Nexus& workspace) { return workspace.select({"orders"}); }).size() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "flow: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+flow: Nexus: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Nexus::apply`](apply.md): transform one named table.
-- [`Nexus::apply_all`](apply_all.md): transform every table with one callback.
-- [`Nexus::map_frames`](map_frames.md): functional table-by-table mapping.
+- [`apply_all`](apply_all.md): a step on every table
+- [`select`](select.md): keep tables by name
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="fingerprint.html">

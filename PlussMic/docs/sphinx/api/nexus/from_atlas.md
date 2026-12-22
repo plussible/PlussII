@@ -4,110 +4,250 @@
 
 [Back to Nexus API Reference](../../nexus_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
-static Nexus Nexus::from_atlas(const Atlas& atlas)
-
-static Nexus Nexus::from_atlas(const Atlas& atlas, const Shelf& labels)
+static pluss::bundle::Nexus pluss::bundle::Nexus::from_atlas(const pluss::table::Atlas& atlas)
+static pluss::bundle::Nexus pluss::bundle::Nexus::from_atlas(const pluss::table::Atlas& atlas, const pluss::table::Shelf& labels)
 ```
 
 ## What It Does
 
-Builds a `Nexus` from an [`Atlas`](../../atlas_api_reference) — a same-shaped stack of
-frames — using each frame's position as a separate workspace table. Both overloads are
-**static** (called as `Nexus::from_atlas(...)`, not on an existing instance).
-
-The one-argument overload uses `atlas`'s own axis-0 labels as table keys, if the atlas has
-them (`atlas.axis0_labels().has_value()`); otherwise it falls back to auto-generated
-`table_0`, `table_1`, ... keys, same as [`inject()`](inject.md)'s unnamed form. The
-two-argument overload always uses the given `labels` explicitly, converting each label to
-a string key the same way [`neighbors()`](neighbors.md) and friends stringify things
-internally — text labels are used as-is; numeric labels are stringified; a labels shelf
-that produces the same key string twice throws.
+Starts a nexus from an `Atlas`: each frame of the atlas becomes a table. The tables are named by the depth labels of the atlas, or by the labels given, or by `table_0`, `table_1`, ... when there are none.
 
 ## Parameters
 
-**atlas** (`const Atlas&`)
-
-The source stack of same-shaped frames.
-
-**labels** (`const Shelf&`, two-argument overload)
-
-Explicit table keys, one per atlas frame. Must be defined, must have exactly
-`atlas.depth()` elements, and must not produce a duplicate key string — see the
-important callout above.
+| Parameter | Meaning |
+|---|---|
+| `atlas` | The `Atlas` whose frames become tables. |
+| `labels` | A `Shelf` with one label for each frame, used as the names. Left out, the depth labels of the atlas are used. |
 
 ## Returns
 
-`Nexus`
-    A workspace with one table per atlas frame, in atlas order.
+A `Nexus` with one table for each frame.
 
-## Examples
+## Errors
 
-Example 1. Building from an `Atlas` with explicit labels.
+Raises `pluss::Error` when the labels do not have one entry for each frame, and when two labels give the same name.
 
+## Practical Examples
+
+### Example 1
+
+An atlas with depth labels.
+
+<!-- example: bundle/reference/nexus/from_atlas_1.cpp -->
 ```cpp
-using namespace pluss::table;
-using namespace pluss::bundle;
+#include <pluss/pluss.h>
 
-auto orders_q1 = DataFrame({
-    {"order_id", Shelf(pluss::make_series({101.0, 102.0}))},
-    {"amount",   Shelf(pluss::make_series({50.0, 75.0}))},
-});
-auto orders_q2 = DataFrame({
-    {"order_id", Shelf(pluss::make_series({201.0, 202.0}))},
-    {"amount",   Shelf(pluss::make_series({40.0, 60.0}))},
-});
+#include <iostream>
 
-auto atlas = Atlas({orders_q1, orders_q2}, Shelf(pluss::make_note({"Q1", "Q2"})));
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+using pluss::table::Atlas;
 
-auto rebuilt = Nexus::from_atlas(atlas);
-std::cout << rebuilt.ntables() << " ";
-for (const auto& k : rebuilt.keys()) {
-  std::cout << k << " ";
+int main() {
+  const auto atlas = pluss::table::Atlas({
+      DataFrame({{"a", Shelf(pluss::make_series({1.0, 2.0}))}}),
+      DataFrame({{"a", Shelf(pluss::make_series({3.0, 4.0}))}}),
+  }, Shelf(pluss::make_note({"mon", "tue"})));
+  const auto data = Nexus::from_atlas(atlas);
+  for (const auto& key : data.keys()) std::cout << key << "\n";
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
-2 Q1 Q2
+mon
+tue
 ```
+<!-- /example -->
 
-The atlas already carries axis-0 labels (`"Q1"`, `"Q2"`), so the one-argument overload
-uses them directly as table keys.
+### Example 2
 
-Example 2. The two-argument overload, supplying labels explicitly regardless of what the
-atlas itself carries.
+An atlas with no labels.
 
+<!-- example: bundle/reference/nexus/from_atlas_2.cpp -->
 ```cpp
-auto with_labels = Nexus::from_atlas(atlas, Shelf(pluss::make_note({"Q1", "Q2"})));
-for (const auto& k : with_labels.keys()) {
-  std::cout << k << " ";
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+using pluss::table::Atlas;
+
+int main() {
+  const auto atlas = pluss::table::Atlas({
+      DataFrame({{"a", Shelf(pluss::make_series({1.0, 2.0}))}}),
+      DataFrame({{"a", Shelf(pluss::make_series({3.0, 4.0}))}}),
+  });
+  const auto data = Nexus::from_atlas(atlas);
+  for (const auto& key : data.keys()) std::cout << key << "\n";
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
-Q1 Q2
+table_0
+table_1
+```
+<!-- /example -->
+
+### Example 3
+
+Labels given with the call.
+
+<!-- example: bundle/reference/nexus/from_atlas_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+using pluss::table::Atlas;
+
+int main() {
+  const auto atlas = pluss::table::Atlas({
+      DataFrame({{"a", Shelf(pluss::make_series({1.0, 2.0}))}}),
+      DataFrame({{"a", Shelf(pluss::make_series({3.0, 4.0}))}}),
+  });
+  const auto labels = Shelf(pluss::make_note({"first", "second"}));
+  const auto data = Nexus::from_atlas(atlas, labels);
+  for (const auto& key : data.keys()) std::cout << key << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- Both overloads are static — call as `Nexus::from_atlas(...)`.
-- The one-argument overload's fallback to `table_0`/`table_1`/... only applies when the
-  atlas has no axis-0 labels of its own.
-- [`inject(const Atlas&)`](inject.md) appends an atlas's frames into an *existing*
-  workspace, using this same labeling logic; `from_atlas()` builds a brand-new one.
+```text
+first
+second
+```
+<!-- /example -->
+
+### Example 4
+
+Numbers as labels.
+
+<!-- example: bundle/reference/nexus/from_atlas_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+using pluss::table::Atlas;
+
+int main() {
+  const auto atlas = pluss::table::Atlas({
+      DataFrame({{"a", Shelf(pluss::make_series({1.0, 2.0}))}}),
+      DataFrame({{"a", Shelf(pluss::make_series({3.0, 4.0}))}}),
+  });
+  const auto labels = Shelf(pluss::make_series(std::vector<std::int64_t>{2024, 2025}));
+  const auto data = Nexus::from_atlas(atlas, labels);
+  for (const auto& key : data.keys()) std::cout << key << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+2024
+2025
+```
+<!-- /example -->
+
+### Example 5
+
+An error: labels of the wrong length.
+
+<!-- example: bundle/reference/nexus/from_atlas_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+using pluss::table::Atlas;
+
+int main() {
+  const auto atlas = pluss::table::Atlas({
+      DataFrame({{"a", Shelf(pluss::make_series({1.0, 2.0}))}}),
+      DataFrame({{"a", Shelf(pluss::make_series({3.0, 4.0}))}}),
+  });
+  const auto labels = Shelf(pluss::make_note({"only"}));
+  try {
+    const auto data = Nexus::from_atlas(atlas, labels);
+  } catch (const pluss::Error& e) {
+    std::cout << "from_atlas: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+from_atlas: Nexus::from_atlas: labels length must equal atlas depth
+```
+<!-- /example -->
+
+### Example 6
+
+An error: the same label twice.
+
+<!-- example: bundle/reference/nexus/from_atlas_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+using pluss::table::Atlas;
+
+int main() {
+  const auto atlas = pluss::table::Atlas({
+      DataFrame({{"a", Shelf(pluss::make_series({1.0, 2.0}))}}),
+      DataFrame({{"a", Shelf(pluss::make_series({3.0, 4.0}))}}),
+  });
+  const auto labels = Shelf(pluss::make_note({"same", "same"}));
+  try {
+    const auto data = Nexus::from_atlas(atlas, labels);
+  } catch (const pluss::Error& e) {
+    std::cout << "from_atlas: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+from_atlas: Nexus::from_atlas: duplicate derived key 'same'
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Nexus::to_atlas`](to_atlas.md): the inverse — collapse selected workspace tables back
-  into an `Atlas`.
-- [`Nexus::inject`](inject.md): append an `Atlas`'s frames into an existing workspace
-  instead of building a new one.
+- [`to_atlas`](to_atlas.md): the other way
+- [`inject`](inject.md): add the frames of an atlas to a nexus
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="from.html">

@@ -2839,6 +2839,7 @@ window.PLUSS_API_NAV = {
       "show",
       "size",
       "store",
+      "stores",
       "summary",
       "table_meta",
       "tail",

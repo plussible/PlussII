@@ -7,88 +7,67 @@
 ## Signature
 
 ```cpp
-DataFrame Nexus::graph() const
+pluss::table::DataFrame pluss::bundle::Nexus::graph() const
 ```
 
 ## What It Does
 
-Renders every declared [`Relationship`](relationships.md) as a `DataFrame`, one row per
-relationship — the table-free counterpart to [`schema()`](schema.md). This is the format
-[`save()`](save.md) writes to disk (as `graph.csv` by default) and [`read()`](read.md)
-reads back to reconstruct declared relationships.
+Lists the relationships as a table: their names, tables, keys, cardinality and flags. It is what [`save`](save.md) writes to `graph.csv`, and the same information as [`relationships`](relationships.md) in table form.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`DataFrame`
-    One row per declared relationship, with columns `name`, `left`, `right`, `keys`
-    (encoded key pairs), `cardinality`, `left_optional`, `right_optional`, `confidence`,
-    `status`, and `note` — directly mirroring [`Relationship`](relationships.md)'s own
-    fields.
+A `DataFrame` with one case for each relationship and the features `name`, `left`, `right`, `keys`, `cardinality`, `left_optional`, `right_optional`, `enforced`, `confidence`, `status` and `note`.
 
-## Examples
+## Errors
 
-Example 1. One declared relationship.
+Raises `pluss::Error` when the nexus was declared without a value, or its value was moved to another variable.
 
-```cpp
-using namespace pluss::table;
-using namespace pluss::bundle;
+## Practical Examples
 
-auto customers = DataFrame({
-    {"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))},
-    {"name",        Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))},
-});
-auto orders = DataFrame({
-    {"order_id",    Shelf(pluss::make_series({101.0, 102.0, 103.0}))},
-    {"customer_id", Shelf(pluss::make_series({1.0, 2.0, 2.0}))},
-});
+### Example 1
 
-auto biz = Nexus({
-    {"customers", customers},
-    {"orders", orders},
-});
+Each relationship, its tables and keys.
 
-Relationship rel;
-rel.name = "orders_to_customers";
-rel.left_table = "orders";
-rel.right_table = "customers";
-rel.keys = {{"customer_id", "customer_id"}};
-rel.cardinality = RelationshipCardinality::ManyToOne;
+<!-- example: bundle/reference/nexus/graph_1.cpp -->
+<!-- /example -->
 
-auto linked = biz.add_relationship(rel);
+### Example 2
 
-auto g = linked.graph();
-std::cout << g.features({"name", "left", "right", "cardinality"});
-```
+Cardinality and flags.
 
-### Output
+<!-- example: bundle/reference/nexus/graph_2.cpp -->
+<!-- /example -->
 
-```text
-==========================================================
-     | name                 left    right      cardinality
-----------------------------------------------------------
-0    | orders_to_customers  orders  customers  many_to_one
-----------------------------------------------------------
-[1 cs x 4 feat]
-```
+### Example 3
 
-## Notes
+No relationships give no lines.
 
-- This is exactly the format [`save()`](save.md)/[`read()`](read.md) round-trip through
-  disk for relationships.
-- Empty (no declared relationships) returns a defined, zero-row frame rather than throwing.
+<!-- example: bundle/reference/nexus/graph_3.cpp -->
+<!-- /example -->
+
+### Example 4
+
+Declared status and confidence.
+
+<!-- example: bundle/reference/nexus/graph_4.cpp -->
+<!-- /example -->
+
+### Example 5
+
+An error: a nexus without a value cannot be used.
+
+<!-- example: bundle/reference/nexus/graph_5.cpp -->
+<!-- /example -->
 
 ## See Also
 
-- [`Nexus::schema`](schema.md): the table-level counterpart to this relationship-level
-  view.
-- [`Nexus::relationships`](relationships.md): the underlying `Relationship` values, as a
-  `std::vector` rather than a `DataFrame`.
-- [`Nexus::neighbors`](neighbors.md): relationships reoriented from one table's own
-  perspective.
+- [`relationships`](relationships.md): the same as a list
+- [`schema`](schema.md): the tables
+- [`save`](save.md): write it to a folder
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="grain_audit.html">

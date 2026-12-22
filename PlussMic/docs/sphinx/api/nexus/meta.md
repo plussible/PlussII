@@ -4,316 +4,435 @@
 
 [Back to Nexus API Reference](../../nexus_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
-std::optional<TableMeta> Nexus::meta(std::string_view key) const
-
-Nexus Nexus::meta(std::string_view key, const TableMeta& value) const
-Nexus Nexus::meta(std::initializer_list<std::pair<std::string_view, TableMeta>> values) const
-
-Nexus& Nexus::meta_(std::string_view key, const TableMeta& value)
-Nexus& Nexus::meta_(std::initializer_list<std::pair<std::string_view, TableMeta>> values)
+std::optional<pluss::bundle::nexus::TableMeta> pluss::bundle::Nexus::meta(std::string_view key) const
+pluss::bundle::Nexus pluss::bundle::Nexus::meta(std::string_view key, const pluss::bundle::nexus::TableMeta& value) const
+pluss::bundle::Nexus pluss::bundle::Nexus::meta(std::initializer_list<std::pair<std::string_view, pluss::bundle::nexus::TableMeta>> values) const
+pluss::bundle::Nexus pluss::bundle::Nexus::meta(const std::map<Key, pluss::bundle::nexus::TableMeta, Compare, Alloc>& values) const
+pluss::bundle::Nexus pluss::bundle::Nexus::meta(const std::unordered_map<Key, pluss::bundle::nexus::TableMeta, Hash, Eq, Alloc>& values) const
+pluss::bundle::Nexus& pluss::bundle::Nexus::meta_(std::string_view key, const pluss::bundle::nexus::TableMeta& value)
+pluss::bundle::Nexus& pluss::bundle::Nexus::meta_(std::initializer_list<std::pair<std::string_view, pluss::bundle::nexus::TableMeta>> values)
+pluss::bundle::Nexus& pluss::bundle::Nexus::meta_(const std::map<Key, pluss::bundle::nexus::TableMeta, Compare, Alloc>& values)
+pluss::bundle::Nexus& pluss::bundle::Nexus::meta_(const std::unordered_map<Key, pluss::bundle::nexus::TableMeta, Hash, Eq, Alloc>& values)
 ```
 
 ## What It Does
 
-`meta(key)` reads back the `TableMeta` declared for a table, if any (the same read as [`table_meta(key)`](table_meta.md)). `meta(key, value)`
-attaches (or replaces) it and returns a new `Nexus`, leaving the source untouched;
-`meta_(key, value)` mutates the current handle in place and returns a reference to it.
-The bulk overloads mirror [`inject()`](inject.md): if you already know several table
-metadata records at once, pass them as one brace list, `std::map`, or `std::unordered_map`
-instead of chaining `.meta(...).meta(...).meta(...)`.
-
-There is no partial-update form — each call replaces the table's entire `TableMeta` with
-the value you pass. If a table already has metadata and you only want to change one field,
-read it back with `meta(key)` first, modify the copy, and pass the whole thing back.
-
-`TableMeta` is presentation and audit metadata layered on top of a table — it never
-changes the table's own values, only what `Nexus` knows *about* the table:
-
-### `TableMeta` fields
-
-
-| Field | Type | Default |
-|---|---|---|
-| `grain` | `std::optional<std::string>` | empty |
-| `primary_key` | `std::vector<std::string>` | empty |
-| `candidate_keys` | `std::vector<std::vector<std::string>>` | empty |
-| `time_field` | `std::optional<std::string>` | empty |
-| `case_labels` | `CaseLabelPolicy` | `CaseLabelPolicy::Unknown` |
-| `source` | `std::optional<std::string>` | empty |
-| `provenance` | `std::optional<std::string>` | empty |
-| `note` | `std::optional<std::string>` | empty |
-
-`grain` is a free-text description of what one row represents (`"one row per customer"`).
-`primary_key` and `candidate_keys` declare which feature(s) should uniquely identify a row
-— `primary_key` is the one actually used by [`grain_audit()`](grain_audit.md) and the
-default-key overloads of [`validate_keys()`](validate_keys.md)/
-[`detect_duplicates()`](detect_duplicates.md); `candidate_keys` are alternate key sets
-audited alongside it. `time_field` names the feature holding each row's timestamp, used by
-[`pull()`](pull.md)'s windowed aggregates. `case_labels` records how the table's row-label
-axis was derived — one of `CaseLabelPolicy::Unknown` (the default), `ImplicitRange`,
-`ExternalAxis`, `FeatureDerived`, or `Structured`; mostly descriptive — the only place it
-affects anything is [`profile()`](profile.md)'s `meta_score` column, which counts it as
-one point once it's set to anything other than `Unknown`. `source`/`provenance`/`note` are
-free-text bookkeeping fields with no behavioral effect anywhere in `Nexus`.
-
-```{note} TableMeta itself never validates anything
-Attaching a `TableMeta` (via `meta()`/`meta()`) does not check that
-`primary_key` names a real feature, that `grain` is non-empty, or anything else about
-the declared values — `TableMeta` is inert data. Validation happens later, when something
-else reads it: [`grain_audit()`](grain_audit.md) throws if a feature named in
-`primary_key` doesn't exist on the table, but `meta()` itself accepts any
-`TableMeta` you hand it.
-```
+Reads or declares the metadata of tables. With only a name it reads (the same as [`table_meta`](table_meta.md)); with a name and a `TableMeta` it declares one table; with a brace list of `{name, TableMeta}` pairs, a `std::map` or a `std::unordered_map` it declares several. `meta` returns a new nexus and leaves this one as it was; `meta_` changes this nexus in place and returns it. Declaring again replaces what was there.
 
 ## Parameters
 
-**key** (`std::string_view`)
-    The table to read or attach metadata to. For the getter it does not need to exist in
-    the workspace — an unknown key returns `std::nullopt`. For the setters it must already
-    exist; an unknown key throws `"Nexus::meta: unknown table '<key>'"`.
+| Parameter | Meaning |
+|---|---|
+| `key` | The table. |
+| `value` | The `TableMeta` to declare. |
+| `values` | A brace list, `std::map` or `std::unordered_map` from table name to `TableMeta`. |
 
-**value** (`const TableMeta&`)
-    The metadata to attach, replacing anything previously declared for `key`. Accepted
-    as-is — `TableMeta` itself is never validated at attachment time.
+### TableMeta
 
-```{important} An unknown table returns std::nullopt from the getter, it does not throw
-Unlike most other lookups on `Nexus` (`frame()`, `apply()`, and friends, which throw
-`"unknown key '<key>'"`), `meta(key)` treats "table doesn't exist" and "table exists
-but has no metadata" identically — both return `std::nullopt`. If you need to distinguish
-the two, check [`has()`](has.md) (table existence) separately from
-[`has_meta()`](has_meta.md) (metadata presence).
-```
+| Field | Type | Default | Effect and when to change it |
+|---|---|---|---|
+| `grain` | ``std::optional<std::string>`` | `empty` | What one case of the table stands for, in words. Used in messages and summaries. |
+| `primary_key` | ``std::vector<std::string>`` | `empty` | The features that identify a case. [`validate_keys`](validate_keys.md) and [`grain_audit`](grain_audit.md) read it, and a relationship to this table reads it as the key that must be unique. |
+| `candidate_keys` | ``std::vector<std::vector<std::string>>`` | `empty` | Other sets of features that could identify a case. |
+| `time_field` | ``std::optional<std::string>`` | `empty` | The feature that holds the time of a case. |
+| `case_labels` | ``CaseLabelPolicy`` | ``Unknown`` | How the case labels of the table are to be read: `Unknown`, `Informational` or `Semantic`. |
+| `source` | ``std::optional<std::string>`` | `empty` | Where the table came from. |
+| `provenance` | ``std::optional<std::string>`` | `empty` | How the table was produced. |
+| `note` | ``std::optional<std::string>`` | `empty` | A free note. |
 
 ## Returns
 
-`meta(key)`: `std::optional<TableMeta>`
-    The declared metadata, or `std::nullopt` if none was ever set (or the key doesn't
-    exist at all).
+The `TableMeta` as a `std::optional` when reading; a `Nexus` with the metadata declared (`meta`); a reference to this nexus (`meta_`).
 
-`meta(key, value)` and the bulk `meta(values)`: `Nexus`
-    A new workspace with the metadata attached; the source `Nexus` is unchanged.
+## Errors
 
-`meta_(...)`: `Nexus&`
-    A reference to the same, now-mutated workspace.
+Raises `pluss::Error` when a name is not a table of the nexus, and when the nexus was declared without a value, or its value was moved to another variable. Reading with a name never raises for an unknown table: it gives an empty optional.
 
-## Examples
+## Practical Examples
 
-Example 1. No metadata declared: `std::nullopt`.
+### Example 1
 
+Read the metadata of a table.
+
+<!-- example: bundle/reference/nexus/meta_1.cpp -->
 ```cpp
-using namespace pluss::table;
-using namespace pluss::bundle;
+#include <pluss/pluss.h>
 
-auto customers = DataFrame({
-    {"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))},
-    {"name",        Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))},
-});
+#include <iostream>
 
-auto biz = Nexus({{"customers", customers}});
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
 
-std::cout << std::boolalpha << biz.meta("customers").has_value();
-```
-
-### Output
-
-```text
-false
-```
-
-Example 2. Reading back a full `TableMeta` after declaring it.
-
-```cpp
-TableMeta meta;
-meta.grain = "one row per customer";
-meta.primary_key = {"customer_id"};
-meta.source = "crm_export";
-
-auto tagged = biz.meta("customers", meta);
-auto fetched = tagged.meta("customers");
-
-std::cout << std::boolalpha << fetched.has_value() << "\n";
-std::cout << *fetched->grain << "\n";
-std::cout << fetched->primary_key.front() << "\n";
-std::cout << *fetched->source;
-```
-
-### Output
-
-```text
-true
-one row per customer
-customer_id
-crm_export
-```
-
-Example 3. An unknown table also returns `std::nullopt`, exactly like a known-but-untagged
-table — see the important callout above.
-
-```cpp
-std::cout << std::boolalpha << biz.meta("missing").has_value();
-```
-
-### Output
-
-```text
-false
-```
-
-Example 4. Declare metadata on a table, non-mutating form.
-
-```cpp
-using namespace pluss::table;
-using namespace pluss::bundle;
-
-auto customers = DataFrame({
-    {"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))},
-    {"name",        Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))},
-});
-
-auto biz = Nexus({{"customers", customers}});
-
-TableMeta meta;
-meta.grain = "one row per customer";
-meta.primary_key = {"customer_id"};
-meta.source = "crm_export";
-
-auto tagged = biz.meta("customers", meta);
-
-std::cout << std::boolalpha << biz.has_meta("customers") << " " << tagged.has_meta("customers");
-```
-
-### Output
-
-```text
-false true
-```
-
-`biz` itself never gains metadata — `meta()` is non-mutating, so `tagged` is a
-distinct workspace handle.
-
-Example 5. The mutating form changes the current handle in place.
-
-```cpp
-auto mutable_biz = biz;
-mutable_biz.meta_("customers", meta);
-
-std::cout << std::boolalpha << biz.has_meta("customers") << " " << mutable_biz.has_meta("customers");
-```
-
-### Output
-
-```text
-false true
-```
-
-`mutable_biz` was a separate copy of `biz` before the mutating call; `biz` itself is still
-untouched.
-
-Example 6. Setting metadata on an unknown table throws.
-
-```cpp
-try {
-  auto bad = biz.meta("missing", meta);
-} catch (const std::exception& e) {
-  std::cout << e.what();
+int main() {
+  const auto base = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+      {"cities", DataFrame({{"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}, {"region", Shelf(pluss::make_note({"Greater Accra", "Greater Accra", "Ashanti"}))}})},
+  });
+  pluss::bundle::nexus::TableMeta customers_meta;
+  customers_meta.grain = "one row per customer";
+  customers_meta.primary_key = {"customer_id"};
+  pluss::bundle::nexus::TableMeta orders_meta;
+  orders_meta.grain = "one row per order";
+  orders_meta.primary_key = {"order_id"};
+  pluss::bundle::nexus::TableMeta cities_meta;
+  cities_meta.grain = "one row per city";
+  cities_meta.primary_key = {"city"};
+  pluss::bundle::nexus::Relationship orders_customers;
+  orders_customers.name = "orders_customers";
+  orders_customers.left_table = "orders";
+  orders_customers.right_table = "customers";
+  orders_customers.keys = {{"customer_id", "customer_id"}};
+  orders_customers.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  orders_customers.left_optional = true;
+  pluss::bundle::nexus::Relationship customers_cities;
+  customers_cities.name = "customers_cities";
+  customers_cities.left_table = "customers";
+  customers_cities.right_table = "cities";
+  customers_cities.keys = {{"city", "city"}};
+  customers_cities.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  const auto data = base.meta({{"customers", customers_meta}, {"orders", orders_meta}, {"cities", cities_meta}});
+  std::cout << std::boolalpha << (data.meta("orders").has_value()) << "\n";
+  std::cout << *data.meta("orders")->grain << "\n";
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
-Nexus::meta: unknown table 'missing'
+true
+one row per order
 ```
+<!-- /example -->
 
-Example 7. Each call replaces the whole `TableMeta`, not just the fields you set — reading
-it back first is the way to do a partial update.
+### Example 2
 
+Declare one table.
+
+<!-- example: bundle/reference/nexus/meta_2.cpp -->
 ```cpp
-TableMeta grain_only;
-grain_only.grain = "one row per customer";
-auto step1 = biz.meta("customers", grain_only);
+#include <pluss/pluss.h>
 
-auto updated = *step1.meta("customers");
-updated.source = "crm_export";
-auto step2 = step1.meta("customers", updated);
+#include <iostream>
 
-std::cout << std::boolalpha << step1.meta("customers")->source.has_value() << " "
-          << std::boolalpha << step2.meta("customers")->source.has_value();
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+  });
+  pluss::bundle::nexus::TableMeta orders_meta;
+  orders_meta.grain = "one row per item";
+  orders_meta.primary_key = {"customer_id"};
+  const auto declared = data.meta("orders", orders_meta);
+  std::cout << std::boolalpha << (declared.has_meta("orders")) << "\n";
+  std::cout << *declared.table_meta("orders")->grain << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-false true
+true
+one row per item
 ```
+<!-- /example -->
 
-`step1`'s `TableMeta` never had `source` set, so it's still absent there; `step2` carries
-the merged copy built by reading `step1`'s metadata first.
+### Example 3
 
-Example 8. Bulk metadata declaration keeps multi-table setup shorter.
+Declare several with a brace list.
 
+<!-- example: bundle/reference/nexus/meta_3.cpp -->
 ```cpp
-using namespace pluss::table;
-using namespace pluss::bundle;
+#include <pluss/pluss.h>
 
-auto customers = DataFrame({
-    {"customer_id", Shelf(pluss::make_series({1.0, 2.0}))},
-});
-auto orders = DataFrame({
-    {"order_id",    Shelf(pluss::make_series({10.0, 11.0}))},
-    {"customer_id", Shelf(pluss::make_series({1.0, 2.0}))},
-    {"ordered_at",  Shelf(pluss::make_timeline({
-        "2026-01-01T00:00:00Z",
-        "2026-01-03T00:00:00Z",
-    }))},
-});
+#include <iostream>
 
-TableMeta customers_meta;
-customers_meta.primary_key = {"customer_id"};
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
 
-TableMeta orders_meta;
-orders_meta.primary_key = {"order_id"};
-orders_meta.time_field = "ordered_at";
-
-auto tagged = Nexus({
-    {"customers", customers},
-    {"orders", orders},
-}).meta({
-    {"customers", customers_meta},
-    {"orders", orders_meta},
-});
-
-std::cout << tagged.meta("customers")->primary_key.front() << "\n";
-std::cout << tagged.meta("orders")->time_field.value();
+int main() {
+  const auto data = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+  });
+  pluss::bundle::nexus::TableMeta customers_meta;
+  customers_meta.primary_key = {"customer_id"};
+  pluss::bundle::nexus::TableMeta orders_meta;
+  orders_meta.grain = "one row per item";
+  orders_meta.primary_key = {"customer_id"};
+  const auto declared = data.meta({{"customers", customers_meta}, {"orders", orders_meta}});
+  std::cout << std::boolalpha << (declared.has_meta("customers")) << "\n";
+  std::cout << std::boolalpha << (declared.has_meta("orders")) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-customer_id
-ordered_at
+true
+true
+```
+<!-- /example -->
+
+### Example 4
+
+Declare several with a `std::map`.
+
+<!-- example: bundle/reference/nexus/meta_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+  });
+  pluss::bundle::nexus::TableMeta orders_meta;
+  orders_meta.grain = "one row per item";
+  orders_meta.primary_key = {"customer_id"};
+  const std::map<std::string, pluss::bundle::nexus::TableMeta> all{{"orders", orders_meta}};
+  const auto declared = data.meta(all);
+  std::cout << std::boolalpha << (declared.has_meta("orders")) << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- `meta(key)` returns `std::nullopt` both for "table has no metadata" and "table doesn't
-  exist" — see the important callout above.
-- No partial-update form exists — every setter call replaces the table's entire
-  `TableMeta`. See the read-modify-write example above.
-- An unknown `key` throws from the setters; `TableMeta` field values themselves are never
-  validated at attachment time.
-- The bulk setter is still validated one table at a time. An unknown key throws the same
-  `"Nexus::meta: unknown table '<name>'"` error you would get from the one-table form.
+```text
+true
+```
+<!-- /example -->
+
+### Example 5
+
+Declare several with a `std::unordered_map`.
+
+<!-- example: bundle/reference/nexus/meta_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+  });
+  pluss::bundle::nexus::TableMeta orders_meta;
+  orders_meta.grain = "one row per item";
+  orders_meta.primary_key = {"customer_id"};
+  const std::unordered_map<std::string, pluss::bundle::nexus::TableMeta> all{{"orders", orders_meta}};
+  const auto declared = data.meta(all);
+  std::cout << std::boolalpha << (declared.has_meta("orders")) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+true
+```
+<!-- /example -->
+
+### Example 6
+
+Declaring again replaces the earlier metadata.
+
+<!-- example: bundle/reference/nexus/meta_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto base = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+      {"cities", DataFrame({{"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}, {"region", Shelf(pluss::make_note({"Greater Accra", "Greater Accra", "Ashanti"}))}})},
+  });
+  pluss::bundle::nexus::TableMeta customers_meta;
+  customers_meta.grain = "one row per customer";
+  customers_meta.primary_key = {"customer_id"};
+  pluss::bundle::nexus::TableMeta orders_meta;
+  orders_meta.grain = "one row per order";
+  orders_meta.primary_key = {"order_id"};
+  pluss::bundle::nexus::TableMeta cities_meta;
+  cities_meta.grain = "one row per city";
+  cities_meta.primary_key = {"city"};
+  pluss::bundle::nexus::Relationship orders_customers;
+  orders_customers.name = "orders_customers";
+  orders_customers.left_table = "orders";
+  orders_customers.right_table = "customers";
+  orders_customers.keys = {{"customer_id", "customer_id"}};
+  orders_customers.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  orders_customers.left_optional = true;
+  pluss::bundle::nexus::Relationship customers_cities;
+  customers_cities.name = "customers_cities";
+  customers_cities.left_table = "customers";
+  customers_cities.right_table = "cities";
+  customers_cities.keys = {{"city", "city"}};
+  customers_cities.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  const auto data = base.meta({{"customers", customers_meta}, {"orders", orders_meta}, {"cities", cities_meta}});
+  pluss::bundle::nexus::TableMeta again;
+  again.grain = "one row per sale";
+  again.primary_key = {"order_id"};
+  const auto changed = data.meta("orders", again);
+  std::cout << *data.meta("orders")->grain << "\n";
+  std::cout << *changed.meta("orders")->grain << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+one row per order
+one row per sale
+```
+<!-- /example -->
+
+### Example 7
+
+In place with `meta_`.
+
+<!-- example: bundle/reference/nexus/meta_7.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  auto data = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+  });
+  pluss::bundle::nexus::TableMeta orders_meta;
+  orders_meta.grain = "one row per item";
+  orders_meta.primary_key = {"customer_id"};
+  data.meta_("orders", orders_meta);
+  std::cout << std::boolalpha << (data.has_meta("orders")) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+true
+```
+<!-- /example -->
+
+### Example 8
+
+An error: a table that is not in the nexus.
+
+<!-- example: bundle/reference/nexus/meta_8.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+  });
+  pluss::bundle::nexus::TableMeta orders_meta;
+  orders_meta.grain = "one row per item";
+  orders_meta.primary_key = {"customer_id"};
+  try {
+    std::cout << std::boolalpha << (data.meta("items", orders_meta).has_meta("items")) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "meta: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+meta: Nexus::meta: unknown table 'items'
+```
+<!-- /example -->
+
+### Example 9
+
+An error: a nexus without a value cannot be used.
+
+<!-- example: bundle/reference/nexus/meta_9.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  auto data = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+  });
+  const auto taken = std::move(data);
+  try {
+    std::cout << std::boolalpha << (data.meta("orders").has_value()) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "meta: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+meta: Nexus: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Nexus::has_meta`](has_meta.md): check presence without unwrapping an `std::optional`.
-- [`Nexus::grain_audit`](grain_audit.md): the primary consumer of a declared
-  `primary_key`/`candidate_keys`.
-- [`Nexus::pull`](pull.md): windowed aggregates consume a declared `time_field`.
+- [`table_meta`](table_meta.md): read it
+- [`has_meta`](has_meta.md): only ask whether it exists
+- [`add_relationship`](add_relationship.md): declare a link, which needs metadata
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="materialize.html">

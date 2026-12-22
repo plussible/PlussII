@@ -7,71 +7,197 @@
 ## Signature
 
 ```cpp
-const std::vector<std::string>& Nexus::names() const
+const std::vector<std::string>& pluss::bundle::Nexus::names() const
 ```
 
 ## What It Does
 
-An exact alias for [`keys()`](keys.md) — `names()` calls `keys()` internally and
-returns the identical reference. Both names exist because a `Nexus` workspace reads
-naturally either as a dictionary (`keys()`, paralleling `has(key)`/`get(key)`) or as
-a named collection of tables (`names()`, paralleling how
-[`DataFrame::features()`](../dataframe/features.md) names columns). Pick whichever
-reads better at the call site — there is no behavioral difference.
+Gives the table names in the order the tables were added. It is [`keys`](keys.md) under another name.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`const std::vector<std::string>&`
-    The table names, in workspace order — identical to [`keys()`](keys.md).
+A `const std::vector<std::string>&`.
 
-## Examples
+## Errors
 
-Example 1. `names()` and `keys()` always agree.
+Raises `pluss::Error` when the nexus was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+The names of a two-table nexus.
+
+<!-- example: bundle/reference/nexus/names_1.cpp -->
 ```cpp
-using namespace pluss::table;
-using namespace pluss::bundle;
+#include <pluss/pluss.h>
 
-auto customers = DataFrame({
-    {"customer_id", pluss::make_series({1.0, 2.0, 3.0})},
-    {"name",        pluss::make_note({"Ada", "Bola", "Chen"})},
-});
+#include <iostream>
 
-auto orders = DataFrame({
-    {"order_id",    pluss::make_series({100.0, 101.0, 102.0})},
-    {"customer_id", pluss::make_series({1.0, 2.0, 2.0})},
-    {"amount",      pluss::make_series({50.0, 75.0, 20.0})},
-});
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
 
-auto biz = Nexus({
-    {"customers", customers},
-    {"orders", orders},
-});
-
-std::cout << (biz.names() == biz.keys());
+int main() {
+  const auto data = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+  });
+  {
+    const auto kept = data;
+    for (const auto& key : kept.names()) std::cout << key << "\n";
+  }
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-1
+customers
+orders
+```
+<!-- /example -->
+
+### Example 2
+
+Count them.
+
+<!-- example: bundle/reference/nexus/names_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+      {"cities", DataFrame({{"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}, {"region", Shelf(pluss::make_note({"Greater Accra", "Greater Accra", "Ashanti"}))}})},
+  });
+  std::cout << data.names().size() << "\n";
+  return 0;
+}
 ```
 
-`std::vector<std::string>::operator==` reports `true` (printed as `1` by `<<`,
-since it's a plain `bool`) — `names()` returns the very same underlying data as
-`keys()`, not merely an equal copy.
+Output
 
-## Notes
+```text
+3
+```
+<!-- /example -->
 
-- Purely a naming alternative — see [`keys()`](keys.md) for the full documentation.
+### Example 3
+
+A nexus with no tables has no names.
+
+<!-- example: bundle/reference/nexus/names_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+
+int main() {
+  const auto data = Nexus(std::vector<std::pair<std::string, DataFrame>>{});
+  std::cout << data.names().size() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+0
+```
+<!-- /example -->
+
+### Example 4
+
+The order follows the order of construction.
+
+<!-- example: bundle/reference/nexus/names_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Nexus({
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+  });
+  {
+    const auto kept = data;
+    for (const auto& key : kept.names()) std::cout << key << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+orders
+customers
+```
+<!-- /example -->
+
+### Example 5
+
+An error: a nexus without a value cannot be used.
+
+<!-- example: bundle/reference/nexus/names_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  auto data = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+  });
+  const auto taken = std::move(data);
+  try {
+    std::cout << data.names().size() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "names: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+names: Nexus: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Nexus::keys`](keys.md): the canonical name for this same method.
+- [`keys`](keys.md): the same list
+- [`has`](has.md): whether one name is there
+- [`frames`](frames.md): the tables themselves
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="meta.html">

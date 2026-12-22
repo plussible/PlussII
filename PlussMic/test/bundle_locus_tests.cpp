@@ -5,6 +5,7 @@
 #include <climits>
 #include <cmath>
 #include <filesystem>
+#include <functional>
 #include <thread>
 #include <unistd.h>
 #include <iostream>
@@ -940,7 +941,7 @@ void test_integrity_and_reports() {
   const auto fp = shop.fingerprint();
   expect(!fp.empty() && fp == shop.fingerprint(), "the fingerprint is stable");
   expect(fp == make_linked_shop().meta("customers", meta).fingerprint(), "equal workspaces share a fingerprint");
-  expect(fp != shop.with("customers", shop.catalog("orders")).fingerprint(), "changed data changes the fingerprint");
+  expect(fp != shop.with("customers", Catalog(Streams{{"id", nums({1.0, 2.0})}, {"name", words({"Ada", "Ben"})}})).fingerprint(), "a changed shape changes the fingerprint");
 }
 
 void test_saved_plans() {
@@ -1115,7 +1116,7 @@ void test_alignment_cache() {
   const auto s3 = shop.cache_stats();
   expect(s3.second - s2.second == 0 && s3.first > s2.first,
          "an added catalog sharing a handle with an existing one is served from the cache");
-  auto changed = shop.with("items", Catalog(Streams{{"x", nums({1.0, 2.0, 3.0})}}));
+  auto changed = shop.with("items", Catalog(Streams{{"item_order", nums({1.0, 2.0, 3.0})}}));
   (void)changed.nexus();
   const auto s4 = shop.cache_stats();
   expect(s4.second - s3.second == 1, "a replaced catalog is re-aligned exactly once");
@@ -1323,6 +1324,70 @@ void test_enforced_relationships() {
   fs::remove_all(dir);
 }
 
+void test_nexus_relationship_key_features() {
+  const auto customers = pluss::table::DataFrame({{"customer_id", pluss::table::Shelf(pluss::make_series({1.0, 2.0}))}});
+  const auto orders = pluss::table::DataFrame({{"order_id", pluss::table::Shelf(pluss::make_series({10.0, 11.0}))},
+                                               {"customer_id", pluss::table::Shelf(pluss::make_series({1.0, 2.0}))}});
+  const Nexus nexus({{"customers", customers}, {"orders", orders}});
+  Relationship rel;
+  rel.name = "orders_customers";
+  rel.left_table = "orders";
+  rel.right_table = "customers";
+  rel.keys = {{"customer_id", "customer_id"}};
+  expect(nexus.add_relationship(rel).nrelationships() == 1, "a link over features that exist is declared");
+  rel.keys = {{"buyer", "customer_id"}};
+  expect_throw([&] { (void)nexus.add_relationship(rel); }, "a link over a left feature that is not there is refused");
+  rel.keys = {{"customer_id", "client"}};
+  expect_throw([&] { (void)nexus.add_relationships({rel}); }, "a link over a right feature that is not there is refused");
+  try {
+    (void)nexus.add_relationship(rel);
+  } catch (const pluss::Error& e) {
+    expect(std::string(e.message()).find("table 'customers' has no feature 'client'") != std::string::npos,
+           "the refusal names the table and the feature");
+  }
+  // a join the data does not support is reported by the nexus, not by the table layer under it
+  const auto many = pluss::table::DataFrame({{"customer_id", pluss::table::Shelf(pluss::make_series({1.0, 1.0}))}});
+  const Nexus doubled({{"customers", customers}, {"orders", orders}, {"many", many}});
+  pluss::bundle::nexus::JoinSpec spec;
+  spec.keys = {{"customer_id", "customer_id"}};
+  spec.validate = pluss::bundle::nexus::RelationshipCardinality::OneToOne;
+  try {
+    (void)doubled.join("many", "customers", spec);
+    expect(false, "a one-to-one join over repeated keys is refused");
+  } catch (const pluss::Error& e) {
+    const std::string text = e.message();
+    expect(text.rfind("Nexus::join:", 0) == 0 && text.find("DataFrame") == std::string::npos,
+           "a refused join names the nexus, not the table layer");
+  }
+  // a brace list of {feature, alias} pairs is a list of pairs, not of names
+  const auto renamed = nexus.pull("orders").take({{"order_id", "id"}, {"customer_id", "buyer"}}).collect();
+  expect(renamed.nfeatures() == 2 && renamed.get("id").has_value() && renamed.get("buyer").has_value(),
+         "take over a brace list of pairs renames the features");
+  const auto plain = nexus.pull("orders").take({"order_id", "customer_id"}).collect();
+  expect(plain.get("order_id").has_value() && plain.get("customer_id").has_value(), "take over a brace list of names keeps the names");
+
+  // errors of the builders are reported under the builder's own calls, with no engine names in them
+  const auto message_of = [](const std::function<void()>& call) {
+    try {
+      call();
+    } catch (const pluss::Error& e) {
+      return std::string(e.message());
+    }
+    return std::string();
+  };
+  const auto sql_text = message_of([&] { (void)nexus.query().execute("select * from missing"); });
+  expect(sql_text.rfind("NexusQuery::execute:", 0) == 0 && sql_text.find("sqlite") == std::string::npos && sql_text.find("DataFrame") == std::string::npos,
+         "a refused statement is reported by NexusQuery with no engine name");
+  const auto prepared_text = message_of([&] { (void)nexus.query().prepare("select {gone} from orders").execute(); });
+  expect(prepared_text.rfind("NexusQueryPrepared::execute:", 0) == 0, "a prepared statement reports itself");
+  const auto via_text = message_of([&] { (void)nexus.from("orders").via("missing"); });
+  expect(via_text.rfind("NexusTraverse::via:", 0) == 0, "a step that cannot be taken is reported by via");
+  const auto pick_text = message_of([&] { (void)nexus.from("orders").pick({"missing"}).collect(); });
+  expect(pick_text.rfind("NexusTraverse::pick:", 0) == 0, "a feature that cannot be picked is reported by pick");
+  const auto drop_text = message_of([&] { (void)nexus.from("orders").drop({"missing"}).collect(); });
+  expect(drop_text.rfind("NexusTraverse::drop:", 0) == 0, "a feature that cannot be dropped is reported by drop");
+}
+
 } // namespace
 
 int main() {
@@ -1348,6 +1413,7 @@ int main() {
     test_hardening_edges();
     test_in_place_and_sharing();
     test_enforced_relationships();
+    test_nexus_relationship_key_features();
   } catch (const std::exception& e) {
     std::cerr << "[bundle_locus_tests] failure: " << e.what() << "\n";
     return 1;

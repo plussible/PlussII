@@ -7,91 +7,317 @@
 ## Signature
 
 ```cpp
-NexusTraverse Nexus::from(std::string_view table) const
+pluss::bundle::NexusTraverse pluss::bundle::Nexus::from(std::string_view table) const
 ```
 
 ## What It Does
 
-Enters the fluent [`NexusTraverse`](../../nexus_traverse_api_reference) builder, anchored at
-`table`. `from()` itself does no joining — it just binds a starting table and hands back a
-builder whose methods (`.join()`, `.via()`, `.pick()`, `.drop()`, `.name()`) accumulate a
-[`JoinPlan`](plan.md) one call at a time, materialized only when you call
-`.collect()`.
-
-This is the higher-level counterpart to building a [`JoinPlan`](plan.md) by hand via
-[`path()`](path.md)/[`plan()`](plan.md) and executing it with
-[`materialize()`](materialize.md) — `NexusTraverse` covers the common case (a chain of joins
-from one anchor table) with a shorter, chainable spelling, and can auto-detect the
-relationship to use at each step when it's unambiguous.
+Starts a traversal from a table: a builder that follows relationships one at a time, picks or drops features and names the result. Each step is a join along a declared relationship, so the cases of the starting table come first; see [`NexusTraverse`](../nexus-traverse/collect.md) for the steps.
 
 ## Parameters
 
-**table** (`std::string_view`)
-
-The table to anchor the query at. Must already exist in the workspace — an unknown
-name throws `"Nexus::from: unknown table '<table>'"`.
+| Parameter | Meaning |
+|---|---|
+| `table` | The table the traversal starts from. |
 
 ## Returns
 
-`NexusTraverse`
-    A query builder anchored at `table`, with an empty plan (zero steps) so far.
+A `NexusTraverse` builder starting at the table.
 
-## Examples
+## Errors
 
-Example 1. Enter the builder and immediately collect — with no `.join()` calls, this is
-equivalent to [`frame(table)`](frame.md).
+Raises `pluss::Error` when the table is not in the nexus, and when the nexus was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Collect the starting table as it is.
+
+<!-- example: bundle/reference/nexus/from_1.cpp -->
 ```cpp
-using namespace pluss::table;
-using namespace pluss::bundle;
+#include <pluss/pluss.h>
 
-auto customers = DataFrame({
-    {"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))},
-    {"name",        Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))},
-});
+#include <iostream>
 
-auto biz = Nexus({{"customers", customers}});
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
 
-auto result = biz.from("customers").collect();
-std::cout << result.ncases() << " " << result.nfeatures();
-```
-
-### Output
-
-```text
-3 2
-```
-
-Example 2. An unknown table throws immediately, before any joining is attempted.
-
-```cpp
-try {
-  auto bad = biz.from("missing");
-} catch (const pluss::Error& e) {
-  std::cout << e.message();
+int main() {
+  const auto base = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+      {"cities", DataFrame({{"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}, {"region", Shelf(pluss::make_note({"Greater Accra", "Greater Accra", "Ashanti"}))}})},
+  });
+  pluss::bundle::nexus::TableMeta customers_meta;
+  customers_meta.grain = "one row per customer";
+  customers_meta.primary_key = {"customer_id"};
+  pluss::bundle::nexus::TableMeta orders_meta;
+  orders_meta.grain = "one row per order";
+  orders_meta.primary_key = {"order_id"};
+  pluss::bundle::nexus::TableMeta cities_meta;
+  cities_meta.grain = "one row per city";
+  cities_meta.primary_key = {"city"};
+  pluss::bundle::nexus::Relationship orders_customers;
+  orders_customers.name = "orders_customers";
+  orders_customers.left_table = "orders";
+  orders_customers.right_table = "customers";
+  orders_customers.keys = {{"customer_id", "customer_id"}};
+  orders_customers.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  orders_customers.left_optional = true;
+  pluss::bundle::nexus::Relationship customers_cities;
+  customers_cities.name = "customers_cities";
+  customers_cities.left_table = "customers";
+  customers_cities.right_table = "cities";
+  customers_cities.keys = {{"city", "city"}};
+  customers_cities.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  const auto data = base.meta({{"customers", customers_meta}, {"orders", orders_meta}, {"cities", cities_meta}}).add_relationships({orders_customers, customers_cities});
+  std::cout << data.from("orders").collect() << "\n";
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
-Nexus::from: unknown table 'missing'
+===================================
+     | order_id  customer_id  total
+-----------------------------------
+0    | 10        1            25   
+1    | 11        1            40   
+2    | 12        2            15   
+3    | 13        2            30   
+-----------------------------------
+[4 cs x 3 feat]
+```
+<!-- /example -->
+
+### Example 2
+
+One step along a relationship.
+
+<!-- example: bundle/reference/nexus/from_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto base = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+      {"cities", DataFrame({{"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}, {"region", Shelf(pluss::make_note({"Greater Accra", "Greater Accra", "Ashanti"}))}})},
+  });
+  pluss::bundle::nexus::TableMeta customers_meta;
+  customers_meta.grain = "one row per customer";
+  customers_meta.primary_key = {"customer_id"};
+  pluss::bundle::nexus::TableMeta orders_meta;
+  orders_meta.grain = "one row per order";
+  orders_meta.primary_key = {"order_id"};
+  pluss::bundle::nexus::TableMeta cities_meta;
+  cities_meta.grain = "one row per city";
+  cities_meta.primary_key = {"city"};
+  pluss::bundle::nexus::Relationship orders_customers;
+  orders_customers.name = "orders_customers";
+  orders_customers.left_table = "orders";
+  orders_customers.right_table = "customers";
+  orders_customers.keys = {{"customer_id", "customer_id"}};
+  orders_customers.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  orders_customers.left_optional = true;
+  pluss::bundle::nexus::Relationship customers_cities;
+  customers_cities.name = "customers_cities";
+  customers_cities.left_table = "customers";
+  customers_cities.right_table = "cities";
+  customers_cities.keys = {{"city", "city"}};
+  customers_cities.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  const auto data = base.meta({{"customers", customers_meta}, {"orders", orders_meta}, {"cities", cities_meta}}).add_relationships({orders_customers, customers_cities});
+  std::cout << data.from("orders").via("customers").collect().features({"order_id", "name"}) << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- Never touches table data itself — the anchor is validated (it must exist) but nothing is
-  read or joined until [`.collect()`](../../nexus_traverse_api_reference) runs.
-- See the [`NexusTraverse API Reference`](../../nexus_traverse_api_reference) for the full
-  builder method list (`.join()`, `.via()`, `.pick()`, `.drop()`, `.name()`, `.collect()`).
+```text
+=====================
+     | order_id  name
+---------------------
+0    | 10        Ada 
+1    | 11        Ada 
+2    | 12        Ben 
+3    | 13        Ben 
+---------------------
+[4 cs x 2 feat]
+```
+<!-- /example -->
+
+### Example 3
+
+Two steps.
+
+<!-- example: bundle/reference/nexus/from_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto base = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+      {"cities", DataFrame({{"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}, {"region", Shelf(pluss::make_note({"Greater Accra", "Greater Accra", "Ashanti"}))}})},
+  });
+  pluss::bundle::nexus::TableMeta customers_meta;
+  customers_meta.grain = "one row per customer";
+  customers_meta.primary_key = {"customer_id"};
+  pluss::bundle::nexus::TableMeta orders_meta;
+  orders_meta.grain = "one row per order";
+  orders_meta.primary_key = {"order_id"};
+  pluss::bundle::nexus::TableMeta cities_meta;
+  cities_meta.grain = "one row per city";
+  cities_meta.primary_key = {"city"};
+  pluss::bundle::nexus::Relationship orders_customers;
+  orders_customers.name = "orders_customers";
+  orders_customers.left_table = "orders";
+  orders_customers.right_table = "customers";
+  orders_customers.keys = {{"customer_id", "customer_id"}};
+  orders_customers.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  orders_customers.left_optional = true;
+  pluss::bundle::nexus::Relationship customers_cities;
+  customers_cities.name = "customers_cities";
+  customers_cities.left_table = "customers";
+  customers_cities.right_table = "cities";
+  customers_cities.keys = {{"city", "city"}};
+  customers_cities.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  const auto data = base.meta({{"customers", customers_meta}, {"orders", orders_meta}, {"cities", cities_meta}}).add_relationships({orders_customers, customers_cities});
+  std::cout << data.from("orders").via("customers").via("cities").collect().features({"order_id", "name", "region"}) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+====================================
+     | order_id  name  region       
+------------------------------------
+0    | 10        Ada   Greater Accra
+1    | 11        Ada   Greater Accra
+2    | 12        Ben   Greater Accra
+3    | 13        Ben   Greater Accra
+------------------------------------
+[4 cs x 3 feat]
+```
+<!-- /example -->
+
+### Example 4
+
+An error: a table that is not in the nexus.
+
+<!-- example: bundle/reference/nexus/from_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto base = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+      {"cities", DataFrame({{"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}, {"region", Shelf(pluss::make_note({"Greater Accra", "Greater Accra", "Ashanti"}))}})},
+  });
+  pluss::bundle::nexus::TableMeta customers_meta;
+  customers_meta.grain = "one row per customer";
+  customers_meta.primary_key = {"customer_id"};
+  pluss::bundle::nexus::TableMeta orders_meta;
+  orders_meta.grain = "one row per order";
+  orders_meta.primary_key = {"order_id"};
+  pluss::bundle::nexus::TableMeta cities_meta;
+  cities_meta.grain = "one row per city";
+  cities_meta.primary_key = {"city"};
+  pluss::bundle::nexus::Relationship orders_customers;
+  orders_customers.name = "orders_customers";
+  orders_customers.left_table = "orders";
+  orders_customers.right_table = "customers";
+  orders_customers.keys = {{"customer_id", "customer_id"}};
+  orders_customers.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  orders_customers.left_optional = true;
+  pluss::bundle::nexus::Relationship customers_cities;
+  customers_cities.name = "customers_cities";
+  customers_cities.left_table = "customers";
+  customers_cities.right_table = "cities";
+  customers_cities.keys = {{"city", "city"}};
+  customers_cities.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  const auto data = base.meta({{"customers", customers_meta}, {"orders", orders_meta}, {"cities", cities_meta}}).add_relationships({orders_customers, customers_cities});
+  try {
+    std::cout << data.from("items").collect() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "from: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+from: Nexus::from: unknown table 'items'
+```
+<!-- /example -->
+
+### Example 5
+
+An error: a nexus without a value cannot be used.
+
+<!-- example: bundle/reference/nexus/from_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  auto data = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+  });
+  const auto taken = std::move(data);
+  try {
+    std::cout << data.from("orders").collect() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "from: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+from: Nexus: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`NexusTraverse API Reference`](../../nexus_traverse_api_reference): every method on the
-  builder this returns.
-- [`Nexus::path`](path.md) / [`plan`](plan.md) / [`materialize`](materialize.md): the
-  lower-level primitives `NexusTraverse` is built on top of.
-- [`Nexus::join`](join.md): the single-hop primitive `NexusTraverse::join` wraps.
+- [`pull`](pull.md): one value for each case of a root
+- [`join`](join.md): join two tables once
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="frames.html">

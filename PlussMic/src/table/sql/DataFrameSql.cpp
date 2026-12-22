@@ -1441,7 +1441,7 @@ std::vector<ColumnCollector> collect_sqlite_rows(sqlite3* db,
   const char* tail = nullptr;
   const auto rc = sqlite3_prepare_v2(db, std::string(statement).c_str(), -1, &raw, &tail);
   PLUSS_CHECK(rc == SQLITE_OK,
-              "DataFrame::sql().execute: sqlite prepare failed: " + std::string(sqlite3_errmsg(db)));
+              "DataFrame::sql().execute: the statement could not be prepared: " + std::string(sqlite3_errmsg(db)));
   SqliteStmt stmt(raw);
 
   PLUSS_CHECK(trim_ascii(tail != nullptr ? std::string_view(tail) : std::string_view()).empty(),

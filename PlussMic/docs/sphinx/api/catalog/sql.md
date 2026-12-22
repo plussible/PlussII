@@ -212,7 +212,7 @@ int main() {
 Output
 
 ```text
-sql: Catalog::sql().execute: sqlite prepare failed: no such table: nope
+sql: Catalog::sql().execute: the statement could not be prepared: no such table: nope
 ```
 <!-- /example -->
 

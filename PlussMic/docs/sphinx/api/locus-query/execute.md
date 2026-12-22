@@ -107,7 +107,7 @@ print_error("malformed", [&] {
 ### Output
 
 ```text
-malformed: DataFrame::sql().execute: sqlite prepare failed: near "SELEKT": syntax error
+malformed: DataFrame::sql().execute: the statement could not be prepared: near "SELEKT": syntax error
 ```
 
 ## Failure Modes

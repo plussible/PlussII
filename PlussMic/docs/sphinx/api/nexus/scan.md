@@ -7,192 +7,74 @@
 ## Signature
 
 ```cpp
-DataFrame Nexus::scan() const
+pluss::table::DataFrame pluss::bundle::Nexus::scan() const
 ```
 
 ## What It Does
 
-Builds a unified diagnostics table that mixes table rows and relationship rows in
-one place.
-
-This is the closest thing `Nexus` has to a command-center overview. Table rows tell
-you how declared primary keys and metadata look. Relationship rows tell you whether
-the declared join structure is actually holding up under missing keys, duplicate
-keys, and orphan pressure.
-
-Unlike [`profile()`](profile.md), which stays table-only, `scan()` is intentionally
-heterogeneous: some rows describe tables, others describe relationships, and the
-`kind` column tells you which is which.
+Checks the whole nexus and gives one line for each table and each relationship: the key signature, the counts of missing, repeated and orphaned cases, whether it is valid, its declared and computed status and how ready its metadata is. On the line of a table the orphan counts are -1, because orphans belong to relationships. [`audit`](audit.md) with no argument is the same call.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`DataFrame`
-    One row per table plus one row per declared relationship.
+A `DataFrame` with one case for each table and then for each relationship, and the features `kind`, `name`, `left`, `right`, `key_signature`, `rows`, `cols`, `left_missing_rows`, `right_missing_rows`, `left_duplicate_rows`, `right_duplicate_rows`, `left_orphans`, `right_orphans`, `valid`, `declared_status`, `computed_status`, `meta_score`, `meta_ready`, `confidence` and `note`.
 
-    The output columns are:
+## Errors
 
-    - `kind`: `"table"` or `"relationship"`
-    - `name`: table name or relationship name
-    - `left`, `right`: row anchors; for table rows, `left` repeats the table name
-    - `key_signature`: primary-key or relationship-key signature
-    - `rows`, `cols`: populated for table rows, `-1` for relationship rows
-    - `left_missing_rows`, `right_missing_rows`
-    - `left_duplicate_rows`, `right_duplicate_rows`
-    - `left_orphans`, `right_orphans`
-    - `valid`
-    - `declared_status`, `computed_status`
-    - `meta_score`, `meta_ready`
-    - `confidence`
-    - `note`
+Raises `pluss::Error` when the nexus was declared without a value, or its value was moved to another variable.
 
-The most important distinction is `declared_status` vs `computed_status`:
-`declared_status` is what the relationship says it is, while `computed_status` is
-what the current data actually supports.
+## Practical Examples
 
-## Examples
+### Example 1
 
-Example 1. `scan()` combines table and relationship rows.
+Every table and relationship, and whether each is valid.
 
-```cpp
-using namespace pluss::table;
-using namespace pluss::bundle;
+<!-- example: bundle/reference/nexus/scan_1.cpp -->
+<!-- /example -->
 
-auto loan = DataFrame({
-    {"loan_id",    Shelf(pluss::make_series({1.0, 2.0, 3.0}))},
-    {"account_id", Shelf(pluss::make_series({10.0, 20.0, 30.0}))},
-    {"amount",     Shelf(pluss::make_series({100.0, 150.0, 120.0}))},
-});
+### Example 2
 
-auto account = DataFrame({
-    {"account_id",  Shelf(pluss::make_series({10.0, 20.0, 30.0}))},
-    {"district_id", Shelf(pluss::make_series({1.0, 1.0, 2.0}))},
-    {"segment",     Shelf(pluss::make_note({"retail", "retail", "vip"}))},
-});
+Counts of orphans for each relationship.
 
-auto trans = DataFrame({
-    {"trans_id",   Shelf(pluss::make_series({1001.0, 1002.0, 1003.0}))},
-    {"account_id", Shelf(pluss::make_series({10.0, 10.0, 20.0}))},
-    {"amount",     Shelf(pluss::make_series({50.0, 20.0, 80.0}))},
-});
+<!-- example: bundle/reference/nexus/scan_2.cpp -->
+<!-- /example -->
 
-TableMeta loan_meta{};
-loan_meta.grain = "loan";
-loan_meta.primary_key = {"loan_id"};
-loan_meta.candidate_keys = {{"loan_id"}, {"account_id", "loan_id"}};
-loan_meta.time_field = "loan_id";
-loan_meta.case_labels = CaseLabelPolicy::Structured;
-loan_meta.source = "core.loan";
-loan_meta.note = "loan book";
+### Example 3
 
-TableMeta account_meta{};
-account_meta.grain = "account";
-account_meta.primary_key = {"account_id"};
-account_meta.source = "core.account";
+The statuses.
 
-Relationship loan_account{};
-loan_account.name = "loan_account";
-loan_account.left_table = "loan";
-loan_account.right_table = "account";
-loan_account.keys = {{"account_id", "account_id"}};
-loan_account.cardinality = RelationshipCardinality::ManyToOne;
-loan_account.confidence = 0.95;
-loan_account.status = RelationshipValidationStatus::Declared;
-loan_account.note = "loan to account";
+<!-- example: bundle/reference/nexus/scan_3.cpp -->
+<!-- /example -->
 
-auto nx = Nexus({
-    {"loan", loan},
-    {"account", account},
-    {"trans", trans},
-}).meta("loan", loan_meta)
-  .meta("account", account_meta)
-  .links({loan_account});
+### Example 4
 
-auto scan = nx.scan();
+How many lines: three tables and two relationships.
 
-std::cout << scan.ncases() << " " << scan.nfeatures() << "\n";
-for (std::int64_t i = 0; i < scan.ncases(); ++i) {
-  auto idx = static_cast<std::size_t>(i);
-  std::cout << scan.features("kind").as_note().at(idx) << " "
-            << scan.features("name").as_note().at(idx) << " "
-            << scan.features("computed_status").as_note().at(idx) << "\n";
-}
-```
+<!-- example: bundle/reference/nexus/scan_4.cpp -->
+<!-- /example -->
 
-### Output
+### Example 5
 
-```text
-4 20
-table loan validated
-table account validated
-table trans undeclared
-relationship loan_account validated
-```
+Without metadata or relationships only the tables are listed.
 
-Example 2. Relationship rows expose declared-vs-computed state and audit counts.
+<!-- example: bundle/reference/nexus/scan_5.cpp -->
+<!-- /example -->
 
-This relationship was declared as `"declared"`, but the current data supports a
-computed `"validated"` status. All the key-health and orphan counters are zero in
-this clean fixture.
+### Example 6
 
-```cpp
-std::cout << scan.features("declared_status").as_note().at(3) << " "
-          << scan.features("computed_status").as_note().at(3) << " "
-          << scan.features("left_missing_rows").as_series().host<std::int64_t>()[3] << " "
-          << scan.features("right_missing_rows").as_series().host<std::int64_t>()[3] << " "
-          << scan.features("left_duplicate_rows").as_series().host<std::int64_t>()[3] << " "
-          << scan.features("right_duplicate_rows").as_series().host<std::int64_t>()[3] << " "
-          << scan.features("left_orphans").as_series().host<std::int64_t>()[3] << " "
-          << scan.features("right_orphans").as_series().host<std::int64_t>()[3] << " "
-          << scan.features("confidence").as_series().host<double>()[3];
-```
+An error: a nexus without a value cannot be used.
 
-### Output
-
-```text
-declared validated 0 0 0 0 0 0 0.95
-```
-
-Example 3. When the declared key on one side degrades, `scan()` marks the
-relationship invalid.
-
-```cpp
-auto broken = nx.apply("account", [](const DataFrame&) {
-  return DataFrame({
-      {"account_id",  Shelf(pluss::make_series({10.0, 10.0, 30.0}))},
-      {"district_id", Shelf(pluss::make_series({1.0, 1.0, 2.0}))},
-      {"segment",     Shelf(pluss::make_note({"retail", "retail", "vip"}))},
-  });
-});
-
-auto broken_scan = broken.scan();
-std::cout << broken_scan.features("computed_status").as_note().at(3) << " "
-          << broken_scan.features("right_duplicate_rows").as_series().host<std::int64_t>()[3];
-```
-
-### Output
-
-```text
-invalid 2
-```
-
-## Notes
-
-- `scan()` is non-mutating.
-- The current implementation caches the default result until the workspace changes.
-- Table rows and relationship rows intentionally share the same frame even though
-  some columns are only meaningful for one `kind`.
-- For relationship rows, `rows` and `cols` are set to `-1` because the row is not
-  describing a materialized table.
+<!-- example: bundle/reference/nexus/scan_6.cpp -->
+<!-- /example -->
 
 ## See Also
 
-- [`Nexus::profile`](profile.md): table-only diagnostics.
-- [`Nexus::deduce`](deduce.md): suggest plausible undeclared relationships.
-- [`Nexus::summary`](summary.md): compact inventory only, with no audit detail.
+- [`audit`](audit.md): the same call
+- [`profile`](profile.md): more about each table
+- [`relationship_audit`](relationship_audit.md): one relationship in depth
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="save.html">

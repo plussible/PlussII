@@ -7,97 +7,375 @@
 ## Signature
 
 ```cpp
-static Nexus Nexus::read(std::string_view directory, const StoreOptions& options = {})
+static pluss::bundle::Nexus pluss::bundle::Nexus::read(std::string_view directory, const pluss::bundle::nexus::StoreOptions& options = {})
 ```
 
 ## What It Does
 
-Reconstructs a `Nexus` from a directory previously written by [`save()`](save.md) — the exact
-inverse on the persistence side.
-
-`read()` is for Nexus stores, not raw table folders. If you want to ingest a directory of CSV,
-JSON, Parquet, or text tables directly into a fresh in-memory workbench, use [`load()`](load.md)
-instead.
+Restores a nexus written by [`save`](save.md): the tables, their metadata, the relationships and the stored plans. The same `StoreOptions` used to save must be given when they were not the defaults. To start from raw files with no description, use [`load`](load.md).
 
 ## Parameters
 
-**directory** (`std::string_view`)
-
-The directory a prior [`save()`](save.md) call wrote to.
-
-**options** (`const StoreOptions&`, default `{}`)
-
-Must match what [`save()`](save.md) was called with.
+| Parameter | Meaning |
+|---|---|
+| `directory` | The folder that [`save`](save.md) wrote. |
+| `options` | The `StoreOptions` the nexus was saved with; see [`save`](save.md). |
 
 ## Returns
 
-`Nexus`
-    A workspace equivalent to the one that was saved — same tables, same declared metadata, same
-    relationships, same saved views, same [`fingerprint()`](fingerprint.md).
+The `Nexus` that was saved.
 
-## Examples
+## Errors
 
-Example 1. A full round trip.
+Raises `pluss::Error` when the directory does not hold a saved nexus, when a file it lists is missing or unreadable, and when the files do not agree with each other.
 
+## Practical Examples
+
+### Example 1
+
+Save and read back with the defaults.
+
+<!-- example: bundle/reference/nexus/read_1.cpp -->
 ```cpp
-using namespace pluss::table;
-using namespace pluss::bundle;
+#include <pluss/pluss.h>
 
-auto customers = DataFrame({
-    {"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))},
-    {"name",        Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))},
-});
-auto orders = DataFrame({
-    {"order_id",    Shelf(pluss::make_series({101.0, 102.0, 103.0}))},
-    {"customer_id", Shelf(pluss::make_series({1.0, 2.0, 2.0}))},
-});
+#include <algorithm>
+#include <filesystem>
+#include <iostream>
 
-auto biz = Nexus({
-    {"customers", customers},
-    {"orders", orders},
-});
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
 
-TableMeta customers_meta;
-customers_meta.grain = "one row per customer";
-customers_meta.primary_key = {"customer_id"};
-auto tagged = biz.meta("customers", customers_meta);
-
-Relationship rel;
-rel.name = "orders_to_customers";
-rel.left_table = "orders";
-rel.right_table = "customers";
-rel.keys = {{"customer_id", "customer_id"}};
-
-auto linked = tagged.add_relationship(rel);
-
-StoreOptions options;
-options.kind = StoreKind::Csv;
-linked.save("/tmp/nexus_biz_store", options);
-
-auto loaded = Nexus::read("/tmp/nexus_biz_store", options);
-
-std::cout << loaded.ntables() << " " << loaded.nrelationships() << "\n";
-std::cout << std::boolalpha << loaded.has_meta("customers") << " "
-          << *loaded.table_meta("customers")->grain;
+int main() {
+  const auto base = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+      {"cities", DataFrame({{"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}, {"region", Shelf(pluss::make_note({"Greater Accra", "Greater Accra", "Ashanti"}))}})},
+  });
+  pluss::bundle::nexus::TableMeta customers_meta;
+  customers_meta.grain = "one row per customer";
+  customers_meta.primary_key = {"customer_id"};
+  pluss::bundle::nexus::TableMeta orders_meta;
+  orders_meta.grain = "one row per order";
+  orders_meta.primary_key = {"order_id"};
+  pluss::bundle::nexus::TableMeta cities_meta;
+  cities_meta.grain = "one row per city";
+  cities_meta.primary_key = {"city"};
+  pluss::bundle::nexus::Relationship orders_customers;
+  orders_customers.name = "orders_customers";
+  orders_customers.left_table = "orders";
+  orders_customers.right_table = "customers";
+  orders_customers.keys = {{"customer_id", "customer_id"}};
+  orders_customers.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  orders_customers.left_optional = true;
+  pluss::bundle::nexus::Relationship customers_cities;
+  customers_cities.name = "customers_cities";
+  customers_cities.left_table = "customers";
+  customers_cities.right_table = "cities";
+  customers_cities.keys = {{"city", "city"}};
+  customers_cities.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  const auto data = base.meta({{"customers", customers_meta}, {"orders", orders_meta}, {"cities", cities_meta}}).add_relationships({orders_customers, customers_cities});
+  data.save("workspace");
+  const auto back = Nexus::read("workspace");
+  std::cout << back.size() << "\n";
+  std::cout << back.nrelationships() << "\n";
+  std::cout << std::boolalpha << (back.has_meta("orders")) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-2 1
-true one row per customer
+3
+2
+true
+```
+<!-- /example -->
+
+### Example 2
+
+The content is the same.
+
+<!-- example: bundle/reference/nexus/read_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <algorithm>
+#include <filesystem>
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto base = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+      {"cities", DataFrame({{"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}, {"region", Shelf(pluss::make_note({"Greater Accra", "Greater Accra", "Ashanti"}))}})},
+  });
+  pluss::bundle::nexus::TableMeta customers_meta;
+  customers_meta.grain = "one row per customer";
+  customers_meta.primary_key = {"customer_id"};
+  pluss::bundle::nexus::TableMeta orders_meta;
+  orders_meta.grain = "one row per order";
+  orders_meta.primary_key = {"order_id"};
+  pluss::bundle::nexus::TableMeta cities_meta;
+  cities_meta.grain = "one row per city";
+  cities_meta.primary_key = {"city"};
+  pluss::bundle::nexus::Relationship orders_customers;
+  orders_customers.name = "orders_customers";
+  orders_customers.left_table = "orders";
+  orders_customers.right_table = "customers";
+  orders_customers.keys = {{"customer_id", "customer_id"}};
+  orders_customers.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  orders_customers.left_optional = true;
+  pluss::bundle::nexus::Relationship customers_cities;
+  customers_cities.name = "customers_cities";
+  customers_cities.left_table = "customers";
+  customers_cities.right_table = "cities";
+  customers_cities.keys = {{"city", "city"}};
+  customers_cities.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  const auto data = base.meta({{"customers", customers_meta}, {"orders", orders_meta}, {"cities", cities_meta}}).add_relationships({orders_customers, customers_cities});
+  data.save("workspace");
+  const auto back = Nexus::read("workspace");
+  std::cout << std::boolalpha << (back.fingerprint() == data.fingerprint()) << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- `read()` is the persisted-store counterpart to [`save()`](save.md).
-- `load()` is now reserved for canonical raw-file ingestion.
-- `read()` reconstructs `TableMeta`, `Relationship`s, and saved views, not just the raw tables.
+```text
+true
+```
+<!-- /example -->
+
+### Example 3
+
+Stored plans come back too.
+
+<!-- example: bundle/reference/nexus/read_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <algorithm>
+#include <filesystem>
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto base = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+      {"cities", DataFrame({{"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}, {"region", Shelf(pluss::make_note({"Greater Accra", "Greater Accra", "Ashanti"}))}})},
+  });
+  pluss::bundle::nexus::TableMeta customers_meta;
+  customers_meta.grain = "one row per customer";
+  customers_meta.primary_key = {"customer_id"};
+  pluss::bundle::nexus::TableMeta orders_meta;
+  orders_meta.grain = "one row per order";
+  orders_meta.primary_key = {"order_id"};
+  pluss::bundle::nexus::TableMeta cities_meta;
+  cities_meta.grain = "one row per city";
+  cities_meta.primary_key = {"city"};
+  pluss::bundle::nexus::Relationship orders_customers;
+  orders_customers.name = "orders_customers";
+  orders_customers.left_table = "orders";
+  orders_customers.right_table = "customers";
+  orders_customers.keys = {{"customer_id", "customer_id"}};
+  orders_customers.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  orders_customers.left_optional = true;
+  pluss::bundle::nexus::Relationship customers_cities;
+  customers_cities.name = "customers_cities";
+  customers_cities.left_table = "customers";
+  customers_cities.right_table = "cities";
+  customers_cities.keys = {{"city", "city"}};
+  customers_cities.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  const auto data = base.meta({{"customers", customers_meta}, {"orders", orders_meta}, {"cities", cities_meta}}).add_relationships({orders_customers, customers_cities});
+  const auto kept = data.store("by_city", data.plan("orders", "cities"));
+  kept.save("workspace");
+  const auto back = Nexus::read("workspace");
+  std::cout << std::boolalpha << (back.has_store("by_city")) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+true
+```
+<!-- /example -->
+
+### Example 4
+
+Saved as CSV with other file names.
+
+<!-- example: bundle/reference/nexus/read_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <algorithm>
+#include <filesystem>
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto base = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+      {"cities", DataFrame({{"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}, {"region", Shelf(pluss::make_note({"Greater Accra", "Greater Accra", "Ashanti"}))}})},
+  });
+  pluss::bundle::nexus::TableMeta customers_meta;
+  customers_meta.grain = "one row per customer";
+  customers_meta.primary_key = {"customer_id"};
+  pluss::bundle::nexus::TableMeta orders_meta;
+  orders_meta.grain = "one row per order";
+  orders_meta.primary_key = {"order_id"};
+  pluss::bundle::nexus::TableMeta cities_meta;
+  cities_meta.grain = "one row per city";
+  cities_meta.primary_key = {"city"};
+  pluss::bundle::nexus::Relationship orders_customers;
+  orders_customers.name = "orders_customers";
+  orders_customers.left_table = "orders";
+  orders_customers.right_table = "customers";
+  orders_customers.keys = {{"customer_id", "customer_id"}};
+  orders_customers.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  orders_customers.left_optional = true;
+  pluss::bundle::nexus::Relationship customers_cities;
+  customers_cities.name = "customers_cities";
+  customers_cities.left_table = "customers";
+  customers_cities.right_table = "cities";
+  customers_cities.keys = {{"city", "city"}};
+  customers_cities.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  const auto data = base.meta({{"customers", customers_meta}, {"orders", orders_meta}, {"cities", cities_meta}}).add_relationships({orders_customers, customers_cities});
+  pluss::bundle::nexus::StoreOptions options;
+  options.kind = pluss::bundle::nexus::StoreKind::Csv;
+  options.manifest = "index.csv";
+  options.schema = "types.csv";
+  options.graph = "links.csv";
+  options.views = "plans.csv";
+  options.tables = "data";
+  data.save("workspace", options);
+  const auto back = Nexus::read("workspace", options);
+  std::cout << back.size() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+3
+```
+<!-- /example -->
+
+### Example 5
+
+Saved as JSON.
+
+<!-- example: bundle/reference/nexus/read_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <algorithm>
+#include <filesystem>
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto base = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+      {"cities", DataFrame({{"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}, {"region", Shelf(pluss::make_note({"Greater Accra", "Greater Accra", "Ashanti"}))}})},
+  });
+  pluss::bundle::nexus::TableMeta customers_meta;
+  customers_meta.grain = "one row per customer";
+  customers_meta.primary_key = {"customer_id"};
+  pluss::bundle::nexus::TableMeta orders_meta;
+  orders_meta.grain = "one row per order";
+  orders_meta.primary_key = {"order_id"};
+  pluss::bundle::nexus::TableMeta cities_meta;
+  cities_meta.grain = "one row per city";
+  cities_meta.primary_key = {"city"};
+  pluss::bundle::nexus::Relationship orders_customers;
+  orders_customers.name = "orders_customers";
+  orders_customers.left_table = "orders";
+  orders_customers.right_table = "customers";
+  orders_customers.keys = {{"customer_id", "customer_id"}};
+  orders_customers.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  orders_customers.left_optional = true;
+  pluss::bundle::nexus::Relationship customers_cities;
+  customers_cities.name = "customers_cities";
+  customers_cities.left_table = "customers";
+  customers_cities.right_table = "cities";
+  customers_cities.keys = {{"city", "city"}};
+  customers_cities.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  const auto data = base.meta({{"customers", customers_meta}, {"orders", orders_meta}, {"cities", cities_meta}}).add_relationships({orders_customers, customers_cities});
+  pluss::bundle::nexus::StoreOptions options;
+  options.kind = pluss::bundle::nexus::StoreKind::Json;
+  data.save("workspace", options);
+  const auto back = Nexus::read("workspace", options);
+  std::cout << back.frame("orders").ncases() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+4
+```
+<!-- /example -->
+
+### Example 6
+
+An error: nothing was saved there.
+
+<!-- example: bundle/reference/nexus/read_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <algorithm>
+#include <filesystem>
+#include <iostream>
+
+using pluss::bundle::Nexus;
+
+int main() {
+  std::filesystem::create_directories("empty");
+  try {
+    std::cout << Nexus::read("empty").size() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "read: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+read: Nexus::read: manifest 'empty/manifest.csv' was not found for store restore
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Nexus::save`](save.md): the write-side counterpart.
-- [`Nexus::load`](load.md): raw directory ingestion instead of store restoration.
+- [`save`](save.md): write a nexus
+- [`load`](load.md): start from raw files
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="query.html">

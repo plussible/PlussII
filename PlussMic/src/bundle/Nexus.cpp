@@ -1,4 +1,5 @@
 #include "bundle/Nexus.h"
+#include "common/ErrorName.h"
 
 #include <algorithm>
 #include <charconv>

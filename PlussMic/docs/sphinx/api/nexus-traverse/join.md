@@ -4,169 +4,284 @@
 
 [Back to NexusTraverse API Reference](../../nexus_traverse_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
-NexusTraverse NexusTraverse::join(std::string_view right) const
-NexusTraverse NexusTraverse::join(std::string_view right, const JoinSpec& spec) const
+pluss::bundle::NexusTraverse pluss::bundle::NexusTraverse::join(std::string_view right) const
+pluss::bundle::NexusTraverse pluss::bundle::NexusTraverse::join(std::string_view right, const pluss::bundle::nexus::JoinSpec& spec) const
 ```
 
 ## What It Does
 
-Extends the query by one hop, joining the query's current anchor table (initially whatever
-you passed to [`Nexus::from()`](../nexus/from.md), then whichever table the most recent
-`.join()`/`.via()` call landed on) to `right`. Each call appends one step to the
-accumulated `JoinPlan` and moves the anchor forward to `right`, so a chain of `.join()`
-calls builds up a multi-hop plan without you constructing
-[`JoinPathStep`](../nexus/path.md)s by hand.
-
-```{important} The single-argument overload auto-detects the relationship — and defaults to Inner
-Unlike [`Nexus::join()`](../nexus/join.md), which always requires an explicit `keys` list
-or `relationship_name` in its `JoinSpec`, `NexusTraverse::join(right)` (no `spec`) looks for
-exactly one relationship directly connecting the current anchor and `right`, using it
-automatically. If more than one relationship connects the same pair, the call throws,
-telling you to disambiguate via `JoinSpec::relationship_name`. Also note the resolved
-`JoinSpec`'s `how` defaults to `JoinHow::Inner` (matching `JoinSpec`'s own default) —
-different from [`.via()`](via.md), which defaults to `JoinHow::Left`. If you want a
-left join through `.join()`, set `spec.how` explicitly.
-```
+Adds a step that joins one table to the result so far. With only the table, the join follows the relationship between them; with a `JoinSpec` it uses the keys and the kind of join given.
 
 ## Parameters
 
-**right** (`std::string_view`)
-
-The table to join in next. Must already exist in the workspace.
-
-**spec** (`const JoinSpec&`, two-argument overload)
-
-Same value [`Nexus::join()`](../nexus/join.md) takes. If `spec.relationship_name` and
-`spec.keys` are both left unset (and `spec.how` isn't `Cross`), the relationship is
-auto-detected the same way the one-argument overload does. `spec.right_suffix`, if left
-empty, defaults to `"_" + right`.
+| Parameter | Meaning |
+|---|---|
+| `right` | The table to join. |
+| `spec` | A `JoinSpec`; see [`join`](../nexus/join.md). |
 
 ## Returns
 
-`NexusTraverse`
-    A new query with the join step appended and the anchor moved to `right`. The original
-    query is unchanged — like the rest of this class's non-mutating, chainable design.
+A new `NexusTraverse` with the step added; the one it was called on is unchanged.
 
-## Examples
+## Errors
 
-Example 1. A single auto-detected hop.
+Raises `pluss::Error` when a table is not in the nexus, and, when no keys are given, when no relationship joins the two tables directly. The errors of the join itself come from [`collect`](collect.md).
 
+## Practical Examples
+
+### Example 1
+
+Along the relationship.
+
+<!-- example: bundle/reference/nexus_traverse/join_1.cpp -->
 ```cpp
-using namespace pluss::table;
-using namespace pluss::bundle;
+#include <pluss/pluss.h>
 
-auto customers = DataFrame({
-    {"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))},
-    {"name",        Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))},
-});
-auto orders = DataFrame({
-    {"order_id",    Shelf(pluss::make_series({101.0, 102.0, 103.0}))},
-    {"customer_id", Shelf(pluss::make_series({1.0, 2.0, 2.0}))},
-    {"amount",      Shelf(pluss::make_series({50.0, 75.0, 20.0}))},
-});
+#include <iostream>
 
-auto biz = Nexus({
-    {"customers", customers},
-    {"orders", orders},
-});
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
 
-Relationship rel;
-rel.name = "orders_to_customers";
-rel.left_table = "orders";
-rel.right_table = "customers";
-rel.keys = {{"customer_id", "customer_id"}};
-
-auto linked = biz.add_relationship(rel);
-
-auto result = linked.from("orders").join("customers").collect();
-std::cout << result.ncases();
+int main() {
+  const auto base = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+      {"cities", DataFrame({{"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}, {"region", Shelf(pluss::make_note({"Greater Accra", "Greater Accra", "Ashanti"}))}})},
+  });
+  pluss::bundle::nexus::TableMeta customers_meta;
+  customers_meta.grain = "one row per customer";
+  customers_meta.primary_key = {"customer_id"};
+  pluss::bundle::nexus::TableMeta orders_meta;
+  orders_meta.grain = "one row per order";
+  orders_meta.primary_key = {"order_id"};
+  pluss::bundle::nexus::TableMeta cities_meta;
+  cities_meta.grain = "one row per city";
+  cities_meta.primary_key = {"city"};
+  pluss::bundle::nexus::Relationship orders_customers;
+  orders_customers.name = "orders_customers";
+  orders_customers.left_table = "orders";
+  orders_customers.right_table = "customers";
+  orders_customers.keys = {{"customer_id", "customer_id"}};
+  orders_customers.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  orders_customers.left_optional = true;
+  pluss::bundle::nexus::Relationship customers_cities;
+  customers_cities.name = "customers_cities";
+  customers_cities.left_table = "customers";
+  customers_cities.right_table = "cities";
+  customers_cities.keys = {{"city", "city"}};
+  customers_cities.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  const auto data = base.meta({{"customers", customers_meta}, {"orders", orders_meta}, {"cities", cities_meta}}).add_relationships({orders_customers, customers_cities});
+  std::cout << data.from("orders").join("customers").collect().features({"order_id", "name"}) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
+
+```text
+=====================
+     | order_id  name
+---------------------
+0    | 10        Ada 
+1    | 11        Ada 
+2    | 12        Ben 
+3    | 13        Ben 
+---------------------
+[4 cs x 2 feat]
+```
+<!-- /example -->
+
+### Example 2
+
+With keys and an inner join.
+
+<!-- example: bundle/reference/nexus_traverse/join_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto base = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 9.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+      {"cities", DataFrame({{"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}, {"region", Shelf(pluss::make_note({"Greater Accra", "Greater Accra", "Ashanti"}))}})},
+  });
+  pluss::bundle::nexus::TableMeta customers_meta;
+  customers_meta.grain = "one row per customer";
+  customers_meta.primary_key = {"customer_id"};
+  pluss::bundle::nexus::TableMeta orders_meta;
+  orders_meta.grain = "one row per order";
+  orders_meta.primary_key = {"order_id"};
+  pluss::bundle::nexus::TableMeta cities_meta;
+  cities_meta.grain = "one row per city";
+  cities_meta.primary_key = {"city"};
+  pluss::bundle::nexus::Relationship orders_customers;
+  orders_customers.name = "orders_customers";
+  orders_customers.left_table = "orders";
+  orders_customers.right_table = "customers";
+  orders_customers.keys = {{"customer_id", "customer_id"}};
+  orders_customers.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  orders_customers.left_optional = true;
+  pluss::bundle::nexus::Relationship customers_cities;
+  customers_cities.name = "customers_cities";
+  customers_cities.left_table = "customers";
+  customers_cities.right_table = "cities";
+  customers_cities.keys = {{"city", "city"}};
+  customers_cities.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  const auto data = base.meta({{"customers", customers_meta}, {"orders", orders_meta}, {"cities", cities_meta}}).add_relationships({orders_customers, customers_cities});
+  pluss::bundle::nexus::JoinSpec spec;
+  spec.keys = {{"customer_id", "customer_id"}};
+  spec.how = pluss::bundle::nexus::JoinHow::Inner;
+  std::cout << data.from("orders").join("customers", spec).collect().ncases() << "\n";
+  return 0;
+}
+```
+
+Output
 
 ```text
 3
 ```
+<!-- /example -->
 
-Example 2. Chaining two `.join()` calls defaults to `Inner` at each hop — contrast
-[`.via()`](via.md)'s `Left` default, which would keep every `customers` row even without
-a matching order.
+### Example 3
 
+With keys and a left join.
+
+<!-- example: bundle/reference/nexus_traverse/join_3.cpp -->
 ```cpp
-auto payments = DataFrame({
-    {"payment_id", Shelf(pluss::make_series({9001.0, 9002.0}))},
-    {"order_id",   Shelf(pluss::make_series({101.0, 102.0}))},
-});
-auto with_payments = linked.inject("payments", payments);
+#include <pluss/pluss.h>
 
-Relationship payments_to_orders;
-payments_to_orders.name = "payments_to_orders";
-payments_to_orders.left_table = "payments";
-payments_to_orders.right_table = "orders";
-payments_to_orders.keys = {{"order_id", "order_id"}};
-auto fully_linked = with_payments.add_relationship(payments_to_orders);
+#include <iostream>
 
-auto chained = fully_linked.from("customers").join("orders").join("payments").collect();
-std::cout << chained.ncases();
-```
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
 
-### Output
-
-```text
-2
-```
-
-Order `103` has no payment and customer `3` has no orders at all — both inner-joined away,
-leaving only the two order/payment pairs that matched at every hop.
-
-Example 3. When more than one relationship connects the same pair, the auto-detecting
-overload throws.
-
-```cpp
-Relationship second;
-second.name = "orders_to_customers_2";
-second.left_table = "orders";
-second.right_table = "customers";
-second.keys = {{"customer_id", "customer_id"}};
-
-auto doubly_linked = linked.add_relationship(second);
-
-try {
-  auto bad = doubly_linked.from("orders").join("customers");
-} catch (const pluss::Error& e) {
-  std::cout << e.message();
+int main() {
+  const auto base = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 9.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+      {"cities", DataFrame({{"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}, {"region", Shelf(pluss::make_note({"Greater Accra", "Greater Accra", "Ashanti"}))}})},
+  });
+  pluss::bundle::nexus::TableMeta customers_meta;
+  customers_meta.grain = "one row per customer";
+  customers_meta.primary_key = {"customer_id"};
+  pluss::bundle::nexus::TableMeta orders_meta;
+  orders_meta.grain = "one row per order";
+  orders_meta.primary_key = {"order_id"};
+  pluss::bundle::nexus::TableMeta cities_meta;
+  cities_meta.grain = "one row per city";
+  cities_meta.primary_key = {"city"};
+  pluss::bundle::nexus::Relationship orders_customers;
+  orders_customers.name = "orders_customers";
+  orders_customers.left_table = "orders";
+  orders_customers.right_table = "customers";
+  orders_customers.keys = {{"customer_id", "customer_id"}};
+  orders_customers.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  orders_customers.left_optional = true;
+  pluss::bundle::nexus::Relationship customers_cities;
+  customers_cities.name = "customers_cities";
+  customers_cities.left_table = "customers";
+  customers_cities.right_table = "cities";
+  customers_cities.keys = {{"city", "city"}};
+  customers_cities.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  const auto data = base.meta({{"customers", customers_meta}, {"orders", orders_meta}, {"cities", cities_meta}}).add_relationships({orders_customers, customers_cities});
+  pluss::bundle::nexus::JoinSpec spec;
+  spec.keys = {{"customer_id", "customer_id"}};
+  spec.how = pluss::bundle::nexus::JoinHow::Left;
+  std::cout << data.from("orders").join("customers", spec).collect().ncases() << "\n";
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
-NexusTraverse::join: multiple direct relationships connect 'orders' and 'customers'. Specify JoinSpec.relationship_name explicitly
+4
+```
+<!-- /example -->
+
+### Example 4
+
+An error: a table that is not in the nexus.
+
+<!-- example: bundle/reference/nexus_traverse/join_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto base = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+      {"cities", DataFrame({{"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}, {"region", Shelf(pluss::make_note({"Greater Accra", "Greater Accra", "Ashanti"}))}})},
+  });
+  pluss::bundle::nexus::TableMeta customers_meta;
+  customers_meta.grain = "one row per customer";
+  customers_meta.primary_key = {"customer_id"};
+  pluss::bundle::nexus::TableMeta orders_meta;
+  orders_meta.grain = "one row per order";
+  orders_meta.primary_key = {"order_id"};
+  pluss::bundle::nexus::TableMeta cities_meta;
+  cities_meta.grain = "one row per city";
+  cities_meta.primary_key = {"city"};
+  pluss::bundle::nexus::Relationship orders_customers;
+  orders_customers.name = "orders_customers";
+  orders_customers.left_table = "orders";
+  orders_customers.right_table = "customers";
+  orders_customers.keys = {{"customer_id", "customer_id"}};
+  orders_customers.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  orders_customers.left_optional = true;
+  pluss::bundle::nexus::Relationship customers_cities;
+  customers_cities.name = "customers_cities";
+  customers_cities.left_table = "customers";
+  customers_cities.right_table = "cities";
+  customers_cities.keys = {{"city", "city"}};
+  customers_cities.cardinality = pluss::bundle::nexus::RelationshipCardinality::ManyToOne;
+  const auto data = base.meta({{"customers", customers_meta}, {"orders", orders_meta}, {"cities", cities_meta}}).add_relationships({orders_customers, customers_cities});
+  try {
+    std::cout << data.from("orders").join("items").collect() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "join: " << e.message() << "\n";
+  }
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- The one-argument overload requires exactly one direct relationship between the current
-  anchor and `right`; zero throws (no connection), more than one also throws (ambiguous) —
-  disambiguate with `spec.relationship_name` in the two-argument overload.
-- `spec.how` defaults to `JoinHow::Inner` when left unset — different from
-  [`.via()`](via.md)'s `Left` default. See the important callout above.
-- Non-mutating and chainable — each call returns a new `NexusTraverse`.
+```text
+join: NexusTraverse::join: unknown table 'items'
+```
+<!-- /example -->
 
 ## See Also
 
-- [`NexusTraverse::via`](via.md): reach a table by its shortest graph path (possibly several
-  hops) in one call, defaulting to `Left`, instead of one explicit hop at a time.
-- [`Nexus::join`](../nexus/join.md): the lower-level, non-auto-detecting primitive this
-  method builds on.
-- [`NexusTraverse::collect`](collect.md): execute the accumulated plan.
+- [`via`](via.md): a step along the relationships
+- [`collect`](collect.md): run the traversal
 
 <div class="pluss-inline-prev-next">
-  <a class="next-link" href="via.html">
+  <a class="prev-link" href="drop.html">
+    <span class="label">Previous</span>
+    <span class="title">drop</span>
+  </a>
+  <a class="next-link" href="name.html">
     <span class="label">Next</span>
-    <span class="title">via</span>
+    <span class="title">name</span>
   </a>
 </div>

@@ -245,9 +245,15 @@ void validate_relationship_payload(const detail::NexusImpl& src, const Relations
   require_known_table(src, rel.right_table, where);
   PLUSS_CHECK(rel.confidence >= 0.0 && rel.confidence <= 1.0,
               std::string(where) + ": confidence must be in [0, 1]");
+  const auto& left_frame = src.frames_[static_cast<std::size_t>(src.name_to_pos_.at(rel.left_table))];
+  const auto& right_frame = src.frames_[static_cast<std::size_t>(src.name_to_pos_.at(rel.right_table))];
   for (const auto& [left_key, right_key] : rel.keys) {
     PLUSS_CHECK(!left_key.empty() && !right_key.empty(),
                 std::string(where) + ": relationship key pairs cannot be empty");
+    PLUSS_CHECK(left_frame.get(left_key).has_value(),
+                std::string(where) + ": table '" + rel.left_table + "' has no feature '" + left_key + "'");
+    PLUSS_CHECK(right_frame.get(right_key).has_value(),
+                std::string(where) + ": table '" + rel.right_table + "' has no feature '" + right_key + "'");
   }
 }
 

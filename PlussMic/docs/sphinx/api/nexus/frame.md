@@ -4,149 +4,292 @@
 
 [Back to Nexus API Reference](../../nexus_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
-DataFrame Nexus::frame(std::string_view key) const
-DataFrame Nexus::frame(std::int64_t index) const
+pluss::table::DataFrame pluss::bundle::Nexus::frame(std::string_view key) const
+pluss::table::DataFrame pluss::bundle::Nexus::frame(std::int64_t index) const
 ```
 
 ## What It Does
 
-Fetches one table out of the workspace, either by name (`key`) or by position
-(`index`) in [`keys()`](keys.md)/[`frames()`](frames.md) order. Both overloads throw
-if the table doesn't exist — for a non-throwing alternative, use
-[`get(key)`](get.md) (name-based only).
-
-The positional overload supports negative indices: `-1` means the last
-table, `-2` the second-to-last, and so on.
+Gives one table, by name or by position. The name form raises when no table has that name; the position form counts from 0, and a negative position counts from the end.
 
 ## Parameters
 
-**key** (`std::string_view`)
-
-The table name to fetch. Throws if unknown.
-
-**index** (`std::int64_t`)
-
-The zero-based position to fetch. Negative values count back from the end. Throws if
-out of bounds.
+| Parameter | Meaning |
+|---|---|
+| `key` | The table name. |
+| `index` | The table position, from 0; negative counts from the end. |
 
 ## Returns
 
-`DataFrame`
-    The requested table.
+The `DataFrame` of that table.
 
-## Examples
+## Errors
 
-Example 1. Fetch by name.
+Raises `pluss::Error` when the name is not in the nexus, when the position is outside it, and when the nexus was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+A table by name.
+
+<!-- example: bundle/reference/nexus/frame_1.cpp -->
 ```cpp
-using namespace pluss::table;
-using namespace pluss::bundle;
+#include <pluss/pluss.h>
 
-auto customers = DataFrame({
-    {"customer_id", pluss::make_series({1.0, 2.0, 3.0})},
-    {"name",        pluss::make_note({"Ada", "Bola", "Chen"})},
-});
+#include <iostream>
 
-auto orders = DataFrame({
-    {"order_id",    pluss::make_series({100.0, 101.0, 102.0})},
-    {"customer_id", pluss::make_series({1.0, 2.0, 2.0})},
-    {"amount",      pluss::make_series({50.0, 75.0, 20.0})},
-});
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
 
-auto biz = Nexus({
-    {"customers", customers},
-    {"orders", orders},
-});
-
-std::cout << biz.frame("orders");
+int main() {
+  const auto data = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+  });
+  std::cout << data.frame("orders") << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-====================================
-     | order_id  customer_id  amount
-------------------------------------
-0    | 100       1            50    
-1    | 101       2            75    
-2    | 102       2            20    
-------------------------------------
+===================================
+     | order_id  customer_id  total
+-----------------------------------
+0    | 10        1            25   
+1    | 11        1            40   
+2    | 12        2            15   
+3    | 13        2            30   
+-----------------------------------
+[4 cs x 3 feat]
+```
+<!-- /example -->
+
+### Example 2
+
+A table by position.
+
+<!-- example: bundle/reference/nexus/frame_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+  });
+  std::cout << data.frame(0) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+================================
+     | customer_id  name  city  
+--------------------------------
+0    | 1            Ada   Accra 
+1    | 2            Ben   Tema  
+2    | 3            Cy    Kumasi
+--------------------------------
 [3 cs x 3 feat]
 ```
+<!-- /example -->
 
-Example 2. Fetch by position — `0` is `"customers"`, `1` is `"orders"`, matching
-`keys()` order.
+### Example 3
 
+A negative position counts from the end.
+
+<!-- example: bundle/reference/nexus/frame_3.cpp -->
 ```cpp
-std::cout << biz.frame(0).ncases() << " " << biz.frame(1).ncases();
-```
+#include <pluss/pluss.h>
 
-### Output
+#include <iostream>
 
-```text
-3 3
-```
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
 
-Example 3. A negative index counts from the end — `-1` is the last table,
-equivalent to `1` here.
-
-```cpp
-auto last_by_index = biz.frame(1);
-auto last_by_negative = biz.frame(-1);
-std::cout << (last_by_index.equals(last_by_negative));
-```
-
-### Output
-
-```text
-1
-```
-
-Example 4. Both overloads throw on a bad argument.
-
-```cpp
-try {
-  auto missing = biz.frame("products");
-} catch (const pluss::Error& e) {
-  std::string msg(e.message());
-  std::cout << msg.substr(0, msg.find('\n')) << "\n";
-}
-
-try {
-  auto out_of_range = biz.frame(5);
-} catch (const pluss::Error& e) {
-  std::string msg(e.message());
-  std::cout << msg.substr(0, msg.find('\n')) << "\n";
+int main() {
+  const auto data = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+  });
+  std::cout << data.frame(-1) << "\n";
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
-Nexus::frame: unknown key 'products'
-Nexus: table index out of bounds
+===================================
+     | order_id  customer_id  total
+-----------------------------------
+0    | 10        1            25   
+1    | 11        1            40   
+2    | 12        2            15   
+3    | 13        2            30   
+-----------------------------------
+[4 cs x 3 feat]
+```
+<!-- /example -->
+
+### Example 4
+
+The result is an ordinary `DataFrame`, so its own methods apply.
+
+<!-- example: bundle/reference/nexus/frame_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+  });
+  std::cout << data.frame("orders").nfeatures() << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- [`dloc(index)`](dloc.md) is an exact alias for the positional overload — the two
-  overloads of `frame()` don't share one name by accident, but `dloc()` exists
-  separately for readers coming from [`Atlas::dloc`](../../atlas_api_reference.md),
-  which follows the same positional-access convention.
-- [`get(key)`](get.md) is the non-throwing counterpart for the name-based overload
-  only; there is no non-throwing positional lookup.
-- Each call returns a copy of the `DataFrame` handle (cheap — `DataFrame` itself is
-  reference-counted), not a fresh deep copy of the table data.
+```text
+3
+```
+<!-- /example -->
+
+### Example 5
+
+An error: a name that is not there.
+
+<!-- example: bundle/reference/nexus/frame_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+  });
+  try {
+    std::cout << data.frame("items") << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "frame: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+frame: Nexus::frame: unknown key 'items'
+```
+<!-- /example -->
+
+### Example 6
+
+An error: a position outside the nexus.
+
+<!-- example: bundle/reference/nexus/frame_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+  });
+  try {
+    std::cout << data.frame(5) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "frame: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+frame: Nexus: table index out of bounds. A position counts from 0 up to the length minus 1; size() gives the length.
+```
+<!-- /example -->
+
+### Example 7
+
+An error: a nexus without a value cannot be used.
+
+<!-- example: bundle/reference/nexus/frame_7.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  auto data = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+  });
+  const auto taken = std::move(data);
+  try {
+    std::cout << data.frame("orders") << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "frame: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+frame: Nexus: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Nexus::get`](get.md): non-throwing name-based fetch.
-- [`Nexus::dloc`](dloc.md): alias for the positional overload.
-- [`Nexus::has`](has.md): check presence before fetching, if you'd rather avoid the
-  `try`/`catch`.
+- [`get`](get.md): the same lookup that returns nothing instead of raising
+- [`dloc`](dloc.md): the position form under another name
+- [`frames`](frames.md): every table
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="flow.html">

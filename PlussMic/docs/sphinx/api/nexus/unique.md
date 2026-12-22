@@ -7,119 +7,159 @@
 ## Signature
 
 ```cpp
-bool Nexus::unique() const noexcept
+bool pluss::bundle::Nexus::unique() const noexcept
 ```
 
 ## What It Does
 
-Reports whether this `Nexus` handle is the **sole** owner of its underlying
-workspace — a copy-on-write signal, not a data question. `Nexus` handles are cheap to
-copy (copying just bumps a reference count); the actual table data is only cloned the
-moment a mutating method (any trailing-underscore method, like
-`rename_()` or `inject_()`) is called on a handle that
-isn't the sole owner. `unique()` lets you observe that bookkeeping directly.
+Tells whether this handle is the only one that refers to the nexus. A copy shares the same data until one of them changes, so neither handle is unique while both exist.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`bool`
-    `true` if no other `Nexus` handle currently shares this workspace; `false` if at
-    least one other handle does.
+A `bool`: true when no other `Nexus` shares the data; false for a nexus without a value.
 
-## Examples
+## Errors
 
-Example 1. A freshly constructed `Nexus` is its own sole owner.
+Does not raise.
 
+## Practical Examples
+
+### Example 1
+
+A freshly built nexus is unique.
+
+<!-- example: bundle/reference/nexus/unique_1.cpp -->
 ```cpp
-using namespace pluss::table;
-using namespace pluss::bundle;
+#include <pluss/pluss.h>
 
-auto customers = DataFrame({
-    {"customer_id", pluss::make_series({1.0, 2.0, 3.0})},
-    {"name",        pluss::make_note({"Ada", "Bola", "Chen"})},
-});
+#include <iostream>
 
-auto orders = DataFrame({
-    {"order_id",    pluss::make_series({100.0, 101.0, 102.0})},
-    {"customer_id", pluss::make_series({1.0, 2.0, 2.0})},
-    {"amount",      pluss::make_series({50.0, 75.0, 20.0})},
-});
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
 
-auto biz = Nexus({
-    {"customers", customers},
-    {"orders", orders},
-});
-
-std::cout << std::boolalpha << biz.unique();
+int main() {
+  const auto data = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+  });
+  std::cout << std::boolalpha << (data.unique()) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 true
 ```
+<!-- /example -->
 
-Example 2. Copying the handle breaks uniqueness on **both** sides.
+### Example 2
 
+A copy shares the data, so neither handle is unique.
+
+<!-- example: bundle/reference/nexus/unique_2.cpp -->
 ```cpp
-auto shared = biz;
-std::cout << std::boolalpha << biz.unique() << " " << shared.unique();
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+  });
+  const auto copy = data;
+  std::cout << std::boolalpha << (data.unique()) << "\n";
+  std::cout << std::boolalpha << (copy.unique()) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-false false
+false
+false
 ```
+<!-- /example -->
 
-`shared` is a new handle pointing at the same underlying workspace as `biz` — no
-table data was copied, just a reference. Both handles now report `unique() ==
-false`, since neither is the sole owner anymore.
+### Example 3
 
-Example 3. A mutating call on one handle clones the workspace, restoring uniqueness
-on both sides independently.
+A new nexus made by a call is unique again.
 
+<!-- example: bundle/reference/nexus/unique_3.cpp -->
 ```cpp
-shared.rename_("orders", "sales");
+#include <pluss/pluss.h>
 
-std::cout << std::boolalpha << biz.unique() << " " << shared.unique() << "\n";
-std::cout << biz.has("orders") << " " << shared.has("orders") << " " << shared.has("sales");
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+  });
+  const auto changed = data.head(1);
+  std::cout << std::boolalpha << (changed.unique()) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-true true
-true false true
+true
+```
+<!-- /example -->
+
+### Example 4
+
+A nexus without a value is not unique.
+
+<!-- example: bundle/reference/nexus/unique_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Nexus;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  auto data = Nexus({
+      {"customers", DataFrame({{"customer_id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Shelf(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", DataFrame({{"order_id", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Shelf(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+  });
+  const auto taken = std::move(data);
+  std::cout << std::boolalpha << (data.unique()) << "\n";
+  return 0;
+}
 ```
 
-`rename_()` is a mutating (trailing-underscore) method. Since `shared` wasn't the
-sole owner when it was called, the workspace was cloned first — `shared` now points
-at its own independent copy, renamed as requested, while `biz` still has its
-original, untouched `"orders"` table. Both handles are sole owners again after the
-clone.
+Output
 
-## Notes
-
-- Copying a `Nexus` handle (`auto shared = biz;`) never copies table data up front —
-  it shares the same workspace and increments a reference count, which is why
-  `unique()` immediately becomes `false` on both sides.
-- The clone only happens lazily, inside a mutating (trailing-underscore) method, and
-  only if `unique()` was already `false` at that moment — mutating a handle that's
-  already the sole owner never clones.
-- Non-mutating methods (no trailing underscore, like [`rename()`](rename.md) or
-  [`select()`](select.md)) always return a brand-new `Nexus` and never touch
-  `unique()` on the original handle at all.
+```text
+false
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Nexus::defined`](defined.md): whether the handle owns a workspace at all, a
-  different existence question from sole ownership.
-- `rename_()` / `inject_()`: mutating methods whose clone-on-write behavior this
-  page demonstrates.
+- [`defined`](defined.md): whether a value is present
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="to_string.html">
