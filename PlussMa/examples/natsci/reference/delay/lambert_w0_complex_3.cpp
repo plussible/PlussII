@@ -1,23 +1,19 @@
 #include <pluss/ma.h>
-#include <pluss/pluss.h>
-
-#include <algorithm>
-#include <cmath>
-#include <complex>
-#include <iomanip>
-#include <iostream>
+#include <pluss/tils/kit/output.h>
 
 namespace delay = pluss::subsp::natsci::biology::population::delay;
+using namespace pluss::tils;
 
 int main() {
-  std::cout << std::fixed << std::setprecision(10);
-  // The two optional knobs: path_steps walks from 0 to z in that many Newton continuation steps, newton_per_step refines each step. A short path
-  // is enough for z near 0 and a hard point near the branch cut needs the default or more.
+  OutputEngine out;
+  out.print_defaults(PrintOptions{}.sci(2));
+  // path_steps is the number of points on the path from 0 to z; the final polish does the work, so even one step reaches full accuracy.
   const auto zr = pluss::make_series({-0.36});
   const auto zi = pluss::make_series({0.0});
+  const auto z = pluss::series::complex(zr, zi);
   for (int steps : {1, 4, 64}) {
     const auto w = delay::lambert_w0_complex(zr, zi, steps, 5);
-    const std::complex<double> value(w.re.items<double>()[0], w.im.items<double>()[0]);
-    std::cout << "path_steps = " << steps << "  residual = " << std::abs(value * std::exp(value) - std::complex<double>(-0.36, 0.0)) << "\n";
+    const auto value = pluss::series::complex(w.re, w.im);
+    out.writeln("path_steps =", steps, " residual =", value.mul(value.exp()).sub(z).abs().amax().item<double>());
   }
 }

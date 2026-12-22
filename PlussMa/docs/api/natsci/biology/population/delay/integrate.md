@@ -60,24 +60,22 @@ A linear equation with a known solution: `x' = -x(t - 1)` with history 1 gives `
 <!-- example: natsci/reference/delay/integrate_1.cpp -->
 ```cpp
 #include <pluss/ma.h>
-#include <pluss/pluss.h>
-
-#include <algorithm>
-#include <cmath>
-#include <iomanip>
-#include <iostream>
+#include <pluss/tils/kit/output.h>
 
 namespace delay = pluss::subsp::natsci::biology::population::delay;
+using namespace pluss::tils;
 
 int main() {
-  std::cout << std::fixed << std::setprecision(8);
+  OutputEngine out;
+  out.print_defaults(PrintOptions{}.fixed(8));
   // x'(t) = -x(t - 1) with history x = 1 has the exact solution x(1) = 0 and x(2) = -1/2 (method of steps).
   const auto rate = [](const pluss::Series &, const pluss::Series &delayed) { return delayed.neg(); };
   const auto history = [](double) { return pluss::make_series({1.0}); };
   const auto path = delay::integrate(rate, history, 1.0, 2.0, 50);
-  std::cout << "nodes = " << path.times.size() << "\n";
-  std::cout << "x(1) = " << path.states[50].items<double>()[0] + 0.0 << "  exact 0\n";
-  std::cout << "x(2) = " << path.states[100].items<double>()[0] << "  exact -0.5\n";
+  out.writeln("nodes =", path.times.size());
+  out.writeln("x(2)  =", path.states[100].items<double>(), " exact -0.5");
+  out.print_defaults(PrintOptions{}.sci(3));
+  out.writeln("x(1)  =", path.states[50].items<double>(), " exact 0");
 }
 ```
 
@@ -85,8 +83,8 @@ Output
 
 ```text
 nodes = 101
-x(1) = -0.00000000  exact 0
-x(2) = -0.50000000  exact -0.5
+x(2)  = [-0.50000000]  exact -0.5
+x(1)  = [-6.176e-16]  exact 0
 ```
 <!-- /example -->
 
@@ -97,26 +95,20 @@ A batch of two lanes of the delayed logistic below the threshold, both convergin
 <!-- example: natsci/reference/delay/integrate_2.cpp -->
 ```cpp
 #include <pluss/ma.h>
-#include <pluss/pluss.h>
-
-#include <algorithm>
-#include <cmath>
-#include <iomanip>
-#include <iostream>
+#include <pluss/tils/kit/output.h>
 
 namespace delay = pluss::subsp::natsci::biology::population::delay;
+using namespace pluss::tils;
 
 int main() {
-  std::cout << std::fixed << std::setprecision(6);
-  // Hutchinson delayed logistic below the critical delay settles at K = 10; a batch of two lanes starts at 2 and 15.
-  const double r = 1.0, k = 10.0, tau = 1.0;
-  const auto rate = [&](const pluss::Series &x, const pluss::Series &xd) { return delay::hutchinson_rate(x, xd, r, k); };
+  OutputEngine out;
+  out.print_defaults(PrintOptions{}.fixed(6));
+  // Hutchinson delayed logistic below the threshold settles at K = 10; two lanes start at 2 and 15 and are integrated together.
+  const auto rate = [](const pluss::Series &x, const pluss::Series &xd) { return delay::hutchinson_rate(x, xd, 1.0, 10.0); };
   const auto history = [](double) { return pluss::make_series({2.0, 15.0}); };
-  const auto path = delay::integrate(rate, history, tau, 40.0, 40);
-  for (double t : {0.0, 5.0, 10.0, 20.0, 40.0}) {
-    const auto x = path.states[static_cast<std::size_t>(t / tau * 40.0)].items<double>();
-    std::cout << "t = " << t << "  N = [" << x[0] << ", " << x[1] << "]\n";
-  }
+  const auto path = delay::integrate(rate, history, 1.0, 40.0, 40);
+  for (std::size_t t : {0, 5, 10, 20, 40})
+    out.writeln("t =", path.times[t * 40], " N =", path.states[t * 40].items<double>());
 }
 ```
 
@@ -138,31 +130,28 @@ The step size, and the errors for invalid settings.
 <!-- example: natsci/reference/delay/integrate_3.cpp -->
 ```cpp
 #include <pluss/ma.h>
-#include <pluss/pluss.h>
-
-#include <algorithm>
-#include <cmath>
-#include <iomanip>
-#include <iostream>
+#include <pluss/tils/kit/output.h>
 
 namespace delay = pluss::subsp::natsci::biology::population::delay;
+using namespace pluss::tils;
 
 int main() {
-  std::cout << std::fixed << std::setprecision(4);
-  // Steps and refusal: steps_per_delay sets the RK4 step tau / steps; invalid settings throw pluss::Error.
+  OutputEngine out;
+  out.print_defaults(PrintOptions{}.fixed(4));
+  // steps_per_delay sets the step tau / steps; invalid settings throw pluss::Error.
   const auto rate = [](const pluss::Series &x, const pluss::Series &xd) { return xd.sub(x); };
   const auto history = [](double) { return pluss::make_series({1.0}); };
   const auto path = delay::integrate(rate, history, 0.5, 1.0, 10);
-  std::cout << "step = " << path.times[1] << "  nodes = " << path.times.size() << "\n";
+  out.writeln("step =", path.times[1], " nodes =", path.times.size());
   try {
     delay::integrate(rate, history, -0.5, 1.0, 10);
   } catch (const pluss::Error &e) {
-    std::cout << e.message() << "\n";
+    out.writeln(e.message());
   }
   try {
     delay::integrate(rate, history, 0.5, 1.0, 1);
   } catch (const pluss::Error &e) {
-    std::cout << e.message() << "\n";
+    out.writeln(e.message());
   }
 }
 ```

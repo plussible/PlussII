@@ -59,27 +59,26 @@ The rate at the equilibrium density, where births and deaths balance.
 <!-- example: natsci/reference/delay/nicholson_rate_1.cpp -->
 ```cpp
 #include <pluss/ma.h>
-#include <pluss/pluss.h>
-
-#include <iomanip>
-#include <iostream>
+#include <pluss/tils/kit/output.h>
 
 namespace delay = pluss::subsp::natsci::biology::population::delay;
+using namespace pluss::tils;
 
 int main() {
-  std::cout << std::fixed << std::setprecision(6);
-  // death 0.2, production 1.0, scale 1.0: the equilibrium is N* = ln(5), where birth and death balance and the rate is zero.
-  const double star = delay::nicholson_equilibrium(0.2, 1.0, 1.0);
-  const auto n = pluss::make_series({star});
-  const auto rate = delay::nicholson_rate(n, n, 0.2, 1.0, 1.0).items<double>();
-  std::cout << "N* = " << star << "  rate at N* = " << std::abs(rate[0]) << "\n";
+  OutputEngine out;
+  out.print_defaults(PrintOptions{}.fixed(6));
+  // death 0.2, production 1.0, scale 1.0: the equilibrium is N* = ln 5, where births and deaths balance.
+  const auto n = pluss::make_series({delay::nicholson_equilibrium(0.2, 1.0, 1.0)});
+  out.writeln("N*           =", n.items<double>());
+  out.writeln("|rate at N*| =", delay::nicholson_rate(n, n, 0.2, 1.0, 1.0).abs().items<double>());
 }
 ```
 
 Output
 
 ```text
-N* = 1.609438  rate at N* = 0.000000
+N*           = [1.609438]
+|rate at N*| = [0.000000]
 ```
 <!-- /example -->
 
@@ -90,32 +89,27 @@ The hump-shaped birth term: one present density against delayed densities from e
 <!-- example: natsci/reference/delay/nicholson_rate_2.cpp -->
 ```cpp
 #include <pluss/ma.h>
-#include <pluss/pluss.h>
-
-#include <iomanip>
-#include <iostream>
+#include <pluss/tils/kit/output.h>
 
 namespace delay = pluss::subsp::natsci::biology::population::delay;
+using namespace pluss::tils;
 
 int main() {
-  std::cout << std::fixed << std::setprecision(6);
-  // Births depend on the delayed density only: with N = 1 fixed, a few delayed densities show the hump-shaped birth term P N_d exp(-N_d / N0).
+  OutputEngine out;
+  out.print_defaults(PrintOptions{}.fixed(6));
+  // Births depend on the delayed density only: with N = 1 fixed, the birth term P N_d exp(-N_d / N0) rises, peaks and falls.
   const auto n = pluss::make_series({1.0, 1.0, 1.0, 1.0});
   const auto n_delayed = pluss::make_series({0.0, 1.0, 2.0, 6.0});
-  const auto rate = delay::nicholson_rate(n, n_delayed, 0.2, 1.0, 1.0).items<double>();
-  const auto past = n_delayed.items<double>();
-  for (std::size_t i = 0; i < rate.size(); ++i)
-    std::cout << "N_delayed = " << past[i] << "  rate = " << rate[i] << "\n";
+  out.writeln("N_delayed =", n_delayed.items<double>());
+  out.writeln("rate      =", delay::nicholson_rate(n, n_delayed, 0.2, 1.0, 1.0).items<double>());
 }
 ```
 
 Output
 
 ```text
-N_delayed = 0.000000  rate = -0.200000
-N_delayed = 1.000000  rate = 0.167879
-N_delayed = 2.000000  rate = 0.070671
-N_delayed = 6.000000  rate = -0.185127
+N_delayed = [0.000000, 1.000000, 2.000000, 6.000000]
+rate      = [-0.200000, 0.167879, 0.070671, -0.185127]
 ```
 <!-- /example -->
 
@@ -126,30 +120,27 @@ Per-lane death rates passed as a `Series`.
 <!-- example: natsci/reference/delay/nicholson_rate_3.cpp -->
 ```cpp
 #include <pluss/ma.h>
-#include <pluss/pluss.h>
-
-#include <iomanip>
-#include <iostream>
+#include <pluss/tils/kit/output.h>
 
 namespace delay = pluss::subsp::natsci::biology::population::delay;
+using namespace pluss::tils;
 
 int main() {
-  std::cout << std::fixed << std::setprecision(6);
-  // Per-lane coefficients: three lanes with different death rates, same production and scale, all at N = N_delayed = 1.
+  OutputEngine out;
+  out.print_defaults(PrintOptions{}.fixed(6));
+  // Per-lane coefficients: three death rates with the same production and scale, all at N = N_delayed = 1.
   const auto n = pluss::make_series({1.0, 1.0, 1.0});
   const auto death = pluss::make_series({0.1, 0.5, 1.0});
-  const auto rate = delay::nicholson_rate(n, n, death, 2.0, 1.5).items<double>();
-  for (std::size_t i = 0; i < rate.size(); ++i)
-    std::cout << "death = " << death.items<double>()[i] << "  rate = " << rate[i] << "\n";
+  out.writeln("death =", death.items<double>());
+  out.writeln("rate  =", delay::nicholson_rate(n, n, death, 2.0, 1.5).items<double>());
 }
 ```
 
 Output
 
 ```text
-death = 0.100000  rate = 0.926834
-death = 0.500000  rate = 0.526834
-death = 1.000000  rate = 0.026834
+death = [0.100000, 0.500000, 1.000000]
+rate  = [0.926834, 0.526834, 0.026834]
 ```
 <!-- /example -->
 

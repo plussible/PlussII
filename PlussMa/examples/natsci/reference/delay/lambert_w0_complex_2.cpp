@@ -1,26 +1,19 @@
 #include <pluss/ma.h>
-#include <pluss/pluss.h>
-
-#include <algorithm>
-#include <cmath>
-#include <complex>
-#include <iomanip>
-#include <iostream>
+#include <pluss/tils/kit/output.h>
 
 namespace delay = pluss::subsp::natsci::biology::population::delay;
+using namespace pluss::tils;
 
 int main() {
-  std::cout << std::fixed << std::setprecision(10);
-  // Complex and negative arguments: W(i), and W(-1/e) = -1 at the branch point. Each result is checked by substituting it back into w e^w.
-  const double branch = -std::exp(-1.0);
-  const auto zr = pluss::make_series({0.0, branch, -0.2});
+  OutputEngine out;
+  out.print_defaults(PrintOptions{}.fixed(10));
+  // Complex and negative arguments, including the branch point -1/e where W = -1. Each result is checked by substituting it into w e^w.
+  const auto zr = pluss::make_series({0.0, -std::exp(-1.0), -0.2});
   const auto zi = pluss::make_series({1.0, 0.0, 0.0});
   const auto w = delay::lambert_w0_complex(zr, zi);
-  const auto re = w.re.items<double>(), im = w.im.items<double>();
-  for (std::size_t i = 0; i < re.size(); ++i) {
-    const std::complex<double> value(re[i], im[i]);
-    const std::complex<double> back = value * std::exp(value);
-    std::cout << "z = (" << zr.items<double>()[i] << ", " << zi.items<double>()[i] << ")  W = (" << re[i] << ", " << im[i] << ")  |w e^w - z| = "
-              << std::abs(back - std::complex<double>(zr.items<double>()[i], zi.items<double>()[i])) << "\n";
-  }
+  const auto value = pluss::series::complex(w.re, w.im);
+  const auto z = pluss::series::complex(zr, zi);
+  out.writeln("Re W         =", w.re.items<double>());
+  out.writeln("Im W         =", w.im.items<double>());
+  out.writeln("|w e^w - z|  =", value.mul(value.exp()).sub(z).abs().items<double>());
 }

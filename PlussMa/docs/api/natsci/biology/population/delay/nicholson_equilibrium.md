@@ -51,24 +51,23 @@ The closed form for a simple case.
 <!-- example: natsci/reference/delay/nicholson_equilibrium_1.cpp -->
 ```cpp
 #include <pluss/ma.h>
-#include <pluss/pluss.h>
-
-#include <iomanip>
-#include <iostream>
+#include <pluss/tils/kit/output.h>
 
 namespace delay = pluss::subsp::natsci::biology::population::delay;
+using namespace pluss::tils;
 
 int main() {
-  std::cout << std::fixed << std::setprecision(6);
+  OutputEngine out;
+  out.print_defaults(PrintOptions{}.fixed(6));
   // N* = scale * ln(production / death): production 2, death 0.5, scale 1 gives ln 4.
-  std::cout << delay::nicholson_equilibrium(0.5, 2.0, 1.0) << "  ln 4 = " << std::log(4.0) << "\n";
+  out.writeln("N* =", delay::nicholson_equilibrium(0.5, 2.0, 1.0), " ln 4 =", std::log(4.0));
 }
 ```
 
 Output
 
 ```text
-1.386294  ln 4 = 1.386294
+N* = 1.386294  ln 4 = 1.386294
 ```
 <!-- /example -->
 
@@ -79,18 +78,17 @@ Production swept from below the death rate to well above it: the equilibrium is 
 <!-- example: natsci/reference/delay/nicholson_equilibrium_2.cpp -->
 ```cpp
 #include <pluss/ma.h>
-#include <pluss/pluss.h>
-
-#include <iomanip>
-#include <iostream>
+#include <pluss/tils/kit/output.h>
 
 namespace delay = pluss::subsp::natsci::biology::population::delay;
+using namespace pluss::tils;
 
 int main() {
-  std::cout << std::fixed << std::setprecision(6);
+  OutputEngine out;
+  out.print_defaults(PrintOptions{}.fixed(6));
   // The scale multiplies the equilibrium; production at or below death gives zero or a negative value, i.e. no positive equilibrium and extinction.
   for (double production : {0.25, 0.5, 1.0, 4.0, 20.0})
-    std::cout << "production = " << production << "  N* = " << delay::nicholson_equilibrium(0.5, production, 3.0) << "\n";
+    out.writeln("production =", production, " N* =", delay::nicholson_equilibrium(0.5, production, 3.0));
 }
 ```
 
@@ -112,28 +110,27 @@ The rate function evaluated at the returned density is zero.
 <!-- example: natsci/reference/delay/nicholson_equilibrium_3.cpp -->
 ```cpp
 #include <pluss/ma.h>
-#include <pluss/pluss.h>
-
-#include <iomanip>
-#include <iostream>
+#include <pluss/tils/kit/output.h>
 
 namespace delay = pluss::subsp::natsci::biology::population::delay;
+using namespace pluss::tils;
 
 int main() {
-  std::cout << std::fixed << std::setprecision(6);
+  OutputEngine out;
+  out.print_defaults(PrintOptions{}.fixed(6));
   // The rate vanishes at N* when the delayed density is N* as well.
   const double death = 0.3, production = 2.5, scale = 4.0;
-  const double star = delay::nicholson_equilibrium(death, production, scale);
-  const auto n = pluss::make_series({star});
-  const auto rate = delay::nicholson_rate(n, n, death, production, scale).items<double>();
-  std::cout << "N* = " << star << "  |rate| = " << std::abs(rate[0]) << "\n";
+  const auto n = pluss::make_series({delay::nicholson_equilibrium(death, production, scale)});
+  out.writeln("N*      =", n.items<double>());
+  out.writeln("|rate|  =", delay::nicholson_rate(n, n, death, production, scale).abs().items<double>());
 }
 ```
 
 Output
 
 ```text
-N* = 8.481054  |rate| = 0.000000
+N*      = [8.481054]
+|rate|  = [0.000000]
 ```
 <!-- /example -->
 

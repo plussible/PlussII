@@ -70,7 +70,11 @@ def build_and_run(src: Path, assets_dir: Path) -> subprocess.CompletedProcess:
     if os.environ.get("PLUSS_RUN_PATH"):
         env["PATH"] = os.environ["PLUSS_RUN_PATH"] + os.pathsep + env.get("PATH", "")
     # `--project` builds the program against this checkout's headers and libraries (the installed package's headers would clash with them).
-    return subprocess.run([PLUSS, "run", "--project", str(ROOT), str(src)], capture_output=True, text=True, timeout=3600, env=env, cwd=ROOT)
+    # PLUSSMA_PROJECT names another checkout (a pinned worktree keeps the library from being rebuilt while others edit this one) and
+    # PLUSSMA_BUILD_DIR a build folder of its own.
+    project = os.environ.get("PLUSSMA_PROJECT", str(ROOT))
+    extra = ["--build-dir", os.environ["PLUSSMA_BUILD_DIR"]] if os.environ.get("PLUSSMA_BUILD_DIR") else []
+    return subprocess.run([PLUSS, "run", "--project", project, *extra, str(src)], capture_output=True, text=True, timeout=7200, env=env, cwd=project)
 
 
 def run_example(rel: str, assets: Path | None = None) -> tuple[str, str]:

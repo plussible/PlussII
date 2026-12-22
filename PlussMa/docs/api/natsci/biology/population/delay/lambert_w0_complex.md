@@ -54,32 +54,29 @@ Real arguments: `W(0) = 0`, the omega constant `W(1)`, and `W(e) = 1`.
 <!-- example: natsci/reference/delay/lambert_w0_complex_1.cpp -->
 ```cpp
 #include <pluss/ma.h>
-#include <pluss/pluss.h>
-
-#include <algorithm>
-#include <cmath>
-#include <complex>
-#include <iomanip>
-#include <iostream>
+#include <pluss/tils/kit/output.h>
 
 namespace delay = pluss::subsp::natsci::biology::population::delay;
+using namespace pluss::tils;
 
 int main() {
-  std::cout << std::fixed << std::setprecision(10);
-  // W(z) solves w e^w = z. For real z >= 0 it is real: W(1) is the omega constant 0.5671432904.
-  const auto w = delay::lambert_w0_complex(pluss::make_series({0.0, 1.0, std::exp(1.0)}), pluss::make_series({0.0, 0.0, 0.0}));
-  const auto re = w.re.items<double>(), im = w.im.items<double>();
-  for (std::size_t i = 0; i < re.size(); ++i)
-    std::cout << "W = " << re[i] << " + " << std::abs(im[i]) << " i\n";
+  OutputEngine out;
+  out.print_defaults(PrintOptions{}.fixed(10));
+  // W(z) solves w e^w = z. For real z >= 0 it is real: W(1) is the omega constant 0.5671432904, and W(e) = 1.
+  const auto z = pluss::make_series({0.0, 1.0, std::numbers::e});
+  const auto w = delay::lambert_w0_complex(z, z.mul(0.0));
+  out.writeln("z    =", z.items<double>());
+  out.writeln("W    =", w.re.items<double>());
+  out.writeln("Im W =", w.im.abs().items<double>());
 }
 ```
 
 Output
 
 ```text
-W = 0.0000000000 + 0.0000000000 i
-W = 0.5671432904 + 0.0000000000 i
-W = 1.0000000000 + 0.0000000000 i
+z    = [0.0000000000, 1.0000000000, 2.7182818285]
+W    = [0.0000000000, 0.5671432904, 1.0000000000]
+Im W = [0.0000000000, 0.0000000000, 0.0000000000]
 ```
 <!-- /example -->
 
@@ -90,39 +87,32 @@ Complex and branch-point arguments, each result checked by substituting it back 
 <!-- example: natsci/reference/delay/lambert_w0_complex_2.cpp -->
 ```cpp
 #include <pluss/ma.h>
-#include <pluss/pluss.h>
-
-#include <algorithm>
-#include <cmath>
-#include <complex>
-#include <iomanip>
-#include <iostream>
+#include <pluss/tils/kit/output.h>
 
 namespace delay = pluss::subsp::natsci::biology::population::delay;
+using namespace pluss::tils;
 
 int main() {
-  std::cout << std::fixed << std::setprecision(10);
-  // Complex and negative arguments: W(i), and W(-1/e) = -1 at the branch point. Each result is checked by substituting it back into w e^w.
-  const double branch = -std::exp(-1.0);
-  const auto zr = pluss::make_series({0.0, branch, -0.2});
+  OutputEngine out;
+  out.print_defaults(PrintOptions{}.fixed(10));
+  // Complex and negative arguments, including the branch point -1/e where W = -1. Each result is checked by substituting it into w e^w.
+  const auto zr = pluss::make_series({0.0, -std::exp(-1.0), -0.2});
   const auto zi = pluss::make_series({1.0, 0.0, 0.0});
   const auto w = delay::lambert_w0_complex(zr, zi);
-  const auto re = w.re.items<double>(), im = w.im.items<double>();
-  for (std::size_t i = 0; i < re.size(); ++i) {
-    const std::complex<double> value(re[i], im[i]);
-    const std::complex<double> back = value * std::exp(value);
-    std::cout << "z = (" << zr.items<double>()[i] << ", " << zi.items<double>()[i] << ")  W = (" << re[i] << ", " << im[i] << ")  |w e^w - z| = "
-              << std::abs(back - std::complex<double>(zr.items<double>()[i], zi.items<double>()[i])) << "\n";
-  }
+  const auto value = pluss::series::complex(w.re, w.im);
+  const auto z = pluss::series::complex(zr, zi);
+  out.writeln("Re W         =", w.re.items<double>());
+  out.writeln("Im W         =", w.im.items<double>());
+  out.writeln("|w e^w - z|  =", value.mul(value.exp()).sub(z).abs().items<double>());
 }
 ```
 
 Output
 
 ```text
-z = (0.0000000000, 1.0000000000)  W = (0.3746990207, 0.5764127230)  |w e^w - z| = 0.0000000000
-z = (-0.3678794412, 0.0000000000)  W = (-0.9999999804, 0.0000000123)  |w e^w - z| = 0.0000000000
-z = (-0.2000000000, 0.0000000000)  W = (-0.2591711018, 0.0000000000)  |w e^w - z| = 0.0000000000
+Re W         = [0.3746990207, -0.9999999804, -0.2591711018]
+Im W         = [0.5764127230, 0.0000000123, 0.0000000000]
+|w e^w - z|  = [0.0000000000, 0.0000000000, 0.0000000000]
 ```
 <!-- /example -->
 
@@ -133,26 +123,22 @@ The path length: even one step reaches full accuracy for an easy argument, becau
 <!-- example: natsci/reference/delay/lambert_w0_complex_3.cpp -->
 ```cpp
 #include <pluss/ma.h>
-#include <pluss/pluss.h>
-
-#include <algorithm>
-#include <cmath>
-#include <complex>
-#include <iomanip>
-#include <iostream>
+#include <pluss/tils/kit/output.h>
 
 namespace delay = pluss::subsp::natsci::biology::population::delay;
+using namespace pluss::tils;
 
 int main() {
-  std::cout << std::fixed << std::setprecision(10);
-  // The two optional knobs: path_steps walks from 0 to z in that many Newton continuation steps, newton_per_step refines each step. A short path
-  // is enough for z near 0 and a hard point near the branch cut needs the default or more.
+  OutputEngine out;
+  out.print_defaults(PrintOptions{}.sci(2));
+  // path_steps is the number of points on the path from 0 to z; the final polish does the work, so even one step reaches full accuracy.
   const auto zr = pluss::make_series({-0.36});
   const auto zi = pluss::make_series({0.0});
+  const auto z = pluss::series::complex(zr, zi);
   for (int steps : {1, 4, 64}) {
     const auto w = delay::lambert_w0_complex(zr, zi, steps, 5);
-    const std::complex<double> value(w.re.items<double>()[0], w.im.items<double>()[0]);
-    std::cout << "path_steps = " << steps << "  residual = " << std::abs(value * std::exp(value) - std::complex<double>(-0.36, 0.0)) << "\n";
+    const auto value = pluss::series::complex(w.re, w.im);
+    out.writeln("path_steps =", steps, " residual =", value.mul(value.exp()).sub(z).abs().amax().item<double>());
   }
 }
 ```
@@ -160,9 +146,9 @@ int main() {
 Output
 
 ```text
-path_steps = 1  residual = 0.0000000000
-path_steps = 4  residual = 0.0000000000
-path_steps = 64  residual = 0.0000000000
+path_steps = 1  residual = 5.55e-17
+path_steps = 4  residual = 5.55e-17
+path_steps = 64  residual = 5.55e-17
 ```
 <!-- /example -->
 

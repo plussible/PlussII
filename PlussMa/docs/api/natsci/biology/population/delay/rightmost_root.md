@@ -56,28 +56,26 @@ The Hopf point: with `a = 0` and `b tau = pi / 2` the root is exactly `i pi / 2`
 <!-- example: natsci/reference/delay/rightmost_root_1.cpp -->
 ```cpp
 #include <pluss/ma.h>
-#include <pluss/pluss.h>
-
-#include <algorithm>
-#include <cmath>
-#include <complex>
-#include <iomanip>
-#include <iostream>
+#include <pluss/tils/kit/output.h>
 
 namespace delay = pluss::subsp::natsci::biology::population::delay;
+using namespace pluss::tils;
 
 int main() {
-  std::cout << std::fixed << std::setprecision(8);
+  OutputEngine out;
+  out.print_defaults(PrintOptions{}.fixed(8));
   // lambda + a + b e^{-lambda tau} = 0 with a = 0, b = pi/2, tau = 1: the root is exactly i pi/2, so the equilibrium sits on the stability boundary.
-  const auto root = delay::rightmost_root(pluss::make_series({0.0}), pluss::make_series({std::acos(-1.0) / 2.0}), pluss::make_series({1.0}));
-  std::cout << "real part = " << std::abs(root.re.items<double>()[0]) << "  imaginary part = " << root.im.items<double>()[0] << "  pi/2 = " << std::acos(-1.0) / 2.0 << "\n";
+  const auto root = delay::rightmost_root(pluss::make_series({0.0}), pluss::make_series({std::numbers::pi / 2.0}), pluss::make_series({1.0}));
+  out.writeln("|real part|    =", root.re.abs().items<double>());
+  out.writeln("imaginary part =", root.im.items<double>(), " pi/2 =", std::numbers::pi / 2.0);
 }
 ```
 
 Output
 
 ```text
-real part = 0.00000000  imaginary part = 1.57079633  pi/2 = 1.57079633
+|real part|    = [0.00000000]
+imaginary part = [1.57079633]  pi/2 = 1.57079633
 ```
 <!-- /example -->
 
@@ -88,38 +86,35 @@ Three lanes with different coefficients, each root checked against the character
 <!-- example: natsci/reference/delay/rightmost_root_2.cpp -->
 ```cpp
 #include <pluss/ma.h>
-#include <pluss/pluss.h>
-
-#include <algorithm>
-#include <cmath>
-#include <complex>
-#include <iomanip>
-#include <iostream>
+#include <pluss/tils/kit/output.h>
 
 namespace delay = pluss::subsp::natsci::biology::population::delay;
+using namespace pluss::tils;
 
 int main() {
-  std::cout << std::fixed << std::setprecision(8);
+  OutputEngine out;
+  out.print_defaults(PrintOptions{}.fixed(8));
   // Three lanes at once. A negative real part means the equilibrium is stable; each root is checked against the characteristic equation.
   const auto a = pluss::make_series({0.0, 0.0, 1.0});
   const auto b = pluss::make_series({1.0, 2.0, 2.0});
   const auto tau = pluss::make_series({1.0, 1.0, 0.5});
   const auto root = delay::rightmost_root(a, b, tau);
-  const auto re = root.re.items<double>(), im = root.im.items<double>();
-  for (std::size_t i = 0; i < re.size(); ++i) {
-    const std::complex<double> l(re[i], im[i]);
-    const double residual = std::abs(l + a.items<double>()[i] + b.items<double>()[i] * std::exp(-l * tau.items<double>()[i]));
-    std::cout << "lane " << i << "  root = (" << re[i] << ", " << im[i] << ")  " << (re[i] < 0 ? "stable" : "unstable") << "  residual = " << residual << "\n";
-  }
+  const auto lambda = pluss::series::complex(root.re, root.im);
+  const auto residual = lambda.add(a).add(lambda.mul(tau).neg().exp().mul(b)).abs();
+  out.writeln("Re lambda =", root.re.items<double>());
+  out.writeln("Im lambda =", root.im.items<double>());
+  out.writeln("stable    =", root.re.lt(0.0).items<bool>());
+  out.writeln("residual  =", residual.items<double>());
 }
 ```
 
 Output
 
 ```text
-lane 0  root = (-0.31813151, 1.33723570)  stable  residual = 0.00000000
-lane 1  root = (0.17281600, 1.67368641)  unstable  residual = 0.00000000
-lane 2  root = (-0.93101866, 3.18490358)  stable  residual = 0.00000000
+Re lambda = [-0.31813151, 0.17281600, -0.93101866]
+Im lambda = [1.33723570, 1.67368641, 3.18490358]
+stable    = [true, false, true]
+residual  = [0.00000000, 0.00000000, 0.00000000]
 ```
 <!-- /example -->
 
@@ -130,38 +125,31 @@ A sweep over the delay for `x' = -x(t - tau)`: the real part is negative below `
 <!-- example: natsci/reference/delay/rightmost_root_3.cpp -->
 ```cpp
 #include <pluss/ma.h>
-#include <pluss/pluss.h>
-
-#include <algorithm>
-#include <cmath>
-#include <complex>
-#include <iomanip>
-#include <iostream>
+#include <pluss/tils/kit/output.h>
 
 namespace delay = pluss::subsp::natsci::biology::population::delay;
+using namespace pluss::tils;
 
 int main() {
-  std::cout << std::fixed << std::setprecision(6);
+  OutputEngine out;
+  out.print_defaults(PrintOptions{}.fixed(6));
   // Sweep the delay for x' = -x(t - tau): stable until tau = pi/2, where the real part crosses zero.
-  const auto tau = pluss::make_series({0.5, 1.0, 1.5, std::acos(-1.0) / 2.0, 1.8, 2.5});
-  const auto zeros = pluss::make_series({0.0, 0.0, 0.0, 0.0, 0.0, 0.0});
-  const auto ones = pluss::make_series({1.0, 1.0, 1.0, 1.0, 1.0, 1.0});
-  const auto root = delay::rightmost_root(zeros, ones, tau);
-  const auto re = root.re.items<double>(), im = root.im.items<double>();
-  for (std::size_t i = 0; i < re.size(); ++i)
-    std::cout << "tau = " << tau.items<double>()[i] << "  Re = " << (std::abs(re[i]) < 1e-12 ? 0.0 : re[i]) << "  Im = " << im[i] << "\n";
+  const auto tau = pluss::make_series({0.5, 1.0, 1.5, std::numbers::pi / 2.0, 1.8, 2.5});
+  const auto zeros = tau.mul(0.0);
+  const auto root = delay::rightmost_root(zeros, zeros.add(1.0), tau);
+  out.writeln("tau =", tau.items<double>());
+  out.writeln("Im  =", root.im.items<double>());
+  out.print_defaults(PrintOptions{}.sci(3));
+  out.writeln("Re  =", root.re.items<double>());
 }
 ```
 
 Output
 
 ```text
-tau = 0.500000  Re = -1.588047  Im = 1.540224
-tau = 1.000000  Re = -0.318132  Im = 1.337236
-tau = 1.500000  Re = -0.021856  Im = 1.033096
-tau = 1.570796  Re = 0.000000  Im = 1.000000
-tau = 1.800000  Re = 0.054008  Im = 0.905752
-tau = 2.500000  Re = 0.133633  Im = 0.703414
+tau = [0.500000, 1.000000, 1.500000, 1.570796, 1.800000, 2.500000]
+Im  = [1.540224, 1.337236, 1.033096, 1.000000, 0.905752, 0.703414]
+Re  = [-1.588e+00, -3.181e-01, -2.186e-02, -1.516e-17, 5.401e-02, 1.336e-01]
 ```
 <!-- /example -->
 

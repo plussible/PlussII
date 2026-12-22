@@ -65,3 +65,45 @@ kind = "function"
 family = "natsci/biology/population/delay"
 page = "api/natsci/biology/population/delay/integrate.md"
 summary = "Fixed-step method-of-steps integrator for delay differential equations."
+
+[[family]]
+path = "natsci/biology/biomechanics/hemodynamics"
+page = "api/natsci/biology/biomechanics/hemodynamics.md"
+title = "Haemodynamics"
+maxdepth = 2
+children = ["hemodynamics/windkessel2_impedance", "hemodynamics/windkessel3_impedance", "hemodynamics/windkessel_capacitor_step", "hemodynamics/poiseuille_resistance", "hemodynamics/womersley_number"]
+
+[[symbol]]
+qualname = "hemo::windkessel2_impedance"
+kind = "function"
+family = "natsci/biology/biomechanics/hemodynamics"
+page = "api/natsci/biology/biomechanics/hemodynamics/windkessel2_impedance.md"
+summary = "The input impedance of a two-element Windkessel at angular frequencies `omega`."
+
+[[symbol]]
+qualname = "hemo::windkessel3_impedance"
+kind = "function"
+family = "natsci/biology/biomechanics/hemodynamics"
+page = "api/natsci/biology/biomechanics/hemodynamics/windkessel3_impedance.md"
+summary = "The input impedance of a three-element Windkessel: a characteristic impedance in series with the two-element load."
+
+[[symbol]]
+qualname = "hemo::windkessel_capacitor_step"
+kind = "function"
+family = "natsci/biology/biomechanics/hemodynamics"
+page = "api/natsci/biology/biomechanics/hemodynamics/windkessel_capacitor_step.md"
+summary = "Advances the capacitor pressure of a Windkessel exactly over one step with constant flow."
+
+[[symbol]]
+qualname = "hemo::poiseuille_resistance"
+kind = "function"
+family = "natsci/biology/biomechanics/hemodynamics"
+page = "api/natsci/biology/biomechanics/hemodynamics/poiseuille_resistance.md"
+summary = "The hydraulic resistance of a straight rigid tube to steady viscous flow."
+
+[[symbol]]
+qualname = "hemo::womersley_number"
+kind = "function"
+family = "natsci/biology/biomechanics/hemodynamics"
+page = "api/natsci/biology/biomechanics/hemodynamics/womersley_number.md"
+summary = "The Womersley number: the ratio of unsteady inertia to viscous forces in oscillating tube flow."

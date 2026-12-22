@@ -55,30 +55,26 @@ Rates at the equilibrium and below it, with the present and delayed densities eq
 <!-- example: natsci/reference/delay/hutchinson_rate_1.cpp -->
 ```cpp
 #include <pluss/ma.h>
-#include <pluss/pluss.h>
-
-#include <iomanip>
-#include <iostream>
+#include <pluss/tils/kit/output.h>
 
 namespace delay = pluss::subsp::natsci::biology::population::delay;
+using namespace pluss::tils;
 
 int main() {
-  std::cout << std::fixed << std::setprecision(4);
-  // r = 1, K = 10: the growth rate of N(t) when the delayed density is N(t - tau).
+  OutputEngine out;
+  out.print_defaults(PrintOptions{}.fixed(4));
+  // r = 1, K = 10: the growth rate of N(t) when the delayed density equals the present one.
   const auto n = pluss::make_series({2.0, 5.0, 10.0});
-  const auto n_delayed = pluss::make_series({2.0, 5.0, 10.0});
-  const auto rate = delay::hutchinson_rate(n, n_delayed, 1.0, 10.0).items<double>();
-  for (std::size_t i = 0; i < rate.size(); ++i)
-    std::cout << "N = N_delayed = " << n.items<double>()[i] << "  rate = " << rate[i] << "\n";
+  out.writeln("N = N_delayed =", n.items<double>());
+  out.writeln("rate          =", delay::hutchinson_rate(n, n, 1.0, 10.0).items<double>());
 }
 ```
 
 Output
 
 ```text
-N = N_delayed = 2.0000  rate = 1.6000
-N = N_delayed = 5.0000  rate = 2.5000
-N = N_delayed = 10.0000  rate = 0.0000
+N = N_delayed = [2.0000, 5.0000, 10.0000]
+rate          = [1.6000, 2.5000, 0.0000]
 ```
 <!-- /example -->
 
@@ -89,31 +85,27 @@ One present density against three delayed densities: growth slows as the past de
 <!-- example: natsci/reference/delay/hutchinson_rate_2.cpp -->
 ```cpp
 #include <pluss/ma.h>
-#include <pluss/pluss.h>
-
-#include <iomanip>
-#include <iostream>
+#include <pluss/tils/kit/output.h>
 
 namespace delay = pluss::subsp::natsci::biology::population::delay;
+using namespace pluss::tils;
 
 int main() {
-  std::cout << std::fixed << std::setprecision(4);
-  // The same population N = 5 with three different delayed densities: a larger past density slows growth, and above K it reverses it.
+  OutputEngine out;
+  out.print_defaults(PrintOptions{}.fixed(4));
+  // The same population N = 5 against three delayed densities: a larger past density slows growth, and above K it reverses it.
   const auto n = pluss::make_series({5.0, 5.0, 5.0});
   const auto n_delayed = pluss::make_series({0.0, 10.0, 15.0});
-  const auto rate = delay::hutchinson_rate(n, n_delayed, 1.0, 10.0).items<double>();
-  const auto past = n_delayed.items<double>();
-  for (std::size_t i = 0; i < rate.size(); ++i)
-    std::cout << "N_delayed = " << past[i] << "  rate = " << rate[i] << "\n";
+  out.writeln("N_delayed =", n_delayed.items<double>());
+  out.writeln("rate      =", delay::hutchinson_rate(n, n_delayed, 1.0, 10.0).items<double>());
 }
 ```
 
 Output
 
 ```text
-N_delayed = 0.0000  rate = 5.0000
-N_delayed = 10.0000  rate = 0.0000
-N_delayed = 15.0000  rate = -2.5000
+N_delayed = [0.0000, 10.0000, 15.0000]
+rate      = [5.0000, 0.0000, -2.5000]
 ```
 <!-- /example -->
 
@@ -124,32 +116,30 @@ Per-lane growth rates and carrying capacities passed as `Series`.
 <!-- example: natsci/reference/delay/hutchinson_rate_3.cpp -->
 ```cpp
 #include <pluss/ma.h>
-#include <pluss/pluss.h>
-
-#include <iomanip>
-#include <iostream>
+#include <pluss/tils/kit/output.h>
 
 namespace delay = pluss::subsp::natsci::biology::population::delay;
+using namespace pluss::tils;
 
 int main() {
-  std::cout << std::fixed << std::setprecision(4);
+  OutputEngine out;
+  out.print_defaults(PrintOptions{}.fixed(4));
   // Series coefficients give every lane its own growth rate and carrying capacity.
   const auto n = pluss::make_series({1.0, 1.0, 1.0});
-  const auto n_delayed = pluss::make_series({1.0, 1.0, 1.0});
   const auto r = pluss::make_series({0.5, 1.0, 2.0});
   const auto k = pluss::make_series({4.0, 10.0, 100.0});
-  const auto rate = delay::hutchinson_rate(n, n_delayed, r, k).items<double>();
-  for (std::size_t i = 0; i < rate.size(); ++i)
-    std::cout << "lane " << i << "  r = " << r.items<double>()[i] << "  K = " << k.items<double>()[i] << "  rate = " << rate[i] << "\n";
+  out.writeln("r    =", r.items<double>());
+  out.writeln("K    =", k.items<double>());
+  out.writeln("rate =", delay::hutchinson_rate(n, n, r, k).items<double>());
 }
 ```
 
 Output
 
 ```text
-lane 0  r = 0.5000  K = 4.0000  rate = 0.3750
-lane 1  r = 1.0000  K = 10.0000  rate = 0.9000
-lane 2  r = 2.0000  K = 100.0000  rate = 1.9800
+r    = [0.5000, 1.0000, 2.0000]
+K    = [4.0000, 10.0000, 100.0000]
+rate = [0.3750, 0.9000, 1.9800]
 ```
 <!-- /example -->
 
