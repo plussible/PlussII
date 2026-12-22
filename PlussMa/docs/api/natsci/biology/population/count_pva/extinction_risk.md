@@ -15,7 +15,7 @@ pluss::Series pva::extinction_risk(
 
 ## What It Does
 
-Takes the fitted drift and variance and the filtered distribution of the current log abundance, which carries the observation error, and averages the first-passage probability of [`birth_death::quasi_extinction_cdf`](birth_death/quasi_extinction_cdf.md) over it. When the current abundance is known exactly (no observation error) the average is a single evaluation. The risk is a plug-in value: uncertainty in the parameters is shown by the standard errors of the fit, not folded into the risk.
+Takes the fitted drift and variance and the filtered distribution of the current log abundance, which carries the observation error, and averages the first-passage probability of [`birth_death::quasi_extinction_cdf`](../birth_death/quasi_extinction_cdf.md) over it. When the current abundance is known exactly (no observation error) the average is a single evaluation. The risk is a plug-in value: uncertainty in the parameters is shown by the standard errors of the fit, not folded into the risk.
 
 ## Parameters
 
@@ -160,7 +160,7 @@ natsci: count_pva::extinction_risk: threshold must be positive
 ## See Also
 
 - [`pva::ultimate_extinction_risk`](ultimate_extinction_risk.md) is the limit of long horizons.
-- [`birth_death::quasi_extinction_cdf`](birth_death/quasi_extinction_cdf.md) is the building block.
+- [`birth_death::quasi_extinction_cdf`](../birth_death/quasi_extinction_cdf.md) is the building block.
 
 <!-- apiref:nav:start -->
 <div class="pluss-inline-prev-next">

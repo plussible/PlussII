@@ -135,7 +135,7 @@ ln 2 / mu     = [6.9315, 3.4657, 1.7329]
 ## See Also
 
 - [`age::euler_lotka`](euler_lotka.md) uses it with a fecundity.
-- [`demography::life_table`](demography/life_table.md) solves the same equation for discrete ages.
+- [`demography::life_table`](../demography/life_table.md) solves the same equation for discrete ages.
 
 <!-- apiref:nav:start -->
 <div class="pluss-inline-prev-next">

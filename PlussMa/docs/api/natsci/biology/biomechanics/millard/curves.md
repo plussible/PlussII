@@ -190,7 +190,7 @@ tendon length at unit force = [1.0490] [1.0800]
 
 ## See Also
 
-- [`muscle::isometric_equilibrium`](muscle/isometric_equilibrium.md) and [`muscle::simulate`](muscle/simulate.md) take the curves in their parameters.
+- [`muscle::isometric_equilibrium`](../muscle/isometric_equilibrium.md) and [`muscle::simulate`](../muscle/simulate.md) take the curves in their parameters.
 - [`ml::active_force_length`](active_force_length.md), [`ml::force_velocity`](force_velocity.md), [`ml::passive_force_length`](passive_force_length.md) and [`ml::tendon_force_length`](tendon_force_length.md) are the four curves.
 
 <!-- apiref:nav:start -->

@@ -15,7 +15,7 @@ demography::LifeTable age::euler_lotka(
 
 ## What It Does
 
-Builds the survivorship from the mortality ([`age::survivorship`](survivorship.md)) and solves the continuous Euler-Lotka equation `integral beta(a) l(a) exp(-r a) da = 1` with trapezoid weights, by [`demography::life_table`](demography/life_table.md). The result gives the growth rate `r` that [`age::simulate`](simulate.md) approaches for density-independent rates, so it checks a simulation or sets the stable density to start from.
+Builds the survivorship from the mortality ([`age::survivorship`](survivorship.md)) and solves the continuous Euler-Lotka equation `integral beta(a) l(a) exp(-r a) da = 1` with trapezoid weights, by [`demography::life_table`](../demography/life_table.md). The result gives the growth rate `r` that [`age::simulate`](simulate.md) approaches for density-independent rates, so it checks a simulation or sets the stable density to start from.
 
 ## Parameters
 
@@ -30,7 +30,7 @@ Builds the survivorship from the mortality ([`age::survivorship`](survivorship.m
 
 ## Returns
 
-A `demography::LifeTable`; see [`demography::life_table`](demography/life_table.md) for its fields: `r0`, `cohort_generation_time`, `r`, `lambda`, `stable_age` and `reproductive_value`.
+A `demography::LifeTable`; see [`demography::life_table`](../demography/life_table.md) for its fields: `r0`, `cohort_generation_time`, `r`, `lambda`, `stable_age` and `reproductive_value`.
 
 ## Errors
 

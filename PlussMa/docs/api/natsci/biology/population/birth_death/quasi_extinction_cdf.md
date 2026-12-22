@@ -149,7 +149,7 @@ natsci: quasi_extinction_cdf: sigma2 must be strictly positive
 ## See Also
 
 - [`bd::dennis_estimate`](dennis_estimate.md) estimates `mu` and `sigma2` from counts.
-- [`stochastic_growth::crossing_probability`](stochastic_growth/crossing_probability.md) estimates the same probability from simulated paths.
+- [`stochastic_growth::crossing_probability`](../stochastic_growth/crossing_probability.md) estimates the same probability from simulated paths.
 
 <!-- apiref:nav:start -->
 <div class="pluss-inline-prev-next">

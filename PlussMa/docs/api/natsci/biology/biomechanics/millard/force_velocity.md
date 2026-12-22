@@ -142,7 +142,7 @@ largest inverse error = 9.99e-16
 ## See Also
 
 - [`ml::curves`](curves.md) uses it, together with its inverse.
-- [`muscle::force_velocity`](muscle/force_velocity.md) is the closed-form alternative.
+- [`muscle::force_velocity`](../muscle/force_velocity.md) is the closed-form alternative.
 
 <!-- apiref:nav:start -->
 <div class="pluss-inline-prev-next">

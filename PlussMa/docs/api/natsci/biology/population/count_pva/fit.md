@@ -177,7 +177,7 @@ filtered ln N at the last census = 5.5142  variance 0.0059
 ## See Also
 
 - [`pva::extinction_risk`](extinction_risk.md) and [`pva::ultimate_extinction_risk`](ultimate_extinction_risk.md) use the fit.
-- [`birth_death::dennis_estimate`](birth_death/dennis_estimate.md) is the estimate without observation error.
+- [`birth_death::dennis_estimate`](../birth_death/dennis_estimate.md) is the estimate without observation error.
 
 <!-- apiref:nav:start -->
 <div class="pluss-inline-prev-next">

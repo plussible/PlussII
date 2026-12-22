@@ -137,7 +137,7 @@ length longer toe = [1.00000, 1.01559, 1.02995, 1.04900, 1.06682]
 ## See Also
 
 - [`ml::curves`](curves.md) uses it with its inverse and slope.
-- [`muscle::tendon_force_length`](muscle/tendon_force_length.md) is the closed-form alternative.
+- [`muscle::tendon_force_length`](../muscle/tendon_force_length.md) is the closed-form alternative.
 
 <!-- apiref:nav:start -->
 <div class="pluss-inline-prev-next">

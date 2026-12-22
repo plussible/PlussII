@@ -29,6 +29,7 @@ namespace delay = pluss::subsp::natsci::biology::population::delay;
 | [Chain dynamics](natsci/biology/biomechanics/chain.md) | Planar serial multibody dynamics for limbs |
 | [Legged locomotion](natsci/biology/biomechanics/locomotion.md) | Legged-locomotion templates |
 | [Smooth muscle curves](natsci/biology/biomechanics/millard.md) | Smooth muscle curves built from quintic Bezier pieces |
+| [Hill-type muscle](natsci/biology/biomechanics/muscle.md) | A Hill-type muscle-tendon unit in closed form: the active force-length, passive force-length, force-velocity and tendon force-length curves, activation dynamics, the isometric force of a unit held at a fixed length, and a Runge-Kutta simulation of activation and tendon force through time |
 
 The reference is being expanded family by family; the user guide covers the rest of the natural sciences.
 
@@ -53,4 +54,5 @@ natsci/biology/population/vital_rates
 natsci/biology/biomechanics/chain
 natsci/biology/biomechanics/locomotion
 natsci/biology/biomechanics/millard
+natsci/biology/biomechanics/muscle
 ```

@@ -139,7 +139,7 @@ slope at unit force = [3.5000]
 ## See Also
 
 - [`ml::curves`](curves.md) uses it.
-- [`muscle::passive_force_length`](muscle/passive_force_length.md) is the closed-form alternative.
+- [`muscle::passive_force_length`](../muscle/passive_force_length.md) is the closed-form alternative.
 
 <!-- apiref:nav:start -->
 <div class="pluss-inline-prev-next">

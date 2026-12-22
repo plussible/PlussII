@@ -144,7 +144,7 @@ natsci: dennis_estimate: need at least three censuses and matching times
 ## See Also
 
 - [`bd::quasi_extinction_cdf`](quasi_extinction_cdf.md) turns the estimates into a risk.
-- [`stochastic_growth::simulate`](stochastic_growth/simulate.md) generates test series.
+- [`stochastic_growth::simulate`](../stochastic_growth/simulate.md) generates test series.
 
 <!-- apiref:nav:start -->
 <div class="pluss-inline-prev-next">

@@ -144,7 +144,7 @@ curviness 0 = [0.6439, 0.7032, 0.7620]
 ## See Also
 
 - [`ml::curves`](curves.md) uses it.
-- [`muscle::active_force_length`](muscle/active_force_length.md) is the closed-form alternative.
+- [`muscle::active_force_length`](../muscle/active_force_length.md) is the closed-form alternative.
 
 <!-- apiref:nav:start -->
 <div class="pluss-inline-prev-next">

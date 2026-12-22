@@ -884,3 +884,59 @@ kind = "function"
 family = "natsci/biology/biomechanics/millard"
 page = "api/natsci/biology/biomechanics/millard/curves.md"
 summary = "The four smooth muscle curves packaged for the muscle functions."
+
+[[family]]
+path = "natsci/biology/biomechanics/muscle"
+page = "api/natsci/biology/biomechanics/muscle.md"
+title = "Hill-type muscle"
+maxdepth = 2
+children = ["muscle/active_force_length", "muscle/passive_force_length", "muscle/force_velocity", "muscle/tendon_force_length", "muscle/activation_rate", "muscle/isometric_equilibrium", "muscle/simulate"]
+
+[[symbol]]
+qualname = "mus::active_force_length"
+kind = "function"
+family = "natsci/biology/biomechanics/muscle"
+page = "api/natsci/biology/biomechanics/muscle/active_force_length.md"
+summary = "The closed-form active force-length multiplier of a muscle fibre."
+
+[[symbol]]
+qualname = "mus::passive_force_length"
+kind = "function"
+family = "natsci/biology/biomechanics/muscle"
+page = "api/natsci/biology/biomechanics/muscle/passive_force_length.md"
+summary = "The closed-form passive force of a stretched muscle fibre."
+
+[[symbol]]
+qualname = "mus::force_velocity"
+kind = "function"
+family = "natsci/biology/biomechanics/muscle"
+page = "api/natsci/biology/biomechanics/muscle/force_velocity.md"
+summary = "The closed-form force-velocity multiplier of a muscle fibre."
+
+[[symbol]]
+qualname = "mus::tendon_force_length"
+kind = "function"
+family = "natsci/biology/biomechanics/muscle"
+page = "api/natsci/biology/biomechanics/muscle/tendon_force_length.md"
+summary = "The closed-form tendon force against its normalised length."
+
+[[symbol]]
+qualname = "mus::activation_rate"
+kind = "function"
+family = "natsci/biology/biomechanics/muscle"
+page = "api/natsci/biology/biomechanics/muscle/activation_rate.md"
+summary = "The rate of change of muscle activation for a given neural excitation."
+
+[[symbol]]
+qualname = "mus::isometric_equilibrium"
+kind = "function"
+family = "natsci/biology/biomechanics/muscle"
+page = "api/natsci/biology/biomechanics/muscle/isometric_equilibrium.md"
+summary = "The force of a muscle-tendon unit held at a fixed length."
+
+[[symbol]]
+qualname = "mus::simulate"
+kind = "function"
+family = "natsci/biology/biomechanics/muscle"
+page = "api/natsci/biology/biomechanics/muscle/simulate.md"
+summary = "Integrate muscle activation and tendon force through time, by fourth-order Runge-Kutta."
