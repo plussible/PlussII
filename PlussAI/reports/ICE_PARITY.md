@@ -24,7 +24,7 @@ Measured on one machine (Apple silicon, CPU), against torch 2.13 and torchvision
 
 ## Accuracy
 
-Tables in this part say whether Ice returns the same numbers as its reference. Each number is a difference, so smaller is better. Table 1 counts the comparisons of each kind and Table 2 lists what the audit found and fixed. Training is in Table 3, resuming in Table 4, the image models in Table 5, the U-Net in Table 6, and the transformer blocks, TextJudge, forecaster and agent in Table 7, Table 8, Table 9 and Table 10.
+Tables in this part say whether Ice returns the same numbers as its reference. Each number is a difference, so smaller is better. Table 1 counts the comparisons of each kind and Table 2 lists what the audit found and fixed. Training is in Table 3, resuming in Table 4, the image models in Table 5, the U-Net in Table 6, and the transformer blocks, TextJudge, forecaster and agent in Table 7, Table 8, Table 9 and Table 11, and standardization, early stopping and save/load in Table 10.
 
 ### Summary
 
@@ -39,7 +39,8 @@ Tables in this part say whether Ice returns the same numbers as its reference. E
 | Temporal fusion transformer blocks against pytorch-forecasting | 9 | 9 / 9 |
 | TextJudge against torch | 5 | 5 / 5 |
 | Autoregressive forecaster against a hand-written torch forecaster | 5 | 5 / 5 |
-| Action-value agent against a hand-written dueling double-Q step | 8 | 8 / 8 |
+| Action-value agent against a hand-written dueling double-Q step | 7 | 7 / 7 |
+| Standardization, early stopping and save/load against a torch loop | 8 | 8 / 8 |
 
 ### What the audit found and fixed
 
@@ -189,11 +190,28 @@ An LSTM over the encoder window (step features and the previous target), a linea
 | encoder 3 x 2, decoder 6 x 2, hidden 10 x 2, 3 epochs of batch 5 | 1.2e-07 | agrees |
 
 
+### Standardization, early stopping and save/load against a torch loop
+
+A two-layer network (`Outline`) trained with mean squared error and Adam from the same starting weights. DataFrame cases train with `standardize = true`; the reference standardizes with the column means and the population standard deviation. Split cases stop early on the validation loss (patience, minimum improvement, last or best weights). In every case a freshly built model loads the saved file and must predict exactly what the trained one did.
+
+**Table 10. Accuracy: Standardization, early stopping and save/load against a torch loop, largest difference**
+
+| case | largest difference | verdict |
+|---|---|---|
+| DataFrame standardization, 20 rows x 3 columns of scale 1, 4 epochs of batch 6 | 1.2e-07 | agrees |
+| DataFrame standardization, 30 rows x 4 columns of scale 100, 3 epochs of batch 8 | 2.4e-07 | agrees |
+| DataFrame standardization, 17 rows x 2 columns of scale 0.01, 5 epochs of batch 5 | 9.6e-08 | agrees |
+| early stopping, patience 3, min delta 1e-06, last weights kept, 12 training and 40 validation rows | 3.0e-07 | agrees |
+| early stopping, patience 3, min delta 1e-06, best weights restored, 12 training and 40 validation rows | 6.0e-08 | agrees |
+| early stopping, patience 5, min delta 0.01, best weights restored, 14 training and 30 validation rows | 1.2e-07 | agrees |
+| early stopping, patience 2, min delta 0, last weights kept, 10 training and 25 validation rows | 4.8e-07 | agrees |
+
+
 ### Action-value agent against a hand-written dueling double-Q step
 
 Dueling network, double-estimate target, target network copied every few updates, Huber or squared loss, Adam; both networks compared after training. Note that Ice holds out 10% of the rows for validation by default (`validation.split_ratio`); the comparison sets it to 0.
 
-**Table 10. Accuracy: Action-value agent against a hand-written dueling double-Q step, largest difference**
+**Table 11. Accuracy: Action-value agent against a hand-written dueling double-Q step, largest difference**
 
 | case | largest difference | verdict |
 |---|---|---|
@@ -209,9 +227,9 @@ Dueling network, double-estimate target, target network copied every few updates
 
 ## Performance
 
-Tables in this part say how long Ice takes to train, not whether it is right. The numbers are on one machine on the day they were taken (every library at its own default number of threads, TensorFlow's GPU hidden); the same model, data, batch size and optimizer are used in all three, and the time is the whole training run (Table 11). Layer-level timings are in [SPEED_BENCHMARKS.md](SPEED_BENCHMARKS.md).
+Tables in this part say how long Ice takes to train, not whether it is right. The numbers are on one machine on the day they were taken (every library at its own default number of threads, TensorFlow's GPU hidden); the same model, data, batch size and optimizer are used in all three, and the time is the whole training run (Table 12). Layer-level timings are in [SPEED_BENCHMARKS.md](SPEED_BENCHMARKS.md).
 
-**Table 11. Performance: training time of a two-layer network, in seconds**
+**Table 12. Performance: training time of a two-layer network, in seconds**
 
 | rows | features | width | batch | epochs | Ice (s) | torch loop (s) | Keras fit (s) | torch / Ice | Keras / Ice |
 |---|---|---|---|---|---|---|---|---|---|
@@ -223,10 +241,10 @@ A ratio above 1 means Ice took less time.
 
 ## Not covered yet
 
-**Table 12. Coverage: what is not yet checked**
+**Table 13. Coverage: what is not yet checked**
 
 | what | how it will be checked |
 |---|---|
 | `ice::models::TemporalFusionTransformer` as a whole | only its gating, residual and loss blocks are compared; the variable-selection block (a per-variable network on the raw value, where pytorch-forecasting first applies a linear layer) and the attention (standard multi-head, where pytorch-forecasting shares the value projection across heads) are different designs, so a whole-model comparison needs the weights mapped through a written-out equivalent |
-| Callbacks other than early stopping, `save`/`load` round trips of every model, `DataFrame` standardization | covered by the existing Ice tests but not yet by a differential test |
+| Callbacks other than early stopping, and `save`/`load` of the models other than `Outline` | covered by the existing Ice tests but not yet by a differential test; the `Outline` round trip is in the standardization and early-stopping part |
 | Training on a GPU | this report is a CPU report; the Metal and CUDA runs are reported with the GPU work |

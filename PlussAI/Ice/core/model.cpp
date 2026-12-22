@@ -9,6 +9,7 @@
 
 #include <filesystem>
 #include <fstream>
+#include <iomanip>
 #include <sstream>
 
 namespace pluss::ai::ice {
@@ -27,6 +28,7 @@ void save_standardize_sidecar_(const std::string& path, const Series& mean, cons
   const auto std_vec = std.reshape({std.numel()}).to(pluss::pCPU, ScalarType::Float64).host<double>();
   std::ofstream out{path};
   PLUSS_CHECK(out.good(), "pluss::ai::ice::Model::save: failed to open '" + path + "'.");
+  out << std::setprecision(17);  // enough digits for the stored values to read back exactly
   out << "pluss_ice_standardize\n";
   out << "count=" << mean_vec.size() << "\n";
   for (const double v : mean_vec) out << v << " ";

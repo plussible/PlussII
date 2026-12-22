@@ -119,6 +119,68 @@ int main(int argc, char** argv) {
         std::ofstream(out + ".time") << seconds[seconds.size() / 2] << "\n";
         continue;
       }
+      if (kind == "ice.outline") {
+        // ice.outline features= width= seed= epochs= batch= lr= mode=(frame|split) patience= min_delta= restore=(0|1) + files x y [xv yv] xt:
+        // trains Outline(Fusion(f, w), ReLU, Fusion(w, 1)) with mean squared error and Adam (no shuffling, no clipping).
+        //   mode=frame: one DataFrame (columns c0.., label) trained with standardize=true and no validation;
+        //   mode=split: Series pairs for training and validation, early stopping on val_loss with the given patience, min_delta and restore.
+        // Saves the model to <out>.model, writes the prediction on xt to <out>.pred.bin, the same prediction from a freshly built model
+        // that loaded the saved file to <out>.loaded.bin, the epochs run to <out>.epochs and the validation losses to <out>.val.
+        const std::int64_t f = integer(s, "features", 3), w = integer(s, "width", 6);
+        const auto build = [&] {
+          const auto seed = static_cast<std::uint64_t>(integer(s, "seed", 0));
+          return ice::Outline(pluss::nn::Fusion(pluss::nn::FusionOptions{.in_features = f, .out_features = w, .bias = true, .seed = seed}),
+                              pluss::nn::ReLU(),
+                              pluss::nn::Fusion(pluss::nn::FusionOptions{.in_features = w, .out_features = 1, .bias = true, .seed = seed + 1}));
+        };
+        auto model = build();
+        ice::TrainOptions o;
+        o.batch_size = integer(s, "batch", 8);
+        o.learning_rate = std::stod(s.at("lr"));
+        o.shuffle = false;
+        o.loss = ice::LossKind::MSE;
+        o.execution.max_epochs = integer(s, "epochs", 1);
+        o.execution.grad_clip = {.mode = pluss::nn::optim::GradientClipMode::None};
+        Series pred;
+        if (s.at("mode") == "frame") {
+          o.validation.split_ratio = 0.0;
+          o.loop_regularization.early_stopping = false;
+          o.standardize = true;
+          std::vector<std::pair<std::string, pluss::table::Shelf>> columns;
+          std::vector<std::pair<std::string, pluss::table::Shelf>> test_columns;
+          for (std::int64_t j = 0; j < f; ++j) {
+            columns.emplace_back("c" + std::to_string(j), pluss::table::Shelf(parity::read(s.at("x") + std::to_string(j))));
+            test_columns.emplace_back("c" + std::to_string(j), pluss::table::Shelf(parity::read(s.at("xt") + std::to_string(j))));
+          }
+          columns.emplace_back("label", pluss::table::Shelf(parity::read(s.at("y"))));
+          model.learn(pluss::table::DataFrame(columns), "label", o);
+          pred = model.infer(pluss::table::DataFrame(test_columns));
+          model.save(out + ".model");
+          auto again = build();
+          again.load(out + ".model");
+          parity::write(out + ".loaded.bin", again.infer(pluss::table::DataFrame(test_columns)));
+        } else {
+          const Series xt = parity::read(s.at("xt"));
+          o.validation.split_ratio = 0.0;
+          o.validation.monitor = "val_loss";
+          o.loop_regularization.early_stopping = true;
+          o.loop_regularization.patience = integer(s, "patience", 3);
+          o.loop_regularization.min_delta = std::stod(s.at("min_delta"));
+          o.loop_regularization.restore_best_weights = integer(s, "restore", 0) != 0;
+          model.learn(parity::read(s.at("x")), parity::read(s.at("y")), parity::read(s.at("xv")), parity::read(s.at("yv")), o);
+          pred = model.infer(xt);
+          model.save(out + ".model");
+          auto again = build();
+          again.load(out + ".model");
+          parity::write(out + ".loaded.bin", again.infer(xt));
+        }
+        parity::write(out + ".pred.bin", pred);
+        std::ofstream(out + ".epochs") << model.training_report().epochs.size() << "\n";
+        std::ofstream val(out + ".val");
+        val << std::setprecision(17);
+        for (const auto& e : model.training_report().epochs) val << (e.val_loss ? *e.val_loss : -1.0) << "\n";
+        continue;
+      }
       if (kind == "ice.text_judge") {
         // ice.text_judge texts=<file, one per line> labels=<file, one per line> width= seed= epochs= lr=: trains a TextJudge
         // (full batch, no validation) and saves it to <out>.judge.
