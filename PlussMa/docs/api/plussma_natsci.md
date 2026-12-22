@@ -24,6 +24,7 @@ namespace delay = pluss::subsp::natsci::biology::population::delay;
 | [Community ecology](natsci/biology/population/community.md) | Community ecology and adaptive dynamics |
 | [Count-based viability analysis](natsci/biology/population/count_pva.md) | Count-based population viability analysis with observation error |
 | [Integral projection models](natsci/biology/population/ipm.md) | Integral projection models and integrodifference equations |
+| [Host-parasitoid models](natsci/biology/population/parasitoid.md) | Host-parasitoid and coupled-patch models in discrete time |
 
 The reference is being expanded family by family; the user guide covers the rest of the natural sciences.
 
@@ -43,4 +44,5 @@ natsci/biology/population/birth_death
 natsci/biology/population/community
 natsci/biology/population/count_pva
 natsci/biology/population/ipm
+natsci/biology/population/parasitoid
 ```

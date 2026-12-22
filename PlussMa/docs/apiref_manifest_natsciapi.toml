@@ -632,3 +632,73 @@ kind = "function"
 family = "natsci/biology/population/ipm"
 page = "api/natsci/biology/population/ipm/spreading_speed.md"
 summary = "The asymptotic spreading speed of an integrodifference equation."
+
+[[family]]
+path = "natsci/biology/population/parasitoid"
+page = "api/natsci/biology/population/parasitoid.md"
+title = "Host-parasitoid models"
+maxdepth = 2
+children = ["parasitoid/nicholson_bailey", "parasitoid/beddington", "parasitoid/negative_binomial", "parasitoid/nicholson_bailey_equilibrium", "parasitoid/negative_binomial_equilibrium", "parasitoid/jacobian", "parasitoid/spectral_radius", "parasitoid/ring_step", "parasitoid/synchrony"]
+
+[[symbol]]
+qualname = "par::nicholson_bailey"
+kind = "function"
+family = "natsci/biology/population/parasitoid"
+page = "api/natsci/biology/population/parasitoid/nicholson_bailey.md"
+summary = "One generation of the Nicholson-Bailey host-parasitoid model."
+
+[[symbol]]
+qualname = "par::beddington"
+kind = "function"
+family = "natsci/biology/population/parasitoid"
+page = "api/natsci/biology/population/parasitoid/beddington.md"
+summary = "One generation of a host-parasitoid model with density-dependent host growth."
+
+[[symbol]]
+qualname = "par::negative_binomial"
+kind = "function"
+family = "natsci/biology/population/parasitoid"
+page = "api/natsci/biology/population/parasitoid/negative_binomial.md"
+summary = "One generation of a host-parasitoid model with aggregated parasitoid attacks."
+
+[[symbol]]
+qualname = "par::nicholson_bailey_equilibrium"
+kind = "function"
+family = "natsci/biology/population/parasitoid"
+page = "api/natsci/biology/population/parasitoid/nicholson_bailey_equilibrium.md"
+summary = "The interior fixed point of the Nicholson-Bailey model."
+
+[[symbol]]
+qualname = "par::negative_binomial_equilibrium"
+kind = "function"
+family = "natsci/biology/population/parasitoid"
+page = "api/natsci/biology/population/parasitoid/negative_binomial_equilibrium.md"
+summary = "The interior fixed point of the negative-binomial host-parasitoid model."
+
+[[symbol]]
+qualname = "par::jacobian"
+kind = "function"
+family = "natsci/biology/population/parasitoid"
+page = "api/natsci/biology/population/parasitoid/jacobian.md"
+summary = "The Jacobian matrix of a two-species map at a state, by central differences."
+
+[[symbol]]
+qualname = "par::spectral_radius"
+kind = "function"
+family = "natsci/biology/population/parasitoid"
+page = "api/natsci/biology/population/parasitoid/spectral_radius.md"
+summary = "The modulus of the dominant eigenvalue of a two-by-two matrix."
+
+[[symbol]]
+qualname = "par::ring_step"
+kind = "function"
+family = "natsci/biology/population/parasitoid"
+page = "api/natsci/biology/population/parasitoid/ring_step.md"
+summary = "One generation of a ring of coupled patches: local growth, then diffusive dispersal."
+
+[[symbol]]
+qualname = "par::synchrony"
+kind = "function"
+family = "natsci/biology/population/parasitoid"
+page = "api/natsci/biology/population/parasitoid/synchrony.md"
+summary = "The spatial standard deviation of patch densities: zero when all patches agree."
