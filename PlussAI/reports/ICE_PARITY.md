@@ -150,6 +150,19 @@ A bag of word embeddings (mean of each document's rows), a linear layer, cross-e
 | 3 labels, width 5, 9 documents, 50 steps at 0.02 | 1.1e-06 | agrees |
 
 
+## Autoregressive forecaster against a hand-written recurrent forecaster in torch
+
+An LSTM over the encoder window (step features and the previous target), a linear adapter for the decoder step, a linear head giving a mean and a scale (softplus plus 1e-4), Gaussian negative log-likelihood, Adam. Compared: the free-running forecast and its loss at the starting weights, then the weights and the forecast after training with the true previous target fed back (teacher forcing). The torch LSTM has two biases; the second is frozen at zero because NodeK keeps one.
+
+| case | largest difference | verdict |
+|---|---|---|
+| encoder 5 x 2, decoder 3 x 2, hidden 6 x 1, 1 epochs of batch 12 | 6.0e-08 | agrees |
+| encoder 5 x 2, decoder 3 x 2, hidden 6 x 1, 5 epochs of batch 4 | 1.2e-07 | agrees |
+| encoder 8 x 3, decoder 4 x 1, hidden 8 x 2, 4 epochs of batch 7 | 6.0e-08 | agrees |
+| encoder 4 x 1, decoder 1 x 3, hidden 5 x 1, 6 epochs of batch 6 | 8.9e-08 | agrees |
+| encoder 3 x 2, decoder 6 x 2, hidden 10 x 2, 3 epochs of batch 5 | 1.2e-07 | agrees |
+
+
 ## Action-value agent against a hand-written dueling double-Q step
 
 Dueling network, double-estimate target, target network copied every few updates, Huber or squared loss, Adam; both networks compared after training. Note that Ice holds out 10% of the rows for validation by default (`validation.split_ratio`); the comparison sets it to 0.
@@ -170,7 +183,6 @@ Dueling network, double-estimate target, target network copied every few updates
 
 | what | how it will be checked |
 |---|---|
-| `ice::models::AutoregressiveForecaster` | teacher-forced training and the free-running forecast against a hand-written LSTM with a Gaussian head in torch |
 | `ice::models::TemporalFusionTransformer` as a whole | only its gating, residual and loss blocks are compared; the variable-selection block (a per-variable network on the raw value, where pytorch-forecasting first applies a linear layer) and the attention (standard multi-head, where pytorch-forecasting shares the value projection across heads) are different designs, so a whole-model comparison needs the weights mapped through a written-out equivalent |
 | Callbacks other than early stopping, `save`/`load` round trips of every model, `DataFrame` standardization | covered by the existing Ice tests but not yet by a differential test |
 | Training on a GPU | this report is a CPU report; the Metal and CUDA runs are reported with the GPU work |

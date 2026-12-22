@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 """Writes the Ice parity report (Markdown).
 
-    python report.py <equivalence table .tsv> <model results .json> ../../reports/ICE_PARITY.md [tft.json text.json agent.json]
+    python report.py <equivalence table .tsv> <model results .json> ../../reports/ICE_PARITY.md [tft.json text.json forecaster.json agent.json]
 
 The table comes from the ice_nodek_equivalence_test (set ICE_EQUIVALENCE_TABLE to a file before running it) and the model
 results from model_parity.py --json. Every number in the tables comes from those two files.
@@ -49,7 +49,6 @@ FINDINGS = [
 ]
 
 NOT_YET = [
-    ("`ice::models::AutoregressiveForecaster`", "teacher-forced training and the free-running forecast against a hand-written LSTM with a Gaussian head in torch"),
     ("`ice::models::TemporalFusionTransformer` as a whole", "only its gating, residual and loss blocks are compared; the variable-selection block (a per-variable network on the raw value, where pytorch-forecasting first applies a linear layer) and the attention (standard multi-head, where pytorch-forecasting shares the value projection across heads) are different designs, so a whole-model comparison needs the weights mapped through a written-out equivalent"),
     ("Callbacks other than early stopping, `save`/`load` round trips of every model, `DataFrame` standardization", "covered by the existing Ice tests but not yet by a differential test"),
     ("Training on a GPU", "this report is a CPU report; the Metal and CUDA runs are reported with the GPU work"),
@@ -127,9 +126,10 @@ def main():
     extra = [("Temporal fusion transformer blocks against pytorch-forecasting", "The gated residual network, the gated add-and-norm block and the quantile loss, in float64. "
               "pytorch-forecasting's quantile loss is twice the pinball loss, so its value is halved before comparing."),
              ("TextJudge against torch", "A bag of word embeddings (mean of each document's rows), a linear layer, cross-entropy and Adam on the whole data set, trained for K steps from the same starting weights; float32 training, so the tolerance is 2e-5."),
+             ("Autoregressive forecaster against a hand-written recurrent forecaster in torch", "An LSTM over the encoder window (step features and the previous target), a linear adapter for the decoder step, a linear head giving a mean and a scale (softplus plus 1e-4), Gaussian negative log-likelihood, Adam. Compared: the free-running forecast and its loss at the starting weights, then the weights and the forecast after training with the true previous target fed back (teacher forcing). The torch LSTM has two biases; the second is frozen at zero because NodeK keeps one."),
              ("Action-value agent against a hand-written dueling double-Q step", "Dueling network, double-estimate target, target network copied every few updates, Huber or squared loss, Adam; both networks compared after training. "
               "Note that Ice holds out 10% of the rows for validation by default (`validation.split_ratio`); the comparison sets it to 0.")]
-    for k, (title, text) in enumerate(extra):
+    for k, (title, text) in enumerate(extra):  # argv[4:]: tft, text judge, forecaster, agent
         if len(sys.argv) > 4 + k:
             rows_x = json.loads(Path(sys.argv[4 + k]).read_text())
             out.append(f"## {title}\n")

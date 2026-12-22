@@ -21,6 +21,7 @@
 #include <algorithm>
 #include <chrono>
 #include <fstream>
+#include <iomanip>
 #include <iostream>
 #include <map>
 #include <sstream>
@@ -146,6 +147,35 @@ int main(int argc, char** argv) {
         const Series w = parity::read(s.at("w"));
         (x.gather(1, idx.reshape({idx.sizes()[0], 1})).reshape({idx.sizes()[0]}) * w).sum().reverse();
         parity::write(out + ".y.bin", x.sensitivity());
+        continue;
+      }
+      if (kind == "ice.forecaster") {
+        // ice.forecaster enc= dec= enc_len= dec_len= hidden= layers= seed= epochs= batch= lr= + files o d et t: trains an
+        // AutoregressiveForecaster (no shuffling, no clipping, no validation), saves it to <out>.fc and writes the free-running
+        // forecast of the training windows to <out>.mean.bin and <out>.scale.bin.
+        ice::models::AutoregressiveForecaster model(ice::models::AutoregressiveForecasterOptions{
+            .encoder_size = integer(s, "enc", 2), .decoder_size = integer(s, "dec", 2), .encoder_length = integer(s, "enc_len", 5),
+            .decoder_length = integer(s, "dec_len", 3), .hidden_size = integer(s, "hidden", 6), .rnn_layers = integer(s, "layers", 1),
+            .dropout = 0.0, .seed = static_cast<std::uint64_t>(integer(s, "seed", 0))});
+        ice::models::AutoregressiveTrainOptions o;
+        o.batch_size = integer(s, "batch", 8);
+        o.learning_rate = std::stod(s.at("lr"));
+        o.shuffle = false;
+        o.validation.split_ratio = 0.0;
+        o.execution.max_epochs = integer(s, "epochs", 1);
+        o.execution.grad_clip = {.mode = pluss::nn::optim::GradientClipMode::None};
+        o.loop_regularization.early_stopping = false;
+        ice::models::AutoregressiveBatch batch;
+        batch.encoder_inputs = parity::read(s.at("o"));
+        batch.decoder_inputs = parity::read(s.at("d"));
+        batch.encoder_target = parity::read(s.at("et"));
+        batch.target = parity::read(s.at("t"));
+        model.learn(batch, o);
+        model.save(out + ".fc");
+        const auto forecast = model.predict(batch);
+        parity::write(out + ".mean.bin", forecast.mean);
+        parity::write(out + ".scale.bin", forecast.scale);
+        std::ofstream(out + ".assess.txt") << std::setprecision(17) << model.assess(batch) << "\n";
         continue;
       }
       if (kind == "ice.agent") {
