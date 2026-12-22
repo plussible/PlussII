@@ -10,9 +10,12 @@ on:
   workflow_dispatch:
   pull_request:
 
+# A build takes about an hour and several sessions push every few minutes, so cancelling the running one on each push means it
+# never finishes. Only a newer run of a pull request replaces the running one; on main the running build ends and the newest
+# push waits behind it.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   sdk-smoke:

@@ -1,12 +1,11 @@
 name: PlussView Verification
 
-# Not on every push to main: these are long multi-system builds, and a work-in-progress commit that breaks one
-# sent a failure e-mail for every push. They run once a night, and on demand.
 on:
   schedule:
     - cron: "47 3 * * *"
   push:
     branches:
+      - main
       - 'validation/**'
     paths:
       - .github/workflows/sdk-platform-verify.yml
@@ -51,9 +50,12 @@ on:
 permissions:
   contents: read
 
+# A build takes about an hour and several sessions push every few minutes, so cancelling the running one on each push means it
+# never finishes. Only a newer run of a pull request replaces the running one; on main the running build ends and the newest
+# push waits behind it.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   verify-plussview:
