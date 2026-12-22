@@ -799,6 +799,30 @@ void test_lambert_failures() {
   expect(strict_failure, "strict Lambert solve did not fail closed");
 }
 
+void test_eccentric_far_side_advance() {
+  // Start at apoapsis of an eccentric orbit (mu = 1, a = 1, e = 0.9) and fly 0.9 of a period:
+  // the universal-variable slope is small near periapsis, which used to throw Newton
+  // across many revolutions and exhaust the default step count.
+  const double ecc = 0.9;
+  const auto state = astro::make_state(
+      common::SeriesQuantity<common::Length>::from_si(
+          pluss::series::make(std::vector<double>{1.0 + ecc, 0.0, 0.0}).to(pluss::ScalarType::Float64)),
+      common::SeriesQuantity<common::Speed>::from_si(
+          pluss::series::make(std::vector<double>{0.0, std::sqrt((1.0 - ecc) / (1.0 + ecc)), 0.0})
+              .to(pluss::ScalarType::Float64)));
+  const double period = 2.0 * std::numbers::pi;
+  for (const double fraction : {0.1, 0.5, 0.9, 0.99}) {
+    const auto moved = astro::advance(
+        state, common::ScalarQuantity<common::Time>::from_si(fraction * period), mu(1.0));
+    expect(moved.converged.all().item<bool>(), "far-side advance did not converge");
+    expect(moved.steps <= 16, "far-side advance needed too many steps");
+    const auto back = astro::advance(
+        moved.state, common::ScalarQuantity<common::Time>::from_si((1.0 - fraction) * period), mu(1.0));
+    const auto error = back.state.position().si_value().sub(state.position().si_value()).norm(2.0, -1, false);
+    expect(error.item<double>() < 1e-9, "far-side advance does not close the orbit");
+  }
+}
+
 } // namespace
 
 int main() {
@@ -810,6 +834,7 @@ int main() {
     test_graph_and_failures();
     test_anomaly_solver();
     test_two_body_advance();
+    test_eccentric_far_side_advance();
     test_advance_graph_and_convergence();
     test_universal_state_advance();
     test_parabolic_batches_and_graph();

@@ -1004,16 +1004,26 @@ advance(const OrbitState &state,
         .add(u)
         .sub(tau);
   };
-  const auto derivative = [scaled_alpha, eta](const Series &u) {
+  // A bound orbit repeats every 2 pi / sqrt(scaled_alpha) in u, so one step never
+  // needs to be longer than half of that. Raising the slope to |f| / bound keeps
+  // Newton from throwing the iterate across many revolutions where the slope is
+  // small (the far side of an eccentric orbit).
+  const Series bound_inverse = pluss::series::where(
+      scaled_alpha.gt(0.0),
+      pluss::series::where(scaled_alpha.gt(0.0), scaled_alpha, one).sqrt().div(std::numbers::pi),
+      pluss::series::zeros_like(one));
+  const auto derivative = [scaled_alpha, eta, function, bound_inverse](const Series &u) {
     const Series z = scaled_alpha.mul(u.square());
     const auto cs = detail::stumpff(z);
-    return eta.mul(u)
-        .mul(pluss::series::ones_like(u).sub(z.mul(cs.s)))
-        .add(pluss::series::ones_like(u)
-                 .sub(scaled_alpha)
-                 .mul(u.square())
-                 .mul(cs.c))
-        .add(1.0);
+    const Series slope =
+        eta.mul(u)
+            .mul(pluss::series::ones_like(u).sub(z.mul(cs.s)))
+            .add(pluss::series::ones_like(u)
+                     .sub(scaled_alpha)
+                     .mul(u.square())
+                     .mul(cs.c))
+            .add(1.0);
+    return slope.maximum(function(u).abs().mul(bound_inverse));
   };
 
   pluss::subsp::math::roots::Options root_options;
