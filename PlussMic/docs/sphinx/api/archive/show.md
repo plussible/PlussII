@@ -5,49 +5,58 @@
 
 [Back to Archive API Reference](../../archive_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
-void Archive::show(std::ostream& os) const
-void Archive::show() const
+void pluss::kindle::Archive::show(std::ostream& os) const
+void pluss::kindle::Archive::show() const
 ```
 
 ## What It Does
 
-The `std::ostream&` overload writes the archive's summary to `os` (a short list of facts; see
-[`to_string()`](to_string.md)) — the same rendering `operator<<` writes, and the same content
-`to_string()` returns as a string, plus a trailing newline `to_string()` omits.
-
-The no-argument overload opens the archive in the PlussView window: one catalog at a time, as
-the ragged grid a [`Catalog`](../catalog/show.md) opens, with a **Level** menu (First,
-Previous, Next, Last, Go to…) to move between catalogs. Inside a PlussII notebook it hands the
-archive to the notebook as the same summary instead of opening a window.
+Shows the archive. With a stream it writes the text to that stream. With no stream it opens the viewer, one catalog at a time as a ragged grid, or an inline grid in a notebook, and writes the text to standard output only when no window is available.
 
 ## Parameters
 
-**os** (`std::ostream&`)
-
-The destination stream to write to (e.g. `std::cout`, an `std::ostringstream`).
+| Parameter | Meaning |
+|---|---|
+| `os` | The stream to write the text to; without it the viewer is used. |
 
 ## Returns
 
-`void`
-    Writes to `os` as a side effect; produces no return value.
+Nothing (`void`).
 
-## Examples
+## Errors
 
-Example 1. Write directly to `std::cout`.
+Raises `pluss::Error` when the archive was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Write the text to standard output.
+
+<!-- example: kindle/reference/archive/show_1.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
+#include <pluss/pluss.h>
 
-auto c0 = pluss::kindle::Catalog({ "id"_k = pluss::kindle::Stream(pluss::make_series({1.0, 2.0})) });
-auto archive = pluss::kindle::Archive({c0}, pluss::kindle::Stream(pluss::make_note({"jan"})));
+#include <iostream>
 
-archive.show(std::cout);
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"score", Stream(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Stream(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  data.show(std::cout);
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ========================================================================================================================
@@ -55,50 +64,116 @@ Archive
 ------------------------------------------------------------------------------------------------------------------------
 fact            | value
 ------------------------------------------------------------------------------------------------------------------------
-depth           | 1 catalogs
-keys            | 1 each
-entries per key | 2 each
+depth           | 2 catalogs
+keys            | 2 each
+entries per key | 3 each
 key names       | the same in every catalog
-ptypes          | Series × 1
-depth labels    | jan to jan
+ptypes          | Series × 4
+depth labels    | none
 ========================================================================================================================
 ```
+<!-- /example -->
 
-Example 2. `show()` and `operator<<` produce byte-identical output.
+### Example 2
 
+With no stream the viewer opens.
+
+<!-- example: kindle/reference/archive/show_2.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
+#include <pluss/pluss.h>
 
-auto c0 = pluss::kindle::Catalog({ "id"_k = pluss::kindle::Stream(pluss::make_series({1.0, 2.0})) });
-auto archive = pluss::kindle::Archive({c0});
+#include <iostream>
 
-std::ostringstream via_show;
-archive.show(via_show);
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
 
-std::ostringstream via_operator;
-via_operator << archive;
-
-std::cout << "equal: " << (via_show.str() == via_operator.str());
+int main() {
+  const auto data = Archive({
+      Catalog({{"score", Stream(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Stream(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  data.show();
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-equal: 1
+
+```
+<!-- /example -->
+
+### Example 3
+
+Write to any stream, here a string buffer.
+
+<!-- example: kindle/reference/archive/show_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+#include <sstream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"score", Stream(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Stream(pluss::make_series({40.0, 50.0, 60.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({5.0, 5.0, 9.0}))}, {"visits", Stream(pluss::make_series({70.0, 80.0, 90.0}))}}),
+  },
+      Stream(pluss::make_note({"mon", "tue", "wed"})));
+  std::ostringstream text;
+  data.show(text);
+  std::cout << text.str().size() << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- Byte-identical to `operator<<`'s output — see Example 2.
-- One byte longer than [`to_string()`](to_string.md): the trailing newline `show()`
-  appends that `to_string()` omits.
-- This is a summary view — one row per catalog — not the full per-catalog table rendering.
+```text
+698
+```
+<!-- /example -->
+
+### Example 4
+
+An error: an archive declared without a value cannot be shown.
+
+<!-- example: kindle/reference/archive/show_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+
+int main() {
+  const Archive data;
+  try {
+    data.show(std::cout);
+  } catch (const pluss::Error& e) {
+    std::cout << "show: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+kindle::Archive <undefined>
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Archive::to_string`](to_string.md): the same rendering, returned as a string (minus the
-  trailing newline) instead of written to a stream.
-- [`Catalog::show`](../catalog/show.md): the per-catalog equivalent.
+- [`to_string`](to_string.md): the text as a string
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="shape.html">

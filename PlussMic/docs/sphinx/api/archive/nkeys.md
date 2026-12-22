@@ -8,96 +8,156 @@
 ## Signature
 
 ```cpp
-std::int64_t Archive::nkeys() const
+std::int64_t pluss::kindle::Archive::nkeys() const
 ```
 
 ## What It Does
 
-Returns the number of keys (streams) per catalog — **only valid when every catalog in the
-archive has the same key count**. If catalogs disagree, it throws rather than picking one;
-use [`minkeys()`](minkeys.md)/[`maxkeys()`](maxkeys.md) for a ragged archive.
-
-```{important} Throws on a ragged archive — ragged in key count, not just record count
-`nkeys()` requires every catalog to have the *same number* of keys; a mismatch throws
-`"Archive::nkeys: catalogs have different key counts"`. This mirrors
-[`nrecords()`](nrecords.md)'s own uniform-only requirement, but is a distinct check —
-catalogs can agree on record count while disagreeing on key count, or vice versa.
-```
+Counts the keys every catalog holds. It asks for a stack whose catalogs agree: when one catalog has more keys than another there is no single answer, and the call refuses. Use [`minkeys`](minkeys.md) or [`maxkeys`](maxkeys.md) when the catalogs may differ.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`std::int64_t`
-    The (uniform) number of keys per catalog.
+An `int64_t`: the common number of keys, 0 for an archive with no catalogs.
 
-## Examples
+## Errors
 
-Example 1. Every catalog has the same key count.
+Raises `pluss::Error` when the catalogs have different key counts, and when the archive was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+A two-date archive.
+
+<!-- example: kindle/reference/archive/nkeys_1.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
+#include <pluss/pluss.h>
 
-auto c0 = pluss::kindle::Catalog({
-    "id"_k = pluss::kindle::Stream(pluss::make_series({1.0, 2.0})),
-    "city"_k = pluss::kindle::Stream(pluss::make_note({"Accra", "Tema"})),
-});
-auto c1 = pluss::kindle::Catalog({
-    "id"_k = pluss::kindle::Stream(pluss::make_series({3.0, 4.0})),
-    "city"_k = pluss::kindle::Stream(pluss::make_note({"Ho", "Koforidua"})),
-});
-auto archive = pluss::kindle::Archive({c0, c1});
+#include <iostream>
 
-std::cout << archive.nkeys();
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"score", Stream(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Stream(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  std::cout << data.nkeys() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 2
 ```
+<!-- /example -->
 
-Example 2. Catalogs with different key counts throw instead of silently picking one.
+### Example 2
 
+An error: catalogs of different sizes have no single count.
+
+<!-- example: kindle/reference/archive/nkeys_2.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
+#include <pluss/pluss.h>
 
-auto c0 = pluss::kindle::Catalog({
-    "id"_k = pluss::kindle::Stream(pluss::make_series({1.0, 2.0})),
-});
-auto c1 = pluss::kindle::Catalog({
-    "id"_k = pluss::kindle::Stream(pluss::make_series({3.0, 4.0})),
-    "city"_k = pluss::kindle::Stream(pluss::make_note({"Ho", "Koforidua"})),
-});
-auto ragged = pluss::kindle::Archive({c0, c1});
+#include <iostream>
 
-try {
-  ragged.nkeys();
-} catch (const pluss::Error& e) {
-  std::cout << e.message();
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"a", Stream(pluss::make_series({1.0, 2.0}))}}),
+      Catalog({{"a", Stream(pluss::make_series({1.0, 2.0}))}, {"b", Stream(pluss::make_series({3.0, 4.0}))}}),
+  });
+  try {
+    std::cout << data.nkeys() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "nkeys: " << e.message() << "\n";
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
-Archive::nkeys: catalogs have different key counts
+nkeys: Archive::nkeys: catalogs have different key counts
+```
+<!-- /example -->
+
+### Example 3
+
+An archive with no catalogs.
+
+<!-- example: kindle/reference/archive/nkeys_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+
+int main() {
+  const auto data = Archive(std::vector<Catalog>{});
+  std::cout << data.nkeys() << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- Requires uniform key count across every catalog — see the important callout above.
-- Requires a defined archive; throws `"Archive: undefined handle"` on a default-constructed
-  `Archive()`.
+```text
+0
+```
+<!-- /example -->
+
+### Example 4
+
+An error: an archive declared without a value cannot be used.
+
+<!-- example: kindle/reference/archive/nkeys_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+
+int main() {
+  const Archive data;
+  try {
+    std::cout << data.nkeys() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "nkeys: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+nkeys: Archive: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Archive::minkeys`](minkeys.md) / [`Archive::maxkeys`](maxkeys.md): tolerate a ragged
-  archive by reporting the range instead of throwing.
-- [`Archive::nrecords`](nrecords.md): the equivalent uniform-only check for record count.
-- [`Archive::shape`](shape.md): includes this method's value as its third element.
+- [`depth`](depth.md): a related count
+- [`nrecords`](nrecords.md): a related count
+- [`shape`](shape.md): a related count
+- [`minkeys`](minkeys.md): a related count
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="ndistinct.html">

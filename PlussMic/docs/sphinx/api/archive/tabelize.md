@@ -7,84 +7,421 @@
 
 ## Signature
 
-```pluss-reference
-pluss::table::Atlas Archive::tabelize(const TabelizePolicy& policy = TabelizePolicy{.align = Align::Strict}) const;
+```cpp
+pluss::table::Atlas pluss::kindle::Archive::tabelize(const pluss::kindle::TabelizePolicy& policy = pluss::kindle::TabelizePolicy{.align = Align::Strict}) const
 ```
 
 ## What It Does
 
-Converts an archive into a strict `pluss::table::Atlas` cube. Each catalog becomes
-one `DataFrame` in depth order. With no policy argument, conversion requires
-strict alignment within each catalog; Atlas also requires the resulting frames
-to have the same shape, feature names, types, and entry identities. A ragged
-options panel remains an Archive until preprocessing establishes that cube.
+Converts the archive to an `Atlas`: a stack of data frames of the same shape. The default policy is `Align::Strict`, so the conversion succeeds only when every catalog is rectangular and the catalogs agree; with a policy the keys of a catalog may differ in length, but every catalog must end with the same number of rows, because the frames of an Atlas share one row count; alignment and filling are explicit choices made through a `TabelizePolicy`, never a side effect.
 
 ## Parameters
 
-**policy** (`const TabelizePolicy&`, optional)
+| Parameter | Meaning |
+|---|---|
+| `policy` | A `TabelizePolicy`; its fields are listed below. |
 
-The same alignment policy [`Catalog::tabelize()`](../catalog/tabelize.md) accepts.
-The default uses `Align::Strict`. Pass a different policy explicitly if you
-intend to align or fill entries before Atlas checks the resulting frames.
+### TabelizePolicy fields
+
+| Field | Type | Default | Effect and when to change it |
+|---|---|---|---|
+| `align` | `Align` | `Strict (for this method)` | `Strict` refuses catalogs whose keys differ in length; `Inner` keeps the shortest length; `Outer` pads to the longest; `Left` and `Right` align to the first or last key. Change it for ragged data. |
+| `align_by` | `AlignBy` | `Label` | `Label` matches records by their labels where there are labels; `Pos` matches by place. |
+| `fill` | `FillPolicy` | `Null` | What pads an absent record: `Null`, `Scalar` (with `fill_scalar` or `fills`), `ForwardFill`, `BackwardFill`, `Interpolate`. |
+| `fill_scalar` | `std::optional<FillValue>` | `none` | The value that pads every key under `FillPolicy::Scalar`. |
+| `fills` | `std::unordered_map<std::string, FillValue>` | `empty` | A padding value per key; takes precedence over `fill_scalar` for that key. |
+| `dtype` | `DTypePolicy` | `BestEffort` | How the type of a padded key is chosen. |
+| `collision` | `CollisionPolicy` | `Error` | What happens when two records carry the same label. |
+| `anchor` | `std::optional<std::string>` | `none` | The key whose labels the others align to. |
+| `include_label_feature` | `bool` | `false` | True adds the record label as a feature (column) named by `label_feature`. |
+| `label_feature` | `std::string` | `"label"` | The name of that added feature. |
 
 ## Returns
 
-`pluss::table::Atlas`
-    A depth-stacked `Atlas`, one `DataFrame` per catalog, in the archive's depth order.
+A `pluss::table::Atlas` with one frame for each catalog; the depth labels become the Atlas depth labels.
 
-## Examples
+## Errors
 
-Example 1. Convert a two-catalog archive to an `Atlas`.
+Raises `pluss::Error` when the policy is `Strict` and a catalog is ragged or the catalogs differ, and when the archive was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+A rectangular stack converts as it is.
+
+<!-- example: kindle/reference/archive/tabelize_1.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
+#include <pluss/pluss.h>
 
-auto c0 = pluss::kindle::Catalog({
-    "id"_k = pluss::kindle::Stream(pluss::make_series({1.0, 2.0})),
-    "city"_k = pluss::kindle::Stream(pluss::make_note({"Accra", "Tema"})),
-});
-auto c1 = pluss::kindle::Catalog({
-    "id"_k = pluss::kindle::Stream(pluss::make_series({3.0, 4.0})),
-    "city"_k = pluss::kindle::Stream(pluss::make_note({"Ho", "Sunyani"})),
-});
-auto archive = pluss::kindle::Archive({c0, c1}, pluss::kindle::Stream(pluss::make_note({"jan", "feb"})));
+#include <iostream>
 
-auto atlas = archive.tabelize();
-std::cout << "atlas depth: " << atlas.depth() << "\n";
-std::cout << atlas.dloc(0);
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"score", Stream(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Stream(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  std::cout << data.tabelize() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-atlas depth: 2
-==================
-     | id    city 
-------------------
-0    | 1     Accra
-1    | 2     Tema 
-------------------
-[2 cs x 2 feat]
+========================================================================================================================
+Atlas
+------------------------------------------------------------------------------------------------------------------------
+fact          | value
+------------------------------------------------------------------------------------------------------------------------
+depth         | 2 frames
+cases         | 3 each
+features      | 2 each
+feature names | the same in every frame
+ptypes        | Series × 4
+depth labels  | none
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 2
+
+Keys of different lengths inside each catalog, padded with `Align::Outer` so every frame is as long as the longest.
+
+<!-- example: kindle/reference/archive/tabelize_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"score", Stream(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Stream(pluss::make_series({10.0, 20.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Stream(pluss::make_series({40.0, 50.0}))}}),
+  });
+  pluss::kindle::TabelizePolicy policy;
+  policy.align = pluss::kindle::Align::Outer;
+  std::cout << data.tabelize(policy) << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- One `DataFrame` per catalog, same depth order as the receiver; `Atlas` exposes its own
-  `depth()`/`dloc()`-style access, matching [`Archive::depth`](depth.md)/
-  [`Archive::dloc`](dloc.md)'s own API shape.
-- Each catalog is converted with the same policy. Atlas rejects differing shapes,
-  schemas, or entry identities across the resulting frames.
-- Requires a defined archive; throws `"Archive: undefined handle"` otherwise.
+```text
+========================================================================================================================
+Atlas
+------------------------------------------------------------------------------------------------------------------------
+fact          | value
+------------------------------------------------------------------------------------------------------------------------
+depth         | 2 frames
+cases         | 3 each
+features      | 2 each
+feature names | the same in every frame
+ptypes        | Series × 4
+depth labels  | none
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 3
+
+`Align::Inner` keeps only the records every key has.
+
+<!-- example: kindle/reference/archive/tabelize_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"score", Stream(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Stream(pluss::make_series({10.0, 20.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Stream(pluss::make_series({40.0, 50.0}))}}),
+  });
+  pluss::kindle::TabelizePolicy policy;
+  policy.align = pluss::kindle::Align::Inner;
+  std::cout << data.tabelize(policy) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+Atlas
+------------------------------------------------------------------------------------------------------------------------
+fact          | value
+------------------------------------------------------------------------------------------------------------------------
+depth         | 2 frames
+cases         | 2 each
+features      | 2 each
+feature names | the same in every frame
+ptypes        | Series × 4
+depth labels  | none
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 4
+
+`FillPolicy::Scalar` pads with a chosen value instead of a missing cell.
+
+<!-- example: kindle/reference/archive/tabelize_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"score", Stream(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Stream(pluss::make_series({10.0, 20.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Stream(pluss::make_series({40.0, 50.0}))}}),
+  });
+  pluss::kindle::TabelizePolicy policy;
+  policy.align = pluss::kindle::Align::Outer;
+  policy.fill = pluss::kindle::FillPolicy::Scalar;
+  policy.fill_scalar = pluss::mic::FillValue(0.0);
+  std::cout << data.tabelize(policy) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+Atlas
+------------------------------------------------------------------------------------------------------------------------
+fact          | value
+------------------------------------------------------------------------------------------------------------------------
+depth         | 2 frames
+cases         | 3 each
+features      | 2 each
+feature names | the same in every frame
+ptypes        | Series × 4
+depth labels  | none
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 5
+
+`FillPolicy::ForwardFill` pads with the last present value.
+
+<!-- example: kindle/reference/archive/tabelize_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"score", Stream(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Stream(pluss::make_series({10.0, 20.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Stream(pluss::make_series({40.0, 50.0}))}}),
+  });
+  pluss::kindle::TabelizePolicy policy;
+  policy.align = pluss::kindle::Align::Outer;
+  policy.fill = pluss::kindle::FillPolicy::ForwardFill;
+  std::cout << data.tabelize(policy) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+Atlas
+------------------------------------------------------------------------------------------------------------------------
+fact          | value
+------------------------------------------------------------------------------------------------------------------------
+depth         | 2 frames
+cases         | 3 each
+features      | 2 each
+feature names | the same in every frame
+ptypes        | Series × 4
+depth labels  | none
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 6
+
+Depth labels are carried to the Atlas.
+
+<!-- example: kindle/reference/archive/tabelize_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"score", Stream(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Stream(pluss::make_series({40.0, 50.0, 60.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({5.0, 5.0, 9.0}))}, {"visits", Stream(pluss::make_series({70.0, 80.0, 90.0}))}}),
+  },
+      Stream(pluss::make_note({"mon", "tue", "wed"})));
+  std::cout << data.tabelize() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+Atlas
+------------------------------------------------------------------------------------------------------------------------
+fact          | value
+------------------------------------------------------------------------------------------------------------------------
+depth         | 3 frames
+cases         | 3 each
+features      | 2 each
+feature names | the same in every frame
+ptypes        | Series × 6
+depth labels  | Note: mon to wed
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 7
+
+An error: the default policy refuses keys of different lengths.
+
+<!-- example: kindle/reference/archive/tabelize_7.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"score", Stream(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Stream(pluss::make_series({10.0, 20.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Stream(pluss::make_series({40.0, 50.0}))}}),
+  });
+  try {
+    std::cout << data.tabelize() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "tabelize: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+tabelize: Archive::tabelize: the keys differ in length or labels, and padding is opt-in. Pad with nulls by tabelize({.align = Align::Outer}), with a value by adding .fill = FillPolicy::Scalar and .fill_scalar, or pass a RaggedPolicy with absent = Null or Fill
+```
+<!-- /example -->
+
+### Example 8
+
+An error: the frames of an Atlas share one row count, so catalogs of different lengths cannot be converted, whatever the policy.
+
+<!-- example: kindle/reference/archive/tabelize_8.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"score", Stream(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({2.0, 7.0}))}, {"visits", Stream(pluss::make_series({40.0, 50.0}))}}),
+  });
+  pluss::kindle::TabelizePolicy policy;
+  policy.align = pluss::kindle::Align::Outer;
+  try {
+    std::cout << data.tabelize(policy) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "tabelize: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+tabelize: Archive: all frames must have identical row count (strict cube)
+```
+<!-- /example -->
+
+### Example 9
+
+An error: an archive declared without a value cannot be used.
+
+<!-- example: kindle/reference/archive/tabelize_9.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+
+int main() {
+  const Archive data;
+  try {
+    std::cout << data.tabelize() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "tabelize: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+tabelize: Archive: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Catalog::tabelize`](../catalog/tabelize.md): the single-catalog delegate this method
-  applies to every catalog, and the full `TabelizePolicy` field reference.
+- [`scribbelize`](scribbelize.md): convert to an `Axel`
+- [`catalog`](catalog.md): one catalog of the stack
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="slice_depth.html">
+  <a class="prev-link" href="sum_depth.html">
     <span class="label">Previous</span>
-    <span class="title">slice_depth</span>
+    <span class="title">sum_depth</span>
   </a>
   <a class="next-link" href="tail.html">
     <span class="label">Next</span>

@@ -8,83 +8,157 @@
 ## Signature
 
 ```cpp
-std::int64_t Archive::minkeys() const
+std::int64_t pluss::kindle::Archive::minkeys() const
 ```
 
 ## What It Does
 
-Returns the smallest key count among the archive's catalogs — the ragged-tolerant
-counterpart to [`nkeys()`](nkeys.md), which throws if catalogs disagree. Never throws for a
-key-count mismatch; on a uniform archive, `minkeys() == maxkeys() == nkeys()`.
+The smallest key count over the catalogs. It never refuses a stack whose catalogs differ; see [`nkeys`](nkeys.md) for the strict form.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`std::int64_t`
-    The smallest key count found across every catalog in the archive.
+An `int64_t`: the fewest keys held by any catalog, 0 for an archive with no catalogs.
 
-## Examples
+## Errors
 
-Example 1. A ragged archive: one catalog has 1 key, the other has 2.
+Raises `pluss::Error` when the archive was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+A two-date archive.
+
+<!-- example: kindle/reference/archive/minkeys_1.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
+#include <pluss/pluss.h>
 
-auto c0 = pluss::kindle::Catalog({
-    "id"_k = pluss::kindle::Stream(pluss::make_series({1.0, 2.0})),
-});
-auto c1 = pluss::kindle::Catalog({
-    "id"_k = pluss::kindle::Stream(pluss::make_series({3.0, 4.0})),
-    "city"_k = pluss::kindle::Stream(pluss::make_note({"Ho", "Koforidua"})),
-});
-auto ragged = pluss::kindle::Archive({c0, c1});
+#include <iostream>
 
-std::cout << ragged.minkeys();
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"score", Stream(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Stream(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  std::cout << data.minkeys() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
+
+```text
+2
+```
+<!-- /example -->
+
+### Example 2
+
+Catalogs of different sizes.
+
+<!-- example: kindle/reference/archive/minkeys_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"a", Stream(pluss::make_series({1.0, 2.0}))}}),
+      Catalog({{"a", Stream(pluss::make_series({1.0, 2.0}))}, {"b", Stream(pluss::make_series({3.0, 4.0}))}}),
+  });
+  std::cout << data.minkeys() << "\n";
+  return 0;
+}
+```
+
+Output
 
 ```text
 1
 ```
+<!-- /example -->
 
-Example 2. On a uniform archive, `minkeys()` agrees with [`nkeys()`](nkeys.md).
+### Example 3
 
+An archive with no catalogs.
+
+<!-- example: kindle/reference/archive/minkeys_3.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
+#include <pluss/pluss.h>
 
-auto c0 = pluss::kindle::Catalog({ "id"_k = pluss::kindle::Stream(pluss::make_series({1.0})) });
-auto c1 = pluss::kindle::Catalog({ "id"_k = pluss::kindle::Stream(pluss::make_series({2.0})) });
-auto archive = pluss::kindle::Archive({c0, c1});
+#include <iostream>
 
-std::cout << "minkeys: " << archive.minkeys() << "  nkeys: " << archive.nkeys();
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+
+int main() {
+  const auto data = Archive(std::vector<Catalog>{});
+  std::cout << data.minkeys() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-minkeys: 1  nkeys: 1
+0
+```
+<!-- /example -->
+
+### Example 4
+
+An error: an archive declared without a value cannot be used.
+
+<!-- example: kindle/reference/archive/minkeys_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+
+int main() {
+  const Archive data;
+  try {
+    std::cout << data.minkeys() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "minkeys: " << e.message() << "\n";
+  }
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- Never throws for a key-count mismatch, unlike [`nkeys()`](nkeys.md).
-- Requires a defined archive; throws `"Archive: undefined handle"` otherwise.
+```text
+minkeys: Archive: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Archive::maxkeys`](maxkeys.md): the mirror — the largest key count instead of the
-  smallest.
-- [`Archive::nkeys`](nkeys.md): the uniform-only equivalent, which throws instead of
-  tolerating a ragged archive.
+- [`depth`](depth.md): a related count
+- [`nkeys`](nkeys.md): a related count
+- [`nrecords`](nrecords.md): a related count
+- [`shape`](shape.md): a related count
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="maxrecords.html">
+  <a class="prev-link" href="min_depth.html">
     <span class="label">Previous</span>
-    <span class="title">maxrecords</span>
+    <span class="title">min_depth</span>
   </a>
   <a class="next-link" href="minrecords.html">
     <span class="label">Next</span>

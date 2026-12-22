@@ -228,6 +228,14 @@ Archive Archive::map_catalogs(const std::function<Catalog(const Catalog&)>& fn) 
   return Archive(std::move(out), impl_ref_().depth_labels_);
 }
 
+Archive Archive::delegate_(const std::function<Catalog(const Catalog&)>& fn) const {
+  try {
+    return map_catalogs(fn);
+  } catch (const pluss::Error& e) {
+    pluss::mic::rethrow_as(e, "Archive");
+  }
+}
+
 Catalog Archive::squeeze() const {
   PLUSS_CHECK(depth() == 1, "Archive::squeeze requires depth == 1");
   return catalog(0);
@@ -235,7 +243,7 @@ Catalog Archive::squeeze() const {
 
 Archive Archive::map(const std::function<StreamValue(const StreamValue&)>& fn) const {
   PLUSS_CHECK(static_cast<bool>(fn), "Archive::map: callback is empty");
-  return map_catalogs([&](const Catalog& catalog) {
+  return delegate_([&](const Catalog& catalog) {
     return catalog.map([&](const Stream& stream) { return stream.map(fn); });
   });
 }
@@ -313,15 +321,19 @@ Catalog reduce_archive_depth_(const Archive& archive, const ArchiveDepthReduceOp
       PLUSS_CHECK(reduce.align_by != AlignBy::Label || labeled == observations.size(),
                   "Archive depth reduction: label matching requires labels on every participating slice");
     }
-    const Catalog across_dates(std::move(observations));
     Stream reduced;
-    switch (op) {
-      case ArchiveDepthOp::Sum: reduced = across_dates.sum(reduce); break;
-      case ArchiveDepthOp::Mean: reduced = across_dates.mean(reduce); break;
-      case ArchiveDepthOp::Min: reduced = across_dates.min(reduce); break;
-      case ArchiveDepthOp::Max: reduced = across_dates.max(reduce); break;
-      case ArchiveDepthOp::Var: reduced = across_dates.var(reduce); break;
-      case ArchiveDepthOp::Std: reduced = across_dates.std(reduce); break;
+    try {
+      const Catalog across_dates(std::move(observations));
+      switch (op) {
+        case ArchiveDepthOp::Sum: reduced = across_dates.sum(reduce); break;
+        case ArchiveDepthOp::Mean: reduced = across_dates.mean(reduce); break;
+        case ArchiveDepthOp::Min: reduced = across_dates.min(reduce); break;
+        case ArchiveDepthOp::Max: reduced = across_dates.max(reduce); break;
+        case ArchiveDepthOp::Var: reduced = across_dates.var(reduce); break;
+        case ArchiveDepthOp::Std: reduced = across_dates.std(reduce); break;
+      }
+    } catch (const pluss::Error& e) {
+      pluss::mic::rethrow_as(e, "Archive");
     }
     result.emplace_back(key, std::move(reduced));
   }
@@ -362,7 +374,7 @@ bool Archive::has(std::string_view key) const {
 }
 
 Archive Archive::drop(std::span<const std::string_view> keys) const {
-  return map_catalogs([&](const Catalog& catalog) { return catalog.drop(keys); });
+  return delegate_([&](const Catalog& catalog) { return catalog.drop(keys); });
 }
 
 Archive Archive::drop(std::initializer_list<std::string_view> keys) const {
@@ -370,124 +382,124 @@ Archive Archive::drop(std::initializer_list<std::string_view> keys) const {
 }
 
 Archive Archive::drop(const std::vector<std::string>& keys) const {
-  return map_catalogs([&](const Catalog& catalog) { return catalog.drop(keys); });
+  return delegate_([&](const Catalog& catalog) { return catalog.drop(keys); });
 }
 
 Archive Archive::rename(std::initializer_list<std::pair<std::string_view, std::string_view>> mapping) const {
-  return map_catalogs([&](const Catalog& catalog) { return catalog.rename(mapping); });
+  return delegate_([&](const Catalog& catalog) { return catalog.rename(mapping); });
 }
 
 Archive Archive::rename(std::string_view from, std::string_view to) const {
-  return map_catalogs([&](const Catalog& catalog) { return catalog.rename(from, to); });
+  return delegate_([&](const Catalog& catalog) { return catalog.rename(from, to); });
 }
 
 Archive Archive::fillnull(double value) const {
-  return map_catalogs([&](const Catalog& catalog) { return catalog.fillnull(value); });
+  return delegate_([&](const Catalog& catalog) { return catalog.fillnull(value); });
 }
 
 Archive Archive::fillnull(std::string_view value) const {
-  return map_catalogs([&](const Catalog& catalog) { return catalog.fillnull(value); });
+  return delegate_([&](const Catalog& catalog) { return catalog.fillnull(value); });
 }
 
 Archive Archive::fillnull(const pluss::Timeline& value) const {
-  return map_catalogs([&](const Catalog& catalog) { return catalog.fillnull(value); });
+  return delegate_([&](const Catalog& catalog) { return catalog.fillnull(value); });
 }
 
 Archive Archive::fillnull(const pluss::Duration& value) const {
-  return map_catalogs([&](const Catalog& catalog) { return catalog.fillnull(value); });
+  return delegate_([&](const Catalog& catalog) { return catalog.fillnull(value); });
 }
 
 Archive Archive::dropnull() const {
-  return map_catalogs([](const Catalog& catalog) { return catalog.dropnull(); });
+  return delegate_([](const Catalog& catalog) { return catalog.dropnull(); });
 }
 
 Archive Archive::ffill() const {
-  return map_catalogs([](const Catalog& catalog) { return catalog.ffill(); });
+  return delegate_([](const Catalog& catalog) { return catalog.ffill(); });
 }
 
 Archive Archive::bfill() const {
-  return map_catalogs([](const Catalog& catalog) { return catalog.bfill(); });
+  return delegate_([](const Catalog& catalog) { return catalog.bfill(); });
 }
 
 Archive Archive::isnull() const {
-  return map_catalogs([](const Catalog& catalog) { return catalog.isnull(); });
+  return delegate_([](const Catalog& catalog) { return catalog.isnull(); });
 }
 
 Archive Archive::notnull() const {
-  return map_catalogs([](const Catalog& catalog) { return catalog.notnull(); });
+  return delegate_([](const Catalog& catalog) { return catalog.notnull(); });
 }
 
 Archive Archive::invalid() const {
-  return map_catalogs([](const Catalog& catalog) { return catalog.invalid(); });
+  return delegate_([](const Catalog& catalog) { return catalog.invalid(); });
 }
 
 Archive Archive::isnan() const {
-  return map_catalogs([](const Catalog& catalog) { return catalog.isnan(); });
+  return delegate_([](const Catalog& catalog) { return catalog.isnan(); });
 }
 
 Archive Archive::notnan() const {
-  return map_catalogs([](const Catalog& catalog) { return catalog.notnan(); });
+  return delegate_([](const Catalog& catalog) { return catalog.notnan(); });
 }
 
 Archive Archive::isinf() const {
-  return map_catalogs([](const Catalog& catalog) { return catalog.isinf(); });
+  return delegate_([](const Catalog& catalog) { return catalog.isinf(); });
 }
 
 Archive Archive::isposinf() const {
-  return map_catalogs([](const Catalog& catalog) { return catalog.isposinf(); });
+  return delegate_([](const Catalog& catalog) { return catalog.isposinf(); });
 }
 
 Archive Archive::isneginf() const {
-  return map_catalogs([](const Catalog& catalog) { return catalog.isneginf(); });
+  return delegate_([](const Catalog& catalog) { return catalog.isneginf(); });
 }
 
 Archive Archive::notinf() const {
-  return map_catalogs([](const Catalog& catalog) { return catalog.notinf(); });
+  return delegate_([](const Catalog& catalog) { return catalog.notinf(); });
 }
 
 Archive Archive::dropnan() const {
-  return map_catalogs([](const Catalog& catalog) { return catalog.dropnan(); });
+  return delegate_([](const Catalog& catalog) { return catalog.dropnan(); });
 }
 
 Archive Archive::dropinvalid() const {
-  return map_catalogs([](const Catalog& catalog) { return catalog.dropinvalid(); });
+  return delegate_([](const Catalog& catalog) { return catalog.dropinvalid(); });
 }
 
 Archive Archive::dropinf() const {
-  return map_catalogs([](const Catalog& catalog) { return catalog.dropinf(); });
+  return delegate_([](const Catalog& catalog) { return catalog.dropinf(); });
 }
 
 Archive Archive::dropposinf() const {
-  return map_catalogs([](const Catalog& catalog) { return catalog.dropposinf(); });
+  return delegate_([](const Catalog& catalog) { return catalog.dropposinf(); });
 }
 
 Archive Archive::dropneginf() const {
-  return map_catalogs([](const Catalog& catalog) { return catalog.dropneginf(); });
+  return delegate_([](const Catalog& catalog) { return catalog.dropneginf(); });
 }
 
 Archive Archive::fillnan(const pluss::mic::FillValue& fill_value) const {
   const double value = fill_value.number("Archive::fillnan");
-  return map_catalogs([&](const Catalog& catalog) { return catalog.fillnan(value); });
+  return delegate_([&](const Catalog& catalog) { return catalog.fillnan(value); });
 }
 
 Archive Archive::fillinvalid(const pluss::mic::FillValue& fill_value) const {
   const double value = fill_value.number("Archive::fillinvalid");
-  return map_catalogs([&](const Catalog& catalog) { return catalog.fillinvalid(value); });
+  return delegate_([&](const Catalog& catalog) { return catalog.fillinvalid(value); });
 }
 
 Archive Archive::fillinf(const pluss::mic::FillValue& fill_value) const {
   const double value = fill_value.number("Archive::fillinf");
-  return map_catalogs([&](const Catalog& catalog) { return catalog.fillinf(value); });
+  return delegate_([&](const Catalog& catalog) { return catalog.fillinf(value); });
 }
 
 Archive Archive::fillposinf(const pluss::mic::FillValue& fill_value) const {
   const double value = fill_value.number("Archive::fillposinf");
-  return map_catalogs([&](const Catalog& catalog) { return catalog.fillposinf(value); });
+  return delegate_([&](const Catalog& catalog) { return catalog.fillposinf(value); });
 }
 
 Archive Archive::fillneginf(const pluss::mic::FillValue& fill_value) const {
   const double value = fill_value.number("Archive::fillneginf");
-  return map_catalogs([&](const Catalog& catalog) { return catalog.fillneginf(value); });
+  return delegate_([&](const Catalog& catalog) { return catalog.fillneginf(value); });
 }
 
 ArchiveCastAccessor Archive::cast() const {
@@ -502,7 +514,7 @@ ArchiveCastAccessor Archive::cast(const pluss::table::ShelfCastOptions& options)
 
 Archive Archive::cast(pluss::table::ShelfCastTarget target,
                       const pluss::table::ShelfCastOptions& options) const {
-  return map_catalogs([&](const Catalog& catalog) { return catalog.cast(target, options); });
+  return delegate_([&](const Catalog& catalog) { return catalog.cast(target, options); });
 }
 
 ArchiveTimelineAccessor Archive::tl() const {
@@ -516,19 +528,19 @@ ArchiveTimeSeriesAccessor Archive::ts() const {
 }
 
 Archive Archive::astype(pluss::codem::ScalarType dtype) const {
-  return map_catalogs([&](const Catalog& catalog) { return catalog.astype(dtype); });
+  return delegate_([&](const Catalog& catalog) { return catalog.astype(dtype); });
 }
 
 Archive Archive::distinct(DistinctOptions options) const {
-  return map_catalogs([&](const Catalog& catalog) { return catalog.distinct(options); });
+  return delegate_([&](const Catalog& catalog) { return catalog.distinct(options); });
 }
 
 Archive Archive::freq(FreqOptions options) const {
-  return map_catalogs([&](const Catalog& catalog) { return catalog.freq(options); });
+  return delegate_([&](const Catalog& catalog) { return catalog.freq(options); });
 }
 
 Archive Archive::ndistinct(DistinctOptions options) const {
-  return map_catalogs([&](const Catalog& catalog) { return catalog.ndistinct(options); });
+  return delegate_([&](const Catalog& catalog) { return catalog.ndistinct(options); });
 }
 
 pluss::table::Atlas Archive::tabelize(const TabelizePolicy& policy) const {
@@ -556,7 +568,11 @@ pluss::table::Atlas Archive::tabelize(const TabelizePolicy& policy) const {
       for (const auto& key : c.keys()) columns.emplace_back(key, c.keys(key).to_shelf());
       frames.emplace_back(std::move(columns));
     } else {
-      frames.push_back(c.tabelize(policy));
+      try {
+        frames.push_back(c.tabelize(policy));
+      } catch (const pluss::Error& e) {
+        pluss::mic::rethrow_as(e, "Archive");
+      }
     }
   }
 
@@ -564,7 +580,11 @@ pluss::table::Atlas Archive::tabelize(const TabelizePolicy& policy) const {
   if (impl_ref_().depth_labels_.has_value()) {
     labels = impl_ref_().depth_labels_->to_shelf();
   }
-  return pluss::table::Atlas(std::move(frames), std::move(labels));
+  try {
+    return pluss::table::Atlas(std::move(frames), std::move(labels));
+  } catch (const pluss::Error& e) {
+    pluss::mic::rethrow_as(e, "Archive");
+  }
 }
 
 pluss::scribble::Axel Archive::scribbelize() const {
@@ -573,7 +593,11 @@ pluss::scribble::Axel Archive::scribbelize() const {
   std::vector<pluss::scribble::Registry> out;
   out.reserve(source.size());
   for (const auto& catalog : source) {
-    out.push_back(catalog.scribbelize());
+    try {
+      out.push_back(catalog.scribbelize());
+    } catch (const pluss::Error& e) {
+      pluss::mic::rethrow_as(e, "Archive");
+    }
   }
   std::optional<pluss::scribble::Slot> labels = std::nullopt;
   if (label().has()) {

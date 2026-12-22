@@ -8,108 +8,249 @@
 ## Signature
 
 ```cpp
-Archive ArchiveLabelAccessor::set(const Stream& labels) const
+pluss::kindle::Archive pluss::kindle::ArchiveLabelAccessor::set(const pluss::kindle::Stream& labels) const
 ```
 
 ## What It Does
 
-Attaches `labels` as the archive's depth labels — one label per catalog in the stack —
-returning a new archive. This is the *depth*-axis equivalent of
-[`StreamLabelAccessor::set`](../stream-lbl/set.md), labeling which catalog is which
-within the stack, not any row axis inside an individual catalog.
-
-```{important} labels length must equal depth() exactly
-`labels.size()` must equal the archive's current `depth()` — a mismatch throws
-`"Archive: depth labels length must match catalog depth"`. There is no partial-labeling
-or auto-padding; every catalog in the stack gets exactly one label, in order.
-```
+Attaches depth labels, one for each catalog, and returns the labelled archive. Existing labels are replaced. The labels can be text, numbers or timeline values.
 
 ## Parameters
 
-**labels** (`const Stream&`)
-
-The new depth labels, one entry per catalog. Any payload kind is accepted — `Note`
-(the common case, e.g. quarter names) works as well as `Series`, `Timeline`, or
-`TimeIndex`.
+| Parameter | Meaning |
+|---|---|
+| `labels` | A `Stream` with one value for each catalog. |
 
 ## Returns
 
-`Archive`
-    A new archive with `labels` attached as its depth labels; the catalog stack itself
-    (contents and order) is unchanged.
+An `Archive` with the labels set; the catalogs are shared, not copied.
 
-## Examples
+## Errors
 
-Example 1. Attach `Note`-kind quarter labels to a 3-deep archive.
+Raises `pluss::Error` when the count of labels differs from the depth, and when the archive was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Text labels.
+
+<!-- example: kindle/reference/archive_label/set_1.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
+#include <pluss/pluss.h>
 
-auto c0 = pluss::kindle::Catalog({ "px"_k = pluss::kindle::Stream(pluss::make_series({10.0})) });
-auto c1 = pluss::kindle::Catalog({ "px"_k = pluss::kindle::Stream(pluss::make_series({20.0})) });
-auto c2 = pluss::kindle::Catalog({ "px"_k = pluss::kindle::Stream(pluss::make_series({30.0})) });
-auto archive = pluss::kindle::Archive({c0, c1, c2});
+#include <iostream>
 
-auto labeled = archive.label().set(pluss::kindle::Stream(pluss::make_note({"q1", "q2", "q3"})));
-std::cout << "has(): " << std::boolalpha << labeled.label().has() << "\n";
-std::cout << labeled.label().values();
-```
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
 
-### Output
-
-```text
-has(): true
-0  q1
-1  q2
-2  q3
-ptype: Note
-```
-
-Example 2. A length mismatch throws — `labels` must have exactly one entry per catalog.
-
-```cpp
-auto c0 = pluss::kindle::Catalog({ "px"_k = pluss::kindle::Stream(pluss::make_series({10.0})) });
-auto c1 = pluss::kindle::Catalog({ "px"_k = pluss::kindle::Stream(pluss::make_series({20.0})) });
-auto c2 = pluss::kindle::Catalog({ "px"_k = pluss::kindle::Stream(pluss::make_series({30.0})) });
-auto archive = pluss::kindle::Archive({c0, c1, c2});
-
-try {
-  auto labeled = archive.label().set(pluss::kindle::Stream(pluss::make_note({"q1", "q2"})));
-} catch (const pluss::Error& e) {
-  std::cout << "threw: " << e.message() << "\n";
+int main() {
+  const auto data = Archive({
+      Catalog({{"score", Stream(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Stream(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  std::cout << data.label().set(Stream(pluss::make_note({"mon", "tue"}))).label().values() << "\n";
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
-threw: Archive: depth labels length must match catalog depth
+0  mon
+1  tue
+ptype: Note
+```
+<!-- /example -->
+
+### Example 2
+
+Number labels.
+
+<!-- example: kindle/reference/archive_label/set_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"score", Stream(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Stream(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  std::cout << data.label().set(Stream(pluss::make_series({2024.0, 2025.0}))).label().values() << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- See the important callout above.
-- After `set()`, [`has()`](has.md) reports `true`.
-- Requires a defined archive; throws `"Archive: undefined handle"` otherwise.
-- Calling `set()` again on an already-labeled archive replaces the existing labels
-  outright — it does not merge or append.
+```text
+0  2024
+1  2025
+ptype: Series
+```
+<!-- /example -->
+
+### Example 3
+
+Timeline labels.
+
+<!-- example: kindle/reference/archive_label/set_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"score", Stream(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Stream(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  std::cout << data.label().set(Stream(pluss::make_timeline({"2024-01-01T00:00:00Z", "2024-02-01T00:00:00Z"}))).label().values() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+0  2024-01-01
+1  2024-02-01
+ptype: Timeline
+```
+<!-- /example -->
+
+### Example 4
+
+Labels replace the ones already there.
+
+<!-- example: kindle/reference/archive_label/set_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"score", Stream(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Stream(pluss::make_series({40.0, 50.0, 60.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({5.0, 5.0, 9.0}))}, {"visits", Stream(pluss::make_series({70.0, 80.0, 90.0}))}}),
+  },
+      Stream(pluss::make_note({"mon", "tue", "wed"})));
+  std::cout << data.label().set(Stream(pluss::make_note({"a", "b", "c"}))).label().values() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+0  a
+1  b
+2  c
+ptype: Note
+```
+<!-- /example -->
+
+### Example 5
+
+An error: one label for each catalog is needed.
+
+<!-- example: kindle/reference/archive_label/set_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"score", Stream(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Stream(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  try {
+    std::cout << data.label().set(Stream(pluss::make_note({"mon"}))).label().values() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "set: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+set: Archive: depth labels length must match catalog depth
+```
+<!-- /example -->
+
+### Example 6
+
+An error: an archive declared without a value cannot be used.
+
+<!-- example: kindle/reference/archive_label/set_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Stream;
+
+int main() {
+  const Archive data;
+  try {
+    std::cout << data.label().set(Stream(pluss::make_note({"mon"}))) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "set: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+set: Archive::label: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`ArchiveLabelAccessor::reset`](reset.md): the inverse operation, clearing depth
-  labels back to unset.
-- [`ArchiveLabelAccessor::has`](has.md): confirms a label was genuinely set.
-- [`Archive::label`](../archive/label.md): the entry point this accessor is reached
-  from — its own `Archive(catalogs, depth_labels)` constructor accepts an optional
-  `depth_labels` argument as the equivalent way to set depth labels up front.
+- [`has`](has.md): a neighbour
+- [`values`](values.md): a neighbour
+- [`range`](range.md): a neighbour
+- [`reset`](reset.md): a neighbour
+- [`sort`](sort.md): a neighbour
+- [`align`](align.md): a neighbour
+- [`find`](find.md): a neighbour
+- [`pos`](pos.md): a neighbour
+- [`slice`](slice.md): a neighbour
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="reset.html">
     <span class="label">Previous</span>
     <span class="title">reset</span>
   </a>
-  <a class="next-link" href="sort.html">
+  <a class="next-link" href="slice.html">
     <span class="label">Next</span>
-    <span class="title">sort</span>
+    <span class="title">slice</span>
   </a>
 </div>

@@ -8,145 +8,207 @@
 ## Signature
 
 ```cpp
-ArchiveTimelineAccessor Archive::tl() const
+pluss::kindle::ArchiveTimelineAccessor pluss::kindle::Archive::tl() const
 ```
 
 ## What It Does
 
-The entry point into timestamp-feature extraction across the whole depth stack.
-`tl()` binds the current archive and hands back an `ArchiveTimelineAccessor`, which
-exposes the same 32 methods as [`CatalogTimelineAccessor`](../catalog/tl.md) — calendar
-field extraction (`year`, `month`, `day`, `hour`, ...), boolean predicates (`isnat`,
-`valid`, `weekend`, `leap`), formatting/conversion (`fmt`, `iso`, `epoch`, `date`,
-`time`), rounding (`floor`, `ceil`, `round`), and timezone/shift operations (`shift`,
-`period`, `tz`, `localize`, `utc`, `index`) — see the
-[ArchiveTimelineAccessor API Reference](../../archive_timeline_accessor_api_reference)
-for every method's own dedicated page. Every method broadcasts across **every catalog**
-in the stack, returning a new `Archive` of the same depth.
-
-```{important} tl() binds catalog(0)'s key set — not each catalog's own keys
-Unlike [`Catalog::tl()`](../catalog/tl.md), which always binds *every key currently in
-that one catalog*, `Archive::tl()` reads its working key set from the **first catalog
-in the stack** (`catalog(0).keys()`) and then requires every other catalog to also
-carry each of those exact key names. If any catalog in the stack is missing one of
-catalog(0)'s keys, `tl()` itself throws immediately — before you call any method on the
-returned accessor — with the same `"Archive::keys: unknown key '...'"` message
-[`Archive::keys(names)`](keys.md) uses for an unrecognized key. An archive with a
-uniform key set across all its catalogs (the common case) is unaffected by this.
-```
-
-```{important} Kind mismatch is checked lazily, per method call
-Binding the key set (the callout above) happens eagerly, at `tl()` call time. Whether
-each bound key is actually `Timeline`- or `TimeIndex`-kind is **not** checked until you
-call a specific method on the returned accessor — same as
-[`Catalog::tl()`](../catalog/tl.md). `archive.tl()` alone never throws for a wrong-kind
-stream; `archive.tl().year()` does, the moment the wrong-kind key is reached in any
-catalog.
-```
+Returns the accessor for the time features of timeline keys: the year, month, weekday, rounding, shifting and so on, each applied to every catalog. See [`ArchiveTimelineAccessor`](../../archive_timeline_accessor_api_reference).
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`ArchiveTimelineAccessor`
-    A binder for the current archive's stack — call one of its 32 methods to extract a
-    calendar feature, reformat, or shift every catalog's copy of the bound keys.
+An `ArchiveTimelineAccessor` bound to the keys of the first catalog.
 
-## Examples
+## Errors
 
-Example 1. `tl().year()` extracts the calendar year from a `Timeline`-kind key,
-uniformly in every catalog of the stack.
+Raises `pluss::Error` when the archive was declared without a value. The methods of the accessor raise when a key is not a timeline.
 
+## Practical Examples
+
+### Example 1
+
+The year of each timestamp.
+
+<!-- example: kindle/reference/archive/tl_1.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
+#include <pluss/pluss.h>
 
-auto c0 = pluss::kindle::Catalog({
-    "dt"_k = pluss::kindle::Stream(pluss::make_timeline({"2020-01-15", "2020-06-20"})),
-});
-auto c1 = pluss::kindle::Catalog({
-    "dt"_k = pluss::kindle::Stream(pluss::make_timeline({"2021-03-01", "2021-09-10"})),
-});
-auto archive = pluss::kindle::Archive({c0, c1});
+#include <iostream>
 
-auto out = archive.tl().year();
-std::cout << out.catalog(0);
-std::cout << out.catalog(1);
-```
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
 
-### Output
-
-```text
-========================================================================================================================
-kindle::Catalog  keys=1
-keys: [dt]
-------------------------------------------------------------------------------------------------------------------------
-key                      | kind         | dtype            | cs      | preview                                          
-------------------------------------------------------------------------------------------------------------------------
-dt                       | Series       | Series[int32]    | 2       | [2020, 2020]                                     
-========================================================================================================================
-========================================================================================================================
-kindle::Catalog  keys=1
-keys: [dt]
-------------------------------------------------------------------------------------------------------------------------
-key                      | kind         | dtype            | cs      | preview                                          
-------------------------------------------------------------------------------------------------------------------------
-dt                       | Series       | Series[int32]    | 2       | [2021, 2021]                                     
-========================================================================================================================
-```
-
-Example 2. A ragged stack — `c1` is missing the `extra` key that `c0` has — throws
-immediately from `tl()` itself, per the first important callout above.
-
-```cpp
-using namespace pluss::kindle::literals;
-
-auto dt_stream = pluss::kindle::Stream(pluss::make_timeline({"2020-01-15", "2020-06-20"}));
-auto c0 = pluss::kindle::Catalog({
-    "dt"_k    = dt_stream,
-    "extra"_k = pluss::kindle::Stream(pluss::make_series({1.0, 2.0})),
-});
-auto c1 = pluss::kindle::Catalog({
-    "dt"_k = dt_stream,
-});
-auto archive = pluss::kindle::Archive({c0, c1});
-
-try {
-  auto out = archive.tl();
-} catch (const pluss::Error& e) {
-  std::cout << "threw: " << e.message() << "\n";
+int main() {
+  const auto data = Archive({
+      Catalog({{"when", Stream(pluss::make_timeline({"2024-01-31T09:15:30Z", "2024-02-29T23:45:00Z"}))}}),
+      Catalog({{"when", Stream(pluss::make_timeline({"2025-03-01T00:00:00Z", "2025-06-15T12:00:00Z"}))}}),
+  });
+  std::cout << data.tl().year() << "\n";
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
-threw: Archive::keys: unknown key 'extra'
+========================================================================================================================
+Archive
+------------------------------------------------------------------------------------------------------------------------
+fact            | value
+------------------------------------------------------------------------------------------------------------------------
+depth           | 2 catalogs
+keys            | 1 each
+entries per key | 2 each
+key names       | the same in every catalog
+ptypes          | Series × 2
+depth labels    | none
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 2
+
+The month of each timestamp.
+
+<!-- example: kindle/reference/archive/tl_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"when", Stream(pluss::make_timeline({"2024-01-31T09:15:30Z", "2024-02-29T23:45:00Z"}))}}),
+      Catalog({{"when", Stream(pluss::make_timeline({"2025-03-01T00:00:00Z", "2025-06-15T12:00:00Z"}))}}),
+  });
+  std::cout << data.tl().month() << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- See both important callouts above — the key-set binding is eager and stack-wide;
-  the payload-kind check is lazy and per-method.
-- Requires a defined archive; throws `"Archive: undefined handle"` otherwise (checked
-  when a method is actually called, not by `tl()` itself).
-- Calendar-field-extraction methods (`year`, `month`, `day`, ...) return a `Series`-kind
-  key in place of the original `Timeline`-kind key in each catalog, per the output
-  above — every catalog's key set and order are otherwise unchanged.
-- On an empty archive (`depth() == 0`), `tl()` binds an empty key set and never throws;
-  every method on the returned accessor is a no-op that returns another empty archive.
+```text
+========================================================================================================================
+Archive
+------------------------------------------------------------------------------------------------------------------------
+fact            | value
+------------------------------------------------------------------------------------------------------------------------
+depth           | 2 catalogs
+keys            | 1 each
+entries per key | 2 each
+key names       | the same in every catalog
+ptypes          | Series × 2
+depth labels    | none
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 3
+
+An archive with no catalogs gives an accessor with no keys.
+
+<!-- example: kindle/reference/archive/tl_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+
+int main() {
+  const auto data = Archive(std::vector<Catalog>{});
+  std::cout << data.tl().year().depth() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+0
+```
+<!-- /example -->
+
+### Example 4
+
+An error: the keys must be timelines.
+
+<!-- example: kindle/reference/archive/tl_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"score", Stream(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Stream(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  try {
+    std::cout << data.tl().year() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "tl: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+tl: Archive::tl: expected Timeline payload
+```
+<!-- /example -->
+
+### Example 5
+
+An error: an archive declared without a value cannot be used.
+
+<!-- example: kindle/reference/archive/tl_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+
+int main() {
+  const Archive data;
+  try {
+    std::cout << data.tl().year() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "tl: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+tl: Archive: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [ArchiveTimelineAccessor API Reference](../../archive_timeline_accessor_api_reference):
-  the full list of 32 methods this accessor exposes.
-- [`Catalog::tl`](../catalog/tl.md): the single-catalog equivalent this method's
-  per-catalog broadcast delegates to.
-- [`Archive::ts`](ts.md): the sibling accessor for time-series transformations, with the
-  same catalog(0)-keys binding rule.
-- [`Archive::keys`](keys.md): narrow the archive to a uniform key subset first if your
-  stack is ragged and you only need a subset of catalogs' shared keys.
+- [`ts`](ts.md): time-series operations
+- [`cast`](cast.md): read text as time
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="tail.html">

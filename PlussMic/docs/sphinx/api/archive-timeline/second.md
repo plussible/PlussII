@@ -8,78 +8,213 @@
 ## Signature
 
 ```cpp
-Archive ArchiveTimelineAccessor::second() const
+pluss::kindle::Archive pluss::kindle::ArchiveTimelineAccessor::second() const
 ```
 
 ## What It Does
 
-Extracts the second-of-minute (`0`-`59`) of each bound key's timestamp, replacing
-each `Timeline`-kind key with an `Int32` `Series` key. Applied to **every catalog** in the stack, by delegating to that catalog's own
-[`CatalogTimelineAccessor::second`](../catalog-timeline/second.md).
-
-```{important} Binding and kind-check rules are inherited from Archive::tl()
-This method's key-binding (from `catalog(0)`) and lazy Timeline-kind check
-follow exactly the rules documented on [`Archive::tl`](../archive/tl.md) — see that
-page's two important callouts for the full explanation. `ArchiveTimelineAccessor`
-requires every bound key to be `Timeline`-kind, checked the moment any
-method (including this one) is called.
-```
+Extracts the second of the minute, 0 to 59.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`Archive`
-    A new archive of the same depth, with every bound key replaced by an `Int32` `Series` key of
-    second numbers, in every catalog.
+An `Archive` of whole numbers (the seconds).
 
-## Examples
+## Errors
 
-Example 1. Extract the second component from two timestamps. Delegation to `CatalogTimelineAccessor::second` is exact — the same
-input catalog produces the identical per-catalog output shown on
-[`CatalogTimelineAccessor::second`](../catalog-timeline/second.md)'s own page.
+Raises `pluss::Error` when a key of the archive is not a timeline, and when the archive was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Apply it to two dates.
+
+<!-- example: kindle/reference/archive_timeline/second_1.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
+#include <pluss/pluss.h>
 
-auto c0 = pluss::kindle::Catalog({
-    "ts"_k = pluss::kindle::Stream(pluss::make_timeline({"2024-01-31T09:15:30Z", "2024-02-29T23:45:00Z"})),
-});
-auto archive = pluss::kindle::Archive({c0});
-auto out = archive.tl().second();
-std::cout << out.catalog(0);
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"when", Stream(pluss::make_timeline({"2024-01-31T09:15:30Z", "2024-02-29T23:45:00Z"}))}}),
+      Catalog({{"when", Stream(pluss::make_timeline({"2025-03-01T00:00:00Z", "2025-12-31T12:00:00Z"}))}}),
+  });
+  std::cout << data.tl().second() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ========================================================================================================================
-kindle::Catalog  keys=1
-keys: [ts]
+Archive
 ------------------------------------------------------------------------------------------------------------------------
-key                      | kind         | dtype            | cs      | preview                                          
+fact            | value
 ------------------------------------------------------------------------------------------------------------------------
-ts                       | Series       | Series[int32]    | 2       | [30, 0]                                          
+depth           | 2 catalogs
+keys            | 1 each
+entries per key | 2 each
+key names       | the same in every catalog
+ptypes          | Series × 2
+depth labels    | none
 ========================================================================================================================
 ```
+<!-- /example -->
 
-## Notes
+### Example 2
 
-- See the important callout above — binding and kind-check rules come from
-  [`Archive::tl`](../archive/tl.md).
-- This method's per-catalog result is identical to calling
-  [`CatalogTimelineAccessor::second`](../catalog-timeline/second.md) directly on each
-  catalog in the stack.
+A missing timestamp gives a missing result.
+
+<!-- example: kindle/reference/archive_timeline/second_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"when", Stream(pluss::make_timeline({"2024-01-31T09:15:30Z", "2024-02-29T23:45:00Z"}), pluss::make_series({true, false}))}}),
+      Catalog({{"when", Stream(pluss::make_timeline({"2025-03-01T00:00:00Z", "2025-12-31T12:00:00Z"}))}}),
+  });
+  std::cout << data.tl().second() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+Archive
+------------------------------------------------------------------------------------------------------------------------
+fact            | value
+------------------------------------------------------------------------------------------------------------------------
+depth           | 2 catalogs
+keys            | 1 each
+entries per key | 2 each
+key names       | the same in every catalog
+ptypes          | Series × 2
+depth labels    | none
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 3
+
+The depth and the keys are kept.
+
+<!-- example: kindle/reference/archive_timeline/second_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"when", Stream(pluss::make_timeline({"2024-01-31T09:15:30Z", "2024-02-29T23:45:00Z"}))}}),
+      Catalog({{"when", Stream(pluss::make_timeline({"2025-03-01T00:00:00Z", "2025-12-31T12:00:00Z"}))}}),
+  });
+  std::cout << data.tl().second().depth() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+2
+```
+<!-- /example -->
+
+### Example 4
+
+An error: a key that is not a timeline.
+
+<!-- example: kindle/reference/archive_timeline/second_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"when", Stream(pluss::make_timeline({"2024-01-31T09:15:30Z", "2024-02-29T23:45:00Z"}))}, {"score", Stream(pluss::make_series({1.0, 2.0}))}}),
+  });
+  try {
+    std::cout << data.tl().second() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "second: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+second: Archive::tl: expected Timeline payload
+```
+<!-- /example -->
+
+### Example 5
+
+An error: an archive declared without a value cannot be used.
+
+<!-- example: kindle/reference/archive_timeline/second_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+
+int main() {
+  const Archive data;
+  try {
+    std::cout << data.tl().second() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "second: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+second: Archive: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`CatalogTimelineAccessor::second`](../catalog-timeline/second.md): the single-catalog
-  delegate this method applies to every catalog.
-- [`Archive::tl`](../archive/tl.md): the entry point this accessor is reached from.
-- [ArchiveTimelineAccessor API Reference](../../archive_timeline_accessor_api_reference):
-  the full list of 32 methods this accessor exposes.
+- [`isnat`](isnat.md): a neighbour
+- [`valid`](valid.md): a neighbour
+- [`year`](year.md): a neighbour
+- [`month`](month.md): a neighbour
+- [`day`](day.md): a neighbour
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="round.html">

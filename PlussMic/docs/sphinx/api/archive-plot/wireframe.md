@@ -5,109 +5,225 @@
 
 [Back to ArchivePlotAccessor API Reference](../../archive_plot_accessor_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
-pluss::pl::Studio ArchivePlotAccessor::wireframe(std::string_view key) const
-pluss::pl::Studio ArchivePlotAccessor::wireframe(std::string_view key, const Wireframe3DPlotOptions& options) const
+pluss::pl::Studio pluss::kindle::ArchivePlotAccessor::wireframe(std::string_view key) const
+pluss::pl::Studio pluss::kindle::ArchivePlotAccessor::wireframe(std::string_view key, const pluss::table::Wireframe3DPlotOptions& options) const
 ```
 
 ## What It Does
 
-Builds the same case × depth × `key` grid as [`surface()`](surface.md), but draws it as an
-open mesh (a lattice of connecting lines) instead of a filled sheet — the same distinction
-[`AtlasPlotAccessor::wireframe`](../atlas-plot/wireframe.md) draws one layer up. See
-[`surface()`](surface.md)'s important callouts for the scoped-tabelize and ragged-catalog
-behavior shared by every single/pairwise-key method on this accessor.
+Draws one key as a 3D open mesh: the same grid as [`surface`](surface.md), drawn as lines you can see through.
 
 ## Parameters
 
-**key** (`std::string_view`)
-
-The numeric key forming the mesh's z-axis. It must be numeric wherever present
-and exist in at least one Catalog. It must exist in every Catalog by default;
-`ArchivePlotOptions::depth_alignment.missing_key =
-pluss::mic::Policy::PlotMissingKey::Gap` leaves an empty slice where it is absent.
-
-**options** (`const Wireframe3DPlotOptions&`)
-
-Same shape as [`Surface3DPlotOptions`](surface.md): `scene`
-(`Plot3DSceneOptions`) and `trace` (`Plot3DTraceOptions`).
+| Parameter | Meaning |
+|---|---|
+| `key` | The key to draw. |
+| `options` | A `Wireframe3DPlotOptions` with `scene` and `trace` settings. |
 
 ## Returns
 
-`pluss::pl::Studio`
-    A figure with one 3D pane holding a single wireframe (lattice) trace.
+A `pluss::pl::Studio`: call `save_pdf`, `save_svg` or `show` on it; it cannot be printed with `<<`.
 
-## Examples
+## Errors
 
-Example 1. Plot `humidity` as a wireframe mesh across every catalog's records and the depth
-stack.
+Raises `pluss::Error` when a key named is not in the archive (the message names the closest key and lists the keys there are), when the archive has no catalogs, and when the archive was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+A key as a wireframe.
+
+<!-- example: kindle/reference/archive_plot/wireframe_1.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
+#include <pluss/pluss.h>
 
-std::vector<std::string> cities = {"Accra", "Tema", "Kumasi", "Takoradi", "Ho"};
-auto city_labels = pluss::table::Shelf(pluss::make_note(cities));
+#include <iostream>
+#include <pluss/pl.h>
 
-std::vector<pluss::kindle::Catalog> catalogs;
-for (int i = 0; i < 5; ++i) {
-    double base = static_cast<double>(i);
-    catalogs.push_back(pluss::kindle::Catalog({
-        "humidity"_k = pluss::kindle::Stream(pluss::make_series({55.0 - base, 60.0 - base, 65.0 - base, 70.0 - base, 75.0 - base}))
-                           .with_label(city_labels),
-    }));
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"a", Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}))}, {"b", Stream(pluss::make_series({2.0, 7.0, 1.0, 8.0, 2.0}))}, {"c", Stream(pluss::make_series({1.0, 4.0, 9.0, 16.0, 25.0}))}}),
+      Catalog({{"a", Stream(pluss::make_series({2.0, 7.0, 1.0, 8.0, 2.0}))}, {"b", Stream(pluss::make_series({5.0, 5.0, 6.0, 1.0, 4.0}))}, {"c", Stream(pluss::make_series({2.0, 3.0, 5.0, 7.0, 11.0}))}}),
+      Catalog({{"a", Stream(pluss::make_series({6.0, 2.0, 8.0, 3.0, 1.0}))}, {"b", Stream(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0}))}, {"c", Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}))}}),
+  });
+  data.plot().wireframe("a").save_svg("wire.svg");
+  std::cout << "saved wire.svg\n";
+  return 0;
 }
-auto archive = pluss::kindle::Archive(catalogs, pluss::kindle::Stream(pluss::make_note({"day1", "day2", "day3", "day4", "day5"})));
-
-auto chart = archive.plot().wireframe("humidity");
-chart.show();
 ```
+
+Output
+
+```text
+saved wire.svg
+```
+<!-- /example -->
 
 ![Output of Example 1](img/wireframe-1.svg)
 
-Example 2. Same mesh, with a `Topology`-preset scene.
+### Example 2
 
+The depth labels, when set, name the depth axis.
+
+<!-- example: kindle/reference/archive_plot/wireframe_2.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
+#include <pluss/pluss.h>
 
-std::vector<std::string> cities = {"Accra", "Tema", "Kumasi", "Takoradi", "Ho"};
-auto city_labels = pluss::table::Shelf(pluss::make_note(cities));
+#include <iostream>
+#include <pluss/pl.h>
 
-std::vector<pluss::kindle::Catalog> catalogs;
-for (int i = 0; i < 5; ++i) {
-    double base = static_cast<double>(i);
-    catalogs.push_back(pluss::kindle::Catalog({
-        "humidity"_k = pluss::kindle::Stream(pluss::make_series({55.0 - base, 60.0 - base, 65.0 - base, 70.0 - base, 75.0 - base}))
-                           .with_label(city_labels),
-    }));
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"a", Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}))}, {"b", Stream(pluss::make_series({2.0, 7.0, 1.0, 8.0, 2.0}))}, {"c", Stream(pluss::make_series({1.0, 4.0, 9.0, 16.0, 25.0}))}}),
+      Catalog({{"a", Stream(pluss::make_series({2.0, 7.0, 1.0, 8.0, 2.0}))}, {"b", Stream(pluss::make_series({5.0, 5.0, 6.0, 1.0, 4.0}))}, {"c", Stream(pluss::make_series({2.0, 3.0, 5.0, 7.0, 11.0}))}}),
+      Catalog({{"a", Stream(pluss::make_series({6.0, 2.0, 8.0, 3.0, 1.0}))}, {"b", Stream(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0}))}, {"c", Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}))}}),
+  },
+      Stream(pluss::make_note({"mon", "tue", "wed"})));
+  data.plot().wireframe("b").save_svg("labelled.svg");
+  std::cout << "saved labelled.svg\n";
+  return 0;
 }
-auto archive = pluss::kindle::Archive(catalogs, pluss::kindle::Stream(pluss::make_note({"day1", "day2", "day3", "day4", "day5"})));
-
-pluss::table::Wireframe3DPlotOptions options;
-options.scene.preset = pluss::pl::flash::ScenePreset3D::Topology;
-auto chart = archive.plot().wireframe("humidity", options);
-chart.show();
 ```
+
+Output
+
+```text
+saved labelled.svg
+```
+<!-- /example -->
 
 ![Output of Example 2](img/wireframe-2.svg)
 
-## Notes
+### Example 3
 
-- Only tabelizes the requested `key`, not the whole archive — see
-  [`surface()`](surface.md)'s important callout.
-- Ragged (unequal-length) catalogs are accepted — see [`frames()`](frames.md)'s important
-  callout.
-- Delegates to [`AtlasPlotAccessor::wireframe`](../atlas-plot/wireframe.md) for the actual
-  mesh construction.
+With options: a thicker line.
+
+<!-- example: kindle/reference/archive_plot/wireframe_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+#include <pluss/pl.h>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"a", Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}))}, {"b", Stream(pluss::make_series({2.0, 7.0, 1.0, 8.0, 2.0}))}, {"c", Stream(pluss::make_series({1.0, 4.0, 9.0, 16.0, 25.0}))}}),
+      Catalog({{"a", Stream(pluss::make_series({2.0, 7.0, 1.0, 8.0, 2.0}))}, {"b", Stream(pluss::make_series({5.0, 5.0, 6.0, 1.0, 4.0}))}, {"c", Stream(pluss::make_series({2.0, 3.0, 5.0, 7.0, 11.0}))}}),
+      Catalog({{"a", Stream(pluss::make_series({6.0, 2.0, 8.0, 3.0, 1.0}))}, {"b", Stream(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0}))}, {"c", Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}))}}),
+  });
+  pluss::table::Wireframe3DPlotOptions options;
+  options.trace.line_width = 2.0F;
+  data.plot().wireframe("a", options).save_svg("styled.svg");
+  std::cout << "saved styled.svg\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+saved styled.svg
+```
+<!-- /example -->
+
+![Output of Example 3](img/wireframe-3.svg)
+
+### Example 4
+
+An error: a key that is not there.
+
+<!-- example: kindle/reference/archive_plot/wireframe_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+#include <pluss/pl.h>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"a", Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}))}, {"b", Stream(pluss::make_series({2.0, 7.0, 1.0, 8.0, 2.0}))}, {"c", Stream(pluss::make_series({1.0, 4.0, 9.0, 16.0, 25.0}))}}),
+      Catalog({{"a", Stream(pluss::make_series({2.0, 7.0, 1.0, 8.0, 2.0}))}, {"b", Stream(pluss::make_series({5.0, 5.0, 6.0, 1.0, 4.0}))}, {"c", Stream(pluss::make_series({2.0, 3.0, 5.0, 7.0, 11.0}))}}),
+      Catalog({{"a", Stream(pluss::make_series({6.0, 2.0, 8.0, 3.0, 1.0}))}, {"b", Stream(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0}))}, {"c", Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}))}}),
+  });
+  try {
+    data.plot().wireframe("price").save_svg("missing.svg");
+    std::cout << "saved missing.svg\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "wireframe: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+wireframe: Archive::plot().wireframe: unknown key 'price'. Available keys = [a, b, c]. Fix the spelling or remove 'price'.
+```
+<!-- /example -->
+
+### Example 5
+
+An error: an archive declared without a value cannot be drawn.
+
+<!-- example: kindle/reference/archive_plot/wireframe_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+#include <pluss/pl.h>
+
+using pluss::kindle::Archive;
+
+int main() {
+  const Archive data;
+  try {
+    data.plot().wireframe("a").save_svg("wire.svg");
+    std::cout << "saved wire.svg\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "wire: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+wire: Archive: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`ArchivePlotAccessor::surface`](surface.md): the filled-sheet counterpart, same
-  underlying grid.
-- [`ArchivePlotAccessor::cloud3`](cloud3.md): a genuinely 3-key scatter, rather than one key
-  over a record/depth grid.
-- [`Archive::plot`](../archive/plot.md): the entry point this accessor is reached from.
+- [`frames`](frames.md): another plot
+- [`depth`](depth.md): another plot
+- [`depth_compare`](depth_compare.md): another plot
+- [`depth_facet`](depth_facet.md): another plot
+- [`depth_rolling`](depth_rolling.md): another plot
+- [`surface`](surface.md): another plot
+- [`cloud3`](cloud3.md): another plot
+- [`triplot`](triplot.md): another plot
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="triplot.html">

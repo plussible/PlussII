@@ -8,69 +8,227 @@
 ## Signature
 
 ```cpp
-Archive Archive::invalid() const
+pluss::kindle::Archive pluss::kindle::Archive::invalid() const
 ```
 
 ## What It Does
 
-Returns a new archive where every catalog is replaced by its own boolean
-[`Catalog::invalid()`](../catalog/invalid.md) result — the same shape and, in ordinary use,
-the same result as [`isnull()`](isnull.md). Works uniformly across all payload kinds;
-delegates to each catalog independently.
+Marks every value that cannot be used as a number: missing, NaN or infinite.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`Archive`
-    A new archive, same depth and depth labels as the receiver, with every stream in every
-    catalog replaced by its own boolean `invalid()` result.
+An `Archive` of the same depth and keys holding true and false for every record.
 
-## Examples
+## Errors
 
-Example 1. `invalid()` reports the same rows as `isnull()` for a mask-based `NULL`.
+Raises `pluss::Error` when the archive was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Mark the values that cannot be used as numbers in two dates.
+
+<!-- example: kindle/reference/archive/invalid_1.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
+#include <pluss/pluss.h>
 
-auto mask_id = pluss::make_series(std::vector<bool>{true, false, true});
-auto c0 = pluss::kindle::Catalog({
-    "id"_k = pluss::kindle::Stream(pluss::make_series({1.0, 2.0, 3.0}), mask_id),
-});
-auto archive = pluss::kindle::Archive({c0});
+#include <iostream>
 
-auto out = archive.invalid();
-std::cout << out.catalog(0);
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"score", Stream(pluss::make_series({3.0, std::numeric_limits<double>::quiet_NaN(), std::numeric_limits<double>::infinity(), -std::numeric_limits<double>::infinity(), 5.0}), pluss::make_series({true, true, true, true, false}))}, {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({1.0, 2.0, std::numeric_limits<double>::quiet_NaN(), 4.0, 5.0}), pluss::make_series({true, false, true, true, true}))}, {"visits", Stream(pluss::make_series({60.0, 70.0, 80.0, 90.0, 100.0}))}}),
+  });
+  std::cout << data.invalid() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
+
+```text
+========================================================================================================================
+Archive
+------------------------------------------------------------------------------------------------------------------------
+fact            | value
+------------------------------------------------------------------------------------------------------------------------
+depth           | 2 catalogs
+keys            | 2 each
+entries per key | 5 each
+key names       | the same in every catalog
+ptypes          | Series × 4
+depth labels    | none
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 2
+
+Nothing to find: every flag is false (or true for the `not` forms).
+
+<!-- example: kindle/reference/archive/invalid_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"score", Stream(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Stream(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  std::cout << data.invalid() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+Archive
+------------------------------------------------------------------------------------------------------------------------
+fact            | value
+------------------------------------------------------------------------------------------------------------------------
+depth           | 2 catalogs
+keys            | 2 each
+entries per key | 3 each
+key names       | the same in every catalog
+ptypes          | Series × 4
+depth labels    | none
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 3
+
+A key that is text is read too: it holds no NaN or infinity, so each flag says so.
+
+<!-- example: kindle/reference/archive/invalid_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"city", Stream(pluss::make_note({"Accra", "Tema"}))}, {"score", Stream(pluss::make_series({1.0, 2.0}))}}),
+  });
+  std::cout << data.invalid() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+Archive
+------------------------------------------------------------------------------------------------------------------------
+fact            | value
+------------------------------------------------------------------------------------------------------------------------
+depth           | 1 catalogs
+keys            | 2 each
+entries per key | 2 each
+key names       | the same in every catalog
+ptypes          | Series × 2
+depth labels    | none
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 4
+
+Look at the flags of one key in the second date.
+
+<!-- example: kindle/reference/archive/invalid_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"score", Stream(pluss::make_series({3.0, std::numeric_limits<double>::quiet_NaN(), std::numeric_limits<double>::infinity(), -std::numeric_limits<double>::infinity(), 5.0}), pluss::make_series({true, true, true, true, false}))}, {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({1.0, 2.0, std::numeric_limits<double>::quiet_NaN(), 4.0, 5.0}), pluss::make_series({true, false, true, true, true}))}, {"visits", Stream(pluss::make_series({60.0, 70.0, 80.0, 90.0, 100.0}))}}),
+  });
+  std::cout << data.invalid().catalog(1).keys({"score"}) << "\n";
+  return 0;
+}
+```
+
+Output
 
 ```text
 ========================================================================================================================
 kindle::Catalog  keys=1
-keys: [id]
+keys: [score]
 ------------------------------------------------------------------------------------------------------------------------
 key                      | kind         | dtype            | cs      | preview                                          
 ------------------------------------------------------------------------------------------------------------------------
-id                       | Series       | Series[bool]     | 3       | [false, true, false]                             
+score                    | Series       | Series[bool]     | 5       | [false, true, true, ..., false]                  
 ========================================================================================================================
 ```
+<!-- /example -->
 
-## Notes
+### Example 5
 
-- `invalid` is the union of the three kinds: `true` for `NULL` ([`isnull`](isnull.md)), `NaN` ([`isnan`](isnan.md)) and both infinities ([`isinf`](isinf.md)). Its partners are [`dropinvalid`](dropinvalid.md) and [`fillinvalid`](fillinvalid.md). See [Missing, NaN and infinity](../../guide/missing_nan_and_inf.md).
-- Works on every payload kind — no `Series`-only restriction.
-- Every resulting stream is `Series[bool]`, regardless of its original kind.
-- Requires a defined archive; throws `"Archive: undefined handle"` otherwise.
+An error: an archive declared without a value cannot be used.
+
+<!-- example: kindle/reference/archive/invalid_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+
+int main() {
+  const Archive data;
+  try {
+    std::cout << data.invalid() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "invalid: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+invalid: Archive: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Archive::isnull`](isnull.md) / [`Archive::notnull`](notnull.md): the closely related
-  validity checks this method agrees with in practice.
-- [`Catalog::invalid`](../catalog/invalid.md): the single-catalog delegate this method
-  applies to every catalog.
+- [`isnull`](isnull.md): a neighbour
+- [`isnan`](isnan.md): a neighbour
+- [`isinf`](isinf.md): a neighbour
+- [`dropnull`](dropnull.md): a neighbour
+- [`dropnan`](dropnan.md): a neighbour
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="head.html">

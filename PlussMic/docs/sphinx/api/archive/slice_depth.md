@@ -8,119 +8,216 @@
 ## Signature
 
 ```cpp
-Archive Archive::slice_depth(std::int64_t start, std::int64_t stop) const
+pluss::kindle::Archive pluss::kindle::Archive::slice_depth(std::int64_t start, std::int64_t stop) const
 ```
 
 ## What It Does
 
-Returns a new archive containing the contiguous half-open depth range `[start, stop)`.
-Supports negative indices for both `start` and `stop`, and clamps out-of-range
-bounds rather than throwing.
+Keeps the catalogs from `start` up to but not including `stop`. A negative bound counts from the end, a bound outside the stack is held to its edge, and a `stop` before `start` gives an empty archive. The depth labels follow.
 
 ## Parameters
 
-**start** (`std::int64_t`)
-
-Inclusive starting depth-index. Negative values count from the end.
-
-**stop** (`std::int64_t`)
-
-Exclusive ending depth-index. Negative values count from the end.
+| Parameter | Meaning |
+|---|---|
+| `start` | First depth index kept; negative values count from the end. |
+| `stop` | Depth index at which to stop (not kept); negative values count from the end. |
 
 ## Returns
 
-`Archive`
-    A new archive containing catalogs `[start, stop)`.
+An `Archive` of the catalogs in the range.
 
-## Examples
+## Errors
 
-Example 1. Slice a middle range of catalogs.
+Raises `pluss::Error` when the archive was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+The middle catalog.
+
+<!-- example: kindle/reference/archive/slice_depth_1.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
+#include <pluss/pluss.h>
 
-std::vector<pluss::kindle::Catalog> cats;
-for (int i = 0; i < 5; ++i) {
-  cats.push_back(pluss::kindle::Catalog({ "id"_k = pluss::kindle::Stream(pluss::make_series({double(i)})) }));
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"score", Stream(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Stream(pluss::make_series({40.0, 50.0, 60.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({5.0, 5.0, 9.0}))}, {"visits", Stream(pluss::make_series({70.0, 80.0, 90.0}))}}),
+  },
+      Stream(pluss::make_note({"mon", "tue", "wed"})));
+  std::cout << data.slice_depth(1, 2) << "\n";
+  return 0;
 }
-auto archive = pluss::kindle::Archive(cats);
-
-auto out = archive.slice_depth(1, 4);
-std::cout << "depth: " << out.depth() << "\n";
-std::cout << "catalog(0):\n" << out.catalog(0);
 ```
 
-### Output
+Output
 
 ```text
-depth: 3
-catalog(0):
 ========================================================================================================================
-kindle::Catalog  keys=1
-keys: [id]
+Archive
 ------------------------------------------------------------------------------------------------------------------------
-key                      | kind         | dtype            | cs      | preview                                          
+fact            | value
 ------------------------------------------------------------------------------------------------------------------------
-id                       | Series       | Series[float64]  | 1       | [1]                                              
+depth           | 1 catalogs
+keys            | 2 each
+entries per key | 3 each
+key names       | the same in every catalog
+ptypes          | Series × 2
+depth labels    | tue to tue
 ========================================================================================================================
 ```
+<!-- /example -->
 
-Example 2. Negative `start`/`stop` count from the end, same convention as
-[`catalog()`](catalog.md)'s negative indexing.
+### Example 2
 
+Negative bounds count from the end.
+
+<!-- example: kindle/reference/archive/slice_depth_2.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
+#include <pluss/pluss.h>
 
-std::vector<pluss::kindle::Catalog> cats;
-for (int i = 0; i < 5; ++i) {
-  cats.push_back(pluss::kindle::Catalog({ "id"_k = pluss::kindle::Stream(pluss::make_series({double(i)})) }));
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"score", Stream(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Stream(pluss::make_series({40.0, 50.0, 60.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({5.0, 5.0, 9.0}))}, {"visits", Stream(pluss::make_series({70.0, 80.0, 90.0}))}}),
+  },
+      Stream(pluss::make_note({"mon", "tue", "wed"})));
+  std::cout << data.slice_depth(-2, -1).label().values() << "\n";
+  return 0;
 }
-auto archive = pluss::kindle::Archive(cats);
-
-auto out = archive.slice_depth(-3, -1);
-std::cout << "depth: " << out.depth() << "\n";
-std::cout << "catalog(0):\n" << out.catalog(0);
 ```
 
-### Output
+Output
 
 ```text
-depth: 2
-catalog(0):
-========================================================================================================================
-kindle::Catalog  keys=1
-keys: [id]
-------------------------------------------------------------------------------------------------------------------------
-key                      | kind         | dtype            | cs      | preview                                          
-------------------------------------------------------------------------------------------------------------------------
-id                       | Series       | Series[float64]  | 1       | [2]                                              
-========================================================================================================================
+0  tue
+ptype: Note
+```
+<!-- /example -->
+
+### Example 3
+
+Bounds beyond the stack are held to its edge.
+
+<!-- example: kindle/reference/archive/slice_depth_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"score", Stream(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Stream(pluss::make_series({40.0, 50.0, 60.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({5.0, 5.0, 9.0}))}, {"visits", Stream(pluss::make_series({70.0, 80.0, 90.0}))}}),
+  },
+      Stream(pluss::make_note({"mon", "tue", "wed"})));
+  std::cout << data.slice_depth(1, 99).depth() << "\n";
+  return 0;
+}
 ```
 
-`slice_depth(-3, -1)` on a 5-catalog archive is equivalent to `slice_depth(2, 4)` — depths
-`2` and `3`.
+Output
 
-## Notes
+```text
+2
+```
+<!-- /example -->
 
-- `stop` is exclusive.
-- Both `start` and `stop` support negative indexing, and both clamp into range rather than
-  throwing on an out-of-bounds value.
-- Returns a new `Archive`; the receiver is unmodified.
+### Example 4
+
+A stop before the start gives an empty archive.
+
+<!-- example: kindle/reference/archive/slice_depth_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"score", Stream(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Stream(pluss::make_series({40.0, 50.0, 60.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({5.0, 5.0, 9.0}))}, {"visits", Stream(pluss::make_series({70.0, 80.0, 90.0}))}}),
+  },
+      Stream(pluss::make_note({"mon", "tue", "wed"})));
+  std::cout << data.slice_depth(2, 1).depth() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+0
+```
+<!-- /example -->
+
+### Example 5
+
+An error: an archive declared without a value cannot be used.
+
+<!-- example: kindle/reference/archive/slice_depth_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+
+int main() {
+  const Archive data;
+  try {
+    std::cout << data.slice_depth(0, 1) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "slice_depth: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+slice_depth: Archive: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Archive::head`](head.md) / [`Archive::tail`](tail.md): fixed-count selections from
-  either end, instead of an arbitrary range.
-- [`Archive::catalog`](catalog.md): the single-catalog equivalent with the same negative-
-  indexing convention.
+- [`head`](head.md): from the start
+- [`tail`](tail.md): from the end
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="size.html">
     <span class="label">Previous</span>
     <span class="title">size</span>
   </a>
-  <a class="next-link" href="tabelize.html">
+  <a class="next-link" href="squeeze.html">
     <span class="label">Next</span>
-    <span class="title">tabelize</span>
+    <span class="title">squeeze</span>
   </a>
 </div>

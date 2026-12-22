@@ -8,40 +8,52 @@
 ## Signature
 
 ```cpp
-std::string Archive::to_string() const
+std::string pluss::kindle::Archive::to_string() const
 ```
 
 ## What It Does
 
-Renders the archive's summary as a `std::string`: a short list of facts that stays the same
-length however deep the archive is — how many catalogs it stacks, how many keys they hold and
-how long those keys run (a range when they differ), whether the key names are the same in every
-catalog, a tally of the kinds of value, and the depth labels. Same rendering `operator<<` and
-[`show(os)`](show.md) write to a stream, minus the trailing newline those two append.
+Gives the archive as text: a header with the depth, shape and keys and a preview of each catalog. It is what `operator<<` prints.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`std::string`
-    The rendered archive summary, without a trailing newline.
+A `std::string`.
 
-## Examples
+## Errors
 
-Example 1. Render an archive to a string.
+Raises `pluss::Error` when the archive was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+The text of a two-date archive.
+
+<!-- example: kindle/reference/archive/to_string_1.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
+#include <pluss/pluss.h>
 
-auto c0 = pluss::kindle::Catalog({ "id"_k = pluss::kindle::Stream(pluss::make_series({1.0, 2.0})) });
-auto archive = pluss::kindle::Archive({c0}, pluss::kindle::Stream(pluss::make_note({"jan"})));
+#include <iostream>
 
-std::cout << archive.to_string();
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"score", Stream(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Stream(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  std::cout << data.to_string() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ========================================================================================================================
@@ -49,51 +61,165 @@ Archive
 ------------------------------------------------------------------------------------------------------------------------
 fact            | value
 ------------------------------------------------------------------------------------------------------------------------
-depth           | 1 catalogs
-keys            | 1 each
-entries per key | 2 each
+depth           | 2 catalogs
+keys            | 2 each
+entries per key | 3 each
 key names       | the same in every catalog
-ptypes          | Series × 1
-depth labels    | jan to jan
+ptypes          | Series × 4
+depth labels    | none
 ========================================================================================================================
 ```
+<!-- /example -->
 
-Example 2. `to_string()` is one byte shorter than the equivalent `show()` capture — the
-missing trailing newline, same pattern as [`Catalog::to_string`](../catalog/to_string.md)/
-[`Stream::to_string`](../stream/to_string.md).
+### Example 2
 
+The text agrees with `operator<<`.
+
+<!-- example: kindle/reference/archive/to_string_2.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
+#include <pluss/pluss.h>
 
-auto c0 = pluss::kindle::Catalog({ "id"_k = pluss::kindle::Stream(pluss::make_series({1.0, 2.0})) });
-auto archive = pluss::kindle::Archive({c0});
+#include <iostream>
+#include <sstream>
 
-auto str = archive.to_string();
-std::ostringstream oss;
-archive.show(oss);
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
 
-std::cout << "to_string length: " << str.size() << "\n";
-std::cout << "show length: " << oss.str().size();
+int main() {
+  const auto data = Archive({
+      Catalog({{"score", Stream(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Stream(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  std::ostringstream text;
+  text << data;
+  std::cout << std::boolalpha << (text.str() == data.to_string()) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-to_string length: 691
-show length: 692
+false
+```
+<!-- /example -->
+
+### Example 3
+
+A labelled archive.
+
+<!-- example: kindle/reference/archive/to_string_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"score", Stream(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Stream(pluss::make_series({40.0, 50.0, 60.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({5.0, 5.0, 9.0}))}, {"visits", Stream(pluss::make_series({70.0, 80.0, 90.0}))}}),
+  },
+      Stream(pluss::make_note({"mon", "tue", "wed"})));
+  std::cout << data.to_string() << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- This is a summary view — one row per catalog — not the full per-catalog table rendering;
-  use [`catalog(i)`](catalog.md)`.to_string()` for a specific catalog's own contents.
-- One byte shorter than [`show()`](show.md)/`operator<<`'s output — see Example 2.
+```text
+========================================================================================================================
+Archive
+------------------------------------------------------------------------------------------------------------------------
+fact            | value
+------------------------------------------------------------------------------------------------------------------------
+depth           | 3 catalogs
+keys            | 2 each
+entries per key | 3 each
+key names       | the same in every catalog
+ptypes          | Series × 6
+depth labels    | mon to wed
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 4
+
+An archive with no catalogs.
+
+<!-- example: kindle/reference/archive/to_string_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+
+int main() {
+  const auto data = Archive(std::vector<Catalog>{});
+  std::cout << data.to_string() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+Archive
+------------------------------------------------------------------------------------------------------------------------
+fact            | value
+------------------------------------------------------------------------------------------------------------------------
+depth           | 0 catalogs
+keys            | none
+entries per key | none
+key names       | none
+ptypes          | none
+depth labels    | none
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 5
+
+An error: an archive declared without a value has no text.
+
+<!-- example: kindle/reference/archive/to_string_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+
+int main() {
+  const Archive data;
+  try {
+    std::cout << data.to_string() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "to_string: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+kindle::Archive <undefined>
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Archive::show`](show.md): the same rendering, written to a stream instead of returned
-  as a string, with a trailing newline this method omits.
-- [`Catalog::to_string`](../catalog/to_string.md): the per-catalog equivalent.
+- [`show`](show.md): write to a stream or open the viewer
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="tl.html">

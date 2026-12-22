@@ -1,3 +1,5 @@
+<!-- pluss-hand-authored -->
+
 # ArchiveKeyAxisAccessor::duration
 
 [Back to ArchiveKeyAxisAccessor API Reference](../../archive_keyaxis_accessor_api_reference)
@@ -5,47 +7,167 @@
 ## Signature
 
 ```cpp
-Archive ArchiveKeyAxisAccessor::duration()
+pluss::kindle::Archive pluss::kindle::ArchiveKeyAxisAccessor::duration() const
 ```
 
 ## What It Does
 
-Uses the public contract shown above to inspect, transform, summarize, or combine the current object without changing the rest of its alignment model unexpectedly.
+Keeps the keys that hold lengths of time, in every catalog.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`Archive`
-    Value produced by this call.
+An `Archive` with the duration keys only.
 
-## Examples
+## Errors
 
-Example 1. Call the simplest overload.
+Raises `pluss::Error` when the archive was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Keep the duration key.
+
+<!-- example: kindle/reference/archive_keyaxis/duration_1.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
-auto c0 = pluss::kindle::Catalog({
-    "metric"_k = pluss::kindle::Stream(pluss::make_series({10.0, 20.0})),
-});
-auto c1 = pluss::kindle::Catalog({
-    "metric"_k = pluss::kindle::Stream(pluss::make_series({30.0, 40.0})),
-});
-auto archive = pluss::kindle::Archive({c0, c1});
-auto keyaxis = archive.keyaxis();
+#include <pluss/pluss.h>
 
-auto out = keyaxis.duration();
-std::cout << out;
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"took", Stream(pluss::duration::seconds(std::vector<std::int64_t>{30}))}, {"score", Stream(pluss::make_series({1.0}))}}),
+  });
+  std::cout << data.keyaxis().duration() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-The call completes and returns the contract described under Output.
+========================================================================================================================
+Archive
+------------------------------------------------------------------------------------------------------------------------
+fact            | value
+------------------------------------------------------------------------------------------------------------------------
+depth           | 1 catalogs
+keys            | 1 each
+entries per key | 1 each
+key names       | the same in every catalog
+ptypes          | Duration × 1
+depth labels    | none
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 2
+
+No duration keys: none stay.
+
+<!-- example: kindle/reference/archive_keyaxis/duration_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"score", Stream(pluss::make_series({1.0, 2.0}))}}),
+  });
+  std::cout << data.keyaxis().duration().catalog(0).nkeys() << "\n";
+  return 0;
+}
 ```
 
+Output
+
+```text
+0
+```
+<!-- /example -->
+
+### Example 3
+
+A point in time is not a duration.
+
+<!-- example: kindle/reference/archive_keyaxis/duration_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"when", Stream(pluss::make_timeline({"2024-01-31T09:15:30Z"}))}, {"score", Stream(pluss::make_series({1.0}))}}),
+  });
+  std::cout << data.keyaxis().duration().catalog(0).nkeys() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+0
+```
+<!-- /example -->
+
+### Example 4
+
+An error: an archive declared without a value cannot be used.
+
+<!-- example: kindle/reference/archive_keyaxis/duration_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+
+int main() {
+  const Archive data;
+  try {
+    std::cout << data.keyaxis().duration() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "duration: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+duration: Archive: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
+
+## See Also
+
+- [`like`](like.md): a neighbour
+- [`match`](match.md): a neighbour
+- [`prefix`](prefix.md): a neighbour
+- [`suffix`](suffix.md): a neighbour
+- [`series`](series.md): a neighbour
+- [`note`](note.md): a neighbour
+- [`timeline`](timeline.md): a neighbour
 
 <div class="pluss-inline-prev-next">
   <a class="next-link" href="like.html">

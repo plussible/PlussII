@@ -8,100 +8,272 @@
 ## Signature
 
 ```cpp
-Archive ArchiveTimeSeriesAccessor::returns(std::int64_t periods = 1) const
+pluss::kindle::Archive pluss::kindle::ArchiveTimeSeriesAccessor::returns(std::int64_t periods = 1) const
 ```
 
 ## What It Does
 
-Computes the fractional period-over-period change of every bound key, **within
-each catalog independently**: `out[i] = x[i] / base[i] - 1`, where `base` is
-`x` shifted by `periods` (a lag when `periods > 0`, a lead when `periods <
-0`). A position is `NULL` wherever `x[i]` or `base[i]` is missing, `base[i]`
-is `0`, or either value is non-finite. Delegates to each catalog's own
-[`CatalogTimeSeriesAccessor::returns`](../catalog-ts/returns.md).
-
-```{important} Binding rules are inherited from Archive::ts()
-The working key set is bound from `catalog(0)` and every catalog must share
-it, per [`Archive::ts`](../archive/ts.md)'s important callouts. Each catalog's
-returns are computed strictly from that catalog's own rows — there is no
-cross-catalog (cross-depth) comparison.
-```
+Gives the simple return of each record against the record `periods` positions earlier: `x[i] / x[i - periods] - 1`. The first `periods` records of each catalog have no earlier record and are missing.
 
 ## Parameters
 
-**periods** (`std::int64_t`, default `1`)
-
-The shift distance used to build the comparison base. Positive shifts
-compare each position against an earlier one (a lag); negative shifts
-compare against a later one (a lead). Must not be `0`, or the call throws.
+| Parameter | Meaning |
+|---|---|
+| `periods` | How many positions to look back (default 1). Must be positive. |
 
 ## Returns
 
-`Archive`
-    A new archive of the same depth, with every bound key replaced by its
-    period-over-period fractional return, in every catalog.
+An `Archive` of the same shape holding the returns.
 
-## Examples
+## Errors
 
-Example 1. Two catalogs with different price paths — `returns()` computes
-each one's own fractional change independently.
+Raises `pluss::Error` when a catalog has no numeric key (a key that is not numeric is left out of the result), and when the archive was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+One-step returns, the default.
+
+<!-- example: kindle/reference/archive_ts/returns_1.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
+#include <pluss/pluss.h>
 
-auto c0 = pluss::kindle::Catalog({ "px"_k = pluss::kindle::Stream(pluss::make_series({100.0, 110.0, 121.0})) });
-auto c1 = pluss::kindle::Catalog({ "px"_k = pluss::kindle::Stream(pluss::make_series({50.0, 45.0, 54.0})) });
-auto archive = pluss::kindle::Archive({c0, c1});
+#include <iostream>
 
-auto out = archive.ts().returns();
-std::cout << out.catalog(0);
-std::cout << out.catalog(1);
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"price", Stream(pluss::make_series({100.0, 110.0, 99.0, 120.0}))}}),
+      Catalog({{"price", Stream(pluss::make_series({50.0, 55.0, 60.0, 54.0}))}}),
+  });
+  std::cout << data.ts().returns() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ========================================================================================================================
-kindle::Catalog  keys=1
-keys: [px]
+Archive
 ------------------------------------------------------------------------------------------------------------------------
-key                      | kind         | dtype            | cs      | preview                                          
+fact            | value
 ------------------------------------------------------------------------------------------------------------------------
-px                       | Series       | Series[float64]  | 3       | [NULL, 0.1, 0.1]                                 
-========================================================================================================================
-========================================================================================================================
-kindle::Catalog  keys=1
-keys: [px]
-------------------------------------------------------------------------------------------------------------------------
-key                      | kind         | dtype            | cs      | preview                                          
-------------------------------------------------------------------------------------------------------------------------
-px                       | Series       | Series[float64]  | 3       | [NULL, -0.1, 0.2]                                
+depth           | 2 catalogs
+keys            | 1 each
+entries per key | 4 each
+key names       | the same in every catalog
+ptypes          | Series × 2
+depth labels    | none
 ========================================================================================================================
 ```
+<!-- /example -->
 
-`c1`'s dip-then-recovery produces a `-10%` then `+20%` return — computed
-entirely from `c1`'s own three values, unaffected by `c0`.
+### Example 2
 
-## Notes
+Two-step returns.
 
-- See the important callout above.
-- This method's per-catalog result is identical to calling
-  [`CatalogTimeSeriesAccessor::returns`](../catalog-ts/returns.md) directly on
-  each catalog in the stack.
+<!-- example: kindle/reference/archive_ts/returns_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"price", Stream(pluss::make_series({100.0, 110.0, 99.0, 120.0}))}}),
+      Catalog({{"price", Stream(pluss::make_series({50.0, 55.0, 60.0, 54.0}))}}),
+  });
+  std::cout << data.ts().returns(2) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+Archive
+------------------------------------------------------------------------------------------------------------------------
+fact            | value
+------------------------------------------------------------------------------------------------------------------------
+depth           | 2 catalogs
+keys            | 1 each
+entries per key | 4 each
+key names       | the same in every catalog
+ptypes          | Series × 2
+depth labels    | none
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 3
+
+A missing value makes the returns that use it missing.
+
+<!-- example: kindle/reference/archive_ts/returns_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"price", Stream(pluss::make_series({100.0, 110.0, 99.0, 120.0}), pluss::make_series({true, false, true, true}))}}),
+      Catalog({{"price", Stream(pluss::make_series({50.0, 55.0, 60.0, 54.0}))}}),
+  });
+  std::cout << data.ts().returns() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+Archive
+------------------------------------------------------------------------------------------------------------------------
+fact            | value
+------------------------------------------------------------------------------------------------------------------------
+depth           | 2 catalogs
+keys            | 1 each
+entries per key | 4 each
+key names       | the same in every catalog
+ptypes          | Series × 2
+depth labels    | none
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 4
+
+A key that is not numeric is left out of the result.
+
+<!-- example: kindle/reference/archive_ts/returns_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"price", Stream(pluss::make_series({100.0, 110.0}))}, {"city", Stream(pluss::make_note({"a", "b"}))}}),
+  });
+  std::cout << data.ts().returns(1) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+Archive
+------------------------------------------------------------------------------------------------------------------------
+fact            | value
+------------------------------------------------------------------------------------------------------------------------
+depth           | 1 catalogs
+keys            | 1 each
+entries per key | 2 each
+key names       | the same in every catalog
+ptypes          | Series × 1
+depth labels    | none
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 5
+
+An error: no key is numeric.
+
+<!-- example: kindle/reference/archive_ts/returns_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"city", Stream(pluss::make_note({"a", "b"}))}}),
+  });
+  try {
+    std::cout << data.ts().returns(1) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "returns: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+returns: Archive::ts: no numeric key to treat as a time series; select value keys with keys({...}).ts()
+```
+<!-- /example -->
+
+### Example 6
+
+An error: an archive declared without a value cannot be used.
+
+<!-- example: kindle/reference/archive_ts/returns_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+
+int main() {
+  const Archive data;
+  try {
+    std::cout << data.ts().returns(1) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "returns: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+returns: Archive: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`ArchiveTimeSeriesAccessor::log_returns`](log_returns.md): the logarithmic
-  variant.
-- [`CatalogTimeSeriesAccessor::returns`](../catalog-ts/returns.md): the
-  single-catalog delegate this method applies to every catalog.
-- [`Archive::ts`](../archive/ts.md): the entry point this accessor is reached
-  from.
+- [`log_returns`](log_returns.md): a neighbour
+- [`diff`](diff.md): a neighbour
+- [`lag`](lag.md): a neighbour
+- [`lead`](lead.md): a neighbour
+- [`rolling`](rolling.md): a neighbour
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="log_returns.html">
+  <a class="prev-link" href="resample.html">
     <span class="label">Previous</span>
-    <span class="title">log_returns</span>
+    <span class="title">resample</span>
   </a>
   <a class="next-link" href="rolling.html">
     <span class="label">Next</span>

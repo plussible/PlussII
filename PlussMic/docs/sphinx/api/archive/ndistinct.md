@@ -8,76 +8,189 @@
 ## Signature
 
 ```cpp
-Archive Archive::ndistinct(DistinctOptions options = {}) const
+pluss::kindle::Archive pluss::kindle::Archive::ndistinct(pluss::kindle::DistinctOptions options = {}) const
 ```
-
-### `DistinctOptions` fields
-
-| Field | Type | Default |
-|---|---|---|
-| `dropnull` | `bool` | `true` |
 
 ## What It Does
 
-Returns a new archive where every catalog is replaced by its own
-[`Catalog::ndistinct()`](../catalog/ndistinct.md) result — each stream reduced to a single
-count of its distinct values, per catalog. `options.dropnull` (default `true`) controls
-whether `NULL` counts as one of the distinct values.
+Counts the distinct values of each key, in every catalog on its own. The result has one record per key.
 
 ## Parameters
 
-**options** (`DistinctOptions`, optional)
-
-`dropnull` (default `true`) excludes `NULL` from the distinct count; set `false` to
-include it.
+| Parameter | Meaning |
+|---|---|
+| `options` | A `DistinctOptions`: `dropnull` (default true) leaves missing values out of the count; false counts them as one more value. |
 
 ## Returns
 
-`Archive`
-    A new archive, same depth and depth labels as the receiver, with every stream in every
-    catalog reduced to a one-element `Series[int64]` holding its distinct-value count.
+An `Archive` of the same depth holding the counts.
 
-## Examples
+## Errors
 
-Example 1. Count of distinct values in a text stream.
+Raises `pluss::Error` when the archive was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Count the distinct values per key and date.
+
+<!-- example: kindle/reference/archive/ndistinct_1.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
+#include <pluss/pluss.h>
 
-auto c0 = pluss::kindle::Catalog({
-    "region"_k = pluss::kindle::Stream(pluss::make_note({"east", "west", "east", "north"})),
-});
-auto archive = pluss::kindle::Archive({c0});
+#include <iostream>
 
-auto out = archive.ndistinct();
-std::cout << out.catalog(0);
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"city", Stream(pluss::make_note({"Accra", "Tema", "Accra", "Tema", "Ho"}))}, {"score", Stream(pluss::make_series({1.0, 2.0, 1.0, 1.0, 3.0}))}}),
+      Catalog({{"city", Stream(pluss::make_note({"Wa", "Wa", "Ho"}))}, {"score", Stream(pluss::make_series({5.0, 5.0, 6.0}))}}),
+  });
+  std::cout << data.ndistinct() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ========================================================================================================================
-kindle::Catalog  keys=1
-keys: [region]
+Archive
 ------------------------------------------------------------------------------------------------------------------------
-key                      | kind         | dtype            | cs      | preview                                          
+fact            | value
 ------------------------------------------------------------------------------------------------------------------------
-region                   | Series       | Series[int64]    | 1       | [3]                                              
+depth           | 2 catalogs
+keys            | 2 each
+entries per key | 1 each
+key names       | the same in every catalog
+ptypes          | Series × 4
+depth labels    | none
 ========================================================================================================================
 ```
+<!-- /example -->
 
-## Notes
+### Example 2
 
-- Each stream, in every catalog, is reduced independently to a one-element result.
-- Requires a defined archive; throws `"Archive: undefined handle"` otherwise.
+Missing values are not counted by default.
+
+<!-- example: kindle/reference/archive/ndistinct_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"score", Stream(pluss::make_series({1.0, 2.0, 1.0, 9.0, 9.0}), pluss::make_series({true, true, true, false, false}))}}),
+  });
+  std::cout << data.ndistinct() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+Archive
+------------------------------------------------------------------------------------------------------------------------
+fact            | value
+------------------------------------------------------------------------------------------------------------------------
+depth           | 1 catalogs
+keys            | 1 each
+entries per key | 1 each
+key names       | the same in every catalog
+ptypes          | Series × 1
+depth labels    | none
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 3
+
+With `dropnull` false the missing value counts as one more.
+
+<!-- example: kindle/reference/archive/ndistinct_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"score", Stream(pluss::make_series({1.0, 2.0, 1.0, 9.0, 9.0}), pluss::make_series({true, true, true, false, false}))}}),
+  });
+  pluss::kindle::DistinctOptions options;
+  options.dropnull = false;
+  std::cout << data.ndistinct(options) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+Archive
+------------------------------------------------------------------------------------------------------------------------
+fact            | value
+------------------------------------------------------------------------------------------------------------------------
+depth           | 1 catalogs
+keys            | 1 each
+entries per key | 1 each
+key names       | the same in every catalog
+ptypes          | Series × 1
+depth labels    | none
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 4
+
+An error: an archive declared without a value cannot be used.
+
+<!-- example: kindle/reference/archive/ndistinct_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+
+int main() {
+  const Archive data;
+  try {
+    std::cout << data.ndistinct() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "ndistinct: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+ndistinct: Archive: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Archive::distinct`](distinct.md): the distinct values themselves, instead of just the
-  count.
-- [`Archive::freq`](freq.md): distinct values paired with their occurrence counts.
-- [`Catalog::ndistinct`](../catalog/ndistinct.md): the single-catalog delegate this method
-  applies to every catalog.
+- [`distinct`](distinct.md): the values themselves
+- [`freq`](freq.md): how often each occurs
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="minrecords.html">

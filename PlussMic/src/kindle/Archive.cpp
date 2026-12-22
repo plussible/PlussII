@@ -11,6 +11,7 @@
 #include <utility>
 
 #include "CodeM/core/Errors.h"
+#include "common/ErrorName.h"
 #include "scribble/Axel.h"
 #include "kindle/display/Display.h"
 #include "table/Atlas.h"

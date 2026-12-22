@@ -8,62 +8,153 @@
 ## Signature
 
 ```cpp
-const std::vector<Catalog>& Archive::catalogs() const
+const std::vector<pluss::kindle::Catalog>& pluss::kindle::Archive::catalogs() const
 ```
 
 ## What It Does
 
-Returns every catalog in the archive, in depth order, as a `const std::vector<Catalog>&` —
-no copy is made. Use this when you want to iterate the whole archive directly with standard
-`<algorithm>`/range-`for` code instead of going through [`catalog(i)`](catalog.md) one
-index at a time.
+Gives all the catalogs of the stack, in depth order, as a vector. Use it to loop over the stack with ordinary C++.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`const std::vector<Catalog>&`
-    Every catalog in the archive, in depth order.
+A `const std::vector<Catalog>&` that stays valid while the archive is alive.
 
-## Examples
+## Errors
 
-Example 1. Iterate every catalog directly.
+Raises `pluss::Error` when the archive was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Loop over every catalog.
+
+<!-- example: kindle/reference/archive/catalogs_1.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
+#include <pluss/pluss.h>
 
-auto c0 = pluss::kindle::Catalog({ "id"_k = pluss::kindle::Stream(pluss::make_series({1.0, 2.0})) });
-auto c1 = pluss::kindle::Catalog({ "id"_k = pluss::kindle::Stream(pluss::make_series({3.0, 4.0, 5.0})) });
-auto archive = pluss::kindle::Archive({c0, c1});
+#include <iostream>
 
-const auto& cats = archive.catalogs();
-std::cout << "count: " << cats.size() << "\n";
-for (const auto& cat : cats) {
-  std::cout << "nrecords: " << cat.maxentries() << "\n";
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"score", Stream(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Stream(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  for (const auto& catalog : data.catalogs()) {
+    std::cout << catalog.nkeys() << " keys, " << catalog.nentries() << " records\n";
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
-count: 2
-nrecords: 2
-nrecords: 3
+2 keys, 3 records
+2 keys, 3 records
+```
+<!-- /example -->
+
+### Example 2
+
+The count is the depth.
+
+<!-- example: kindle/reference/archive/catalogs_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"score", Stream(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Stream(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  std::cout << data.catalogs().size() << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- Returns by `const&` — no copy of the vector or its catalogs is made just to read it.
-- Requires a defined archive; throws `"Archive: undefined handle"` on a default-constructed
-  `Archive()`.
+```text
+2
+```
+<!-- /example -->
+
+### Example 3
+
+An archive with no catalogs gives an empty vector.
+
+<!-- example: kindle/reference/archive/catalogs_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+
+int main() {
+  const auto data = Archive(std::vector<Catalog>{});
+  std::cout << std::boolalpha << (data.catalogs().empty()) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+true
+```
+<!-- /example -->
+
+### Example 4
+
+An error: an archive declared without a value cannot be used.
+
+<!-- example: kindle/reference/archive/catalogs_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+
+int main() {
+  const Archive data;
+  try {
+    std::cout << data.catalogs().size() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "catalogs: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+catalogs: Archive: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Archive::catalog`](catalog.md) / [`Archive::dloc`](dloc.md): fetch one catalog by
-  depth-index instead of the whole vector.
-- [`Archive::depth`](depth.md): the length of the vector this method returns.
+- [`catalog`](catalog.md): one catalog
+- [`map_catalogs`](map_catalogs.md): change every catalog
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="catalog.html">

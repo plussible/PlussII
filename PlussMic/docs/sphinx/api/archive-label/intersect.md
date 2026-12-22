@@ -1,3 +1,5 @@
+<!-- pluss-hand-authored -->
+
 # ArchiveLabelAccessor::intersect
 
 [Back to ArchiveLabelAccessor API Reference](../../archive_label_accessor_api_reference)
@@ -5,49 +7,175 @@
 ## Signature
 
 ```cpp
-Stream ArchiveLabelAccessor::intersect(const Stream& other)
+pluss::kindle::Stream pluss::kindle::ArchiveLabelAccessor::intersect(const pluss::kindle::Stream& other) const
 ```
 
 ## What It Does
 
-Uses the public contract shown above to inspect, transform, summarize, or combine the current object without changing the rest of its alignment model unexpectedly.
+Gives the labels that are in both the archive's labels and `other`. The archive's labels are those of [`values`](values.md): positions when none were set.
 
 ## Parameters
 
-**other**
-
-Second frame, shelf, or scalar operand supplied for binary combination, comparison, alignment, or join-style work.
+| Parameter | Meaning |
+|---|---|
+| `other` | The other set of labels, a `Stream`. |
 
 ## Returns
 
-`Stream`
-    Value produced by this call.
+A `Stream` of labels.
 
-## Examples
+## Errors
 
-Example 1. Use the overload whose parameter combination matches the data you already have and the amount of control you want over the result.
+Raises `pluss::Error` when the archive was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Labels in both.
+
+<!-- example: kindle/reference/archive_label/intersect_1.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
-auto c0 = pluss::kindle::Catalog({
-    "metric"_k = pluss::kindle::Stream(pluss::make_series({10.0, 20.0})),
-});
-auto c1 = pluss::kindle::Catalog({
-    "metric"_k = pluss::kindle::Stream(pluss::make_series({30.0, 40.0})),
-});
-auto archive = pluss::kindle::Archive({c0, c1}, pluss::kindle::Stream(pluss::make_note({"train", "test"})));
-auto label = archive.label();
+#include <pluss/pluss.h>
 
-auto out = label.intersect({});
-std::cout << out;
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"score", Stream(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Stream(pluss::make_series({40.0, 50.0, 60.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({5.0, 5.0, 9.0}))}, {"visits", Stream(pluss::make_series({70.0, 80.0, 90.0}))}}),
+  },
+      Stream(pluss::make_note({"mon", "tue", "wed"})));
+  const auto other = Stream(pluss::make_note({"tue", "thu"}));
+  std::cout << data.label().intersect(other) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-The call completes and returns the contract described under Output.
+0  tue
+Name: intersect, ptype: Note
+```
+<!-- /example -->
+
+### Example 2
+
+With number labels.
+
+<!-- example: kindle/reference/archive_label/intersect_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"score", Stream(pluss::make_series({3.0, 1.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({2.0, 7.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({5.0, 5.0}))}}),
+  },
+      Stream(pluss::make_series({10.0, 20.0, 30.0})));
+  const auto other = Stream(pluss::make_series({20.0, 40.0}));
+  std::cout << data.label().intersect(other) << "\n";
+  return 0;
+}
 ```
 
+Output
+
+```text
+0  20
+Name: intersect, ptype: Series
+```
+<!-- /example -->
+
+### Example 3
+
+An archive without labels uses positions `0, 1, 2`.
+
+<!-- example: kindle/reference/archive_label/intersect_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"score", Stream(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Stream(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  const auto other = Stream(pluss::make_series({1.0, 5.0}));
+  std::cout << data.label().intersect(other) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+0  1
+Name: intersect, ptype: Series
+```
+<!-- /example -->
+
+### Example 4
+
+An error: an archive declared without a value cannot be used.
+
+<!-- example: kindle/reference/archive_label/intersect_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Stream;
+
+int main() {
+  const Archive data;
+  try {
+    std::cout << data.label().intersect(Stream(pluss::make_note({"a"}))) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "intersect: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+intersect: Archive::label: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
+
+## See Also
+
+- [`has`](has.md): a neighbour
+- [`values`](values.md): a neighbour
+- [`set`](set.md): a neighbour
+- [`range`](range.md): a neighbour
+- [`reset`](reset.md): a neighbour
+- [`sort`](sort.md): a neighbour
+- [`align`](align.md): a neighbour
+- [`find`](find.md): a neighbour
+- [`pos`](pos.md): a neighbour
+- [`slice`](slice.md): a neighbour
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="has.html">

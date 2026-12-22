@@ -8,86 +8,156 @@
 ## Signature
 
 ```cpp
-bool Archive::has(std::string_view key) const
+bool pluss::kindle::Archive::has(std::string_view key) const
 ```
 
 ## What It Does
 
-Reports whether `key` exists **in every catalog** in the archive.
-
-```{important} has() is an AND across every catalog, not "at least one"
-On a ragged archive where some catalogs have `key` and others don't, `has(key)` returns
-`false` — it requires universal presence, not mere existence somewhere in the archive. A
-key present in only some catalogs is exactly the situation this method is built to catch.
-```
+Tells whether every catalog holds a key. A key that is in some catalogs only is not "had" by the archive.
 
 ## Parameters
 
-**key** (`std::string_view`)
-
-The stream name to check for.
+| Parameter | Meaning |
+|---|---|
+| `key` | The key name to look for. |
 
 ## Returns
 
-`bool`
-    `true` only if every catalog in the archive has a stream named `key`; `false`
-    otherwise.
+A `bool`: true when the key is present in all the catalogs.
 
-## Examples
+## Errors
 
-Example 1. A key present in every catalog.
+Raises `pluss::Error` when the archive was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+A key in both catalogs.
+
+<!-- example: kindle/reference/archive/has_1.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
+#include <pluss/pluss.h>
 
-auto c0 = pluss::kindle::Catalog({ "id"_k = pluss::kindle::Stream(pluss::make_series({1.0})) });
-auto c1 = pluss::kindle::Catalog({ "id"_k = pluss::kindle::Stream(pluss::make_series({2.0})) });
-auto archive = pluss::kindle::Archive({c0, c1});
+#include <iostream>
 
-std::cout << archive.has("id");
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"score", Stream(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Stream(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  std::cout << std::boolalpha << (data.has("score")) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-1
+true
 ```
+<!-- /example -->
 
-Example 2. A key present in only one of two catalogs — `has()` returns `false`.
+### Example 2
 
+A key that is missing.
+
+<!-- example: kindle/reference/archive/has_2.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
+#include <pluss/pluss.h>
 
-auto c0 = pluss::kindle::Catalog({
-    "id"_k = pluss::kindle::Stream(pluss::make_series({1.0})),
-    "city"_k = pluss::kindle::Stream(pluss::make_note({"Accra"})),
-});
-auto c1 = pluss::kindle::Catalog({ "id"_k = pluss::kindle::Stream(pluss::make_series({2.0})) });
-auto ragged = pluss::kindle::Archive({c0, c1});
+#include <iostream>
 
-std::cout << "has(\"city\"): " << ragged.has("city") << "\n";
-std::cout << "has(\"id\"): " << ragged.has("id");
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"score", Stream(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Stream(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  std::cout << std::boolalpha << (data.has("price")) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-has("city"): 0
-has("id"): 1
+false
+```
+<!-- /example -->
+
+### Example 3
+
+A key in one catalog only.
+
+<!-- example: kindle/reference/archive/has_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"a", Stream(pluss::make_series({1.0, 2.0}))}}),
+      Catalog({{"a", Stream(pluss::make_series({1.0, 2.0}))}, {"b", Stream(pluss::make_series({3.0, 4.0}))}}),
+  });
+  std::cout << std::boolalpha << (data.has("b")) << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- Requires the key in *every* catalog — see the important callout above.
-- Never throws for a missing or empty key; always returns a plain `bool`.
-- Requires a defined archive; throws `"Archive: undefined handle"` on a default-constructed
-  `Archive()`.
+```text
+false
+```
+<!-- /example -->
+
+### Example 4
+
+An error: an archive declared without a value cannot be used.
+
+<!-- example: kindle/reference/archive/has_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+
+int main() {
+  const Archive data;
+  try {
+    std::cout << std::boolalpha << (data.has("score")) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "has: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+has: Archive: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Archive::keys`](keys.md): select a key once you've confirmed it exists everywhere.
-- [`Archive::minkeys`](minkeys.md) / [`Archive::maxkeys`](maxkeys.md): a broader ragged-key
-  diagnostic when several keys might be inconsistent across catalogs.
+- [`keys`](keys.md): keep named keys
+- [`drop`](drop.md): remove keys
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="freq.html">

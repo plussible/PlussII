@@ -5,173 +5,277 @@
 
 [Back to Archive API Reference](../../archive_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
-Catalog Archive::loc(std::string_view label) const
-Catalog Archive::loc(std::int64_t label) const
-Catalog Archive::loc(const pluss::Timeline& label) const
+pluss::kindle::Catalog pluss::kindle::Archive::loc(std::string_view label) const
+pluss::kindle::Catalog pluss::kindle::Archive::loc(std::int64_t label) const
+pluss::kindle::Catalog pluss::kindle::Archive::loc(const pluss::Timeline& label) const
 ```
 
 ## What It Does
 
-Fetches the catalog whose **depth label** matches `label` — the label-based counterpart to
-[`catalog()`](catalog.md)/[`dloc()`](dloc.md)'s positional access. The overload is chosen
-by `label`'s C++ type, and must match the depth labels' own payload kind: the
-`std::string_view` overload for `Note`-kind depth labels, `std::int64_t` for numeric
-(`Series`) depth labels, `pluss::Timeline` for `Timeline`-kind depth labels.
-
-`loc(std::int64_t)` requires the depth labels to actually be `Series`-kind (numeric); it
-throws immediately — `"Archive::loc(int64): depth labels must be numeric Series"` — if
-they are `Note`, `Timeline`, or `TimeIndex` instead, rather than attempting to coerce them.
-This was fixed after an earlier build silently mis-parsed `Note`-kind (text) depth labels
-through a lossy numeric-cast path: every unparseable label collapsed to `0` with its
-validity mask dropped, so `loc(int64_t{0})` matched whatever catalog happened to be first
-regardless of its real text label, and every other integer threw `"label not found"` even
-when a label search was fundamentally the wrong operation for a text-labeled archive. The
-fix makes that mismatch fail loudly and immediately instead of guessing.
+Returns the catalog that carries a depth label. The label can be text, a whole number or a timeline value, one overload for each; the archive's depth labels (see [`label`](label.md)) must be of the kind that is searched.
 
 ## Parameters
 
-**label** (`std::string_view` / `std::int64_t` / `const pluss::Timeline&`)
-
-The depth label to search for. Its C++ type must match the depth labels' own payload
-kind; `loc(std::int64_t)` throws immediately if the depth labels aren't `Series`-kind
-rather than attempting to coerce them (see What It Does above).
+| Parameter | Meaning |
+|---|---|
+| `label` | The depth label to find. Text (`std::string_view`), a whole number (`std::int64_t`) or a scalar `pluss::Timeline`. |
 
 ## Returns
 
-`Catalog`
-    The catalog whose depth label equals `label`.
+A `Catalog`: the first catalog whose label matches.
 
-## Examples
+## Errors
 
-Example 1. `loc(std::string_view)` on a `Note`-kind (text) depth-labeled archive.
+Raises `pluss::Error` when the archive has no depth labels, when the label is not found, when a whole number is searched in labels that are not numbers, when a timeline label is not a single value, and when the archive was declared without a value.
 
+## Practical Examples
+
+Every overload and option below appears in at least one example:
+
+- Text label
+- Whole number label
+- Timeline label
+- Label not found
+- No depth labels
+- Undefined archive
+
+### Example 1
+
+Look a catalog up by text.
+
+<!-- example: kindle/reference/archive/loc_1.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
+#include <pluss/pluss.h>
 
-auto c0 = pluss::kindle::Catalog({ "id"_k = pluss::kindle::Stream(pluss::make_series({1.0})) });
-auto c1 = pluss::kindle::Catalog({ "id"_k = pluss::kindle::Stream(pluss::make_series({2.0})) });
-auto archive = pluss::kindle::Archive({c0, c1}, pluss::kindle::Stream(pluss::make_note({"train", "test"})));
+#include <iostream>
 
-std::cout << archive.loc("test");
-```
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
 
-### Output
-
-```text
-========================================================================================================================
-kindle::Catalog  keys=1
-keys: [id]
-------------------------------------------------------------------------------------------------------------------------
-key                      | kind         | dtype            | cs      | preview                                          
-------------------------------------------------------------------------------------------------------------------------
-id                       | Series       | Series[float64]  | 1       | [2]                                              
-========================================================================================================================
-```
-
-Example 2. `loc(std::int64_t)` on a genuinely numeric-labeled archive works correctly.
-
-```cpp
-auto c0 = pluss::kindle::Catalog({ "id"_k = pluss::kindle::Stream(pluss::make_series({1.0})) });
-auto c1 = pluss::kindle::Catalog({ "id"_k = pluss::kindle::Stream(pluss::make_series({2.0})) });
-auto archive = pluss::kindle::Archive({c0, c1}, pluss::kindle::Stream(pluss::make_series({100.0, 200.0})));
-
-std::cout << archive.loc(std::int64_t(200));
-```
-
-### Output
-
-```text
-========================================================================================================================
-kindle::Catalog  keys=1
-keys: [id]
-------------------------------------------------------------------------------------------------------------------------
-key                      | kind         | dtype            | cs      | preview                                          
-------------------------------------------------------------------------------------------------------------------------
-id                       | Series       | Series[float64]  | 1       | [2]                                              
-========================================================================================================================
-```
-
-Example 3. Calling `loc(std::int64_t)` on a `Note`-labeled (text) archive throws
-immediately instead of silently mismatching.
-
-```cpp
-using namespace pluss::kindle::literals;
-
-auto c0 = pluss::kindle::Catalog({ "id"_k = pluss::kindle::Stream(pluss::make_series({1.0})) });
-auto c1 = pluss::kindle::Catalog({ "id"_k = pluss::kindle::Stream(pluss::make_series({2.0})) });
-auto archive = pluss::kindle::Archive({c0, c1}, pluss::kindle::Stream(pluss::make_note({"train", "test"})));
-
-try {
-  archive.loc(std::int64_t(0));
-} catch (const pluss::Error& e) {
-  std::cout << "loc(0) threw: " << e.message();
+int main() {
+  const auto data = Archive({
+      Catalog({{"score", Stream(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Stream(pluss::make_series({40.0, 50.0, 60.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({5.0, 5.0, 9.0}))}, {"visits", Stream(pluss::make_series({70.0, 80.0, 90.0}))}}),
+  },
+      Stream(pluss::make_note({"mon", "tue", "wed"})));
+  std::cout << data.loc("tue") << "\n";
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
-loc(0) threw: Archive::loc(int64): depth labels must be numeric Series
+========================================================================================================================
+kindle::Catalog  keys=2
+keys: [score, visits]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+score                    | Series       | Series[float64]  | 3       | [2, 7, 1]                                        
+visits                   | Series       | Series[float64]  | 3       | [40, 50, 60]                                     
+========================================================================================================================
 ```
+<!-- /example -->
 
-`archive`'s depth labels are `Note`-kind (`"train"`/`"test"`), so `loc(std::int64_t)` is
-the wrong overload for this archive regardless of which integer is passed — use
-[`loc(std::string_view)`](loc.md) instead, as in Example 1.
+### Example 2
 
-Example 4. `loc(const pluss::Timeline&)` on a `Timeline`-kind depth-labeled archive.
+Look a catalog up by a whole number label.
 
+<!-- example: kindle/reference/archive/loc_2.cpp -->
 ```cpp
-auto c0 = pluss::kindle::Catalog({ "id"_k = pluss::kindle::Stream(pluss::make_series({1.0})) });
-auto c1 = pluss::kindle::Catalog({ "id"_k = pluss::kindle::Stream(pluss::make_series({2.0})) });
-auto archive = pluss::kindle::Archive({c0, c1},
-    pluss::kindle::Stream(pluss::make_timeline({"2024-01-01T00:00:00Z", "2024-02-01T00:00:00Z"})));
+#include <pluss/pluss.h>
 
-auto key = pluss::make_timeline({"2024-02-01T00:00:00Z"});
-std::cout << archive.loc(key);
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"score", Stream(pluss::make_series({3.0, 1.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({2.0, 7.0}))}}),
+  },
+      Stream(pluss::make_series(std::vector<std::int64_t>{2024, 2025})));
+  std::cout << data.loc(std::int64_t{2025}) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ========================================================================================================================
 kindle::Catalog  keys=1
-keys: [id]
+keys: [score]
 ------------------------------------------------------------------------------------------------------------------------
 key                      | kind         | dtype            | cs      | preview                                          
 ------------------------------------------------------------------------------------------------------------------------
-id                       | Series       | Series[float64]  | 1       | [2]                                              
+score                    | Series       | Series[float64]  | 2       | [2, 7]                                           
 ========================================================================================================================
 ```
+<!-- /example -->
 
-## Notes
+### Example 3
 
-- Requires depth labels to be set at all; throws `"Archive::loc(<type>): depth labels are
-  not set"` otherwise (each overload names itself in the message).
-- A genuinely unmatched label (correct kind, but no such value) throws
-  `"Archive::loc(<type>): label not found"`.
-- `loc(std::int64_t)` throws `"Archive::loc(int64): depth labels must be numeric Series"`
-  if the depth labels aren't `Series`-kind — check with
-  [`label().values()`](label.md)'s `kind()` first if you're unsure.
-- The `Timeline` overload additionally requires `label` to be a defined, single-element
-  `Timeline`; a multi-element or undefined `Timeline` throws before any search happens.
+Look a catalog up by a point in time.
+
+<!-- example: kindle/reference/archive/loc_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"score", Stream(pluss::make_series({3.0, 1.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({2.0, 7.0}))}}),
+  },
+      Stream(pluss::make_timeline({"2024-01-01T00:00:00Z", "2024-02-01T00:00:00Z"})));
+  std::cout << data.loc(pluss::make_timeline({"2024-02-01T00:00:00Z"})) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+kindle::Catalog  keys=1
+keys: [score]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+score                    | Series       | Series[float64]  | 2       | [2, 7]                                           
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 4
+
+An error: that label is not in the archive.
+
+<!-- example: kindle/reference/archive/loc_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"score", Stream(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Stream(pluss::make_series({40.0, 50.0, 60.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({5.0, 5.0, 9.0}))}, {"visits", Stream(pluss::make_series({70.0, 80.0, 90.0}))}}),
+  },
+      Stream(pluss::make_note({"mon", "tue", "wed"})));
+  try {
+    std::cout << data.loc("sun") << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "loc: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+loc: Archive::loc(string): label not found
+```
+<!-- /example -->
+
+### Example 5
+
+An error: the archive has no depth labels.
+
+<!-- example: kindle/reference/archive/loc_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"score", Stream(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Stream(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  try {
+    std::cout << data.loc("tue") << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "loc: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+loc: Archive::loc(string): depth labels are not set
+```
+<!-- /example -->
+
+### Example 6
+
+An error: an archive declared without a value cannot be used.
+
+<!-- example: kindle/reference/archive/loc_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+
+int main() {
+  const Archive data;
+  try {
+    std::cout << data.loc("tue") << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "loc: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+loc: Archive: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Archive::catalog`](catalog.md) / [`Archive::dloc`](dloc.md): positional access by
-  depth-index instead of label.
-- [`Archive::label`](label.md): inspect, set, or check the kind of the depth labels this
-  method searches.
+- [`dloc`](dloc.md): read by position
+- [`catalog`](catalog.md): read by position
+- [`label`](label.md): set and read the depth labels
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="label.html">
     <span class="label">Previous</span>
     <span class="title">label</span>
   </a>
-  <a class="next-link" href="map_catalogs.html">
+  <a class="next-link" href="map.html">
     <span class="label">Next</span>
-    <span class="title">map_catalogs</span>
+    <span class="title">map</span>
   </a>
 </div>

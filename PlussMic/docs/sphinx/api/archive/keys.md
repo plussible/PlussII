@@ -5,93 +5,276 @@
 
 [Back to Archive API Reference](../../archive_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
-Archive Archive::keys(std::span<const std::string_view> keys) const
-Archive Archive::keys(std::initializer_list<std::string_view> keys) const
+pluss::kindle::Archive pluss::kindle::Archive::keys(std::span<const std::string_view> keys) const
+pluss::kindle::Archive pluss::kindle::Archive::keys(std::initializer_list<std::string_view> keys) const
+template <typename NameRange> pluss::kindle::Archive pluss::kindle::Archive::keys(const NameRange& keys) const
 ```
 
 ## What It Does
 
-Projects every catalog in the archive down to the named keys and returns that smaller
-archive directly.
-
-```{important} No no-argument overload — unlike Catalog::keys()
-[`Catalog::keys()`](../catalog/keys.md) has a no-argument overload returning
-`const std::vector<std::string>&` (every stream name). `Archive::keys()` has **no**
-equivalent — every overload requires an explicit name list. To list a single catalog's own
-key names, go through [`catalog(i)`](catalog.md)`.keys()` instead.
-```
-
-```{important} keys(names) is direct archive projection
-`archive.keys({"id", "city"})` returns a smaller archive where each catalog contains only
-those streams, in that order. Any chained operation then runs on the projected archive.
-```
+Keeps only the named keys in every catalog, in the order given. A name cannot be empty or repeated. The keys can be a braced list, a span of names or any range of names.
 
 ## Parameters
 
-**keys** (`std::span<const std::string_view>` or `std::initializer_list<std::string_view>`)
-
-One or more stream names to select, applied to every catalog in the archive.
+| Parameter | Meaning |
+|---|---|
+| `keys` | The key names to keep: `std::initializer_list<std::string_view>`, `std::span<const std::string_view>` or any range of strings. Each must exist in every catalog. |
 
 ## Returns
 
-`Archive`
-    A smaller archive where each catalog contains exactly the requested keys.
+An `Archive` whose catalogs hold just those keys.
 
-## Examples
+## Errors
 
-Example 1. Select a stream by name and then operate on the projected archive.
+Raises `pluss::Error` when a name is empty, appears twice, or is not a key of a catalog, and when the archive was declared without a value.
 
+## Practical Examples
+
+Every overload and option below appears in at least one example:
+
+- Braced list
+- Vector of names (the range overload)
+- Span of names
+- Unknown key
+- Duplicate key
+- Undefined archive
+
+### Example 1
+
+A braced list of key names.
+
+<!-- example: kindle/reference/archive/keys_1.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
+#include <pluss/pluss.h>
 
-auto mask0 = pluss::make_series(std::vector<bool>{true, false});
-auto c0 = pluss::kindle::Catalog({
-    "id"_k = pluss::kindle::Stream(pluss::make_series({1.0, 2.0}), mask0),
-    "city"_k = pluss::kindle::Stream(pluss::make_note({"Accra", "Tema"})),
-});
-auto mask1 = pluss::make_series(std::vector<bool>{true, false});
-auto c1 = pluss::kindle::Catalog({
-    "id"_k = pluss::kindle::Stream(pluss::make_series({3.0, 4.0}), mask1),
-    "city"_k = pluss::kindle::Stream(pluss::make_note({"Ho", "Sunyani"})),
-});
-auto archive = pluss::kindle::Archive({c0, c1});
+#include <iostream>
 
-auto out = archive.keys({"id"}).fillnull(0.0);
-std::cout << out.catalog(0);
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"score", Stream(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Stream(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  std::cout << data.keys({"visits"}) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ========================================================================================================================
-kindle::Catalog  keys=1
-keys: [id]
+Archive
 ------------------------------------------------------------------------------------------------------------------------
-key                      | kind         | dtype            | cs      | preview                                          
+fact            | value
 ------------------------------------------------------------------------------------------------------------------------
-id                       | Series       | Series[float64]  | 2       | [1, 0]                                           
+depth           | 2 catalogs
+keys            | 1 each
+entries per key | 3 each
+key names       | the same in every catalog
+ptypes          | Series × 2
+depth labels    | none
 ========================================================================================================================
 ```
+<!-- /example -->
 
-Only the projected `id` stream remains in the result, so the fill runs on the smaller
-archive directly.
+### Example 2
 
-## Notes
+A vector of names, in the order wanted.
 
-- No no-argument overload — see the first important callout above.
-- The result is an `Archive`, not an accessor shell.
-- Requires a defined archive; throws `"Archive: undefined handle"` otherwise.
+<!-- example: kindle/reference/archive/keys_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"score", Stream(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Stream(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  const std::vector<std::string_view> wanted{"visits", "score"};
+  std::cout << data.keys(wanted) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+Archive
+------------------------------------------------------------------------------------------------------------------------
+fact            | value
+------------------------------------------------------------------------------------------------------------------------
+depth           | 2 catalogs
+keys            | 2 each
+entries per key | 3 each
+key names       | the same in every catalog
+ptypes          | Series × 4
+depth labels    | none
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 3
+
+A span of names.
+
+<!-- example: kindle/reference/archive/keys_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"score", Stream(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Stream(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  const std::vector<std::string_view> wanted{"score"};
+  std::cout << data.keys(std::span<const std::string_view>(wanted)) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+Archive
+------------------------------------------------------------------------------------------------------------------------
+fact            | value
+------------------------------------------------------------------------------------------------------------------------
+depth           | 2 catalogs
+keys            | 1 each
+entries per key | 3 each
+key names       | the same in every catalog
+ptypes          | Series × 2
+depth labels    | none
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 4
+
+An error: a key that is not there.
+
+<!-- example: kindle/reference/archive/keys_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"score", Stream(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Stream(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  try {
+    std::cout << data.keys({"price"}) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "keys: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+keys: Archive::keys: unknown key 'price'
+```
+<!-- /example -->
+
+### Example 5
+
+An error: a key named twice.
+
+<!-- example: kindle/reference/archive/keys_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"score", Stream(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Stream(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  try {
+    std::cout << data.keys({"score", "score"}) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "keys: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+keys: Archive::keys: duplicate key 'score'. Each name may appear only once: rename one of them, or drop the extra one.
+```
+<!-- /example -->
+
+### Example 6
+
+An error: an archive declared without a value cannot be used.
+
+<!-- example: kindle/reference/archive/keys_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+
+int main() {
+  const Archive data;
+  try {
+    std::cout << data.keys({"score"}) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "keys: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+keys: Archive: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Archive::has`](has.md): check whether a key exists before selecting it.
-- [`Archive::drop`](drop.md): remove whole streams from every catalog instead of scoping
-  a transform to selected keys.
-- [`Catalog::keys`](../catalog/keys.md): the single-catalog equivalent, including its
-  no-argument overload this method has no counterpart for.
+- [`drop`](drop.md): keep everything but some keys
+- [`has`](has.md): whether a key is present
+- [`rename`](rename.md): change key names
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="keyaxis.html">

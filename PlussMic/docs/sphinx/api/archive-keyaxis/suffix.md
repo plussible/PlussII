@@ -8,85 +8,188 @@
 ## Signature
 
 ```cpp
-Archive ArchiveKeyAxisAccessor::suffix(std::string_view suffix) const
+pluss::kindle::Archive pluss::kindle::ArchiveKeyAxisAccessor::suffix(std::string_view suffix) const
 ```
 
 ## What It Does
 
-Returns a new archive where **every catalog** in the stack has been narrowed to only
-the keys whose name **ends with** `suffix` — each catalog filtered independently, by
-delegating to that catalog's own
-[`CatalogKeyAxisAccessor::suffix`](../catalog-keyaxis/suffix.md).
-
-```{important} Each catalog is filtered independently — no cross-catalog key uniformity required
-Same rule as [`like()`](like.md): `suffix()` never validates keys across catalogs. A
-ragged archive (different key sets per catalog) works without throwing, and the result
-can end up just as ragged.
-```
+Keeps the keys whose name ends with the text, in every catalog.
 
 ## Parameters
 
-**suffix** (`std::string_view`)
-
-The exact trailing substring each surviving key name must end with. Matching is
-case-sensitive and has no separate `case_sensitive` toggle.
+| Parameter | Meaning |
+|---|---|
+| `suffix` | The text a key name must end with. |
 
 ## Returns
 
-`Archive`
-    A new archive of the same depth, with each catalog narrowed to its own
-    suffix-matching keys.
+An `Archive` with the matching keys.
 
-## Examples
+## Errors
 
-Example 1. `suffix("_suf")` keeps only the one key that ends with `"_suf"`.
+Raises `pluss::Error` when the archive was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Keys that end with a word.
+
+<!-- example: kindle/reference/archive_keyaxis/suffix_1.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
+#include <pluss/pluss.h>
 
-auto c0 = pluss::kindle::Catalog({
-    "pre_a"_k = pluss::kindle::Stream(pluss::make_series({1.0})),
-    "b_suf"_k = pluss::kindle::Stream(pluss::make_series({2.0})),
-    "other"_k = pluss::kindle::Stream(pluss::make_series({3.0})),
-});
-auto archive = pluss::kindle::Archive({c0});
+#include <iostream>
 
-auto out = archive.keyaxis().suffix("_suf");
-std::cout << out.catalog(0);
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"score_a", Stream(pluss::make_series({1.0, 2.0}))}, {"score_b", Stream(pluss::make_series({3.0, 4.0}))}, {"Visits", Stream(pluss::make_series({5.0, 6.0}))}, {"city", Stream(pluss::make_note({"Accra", "Tema"}))}}),
+  });
+  std::cout << data.keyaxis().suffix("_a") << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ========================================================================================================================
-kindle::Catalog  keys=1
-keys: [b_suf]
+Archive
 ------------------------------------------------------------------------------------------------------------------------
-key                      | kind         | dtype            | cs      | preview                                          
+fact            | value
 ------------------------------------------------------------------------------------------------------------------------
-b_suf                    | Series       | Series[float64]  | 1       | [2]                                              
+depth           | 1 catalogs
+keys            | 1 each
+entries per key | 2 each
+key names       | the same in every catalog
+ptypes          | Series × 1
+depth labels    | none
 ========================================================================================================================
 ```
+<!-- /example -->
 
-## Notes
+### Example 2
 
-- See the important callout above.
-- Case-sensitive, unconditionally — unlike [`like()`](like.md), there is no
-  `case_sensitive` parameter to toggle this.
-- A catalog with zero matches becomes a valid, defined, empty catalog in the result.
+Keys that end with a letter.
+
+<!-- example: kindle/reference/archive_keyaxis/suffix_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"score_a", Stream(pluss::make_series({1.0, 2.0}))}, {"score_b", Stream(pluss::make_series({3.0, 4.0}))}, {"Visits", Stream(pluss::make_series({5.0, 6.0}))}, {"city", Stream(pluss::make_note({"Accra", "Tema"}))}}),
+  });
+  std::cout << data.keyaxis().suffix("y") << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+Archive
+------------------------------------------------------------------------------------------------------------------------
+fact            | value
+------------------------------------------------------------------------------------------------------------------------
+depth           | 1 catalogs
+keys            | 1 each
+entries per key | 2 each
+key names       | the same in every catalog
+ptypes          | Note × 1
+depth labels    | none
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 3
+
+A suffix that fits no key keeps none.
+
+<!-- example: kindle/reference/archive_keyaxis/suffix_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"score_a", Stream(pluss::make_series({1.0, 2.0}))}, {"score_b", Stream(pluss::make_series({3.0, 4.0}))}, {"Visits", Stream(pluss::make_series({5.0, 6.0}))}, {"city", Stream(pluss::make_note({"Accra", "Tema"}))}}),
+  });
+  std::cout << data.keyaxis().suffix("zzz").catalog(0).nkeys() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+0
+```
+<!-- /example -->
+
+### Example 4
+
+An error: an archive declared without a value cannot be used.
+
+<!-- example: kindle/reference/archive_keyaxis/suffix_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+
+int main() {
+  const Archive data;
+  try {
+    std::cout << data.keyaxis().suffix("a") << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "suffix: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+suffix: Archive: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`ArchiveKeyAxisAccessor::prefix`](prefix.md): the leading-anchor counterpart.
-- [`ArchiveKeyAxisAccessor::like`](like.md): the unanchored substring search.
-- [`CatalogKeyAxisAccessor::suffix`](../catalog-keyaxis/suffix.md): the single-catalog
-  delegate this method applies to every catalog independently.
-- [`Archive::keyaxis`](../archive/keyaxis.md): the entry point this accessor is reached
-  from.
+- [`like`](like.md): a neighbour
+- [`match`](match.md): a neighbour
+- [`prefix`](prefix.md): a neighbour
+- [`series`](series.md): a neighbour
+- [`note`](note.md): a neighbour
+- [`timeline`](timeline.md): a neighbour
+- [`duration`](duration.md): a neighbour
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="series.html">
     <span class="label">Previous</span>
     <span class="title">series</span>
+  </a>
+  <a class="next-link" href="timeline.html">
+    <span class="label">Next</span>
+    <span class="title">timeline</span>
   </a>
 </div>

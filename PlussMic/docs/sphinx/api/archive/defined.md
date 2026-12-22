@@ -8,82 +8,145 @@
 ## Signature
 
 ```cpp
-bool Archive::defined() const noexcept
+bool pluss::kindle::Archive::defined() const noexcept
 ```
 
 ## What It Does
 
-Reports whether the archive owns a concrete payload. A default-constructed `Archive()` has
-none — `defined()` returns `false`, and calling most other methods on it (e.g.
-[`depth()`](depth.md)) throws `"Archive: undefined handle"`. An archive built with zero
-catalogs (`Archive(std::vector<Catalog>{})`) is still defined — it just has
-[`depth()`](depth.md) `0`.
+Tells whether the archive holds a value. A default-constructed `Archive` holds none, and every other call on it raises. `defined()` is the one question that is safe to ask of it.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`bool`
-    `true` if the archive has a concrete payload; `false` for a default-constructed
-    `Archive()`.
+A `bool`: true when the archive holds a value (even one with no catalogs).
 
-## Examples
+## Errors
 
-Example 1. An archive built from catalogs is defined.
+Does not raise.
 
+## Practical Examples
+
+### Example 1
+
+An archive built from catalogs is defined.
+
+<!-- example: kindle/reference/archive/defined_1.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
+#include <pluss/pluss.h>
 
-auto c0 = pluss::kindle::Catalog({
-    "id"_k = pluss::kindle::Stream(pluss::make_series({1.0, 2.0, 3.0})),
-});
-auto c1 = pluss::kindle::Catalog({
-    "id"_k = pluss::kindle::Stream(pluss::make_series({4.0, 5.0, 6.0})),
-});
-auto archive = pluss::kindle::Archive({c0, c1});
+#include <iostream>
 
-std::cout << archive.defined();
-```
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
 
-### Output
-
-```text
-1
-```
-
-Example 2. A default-constructed archive is not — and calling other methods on it throws.
-
-```cpp
-pluss::kindle::Archive undef;
-std::cout << "defined: " << undef.defined() << "\n";
-
-try {
-  undef.depth();
-} catch (const pluss::Error& e) {
-  std::cout << std::string_view(e.message()).substr(0, 25);
+int main() {
+  const auto data = Archive({
+      Catalog({{"score", Stream(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Stream(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  std::cout << std::boolalpha << (data.defined()) << "\n";
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
-defined: 0
-Archive: undefined handle
+true
+```
+<!-- /example -->
+
+### Example 2
+
+A default-constructed archive is not.
+
+<!-- example: kindle/reference/archive/defined_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+
+int main() {
+  const Archive data;
+  std::cout << std::boolalpha << (data.defined()) << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- `noexcept` and safe to call on any `Archive`, including a default-constructed one.
-- An archive built with zero catalogs is still defined; `defined()` and
-  [`empty()`](empty.md) answer different questions — see [`empty()`](empty.md).
+```text
+false
+```
+<!-- /example -->
+
+### Example 3
+
+An archive with no catalogs is still defined.
+
+<!-- example: kindle/reference/archive/defined_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+
+int main() {
+  const auto data = Archive(std::vector<Catalog>{});
+  std::cout << std::boolalpha << (data.defined()) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+true
+```
+<!-- /example -->
+
+### Example 4
+
+Guarding a call that would raise.
+
+<!-- example: kindle/reference/archive/defined_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+
+int main() {
+  const Archive data;
+  if (data.defined()) {
+    std::cout << data.depth() << "\n";
+  } else {
+    std::cout << "no value\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+no value
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Archive::empty`](empty.md): a different check — a *defined* archive with zero depth.
-- [`Archive::depth`](depth.md): throws the same `"Archive: undefined handle"` message when
-  called on an undefined archive.
+- [`empty`](empty.md): whether there are no catalogs
+- [`unique`](unique.md): whether the handle is the only one
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="catalogs.html">

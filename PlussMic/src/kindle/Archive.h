@@ -250,12 +250,15 @@ public:
 private:
   explicit Archive(pluss::msharp::intrusive_ptr<detail::ArchiveImpl> impl);
   const detail::ArchiveImpl& impl_ref_() const;
+  // Runs a catalog operation over every catalog; an error the catalog raises is raised again in the archive's name.
+  Archive delegate_(const std::function<Catalog(const Catalog&)>& fn) const;
 
   pluss::msharp::intrusive_ptr<detail::ArchiveImpl> impl_{nullptr};
 
   friend class ArchiveLabelAccessor;
   friend class ArchiveKeyAccessor;
   friend class ArchiveKeyAxisAccessor;
+  friend class ArchiveTsResampler;
 };
 
 class ArchiveLabelAccessor {
@@ -526,7 +529,7 @@ private:
 
 template <class Fn>
 Archive ArchiveKeyAccessor::map_selected_(Fn&& fn) const {
-  return archive_.map_catalogs([&](const Catalog& catalog) { return std::forward<Fn>(fn)(catalog); });
+  return archive_.delegate_([&](const Catalog& catalog) { return std::forward<Fn>(fn)(catalog); });
 }
 
 template <pluss::detail::StringViewNameRange NameRange>

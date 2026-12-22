@@ -8,65 +8,230 @@
 ## Signature
 
 ```cpp
-Catalog Archive::dloc(std::int64_t i) const
+pluss::kindle::Catalog pluss::kindle::Archive::dloc(std::int64_t i) const
 ```
 
 ## What It Does
 
-An exact synonym for [`catalog(i)`](catalog.md) — implemented as a direct forwarding call
-(`return catalog(i);`). Use whichever name reads better at the call site; `dloc` echoes the
-depth-axis wording used elsewhere on this class (`slice_depth`, `aggregate_depth`).
+Returns one catalog by its position, exactly as [`catalog`](catalog.md) does. The name pairs with [`loc`](loc.md): `dloc` is by position, `loc` is by label.
 
 ## Parameters
 
-**i** (`std::int64_t`)
-
-The depth-index to fetch. Negative values count from the end, same as
-[`catalog()`](catalog.md).
+| Parameter | Meaning |
+|---|---|
+| `i` | The depth index; negative values count from the end. |
 
 ## Returns
 
-`Catalog`
-    The catalog at depth-index `i`.
+A `Catalog`: the catalog at that depth.
 
-## Examples
+## Errors
 
-Example 1. `dloc()` and `catalog()` return the identical result for the same index.
+Raises `pluss::Error` when the position is outside the stack, and when the archive was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+The first catalog by position.
+
+<!-- example: kindle/reference/archive/dloc_1.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
+#include <pluss/pluss.h>
 
-auto c0 = pluss::kindle::Catalog({ "id"_k = pluss::kindle::Stream(pluss::make_series({1.0})) });
-auto c1 = pluss::kindle::Catalog({ "id"_k = pluss::kindle::Stream(pluss::make_series({2.0})) });
-auto archive = pluss::kindle::Archive({c0, c1});
+#include <iostream>
 
-std::cout << archive.dloc(1);
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"score", Stream(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Stream(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  std::cout << data.dloc(0) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ========================================================================================================================
-kindle::Catalog  keys=1
-keys: [id]
+kindle::Catalog  keys=2
+keys: [score, visits]
 ------------------------------------------------------------------------------------------------------------------------
 key                      | kind         | dtype            | cs      | preview                                          
 ------------------------------------------------------------------------------------------------------------------------
-id                       | Series       | Series[float64]  | 1       | [2]                                              
+score                    | Series       | Series[float64]  | 3       | [3, 1, 4]                                        
+visits                   | Series       | Series[float64]  | 3       | [10, 20, 30]                                     
 ========================================================================================================================
 ```
+<!-- /example -->
 
-## Notes
+### Example 2
 
-- Identical behavior to [`catalog()`](catalog.md) in every respect, including negative
-  indexing and the same `"Archive: index out of bounds"` throw.
-- Requires a defined archive; throws `"Archive: undefined handle"` on a default-constructed
-  `Archive()`.
+A negative position counts from the end.
+
+<!-- example: kindle/reference/archive/dloc_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"score", Stream(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Stream(pluss::make_series({40.0, 50.0, 60.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({5.0, 5.0, 9.0}))}, {"visits", Stream(pluss::make_series({70.0, 80.0, 90.0}))}}),
+  },
+      Stream(pluss::make_note({"mon", "tue", "wed"})));
+  std::cout << data.dloc(-1) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+kindle::Catalog  keys=2
+keys: [score, visits]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+score                    | Series       | Series[float64]  | 3       | [5, 5, 9]                                        
+visits                   | Series       | Series[float64]  | 3       | [70, 80, 90]                                     
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 3
+
+Position ignores the depth labels.
+
+<!-- example: kindle/reference/archive/dloc_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"score", Stream(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Stream(pluss::make_series({40.0, 50.0, 60.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({5.0, 5.0, 9.0}))}, {"visits", Stream(pluss::make_series({70.0, 80.0, 90.0}))}}),
+  },
+      Stream(pluss::make_note({"mon", "tue", "wed"})));
+  std::cout << data.dloc(1) << "\n";
+  std::cout << data.loc("tue") << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+kindle::Catalog  keys=2
+keys: [score, visits]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+score                    | Series       | Series[float64]  | 3       | [2, 7, 1]                                        
+visits                   | Series       | Series[float64]  | 3       | [40, 50, 60]                                     
+========================================================================================================================
+
+========================================================================================================================
+kindle::Catalog  keys=2
+keys: [score, visits]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+score                    | Series       | Series[float64]  | 3       | [2, 7, 1]                                        
+visits                   | Series       | Series[float64]  | 3       | [40, 50, 60]                                     
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 4
+
+An error: the position is outside the stack.
+
+<!-- example: kindle/reference/archive/dloc_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"score", Stream(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Stream(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  try {
+    std::cout << data.dloc(2) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "dloc: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+dloc: Archive: index out of bounds. A position counts from 0 up to the length minus 1; size() gives the length.
+```
+<!-- /example -->
+
+### Example 5
+
+An error: an archive declared without a value cannot be used.
+
+<!-- example: kindle/reference/archive/dloc_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+
+int main() {
+  const Archive data;
+  try {
+    std::cout << data.dloc(0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "dloc: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+dloc: Archive: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Archive::catalog`](catalog.md): the exact synonym this method forwards to.
-- [`Archive::loc`](loc.md): fetch a catalog by depth *label* instead of positional index.
+- [`catalog`](catalog.md): the same call
+- [`loc`](loc.md): read by label
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="distinct.html">

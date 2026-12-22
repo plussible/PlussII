@@ -8,100 +8,228 @@
 ## Signature
 
 ```cpp
-Archive Archive::map_catalogs(const std::function<Catalog(const Catalog&)>& fn) const
+pluss::kindle::Archive pluss::kindle::Archive::map_catalogs(const std::function<pluss::kindle::Catalog(const pluss::kindle::Catalog&)>& fn) const
 ```
 
 ## What It Does
 
-Applies `fn` to every catalog in the archive independently and returns a new archive built
-from the results — depth-preserving (one output catalog per input catalog, same order) and
-depth-label-preserving (any [`label()`](label.md) set on the receiver is carried over
-unchanged onto the result).
+Applies a function to each catalog and collects the results into a new archive, keeping the depth labels. It is the general tool for a change that the named methods do not cover.
 
 ## Parameters
 
-**fn** (`const std::function<Catalog(const Catalog&)>&`)
-
-A callback receiving one catalog and returning its replacement. Must not be empty.
+| Parameter | Meaning |
+|---|---|
+| `fn` | Called once per catalog, in depth order, with a `const Catalog&`; returns the new `Catalog`. |
 
 ## Returns
 
-`Archive`
-    A new archive with every catalog replaced by `fn`'s result, same depth and depth
-    labels as the receiver.
+An `Archive` of the returned catalogs.
 
-## Examples
+## Errors
 
-Example 1. Apply the same per-catalog transform (here, `head(1)`) across the whole archive.
+Raises `pluss::Error` when the function is empty, and when the archive was declared without a value. Errors raised by the function are passed on.
 
+## Practical Examples
+
+### Example 1
+
+Keep one key of each catalog.
+
+<!-- example: kindle/reference/archive/map_catalogs_1.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
+#include <pluss/pluss.h>
 
-auto c0 = pluss::kindle::Catalog({ "id"_k = pluss::kindle::Stream(pluss::make_series({1.0, 2.0, 3.0})) });
-auto c1 = pluss::kindle::Catalog({ "id"_k = pluss::kindle::Stream(pluss::make_series({4.0, 5.0, 6.0})) });
-auto archive = pluss::kindle::Archive({c0, c1}, pluss::kindle::Stream(pluss::make_note({"train", "test"})));
+#include <iostream>
 
-auto out = archive.map_catalogs([](const pluss::kindle::Catalog& c) { return c.head(1); });
-std::cout << "out depth: " << out.depth() << "\n";
-std::cout << "out.catalog(0).maxentries(): " << out.catalog(0).maxentries() << "\n";
-std::cout << "depth labels preserved: " << out.label().has();
-```
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
 
-### Output
-
-```text
-out depth: 2
-out.catalog(0).maxentries(): 1
-depth labels preserved: 1
-```
-
-Example 2. An empty `std::function` throws immediately.
-
-```cpp
-using namespace pluss::kindle::literals;
-
-auto c0 = pluss::kindle::Catalog({ "id"_k = pluss::kindle::Stream(pluss::make_series({1.0})) });
-auto archive = pluss::kindle::Archive({c0});
-
-try {
-  std::function<pluss::kindle::Catalog(const pluss::kindle::Catalog&)> empty_fn;
-  archive.map_catalogs(empty_fn);
-} catch (const pluss::Error& e) {
-  std::cout << e.message();
+int main() {
+  const auto data = Archive({
+      Catalog({{"score", Stream(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Stream(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  std::cout << data.map_catalogs([](const Catalog& c) { return c.keys({"score"}); }) << "\n";
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
-Archive::map_catalogs: mapper function is empty
+========================================================================================================================
+Archive
+------------------------------------------------------------------------------------------------------------------------
+fact            | value
+------------------------------------------------------------------------------------------------------------------------
+depth           | 2 catalogs
+keys            | 1 each
+entries per key | 3 each
+key names       | the same in every catalog
+ptypes          | Series × 2
+depth labels    | none
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 2
+
+Return a changed catalog, here the first two records.
+
+<!-- example: kindle/reference/archive/map_catalogs_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"score", Stream(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Stream(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  std::cout << data.map_catalogs([](const Catalog& c) { return c.head(2); }) << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- Depth-preserving and depth-label-preserving — the output has the same depth and the same
-  depth labels as the receiver; only each catalog's own content changes.
-- `fn` must not be empty; throws `"Archive::map_catalogs: mapper function is empty"`
-  otherwise — see Example 2.
-- Nothing prevents `fn` from returning catalogs with different keys or record counts per
-  call, which produces a ragged archive — see [`minkeys()`](minkeys.md)/
-  [`maxkeys()`](maxkeys.md)/[`minrecords()`](minrecords.md)/[`maxrecords()`](maxrecords.md)
-  for how to inspect that afterward.
+```text
+========================================================================================================================
+Archive
+------------------------------------------------------------------------------------------------------------------------
+fact            | value
+------------------------------------------------------------------------------------------------------------------------
+depth           | 2 catalogs
+keys            | 2 each
+entries per key | 2 each
+key names       | the same in every catalog
+ptypes          | Series × 4
+depth labels    | none
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 3
+
+Depth labels are kept.
+
+<!-- example: kindle/reference/archive/map_catalogs_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"score", Stream(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Stream(pluss::make_series({40.0, 50.0, 60.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({5.0, 5.0, 9.0}))}, {"visits", Stream(pluss::make_series({70.0, 80.0, 90.0}))}}),
+  },
+      Stream(pluss::make_note({"mon", "tue", "wed"})));
+  std::cout << data.map_catalogs([](const Catalog& c) { return c.head(1); }).label().values() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+0  mon
+1  tue
+2  wed
+ptype: Note
+```
+<!-- /example -->
+
+### Example 4
+
+An error: an empty function.
+
+<!-- example: kindle/reference/archive/map_catalogs_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"score", Stream(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Stream(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  try {
+    std::cout << data.map_catalogs(std::function<Catalog(const Catalog&)>{}) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "map_catalogs: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+map_catalogs: Archive::map_catalogs: mapper function is empty. Pass a function here, such as a lambda: [](const auto& x) { return ...; }.
+```
+<!-- /example -->
+
+### Example 5
+
+An error: an archive declared without a value cannot be used.
+
+<!-- example: kindle/reference/archive/map_catalogs_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+
+int main() {
+  const Archive data;
+  try {
+    std::cout << data.map_catalogs([](const Catalog& c) { return c; }) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "map_catalogs: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+map_catalogs: Archive: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Archive::aggregate_depth`](aggregate_depth.md): reduce every catalog
-  down to a single `Catalog`, instead of transforming each one independently.
-- [`Archive::keys`](keys.md): scope a transform to specific streams within every catalog,
-  instead of a full per-catalog callback.
+- [`map`](map.md): change every value
+- [`flow`](flow.md): a function of the whole archive
+- [`aggregate_depth`](aggregate_depth.md): combine the catalogs into one
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="loc.html">
+  <a class="prev-link" href="map.html">
     <span class="label">Previous</span>
-    <span class="title">loc</span>
+    <span class="title">map</span>
   </a>
-  <a class="next-link" href="maxkeys.html">
+  <a class="next-link" href="max_depth.html">
     <span class="label">Next</span>
-    <span class="title">maxkeys</span>
+    <span class="title">max_depth</span>
   </a>
 </div>

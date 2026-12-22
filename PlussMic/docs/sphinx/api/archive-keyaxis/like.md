@@ -8,148 +8,228 @@
 ## Signature
 
 ```cpp
-Archive ArchiveKeyAxisAccessor::like(std::string_view needle, bool case_sensitive = true) const
+pluss::kindle::Archive pluss::kindle::ArchiveKeyAxisAccessor::like(std::string_view needle, bool case_sensitive = true) const
 ```
 
 ## What It Does
 
-Returns a new archive where **every catalog** in the stack has been narrowed to only
-the keys whose name contains `needle` as a substring — each catalog filtered
-independently, by delegating to that catalog's own
-[`CatalogKeyAxisAccessor::like`](../catalog-keyaxis/like.md).
-
-```{important} Each catalog is filtered independently — no cross-catalog key uniformity required
-Unlike [`Archive::tl()`](../archive/tl.md)/[`ts()`](../archive/ts.md)/[`cast()`](../archive/cast.md),
-which bind a single key set (from `catalog(0)`) and require every catalog to share it,
-`ArchiveKeyAxisAccessor` methods never validate keys across catalogs — each catalog runs
-its own independent substring search against its own key names. A ragged archive (whose
-catalogs have different key sets) works without throwing, and the result can end up
-just as ragged: one catalog might match two keys, another might match zero, another
-might match keys with entirely different names. See Example 2.
-```
-
-```{important} Defaults to case-sensitive, unlike RegistryFieldAxisAccessor::like
-Same default as [`CatalogKeyAxisAccessor::like`](../catalog-keyaxis/like.md):
-`case_sensitive` defaults to `true`. The scribble-model equivalent,
-[`RegistryFieldAxisAccessor::like`](../registry-fieldaxis/like.md), defaults to `false`
-instead. Pass `false` explicitly here for a case-insensitive substring search.
-```
+Keeps the keys whose name contains the text, in every catalog. By default the comparison is case-sensitive.
 
 ## Parameters
 
-**needle** (`std::string_view`)
-
-The substring to search for within each catalog's key names.
-
-**case_sensitive** (`bool`, optional, defaults to `true`)
-
-Whether the substring search is case-sensitive.
+| Parameter | Meaning |
+|---|---|
+| `needle` | The text a key name must contain. |
+| `case_sensitive` | True (default) matches case exactly; false ignores case. |
 
 ## Returns
 
-`Archive`
-    A new archive of the same depth, with each catalog narrowed to its own
-    substring-matching keys.
+An `Archive` with the matching keys.
 
-## Examples
+## Errors
 
-Example 1. A search that matches within a single catalog.
+Raises `pluss::Error` when the archive was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Keys that contain a word.
+
+<!-- example: kindle/reference/archive_keyaxis/like_1.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
+#include <pluss/pluss.h>
 
-auto c0 = pluss::kindle::Catalog({
-    "id"_k      = pluss::kindle::Stream(pluss::make_series({1.0, 2.0})),
-    "user_id"_k = pluss::kindle::Stream(pluss::make_series({3.0, 4.0})),
-    "city"_k    = pluss::kindle::Stream(pluss::make_note({"Accra", "Tema"})),
-});
-auto archive = pluss::kindle::Archive({c0});
+#include <iostream>
 
-auto out = archive.keyaxis().like("id");
-std::cout << out.catalog(0);
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"score_a", Stream(pluss::make_series({1.0, 2.0}))}, {"score_b", Stream(pluss::make_series({3.0, 4.0}))}, {"Visits", Stream(pluss::make_series({5.0, 6.0}))}, {"city", Stream(pluss::make_note({"Accra", "Tema"}))}}),
+  });
+  std::cout << data.keyaxis().like("score") << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ========================================================================================================================
-kindle::Catalog  keys=2
-keys: [id, user_id]
+Archive
 ------------------------------------------------------------------------------------------------------------------------
-key                      | kind         | dtype            | cs      | preview                                          
+fact            | value
 ------------------------------------------------------------------------------------------------------------------------
-id                       | Series       | Series[float64]  | 2       | [1, 2]                                           
-user_id                  | Series       | Series[float64]  | 2       | [3, 4]                                           
+depth           | 1 catalogs
+keys            | 2 each
+entries per key | 2 each
+key names       | the same in every catalog
+ptypes          | Series × 2
+depth labels    | none
 ========================================================================================================================
 ```
+<!-- /example -->
 
-Example 2. A ragged archive — each catalog has a completely different key set — is
-filtered independently, without throwing, per the first important callout above.
+### Example 2
 
+Case-sensitive by default: `visits` does not match `Visits`.
+
+<!-- example: kindle/reference/archive_keyaxis/like_2.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
+#include <pluss/pluss.h>
 
-auto c0 = pluss::kindle::Catalog({
-    "id"_k      = pluss::kindle::Stream(pluss::make_series({1.0, 2.0})),
-    "user_id"_k = pluss::kindle::Stream(pluss::make_series({3.0, 4.0})),
-});
-auto c1 = pluss::kindle::Catalog({
-    "identity"_k = pluss::kindle::Stream(pluss::make_series({5.0})),
-    "other"_k    = pluss::kindle::Stream(pluss::make_series({6.0})),
-});
-auto archive = pluss::kindle::Archive({c0, c1});
+#include <iostream>
 
-auto out = archive.keyaxis().like("id");
-std::cout << out.catalog(0);
-std::cout << out.catalog(1);
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"score_a", Stream(pluss::make_series({1.0, 2.0}))}, {"score_b", Stream(pluss::make_series({3.0, 4.0}))}, {"Visits", Stream(pluss::make_series({5.0, 6.0}))}, {"city", Stream(pluss::make_note({"Accra", "Tema"}))}}),
+  });
+  std::cout << data.keyaxis().like("visits") << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ========================================================================================================================
-kindle::Catalog  keys=2
-keys: [id, user_id]
+Archive
 ------------------------------------------------------------------------------------------------------------------------
-key                      | kind         | dtype            | cs      | preview                                          
+fact            | value
 ------------------------------------------------------------------------------------------------------------------------
-id                       | Series       | Series[float64]  | 2       | [1, 2]                                           
-user_id                  | Series       | Series[float64]  | 2       | [3, 4]                                           
-========================================================================================================================
-========================================================================================================================
-kindle::Catalog  keys=1
-keys: [identity]
-------------------------------------------------------------------------------------------------------------------------
-key                      | kind         | dtype            | cs      | preview                                          
-------------------------------------------------------------------------------------------------------------------------
-identity                 | Series       | Series[float64]  | 1       | [5]                                              
+depth           | 1 catalogs
+keys            | 0 each
+entries per key | none
+key names       | the same in every catalog
+ptypes          | none
+depth labels    | none
 ========================================================================================================================
 ```
+<!-- /example -->
 
-`c0` keeps 2 matching keys, `c1` keeps only 1 (`"other"` doesn't contain `"id"`) — the
-two catalogs end up with different key counts, and no error is raised for that.
+### Example 3
 
-## Notes
+With `case_sensitive` false it does.
 
-- See both important callouts above.
-- Matches against key **names**, not key values.
-- A catalog with zero matches becomes a valid, defined, empty catalog in the result —
-  not a throw, and not a reason to drop that depth position from the stack.
+<!-- example: kindle/reference/archive_keyaxis/like_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"score_a", Stream(pluss::make_series({1.0, 2.0}))}, {"score_b", Stream(pluss::make_series({3.0, 4.0}))}, {"Visits", Stream(pluss::make_series({5.0, 6.0}))}, {"city", Stream(pluss::make_note({"Accra", "Tema"}))}}),
+  });
+  std::cout << data.keyaxis().like("visits", false) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+Archive
+------------------------------------------------------------------------------------------------------------------------
+fact            | value
+------------------------------------------------------------------------------------------------------------------------
+depth           | 1 catalogs
+keys            | 1 each
+entries per key | 2 each
+key names       | the same in every catalog
+ptypes          | Series × 1
+depth labels    | none
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 4
+
+Nothing matches: the catalogs keep no keys.
+
+<!-- example: kindle/reference/archive_keyaxis/like_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"score_a", Stream(pluss::make_series({1.0, 2.0}))}, {"score_b", Stream(pluss::make_series({3.0, 4.0}))}, {"Visits", Stream(pluss::make_series({5.0, 6.0}))}, {"city", Stream(pluss::make_note({"Accra", "Tema"}))}}),
+  });
+  std::cout << data.keyaxis().like("zzz").catalog(0).nkeys() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+0
+```
+<!-- /example -->
+
+### Example 5
+
+An error: an archive declared without a value cannot be used.
+
+<!-- example: kindle/reference/archive_keyaxis/like_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+
+int main() {
+  const Archive data;
+  try {
+    std::cout << data.keyaxis().like("a") << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "like: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+like: Archive: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`ArchiveKeyAxisAccessor::match`](match.md): the regex-based counterpart, for more
-  precise patterns than a plain substring.
-- [`ArchiveKeyAxisAccessor::prefix`](prefix.md) / [`suffix()`](suffix.md): anchored
-  variants of this same substring search.
-- [`CatalogKeyAxisAccessor::like`](../catalog-keyaxis/like.md): the single-catalog
-  delegate this method applies to every catalog independently.
-- [`Archive::keyaxis`](../archive/keyaxis.md): the entry point this accessor is reached
-  from.
-- [`Archive::keys`](../archive/keys.md): select keys you already know the exact names
-  of, rather than by pattern — and which *does* require every catalog to share them.
+- [`match`](match.md): a neighbour
+- [`prefix`](prefix.md): a neighbour
+- [`suffix`](suffix.md): a neighbour
+- [`series`](series.md): a neighbour
+- [`note`](note.md): a neighbour
+- [`timeline`](timeline.md): a neighbour
+- [`duration`](duration.md): a neighbour
 
 <div class="pluss-inline-prev-next">
+  <a class="prev-link" href="duration.html">
+    <span class="label">Previous</span>
+    <span class="title">duration</span>
+  </a>
   <a class="next-link" href="match.html">
     <span class="label">Next</span>
     <span class="title">match</span>

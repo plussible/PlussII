@@ -5,139 +5,230 @@
 
 [Back to Archive API Reference](../../archive_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
-Archive Archive::rename(std::string_view from, std::string_view to) const
-Archive Archive::rename(std::initializer_list<std::pair<std::string_view, std::string_view>> mapping) const
+pluss::kindle::Archive pluss::kindle::Archive::rename(std::initializer_list<std::pair<std::string_view, std::string_view>> mapping) const
+pluss::kindle::Archive pluss::kindle::Archive::rename(std::string_view from, std::string_view to) const
 ```
 
 ## What It Does
 
-Renames one or more streams, applied to every catalog — the single-pair overload for
-renaming exactly one key, the initializer-list overload for renaming several at once in one
-call. Delegates to each catalog's own `Catalog::rename()`, so a `from` name missing from
-some catalog throws that catalog's own `"Catalog::rename: unknown key '<name>'"`. Only
-names change; payload values, order, and depth labels are untouched.
+Renames keys in every catalog, either one pair or a braced list of pairs. The key keeps its place and its values.
 
 ## Parameters
 
-**from** (`std::string_view`, single-pair overload)
-
-The existing stream name to rename.
-
-**to** (`std::string_view`, single-pair overload)
-
-The new name.
-
-**mapping** (`std::initializer_list<std::pair<std::string_view, std::string_view>>`,
-multi-pair overload)
-
-One or more `{from, to}` pairs to rename in a single call.
+| Parameter | Meaning |
+|---|---|
+| `from` | The existing key name. |
+| `to` | The new name. |
+| `mapping` | A braced list of `{from, to}` pairs. |
 
 ## Returns
 
-`Archive`
-    A new archive, same depth, depth labels, and payload values as the receiver, with the
-    named stream(s) renamed in every catalog.
+An `Archive` with the new names.
 
-## Examples
+## Errors
 
-Example 1. Rename a single stream.
+Raises `pluss::Error` when a key to rename is not in a catalog, and when the archive was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+One key.
+
+<!-- example: kindle/reference/archive/rename_1.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
+#include <pluss/pluss.h>
 
-auto c0 = pluss::kindle::Catalog({
-    "id"_k = pluss::kindle::Stream(pluss::make_series({1.0})),
-    "city"_k = pluss::kindle::Stream(pluss::make_note({"Accra"})),
-});
-auto archive = pluss::kindle::Archive({c0}, pluss::kindle::Stream(pluss::make_note({"train"})));
+#include <iostream>
 
-auto out = archive.rename("id", "user_id");
-std::cout << out.catalog(0);
-```
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
 
-### Output
-
-```text
-========================================================================================================================
-kindle::Catalog  keys=2
-keys: [user_id, city]
-------------------------------------------------------------------------------------------------------------------------
-key                      | kind         | dtype            | cs      | preview                                          
-------------------------------------------------------------------------------------------------------------------------
-user_id                  | Series       | Series[float64]  | 1       | [1]                                              
-city                     | Note         | Note             | 1       | [Accra]                                          
-========================================================================================================================
-```
-
-Example 2. Rename several streams in one call.
-
-```cpp
-using namespace pluss::kindle::literals;
-
-auto c0 = pluss::kindle::Catalog({
-    "id"_k = pluss::kindle::Stream(pluss::make_series({1.0})),
-    "city"_k = pluss::kindle::Stream(pluss::make_note({"Accra"})),
-});
-auto archive = pluss::kindle::Archive({c0});
-
-auto out = archive.rename({{"id", "user_id"}, {"city", "location"}});
-std::cout << out.catalog(0);
-```
-
-### Output
-
-```text
-========================================================================================================================
-kindle::Catalog  keys=2
-keys: [user_id, location]
-------------------------------------------------------------------------------------------------------------------------
-key                      | kind         | dtype            | cs      | preview                                          
-------------------------------------------------------------------------------------------------------------------------
-user_id                  | Series       | Series[float64]  | 1       | [1]                                              
-location                 | Note         | Note             | 1       | [Accra]                                          
-========================================================================================================================
-```
-
-Example 3. Renaming a key missing from one catalog throws — a ragged-archive gotcha
-shared with [`keys(...)`](keys.md)/[`drop()`](drop.md).
-
-```cpp
-using namespace pluss::kindle::literals;
-
-auto c0 = pluss::kindle::Catalog({
-    "id"_k = pluss::kindle::Stream(pluss::make_series({1.0})),
-    "city"_k = pluss::kindle::Stream(pluss::make_note({"Accra"})),
-});
-auto c1 = pluss::kindle::Catalog({ "id"_k = pluss::kindle::Stream(pluss::make_series({2.0})) });
-auto ragged = pluss::kindle::Archive({c0, c1});
-
-try {
-  ragged.rename("city", "location");
-} catch (const pluss::Error& e) {
-  std::cout << e.message();
+int main() {
+  const auto data = Archive({
+      Catalog({{"score", Stream(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Stream(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  std::cout << data.rename("score", "points") << "\n";
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
-Catalog::rename: unknown key 'city'
+========================================================================================================================
+Archive
+------------------------------------------------------------------------------------------------------------------------
+fact            | value
+------------------------------------------------------------------------------------------------------------------------
+depth           | 2 catalogs
+keys            | 2 each
+entries per key | 3 each
+key names       | the same in every catalog
+ptypes          | Series × 4
+depth labels    | none
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 2
+
+Several keys at once, as a braced list of pairs.
+
+<!-- example: kindle/reference/archive/rename_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"score", Stream(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Stream(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  std::cout << data.rename({{"score", "points"}, {"visits", "views"}}) << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- Only stream names change; payload values, row order, and depth labels are unaffected.
-- Throws on any catalog missing a `from` key — same ragged-archive requirement as
-  [`keys(...)`](keys.md)/[`drop()`](drop.md).
+```text
+========================================================================================================================
+Archive
+------------------------------------------------------------------------------------------------------------------------
+fact            | value
+------------------------------------------------------------------------------------------------------------------------
+depth           | 2 catalogs
+keys            | 2 each
+entries per key | 3 each
+key names       | the same in every catalog
+ptypes          | Series × 4
+depth labels    | none
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 3
+
+Renaming a key to the name it already has changes nothing.
+
+<!-- example: kindle/reference/archive/rename_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"score", Stream(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Stream(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  std::cout << data.rename("score", "score") << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+Archive
+------------------------------------------------------------------------------------------------------------------------
+fact            | value
+------------------------------------------------------------------------------------------------------------------------
+depth           | 2 catalogs
+keys            | 2 each
+entries per key | 3 each
+key names       | the same in every catalog
+ptypes          | Series × 4
+depth labels    | none
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 4
+
+An error: a key that is not there.
+
+<!-- example: kindle/reference/archive/rename_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"score", Stream(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Stream(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  try {
+    std::cout << data.rename("price", "cost") << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "rename: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+rename: Archive::rename: unknown key 'price'
+```
+<!-- /example -->
+
+### Example 5
+
+An error: an archive declared without a value cannot be used.
+
+<!-- example: kindle/reference/archive/rename_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+
+int main() {
+  const Archive data;
+  try {
+    std::cout << data.rename("score", "points") << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "rename: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+rename: Archive: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Archive::keys`](keys.md) / [`Archive::drop`](drop.md): the other key/column
-  operations sharing the same "every catalog must have the key" requirement.
-- [`Archive::has`](has.md): confirm a key exists in every catalog before renaming it.
+- [`keys`](keys.md): keep named keys
+- [`drop`](drop.md): remove keys
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="plot.html">

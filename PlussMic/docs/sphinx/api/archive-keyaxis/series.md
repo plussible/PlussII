@@ -8,76 +8,178 @@
 ## Signature
 
 ```cpp
-Archive ArchiveKeyAxisAccessor::series() const
+pluss::kindle::Archive pluss::kindle::ArchiveKeyAxisAccessor::series() const
 ```
 
 ## What It Does
 
-Returns a new archive where **every catalog** in the stack has been narrowed to only
-its `Series`-kind (numeric) keys — each catalog filtered independently, by delegating
-to that catalog's own [`CatalogKeyAxisAccessor::series`](../catalog-keyaxis/series.md).
-
-```{important} Each catalog is filtered independently — no cross-catalog key uniformity required
-Same rule as [`like()`](like.md): `series()` never validates keys across catalogs. If
-one catalog has three numeric keys and another has none, the result simply has an
-empty catalog at that depth position — no throw.
-```
+Keeps the keys that hold numbers, in every catalog.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`Archive`
-    A new archive of the same depth, with each catalog narrowed to its own
-    `Series`-kind keys.
+An `Archive` with the numeric keys only.
 
-## Examples
+## Errors
 
-Example 1. Narrow a catalog with a mix of `Series` and `Note` keys down to just the
-numeric one.
+Raises `pluss::Error` when the archive was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Drop the text key.
+
+<!-- example: kindle/reference/archive_keyaxis/series_1.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
+#include <pluss/pluss.h>
 
-auto c0 = pluss::kindle::Catalog({
-    "n"_k = pluss::kindle::Stream(pluss::make_series({1.0})),
-    "s"_k = pluss::kindle::Stream(pluss::make_note({"x"})),
-});
-auto archive = pluss::kindle::Archive({c0});
+#include <iostream>
 
-auto out = archive.keyaxis().series();
-std::cout << out.catalog(0);
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"score_a", Stream(pluss::make_series({1.0, 2.0}))}, {"score_b", Stream(pluss::make_series({3.0, 4.0}))}, {"Visits", Stream(pluss::make_series({5.0, 6.0}))}, {"city", Stream(pluss::make_note({"Accra", "Tema"}))}}),
+  });
+  std::cout << data.keyaxis().series() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ========================================================================================================================
-kindle::Catalog  keys=1
-keys: [n]
+Archive
 ------------------------------------------------------------------------------------------------------------------------
-key                      | kind         | dtype            | cs      | preview                                          
+fact            | value
 ------------------------------------------------------------------------------------------------------------------------
-n                        | Series       | Series[float64]  | 1       | [1]                                              
+depth           | 1 catalogs
+keys            | 3 each
+entries per key | 2 each
+key names       | the same in every catalog
+ptypes          | Series × 3
+depth labels    | none
 ========================================================================================================================
 ```
+<!-- /example -->
 
-## Notes
+### Example 2
 
-- See the important callout above.
-- A catalog with zero `Series`-kind keys becomes a valid, defined, empty catalog in the
-  result.
+All keys numeric: nothing is dropped.
+
+<!-- example: kindle/reference/archive_keyaxis/series_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"score", Stream(pluss::make_series({1.0, 2.0}))}}),
+  });
+  std::cout << data.keyaxis().series() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+Archive
+------------------------------------------------------------------------------------------------------------------------
+fact            | value
+------------------------------------------------------------------------------------------------------------------------
+depth           | 1 catalogs
+keys            | 1 each
+entries per key | 2 each
+key names       | the same in every catalog
+ptypes          | Series × 1
+depth labels    | none
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 3
+
+Only text keys: none stay.
+
+<!-- example: kindle/reference/archive_keyaxis/series_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"city", Stream(pluss::make_note({"Accra"}))}}),
+  });
+  std::cout << data.keyaxis().series().catalog(0).nkeys() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+0
+```
+<!-- /example -->
+
+### Example 4
+
+An error: an archive declared without a value cannot be used.
+
+<!-- example: kindle/reference/archive_keyaxis/series_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+
+int main() {
+  const Archive data;
+  try {
+    std::cout << data.keyaxis().series() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "series: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+series: Archive: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`ArchiveKeyAxisAccessor::note`](note.md) / [`timeline()`](timeline.md) /
-  : the sibling kind filters.
-- [`CatalogKeyAxisAccessor::series`](../catalog-keyaxis/series.md): the single-catalog
-  delegate this method applies to every catalog independently.
-- [`Archive::keyaxis`](../archive/keyaxis.md): the entry point this accessor is reached
-  from.
+- [`like`](like.md): a neighbour
+- [`match`](match.md): a neighbour
+- [`prefix`](prefix.md): a neighbour
+- [`suffix`](suffix.md): a neighbour
+- [`note`](note.md): a neighbour
+- [`timeline`](timeline.md): a neighbour
+- [`duration`](duration.md): a neighbour
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="prefix.html">

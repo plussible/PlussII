@@ -8,196 +8,219 @@
 ## Signature
 
 ```cpp
-Archive Archive::dropinvalid() const
+pluss::kindle::Archive pluss::kindle::Archive::dropinvalid() const
 ```
 
 ## What It Does
 
-Removes every record that is `NULL`, `NaN` or an infinity and returns the rest, in their original order. Nothing is repaired or replaced: the offending records are simply taken out.
-
-The cells of the other kinds are left exactly as they were. Here is what `dropinvalid()` does to each kind of cell:
-
-| A cell holding | After `dropinvalid()` |
-|---|---|
-| An ordinary number (`1`, `5`) | kept |
-| `NaN` | removed |
-| `+inf` | removed |
-| `-inf` | removed |
-| `NULL` (missing) | removed |
-
-`Archive` applies the [`Catalog`](../catalog/dropinvalid.md) method to every catalog in the stack and returns a new `Archive` with the same depth.
+Removes, from every catalog, the records where any key holds a missing value, a NaN or an infinity.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`Archive`
-    A stack of the same depth; each catalog is filtered on its own.
+An `Archive` of the same depth; each catalog is shortened on its own.
 
-## Examples
+## Errors
 
-Example 1. Remove the records that hold a NULL, a NaN or an infinity.
+Raises `pluss::Error` when the archive was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Remove the records that hold a missing value, a NaN or an infinity, in each date separately.
+
+<!-- example: kindle/reference/archive/dropinvalid_1.cpp -->
 ```cpp
-using namespace pluss::kindle;
+#include <pluss/pluss.h>
 
-const double nan = std::numeric_limits<double>::quiet_NaN();
-const double inf = std::numeric_limits<double>::infinity();
+#include <iostream>
 
-auto values = pluss::make_series({1.0, nan, inf, -inf, 0.0, 5.0});
-auto present = pluss::make_series(std::vector<bool>{true, true, true, true, false, true});
-auto first = Catalog(std::vector<std::pair<std::string, Stream>>{
-    {"a", Stream(values, present)},
-    {"b", Stream(pluss::make_series({10.0, nan, nan, 40.0, 50.0, 60.0}))},
-});
-auto second = Catalog(std::vector<std::pair<std::string, Stream>>{
-    {"a", Stream(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0, 6.0}))},
-    {"b", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0, 60.0}))},
-});
-auto x = Archive(std::vector<Catalog>{first, second});
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
 
-auto out = x.dropinvalid();
-std::cout << out.catalog(0).keys("a") << "\n" << out.catalog(1).keys("a") << "\n";
+int main() {
+  const auto data = Archive({
+      Catalog({{"score", Stream(pluss::make_series({3.0, std::numeric_limits<double>::quiet_NaN(), std::numeric_limits<double>::infinity(), -std::numeric_limits<double>::infinity(), 5.0}), pluss::make_series({true, true, true, true, false}))}, {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({1.0, 2.0, std::numeric_limits<double>::quiet_NaN(), 4.0, 5.0}), pluss::make_series({true, false, true, true, true}))}, {"visits", Stream(pluss::make_series({60.0, 70.0, 80.0, 90.0, 100.0}))}}),
+  });
+  std::cout << data.dropinvalid() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-0  1
-1  5
-ptype: Series
-
-0  1
-1  2
-2  3
-3  4
-4  5
-5  6
-ptype: Series
+========================================================================================================================
+Archive
+------------------------------------------------------------------------------------------------------------------------
+fact            | value
+------------------------------------------------------------------------------------------------------------------------
+depth           | 2 catalogs
+keys            | 2 each
+entries per key | 1 to 3 (8 in all)
+key names       | the same in every catalog
+ptypes          | Series × 4
+depth labels    | none
+========================================================================================================================
 ```
+<!-- /example -->
 
-A row goes when **any** of its features holds the targeted kind: rows 1, 2, 3, 4 are removed and rows 0, 5 remain, in their original order. The second catalog has no value other than ordinary numbers, so nothing is removed.
+### Example 2
 
-Example 2. One call instead of three: the result is the same as chaining the three single-kind drops.
+A date with nothing to remove is returned as it was.
 
+<!-- example: kindle/reference/archive/dropinvalid_2.cpp -->
 ```cpp
-using namespace pluss::kindle;
+#include <pluss/pluss.h>
 
-const double nan = std::numeric_limits<double>::quiet_NaN();
-const double inf = std::numeric_limits<double>::infinity();
+#include <iostream>
 
-auto values = pluss::make_series({1.0, nan, inf, -inf, 0.0, 5.0});
-auto present = pluss::make_series(std::vector<bool>{true, true, true, true, false, true});
-auto first = Catalog(std::vector<std::pair<std::string, Stream>>{
-    {"a", Stream(values, present)},
-    {"b", Stream(pluss::make_series({10.0, nan, nan, 40.0, 50.0, 60.0}))},
-});
-auto second = Catalog(std::vector<std::pair<std::string, Stream>>{
-    {"a", Stream(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0, 6.0}))},
-    {"b", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0, 60.0}))},
-});
-auto x = Archive(std::vector<Catalog>{first, second});
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
 
-auto chained = x.dropnull().dropnan().dropinf();
-auto at_once = x.dropinvalid();
-std::cout << "dropnull().dropnan().dropinf()\n";
-std::cout << chained.catalog(0).keys("a") << "\n" << chained.catalog(1).keys("a") << "\n";
-std::cout << "dropinvalid\n";
-std::cout << at_once.catalog(0).keys("a") << "\n" << at_once.catalog(1).keys("a") << "\n";
+int main() {
+  const auto data = Archive({
+      Catalog({{"score", Stream(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Stream(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  std::cout << data.dropinvalid() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-dropnull().dropnan().dropinf()
-0  1
-1  5
-ptype: Series
-
-0  1
-1  2
-2  3
-3  4
-4  5
-5  6
-ptype: Series
-
-dropinvalid
-0  1
-1  5
-ptype: Series
-
-0  1
-1  2
-2  3
-3  4
-4  5
-5  6
-ptype: Series
+========================================================================================================================
+Archive
+------------------------------------------------------------------------------------------------------------------------
+fact            | value
+------------------------------------------------------------------------------------------------------------------------
+depth           | 2 catalogs
+keys            | 2 each
+entries per key | 3 each
+key names       | the same in every catalog
+ptypes          | Series × 4
+depth labels    | none
+========================================================================================================================
 ```
+<!-- /example -->
 
-`dropinvalid()` is the catch-all. Chaining the three single-kind drops removes the same cells, but it makes three passes over the data and has to be written out each time; the printed results above are identical.
+### Example 3
 
-Example 3. Data with nothing to remove comes back unchanged.
+The depth does not change, even when a date loses every record.
 
+<!-- example: kindle/reference/archive/dropinvalid_3.cpp -->
 ```cpp
-using namespace pluss::kindle;
+#include <pluss/pluss.h>
 
-auto first = Catalog(std::vector<std::pair<std::string, Stream>>{
-    {"a", Stream(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0, 6.0}))},
-    {"b", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0, 60.0}))},
-});
-auto second = Catalog(std::vector<std::pair<std::string, Stream>>{
-    {"a", Stream(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0, 6.0}))},
-    {"b", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0, 60.0}))},
-});
-auto x = Archive(std::vector<Catalog>{first, second});
+#include <iostream>
 
-auto out = x.dropinvalid();
-std::cout << out.catalog(0).keys("a") << "\n" << out.catalog(1).keys("a") << "\n";
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"score", Stream(pluss::make_series({std::numeric_limits<double>::quiet_NaN(), std::numeric_limits<double>::quiet_NaN()}))}}),
+  });
+  std::cout << data.dropinvalid().depth() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-0  1
-1  2
-2  3
-3  4
-4  5
-5  6
-ptype: Series
+1
+```
+<!-- /example -->
 
-0  1
-1  2
-2  3
-3  4
-4  5
-5  6
-ptype: Series
+### Example 4
+
+A key that is text never causes a drop.
+
+<!-- example: kindle/reference/archive/dropinvalid_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"city", Stream(pluss::make_note({"Accra", "Tema"}))}, {"score", Stream(pluss::make_series({1.0, 2.0}))}}),
+  });
+  std::cout << data.dropinvalid() << "\n";
+  return 0;
+}
 ```
 
-Every value is an ordinary number, so there is nothing to drop and every row is still there.
+Output
 
-## Notes
+```text
+========================================================================================================================
+Archive
+------------------------------------------------------------------------------------------------------------------------
+fact            | value
+------------------------------------------------------------------------------------------------------------------------
+depth           | 1 catalogs
+keys            | 2 each
+entries per key | 2 each
+key names       | the same in every catalog
+ptypes          | Note × 1, Series × 1
+depth labels    | none
+========================================================================================================================
+```
+<!-- /example -->
 
-- This is the catch-all for the three kinds: it also handles `NULL`. To treat the kinds differently, use the single-kind methods (`dropnull`, `dropnan`, `dropinf`, `fillnull`, `fillnan`, `fillinf`) one after another.
-- Data whose type cannot hold `NaN` or an infinity (integers, booleans, text, timestamps, durations) is never affected: it has none to find, so it is reported as having none, kept whole, and left unchanged.
-- Statistics skip `NULL` cells and **do not** skip `NaN`: a `NaN` makes `sum()`, `mean()`, `min()`, `max()`, `median()` and `std()` of its column `NaN`, and `count()` counts it as a value. An infinity propagates the way arithmetic says it should (`sum` of a column holding `+inf` is `+inf`). Use `dropnan()` (or `dropinvalid()`) first when a statistic should ignore them.
-- Each member of the stack is processed independently, so one member's answer never depends on another's. In the examples the first catalog is built from the six-row data and the second catalog from clean data, which is why the second printed result differs.
-- A `Timeline`'s "not a time" (`NaT`) is a separate thing from `NaN`: it is asked about with `isnat`, never with this method.
-- Printing keeps the kinds apart: `head()`, `tail()` and `std::cout` show `NULL`, `NaN`, `inf` and `-inf`, and a PlussView window shows `NULL` on a red background and `NAN`, `INF` and `-INF` on a neutral one.
+### Example 5
+
+An error: an archive declared without a value cannot be used.
+
+<!-- example: kindle/reference/archive/dropinvalid_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+
+int main() {
+  const Archive data;
+  try {
+    std::cout << data.dropinvalid() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "dropinvalid: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+dropinvalid: Archive: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Archive::invalid`](invalid.md)
-- [`Archive::fillinvalid`](fillinvalid.md)
-- [`Archive::dropnull`](dropnull.md)
-- [`Archive::dropnan`](dropnan.md)
-- [`Archive::dropinf`](dropinf.md)
-- [`Catalog::dropinvalid`](../catalog/dropinvalid.md): the one-dimensional rule this type delegates to.
+- [`isnull`](isnull.md): a neighbour
+- [`isnan`](isnan.md): a neighbour
+- [`isinf`](isinf.md): a neighbour
+- [`invalid`](invalid.md): a neighbour
+- [`dropnull`](dropnull.md): a neighbour
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="dropinf.html">

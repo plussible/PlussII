@@ -8,75 +8,152 @@
 ## Signature
 
 ```cpp
-bool Archive::empty() const
+bool pluss::kindle::Archive::empty() const
 ```
 
 ## What It Does
 
-Reports whether the archive has zero depth — shorthand for `depth() == 0`. A distinct check
-from [`defined()`](defined.md): an archive can be defined (has a real, valid payload) and
-still be empty (zero catalogs stacked in it).
+Tells whether the archive holds no catalogs. An archive whose catalogs have no keys is not empty: it still has depth.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`bool`
-    `true` if the archive has zero catalogs; `false` otherwise.
+A `bool`: true when [`depth`](depth.md) is 0.
 
-## Examples
+## Errors
 
-Example 1. A non-empty archive.
+Raises `pluss::Error` when the archive was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+A two-date archive is not empty.
+
+<!-- example: kindle/reference/archive/empty_1.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
+#include <pluss/pluss.h>
 
-auto c0 = pluss::kindle::Catalog({
-    "id"_k = pluss::kindle::Stream(pluss::make_series({1.0, 2.0})),
-});
-auto archive = pluss::kindle::Archive({c0});
+#include <iostream>
 
-std::cout << archive.empty();
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"score", Stream(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Stream(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  std::cout << std::boolalpha << (data.empty()) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-0
+false
 ```
+<!-- /example -->
 
-Example 2. An archive built with zero catalogs is empty, but still defined.
+### Example 2
 
+An archive built from no catalogs is empty.
+
+<!-- example: kindle/reference/archive/empty_2.cpp -->
 ```cpp
-auto archive = pluss::kindle::Archive(std::vector<pluss::kindle::Catalog>{});
+#include <pluss/pluss.h>
 
-std::cout << "defined: " << archive.defined() << "\n";
-std::cout << "empty: " << archive.empty() << "\n";
-std::cout << "depth: " << archive.depth();
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+
+int main() {
+  const auto data = Archive(std::vector<Catalog>{});
+  std::cout << std::boolalpha << (data.empty()) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-defined: 1
-empty: 1
-depth: 0
+true
+```
+<!-- /example -->
+
+### Example 3
+
+The first two dates are not empty, the last zero dates are.
+
+<!-- example: kindle/reference/archive/empty_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"score", Stream(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Stream(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  std::cout << std::boolalpha << (data.head(2).empty()) << "\n";
+  std::cout << std::boolalpha << (data.tail(0).empty()) << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- Requires a defined archive; throws `"Archive: undefined handle"` on a default-constructed
-  `Archive()`.
-- Distinct from `defined()` — see Example 2: empty and defined are independent axes.
+```text
+false
+true
+```
+<!-- /example -->
+
+### Example 4
+
+An error: an archive declared without a value cannot be used.
+
+<!-- example: kindle/reference/archive/empty_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+
+int main() {
+  const Archive data;
+  try {
+    std::cout << std::boolalpha << (data.empty()) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "empty: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+empty: Archive: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Archive::depth`](depth.md) / [`Archive::size`](size.md): the depth this method checks
-  against zero.
-- [`Archive::defined`](defined.md): whether the archive has a payload at all, independent
-  of depth.
+- [`depth`](depth.md): the count behind it
+- [`defined`](defined.md): whether a value is present
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="dropposinf.html">

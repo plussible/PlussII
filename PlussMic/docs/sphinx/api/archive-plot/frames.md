@@ -5,344 +5,353 @@
 
 [Back to ArchivePlotAccessor API Reference](../../archive_plot_accessor_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
-CatalogPlotAccessor ArchivePlotAccessor::frames(std::int64_t frame_index = 0) const
-
-pluss::pl::Studio ArchivePlotAccessor::frames(pluss::RangeView<std::int64_t> frame_indices,
-                                              std::string_view y_key) const
-
-pluss::pl::Studio ArchivePlotAccessor::frames(pluss::RangeView<std::int64_t> frame_indices,
-                                              std::string_view y_key,
-                                              const pluss::table::AtlasFramesPlotOptions& options) const
-
-pluss::pl::Studio ArchivePlotAccessor::frames(pluss::RangeView<std::int64_t> frame_indices,
-                                              std::string_view x_key,
-                                              std::string_view y_key) const
-
-pluss::pl::Studio ArchivePlotAccessor::frames(pluss::RangeView<std::int64_t> frame_indices,
-                                              std::string_view x_key,
-                                              std::string_view y_key,
-                                              const pluss::table::AtlasFramesPlotOptions& options) const
+pluss::kindle::CatalogPlotAccessor pluss::kindle::ArchivePlotAccessor::frames(std::int64_t frame_index = 0) const
+pluss::pl::Studio pluss::kindle::ArchivePlotAccessor::frames(pluss::msharp::RangeView::Int frame_indices, std::string_view y_key) const
+pluss::pl::Studio pluss::kindle::ArchivePlotAccessor::frames(pluss::msharp::RangeView::Int frame_indices, std::string_view y_key, const pluss::table::AtlasFramesPlotOptions& options) const
+pluss::pl::Studio pluss::kindle::ArchivePlotAccessor::frames(pluss::msharp::RangeView::Int frame_indices, std::string_view x_key, std::string_view y_key) const
+pluss::pl::Studio pluss::kindle::ArchivePlotAccessor::frames(pluss::msharp::RangeView::Int frame_indices, std::string_view x_key, std::string_view y_key, const pluss::table::AtlasFramesPlotOptions& options) const
 ```
 
 ## What It Does
 
-Two genuinely different things share the name `frames()`, mirroring
-[`AtlasPlotAccessor::frames`](../atlas-plot/frames.md) one layer up:
-
-- The **single-index overload** (`frames(frame_index)`) is an entry point, not a chart
-  builder — it returns a [`CatalogPlotAccessor`](../../catalog_plot_accessor_api_reference)
-  bound to one catalog of the stack (`archive.catalog(frame_index).plot(options().figure)`),
-  so you can call any of that accessor's own plotting methods
-  (`.line(...)`, `.scatter(...)`, `.hist(...)`, etc.) on a single depth-slice as if it were a
-  standalone `Catalog`. Supports negative indexing (`-1` is the last catalog); an
-  out-of-range index throws `"Archive: index out of bounds"` — this check runs at the
-  `Archive::catalog()` layer, before `ArchivePlotAccessor` gets involved at all.
-- The **multi-index overloads** (`frames(indices, y_key, ...)`) build an actual
-  `pluss::pl::Studio` chart directly, overlaying (or faceting) the same key across several
-  catalogs at once.
-
-```{important} The multi-index overloads delegate through a freshly built AtlasPlotAccessor
-Every multi-index call tabelizes the selected catalogs (`Catalog::tabelize()`, projected to
-just `y_key`/`x_key` first) into `DataFrame`s, wraps them in a fresh
-`pluss::table::AtlasPlotAccessor`, and calls that accessor's own `frames()` — reusing
-[`AtlasPlotAccessor::frames`](../atlas-plot/frames.md)'s logic exactly rather than
-duplicating it. This means the frame-index resolution rules (negative wraps, duplicates
-dedupe, out-of-range throws) are identical to Atlas's — but the throw message still says
-`"Atlas::plot().frames: ..."`, not `"Archive::plot().frames: ..."`, since it's the same
-underlying implementation. See Example 7.
-```
-
-```{important} Archive doesn't require equal-length catalogs the way Atlas requires equal-length frames
-Unlike constructing a strict `Atlas` (which validates every frame has the same row count),
-`Archive` is the ragged-capable depth stack — its catalogs can have different row counts.
-The `AtlasPlotAccessor` this method builds internally is constructed directly from the
-tabelized catalogs (bypassing `Atlas`'s own strict-validation constructor), so ragged catalog
-lengths are accepted here even though a literal `Atlas(frames, ...)` construction with the
-same mismatched row counts would throw.
-```
+Draws catalogs of the stack. With a single index it returns the [`CatalogPlotAccessor`](../../catalog_plot_accessor_api_reference) of that one catalog, so every plot of a catalog is available on it. With several indices it draws one key (or one key against another) of those catalogs together, overlaid or faceted.
 
 ## Parameters
 
-**frame_index** (`std::int64_t`, default `0`)
+| Parameter | Meaning |
+|---|---|
+| `frame_index` | The catalog to draw, for the single-index form (default 0). |
+| `frame_indices` | The catalogs to draw together. |
+| `x_key` | The key for the horizontal axis; without it the record labels are used. |
+| `y_key` | The key for the vertical axis. |
+| `options` | An `AtlasFramesPlotOptions`; its fields are listed below. |
 
-Which catalog to bind, for the single-index overload. Negative indices wrap from the
-end.
+### AtlasFramesPlotOptions fields
 
-**frame_indices** (`pluss::RangeView<std::int64_t>`)
-
-Which catalogs to include, for the multi-index overloads. Out-of-range or negative
-indices resolve the same way [`AtlasPlotAccessor::frames`](../atlas-plot/frames.md)
-documents; duplicates (after normalizing negatives) are deduplicated.
-
-**x_key** (`std::string_view`, optional, comes first)
-
-The key used as each catalog's x-axis. When only one key is named it is the y key and each
-catalog's own record axis is used instead (positional, or the key's own label if it has one — the same
-self-axis rule [`CatalogPlotAccessor::line`](../catalog-plot/line.md) uses).
-
-**y_key** (`std::string_view`)
-
-The key drawn from each selected catalog, one line trace per catalog.
-
-**options** (`const pluss::table::AtlasFramesPlotOptions&`)
-
-The identical options documented on
-[`AtlasPlotAccessor::frames`](../atlas-plot/frames.md) (`mode`, `show_grid`,
-`rows`, `cols`, `grid_gap_x`, `grid_gap_y`, `line_width`).
+| Field | Type | Default | Effect and when to change it |
+|---|---|---|---|
+| `mode` | `AtlasFrameSelectionMode` | `Overlay` | `Overlay` draws the catalogs on one pane; `Facet` gives each its own pane. |
+| `show_grid` | `bool` | `true` | Whether grid lines are drawn. |
+| `rows` | `std::int64_t` | `0` | Rows of panes for `Facet`; 0 chooses. |
+| `cols` | `std::int64_t` | `0` | Columns of panes for `Facet`; 0 chooses. |
+| `grid_gap_x` | `double` | `16.0` | Horizontal gap between panes. |
+| `grid_gap_y` | `double` | `16.0` | Vertical gap between panes. |
+| `line_width` | `float` | `1.5` | Width of the lines. |
 
 ## Returns
 
-`CatalogPlotAccessor` (single-index overload) or `pluss::pl::Studio` (multi-index
-overloads) — see "What It Does" above.
+A `CatalogPlotAccessor` for the single-index form; a `pluss::pl::Studio` for the forms with several indices.
 
-## Examples
+## Errors
 
-Example 1. Single-index overload: bind catalog `0` and chain into its own `.line(...)`.
+Raises `pluss::Error` when a key named is not in the archive (the message names the closest key and lists the keys there are), when the archive has no catalogs, and when the archive was declared without a value. A catalog index outside the stack raises too.
 
+## Practical Examples
+
+### Example 1
+
+One catalog, as a catalog plot.
+
+<!-- example: kindle/reference/archive_plot/frames_1.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
+#include <pluss/pluss.h>
 
-std::vector<std::string> cities = {"Accra", "Tema", "Kumasi", "Takoradi", "Ho"};
-auto city_labels = pluss::table::Shelf(pluss::make_note(cities));
+#include <iostream>
+#include <pluss/pl.h>
 
-std::vector<pluss::kindle::Catalog> catalogs;
-for (int i = 0; i < 5; ++i) {
-    double base = static_cast<double>(i);
-    catalogs.push_back(pluss::kindle::Catalog({
-        "temp_c"_k = pluss::kindle::Stream(pluss::make_series({18.0 + base, 19.0 + base, 20.0 + base, 21.0 + base, 22.0 + base}))
-                         .with_label(city_labels),
-    }));
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"a", Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}))}, {"b", Stream(pluss::make_series({2.0, 7.0, 1.0, 8.0, 2.0}))}, {"c", Stream(pluss::make_series({1.0, 4.0, 9.0, 16.0, 25.0}))}}),
+      Catalog({{"a", Stream(pluss::make_series({2.0, 7.0, 1.0, 8.0, 2.0}))}, {"b", Stream(pluss::make_series({5.0, 5.0, 6.0, 1.0, 4.0}))}, {"c", Stream(pluss::make_series({2.0, 3.0, 5.0, 7.0, 11.0}))}}),
+      Catalog({{"a", Stream(pluss::make_series({6.0, 2.0, 8.0, 3.0, 1.0}))}, {"b", Stream(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0}))}, {"c", Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}))}}),
+  });
+  data.plot().frames(1).line().save_svg("frame.svg");
+  std::cout << "saved frame.svg\n";
+  return 0;
 }
-auto archive = pluss::kindle::Archive(catalogs, pluss::kindle::Stream(pluss::make_note({"day1", "day2", "day3", "day4", "day5"})));
-
-auto chart = archive.plot().frames(0).line("temp_c");
-chart.show();
 ```
+
+Output
+
+```text
+saved frame.svg
+```
+<!-- /example -->
 
 ![Output of Example 1](img/frames-1.svg)
 
-Example 2. Multi-index overload, no `x_key`: each selected catalog's `temp_c` overlaid,
-using each catalog's own positional record axis.
+### Example 2
 
+The default is the first catalog.
+
+<!-- example: kindle/reference/archive_plot/frames_2.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
+#include <pluss/pluss.h>
 
-std::vector<std::string> cities = {"Accra", "Tema", "Kumasi", "Takoradi", "Ho"};
-auto city_labels = pluss::table::Shelf(pluss::make_note(cities));
+#include <iostream>
+#include <pluss/pl.h>
 
-std::vector<pluss::kindle::Catalog> catalogs;
-for (int i = 0; i < 5; ++i) {
-    double base = static_cast<double>(i);
-    catalogs.push_back(pluss::kindle::Catalog({
-        "temp_c"_k = pluss::kindle::Stream(pluss::make_series({18.0 + base, 19.0 + base, 20.0 + base, 21.0 + base, 22.0 + base}))
-                         .with_label(city_labels),
-    }));
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"a", Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}))}, {"b", Stream(pluss::make_series({2.0, 7.0, 1.0, 8.0, 2.0}))}, {"c", Stream(pluss::make_series({1.0, 4.0, 9.0, 16.0, 25.0}))}}),
+      Catalog({{"a", Stream(pluss::make_series({2.0, 7.0, 1.0, 8.0, 2.0}))}, {"b", Stream(pluss::make_series({5.0, 5.0, 6.0, 1.0, 4.0}))}, {"c", Stream(pluss::make_series({2.0, 3.0, 5.0, 7.0, 11.0}))}}),
+      Catalog({{"a", Stream(pluss::make_series({6.0, 2.0, 8.0, 3.0, 1.0}))}, {"b", Stream(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0}))}, {"c", Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}))}}),
+  });
+  data.plot().frames().line().save_svg("first.svg");
+  std::cout << "saved first.svg\n";
+  return 0;
 }
-auto archive = pluss::kindle::Archive(catalogs, pluss::kindle::Stream(pluss::make_note({"day1", "day2", "day3", "day4", "day5"})));
-
-auto chart = archive.plot().frames({0, 2, 4}, "temp_c");
-chart.show();
 ```
+
+Output
+
+```text
+saved first.svg
+```
+<!-- /example -->
 
 ![Output of Example 2](img/frames-2.svg)
 
-Example 3. Multi-index overload, explicit `x_key`: each catalog's `temp_c` plotted against
-its own `humidity`.
+### Example 3
 
+Several catalogs, one key against the record labels.
+
+<!-- example: kindle/reference/archive_plot/frames_3.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
+#include <pluss/pluss.h>
 
-std::vector<std::string> cities = {"Accra", "Tema", "Kumasi", "Takoradi", "Ho"};
-auto city_labels = pluss::table::Shelf(pluss::make_note(cities));
+#include <iostream>
+#include <pluss/pl.h>
 
-std::vector<pluss::kindle::Catalog> catalogs;
-for (int i = 0; i < 5; ++i) {
-    double base = static_cast<double>(i);
-    catalogs.push_back(pluss::kindle::Catalog({
-        "temp_c"_k = pluss::kindle::Stream(pluss::make_series({18.0 + base, 19.0 + base, 20.0 + base, 21.0 + base, 22.0 + base}))
-                         .with_label(city_labels),
-        "humidity"_k = pluss::kindle::Stream(pluss::make_series({55.0 - base, 60.0 - base, 65.0 - base, 70.0 - base, 75.0 - base}))
-                           .with_label(city_labels),
-    }));
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"a", Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}))}, {"b", Stream(pluss::make_series({2.0, 7.0, 1.0, 8.0, 2.0}))}, {"c", Stream(pluss::make_series({1.0, 4.0, 9.0, 16.0, 25.0}))}}),
+      Catalog({{"a", Stream(pluss::make_series({2.0, 7.0, 1.0, 8.0, 2.0}))}, {"b", Stream(pluss::make_series({5.0, 5.0, 6.0, 1.0, 4.0}))}, {"c", Stream(pluss::make_series({2.0, 3.0, 5.0, 7.0, 11.0}))}}),
+      Catalog({{"a", Stream(pluss::make_series({6.0, 2.0, 8.0, 3.0, 1.0}))}, {"b", Stream(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0}))}, {"c", Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}))}}),
+  });
+  data.plot().frames({0, 2}, "a").save_svg("overlay.svg");
+  std::cout << "saved overlay.svg\n";
+  return 0;
 }
-auto archive = pluss::kindle::Archive(catalogs, pluss::kindle::Stream(pluss::make_note({"day1", "day2", "day3", "day4", "day5"})));
-
-auto chart = archive.plot().frames({0, 2, 4}, "humidity", "temp_c");
-chart.show();
 ```
+
+Output
+
+```text
+saved overlay.svg
+```
+<!-- /example -->
 
 ![Output of Example 3](img/frames-3.svg)
 
-Example 4. Multi-index overload, `Facet` mode: one subplot per selected catalog instead of
-one overlaid pane.
+### Example 4
 
+Several catalogs, one key against another.
+
+<!-- example: kindle/reference/archive_plot/frames_4.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
+#include <pluss/pluss.h>
 
-std::vector<std::string> cities = {"Accra", "Tema", "Kumasi", "Takoradi", "Ho"};
-auto city_labels = pluss::table::Shelf(pluss::make_note(cities));
+#include <iostream>
+#include <pluss/pl.h>
 
-std::vector<pluss::kindle::Catalog> catalogs;
-for (int i = 0; i < 5; ++i) {
-    double base = static_cast<double>(i);
-    catalogs.push_back(pluss::kindle::Catalog({
-        "temp_c"_k = pluss::kindle::Stream(pluss::make_series({18.0 + base, 19.0 + base, 20.0 + base, 21.0 + base, 22.0 + base}))
-                         .with_label(city_labels),
-    }));
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"a", Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}))}, {"b", Stream(pluss::make_series({2.0, 7.0, 1.0, 8.0, 2.0}))}, {"c", Stream(pluss::make_series({1.0, 4.0, 9.0, 16.0, 25.0}))}}),
+      Catalog({{"a", Stream(pluss::make_series({2.0, 7.0, 1.0, 8.0, 2.0}))}, {"b", Stream(pluss::make_series({5.0, 5.0, 6.0, 1.0, 4.0}))}, {"c", Stream(pluss::make_series({2.0, 3.0, 5.0, 7.0, 11.0}))}}),
+      Catalog({{"a", Stream(pluss::make_series({6.0, 2.0, 8.0, 3.0, 1.0}))}, {"b", Stream(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0}))}, {"c", Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}))}}),
+  });
+  data.plot().frames({0, 1, 2}, "a", "b").save_svg("xy.svg");
+  std::cout << "saved xy.svg\n";
+  return 0;
 }
-auto archive = pluss::kindle::Archive(catalogs, pluss::kindle::Stream(pluss::make_note({"day1", "day2", "day3", "day4", "day5"})));
-
-pluss::table::AtlasFramesPlotOptions options;
-options.mode = pluss::table::AtlasFrameSelectionMode::Facet;
-options.rows = 1;
-options.cols = 3;
-auto chart = archive.plot().frames({0, 2, 4}, "temp_c", options);
-chart.show();
 ```
+
+Output
+
+```text
+saved xy.svg
+```
+<!-- /example -->
 
 ![Output of Example 4](img/frames-4.svg)
 
-Example 5. Single-index overload, negative index: `-1` wraps to the last catalog.
+### Example 5
 
+Facets, one pane for each catalog (`mode` Facet).
+
+<!-- example: kindle/reference/archive_plot/frames_5.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
+#include <pluss/pluss.h>
 
-std::vector<std::string> cities = {"Accra", "Tema", "Kumasi", "Takoradi", "Ho"};
-auto city_labels = pluss::table::Shelf(pluss::make_note(cities));
+#include <iostream>
+#include <pluss/pl.h>
 
-std::vector<pluss::kindle::Catalog> catalogs;
-for (int i = 0; i < 5; ++i) {
-    double base = static_cast<double>(i);
-    catalogs.push_back(pluss::kindle::Catalog({
-        "temp_c"_k = pluss::kindle::Stream(pluss::make_series({18.0 + base, 19.0 + base, 20.0 + base, 21.0 + base, 22.0 + base}))
-                         .with_label(city_labels),
-    }));
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"a", Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}))}, {"b", Stream(pluss::make_series({2.0, 7.0, 1.0, 8.0, 2.0}))}, {"c", Stream(pluss::make_series({1.0, 4.0, 9.0, 16.0, 25.0}))}}),
+      Catalog({{"a", Stream(pluss::make_series({2.0, 7.0, 1.0, 8.0, 2.0}))}, {"b", Stream(pluss::make_series({5.0, 5.0, 6.0, 1.0, 4.0}))}, {"c", Stream(pluss::make_series({2.0, 3.0, 5.0, 7.0, 11.0}))}}),
+      Catalog({{"a", Stream(pluss::make_series({6.0, 2.0, 8.0, 3.0, 1.0}))}, {"b", Stream(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0}))}, {"c", Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}))}}),
+  });
+  pluss::table::AtlasFramesPlotOptions options;
+  options.mode = pluss::table::AtlasFrameSelectionMode::Facet;
+  data.plot().frames({0, 1, 2}, "a", options).save_svg("facets.svg");
+  std::cout << "saved facets.svg\n";
+  return 0;
 }
-auto archive = pluss::kindle::Archive(catalogs, pluss::kindle::Stream(pluss::make_note({"day1", "day2", "day3", "day4", "day5"})));
-
-auto chart = archive.plot().frames(-1).line("temp_c");
-chart.show();
 ```
 
-`-1` resolves to the 5th (last) catalog — the same values `frames(4)` would bind, since the
-fixture has 5 catalogs.
+Output
+
+```text
+saved facets.svg
+```
+<!-- /example -->
 
 ![Output of Example 5](img/frames-5.svg)
 
-Example 6. Single-index overload, out-of-range: throws before any tabelizing or plotting
-work.
+### Example 6
 
+Options with an x and a y key.
+
+<!-- example: kindle/reference/archive_plot/frames_6.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
+#include <pluss/pluss.h>
 
-std::vector<pluss::kindle::Catalog> catalogs{pluss::kindle::Catalog({
-    "temp_c"_k = pluss::kindle::Stream(pluss::make_series({18.0, 19.0})),
-})};
-auto archive = pluss::kindle::Archive(catalogs);
+#include <iostream>
+#include <pluss/pl.h>
 
-try {
-  auto bad = archive.plot().frames(99);
-} catch (const pluss::Error& e) {
-  std::cout << e.message();
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"a", Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}))}, {"b", Stream(pluss::make_series({2.0, 7.0, 1.0, 8.0, 2.0}))}, {"c", Stream(pluss::make_series({1.0, 4.0, 9.0, 16.0, 25.0}))}}),
+      Catalog({{"a", Stream(pluss::make_series({2.0, 7.0, 1.0, 8.0, 2.0}))}, {"b", Stream(pluss::make_series({5.0, 5.0, 6.0, 1.0, 4.0}))}, {"c", Stream(pluss::make_series({2.0, 3.0, 5.0, 7.0, 11.0}))}}),
+      Catalog({{"a", Stream(pluss::make_series({6.0, 2.0, 8.0, 3.0, 1.0}))}, {"b", Stream(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0}))}, {"c", Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}))}}),
+  });
+  pluss::table::AtlasFramesPlotOptions options;
+  options.show_grid = false;
+  options.line_width = 3.0F;
+  data.plot().frames({0, 1}, "a", "b", options).save_svg("styled.svg");
+  std::cout << "saved styled.svg\n";
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
-Archive: index out of bounds
+saved styled.svg
 ```
+<!-- /example -->
 
-Example 7. Multi-index overload, out-of-range: throws with the delegated-to
-`AtlasPlotAccessor`'s own message, not an `Archive`-specific one.
+![Output of Example 6](img/frames-6.svg)
 
+### Example 7
+
+An error: a key that is not there.
+
+<!-- example: kindle/reference/archive_plot/frames_7.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
+#include <pluss/pluss.h>
 
-std::vector<pluss::kindle::Catalog> catalogs{pluss::kindle::Catalog({
-    "temp_c"_k = pluss::kindle::Stream(pluss::make_series({18.0, 19.0})),
-})};
-auto archive = pluss::kindle::Archive(catalogs);
+#include <iostream>
+#include <pluss/pl.h>
 
-try {
-  auto bad = archive.plot().frames({0, 99}, "temp_c");
-} catch (const pluss::Error& e) {
-  std::cout << e.message();
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"a", Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}))}, {"b", Stream(pluss::make_series({2.0, 7.0, 1.0, 8.0, 2.0}))}, {"c", Stream(pluss::make_series({1.0, 4.0, 9.0, 16.0, 25.0}))}}),
+      Catalog({{"a", Stream(pluss::make_series({2.0, 7.0, 1.0, 8.0, 2.0}))}, {"b", Stream(pluss::make_series({5.0, 5.0, 6.0, 1.0, 4.0}))}, {"c", Stream(pluss::make_series({2.0, 3.0, 5.0, 7.0, 11.0}))}}),
+      Catalog({{"a", Stream(pluss::make_series({6.0, 2.0, 8.0, 3.0, 1.0}))}, {"b", Stream(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0}))}, {"c", Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}))}}),
+  });
+  try {
+    data.plot().frames({0, 1}, "price").save_svg("missing.svg");
+    std::cout << "saved missing.svg\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "frames: " << e.message() << "\n";
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
-Atlas::plot().frames: frame index out of bounds
+frames: Archive::plot().frames: unknown key 'price'. Available keys = [a, b, c]. Fix the spelling or remove 'price'.
 ```
+<!-- /example -->
 
-Example 8. Multi-index overload, duplicate indices: `{0, 0, 2, 2, 4}` dedupes to
-`{0, 2, 4}` — produces the identical chart to Example 2.
+### Example 8
 
+An error: an archive declared without a value cannot be drawn.
+
+<!-- example: kindle/reference/archive_plot/frames_8.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
+#include <pluss/pluss.h>
 
-std::vector<std::string> cities = {"Accra", "Tema", "Kumasi", "Takoradi", "Ho"};
-auto city_labels = pluss::table::Shelf(pluss::make_note(cities));
+#include <iostream>
+#include <pluss/pl.h>
 
-std::vector<pluss::kindle::Catalog> catalogs;
-for (int i = 0; i < 5; ++i) {
-    double base = static_cast<double>(i);
-    catalogs.push_back(pluss::kindle::Catalog({
-        "temp_c"_k = pluss::kindle::Stream(pluss::make_series({18.0 + base, 19.0 + base, 20.0 + base, 21.0 + base, 22.0 + base}))
-                         .with_label(city_labels),
-    }));
+using pluss::kindle::Archive;
+
+int main() {
+  const Archive data;
+  try {
+    data.plot().frames({0}, "a").save_svg("frames.svg");
+    std::cout << "saved frames.svg\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "frames: " << e.message() << "\n";
+  }
+  return 0;
 }
-auto archive = pluss::kindle::Archive(catalogs, pluss::kindle::Stream(pluss::make_note({"day1", "day2", "day3", "day4", "day5"})));
-
-auto chart = archive.plot().frames({0, 0, 2, 2, 4}, "temp_c");
-chart.show();
 ```
 
-![Output of Example 8](img/frames-6.svg)
-
-`frames()` names keys, and an unknown key is reported with the closest name and the keys the archive has:
-
-```cpp
-archive.plot().frames({0, 1}, "temp_c", "humidty");
-```
+Output
 
 ```text
-Archive::plot().frames: unknown key 'humidty'. Did you mean 'humidity'? Available keys = [temp_c, humidity, pressure]. Fix the spelling or remove 'humidty'.
+frames: Archive: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
 ```
-
-`frames(index)` returns a `CatalogPlotAccessor`, whose key selection and errors are those of a Catalog:
-
-```cpp
-archive.plot().frames(0).line({.keys = {.include_keys = {"humidty"}}});
-```
-
-```text
-Catalog::plot().line: include_keys names unknown key 'humidty'. Did you mean 'humidity'? Available keys = [temp_c, humidity, pressure]. Fix the spelling or remove 'humidty' from include_keys.
-```
-
-## Notes
-
-- The single-index overload's out-of-range check (`"Archive: index out of bounds"`) runs at
-  `Archive::catalog()`, entirely separate from the multi-index overloads' delegated-to
-  `AtlasPlotAccessor` check (`"Atlas::plot().frames: frame index out of bounds"`) — the two
-  messages differ because they come from two different layers.
-- The multi-index overloads only ever tabelize the specific catalogs/keys actually
-  requested — see [`surface()`](surface.md)'s important callout for why that scoping matters.
-- Ragged (unequal-length) catalogs are accepted here, unlike constructing a strict `Atlas`
-  directly — see the important callout above.
+<!-- /example -->
 
 ## See Also
 
-- [`AtlasPlotAccessor::frames`](../atlas-plot/frames.md): the method the multi-index
-  overloads delegate to.
-- [`CatalogPlotAccessor`](../../catalog_plot_accessor_api_reference): every chart method
-  available on the accessor the single-index overload returns.
-- [`Archive::plot`](../archive/plot.md): the entry point this accessor is reached from.
+- [`depth`](depth.md): another plot
+- [`depth_compare`](depth_compare.md): another plot
+- [`depth_facet`](depth_facet.md): another plot
+- [`depth_rolling`](depth_rolling.md): another plot
+- [`surface`](surface.md): another plot
+- [`wireframe`](wireframe.md): another plot
+- [`cloud3`](cloud3.md): another plot
+- [`triplot`](triplot.md): another plot
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="depth_rolling.html">

@@ -1,77 +1,217 @@
+<!-- pluss-hand-authored -->
+
 # ArchiveLabelAccessor::pos
 
 [Back to ArchiveLabelAccessor API Reference](../../archive_label_accessor_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
-Stream ArchiveLabelAccessor::pos(double value)
-
-Stream ArchiveLabelAccessor::pos(std::string_view value)
+pluss::kindle::Stream pluss::kindle::ArchiveLabelAccessor::pos(double value) const
+pluss::kindle::Stream pluss::kindle::ArchiveLabelAccessor::pos(std::string_view value) const
 ```
 
 ## What It Does
 
-Uses the public contract shown above to inspect, transform, summarize, or combine the current object without changing the rest of its alignment model unexpectedly.
+Gives the positions of one label: a number, or text. A label that appears more than once gives every position; one that does not appear raises.
 
 ## Parameters
 
-**value**
-
-Replacement, fill, or write value used by mutation-style methods such as `put(...)`, `fillnull(...)`, or `replace(...)`.
+| Parameter | Meaning |
+|---|---|
+| `value` | The label to find: a `double` for number labels, `std::string_view` (or a string literal) for text. |
 
 ## Returns
 
-`Stream`
-    Value produced by this call.
+A `Stream` of positions, named `pos`.
 
-## Examples
+## Errors
 
-Example 1. Use the overload whose parameter combination matches the data you already have and the amount of control you want over the result.
+Raises `pluss::Error` when the label is not found, and when the archive was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+A text label.
+
+<!-- example: kindle/reference/archive_label/pos_1.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
-auto c0 = pluss::kindle::Catalog({
-    "metric"_k = pluss::kindle::Stream(pluss::make_series({10.0, 20.0})),
-});
-auto c1 = pluss::kindle::Catalog({
-    "metric"_k = pluss::kindle::Stream(pluss::make_series({30.0, 40.0})),
-});
-auto archive = pluss::kindle::Archive({c0, c1}, pluss::kindle::Stream(pluss::make_note({"train", "test"})));
-auto label = archive.label();
+#include <pluss/pluss.h>
 
-auto out = label.pos(0.0);
-std::cout << out;
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"score", Stream(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Stream(pluss::make_series({40.0, 50.0, 60.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({5.0, 5.0, 9.0}))}, {"visits", Stream(pluss::make_series({70.0, 80.0, 90.0}))}}),
+  },
+      Stream(pluss::make_note({"mon", "tue", "wed"})));
+  std::cout << data.label().pos("tue") << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-The call completes and returns the contract described under Output.
+0  1
+Name: pos, ptype: Series
 ```
-Example 2. Use the overload whose parameter combination matches the data you already have and the amount of control you want over the result.
+<!-- /example -->
 
+### Example 2
+
+A number label.
+
+<!-- example: kindle/reference/archive_label/pos_2.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
-auto c0 = pluss::kindle::Catalog({
-    "metric"_k = pluss::kindle::Stream(pluss::make_series({10.0, 20.0})),
-});
-auto c1 = pluss::kindle::Catalog({
-    "metric"_k = pluss::kindle::Stream(pluss::make_series({30.0, 40.0})),
-});
-auto archive = pluss::kindle::Archive({c0, c1}, pluss::kindle::Stream(pluss::make_note({"train", "test"})));
-auto label = archive.label();
+#include <pluss/pluss.h>
 
-auto out = label.pos("units");
-std::cout << out;
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"score", Stream(pluss::make_series({3.0, 1.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({2.0, 7.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({5.0, 5.0}))}}),
+  },
+      Stream(pluss::make_series({10.0, 20.0, 30.0})));
+  std::cout << data.label().pos(20.0) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-The call completes and returns the contract described under Output.
+0  1
+Name: pos, ptype: Series
+```
+<!-- /example -->
+
+### Example 3
+
+A label that repeats gives every position.
+
+<!-- example: kindle/reference/archive_label/pos_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"score", Stream(pluss::make_series({1.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({2.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({3.0}))}}),
+  },
+      Stream(pluss::make_note({"a", "b", "a"})));
+  std::cout << data.label().pos("a") << "\n";
+  return 0;
+}
 ```
 
+Output
+
+```text
+0  0
+1  2
+Name: pos, ptype: Series
+```
+<!-- /example -->
+
+### Example 4
+
+An error: the label is not there.
+
+<!-- example: kindle/reference/archive_label/pos_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"score", Stream(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Stream(pluss::make_series({40.0, 50.0, 60.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({5.0, 5.0, 9.0}))}, {"visits", Stream(pluss::make_series({70.0, 80.0, 90.0}))}}),
+  },
+      Stream(pluss::make_note({"mon", "tue", "wed"})));
+  try {
+    std::cout << data.label().pos("sun") << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "pos: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+pos: Archive::label().pos: label not found
+```
+<!-- /example -->
+
+### Example 5
+
+An error: an archive declared without a value cannot be used.
+
+<!-- example: kindle/reference/archive_label/pos_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+
+int main() {
+  const Archive data;
+  try {
+    std::cout << data.label().pos("mon") << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "pos: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+pos: Archive::label: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
+
+## See Also
+
+- [`has`](has.md): a neighbour
+- [`values`](values.md): a neighbour
+- [`set`](set.md): a neighbour
+- [`range`](range.md): a neighbour
+- [`reset`](reset.md): a neighbour
+- [`sort`](sort.md): a neighbour
+- [`align`](align.md): a neighbour
+- [`find`](find.md): a neighbour
+- [`slice`](slice.md): a neighbour
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="intersect.html">

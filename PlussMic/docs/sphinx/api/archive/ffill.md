@@ -8,70 +8,184 @@
 ## Signature
 
 ```cpp
-Archive Archive::ffill() const
+pluss::kindle::Archive pluss::kindle::Archive::ffill() const
 ```
 
 ## What It Does
 
-Forward-fills `NULL` cells across every catalog in the archive — each `NULL` cell takes the
-value of the nearest preceding non-`NULL` cell in the same stream, per catalog. Delegates to
-each catalog's own [`Catalog::ffill()`](../catalog/ffill.md); a leading `NULL` with no
-preceding value stays `NULL`.
+Fills each missing value with the last present value before it, key by key and catalog by catalog. A missing value with nothing before it stays missing.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`Archive`
-    A new archive, same depth and depth labels as the receiver, with `NULL` cells
-    forward-filled in every catalog.
+An `Archive` of the same depth and keys.
 
-## Examples
+## Errors
 
-Example 1. Forward-fill a masked `NULL`.
+Raises `pluss::Error` when the archive was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+A gap is filled from the left; a leading gap has nothing to copy and stays.
+
+<!-- example: kindle/reference/archive/ffill_1.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
+#include <pluss/pluss.h>
 
-auto mask = pluss::make_series(std::vector<bool>{true, false, true});
-auto c0 = pluss::kindle::Catalog({
-    "id"_k = pluss::kindle::Stream(pluss::make_series({1.0, 2.0, 3.0}), mask),
-});
-auto archive = pluss::kindle::Archive({c0});
+#include <iostream>
 
-auto out = archive.ffill();
-std::cout << out.catalog(0);
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"score", Stream(pluss::make_series({3.0, 9.0, 4.0, 9.0, 5.0}), pluss::make_series({false, true, true, false, true}))}}),
+      Catalog({{"score", Stream(pluss::make_series({1.0, 9.0, 9.0, 4.0}), pluss::make_series({true, false, false, true}))}}),
+  });
+  std::cout << data.ffill() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
+
+```text
+========================================================================================================================
+Archive
+------------------------------------------------------------------------------------------------------------------------
+fact            | value
+------------------------------------------------------------------------------------------------------------------------
+depth           | 2 catalogs
+keys            | 1 each
+entries per key | 4 to 5 (9 in all)
+key names       | the same in every catalog
+ptypes          | Series × 2
+depth labels    | none
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 2
+
+Each catalog fills on its own: a gap is never filled from another date.
+
+<!-- example: kindle/reference/archive/ffill_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"score", Stream(pluss::make_series({3.0, 9.0, 4.0, 9.0, 5.0}), pluss::make_series({false, true, true, false, true}))}}),
+      Catalog({{"score", Stream(pluss::make_series({1.0, 9.0, 9.0, 4.0}), pluss::make_series({true, false, false, true}))}}),
+  });
+  std::cout << data.ffill().catalog(1) << "\n";
+  return 0;
+}
+```
+
+Output
 
 ```text
 ========================================================================================================================
 kindle::Catalog  keys=1
-keys: [id]
+keys: [score]
 ------------------------------------------------------------------------------------------------------------------------
 key                      | kind         | dtype            | cs      | preview                                          
 ------------------------------------------------------------------------------------------------------------------------
-id                       | Series       | Series[float64]  | 3       | [1, 1, 3]                                        
+score                    | Series       | Series[float64]  | 4       | [1, 1, 1, 4]                                     
 ========================================================================================================================
 ```
+<!-- /example -->
 
-## Notes
+### Example 3
 
-- A leading `NULL` with no preceding value in its own catalog stays `NULL`.
-- Requires a defined archive; throws `"Archive: undefined handle"` otherwise.
-- Depth labels are preserved on the result.
+Nothing missing, nothing changes.
+
+<!-- example: kindle/reference/archive/ffill_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"score", Stream(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Stream(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  std::cout << data.ffill() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+Archive
+------------------------------------------------------------------------------------------------------------------------
+fact            | value
+------------------------------------------------------------------------------------------------------------------------
+depth           | 2 catalogs
+keys            | 2 each
+entries per key | 3 each
+key names       | the same in every catalog
+ptypes          | Series × 4
+depth labels    | none
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 4
+
+An error: an archive declared without a value cannot be used.
+
+<!-- example: kindle/reference/archive/ffill_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+
+int main() {
+  const Archive data;
+  try {
+    std::cout << data.ffill() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "ffill: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+ffill: Archive: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Archive::bfill`](bfill.md): the mirror — fills from the next value instead of the
-  previous one.
-- [`Archive::fillnull`](fillnull.md): fill with a fixed scalar instead of a neighboring
-  value.
-- [`Catalog::ffill`](../catalog/ffill.md): the single-catalog delegate this method applies
-  to every catalog.
+- [`bfill`](bfill.md): fill from the right
+- [`fillnull`](fillnull.md): fill with a value
+- [`dropnull`](dropnull.md): remove the gaps
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="empty.html">

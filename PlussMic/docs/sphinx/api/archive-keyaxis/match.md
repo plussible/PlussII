@@ -8,87 +8,214 @@
 ## Signature
 
 ```cpp
-Archive ArchiveKeyAxisAccessor::match(std::string_view pattern) const
+pluss::kindle::Archive pluss::kindle::ArchiveKeyAxisAccessor::match(std::string_view pattern) const
 ```
 
 ## What It Does
 
-Returns a new archive where **every catalog** in the stack has been narrowed to only
-the keys whose name matches the ECMAScript regular expression `pattern` — each catalog
-filtered independently, by delegating to that catalog's own
-[`CatalogKeyAxisAccessor::match`](../catalog-keyaxis/match.md).
-
-```{important} Each catalog is filtered independently — no cross-catalog key uniformity required
-Same rule as [`like()`](like.md): `match()` never validates keys across catalogs. Each
-catalog runs its own independent regex match against its own key names, and a ragged
-archive works without throwing — the result can be just as ragged, with different
-catalogs matching different numbers (or sets) of keys.
-```
+Keeps the keys whose whole name matches a regular expression, in every catalog.
 
 ## Parameters
 
-**pattern** (`std::string_view`)
-
-An ECMAScript-flavored regular expression, matched against each key name using
-"search" (not "full match") semantics — anchor with `^`/`$` for whole-name matching.
+| Parameter | Meaning |
+|---|---|
+| `pattern` | A regular expression the whole key name must match. |
 
 ## Returns
 
-`Archive`
-    A new archive of the same depth, with each catalog narrowed to its own
-    regex-matching keys.
+An `Archive` with the matching keys.
 
-## Examples
+## Errors
 
-Example 1. `^id[0-9]$` matches exactly one key out of three — anchored, whole-name
-matching via explicit `^`/`$`.
+Raises `pluss::Error` when the pattern is not valid, and when the archive was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+A pattern for the score keys.
+
+<!-- example: kindle/reference/archive_keyaxis/match_1.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
+#include <pluss/pluss.h>
 
-auto c0 = pluss::kindle::Catalog({
-    "id1"_k  = pluss::kindle::Stream(pluss::make_series({1.0})),
-    "id22"_k = pluss::kindle::Stream(pluss::make_series({2.0})),
-    "name"_k = pluss::kindle::Stream(pluss::make_note({"x"})),
-});
-auto archive = pluss::kindle::Archive({c0});
+#include <iostream>
 
-auto out = archive.keyaxis().match("^id[0-9]$");
-std::cout << out.catalog(0);
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"score_a", Stream(pluss::make_series({1.0, 2.0}))}, {"score_b", Stream(pluss::make_series({3.0, 4.0}))}, {"Visits", Stream(pluss::make_series({5.0, 6.0}))}, {"city", Stream(pluss::make_note({"Accra", "Tema"}))}}),
+  });
+  std::cout << data.keyaxis().match("score_.") << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ========================================================================================================================
-kindle::Catalog  keys=1
-keys: [id1]
+Archive
 ------------------------------------------------------------------------------------------------------------------------
-key                      | kind         | dtype            | cs      | preview                                          
+fact            | value
 ------------------------------------------------------------------------------------------------------------------------
-id1                      | Series       | Series[float64]  | 1       | [1]                                              
+depth           | 1 catalogs
+keys            | 2 each
+entries per key | 2 each
+key names       | the same in every catalog
+ptypes          | Series × 2
+depth labels    | none
 ========================================================================================================================
 ```
+<!-- /example -->
 
-`"id22"` fails the `[0-9]$` single-digit anchor and `"name"` doesn't match `id` at all —
-only `"id1"` survives.
+### Example 2
 
-## Notes
+The whole name must match: a part is not enough.
 
-- See the important callout above.
-- Unlike [`like()`](like.md), there is no `case_sensitive` parameter — encode case
-  sensitivity in the pattern itself (e.g. `(?i)` is not supported by ECMAScript regex;
-  use an explicit character class like `[iI][dD]` instead).
-- A catalog with zero matches becomes a valid, defined, empty catalog in the result.
+<!-- example: kindle/reference/archive_keyaxis/match_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"score_a", Stream(pluss::make_series({1.0, 2.0}))}, {"score_b", Stream(pluss::make_series({3.0, 4.0}))}, {"Visits", Stream(pluss::make_series({5.0, 6.0}))}, {"city", Stream(pluss::make_note({"Accra", "Tema"}))}}),
+  });
+  std::cout << data.keyaxis().match("score").catalog(0).nkeys() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+2
+```
+<!-- /example -->
+
+### Example 3
+
+Alternatives.
+
+<!-- example: kindle/reference/archive_keyaxis/match_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"score_a", Stream(pluss::make_series({1.0, 2.0}))}, {"score_b", Stream(pluss::make_series({3.0, 4.0}))}, {"Visits", Stream(pluss::make_series({5.0, 6.0}))}, {"city", Stream(pluss::make_note({"Accra", "Tema"}))}}),
+  });
+  std::cout << data.keyaxis().match("city|Visits") << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+Archive
+------------------------------------------------------------------------------------------------------------------------
+fact            | value
+------------------------------------------------------------------------------------------------------------------------
+depth           | 1 catalogs
+keys            | 2 each
+entries per key | 2 each
+key names       | the same in every catalog
+ptypes          | Note × 1, Series × 1
+depth labels    | none
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 4
+
+An error: a pattern that is not valid.
+
+<!-- example: kindle/reference/archive_keyaxis/match_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"score_a", Stream(pluss::make_series({1.0, 2.0}))}, {"score_b", Stream(pluss::make_series({3.0, 4.0}))}, {"Visits", Stream(pluss::make_series({5.0, 6.0}))}, {"city", Stream(pluss::make_note({"Accra", "Tema"}))}}),
+  });
+  try {
+    std::cout << data.keyaxis().match("(") << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "match: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+match: Archive::keyaxis().match: invalid regex '(': The expression contained mismatched ( and ).
+```
+<!-- /example -->
+
+### Example 5
+
+An error: an archive declared without a value cannot be used.
+
+<!-- example: kindle/reference/archive_keyaxis/match_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+
+int main() {
+  const Archive data;
+  try {
+    std::cout << data.keyaxis().match("a") << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "match: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+match: Archive: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`ArchiveKeyAxisAccessor::like`](like.md): the plain-substring counterpart, for
-  simpler searches that don't need regex.
-- [`CatalogKeyAxisAccessor::match`](../catalog-keyaxis/match.md): the single-catalog
-  delegate this method applies to every catalog independently.
-- [`Archive::keyaxis`](../archive/keyaxis.md): the entry point this accessor is reached
-  from.
+- [`like`](like.md): a neighbour
+- [`prefix`](prefix.md): a neighbour
+- [`suffix`](suffix.md): a neighbour
+- [`series`](series.md): a neighbour
+- [`note`](note.md): a neighbour
+- [`timeline`](timeline.md): a neighbour
+- [`duration`](duration.md): a neighbour
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="like.html">

@@ -8,75 +8,152 @@
 ## Signature
 
 ```cpp
-std::int64_t Archive::depth() const
+std::int64_t pluss::kindle::Archive::depth() const
 ```
 
 ## What It Does
 
-Returns the number of catalogs stacked in the archive — the archive's own dimension,
-distinct from any individual catalog's key or record count. An exact synonym for
-[`size()`](size.md).
+Counts the catalogs in the stack: how many dates, frames or observations the archive holds. It is the first number of [`shape`](shape.md).
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`std::int64_t`
-    The number of catalogs.
+An `int64_t`: the number of catalogs, 0 for an archive with none.
 
-## Examples
+## Errors
 
-Example 1. Depth of a two-catalog archive.
+Raises `pluss::Error` when the archive was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+A two-date archive.
+
+<!-- example: kindle/reference/archive/depth_1.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
+#include <pluss/pluss.h>
 
-auto c0 = pluss::kindle::Catalog({
-    "id"_k = pluss::kindle::Stream(pluss::make_series({1.0, 2.0, 3.0})),
-});
-auto c1 = pluss::kindle::Catalog({
-    "id"_k = pluss::kindle::Stream(pluss::make_series({4.0, 5.0, 6.0})),
-});
-auto archive = pluss::kindle::Archive({c0, c1});
+#include <iostream>
 
-std::cout << archive.depth();
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"score", Stream(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Stream(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  std::cout << data.depth() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 2
 ```
+<!-- /example -->
 
-Example 2. An archive built with zero catalogs has depth `0` — and is still
-[`defined()`](defined.md).
+### Example 2
 
+Catalogs of different sizes.
+
+<!-- example: kindle/reference/archive/depth_2.cpp -->
 ```cpp
-auto archive = pluss::kindle::Archive(std::vector<pluss::kindle::Catalog>{});
+#include <pluss/pluss.h>
 
-std::cout << "depth: " << archive.depth() << "\n";
-std::cout << "defined: " << archive.defined();
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"a", Stream(pluss::make_series({1.0, 2.0}))}}),
+      Catalog({{"a", Stream(pluss::make_series({1.0, 2.0}))}, {"b", Stream(pluss::make_series({3.0, 4.0}))}}),
+  });
+  std::cout << data.depth() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-depth: 0
-defined: 1
+2
+```
+<!-- /example -->
+
+### Example 3
+
+An archive with no catalogs.
+
+<!-- example: kindle/reference/archive/depth_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+
+int main() {
+  const auto data = Archive(std::vector<Catalog>{});
+  std::cout << data.depth() << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- Requires a defined archive; throws `"Archive: undefined handle"` otherwise.
-- Always equal to [`size()`](size.md) and to [`shape()`](shape.md)'s first element.
+```text
+0
+```
+<!-- /example -->
+
+### Example 4
+
+An error: an archive declared without a value cannot be used.
+
+<!-- example: kindle/reference/archive/depth_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+
+int main() {
+  const Archive data;
+  try {
+    std::cout << data.depth() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "depth: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+depth: Archive: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Archive::size`](size.md): the exact synonym for this method.
-- [`Archive::shape`](shape.md): returns `(depth(), nrecords(), nkeys())` as a tuple.
-- [`Archive::empty`](empty.md): `depth() == 0`, as a direct boolean check.
+- [`nkeys`](nkeys.md): a related count
+- [`nrecords`](nrecords.md): a related count
+- [`shape`](shape.md): a related count
+- [`minkeys`](minkeys.md): a related count
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="defined.html">

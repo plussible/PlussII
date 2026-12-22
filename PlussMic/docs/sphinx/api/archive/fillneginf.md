@@ -8,213 +8,226 @@
 ## Signature
 
 ```cpp
-Archive Archive::fillneginf(double value) const
+pluss::kindle::Archive pluss::kindle::Archive::fillneginf(const pluss::mic::FillValue& value) const
 ```
 
 ## What It Does
 
-Returns the same structure with every -inf cell replaced by `value`. The shape does not change: nothing is removed, only replaced.
-
-Here is what `fillneginf(value)` does to each kind of cell:
-
-| A cell holding | After `fillneginf(value)` |
-|---|---|
-| An ordinary number (`1`, `5`) | unchanged |
-| `NaN` | unchanged |
-| `+inf` | unchanged |
-| `-inf` | `value` |
-| `NULL` (missing) | `NULL` (unchanged) |
-
-A missing cell is never filled by this method, because a missing cell holds no -inf to replace; use `fillnull` for that.
-
-`Archive` applies the [`Catalog`](../catalog/fillneginf.md) method to every catalog in the stack and returns a new `Archive` with the same depth.
+Replaces negative infinity with one number, in every numeric key of every catalog.
 
 ## Parameters
 
-**value** (`double`)
-
-    The number written into every matching cell.
+| Parameter | Meaning |
+|---|---|
+| `value` | The replacement, a `pluss::mic::FillValue` holding a number. |
 
 ## Returns
 
-`Archive`
-    A stack of the same depth; every catalog is filled.
+An `Archive` of the same depth and keys with the values replaced.
 
-## Examples
+## Errors
 
-Example 1. Replace every -inf with `-1000.0`.
+Raises `pluss::Error` when the replacement is not a number, and when the archive was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Replace negative infinity with a number.
+
+<!-- example: kindle/reference/archive/fillneginf_1.cpp -->
 ```cpp
-using namespace pluss::kindle;
+#include <pluss/pluss.h>
 
-const double nan = std::numeric_limits<double>::quiet_NaN();
-const double inf = std::numeric_limits<double>::infinity();
+#include <iostream>
 
-auto values = pluss::make_series({1.0, nan, inf, -inf, 0.0, 5.0});
-auto present = pluss::make_series(std::vector<bool>{true, true, true, true, false, true});
-auto first = Catalog(std::vector<std::pair<std::string, Stream>>{
-    {"a", Stream(values, present)},
-    {"b", Stream(pluss::make_series({10.0, nan, nan, 40.0, 50.0, 60.0}))},
-});
-auto second = Catalog(std::vector<std::pair<std::string, Stream>>{
-    {"a", Stream(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0, 6.0}))},
-    {"b", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0, 60.0}))},
-});
-auto x = Archive(std::vector<Catalog>{first, second});
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
 
-auto out = x.fillneginf(-1000.0);
-std::cout << out.catalog(0).keys("a") << "\n" << out.catalog(1).keys("a") << "\n";
+int main() {
+  const auto data = Archive({
+      Catalog({{"score", Stream(pluss::make_series({3.0, std::numeric_limits<double>::quiet_NaN(), std::numeric_limits<double>::infinity(), -std::numeric_limits<double>::infinity(), 5.0}), pluss::make_series({true, true, true, true, false}))}, {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({1.0, 2.0, std::numeric_limits<double>::quiet_NaN(), 4.0, 5.0}), pluss::make_series({true, false, true, true, true}))}, {"visits", Stream(pluss::make_series({60.0, 70.0, 80.0, 90.0, 100.0}))}}),
+  });
+  std::cout << data.fillneginf(pluss::mic::FillValue(0.0)) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-0  1
-1  NaN
-2  inf
-3  -1000
-4  NULL
-5  5
-ptype: Series
-
-0  1
-1  2
-2  3
-3  4
-4  5
-5  6
-ptype: Series
+========================================================================================================================
+Archive
+------------------------------------------------------------------------------------------------------------------------
+fact            | value
+------------------------------------------------------------------------------------------------------------------------
+depth           | 2 catalogs
+keys            | 2 each
+entries per key | 5 each
+key names       | the same in every catalog
+ptypes          | Series × 4
+depth labels    | none
+========================================================================================================================
 ```
+<!-- /example -->
 
-Every matching cell now holds `-1000.0`: stream `a` is [1, NaN, inf, -1000, NULL, 5] and stream `b` is [10, NaN, NaN, 40, 50, 60]. The `NULL` position is not touched: it is still `NULL`. The second catalog has no value other than ordinary numbers, so nothing changes.
+### Example 2
 
-Example 2. A fill never invents a value for a missing cell.
+The replacement can be negative or fractional.
 
+<!-- example: kindle/reference/archive/fillneginf_2.cpp -->
 ```cpp
-using namespace pluss::kindle;
+#include <pluss/pluss.h>
 
-const double nan = std::numeric_limits<double>::quiet_NaN();
-const double inf = std::numeric_limits<double>::infinity();
+#include <iostream>
 
-auto values = pluss::make_series({1.0, nan, inf, -inf, 0.0, 5.0});
-auto present = pluss::make_series(std::vector<bool>{true, true, true, true, false, true});
-auto first = Catalog(std::vector<std::pair<std::string, Stream>>{
-    {"a", Stream(values, present)},
-    {"b", Stream(pluss::make_series({10.0, nan, nan, 40.0, 50.0, 60.0}))},
-});
-auto second = Catalog(std::vector<std::pair<std::string, Stream>>{
-    {"a", Stream(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0, 6.0}))},
-    {"b", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0, 60.0}))},
-});
-auto x = Archive(std::vector<Catalog>{first, second});
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
 
-auto out = x.fillneginf(-1000.0);
-auto still_null = out.isnull();
-std::cout << out.catalog(0).keys("a") << "\n" << out.catalog(1).keys("a") << "\n";
-std::cout << "isnull\n";
-std::cout << still_null.catalog(0).keys("a") << "\n" << still_null.catalog(1).keys("a") << "\n";
+int main() {
+  const auto data = Archive({
+      Catalog({{"score", Stream(pluss::make_series({3.0, std::numeric_limits<double>::quiet_NaN(), std::numeric_limits<double>::infinity(), -std::numeric_limits<double>::infinity(), 5.0}), pluss::make_series({true, true, true, true, false}))}, {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({1.0, 2.0, std::numeric_limits<double>::quiet_NaN(), 4.0, 5.0}), pluss::make_series({true, false, true, true, true}))}, {"visits", Stream(pluss::make_series({60.0, 70.0, 80.0, 90.0, 100.0}))}}),
+  });
+  std::cout << data.fillneginf(pluss::mic::FillValue(-1.5)) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-0  1
-1  NaN
-2  inf
-3  -1000
-4  NULL
-5  5
-ptype: Series
-
-0  1
-1  2
-2  3
-3  4
-4  5
-5  6
-ptype: Series
-
-isnull
-0  false
-1  false
-2  false
-3  false
-4  true
-5  false
-ptype: Series
-
-0  false
-1  false
-2  false
-3  false
-4  false
-5  false
-ptype: Series
+========================================================================================================================
+Archive
+------------------------------------------------------------------------------------------------------------------------
+fact            | value
+------------------------------------------------------------------------------------------------------------------------
+depth           | 2 catalogs
+keys            | 2 each
+entries per key | 5 each
+key names       | the same in every catalog
+ptypes          | Series × 4
+depth labels    | none
+========================================================================================================================
 ```
+<!-- /example -->
 
-`fillneginf` only touches -inf cells. The `isnull` check on the result still reports the `NULL` at position 4 (`true` there and `false` elsewhere); filling `NULL` is the job of `fillnull`.
+### Example 3
 
-Example 3. Give each kind its own value by chaining the fills.
+A key that is text is left as it is.
 
+<!-- example: kindle/reference/archive/fillneginf_3.cpp -->
 ```cpp
-using namespace pluss::kindle;
+#include <pluss/pluss.h>
 
-const double nan = std::numeric_limits<double>::quiet_NaN();
-const double inf = std::numeric_limits<double>::infinity();
+#include <iostream>
 
-auto values = pluss::make_series({1.0, nan, inf, -inf, 0.0, 5.0});
-auto present = pluss::make_series(std::vector<bool>{true, true, true, true, false, true});
-auto first = Catalog(std::vector<std::pair<std::string, Stream>>{
-    {"a", Stream(values, present)},
-    {"b", Stream(pluss::make_series({10.0, nan, nan, 40.0, 50.0, 60.0}))},
-});
-auto second = Catalog(std::vector<std::pair<std::string, Stream>>{
-    {"a", Stream(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0, 6.0}))},
-    {"b", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0, 60.0}))},
-});
-auto x = Archive(std::vector<Catalog>{first, second});
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
 
-auto out = x.fillnull(0.0).fillnan(-1.0).fillposinf(100.0).fillneginf(-100.0);
-std::cout << out.catalog(0).keys("a") << "\n" << out.catalog(1).keys("a") << "\n";
+int main() {
+  const auto data = Archive({
+      Catalog({{"city", Stream(pluss::make_note({"Accra", "Tema"}))}, {"score", Stream(pluss::make_series({1.0, 2.0}))}}),
+  });
+  std::cout << data.fillneginf(pluss::mic::FillValue(0.0)) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-0  1
-1  -1
-2  100
-3  -100
-4  0
-5  5
-ptype: Series
+========================================================================================================================
+Archive
+------------------------------------------------------------------------------------------------------------------------
+fact            | value
+------------------------------------------------------------------------------------------------------------------------
+depth           | 1 catalogs
+keys            | 2 each
+entries per key | 2 each
+key names       | the same in every catalog
+ptypes          | Note × 1, Series × 1
+depth labels    | none
+========================================================================================================================
+```
+<!-- /example -->
 
-0  1
-1  2
-2  3
-3  4
-4  5
-5  6
-ptype: Series
+### Example 4
+
+An error: the replacement must be a number.
+
+<!-- example: kindle/reference/archive/fillneginf_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"score", Stream(pluss::make_series({3.0, std::numeric_limits<double>::quiet_NaN(), std::numeric_limits<double>::infinity(), -std::numeric_limits<double>::infinity(), 5.0}), pluss::make_series({true, true, true, true, false}))}, {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({1.0, 2.0, std::numeric_limits<double>::quiet_NaN(), 4.0, 5.0}), pluss::make_series({true, false, true, true, true}))}, {"visits", Stream(pluss::make_series({60.0, 70.0, 80.0, 90.0, 100.0}))}}),
+  });
+  try {
+    std::cout << data.fillneginf(pluss::mic::FillValue("n/a")) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "fillneginf: " << e.message() << "\n";
+  }
+  return 0;
+}
 ```
 
-`fillneginf` is one link of this chain. Chained, `NULL` becomes 0, `NaN` becomes -1, `+inf` becomes 100 and `-inf` becomes -100, so every cell ends up an ordinary number with a value chosen for what it was.
+Output
 
-## Notes
+```text
+fillneginf: Archive::fillneginf: this fill needs a number, not text
+```
+<!-- /example -->
 
-- `NULL` is **not** `NaN`: this method does not look at the validity mask. `dropnull` / `fillnull` handle missing cells; `dropinvalid` / `fillinvalid` handle all three kinds at once.
-- Data whose type cannot hold `NaN` or an infinity (integers, booleans, text, timestamps, durations) is never affected: it has none to find, so it is reported as having none, kept whole, and left unchanged.
-- Each member of the stack is processed independently, so one member's answer never depends on another's. In the examples the first catalog is built from the six-row data and the second catalog from clean data, which is why the second printed result differs.
-- A `Timeline`'s "not a time" (`NaT`) is a separate thing from `NaN`: it is asked about with `isnat`, never with this method.
-- Printing keeps the kinds apart: `head()`, `tail()` and `std::cout` show `NULL`, `NaN`, `inf` and `-inf`, and a PlussView window shows `NULL` on a red background and `NAN`, `INF` and `-INF` on a neutral one.
+### Example 5
+
+An error: an archive declared without a value cannot be used.
+
+<!-- example: kindle/reference/archive/fillneginf_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+
+int main() {
+  const Archive data;
+  try {
+    std::cout << data.fillneginf(pluss::mic::FillValue(0.0)) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "fillneginf: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+fillneginf: Archive: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Archive::isneginf`](isneginf.md)
-- [`Archive::dropneginf`](dropneginf.md)
-- [`Archive::fillposinf`](fillposinf.md)
-- [`Archive::fillinf`](fillinf.md)
-- [`Catalog::fillneginf`](../catalog/fillneginf.md): the one-dimensional rule this type delegates to.
+- [`isnull`](isnull.md): a neighbour
+- [`isnan`](isnan.md): a neighbour
+- [`isinf`](isinf.md): a neighbour
+- [`invalid`](invalid.md): a neighbour
+- [`dropnull`](dropnull.md): a neighbour
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="fillnan.html">

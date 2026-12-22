@@ -8,84 +8,173 @@
 ## Signature
 
 ```cpp
-bool ArchiveLabelAccessor::has() const
+bool pluss::kindle::ArchiveLabelAccessor::has() const
 ```
 
 ## What It Does
 
-Reports whether the archive currently carries depth labels — `true` after a prior
-[`set(...)`](set.md), `false` both before any label is set and after
-[`reset()`](reset.md).
-
-```{important} Unlike Stream::lbl()::has(), values() throws instead of falling back
-[`StreamLabelAccessor::values()`](../stream-lbl/values.md) always succeeds, synthesizing
-a positional range when unlabeled. `ArchiveLabelAccessor::values()` does not — it
-throws outright if `has()` is `false`. `has()` is not just a "nice to check" accuracy
-tool here; it's the required precondition before calling
-[`values()`](values.md)/[`align()`](align.md) at all.
-```
+Tells whether the archive carries depth labels. An archive built without labels has none; positions then act as the labels in [`values`](values.md).
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`bool`
-    `true` if depth labels are set, `false` otherwise.
+A `bool`: true when labels were set.
 
-## Examples
+## Errors
 
-Example 1. `has()` toggles across the set/reset lifecycle.
+Raises `pluss::Error` when the archive was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+A labelled archive.
+
+<!-- example: kindle/reference/archive_label/has_1.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
+#include <pluss/pluss.h>
 
-auto c0 = pluss::kindle::Catalog({ "px"_k = pluss::kindle::Stream(pluss::make_series({10.0})) });
-auto c1 = pluss::kindle::Catalog({ "px"_k = pluss::kindle::Stream(pluss::make_series({20.0})) });
-auto archive = pluss::kindle::Archive({c0, c1});
+#include <iostream>
 
-std::cout << "initial: " << std::boolalpha << archive.label().has() << "\n";
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
 
-auto labeled = archive.label().set(pluss::kindle::Stream(pluss::make_note({"q1", "q2"})));
-std::cout << "after set: " << std::boolalpha << labeled.label().has() << "\n";
-
-auto back = labeled.label().reset();
-std::cout << "after reset: " << std::boolalpha << back.label().has();
+int main() {
+  const auto data = Archive({
+      Catalog({{"score", Stream(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Stream(pluss::make_series({40.0, 50.0, 60.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({5.0, 5.0, 9.0}))}, {"visits", Stream(pluss::make_series({70.0, 80.0, 90.0}))}}),
+  },
+      Stream(pluss::make_note({"mon", "tue", "wed"})));
+  std::cout << std::boolalpha << (data.label().has()) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-initial: false
-after set: true
-after reset: false
+true
+```
+<!-- /example -->
+
+### Example 2
+
+An unlabelled archive.
+
+<!-- example: kindle/reference/archive_label/has_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"score", Stream(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Stream(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  std::cout << std::boolalpha << (data.label().has()) << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- See the important callout above — `has()` is a required precondition here, not just
-  an accuracy check.
-- Requires a defined archive; throws `"Archive: undefined handle"` otherwise.
-- Every method on this accessor returns a *new* `Archive`, so `has()` must be
-  re-checked on the result of `set()`/`reset()`, not on the original archive.
+```text
+false
+```
+<!-- /example -->
+
+### Example 3
+
+After `reset` the labels are gone.
+
+<!-- example: kindle/reference/archive_label/has_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"score", Stream(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Stream(pluss::make_series({40.0, 50.0, 60.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({5.0, 5.0, 9.0}))}, {"visits", Stream(pluss::make_series({70.0, 80.0, 90.0}))}}),
+  },
+      Stream(pluss::make_note({"mon", "tue", "wed"})));
+  std::cout << std::boolalpha << (data.label().reset().label().has()) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+false
+```
+<!-- /example -->
+
+### Example 4
+
+An error: an archive declared without a value cannot be used.
+
+<!-- example: kindle/reference/archive_label/has_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+
+int main() {
+  const Archive data;
+  try {
+    std::cout << std::boolalpha << (data.label().has()) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "has: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+has: Archive::label: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`ArchiveLabelAccessor::values`](values.md): throws unless `has()` is `true`.
-- [`ArchiveLabelAccessor::align`](align.md): also requires `has()` to be `true`.
-- [`ArchiveLabelAccessor::set`](set.md) / [`reset()`](reset.md): the methods that
-  actually change what `has()` reports.
-- [`Archive::label`](../archive/label.md): the entry point this accessor is reached
-  from.
+- [`values`](values.md): a neighbour
+- [`set`](set.md): a neighbour
+- [`range`](range.md): a neighbour
+- [`reset`](reset.md): a neighbour
+- [`sort`](sort.md): a neighbour
+- [`align`](align.md): a neighbour
+- [`find`](find.md): a neighbour
+- [`pos`](pos.md): a neighbour
+- [`slice`](slice.md): a neighbour
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="align.html">
+  <a class="prev-link" href="find.html">
     <span class="label">Previous</span>
-    <span class="title">align</span>
+    <span class="title">find</span>
   </a>
-  <a class="next-link" href="reset.html">
+  <a class="next-link" href="intersect.html">
     <span class="label">Next</span>
-    <span class="title">reset</span>
+    <span class="title">intersect</span>
   </a>
 </div>

@@ -8,88 +8,275 @@
 ## Signature
 
 ```cpp
-Archive ArchiveTimeSeriesAccessor::diff(std::int64_t periods = 1) const
+pluss::kindle::Archive pluss::kindle::ArchiveTimeSeriesAccessor::diff(std::int64_t periods = 1) const
 ```
 
 ## What It Does
 
-Computes the absolute period-over-period change of every bound key, **within
-each catalog independently**: `out[i] = x[i] - base[i]`, where `base` is `x`
-shifted by `periods` (a lag when `periods > 0`, a lead when `periods < 0`). A
-position is `NULL` wherever `x[i]` or `base[i]` is missing. `periods = 0`
-produces an all-zero result rather than throwing. Delegates to each catalog's
-own [`CatalogTimeSeriesAccessor::diff`](../catalog-ts/diff.md).
-
-```{important} Binding rules are inherited from Archive::ts()
-The working key set is bound from `catalog(0)` and every catalog must share
-it, per [`Archive::ts`](../archive/ts.md)'s important callouts. Each catalog's
-diff is computed strictly from that catalog's own rows.
-```
+Gives the change from the record `periods` positions earlier: `x[i] - x[i - periods]`. The first `periods` records of each catalog are missing.
 
 ## Parameters
 
-**periods** (`std::int64_t`, default `1`)
-
-The shift distance used to build the comparison base. Positive shifts
-compare each position against an earlier one (a lag); negative shifts
-compare against a later one (a lead).
+| Parameter | Meaning |
+|---|---|
+| `periods` | How many positions to look back (default 1). Must be positive. |
 
 ## Returns
 
-`Archive`
-    A new archive of the same depth, with every bound key replaced by its
-    period-over-period absolute difference, in every catalog.
+An `Archive` of the same shape holding the differences.
 
-## Examples
+## Errors
 
-Example 1. Absolute change at each position, with a leading `NULL` where there
-is no prior value to compare against.
+Raises `pluss::Error` when a catalog has no numeric key (a key that is not numeric is left out of the result), and when the archive was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+The one-step change, the default.
+
+<!-- example: kindle/reference/archive_ts/diff_1.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
+#include <pluss/pluss.h>
 
-auto c0 = pluss::kindle::Catalog({ "metric"_k = pluss::kindle::Stream(pluss::make_series({10.0, 20.0, 15.0, 30.0})) });
-auto archive = pluss::kindle::Archive({c0});
+#include <iostream>
 
-auto out = archive.ts().diff();
-std::cout << out.catalog(0);
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"price", Stream(pluss::make_series({100.0, 110.0, 99.0, 120.0}))}}),
+      Catalog({{"price", Stream(pluss::make_series({50.0, 55.0, 60.0, 54.0}))}}),
+  });
+  std::cout << data.ts().diff() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ========================================================================================================================
-kindle::Catalog  keys=1
-keys: [metric]
+Archive
 ------------------------------------------------------------------------------------------------------------------------
-key                      | kind         | dtype            | cs      | preview                                          
+fact            | value
 ------------------------------------------------------------------------------------------------------------------------
-metric                   | Series       | Series[float64]  | 4       | [NULL, 10, -5, 15]                               
+depth           | 2 catalogs
+keys            | 1 each
+entries per key | 4 each
+key names       | the same in every catalog
+ptypes          | Series × 2
+depth labels    | none
 ========================================================================================================================
 ```
+<!-- /example -->
 
-## Notes
+### Example 2
 
-- See the important callout above.
-- Unlike [`returns()`](returns.md)/[`log_returns()`](log_returns.md),
-  `periods = 0` is legal here — it produces an all-zero series rather than
-  throwing.
-- This method's per-catalog result is identical to calling
-  [`CatalogTimeSeriesAccessor::diff`](../catalog-ts/diff.md) directly on each
-  catalog in the stack.
+A change over three steps.
+
+<!-- example: kindle/reference/archive_ts/diff_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"price", Stream(pluss::make_series({100.0, 110.0, 99.0, 120.0}))}}),
+      Catalog({{"price", Stream(pluss::make_series({50.0, 55.0, 60.0, 54.0}))}}),
+  });
+  std::cout << data.ts().diff(3) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+Archive
+------------------------------------------------------------------------------------------------------------------------
+fact            | value
+------------------------------------------------------------------------------------------------------------------------
+depth           | 2 catalogs
+keys            | 1 each
+entries per key | 4 each
+key names       | the same in every catalog
+ptypes          | Series × 2
+depth labels    | none
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 3
+
+A missing value makes the changes that use it missing.
+
+<!-- example: kindle/reference/archive_ts/diff_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"price", Stream(pluss::make_series({100.0, 110.0, 99.0, 120.0}), pluss::make_series({true, false, true, true}))}}),
+      Catalog({{"price", Stream(pluss::make_series({50.0, 55.0, 60.0, 54.0}))}}),
+  });
+  std::cout << data.ts().diff() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+Archive
+------------------------------------------------------------------------------------------------------------------------
+fact            | value
+------------------------------------------------------------------------------------------------------------------------
+depth           | 2 catalogs
+keys            | 1 each
+entries per key | 4 each
+key names       | the same in every catalog
+ptypes          | Series × 2
+depth labels    | none
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 4
+
+A key that is not numeric is left out of the result.
+
+<!-- example: kindle/reference/archive_ts/diff_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"price", Stream(pluss::make_series({100.0, 110.0}))}, {"city", Stream(pluss::make_note({"a", "b"}))}}),
+  });
+  std::cout << data.ts().diff(1) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+Archive
+------------------------------------------------------------------------------------------------------------------------
+fact            | value
+------------------------------------------------------------------------------------------------------------------------
+depth           | 1 catalogs
+keys            | 1 each
+entries per key | 2 each
+key names       | the same in every catalog
+ptypes          | Series × 1
+depth labels    | none
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 5
+
+An error: no key is numeric.
+
+<!-- example: kindle/reference/archive_ts/diff_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"city", Stream(pluss::make_note({"a", "b"}))}}),
+  });
+  try {
+    std::cout << data.ts().diff(1) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "diff: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+diff: Archive::ts: no numeric key to treat as a time series; select value keys with keys({...}).ts()
+```
+<!-- /example -->
+
+### Example 6
+
+An error: an archive declared without a value cannot be used.
+
+<!-- example: kindle/reference/archive_ts/diff_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+
+int main() {
+  const Archive data;
+  try {
+    std::cout << data.ts().diff(1) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "diff: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+diff: Archive: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`ArchiveTimeSeriesAccessor::lag`](lag.md) / [`lead()`](lead.md): the raw
-  shift operation `diff()` builds its comparison base from.
-- [`CatalogTimeSeriesAccessor::diff`](../catalog-ts/diff.md): the
-  single-catalog delegate this method applies to every catalog.
-- [`Archive::ts`](../archive/ts.md): the entry point this accessor is reached
-  from.
+- [`returns`](returns.md): a neighbour
+- [`log_returns`](log_returns.md): a neighbour
+- [`lag`](lag.md): a neighbour
+- [`lead`](lead.md): a neighbour
+- [`rolling`](rolling.md): a neighbour
 
 <div class="pluss-inline-prev-next">
-  <a class="next-link" href="lag.html">
+  <a class="prev-link" href="asfreq.html">
+    <span class="label">Previous</span>
+    <span class="title">asfreq</span>
+  </a>
+  <a class="next-link" href="ewm.html">
     <span class="label">Next</span>
-    <span class="title">lag</span>
+    <span class="title">ewm</span>
   </a>
 </div>

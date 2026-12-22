@@ -8,92 +8,161 @@
 ## Signature
 
 ```cpp
-bool Archive::unique() const noexcept
+bool pluss::kindle::Archive::unique() const noexcept
 ```
 
 ## What It Does
 
-Reports whether **this `Archive` handle is the sole owner** of its underlying payload — a
-reference-count check on the internal `intrusive_ptr`, not a check on the archive's
-contents. Same semantics as [`Stream::unique`](../stream/unique.md)/
-[`Catalog::unique`](../catalog/unique.md): `Archive`'s copy constructor is a cheap handle
-copy (shared ownership), not a deep copy of every catalog it holds.
-
-```{important} unique() is about ownership, not distinct catalogs or keys
-An archive whose catalogs share duplicate keys or identical data still reports
-`unique(): true` if no other `Archive` handle shares its payload. This has nothing to do
-with the *content* of the archive.
-```
+Tells whether this handle is the only one that refers to the archive's data. An archive is cheap to copy because copies share the data; after a copy, neither handle is unique.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`bool`
-    `true` if no other `Archive` handle currently shares this archive's payload; `false` if
-    at least one copy exists elsewhere.
+A `bool`: true when no other `Archive` shares the data, false for an undefined archive.
 
-## Examples
+## Errors
 
-Example 1. A freshly constructed archive is its own sole owner.
+Does not raise.
 
+## Practical Examples
+
+### Example 1
+
+A freshly built archive is unique.
+
+<!-- example: kindle/reference/archive/unique_1.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
+#include <pluss/pluss.h>
 
-auto c0 = pluss::kindle::Catalog({
-    "id"_k = pluss::kindle::Stream(pluss::make_series({1.0, 2.0})),
-});
-auto archive = pluss::kindle::Archive({c0});
+#include <iostream>
 
-std::cout << archive.unique();
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"score", Stream(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Stream(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  std::cout << std::boolalpha << (data.unique()) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-1
+true
 ```
+<!-- /example -->
 
-Example 2. Copying the archive drops `unique()` to `false` on both handles while the copy
-is alive.
+### Example 2
 
+A copy shares the data, so neither handle is unique.
+
+<!-- example: kindle/reference/archive/unique_2.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
+#include <pluss/pluss.h>
 
-auto c0 = pluss::kindle::Catalog({
-    "id"_k = pluss::kindle::Stream(pluss::make_series({1.0, 2.0})),
-});
-auto arc1 = pluss::kindle::Archive({c0});
+#include <iostream>
 
-auto arc2 = arc1;
-std::cout << "arc1: " << arc1.unique() << "\n";
-std::cout << "arc2: " << arc2.unique();
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"score", Stream(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Stream(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  const auto copy = data;
+  std::cout << std::boolalpha << (data.unique()) << "\n";
+  std::cout << std::boolalpha << (copy.unique()) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-arc1: 0
-arc2: 0
+false
+false
+```
+<!-- /example -->
+
+### Example 3
+
+An undefined archive is not unique.
+
+<!-- example: kindle/reference/archive/unique_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+
+int main() {
+  const Archive data;
+  std::cout << std::boolalpha << (data.unique()) << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- Ownership-sharing check, not a content-distinctness check — see the important callout
-  above.
-- Moving an archive (`std::move`) does not create a second owner.
-- `noexcept`; safe to call at any time.
+```text
+false
+```
+<!-- /example -->
+
+### Example 4
+
+A new archive made from a call is unique again.
+
+<!-- example: kindle/reference/archive/unique_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"score", Stream(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Stream(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  const auto changed = data.dropnull();
+  std::cout << std::boolalpha << (changed.unique()) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+true
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Archive::defined`](defined.md): a different ownership-adjacent check — whether the
-  handle has a payload at all, regardless of sharing.
+- [`defined`](defined.md): whether a value is present
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="ts.html">
     <span class="label">Previous</span>
     <span class="title">ts</span>
+  </a>
+  <a class="next-link" href="var_depth.html">
+    <span class="label">Next</span>
+    <span class="title">var_depth</span>
   </a>
 </div>

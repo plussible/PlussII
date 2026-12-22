@@ -8,102 +8,218 @@
 ## Signature
 
 ```cpp
-Catalog Archive::aggregate_depth(const std::function<Catalog(const std::vector<Catalog>&)>& fn) const
+pluss::kindle::Catalog pluss::kindle::Archive::aggregate_depth(const std::function<pluss::kindle::Catalog(const std::vector<pluss::kindle::Catalog>&)>& fn) const
 ```
 
 ## What It Does
 
-Reduces the **entire** archive down to a single `Catalog` by handing `fn` every catalog at
-once (as a `const std::vector<Catalog>&`) and returning whatever `fn` builds — distinct
-from [`map_catalogs()`](map_catalogs.md), which transforms each catalog independently and
-keeps the archive's own depth.
+Hands the vector of catalogs to a function that combines them into one catalog. Use it for a reduction across depth that [`sum_depth`](sum_depth.md) and its neighbours do not cover.
 
 ## Parameters
 
-**fn** (`const std::function<Catalog(const std::vector<Catalog>&)>&`)
-
-A callback receiving every catalog in the archive at once, returning a single `Catalog`.
-Must not be empty.
+| Parameter | Meaning |
+|---|---|
+| `fn` | Called once with every catalog in depth order; returns the combined `Catalog`. |
 
 ## Returns
 
-`Catalog`
-    Whatever `fn` returns — the archive collapses to this one catalog.
+The `Catalog` the function returns.
 
-## Examples
+## Errors
 
-Example 1. Sum a stream across every catalog into a single-row summary catalog.
+Raises `pluss::Error` when the function is empty, and when the archive was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Take the first and last catalogs and keep what they share.
+
+<!-- example: kindle/reference/archive/aggregate_depth_1.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
+#include <pluss/pluss.h>
 
-auto c0 = pluss::kindle::Catalog({ "sales"_k = pluss::kindle::Stream(pluss::make_series({100.0, 200.0})) });
-auto c1 = pluss::kindle::Catalog({ "sales"_k = pluss::kindle::Stream(pluss::make_series({300.0, 400.0})) });
-auto archive = pluss::kindle::Archive({c0, c1}, pluss::kindle::Stream(pluss::make_note({"jan", "feb"})));
+#include <iostream>
 
-auto total = archive.aggregate_depth([](const std::vector<pluss::kindle::Catalog>& cats) {
-  double sum = 0.0;
-  for (const auto& c : cats) {
-    auto s = c.get("sales").value().sum().as_series().host<double>();
-    sum += s[0];
-  }
-  return pluss::kindle::Catalog({
-      "total_sales"_k = pluss::kindle::Stream(pluss::make_series({sum})),
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"score", Stream(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Stream(pluss::make_series({40.0, 50.0, 60.0}))}}),
   });
-});
-std::cout << total;
+  std::cout << data.aggregate_depth([](const std::vector<Catalog>& all) { return all.back(); }) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
+
+```text
+========================================================================================================================
+kindle::Catalog  keys=2
+keys: [score, visits]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+score                    | Series       | Series[float64]  | 3       | [2, 7, 1]                                        
+visits                   | Series       | Series[float64]  | 3       | [40, 50, 60]                                     
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 2
+
+Count the catalogs in a one-record catalog.
+
+<!-- example: kindle/reference/archive/aggregate_depth_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"score", Stream(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Stream(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  std::cout << data.aggregate_depth([](const std::vector<Catalog>& all) { return Catalog({{"depth", Stream(pluss::make_series({static_cast<double>(all.size())}))}}); }) << "\n";
+  return 0;
+}
+```
+
+Output
 
 ```text
 ========================================================================================================================
 kindle::Catalog  keys=1
-keys: [total_sales]
+keys: [depth]
 ------------------------------------------------------------------------------------------------------------------------
 key                      | kind         | dtype            | cs      | preview                                          
 ------------------------------------------------------------------------------------------------------------------------
-total_sales              | Series       | Series[float64]  | 1       | [1000]                                          
+depth                    | Series       | Series[float64]  | 1       | [2]                                              
 ========================================================================================================================
 ```
+<!-- /example -->
 
-Example 2. An empty `std::function` throws immediately.
+### Example 3
 
+The function sees every catalog in depth order.
+
+<!-- example: kindle/reference/archive/aggregate_depth_3.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
+#include <pluss/pluss.h>
 
-auto c0 = pluss::kindle::Catalog({ "id"_k = pluss::kindle::Stream(pluss::make_series({1.0})) });
-auto archive = pluss::kindle::Archive({c0});
+#include <iostream>
 
-try {
-  std::function<pluss::kindle::Catalog(const std::vector<pluss::kindle::Catalog>&)> empty_fn;
-  archive.aggregate_depth(empty_fn);
-} catch (const pluss::Error& e) {
-  std::cout << e.message();
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"score", Stream(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Stream(pluss::make_series({40.0, 50.0, 60.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({5.0, 5.0, 9.0}))}, {"visits", Stream(pluss::make_series({70.0, 80.0, 90.0}))}}),
+  },
+      Stream(pluss::make_note({"mon", "tue", "wed"})));
+  std::cout << data.aggregate_depth([](const std::vector<Catalog>& all) { return all.front(); }) << "\n";
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
-Archive::aggregate_depth: reducer function is empty
+========================================================================================================================
+kindle::Catalog  keys=2
+keys: [score, visits]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+score                    | Series       | Series[float64]  | 3       | [3, 1, 4]                                        
+visits                   | Series       | Series[float64]  | 3       | [10, 20, 30]                                     
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 4
+
+An error: an empty function.
+
+<!-- example: kindle/reference/archive/aggregate_depth_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"score", Stream(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Stream(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  try {
+    std::cout << data.aggregate_depth(std::function<Catalog(const std::vector<Catalog>&)>{}) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "aggregate_depth: " << e.message() << "\n";
+  }
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- Collapses the whole archive to a single `Catalog` — not depth-preserving, unlike
-  [`map_catalogs()`](map_catalogs.md).
-- `fn` must not be empty; throws `"Archive::aggregate_depth: reducer function is
-  empty"` otherwise — see Example 2.
-- `fn` receives every catalog, including from a ragged archive — it's responsible for
-  handling any per-catalog key/record-count differences itself.
+```text
+aggregate_depth: Archive::aggregate_depth: reducer function is empty. Pass a function here, such as a lambda: [](const auto& x) { return ...; }.
+```
+<!-- /example -->
+
+### Example 5
+
+An error: an archive declared without a value cannot be used.
+
+<!-- example: kindle/reference/archive/aggregate_depth_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+
+int main() {
+  const Archive data;
+  try {
+    std::cout << data.aggregate_depth([](const std::vector<Catalog>& all) { return all.front(); }) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "aggregate_depth: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+aggregate_depth: Archive: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Archive::map_catalogs`](map_catalogs.md): transform each catalog independently,
-  preserving depth, instead of reducing to one.
-- [`Catalog::keys`](../catalog/keys.md) (`keys(key)`) plus [`Stream::sum`](../stream/sum.md): a
-  common per-stream reduction path used inside a reducer like the one shown above.
+- [`sum_depth`](sum_depth.md): add across depth
+- [`mean_depth`](mean_depth.md): average across depth
+- [`map_catalogs`](map_catalogs.md): work catalog by catalog
 
 <div class="pluss-inline-prev-next">
   <a class="next-link" href="astype.html">

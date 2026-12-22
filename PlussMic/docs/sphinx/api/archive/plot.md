@@ -5,176 +5,176 @@
 
 [Back to Archive API Reference](../../archive_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
-ArchivePlotAccessor Archive::plot() const
-ArchivePlotAccessor Archive::plot(const KeySelection& keys) const
-ArchivePlotAccessor Archive::plot(const ArchivePlotOptions& options) const
+pluss::kindle::ArchivePlotAccessor pluss::kindle::Archive::plot() const
+pluss::kindle::ArchivePlotAccessor pluss::kindle::Archive::plot(const pluss::kindle::KeySelection& keys) const
+pluss::kindle::ArchivePlotAccessor pluss::kindle::Archive::plot(const pluss::kindle::ArchivePlotOptions& options) const
 ```
 
 ## What It Does
 
-The entry point into the archive-level plotting accessor — depth-stack-aware charts
-(per-catalog line/scatter/etc. via `frames()`, 3D surface/wireframe/point-cloud views
-across depth via `surface()`/`wireframe()`/`cloud3()`, and depth-axis-specific chart types),
-returning `pluss::pl::Studio` figures (or a `CatalogPlotAccessor` for a single selected
-catalog via `frames(index)`). `ArchivePlotAccessor` is the kindle-layer counterpart to
-[`AtlasPlotAccessor`](../../atlas_plot_accessor_api_reference), speaking of keys and catalogs
-instead of features and frames. Every method on the returned
-accessor has its own page, with real rendered charts, under
-[`ArchivePlotAccessor` API Reference](../../archive_plot_accessor_api_reference).
+Returns the accessor that draws the archive: frames, surfaces, depth comparisons, facets and the other plots listed on [`ArchivePlotAccessor`](../../archive_plot_accessor_api_reference). The overloads set which keys a key-selecting plot uses, or all the options at once.
 
 ## Parameters
 
-**keys** (`const KeySelection&`)
-
-Which keys every key-selecting plot of the accessor (`depth_compare`, `depth_facet`, `triplot`) draws when a
-call names none: `all_keys`, `include_keys` or `exclude_keys`. A plot's own `keys` overrides it, and keys named in
-the call override both. See [Selecting keys](../archive-plot/depth_compare.md#selecting-keys).
-
-**options** (`const ArchivePlotOptions&`)
-
-The settings each plot of the accessor starts from.
-
-| Field | Type |
+| Parameter | Meaning |
 |---|---|
-| `catalog_alignment` | `TabelizePolicy` for aligning entries within each Catalog before a multi-catalog plot; defaults to outer alignment with nulls for absent entries |
-| `depth_alignment` | `pluss::mic::Policy::PlotDepthAlignment` for matching entries between Catalogs in `surface()` and `wireframe()` grids, and for handling keys absent from individual Catalogs. Matching defaults to labels when every Catalog has labels, otherwise positions; the entry domain defaults to outer; a missing whole key is an error by default. |
-| `figure` | `pluss::table::DataFramePlotOptions` |
-| `frames` | `pluss::table::AtlasFramesPlotOptions` |
-| `depth_axis` | `pluss::table::AtlasDepthAxisOptions` |
-| `surface` | `pluss::table::Surface3DPlotOptions` |
-| `wireframe` | `pluss::table::Wireframe3DPlotOptions` |
-| `cloud3` | `pluss::table::Scatter3DPlotOptions` |
-| `depth` | `pluss::table::AtlasDepthPlotOptions` |
-| `depth_compare` | `ArchiveDepthComparePlotOptions` |
-| `depth_facet` | `ArchiveDepthFacetPlotOptions` |
-| `depth_rolling` | `pluss::table::AtlasDepthRollingPlotOptions` |
-| `triplot` | `ArchiveTriplotPlotOptions` |
-| `keys` | `KeySelection` |
-
-Passing `all_features`, `include_features` or `exclude_features` in `figure` throws an error that names the key
-knobs to use instead.
+| `keys` | A `KeySelection`: `all_keys`, `include_keys`, `exclude_keys`. |
+| `options` | An `ArchivePlotOptions` with the settings of every plot; its fields are on [`ArchivePlotAccessor`](../../archive_plot_accessor_api_reference). |
 
 ## Returns
 
-`ArchivePlotAccessor`
-    A binder for the current archive — call one of its methods to build a specific chart.
+An `ArchivePlotAccessor`.
 
-## Examples
+## Errors
 
-Example 1. `plot()` binds without rendering; `frames(index)` narrows to a single catalog's
-own `CatalogPlotAccessor` for the familiar 2D chart methods.
+Raises `pluss::Error` when a selected key is not in the archive; the plots raise when the archive has no catalogs.
 
+## Practical Examples
+
+### Example 1
+
+A depth plot of one key.
+
+<!-- example: kindle/reference/archive/plot_1.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
+#include <pluss/pluss.h>
 
-auto c0 = pluss::kindle::Catalog({
-    "metric"_k = pluss::kindle::Stream(pluss::make_series({10.0, 20.0})),
-});
-auto c1 = pluss::kindle::Catalog({
-    "metric"_k = pluss::kindle::Stream(pluss::make_series({30.0, 40.0})),
-});
-auto archive = pluss::kindle::Archive({c0, c1}, pluss::kindle::Stream(pluss::make_note({"train", "test"})));
+#include <iostream>
+#include <pluss/pl.h>
 
-auto catalog_plot = archive.plot().frames(0);
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"score", Stream(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Stream(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  const auto figure = data.plot().depth("score");
+  figure.save_pdf("depth.pdf");
+  std::cout << "saved depth.pdf\n";
+  return 0;
+}
 ```
 
-Example 2. An accessor-level key selection, then a whole `ArchivePlotOptions`, and the error for a frame-style
-selection. The archive is the one of [`depth_compare()`](../archive-plot/depth_compare.md#selecting-keys).
-
-```cpp
-const auto narrowed = archive.plot(pluss::kindle::KeySelection{.exclude_keys = {"pressure"}});
-auto compare = narrowed.depth_compare();
-auto facet = narrowed.depth_facet();
-std::cout << compare.panes().front().trace_count() << " " << facet.panes().size() << "\n";
-
-pluss::kindle::ArchivePlotOptions options;
-options.keys.include_keys = {"humidity"};
-options.depth_compare.statistic = pluss::table::AtlasDepthStatistic::Median;
-std::cout << archive.plot(options).depth_compare().panes().front().trace_count() << "\n";
-
-pluss::kindle::ArchivePlotOptions bad;
-bad.figure.include_features = {"humidity"};
-try { archive.plot(bad); } catch (const pluss::Error& e) { std::cout << e.message() << "\n"; }
-```
+Output
 
 ```text
-2 2
-1
-Archive::plot: an Archive selects keys, not features. Use all_keys, include_keys or exclude_keys (options.keys) instead of all_features, include_features or exclude_features.
+saved depth.pdf
 ```
+<!-- /example -->
 
-Example 3. To draw only entry positions shared by every Catalog in a surface grid,
-choose positional matching with the inner domain. This uses the `archive` from Example 1.
+### Example 2
 
+Select keys once for every plot that selects keys.
+
+<!-- example: kindle/reference/archive/plot_2.cpp -->
 ```cpp
-pluss::kindle::ArchivePlotOptions grid_options;
-grid_options.depth_alignment.matching = pluss::mic::Policy::PlotDepthMatching::Position;
-grid_options.depth_alignment.domain = pluss::mic::Policy::PlotDepthDomain::Inner;
-auto surface = archive.plot(grid_options).surface("metric");
+#include <pluss/pluss.h>
+
+#include <iostream>
+#include <pluss/pl.h>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"score", Stream(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Stream(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  pluss::kindle::KeySelection keys;
+  keys.include_keys = {"score"};
+  const auto figure = data.plot(keys).depth_compare();
+  figure.save_pdf("compare.pdf");
+  std::cout << "saved compare.pdf\n";
+  return 0;
+}
 ```
 
-Example 4. If a measured key is absent from one Catalog, leave a visible gap
-at that depth while retaining its date label. The key must exist in at least
-one Catalog; this option never invents data.
+Output
 
+```text
+saved compare.pdf
+```
+<!-- /example -->
+
+### Example 3
+
+All the options at once.
+
+<!-- example: kindle/reference/archive/plot_3.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
+#include <pluss/pluss.h>
 
-auto measured = pluss::kindle::Catalog({
-    "metric"_k = pluss::kindle::Stream(pluss::make_series({10.0, 20.0})),
-});
-auto unmeasured = pluss::kindle::Catalog({
-    "other"_k = pluss::kindle::Stream(pluss::make_series({1.0, 2.0})),
-});
-auto panel = pluss::kindle::Archive(
-    {measured, unmeasured}, pluss::kindle::Stream(pluss::make_note({"Mon", "Tue"})));
+#include <iostream>
+#include <pluss/pl.h>
 
-pluss::kindle::ArchivePlotOptions gap_options;
-gap_options.depth_alignment.missing_key = pluss::mic::Policy::PlotMissingKey::Gap;
-auto chart = panel.plot(gap_options).depth("metric");
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"score", Stream(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Stream(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  pluss::kindle::ArchivePlotOptions options;
+  options.depth_compare.statistic = pluss::table::AtlasDepthStatistic::Max;
+  const auto figure = data.plot(options).depth_compare();
+  figure.save_pdf("max.pdf");
+  std::cout << "saved max.pdf\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- `plot()` alone does no work — it only binds the archive; call one of the returned
-  accessor's methods to actually build a chart.
-- Unlike a strict `Atlas`, the `Archive` this accessor wraps doesn't require every catalog
-  to share the same row count — see
-  [`ArchivePlotAccessor::frames`](../archive-plot/frames.md)'s important callout on ragged
-  catalogs.
-- Multi-catalog plots apply `catalog_alignment` separately to each Catalog. This handles
-  unequal field lengths within a Catalog. The resulting rectangular drawings may still
-  have different row counts across depth. `frames(index)` uses that Catalog's own plot
-  accessor directly.
-- `surface()` and `wireframe()` then apply `depth_alignment` across the selected Catalogs.
-  `matching` can be `Auto`, `Label`, or `Position`. `domain` can be `Outer`, `Inner`,
-  `Left`, `Right`, or `Strict`. An outer grid leaves absent plot positions empty;
-  an inner grid keeps only shared labels or positions. Strict requires identical labels
-  in the same order, or equal entry counts for positional matching. An empty common
-  domain and duplicate labels raise `pluss::Error`. Other plot forms keep each
-  Catalog's entries or summarize them before drawing, so this grid setting does not
-  apply to them.
-- A named plotted key must exist in at least one Catalog. By default, it must
-  exist in every Catalog. Set `depth_alignment.missing_key` to `Gap` to retain
-  Catalogs where it is absent and leave their plotted values empty. This applies
-  to the multi-Catalog plot methods, including `frames(indices)`, depth charts,
-  3D plots, and `triplot()`. The original Archive is unchanged. A misspelled
-  key absent from all Catalogs still raises `pluss::Error`.
-- Every method except [`triplot()`](../archive-plot/triplot.md) respects
-  `options.depth_axis`, selecting and ordering which catalogs participate —
-  `triplot()` always pools every catalog's records together instead.
+```text
+saved max.pdf
+```
+<!-- /example -->
+
+### Example 4
+
+An error: an archive with no catalogs has nothing to draw.
+
+<!-- example: kindle/reference/archive/plot_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+#include <pluss/pl.h>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+
+int main() {
+  const auto data = Archive(std::vector<Catalog>{});
+  try {
+    data.plot().depth("score");
+  } catch (const pluss::Error& e) {
+    std::cout << "plot: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+plot: Archive::plot().depth: the archive has no catalogs to draw
+```
+<!-- /example -->
 
 ## See Also
 
-- [`ArchivePlotAccessor` API Reference](../../archive_plot_accessor_api_reference): every
-  chart method on the accessor this call returns, each with a real rendered example.
-- [`Atlas::plot`](../atlas/plot.md): the frame-stack (`DataFrame`) counterpart this
-  accessor delegates through.
-- [`Catalog::plot`](../catalog/plot.md): the single-catalog delegate `frames(index)`
-  narrows down to.
+- [`keys`](keys.md): select keys for every plot
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="nrecords.html">

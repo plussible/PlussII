@@ -5,122 +5,225 @@
 
 [Back to ArchivePlotAccessor API Reference](../../archive_plot_accessor_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
-pluss::pl::Studio ArchivePlotAccessor::surface(std::string_view key) const
-pluss::pl::Studio ArchivePlotAccessor::surface(std::string_view key, const Surface3DPlotOptions& options) const
+pluss::pl::Studio pluss::kindle::ArchivePlotAccessor::surface(std::string_view key) const
+pluss::pl::Studio pluss::kindle::ArchivePlotAccessor::surface(std::string_view key, const pluss::table::Surface3DPlotOptions& options) const
 ```
 
 ## What It Does
 
-Builds a 3D surface (case × depth × `key`) across the archive's catalog stack — the same
-grid [`AtlasPlotAccessor::surface`](../atlas-plot/surface.md) builds across a frame stack,
-one layer up. `key`'s value at each available record forms a filled sheet over
-an entry/depth grid. A missing value leaves a gap in the sheet.
-
-```{important} Only the requested key is tabelized, not the whole archive
-With the default missing-key error, this method projects each Catalog down to
-`key` before tabelizing it. With the explicit missing-key gap option, it still
-projects the Catalogs where `key` exists; a Catalog without `key` uses its own
-entry domain to place the gap. Other keys do not affect the plotted values.
-The default `catalog_alignment` is outer alignment within each Catalog.
-```
-
-```{important} Returns a Studio, not printable output
-Like every method on `ArchivePlotAccessor`, this builds and returns a `pluss::pl::Studio` —
-call `.show()`/`.to_svg()`/`.save_svg(path)`/etc. to view or persist it; `std::cout << chart`
-does not compile.
-```
+Draws one key as a 3D surface: its value at every record, in every catalog, forms a filled sheet over record position and depth.
 
 ## Parameters
 
-**key** (`std::string_view`)
-
-The numeric key forming the surface's z-axis. It must exist in at least one
-Catalog and be numeric wherever it exists. By default it must exist in every
-Catalog; `ArchivePlotOptions::depth_alignment.missing_key =
-pluss::mic::Policy::PlotMissingKey::Gap` leaves an empty mesh slice when it is absent.
-
-**options** (`const Surface3DPlotOptions&`)
-
-The identical options documented on
-[`AtlasPlotAccessor::surface`](../atlas-plot/surface.md) (`scene`, `trace`).
+| Parameter | Meaning |
+|---|---|
+| `key` | The key to draw. |
+| `options` | A `Surface3DPlotOptions` with `scene` (camera and axes) and `trace` (colour, shading, line width) settings. |
 
 ## Returns
 
-`pluss::pl::Studio`
-    A figure with one 3D pane holding a single filled surface trace.
+A `pluss::pl::Studio`: call `save_pdf`, `save_svg` or `show` on it; it cannot be printed with `<<`.
 
-## Examples
+## Errors
 
-Example 1. Plot `temp_c` as a surface across every catalog's records and the depth stack,
-using default scene/trace settings.
+Raises `pluss::Error` when a key named is not in the archive (the message names the closest key and lists the keys there are), when the archive has no catalogs, and when the archive was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+A key as a surface.
+
+<!-- example: kindle/reference/archive_plot/surface_1.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
+#include <pluss/pluss.h>
 
-std::vector<std::string> cities = {"Accra", "Tema", "Kumasi", "Takoradi", "Ho"};
-auto city_labels = pluss::table::Shelf(pluss::make_note(cities));
+#include <iostream>
+#include <pluss/pl.h>
 
-std::vector<pluss::kindle::Catalog> catalogs;
-for (int i = 0; i < 5; ++i) {
-    double base = static_cast<double>(i);
-    catalogs.push_back(pluss::kindle::Catalog({
-        "temp_c"_k = pluss::kindle::Stream(pluss::make_series({18.0 + base, 19.0 + base, 20.0 + base, 21.0 + base, 22.0 + base}))
-                         .with_label(city_labels),
-    }));
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"a", Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}))}, {"b", Stream(pluss::make_series({2.0, 7.0, 1.0, 8.0, 2.0}))}, {"c", Stream(pluss::make_series({1.0, 4.0, 9.0, 16.0, 25.0}))}}),
+      Catalog({{"a", Stream(pluss::make_series({2.0, 7.0, 1.0, 8.0, 2.0}))}, {"b", Stream(pluss::make_series({5.0, 5.0, 6.0, 1.0, 4.0}))}, {"c", Stream(pluss::make_series({2.0, 3.0, 5.0, 7.0, 11.0}))}}),
+      Catalog({{"a", Stream(pluss::make_series({6.0, 2.0, 8.0, 3.0, 1.0}))}, {"b", Stream(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0}))}, {"c", Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}))}}),
+  });
+  data.plot().surface("a").save_svg("surface.svg");
+  std::cout << "saved surface.svg\n";
+  return 0;
 }
-auto archive = pluss::kindle::Archive(catalogs, pluss::kindle::Stream(pluss::make_note({"day1", "day2", "day3", "day4", "day5"})));
-
-auto chart = archive.plot().surface("temp_c");
-chart.show();
 ```
+
+Output
+
+```text
+saved surface.svg
+```
+<!-- /example -->
 
 ![Output of Example 1](img/surface-1.svg)
 
-Example 2. Same surface, with an explicit `Studio`-preset scene and smooth shading.
+### Example 2
 
+The depth labels, when set, name the depth axis.
+
+<!-- example: kindle/reference/archive_plot/surface_2.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
+#include <pluss/pluss.h>
 
-std::vector<std::string> cities = {"Accra", "Tema", "Kumasi", "Takoradi", "Ho"};
-auto city_labels = pluss::table::Shelf(pluss::make_note(cities));
+#include <iostream>
+#include <pluss/pl.h>
 
-std::vector<pluss::kindle::Catalog> catalogs;
-for (int i = 0; i < 5; ++i) {
-    double base = static_cast<double>(i);
-    catalogs.push_back(pluss::kindle::Catalog({
-        "temp_c"_k = pluss::kindle::Stream(pluss::make_series({18.0 + base, 19.0 + base, 20.0 + base, 21.0 + base, 22.0 + base}))
-                         .with_label(city_labels),
-    }));
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"a", Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}))}, {"b", Stream(pluss::make_series({2.0, 7.0, 1.0, 8.0, 2.0}))}, {"c", Stream(pluss::make_series({1.0, 4.0, 9.0, 16.0, 25.0}))}}),
+      Catalog({{"a", Stream(pluss::make_series({2.0, 7.0, 1.0, 8.0, 2.0}))}, {"b", Stream(pluss::make_series({5.0, 5.0, 6.0, 1.0, 4.0}))}, {"c", Stream(pluss::make_series({2.0, 3.0, 5.0, 7.0, 11.0}))}}),
+      Catalog({{"a", Stream(pluss::make_series({6.0, 2.0, 8.0, 3.0, 1.0}))}, {"b", Stream(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0}))}, {"c", Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}))}}),
+  },
+      Stream(pluss::make_note({"mon", "tue", "wed"})));
+  data.plot().surface("b").save_svg("labelled.svg");
+  std::cout << "saved labelled.svg\n";
+  return 0;
 }
-auto archive = pluss::kindle::Archive(catalogs, pluss::kindle::Stream(pluss::make_note({"day1", "day2", "day3", "day4", "day5"})));
-
-pluss::table::Surface3DPlotOptions options;
-options.scene.preset = pluss::pl::flash::ScenePreset3D::Studio;
-options.trace.shade = pluss::pl::ShadeMode::Smooth;
-auto chart = archive.plot().surface("temp_c", options);
-chart.show();
 ```
+
+Output
+
+```text
+saved labelled.svg
+```
+<!-- /example -->
 
 ![Output of Example 2](img/surface-2.svg)
 
-## Notes
+### Example 3
 
-- Projects to the requested `key` wherever it exists; see the callout above.
-- Ragged (unequal-length) catalogs are accepted, the same as [`frames()`](frames.md)'s
-  multi-index overloads — see that page's important callout.
-- Delegates to [`AtlasPlotAccessor::surface`](../atlas-plot/surface.md) for the actual grid
-  construction — see that page for the full mechanics.
+With options: a slimmer trace line.
+
+<!-- example: kindle/reference/archive_plot/surface_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+#include <pluss/pl.h>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"a", Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}))}, {"b", Stream(pluss::make_series({2.0, 7.0, 1.0, 8.0, 2.0}))}, {"c", Stream(pluss::make_series({1.0, 4.0, 9.0, 16.0, 25.0}))}}),
+      Catalog({{"a", Stream(pluss::make_series({2.0, 7.0, 1.0, 8.0, 2.0}))}, {"b", Stream(pluss::make_series({5.0, 5.0, 6.0, 1.0, 4.0}))}, {"c", Stream(pluss::make_series({2.0, 3.0, 5.0, 7.0, 11.0}))}}),
+      Catalog({{"a", Stream(pluss::make_series({6.0, 2.0, 8.0, 3.0, 1.0}))}, {"b", Stream(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0}))}, {"c", Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}))}}),
+  });
+  pluss::table::Surface3DPlotOptions options;
+  options.trace.line_width = 0.5F;
+  data.plot().surface("a", options).save_svg("styled.svg");
+  std::cout << "saved styled.svg\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+saved styled.svg
+```
+<!-- /example -->
+
+![Output of Example 3](img/surface-3.svg)
+
+### Example 4
+
+An error: a key that is not there.
+
+<!-- example: kindle/reference/archive_plot/surface_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+#include <pluss/pl.h>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"a", Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}))}, {"b", Stream(pluss::make_series({2.0, 7.0, 1.0, 8.0, 2.0}))}, {"c", Stream(pluss::make_series({1.0, 4.0, 9.0, 16.0, 25.0}))}}),
+      Catalog({{"a", Stream(pluss::make_series({2.0, 7.0, 1.0, 8.0, 2.0}))}, {"b", Stream(pluss::make_series({5.0, 5.0, 6.0, 1.0, 4.0}))}, {"c", Stream(pluss::make_series({2.0, 3.0, 5.0, 7.0, 11.0}))}}),
+      Catalog({{"a", Stream(pluss::make_series({6.0, 2.0, 8.0, 3.0, 1.0}))}, {"b", Stream(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0}))}, {"c", Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}))}}),
+  });
+  try {
+    data.plot().surface("price").save_svg("missing.svg");
+    std::cout << "saved missing.svg\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "surface: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+surface: Archive::plot().surface: unknown key 'price'. Available keys = [a, b, c]. Fix the spelling or remove 'price'.
+```
+<!-- /example -->
+
+### Example 5
+
+An error: an archive declared without a value cannot be drawn.
+
+<!-- example: kindle/reference/archive_plot/surface_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+#include <pluss/pl.h>
+
+using pluss::kindle::Archive;
+
+int main() {
+  const Archive data;
+  try {
+    data.plot().surface("a").save_svg("surface.svg");
+    std::cout << "saved surface.svg\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "surface: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+surface: Archive: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`ArchivePlotAccessor::wireframe`](wireframe.md): the same case×depth×key grid, drawn as
-  an open mesh instead of a filled sheet.
-- [`ArchivePlotAccessor::cloud3`](cloud3.md): a genuinely 3-key scatter, rather than one key
-  over a record/depth grid.
-- [`Archive::plot`](../archive/plot.md): the entry point this accessor is reached from.
+- [`frames`](frames.md): another plot
+- [`depth`](depth.md): another plot
+- [`depth_compare`](depth_compare.md): another plot
+- [`depth_facet`](depth_facet.md): another plot
+- [`depth_rolling`](depth_rolling.md): another plot
+- [`wireframe`](wireframe.md): another plot
+- [`cloud3`](cloud3.md): another plot
+- [`triplot`](triplot.md): another plot
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="frames.html">

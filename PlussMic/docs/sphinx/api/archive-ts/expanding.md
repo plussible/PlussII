@@ -1,3 +1,5 @@
+<!-- pluss-hand-authored -->
+
 # ArchiveTimeSeriesAccessor::expanding
 
 [Back to ArchiveTimeSeriesAccessor API Reference](../../archive_ts_accessor_api_reference)
@@ -5,53 +7,312 @@
 ## Signature
 
 ```cpp
-Archive ArchiveTimeSeriesAccessor::expanding(pluss::table::WindowStatistic statistic = pluss::table::WindowStatistic::Mean, const pluss::table::StatisticOptions& options = {})
+pluss::kindle::Archive pluss::kindle::ArchiveTimeSeriesAccessor::expanding(pluss::table::WindowStatistic statistic = pluss::table::WindowStatistic::Mean, const pluss::table::StatisticOptions& options = {}) const
 ```
 
 ## What It Does
 
-Uses the public contract shown above to inspect, transform, summarize, or combine the current object without changing the rest of its alignment model unexpectedly.
+Computes a statistic over every record up to and including each one, in every catalog: the window grows from the start.
 
 ## Parameters
 
-**statistic**
-
-Parameter used by this overload. The examples below show the supported call shapes and how the argument changes behavior.
-
-**options**
-
-Typed loader, renderer, SQL, plotting, or policy options for this overload.
+| Parameter | Meaning |
+|---|---|
+| `statistic` | A `pluss::table::WindowStatistic`: `Sum`, `Mean` (default), `Minimum`, `Maximum`, `Var`, `Std`, `Sem`, `Skew` or `Kurtosis`. |
+| `options` | A `StatisticOptions`: `min_count` (default 1) and `ddof` (default 1). |
 
 ## Returns
 
-`Archive`
-    Value produced by this call.
+An `Archive` of the same shape holding the running statistic.
 
-## Examples
+## Errors
 
-Example 1. Pass an explicit options object to control the operation.
+Raises `pluss::Error` when a catalog has no numeric key (a key that is not numeric is left out of the result), and when the archive was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+A running mean, the default statistic.
+
+<!-- example: kindle/reference/archive_ts/expanding_1.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
-auto c0 = pluss::kindle::Catalog({
-    "metric"_k = pluss::kindle::Stream(pluss::make_series({10.0, 20.0})),
-});
-auto c1 = pluss::kindle::Catalog({
-    "metric"_k = pluss::kindle::Stream(pluss::make_series({30.0, 40.0})),
-});
-auto archive = pluss::kindle::Archive({c0, c1});
-auto ts = archive.ts();
+#include <pluss/pluss.h>
 
-auto out = ts.expanding(pluss::table::DataFrame::WindowStatistic::Mean, {});
-std::cout << out;
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"price", Stream(pluss::make_series({100.0, 110.0, 99.0, 120.0}))}}),
+      Catalog({{"price", Stream(pluss::make_series({50.0, 55.0, 60.0, 54.0}))}}),
+  });
+  std::cout << data.ts().expanding() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-The call completes and returns the contract described under Output.
+========================================================================================================================
+Archive
+------------------------------------------------------------------------------------------------------------------------
+fact            | value
+------------------------------------------------------------------------------------------------------------------------
+depth           | 2 catalogs
+keys            | 1 each
+entries per key | 4 each
+key names       | the same in every catalog
+ptypes          | Series × 2
+depth labels    | none
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 2
+
+A running maximum.
+
+<!-- example: kindle/reference/archive_ts/expanding_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"price", Stream(pluss::make_series({100.0, 110.0, 99.0, 120.0}))}}),
+      Catalog({{"price", Stream(pluss::make_series({50.0, 55.0, 60.0, 54.0}))}}),
+  });
+  std::cout << data.ts().expanding(pluss::table::WindowStatistic::Maximum) << "\n";
+  return 0;
+}
 ```
 
+Output
+
+```text
+========================================================================================================================
+Archive
+------------------------------------------------------------------------------------------------------------------------
+fact            | value
+------------------------------------------------------------------------------------------------------------------------
+depth           | 2 catalogs
+keys            | 1 each
+entries per key | 4 each
+key names       | the same in every catalog
+ptypes          | Series × 2
+depth labels    | none
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 3
+
+A running sum where a value is missing: the missing record is skipped.
+
+<!-- example: kindle/reference/archive_ts/expanding_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"price", Stream(pluss::make_series({100.0, 110.0, 99.0, 120.0}), pluss::make_series({true, false, true, true}))}}),
+      Catalog({{"price", Stream(pluss::make_series({50.0, 55.0, 60.0, 54.0}))}}),
+  });
+  std::cout << data.ts().expanding(pluss::table::WindowStatistic::Sum) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+Archive
+------------------------------------------------------------------------------------------------------------------------
+fact            | value
+------------------------------------------------------------------------------------------------------------------------
+depth           | 2 catalogs
+keys            | 1 each
+entries per key | 4 each
+key names       | the same in every catalog
+ptypes          | Series × 2
+depth labels    | none
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 4
+
+`min_count` makes a result missing until enough values have been seen.
+
+<!-- example: kindle/reference/archive_ts/expanding_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"price", Stream(pluss::make_series({100.0, 110.0, 99.0, 120.0}))}}),
+      Catalog({{"price", Stream(pluss::make_series({50.0, 55.0, 60.0, 54.0}))}}),
+  });
+  pluss::table::StatisticOptions options;
+  options.min_count = 3;
+  std::cout << data.ts().expanding(pluss::table::WindowStatistic::Mean, options) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+Archive
+------------------------------------------------------------------------------------------------------------------------
+fact            | value
+------------------------------------------------------------------------------------------------------------------------
+depth           | 2 catalogs
+keys            | 1 each
+entries per key | 4 each
+key names       | the same in every catalog
+ptypes          | Series × 2
+depth labels    | none
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 5
+
+A key that is not numeric is left out of the result.
+
+<!-- example: kindle/reference/archive_ts/expanding_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"price", Stream(pluss::make_series({100.0, 110.0}))}, {"city", Stream(pluss::make_note({"a", "b"}))}}),
+  });
+  std::cout << data.ts().expanding() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+Archive
+------------------------------------------------------------------------------------------------------------------------
+fact            | value
+------------------------------------------------------------------------------------------------------------------------
+depth           | 1 catalogs
+keys            | 1 each
+entries per key | 2 each
+key names       | the same in every catalog
+ptypes          | Series × 1
+depth labels    | none
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 6
+
+An error: no key is numeric.
+
+<!-- example: kindle/reference/archive_ts/expanding_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"city", Stream(pluss::make_note({"a", "b"}))}}),
+  });
+  try {
+    std::cout << data.ts().expanding() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "expanding: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+expanding: Archive::ts: no numeric key to treat as a time series; select value keys with keys({...}).ts()
+```
+<!-- /example -->
+
+### Example 7
+
+An error: an archive declared without a value cannot be used.
+
+<!-- example: kindle/reference/archive_ts/expanding_7.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+
+int main() {
+  const Archive data;
+  try {
+    std::cout << data.ts().expanding() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "expanding: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+expanding: Archive: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
+
+## See Also
+
+- [`returns`](returns.md): a neighbour
+- [`log_returns`](log_returns.md): a neighbour
+- [`diff`](diff.md): a neighbour
+- [`lag`](lag.md): a neighbour
+- [`lead`](lead.md): a neighbour
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="ewm.html">

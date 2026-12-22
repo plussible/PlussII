@@ -37,6 +37,27 @@ inline std::string replace_word(std::string text, std::string_view word, std::st
   // A catalog or registry hands its rows to a DataFrame; the caller used the catalog's own method.
   if (owner == "Catalog" || owner == "Registry" || owner == "Archive" || owner == "Axel")
     renamed = replace_word(std::move(renamed), "DataFrame", owner);
+  // An archive hands each of its catalogs the work; the caller used the archive's own method.
+  if (owner == "Archive") {
+    for (const auto* accessor : {"CatalogTimelineAccessor", "CatalogTimeSeriesAccessor", "CatalogCastAccessor", "CatalogKeyAxisAccessor", "CatalogPlotAccessor"})
+      renamed = replace_word(std::move(renamed), accessor, std::string("Archive") + (accessor + 7));
+    renamed = replace_word(std::move(renamed), "Catalog", owner);
+    renamed = replace_word(std::move(renamed), "Atlas", owner);
+    // A time-series or time-feature call is made through the archive's accessors; the value types and frame accessors name themselves.
+    const auto swap = [&](std::string_view from, std::string_view to) {
+      for (std::size_t at = renamed.find(from); at != std::string::npos; at = renamed.find(from, at + to.size())) renamed.replace(at, from.size(), to);
+    };
+    swap("DataFrameTsAccessor::", "Archive::ts().");
+    swap("DataFrameTimelineAccessor::", "Archive::tl().");
+    swap("Use df.labels().set(\"date\") first", "Set a timeline as the labels first (label().set)");
+    swap("tz_localize:", "Archive::tl().localize:");
+    swap("Archive::moving:", "Archive::ts().rolling:");
+    swap("subsp::stats::ts::fill_gaps:", "Archive::ts().fill_gaps:");
+    swap("Timeline::", "Archive::tl().");
+    swap("TimeSeriesAccessor::", "Archive::ts().");
+    swap("TimelineAccessor::", "Archive::tl().");
+    if (renamed.rfind("Timeline: ", 0) == 0) renamed.replace(0, 10, "Archive::tl(): ");
+  }
   if (renamed == message) throw;
   PLUSS_FAIL(renamed);
 }

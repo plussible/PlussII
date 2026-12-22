@@ -8,125 +8,188 @@
 ## Signature
 
 ```cpp
-pluss::scribble::Axel Archive::scribbelize() const
+pluss::scribble::Axel pluss::kindle::Archive::scribbelize() const
 ```
 
 ## What It Does
 
-Converts the archive into a `pluss::scribble::Axel` — the reverse direction of
-[`Axel::kindelize`](../axel/kindelize.md). An `Archive` is a depth-stack of
-`Catalog`s plus an optional per-depth-level labels stream; an `Axel` is the scribble
-model's equivalent depth-stack of `Registry`s plus an optional per-level labels
-`Slot`. `scribbelize()` converts each level via
-[`Catalog::scribbelize`](../catalog/scribbelize.md) (in depth order, level `0` first) and,
-if the archive carries depth labels, converts those too via
-[`Stream::scribbelize`](../stream/scribbelize.md) — otherwise the resulting `Axel`'s
-labels are left empty.
+Converts the archive to an `Axel`, the stack of registries: each catalog becomes a `Registry`, and the depth labels carry over. It is the move from the kindle layer (streams, catalogs) to the scribble layer (slots, registries) of the same data.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`pluss::scribble::Axel`
-    A new axel with one `Registry` per archive depth level, in depth order, and depth
-    labels present if and only if the source archive's own
-    [`label().has()`](label.md) was `true`.
+A `pluss::scribble::Axel`.
 
-## Examples
+## Errors
 
-Example 1. A two-level archive with depth labels — `scribbelize()` preserves both the
-depth count and the labels.
+Raises `pluss::Error` when the archive was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Convert two dates.
+
+<!-- example: kindle/reference/archive/scribbelize_1.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
+#include <pluss/pluss.h>
 
-auto c0 = pluss::kindle::Catalog({
-    "metric"_k = pluss::kindle::Stream(pluss::make_series({10.0, 20.0})),
-});
-auto c1 = pluss::kindle::Catalog({
-    "metric"_k = pluss::kindle::Stream(pluss::make_series({30.0, 40.0})),
-});
-auto archive = pluss::kindle::Archive({c0, c1}, pluss::kindle::Stream(pluss::make_note({"train", "test"})));
-auto axel = archive.scribbelize();
-std::cout << axel.depth() << "\n";
-std::cout << axel.labels().has_value() << "\n";
-std::cout << axel.labels()->size() << "\n";
-```
+#include <iostream>
 
-### Output
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
 
-```text
-2
-1
-2
-```
-
-Example 2 (edge case). An archive constructed **without** depth labels produces an
-`Axel` whose `labels()` is empty, not a default-constructed placeholder `Slot`.
-
-```cpp
-using namespace pluss::kindle::literals;
-
-auto c0 = pluss::kindle::Catalog({
-    "metric"_k = pluss::kindle::Stream(pluss::make_series({10.0, 20.0})),
-});
-auto c1 = pluss::kindle::Catalog({
-    "metric"_k = pluss::kindle::Stream(pluss::make_series({30.0, 40.0})),
-});
-auto archive_no_labels = pluss::kindle::Archive({c0, c1});
-auto axel_no_labels = archive_no_labels.scribbelize();
-std::cout << axel_no_labels.labels().has_value() << "\n";
-```
-
-### Output
-
-```text
-0
-```
-
-Example 3 (edge case). An undefined archive throws before any level is touched.
-
-```cpp
-try {
-  pluss::kindle::Archive undefined_archive;
-  undefined_archive.scribbelize();
-} catch (const pluss::Error& e) {
-  std::string msg(e.message());
-  std::cout << msg.substr(0, msg.find('\n')) << "\n";
+int main() {
+  const auto data = Archive({
+      Catalog({{"score", Stream(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Stream(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  std::cout << data.scribbelize() << "\n";
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
-Archive::scribbelize: archive undefined
+========================================================================================================================
+Axel
+------------------------------------------------------------------------------------------------------------------------
+fact             | value
+------------------------------------------------------------------------------------------------------------------------
+depth            | 2 registries
+fields           | 2 each
+states per field | 3 each
+field names      | the same in every registry
+ptypes           | Series × 4
+depth labels     | none
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 2
+
+The depth labels are carried.
+
+<!-- example: kindle/reference/archive/scribbelize_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"score", Stream(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Stream(pluss::make_series({40.0, 50.0, 60.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({5.0, 5.0, 9.0}))}, {"visits", Stream(pluss::make_series({70.0, 80.0, 90.0}))}}),
+  },
+      Stream(pluss::make_note({"mon", "tue", "wed"})));
+  std::cout << data.scribbelize() << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- Requires `defined()` — an undefined archive throws
-  `"Archive::scribbelize: archive undefined"` immediately, before any level is visited.
-- Depth-level order is always preserved: level `i` of the source archive
-  ([`catalog(i)`](catalog.md)) becomes registry `i` of the resulting axel.
-- Depth labels are converted through the exact same
-  [`Stream::scribbelize`](../stream/scribbelize.md) path as any other stream — including
-  its null-preservation behavior (masked-out label positions become
-  `std::monostate{}` in the resulting `Slot`), not a special label-only code path.
-- An empty archive (zero depth levels, but still `defined()`) produces an axel with
-  zero registries.
+```text
+========================================================================================================================
+Axel
+------------------------------------------------------------------------------------------------------------------------
+fact             | value
+------------------------------------------------------------------------------------------------------------------------
+depth            | 3 registries
+fields           | 2 each
+states per field | 3 each
+field names      | the same in every registry
+ptypes           | Series × 6
+depth labels     | mon to wed
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 3
+
+Ragged catalogs stay ragged: no padding is added.
+
+<!-- example: kindle/reference/archive/scribbelize_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"score", Stream(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({2.0, 7.0}))}, {"visits", Stream(pluss::make_series({40.0, 50.0}))}}),
+  });
+  std::cout << data.scribbelize() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+Axel
+------------------------------------------------------------------------------------------------------------------------
+fact             | value
+------------------------------------------------------------------------------------------------------------------------
+depth            | 2 registries
+fields           | 2 each
+states per field | 2 to 3 (10 in all)
+field names      | the same in every registry
+ptypes           | Series × 4
+depth labels     | none
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 4
+
+An error: an archive declared without a value cannot be used.
+
+<!-- example: kindle/reference/archive/scribbelize_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+
+int main() {
+  const Archive data;
+  try {
+    std::cout << data.scribbelize() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "scribbelize: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+scribbelize: Archive::scribbelize: archive undefined
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Axel::kindelize`](../axel/kindelize.md): the reverse bridge, from the scribble model
-  back into Kindle.
-- [`Catalog::scribbelize`](../catalog/scribbelize.md): what this method calls once per
-  depth level.
-- [`Stream::scribbelize`](../stream/scribbelize.md): what this method calls on the depth
-  labels, when present.
-- [`Archive::label`](label.md): what determines whether the resulting axel carries
-  labels.
+- [`tabelize`](tabelize.md): convert to an `Atlas`
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="rename.html">

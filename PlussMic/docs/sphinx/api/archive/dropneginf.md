@@ -8,206 +8,219 @@
 ## Signature
 
 ```cpp
-Archive Archive::dropneginf() const
+pluss::kindle::Archive pluss::kindle::Archive::dropneginf() const
 ```
 
 ## What It Does
 
-Removes every record that holds `-inf` and returns the rest, in their original order. Nothing is repaired or replaced: the offending records are simply taken out.
-
-The cells of the other kinds are left exactly as they were. Here is what `dropneginf()` does to each kind of cell:
-
-| A cell holding | After `dropneginf()` |
-|---|---|
-| An ordinary number (`1`, `5`) | kept |
-| `NaN` | kept |
-| `+inf` | kept |
-| `-inf` | removed |
-| `NULL` (missing) | kept |
-
-It is the exact counterpart of the matching `is...` method: `x.dropneginf()` keeps the positions where `x.isneginf()` is `false`.
-
-`Archive` applies the [`Catalog`](../catalog/dropneginf.md) method to every catalog in the stack and returns a new `Archive` with the same depth.
+Removes, from every catalog, the records where any key holds negative infinity.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`Archive`
-    A stack of the same depth; each catalog is filtered on its own.
+An `Archive` of the same depth; each catalog is shortened on its own.
 
-## Examples
+## Errors
 
-Example 1. Remove the records that hold -inf.
+Raises `pluss::Error` when the archive was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Remove the records that hold negative infinity, in each date separately.
+
+<!-- example: kindle/reference/archive/dropneginf_1.cpp -->
 ```cpp
-using namespace pluss::kindle;
+#include <pluss/pluss.h>
 
-const double nan = std::numeric_limits<double>::quiet_NaN();
-const double inf = std::numeric_limits<double>::infinity();
+#include <iostream>
 
-auto values = pluss::make_series({1.0, nan, inf, -inf, 0.0, 5.0});
-auto present = pluss::make_series(std::vector<bool>{true, true, true, true, false, true});
-auto first = Catalog(std::vector<std::pair<std::string, Stream>>{
-    {"a", Stream(values, present)},
-    {"b", Stream(pluss::make_series({10.0, nan, nan, 40.0, 50.0, 60.0}))},
-});
-auto second = Catalog(std::vector<std::pair<std::string, Stream>>{
-    {"a", Stream(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0, 6.0}))},
-    {"b", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0, 60.0}))},
-});
-auto x = Archive(std::vector<Catalog>{first, second});
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
 
-auto out = x.dropneginf();
-std::cout << out.catalog(0).keys("a") << "\n" << out.catalog(1).keys("a") << "\n";
+int main() {
+  const auto data = Archive({
+      Catalog({{"score", Stream(pluss::make_series({3.0, std::numeric_limits<double>::quiet_NaN(), std::numeric_limits<double>::infinity(), -std::numeric_limits<double>::infinity(), 5.0}), pluss::make_series({true, true, true, true, false}))}, {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({1.0, 2.0, std::numeric_limits<double>::quiet_NaN(), 4.0, 5.0}), pluss::make_series({true, false, true, true, true}))}, {"visits", Stream(pluss::make_series({60.0, 70.0, 80.0, 90.0, 100.0}))}}),
+  });
+  std::cout << data.dropneginf() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-0  1
-1  NaN
-2  inf
-3  NULL
-4  5
-ptype: Series
-
-0  1
-1  2
-2  3
-3  4
-4  5
-5  6
-ptype: Series
+========================================================================================================================
+Archive
+------------------------------------------------------------------------------------------------------------------------
+fact            | value
+------------------------------------------------------------------------------------------------------------------------
+depth           | 2 catalogs
+keys            | 2 each
+entries per key | 4 to 5 (18 in all)
+key names       | the same in every catalog
+ptypes          | Series × 4
+depth labels    | none
+========================================================================================================================
 ```
+<!-- /example -->
 
-A row goes when **any** of its features holds the targeted kind: row 3 is removed and rows 0, 1, 2, 4, 5 remain, in their original order. The second catalog has no value other than ordinary numbers, so nothing is removed.
+### Example 2
 
-Example 2. `dropnull` and `dropneginf` remove different things.
+A date with nothing to remove is returned as it was.
 
+<!-- example: kindle/reference/archive/dropneginf_2.cpp -->
 ```cpp
-using namespace pluss::kindle;
+#include <pluss/pluss.h>
 
-const double nan = std::numeric_limits<double>::quiet_NaN();
-const double inf = std::numeric_limits<double>::infinity();
+#include <iostream>
 
-auto values = pluss::make_series({1.0, nan, inf, -inf, 0.0, 5.0});
-auto present = pluss::make_series(std::vector<bool>{true, true, true, true, false, true});
-auto first = Catalog(std::vector<std::pair<std::string, Stream>>{
-    {"a", Stream(values, present)},
-    {"b", Stream(pluss::make_series({10.0, nan, nan, 40.0, 50.0, 60.0}))},
-});
-auto second = Catalog(std::vector<std::pair<std::string, Stream>>{
-    {"a", Stream(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0, 6.0}))},
-    {"b", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0, 60.0}))},
-});
-auto x = Archive(std::vector<Catalog>{first, second});
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
 
-auto without_missing = x.dropnull();
-auto without_this = x.dropneginf();
-std::cout << "dropnull\n";
-std::cout << without_missing.catalog(0).keys("a") << "\n" << without_missing.catalog(1).keys("a") << "\n";
-std::cout << "dropneginf\n";
-std::cout << without_this.catalog(0).keys("a") << "\n" << without_this.catalog(1).keys("a") << "\n";
+int main() {
+  const auto data = Archive({
+      Catalog({{"score", Stream(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Stream(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  std::cout << data.dropneginf() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-dropnull
-0  1
-1  NaN
-2  inf
-3  -inf
-4  5
-ptype: Series
-
-0  1
-1  2
-2  3
-3  4
-4  5
-5  6
-ptype: Series
-
-dropneginf
-0  1
-1  NaN
-2  inf
-3  NULL
-4  5
-ptype: Series
-
-0  1
-1  2
-2  3
-3  4
-4  5
-5  6
-ptype: Series
+========================================================================================================================
+Archive
+------------------------------------------------------------------------------------------------------------------------
+fact            | value
+------------------------------------------------------------------------------------------------------------------------
+depth           | 2 catalogs
+keys            | 2 each
+entries per key | 3 each
+key names       | the same in every catalog
+ptypes          | Series × 4
+depth labels    | none
+========================================================================================================================
 ```
+<!-- /example -->
 
-`dropnull()` removes only the `NULL` position (4) and leaves the `NaN` and the infinities where they are. `dropneginf()` removes only the -inf positions and leaves the `NULL` in place. Neither one is a replacement for the other.
+### Example 3
 
-Example 3. Data with nothing to remove comes back unchanged.
+The depth does not change, even when a date loses every record.
 
+<!-- example: kindle/reference/archive/dropneginf_3.cpp -->
 ```cpp
-using namespace pluss::kindle;
+#include <pluss/pluss.h>
 
-auto first = Catalog(std::vector<std::pair<std::string, Stream>>{
-    {"a", Stream(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0, 6.0}))},
-    {"b", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0, 60.0}))},
-});
-auto second = Catalog(std::vector<std::pair<std::string, Stream>>{
-    {"a", Stream(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0, 6.0}))},
-    {"b", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0, 60.0}))},
-});
-auto x = Archive(std::vector<Catalog>{first, second});
+#include <iostream>
 
-auto out = x.dropneginf();
-std::cout << out.catalog(0).keys("a") << "\n" << out.catalog(1).keys("a") << "\n";
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"score", Stream(pluss::make_series({std::numeric_limits<double>::quiet_NaN(), std::numeric_limits<double>::quiet_NaN()}))}}),
+  });
+  std::cout << data.dropneginf().depth() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-0  1
-1  2
-2  3
-3  4
-4  5
-5  6
-ptype: Series
+1
+```
+<!-- /example -->
 
-0  1
-1  2
-2  3
-3  4
-4  5
-5  6
-ptype: Series
+### Example 4
+
+A key that is text never causes a drop.
+
+<!-- example: kindle/reference/archive/dropneginf_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"city", Stream(pluss::make_note({"Accra", "Tema"}))}, {"score", Stream(pluss::make_series({1.0, 2.0}))}}),
+  });
+  std::cout << data.dropneginf() << "\n";
+  return 0;
+}
 ```
 
-Every value is an ordinary number, so there is nothing to drop and every row is still there.
+Output
 
-## Notes
+```text
+========================================================================================================================
+Archive
+------------------------------------------------------------------------------------------------------------------------
+fact            | value
+------------------------------------------------------------------------------------------------------------------------
+depth           | 1 catalogs
+keys            | 2 each
+entries per key | 2 each
+key names       | the same in every catalog
+ptypes          | Note × 1, Series × 1
+depth labels    | none
+========================================================================================================================
+```
+<!-- /example -->
 
-- `NULL` is **not** `NaN`: this method does not look at the validity mask. `dropnull` / `fillnull` handle missing cells; `dropinvalid` / `fillinvalid` handle all three kinds at once.
-- Data whose type cannot hold `NaN` or an infinity (integers, booleans, text, timestamps, durations) is never affected: it has none to find, so it is reported as having none, kept whole, and left unchanged.
-- Statistics skip `NULL` cells and **do not** skip `NaN`: a `NaN` makes `sum()`, `mean()`, `min()`, `max()`, `median()` and `std()` of its column `NaN`, and `count()` counts it as a value. An infinity propagates the way arithmetic says it should (`sum` of a column holding `+inf` is `+inf`). Use `dropnan()` (or `dropinvalid()`) first when a statistic should ignore them.
-- Each member of the stack is processed independently, so one member's answer never depends on another's. In the examples the first catalog is built from the six-row data and the second catalog from clean data, which is why the second printed result differs.
-- A `Timeline`'s "not a time" (`NaT`) is a separate thing from `NaN`: it is asked about with `isnat`, never with this method.
-- Printing keeps the kinds apart: `head()`, `tail()` and `std::cout` show `NULL`, `NaN`, `inf` and `-inf`, and a PlussView window shows `NULL` on a red background and `NAN`, `INF` and `-INF` on a neutral one.
+### Example 5
+
+An error: an archive declared without a value cannot be used.
+
+<!-- example: kindle/reference/archive/dropneginf_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+
+int main() {
+  const Archive data;
+  try {
+    std::cout << data.dropneginf() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "dropneginf: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+dropneginf: Archive: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Archive::isneginf`](isneginf.md)
-- [`Archive::fillneginf`](fillneginf.md)
-- [`Archive::dropposinf`](dropposinf.md)
-- [`Archive::dropinf`](dropinf.md)
-- [`Catalog::dropneginf`](../catalog/dropneginf.md): the one-dimensional rule this type delegates to.
+- [`isnull`](isnull.md): a neighbour
+- [`isnan`](isnan.md): a neighbour
+- [`isinf`](isinf.md): a neighbour
+- [`invalid`](invalid.md): a neighbour
+- [`dropnull`](dropnull.md): a neighbour
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="dropnan.html">

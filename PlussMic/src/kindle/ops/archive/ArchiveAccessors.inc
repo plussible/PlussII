@@ -21,7 +21,7 @@ ArchiveLabelAccessor Archive::label() const {
 
 Archive Archive::keys(std::span<const std::string_view> keys) const {
   const auto selected = normalize_archive_keys(keys);
-  return map_catalogs([&](const Catalog& catalog) { return catalog.keys(selected); });
+  return delegate_([&](const Catalog& catalog) { return catalog.keys(selected); });
 }
 
 Archive Archive::keys(std::initializer_list<std::string_view> keys) const {
@@ -122,69 +122,101 @@ pluss::table::Shelf ArchiveLabelAccessor::label_index_() const {
 }
 
 Stream ArchiveLabelAccessor::unite(const Stream& other) const {
-  return Stream::from_shelf(label_index_().label().unite(other.to_shelf()));
+  try {
+    return Stream::from_shelf(label_index_().label().unite(other.to_shelf()));
+  } catch (const pluss::Error& e) {
+    pluss::mic::rethrow_as(e, "Archive");
+  }
 }
 
 Stream ArchiveLabelAccessor::intersect(const Stream& other) const {
-  return Stream::from_shelf(label_index_().label().intersect(other.to_shelf()));
+  try {
+    return Stream::from_shelf(label_index_().label().intersect(other.to_shelf()));
+  } catch (const pluss::Error& e) {
+    pluss::mic::rethrow_as(e, "Archive");
+  }
 }
 
 Stream ArchiveLabelAccessor::diff(const Stream& other) const {
-  return Stream::from_shelf(label_index_().label().diff(other.to_shelf()));
+  try {
+    return Stream::from_shelf(label_index_().label().diff(other.to_shelf()));
+  } catch (const pluss::Error& e) {
+    pluss::mic::rethrow_as(e, "Archive");
+  }
 }
 
 Stream ArchiveLabelAccessor::symdiff(const Stream& other) const {
-  return Stream::from_shelf(label_index_().label().symdiff(other.to_shelf()));
+  try {
+    return Stream::from_shelf(label_index_().label().symdiff(other.to_shelf()));
+  } catch (const pluss::Error& e) {
+    pluss::mic::rethrow_as(e, "Archive");
+  }
 }
 
 Stream ArchiveLabelAccessor::find(const Stream& targets) const {
-  return Stream::from_shelf(label_index_().label().find(targets.to_shelf()));
+  try {
+    return Stream::from_shelf(label_index_().label().find(targets.to_shelf()));
+  } catch (const pluss::Error& e) {
+    pluss::mic::rethrow_as(e, "Archive");
+  }
 }
 
 Stream ArchiveLabelAccessor::pos(double value) const {
-  return Stream::from_shelf(label_index_().label().pos(value));
+  try {
+    return Stream::from_shelf(label_index_().label().pos(value));
+  } catch (const pluss::Error& e) {
+    pluss::mic::rethrow_as(e, "Archive");
+  }
 }
 
 Stream ArchiveLabelAccessor::pos(std::string_view value) const {
-  return Stream::from_shelf(label_index_().label().pos(value));
+  try {
+    return Stream::from_shelf(label_index_().label().pos(value));
+  } catch (const pluss::Error& e) {
+    pluss::mic::rethrow_as(e, "Archive");
+  }
 }
 
 Stream ArchiveLabelAccessor::slice(std::string_view start, std::string_view stop) const {
-  return Stream::from_shelf(label_index_().label().slice(start, stop));
+  try {
+    return Stream::from_shelf(label_index_().label().slice(start, stop));
+  } catch (const pluss::Error& e) {
+    pluss::mic::rethrow_as(e, "Archive");
+  }
 }
 
 ArchiveKeyAxisAccessor::ArchiveKeyAxisAccessor(Archive archive) : archive_(std::move(archive)) {}
 
 Archive ArchiveKeyAxisAccessor::like(std::string_view needle, bool case_sensitive) const {
-  return archive_.map_catalogs([&](const Catalog& catalog) { return catalog.keyaxis().like(needle, case_sensitive); });
+  return archive_.delegate_([&](const Catalog& catalog) { return catalog.keyaxis().like(needle, case_sensitive); });
 }
 
 Archive ArchiveKeyAxisAccessor::match(std::string_view pattern) const {
-  return archive_.map_catalogs([&](const Catalog& catalog) { return catalog.keyaxis().match(pattern); });
+  return archive_.delegate_([&](const Catalog& catalog) { return catalog.keyaxis().match(pattern); });
 }
 
 Archive ArchiveKeyAxisAccessor::series() const {
-  return archive_.map_catalogs([](const Catalog& catalog) { return catalog.keyaxis().series(); });
+  return archive_.delegate_([](const Catalog& catalog) { return catalog.keyaxis().series(); });
 }
 
 Archive ArchiveKeyAxisAccessor::note() const {
-  return archive_.map_catalogs([](const Catalog& catalog) { return catalog.keyaxis().note(); });
+  return archive_.delegate_([](const Catalog& catalog) { return catalog.keyaxis().note(); });
 }
 
 Archive ArchiveKeyAxisAccessor::timeline() const {
-  return archive_.map_catalogs([](const Catalog& catalog) { return catalog.keyaxis().timeline(); });
+  return archive_.delegate_([](const Catalog& catalog) { return catalog.keyaxis().timeline(); });
 }
 
 Archive ArchiveKeyAxisAccessor::duration() const {
-  return archive_.map_catalogs([](const Catalog& catalog) { return catalog.keyaxis().duration(); });
+  return archive_.delegate_([](const Catalog& catalog) { return catalog.keyaxis().duration(); });
 }
 
 Archive ArchiveKeyAxisAccessor::prefix(std::string_view prefix) const {
-  return archive_.map_catalogs([&](const Catalog& catalog) { return catalog.keyaxis().prefix(prefix); });
+  return archive_.delegate_([&](const Catalog& catalog) { return catalog.keyaxis().prefix(prefix); });
 }
 
 Archive ArchiveKeyAxisAccessor::suffix(std::string_view suffix) const {
-  return archive_.map_catalogs([&](const Catalog& catalog) { return catalog.keyaxis().suffix(suffix); });
+  return archive_.delegate_([&](const Catalog& catalog) { return catalog.keyaxis().suffix(suffix); });
 }
 
 ArchiveKeyAccessor::ArchiveKeyAccessor(Archive archive, std::vector<std::string> keys)
@@ -427,10 +459,14 @@ Archive ArchiveTimeSeriesAccessor::ewm(double alpha,
                                        pluss::table::WindowStatistic statistic,
                                        bool adjusted, bool bias_corrected,
                                        std::int64_t min_count, bool ignore_nulls) const {
-  return keysel_.map_selected_([&](const Catalog& catalog) {
-    return catalog.keys(keysel_.keys_).ts().ewm(
-        alpha, statistic, adjusted, bias_corrected, min_count, ignore_nulls);
-  });
+  try {
+    return keysel_.map_selected_([&](const Catalog& catalog) {
+      return catalog.keys(keysel_.keys_).ts().ewm(
+          alpha, statistic, adjusted, bias_corrected, min_count, ignore_nulls);
+    });
+  } catch (const pluss::Error& e) {
+    pluss::mic::rethrow_calling(e, "Archive", "Archive::decay", "Archive::ts().ewm");
+  }
 }
 
 Archive ArchiveTimeSeriesAccessor::fill_gaps(pluss::subsp::stats::ts::GapFillMode mode,
@@ -469,7 +505,7 @@ ArchiveTsResampler::ArchiveTsResampler(Archive archive, std::vector<std::string>
 }
 
 Archive ArchiveTsResampler::aggregate_(pluss::subsp::stats::ts::ResampleOp op) const {
-  return archive_.map_catalogs([&](const Catalog& catalog) {
+  return archive_.delegate_([&](const Catalog& catalog) {
     return catalog.keys(keys_).ts().resample(freq_, op, step_);
   });
 }
@@ -483,25 +519,25 @@ Archive ArchiveTsResampler::last() const { return aggregate_(pluss::subsp::stats
 Archive ArchiveTsResampler::count() const { return aggregate_(pluss::subsp::stats::ts::ResampleOp::Count); }
 
 Archive ArchiveTsResampler::asfreq(std::optional<double> fill_value) const {
-  return archive_.map_catalogs([&](const Catalog& catalog) {
+  return archive_.delegate_([&](const Catalog& catalog) {
     return catalog.keys(keys_).ts().resample(freq_, step_).asfreq(fill_value);
   });
 }
 
 Archive ArchiveTsResampler::ffill() const {
-  return archive_.map_catalogs([&](const Catalog& catalog) {
+  return archive_.delegate_([&](const Catalog& catalog) {
     return catalog.keys(keys_).ts().resample(freq_, step_).ffill();
   });
 }
 
 Archive ArchiveTsResampler::bfill() const {
-  return archive_.map_catalogs([&](const Catalog& catalog) {
+  return archive_.delegate_([&](const Catalog& catalog) {
     return catalog.keys(keys_).ts().resample(freq_, step_).bfill();
   });
 }
 
 Archive ArchiveTsResampler::nearest() const {
-  return archive_.map_catalogs([&](const Catalog& catalog) {
+  return archive_.delegate_([&](const Catalog& catalog) {
     return catalog.keys(keys_).ts().resample(freq_, step_).nearest();
   });
 }

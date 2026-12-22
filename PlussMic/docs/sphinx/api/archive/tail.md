@@ -8,75 +8,215 @@
 ## Signature
 
 ```cpp
-Archive Archive::tail(std::int64_t n = 5) const
+pluss::kindle::Archive pluss::kindle::Archive::tail(std::int64_t n = 5) const
 ```
 
 ## What It Does
 
-Returns a new archive containing the last `n` catalogs (depth-wise), defaulting to 5 when
-omitted — the mirror of [`head()`](head.md). Same clamping behavior as `head()`:
-requesting more than the archive's depth clamps to the whole archive, and `n <= 0` returns
-an empty archive, rather than throwing.
+Keeps the last `n` catalogs. The depth labels, when there are some, are cut to match. Asking for more than there are keeps them all.
 
 ## Parameters
 
-**n** (`std::int64_t`, defaults to `5`)
-
-The number of trailing catalogs to keep.
+| Parameter | Meaning |
+|---|---|
+| `n` | How many catalogs to keep, counted from the end (default 5). Values below 0 act as 0 and values above the depth act as the depth. |
 
 ## Returns
 
-`Archive`
-    A new archive containing at most the last `n` catalogs.
+An `Archive` of at most `n` catalogs.
 
-## Examples
+## Errors
 
-Example 1. Take the last two catalogs of a multi-catalog archive.
+Raises `pluss::Error` when the archive was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+The default is five, which keeps a small stack whole.
+
+<!-- example: kindle/reference/archive/tail_1.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
+#include <pluss/pluss.h>
 
-std::vector<pluss::kindle::Catalog> cats;
-for (int i = 0; i < 7; ++i) {
-  cats.push_back(pluss::kindle::Catalog({ "id"_k = pluss::kindle::Stream(pluss::make_series({double(i)})) }));
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"score", Stream(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Stream(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  std::cout << data.tail() << "\n";
+  return 0;
 }
-auto archive = pluss::kindle::Archive(cats);
-
-auto out = archive.tail(2);
-std::cout << "depth: " << out.depth() << "\n";
-std::cout << "catalog(0):\n" << out.catalog(0);
 ```
 
-### Output
+Output
 
 ```text
-depth: 2
-catalog(0):
 ========================================================================================================================
-kindle::Catalog  keys=1
-keys: [id]
+Archive
 ------------------------------------------------------------------------------------------------------------------------
-key                      | kind         | dtype            | cs      | preview                                          
+fact            | value
 ------------------------------------------------------------------------------------------------------------------------
-id                       | Series       | Series[float64]  | 1       | [5]                                              
+depth           | 2 catalogs
+keys            | 2 each
+entries per key | 3 each
+key names       | the same in every catalog
+ptypes          | Series × 4
+depth labels    | none
 ========================================================================================================================
 ```
+<!-- /example -->
 
-The catalogs returned re-index from depth `0`, same as every other depth-selecting method
-— `catalog(0)` here is the archive's original depth-index `5`, not `0`.
+### Example 2
 
-## Notes
+Keep the last catalog.
 
-- Defaults to `5` when `n` is omitted, unlike [`Stream::tail`](../stream/tail.md)/
-  [`Catalog::tail`](../catalog/tail.md), which have no default.
-- Clamps at both ends rather than throwing, same as [`head()`](head.md).
-- Returns a new `Archive`; the receiver is unmodified.
+<!-- example: kindle/reference/archive/tail_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"score", Stream(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Stream(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  std::cout << data.tail(1) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+Archive
+------------------------------------------------------------------------------------------------------------------------
+fact            | value
+------------------------------------------------------------------------------------------------------------------------
+depth           | 1 catalogs
+keys            | 2 each
+entries per key | 3 each
+key names       | the same in every catalog
+ptypes          | Series × 2
+depth labels    | none
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 3
+
+The labels follow.
+
+<!-- example: kindle/reference/archive/tail_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"score", Stream(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Stream(pluss::make_series({40.0, 50.0, 60.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({5.0, 5.0, 9.0}))}, {"visits", Stream(pluss::make_series({70.0, 80.0, 90.0}))}}),
+  },
+      Stream(pluss::make_note({"mon", "tue", "wed"})));
+  std::cout << data.tail(2).label().values() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+0  tue
+1  wed
+ptype: Note
+```
+<!-- /example -->
+
+### Example 4
+
+A count of zero or less keeps nothing.
+
+<!-- example: kindle/reference/archive/tail_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"score", Stream(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Stream(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  std::cout << data.tail(0).depth() << "\n";
+  std::cout << data.tail(-3).depth() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+0
+0
+```
+<!-- /example -->
+
+### Example 5
+
+An error: an archive declared without a value cannot be used.
+
+<!-- example: kindle/reference/archive/tail_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+
+int main() {
+  const Archive data;
+  try {
+    std::cout << data.tail(1) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "tail: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+tail: Archive: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Archive::head`](head.md): the mirror operation, taking the first `n` catalogs.
-- [`Archive::slice_depth`](slice_depth.md): an arbitrary `[start, stop)` depth range instead
-  of a fixed count from the back.
+- [`head`](head.md): the first catalogs
+- [`slice_depth`](slice_depth.md): any range of catalogs
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="tabelize.html">

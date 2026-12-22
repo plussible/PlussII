@@ -8,96 +8,177 @@
 ## Signature
 
 ```cpp
-Stream ArchiveLabelAccessor::values() const
+pluss::kindle::Stream pluss::kindle::ArchiveLabelAccessor::values() const
 ```
 
 ## What It Does
 
-Returns the archive's current depth labels as a `Stream`, one entry per catalog in the
-stack.
-
-```{important} Throws when unlabeled — no synthesized fallback
-Unlike [`StreamLabelAccessor::values()`](../stream-lbl/values.md), which always
-succeeds and synthesizes a positional `0..n-1` range when the stream is unlabeled,
-`ArchiveLabelAccessor::values()` throws `"Archive::label().values: depth labels are not
-set"` outright if [`has()`](has.md) is `false`. Check `has()` first, or be prepared to
-catch the throw.
-```
+Gives the depth labels as a stream. An archive without labels answers with the positions `0, 1, 2, ...`, so the call always returns one label for each catalog.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`Stream`
-    The archive's depth labels, with length equal to `depth()`.
+A `Stream` with one value for each catalog.
 
-## Examples
+## Errors
 
-Example 1. `values()` on a labeled archive.
+Raises `pluss::Error` when the archive was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Labels that were set.
+
+<!-- example: kindle/reference/archive_label/values_1.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
+#include <pluss/pluss.h>
 
-auto c0 = pluss::kindle::Catalog({ "px"_k = pluss::kindle::Stream(pluss::make_series({10.0})) });
-auto c1 = pluss::kindle::Catalog({ "px"_k = pluss::kindle::Stream(pluss::make_series({20.0})) });
-auto c2 = pluss::kindle::Catalog({ "px"_k = pluss::kindle::Stream(pluss::make_series({30.0})) });
+#include <iostream>
 
-auto labeled = pluss::kindle::Archive({c0, c1, c2})
-                   .label().set(pluss::kindle::Stream(pluss::make_note({"q1", "q2", "q3"})));
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
 
-std::cout << labeled.label().values();
-```
-
-### Output
-
-```text
-0  q1
-1  q2
-2  q3
-ptype: Note
-```
-
-Example 2. Calling `values()` on an unlabeled archive throws — see the important
-callout above.
-
-```cpp
-auto c0 = pluss::kindle::Catalog({ "px"_k = pluss::kindle::Stream(pluss::make_series({10.0})) });
-auto archive = pluss::kindle::Archive({c0});
-
-try {
-  auto v = archive.label().values();
-} catch (const pluss::Error& e) {
-  std::cout << "threw: " << e.message() << "\n";
+int main() {
+  const auto data = Archive({
+      Catalog({{"score", Stream(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Stream(pluss::make_series({40.0, 50.0, 60.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({5.0, 5.0, 9.0}))}, {"visits", Stream(pluss::make_series({70.0, 80.0, 90.0}))}}),
+  },
+      Stream(pluss::make_note({"mon", "tue", "wed"})));
+  std::cout << data.label().values() << "\n";
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
-threw: Archive::label().values: depth labels are not set
+0  mon
+1  tue
+2  wed
+ptype: Note
+```
+<!-- /example -->
+
+### Example 2
+
+No labels: the positions stand in.
+
+<!-- example: kindle/reference/archive_label/values_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"score", Stream(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Stream(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  std::cout << data.label().values() << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- See the important callout above.
-- Requires a defined archive; throws `"Archive: undefined handle"` otherwise (a
-  separate check from the "labels are not set" throw above).
-- The returned `Stream`'s own kind matches whatever kind was passed to
-  [`set()`](set.md) — `Note`, `Series`, `Timeline`, or `TimeIndex` are all valid depth
-  label kinds.
+```text
+0  0
+1  1
+ptype: Series
+```
+<!-- /example -->
+
+### Example 3
+
+Whole number labels.
+
+<!-- example: kindle/reference/archive_label/values_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"score", Stream(pluss::make_series({3.0, 1.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({2.0, 7.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({5.0, 5.0}))}}),
+  },
+      Stream(pluss::make_series({10.0, 20.0, 30.0})));
+  std::cout << data.label().values() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+0  10
+1  20
+2  30
+ptype: Series
+```
+<!-- /example -->
+
+### Example 4
+
+An error: an archive declared without a value cannot be used.
+
+<!-- example: kindle/reference/archive_label/values_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+
+int main() {
+  const Archive data;
+  try {
+    std::cout << data.label().values() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "values: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+values: Archive::label: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`ArchiveLabelAccessor::has`](has.md): check before calling, to avoid the throw.
-- [`ArchiveLabelAccessor::set`](set.md): attach depth labels.
-- [`Archive::label`](../archive/label.md): the entry point this accessor is reached
-  from.
+- [`has`](has.md): a neighbour
+- [`set`](set.md): a neighbour
+- [`range`](range.md): a neighbour
+- [`reset`](reset.md): a neighbour
+- [`sort`](sort.md): a neighbour
+- [`align`](align.md): a neighbour
+- [`find`](find.md): a neighbour
+- [`pos`](pos.md): a neighbour
+- [`slice`](slice.md): a neighbour
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="sort.html">
+  <a class="prev-link" href="unite.html">
     <span class="label">Previous</span>
-    <span class="title">sort</span>
+    <span class="title">unite</span>
   </a>
 </div>

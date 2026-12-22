@@ -5,111 +5,285 @@
 
 [Back to Archive API Reference](../../archive_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
-Archive Archive::drop(std::span<const std::string_view> keys) const
-Archive Archive::drop(std::initializer_list<std::string_view> keys) const
-Archive Archive::drop(const std::vector<std::string>& keys) const
+pluss::kindle::Archive pluss::kindle::Archive::drop(std::span<const std::string_view> keys) const
+pluss::kindle::Archive pluss::kindle::Archive::drop(std::initializer_list<std::string_view> keys) const
+pluss::kindle::Archive pluss::kindle::Archive::drop(const std::vector<std::string>& keys) const
+template <typename NameRange> pluss::kindle::Archive pluss::kindle::Archive::drop(const NameRange& keys) const
 ```
 
 ## What It Does
 
-Returns a new archive with the named streams removed, applied to every catalog — the
-inverse of projecting keys with [`keys(...)`](keys.md). Delegates to each
-catalog's own `Catalog::drop()`, so (perhaps surprisingly) a `keys` entry that doesn't
-exist in some catalog still throws that catalog's own `"Catalog::drop: unknown key
-'<name>'"` rather than silently skipping it. Depth labels (if set) are preserved on the
-result.
-
-```{important} Dropping an already-absent key throws — this is not a tolerant no-op
-Unlike some "drop if present" APIs, `Archive::drop()` requires every named key to actually
-exist in every catalog. On a ragged archive, drop a key that's already missing from one
-catalog and the whole call throws — check with [`has()`](has.md) first if you're not sure.
-```
+Removes the named keys from every catalog. The braced list, a vector of strings, a span of names and any range of names are all accepted.
 
 ## Parameters
 
-**keys** (`std::span<const std::string_view>`, `std::initializer_list<std::string_view>`,
-or `const std::vector<std::string>&`)
-
-The stream names to remove, applied uniformly to every catalog.
+| Parameter | Meaning |
+|---|---|
+| `keys` | The key names to remove. Each must exist in every catalog. |
 
 ## Returns
 
-`Archive`
-    A new archive, same depth and depth labels as the receiver, with the named streams
-    removed from every catalog.
+An `Archive` without those keys.
 
-## Examples
+## Errors
 
-Example 1. Drop a stream from every catalog.
+Raises `pluss::Error` when a key is not in a catalog, and when the archive was declared without a value.
 
+## Practical Examples
+
+Every overload and option below appears in at least one example:
+
+- Braced list
+- Vector of strings
+- Span of names
+- Any range of names
+- Unknown key
+- Undefined archive
+
+### Example 1
+
+A braced list.
+
+<!-- example: kindle/reference/archive/drop_1.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
+#include <pluss/pluss.h>
 
-auto c0 = pluss::kindle::Catalog({
-    "id"_k = pluss::kindle::Stream(pluss::make_series({1.0})),
-    "city"_k = pluss::kindle::Stream(pluss::make_note({"Accra"})),
-});
-auto archive = pluss::kindle::Archive({c0}, pluss::kindle::Stream(pluss::make_note({"train"})));
+#include <iostream>
 
-auto out = archive.drop({"city"});
-std::cout << "depth labels preserved: " << out.label().has() << "\n";
-std::cout << out.catalog(0);
-```
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
 
-### Output
-
-```text
-depth labels preserved: 1
-========================================================================================================================
-kindle::Catalog  keys=1
-keys: [id]
-------------------------------------------------------------------------------------------------------------------------
-key                      | kind         | dtype            | cs      | preview                                          
-------------------------------------------------------------------------------------------------------------------------
-id                       | Series       | Series[float64]  | 1       | [1]                                              
-========================================================================================================================
-```
-
-Example 2. Dropping a key that's already missing from one catalog throws — see the
-important callout above.
-
-```cpp
-using namespace pluss::kindle::literals;
-
-auto c0 = pluss::kindle::Catalog({
-    "id"_k = pluss::kindle::Stream(pluss::make_series({1.0})),
-    "city"_k = pluss::kindle::Stream(pluss::make_note({"Accra"})),
-});
-auto c1 = pluss::kindle::Catalog({ "id"_k = pluss::kindle::Stream(pluss::make_series({2.0})) });
-auto ragged = pluss::kindle::Archive({c0, c1});
-
-try {
-  ragged.drop({"city"});
-} catch (const pluss::Error& e) {
-  std::cout << e.message();
+int main() {
+  const auto data = Archive({
+      Catalog({{"score", Stream(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Stream(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  std::cout << data.drop({"visits"}) << "\n";
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
-Catalog::drop: unknown key 'city'
+========================================================================================================================
+Archive
+------------------------------------------------------------------------------------------------------------------------
+fact            | value
+------------------------------------------------------------------------------------------------------------------------
+depth           | 2 catalogs
+keys            | 1 each
+entries per key | 3 each
+key names       | the same in every catalog
+ptypes          | Series × 2
+depth labels    | none
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 2
+
+A vector of strings.
+
+<!-- example: kindle/reference/archive/drop_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"score", Stream(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Stream(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  const std::vector<std::string> gone{"score"};
+  std::cout << data.drop(gone) << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- No no-argument overload — `keys` must be supplied explicitly.
-- Throws on any catalog missing a key you're trying to drop — see the important callout
-  above.
-- Depth labels are preserved on the result.
+```text
+========================================================================================================================
+Archive
+------------------------------------------------------------------------------------------------------------------------
+fact            | value
+------------------------------------------------------------------------------------------------------------------------
+depth           | 2 catalogs
+keys            | 1 each
+entries per key | 3 each
+key names       | the same in every catalog
+ptypes          | Series × 2
+depth labels    | none
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 3
+
+A span of names.
+
+<!-- example: kindle/reference/archive/drop_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"score", Stream(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Stream(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  const std::vector<std::string_view> gone{"score"};
+  std::cout << data.drop(std::span<const std::string_view>(gone)) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+Archive
+------------------------------------------------------------------------------------------------------------------------
+fact            | value
+------------------------------------------------------------------------------------------------------------------------
+depth           | 2 catalogs
+keys            | 1 each
+entries per key | 3 each
+key names       | the same in every catalog
+ptypes          | Series × 2
+depth labels    | none
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 4
+
+Any range of names.
+
+<!-- example: kindle/reference/archive/drop_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"score", Stream(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Stream(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  const std::array<std::string_view, 1> gone{"visits"};
+  std::cout << data.drop(gone) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+Archive
+------------------------------------------------------------------------------------------------------------------------
+fact            | value
+------------------------------------------------------------------------------------------------------------------------
+depth           | 2 catalogs
+keys            | 1 each
+entries per key | 3 each
+key names       | the same in every catalog
+ptypes          | Series × 2
+depth labels    | none
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 5
+
+An error: a key that is not there.
+
+<!-- example: kindle/reference/archive/drop_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"score", Stream(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Stream(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  try {
+    std::cout << data.drop({"price"}) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "drop: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+drop: Archive::drop: unknown key 'price'
+```
+<!-- /example -->
+
+### Example 6
+
+An error: an archive declared without a value cannot be used.
+
+<!-- example: kindle/reference/archive/drop_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+
+int main() {
+  const Archive data;
+  try {
+    std::cout << data.drop({"score"}) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "drop: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+drop: Archive: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Archive::keys`](keys.md): keep named streams instead of removing them.
-- [`Archive::has`](has.md): confirm a key exists in every catalog before dropping it.
+- [`keys`](keys.md): keep named keys
+- [`has`](has.md): whether a key is present
+- [`rename`](rename.md): change key names
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="dloc.html">

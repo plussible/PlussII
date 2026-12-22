@@ -8,92 +8,263 @@
 ## Signature
 
 ```cpp
-Archive ArchiveTimeSeriesAccessor::lead(std::int64_t periods = 1) const
+pluss::kindle::Archive pluss::kindle::ArchiveTimeSeriesAccessor::lead(std::int64_t periods = 1) const
 ```
 
 ## What It Does
 
-Shifts every bound key `periods` positions backward, **within each catalog
-independently**: `out[i] = x[i + periods]` where that index is in bounds,
-`NULL` otherwise. A negative `periods` behaves as [`lag(-periods)`](lag.md).
-Delegates to each catalog's own
-[`CatalogTimeSeriesAccessor::lead`](../catalog-ts/lead.md).
-
-```{important} Binding rules are inherited from Archive::ts()
-The working key set is bound from `catalog(0)` and every catalog must share
-it, per [`Archive::ts`](../archive/ts.md)'s important callouts. Each catalog
-is shifted using only its own rows — a catalog's trailing position never
-pulls in a leading value from a different catalog in the stack.
-```
+Moves the values earlier by `periods` positions: each record shows the value `periods` later. The last `periods` records are missing.
 
 ## Parameters
 
-**periods** (`std::int64_t`, default `1`)
-
-The number of positions to shift backward. Negative values behave as
-[`lag(-periods)`](lag.md) instead.
+| Parameter | Meaning |
+|---|---|
+| `periods` | How many positions to look back (default 1). Must be positive. |
 
 ## Returns
 
-`Archive`
-    A new archive of the same depth, with every bound key shifted by
-    `periods` positions, in every catalog.
+An `Archive` of the same shape holding the led values.
 
-## Examples
+## Errors
 
-Example 1. `lag(-1)` and `lead(1)` produce identical results, confirming the
-mirror-image relationship documented above.
+Raises `pluss::Error` when a catalog has no numeric key (a key that is not numeric is left out of the result), and when the archive was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+One position earlier, the default.
+
+<!-- example: kindle/reference/archive_ts/lead_1.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
+#include <pluss/pluss.h>
 
-auto c0 = pluss::kindle::Catalog({ "metric"_k = pluss::kindle::Stream(pluss::make_series({10.0, 20.0, 15.0, 30.0})) });
-auto archive = pluss::kindle::Archive({c0});
+#include <iostream>
 
-auto out_lag = archive.ts().lag(-1);
-auto out_lead = archive.ts().lead(1);
-std::cout << "lag(-1):\n" << out_lag.catalog(0);
-std::cout << "lead(1):\n" << out_lead.catalog(0);
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"price", Stream(pluss::make_series({100.0, 110.0, 99.0, 120.0}))}}),
+      Catalog({{"price", Stream(pluss::make_series({50.0, 55.0, 60.0, 54.0}))}}),
+  });
+  std::cout << data.ts().lead() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-lag(-1):
 ========================================================================================================================
-kindle::Catalog  keys=1
-keys: [metric]
+Archive
 ------------------------------------------------------------------------------------------------------------------------
-key                      | kind         | dtype            | cs      | preview                                          
+fact            | value
 ------------------------------------------------------------------------------------------------------------------------
-metric                   | Series       | Series[float64]  | 4       | [20, 15, 30, NULL]                               
-========================================================================================================================
-lead(1):
-========================================================================================================================
-kindle::Catalog  keys=1
-keys: [metric]
-------------------------------------------------------------------------------------------------------------------------
-key                      | kind         | dtype            | cs      | preview                                          
-------------------------------------------------------------------------------------------------------------------------
-metric                   | Series       | Series[float64]  | 4       | [20, 15, 30, NULL]                               
+depth           | 2 catalogs
+keys            | 1 each
+entries per key | 4 each
+key names       | the same in every catalog
+ptypes          | Series × 2
+depth labels    | none
 ========================================================================================================================
 ```
+<!-- /example -->
 
-## Notes
+### Example 2
 
-- See the important callout above.
-- `lead(periods)` with a negative `periods` is exactly `lag(-periods)`.
-- This method's per-catalog result is identical to calling
-  [`CatalogTimeSeriesAccessor::lead`](../catalog-ts/lead.md) directly on each
-  catalog in the stack.
+Two positions earlier.
+
+<!-- example: kindle/reference/archive_ts/lead_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"price", Stream(pluss::make_series({100.0, 110.0, 99.0, 120.0}))}}),
+      Catalog({{"price", Stream(pluss::make_series({50.0, 55.0, 60.0, 54.0}))}}),
+  });
+  std::cout << data.ts().lead(2) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+Archive
+------------------------------------------------------------------------------------------------------------------------
+fact            | value
+------------------------------------------------------------------------------------------------------------------------
+depth           | 2 catalogs
+keys            | 1 each
+entries per key | 4 each
+key names       | the same in every catalog
+ptypes          | Series × 2
+depth labels    | none
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 3
+
+Each catalog is led on its own.
+
+<!-- example: kindle/reference/archive_ts/lead_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"price", Stream(pluss::make_series({100.0, 110.0, 99.0, 120.0}))}}),
+      Catalog({{"price", Stream(pluss::make_series({50.0, 55.0, 60.0, 54.0}))}}),
+  });
+  std::cout << data.ts().lead().catalog(1) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+kindle::Catalog  keys=1
+keys: [price]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+price                    | Series       | Series[float64]  | 4       | [55, 60, 54, NULL]                               
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 4
+
+A key that is not numeric is left out of the result.
+
+<!-- example: kindle/reference/archive_ts/lead_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"price", Stream(pluss::make_series({100.0, 110.0}))}, {"city", Stream(pluss::make_note({"a", "b"}))}}),
+  });
+  std::cout << data.ts().lead(1) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+Archive
+------------------------------------------------------------------------------------------------------------------------
+fact            | value
+------------------------------------------------------------------------------------------------------------------------
+depth           | 1 catalogs
+keys            | 1 each
+entries per key | 2 each
+key names       | the same in every catalog
+ptypes          | Series × 1
+depth labels    | none
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 5
+
+An error: no key is numeric.
+
+<!-- example: kindle/reference/archive_ts/lead_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"city", Stream(pluss::make_note({"a", "b"}))}}),
+  });
+  try {
+    std::cout << data.ts().lead(1) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "lead: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+lead: Archive::ts: no numeric key to treat as a time series; select value keys with keys({...}).ts()
+```
+<!-- /example -->
+
+### Example 6
+
+An error: an archive declared without a value cannot be used.
+
+<!-- example: kindle/reference/archive_ts/lead_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+
+int main() {
+  const Archive data;
+  try {
+    std::cout << data.ts().lead(1) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "lead: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+lead: Archive: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`ArchiveTimeSeriesAccessor::lag`](lag.md): the mirror-image shift.
-- [`CatalogTimeSeriesAccessor::lead`](../catalog-ts/lead.md): the
-  single-catalog delegate this method applies to every catalog.
-- [`Archive::ts`](../archive/ts.md): the entry point this accessor is reached
-  from.
+- [`returns`](returns.md): a neighbour
+- [`log_returns`](log_returns.md): a neighbour
+- [`diff`](diff.md): a neighbour
+- [`lag`](lag.md): a neighbour
+- [`rolling`](rolling.md): a neighbour
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="lag.html">

@@ -8,114 +8,209 @@
 ## Signature
 
 ```cpp
-Catalog Archive::catalog(std::int64_t i) const
+pluss::kindle::Catalog pluss::kindle::Archive::catalog(std::int64_t i) const
 ```
 
 ## What It Does
 
-Returns the catalog at depth-index `i`. Supports negative indexing (`-1` is
-the last catalog). An exact synonym for [`dloc()`](dloc.md).
+Returns one catalog of the stack by its position (its depth index). A negative index counts from the end, so `-1` is the last catalog.
 
 ## Parameters
 
-**i** (`std::int64_t`)
-
-The depth-index to fetch. Negative values count from the end.
+| Parameter | Meaning |
+|---|---|
+| `i` | The depth index. Negative values count from the end; the valid range is `-depth()` to `depth() - 1`. |
 
 ## Returns
 
-`Catalog`
-    The catalog at depth-index `i`.
+A `Catalog`: the catalog at that depth.
 
-## Examples
+## Errors
 
-Example 1. Fetch the first catalog by index.
+Raises `pluss::Error` when the index is outside the stack, and when the archive was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+The first catalog.
+
+<!-- example: kindle/reference/archive/catalog_1.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
+#include <pluss/pluss.h>
 
-auto c0 = pluss::kindle::Catalog({ "id"_k = pluss::kindle::Stream(pluss::make_series({1.0, 2.0})) });
-auto c1 = pluss::kindle::Catalog({ "id"_k = pluss::kindle::Stream(pluss::make_series({3.0, 4.0})) });
-auto archive = pluss::kindle::Archive({c0, c1});
+#include <iostream>
 
-std::cout << archive.catalog(0);
-```
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
 
-### Output
-
-```text
-========================================================================================================================
-kindle::Catalog  keys=1
-keys: [id]
-------------------------------------------------------------------------------------------------------------------------
-key                      | kind         | dtype            | cs      | preview                                          
-------------------------------------------------------------------------------------------------------------------------
-id                       | Series       | Series[float64]  | 2       | [1, 2]                                           
-========================================================================================================================
-```
-
-Example 2. Negative indices count from the end — `-1` is the last catalog.
-
-```cpp
-using namespace pluss::kindle::literals;
-
-auto c0 = pluss::kindle::Catalog({ "id"_k = pluss::kindle::Stream(pluss::make_series({1.0})) });
-auto c1 = pluss::kindle::Catalog({ "id"_k = pluss::kindle::Stream(pluss::make_series({2.0})) });
-auto archive = pluss::kindle::Archive({c0, c1});
-
-std::cout << archive.catalog(-1);
-```
-
-### Output
-
-```text
-========================================================================================================================
-kindle::Catalog  keys=1
-keys: [id]
-------------------------------------------------------------------------------------------------------------------------
-key                      | kind         | dtype            | cs      | preview                                          
-------------------------------------------------------------------------------------------------------------------------
-id                       | Series       | Series[float64]  | 1       | [2]                                              
-========================================================================================================================
-```
-
-Example 3. An index outside `[-depth(), depth())` throws.
-
-```cpp
-using namespace pluss::kindle::literals;
-
-auto c0 = pluss::kindle::Catalog({ "id"_k = pluss::kindle::Stream(pluss::make_series({1.0})) });
-auto archive = pluss::kindle::Archive({c0});
-
-try {
-  archive.catalog(5);
-} catch (const pluss::Error& e) {
-  std::cout << std::string_view(e.message()).substr(0, 28);
+int main() {
+  const auto data = Archive({
+      Catalog({{"score", Stream(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Stream(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  std::cout << data.catalog(0) << "\n";
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
-Archive: index out of bounds
+========================================================================================================================
+kindle::Catalog  keys=2
+keys: [score, visits]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+score                    | Series       | Series[float64]  | 3       | [3, 1, 4]                                        
+visits                   | Series       | Series[float64]  | 3       | [10, 20, 30]                                     
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 2
+
+A negative index counts from the end.
+
+<!-- example: kindle/reference/archive/catalog_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"score", Stream(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Stream(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  std::cout << data.catalog(-1) << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- Supports negative indexing (`-1`, `-2`, ...), counting from the end — see Example 2.
-- Out-of-range (after negative-index normalization) throws `"Archive: index out of
-  bounds"`.
-- Requires a defined archive; throws `"Archive: undefined handle"` on a default-constructed
-  `Archive()`.
-- The thrown exception's `.what()` appends a native stack trace after the message text
-  shown above; examples here show only the leading message for readability.
+```text
+========================================================================================================================
+kindle::Catalog  keys=2
+keys: [score, visits]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+score                    | Series       | Series[float64]  | 3       | [2, 7, 1]                                        
+visits                   | Series       | Series[float64]  | 3       | [40, 50, 60]                                     
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 3
+
+The catalog is an ordinary `Catalog`, so its own methods apply.
+
+<!-- example: kindle/reference/archive/catalog_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"score", Stream(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Stream(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  std::cout << data.catalog(1).nkeys() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+2
+```
+<!-- /example -->
+
+### Example 4
+
+An error: the index is outside the stack.
+
+<!-- example: kindle/reference/archive/catalog_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"score", Stream(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Stream(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  try {
+    std::cout << data.catalog(5) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "catalog: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+catalog: Archive: index out of bounds. A position counts from 0 up to the length minus 1; size() gives the length.
+```
+<!-- /example -->
+
+### Example 5
+
+An error: an archive declared without a value cannot be used.
+
+<!-- example: kindle/reference/archive/catalog_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+
+int main() {
+  const Archive data;
+  try {
+    std::cout << data.catalog(0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "catalog: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+catalog: Archive: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Archive::dloc`](dloc.md): the exact synonym for this method.
-- [`Archive::loc`](loc.md): fetch a catalog by depth *label* instead of positional index.
-- [`Archive::catalogs`](catalogs.md): every catalog at once, as a `const&` to the whole
-  vector.
+- [`dloc`](dloc.md): the same call under the name used with `loc`
+- [`loc`](loc.md): read a catalog by its label
+- [`catalogs`](catalogs.md): every catalog at once
+- [`squeeze`](squeeze.md): the only catalog of a depth-1 archive
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="cast.html">

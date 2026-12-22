@@ -8,96 +8,318 @@
 ## Signature
 
 ```cpp
-Archive ArchiveTimelineAccessor::localize(const pluss::table::TimelineLocalizeOptions& options = {}) const
+pluss::kindle::Archive pluss::kindle::ArchiveTimelineAccessor::localize(const pluss::table::TimelineLocalizeOptions& options = {}) const
 ```
 
 ## What It Does
 
-Reinterprets each bound key's *current* clock reading as a naive local
-wall-clock time in `options.tz`, and converts it to the true UTC instant that
-local reading corresponds to. **This changes the underlying instant** (unlike
-[`tz()`](tz.md), which only relabels display). The `options.tz` label attached
-by `localize()` also survives being read back through any further `.tl()` call
-— see Example 1. Applied to **every catalog** in the stack, by delegating to that catalog's own
-[`CatalogTimelineAccessor::localize`](../catalog-timeline/localize.md).
-
-```{important} Binding and kind-check rules are inherited from Archive::tl()
-This method's key-binding (from `catalog(0)`) and lazy Timeline-kind check
-follow exactly the rules documented on [`Archive::tl`](../archive/tl.md) — see that
-page's two important callouts for the full explanation. `ArchiveTimelineAccessor`
-requires every bound key to be `Timeline`-kind, checked the moment any
-method (including this one) is called.
-```
+Reads the clock of each timestamp as local time in a zone and turns it into the true instant. Unlike [`tz`](tz.md), this changes the instant.
 
 ## Parameters
 
-**options** (`const pluss::table::TimelineLocalizeOptions&`)
+| Parameter | Meaning |
+|---|---|
+| `options` | A `TimelineLocalizeOptions`; its fields are listed below. |
 
-`tz` (default `"UTC"`; must be one of the four supported names — see
-[`tz()`](tz.md) — and cannot be empty), `fold` (`0` or `1`; disambiguates
-the daylight-saving fall-back overlap), and `nonexistent` (only
-`"shift_forward"` is a recognized handling mode for a
-spring-forward-gap reading; anything else, including the default
-`"raise"`, throws).
+### TimelineLocalizeOptions fields
+
+| Field | Type | Default | Effect and when to change it |
+|---|---|---|---|
+| `tz` | `std::string` | `"UTC"` | The zone whose local clock the readings are taken in; one of the four recognised names. |
+| `fold` | `int` | `0` | 0 or 1: which reading of a repeated hour (clocks going back) is meant. |
+| `nonexistent` | `std::string` | `"raise"` | `"raise"` refuses a reading that does not exist (clocks going forward); `"shift_forward"` moves it past the gap. |
 
 ## Returns
 
-`Archive`
-    A new archive of the same depth, with every bound key's underlying instant recomputed as if
-    its prior reading were local time in `options.tz`, in every catalog.
+An `Archive` of timelines at the instants the local readings stand for.
 
-## Examples
+## Errors
 
-Example 1. Localize a timestamp to `"America/New_York"`. `epoch()` confirms
-the instant actually moved; a follow-up `fmt()` shows the shifted instant
-correctly rendered in NY-local wall-clock time. Delegation to `CatalogTimelineAccessor::localize` is exact — the same
-input catalog produces the identical per-catalog output shown on
-[`CatalogTimelineAccessor::localize`](../catalog-timeline/localize.md)'s own page.
+Raises `pluss::Error` when a key of the archive is not a timeline, and when the archive was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Read the clock as New York time.
+
+<!-- example: kindle/reference/archive_timeline/localize_1.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
+#include <pluss/pluss.h>
 
-auto c0 = pluss::kindle::Catalog({
-    "ts"_k = pluss::kindle::Stream(pluss::make_timeline({"2024-01-31T09:15:30Z"})),
-});
-auto archive = pluss::kindle::Archive({c0});
+#include <iostream>
 
-pluss::table::TimelineLocalizeOptions options;
-options.tz = "America/New_York";
-auto localized = archive.tl().localize(options);
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
 
-auto before = archive.tl().epoch(pluss::table::TimeUnit::Seconds);
-auto after = localized.tl().epoch(pluss::table::TimeUnit::Seconds);
-std::cout << "epoch before: " << before.catalog(0).keys("ts").as_series().host<std::int64_t>()[0] << "\n";
-std::cout << "epoch after: " << after.catalog(0).keys("ts").as_series().host<std::int64_t>()[0] << "\n";
-
-auto fmted = localized.tl().fmt("%Y-%m-%d %H:%M:%S");
-std::cout << "displayed: " << fmted.catalog(0).keys("ts").as_note().at(0);
+int main() {
+  const auto data = Archive({
+      Catalog({{"when", Stream(pluss::make_timeline({"2024-01-31T09:15:30Z", "2024-02-29T23:45:00Z"}))}}),
+      Catalog({{"when", Stream(pluss::make_timeline({"2025-03-01T00:00:00Z", "2025-12-31T12:00:00Z"}))}}),
+  });
+  pluss::table::TimelineLocalizeOptions options;
+  options.tz = "America/New_York";
+  std::cout << data.tl().localize(options) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-epoch before: 1706692530
-epoch after: 1706710530
-displayed: 2024-01-31 09:15:30
+========================================================================================================================
+Archive
+------------------------------------------------------------------------------------------------------------------------
+fact            | value
+------------------------------------------------------------------------------------------------------------------------
+depth           | 2 catalogs
+keys            | 1 each
+entries per key | 2 each
+key names       | the same in every catalog
+ptypes          | Timeline × 2
+depth labels    | none
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 2
+
+The default zone is UTC, so nothing moves.
+
+<!-- example: kindle/reference/archive_timeline/localize_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"when", Stream(pluss::make_timeline({"2024-01-31T09:15:30Z", "2024-02-29T23:45:00Z"}))}}),
+      Catalog({{"when", Stream(pluss::make_timeline({"2025-03-01T00:00:00Z", "2025-12-31T12:00:00Z"}))}}),
+  });
+  std::cout << data.tl().localize() << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- See the important callout above — binding and kind-check rules come from
-  [`Archive::tl`](../archive/tl.md).
-- This method's per-catalog result is identical to calling
-  [`CatalogTimelineAccessor::localize`](../catalog-timeline/localize.md) directly on each
-  catalog in the stack.
+```text
+========================================================================================================================
+Archive
+------------------------------------------------------------------------------------------------------------------------
+fact            | value
+------------------------------------------------------------------------------------------------------------------------
+depth           | 2 catalogs
+keys            | 1 each
+entries per key | 2 each
+key names       | the same in every catalog
+ptypes          | Timeline × 2
+depth labels    | none
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 3
+
+`fold` picks the second of two readings of a repeated hour (the clocks went back).
+
+<!-- example: kindle/reference/archive_timeline/localize_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"when", Stream(pluss::make_timeline({"2024-11-03T01:30:00Z"}))}}),
+  });
+  pluss::table::TimelineLocalizeOptions options;
+  options.tz = "America/New_York";
+  options.fold = 1;
+  std::cout << data.tl().localize(options) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+Archive
+------------------------------------------------------------------------------------------------------------------------
+fact            | value
+------------------------------------------------------------------------------------------------------------------------
+depth           | 1 catalogs
+keys            | 1 each
+entries per key | 1 each
+key names       | the same in every catalog
+ptypes          | Timeline × 1
+depth labels    | none
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 4
+
+`nonexistent` set to shift_forward moves a reading that fell in the gap when the clocks went forward.
+
+<!-- example: kindle/reference/archive_timeline/localize_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"when", Stream(pluss::make_timeline({"2024-03-10T02:30:00Z"}))}}),
+  });
+  pluss::table::TimelineLocalizeOptions options;
+  options.tz = "America/New_York";
+  options.nonexistent = "shift_forward";
+  std::cout << data.tl().localize(options) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+Archive
+------------------------------------------------------------------------------------------------------------------------
+fact            | value
+------------------------------------------------------------------------------------------------------------------------
+depth           | 1 catalogs
+keys            | 1 each
+entries per key | 1 each
+key names       | the same in every catalog
+ptypes          | Timeline × 1
+depth labels    | none
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 5
+
+An error: that reading does not exist and the default `raise` refuses it.
+
+<!-- example: kindle/reference/archive_timeline/localize_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"when", Stream(pluss::make_timeline({"2024-03-10T02:30:00Z"}))}}),
+  });
+  pluss::table::TimelineLocalizeOptions options;
+  options.tz = "America/New_York";
+  try {
+    std::cout << data.tl().localize(options) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "localize: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+localize: Archive::tl().localize: nonexistent local time (DST spring-forward gap)
+```
+<!-- /example -->
+
+### Example 6
+
+An error: a key that is not a timeline.
+
+<!-- example: kindle/reference/archive_timeline/localize_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"when", Stream(pluss::make_timeline({"2024-01-31T09:15:30Z", "2024-02-29T23:45:00Z"}))}, {"score", Stream(pluss::make_series({1.0, 2.0}))}}),
+  });
+  try {
+    std::cout << data.tl().localize() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "localize: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+localize: Archive::tl: expected Timeline payload
+```
+<!-- /example -->
+
+### Example 7
+
+An error: an archive declared without a value cannot be used.
+
+<!-- example: kindle/reference/archive_timeline/localize_7.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+
+int main() {
+  const Archive data;
+  try {
+    std::cout << data.tl().localize() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "localize: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+localize: Archive: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`CatalogTimelineAccessor::localize`](../catalog-timeline/localize.md): the single-catalog
-  delegate this method applies to every catalog.
-- [`Archive::tl`](../archive/tl.md): the entry point this accessor is reached from.
-- [ArchiveTimelineAccessor API Reference](../../archive_timeline_accessor_api_reference):
-  the full list of 32 methods this accessor exposes.
+- [`isnat`](isnat.md): a neighbour
+- [`valid`](valid.md): a neighbour
+- [`year`](year.md): a neighbour
+- [`month`](month.md): a neighbour
+- [`day`](day.md): a neighbour
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="leap.html">

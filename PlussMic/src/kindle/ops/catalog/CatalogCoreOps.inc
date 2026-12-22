@@ -437,13 +437,9 @@ Catalog Catalog::fillnan(const pluss::mic::FillValue& fill_value) const try {
 Catalog Catalog::fillinvalid(const pluss::mic::FillValue& fill_value) const try {
   const double value = fill_value.number("Catalog::fillinvalid");
   PLUSS_CHECK(defined(), "Catalog: undefined handle");
-
-  std::vector<std::pair<std::string, Stream>> out;
-  out.reserve(static_cast<std::size_t>(nstreams()));
-  for (std::size_t i = 0; i < impl_ref_().keys_.size(); ++i) {
-    out.emplace_back(impl_ref_().keys_[i], impl_ref_().streams_[i].fillinvalid(value));
-  }
-  return carry_policy(Catalog(std::move(out)), *this);
+  // As DataFrame::fillinvalid does: a missing value, a NaN and an infinity are each replaced in the keys that hold numbers,
+  // and a key of another kind (text, time) is left as it is.
+  return fillnull(value).fillnan(value).fillinf(value);
 } catch (const pluss::Error& e) {
   pluss::mic::rethrow_as(e, "Catalog");
 }

@@ -5,93 +5,375 @@
 
 [Back to Archive API Reference](../../archive_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
-Archive Archive::fillnull(double value) const
-Archive Archive::fillnull(std::string_view value) const
-Archive Archive::fillnull(const char* value) const
-Archive Archive::fillnull(const pluss::Timeline& value) const
-Archive Archive::fillnull(const pluss::Duration& value) const
+pluss::kindle::Archive pluss::kindle::Archive::fillnull(double value) const
+template <std::integral T> pluss::kindle::Archive pluss::kindle::Archive::fillnull(T value) const
+pluss::kindle::Archive pluss::kindle::Archive::fillnull(const pluss::mic::FillValue& value) const
+pluss::kindle::Archive pluss::kindle::Archive::fillnull(std::string_view value) const
+pluss::kindle::Archive pluss::kindle::Archive::fillnull(const char* value) const
+pluss::kindle::Archive pluss::kindle::Archive::fillnull(const pluss::Timeline& value) const
+pluss::kindle::Archive pluss::kindle::Archive::fillnull(const pluss::Duration& value) const
 ```
 
 ## What It Does
 
-Fills `NULL` cells across every catalog in the archive with `value` — delegating to each
-catalog's own [`Catalog::fillnull()`](../catalog/fillnull.md), which only touches streams
-whose payload kind matches `value`'s type. Every other stream, in every catalog, passes
-through untouched, with no error.
-
-```{important} Only streams matching value's kind are touched — silently, no throw
-Same kind-selective rule as [`Catalog::fillnull()`](../catalog/fillnull.md), applied
-archive-wide: `fillnull(0.0)` only fills `Series`-kind streams; `fillnull(std::string_view)`
-only fills `Note`-kind streams; and so on. Streams of every other kind, in every catalog,
-are returned exactly as they were.
-```
+Replaces every missing value with a value, in each key that can hold it: a number goes into numeric keys, text into text keys, a timeline value into time keys and a duration into duration keys. NaN and infinity are values, not missing cells, and are left alone.
 
 ## Parameters
 
-**value** (`double` / `std::string_view` / `const char*` / `const pluss::Timeline&` /
-`const pluss::Duration&`)
-
-The fill value. Its C++ type selects both the overload and which streams are eligible
-to be filled — see the important callout above.
+| Parameter | Meaning |
+|---|---|
+| `value` | What goes into a missing slot: a number (`double` or any integer), `std::string_view` or a string literal, `pluss::Timeline`, `pluss::Duration`, or a `pluss::mic::FillValue` holding one of them. A key of another type is left as it is. |
 
 ## Returns
 
-`Archive`
-    A new archive, same depth and depth labels as the receiver, with `NULL` cells filled in
-    every kind-matching stream across every catalog.
+An `Archive` of the same depth and keys with the gaps filled.
 
-## Examples
+## Errors
 
-Example 1. `fillnull(0.0)` fills only the numeric stream — the `Note`-kind stream's own
-`NULL` is left as-is, in every catalog.
+Raises `pluss::Error` when the archive was declared without a value.
 
+## Practical Examples
+
+Every overload and option below appears in at least one example:
+
+- `double`
+- integer
+- `FillValue`
+- `std::string_view`
+- string literal
+- `pluss::Timeline`
+- `pluss::Duration`
+- undefined archive
+
+### Example 1
+
+A number (`double`) fills the numeric keys.
+
+<!-- example: kindle/reference/archive/fillnull_1.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
+#include <pluss/pluss.h>
 
-auto mask_id = pluss::make_series(std::vector<bool>{true, false, true});
-auto mask_city = pluss::make_series(std::vector<bool>{true, true, false});
-auto c0 = pluss::kindle::Catalog({
-    "id"_k = pluss::kindle::Stream(pluss::make_series({1.0, 2.0, 3.0}), mask_id),
-    "city"_k = pluss::kindle::Stream(pluss::make_note({"Accra", "Tema", "Kumasi"}), mask_city),
-});
-auto archive = pluss::kindle::Archive({c0});
+#include <iostream>
 
-auto out = archive.fillnull(0.0);
-std::cout << out.catalog(0);
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"score", Stream(pluss::make_series({3.0, 9.0, 4.0, 9.0, 5.0}), pluss::make_series({false, true, true, false, true}))}}),
+      Catalog({{"score", Stream(pluss::make_series({1.0, 9.0, 9.0, 4.0}), pluss::make_series({true, false, false, true}))}}),
+  });
+  std::cout << data.fillnull(0.5) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ========================================================================================================================
-kindle::Catalog  keys=2
-keys: [id, city]
+Archive
 ------------------------------------------------------------------------------------------------------------------------
-key                      | kind         | dtype            | cs      | preview                                          
+fact            | value
 ------------------------------------------------------------------------------------------------------------------------
-id                       | Series       | Series[float64]  | 3       | [1, 0, 3]                                        
-city                     | Note         | Note             | 3       | [Accra, Tema, NULL]                              
+depth           | 2 catalogs
+keys            | 1 each
+entries per key | 4 to 5 (9 in all)
+key names       | the same in every catalog
+ptypes          | Series × 2
+depth labels    | none
 ========================================================================================================================
 ```
+<!-- /example -->
 
-## Notes
+### Example 2
 
-- `fillnull` fills missing cells only; a `NaN` or an infinity is a value and is left as it is. Use [`fillnan`](fillnan.md), [`fillinf`](fillinf.md) / [`fillposinf`](fillposinf.md) / [`fillneginf`](fillneginf.md) or [`fillinvalid`](fillinvalid.md) for those, and chain them to give each kind its own value. See [Missing, NaN and infinity](../../guide/missing_nan_and_inf.md).
-- Kind-selective and silent about it, applied uniformly across every catalog in the
-  archive — see the important callout above.
-- Requires a defined archive; throws `"Archive: undefined handle"` otherwise.
-- Depth labels are preserved on the result.
+A whole number fills them too.
+
+<!-- example: kindle/reference/archive/fillnull_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"score", Stream(pluss::make_series({3.0, 9.0, 4.0, 9.0, 5.0}), pluss::make_series({false, true, true, false, true}))}}),
+      Catalog({{"score", Stream(pluss::make_series({1.0, 9.0, 9.0, 4.0}), pluss::make_series({true, false, false, true}))}}),
+  });
+  std::cout << data.fillnull(0) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+Archive
+------------------------------------------------------------------------------------------------------------------------
+fact            | value
+------------------------------------------------------------------------------------------------------------------------
+depth           | 2 catalogs
+keys            | 1 each
+entries per key | 4 to 5 (9 in all)
+key names       | the same in every catalog
+ptypes          | Series × 2
+depth labels    | none
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 3
+
+A `pluss::mic::FillValue` holding a number.
+
+<!-- example: kindle/reference/archive/fillnull_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"score", Stream(pluss::make_series({3.0, 9.0, 4.0, 9.0, 5.0}), pluss::make_series({false, true, true, false, true}))}}),
+      Catalog({{"score", Stream(pluss::make_series({1.0, 9.0, 9.0, 4.0}), pluss::make_series({true, false, false, true}))}}),
+  });
+  std::cout << data.fillnull(pluss::mic::FillValue(-1.0)) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+Archive
+------------------------------------------------------------------------------------------------------------------------
+fact            | value
+------------------------------------------------------------------------------------------------------------------------
+depth           | 2 catalogs
+keys            | 1 each
+entries per key | 4 to 5 (9 in all)
+key names       | the same in every catalog
+ptypes          | Series × 2
+depth labels    | none
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 4
+
+Text (`std::string_view`) fills the text keys and leaves the numbers as they are.
+
+<!-- example: kindle/reference/archive/fillnull_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"city", Stream(pluss::make_note({"Accra", "", "Ho"}), pluss::make_series({true, false, true}))}, {"score", Stream(pluss::make_series({3.0, 9.0, 4.0}), pluss::make_series({true, false, true}))}}),
+  });
+  std::cout << data.fillnull(std::string_view("unknown")) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+Archive
+------------------------------------------------------------------------------------------------------------------------
+fact            | value
+------------------------------------------------------------------------------------------------------------------------
+depth           | 1 catalogs
+keys            | 2 each
+entries per key | 3 each
+key names       | the same in every catalog
+ptypes          | Note × 1, Series × 1
+depth labels    | none
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 5
+
+A string literal reads as text.
+
+<!-- example: kindle/reference/archive/fillnull_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"city", Stream(pluss::make_note({"Accra", "", "Ho"}), pluss::make_series({true, false, true}))}, {"score", Stream(pluss::make_series({3.0, 9.0, 4.0}), pluss::make_series({true, false, true}))}}),
+  });
+  std::cout << data.fillnull("unknown") << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+Archive
+------------------------------------------------------------------------------------------------------------------------
+fact            | value
+------------------------------------------------------------------------------------------------------------------------
+depth           | 1 catalogs
+keys            | 2 each
+entries per key | 3 each
+key names       | the same in every catalog
+ptypes          | Note × 1, Series × 1
+depth labels    | none
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 6
+
+A `pluss::Timeline` fills the time keys.
+
+<!-- example: kindle/reference/archive/fillnull_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"when", Stream(pluss::make_timeline({"2025-01-01T00:00:00Z", "2025-02-01T00:00:00Z", "2025-03-01T00:00:00Z"}), pluss::make_series({true, false, true}))}}),
+  });
+  std::cout << data.fillnull(pluss::make_timeline({"2000-01-01T00:00:00Z"})) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+Archive
+------------------------------------------------------------------------------------------------------------------------
+fact            | value
+------------------------------------------------------------------------------------------------------------------------
+depth           | 1 catalogs
+keys            | 1 each
+entries per key | 3 each
+key names       | the same in every catalog
+ptypes          | Timeline × 1
+depth labels    | none
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 7
+
+A `pluss::Duration` fills the duration keys.
+
+<!-- example: kindle/reference/archive/fillnull_7.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"took", Stream(pluss::duration::seconds(std::vector<std::int64_t>{30, 0, 90}), pluss::make_series({true, false, true}))}}),
+  });
+  std::cout << data.fillnull(pluss::duration::seconds(std::vector<std::int64_t>{60})) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+Archive
+------------------------------------------------------------------------------------------------------------------------
+fact            | value
+------------------------------------------------------------------------------------------------------------------------
+depth           | 1 catalogs
+keys            | 1 each
+entries per key | 3 each
+key names       | the same in every catalog
+ptypes          | Duration × 1
+depth labels    | none
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 8
+
+An error: an archive declared without a value cannot be used.
+
+<!-- example: kindle/reference/archive/fillnull_8.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+
+int main() {
+  const Archive data;
+  try {
+    std::cout << data.fillnull(0.0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "fillnull: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+fillnull: Archive: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Archive::dropnull`](dropnull.md): remove rows with any `NULL`, instead of filling them.
-- [`Archive::ffill`](ffill.md) / [`Archive::bfill`](bfill.md): fill using neighboring
-  values instead of a fixed scalar.
-- [`Catalog::fillnull`](../catalog/fillnull.md): the single-catalog delegate this method
-  applies to every catalog in the archive.
+- [`ffill`](ffill.md): copy the value before
+- [`bfill`](bfill.md): copy the value after
+- [`dropnull`](dropnull.md): remove the records with gaps
+- [`isnull`](isnull.md): mark the gaps
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="fillneginf.html">

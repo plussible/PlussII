@@ -8,119 +8,187 @@
 ## Signature
 
 ```cpp
-ArchiveTimeSeriesAccessor Archive::ts() const
+pluss::kindle::ArchiveTimeSeriesAccessor pluss::kindle::Archive::ts() const
 ```
 
 ## What It Does
 
-The entry point into time-series transformations across the whole depth stack. `ts()`
-binds the current archive and hands back an `ArchiveTimeSeriesAccessor`, which exposes
-the same 6 methods as [`CatalogTimeSeriesAccessor`](../catalog/ts.md): `returns`,
-`log_returns`, `diff`, `lag`, `lead` (all period-shift-based transforms), and `rolling`
-(windowed statistics) — see the
-[ArchiveTimeSeriesAccessor API Reference](../../archive_ts_accessor_api_reference) for
-every method's own dedicated page. Every method broadcasts across **every catalog** in
-the stack independently, returning a new `Archive` of the same depth.
-
-```{important} ts() binds catalog(0)'s key set — not each catalog's own keys
-Same rule as [`Archive::tl()`](tl.md): the working key set comes from **the first
-catalog in the stack** (`catalog(0).keys()`), and every other catalog must carry each
-of those exact key names or `ts()` itself throws immediately, with
-`"Archive::keys: unknown key '...'"`. Whether each bound key is actually numeric is
-checked lazily, the moment you call a specific method on the returned accessor — not by
-`ts()` itself.
-```
-
-```{important} Each catalog's series is shifted/windowed independently
-Time-series transforms operate strictly within a single catalog's own rows — there is
-no cross-catalog (cross-depth) shifting or windowing here. `ts().lag(1)` shifts each
-catalog's own values by one row *within that catalog*; catalog 1's leading row does not
-pull in a trailing value from catalog 0. If you need a shift across the *depth* axis
-itself, there is no direct equivalent — [`Archive::slice_depth`](slice_depth.md) and
-manual catalog indexing are the closest tools.
-```
+Returns the accessor for time-series operations: returns, differences, lags, rolling and expanding windows, resampling and the rest, each applied to every catalog. See [`ArchiveTimeSeriesAccessor`](../../archive_ts_accessor_api_reference).
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`ArchiveTimeSeriesAccessor`
-    A binder for the current archive's stack — call one of its 6 methods to shift or
-    window-aggregate every catalog's copy of the bound keys.
+An `ArchiveTimeSeriesAccessor` bound to the keys of the first catalog.
 
-## Examples
+## Errors
 
-Example 1. `ts().returns()` computes simple percent returns independently within each
-catalog — the leading `NULL` appears in *every* catalog, not just the first.
+Raises `pluss::Error` when the archive was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+The one-step difference of each series.
+
+<!-- example: kindle/reference/archive/ts_1.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
+#include <pluss/pluss.h>
 
-auto c0 = pluss::kindle::Catalog({
-    "px"_k = pluss::kindle::Stream(pluss::make_series({100.0, 110.0, 121.0})),
-});
-auto c1 = pluss::kindle::Catalog({
-    "px"_k = pluss::kindle::Stream(pluss::make_series({50.0, 55.0, 60.5})),
-});
-auto archive = pluss::kindle::Archive({c0, c1});
+#include <iostream>
 
-auto out = archive.ts().returns();
-std::cout << out.catalog(0);
-std::cout << out.catalog(1);
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"price", Stream(pluss::make_series({100.0, 101.0, 103.0, 102.0}))}}),
+      Catalog({{"price", Stream(pluss::make_series({50.0, 51.0, 55.0, 54.0}))}}),
+  });
+  std::cout << data.ts().diff() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ========================================================================================================================
-kindle::Catalog  keys=1
-keys: [px]
+Archive
 ------------------------------------------------------------------------------------------------------------------------
-key                      | kind         | dtype            | cs      | preview                                          
+fact            | value
 ------------------------------------------------------------------------------------------------------------------------
-px                       | Series       | Series[float64]  | 3       | [NULL, 0.1, 0.1]                                 
-========================================================================================================================
-========================================================================================================================
-kindle::Catalog  keys=1
-keys: [px]
-------------------------------------------------------------------------------------------------------------------------
-key                      | kind         | dtype            | cs      | preview                                          
-------------------------------------------------------------------------------------------------------------------------
-px                       | Series       | Series[float64]  | 3       | [NULL, 0.1, 0.1]                                 
+depth           | 2 catalogs
+keys            | 1 each
+entries per key | 4 each
+key names       | the same in every catalog
+ptypes          | Series × 2
+depth labels    | none
 ========================================================================================================================
 ```
+<!-- /example -->
 
-Both catalogs happen to have a constant 10%-per-step growth rate here, which is why
-their `returns()` outputs look identical — each was computed independently from that
-catalog's own three rows, per the second important callout above.
+### Example 2
 
-## Notes
+The value one step earlier.
 
-- See both important callouts above — the key-set binding is eager and stack-wide,
-  numeric-kind checking is lazy and per-method, and every transform stays within its
-  own catalog's rows.
-- Requires a defined archive; throws `"Archive: undefined handle"` otherwise (checked
-  when a method is actually called, not by `ts()` itself).
-- `ArchiveTimeSeriesAccessor`'s 6-method surface mirrors
-  [`CatalogTimeSeriesAccessor`](../catalog/ts.md) exactly — it does not expose
-  `Stream::ts()`'s richer surface (`expanding`, `ewm`, `align_to`, ...) for the same
-  reason `Catalog::ts()` doesn't: those operations need a single, unambiguous time axis
-  that a multi-key catalog (or a stack of them) doesn't have implicitly.
-- On an empty archive (`depth() == 0`), `ts()` binds an empty key set and never throws;
-  every method on the returned accessor is a no-op that returns another empty archive.
+<!-- example: kindle/reference/archive/ts_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"price", Stream(pluss::make_series({100.0, 101.0, 103.0, 102.0}))}}),
+      Catalog({{"price", Stream(pluss::make_series({50.0, 51.0, 55.0, 54.0}))}}),
+  });
+  std::cout << data.ts().lag() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+Archive
+------------------------------------------------------------------------------------------------------------------------
+fact            | value
+------------------------------------------------------------------------------------------------------------------------
+depth           | 2 catalogs
+keys            | 1 each
+entries per key | 4 each
+key names       | the same in every catalog
+ptypes          | Series × 2
+depth labels    | none
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 3
+
+A rolling mean over two records.
+
+<!-- example: kindle/reference/archive/ts_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"price", Stream(pluss::make_series({100.0, 101.0, 103.0, 102.0}))}}),
+      Catalog({{"price", Stream(pluss::make_series({50.0, 51.0, 55.0, 54.0}))}}),
+  });
+  std::cout << data.ts().rolling(2) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+Archive
+------------------------------------------------------------------------------------------------------------------------
+fact            | value
+------------------------------------------------------------------------------------------------------------------------
+depth           | 2 catalogs
+keys            | 1 each
+entries per key | 4 each
+key names       | the same in every catalog
+ptypes          | Series × 2
+depth labels    | none
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 4
+
+An error: an archive declared without a value cannot be used.
+
+<!-- example: kindle/reference/archive/ts_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+
+int main() {
+  const Archive data;
+  try {
+    std::cout << data.ts().diff() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "ts: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+ts: Archive: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [ArchiveTimeSeriesAccessor API Reference](../../archive_ts_accessor_api_reference):
-  the full list of 6 methods this accessor exposes.
-- [`Catalog::ts`](../catalog/ts.md): the single-catalog equivalent this method's
-  per-catalog broadcast delegates to.
-- [`Archive::tl`](tl.md): the sibling accessor for timestamp-feature extraction, with
-  the same catalog(0)-keys binding rule.
-- [`Archive::keys`](keys.md): narrow the archive to a uniform key subset first if your
-  stack is ragged and you only need a subset of catalogs' shared keys.
+- [`tl`](tl.md): time features
+- [`cast`](cast.md): read text as numbers
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="to_string.html">

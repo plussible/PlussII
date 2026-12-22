@@ -7,189 +7,167 @@
 
 ## Signature
 
-```pluss-reference
-ArchiveLabelAccessor Archive::label() const;
+```cpp
+pluss::kindle::ArchiveLabelAccessor pluss::kindle::Archive::label() const
 ```
 
 ## What It Does
 
-The entry point into the archive's **depth labels** — an optional per-catalog label axis,
-set via the constructor's `depth_labels` parameter or via `label().set(...)`. `label()`
-binds the current archive and hands back an `ArchiveLabelAccessor`:
-
-### `ArchiveLabelAccessor` members
-
-| Member | Kind or type | Signature or default |
-|---|---|---|
-| `has` | Method | `bool has() const` |
-| `values` | Method | `Stream values() const` |
-| `set` | Method | `Archive set(const Stream& labels) const` |
-| `range` | Method | Install positional `0..depth-1` labels. |
-| `reset` | Method | `Archive reset() const` |
-| `sort` | Method | `Archive sort(bool ascending = true, bool nulls_last = true) const` |
-| `align` | Method | `Archive align(const Stream& labels) const` |
-| `unite`, `intersect`, `diff`, `symdiff` | Methods | Combine depth-label values with another Stream. |
-| `find`, `pos`, `slice` | Methods | Locate or select depth-label values. |
-
-When no depth labels are set, `values()` returns positional labels from `0` to
-`depth-1`. `has()` still reports `false`, so callers can distinguish implicit
-positions from labels supplied by the user. `range()` installs those positions
-as explicit labels.
-
-```{important} align() throws on any unmatched target label — it does not fill with NULL
-`align(target_labels)` requires every label in `target_labels` to exist among the
-archive's own depth labels; a target label with no match throws `"Archive::label().align:
-label not found '<label>'"`. This is stricter than `Shelf::align`/`Stream::lbl().align()`,
-which fill unmatched positions with `NULL` (or a supplied `fill` value) instead of
-throwing.
-```
+Returns the accessor for the depth labels: the names, dates or numbers that say which catalog is which. Its methods read, set, sort, align and compare the labels; see [`ArchiveLabelAccessor`](../../archive_label_accessor_api_reference).
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`ArchiveLabelAccessor`
-    A binder for the current archive — call one of its methods to inspect, set, reset,
-    sort, or align its depth labels.
+An `ArchiveLabelAccessor`.
 
-## Examples
+## Errors
 
-Example 1. `has()`/`values()` on an archive with no depth labels set.
+Raises `pluss::Error` when the archive was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Without labels the accessor says so.
+
+<!-- example: kindle/reference/archive/label_1.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
+#include <pluss/pluss.h>
 
-auto c0 = pluss::kindle::Catalog({ "id"_k = pluss::kindle::Stream(pluss::make_series({1.0, 2.0})) });
-auto c1 = pluss::kindle::Catalog({ "id"_k = pluss::kindle::Stream(pluss::make_series({3.0, 4.0})) });
-auto archive = pluss::kindle::Archive({c0, c1});
+#include <iostream>
 
-std::cout << "has(): " << archive.label().has() << "\n";
-const auto positions = archive.label().values().as_series().host<std::int64_t>();
-std::cout << "positions: " << positions[0] << ", " << positions[1] << "\n";
-```
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
 
-### Output
-
-```text
-has(): 0
-positions: 0, 1
-```
-
-Example 2. Set depth labels via the accessor and read them back.
-
-```cpp
-using namespace pluss::kindle::literals;
-
-auto c0 = pluss::kindle::Catalog({ "id"_k = pluss::kindle::Stream(pluss::make_series({1.0, 2.0})) });
-auto c1 = pluss::kindle::Catalog({ "id"_k = pluss::kindle::Stream(pluss::make_series({3.0, 4.0})) });
-auto archive = pluss::kindle::Archive({c0, c1});
-
-auto labeled = archive.label().set(pluss::kindle::Stream(pluss::make_note({"train", "test"})));
-std::cout << "has(): " << labeled.label().has() << "\n";
-std::cout << labeled.label().values();
-```
-
-### Output
-
-```text
-has(): 1
-0  train
-1  test
-ptype: Note
-```
-
-Example 3. `sort()` reorders the catalogs along with the labels, not just the label
-values in isolation.
-
-```cpp
-using namespace pluss::kindle::literals;
-
-auto c_first = pluss::kindle::Catalog({ "id"_k = pluss::kindle::Stream(pluss::make_series({100.0})) });
-auto c_second = pluss::kindle::Catalog({ "id"_k = pluss::kindle::Stream(pluss::make_series({200.0})) });
-auto archive = pluss::kindle::Archive({c_first, c_second},
-    pluss::kindle::Stream(pluss::make_note({"b", "a"})));
-
-auto sorted = archive.label().sort();
-std::cout << "sorted labels:\n" << sorted.label().values();
-std::cout << "catalog(0):\n" << sorted.catalog(0);
-```
-
-### Output
-
-```text
-sorted labels:
-0  a
-1  b
-ptype: Note
-catalog(0):
-========================================================================================================================
-kindle::Catalog  keys=1
-keys: [id]
-------------------------------------------------------------------------------------------------------------------------
-key                      | kind         | dtype            | cs      | preview                                          
-------------------------------------------------------------------------------------------------------------------------
-id                       | Series       | Series[float64]  | 1       | [200]                                            
-========================================================================================================================
-```
-
-Sorting by label (`"a"` before `"b"`) moved the catalog originally at depth-index 1 (`id=200`,
-labeled `"a"`) to depth-index 0 — `sort()` reorders the whole archive, not just the label
-stream.
-
-Example 4. `align()` reorders/filters to `target_labels`; every target label must exist,
-or the whole call throws.
-
-```cpp
-using namespace pluss::kindle::literals;
-
-auto c_first = pluss::kindle::Catalog({ "id"_k = pluss::kindle::Stream(pluss::make_series({100.0})) });
-auto c_second = pluss::kindle::Catalog({ "id"_k = pluss::kindle::Stream(pluss::make_series({200.0})) });
-auto archive = pluss::kindle::Archive({c_first, c_second},
-    pluss::kindle::Stream(pluss::make_note({"b", "a"})));
-
-auto aligned = archive.label().align(pluss::kindle::Stream(pluss::make_note({"a", "b"})));
-std::cout << "aligned catalog(0):\n" << aligned.catalog(0);
-
-try {
-  archive.label().align(pluss::kindle::Stream(pluss::make_note({"a", "c"})));
-} catch (const pluss::Error& e) {
-  std::cout << e.message();
+int main() {
+  const auto data = Archive({
+      Catalog({{"score", Stream(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Stream(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  std::cout << std::boolalpha << (data.label().has()) << "\n";
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
-aligned catalog(0):
+false
+```
+<!-- /example -->
+
+### Example 2
+
+Set labels and read them.
+
+<!-- example: kindle/reference/archive/label_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"score", Stream(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Stream(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  const auto labelled = data.label().set(Stream(pluss::make_note({"mon", "tue"})));
+  std::cout << labelled.label().values() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+0  mon
+1  tue
+ptype: Note
+```
+<!-- /example -->
+
+### Example 3
+
+Look a catalog up by its label afterwards.
+
+<!-- example: kindle/reference/archive/label_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"score", Stream(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Stream(pluss::make_series({40.0, 50.0, 60.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({5.0, 5.0, 9.0}))}, {"visits", Stream(pluss::make_series({70.0, 80.0, 90.0}))}}),
+  },
+      Stream(pluss::make_note({"mon", "tue", "wed"})));
+  std::cout << data.loc("wed") << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
 ========================================================================================================================
-kindle::Catalog  keys=1
-keys: [id]
+kindle::Catalog  keys=2
+keys: [score, visits]
 ------------------------------------------------------------------------------------------------------------------------
 key                      | kind         | dtype            | cs      | preview                                          
 ------------------------------------------------------------------------------------------------------------------------
-id                       | Series       | Series[float64]  | 1       | [200]                                            
+score                    | Series       | Series[float64]  | 3       | [5, 5, 9]                                        
+visits                   | Series       | Series[float64]  | 3       | [70, 80, 90]                                     
 ========================================================================================================================
-Archive::label().align: label not found 'c'
+```
+<!-- /example -->
+
+### Example 4
+
+An error: an archive declared without a value cannot be used.
+
+<!-- example: kindle/reference/archive/label_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+
+int main() {
+  const Archive data;
+  try {
+    std::cout << data.label().has() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "label: " << e.message() << "\n";
+  }
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- `label()` alone does no work — it only binds the archive; call one of its methods to
-  actually inspect, set, reset, sort, or align.
-- `values()` throws rather than synthesizing a fallback when unlabeled — see the first
-  important callout above. Check [`has()`](label.md) first.
-- `align()` throws on any unmatched target label rather than filling with `NULL` — see the
-  second important callout above. This is stricter than `Shelf`/`Stream`'s own `align()`.
-- `sort()`/`align()` both reorder the underlying catalogs together with the label stream —
-  see Example 3.
+```text
+label: Archive::label: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Stream::lbl`](../stream/lbl.md): the analogous per-row label accessor on `Stream`, with
-  different (more forgiving) `values()`/`align()` behavior.
-- [`Archive::catalog`](catalog.md): access a catalog by depth-index after sorting/aligning.
+- [`loc`](loc.md): read a catalog by label
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="keys.html">

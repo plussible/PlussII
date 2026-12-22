@@ -8,115 +8,230 @@
 ## Signature
 
 ```cpp
-Archive ArchiveCastAccessor::series() const
+pluss::kindle::Archive pluss::kindle::ArchiveCastAccessor::series() const
 ```
 
 ## What It Does
 
-Casts the bound key(s) to `Series`-kind in **every catalog** of the stack and returns a
-new archive with those keys replaced — one call per catalog, delegating to that
-catalog's own [`CatalogCastAccessor::series`](../catalog-cast/series.md).
-
-```{important} Unparseable text becomes null, not a throw
-Same as [`CatalogCastAccessor::series`](../catalog-cast/series.md): casting a `Note`
-value that can't be parsed as numeric (e.g. `"Accra"`) doesn't throw — it silently
-becomes a null value in the resulting key, in whichever catalog(s) contain it. Check
-[`Archive::isnull`](../archive/isnull.md) after casting if you need to detect values
-that failed to convert.
-```
+Reads the values of every key as numbers. Text is parsed; numbers stay numbers.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`Archive`
-    A new archive of the same depth, with every bound key cast to `Series`-kind in
-    every catalog.
+An `Archive` of numeric keys.
 
-## Examples
+## Errors
 
-Example 1. Cast a `Note`-kind key of numeric-looking text to `Series`, in both
-catalogs of a 2-deep archive.
+Raises `pluss::Error` when the archive was declared without a value. Text that is not a number becomes missing.
 
+## Practical Examples
+
+### Example 1
+
+Text as numbers.
+
+<!-- example: kindle/reference/archive_cast/series_1.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
+#include <pluss/pluss.h>
 
-auto c0 = pluss::kindle::Catalog({ "id"_k = pluss::kindle::Stream(pluss::make_note({"1", "2"})) });
-auto c1 = pluss::kindle::Catalog({ "id"_k = pluss::kindle::Stream(pluss::make_note({"3", "4"})) });
-auto archive = pluss::kindle::Archive({c0, c1});
+#include <iostream>
 
-auto out = archive.cast().series();
-std::cout << out.catalog(0);
-std::cout << out.catalog(1);
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"a", Stream(pluss::make_note({"1", "2.5"}))}}),
+      Catalog({{"a", Stream(pluss::make_note({"4", "8"}))}}),
+  });
+  std::cout << data.cast().series() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ========================================================================================================================
-kindle::Catalog  keys=1
-keys: [id]
+Archive
 ------------------------------------------------------------------------------------------------------------------------
-key                      | kind         | dtype            | cs      | preview                                          
+fact            | value
 ------------------------------------------------------------------------------------------------------------------------
-id                       | Series       | Series[float64]  | 2       | [1, 2]                                           
-========================================================================================================================
-========================================================================================================================
-kindle::Catalog  keys=1
-keys: [id]
-------------------------------------------------------------------------------------------------------------------------
-key                      | kind         | dtype            | cs      | preview                                          
-------------------------------------------------------------------------------------------------------------------------
-id                       | Series       | Series[float64]  | 2       | [3, 4]                                           
+depth           | 2 catalogs
+keys            | 1 each
+entries per key | 2 each
+key names       | the same in every catalog
+ptypes          | Series × 2
+depth labels    | none
 ========================================================================================================================
 ```
+<!-- /example -->
 
-Example 2 (edge case). Unparseable text becomes null rather than throwing — see the
-important callout above.
+### Example 2
 
+Unreadable text becomes missing; it never raises.
+
+<!-- example: kindle/reference/archive_cast/series_2.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
+#include <pluss/pluss.h>
 
-auto c0 = pluss::kindle::Catalog({ "city"_k = pluss::kindle::Stream(pluss::make_note({"Accra", "Tema"})) });
-auto archive = pluss::kindle::Archive({c0});
+#include <iostream>
 
-auto out = archive.cast().series();
-std::cout << out.catalog(0);
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"a", Stream(pluss::make_note({"1", "pear"}))}}),
+  });
+  std::cout << data.cast().series() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ========================================================================================================================
-kindle::Catalog  keys=1
-keys: [city]
+Archive
 ------------------------------------------------------------------------------------------------------------------------
-key                      | kind         | dtype            | cs      | preview                                          
+fact            | value
 ------------------------------------------------------------------------------------------------------------------------
-city                     | Series       | Series[float64]  | 2       | [NULL, NULL]                                     
+depth           | 1 catalogs
+keys            | 1 each
+entries per key | 2 each
+key names       | the same in every catalog
+ptypes          | Series × 1
+depth labels    | none
 ========================================================================================================================
 ```
+<!-- /example -->
 
-## Notes
+### Example 3
 
-- Bound via [`Archive::cast()`](../archive/cast.md) — remember that entry point binds
-  `catalog(0)`'s key set and requires every catalog to share it (throws immediately at
-  `cast()` otherwise); it doesn't re-validate per method.
-- See the important callout above for the silent-null behavior on unparseable text.
+`invalid` has no effect on numbers: `Raise` still gives a missing value.
+
+<!-- example: kindle/reference/archive_cast/series_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"a", Stream(pluss::make_note({"1", "pear"}))}}),
+  });
+  pluss::table::ShelfCastOptions options;
+  options.invalid = pluss::table::ParseInvalid::Raise;
+  std::cout << data.cast(options).series() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+Archive
+------------------------------------------------------------------------------------------------------------------------
+fact            | value
+------------------------------------------------------------------------------------------------------------------------
+depth           | 1 catalogs
+keys            | 1 each
+entries per key | 2 each
+key names       | the same in every catalog
+ptypes          | Series × 1
+depth labels    | none
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 4
+
+A number type with `series_dtype`.
+
+<!-- example: kindle/reference/archive_cast/series_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"a", Stream(pluss::make_note({"1", "2.5"}))}}),
+      Catalog({{"a", Stream(pluss::make_note({"4", "8"}))}}),
+  });
+  pluss::table::ShelfCastOptions options;
+  options.series_dtype = pluss::codem::ScalarType::Float32;
+  std::cout << data.cast(options).series().catalog(0).dtypes() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+a  Series<float32>
+ptype: Note
+```
+<!-- /example -->
+
+### Example 5
+
+An error: an archive declared without a value cannot be used.
+
+<!-- example: kindle/reference/archive_cast/series_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+
+int main() {
+  const Archive data;
+  try {
+    std::cout << data.cast().series() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "series: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+series: Archive: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`ArchiveCastAccessor::note`](note.md): the inverse direction, casting numeric keys
-  to text.
-- [`CatalogCastAccessor::series`](../catalog-cast/series.md): the single-catalog
-  delegate this method applies to every catalog.
-- [`Archive::cast`](../archive/cast.md): the entry point this accessor is reached from.
+- [`note`](note.md): a neighbour
+- [`timeline`](timeline.md): a neighbour
+- [`duration`](duration.md): a neighbour
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="note.html">
     <span class="label">Previous</span>
     <span class="title">note</span>
+  </a>
+  <a class="next-link" href="timeline.html">
+    <span class="label">Next</span>
+    <span class="title">timeline</span>
   </a>
 </div>

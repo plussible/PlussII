@@ -8,104 +8,156 @@
 ## Signature
 
 ```cpp
-std::tuple<std::int64_t, std::int64_t, std::int64_t> Archive::shape() const
+std::tuple<std::int64_t, std::int64_t, std::int64_t> pluss::kindle::Archive::shape() const
 ```
 
 ## What It Does
 
-Returns `(depth(), maxrecords(), maxkeys())` as a 3-tuple — depth first, then record count,
-then key count.
-
-```{important} shape() never throws on a ragged archive — it silently uses the max, not nrecords()/nkeys()
-Calling `nrecords()`/`nkeys()` directly throws when catalogs disagree on record/key count
-(see [`nrecords()`](nrecords.md)/[`nkeys()`](nkeys.md)). `shape()` does **not** throw in
-that situation — it silently reports [`maxrecords()`](maxrecords.md) and
-[`maxkeys()`](maxkeys.md) instead, with nothing in the tuple to signal that the archive was
-actually ragged. Don't treat `shape()`'s second and third elements as proof the archive is
-uniform — call [`nrecords()`](nrecords.md)/[`nkeys()`](nkeys.md) directly (in a `try` block,
-or after confirming with [`minrecords()`](minrecords.md)/[`minkeys()`](minkeys.md)) if you
-need to know that for certain.
-```
+Gives the three extents of the stack at once: the depth, the longest record count and the largest key count. A ragged stack reports its largest extent in each direction.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`std::tuple<std::int64_t, std::int64_t, std::int64_t>`
-    `(depth(), maxrecords(), maxkeys())`.
+A `std::tuple<std::int64_t, std::int64_t, std::int64_t>` of depth, `maxrecords()` and `maxkeys()`.
 
-## Examples
+## Errors
 
-Example 1. A uniform archive: all three values agree with their direct counterparts.
+Raises `pluss::Error` when the archive was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+A two-date archive.
+
+<!-- example: kindle/reference/archive/shape_1.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
+#include <pluss/pluss.h>
 
-auto c0 = pluss::kindle::Catalog({
-    "id"_k = pluss::kindle::Stream(pluss::make_series({1.0, 2.0, 3.0})),
-    "city"_k = pluss::kindle::Stream(pluss::make_note({"Accra", "Tema", "Kumasi"})),
-});
-auto c1 = pluss::kindle::Catalog({
-    "id"_k = pluss::kindle::Stream(pluss::make_series({4.0, 5.0, 6.0})),
-    "city"_k = pluss::kindle::Stream(pluss::make_note({"Ho", "Sunyani", "Koforidua"})),
-});
-auto archive = pluss::kindle::Archive({c0, c1});
+#include <iostream>
 
-auto [depth, records, keys] = archive.shape();
-std::cout << "(" << depth << ", " << records << ", " << keys << ")";
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"score", Stream(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Stream(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  const auto [depth, records, keys] = data.shape();
+  std::cout << depth << " " << records << " " << keys << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-(2, 3, 2)
+2 3 2
 ```
+<!-- /example -->
 
-Example 2. A ragged archive: `shape()` reports the *maximum* record and key counts,
-silently — it does not throw, even though [`nrecords()`](nrecords.md) would.
+### Example 2
 
+Catalogs of different sizes.
+
+<!-- example: kindle/reference/archive/shape_2.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
+#include <pluss/pluss.h>
 
-auto c0 = pluss::kindle::Catalog({ "id"_k = pluss::kindle::Stream(pluss::make_series({1.0, 2.0})) });
-auto c1 = pluss::kindle::Catalog({
-    "id"_k = pluss::kindle::Stream(pluss::make_series({3.0, 4.0, 5.0, 6.0})),
-});
-auto ragged = pluss::kindle::Archive({c0, c1});
+#include <iostream>
 
-auto [depth, records, keys] = ragged.shape();
-std::cout << "shape: (" << depth << ", " << records << ", " << keys << ")\n";
-std::cout << "minrecords/maxrecords: " << ragged.minrecords() << " / " << ragged.maxrecords();
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"score", Stream(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({2.0, 7.0}))}, {"visits", Stream(pluss::make_series({40.0, 50.0}))}}),
+  });
+  const auto [depth, records, keys] = data.shape();
+  std::cout << depth << " " << records << " " << keys << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-shape: (2, 4, 1)
-minrecords/maxrecords: 2 / 4
+2 3 2
+```
+<!-- /example -->
+
+### Example 3
+
+An archive with no catalogs.
+
+<!-- example: kindle/reference/archive/shape_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+
+int main() {
+  const auto data = Archive(std::vector<Catalog>{});
+  const auto [depth, records, keys] = data.shape();
+  std::cout << depth << " " << records << " " << keys << "\n";
+  return 0;
+}
 ```
 
-`shape()`'s middle element (`4`) matches `maxrecords()`, not `minrecords()` — and gives no
-hint that the two catalogs actually disagree (`2` vs `4` records).
+Output
 
-## Notes
+```text
+0 0 0
+```
+<!-- /example -->
 
-- Order is `(depth, records, keys)` — records before keys, not the other way around; easy
-  to mix up if you're used to reading it as `(depth, keys, records)`.
-- Never throws on a ragged archive — see the important callout above. This is the single
-  most important thing to know about this method before relying on it for validation.
-- Requires a defined archive; throws `"Archive: undefined handle"` on a default-constructed
-  `Archive()`.
+### Example 4
+
+An error: an archive declared without a value cannot be used.
+
+<!-- example: kindle/reference/archive/shape_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+
+int main() {
+  const Archive data;
+  try {
+    const auto [depth, records, keys] = data.shape();
+    std::cout << depth << " " << records << " " << keys << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "shape: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+shape: Archive: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Archive::depth`](depth.md) / [`Archive::nrecords`](nrecords.md) /
-  [`Archive::nkeys`](nkeys.md): the individual, uniform-only components — `nrecords()`/
-  `nkeys()` throw on a ragged archive where `shape()` silently would not.
-- [`Archive::maxrecords`](maxrecords.md) / [`Archive::maxkeys`](maxkeys.md): the exact
-  values `shape()` reports for its second and third elements.
+- [`depth`](depth.md): a related count
+- [`nkeys`](nkeys.md): a related count
+- [`nrecords`](nrecords.md): a related count
+- [`minkeys`](minkeys.md): a related count
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="scribbelize.html">

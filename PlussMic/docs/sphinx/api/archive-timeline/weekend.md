@@ -8,78 +8,213 @@
 ## Signature
 
 ```cpp
-Archive ArchiveTimelineAccessor::weekend() const
+pluss::kindle::Archive pluss::kindle::ArchiveTimelineAccessor::weekend() const
 ```
 
 ## What It Does
 
-Flags whether each bound key's timestamp falls on a Saturday or Sunday,
-replacing each `Timeline`-kind key with a `Bool` `Series` key. Applied to **every catalog** in the stack, by delegating to that catalog's own
-[`CatalogTimelineAccessor::weekend`](../catalog-timeline/weekend.md).
-
-```{important} Binding and kind-check rules are inherited from Archive::tl()
-This method's key-binding (from `catalog(0)`) and lazy Timeline-kind check
-follow exactly the rules documented on [`Archive::tl`](../archive/tl.md) — see that
-page's two important callouts for the full explanation. `ArchiveTimelineAccessor`
-requires every bound key to be `Timeline`-kind, checked the moment any
-method (including this one) is called.
-```
+Flags the timestamps that fall on a Saturday or a Sunday.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`Archive`
-    A new archive of the same depth, with every bound key replaced by a `Bool` `Series` key: `true`
-    where the row falls on a weekend, `false` otherwise, in every catalog.
+An `Archive` of true and false.
 
-## Examples
+## Errors
 
-Example 1. Flag a Saturday and a Wednesday. Delegation to `CatalogTimelineAccessor::weekend` is exact — the same
-input catalog produces the identical per-catalog output shown on
-[`CatalogTimelineAccessor::weekend`](../catalog-timeline/weekend.md)'s own page.
+Raises `pluss::Error` when a key of the archive is not a timeline, and when the archive was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Apply it to two dates.
+
+<!-- example: kindle/reference/archive_timeline/weekend_1.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
+#include <pluss/pluss.h>
 
-auto c0 = pluss::kindle::Catalog({
-    "ts"_k = pluss::kindle::Stream(pluss::make_timeline({"2024-07-06T14:00:00Z", "2023-03-01T00:00:00Z"})),
-});
-auto archive = pluss::kindle::Archive({c0});
-auto out = archive.tl().weekend();
-std::cout << out.catalog(0);
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"when", Stream(pluss::make_timeline({"2024-01-31T09:15:30Z", "2024-02-29T23:45:00Z"}))}}),
+      Catalog({{"when", Stream(pluss::make_timeline({"2025-03-01T00:00:00Z", "2025-12-31T12:00:00Z"}))}}),
+  });
+  std::cout << data.tl().weekend() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ========================================================================================================================
-kindle::Catalog  keys=1
-keys: [ts]
+Archive
 ------------------------------------------------------------------------------------------------------------------------
-key                      | kind         | dtype            | cs      | preview                                          
+fact            | value
 ------------------------------------------------------------------------------------------------------------------------
-ts                       | Series       | Series[bool]     | 2       | [true, false]                                    
+depth           | 2 catalogs
+keys            | 1 each
+entries per key | 2 each
+key names       | the same in every catalog
+ptypes          | Series × 2
+depth labels    | none
 ========================================================================================================================
 ```
+<!-- /example -->
 
-## Notes
+### Example 2
 
-- See the important callout above — binding and kind-check rules come from
-  [`Archive::tl`](../archive/tl.md).
-- This method's per-catalog result is identical to calling
-  [`CatalogTimelineAccessor::weekend`](../catalog-timeline/weekend.md) directly on each
-  catalog in the stack.
+A missing timestamp gives a missing result.
+
+<!-- example: kindle/reference/archive_timeline/weekend_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"when", Stream(pluss::make_timeline({"2024-01-31T09:15:30Z", "2024-02-29T23:45:00Z"}), pluss::make_series({true, false}))}}),
+      Catalog({{"when", Stream(pluss::make_timeline({"2025-03-01T00:00:00Z", "2025-12-31T12:00:00Z"}))}}),
+  });
+  std::cout << data.tl().weekend() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+Archive
+------------------------------------------------------------------------------------------------------------------------
+fact            | value
+------------------------------------------------------------------------------------------------------------------------
+depth           | 2 catalogs
+keys            | 1 each
+entries per key | 2 each
+key names       | the same in every catalog
+ptypes          | Series × 2
+depth labels    | none
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 3
+
+The depth and the keys are kept.
+
+<!-- example: kindle/reference/archive_timeline/weekend_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"when", Stream(pluss::make_timeline({"2024-01-31T09:15:30Z", "2024-02-29T23:45:00Z"}))}}),
+      Catalog({{"when", Stream(pluss::make_timeline({"2025-03-01T00:00:00Z", "2025-12-31T12:00:00Z"}))}}),
+  });
+  std::cout << data.tl().weekend().depth() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+2
+```
+<!-- /example -->
+
+### Example 4
+
+An error: a key that is not a timeline.
+
+<!-- example: kindle/reference/archive_timeline/weekend_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"when", Stream(pluss::make_timeline({"2024-01-31T09:15:30Z", "2024-02-29T23:45:00Z"}))}, {"score", Stream(pluss::make_series({1.0, 2.0}))}}),
+  });
+  try {
+    std::cout << data.tl().weekend() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "weekend: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+weekend: Archive::tl: expected Timeline payload
+```
+<!-- /example -->
+
+### Example 5
+
+An error: an archive declared without a value cannot be used.
+
+<!-- example: kindle/reference/archive_timeline/weekend_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+
+int main() {
+  const Archive data;
+  try {
+    std::cout << data.tl().weekend() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "weekend: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+weekend: Archive: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`CatalogTimelineAccessor::weekend`](../catalog-timeline/weekend.md): the single-catalog
-  delegate this method applies to every catalog.
-- [`Archive::tl`](../archive/tl.md): the entry point this accessor is reached from.
-- [ArchiveTimelineAccessor API Reference](../../archive_timeline_accessor_api_reference):
-  the full list of 32 methods this accessor exposes.
+- [`isnat`](isnat.md): a neighbour
+- [`valid`](valid.md): a neighbour
+- [`year`](year.md): a neighbour
+- [`month`](month.md): a neighbour
+- [`day`](day.md): a neighbour
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="weekday_name.html">
