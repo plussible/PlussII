@@ -1234,3 +1234,24 @@ kind = "function"
 family = "natsci/biology/metabolism/control"
 page = "api/natsci/biology/metabolism/control/response.md"
 summary = "The response of the steady state to a change of parameters."
+
+[[family]]
+path = "natsci/biology/metabolism/pathway_thermodynamics"
+page = "api/natsci/biology/metabolism/pathway_thermodynamics.md"
+title = "Pathway thermodynamics"
+maxdepth = 2
+children = ["pathway_thermodynamics/max_min_driving_force", "pathway_thermodynamics/thermodynamic_flux_balance"]
+
+[[symbol]]
+qualname = "pth::max_min_driving_force"
+kind = "function"
+family = "natsci/biology/metabolism/pathway_thermodynamics"
+page = "api/natsci/biology/metabolism/pathway_thermodynamics/max_min_driving_force.md"
+summary = "The largest smallest driving force a pathway can have within concentration bounds."
+
+[[symbol]]
+qualname = "pth::thermodynamic_flux_balance"
+kind = "function"
+family = "natsci/biology/metabolism/pathway_thermodynamics"
+page = "api/natsci/biology/metabolism/pathway_thermodynamics/thermodynamic_flux_balance.md"
+summary = "Flux balance with the second law enforced on every reaction."
