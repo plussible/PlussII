@@ -1968,6 +1968,7 @@ each = ["PlussMa/Math/Numerical/optimization/test/*.cpp"]
 exclude = [
   "PlussMa/Math/Numerical/optimization/test/optima_robustness_catch2.cpp",
   "PlussMa/Math/Numerical/optimization/test/pattern_search_closure_catch2.cpp",
+  "PlussMa/Math/Numerical/optimization/test/optim_scan_catch2.cpp",
 ]
 deps = ["pluss"]
 pch = "none"
@@ -1977,6 +1978,7 @@ type = "test"
 each = [
   "PlussMa/Math/Numerical/optimization/test/optima_robustness_catch2.cpp",
   "PlussMa/Math/Numerical/optimization/test/pattern_search_closure_catch2.cpp",
+  "PlussMa/Math/Numerical/optimization/test/optim_scan_catch2.cpp",
 ]
 deps = ["pluss", "catch2"]
 pch = "none"
