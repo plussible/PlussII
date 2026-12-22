@@ -298,7 +298,7 @@
   },
   {
    "rule": "bisection",
-   "match": "(?:the |a )?root of #e (?:between|on|in) #n and #n(?: (?:with|using|by) (?:the )?bisection(?: method)?)?",
+   "match": "(?:the |a )?(?:numerical )?root of #e (?:between|on|in) #n and #n(?: (?:with|using|by) (?:the )?bisection(?: method)?)?",
    "lists": 0,
    "header": [
     "#include <pluss/ma.h>",
@@ -352,7 +352,7 @@
   },
   {
    "rule": "integral",
-   "match": "(?:integrate|(?:the )?integral of) #e from #n to #n(?: numerically)?",
+   "match": "(?:integrate|(?:the )?(?:definite )?integral of) #e from #n to #n(?: numerically)?",
    "lists": 0,
    "header": [
     "#include <pluss/ma.h>",
@@ -406,7 +406,7 @@
   },
   {
    "rule": "ode",
-   "match": "solve d?y/dt = #e,? (?:with )?y\\(0\\) = #n(?:,)? (?:up )?to t = #n",
+   "match": "solve d?y/dt = #e,? (?:with )?y\\(0\\) = #n(?:,)? (?:(?:for )?t )?(?:(?:up )?to|until|for) (?:t(?: =)? )?#n",
    "lists": 0,
    "header": [
     "#include <pluss/ma.h>",
@@ -642,7 +642,7 @@
   },
   {
    "rule": "determinant",
-   "match": "(?:the )?determinant of #m",
+   "match": "(?:the )?(?:matrix )?(?:determinant|det) of #m",
    "lists": 0,
    "lines": [
     "const auto a = pluss::make_series({{m1}});",
@@ -712,7 +712,7 @@
   },
   {
    "rule": "ode_simulate",
-   "match": "(?:(?:solve|simulate|integrate) )?d?y/dt = #e,? (?:with |starting from |where )?y\\(0\\) = #n(?:,)? (?:up to|until|to|for) t = #n",
+   "match": "(?:(?:solve|simulate|integrate) )?d?y/dt = #e,? (?:with |starting from |where )?y\\(0\\) = #n(?:,)? (?:(?:for )?t )?(?:(?:up )?to|until|for) (?:t(?: =)? )?#n",
    "lists": 0,
    "header": [
     "#include <pluss/ma.h>",
@@ -741,7 +741,7 @@
   },
   {
    "rule": "best_fit",
-   "match": "(?:the )?(?:best[- ]fit|least[- ]squares|regression) line (?:through|for|to|of)(?: the)?(?: points)? #p",
+   "match": "(?:the )?(?:best[- ]fit|least[- ]squares|regression) line (?:through|for|to|of)(?: the)?(?: points)? #p|(?:the )?line of best fit (?:through|for|to|of)(?: the)?(?: points)? #p",
    "lists": 0,
    "header": [
     "#include <pluss/ma.h>",
@@ -1109,7 +1109,8 @@
       "median",
       "middle value",
       "middle number",
-      "middle"
+      "middle",
+      "middle of"
      ]
     ],
     "lists": 1
@@ -1217,10 +1218,14 @@
       "standard deviation",
       "std",
       "stdev",
-      "spread"
+      "spread",
+      "sample standard deviation"
      ]
     ],
-    "lists": 1
+    "lists": 1,
+    "accepted": [
+     "sample"
+    ]
    },
    "lines": [
     "const auto result = {list1}.std();",
@@ -1430,7 +1435,8 @@
       "square root",
       "square roots",
       "sqrt",
-      "root"
+      "root",
+      "root of"
      ]
     ],
     "lists": 1
@@ -1456,10 +1462,18 @@
       "exp",
       "e raised to",
       "e to the power of",
-      "natural exponential"
+      "natural exponential",
+      "raise e to the power of",
+      "e to the power",
+      "power of e"
      ]
     ],
-    "lists": 1
+    "lists": 1,
+    "accepted": [
+     "raise",
+     "raised",
+     "power"
+    ]
    },
    "lines": [
     "const auto result = {list1}.exp();",
@@ -1725,7 +1739,8 @@
      "consecutive",
      "successive",
      "neighbouring",
-     "neighboring"
+     "neighboring",
+     "step"
     ],
     "lists": 1
    },
@@ -2159,8 +2174,7 @@
         "exceed",
         "exceeds",
         "exceeding",
-        "higher than",
-        "greater"
+        "higher than"
        ],
        "lt": [
         "less than",
@@ -2169,8 +2183,22 @@
         "below",
         "under",
         "lower than",
-        "beneath",
-        "less"
+        "beneath"
+       ],
+       "ge": [
+        "at least",
+        "greater than or equal to",
+        "no less than",
+        "not less than",
+        "minimum of"
+       ],
+       "le": [
+        "at most",
+        "less than or equal to",
+        "no more than",
+        "not more than",
+        "maximum of",
+        "no greater than"
        ]
       }
      }
@@ -2193,6 +2221,14 @@
     {
      "slug": "qit/api/series/sum",
      "signature": "Series Series::sum() const"
+    },
+    {
+     "slug": "qit/api/series/ge",
+     "signature": "Series Series::ge(double rhs) const"
+    },
+    {
+     "slug": "qit/api/series/le",
+     "signature": "Series Series::le(double rhs) const"
     }
    ]
   },
@@ -2242,6 +2278,21 @@
         "under",
         "lower than",
         "beneath"
+       ],
+       "ge": [
+        "at least",
+        "greater than or equal to",
+        "no less than",
+        "not less than",
+        "minimum of"
+       ],
+       "le": [
+        "at most",
+        "less than or equal to",
+        "no more than",
+        "not more than",
+        "maximum of",
+        "no greater than"
        ]
       }
      }
@@ -2275,6 +2326,14 @@
     {
      "slug": "qit/api/series/lt",
      "signature": "Series Series::lt(double rhs) const"
+    },
+    {
+     "slug": "qit/api/series/ge",
+     "signature": "Series Series::ge(double rhs) const"
+    },
+    {
+     "slug": "qit/api/series/le",
+     "signature": "Series Series::le(double rhs) const"
     }
    ]
   },
@@ -2433,6 +2492,79 @@
      "signature": "Series Series::pile(pluss::RangeView<Series> others,"
     }
    ]
+  },
+  {
+   "rule": "bag_european",
+   "lists": 0,
+   "header": [
+    "#include <pluss/ma.h>",
+    "#include <iomanip>",
+    "#include <iostream>",
+    "",
+    "namespace fin = pluss::subsp::math::finance;",
+    "namespace mod = fin::module;"
+   ],
+   "lines": [
+    "mod::Field field{.instrument = fin::instrument::make(fin::pricing::{type}, {strike}, {maturity}),",
+    "                 .market = fin::market::make({spot}, {rate}, 0.0),",
+    "                 .model = fin::model::BlackScholes{.volatility = pluss::make_series({{volatility}})},",
+    "                 .controls = {.engine = mod::Engine::Analytic}};",
+    "std::cout << std::setprecision(10) << \"price = \" << field.price().price.items<double>()[0] << \"\\n\";"
+   ],
+   "uses": [
+    {
+     "slug": "ma/api/finance/instrument/make",
+     "signature": "instrument::Vanilla instrument::make(pricing::OptionType type, double strike, double maturity, pluss::Config cfg = f64_default());"
+    },
+    {
+     "slug": "ma/api/finance/field/Field/price",
+     "signature": "module::Field::Result module::Field::price(pluss::Config cfg = {}) const;"
+    },
+    {
+     "slug": "ma/api/finance/instrument/market_make",
+     "signature": "market::State market::make(double spot, double rate, double dividend_yield, pluss::Config cfg = f64_default());"
+    }
+   ],
+   "bag": {
+    "named": [
+     "spot",
+     "strike",
+     "rate",
+     "volatility",
+     "maturity"
+    ],
+    "required": [
+     [
+      "european"
+     ]
+    ],
+    "choices": {
+     "type": {
+      "values": {
+       "Call": [
+        "call"
+       ],
+       "Put": [
+        "put"
+       ]
+      }
+     }
+    },
+    "accepted": [
+     "price",
+     "option",
+     "black scholes",
+     "black",
+     "scholes",
+     "years",
+     "year",
+     "interest",
+     "pricing",
+     "analytic",
+     "formula",
+     "closed form"
+    ]
+   }
   }
  ]
 }

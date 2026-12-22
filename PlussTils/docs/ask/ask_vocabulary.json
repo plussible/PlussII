@@ -16,8 +16,12 @@
    "index of the $1 value in"
   ],
   [
-   "\\b(?:on|in|over|within|for x in|for x on) \\[\\s*([+-]?[0-9.]+)\\s*,\\s*([+-]?[0-9.]+)\\s*\\]",
+   "\\b(?:on|within|for x in|for x on) \\[\\s*([+-]?[0-9.]+)\\s*,\\s*([+-]?[0-9.]+)\\s*\\]",
    "between $1 and $2"
+  ],
+  [
+   "\\b((?:x|(?:root|zero|solution)\\s+of\\s+[^\\[]*?(?:\\bx\\b|\\^|=)|f\\(x\\))[^\\[]*?)\\s+in \\[\\s*([+-]?[0-9.]+)\\s*,\\s*([+-]?[0-9.]+)\\s*\\]",
+   "$1 between $2 and $3"
   ],
   [
    "\\b(?:moving|rolling|running) (?:average|mean)\\b",

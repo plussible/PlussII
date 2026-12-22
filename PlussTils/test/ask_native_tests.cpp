@@ -252,6 +252,11 @@ int main() {
     okay &= require(frame("total units for every city in sales.csv", ".sum(\"units\")"), "grammar: csv group, other words");
     okay &= require(!pluss_cli::ask::compose_dataframe(root, wholes, "read sales.csv and compute the mean of units and revenue"), "two columns and no group marker declines");
     okay &= require(frame("sales.csv sorted by units from largest to smallest", "sort(false)"), "grammar: csv sort direction");
+    okay &= require(series("European call: volatility 0.2, maturity 2, rate 0.01, spot 50, strike 55", "pricing::Call, 55"), "named numbers in any order");
+    okay &= require(series("price a European put option: spot 60 strike 65 interest rate 2% volatility 35% maturity 0.75 years", "0.02"), "percentages named by keyword");
+    okay &= require(series("root of every element in [4, 9]", ".sqrt()"), "a two-number list after in stays a list");
+    okay &= require(series("number of values in [10, 30, 20, 40] that are at most 25", ".le(25"), "at most");
+    okay &= require(frame("rank by units from high to low and save as ranked.csv from sales.csv", "sort(false)"), "rank by, save as");
     okay &= require(series("multiply [1, 2, 3] by 10", "make_series({10.0})"), "multiply by a number");
     okay &= require(series("reshape [1, 2, 3, 4, 5, 6] into 2 rows and 3 columns", "reshape({2, 3})"), "reshape keeps integers");
     okay &= require(series("write a program that finds the index of the largest value in [3, 8, 2, 6]", "input.argmax()"), "polite request");

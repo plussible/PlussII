@@ -12,6 +12,7 @@
 #include <optional>
 #include <regex>
 #include <set>
+#include <iomanip>
 #include <sstream>
 #include <string>
 #include <string_view>
@@ -231,6 +232,20 @@ inline std::optional<BagHit> bag_match(const Json& bag, const std::string& text,
   const auto wanted = [&](const char* field) -> std::size_t { const Json* f = bag.get(field); return f ? static_cast<std::size_t>(std::strtoul(f->scalar.c_str(), nullptr, 10)) : 0; };
   if (wanted("lists") != lists || wanted("matrices") != matrices || (wanted("points") != 0) != points) return std::nullopt;
   const bool integers = bag.get("integers") && bag.get("integers")->scalar == "true";
+  // numbers named by a keyword ("spot 50", "volatility 20%") are taken out wherever they stand, so their order does not matter
+  std::string work = text;
+  BagHit named_hit;
+  if (const Json* named = bag.get("named"))
+    for (const Json& key : named->array) {
+      const std::regex find("(^|[^a-zA-Z0-9_])" + key.text() + R"((?:\s+(?:of|is|at|equals|equal to))?\s*[:=]?\s*()" + num + R"()(\s*%)?)", std::regex::icase);
+      std::smatch hit;
+      if (!std::regex_search(work, hit, find)) return std::nullopt;
+      std::string got = hit[2].str();
+      if (hit[3].matched) { std::ostringstream fraction; fraction << std::setprecision(15) << std::strtod(got.c_str(), nullptr) / 100.0; got = fraction.str(); }
+      if (got.find_first_of(".eE") == std::string::npos) got += ".0";
+      named_hit.chosen[key.text()] = got;
+      work.replace(hit.position() + hit[1].length(), hit.length() - hit[1].length(), " ");
+    }
   // tokens: words, the placeholders #l #m #p, numbers
   std::vector<std::string> tokens, original;
   {
@@ -242,9 +257,9 @@ inline std::optional<BagHit> bag_match(const Json& bag, const std::string& text,
       if (!word.empty() && word != "-" && word != "+" && low != "the" && low != "a" && low != "an") { tokens.push_back(low); original.push_back(word); }
       word.clear();
     };
-    for (std::size_t i = 0; i < text.size(); ++i) {
-      const unsigned char c = static_cast<unsigned char>(text[i]);
-      if (c == '#' && i + 1 < text.size()) { flush(); tokens.push_back(text.substr(i, 2)); ++i; }
+    for (std::size_t i = 0; i < work.size(); ++i) {
+      const unsigned char c = static_cast<unsigned char>(work[i]);
+      if (c == '#' && i + 1 < work.size()) { flush(); tokens.push_back(work.substr(i, 2)); ++i; }
       else if (std::isalnum(c) || c == '_' || c == '.' || c == '/' || c == '\'' || ((c == '-' || c == '+') && (word.empty() || !std::isalpha(static_cast<unsigned char>(word.back()))))) word += static_cast<char>(c);
       else flush();
     }
@@ -286,7 +301,7 @@ inline std::optional<BagHit> bag_match(const Json& bag, const std::string& text,
       for (const Json& phrase : group.array) met |= find_phrase(phrase.text());
       if (!met) return std::nullopt;
     }
-  BagHit hit;
+  BagHit hit = named_hit;
   hit.numbers = numbers;
   if (const Json* choices = bag.get("choices"))
     for (const auto& [name, spec] : choices->object) {

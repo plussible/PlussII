@@ -1264,7 +1264,11 @@
       "top",
       "head",
       "leading",
-      "initial"
+      "initial",
+      "show",
+      "print",
+      "display",
+      "list"
      ]
     ],
     "accepted": [
@@ -2078,7 +2082,9 @@
       "order",
       "ordered",
       "arrange",
-      "arranged"
+      "arranged",
+      "rank",
+      "ranked"
      ]
     ],
     "choices": {
@@ -2166,7 +2172,9 @@
       "order",
       "ordered",
       "arrange",
-      "arranged"
+      "arranged",
+      "rank",
+      "ranked"
      ],
      [
       "save",
@@ -2283,7 +2291,9 @@
       "order",
       "ordered",
       "arrange",
-      "arranged"
+      "arranged",
+      "rank",
+      "ranked"
      ],
      [
       "save",
@@ -2913,7 +2923,10 @@
       "rename",
       "call",
       "change",
-      "name"
+      "name",
+      "relabel",
+      "relabelled",
+      "rename"
      ]
     ],
     "accepted": [
@@ -2967,7 +2980,10 @@
       "rename",
       "call",
       "change",
-      "name"
+      "name",
+      "relabel",
+      "relabelled",
+      "rename"
      ],
      [
       "save",
@@ -3046,7 +3062,10 @@
       "rename",
       "call",
       "change",
-      "name"
+      "name",
+      "relabel",
+      "relabelled",
+      "rename"
      ],
      [
       "save",
