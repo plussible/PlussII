@@ -10,7 +10,7 @@ The flux distribution that maximises a linear objective at steady state.
 met::Solution met::flux_balance(
     const met::Network& net,
     const pluss::Series& objective,
-    const pluss::subsp::math::linprog::Options& opt = <exact simplex>,
+    const pluss::subsp::math::linprog::Options& opt = met::exact_options(),
     const met::Solution* warm = nullptr);
 ```
 

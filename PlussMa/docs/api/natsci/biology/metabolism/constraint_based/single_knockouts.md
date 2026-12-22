@@ -10,7 +10,7 @@ The optimum after removing each reaction in turn.
 met::Knockout met::single_knockouts(
     const met::Network& net,
     const pluss::Series& objective,
-    const pluss::subsp::math::linprog::Options& opt = <exact simplex>);
+    const pluss::subsp::math::linprog::Options& opt = met::exact_options());
 ```
 
 ## What It Does

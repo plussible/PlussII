@@ -11,7 +11,7 @@ met::Variability met::flux_variability(
     const met::Network& net,
     const pluss::Series& objective,
     double fraction = 1.0,
-    const pluss::subsp::math::linprog::Options& opt = <exact simplex>);
+    const pluss::subsp::math::linprog::Options& opt = met::exact_options());
 ```
 
 ## What It Does
