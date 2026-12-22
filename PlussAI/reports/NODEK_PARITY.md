@@ -20,7 +20,7 @@ Companion reports: [lymph against classic](LYMPH_REPORT.md) (the same question o
 | 4. Comparison | Output, input gradients and parameter gradients are compared element by element. The number reported is the largest `abs(a - b) / max(abs(b), 1)`. |
 | 5. Verdict | A case agrees when that number is at most 1e-9 (float64) or 1e-4 (float32) against torch. TensorFlow evaluates a few functions (erf, softplus, tanh-based GELU) less precisely, so the tolerance against it is 3e-8 (float64) and 5e-4 (float32); the **torch ~ TF** column compares the two references with each other, so the reader can tell a reference's own noise from a NodeK difference. |
 
-Each case runs in float64 and float32 on the CPU. The programs and the report generator are in
+Table 1 describes one comparison. Each case runs in float64 and float32 on the CPU. The programs and the report generator are in
 [`NodeK/parity/modules`](../NodeK/parity/modules); the environment is `nlp_env` (torch 2.13.0, TensorFlow 2.16.1, NumPy 1.26.4).
 
 Reproduce:
@@ -33,7 +33,7 @@ python3 PlussAI/NodeK/parity/modules/report.py results.json PlussAI/reports/NODE
 
 ## Accuracy
 
-Tables in this part say whether NodeK returns the same numbers as torch and TensorFlow.
+Tables in this part say whether NodeK returns the same numbers as torch and TensorFlow. Table 2 counts the comparisons for each family, Table 3 lists what the comparison found and fixed, and the family tables after them (from Table 4 to Table 13) give the numbers case by case.
 
 ### Summary
 
@@ -755,7 +755,7 @@ Largest relative difference, per case and dtype. The gradient columns are the la
 
 ## Performance
 
-Tables in this part say how long a call takes, not whether it is right. The numbers are medians on one machine on the day they were taken (float32, CPU, every library at its own default number of threads, TensorFlow's GPU hidden); they are not a claim about any other machine. The full method, the Ice training timings and what was changed because of them are in [SPEED_BENCHMARKS.md](SPEED_BENCHMARKS.md).
+Tables in this part say how long a call takes, not whether it is right. The numbers are medians on one machine on the day they were taken (float32, CPU, every library at its own default number of threads, TensorFlow's GPU hidden); they are not a claim about any other machine. The full method, the Ice training timings and what was changed because of them are in [SPEED_BENCHMARKS.md](SPEED_BENCHMARKS.md). Table 14 has the timings.
 
 **Table 14. Performance: time of one forward and backward call, in milliseconds**
 

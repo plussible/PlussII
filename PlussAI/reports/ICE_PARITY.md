@@ -24,7 +24,7 @@ Measured on one machine (Apple silicon, CPU), against torch 2.13 and torchvision
 
 ## Accuracy
 
-Tables in this part say whether Ice returns the same numbers as its reference. Each number is a difference, so smaller is better.
+Tables in this part say whether Ice returns the same numbers as its reference. Each number is a difference, so smaller is better. Table 1 counts the comparisons of each kind and Table 2 lists what the audit found and fixed. Training is in Table 3, resuming in Table 4, the image models in Table 5, the U-Net in Table 6, and the transformer blocks, TextJudge, forecaster and agent in Table 7, Table 8, Table 9 and Table 10.
 
 ### Summary
 
@@ -209,7 +209,7 @@ Dueling network, double-estimate target, target network copied every few updates
 
 ## Performance
 
-Tables in this part say how long Ice takes to train, not whether it is right. The numbers are on one machine on the day they were taken (every library at its own default number of threads, TensorFlow's GPU hidden); the same model, data, batch size and optimizer are used in all three, and the time is the whole training run. Layer-level timings are in [SPEED_BENCHMARKS.md](SPEED_BENCHMARKS.md).
+Tables in this part say how long Ice takes to train, not whether it is right. The numbers are on one machine on the day they were taken (every library at its own default number of threads, TensorFlow's GPU hidden); the same model, data, batch size and optimizer are used in all three, and the time is the whole training run (Table 11). Layer-level timings are in [SPEED_BENCHMARKS.md](SPEED_BENCHMARKS.md).
 
 **Table 11. Performance: training time of a two-layer network, in seconds**
 

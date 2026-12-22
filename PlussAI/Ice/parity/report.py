@@ -75,9 +75,9 @@ def main():
     ok_m = sum(1 for m in models if m["ok"])
     ok_u = sum(1 for m in unets if m["ok"])
     out.append("## Accuracy\n")
-    out.append("Tables in this part say whether Ice returns the same numbers as its reference. Each number is a difference, so smaller is better.\n")
+    out.append("Tables in this part say whether Ice returns the same numbers as its reference. Each number is a difference, so smaller is better. @@REF[summary] counts the comparisons of each kind and @@REF[fixed] lists what the audit found and fixed. Training is in @@REF[training], resuming in @@REF[resume], the image models in @@REF[images], the U-Net in @@REF[unet], and the transformer blocks, TextJudge, forecaster and agent in @@REF[tft], @@REF[text], @@REF[forecaster] and @@REF[agent].\n")
     out.append("### Summary\n")
-    out.append("@@TABLE Accuracy: agreement of every Ice comparison, by kind\n")
+    out.append("@@TABLE[summary] Accuracy: agreement of every Ice comparison, by kind\n")
     out.append("| what | cases | agree |")
     out.append("|---|---|---|")
     out.append(f"| Training against the hand-written NodeK loop | {len(training)} | {ok_t} / {len(training)} |")
@@ -91,7 +91,7 @@ def main():
             out.append(f"| {label} | {len(xs)} | {sum(1 for m in xs if m['ok'])} / {len(xs)} |")
     out.append("")
     out.append("### What the audit found and fixed\n")
-    out.append("@@TABLE Accuracy: differences found and fixed\n")
+    out.append("@@TABLE[fixed] Accuracy: differences found and fixed\n")
     out.append("| # | where | what differed | resolution |")
     out.append("|---|---|---|---|")
     for i, (where, what, fix) in enumerate(FINDINGS, 1):
@@ -104,7 +104,7 @@ def main():
     out.append("Each row is one run of 3 to 12 epochs on 23 rows (batches of 5, so the last batch is short) with a small two-layer network. "
                "The columns are the largest absolute difference over all weights, over the training loss of every epoch, and over the "
                "validation loss of every epoch.\n")
-    out.append("@@TABLE Accuracy: Ice training against the hand-written NodeK loop, largest absolute difference\n")
+    out.append("@@TABLE[training] Accuracy: Ice training against the hand-written NodeK loop, largest absolute difference\n")
     out.append("| case | weights | training loss | validation loss | verdict |")
     out.append("|---|---|---|---|---|")
     for _, name, w, t, v in training:
@@ -112,14 +112,14 @@ def main():
         out.append(f"| {name} | {fmt(w)} | {fmt(t)} | {fmt(v)} | {'agrees' if good else '**differs**'} |")
     out.append("")
     out.append("### Resuming from a checkpoint\n")
-    out.append("@@TABLE Accuracy: resumed run against the uninterrupted run, largest absolute difference\n")
+    out.append("@@TABLE[resume] Accuracy: resumed run against the uninterrupted run, largest absolute difference\n")
     out.append("| case | weights after the resumed run | verdict |")
     out.append("|---|---|---|")
     for _, name, w, _, _ in resume:
         out.append(f"| {name} | {fmt(w)} | {'agrees' if float(w) <= 1e-11 else '**differs**'} |")
     out.append("")
     out.append("### Image models against torchvision\n")
-    out.append("@@TABLE Accuracy: image models against torchvision, largest difference\n")
+    out.append("@@TABLE[images] Accuracy: image models against torchvision, largest difference\n")
     out.append("| model | output | every stage | verdict |")
     out.append("|---|---|---|---|")
     for m in models:
@@ -130,7 +130,7 @@ def main():
                "in torch: two 3x3 convolutions (no bias) each followed by batch norm and ReLU at every level, 2x2 max-pooling down, a 2x2 "
                "stride-2 transposed convolution up, the skipped feature map concatenated in front of the upsampled one, and a 1x1 "
                "convolution at the end. The weights are copied by name, evaluation mode, float64, input 2 x channels x size x size.\n")
-    out.append("@@TABLE Accuracy: U-Net against the Pytorch-UNet layout in torch, largest difference\n")
+    out.append("@@TABLE[unet] Accuracy: U-Net against the Pytorch-UNet layout in torch, largest difference\n")
     out.append("| model | output | verdict |")
     out.append("|---|---|---|")
     for m in unets:
@@ -142,12 +142,13 @@ def main():
              ("Autoregressive forecaster against a hand-written recurrent forecaster in torch", "An LSTM over the encoder window (step features and the previous target), a linear adapter for the decoder step, a linear head giving a mean and a scale (softplus plus 1e-4), Gaussian negative log-likelihood, Adam. Compared: the free-running forecast and its loss at the starting weights, then the weights and the forecast after training with the true previous target fed back (teacher forcing). The torch LSTM has two biases; the second is frozen at zero because NodeK keeps one."),
              ("Action-value agent against a hand-written dueling double-Q step", "Dueling network, double-estimate target, target network copied every few updates, Huber or squared loss, Adam; both networks compared after training. "
               "Note that Ice holds out 10% of the rows for validation by default (`validation.split_ratio`); the comparison sets it to 0.")]
-    for k, (title, text) in enumerate(extra):  # argv[4:]: tft, text judge, forecaster, agent
+    for k, (title, text) in enumerate(extra):
+        key = ["tft", "text", "forecaster", "agent"][k]  # argv[4:]: tft, text judge, forecaster, agent
         if len(sys.argv) > 4 + k:
             rows_x = json.loads(Path(sys.argv[4 + k]).read_text())
             out.append(f"### {title}\n")
             out.append(text + "\n")
-            out.append(f"@@TABLE Accuracy: {title}, largest difference\n")
+            out.append(f"@@TABLE[{key}] Accuracy: {title}, largest difference\n")
             out.append("| case | largest difference | verdict |")
             out.append("|---|---|---|")
             for m in rows_x:
@@ -160,8 +161,8 @@ def main():
         out.append("## Performance\n")
         out.append("Tables in this part say how long Ice takes to train, not whether it is right. The numbers are on one machine on the day they were "
                    "taken (every library at its own default number of threads, TensorFlow's GPU hidden); the same model, data, batch size and "
-                   "optimizer are used in all three, and the time is the whole training run. Layer-level timings are in [SPEED_BENCHMARKS.md](SPEED_BENCHMARKS.md).\n")
-        out.append("@@TABLE Performance: training time of a two-layer network, in seconds\n")
+                   "optimizer are used in all three, and the time is the whole training run (@@REF[perf]). Layer-level timings are in [SPEED_BENCHMARKS.md](SPEED_BENCHMARKS.md).\n")
+        out.append("@@TABLE[perf] Performance: training time of a two-layer network, in seconds\n")
         out.append("| rows | features | width | batch | epochs | Ice (s) | torch loop (s) | Keras fit (s) | torch / Ice | Keras / Ice |")
         out.append("|---|---|---|---|---|---|---|---|---|---|")
         for r in bench:
