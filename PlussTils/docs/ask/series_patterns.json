@@ -295,6 +295,258 @@
      "signature": "Series Series::sum() const"
     }
    ]
+  },
+  {
+   "rule": "bisection",
+   "match": "(?:the )?root of #e (?:between|on|in) #n and #n(?: (?:with|using|by) (?:the )?bisection(?: method)?)?",
+   "lists": 0,
+   "header": [
+    "#include <pluss/ma.h>",
+    "#include <iomanip>",
+    "#include <iostream>",
+    "",
+    "namespace roots = pluss::subsp::math::roots;",
+    "using pluss::Series;"
+   ],
+   "lines": [
+    "const auto f64 = pluss::ScalarType::Float64;",
+    "const auto lit = [&](double v) { return pluss::make_series({v}).to(f64); };",
+    "const roots::Fn f = [&](const Series& x) { return {e1}; };",
+    "const auto result = roots::bisect(f, lit({n1}), lit({n2}));",
+    "std::cout << std::setprecision(12) << \"root = \" << result.root.squeeze().item<double>() << \"\\n\";",
+    "std::cout << \"residual = \" << result.residual.squeeze().item<double>() << \"\\n\";"
+   ],
+   "uses": [
+    {
+     "slug": "ma/api/optim/roots/bisect",
+     "signature": "roots::Result roots::bisect(const roots::Fn &f, pluss::Series lo, pluss::Series hi, const roots::Options &options = {});"
+    }
+   ]
+  },
+  {
+   "rule": "bisection_first",
+   "match": "(?:the )?bisection (?:root|solution) of #e (?:between|on|in) #n and #n",
+   "lists": 0,
+   "header": [
+    "#include <pluss/ma.h>",
+    "#include <iomanip>",
+    "#include <iostream>",
+    "",
+    "namespace roots = pluss::subsp::math::roots;",
+    "using pluss::Series;"
+   ],
+   "lines": [
+    "const auto f64 = pluss::ScalarType::Float64;",
+    "const auto lit = [&](double v) { return pluss::make_series({v}).to(f64); };",
+    "const roots::Fn f = [&](const Series& x) { return {e1}; };",
+    "const auto result = roots::bisect(f, lit({n1}), lit({n2}));",
+    "std::cout << std::setprecision(12) << \"root = \" << result.root.squeeze().item<double>() << \"\\n\";",
+    "std::cout << \"residual = \" << result.residual.squeeze().item<double>() << \"\\n\";"
+   ],
+   "uses": [
+    {
+     "slug": "ma/api/optim/roots/bisect",
+     "signature": "roots::Result roots::bisect(const roots::Fn &f, pluss::Series lo, pluss::Series hi, const roots::Options &options = {});"
+    }
+   ]
+  },
+  {
+   "rule": "integral",
+   "match": "(?:integrate|the integral of) #e from #n to #n(?: numerically)?",
+   "lists": 0,
+   "header": [
+    "#include <pluss/ma.h>",
+    "#include <iomanip>",
+    "#include <iostream>",
+    "",
+    "namespace integ = pluss::subsp::math::integ;",
+    "using pluss::Series;"
+   ],
+   "lines": [
+    "const auto f64 = pluss::ScalarType::Float64;",
+    "const auto lit = [&](double v) { return pluss::make_series({v}).to(f64); };",
+    "integ::IntegrandFn f = [&](const Series& x) { return {e1}; };",
+    "const auto result = integ::quadra(f, {n1}, {n2});",
+    "std::cout << std::setprecision(12) << \"integral = \" << result.value.item<double>() << \"\\n\";",
+    "std::cout << \"converged = \" << (result.converged ? \"yes\" : \"no\") << \"\\n\";"
+   ],
+   "uses": [
+    {
+     "slug": "ma/api/numerics/integ/quadra",
+     "signature": "integ::QuadraResult integ::quadra(const integ::IntegrandFn &fn, double a, double b, const integ::QuadraOptions &options = {});"
+    }
+   ]
+  },
+  {
+   "rule": "integral_numerical",
+   "match": "(?:the )?numerical integral of #e (?:from|between) #n (?:to|and) #n",
+   "lists": 0,
+   "header": [
+    "#include <pluss/ma.h>",
+    "#include <iomanip>",
+    "#include <iostream>",
+    "",
+    "namespace integ = pluss::subsp::math::integ;",
+    "using pluss::Series;"
+   ],
+   "lines": [
+    "const auto f64 = pluss::ScalarType::Float64;",
+    "const auto lit = [&](double v) { return pluss::make_series({v}).to(f64); };",
+    "integ::IntegrandFn f = [&](const Series& x) { return {e1}; };",
+    "const auto result = integ::quadra(f, {n1}, {n2});",
+    "std::cout << std::setprecision(12) << \"integral = \" << result.value.item<double>() << \"\\n\";",
+    "std::cout << \"converged = \" << (result.converged ? \"yes\" : \"no\") << \"\\n\";"
+   ],
+   "uses": [
+    {
+     "slug": "ma/api/numerics/integ/quadra",
+     "signature": "integ::QuadraResult integ::quadra(const integ::IntegrandFn &fn, double a, double b, const integ::QuadraOptions &options = {});"
+    }
+   ]
+  },
+  {
+   "rule": "ode",
+   "match": "solve d?y/dt = #e,? (?:with )?y\\(0\\) = #n(?:,)? (?:up )?to t = #n",
+   "lists": 0,
+   "header": [
+    "#include <pluss/ma.h>",
+    "#include <iomanip>",
+    "#include <iostream>",
+    "",
+    "namespace ode = pluss::subsp::math::ode;",
+    "using pluss::Series;"
+   ],
+   "lines": [
+    "const auto f64 = pluss::ScalarType::Float64;",
+    "const auto lit = [&](double v) { return pluss::make_series({v}).to(f64); };",
+    "const ode::OdeFn rhs = [&](double, const Series& y, const Series&) { return {e1}; };",
+    "ode::OdeOptions options;",
+    "options.steps = 400;",
+    "const auto result = ode::fluxa(rhs, lit({n1}), 0.0, {n2}, pluss::series::undefined(), options);",
+    "std::cout << std::setprecision(12) << \"y(\" << {n2} << \") = \" << result.y_final.squeeze().item<double>() << \"\\n\";"
+   ],
+   "uses": [
+    {
+     "slug": "ma/api/numerics/ode/fluxa",
+     "signature": "ode::OdeResult ode::fluxa(const ode::OdeFn &f, const pluss::Series &y0, double t0, double t1, const pluss::Series &theta = pluss::series::undefined(), const ode::OdeOptions &options = {});"
+    }
+   ],
+   "variable": "y"
+  },
+  {
+   "rule": "linear_solve",
+   "match": "solve (?:the )?(?:linear )?system #m x = #l",
+   "lists": 1,
+   "header": [
+    "#include <pluss/pluss.h>",
+    "#include <iostream>"
+   ],
+   "lines": [
+    "const auto a = pluss::make_series({{m1}});",
+    "const auto result = a.linearalg.lu_solve(input);",
+    "std::cout << result << '\\n';"
+   ],
+   "uses": [
+    {
+     "slug": "qit/api/series-linearalg/lu_solve",
+     "signature": "Series Series::LinearAlgAccessor::lu_solve(const Series& b) const"
+    }
+   ]
+  },
+  {
+   "rule": "line_fit",
+   "match": "fit a line (?:through|to)(?: the)?(?: points)? #p",
+   "lists": 0,
+   "header": [
+    "#include <pluss/ma.h>",
+    "#include <iomanip>",
+    "#include <iostream>",
+    "",
+    "namespace reg = pluss::subsp::stats::regression;",
+    "using pluss::Series;"
+   ],
+   "lines": [
+    "const auto f64 = pluss::ScalarType::Float64;",
+    "const auto xs = pluss::make_series({{px}}).to(f64);",
+    "const auto ys = pluss::make_series({{py}}).to(f64);",
+    "const auto fit = reg::ols_fit(ys, xs);",
+    "const auto values = fit.coefficients.items<double>();",
+    "for (std::size_t i = 0; i < values.size(); ++i) std::cout << fit.coefficient_names[i] << \" = \" << values[i] << \"\\n\";"
+   ],
+   "uses": [
+    {
+     "slug": "ma/api/regression/least_squares/ols_fit",
+     "signature": "regression::OLSFitResult regression::ols_fit(const Series &y, const Series &x, const regression::OLSOptions &options = {}, Config cfg = {});"
+    }
+   ]
+  },
+  {
+   "rule": "european_call",
+   "match": "price an? european call(?: option)? (?:with|using|by) black[- ]scholes,? spot #n,? strike #n,? (?:interest )?rate #n,? volatility #n,? maturity #n(?: years?)?",
+   "lists": 0,
+   "header": [
+    "#include <pluss/ma.h>",
+    "#include <iomanip>",
+    "#include <iostream>",
+    "",
+    "namespace fin = pluss::subsp::math::finance;",
+    "namespace mod = fin::module;"
+   ],
+   "lines": [
+    "mod::Field field{.instrument = fin::instrument::make(fin::pricing::Call, {n2}, {n5}),",
+    "                 .market = fin::market::make({n1}, {n3}, 0.0),",
+    "                 .model = fin::model::BlackScholes{.volatility = pluss::make_series({{n4}})},",
+    "                 .controls = {.engine = mod::Engine::Analytic}};",
+    "std::cout << std::setprecision(10) << \"price = \" << field.price().price.items<double>()[0] << \"\\n\";"
+   ],
+   "uses": [
+    {
+     "slug": "ma/api/finance/instrument/make",
+     "signature": "instrument::Vanilla instrument::make(pricing::OptionType type, double strike, double maturity, pluss::Config cfg = f64_default());"
+    },
+    {
+     "slug": "ma/api/finance/field/Field/price",
+     "signature": "module::Field::Result module::Field::price(pluss::Config cfg = {}) const;"
+    },
+    {
+     "slug": "ma/api/finance/instrument/market_make",
+     "signature": "market::State market::make(double spot, double rate, double dividend_yield, pluss::Config cfg = f64_default());"
+    }
+   ]
+  },
+  {
+   "rule": "european_put",
+   "match": "price an? european put(?: option)? (?:with|using|by) black[- ]scholes,? spot #n,? strike #n,? (?:interest )?rate #n,? volatility #n,? maturity #n(?: years?)?",
+   "lists": 0,
+   "header": [
+    "#include <pluss/ma.h>",
+    "#include <iomanip>",
+    "#include <iostream>",
+    "",
+    "namespace fin = pluss::subsp::math::finance;",
+    "namespace mod = fin::module;"
+   ],
+   "lines": [
+    "mod::Field field{.instrument = fin::instrument::make(fin::pricing::Put, {n2}, {n5}),",
+    "                 .market = fin::market::make({n1}, {n3}, 0.0),",
+    "                 .model = fin::model::BlackScholes{.volatility = pluss::make_series({{n4}})},",
+    "                 .controls = {.engine = mod::Engine::Analytic}};",
+    "std::cout << std::setprecision(10) << \"price = \" << field.price().price.items<double>()[0] << \"\\n\";"
+   ],
+   "uses": [
+    {
+     "slug": "ma/api/finance/instrument/make",
+     "signature": "instrument::Vanilla instrument::make(pricing::OptionType type, double strike, double maturity, pluss::Config cfg = f64_default());"
+    },
+    {
+     "slug": "ma/api/finance/field/Field/price",
+     "signature": "module::Field::Result module::Field::price(pluss::Config cfg = {}) const;"
+    },
+    {
+     "slug": "ma/api/finance/instrument/market_make",
+     "signature": "market::State market::make(double spot, double rate, double dividend_yield, pluss::Config cfg = f64_default());"
+    }
+   ]
   }
  ]
 }

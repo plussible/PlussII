@@ -99,12 +99,12 @@ cannot follow that full reduction; pluss ask declines the combination rather tha
 ## Ask for one operation in a sentence
 
 A request that is one whole sentence about a single operation is written as a program too. The operation is read from the
-words, so the sentence must say all of it: a list in square brackets where the data is a `Series`, or a CSV file name and
-the column names where it is a table. Words the request does not account for make `pluss ask` fall back to showing
+words, so the sentence must say all of it: a list in square brackets where the data is a `Series`, a formula in `x` (or `y`) with numbers, `+ - * / ^`,
+parentheses and `sin cos tan exp log sqrt abs tanh` where it is an equation, or a CSV file name and the column names where it is a table. Words the request does not account for make `pluss ask` fall back to showing
 documentation. The phrasings are listed in `PlussTils/docs/ask/series_patterns.json` and `PlussTils/docs/ask/dataframe_patterns.json`,
 and each call is checked against the bundled API reference before it is used.
 
-| Data | Request | Calls it writes |
+| Kind | Request | Calls it writes |
 |---|---|---|
 | `Series` | `sort [5, 3, 9, 1] in ascending order`, also `descending` | `sort` |
 | `Series` | `differences between neighbouring values of [1, 4, 9, 16]` | `diff` |
@@ -117,6 +117,12 @@ and each call is checked against the bundled API reference before it is used.
 | `Series` | `reshape [1, 2, 3, 4, 5, 6] into 2 rows and 3 columns` | `reshape` |
 | `Series` | `correlation of [1, 2, 3, 4] and [2, 4, 5, 9]` | `pile`, `corrcoef` |
 | `Series` | `gradient of the sum of squares of [1, 2, 3] with autograd` | `calc.grad` |
+| numeric | `find the root of x^2 - 2 between 0 and 2 with bisection` | `roots::bisect` |
+| numeric | `integrate sin(x) from 0 to 3.14159 numerically` | `integ::quadra` |
+| numeric | `solve dy/dt = -2y with y(0) = 1 up to t = 2` | `ode::fluxa` |
+| numeric | `solve the linear system [[2,1],[1,3]] x = [3,5]` | `lu_solve` |
+| numeric | `fit a line through the points (1,2), (2,4.1), (3,5.9)` | `regression::ols_fit` |
+| finance | `price a European call with Black-Scholes, spot 100 strike 105 rate 0.03 volatility 0.25 maturity 0.5`, also `put` | `instrument::make`, `market::make`, `Field::price` |
 | CSV | `load sales.csv and print it` | `load_csv` |
 | CSV | `from sales.csv keep rows where units is greater than 10 and save them`, also `less than`, `at least`, `at most` | `query`, `save_csv` |
 | CSV | `from sales.csv sort by revenue and save it as sorted.csv`, also `descending` | `sort`, `by`, `yield` |

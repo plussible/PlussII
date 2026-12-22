@@ -220,6 +220,22 @@ int main() {
     okay &= require(!pluss_cli::ask::compose_series(root, wholes, "dot product of [1, 2, 3] and [4, 5, 6] and plot it"),
                     "words the pattern does not account for are refused");
     okay &= require(!pluss_cli::ask::compose_series(root, wholes, "dot product of [1, 2, 3]"), "a list is missing");
+    okay &= require(series("find the root of x^2 - 2 between 0 and 2 with bisection", "(lit(0.0) - ") == false &&
+                    series("find the root of x^2 - 2 between 0 and 2 with bisection", "((x).pow(lit(2.0)) - lit(2.0))") &&
+                    series("find the root of x^2 - 2 between 0 and 2 with bisection", "bisect(f, lit(0.0), lit(2.0))"), "a formula is written as Series code");
+    okay &= require(series("integrate sin(x) from 0 to 3.14159 numerically", "(x).sin()") &&
+                    series("integrate sin(x) from 0 to 3.14159 numerically", "quadra(f, 0.0, 3.14159)"), "integral of a function");
+    okay &= require(series("minimize x^2 from 0 to 1 safely and then format my disk", "quadra") == false, "text that is not a formula is refused");
+    okay &= require(!pluss_cli::ask::compose_series(root, wholes, "find the root of x^2 + system(1) between 0 and 2 with bisection"), "a formula with a call that is not a function is refused");
+    okay &= require(series("solve dy/dt = -2y with y(0) = 1 up to t = 2", "lit(0.0) - ") &&
+                    series("solve dy/dt = -2y with y(0) = 1 up to t = 2", "fluxa(rhs, lit(1.0), 0.0, 2.0"), "a differential equation in y");
+    okay &= require(series("solve the linear system [[2,1],[1,3]] x = [3,5]", "make_series({{2.0, 1.0}, {1.0, 3.0}})") &&
+                    series("solve the linear system [[2,1],[1,3]] x = [3,5]", "input.lu_solve") == false &&
+                    series("solve the linear system [[2,1],[1,3]] x = [3,5]", "linearalg.lu_solve(input)"), "a linear system");
+    okay &= require(series("fit a line through the points (1,2), (2,4.1), (3,5.9)", "make_series({1.0, 2.0, 3.0})") &&
+                    series("fit a line through the points (1,2), (2,4.1), (3,5.9)", "make_series({2.0, 4.1, 5.9})"), "a line through points");
+    okay &= require(series("price a European call with Black-Scholes, spot 100 strike 105 rate 0.03 volatility 0.25 maturity 0.5",
+                           "make(fin::pricing::Call, 105.0, 0.5)"), "a European option");
     okay &= require(frame("from sales.csv keep rows where units is greater than 10 and save them", "query(\"units > 10\")"), "filter and save");
     okay &= require(frame("from sales.csv keep rows where units is greater than 10 and save them", "save_csv(\"filtered.csv\")"), "default file to save to");
     okay &= require(frame("from sales.csv sort by revenue descending and save it as out.csv", "sort(false).by(\"revenue\")") &&

@@ -51,20 +51,102 @@ inline bool accepts(const std::string& actual, const std::string& expected) {
   return actual == expected || (expected == "SeriesAny" && (actual == "Series1D" || actual == "SeriesScalar"));
 }
 
-// Whole-sentence Series requests (sort, differences, dot product, ...): series_patterns.json holds, for each, the words it
-// is recognised by and the lines it writes. A request that does not match one of them completely is left to the chain composer.
+// A formula written in x (or y) as C++ over Series: numbers, the variable, + - * / ^, parentheses and a few functions. Anything
+// else is refused, so only text that is plainly a formula reaches the generated program.
+class FormulaText {
+ public:
+  FormulaText(std::string text, std::string variable) : text_(std::move(text)), variable_(std::move(variable)) {}
+  std::optional<std::string> code() {
+    auto value = expression();
+    skip();
+    if (!value || at_ != text_.size() || !ok_) return std::nullopt;
+    return value;
+  }
+
+ private:
+  void skip() { while (at_ < text_.size() && text_[at_] == ' ') ++at_; }
+  bool take(char c) { skip(); if (at_ < text_.size() && text_[at_] == c) { ++at_; return true; } return false; }
+  std::optional<std::string> expression() {
+    auto left = term();
+    while (left && ok_) {
+      skip();
+      if (take('+')) { auto right = term(); if (!right) return std::nullopt; left = "(" + *left + " + " + *right + ")"; }
+      else if (take('-')) { auto right = term(); if (!right) return std::nullopt; left = "(" + *left + " - " + *right + ")"; }
+      else break;
+    }
+    return left;
+  }
+  bool starts_atom() {
+    skip();
+    return at_ < text_.size() && (std::isdigit(static_cast<unsigned char>(text_[at_])) || text_[at_] == '.' || text_[at_] == '(' ||
+                                  std::isalpha(static_cast<unsigned char>(text_[at_])));
+  }
+  std::optional<std::string> term() {
+    auto left = unary();
+    while (left && ok_) {
+      skip();
+      if (take('*')) { auto right = unary(); if (!right) return std::nullopt; left = "(" + *left + " * " + *right + ")"; }
+      else if (take('/')) { auto right = unary(); if (!right) return std::nullopt; left = "(" + *left + " / " + *right + ")"; }
+      else if (starts_atom()) { auto right = unary(); if (!right) return std::nullopt; left = "(" + *left + " * " + *right + ")"; }  // 2x
+      else break;
+    }
+    return left;
+  }
+  std::optional<std::string> unary() {
+    if (take('-')) { auto inner = unary(); if (!inner) return std::nullopt; return "(lit(0.0) - " + *inner + ")"; }
+    return power();
+  }
+  std::optional<std::string> power() {
+    auto base = atom();
+    if (!base) return std::nullopt;
+    if (take('^')) { auto exponent = unary(); if (!exponent) return std::nullopt; return base->substr(0, 0) + "(" + *base + ").pow(" + *exponent + ")"; }
+    return base;
+  }
+  std::optional<std::string> atom() {
+    skip();
+    if (++depth_ > 24) { ok_ = false; return std::nullopt; }
+    struct Leave { int& d; ~Leave() { --d; } } leave{depth_};
+    if (at_ >= text_.size()) return std::nullopt;
+    if (take('(')) { auto inner = expression(); if (!inner || !take(')')) return std::nullopt; return inner; }
+    if (std::isdigit(static_cast<unsigned char>(text_[at_])) || text_[at_] == '.') {
+      const std::size_t first = at_;
+      while (at_ < text_.size() && (std::isdigit(static_cast<unsigned char>(text_[at_])) || text_[at_] == '.')) ++at_;
+      std::string number = text_.substr(first, at_ - first);
+      if (std::count(number.begin(), number.end(), '.') > 1 || number == ".") return std::nullopt;
+      if (number.find('.') == std::string::npos) number += ".0";
+      return "lit(" + number + ")";
+    }
+    if (!std::isalpha(static_cast<unsigned char>(text_[at_]))) return std::nullopt;
+    const std::size_t first = at_;
+    while (at_ < text_.size() && std::isalpha(static_cast<unsigned char>(text_[at_]))) ++at_;
+    const std::string word = text_.substr(first, at_ - first);
+    if (word == variable_) return word;
+    if (word == "pi") return std::string("lit(3.14159265358979323846)");
+    static const std::set<std::string> functions = {"sin", "cos", "tan", "exp", "log", "sqrt", "abs", "tanh"};
+    if (!functions.count(word) || !take('(')) return std::nullopt;
+    auto inner = expression();
+    if (!inner || !take(')')) return std::nullopt;
+    return "(" + *inner + ")." + word + "()";
+  }
+  std::string text_, variable_;
+  std::size_t at_ = 0;
+  int depth_ = 0;
+  bool ok_ = true;
+};
+
+// Whole-sentence Series requests (sort, differences, dot product, solve a linear system, ...): series_patterns.json holds, for
+// each, the words it is recognised by and the lines it writes. A request that does not match one of them completely is left to
+// the chain composer.
 inline std::optional<Program> compose_series_pattern(const fs::path& prefix, const SearchIndex& index, std::string question) {
   const auto patterns = json_file(prefix / "share/pluss/docs/series_patterns.json");
   if (!patterns || !patterns->get("version") || patterns->get("version")->scalar != "1") return std::nullopt;
   const Json* rules = patterns->get("patterns");
   if (!rules || rules->kind != Json::Kind::Array) return std::nullopt;
-  static const std::regex number(R"(^[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?$)");
-  std::vector<std::vector<std::string>> lists;
-  for (std::size_t open; (open = question.find('[')) != std::string::npos;) {
-    const auto close = question.find(']', open);
-    if (close == std::string::npos || lists.size() == 2) return std::nullopt;
+  static const std::string num = R"([+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?)";
+  static const std::regex number("^" + num + "$");
+  const auto numbers_of = [&](const std::string& raw) -> std::optional<std::vector<std::string>> {
     std::vector<std::string> numbers;
-    std::stringstream input(question.substr(open + 1, close - open - 1));
+    std::stringstream input(raw);
     std::string part;
     while (std::getline(input, part, ',')) {
       const auto first = part.find_first_not_of(" \t"), last = part.find_last_not_of(" \t");
@@ -75,10 +157,59 @@ inline std::optional<Program> compose_series_pattern(const fs::path& prefix, con
       numbers.push_back(part);
     }
     if (numbers.empty()) return std::nullopt;
-    lists.push_back(std::move(numbers));
+    return numbers;
+  };
+  const auto joined = [](const std::vector<std::string>& values) {
+    std::string out;
+    for (std::size_t i = 0; i < values.size(); ++i) out += (i ? ", " : "") + values[i];
+    return out;
+  };
+  // a matrix [[..], [..]] and a run of points (x, y), (x, y) are set apart first; what is left is plain lists
+  std::vector<std::string> matrices;
+  {
+    static const std::regex whole(R"(\[\s*\[[^\[\]]*\](?:\s*,\s*\[[^\[\]]*\])*\s*\])");
+    std::smatch hit;
+    while (std::regex_search(question, hit, whole)) {
+      static const std::regex row(R"(\[([^\[\]]*)\])");
+      const std::string text = hit.str().substr(1, hit.str().size() - 2);
+      std::string rows;
+      std::size_t width = 0;
+      for (auto it = std::sregex_iterator(text.begin(), text.end(), row); it != std::sregex_iterator(); ++it) {
+        const auto values = numbers_of((*it)[1].str());
+        if (!values || (width && values->size() != width) || matrices.size() == 4) return std::nullopt;
+        width = values->size();
+        rows += (rows.empty() ? "" : ", ") + std::string("{") + joined(*values) + "}";
+      }
+      matrices.push_back(rows);
+      question.replace(hit.position(), hit.length(), "#m");
+    }
+  }
+  std::string xs, ys;
+  {
+    static const std::regex pair(R"(\(\s*()" + num + R"()\s*,\s*()" + num + R"()\s*\))");
+    static const std::regex run(R"((?:\(\s*)" + num + R"(\s*,\s*)" + num + R"(\s*\)\s*(?:,|and)?\s*){2,})");
+    std::smatch hit;
+    if (std::regex_search(question, hit, run)) {
+      const std::string text = hit.str();
+      std::vector<std::string> first, second;
+      for (auto it = std::sregex_iterator(text.begin(), text.end(), pair); it != std::sregex_iterator(); ++it) {
+        const auto x = numbers_of((*it)[1].str()), y = numbers_of((*it)[2].str());
+        if (!x || !y) return std::nullopt;
+        first.push_back((*x)[0]); second.push_back((*y)[0]);
+      }
+      xs = joined(first); ys = joined(second);
+      question.replace(hit.position(), hit.length(), "#p");
+    }
+  }
+  std::vector<std::vector<std::string>> lists;
+  for (std::size_t open; (open = question.find('[')) != std::string::npos;) {
+    const auto close = question.find(']', open);
+    if (close == std::string::npos || lists.size() == 2) return std::nullopt;
+    const auto numbers = numbers_of(question.substr(open + 1, close - open - 1));
+    if (!numbers) return std::nullopt;
+    lists.push_back(*numbers);
     question.replace(open, close - open + 1, "#l");
   }
-  if (lists.empty()) return std::nullopt;
   std::string text = lower(question);
   while (!text.empty() && (text.back() == '.' || text.back() == '?' || text.back() == '!' || text.back() == ' ')) text.pop_back();
   while (!text.empty() && text.front() == ' ') text.erase(text.begin());
@@ -89,18 +220,38 @@ inline std::optional<Program> compose_series_pattern(const fs::path& prefix, con
       R"((?:(?:please |can you |could you )?(?:(?:write|make|create) (?:me )?(?:a )?(?:program|code|script)(?: that| to)? )?)"
       R"((?:(?:compute|calculate|find|show|print|give|get|return|do)(?:s|es)?(?: me)? )?(?:the )?)?)";
   for (const Json& rule : rules->array) {
-    std::string expression = value(rule, "match");
-    swap_in(expression, "#n", R"(([+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)))");
-    swap_in(expression, "#i", R"(([0-9]+))");
+    const std::string match = value(rule, "match");
+    std::vector<char> kinds;
+    std::string expression;
+    for (std::size_t i = 0; i < match.size(); ++i) {
+      if (match[i] == '#' && i + 1 < match.size() && std::string("nie").find(match[i + 1]) != std::string::npos) {
+        const char kind = match[++i];
+        kinds.push_back(kind);
+        expression += kind == 'n' ? "(" + num + ")" : kind == 'i' ? R"(([0-9]+))" : R"(([a-z0-9_+\-*/^(). ]+?))";
+      } else expression += match[i];
+    }
     std::smatch found;
     try {
       if (!std::regex_match(text, found, std::regex(lead + "(?:" + expression + ")(?: please)?"))) continue;
     } catch (const std::regex_error&) { continue; }
-    if (!rule.get("lists") || rule.get("lists")->scalar != std::to_string(lists.size())) continue;
-    std::vector<std::string> numbers;
-    for (std::size_t k = 1; k < found.size(); ++k) if (found[k].matched) numbers.push_back(found[k].str());
-    for (auto& each : numbers)
-      if (each.find('.') == std::string::npos && each.find_first_of("eE") == std::string::npos && value(rule, "match").find("#i") == std::string::npos) each += ".0";
+    const auto count = [&](const char* word) { std::size_t n = 0; for (std::size_t at = 0; (at = match.find(word, at)) != std::string::npos; at += 2) ++n; return n; };
+    if (!rule.get("lists") || rule.get("lists")->scalar != std::to_string(lists.size()) || matrices.size() != count("#m") || (!xs.empty()) != (count("#p") != 0)) continue;
+    std::vector<std::string> numbers, formulas;
+    bool good = true;
+    const std::string variable = value(rule, "variable").empty() ? "x" : value(rule, "variable");
+    for (std::size_t k = 0; k < kinds.size() && good; ++k) {
+      if (!found[k + 1].matched) continue;  // the other side of an alternative
+      std::string got = found[k + 1].str();
+      if (kinds[k] == 'e') {
+        while (!got.empty() && got.back() == ' ') got.pop_back();
+        const auto code = FormulaText(got, variable).code();
+        if (!code) good = false; else formulas.push_back(*code);
+      } else {
+        if (kinds[k] == 'n' && got.find('.') == std::string::npos && got.find_first_of("eE") == std::string::npos) got += ".0";
+        numbers.push_back(got);
+      }
+    }
+    if (!good) continue;
     const Json* uses = rule.get("uses");
     const Json* lines = rule.get("lines");
     if (!uses || !lines || uses->kind != Json::Kind::Array || lines->kind != Json::Kind::Array) return std::nullopt;
@@ -111,16 +262,18 @@ inline std::optional<Program> compose_series_pattern(const fs::path& prefix, con
     }
     const std::vector<std::string> names = lists.size() == 1 ? std::vector<std::string>{"input"} : std::vector<std::string>{"first", "second"};
     std::ostringstream code;
-    code << "#include <pluss/pluss.h>\n#include <iostream>\n\nint main() {\n";
-    for (std::size_t i = 0; i < lists.size(); ++i) {
-      code << "  const auto " << names[i] << " = pluss::make_series({";
-      for (std::size_t k = 0; k < lists[i].size(); ++k) code << (k ? ", " : "") << lists[i][k];
-      code << "});\n";
-    }
+    if (const Json* header = rule.get("header")) {
+      for (const Json& line : header->array) code << line.text() << "\n";
+      code << "\nint main() {\n";
+    } else code << "#include <pluss/pluss.h>\n#include <iostream>\n\nint main() {\n";
+    for (std::size_t i = 0; i < lists.size(); ++i) code << "  const auto " << names[i] << " = pluss::make_series({" << joined(lists[i]) << "});\n";
     for (const Json& line : lines->array) {
       std::string text_line = line.text();
       for (std::size_t i = 0; i < names.size(); ++i) swap_in(text_line, "{list" + std::to_string(i + 1) + "}", names[i]);
       for (std::size_t i = 0; i < numbers.size(); ++i) swap_in(text_line, "{n" + std::to_string(i + 1) + "}", numbers[i]);
+      for (std::size_t i = 0; i < formulas.size(); ++i) swap_in(text_line, "{e" + std::to_string(i + 1) + "}", formulas[i]);
+      for (std::size_t i = 0; i < matrices.size(); ++i) swap_in(text_line, "{m" + std::to_string(i + 1) + "}", matrices[i]);
+      swap_in(text_line, "{px}", xs); swap_in(text_line, "{py}", ys);
       code << "  " << text_line << "\n";
     }
     code << "}";
