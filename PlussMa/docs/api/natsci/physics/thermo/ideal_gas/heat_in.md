@@ -25,6 +25,9 @@ The first law solved for the heat: {math}`Q = \Delta U + W`. It answers how much
 `work`
 : The work delivered.
 
+`EnergyRep`, `WorkRep`
+: The numeric representation of the matching quantity, a host scalar or a `pluss::Series`; each is deduced from the argument, so one call takes either.
+
 ## Returns
 
 A `Quantity<Energy>`.

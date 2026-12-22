@@ -7,7 +7,7 @@ The work done by a gas along a pressure law, from the area under the pressure cu
 ## Signature
 
 ```cpp
-template <class PressureFn>
+template <typename PressureFn>
 auto thermo::pv_work(
     PressureFn pressure_fn,
     common::ScalarQuantity<common::Volume> initial_volume,
@@ -40,6 +40,9 @@ The work the gas delivers while its volume changes from `initial_volume` to `fin
 
 `options`
 : The quadrature options; the defaults are the Simpson rule with refinement to a tolerance of `1e-10`.
+
+`PressureFn`
+: The type of `pressure_fn`: any callable that takes a `SeriesQuantity<Volume>` and returns a `SeriesQuantity<Pressure>` of the same shape.
 
 ## Returns
 

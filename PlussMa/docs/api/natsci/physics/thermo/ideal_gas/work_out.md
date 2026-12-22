@@ -25,6 +25,9 @@ The first law solved for the work: {math}`W = Q - \Delta U`. A heat engine reads
 `stored_change`
 : The change in the stored energy.
 
+`HeatRep`, `EnergyRep`
+: The numeric representation of the matching quantity, a host scalar or a `pluss::Series`; each is deduced from the argument, so one call takes either.
+
 ## Returns
 
 A `Quantity<Energy>`.

@@ -25,6 +25,9 @@ The specific enthalpy {math}`h = c_p T`, measured from absolute zero, in J/kg. I
 `temperature`
 : The absolute temperature, positive in kelvin.
 
+`HeatRep`, `TemperatureRep`
+: The numeric representation of the matching quantity, a host scalar or a `pluss::Series`; each is deduced from the argument, so one call takes either.
+
 ## Returns
 
 A `Quantity<SpecificEnergy>`.

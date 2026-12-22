@@ -47,6 +47,9 @@ With no heat flow the temperature follows the volume as {math}`T_2 = T_1 (V_1/V_
 `initial_volume`, `final_volume`
 : The volumes at the start and the end; positive.
 
+`MassRep`, `HeatRep`, `RatioRep`, `TemperatureRep`, `InitialVolumeRep`, `FinalVolumeRep`
+: The numeric representation of the matching quantity, a host scalar or a `pluss::Series`; each is deduced from the argument, so one call takes either.
+
 ## Returns
 
 A `thermo::IdealPath`.

@@ -29,6 +29,9 @@ The ideal-gas law per unit mass solved for the density, {math}`\rho = p/(R_s T)`
 `gas_constant`
 : The specific gas constant, positive; see [`thermo::gas_const`](gas_const.md).
 
+`PressureRep`, `TemperatureRep`, `GasRep`
+: The numeric representation of the matching quantity, a host scalar or a `pluss::Series`; each is deduced from the argument, so one call takes either.
+
 ## Returns
 
 A `Quantity<MassDensity>`.

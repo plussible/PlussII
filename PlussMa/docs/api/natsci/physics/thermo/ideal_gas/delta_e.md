@@ -25,6 +25,9 @@ The first law of thermodynamics solved for the stored energy: {math}`\Delta U = 
 `work`
 : The work the gas delivers (negative if work is done on it).
 
+`HeatRep`, `WorkRep`
+: The numeric representation of the matching quantity, a host scalar or a `pluss::Series`; each is deduced from the argument, so one call takes either.
+
 ## Returns
 
 A `Quantity<Energy>`.

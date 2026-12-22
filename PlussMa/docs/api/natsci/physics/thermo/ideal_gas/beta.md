@@ -21,6 +21,9 @@ The fractional change of volume per kelvin at constant pressure, {math}`\beta = 
 `temperature`
 : The absolute temperature, positive in kelvin.
 
+`Rep`
+: The numeric representation of the matching quantity, a host scalar or a `pluss::Series`; each is deduced from the argument, so one call takes either.
+
 ## Returns
 
 A `Quantity<Expansion>`.

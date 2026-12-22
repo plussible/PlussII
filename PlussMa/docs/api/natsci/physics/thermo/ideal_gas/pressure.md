@@ -41,6 +41,9 @@ with the exact molar gas constant {math}`R`; with a density and the specific gas
 `temperature`
 : The absolute temperature, positive in kelvin.
 
+`AmountRep`, `TemperatureRep`, `VolumeRep`, `DensityRep`, `GasRep`
+: The numeric representation of the matching quantity, a host scalar or a `pluss::Series`; each is deduced from the argument, so one call takes either.
+
 ## Returns
 
 A pressure, `Quantity<Pressure>`, scalar or series as the arguments are.

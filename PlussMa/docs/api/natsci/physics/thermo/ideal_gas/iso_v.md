@@ -39,6 +39,9 @@ A rigid container does no work, so all the heat is stored: {math}`W = 0`, {math}
 `initial_temp`, `final_temp`
 : The temperatures, positive in kelvin; the final one may be lower (cooling).
 
+`MassRep`, `HeatRep`, `InitialRep`, `FinalRep`
+: The numeric representation of the matching quantity, a host scalar or a `pluss::Series`; each is deduced from the argument, so one call takes either.
+
 ## Returns
 
 A `thermo::IdealPath`.

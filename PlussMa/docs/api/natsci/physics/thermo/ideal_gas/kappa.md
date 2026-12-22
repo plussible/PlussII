@@ -21,6 +21,9 @@ The fractional change of volume per unit rise of pressure at constant temperatur
 `pressure`
 : The pressure; positive.
 
+`Rep`
+: The numeric representation of the matching quantity, a host scalar or a `pluss::Series`; each is deduced from the argument, so one call takes either.
+
 ## Returns
 
 A `Quantity<Compressibility>`.

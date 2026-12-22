@@ -25,6 +25,9 @@ The heat capacity at constant pressure, {math}`c_p = c_v + R_s = \gamma R_s/(\ga
 `gamma`
 : The heat ratio; above one.
 
+`GasRep`, `RatioRep`
+: The numeric representation of the matching quantity, a host scalar or a `pluss::Series`; each is deduced from the argument, so one call takes either.
+
 ## Returns
 
 A `Quantity<SpecificHeat>`, in J/(kg K).

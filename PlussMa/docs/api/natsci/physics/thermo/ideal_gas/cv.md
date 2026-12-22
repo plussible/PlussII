@@ -31,6 +31,9 @@ It is the energy needed to warm one kilogram by one kelvin without letting it ex
 `gamma`
 : The heat ratio; above one (1.4 for a diatomic gas, 5/3 for a monatomic one).
 
+`GasRep`, `RatioRep`
+: The numeric representation of the matching quantity, a host scalar or a `pluss::Series`; each is deduced from the argument, so one call takes either.
+
 ## Returns
 
 A `Quantity<SpecificHeat>`, in J/(kg K).

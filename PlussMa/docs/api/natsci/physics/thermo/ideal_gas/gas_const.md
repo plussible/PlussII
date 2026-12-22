@@ -21,6 +21,9 @@ The specific gas constant {math}`R_s = R/M`, the molar gas constant divided by t
 `molar_mass`
 : The molar mass in kg/mol; positive.
 
+`Rep`
+: The numeric representation of the matching quantity, a host scalar or a `pluss::Series`; each is deduced from the argument, so one call takes either.
+
 ## Returns
 
 A `Quantity<SpecificGasConstant>`.

@@ -22,6 +22,9 @@ The ratio {math}`\gamma = c_p/c_v` of the heat capacity at constant pressure to 
 `cp`, `cv`
 : The two specific heats in J/(kg K), both positive with `cp` larger than `cv`.
 
+`CpRep`, `CvRep`
+: The numeric representation of the matching quantity, a host scalar or a `pluss::Series`; each is deduced from the argument, so one call takes either.
+
 ## Returns
 
 A `Quantity<Dimensionless>`.

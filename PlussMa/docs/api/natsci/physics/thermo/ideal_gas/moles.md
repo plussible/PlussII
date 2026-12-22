@@ -26,6 +26,9 @@ The ideal-gas law solved for the amount, {math}`n = pV/(RT)`. Multiply by a mola
 `temperature`
 : The absolute temperature, positive in kelvin.
 
+`PressureRep`, `VolumeRep`, `TemperatureRep`
+: The numeric representation of the matching quantity, a host scalar or a `pluss::Series`; each is deduced from the argument, so one call takes either.
+
 ## Returns
 
 An amount, `Quantity<Amount>`, in moles.

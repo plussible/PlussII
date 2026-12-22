@@ -29,6 +29,9 @@ The ideal-gas law solved for the volume, {math}`V = nRT/p`. Use it to size a con
 `pressure`
 : The pressure; positive.
 
+`AmountRep`, `TemperatureRep`, `PressureRep`
+: The numeric representation of the matching quantity, a host scalar or a `pluss::Series`; each is deduced from the argument, so one call takes either.
+
 ## Returns
 
 A volume, `Quantity<Volume>`.

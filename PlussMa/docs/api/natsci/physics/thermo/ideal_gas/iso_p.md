@@ -40,6 +40,9 @@ A gas heated under a free piston expands and does work. The heat is {math}`Q = m
 `initial_temp`, `final_temp`
 : The temperatures, positive in kelvin.
 
+`MassRep`, `CpRep`, `CvRep`, `InitialRep`, `FinalRep`
+: The numeric representation of the matching quantity, a host scalar or a `pluss::Series`; each is deduced from the argument, so one call takes either.
+
 ## Returns
 
 A `thermo::IdealPath`.

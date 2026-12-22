@@ -29,6 +29,9 @@ The speed of small pressure waves, {math}`a = \sqrt{\gamma R_s T}`. It depends o
 `temperature`
 : The absolute temperature, positive in kelvin.
 
+`RatioRep`, `GasRep`, `TemperatureRep`
+: The numeric representation of the matching quantity, a host scalar or a `pluss::Series`; each is deduced from the argument, so one call takes either.
+
 ## Returns
 
 A `Quantity<Speed>`, in m/s.

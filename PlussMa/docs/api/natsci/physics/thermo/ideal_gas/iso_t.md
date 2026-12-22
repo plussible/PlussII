@@ -39,6 +39,9 @@ At constant temperature the stored energy of an ideal gas does not change, so th
 `initial_volume`, `final_volume`
 : The volumes at the start and the end; positive.
 
+`AmountRep`, `TemperatureRep`, `InitialVolumeRep`, `FinalVolumeRep`
+: The numeric representation of the matching quantity, a host scalar or a `pluss::Series`; each is deduced from the argument, so one call takes either.
+
 ## Returns
 
 A `thermo::IdealPath`.

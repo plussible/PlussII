@@ -23,6 +23,9 @@ The ideal-gas law solved for the temperature, {math}`T = pV/(nR)`, returned as a
 `pressure`, `volume`, `amount`
 : The state of the gas; all positive.
 
+`PressureRep`, `VolumeRep`, `AmountRep`
+: The numeric representation of the matching quantity, a host scalar or a `pluss::Series`; each is deduced from the argument, so one call takes either.
+
 ## Returns
 
 A `TemperaturePoint` (kelvin).
