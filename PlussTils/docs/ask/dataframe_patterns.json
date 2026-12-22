@@ -1651,7 +1651,14 @@
       "number of",
       "how many",
       "count of",
-      "counts"
+      "counts",
+      "rows per",
+      "records per",
+      "orders per",
+      "items per",
+      "entries per",
+      "rows for each",
+      "records for each"
      ]
     ],
     "accepted": [
@@ -2100,7 +2107,11 @@
       "arrange",
       "arranged",
       "rank",
-      "ranked"
+      "ranked",
+      "ascending",
+      "descending",
+      "increasing",
+      "decreasing"
      ]
     ],
     "choices": {
@@ -2190,7 +2201,11 @@
       "arrange",
       "arranged",
       "rank",
-      "ranked"
+      "ranked",
+      "ascending",
+      "descending",
+      "increasing",
+      "decreasing"
      ],
      [
       "save",
@@ -2317,7 +2332,11 @@
       "arrange",
       "arranged",
       "rank",
-      "ranked"
+      "ranked",
+      "ascending",
+      "descending",
+      "increasing",
+      "decreasing"
      ],
      [
       "save",

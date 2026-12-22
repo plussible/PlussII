@@ -1059,7 +1059,8 @@
       "adding up",
       "add together",
       "adding together",
-      "summation"
+      "summation",
+      "add"
      ]
     ],
     "lists": 1,
@@ -1502,10 +1503,17 @@
       "log",
       "logs",
       "ln",
-      "natural log"
+      "natural log",
+      "log base e",
+      "base e logarithm",
+      "natural log of"
      ]
     ],
-    "lists": 1
+    "lists": 1,
+    "accepted": [
+     "base",
+     "e"
+    ]
    },
    "lines": [
     "const auto result = {list1}.log();",
