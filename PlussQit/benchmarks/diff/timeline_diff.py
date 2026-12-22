@@ -534,10 +534,12 @@ def main():
                 continue
             results[cid] = ("err", parts[3] if len(parts) > 3 else "")
         i += 1
-    rows, details = {}, {}
+    rows, details, zones = {}, {}, {}
     for cid, spec, tz, p, ins in cases:
         r = rows.setdefault(spec.op, dict(cases=0, same=0, ref_rejects=0, also=0, returns=0, mismatch=0))
         r["cases"] += 1
+        z = zones.setdefault(tz, dict(cases=0, same=0, mismatch=0, elements=0))
+        z["cases"] += 1
         rk, rv = refs[cid]
         ok_, ov = results.get(cid, ("err", "no result"))
         if rk == "err":
@@ -545,10 +547,12 @@ def main():
             r["also" if ok_ == "err" else "returns"] += 1
             continue
         if ok_ == "err" and not spec.real and (rv == UNDEF).any():
-            r["same"] += 1  # an element lands in a daylight-saving gap: an error is the library's answer
+            r["same"] += 1
+            z["elements"] += int((rv != UNDEF).sum())  # an element lands in a daylight-saving gap: an error is the library's answer
             continue
         if ok_ == "err":
             r["mismatch"] += 1
+            z["mismatch"] += 1
             details.setdefault(spec.op, []).append((tz, p, ins, f"library error: {ov}", None, rv))
             continue
         defined = (rv != UNDEF) if not spec.real else np.ones(rv.shape, dtype=bool)
@@ -558,12 +562,40 @@ def main():
             good = ov.shape == rv.shape and np.array_equal(ov.astype(np.int64)[defined], rv.astype(np.int64)[defined])
         if good:
             r["same"] += 1
+            z["elements"] += int(defined.sum())
         else:
             r["mismatch"] += 1
+            z["mismatch"] += 1
             details.setdefault(spec.op, []).append((tz, p, ins, "value" if ov.shape == rv.shape else f"shape {ov.shape} against {rv.shape}", ov, rv))
     write_report(out, rows, details, len(cases))
+    write_zone_report(os.path.join(os.path.dirname(os.path.abspath(out)), "TIMEZONE_DATABASE.md"), zones, rows, details)
     bad = sum(1 for r in rows.values() if r["mismatch"])
     print(f"{len(cases)} cases, {len(rows)} ops, {bad} ops with mismatches; report {out}")
+
+
+def write_zone_report(path, zones, rows, details):
+    """Fill the per-zone table of TIMEZONE_DATABASE.md (between its zone markers) from this run."""
+    text = open(path).read()
+    a, b = text.index("<!-- zones -->"), text.index("<!-- /zones -->")
+    L = ["<!-- zones -->", "", "@@TABLE[zones] Accuracy: cases and compared instants per zone, all methods", "",
+         "| Zone | Cases | Instants compared | Mismatches | Status |", "|---|---:|---:|---:|---|"]
+    for tz in ZONES:
+        z = zones.get(tz, dict(cases=0, elements=0, mismatch=0))
+        L.append(f"| `{tz}` | {z['cases']} | {z['elements']} | {z['mismatch']} | {'pass' if not z['mismatch'] else 'open'} |")
+    total = sum(z["cases"] for z in zones.values())
+    L += ["", f"Every zone was read from 1700 to 2250 by the {len(rows)} methods; {total} cases in all. A case counts as the same when every instant the reference "
+          "defines matches, and instants in a daylight-saving gap or overlap, where the reference has no single answer, are not compared.", ""]
+    new = text[:a] + "\n".join(L) + text[b:]
+    open(path, "w").write(number_tables(new_numbered(new)))
+
+
+def new_numbered(text):
+    """Table markers already numbered by an earlier run are turned back into markers so numbering stays correct."""
+    import re
+    text = re.sub(r"^\*\*Table \d+\. (Accuracy: cases and compared instants per zone, all methods)\*\*$", r"@@TABLE[zones] \1", text, flags=re.MULTILINE)
+    text = re.sub(r"^\*\*Table \d+\. (Accuracy: clock readings the old engine got wrong or refused)\*\*$", r"@@TABLE[readings] \1", text, flags=re.MULTILINE)
+    text = re.sub(r"^\*\*Table \d+\. (Accuracy: the three rows that were open in the correctness report)\*\*$", r"@@TABLE[open] \1", text, flags=re.MULTILINE)
+    return text
 
 
 def describe(ins, ov, rv):

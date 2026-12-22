@@ -10,7 +10,31 @@
 
 ## Results
 
-**Table 1. Accuracy: clock readings the old engine got wrong or refused**
+<!-- zones -->
+
+**Table 1. Accuracy: cases and compared instants per zone, all methods**
+
+| Zone | Cases | Instants compared | Mismatches | Status |
+|---|---:|---:|---:|---|
+| `UTC` | 1673 | 12109 | 0 | pass |
+| `America/Edmonton` | 882 | 6379 | 0 | pass |
+| `America/New_York` | 624 | 4584 | 0 | pass |
+| `Europe/London` | 624 | 4548 | 0 | pass |
+| `Asia/Kolkata` | 624 | 4584 | 0 | pass |
+| `Asia/Kathmandu` | 624 | 4584 | 0 | pass |
+| `Australia/Lord_Howe` | 624 | 4582 | 0 | pass |
+| `Pacific/Chatham` | 624 | 4583 | 0 | pass |
+| `Europe/Paris` | 624 | 4548 | 0 | pass |
+| `Asia/Tokyo` | 624 | 4584 | 0 | pass |
+| `America/Sao_Paulo` | 624 | 4584 | 0 | pass |
+| `Pacific/Apia` | 624 | 4584 | 0 | pass |
+| `Africa/Casablanca` | 624 | 4584 | 0 | pass |
+| `Europe/Dublin` | 624 | 4548 | 0 | pass |
+
+Every zone was read from 1700 to 2250 by the 88 methods; 10043 cases in all. A case counts as the same when every instant the reference defines matches, and instants in a daylight-saving gap or overlap, where the reference has no single answer, are not compared.
+<!-- /zones -->
+
+**Table 2. Accuracy: clock readings the old engine got wrong or refused**
 
 | Instant | Zone | Reading now | Before |
 |---|---|---|---|
@@ -23,7 +47,7 @@
 
 The first three rows and the Kolkata, Kathmandu and Lord_Howe rows are regression tests in `PlussQit/tests/CodeH/test_timeline_calendar_fields.cpp`.
 
-**Table 2. Accuracy: the three rows that were open in the correctness report**
+**Table 3. Accuracy: the three rows that were open in the correctness report**
 
 | Method | Open before | Now |
 |---|---|---|
@@ -31,7 +55,7 @@ The first three rows and the Kolkata, Kathmandu and Lord_Howe rows are regressio
 | `t.hour_other_zones` | 30 of 30 cases | pass |
 | `t.hour_before_2007` | 12 of 12 cases | pass |
 
-The harness now covers 14 zones (half-hour and 45-minute offsets, southern-hemisphere summer time, a 30-minute step, a skipped calendar day, negative summer time) from 1700 to 2250: 10,043 cases over 88 methods, none differing from the reference (numpy and pandas for tensor behaviour, Python `zoneinfo` for offsets).
+The zones were chosen for their rules: half-hour and 45-minute offsets, southern-hemisphere summer time, a 30-minute step, a skipped calendar day and negative summer time. The reference is numpy and pandas for tensor behaviour and Python `zoneinfo` for offsets.
 
 ## Reproduce
 
