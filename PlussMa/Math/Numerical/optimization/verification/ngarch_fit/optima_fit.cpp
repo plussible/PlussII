@@ -1,6 +1,6 @@
 // Fits NGARCH, component NGARCH and the RNN-driven TVP NGARCH (Gaussian returns likelihood) with Optima,
 // on the scaled parameters, bounds and starts used by matlab_fit.m.
-// usage: optima_fit MODEL RETURNS.csv STARTS.csv ALGORITHM [autodiff|dual]
+// usage: optima_fit MODEL RETURNS.csv STARTS.csv ALGORITHM  (gradients: forward-mode, exact)
 #include <chrono>
 #include <cmath>
 #include <fstream>
@@ -12,17 +12,16 @@
 #include <vector>
 
 namespace optim = pluss::subsp::math::optim;
-using Pack = optim::ParameterPack<Series>;
-using Series = optim::Trace;
 using Series = pluss::Series;
+using Pack = optim::ParameterPack<Series>;
 static const auto f64 = pluss::ScalarType::Float64;
 
 
 template <int N> using Dual = optim::Fwd<N>;
-template <int N> Dual<N> dsqrt(const Dual<N>& a) { return a.sqrt(); }
-template <int N> Dual<N> dlog(const Dual<N>& a) { return a.log(); }
-template <int N> Dual<N> dtanh(const Dual<N>& a) { return a.tanh(); }
-template <int N> Dual<N> dabs(const Dual<N>& a) { return a.abs(); }
+template <int N> Dual<N> dsqrt(const Dual<N>& a) { return optim::sqrt(a); }
+template <int N> Dual<N> dlog(const Dual<N>& a) { return optim::log(a); }
+template <int N> Dual<N> dtanh(const Dual<N>& a) { return optim::tanh(a); }
+template <int N> Dual<N> dabs(const Dual<N>& a) { return optim::abs(a); }
 
 // Gaussian returns negative log-likelihood and its gradient with respect to the unscaled parameters.
 template <int N> double nll_dual(const std::string& model, const std::vector<double>& p, const std::vector<double>& y, double var, double* grad) {
@@ -90,8 +89,7 @@ int main(int argc, char** argv) {
   const auto y = read_returns(argv[2]);
   const auto starts = read_starts(argv[3]);
   const std::string alg = argv[4];
-  const std::string mode = argc > 5 ? argv[5] : "autodiff";
-  const size_t n = y.size();
+    const size_t n = y.size();
   double mean = 0; for (double v : y) mean += v; mean /= n;
   double var = 0; for (double v : y) var += (v - mean) * (v - mean); var /= (n - 1);
 
@@ -108,48 +106,7 @@ int main(int argc, char** argv) {
     for (size_t i = 0; i < np; ++i) { scaler[i] = std::pow(10.0, std::ceil(std::log10(std::abs(p0[i])))); th0[i] = p0[i] / scaler[i]; lbs[i] = lb[i] / scaler[i]; ubs[i] = ub[i] / scaler[i]; }
 
     optim::ConstrainedProblem prob;
-    prob.objective.autodiff = [&](const Pack& q) -> Series {
-      auto P = [&](size_t i) { return q.at("p" + std::to_string(i + 1)) * scaler[i]; };
-      Series h = (pluss::make_series(var).to(f64).reshape({1}));
-      Series total = h * 0.0;
-      if (model == "ngarch") {
-        Series om = P(0), al = P(1), ph = P(2), la = P(3), g = P(4);
-        Series z = (h * 0.5 + y[0] - la * h.sqrt()) / h.sqrt();
-        total = total + (h.log() * 0.5 + z.square() * 0.5 + c0);
-        for (size_t j = 1; j < n; ++j) {
-          h = om + ph * (h - om) + al * (h * z.square() + h * z * g * 2.0 - h);
-          z = (h * 0.5 + y[j] - la * h.sqrt()) / h.sqrt();
-          total = total + (h.log() * 0.5 + z.square() * 0.5 + c0);
-        }
-      } else if (model == "cngarch") {
-        Series om = P(0), al = P(1), ph = P(2), la = P(3), g1 = P(4), g2 = P(5), p1 = P(6), rho = P(7);
-        Series qv = h;
-        Series z = (h * 0.5 + y[0] - la * h.sqrt()) / h.sqrt();
-        total = total + (h.log() * 0.5 + z.square() * 0.5 + c0);
-        for (size_t j = 1; j < n; ++j) {
-          Series qn = om + rho * (qv - om) + p1 * h * (z.square() + z * g2 * 2.0 - 1.0);
-          Series hn = qn + ph * (h - qv) + al * h * (z.square() + z * g1 * 2.0 - 1.0);
-          qv = qn; h = hn;
-          z = (h * 0.5 + y[j] - la * h.sqrt()) / h.sqrt();
-          total = total + (h.log() * 0.5 + z.square() * 0.5 + c0);
-        }
-      } else {
-        Series wx1 = P(0), wx2 = P(1), wx3 = P(2), wh = P(3), bx = P(4), bh = P(5), fw = P(6), fb = P(7), al = P(8), ph = P(9), la = P(10), g = P(11);
-        Series om = fb, hs = fb * 0.0;
-        Series z = (h * 0.5 + y[0] - la * h.sqrt()) / h.sqrt();
-        total = total + (h.log() * 0.5 + z.square() * 0.5 + c0);
-        for (size_t j = 1; j < n; ++j) {
-          hs = (wx1 * om + wx2 * y[j - 1] + wx3 * h + bx + wh * hs + bh).tanh();
-          om = (fw * hs + fb).square().sqrt();
-          h = om + ph * (h - om) + al * h * (z.square() + z * g * 2.0 - 1.0);
-          z = (h * 0.5 + y[j] - la * h.sqrt()) / h.sqrt();
-          total = total + (h.log() * 0.5 + z.square() * 0.5 + c0);
-        }
-      }
-      return total;
-    };
-    if (mode == "dual") {
-      prob.objective.autodiff = nullptr;
+    {
       prob.objective.analytic = [&](const optim::ParameterPack<Series>& q) -> std::pair<Series, optim::ParameterPack<Series>> {
         std::vector<double> p(np), g(np, 0.0);
         for (size_t i = 0; i < np; ++i) p[i] = as_f64(q.at("p" + std::to_string(i + 1))) * scaler[i];

@@ -65,6 +65,28 @@ ConstrainedProblem make_structured_working_set_problem(std::int64_t n,
 
 } // namespace
 
+TEST_CASE("Merit method converges on a bounded Rosenbrock scaled by a million", "[optima][merit][regression]") {
+  // The quasi-Newton model starts as the identity: without rescaling it to the curvature seen along the first step, and
+  // without a short first step after a reset, a badly scaled objective spent the whole iteration budget in line searches.
+  for (const double k : {1e2, 1e6}) {
+    ConstrainedProblem problem;
+    problem.objective.autodiff = [k](const ParameterPack<Series>& p) -> Series {
+      const Series x = p.at("x1");
+      const Series y = p.at("x2");
+      return ((y - x.square()).square() * 100.0 + (1.0 - x).square()) * k;
+    };
+    problem.bounds.lower = ParameterPack<Series>({{"x1", scalar(-2.0)}, {"x2", scalar(-2.0)}});
+    problem.bounds.upper = ParameterPack<Series>({{"x1", scalar(2.0)}, {"x2", scalar(2.0)}});
+    OptimaOptions options;
+    options.algorithm = OptimaAlgorithm::MeritMethod;
+    const auto result = optima(problem, ParameterPack<Series>({{"x1", scalar(-1.2)}, {"x2", scalar(1.0)}}), options);
+    CHECK(result.exit_flag == OptimaExitFlag::Converged);
+    CHECK(as_f64_scalar(result.params.at("x1").reshape({})) == Approx(1.0).margin(1e-5));
+    CHECK(as_f64_scalar(result.params.at("x2").reshape({})) == Approx(1.0).margin(1e-5));
+    CHECK(result.iteration < 200);
+  }
+}
+
 TEST_CASE("Optima working set remains robust on structured active-constraint families", "[optima][working_set][stress]") {
   constexpr std::int64_t n = 24;
   const Series target =

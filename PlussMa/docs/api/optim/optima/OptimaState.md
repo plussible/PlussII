@@ -129,7 +129,7 @@ int main() {
 Output
 
 ```text
-x         = [0.447214, 0.894427]
+x         = [0.447213, 0.894427]
 objective = 1.527864
 violation = 0.000000
 converged = true , exit = Converged
@@ -164,8 +164,8 @@ int main() {
 Output
 
 ```text
-iterations = 4 , function_evaluations = 8
-last step size = 1.000000 , stationarity = 0.000000
+iterations = 7 , function_evaluations = 10
+last step size = 1.000000 , stationarity = 0.000002
 ```
 
 ### Example 3

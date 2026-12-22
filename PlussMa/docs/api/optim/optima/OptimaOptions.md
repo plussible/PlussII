@@ -187,7 +187,7 @@ int main() {
 Output
 
 ```text
-exit = Converged , iterations = 4 , evaluations = 8
+exit = Converged , iterations = 7 , evaluations = 10
 ```
 
 ## See Also

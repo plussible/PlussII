@@ -82,9 +82,9 @@ int main() {
 Output
 
 ```text
-x = [0.447214, 0.894427]
+x = [0.447213, 0.894427]
 objective = 1.527864
-exit      = Converged , iterations = 4
+exit      = Converged , iterations = 7
 multiplier of the disc = [1.236068]
 ```
 
@@ -155,7 +155,7 @@ int main() {
 Output
 
 ```text
-start 0.000000 -> x = [0.447214, 0.894427]
+start 0.000000 -> x = [0.447213, 0.894427]
 start -0.500000 -> x = [0.447214, 0.894427]
 ```
 
@@ -191,8 +191,8 @@ int main() {
 Output
 
 ```text
-x = [1.000000, -2.000000, 3.000000]
-function evaluations = 3
+x = [0.999999, -1.999999, 3.000000]
+function evaluations = 9
 ```
 
 ### Example 5

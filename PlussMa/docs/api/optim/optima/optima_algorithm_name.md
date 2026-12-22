@@ -82,7 +82,7 @@ int main() {
 Output
 
 ```text
-ran SequentialQP in 4 iterations
+ran SequentialQP in 7 iterations
 ```
 
 ### Example 3

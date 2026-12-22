@@ -85,10 +85,10 @@ Every table is numbered and titled; the text refers to them by number. Accuracy 
 | simplex_ls_500 | fmincon sqp | 897.2965169 | yes | 6.3e-14 | 161 |
 | log_barrier_100 | septima L-BFGS | 50 | yes | 0 | 1.36e-12 |
 | log_barrier_100 | septima Adam | 50 | yes | 0 | 2.54e-09 |
-| log_barrier_100 | Minimax Adam | NaN (parameters non-finite) | no | 0 | 0 |
+| log_barrier_100 | Minimax Adam | 50 | no | 0 | 4.44e-16 |
 | log_barrier_1000 | septima L-BFGS | 500 | yes | 0 | 1.36e-12 |
 | log_barrier_1000 | septima Adam | 500 | yes | 0 | 2.54e-09 |
-| log_barrier_1000 | Minimax Adam | NaN (parameters non-finite) | no | 0 | 0 |
+| log_barrier_1000 | Minimax Adam | 500 | no | 0 | 0 |
 | sqrt_fit_100 | septima L-BFGS | 0 | yes | 0 | 1.2e-11 |
 | sqrt_fit_100 | septima Adam | 0 | yes | 0 | 1.9e-10 |
 | sqrt_fit_100 | Minimax Adam | 0 | no | 0 | 3.33e-16 |
@@ -134,10 +134,10 @@ Every table is numbered and titled; the text refers to them by number. Accuracy 
 | simplex_ls_500 | fmincon sqp | 7566 | 122 | 963 |
 | log_barrier_100 | septima L-BFGS | 1.588 | 7 | 22 |
 | log_barrier_100 | septima Adam | 29.4 | 383 | 383 |
-| log_barrier_100 | Minimax Adam | 56.95 | 1000 | 1000 |
+| log_barrier_100 | Minimax Adam | 200.5 | 1000 | 1000 |
 | log_barrier_1000 | septima L-BFGS | 1.818 | 7 | 22 |
 | log_barrier_1000 | septima Adam | 37.67 | 383 | 383 |
-| log_barrier_1000 | Minimax Adam | 148.6 | 2000 | 2000 |
+| log_barrier_1000 | Minimax Adam | 431.1 | 2000 | 2000 |
 | sqrt_fit_100 | septima L-BFGS | 1.617 | 8 | 25 |
 | sqrt_fit_100 | septima Adam | 26.49 | 400 | 400 |
 | sqrt_fit_100 | Minimax Adam | 53.13 | 1000 | 1000 |
@@ -150,11 +150,11 @@ Every table is numbered and titled; the text refers to them by number. Accuracy 
 - **Septima Adam and Minimax Adam are the same update.** On the unconstrained problems they return the same objective to the printed digits (Table 3, for example `rosenbrock_100`: 98.452251 for both) and the same gradient to three digits, so the two are interchangeable there. Their times are within the load noise of this machine.
 - **Septima L-BFGS solves the curved valley** (Table 3 for the objective, Table 4 for the cost). It reaches 0 on `rosenbrock_10` and `rosenbrock_100` and reports converged, as `fminunc` and `fmincon` do; the iteration counts are alike (74 and 526 against 76 and 505 for `fminunc`). At n = 1000 none of the Hessian-based solvers converge within the budget (`fminunc` and `fmincon` stop at 785 and 791 after 1000 iterations, Septima L-BFGS at 587 after 2000), and Adam is far behind (about 988).
 - **Constrained least squares** (Tables 3 and 4). `fmincon` interior-point reaches 63.2193 (n = 50), 384.9078 (n = 200) and 897.2972 (n = 500). Septima L-BFGS now reaches 63.219319, 384.90774 and 897.296477 in 62, 83 and 101 iterations, converged, with a constraint violation under 6e-7; the `fmincon` sqp objectives agree to 7 digits. Septima Adam stays 5e-5 to 4e-4 above in 1000 iterations with violations of 4e-5 to 5e-3, and Minimax Adam matches to 6 digits with violations near 1e-14. Before this change Septima L-BFGS did not converge on these (71.9 at n = 50 after 51 thousand evaluations): bounds were handled by clipping after an unrestricted quasi-Newton step. Variables held at an active bound are now left out of the quasi-Newton model and the search direction.
-- **A step into an undefined region** (Table 3, `log_barrier_n` and `sqrt_fit_n`). On `log_barrier_n` (the value is NaN for x <= 0, but the gradient there is finite and zero at x = -1) Minimax Adam leaves NaN parameters: its step sees only gradients, and a finite zero gradient looks like a stationary point. On `sqrt_fit_n` (value and gradient NaN for x < 0) Minimax now undoes the step and shortens it (`nan_recovery_attempts`, default 8): it reaches 0 at n = 100 and 1.09 at n = 1000 after 2000 iterations, still converging because each recovery permanently scales its steps by 0.5. Septima Adam used to stop at the first non-finite value; it now undoes the step, halves the step scale and continues (`nonfinite_retries`, default 8), reaching the minimum on both problems (383 and 400 iterations, gradient under 3e-9). Septima L-BFGS never left the domain: its line search shortens the step. Each change has a regression test.
+- **A step into an undefined region** (Table 3, `log_barrier_n` and `sqrt_fit_n`). On `log_barrier_n` (the value is NaN for x <= 0, but the gradient there is finite and zero at x = -1) Minimax's `step` sees only gradients, and a finite zero gradient looks like a stationary point, so the optimizer cannot know the loss is undefined there; `Minimax::report_objective(loss)`, called before `step`, tells it the loss value, and with it Minimax undoes the step and shortens it exactly as for a non-finite gradient. The benchmark calls it, and Minimax Adam reaches the minimum on both sizes (50 and 500). On `sqrt_fit_n` (value and gradient NaN for x < 0) Minimax now undoes the step and shortens it (`nan_recovery_attempts`, default 8): it reaches 0 at n = 100 and 1.09 at n = 1000 after 2000 iterations, still converging because each recovery permanently scales its steps by 0.5. Septima Adam used to stop at the first non-finite value; it now undoes the step, halves the step scale and continues (`nonfinite_retries`, default 8), reaching the minimum on both problems (383 and 400 iterations, gradient under 3e-9). Septima L-BFGS never left the domain: its line search shortens the step. Each change has a regression test.
 
 ## Not done
 
 - Torch's optimizers and the MATLAB deep-learning optimizers were not run.
-- Minimax cannot see an objective that is NaN while its gradient is finite, because `step` receives gradients only; Septima evaluates the objective itself, which is why it recovers there.
+- Without `report_objective` Minimax cannot see an objective that is NaN while its gradient is finite, because `step` receives gradients only; Septima evaluates the objective itself, which is why it recovers there without being told. Minimax's Adam, AdamW, SGD and RMSprop primal methods were not each benchmarked; Septima's two optimizers (Adam and L-BFGS) were.
 - MATLAB ran 1000 iterations on `rosenbrock_1000` and Septima 2000; a run with equal budgets would remove that difference.
 - Constrained problems with equalities and inequalities of other shapes than the simplex were not run.

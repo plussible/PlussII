@@ -59,11 +59,14 @@ int main() {
 Output
 
 ```text
-iter=1 evals=5 objective=1.2500 viol=0.2500 stationarity=1.0000 backend=5.0000 step=0.2500 stall=none
-iter=2 evals=6 objective=1.5125 viol=0.0125 stationarity=0.0500 backend=2.5000 step=1.0000 stall=none
-iter=3 evals=7 objective=1.5278 viol=0.0000 stationarity=0.0058 backend=1.3687 step=1.0000 stall=none
-iter=4 evals=8 objective=1.5279 viol=0.0000 stationarity=0.0000 backend=1.3697 step=1.0000 stall=none
-iter=4 evals=8 objective=1.5279 viol=0.0000 stationarity=0.0000 backend=1.3697 step=1.0000 stall=none
+iter=1 evals=4 objective=2.5000 viol=0.0000 stationarity=1.0000 backend=5.0000 step=0.5000 stall=none
+iter=2 evals=5 objective=1.2500 viol=0.2500 stationarity=0.5625 backend=2.5000 step=1.0000 stall=none
+iter=3 evals=6 objective=1.5155 viol=0.0155 stationarity=0.0660 backend=1.2553 step=1.0000 stall=none
+iter=4 evals=7 objective=1.5204 viol=0.0087 stationarity=0.0611 backend=1.3181 step=1.0000 stall=none
+iter=5 evals=8 objective=1.5259 viol=0.0016 stationarity=0.0396 backend=1.3661 step=1.0000 stall=none
+iter=6 evals=9 objective=1.5279 viol=0.0000 stationarity=0.0010 backend=1.3693 step=1.0000 stall=none
+iter=7 evals=10 objective=1.5279 viol=0.0000 stationarity=0.0000 backend=1.3697 step=1.0000 stall=none
+iter=7 evals=10 objective=1.5279 viol=0.0000 stationarity=0.0000 backend=1.3697 step=1.0000 stall=none
 ```
 
 ### Example 2
@@ -138,9 +141,9 @@ int main() {
 Output
 
 ```text
-iter=1 evals=5 objective=1.250 viol=0.250 stationarity=1.000 backend=5.000 step=0.250 stall=none
-iter=2 evals=6 objective=1.513 viol=0.012 stationarity=0.050 backend=2.500 step=1.000 stall=none
-exit = Stopped , iterations = 2 , evaluations = 6
+iter=1 evals=4 objective=2.500 viol=0.000 stationarity=1.000 backend=5.000 step=0.500 stall=none
+iter=2 evals=5 objective=1.250 viol=0.250 stationarity=0.562 backend=2.500 step=1.000 stall=none
+exit = Stopped , iterations = 2 , evaluations = 5
 ```
 
 ## See Also

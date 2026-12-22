@@ -6000,12 +6000,19 @@ inline PenaltyMethodState penalty_method_step(const ConstrainedProblem& problem,
   }
   if (!(detail::series_dot_(current.gradient, direction) < 0.0) || !std::isfinite(detail::series_inf_norm_(direction))) {
     next.converged = true;
-    next.message = "line search failed to produce an acceptable step";
+    // At a feasible point whose penalised gradient is already small, no direction of decrease is left that rounding
+    // does not hide: that is the attainable accuracy, a converged answer.
+    next.message = (violation <= options.constraint_tolerance && projected_norm <= std::max(1e-3, 1e-6 * (1.0 + std::abs(state.evaluation.value.item<double>()))))
+                       ? "no direction of decrease beyond the attainable accuracy at a feasible point"
+                       : "line search failed to produce an acceptable step";
     return next;
   }
 
   const auto layout = state.params.layout();
-  double step = state.iteration == 0 || !state.hessian.defined()
+  // A steepest-descent direction (no curvature model yet, or the model was just reset to the identity) has the scale
+  // of the gradient, not of the step: start it short, or the backtracking budget is spent getting down from it.
+  const bool curvature_known = state.hessian.defined() && detail::series_inf_norm_(hessian.sub(detail::identity_matrix_(n, platform))) > 0.0;
+  double step = state.iteration == 0 || !curvature_known
                     ? std::min(options.initial_step_size, 1.0 / std::max(1.0, detail::series_inf_norm_(direction)))
                     : 1.0;
   for (std::int64_t ls_iter = 0; ls_iter < options.max_line_search_iterations; ++ls_iter) {
@@ -6030,7 +6037,15 @@ inline PenaltyMethodState penalty_method_step(const ConstrainedProblem& problem,
         next.stationarity = detail::projected_gradient_norm_(candidate, trial_al.gradient, lower, upper);
         next.message = "step accepted";
         const Series gradient_change = trial_al.gradient.sub(current.gradient);
-        next.hessian = detail::bfgs_hessian_update_(hessian, moved, gradient_change, 1e-8);
+        // The first update of a fresh (identity) model rescales it to the curvature seen along the step, so that a
+        // badly scaled objective does not leave the quasi-Newton model a thousand updates away from its Hessian.
+        Series model = hessian;
+        if (!curvature_known) {
+          const double sy = detail::series_dot_(moved, gradient_change);
+          const double yy = detail::series_dot_(gradient_change, gradient_change);
+          if (sy > 0.0 && yy > 0.0 && std::isfinite(yy / sy)) model = detail::identity_matrix_(n, platform).mul(yy / sy);
+        }
+        next.hessian = detail::bfgs_hessian_update_(model, moved, gradient_change, 1e-8);
         detail::maybe_update_best_feasible_(next, options.constraint_tolerance);
         if (next.iteration >= options.max_iterations) {
           next.converged = true;
@@ -6050,7 +6065,9 @@ inline PenaltyMethodState penalty_method_step(const ConstrainedProblem& problem,
     return next;
   }
   next.converged = true;
-  next.message = "line search failed to produce an acceptable step";
+  next.message = (violation <= options.constraint_tolerance && projected_norm <= std::max(1e-3, 1e-6 * (1.0 + std::abs(state.evaluation.value.item<double>()))))
+                     ? "no direction of decrease beyond the attainable accuracy at a feasible point"
+                     : "line search failed to produce an acceptable step";
   return next;
 }
 

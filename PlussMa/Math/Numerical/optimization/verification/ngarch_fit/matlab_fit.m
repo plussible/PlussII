@@ -2,7 +2,7 @@ function matlab_fit(datafile, outdir, nstarts)
 % Fits NGARCH, component NGARCH and the RNN-driven TVP NGARCH (Gaussian returns likelihood) with fmincon
 % interior-point, on scaled parameters exactly as with_returns.m does, from starts shared with the Optima fit.
 if nargin < 3, nstarts = 5; end
-T = readtable(datafile); y = T.exret;
+T = readtable(datafile); if ismember("ret", T.Properties.VariableNames), y = T.ret; else, y = T.exret; end
 if ~exist(outdir,'dir'), mkdir(outdir); end
 models = {'ngarch','cngarch','tvp'};
 for mi = 1:numel(models)
