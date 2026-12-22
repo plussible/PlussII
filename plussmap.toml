@@ -1120,6 +1120,12 @@ sources = ["PlussMic/test/slot_missing_tabelize_tests.cpp"]
 deps = ["PlussMic", "catch2"]
 pch = "none"
 
+[target.plussmic_registry_parity_tests]
+type = "test"
+sources = ["PlussMic/test/registry_parity_tests.cpp"]
+deps = ["PlussMic", "catch2"]
+pch = "none"
+
 [target.plussmic_catalog_error_naming_tests]
 type = "test"
 sources = ["PlussMic/test/catalog_error_naming_tests.cpp"]
