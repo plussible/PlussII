@@ -842,3 +842,45 @@ kind = "function"
 family = "natsci/biology/biomechanics/locomotion"
 page = "api/natsci/biology/biomechanics/locomotion/lipm_time_to_position.md"
 summary = "The time at which the inverted pendulum first reaches a position."
+
+[[family]]
+path = "natsci/biology/biomechanics/millard"
+page = "api/natsci/biology/biomechanics/millard.md"
+title = "Smooth muscle curves"
+maxdepth = 2
+children = ["millard/active_force_length", "millard/force_velocity", "millard/passive_force_length", "millard/tendon_force_length", "millard/curves"]
+
+[[symbol]]
+qualname = "ml::active_force_length"
+kind = "function"
+family = "natsci/biology/biomechanics/millard"
+page = "api/natsci/biology/biomechanics/millard/active_force_length.md"
+summary = "The smooth active force-length curve of a muscle fibre."
+
+[[symbol]]
+qualname = "ml::force_velocity"
+kind = "function"
+family = "natsci/biology/biomechanics/millard"
+page = "api/natsci/biology/biomechanics/millard/force_velocity.md"
+summary = "The smooth force-velocity curve of a muscle fibre."
+
+[[symbol]]
+qualname = "ml::passive_force_length"
+kind = "function"
+family = "natsci/biology/biomechanics/millard"
+page = "api/natsci/biology/biomechanics/millard/passive_force_length.md"
+summary = "The smooth passive force-length curve of a muscle fibre."
+
+[[symbol]]
+qualname = "ml::tendon_force_length"
+kind = "function"
+family = "natsci/biology/biomechanics/millard"
+page = "api/natsci/biology/biomechanics/millard/tendon_force_length.md"
+summary = "The smooth tendon force-length curve."
+
+[[symbol]]
+qualname = "ml::curves"
+kind = "function"
+family = "natsci/biology/biomechanics/millard"
+page = "api/natsci/biology/biomechanics/millard/curves.md"
+summary = "The four smooth muscle curves packaged for the muscle functions."
