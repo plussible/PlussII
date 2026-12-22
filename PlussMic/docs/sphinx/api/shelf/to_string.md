@@ -1,5 +1,4 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 14cfaba3a439 -->
 
 # Shelf::to_string
 
@@ -26,6 +25,12 @@ trailing newline. If you're switching from `std::cout << shelf` to
 Example 1.
 ```
 
+- Renders row values, not metadata — use [`info_string()`](info_string.md) instead for a
+  name/kind/dtype/null-count summary.
+- No trailing newline in the returned string — see the important callout above.
+- `to_string()` and `operator<<` share the same underlying renderer; the only difference
+  is destination (string vs. stream) and the trailing-newline detail above.
+
 ## Parameters
 
 **options** (`const display::DisplayOptions&`, optional)
@@ -47,21 +52,34 @@ always present when rendering a `Shelf`, regardless of how you set these two fie
     The rendered shelf — row index, values, and (by default) a `ptype:` footer — with no
     trailing newline.
 
-## Examples
+## Errors
 
-Example 1. Default rendering — note there's no trailing newline, so a second `std::cout`
-call continues on the same line unless you add one yourself.
+Raises `pluss::Error` when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Default rendering — note there's no trailing newline, so a second `std::cout` call continues on the same line unless you add one yourself.
+
+<!-- example: table/reference/shelf/to_string_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto scores = Shelf(pluss::make_series({10.0, 20.0, 30.0}));
+#include <iostream>
 
-auto out = scores.to_string();
-std::cout << out << "|END";
+int main() {
+  using namespace pluss::table;
+
+  auto scores = Shelf(pluss::make_series({10.0, 20.0, 30.0}));
+
+  auto out = scores.to_string();
+  std::cout << out << "|END";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  10
@@ -69,26 +87,36 @@ std::cout << out << "|END";
 2  30
 ptype: Series|END
 ```
+<!-- /example -->
 
-Example 2. A long shelf truncates to a head/tail preview with a `...` ellipsis row —
-how many rows are shown before truncating is driven by `terminal_height` (here forced small
-to make the truncation deterministic regardless of the real terminal).
+### Example 2
 
+A long shelf truncates to a head/tail preview with a `...` ellipsis row — how many rows are shown before truncating is driven by `terminal_height` (here forced small to make the truncation deterministic regardless of the real terminal).
+
+<!-- example: table/reference/shelf/to_string_2.cpp -->
 ```cpp
-display::DisplayOptions options;
-options.terminal_height = 12;
+#include <pluss/pluss.h>
 
-std::vector<double> values;
-for (int i = 0; i < 30; ++i) {
-  values.push_back(static_cast<double>(i));
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  display::DisplayOptions options;
+  options.terminal_height = 12;
+
+  std::vector<double> values;
+  for (int i = 0; i < 30; ++i) {
+    values.push_back(static_cast<double>(i));
+  }
+  auto series = Shelf(pluss::make_series(values));
+
+  auto out = series.to_string(options);
+  std::cout << out; std::cout << "\n";
+  return 0;
 }
-auto series = Shelf(pluss::make_series(values));
-
-auto out = series.to_string(options);
-std::cout << out;
 ```
 
-### Output
+Output
 
 ```text
   0  0
@@ -102,14 +130,38 @@ std::cout << out;
  29  29
 ptype: Series
 ```
+<!-- /example -->
 
-## Notes
+### Example 3
 
-- Renders row values, not metadata — use [`info_string()`](info_string.md) instead for a
-  name/kind/dtype/null-count summary.
-- No trailing newline in the returned string — see the important callout above.
-- `to_string()` and `operator<<` share the same underlying renderer; the only difference
-  is destination (string vs. stream) and the trailing-newline detail above.
+An error: a shelf without a value cannot be used.
+
+<!-- example: table/reference/shelf/to_string_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto scores = Shelf(pluss::make_series({10.0, 20.0, 30.0}));
+  Shelf bad;
+  try {
+    auto out = bad.to_string();
+  } catch (const pluss::Error& e) {
+    std::cout << "to_string: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+to_string: Shelf: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -126,3 +178,4 @@ ptype: Series
     <span class="title">top</span>
   </a>
 </div>
+

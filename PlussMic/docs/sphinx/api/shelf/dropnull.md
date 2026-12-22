@@ -1,5 +1,4 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: f340c7779452 -->
 
 # Shelf::dropnull
 
@@ -29,6 +28,16 @@ is also marked invalid in the mask — see [`isnull()`](isnull.md) for the same
 mask-vs-`NaN` distinction.
 ```
 
+- `dropnull` removes missing cells only; a `NaN` or an infinity is a value and stays. Use [`dropnan`](dropnan.md), [`dropinf`](dropinf.md) or [`dropinvalid`](dropinvalid.md) for those. See [Missing, NaN and infinity](../../guide/missing_nan_and_inf.md).
+- No-op when there's no validity mask — returns the shelf unchanged, not a copy
+  with a fresh empty mask.
+- The result is compacted: surviving entries are re-indexed, never left with holes
+  at their old positions.
+- The result never carries a leftover validity mask, even when every surviving
+  entry happens to be valid.
+- Driven entirely by the validity mask, not by `NaN`/sentinel values inside the
+  payload — see the note above.
+
 ## Parameters
 
 `None`
@@ -39,75 +48,128 @@ mask-vs-`NaN` distinction.
     A new shelf holding only the valid entries, compacted (re-indexed from `0`),
     with no validity mask attached.
 
-## Examples
+## Errors
 
-Example 1. Drop the entries marked missing.
+Raises `pluss::Error` when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Drop the entries marked missing.
+
+<!-- example: table/reference/shelf/dropnull_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto values = Shelf(
-    pluss::make_series({10.0, 20.0, 30.0, 40.0}),
-    pluss::make_series(std::vector<bool>{true, false, true, false})
-);
-auto out = values.dropnull();
-std::cout << out;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto values = Shelf(
+      pluss::make_series({10.0, 20.0, 30.0, 40.0}),
+      pluss::make_series(std::vector<bool>{true, false, true, false})
+  );
+  auto out = values.dropnull();
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  10
 1  30
-
 ptype: Series
 ```
+<!-- /example -->
 
-Only the two entries marked valid (positions `0` and `2`) survive, and the result
-is re-indexed from `0` — not left with gaps at the old positions `1`/`3`.
+### Example 2
 
-Example 2. No validity mask at all is a no-op — the shelf comes back unchanged.
+No validity mask at all is a no-op — the shelf comes back unchanged.
 
+<!-- example: table/reference/shelf/dropnull_2.cpp -->
 ```cpp
-auto plain = Shelf(pluss::make_series({1.0, 2.0, 3.0}));
-auto out2 = plain.dropnull();
-std::cout << out2.size();
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto plain = Shelf(pluss::make_series({1.0, 2.0, 3.0}));
+  auto out2 = plain.dropnull();
+  std::cout << out2.size();
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 3
 ```
+<!-- /example -->
 
-Example 3. Every entry marked invalid drops the whole shelf to empty.
+### Example 3
 
+Every entry marked invalid drops the whole shelf to empty.
+
+<!-- example: table/reference/shelf/dropnull_3.cpp -->
 ```cpp
-auto all_missing = Shelf(
-    pluss::make_series({1.0, 2.0, 3.0}),
-    pluss::make_series(std::vector<bool>{false, false, false})
-);
-auto out3 = all_missing.dropnull();
-std::cout << out3;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto all_missing = Shelf(
+      pluss::make_series({1.0, 2.0, 3.0}),
+      pluss::make_series(std::vector<bool>{false, false, false})
+  );
+  auto out3 = all_missing.dropnull();
+  std::cout << out3; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ptype: Series
 ```
+<!-- /example -->
 
-## Notes
+### Example 4
 
-- `dropnull` removes missing cells only; a `NaN` or an infinity is a value and stays. Use [`dropnan`](dropnan.md), [`dropinf`](dropinf.md) or [`dropinvalid`](dropinvalid.md) for those. See [Missing, NaN and infinity](../../guide/missing_nan_and_inf.md).
-- No-op when there's no validity mask — returns the shelf unchanged, not a copy
-  with a fresh empty mask.
-- The result is compacted: surviving entries are re-indexed, never left with holes
-  at their old positions.
-- The result never carries a leftover validity mask, even when every surviving
-  entry happens to be valid.
-- Driven entirely by the validity mask, not by `NaN`/sentinel values inside the
-  payload — see the note above.
+An error: a shelf without a value cannot be used.
+
+<!-- example: table/reference/shelf/dropnull_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto plain = Shelf(pluss::make_series({1.0, 2.0, 3.0}));
+  Shelf bad;
+  try {
+    auto out2 = bad.dropnull();
+  } catch (const pluss::Error& e) {
+    std::cout << "dropnull: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+dropnull: Shelf: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -127,3 +189,4 @@ ptype: Series
     <span class="title">dropposinf</span>
   </a>
 </div>
+

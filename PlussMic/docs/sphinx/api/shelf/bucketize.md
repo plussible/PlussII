@@ -1,5 +1,4 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 5f6acfa5e354 -->
 
 # Shelf::bucketize
 
@@ -28,6 +27,17 @@ interval `(edge[i], edge[i+1]]` — closed on the right, open on the left — wh
 relevant when `right = true`) additionally admits the exact lower bound of the
 *first* interval, so it behaves as `[edge[0], edge[1]]` instead of `(edge[0],
 edge[1]]` for that one interval only.
+
+- `N + 1` bin edges are required to produce `N` buckets.
+- Bin edges must be strictly increasing and non-`NaN`, or it throws
+  `"Shelf::bucketize: bin edges must be strictly increasing"` /
+  `"Shelf::bucketize: bin edges must not be NaN"`.
+- A value outside every interval becomes missing in the result — it is never
+  clamped into the nearest bucket.
+- Restricted to numeric `Series` payloads; any other kind throws
+  `"Shelf::bucketize is only valid for numeric Series payload"`.
+- Explicit `labels`, when given, must have exactly `bins.size() - 1` entries,
+  or it throws `"Shelf::bucketize: labels size must equal bins.size() - 1"`.
 
 ## Parameters
 
@@ -60,19 +70,33 @@ since the first interval is already left-closed in that case.
     missing entry wherever the source value falls outside every bucket's
     interval.
 
-## Examples
+## Errors
 
-Example 1. Bucketize with default (`0, 1, 2, ...`) output labels.
+Raises `pluss::Error` when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Bucketize with default (`0, 1, 2, ...`) output labels.
+
+<!-- example: table/reference/shelf/bucketize_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto scores = Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}));
-auto out = scores.bucketize({0.0, 20.0, 40.0, 60.0});
-std::cout << out;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto scores = Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}));
+  auto out = scores.bucketize({0.0, 20.0, 40.0, 60.0});
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  0
@@ -80,22 +104,30 @@ std::cout << out;
 2  1
 3  1
 4  2
-
 ptype: Series
 ```
+<!-- /example -->
 
-Bucket `0` covers `[0, 20]` (`include_lowest` admits `0` itself, and `right`
-closes at `20`), so both `10.0` and `20.0` land there. Bucket `1` covers `(20,
-40]`, catching `30.0` and `40.0`. Bucket `2` covers `(40, 60]`, catching `50.0`.
+### Example 2
 
-Example 2. Bucketize with explicit output labels.
+Bucketize with explicit output labels.
 
+<!-- example: table/reference/shelf/bucketize_2.cpp -->
 ```cpp
-auto out2 = scores.bucketize({0.0, 20.0, 40.0, 60.0}, {10, 20, 30}, true, true);
-std::cout << out2;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto scores = Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}));
+  auto out2 = scores.bucketize({0.0, 20.0, 40.0, 60.0}, {10, 20, 30}, true, true);
+  std::cout << out2; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  10
@@ -103,47 +135,68 @@ std::cout << out2;
 2  20
 3  20
 4  30
-
 ptype: Series
 ```
+<!-- /example -->
 
-Same bucket assignment as Example 1, just relabeled with the explicit codes
-`10`/`20`/`30` instead of the default `0`/`1`/`2`.
+### Example 3
 
-Example 3. A value outside every bucket's interval becomes missing.
+A value outside every bucket's interval becomes missing.
 
+<!-- example: table/reference/shelf/bucketize_3.cpp -->
 ```cpp
-auto with_outlier = Shelf(pluss::make_series({-5.0, 10.0, 70.0}));
-auto out3 = with_outlier.bucketize({0.0, 20.0, 40.0, 60.0});
-std::cout << out3;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto with_outlier = Shelf(pluss::make_series({-5.0, 10.0, 70.0}));
+  auto out3 = with_outlier.bucketize({0.0, 20.0, 40.0, 60.0});
+  std::cout << out3; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  NULL
 1  0
 2  NULL
-
 ptype: Series
 ```
+<!-- /example -->
 
-`-5.0` is below the first edge and `70.0` is above the last — both fall outside
-every bucket's interval and become missing, rather than clamping into the
-nearest bucket.
+### Example 4
 
-## Notes
+An error: a shelf without a value cannot be used.
 
-- `N + 1` bin edges are required to produce `N` buckets.
-- Bin edges must be strictly increasing and non-`NaN`, or it throws
-  `"Shelf::bucketize: bin edges must be strictly increasing"` /
-  `"Shelf::bucketize: bin edges must not be NaN"`.
-- A value outside every interval becomes missing in the result — it is never
-  clamped into the nearest bucket.
-- Restricted to numeric `Series` payloads; any other kind throws
-  `"Shelf::bucketize is only valid for numeric Series payload"`.
-- Explicit `labels`, when given, must have exactly `bins.size() - 1` entries,
-  or it throws `"Shelf::bucketize: labels size must equal bins.size() - 1"`.
+<!-- example: table/reference/shelf/bucketize_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto with_outlier = Shelf(pluss::make_series({-5.0, 10.0, 70.0}));
+  Shelf bad;
+  try {
+    auto out3 = bad.bucketize({0.0, 20.0, 40.0, 60.0});
+  } catch (const pluss::Error& e) {
+    std::cout << "bucketize: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+bucketize: Shelf: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -164,3 +217,4 @@ nearest bucket.
     <span class="title">casefold</span>
   </a>
 </div>
+

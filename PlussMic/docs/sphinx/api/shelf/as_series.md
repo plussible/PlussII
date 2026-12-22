@@ -1,5 +1,4 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 912efca41ceb -->
 
 # Shelf::as_series
 
@@ -27,6 +26,11 @@ result usable by `Shelf`-only methods again afterward, wrap it explicitly:
 `pluss::Series` where a `Shelf` was expected.
 ```
 
+- Returns a reference into the shelf's own storage — no copy, no allocation.
+- Requires `Series`-kind; throws on every other payload kind.
+- The result does not automatically become a `Shelf` again — wrap it explicitly with
+  `Shelf(...)` when a `Shelf`-only API needs it back.
+
 ## Parameters
 
 `None`
@@ -37,20 +41,34 @@ result usable by `Shelf`-only methods again afterward, wrap it explicitly:
     A reference to the underlying series payload, valid as long as the `Shelf` itself
     stays alive.
 
-## Examples
+## Errors
 
-Example 1. Drop to `Series` for arithmetic, then wrap the result back into a `Shelf`.
+Raises `pluss::Error` when the shelf does not hold that kind of value, or when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Drop to `Series` for arithmetic, then wrap the result back into a `Shelf`.
+
+<!-- example: table/reference/shelf/as_series_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto scores = Shelf(pluss::make_series({-2.5, 0.0, 3.5}));
+#include <iostream>
 
-auto out = Shelf(scores.as_series() + 5.0);
-std::cout << out;
+int main() {
+  using namespace pluss::table;
+
+  auto scores = Shelf(pluss::make_series({-2.5, 0.0, 3.5}));
+
+  auto out = Shelf(scores.as_series() + 5.0);
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  2.5
@@ -58,30 +76,67 @@ std::cout << out;
 2  8.5
 ptype: Series
 ```
+<!-- /example -->
 
-Example 2. Calling `as_series()` on a non-`Series` shelf throws.
+### Example 2
 
+Calling `as_series()` on a non-`Series` shelf throws.
+
+<!-- example: table/reference/shelf/as_series_2.cpp -->
 ```cpp
-auto names = Shelf(pluss::make_note({"Ada", "Bola"}));
-try {
-  const auto& bad = names.as_series();
-} catch (const pluss::Error& e) {
-  std::cout << e.message();
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto names = Shelf(pluss::make_note({"Ada", "Bola"}));
+  try {
+    const auto& bad = names.as_series();
+  } catch (const pluss::Error& e) {
+    std::cout << e.message();
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
 Shelf: payload is not Series
 ```
+<!-- /example -->
 
-## Notes
+### Example 3
 
-- Returns a reference into the shelf's own storage — no copy, no allocation.
-- Requires `Series`-kind; throws on every other payload kind.
-- The result does not automatically become a `Shelf` again — wrap it explicitly with
-  `Shelf(...)` when a `Shelf`-only API needs it back.
+An error: a shelf without a value cannot be used.
+
+<!-- example: table/reference/shelf/as_series_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto scores = Shelf(pluss::make_series({-2.5, 0.0, 3.5}));
+  Shelf bad;
+  try {
+    auto out = Shelf(bad.as_series() + 5.0);
+  } catch (const pluss::Error& e) {
+    std::cout << "as_series: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+as_series: Shelf: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -102,3 +157,4 @@ Shelf: payload is not Series
     <span class="title">as_timeline</span>
   </a>
 </div>
+

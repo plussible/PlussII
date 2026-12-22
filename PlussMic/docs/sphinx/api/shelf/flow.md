@@ -1,5 +1,4 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 1e9e3371a1c0 -->
 
 # Shelf::flow
 
@@ -30,6 +29,13 @@ the input. This is the key difference from [`fold()`](fold.md), which validates 
 size against its `shape` parameter. If you want that safety net, use `fold()` instead.
 ```
 
+- `fn` is called exactly once, with the whole shelf — not once per row. Use
+  [`map()`](map.md) for genuine row-by-row iteration.
+- No size or shape validation on the result — this is the one real difference from
+  [`fold()`](fold.md). Use `fold()` instead if you want that check.
+- The only two failure modes are an empty callback and a callback that returns an
+  undefined `Shelf` — anything else, at any length, passes through.
+
 ## Parameters
 
 **fn** (`const std::function<Shelf(const Shelf&)>&`)
@@ -42,95 +48,130 @@ not be empty.
 `Shelf`
     Exactly what `fn` returned, unmodified.
 
-## Examples
+## Practical Examples
 
-Example 1. Reduce the whole shelf to a single summary value — `flow()` places no
-restriction on the result's length, so this "changes shape" without issue.
+### Example 1
 
+Reduce the whole shelf to a single summary value — `flow()` places no restriction on the result's length, so this "changes shape" without issue.
+
+<!-- example: table/reference/shelf/flow_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto scores = Shelf(pluss::make_series({10.0, 20.0, 30.0}));
+#include <iostream>
 
-auto out = scores.flow([](const Shelf& t) {
-  return Shelf(pluss::make_series({t.sum().to_dbl()}));
-});
-std::cout << out;
+int main() {
+  using namespace pluss::table;
+
+  auto scores = Shelf(pluss::make_series({10.0, 20.0, 30.0}));
+
+  auto out = scores.flow([](const Shelf& t) {
+    return Shelf(pluss::make_series({t.sum().to_dbl()}));
+  });
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  60
 ptype: Series
 ```
+<!-- /example -->
 
-Example 2. Return a result with a *different* row count than the input — something
-[`fold()`](fold.md)'s `Reduce`/`Preserve` shapes would reject, but `flow()` accepts without
-complaint.
+### Example 2
 
+Return a result with a *different* row count than the input — something [`fold()`](fold.md)'s `Reduce`/`Preserve` shapes would reject, but `flow()` accepts without complaint.
+
+<!-- example: table/reference/shelf/flow_2.cpp -->
 ```cpp
-auto scores = Shelf(pluss::make_series({10.0, 20.0, 30.0}));
+#include <pluss/pluss.h>
 
-auto out = scores.flow([](const Shelf& t) {
-  return Shelf(pluss::make_series({1.0, 2.0}));
-});
-std::cout << out;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto scores = Shelf(pluss::make_series({10.0, 20.0, 30.0}));
+
+  auto out = scores.flow([](const Shelf& t) {
+    return Shelf(pluss::make_series({1.0, 2.0}));
+  });
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  1
 1  2
 ptype: Series
 ```
+<!-- /example -->
 
-Example 3. An empty callback throws immediately.
+### Example 3
 
+An empty callback throws immediately.
+
+<!-- example: table/reference/shelf/flow_3.cpp -->
 ```cpp
-auto shelf = Shelf(pluss::make_series({10.0, 20.0, 30.0}));
-try {
-  std::function<Shelf(const Shelf&)> empty_fn;
-  auto out = shelf.flow(empty_fn);
-} catch (const pluss::Error& e) {
-  std::cout << e.message();
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto shelf = Shelf(pluss::make_series({10.0, 20.0, 30.0}));
+  try {
+    std::function<Shelf(const Shelf&)> empty_fn;
+    auto out = shelf.flow(empty_fn);
+  } catch (const pluss::Error& e) {
+    std::cout << e.message();
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
-Shelf::flow: callback is empty
+Shelf::flow: callback is empty. Pass a function here, such as a lambda: [](const auto& x) { return ...; }.
 ```
+<!-- /example -->
 
-Example 4. Returning a default-constructed (undefined) `Shelf` throws.
+### Example 4
 
+Returning a default-constructed (undefined) `Shelf` throws.
+
+<!-- example: table/reference/shelf/flow_4.cpp -->
 ```cpp
-auto shelf = Shelf(pluss::make_series({10.0, 20.0, 30.0}));
-try {
-  auto out = shelf.flow([](const Shelf& t) {
-    return Shelf{};
-  });
-} catch (const pluss::Error& e) {
-  std::cout << e.message();
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto shelf = Shelf(pluss::make_series({10.0, 20.0, 30.0}));
+  try {
+    auto out = shelf.flow([](const Shelf& t) {
+      return Shelf{};
+    });
+  } catch (const pluss::Error& e) {
+    std::cout << e.message();
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
 Shelf::flow: callback returned an undefined Shelf
 ```
-
-## Notes
-
-- `fn` is called exactly once, with the whole shelf — not once per row. Use
-  [`map()`](map.md) for genuine row-by-row iteration.
-- No size or shape validation on the result — this is the one real difference from
-  [`fold()`](fold.md). Use `fold()` instead if you want that check.
-- The only two failure modes are an empty callback and a callback that returns an
-  undefined `Shelf` — anything else, at any length, passes through.
+<!-- /example -->
 
 ## See Also
 
@@ -151,3 +192,4 @@ Shelf::flow: callback returned an undefined Shelf
     <span class="title">fold</span>
   </a>
 </div>
+

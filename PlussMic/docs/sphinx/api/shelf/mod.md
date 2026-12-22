@@ -1,11 +1,10 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 2cf88cdd8d75 -->
 
 # Shelf::mod
 
 [Back to Shelf API Reference](../../shelf_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 Shelf Shelf::mod(double other) const
@@ -26,6 +25,13 @@ dividends or divisors can't be verified here. Every example on this page uses
 positive operands only, where the convention is unambiguous.
 ```
 
+- See [`add()`](add.md) for the family-wide mechanics: positional matching and the
+  length-mismatch throw.
+- See [`floordiv()`](floordiv.md) for the complementary quotient — the two methods
+  are computed independently (not derived from each other), but always satisfy
+  `divisor * floordiv_result + mod_result == dividend` for the positive operands
+  shown here.
+
 ## Parameters
 
 **other** (`double` or `const Shelf&`)
@@ -37,19 +43,33 @@ The divisor(s). For the `Shelf` overload, must be the same length as `*this`.
 `Shelf`
     A new shelf, same length as `*this`, holding the elementwise remainder.
 
-## Examples
+## Errors
 
-Example 1. Remainder against a scalar divisor.
+Raises `pluss::Error` when the shelf holds a kind of value this call does not accept (for example text where numbers are required); or when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Remainder against a scalar divisor.
+
+<!-- example: table/reference/shelf/mod_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto amounts = Shelf(pluss::make_series({17.0, 26.0, 33.0}));
-auto out = amounts.mod(5.0);
-std::cout << out;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto amounts = Shelf(pluss::make_series({17.0, 26.0, 33.0}));
+  auto out = amounts.mod(5.0);
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  2
@@ -57,19 +77,29 @@ std::cout << out;
 2  3
 ptype: Series
 ```
+<!-- /example -->
 
-`17 = 5*3 + 2`, `26 = 5*5 + 1`, `33 = 5*6 + 3` — matching
-[`amounts.floordiv(5.0)`](floordiv.md)'s `3, 5, 6` from the same dividends.
+### Example 2
 
-Example 2. Remainder against another shelf, positionally.
+Remainder against another shelf, positionally.
 
+<!-- example: table/reference/shelf/mod_2.cpp -->
 ```cpp
-auto divisors = Shelf(pluss::make_series({4.0, 7.0, 9.0}));
-auto out_pair = amounts.mod(divisors);
-std::cout << out_pair;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto amounts = Shelf(pluss::make_series({17.0, 26.0, 33.0}));
+  auto divisors = Shelf(pluss::make_series({4.0, 7.0, 9.0}));
+  auto out_pair = amounts.mod(divisors);
+  std::cout << out_pair; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  1
@@ -77,17 +107,69 @@ std::cout << out_pair;
 2  6
 ptype: Series
 ```
+<!-- /example -->
 
-`17 = 4*4 + 1`, `26 = 7*3 + 5`, `33 = 9*3 + 6`.
+### Example 3
 
-## Notes
+An error: a text shelf where a numeric one is required.
 
-- See [`add()`](add.md) for the family-wide mechanics: positional matching and the
-  length-mismatch throw.
-- See [`floordiv()`](floordiv.md) for the complementary quotient — the two methods
-  are computed independently (not derived from each other), but always satisfy
-  `divisor * floordiv_result + mod_result == dividend` for the positive operands
-  shown here.
+<!-- example: table/reference/shelf/mod_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto s = Shelf(pluss::make_series({1.0, 2.0, 3.0}));
+  auto t = Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}));
+  try {
+    auto r = t.mod(1.0);
+    std::cout << "mod: no error\n";
+  } catch (const pluss::Error& err) {
+    std::cout << err.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+Shelf::mod(double): unsupported payload for operator '%' (Note with scalar)
+```
+<!-- /example -->
+
+### Example 4
+
+An error: a shelf without a value cannot be used.
+
+<!-- example: table/reference/shelf/mod_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto amounts = Shelf(pluss::make_series({17.0, 26.0, 33.0}));
+  Shelf bad;
+  try {
+    auto out = bad.mod(5.0);
+  } catch (const pluss::Error& e) {
+    std::cout << "mod: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+mod: Shelf::mod(double): Shelf is undefined. It has no value: it was declared without one, or its value was moved to another variable. Give it a value before passing it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -106,3 +188,4 @@ ptype: Series
     <span class="title">mode</span>
   </a>
 </div>
+

@@ -1,5 +1,4 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 07fbc9f2ee8f -->
 
 # Shelf::ror
 
@@ -19,6 +18,9 @@ The reflected form of [`lor()`](lor.md). Logical OR is commutative, so `ror()` a
 labels from `other` instead of from `*this`. See [`rand()`](rand.md) for the full
 explanation and a worked example of this label-carry difference.
 
+- See [`rand()`](rand.md) for the full explanation of this label-carry difference,
+  which applies identically here.
+
 ## Parameters
 
 **other** (`const Shelf&`)
@@ -31,38 +33,111 @@ Same shape as [`lor()`](lor.md).
     The same values [`lor()`](lor.md) would produce for the same arguments, with
     display labels carried from `other` instead of `*this`.
 
-## Examples
+## Errors
 
-Example 1. Same values as `lor()`.
+Raises `pluss::Error` when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Same values as `lor()`.
+
+<!-- example: table/reference/shelf/ror_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto left = Shelf(pluss::make_series({true, false, false}, pluss::ScalarType::Bool));
-auto right = Shelf(pluss::make_series({false, false, true}, pluss::ScalarType::Bool));
+#include <iostream>
 
-auto out = left.ror(right);
-std::cout << out;
+int main() {
+  using namespace pluss::table;
+
+  auto left = Shelf(pluss::make_series({true, false, false}, pluss::ScalarType::Bool));
+  auto right = Shelf(pluss::make_series({false, false, true}, pluss::ScalarType::Bool));
+
+  auto out = left.ror(right);
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  true
 1  false
 2  true
-
 ptype: Series
 ```
+<!-- /example -->
 
-Matches [`left.lor(right)`](lor.md) exactly here, since neither shelf has display
-labels set — the label-carry difference between `lor()`/`ror()` only becomes visible
-once labels are involved. See [`rand()`](rand.md) for a worked example with labels.
+### Example 2
 
-## Notes
+The same call with the operands swapped in role (`a` and `b` exchange places).
 
-- See [`rand()`](rand.md) for the full explanation of this label-carry difference,
-  which applies identically here.
+<!-- example: table/reference/shelf/ror_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto a = Shelf(pluss::make_series(std::vector<bool>{true, true, false, false}));
+  auto b = Shelf(pluss::make_series(std::vector<bool>{true, false, true, false}));
+  std::cout << a.ror(b) << "\n";
+  std::cout << b.ror(a) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+0  true
+1  true
+2  true
+3  false
+ptype: Series
+
+0  true
+1  true
+2  true
+3  false
+ptype: Series
+```
+<!-- /example -->
+
+### Example 3
+
+An error: a shelf without a value cannot be used.
+
+<!-- example: table/reference/shelf/ror_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto a = Shelf(pluss::make_series(std::vector<bool>{true, true, false, false}));
+  auto b = Shelf(pluss::make_series(std::vector<bool>{true, false, true, false}));
+  Shelf bad;
+  try {
+    std::cout << bad.ror(b) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "ror: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+ror: Shelf::ror(Shelf): operand is undefined. It has no value: it was declared without one, or its value was moved to another variable. Give it a value before passing it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -80,3 +155,4 @@ once labels are involved. See [`rand()`](rand.md) for a worked example with labe
     <span class="title">round</span>
   </a>
 </div>
+

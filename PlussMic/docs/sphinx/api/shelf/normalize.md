@@ -1,5 +1,4 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 0cdcb81c5a52 -->
 
 # Shelf::normalize
 
@@ -51,6 +50,13 @@ Confirm this build's Unicode support before relying on `normalize()` for any tex
 that might contain non-ASCII characters.
 ```
 
+- Requires the calling shelf to be `Note`-kind.
+- All four `UnicodeForm` values are identity transforms on pure ASCII text, with or
+  without the Unicode backend.
+- Non-ASCII input throws outright when this build lacks libunistring — there is no
+  partial fallback. See the important callout above.
+- A null cell on input stays null on output.
+
 ## Parameters
 
 **form** (`UnicodeForm`, default `UnicodeForm::NFC`)
@@ -62,105 +68,139 @@ Which normalization form to apply: `NFC`, `NFD`, `NFKC`, or `NFKD`.
 `Shelf`
     A new `Note`-kind shelf, same length as `*this`, holding the normalized text.
 
-## Examples
+## Practical Examples
 
-Example 1. Plain ASCII text under the default form (`NFC`) — a no-op, since ASCII has
-nothing to normalize, and this behavior holds regardless of whether this build links
-the Unicode backend.
+### Example 1
 
+Plain ASCII text under the default form (`NFC`) — a no-op, since ASCII has nothing to normalize, and this behavior holds regardless of whether this build links the Unicode backend.
+
+<!-- example: table/reference/shelf/normalize_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto titles = Shelf(pluss::make_note({"Hello World", "ASCII text only", "x"}),
-    pluss::make_series(std::vector<bool>{true, true, false}));
-std::cout << titles;
+#include <iostream>
 
-auto out1 = titles.normalize();
-std::cout << out1;
+int main() {
+  using namespace pluss::table;
+
+  auto titles = Shelf(pluss::make_note({"Hello World", "ASCII text only", "x"}),
+      pluss::make_series(std::vector<bool>{true, true, false}));
+  std::cout << titles; std::cout << "\n";
+
+  auto out1 = titles.normalize();
+  std::cout << out1; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (before, identical to output after)
+Output
 
 ```text
 0  Hello World
 1  ASCII text only
 2  NULL
 ptype: Note
+
 0  Hello World
 1  ASCII text only
 2  NULL
 ptype: Note
 ```
+<!-- /example -->
 
-The output is byte-for-byte identical to the input: `NFC` (like every other form, on
-ASCII) has nothing to canonicalize when there are no combining marks or compatibility
-characters present. The invalid third row stays `NULL`.
+### Example 2
 
-Example 2. Explicitly requesting each of the four forms on the same ASCII input — all
-four produce the identical result, since the distinctions between NFC/NFD/NFKC/NFKD
-only matter for text containing decomposable or compatibility characters, none of
-which plain ASCII has.
+Explicitly requesting each of the four forms on the same ASCII input — all four produce the identical result, since the distinctions between NFC/NFD/NFKC/NFKD only matter for text containing decomposable or compatibility characters, none of which plain ASCII has.
 
+<!-- example: table/reference/shelf/normalize_2.cpp -->
 ```cpp
-auto nfc = titles.normalize(UnicodeForm::NFC);
-auto nfd = titles.normalize(UnicodeForm::NFD);
-auto nfkc = titles.normalize(UnicodeForm::NFKC);
-auto nfkd = titles.normalize(UnicodeForm::NFKD);
-// nfc, nfd, nfkc, and nfkd are all identical to titles here.
-```
+#include <pluss/pluss.h>
 
-Example 3. Non-ASCII input without the Unicode backend throws — shown here as the
-documented failure mode rather than a specific transformed value, since the exact
-behavior depends on this build's optional dependency (see the important callout
-above).
+#include <iostream>
 
-```cpp
-auto accented = Shelf(pluss::make_note({"caf\xC3\xA9"}));  // "café"
-
-try {
-  auto out3 = accented.normalize();
-} catch (const pluss::Error& e) {
-  std::cout << e.message();
+int main() {
+  using namespace pluss::table;
+  auto titles = Shelf(pluss::make_note({"Hello World", "ASCII text only", "x"}),
+      pluss::make_series(std::vector<bool>{true, true, false}));
+  auto nfc = titles.normalize(UnicodeForm::NFC);
+  auto nfd = titles.normalize(UnicodeForm::NFD);
+  auto nfkc = titles.normalize(UnicodeForm::NFKC);
+  auto nfkd = titles.normalize(UnicodeForm::NFKD);
+  // nfc, nfd, nfkc, and nfkd are all identical to titles here.
+  std::cout << nfkd << "\n";
+  return 0;
 }
 ```
 
-### Output (build without the Unicode backend)
+Output
+
+```text
+0  Hello World
+1  ASCII text only
+2  NULL
+ptype: Note
+```
+<!-- /example -->
+
+### Example 3
+
+Non-ASCII input without the Unicode backend throws — shown here as the documented failure mode rather than a specific transformed value, since the exact behavior depends on this build's optional dependency (see the important callout above).
+
+<!-- example: table/reference/shelf/normalize_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto accented = Shelf(pluss::make_note({"caf\xC3\xA9"}));  // "café"
+
+  try {
+    auto out3 = accented.normalize();
+  } catch (const pluss::Error& e) {
+    std::cout << e.message();
+  }
+  return 0;
+}
+```
+
+Output
 
 ```text
 
 ```
+<!-- /example -->
 
-A build with libunistring linked would instead perform genuine Unicode normalization
-on this input rather than throwing — but the exact byte-level output in that case
-isn't asserted here, since it depends on a build-time optional dependency rather than
-anything guaranteed by the public API alone.
+### Example 4
 
-Example 4. A non-`Note` shelf throws.
+A non-`Note` shelf throws.
 
+<!-- example: table/reference/shelf/normalize_4.cpp -->
 ```cpp
-auto numbers = Shelf(pluss::make_series({1.0, 2.0, 3.0}));
-try {
-  auto bad = numbers.normalize();
-} catch (const pluss::Error& e) {
-  std::string msg(e.message());
-  std::cout << msg.substr(0, msg.find('\n')) << "\n";
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto numbers = Shelf(pluss::make_series({1.0, 2.0, 3.0}));
+  try {
+    auto bad = numbers.normalize();
+  } catch (const pluss::Error& e) {
+    std::string msg(e.message());
+    std::cout << msg.substr(0, msg.find('\n')) << "\n";
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
 Shelf::normalize: expected Note payload
 ```
-
-## Notes
-
-- Requires the calling shelf to be `Note`-kind.
-- All four `UnicodeForm` values are identity transforms on pure ASCII text, with or
-  without the Unicode backend.
-- Non-ASCII input throws outright when this build lacks libunistring — there is no
-  partial fallback. See the important callout above.
-- A null cell on input stays null on output.
+<!-- /example -->
 
 ## See Also
 
@@ -181,3 +221,4 @@ Shelf::normalize: expected Note payload
     <span class="title">notinf</span>
   </a>
 </div>
+

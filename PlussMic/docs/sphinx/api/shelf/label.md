@@ -1,5 +1,4 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 201612c9cbfa -->
 
 # Shelf::label
 
@@ -33,6 +32,16 @@ has its own dedicated, example-rich reference page — start at the
 its left sidebar to jump straight to any method (`values`, `set`, `reset`, `unite`,
 `find`, `pos`, and more).
 
+- `.values()` returns the explicit label shelf if one is set, otherwise the default
+  `0..n-1` range labels — matching the Pluss hybrid alignment model.
+- `.has()` reports whether **explicit** labels are set (`false` for the default range
+  labels), not merely whether the shelf itself is defined.
+- `.set()`, `.range()`, `.reset()`, `.align()`, and `.fillnull()` are non-mutating —
+  each returns a new `Shelf`.
+- `DataFrame::labels().values()` returns the frame's case-label shelf as a whole;
+  `Shelf::label()` is where 1D relabeling and 1D label alignment actually live —
+  the frame-level accessor delegates to this one under the hood.
+
 ## Parameters
 
 `None`
@@ -44,77 +53,113 @@ its left sidebar to jump straight to any method (`values`, `set`, `reset`, `unit
     `Shelf` or `bool`; methods that transform the label axis return a new `Shelf`.
     The source shelf is never mutated.
 
-## Examples
+## Errors
 
-Example 1. A shelf with no explicit labels reports default `0..n-1` range labels,
-and `.has()` correctly reports there's nothing explicit set.
+Raises `pluss::Error` when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+A shelf with no explicit labels reports default `0..n-1` range labels, and `.has()` correctly reports there's nothing explicit set.
+
+<!-- example: table/reference/shelf/label_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto scores = Shelf(pluss::make_series({10.0, 20.0, 30.0}));
+#include <iostream>
 
-auto labels = scores.label().values();
-std::cout << labels;
+int main() {
+  using namespace pluss::table;
 
-auto has_explicit = scores.label().has();
-std::cout << has_explicit;
+  auto scores = Shelf(pluss::make_series({10.0, 20.0, 30.0}));
+
+  auto labels = scores.label().values();
+  std::cout << labels; std::cout << "\n";
+
+  auto has_explicit = scores.label().has();
+  std::cout << has_explicit; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  0
 1  1
 2  2
 ptype: Series
+
 0
 ```
+<!-- /example -->
 
-```text
-false
-```
+### Example 2
 
-Example 2. Attach explicit labels, then confirm `.has()` now reports `true`.
+Attach explicit labels, then confirm `.has()` now reports `true`.
 
+<!-- example: table/reference/shelf/label_2.cpp -->
 ```cpp
-auto labeled = scores.label().set(Shelf(pluss::make_note({"Ada", "Bo", "Cy"})));
+#include <pluss/pluss.h>
 
-auto values = labeled.label().values();
-std::cout << values;
+#include <iostream>
 
-std::cout << labeled.label().has();
+int main() {
+  using namespace pluss::table;
+  auto scores = Shelf(pluss::make_series({10.0, 20.0, 30.0}));
+  auto labeled = scores.label().set(Shelf(pluss::make_note({"Ada", "Bo", "Cy"})));
+
+  auto values = labeled.label().values();
+  std::cout << values; std::cout << "\n";
+
+  std::cout << labeled.label().has();
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  Ada
 1  Bo
 2  Cy
 ptype: Note
+
 1
 ```
+<!-- /example -->
 
-```text
-true
+### Example 3
+
+An error: a shelf without a value cannot be used.
+
+<!-- example: table/reference/shelf/label_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto scores = Shelf(pluss::make_series({10.0, 20.0, 30.0}));
+  Shelf bad;
+  try {
+    auto labels = bad.label().values();
+  } catch (const pluss::Error& e) {
+    std::cout << "label: " << e.message() << "\n";
+  }
+  return 0;
+}
 ```
 
-`.set(...)` is non-mutating — it returns a copy with the new labels attached.
-`.reset()` clears them back to the default `0..n-1` range (and `.has()` then reports
-`false` again).
+Output
 
-## Notes
-
-- `.values()` returns the explicit label shelf if one is set, otherwise the default
-  `0..n-1` range labels — matching the Pluss hybrid alignment model.
-- `.has()` reports whether **explicit** labels are set (`false` for the default range
-  labels), not merely whether the shelf itself is defined.
-- `.set()`, `.range()`, `.reset()`, `.align()`, and `.fillnull()` are non-mutating —
-  each returns a new `Shelf`.
-- `DataFrame::labels().values()` returns the frame's case-label shelf as a whole;
-  `Shelf::label()` is where 1D relabeling and 1D label alignment actually live —
-  the frame-level accessor delegates to this one under the hood.
+```text
+label: Shelf: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -136,3 +181,4 @@ true
     <span class="title">land</span>
   </a>
 </div>
+

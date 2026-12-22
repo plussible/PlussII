@@ -1,5 +1,4 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 3685d9f2e68b -->
 
 # Shelf::defined
 
@@ -27,6 +26,12 @@ few methods safe to call unconditionally — it never throws, regardless of whet
 the shelf is defined.
 ```
 
+- `defined()` never throws, even on an undefined shelf — it's the safe way to check
+  before calling anything else.
+- Object-level validity only: says nothing about whether individual cells are
+  `NULL`. Use [`isnull()`](isnull.md) / [`notnull()`](notnull.md) for that.
+- A moved-from `Shelf` (via `std::move`) is also left undefined.
+
 ## Parameters
 
 `None`
@@ -37,61 +42,89 @@ the shelf is defined.
     `true` when the shelf owns a backing payload and can participate in ordinary
     operations; `false` for a default-constructed or moved-from `Shelf`.
 
-## Examples
+## Practical Examples
 
-Example 1. A shelf built from real data is defined.
+### Example 1
 
+A shelf built from real data is defined.
+
+<!-- example: table/reference/shelf/defined_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto scores = Shelf(pluss::make_series({10.0, 20.0, 30.0}));
-auto out = scores.defined();
-std::cout << std::boolalpha << out;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto scores = Shelf(pluss::make_series({10.0, 20.0, 30.0}));
+  auto out = scores.defined();
+  std::cout << std::boolalpha << out;
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 true
 ```
+<!-- /example -->
 
-Example 2. A default-constructed shelf is not defined.
+### Example 2
 
+A default-constructed shelf is not defined.
+
+<!-- example: table/reference/shelf/defined_2.cpp -->
 ```cpp
-auto empty_handle = Shelf();
-auto out2 = empty_handle.defined();
-std::cout << std::boolalpha << out2;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto empty_handle = Shelf();
+  auto out2 = empty_handle.defined();
+  std::cout << std::boolalpha << out2;
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 false
 ```
+<!-- /example -->
 
-Example 3. Calling another method on an undefined shelf throws.
+### Example 3
 
+Calling another method on an undefined shelf throws.
+
+<!-- example: table/reference/shelf/defined_3.cpp -->
 ```cpp
-try {
-  auto bad = empty_handle.size();
-} catch (const pluss::Error& e) {
-  std::cout << e.message();
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto empty_handle = Shelf();
+  try {
+    auto bad = empty_handle.size();
+  } catch (const pluss::Error& e) {
+    std::cout << e.message();
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
-Shelf: undefined handle
+Shelf: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
 ```
-
-## Notes
-
-- `defined()` never throws, even on an undefined shelf — it's the safe way to check
-  before calling anything else.
-- Object-level validity only: says nothing about whether individual cells are
-  `NULL`. Use [`isnull()`](isnull.md) / [`notnull()`](notnull.md) for that.
-- A moved-from `Shelf` (via `std::move`) is also left undefined.
+<!-- /example -->
 
 ## See Also
 
@@ -108,3 +141,4 @@ Shelf: undefined handle
     <span class="title">describe</span>
   </a>
 </div>
+

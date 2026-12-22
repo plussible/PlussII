@@ -1,5 +1,4 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 741ed26ba5d3 -->
 
 # Shelf::rxor
 
@@ -19,6 +18,9 @@ and `lxor()` always compute the same boolean values — but, exactly like
 labels from `other` instead of from `*this`. See [`rand()`](rand.md) for the full
 explanation and a worked example of this label-carry difference.
 
+- See [`rand()`](rand.md) for the full explanation of this label-carry difference,
+  which applies identically here.
+
 ## Parameters
 
 **other** (`const Shelf&`)
@@ -31,38 +33,111 @@ Same shape as [`lxor()`](lxor.md).
     The same values [`lxor()`](lxor.md) would produce for the same arguments, with
     display labels carried from `other` instead of `*this`.
 
-## Examples
+## Errors
 
-Example 1. Same values as `lxor()`.
+Raises `pluss::Error` when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Same values as `lxor()`.
+
+<!-- example: table/reference/shelf/rxor_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto left = Shelf(pluss::make_series({true, false, true}, pluss::ScalarType::Bool));
-auto right = Shelf(pluss::make_series({true, true, false}, pluss::ScalarType::Bool));
+#include <iostream>
 
-auto out = left.rxor(right);
-std::cout << out;
+int main() {
+  using namespace pluss::table;
+
+  auto left = Shelf(pluss::make_series({true, false, true}, pluss::ScalarType::Bool));
+  auto right = Shelf(pluss::make_series({true, true, false}, pluss::ScalarType::Bool));
+
+  auto out = left.rxor(right);
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  false
 1  true
 2  true
-
 ptype: Series
 ```
+<!-- /example -->
 
-Matches [`left.lxor(right)`](lxor.md) exactly here — the label-carry difference only
-becomes visible once display labels are involved. See [`rand()`](rand.md) for a
-worked example with labels.
+### Example 2
 
-## Notes
+The same call with the operands swapped in role (`a` and `b` exchange places).
 
-- See [`rand()`](rand.md) for the full explanation of this label-carry difference,
-  which applies identically here.
+<!-- example: table/reference/shelf/rxor_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto a = Shelf(pluss::make_series(std::vector<bool>{true, true, false, false}));
+  auto b = Shelf(pluss::make_series(std::vector<bool>{true, false, true, false}));
+  std::cout << a.rxor(b) << "\n";
+  std::cout << b.rxor(a) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+0  false
+1  true
+2  true
+3  false
+ptype: Series
+
+0  false
+1  true
+2  true
+3  false
+ptype: Series
+```
+<!-- /example -->
+
+### Example 3
+
+An error: a shelf without a value cannot be used.
+
+<!-- example: table/reference/shelf/rxor_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto a = Shelf(pluss::make_series(std::vector<bool>{true, true, false, false}));
+  auto b = Shelf(pluss::make_series(std::vector<bool>{true, false, true, false}));
+  Shelf bad;
+  try {
+    std::cout << bad.rxor(b) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "rxor: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+rxor: Shelf::rxor(Shelf): operand is undefined. It has no value: it was declared without one, or its value was moved to another variable. Give it a value before passing it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -80,3 +155,4 @@ worked example with labels.
     <span class="title">sample</span>
   </a>
 </div>
+

@@ -1,5 +1,4 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: fac52be2a4b1 -->
 
 # Shelf::align
 
@@ -45,6 +44,13 @@ label produces a `NULL` row in the output — not a thrown error. Set `options.f
 numeric scalar if you'd rather those gaps came back filled instead. See Examples 1 and 2.
 ```
 
+- `AlignBy::Both` is rejected on `Shelf` — see Example 5. It only makes sense for
+  `DataFrame::align`, which can align both axes (case and feature) simultaneously.
+- Unmatched target labels become `NULL` unless `options.fill` is set — see the important
+  callout above.
+- `AlignBy::Pos` does not broadcast or remap by label at all; it expects a compatible
+  length and preserves the shelf's current value order and visible labels untouched.
+
 ## Parameters
 
 **target_labels** (`const Shelf&`)
@@ -66,24 +72,38 @@ feature axis at once), which has no meaning for a single `Shelf`.
     A new shelf reordered/relabeled per `options.align`, the same length as
     `target_labels`.
 
-## Examples
+## Errors
 
-Example 1. Align by case label, leaving an unmatched target label `NULL`.
+Raises `pluss::Error` when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Align by case label, leaving an unmatched target label `NULL`.
+
+<!-- example: table/reference/shelf/align_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto labeled = Shelf(pluss::make_series({10.0, 20.0, 30.0}))
-                   .label().set(pluss::make_note({"b", "a", "c"}));
+#include <iostream>
 
-auto out = labeled.align(
-    pluss::make_note({"a", "b", "d"}),
-    AlignOptions{.align = AlignBy::Caselbl}
-);
-std::cout << out;
+int main() {
+  using namespace pluss::table;
+
+  auto labeled = Shelf(pluss::make_series({10.0, 20.0, 30.0}))
+                     .label().set(pluss::make_note({"b", "a", "c"}));
+
+  auto out = labeled.align(
+      pluss::make_note({"a", "b", "d"}),
+      AlignOptions{.align = AlignBy::Caselbl}
+  );
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 a  20
@@ -91,22 +111,33 @@ b  10
 d  NULL
 ptype: Series
 ```
+<!-- /example -->
 
-Example 2. The same case-label alignment, now with `fill` supplying a value for the
-unmatched `"d"` label instead of leaving it `NULL`.
+### Example 2
 
+The same case-label alignment, now with `fill` supplying a value for the unmatched `"d"` label instead of leaving it `NULL`.
+
+<!-- example: table/reference/shelf/align_2.cpp -->
 ```cpp
-auto labeled = Shelf(pluss::make_series({10.0, 20.0, 30.0}))
-                   .label().set(pluss::make_note({"b", "a", "c"}));
+#include <pluss/pluss.h>
 
-auto out = labeled.align(
-    pluss::make_note({"a", "b", "d"}),
-    AlignOptions{.align = AlignBy::Caselbl, .fill = 0.0}
-);
-std::cout << out;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto labeled = Shelf(pluss::make_series({10.0, 20.0, 30.0}))
+                     .label().set(pluss::make_note({"b", "a", "c"}));
+
+  auto out = labeled.align(
+      pluss::make_note({"a", "b", "d"}),
+      AlignOptions{.align = AlignBy::Caselbl, .fill = 0.0}
+  );
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 a  20
@@ -114,45 +145,66 @@ b  10
 d  0
 ptype: Series
 ```
+<!-- /example -->
 
-Example 3. Align a one-value-per-feature shelf by feature label — useful when a shelf
-represents, e.g., one aggregate per column and you need it in a specific column order.
+### Example 3
 
+Align a one-value-per-feature shelf by feature label — useful when a shelf represents, e.g., one aggregate per column and you need it in a specific column order.
+
+<!-- example: table/reference/shelf/align_3.cpp -->
 ```cpp
-auto feature_shelf = Shelf(pluss::make_series({1.5, 2.5}))
-                          .label().set(pluss::make_note({"A2", "A1"}));
+#include <pluss/pluss.h>
 
-auto out = feature_shelf.align(
-    pluss::make_note({"A1", "A2"}),
-    AlignOptions{.align = AlignBy::Feature}
-);
-std::cout << out;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto feature_shelf = Shelf(pluss::make_series({1.5, 2.5}))
+                            .label().set(pluss::make_note({"A2", "A1"}));
+
+  auto out = feature_shelf.align(
+      pluss::make_note({"A1", "A2"}),
+      AlignOptions{.align = AlignBy::Feature}
+  );
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 A1  2.5
 A2  1.5
 ptype: Series
 ```
+<!-- /example -->
 
-Example 4. `AlignBy::Pos` performs no label-based remapping at all — it only validates
-length compatibility, and the shelf's own values and visible labels pass through
-unchanged even though `target_labels` here holds entirely different label text.
+### Example 4
 
+`AlignBy::Pos` performs no label-based remapping at all — it only validates length compatibility, and the shelf's own values and visible labels pass through unchanged even though `target_labels` here holds entirely different label text.
+
+<!-- example: table/reference/shelf/align_4.cpp -->
 ```cpp
-auto labeled = Shelf(pluss::make_series({10.0, 20.0, 30.0}))
-                   .label().set(pluss::make_note({"b", "a", "c"}));
+#include <pluss/pluss.h>
 
-auto out = labeled.align(
-    pluss::make_note({"x", "y", "z"}),
-    AlignOptions{.align = AlignBy::Pos}
-);
-std::cout << out;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto labeled = Shelf(pluss::make_series({10.0, 20.0, 30.0}))
+                     .label().set(pluss::make_note({"b", "a", "c"}));
+
+  auto out = labeled.align(
+      pluss::make_note({"x", "y", "z"}),
+      AlignOptions{.align = AlignBy::Pos}
+  );
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 b  10
@@ -160,33 +212,70 @@ a  20
 c  30
 ptype: Series
 ```
+<!-- /example -->
 
-Example 5. `AlignBy::Both` is a `DataFrame`-only concept and throws when requested on a
-`Shelf`.
+### Example 5
 
+`AlignBy::Both` is a `DataFrame`-only concept and throws when requested on a `Shelf`.
+
+<!-- example: table/reference/shelf/align_5.cpp -->
 ```cpp
-auto shelf = Shelf(pluss::make_series({10.0, 20.0, 30.0}));
-try {
-  auto out = shelf.align(pluss::make_note({"a", "b", "c"}), AlignOptions{.align = AlignBy::Both});
-} catch (const pluss::Error& e) {
-  std::cout << e.message();
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto shelf = Shelf(pluss::make_series({10.0, 20.0, 30.0}));
+  try {
+    auto out = shelf.align(pluss::make_note({"a", "b", "c"}), AlignOptions{.align = AlignBy::Both});
+  } catch (const pluss::Error& e) {
+    std::cout << e.message();
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
 Shelf::align: AlignBy::Both is only valid for DataFrame-to-DataFrame alignment
 ```
+<!-- /example -->
 
-## Notes
+### Example 6
 
-- `AlignBy::Both` is rejected on `Shelf` — see Example 5. It only makes sense for
-  `DataFrame::align`, which can align both axes (case and feature) simultaneously.
-- Unmatched target labels become `NULL` unless `options.fill` is set — see the important
-  callout above.
-- `AlignBy::Pos` does not broadcast or remap by label at all; it expects a compatible
-  length and preserves the shelf's current value order and visible labels untouched.
+An error: a shelf without a value cannot be used.
+
+<!-- example: table/reference/shelf/align_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto labeled = Shelf(pluss::make_series({10.0, 20.0, 30.0}))
+                     .label().set(pluss::make_note({"b", "a", "c"}));
+  Shelf bad;
+  try {
+    auto out = bad.align(
+        pluss::make_note({"x", "y", "z"}),
+        AlignOptions{.align = AlignBy::Pos}
+    );
+  } catch (const pluss::Error& e) {
+    std::cout << "align: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+align: Shelf::align: source Shelf is undefined. It has no value: it was declared without one, or its value was moved to another variable. Give it a value before passing it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -205,3 +294,4 @@ Shelf::align: AlignBy::Both is only valid for DataFrame-to-DataFrame alignment
     <span class="title">all</span>
   </a>
 </div>
+

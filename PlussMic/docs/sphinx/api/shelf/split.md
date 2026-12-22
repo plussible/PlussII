@@ -1,11 +1,10 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: e0b7a23804b5 -->
 
 # Shelf::split
 
 [Back to Shelf API Reference](../../shelf_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 DataFrame Shelf::split(std::string_view delimiter,
@@ -48,6 +47,14 @@ are actually valid. See Example 4 for a side-by-side demonstration with identica
 under both overloads.
 ```
 
+- Requires the calling shelf to be `Note`-kind.
+- An empty delimiter/pattern throws `"Shelf::split: delimiter cannot be empty"`.
+- `limit` caps the *number of splits*, not the *number of output columns* directly —
+  the capped remainder stays joined in the last piece (Example 2).
+- The two overloads compute the output width differently for invalid rows — see the
+  warning above and Example 4.
+- `options.case_sensitive` has no effect on `split()`.
+
 ## Parameters
 
 **delimiter** / **pattern** (`std::string_view`)
@@ -79,23 +86,36 @@ base name for output columns. `options.case_sensitive` is **not** used by
     many as the widest split needs). Rows with fewer pieces are `NULL` in the extra
     columns.
 
-## Examples
+## Errors
 
-Example 1. A plain literal split with no limit — the default `"part"` prefix, and a
-row with no delimiter at all.
+Raises `pluss::Error` when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+A plain literal split with no limit — the default `"part"` prefix, and a row with no delimiter at all.
+
+<!-- example: table/reference/shelf/split_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto paths = Shelf(pluss::make_note({"a/b/c", "x/y", "solo", "z"}),
-    pluss::make_series(std::vector<bool>{true, true, true, false}));
-std::cout << paths;
+#include <iostream>
 
-auto out1 = paths.split("/");
-std::cout << out1;
+int main() {
+  using namespace pluss::table;
+
+  auto paths = Shelf(pluss::make_note({"a/b/c", "x/y", "solo", "z"}),
+      pluss::make_series(std::vector<bool>{true, true, true, false}));
+  std::cout << paths; std::cout << "\n";
+
+  auto out1 = paths.split("/");
+  std::cout << out1; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (before)
+Output
 
 ```text
 0  a/b/c
@@ -103,11 +123,7 @@ std::cout << out1;
 2  solo
 3  NULL
 ptype: Note
-```
 
-### Output
-
-```text
 =============================
      | part_0  part_1  part_2
 -----------------------------
@@ -118,20 +134,29 @@ ptype: Note
 -----------------------------
 [4 cs x 3 feat]
 ```
+<!-- /example -->
 
-Row 0's three-way split drives the output to three columns; row 1's two-piece split
-leaves `part_2` `NULL`; row 2 has no `/` at all, so its entire original text lands in
-`part_0` and the rest is `NULL`.
+### Example 2
 
-Example 2. `limit` caps the number of splits — the remainder after the limit is
-reached stays joined together in the last column, not dropped.
+`limit` caps the number of splits — the remainder after the limit is reached stays joined together in the last column, not dropped.
 
+<!-- example: table/reference/shelf/split_2.cpp -->
 ```cpp
-auto out2 = paths.split("/", 1);
-std::cout << out2;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto paths = Shelf(pluss::make_note({"a/b/c", "x/y", "solo", "z"}),
+      pluss::make_series(std::vector<bool>{true, true, true, false}));
+  auto out2 = paths.split("/", 1);
+  std::cout << out2; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 =====================
@@ -144,24 +169,31 @@ std::cout << out2;
 ---------------------
 [4 cs x 2 feat]
 ```
+<!-- /example -->
 
-With `limit = 1`, row 0's `"a/b/c"` splits only once, into `"a"` and the still-joined
-`"b/c"` — not three separate pieces. Row 1 (`"x/y"`) only had one delimiter anyway, so
-it's unaffected by the cap.
+### Example 3
 
-Example 3. The second overload: a regex pattern (splitting on a comma with optional
-surrounding whitespace) and a custom column prefix.
+The second overload: a regex pattern (splitting on a comma with optional surrounding whitespace) and a custom column prefix.
 
+<!-- example: table/reference/shelf/split_3.cpp -->
 ```cpp
-auto rows = Shelf(pluss::make_note({"a, b,c", "x , y", "single", "z"}),
-    pluss::make_series(std::vector<bool>{true, true, true, false}));
-std::cout << rows;
+#include <pluss/pluss.h>
 
-auto out3 = rows.split(R"(\s*,\s*)", {.regex = true, .prefix = "field"});
-std::cout << out3;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto rows = Shelf(pluss::make_note({"a, b,c", "x , y", "single", "z"}),
+      pluss::make_series(std::vector<bool>{true, true, true, false}));
+  std::cout << rows; std::cout << "\n";
+
+  auto out3 = rows.split(R"(\s*,\s*)", {.regex = true, .prefix = "field"});
+  std::cout << out3; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (before)
+Output
 
 ```text
 0  a, b,c
@@ -169,11 +201,7 @@ std::cout << out3;
 2  single
 3  NULL
 ptype: Note
-```
 
-### Output
-
-```text
 ================================
      | field_0  field_1  field_2
 --------------------------------
@@ -184,27 +212,32 @@ ptype: Note
 --------------------------------
 [4 cs x 3 feat]
 ```
+<!-- /example -->
 
-The regex `\s*,\s*` treats the comma plus any surrounding spaces as a single
-delimiter, so `"x , y"` splits cleanly into `"x"` and `"y"` (no leftover spaces). The
-`options.prefix = "field"` renames the output columns from `part_N` to `field_N`.
+### Example 4
 
-Example 4. The overload difference from the warning above, made concrete: identical
-data, but the single-delimiter overload's column count is inflated by an invalid
-row's underlying text, while the `(pattern, options)` overload ignores that row
-entirely.
+The overload difference from the warning above, made concrete: identical data, but the single-delimiter overload's column count is inflated by an invalid row's underlying text, while the `(pattern, options)` overload ignores that row entirely.
 
+<!-- example: table/reference/shelf/split_4.cpp -->
 ```cpp
-auto mixed = Shelf(pluss::make_note({"a/b", "x", "1/2/3/4"}),
-    pluss::make_series(std::vector<bool>{true, true, false}));
+#include <pluss/pluss.h>
 
-auto via_overload1 = mixed.split("/");
-auto via_overload2 = mixed.split("/", TextOptions{});
-std::cout << via_overload1;
-std::cout << via_overload2;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto mixed = Shelf(pluss::make_note({"a/b", "x", "1/2/3/4"}),
+      pluss::make_series(std::vector<bool>{true, true, false}));
+
+  auto via_overload1 = mixed.split("/");
+  auto via_overload2 = mixed.split("/", TextOptions{});
+  std::cout << via_overload1; std::cout << "\n";
+  std::cout << via_overload2; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (`split("/")`, first overload)
+Output
 
 ```text
 =====================================
@@ -215,11 +248,6 @@ std::cout << via_overload2;
 2    | NULL    NULL    NULL    NULL  
 -------------------------------------
 [3 cs x 4 feat]
-```
-
-### Output (`split("/", TextOptions{})`, second overload)
-
-```text
 =====================
      | part_0  part_1
 ---------------------
@@ -229,40 +257,68 @@ std::cout << via_overload2;
 ---------------------
 [3 cs x 2 feat]
 ```
+<!-- /example -->
 
-Row 2 was constructed invalid with the underlying text `"1/2/3/4"` — four pieces'
-worth of delimiters, even though the cell is invisible as `NULL` and was never meant
-to contribute real data. The first overload's column count (4) is driven by that
-invisible text; the second overload's column count (2) is driven only by the two
-genuinely valid rows.
+### Example 5
 
-Example 5. A non-`Note` shelf throws.
+A non-`Note` shelf throws.
 
+<!-- example: table/reference/shelf/split_5.cpp -->
 ```cpp
-auto numbers = Shelf(pluss::make_series({1.0, 2.0, 3.0}));
-try {
-  auto bad = numbers.split("/");
-} catch (const pluss::Error& e) {
-  std::string msg(e.message());
-  std::cout << msg.substr(0, msg.find('\n')) << "\n";
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto numbers = Shelf(pluss::make_series({1.0, 2.0, 3.0}));
+  try {
+    auto bad = numbers.split("/");
+  } catch (const pluss::Error& e) {
+    std::string msg(e.message());
+    std::cout << msg.substr(0, msg.find('\n')) << "\n";
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
 Shelf::split: expected Note payload
 ```
+<!-- /example -->
 
-## Notes
+### Example 6
 
-- Requires the calling shelf to be `Note`-kind.
-- An empty delimiter/pattern throws `"Shelf::split: delimiter cannot be empty"`.
-- `limit` caps the *number of splits*, not the *number of output columns* directly —
-  the capped remainder stays joined in the last piece (Example 2).
-- The two overloads compute the output width differently for invalid rows — see the
-  warning above and Example 4.
-- `options.case_sensitive` has no effect on `split()`.
+An error: a shelf without a value cannot be used.
+
+<!-- example: table/reference/shelf/split_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto paths = Shelf(pluss::make_note({"a/b/c", "x/y", "solo", "z"}),
+      pluss::make_series(std::vector<bool>{true, true, true, false}));
+  Shelf bad;
+  try {
+    auto out2 = bad.split("/", 1);
+  } catch (const pluss::Error& e) {
+    std::cout << "split: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+split: Shelf: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -283,3 +339,4 @@ Shelf::split: expected Note payload
     <span class="title">starts</span>
   </a>
 </div>
+

@@ -1,5 +1,4 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: eb85ae3c904b -->
 
 # Shelf::interp
 
@@ -28,6 +27,16 @@ leading run of missing values (nothing valid before it) and a trailing run
 interpolate toward. Restricted to numeric `Series` payloads only; every other
 kind throws.
 
+- Interior gaps only — leading and trailing missing runs are never filled,
+  matching the "no anchor on one side" limitation of `ffill()`/`bfill()`.
+- The interpolated value at a given position depends only on the gap's two
+  anchors and that position's place within the full gap — `limit` truncates
+  *how far* the fill reaches, not the values computed.
+- `limit` must be `-1` or `>= 0`; anything else throws `"Shelf::interp: limit
+  must be -1 or >= 0"`.
+- Numeric `Series` only; any other payload kind throws `"Shelf::interp is only
+  valid for numeric Series payload"`.
+
 ## Parameters
 
 **limit** (`std::int64_t`, default `-1`)
@@ -43,25 +52,38 @@ or it throws.
     A new shelf with eligible interior gaps interpolated. A shelf with no
     missing values, or `limit == 0`, or an empty shelf, is returned unchanged.
 
-## Examples
+## Errors
 
-Example 1. A gap of two between `10.0` and `40.0` fills with an even linear ramp:
-`20.0`, `30.0`.
+Raises `pluss::Error` when the shelf holds a kind of value this call does not accept (for example text where numbers are required); or when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+A gap of two between `10.0` and `40.0` fills with an even linear ramp: `20.0`, `30.0`.
+
+<!-- example: table/reference/shelf/interp_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto readings = Shelf(pluss::make_series({
-    10.0,
-    0.0,
-    0.0,
-    40.0,
-    50.0}), pluss::make_series(std::vector<bool>{true, false, false, true, true}));
-auto out = readings.interp();
-std::cout << out;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto readings = Shelf(pluss::make_series({
+      10.0,
+      0.0,
+      0.0,
+      40.0,
+      50.0}), pluss::make_series(std::vector<bool>{true, false, false, true, true}));
+  auto out = readings.interp();
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  10
@@ -69,19 +91,35 @@ std::cout << out;
 2  30
 3  40
 4  50
-
 ptype: Series
 ```
+<!-- /example -->
 
-Example 2. `limit = 1` fills only the first missing position of the gap (counted
-from the left anchor forward) — the rest of the gap stays missing.
+### Example 2
 
+`limit = 1` fills only the first missing position of the gap (counted from the left anchor forward) — the rest of the gap stays missing.
+
+<!-- example: table/reference/shelf/interp_2.cpp -->
 ```cpp
-auto out2 = readings.interp(1);
-std::cout << out2;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto readings = Shelf(pluss::make_series({
+      10.0,
+      0.0,
+      0.0,
+      40.0,
+      50.0}), pluss::make_series(std::vector<bool>{true, false, false, true, true}));
+  auto out2 = readings.interp(1);
+  std::cout << out2; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  10
@@ -89,72 +127,100 @@ std::cout << out2;
 2  NULL
 3  40
 4  50
-
 ptype: Series
 ```
+<!-- /example -->
 
-Position `1` still gets the same interpolated value (`20.0`, its correct place in
-the full three-step gap) — `limit` only decides how far the fill reaches, not the
-values used to compute it.
+### Example 3
 
-Example 3. A leading gap (nothing valid before it) is left untouched — there's no
-left anchor to interpolate from.
+A leading gap (nothing valid before it) is left untouched — there's no left anchor to interpolate from.
 
+<!-- example: table/reference/shelf/interp_3.cpp -->
 ```cpp
-auto leading = Shelf(pluss::make_series({
-    0.0,
-    0.0,
-    30.0}), pluss::make_series(std::vector<bool>{false, false, true}));
-auto out3 = leading.interp();
-std::cout << out3;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto leading = Shelf(pluss::make_series({
+      0.0,
+      0.0,
+      30.0}), pluss::make_series(std::vector<bool>{false, false, true}));
+  auto out3 = leading.interp();
+  std::cout << out3; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  NULL
 1  NULL
 2  30
-
 ptype: Series
 ```
+<!-- /example -->
 
-Example 4. Restricted to numeric `Series` — a `Note`-kind shelf throws.
+### Example 4
 
+Restricted to numeric `Series` — a `Note`-kind shelf throws.
+
+<!-- example: table/reference/shelf/interp_4.cpp -->
 ```cpp
-auto words = Shelf(pluss::make_note({"a", "b"}));
-try {
-  auto bad = words.interp();
-} catch (const pluss::Error& e) {
-  std::cout << e.message();
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto words = Shelf(pluss::make_note({"a", "b"}));
+  try {
+    auto bad = words.interp();
+  } catch (const pluss::Error& e) {
+    std::cout << e.message();
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
 Shelf::interp is only valid for numeric Series payload
 ```
+<!-- /example -->
 
-Example 5. `NaN` is not missing: mark it missing first to interpolate across it.
+### Example 5
 
+`NaN` is not missing: mark it missing first to interpolate across it.
+
+<!-- example: table/reference/shelf/interp_5.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-const double nan = std::numeric_limits<double>::quiet_NaN();
-auto sensor = Shelf(pluss::make_series({1.0, nan, nan, 4.0, 5.0}));
+#include <iostream>
 
-// A NaN is a value, not a missing entry, so interp() leaves it where it is.
-auto untouched = sensor.interp();
-std::cout << untouched << "\n";
+int main() {
+  using namespace pluss::table;
 
-// To fill across NaN holes, mark them missing first (an entry that is already missing stays missing).
-auto marked = Shelf(sensor.as_series(), sensor.notnull().land(sensor.notnan()).as_series());
-auto filled = marked.interp();
-std::cout << filled << "\n";
+  const double nan = std::numeric_limits<double>::quiet_NaN();
+  auto sensor = Shelf(pluss::make_series({1.0, nan, nan, 4.0, 5.0}));
+
+  // A NaN is a value, not a missing entry, so interp() leaves it where it is.
+  auto untouched = sensor.interp();
+  std::cout << untouched << "\n";
+
+  // To fill across NaN holes, mark them missing first (an entry that is already missing stays missing).
+  auto marked = Shelf(sensor.as_series(), sensor.notnull().land(sensor.notnan()).as_series());
+  auto filled = marked.interp();
+  std::cout << filled << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  1
@@ -171,20 +237,71 @@ ptype: Series
 4  5
 ptype: Series
 ```
+<!-- /example -->
 
-`interp()` interpolates only entries marked missing, so it left the `NaN` cells alone. After marking them missing, it fills the gap between `1` and `4` with the even ramp `2, 3`.
+### Example 6
 
-## Notes
+An error: a text shelf where a numeric one is required.
 
-- Interior gaps only — leading and trailing missing runs are never filled,
-  matching the "no anchor on one side" limitation of `ffill()`/`bfill()`.
-- The interpolated value at a given position depends only on the gap's two
-  anchors and that position's place within the full gap — `limit` truncates
-  *how far* the fill reaches, not the values computed.
-- `limit` must be `-1` or `>= 0`; anything else throws `"Shelf::interp: limit
-  must be -1 or >= 0"`.
-- Numeric `Series` only; any other payload kind throws `"Shelf::interp is only
-  valid for numeric Series payload"`.
+<!-- example: table/reference/shelf/interp_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto s = Shelf(pluss::make_series({1.0, 2.0, 3.0}));
+  auto t = Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}));
+  try {
+    auto r = t.interp();
+    std::cout << "interp: no error\n";
+  } catch (const pluss::Error& err) {
+    std::cout << err.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+Shelf::interp is only valid for numeric Series payload
+```
+<!-- /example -->
+
+### Example 7
+
+An error: a shelf without a value cannot be used.
+
+<!-- example: table/reference/shelf/interp_7.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto leading = Shelf(pluss::make_series({
+      0.0,
+      0.0,
+      30.0}), pluss::make_series(std::vector<bool>{false, false, true}));
+  Shelf bad;
+  try {
+    auto out3 = bad.interp();
+  } catch (const pluss::Error& e) {
+    std::cout << "interp: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+interp: Shelf: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -203,3 +320,4 @@ ptype: Series
     <span class="title">invalid</span>
   </a>
 </div>
+

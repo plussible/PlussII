@@ -1,5 +1,4 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 38313d83a287 -->
 
 # Shelf::kind
 
@@ -24,6 +23,10 @@ Every payload-kind-specific method (the string family, the temporal accessors, a
 so on) checks `kind()` internally and throws when it doesn't match — this is the
 same check surfaced as, for example, `"Shelf::upper: expected Note payload"`.
 
+- Calling `kind()` on an undefined shelf throws `"Shelf: undefined handle"`.
+- Every method restricted to one payload family checks `kind()` first and throws a
+  method-specific message when it doesn't match.
+
 ## Parameters
 
 `None`
@@ -34,53 +37,106 @@ same check surfaced as, for example, `"Shelf::upper: expected Note payload"`.
     One of `ShelfKind::Series`, `ShelfKind::Note`, `ShelfKind::Timeline`,
     `ShelfKind::TimeIndex`.
 
-## Examples
+## Errors
 
-Example 1. `kind()` reflects the constructor used, regardless of the actual values
-stored.
+Raises `pluss::Error` when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+`kind()` reflects the constructor used, regardless of the actual values stored.
+
+<!-- example: table/reference/shelf/kind_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto numeric = Shelf(pluss::make_series({10.0, 20.0, 30.0}));
-auto text = Shelf(pluss::make_note({"a", "b"}));
-auto dates = Shelf(pluss::make_timeline({"2024-01-01T00:00:00Z"}));
+#include <iostream>
 
-std::cout << (numeric.kind() == ShelfKind::Series) << "\n";
-std::cout << (text.kind() == ShelfKind::Note) << "\n";
-std::cout << (dates.kind() == ShelfKind::Timeline);
+int main() {
+  using namespace pluss::table;
+
+  auto numeric = Shelf(pluss::make_series({10.0, 20.0, 30.0}));
+  auto text = Shelf(pluss::make_note({"a", "b"}));
+  auto dates = Shelf(pluss::make_timeline({"2024-01-01T00:00:00Z"}));
+
+  std::cout << (numeric.kind() == ShelfKind::Series) << "\n";
+  std::cout << (text.kind() == ShelfKind::Note) << "\n";
+  std::cout << (dates.kind() == ShelfKind::Timeline);
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 1
 1
 1
 ```
+<!-- /example -->
 
-Example 2. `kind()` drives the exact "wrong payload" throw every kind-specific
-method raises.
+### Example 2
 
+`kind()` drives the exact "wrong payload" throw every kind-specific method raises.
+
+<!-- example: table/reference/shelf/kind_2.cpp -->
 ```cpp
-try {
-  auto bad = numeric.upper();
-} catch (const pluss::Error& e) {
-  std::cout << e.message();
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto numeric = Shelf(pluss::make_series({10.0, 20.0, 30.0}));
+  try {
+    auto bad = numeric.upper();
+  } catch (const pluss::Error& e) {
+    std::cout << e.message();
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
 Shelf::upper: expected Note payload
 ```
+<!-- /example -->
 
-## Notes
+### Example 3
 
-- Calling `kind()` on an undefined shelf throws `"Shelf: undefined handle"`.
-- Every method restricted to one payload family checks `kind()` first and throws a
-  method-specific message when it doesn't match.
+An error: a shelf without a value cannot be used.
+
+<!-- example: table/reference/shelf/kind_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto numeric = Shelf(pluss::make_series({10.0, 20.0, 30.0}));
+  auto text = Shelf(pluss::make_note({"a", "b"}));
+  auto dates = Shelf(pluss::make_timeline({"2024-01-01T00:00:00Z"}));
+  Shelf bad;
+  try {
+    std::cout << (bad.kind() == ShelfKind::Series) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "kind: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+kind: Shelf: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -98,3 +154,4 @@ Shelf::upper: expected Note payload
     <span class="title">kindelize</span>
   </a>
 </div>
+

@@ -1,5 +1,4 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: b62ccc07ba38 -->
 
 # Shelf::scan
 
@@ -48,6 +47,17 @@ happens to *that position's own* output value is then controlled separately by
   spreadsheet convention that a running total is undefined once a gap
   appears in the input, unless you explicitly ask to skip past it.
 
+- Missing entries are substituted with the operation's identity element before
+  the running computation runs, so later positions' values are always
+  arithmetically correct underneath — `skip_nulls` only controls which
+  positions are *displayed* as missing, not what gets computed.
+- `skip_nulls = false` propagates missingness forward from the first gap
+  onward, matching the common "undefined once a gap appears" convention.
+- Restricted to numeric `Series` payloads; anything else throws
+  `"Shelf::scan: expected a real numeric Series Shelf"` — this exact message,
+  regardless of whether you call `scan()` directly or through `cumsum()`
+  /`cumprod()`/`cummin()`/`cummax()`.
+
 ## Parameters
 
 **statistic** (`ScanStatistic`)
@@ -67,92 +77,140 @@ position makes every subsequent output position missing too.
     A shelf the same length as the source, holding the running statistic at
     each position.
 
-## Examples
+## Errors
 
-Example 1. Running sum with `skip_nulls = true` (the default) — the missing
-position stays missing, but the run continues correctly underneath it.
+Raises `pluss::Error` when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Running sum with `skip_nulls = true` (the default) — the missing position stays missing, but the run continues correctly underneath it.
+
+<!-- example: table/reference/shelf/scan_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto readings = Shelf(
-    pluss::make_series({10.0, 20.0, 30.0, 40.0}),
-    pluss::make_series(std::vector<bool>{true, false, true, true})
-);
-auto out = readings.scan(ScanStatistic::Sum);
-std::cout << out;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto readings = Shelf(
+      pluss::make_series({10.0, 20.0, 30.0, 40.0}),
+      pluss::make_series(std::vector<bool>{true, false, true, true})
+  );
+  auto out = readings.scan(ScanStatistic::Sum);
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  10
 1  NULL
 2  40
 3  80
-
 ptype: Series
 ```
+<!-- /example -->
 
-Position `1` (missing) is hidden as `NULL`, but position `2`'s running sum is
-`40` (`10 + 30`, correctly skipping the missing `20.0`), and position `3`'s is
-`80` (`10 + 30 + 40`) — the gap doesn't reset or break the running total for
-what follows.
+### Example 2
 
-Example 2. The same input with `skip_nulls = false` — the missing position
-poisons every position after it.
+The same input with `skip_nulls = false` — the missing position poisons every position after it.
 
+<!-- example: table/reference/shelf/scan_2.cpp -->
 ```cpp
-auto out2 = readings.scan(ScanStatistic::Sum, false);
-std::cout << out2;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto readings = Shelf(
+      pluss::make_series({10.0, 20.0, 30.0, 40.0}),
+      pluss::make_series(std::vector<bool>{true, false, true, true})
+  );
+  auto out2 = readings.scan(ScanStatistic::Sum, false);
+  std::cout << out2; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  10
 1  NULL
 2  NULL
 3  NULL
-
 ptype: Series
 ```
+<!-- /example -->
 
-Position `1` is still `NULL` (there was nothing to sum there), but now
-positions `2` and `3` are also `NULL` — even though their underlying running
-totals are the same `40`/`80` computed in Example 1, `skip_nulls = false`
-suppresses them because a gap appeared earlier in the run.
+### Example 3
 
-Example 3. Restricted to numeric `Series` payloads — the throw message always
-reads `"Shelf::scan"`.
+Restricted to numeric `Series` payloads — the throw message always reads `"Shelf::scan"`.
 
+<!-- example: table/reference/shelf/scan_3.cpp -->
 ```cpp
-auto words = Shelf(pluss::make_note({"a", "b"}));
-try {
-  auto bad = words.scan(ScanStatistic::Sum);
-} catch (const pluss::Error& e) {
-  std::cout << e.message();
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto words = Shelf(pluss::make_note({"a", "b"}));
+  try {
+    auto bad = words.scan(ScanStatistic::Sum);
+  } catch (const pluss::Error& e) {
+    std::cout << e.message();
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
 Shelf::scan: expected a real numeric Series Shelf
 ```
+<!-- /example -->
 
-## Notes
+### Example 4
 
-- Missing entries are substituted with the operation's identity element before
-  the running computation runs, so later positions' values are always
-  arithmetically correct underneath — `skip_nulls` only controls which
-  positions are *displayed* as missing, not what gets computed.
-- `skip_nulls = false` propagates missingness forward from the first gap
-  onward, matching the common "undefined once a gap appears" convention.
-- Restricted to numeric `Series` payloads; anything else throws
-  `"Shelf::scan: expected a real numeric Series Shelf"` — this exact message,
-  regardless of whether you call `scan()` directly or through `cumsum()`
-  /`cumprod()`/`cummin()`/`cummax()`.
+An error: a shelf without a value cannot be used.
+
+<!-- example: table/reference/shelf/scan_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto readings = Shelf(
+      pluss::make_series({10.0, 20.0, 30.0, 40.0}),
+      pluss::make_series(std::vector<bool>{true, false, true, true})
+  );
+  Shelf bad;
+  try {
+    auto out2 = bad.scan(ScanStatistic::Sum, false);
+  } catch (const pluss::Error& e) {
+    std::cout << "scan: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+scan: Shelf: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -173,3 +231,4 @@ Shelf::scan: expected a real numeric Series Shelf
     <span class="title">scribbelize</span>
   </a>
 </div>
+

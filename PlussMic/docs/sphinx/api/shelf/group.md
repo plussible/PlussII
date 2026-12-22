@@ -1,11 +1,10 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 1850df4634fd -->
 
 # Shelf::group
 
 [Back to Shelf API Reference](../../shelf_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 ShelfGroupBuilder Shelf::group() const
@@ -46,6 +45,16 @@ supplies the actual grouping key(s) and produces a `ShelfGrouped`:
 The full chain reads `shelf.group(options).by(key).agg({...})` (one row per group) or
 `.transform(op)` (one row per *input* row, broadcasting each group's aggregate back out).
 
+- `group()`/`group(options)` alone do no grouping — they only bind the value shelf and
+  options; `.by(key)` is what actually forms groups.
+- `agg()` returns a `DataFrame` (one row per group); `transform(op)` returns a `Shelf`
+  the same length as the input (one row per original row, broadcasting each group's
+  aggregate).
+- `dropnull` (default `true`) excludes `NULL`-keyed rows from every group; `sort` (default
+  `false`) controls whether groups appear in key order or first-occurrence order.
+- `.by(...)` accepts a single key shelf, or multiple keys (via `std::initializer_list` or
+  a `RangeView`) for a composite group-by.
+
 ## Parameters
 
 **options** (`const ShelfGroupOptions&`, optional)
@@ -61,45 +70,69 @@ first-occurrence order.
     A binder for the current shelf (and `options`) — call `.by(key)` on it to actually
     form groups.
 
-## Examples
+## Errors
 
-Example 1. Group by a `Note`-kind key shelf and aggregate each group to a single sum —
-`agg()` returns a `DataFrame`, one row per group.
+Raises `pluss::Error` when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Group by a `Note`-kind key shelf and aggregate each group to a single sum — `agg()` returns a `DataFrame`, one row per group.
+
+<!-- example: table/reference/shelf/group_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto sales = Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0}));
-auto region = Shelf(pluss::make_note({"east", "west", "east", "west"}));
+#include <iostream>
 
-auto out = sales.group().by(region).agg({ShelfGroupSpec{"total", GroupOp::Sum}});
-std::cout << out;
+int main() {
+  using namespace pluss::table;
+
+  auto sales = Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0}));
+  auto region = Shelf(pluss::make_note({"east", "west", "east", "west"}));
+
+  auto out = sales.group().by(region).agg({ShelfGroupSpec{"total", GroupOp::Sum}});
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ==================
      | key   total
 ------------------
-0    | east  40
-1    | west  60
+0    | east  40   
+1    | west  60   
 ------------------
 [2 cs x 2 feat]
 ```
+<!-- /example -->
 
-Example 2. `transform()` broadcasts each group's aggregate back to every row of the
-*original* length, instead of collapsing to one row per group.
+### Example 2
 
+`transform()` broadcasts each group's aggregate back to every row of the *original* length, instead of collapsing to one row per group.
+
+<!-- example: table/reference/shelf/group_2.cpp -->
 ```cpp
-auto sales = Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0}));
-auto region = Shelf(pluss::make_note({"east", "west", "east", "west"}));
+#include <pluss/pluss.h>
 
-auto out = sales.group().by(region).transform(GroupOp::Sum);
-std::cout << out;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto sales = Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0}));
+  auto region = Shelf(pluss::make_note({"east", "west", "east", "west"}));
+
+  auto out = sales.group().by(region).transform(GroupOp::Sum);
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  40
@@ -108,50 +141,75 @@ std::cout << out;
 3  60
 ptype: Series
 ```
+<!-- /example -->
 
-Every `"east"` row shows `40` (the sum of both east rows, `10 + 30`), and every `"west"`
-row shows `60` (`20 + 40`) — the group's aggregate, not each row's own value.
+### Example 3
 
-Example 3. Pass `ShelfGroupOptions{.sort = true}` to `group()` to sort the output by
-group key, instead of the default first-occurrence order.
+Pass `ShelfGroupOptions{.sort = true}` to `group()` to sort the output by group key, instead of the default first-occurrence order.
 
+<!-- example: table/reference/shelf/group_3.cpp -->
 ```cpp
-ShelfGroupOptions options;
-options.sort = true;
+#include <pluss/pluss.h>
 
-auto values = Shelf(pluss::make_series({10.0, 20.0, 30.0}));
-auto key = Shelf(pluss::make_note({"b", "a", "b"}));
+#include <iostream>
 
-auto out = values.group(options).by(key).agg({ShelfGroupSpec{"mean_val", GroupOp::Mean}});
-std::cout << out;
+int main() {
+  using namespace pluss::table;
+  ShelfGroupOptions options;
+  options.sort = true;
+
+  auto values = Shelf(pluss::make_series({10.0, 20.0, 30.0}));
+  auto key = Shelf(pluss::make_note({"b", "a", "b"}));
+
+  auto out = values.group(options).by(key).agg({ShelfGroupSpec{"mean_val", GroupOp::Mean}});
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 =====================
      | key   mean_val
 ---------------------
-0    | a     20
-1    | b     20
+0    | a     20      
+1    | b     20      
 ---------------------
 [2 cs x 2 feat]
 ```
+<!-- /example -->
 
-`"a"` sorts before `"b"`, so it appears first — without `sort = true`, the output would
-follow the key's first-occurrence order (`"b"` first, since it appears in row `0`).
+### Example 4
 
-## Notes
+An error: a shelf without a value cannot be used.
 
-- `group()`/`group(options)` alone do no grouping — they only bind the value shelf and
-  options; `.by(key)` is what actually forms groups.
-- `agg()` returns a `DataFrame` (one row per group); `transform(op)` returns a `Shelf`
-  the same length as the input (one row per original row, broadcasting each group's
-  aggregate).
-- `dropnull` (default `true`) excludes `NULL`-keyed rows from every group; `sort` (default
-  `false`) controls whether groups appear in key order or first-occurrence order.
-- `.by(...)` accepts a single key shelf, or multiple keys (via `std::initializer_list` or
-  a `RangeView`) for a composite group-by.
+<!-- example: table/reference/shelf/group_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto sales = Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0}));
+  auto region = Shelf(pluss::make_note({"east", "west", "east", "west"}));
+  Shelf bad;
+  try {
+    auto out = bad.group().by(region).transform(GroupOp::Sum);
+  } catch (const pluss::Error& e) {
+    std::cout << "group: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+group: Shelf::group: source shelf is undefined. It has no value: it was declared without one, or its value was moved to another variable. Give it a value before passing it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -170,3 +228,4 @@ follow the key's first-occurrence order (`"b"` first, since it appears in row `0
     <span class="title">gt</span>
   </a>
 </div>
+

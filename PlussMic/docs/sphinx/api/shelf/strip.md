@@ -1,11 +1,10 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: e2a027ae1f88 -->
 
 # Shelf::strip
 
 [Back to Shelf API Reference](../../shelf_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 Shelf Shelf::strip() const
@@ -24,6 +23,13 @@ shelf to be `Note`-kind. Two distinct trimming policies:
   anywhere in `chars` is removed, one at a time, until a character not in the set is
   reached; the same happens independently from the trailing end — the usual strip-by-character-set convention.
 
+- The `chars` overload's set-membership semantics apply to [`lstrip()`](lstrip.md)
+  and [`rstrip()`](rstrip.md) identically — one-sided versions of everything shown
+  here.
+- A null cell on input stays null on output.
+- See [`DataFrameNoteAccessor::strip`](../dataframe-note/strip.md) for the
+  multi-feature counterpart.
+
 ## Parameters
 
 **chars** (`std::string_view`, `chars`-overload only)
@@ -35,79 +41,130 @@ The set of characters to strip from each cell's edges. Order doesn't matter.
 `Shelf`
     A new `Note`-kind shelf, same length as `*this`, with each cell's text trimmed.
 
-## Examples
+## Errors
 
-Example 1. The default overload trims ASCII whitespace from both ends.
+Raises `pluss::Error` when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+The default overload trims ASCII whitespace from both ends.
+
+<!-- example: table/reference/shelf/strip_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto skus = Shelf(pluss::make_note({"  SKU-1001\n", "\tSKU-1002", "SKU-1003   "}));
-auto out = skus.strip();
-std::cout << out;
-```
+#include <iostream>
 
-### Output
+int main() {
+  using namespace pluss::table;
 
-```text
-0  SKU-1001
-1  SKU-1002
-2  SKU-1003
-
-ptype: Note
-```
-
-Example 2. The `chars` overload strips by character-set membership, not by matching
-a literal substring — proven here by stripping mismatched bracket characters that
-never appear together as the literal text `"[]()"`.
-
-```cpp
-auto codes = Shelf(pluss::make_note({"[[[SKU-1001]]]", "((SKU-1002))", "SKU-1003"}));
-auto out2 = codes.strip("[]()");
-std::cout << out2;
-```
-
-### Output
-
-```text
-0  SKU-1001
-1  SKU-1002
-2  SKU-1003
-
-ptype: Note
-```
-
-`"[[[SKU-1001]]]"` has no `"[]()"` substring anywhere in it, yet every edge
-character still gets stripped: `[`, `]`, `(`, and `)` are each individually members
-of the `chars` set, so `strip("[]()")` peels off `[[[` from the front and `]]]`
-from the back, one character at a time, stopping the instant it reaches `S` or `1`.
-
-Example 3. A non-`Note` shelf throws.
-
-```cpp
-auto numbers = Shelf(pluss::make_series({1.0, 2.0, 3.0}));
-try {
-  auto bad = numbers.strip();
-} catch (const pluss::Error& e) {
-  std::string msg(e.message());
-  std::cout << msg.substr(0, msg.find('\n')) << "\n";
+  auto skus = Shelf(pluss::make_note({"  SKU-1001\n", "\tSKU-1002", "SKU-1003   "}));
+  auto out = skus.strip();
+  std::cout << out; std::cout << "\n";
+  return 0;
 }
 ```
 
-### Output
+Output
+
+```text
+0  SKU-1001
+1  SKU-1002
+2  SKU-1003
+ptype: Note
+```
+<!-- /example -->
+
+### Example 2
+
+The `chars` overload strips by character-set membership, not by matching a literal substring — proven here by stripping mismatched bracket characters that never appear together as the literal text `"[]()"`.
+
+<!-- example: table/reference/shelf/strip_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto codes = Shelf(pluss::make_note({"[[[SKU-1001]]]", "((SKU-1002))", "SKU-1003"}));
+  auto out2 = codes.strip("[]()");
+  std::cout << out2; std::cout << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+0  SKU-1001
+1  SKU-1002
+2  SKU-1003
+ptype: Note
+```
+<!-- /example -->
+
+### Example 3
+
+A non-`Note` shelf throws.
+
+<!-- example: table/reference/shelf/strip_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto numbers = Shelf(pluss::make_series({1.0, 2.0, 3.0}));
+  try {
+    auto bad = numbers.strip();
+  } catch (const pluss::Error& e) {
+    std::string msg(e.message());
+    std::cout << msg.substr(0, msg.find('\n')) << "\n";
+  }
+  return 0;
+}
+```
+
+Output
 
 ```text
 Shelf::strip is only valid for Note payload
 ```
+<!-- /example -->
 
-## Notes
+### Example 4
 
-- The `chars` overload's set-membership semantics apply to [`lstrip()`](lstrip.md)
-  and [`rstrip()`](rstrip.md) identically — one-sided versions of everything shown
-  here.
-- A null cell on input stays null on output.
-- See [`DataFrameNoteAccessor::strip`](../dataframe-note/strip.md) for the
-  multi-feature counterpart.
+An error: a shelf without a value cannot be used.
+
+<!-- example: table/reference/shelf/strip_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto codes = Shelf(pluss::make_note({"[[[SKU-1001]]]", "((SKU-1002))", "SKU-1003"}));
+  Shelf bad;
+  try {
+    auto out2 = bad.strip("[]()");
+  } catch (const pluss::Error& e) {
+    std::cout << "strip: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+strip: Shelf: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -126,3 +183,4 @@ Shelf::strip is only valid for Note payload
     <span class="title">sub</span>
   </a>
 </div>
+

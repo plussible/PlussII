@@ -1,5 +1,4 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 5cc0a1459931 -->
 
 # Shelf::pad
 
@@ -42,6 +41,17 @@ unchanged — there's no truncation mode. `width` is measured in Unicode codepoi
 the same unit [`length()`](length.md) counts.
 ```
 
+- Requires the calling shelf to be `Note`-kind.
+- `pad()` only grows; a cell already at or beyond `width` is returned unchanged,
+  never truncated.
+- `width` is measured in Unicode codepoints, the same unit [`length()`](length.md)
+  counts.
+- `fill` is a single `char`, not a string — no multi-byte UTF-8 fill characters.
+- `Center`'s extra fill character (when the amount needed is odd) always goes on the
+  right.
+- A null cell on input stays null on output.
+- `width < 0` throws `"Shelf::pad: width must be >= 0"`.
+
 ## Parameters
 
 **width** (`std::int64_t`)
@@ -65,27 +75,40 @@ The single character used to pad. Note this is a `char`, not a
     A new `Note`-kind shelf, same length as `*this`, holding the padded text (or
     left unchanged, for cells already at or beyond `width`).
 
-## Examples
+## Errors
 
-Example 1. All three alignments, side by side, using a visible `.` fill character so
-the padding itself is visible in the rendered output.
+Raises `pluss::Error` when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+All three alignments, side by side, using a visible `.` fill character so the padding itself is visible in the rendered output.
+
+<!-- example: table/reference/shelf/pad_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto codes = Shelf(pluss::make_note({"A", "BB", "CCCC", ""}),
-    pluss::make_series(std::vector<bool>{true, true, true, false}));
-std::cout << codes;
+#include <iostream>
 
-auto left = codes.pad(6, TextAlign::Left, '.');
-auto right = codes.pad(6, TextAlign::Right, '.');
-auto center = codes.pad(6, TextAlign::Center, '.');
-std::cout << left;
-std::cout << right;
-std::cout << center;
+int main() {
+  using namespace pluss::table;
+
+  auto codes = Shelf(pluss::make_note({"A", "BB", "CCCC", ""}),
+      pluss::make_series(std::vector<bool>{true, true, true, false}));
+  std::cout << codes; std::cout << "\n";
+
+  auto left = codes.pad(6, TextAlign::Left, '.');
+  auto right = codes.pad(6, TextAlign::Right, '.');
+  auto center = codes.pad(6, TextAlign::Center, '.');
+  std::cout << left; std::cout << "\n";
+  std::cout << right; std::cout << "\n";
+  std::cout << center; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (before)
+Output
 
 ```text
 0  A
@@ -93,76 +116,77 @@ std::cout << center;
 2  CCCC
 3  NULL
 ptype: Note
-```
 
-### Output (`TextAlign::Left`, the default alignment)
-
-```text
 0  A.....
 1  BB....
 2  CCCC..
 3  NULL
 ptype: Note
-```
 
-### Output (`TextAlign::Right`)
-
-```text
 0  .....A
 1  ....BB
 2  ..CCCC
 3  NULL
 ptype: Note
-```
 
-### Output (`TextAlign::Center`)
-
-```text
 0  ..A...
 1  ..BB..
 2  .CCCC.
 3  NULL
 ptype: Note
 ```
+<!-- /example -->
 
-`"A"` (1 character) needs 5 fill characters to reach width 6: all 5 on the right
-under `Left`, all 5 on the left under `Right`, and split 2-left/3-right under `Center`
-(the odd character goes right). `"BB"` needs 4 (split evenly, 2/2, since 4 is even).
-`"CCCC"` needs only 2 (split 1/1). Row 3 was invalid on input and stays `NULL` under
-every alignment — `pad()` never manufactures text for an invalid cell.
+### Example 2
 
-Example 2. The practical, real-world use of `Right` alignment: zero-padding
-numeric-looking codes to a fixed width.
+The practical, real-world use of `Right` alignment: zero-padding numeric-looking codes to a fixed width.
 
+<!-- example: table/reference/shelf/pad_2.cpp -->
 ```cpp
-auto ids = Shelf(pluss::make_note({"7", "42", "103"}));
-auto zero_padded = ids.pad(4, TextAlign::Right, '0');
-std::cout << zero_padded;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto ids = Shelf(pluss::make_note({"7", "42", "103"}));
+  auto zero_padded = ids.pad(4, TextAlign::Right, '0');
+  std::cout << zero_padded; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  0007
 1  0042
 2  0103
-
 ptype: Note
 ```
+<!-- /example -->
 
-`"7"` becomes `"0007"`, `"42"` becomes `"0042"`, and so on — the familiar zero-padded
-ID/order-number look, achieved without any string-formatting helper beyond `pad()`
-itself.
+### Example 3
 
-Example 3. A cell already at or past the target width is left completely unchanged —
-`pad()` never truncates.
+A cell already at or past the target width is left completely unchanged — `pad()` never truncates.
 
+<!-- example: table/reference/shelf/pad_3.cpp -->
 ```cpp
-auto unchanged = codes.pad(3, TextAlign::Left, '.');
-std::cout << unchanged;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto codes = Shelf(pluss::make_note({"A", "BB", "CCCC", ""}),
+      pluss::make_series(std::vector<bool>{true, true, true, false}));
+  auto unchanged = codes.pad(3, TextAlign::Left, '.');
+  std::cout << unchanged; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  A..
@@ -171,57 +195,97 @@ std::cout << unchanged;
 3  NULL
 ptype: Note
 ```
+<!-- /example -->
 
-`"CCCC"` is already 4 characters — at or beyond the requested width of 3 — so it
-comes back completely untouched, not truncated to `"CCC"`. `"A"` and `"BB"` are still
-shorter than 3, so they're padded as usual.
+### Example 4
 
-Example 4. A negative `width` throws immediately.
+A negative `width` throws immediately.
 
+<!-- example: table/reference/shelf/pad_4.cpp -->
 ```cpp
-try {
-  auto bad = codes.pad(-1);
-} catch (const pluss::Error& e) {
-  std::cout << e.message();
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto codes = Shelf(pluss::make_note({"A", "BB", "CCCC", ""}),
+      pluss::make_series(std::vector<bool>{true, true, true, false}));
+  try {
+    auto bad = codes.pad(-1);
+  } catch (const pluss::Error& e) {
+    std::cout << e.message();
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
 Shelf::pad: width must be >= 0
 ```
+<!-- /example -->
 
-Example 5. A non-`Note` shelf throws.
+### Example 5
 
+A non-`Note` shelf throws.
+
+<!-- example: table/reference/shelf/pad_5.cpp -->
 ```cpp
-auto numbers = Shelf(pluss::make_series({1.0, 2.0, 3.0}));
-try {
-  auto bad = numbers.pad(4);
-} catch (const pluss::Error& e) {
-  std::string msg(e.message());
-  std::cout << msg.substr(0, msg.find('\n')) << "\n";
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto numbers = Shelf(pluss::make_series({1.0, 2.0, 3.0}));
+  try {
+    auto bad = numbers.pad(4);
+  } catch (const pluss::Error& e) {
+    std::string msg(e.message());
+    std::cout << msg.substr(0, msg.find('\n')) << "\n";
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
 Shelf::pad: expected Note payload
 ```
+<!-- /example -->
 
-## Notes
+### Example 6
 
-- Requires the calling shelf to be `Note`-kind.
-- `pad()` only grows; a cell already at or beyond `width` is returned unchanged,
-  never truncated.
-- `width` is measured in Unicode codepoints, the same unit [`length()`](length.md)
-  counts.
-- `fill` is a single `char`, not a string — no multi-byte UTF-8 fill characters.
-- `Center`'s extra fill character (when the amount needed is odd) always goes on the
-  right.
-- A null cell on input stays null on output.
-- `width < 0` throws `"Shelf::pad: width must be >= 0"`.
+An error: a shelf without a value cannot be used.
+
+<!-- example: table/reference/shelf/pad_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto ids = Shelf(pluss::make_note({"7", "42", "103"}));
+  Shelf bad;
+  try {
+    auto zero_padded = bad.pad(4, TextAlign::Right, '0');
+  } catch (const pluss::Error& e) {
+    std::cout << "pad: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+pad: Shelf: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -239,3 +303,4 @@ Shelf::pad: expected Note payload
     <span class="title">partition</span>
   </a>
 </div>
+

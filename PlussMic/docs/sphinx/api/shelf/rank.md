@@ -1,5 +1,4 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: c8fa7eece160 -->
 
 # Shelf::rank
 
@@ -43,6 +42,15 @@ other kind or dtype throws.
 - **`Bottom`**: the mirror of `Top` — missing entries rank last. Every
   position gets a real rank.
 
+- Always returns `Float64`/`Float32`, regardless of the source dtype — `1.0`
+  through `size()` (or a fraction of that range with `percentage = true`), not
+  necessarily whole numbers once `ties = Average` or `percentage = true` is in
+  play.
+- `nulls = Keep` is the only mode where the output can itself contain missing
+  entries; `Top` and `Bottom` always produce a fully-valid rank shelf.
+- Restricted to numeric `Series` payloads; anything else throws
+  `"Shelf::rank: expected a real numeric Series Shelf"`.
+
 ## Parameters
 
 **ties** (`RankTieRule`, default `Average`)
@@ -71,151 +79,226 @@ a fraction in `(0, 1]` instead of a raw rank number.
     A `Float64` (or `Float32` off-CPU) shelf of ranks, the same length as the
     source.
 
-## Examples
+## Errors
 
-Example 1. Default ranking — smallest value gets rank `1`, ties average their
-rank positions.
+Raises `pluss::Error` when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Default ranking — smallest value gets rank `1`, ties average their rank positions.
+
+<!-- example: table/reference/shelf/rank_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto scores = Shelf(pluss::make_series({10.0, 10.0, 20.0, 20.0}));
-auto out = scores.rank();
-std::cout << out;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto scores = Shelf(pluss::make_series({10.0, 10.0, 20.0, 20.0}));
+  auto out = scores.rank();
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  1.5
 1  1.5
 2  3.5
 3  3.5
-
 ptype: Series
 ```
+<!-- /example -->
 
-Both `10.0`s share ranks `1`–`2` (averaging to `1.5`); both `20.0`s share ranks
-`3`–`4` (averaging to `3.5`).
+### Example 2
 
-Example 2. `ties = RankTieRule::First` breaks ties by original order instead
-of averaging — no two entries ever tie.
+`ties = RankTieRule::First` breaks ties by original order instead of averaging — no two entries ever tie.
 
+<!-- example: table/reference/shelf/rank_2.cpp -->
 ```cpp
-auto out2 = scores.rank(RankTieRule::First);
-std::cout << out2;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto scores = Shelf(pluss::make_series({10.0, 10.0, 20.0, 20.0}));
+  auto out2 = scores.rank(RankTieRule::First);
+  std::cout << out2; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  1
 1  2
 2  3
 3  4
-
 ptype: Series
 ```
+<!-- /example -->
 
-The first `10.0` (position `0`) gets rank `1`; the second (position `1`) gets
-`2` — purely by which one appeared first in the shelf.
+### Example 3
 
-Example 3. `ties = RankTieRule::Dense` doesn't skip rank numbers for the size
-of a tie group.
+`ties = RankTieRule::Dense` doesn't skip rank numbers for the size of a tie group.
 
+<!-- example: table/reference/shelf/rank_3.cpp -->
 ```cpp
-auto out3 = scores.rank(RankTieRule::Dense);
-std::cout << out3;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto scores = Shelf(pluss::make_series({10.0, 10.0, 20.0, 20.0}));
+  auto out3 = scores.rank(RankTieRule::Dense);
+  std::cout << out3; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  1
 1  1
 2  2
 3  2
-
 ptype: Series
 ```
+<!-- /example -->
 
-Compare to Example 1: `Average` jumped from the `10.0` group (ranks `1`–`2`)
-straight to `3.5` for the `20.0` group; `Dense` instead moves to rank `2`
-immediately, since it's simply "the next distinct value" rather than "the next
-unused rank position."
+### Example 4
 
-Example 4. `nulls = RankNullRule::Keep` (the default) excludes missing entries
-from ranking — they stay missing in the output too.
+`nulls = RankNullRule::Keep` (the default) excludes missing entries from ranking — they stay missing in the output too.
 
+<!-- example: table/reference/shelf/rank_4.cpp -->
 ```cpp
-auto with_gap = Shelf(
-    pluss::make_series({10.0, 20.0, 30.0}),
-    pluss::make_series(std::vector<bool>{true, false, true})
-);
-auto out4 = with_gap.rank();
-std::cout << out4;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto with_gap = Shelf(
+      pluss::make_series({10.0, 20.0, 30.0}),
+      pluss::make_series(std::vector<bool>{true, false, true})
+  );
+  auto out4 = with_gap.rank();
+  std::cout << out4; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  1
 1  NULL
 2  2
-
 ptype: Series
 ```
+<!-- /example -->
 
-Example 5. `nulls = RankNullRule::Top` gives the missing entry a real rank —
-the lowest one, since it's treated as smaller than every observed value.
+### Example 5
 
+`nulls = RankNullRule::Top` gives the missing entry a real rank — the lowest one, since it's treated as smaller than every observed value.
+
+<!-- example: table/reference/shelf/rank_5.cpp -->
 ```cpp
-auto out5 = with_gap.rank(RankTieRule::Average, RankNullRule::Top);
-std::cout << out5;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto with_gap = Shelf(
+      pluss::make_series({10.0, 20.0, 30.0}),
+      pluss::make_series(std::vector<bool>{true, false, true})
+  );
+  auto out5 = with_gap.rank(RankTieRule::Average, RankNullRule::Top);
+  std::cout << out5; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  2
 1  1
 2  3
-
 ptype: Series
 ```
+<!-- /example -->
 
-Every position now has a real rank — position `1` (the missing entry) ranks
-`1`, ahead of both observed values.
+### Example 6
 
-Example 6. `percentage = true` divides every rank by the total ranked count.
+`percentage = true` divides every rank by the total ranked count.
 
+<!-- example: table/reference/shelf/rank_6.cpp -->
 ```cpp
-auto clean = Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0}));
-auto out6 = clean.rank(RankTieRule::Average, RankNullRule::Keep, true, true);
-std::cout << out6;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto clean = Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0}));
+  auto out6 = clean.rank(RankTieRule::Average, RankNullRule::Keep, true, true);
+  std::cout << out6; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  0.25
 1  0.5
 2  0.75
 3  1
-
 ptype: Series
 ```
+<!-- /example -->
 
-## Notes
+### Example 7
 
-- Always returns `Float64`/`Float32`, regardless of the source dtype — `1.0`
-  through `size()` (or a fraction of that range with `percentage = true`), not
-  necessarily whole numbers once `ties = Average` or `percentage = true` is in
-  play.
-- `nulls = Keep` is the only mode where the output can itself contain missing
-  entries; `Top` and `Bottom` always produce a fully-valid rank shelf.
-- Restricted to numeric `Series` payloads; anything else throws
-  `"Shelf::rank: expected a real numeric Series Shelf"`.
+An error: a shelf without a value cannot be used.
+
+<!-- example: table/reference/shelf/rank_7.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto scores = Shelf(pluss::make_series({10.0, 10.0, 20.0, 20.0}));
+  Shelf bad;
+  try {
+    auto out2 = bad.rank(RankTieRule::First);
+  } catch (const pluss::Error& e) {
+    std::cout << "rank: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+rank: Shelf: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -234,3 +317,4 @@ ptype: Series
     <span class="title">rdiv</span>
   </a>
 </div>
+

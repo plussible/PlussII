@@ -1,5 +1,4 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 3639db85e620 -->
 
 # Shelf::distinct
 
@@ -21,6 +20,12 @@ for each value is always the earliest occurrence, and the relative order of
 distinct values in the output matches the order they first appeared in the
 source shelf.
 
+- Order is first-seen, never sorted — see [`arrange()`](arrange.md) if
+  you want the distinct values in value order instead.
+- `dropnull = false` keeps at most one missing entry, not one per occurrence.
+- Grouping is by each value's string form, so this works across every payload
+  kind.
+
 ## Parameters
 
 **dropnull** (`bool`, default `true`)
@@ -36,62 +41,104 @@ source shelf.
     A new shelf holding one representative of each distinct value, in
     first-seen order. Shorter than (or equal in length to) the source shelf.
 
-## Examples
+## Errors
 
-Example 1. Collect distinct values in first-seen order.
+Raises `pluss::Error` when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Collect distinct values in first-seen order.
+
+<!-- example: table/reference/shelf/distinct_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto cities = Shelf(pluss::make_note({"Accra", "Tema", "Accra", "Kumasi"}));
-auto out = cities.distinct();
-std::cout << out;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto cities = Shelf(pluss::make_note({"Accra", "Tema", "Accra", "Kumasi"}));
+  auto out = cities.distinct();
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  Accra
 1  Tema
 2  Kumasi
-
 ptype: Note
 ```
+<!-- /example -->
 
-`"Accra"`'s repeat at position `2` is dropped, but the survivors keep the order
-they were first seen in — `"Tema"` before `"Kumasi"`, not alphabetical order.
+### Example 2
 
-Example 2. `dropnull = false` keeps a single representative missing entry.
+`dropnull = false` keeps a single representative missing entry.
 
+<!-- example: table/reference/shelf/distinct_2.cpp -->
 ```cpp
-auto with_gap = Shelf(
-    pluss::make_note({"Accra", "", "Tema", ""}),
-    pluss::make_series(std::vector<bool>{true, false, true, false})
-);
-auto out2 = with_gap.distinct(false);
-std::cout << out2;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto with_gap = Shelf(
+      pluss::make_note({"Accra", "", "Tema", ""}),
+      pluss::make_series(std::vector<bool>{true, false, true, false})
+  );
+  auto out2 = with_gap.distinct(false);
+  std::cout << out2; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  Accra
 1  NULL
 2  Tema
-
 ptype: Note
 ```
+<!-- /example -->
 
-Only one `NULL` survives (from its first occurrence at position `1`), even
-though the source had two missing entries.
+### Example 3
 
-## Notes
+An error: a shelf without a value cannot be used.
 
-- Order is first-seen, never sorted — see [`arrange()`](arrange.md) if
-  you want the distinct values in value order instead.
-- `dropnull = false` keeps at most one missing entry, not one per occurrence.
-- Grouping is by each value's string form, so this works across every payload
-  kind.
+<!-- example: table/reference/shelf/distinct_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto cities = Shelf(pluss::make_note({"Accra", "Tema", "Accra", "Kumasi"}));
+  Shelf bad;
+  try {
+    auto out = bad.distinct();
+  } catch (const pluss::Error& e) {
+    std::cout << "distinct: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+distinct: Shelf: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -113,3 +160,4 @@ though the source had two missing entries.
     <span class="title">div</span>
   </a>
 </div>
+

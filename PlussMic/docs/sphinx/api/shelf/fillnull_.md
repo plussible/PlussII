@@ -1,11 +1,10 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 33c099eb92da -->
 
 # Shelf::fillnull_
 
 [Back to Shelf API Reference](../../shelf_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 Shelf& Shelf::fillnull_(double value)
@@ -30,6 +29,14 @@ implemented as `*this = fillnull(value);` — they call the functional
 copy-on-write behavior are the same either way; only the internal mechanism differs.
 ```
 
+- Copy-on-write: mutating a shelf that shares storage with another (from a copy)
+  detaches it first, leaving the other shelf untouched. See Example 2.
+- Only the `double` overload mutates storage directly; the others reassign `*this`
+  via the functional [`fillnull()`](fillnull.md). See the note above.
+- The `double` overload's error message includes the underscore:
+  `"Shelf::fillnull_(double) is only valid for Series payload"` — a detail that
+  differs from the functional form's own message for the same overload.
+
 ## Parameters
 
 **value**
@@ -42,20 +49,34 @@ selecting the overload (and required payload kind) by its C++ type.
 `Shelf&`
     A reference to `*this`, after the fill.
 
-## Examples
+## Errors
 
-Example 1. Fill in place; the return value is a reference to the same object.
+Raises `pluss::Error` when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Fill in place; the return value is a reference to the same object.
+
+<!-- example: table/reference/shelf/fillnull__1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto readings = Shelf(pluss::make_series({10.0, 20.0, 30.0}),
-    pluss::make_series(std::vector<bool>{true, false, true}));
-readings.fillnull_(0.0);
-std::cout << readings;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto readings = Shelf(pluss::make_series({10.0, 20.0, 30.0}),
+      pluss::make_series(std::vector<bool>{true, false, true}));
+  readings.fillnull_(0.0);
+  std::cout << readings; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  0
@@ -63,20 +84,32 @@ std::cout << readings;
 2  0
 ptype: Series
 ```
+<!-- /example -->
 
-Example 2. Copy-on-write: mutating a copy leaves the original shelf untouched.
+### Example 2
 
+Copy-on-write: mutating a copy leaves the original shelf untouched.
+
+<!-- example: table/reference/shelf/fillnull__2.cpp -->
 ```cpp
-auto original = Shelf(pluss::make_series({1.0, 2.0}),
-    pluss::make_series(std::vector<bool>{true, false}));
-auto copy = original;
+#include <pluss/pluss.h>
 
-copy.fillnull_(99.0);
-std::cout << original << "\n";
-std::cout << copy;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto original = Shelf(pluss::make_series({1.0, 2.0}),
+      pluss::make_series(std::vector<bool>{true, false}));
+  auto copy = original;
+
+  copy.fillnull_(99.0);
+  std::cout << original << "\n";
+  std::cout << copy; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  1
@@ -87,36 +120,68 @@ ptype: Series
 1  2
 ptype: Series
 ```
+<!-- /example -->
 
-`copy` and `original` shared storage right up until the mutating call; `fillnull_()`
-detached `copy`'s storage before writing, so `original` is unaffected.
+### Example 3
 
-Example 3. Payload-kind mismatches throw, same as the functional form.
+Payload-kind mismatches throw, same as the functional form.
 
+<!-- example: table/reference/shelf/fillnull__3.cpp -->
 ```cpp
-auto notes = Shelf(pluss::make_note({"a", "b"}));
-try {
-  notes.fillnull_(0.0);
-} catch (const pluss::Error& e) {
-  std::cout << e.message();
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto notes = Shelf(pluss::make_note({"a", "b"}));
+  try {
+    notes.fillnull_(0.0);
+  } catch (const pluss::Error& e) {
+    std::cout << e.message();
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
 Shelf::fillnull_(double) is only valid for Series payload
 ```
+<!-- /example -->
 
-## Notes
+### Example 4
 
-- Copy-on-write: mutating a shelf that shares storage with another (from a copy)
-  detaches it first, leaving the other shelf untouched. See Example 2.
-- Only the `double` overload mutates storage directly; the others reassign `*this`
-  via the functional [`fillnull()`](fillnull.md). See the note above.
-- The `double` overload's error message includes the underscore:
-  `"Shelf::fillnull_(double) is only valid for Series payload"` — a detail that
-  differs from the functional form's own message for the same overload.
+An error: a shelf without a value cannot be used.
+
+<!-- example: table/reference/shelf/fillnull__4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto readings = Shelf(pluss::make_series({10.0, 20.0, 30.0}),
+      pluss::make_series(std::vector<bool>{true, false, true}));
+  Shelf bad;
+  try {
+    bad.fillnull_(0.0);
+  } catch (const pluss::Error& e) {
+    std::cout << "fillnull_: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+fillnull_: Shelf: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -132,3 +197,4 @@ Shelf::fillnull_(double) is only valid for Series payload
     <span class="title">fillposinf</span>
   </a>
 </div>
+

@@ -1,5 +1,4 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 6089f447b0a9 -->
 
 # Shelf::matches
 
@@ -20,6 +19,11 @@ match: it reports `true` as soon as `pattern` matches a *prefix* of the cell's t
 pattern to consume the entire string, see [`fullmatch()`](fullmatch.md). Requires the
 shelf to be `Note`-kind.
 
+- An invalid regex pattern throws at call time (from the internal pattern
+  compilation), independent of the shelf's contents.
+- Changes the shelf's payload kind from `Note` to `Series` (`Bool`).
+- A null cell on input stays null on output.
+
 ## Parameters
 
 **pattern** (`std::string_view`)
@@ -33,59 +37,102 @@ A regular expression (ECMAScript-flavored, via `std::regex`). Internally,
     A new `Bool`-typed `Series` shelf, same length as `*this`, holding the
     elementwise match result.
 
-## Examples
+## Errors
 
-Example 1. A pattern matching only part of the string still counts as `true`.
+Raises `pluss::Error` when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+A pattern matching only part of the string still counts as `true`.
+
+<!-- example: table/reference/shelf/matches_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto codes = Shelf(pluss::make_note({"SKU-1001", "SKU-42", "SKU-4"}));
-auto out = codes.matches("SKU-[0-9]{2}");
-std::cout << out;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto codes = Shelf(pluss::make_note({"SKU-1001", "SKU-42", "SKU-4"}));
+  auto out = codes.matches("SKU-[0-9]{2}");
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  true
 1  true
 2  false
-
 ptype: Series
 ```
+<!-- /example -->
 
-`"SKU-1001"` matches `true` even though the pattern only asks for exactly two
-digits after `SKU-` — the prefix `"SKU-10"` already satisfies it, and the trailing
-`"01"` is simply ignored. `"SKU-4"` has only one digit after `SKU-`, so it can't
-satisfy even the two-digit prefix requirement, and comes back `false`. Compare with
-[`fullmatch()`](fullmatch.md), which requires the whole string to be consumed and
-would report `"SKU-1001"` as `false`.
+### Example 2
 
-Example 2. A non-`Note` shelf throws.
+A non-`Note` shelf throws.
 
+<!-- example: table/reference/shelf/matches_2.cpp -->
 ```cpp
-auto numbers = Shelf(pluss::make_series({1.0, 2.0, 3.0}));
-try {
-  auto bad = numbers.matches("1");
-} catch (const pluss::Error& e) {
-  std::string msg(e.message());
-  std::cout << msg.substr(0, msg.find('\n')) << "\n";
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto numbers = Shelf(pluss::make_series({1.0, 2.0, 3.0}));
+  try {
+    auto bad = numbers.matches("1");
+  } catch (const pluss::Error& e) {
+    std::string msg(e.message());
+    std::cout << msg.substr(0, msg.find('\n')) << "\n";
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
 Shelf::matches: expected Note payload
 ```
+<!-- /example -->
 
-## Notes
+### Example 3
 
-- An invalid regex pattern throws at call time (from the internal pattern
-  compilation), independent of the shelf's contents.
-- Changes the shelf's payload kind from `Note` to `Series` (`Bool`).
-- A null cell on input stays null on output.
+An error: a shelf without a value cannot be used.
+
+<!-- example: table/reference/shelf/matches_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto codes = Shelf(pluss::make_note({"SKU-1001", "SKU-42", "SKU-4"}));
+  Shelf bad;
+  try {
+    auto out = bad.matches("SKU-[0-9]{2}");
+  } catch (const pluss::Error& e) {
+    std::cout << "matches: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+matches: Shelf: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -104,3 +151,4 @@ Shelf::matches: expected Note payload
     <span class="title">matmul</span>
   </a>
 </div>
+

@@ -1,5 +1,4 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 08526cb99cbf -->
 
 # Shelf::nneginf
 
@@ -18,6 +17,9 @@ Returns how many entries of the shelf are `-inf` entries, as an `int64`.
 It is the counting counterpart of the matching `is...` question: `x.nneginf()` equals the number of `true` in `x.isneginf()`.
 The four counts `nnull`, `nnan`, `nposinf` and `nneginf` never overlap: a cell is exactly one of missing, `NaN`, `+inf`, `-inf` or ordinary.
 
+- A shelf that cannot hold `NaN` or an infinity (integers, text, timestamps) reports `0` for `nnan`, `nposinf` and `nneginf`.
+- For a table-wide report use [`DataFrame::count_kinds`](../dataframe/count_kinds.md).
+
 ## Parameters
 
 `None`
@@ -27,81 +29,138 @@ The four counts `nnull`, `nnan`, `nposinf` and `nneginf` never overlap: a cell i
 `std::int64_t`
     The number of entries of that kind.
 
-## Examples
+## Errors
 
-Example 1. Count the `-inf` entries.
+Raises `pluss::Error` when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Count the `-inf` entries.
+
+<!-- example: table/reference/shelf/nneginf_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-const double nan = std::numeric_limits<double>::quiet_NaN();
-const double inf = std::numeric_limits<double>::infinity();
+#include <iostream>
 
-auto values = pluss::make_series({1.0, nan, inf, -inf, 0.0, 5.0});
-auto present = pluss::make_series(std::vector<bool>{true, true, true, true, false, true});
-auto x = Shelf(values, present);
+int main() {
+  using namespace pluss::table;
 
-auto n = x.nneginf();
-std::cout << "nneginf: " << n << "\n";
+  const double nan = std::numeric_limits<double>::quiet_NaN();
+  const double inf = std::numeric_limits<double>::infinity();
+
+  auto values = pluss::make_series({1.0, nan, inf, -inf, 0.0, 5.0});
+  auto present = pluss::make_series(std::vector<bool>{true, true, true, true, false, true});
+  auto x = Shelf(values, present);
+
+  auto n = x.nneginf();
+  std::cout << "nneginf: " << n << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 nneginf: 1
 ```
+<!-- /example -->
 
-The data has exactly one of each kind, so `nneginf()` is `1`.
+### Example 2
 
-Example 2. The four counts never double-count a cell.
+The four counts never double-count a cell.
 
+<!-- example: table/reference/shelf/nneginf_2.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-const double nan = std::numeric_limits<double>::quiet_NaN();
-const double inf = std::numeric_limits<double>::infinity();
+#include <iostream>
 
-auto values = pluss::make_series({1.0, nan, inf, -inf, 0.0, 5.0});
-auto present = pluss::make_series(std::vector<bool>{true, true, true, true, false, true});
-auto x = Shelf(values, present);
+int main() {
+  using namespace pluss::table;
 
-auto total = x.nnull() + x.nnan() + x.nposinf() + x.nneginf();
-std::cout << "not ordinary: " << total << " of " << x.size() << "\n";
-std::cout << "ordinary: " << x.size() - total << "\n";
+  const double nan = std::numeric_limits<double>::quiet_NaN();
+  const double inf = std::numeric_limits<double>::infinity();
+
+  auto values = pluss::make_series({1.0, nan, inf, -inf, 0.0, 5.0});
+  auto present = pluss::make_series(std::vector<bool>{true, true, true, true, false, true});
+  auto x = Shelf(values, present);
+
+  auto total = x.nnull() + x.nnan() + x.nposinf() + x.nneginf();
+  std::cout << "not ordinary: " << total << " of " << x.size() << "\n";
+  std::cout << "ordinary: " << x.size() - total << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 not ordinary: 4 of 6
 ordinary: 2
 ```
+<!-- /example -->
 
-`NULL`, `NaN`, `+inf` and `-inf` are four different kinds of cell, so adding the four counts gives the number of cells that are **not** ordinary numbers. Here that is 4 of 6, leaving the 2 ordinary values.
+### Example 3
 
-Example 3. A shelf that cannot hold NaN or infinity reports `0` for them.
+A shelf that cannot hold NaN or infinity reports `0` for them.
 
+<!-- example: table/reference/shelf/nneginf_3.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto x = Shelf(pluss::make_series(std::vector<std::int64_t>{1, 2, 3, 4, 5, 6}));
+#include <iostream>
 
-auto n = x.nneginf();
-std::cout << "nneginf: " << n << "\n";
+int main() {
+  using namespace pluss::table;
+
+  auto x = Shelf(pluss::make_series(std::vector<std::int64_t>{1, 2, 3, 4, 5, 6}));
+
+  auto n = x.nneginf();
+  std::cout << "nneginf: " << n << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 nneginf: 0
 ```
+<!-- /example -->
 
-Integers can be neither `NaN` nor infinite, and this shelf has no validity mask, so `nneginf()` is `0`.
+### Example 4
 
-## Notes
+An error: a shelf without a value cannot be used.
 
-- A shelf that cannot hold `NaN` or an infinity (integers, text, timestamps) reports `0` for `nnan`, `nposinf` and `nneginf`.
-- For a table-wide report use [`DataFrame::count_kinds`](../dataframe/count_kinds.md).
+<!-- example: table/reference/shelf/nneginf_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto x = Shelf(pluss::make_series(std::vector<std::int64_t>{1, 2, 3, 4, 5, 6}));
+  Shelf bad;
+  try {
+    auto n = bad.nneginf();
+  } catch (const pluss::Error& e) {
+    std::cout << "nneginf: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+nneginf: Shelf: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -117,3 +176,4 @@ Integers can be neither `NaN` nor infinite, and this shelf has no validity mask,
     <span class="title">nnull</span>
   </a>
 </div>
+

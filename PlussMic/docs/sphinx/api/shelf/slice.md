@@ -1,5 +1,4 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: f49d1266b22a -->
 
 # Shelf::slice
 
@@ -20,6 +19,11 @@ are clamped into `[0, size()]`, and a `stop` at or before the resolved `start`
 produces an empty (not erroring) result. Internally implemented as
 `take({start, start+1, ..., stop-1})`.
 
+- Negative `start`/`stop` count from the end (the usual slice convention).
+- Both bounds are clamped into `[0, size()]` — never throws for out-of-range
+  values.
+- An inverted or empty resulting range produces a valid, zero-length `Shelf`.
+
 ## Parameters
 
 **start** (`std::int64_t`)
@@ -35,64 +39,125 @@ Exclusive ending position. Negative values count from the end.
 `Shelf`
     A new shelf over positions `[start, stop)`, clamped into range.
 
-## Examples
+## Errors
 
-Example 1. A plain forward slice.
+Raises `pluss::Error` when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+A plain forward slice.
+
+<!-- example: table/reference/shelf/slice_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto scores = Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}));
-auto out = scores.slice(1, 4);
-std::cout << out;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto scores = Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}));
+  auto out = scores.slice(1, 4);
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  20
 1  30
 2  40
-
 ptype: Series
 ```
+<!-- /example -->
 
-Example 2. Negative indices count from the end.
+### Example 2
 
+Negative indices count from the end.
+
+<!-- example: table/reference/shelf/slice_2.cpp -->
 ```cpp
-auto out2 = scores.slice(-2, 5);
-std::cout << out2;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto scores = Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}));
+  auto out2 = scores.slice(-2, 5);
+  std::cout << out2; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  40
 1  50
-
 ptype: Series
 ```
+<!-- /example -->
 
-Example 3. An inverted range (`stop <= start` after resolving negatives) is an
-empty result, not an error.
+### Example 3
 
+An inverted range (`stop <= start` after resolving negatives) is an empty result, not an error.
+
+<!-- example: table/reference/shelf/slice_3.cpp -->
 ```cpp
-auto out3 = scores.slice(4, 1);
-std::cout << out3;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto scores = Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}));
+  auto out3 = scores.slice(4, 1);
+  std::cout << out3; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ptype: Series
 ```
+<!-- /example -->
 
-## Notes
+### Example 4
 
-- Negative `start`/`stop` count from the end (the usual slice convention).
-- Both bounds are clamped into `[0, size()]` — never throws for out-of-range
-  values.
-- An inverted or empty resulting range produces a valid, zero-length `Shelf`.
+An error: a shelf without a value cannot be used.
+
+<!-- example: table/reference/shelf/slice_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto scores = Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}));
+  Shelf bad;
+  try {
+    auto out3 = bad.slice(4, 1);
+  } catch (const pluss::Error& e) {
+    std::cout << "slice: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+slice: Shelf: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -112,3 +177,4 @@ ptype: Series
     <span class="title">sort</span>
   </a>
 </div>
+

@@ -1,11 +1,10 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 2e4a3d313d5e -->
 
 # Shelf::rmod
 
 [Back to Shelf API Reference](../../shelf_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 Shelf Shelf::rmod(double other) const
@@ -19,6 +18,13 @@ The reflected form of [`mod()`](mod.md) — computes `other % (*this)` instead o
 underlying remainder algorithm's negative-operand convention isn't verified in this
 repository.
 
+- `amounts.rmod(x)` always equals `x % amounts` — the mirror image of
+  [`mod()`](mod.md).
+- If the scalar or `other` value at a position is smaller than the corresponding
+  value in `*this`, the remainder is just that smaller value itself (dividing `0`
+  whole times) — for example, `amounts.rmod(5.0)` would give `5, 5, 5` here, since
+  `5` is smaller than every value in `amounts`.
+
 ## Parameters
 
 **other** (`double` or `const Shelf&`)
@@ -30,19 +36,33 @@ Same shape as [`mod()`](mod.md).
 `Shelf`
     A new shelf holding `other % (*this)`, elementwise.
 
-## Examples
+## Errors
 
-Example 1. Remainder of a scalar against every value.
+Raises `pluss::Error` when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Remainder of a scalar against every value.
+
+<!-- example: table/reference/shelf/rmod_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto amounts = Shelf(pluss::make_series({17.0, 26.0, 33.0}));
-auto out = amounts.rmod(200.0);
-std::cout << out;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto amounts = Shelf(pluss::make_series({17.0, 26.0, 33.0}));
+  auto out = amounts.rmod(200.0);
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  13
@@ -50,19 +70,29 @@ std::cout << out;
 2  2
 ptype: Series
 ```
+<!-- /example -->
 
-`200 = 17*11 + 13`, `200 = 26*7 + 18`, `200 = 33*6 + 2` — the opposite framing from
-[`amounts.mod(...)`](mod.md), where `amounts` supplied the dividends.
+### Example 2
 
-Example 2. Reflected against another shelf.
+Reflected against another shelf.
 
+<!-- example: table/reference/shelf/rmod_2.cpp -->
 ```cpp
-auto multiples = Shelf(pluss::make_series({50.0, 80.0, 90.0}));
-auto out_pair = amounts.rmod(multiples);
-std::cout << out_pair;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto amounts = Shelf(pluss::make_series({17.0, 26.0, 33.0}));
+  auto multiples = Shelf(pluss::make_series({50.0, 80.0, 90.0}));
+  auto out_pair = amounts.rmod(multiples);
+  std::cout << out_pair; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  16
@@ -70,18 +100,38 @@ std::cout << out_pair;
 2  24
 ptype: Series
 ```
+<!-- /example -->
 
-`amounts.rmod(multiples)` computes exactly what `multiples.mod(amounts)` would:
-`50 % 17 = 16`, `80 % 26 = 2`, `90 % 33 = 24`.
+### Example 3
 
-## Notes
+An error: a shelf without a value cannot be used.
 
-- `amounts.rmod(x)` always equals `x % amounts` — the mirror image of
-  [`mod()`](mod.md).
-- If the scalar or `other` value at a position is smaller than the corresponding
-  value in `*this`, the remainder is just that smaller value itself (dividing `0`
-  whole times) — for example, `amounts.rmod(5.0)` would give `5, 5, 5` here, since
-  `5` is smaller than every value in `amounts`.
+<!-- example: table/reference/shelf/rmod_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto amounts = Shelf(pluss::make_series({17.0, 26.0, 33.0}));
+  Shelf bad;
+  try {
+    auto out = bad.rmod(200.0);
+  } catch (const pluss::Error& e) {
+    std::cout << "rmod: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+rmod: Shelf::rmod(double): Shelf is undefined. It has no value: it was declared without one, or its value was moved to another variable. Give it a value before passing it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -98,3 +148,4 @@ ptype: Series
     <span class="title">rmul</span>
   </a>
 </div>
+

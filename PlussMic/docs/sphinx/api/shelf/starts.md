@@ -1,5 +1,4 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 9702e3e25555 -->
 
 # Shelf::starts
 
@@ -22,6 +21,12 @@ replacing each cell with a `Bool` — `true` where the cell's text begins with
 case-sensitive, literal check. There's no regex mode; use [`matches()`](matches.md)
 with a pattern anchored at the start for anything more flexible.
 
+- Case-sensitive, literal comparison only — no regex mode, no case-insensitivity
+  toggle. Normalize with [`lower()`](lower.md)/[`casefold()`](casefold.md) first, or
+  use [`matches()`](matches.md), for anything more flexible.
+- Changes the shelf's payload kind from `Note` to `Series` (`Bool`).
+- A null cell on input stays null on output.
+
 ## Parameters
 
 **prefix** (`std::string_view`)
@@ -35,56 +40,102 @@ every non-null cell.
     A new `Bool`-typed `Series` shelf, same length as `*this`, holding the
     elementwise prefix check.
 
-## Examples
+## Errors
 
-Example 1. Check a text shelf for a literal prefix.
+Raises `pluss::Error` when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Check a text shelf for a literal prefix.
+
+<!-- example: table/reference/shelf/starts_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto codes = Shelf(pluss::make_note({"SKU-1001", "sku-1002", "REF-2003"}));
-auto out = codes.starts("SKU-");
-std::cout << out;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto codes = Shelf(pluss::make_note({"SKU-1001", "sku-1002", "REF-2003"}));
+  auto out = codes.starts("SKU-");
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  true
 1  false
 2  false
-
 ptype: Series
 ```
+<!-- /example -->
 
-Row `1` (`"sku-1002"`) doesn't match — the comparison is case-sensitive, so a
-lowercase `"sku-"` isn't a match for `"SKU-"`.
+### Example 2
 
-Example 2. A non-`Note` shelf throws.
+A non-`Note` shelf throws.
 
+<!-- example: table/reference/shelf/starts_2.cpp -->
 ```cpp
-auto numbers = Shelf(pluss::make_series({1.0, 2.0, 3.0}));
-try {
-  auto bad = numbers.starts("1");
-} catch (const pluss::Error& e) {
-  std::string msg(e.message());
-  std::cout << msg.substr(0, msg.find('\n')) << "\n";
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto numbers = Shelf(pluss::make_series({1.0, 2.0, 3.0}));
+  try {
+    auto bad = numbers.starts("1");
+  } catch (const pluss::Error& e) {
+    std::string msg(e.message());
+    std::cout << msg.substr(0, msg.find('\n')) << "\n";
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
 Shelf::starts: expected Note payload
 ```
+<!-- /example -->
 
-## Notes
+### Example 3
 
-- Case-sensitive, literal comparison only — no regex mode, no case-insensitivity
-  toggle. Normalize with [`lower()`](lower.md)/[`casefold()`](casefold.md) first, or
-  use [`matches()`](matches.md), for anything more flexible.
-- Changes the shelf's payload kind from `Note` to `Series` (`Bool`).
-- A null cell on input stays null on output.
+An error: a shelf without a value cannot be used.
+
+<!-- example: table/reference/shelf/starts_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto codes = Shelf(pluss::make_note({"SKU-1001", "sku-1002", "REF-2003"}));
+  Shelf bad;
+  try {
+    auto out = bad.starts("SKU-");
+  } catch (const pluss::Error& e) {
+    std::cout << "starts: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+starts: Shelf: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -103,3 +154,4 @@ Shelf::starts: expected Note payload
     <span class="title">std</span>
   </a>
 </div>
+

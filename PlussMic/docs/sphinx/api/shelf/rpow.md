@@ -1,11 +1,10 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 7734ea08ded3 -->
 
 # Shelf::rpow
 
 [Back to Shelf API Reference](../../shelf_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 Shelf Shelf::rpow(double other) const
@@ -16,6 +15,8 @@ Shelf Shelf::rpow(const Shelf& other) const
 
 The reflected form of [`pow()`](pow.md) — computes `other ^ (*this)` instead of
 `(*this) ^ other`.
+
+- `base.rpow(x)` always equals `x ^ base` — the mirror image of [`pow()`](pow.md).
 
 ## Parameters
 
@@ -28,19 +29,33 @@ Same shape as [`pow()`](pow.md).
 `Shelf`
     A new `Float64` shelf holding `other ^ (*this)`, elementwise.
 
-## Examples
+## Errors
 
-Example 1. Raise a scalar to each value's power.
+Raises `pluss::Error` when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Raise a scalar to each value's power.
+
+<!-- example: table/reference/shelf/rpow_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto base = Shelf(pluss::make_series({2.0, 3.0, 4.0}));
-auto out = base.rpow(3.0);
-std::cout << out;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto base = Shelf(pluss::make_series({2.0, 3.0, 4.0}));
+  auto out = base.rpow(3.0);
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  9
@@ -48,19 +63,29 @@ std::cout << out;
 2  81
 ptype: Series
 ```
+<!-- /example -->
 
-`3^2 = 9`, `3^3 = 27`, `3^4 = 81` — the base and exponent roles are swapped from
-[`base.pow(3.0)`](pow.md), which gave `8, 27, 64`.
+### Example 2
 
-Example 2. Reflected against another shelf.
+Reflected against another shelf.
 
+<!-- example: table/reference/shelf/rpow_2.cpp -->
 ```cpp
-auto exps = Shelf(pluss::make_series({1.0, 2.0, 3.0}));
-auto out_pair = base.rpow(exps);
-std::cout << out_pair;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto base = Shelf(pluss::make_series({2.0, 3.0, 4.0}));
+  auto exps = Shelf(pluss::make_series({1.0, 2.0, 3.0}));
+  auto out_pair = base.rpow(exps);
+  std::cout << out_pair; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  1
@@ -68,13 +93,38 @@ std::cout << out_pair;
 2  81
 ptype: Series
 ```
+<!-- /example -->
 
-`base.rpow(exps)` computes exactly what `exps.pow(base)` would: `1^2 = 1`,
-`2^3 = 8`, `3^4 = 81`.
+### Example 3
 
-## Notes
+An error: a shelf without a value cannot be used.
 
-- `base.rpow(x)` always equals `x ^ base` — the mirror image of [`pow()`](pow.md).
+<!-- example: table/reference/shelf/rpow_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto base = Shelf(pluss::make_series({2.0, 3.0, 4.0}));
+  Shelf bad;
+  try {
+    auto out = bad.rpow(3.0);
+  } catch (const pluss::Error& e) {
+    std::cout << "rpow: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+rpow: Shelf::rpow(double): Shelf is undefined. It has no value: it was declared without one, or its value was moved to another variable. Give it a value before passing it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -90,3 +140,4 @@ ptype: Series
     <span class="title">rstrip</span>
   </a>
 </div>
+

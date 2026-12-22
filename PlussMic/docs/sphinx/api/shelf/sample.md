@@ -1,11 +1,10 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: a5bc0a5350ec -->
 
 # Shelf::sample
 
 [Back to Shelf API Reference](../../shelf_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 Shelf Shelf::sample(std::int64_t n) const
@@ -44,6 +43,17 @@ one particular build and are illustrative of the *shape* of the result, not a
 cross-platform guarantee of the exact indices drawn.
 ```
 
+- Without `replace`, a draw larger than `size()` caps at `size()` silently — never
+  throws, never duplicates.
+- With `replace`, `n`/`frac` may exceed `size()` freely, and repeats are possible.
+- `frac > 1.0` requires `replace = true`, or it throws `"Shelf::sample: frac > 1
+  requires replace = true"`.
+- `n < 0` throws `"Shelf::sample: n must be >= 0"`.
+- The overloads without an explicit `random_state` draw a fresh seed via
+  `std::random_device` every call — never reproducible.
+- See the important callout above regarding cross-build reproducibility of a given
+  `random_state`.
+
 ## Parameters
 
 **n** (`std::int64_t`)
@@ -72,102 +82,208 @@ Whether a position can be drawn more than once.
     A new shelf holding the drawn entries, length `n` (or the rounded `frac *
     size()`, capped as described above when `replace = false`).
 
-## Examples
+## Errors
 
-Example 1. Draw 2 entries without replacement, with a fixed seed for
-reproducibility on this build.
+Raises `pluss::Error` when an argument is outside its allowed range; or when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Draw 2 entries without replacement, with a fixed seed for reproducibility on this build.
+
+<!-- example: table/reference/shelf/sample_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto scores = Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}));
-auto out = scores.sample(2, 42, false);
-std::cout << out;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto scores = Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}));
+  auto out = scores.sample(2, 42, false);
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (illustrative — see the important callout above)
+Output
 
 ```text
 0  10
 1  40
 ptype: Series
 ```
+<!-- /example -->
 
-Every value in the result is distinct, and comes from the original set — the exact
-two chosen (and their order) depends on the RNG implementation for the given seed.
+### Example 2
 
-Example 2. Without `replace`, requesting more than `size()` caps silently instead
-of throwing — every entry comes back, shuffled.
+Without `replace`, requesting more than `size()` caps silently instead of throwing — every entry comes back, shuffled.
 
+<!-- example: table/reference/shelf/sample_2.cpp -->
 ```cpp
-auto out2 = scores.sample(100, 7, false);
-std::cout << out2.size();
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto scores = Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}));
+  auto out2 = scores.sample(100, 7, false);
+  std::cout << out2.size();
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 5
 ```
+<!-- /example -->
 
-Exactly `5` entries come back (matching `scores.size()`), not `100` — capped, no
-error, no duplicates.
+### Example 3
 
-Example 3. With `replace = true`, the same value can be drawn more than once, and
-`n` can exceed `size()`.
+With `replace = true`, the same value can be drawn more than once, and `n` can exceed `size()`.
 
+<!-- example: table/reference/shelf/sample_3.cpp -->
 ```cpp
-auto out3 = scores.sample(8, 3, true);
-std::cout << out3.size();
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto scores = Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}));
+  auto out3 = scores.sample(8, 3, true);
+  std::cout << out3.size();
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 8
 ```
+<!-- /example -->
 
-Example 4. `frac = 0.4` on a 5-element shelf draws `round(0.4 * 5) = 2` entries.
+### Example 4
 
+`frac = 0.4` on a 5-element shelf draws `round(0.4 * 5) = 2` entries.
+
+<!-- example: table/reference/shelf/sample_4.cpp -->
 ```cpp
-auto out4 = scores.sample(0.4, 11, false);
-std::cout << out4.size();
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto scores = Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}));
+  auto out4 = scores.sample(0.4, 11, false);
+  std::cout << out4.size();
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 2
 ```
+<!-- /example -->
 
-Example 5. `frac > 1.0` without `replace = true` throws.
+### Example 5
 
+`frac > 1.0` without `replace = true` throws.
+
+<!-- example: table/reference/shelf/sample_5.cpp -->
 ```cpp
-try {
-  auto bad = scores.sample(1.5, 5, false);
-} catch (const pluss::Error& e) {
-  std::cout << e.message();
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto scores = Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}));
+  try {
+    auto bad = scores.sample(1.5, 5, false);
+  } catch (const pluss::Error& e) {
+    std::cout << e.message();
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
 Shelf::sample: frac > 1 requires replace = true
 ```
+<!-- /example -->
 
-## Notes
+### Example 6
 
-- Without `replace`, a draw larger than `size()` caps at `size()` silently — never
-  throws, never duplicates.
-- With `replace`, `n`/`frac` may exceed `size()` freely, and repeats are possible.
-- `frac > 1.0` requires `replace = true`, or it throws `"Shelf::sample: frac > 1
-  requires replace = true"`.
-- `n < 0` throws `"Shelf::sample: n must be >= 0"`.
-- The overloads without an explicit `random_state` draw a fresh seed via
-  `std::random_device` every call — never reproducible.
-- See the important callout above regarding cross-build reproducibility of a given
-  `random_state`.
+An error: an argument outside its allowed range.
+
+<!-- example: table/reference/shelf/sample_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto s = Shelf(pluss::make_series({1.0, 2.0, 3.0}));
+  auto t = Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}));
+  try {
+    auto r = s.sample(-1);
+    std::cout << "sample: no error\n";
+  } catch (const pluss::Error& err) {
+    std::cout << err.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+Shelf::sample: n must be >= 0
+```
+<!-- /example -->
+
+### Example 7
+
+An error: a shelf without a value cannot be used.
+
+<!-- example: table/reference/shelf/sample_7.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto scores = Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}));
+  Shelf bad;
+  try {
+    auto out3 = bad.sample(8, 3, true);
+  } catch (const pluss::Error& e) {
+    std::cout << "sample: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+sample: Shelf: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -185,3 +301,4 @@ Shelf::sample: frac > 1 requires replace = true
     <span class="title">scan</span>
   </a>
 </div>
+

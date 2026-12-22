@@ -1,3 +1,5 @@
+<!-- pluss-hand-authored -->
+
 # Shelf::as_duration
 
 [Back to Shelf API Reference](../../shelf_api_reference)
@@ -10,7 +12,7 @@ const pluss::Duration& Shelf::as_duration()
 
 ## What It Does
 
-Converts or reinterprets the current payload as another public Pluss type so downstream operations route through the right text, numeric, or temporal surface.
+Exposes the underlying `pluss::Duration` payload directly, by reference. Requires the shelf to hold durations; every other kind raises `pluss::Error`. Same reference contract as [`as_series()`](as_series.md).
 
 ## Parameters
 
@@ -19,23 +21,103 @@ Converts or reinterprets the current payload as another public Pluss type so dow
 ## Returns
 
 `const pluss::Duration&`
-    Value produced by this call.
+    A reference to the duration payload, valid as long as the `Shelf` itself stays alive.
 
-## Examples
+## Errors
 
-Example 1. Convert the current object into the `duration` representation before continuing with another type-specific workflow.
+Raises `pluss::Error` when the shelf does not hold durations.
 
+## Practical Examples
+
+### Example 1
+
+Convert the current object into the `duration` representation before continuing with another type-specific workflow.
+
+<!-- example: table/reference/shelf/as_duration_1.cpp -->
 ```cpp
-auto shelf = pluss::table::Shelf(pluss::make_series({10.0, 20.0, 30.0}));
+#include <pluss/pluss.h>
 
-auto out = shelf.as_duration();
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto shelf = Shelf(pluss::make_series({10.0, 20.0, 30.0}));
+  try {
+    auto out = shelf.as_duration();
+    std::cout << out << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << e.message() << "\n";
+  }
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-The call completes and returns the contract described under Output.
+Shelf: payload is not Duration
 ```
+<!-- /example -->
+
+### Example 2
+
+A shelf built from durations exposes its `pluss::Duration`.
+
+<!-- example: table/reference/shelf/as_duration_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto shelf = Shelf(pluss::make_duration({"PT1H", "P2D", "PT30M"}));
+  const auto& durations = shelf.as_duration();
+  std::cout << durations << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+Duration(shape=[3], dim=1, numel=3)
+[ 0 days 01:00:00.000000000, 2 days 00:00:00.000000000, 0 days 00:30:00.000000000 ]
+```
+<!-- /example -->
+
+### Example 3
+
+An error: a numeric shelf is not a duration shelf.
+
+<!-- example: table/reference/shelf/as_duration_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto shelf = Shelf(pluss::make_series({10.0, 20.0, 30.0}));
+  try {
+    auto out = shelf.as_duration();
+    std::cout << out << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+Shelf: payload is not Duration
+```
+<!-- /example -->
+
+## See Also
+
 
 
 <div class="pluss-inline-prev-next">
@@ -48,3 +130,4 @@ The call completes and returns the contract described under Output.
     <span class="title">as_note</span>
   </a>
 </div>
+

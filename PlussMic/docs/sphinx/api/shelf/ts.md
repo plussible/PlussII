@@ -1,5 +1,4 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 9f1772b1ecaa -->
 
 # Shelf::ts
 
@@ -31,6 +30,13 @@ has its own dedicated, example-rich reference page — start at the
 left sidebar to jump straight to any method (`lag`, `diff`, `rolling`, `expanding`,
 `ewm`, and more).
 
+- The source shelf must already be a numeric `Series`; every accessor method throws
+  otherwise (`ts()` itself doesn't validate eagerly).
+- `.lag(periods)` on a numeric shelf behaves identically to [`shift(periods)`](shift.md)
+  — both introduce `NULL` at the vacated end.
+- No `options`/`TsOptions` parameter here, unlike [`DataFrame::ts()`](../dataframe/ts.md)
+  — duration-aware methods take their time axis directly as an argument instead.
+
 ## Parameters
 
 `None`
@@ -42,81 +48,111 @@ left sidebar to jump straight to any method (`lag`, `diff`, `rolling`, `expandin
     new `Shelf` (or a `TimeSeriesResample`/`DataFrame` for the block/resample methods);
     the source shelf is never mutated.
 
-## Examples
+## Errors
 
-Example 1. Compute a lag and a period-over-period difference on a numeric shelf.
+Raises `pluss::Error` when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Compute a lag and a period-over-period difference on a numeric shelf.
+
+<!-- example: table/reference/shelf/ts_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto load = Shelf(pluss::make_series({10.0, 20.0, 15.0, 30.0}));
+#include <iostream>
 
-auto lagged = load.ts().lag(1);
-std::cout << lagged;
+int main() {
+  using namespace pluss::table;
+
+  auto load = Shelf(pluss::make_series({10.0, 20.0, 15.0, 30.0}));
+
+  auto lagged = load.ts().lag(1);
+  std::cout << lagged; std::cout << "\n";
+  auto changes = load.ts().diff(1);
+  std::cout << changes; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  NULL
 1  10
 2  20
 3  15
-
 ptype: Series
-```
 
-`.lag(1)` is equivalent to [`shift(1)`](shift.md): each position now shows the previous
-position's value, with position `0` becoming `NULL` since it has no predecessor.
-
-```cpp
-auto changes = load.ts().diff(1);
-std::cout << changes;
-```
-
-### Output
-
-```text
 0  NULL
 1  10
 2  -5
 3  15
-
 ptype: Series
 ```
+<!-- /example -->
 
-`.diff(1)` is `load[i] - load[i - 1]`: position `1` is `20 - 10 = 10`, position `2` is
-`15 - 20 = -5`, position `3` is `30 - 15 = 15`; position `0` has no prior position to
-subtract, so it's `NULL`.
+### Example 2
 
-Example 2. `ts()` on a non-numeric shelf throws before the accessor's methods can run.
+`ts()` on a non-numeric shelf throws before the accessor's methods can run.
 
+<!-- example: table/reference/shelf/ts_2.cpp -->
 ```cpp
-auto words = Shelf(pluss::make_note({"a", "b"}));
-try {
-  auto bad = words.ts().lag(1);
-} catch (const pluss::Error& e) {
-  std::cout << e.message();
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto words = Shelf(pluss::make_note({"a", "b"}));
+  try {
+    auto bad = words.ts().lag(1);
+  } catch (const pluss::Error& e) {
+    std::cout << e.message();
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
 TimeSeriesAccessor::lag: source must be Series
 ```
+<!-- /example -->
 
-The check happens lazily, on the first method call against the accessor — `ts()`
-itself never throws, since it just binds the shelf without inspecting it.
+### Example 3
 
-## Notes
+An error: a shelf without a value cannot be used.
 
-- The source shelf must already be a numeric `Series`; every accessor method throws
-  otherwise (`ts()` itself doesn't validate eagerly).
-- `.lag(periods)` on a numeric shelf behaves identically to [`shift(periods)`](shift.md)
-  — both introduce `NULL` at the vacated end.
-- No `options`/`TsOptions` parameter here, unlike [`DataFrame::ts()`](../dataframe/ts.md)
-  — duration-aware methods take their time axis directly as an argument instead.
+<!-- example: table/reference/shelf/ts_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto load = Shelf(pluss::make_series({10.0, 20.0, 15.0, 30.0}));
+  Shelf bad;
+  try {
+    auto lagged = bad.ts().lag(1);
+  } catch (const pluss::Error& e) {
+    std::cout << "ts: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+ts: TimeSeriesAccessor::lag: source Shelf is undefined. It has no value: it was declared without one, or its value was moved to another variable. Give it a value before passing it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -137,3 +173,4 @@ itself never throws, since it just binds the shelf without inspecting it.
     <span class="title">unname</span>
   </a>
 </div>
+

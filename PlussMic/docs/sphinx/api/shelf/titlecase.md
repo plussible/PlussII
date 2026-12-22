@@ -1,5 +1,4 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 82114b654aa2 -->
 
 # Shelf::titlecase
 
@@ -27,6 +26,10 @@ Example 2. This is a well-known quirk of this style of word-boundary detection, 
 a bug specific to this implementation.
 ```
 
+- A null cell on input stays null on output.
+- Word-boundary detection resets on *any* non-alphanumeric character, not just
+  whitespace — see the warning above.
+
 ## Parameters
 
 `None`
@@ -37,41 +40,64 @@ a bug specific to this implementation.
     A new `Note`-kind shelf, same length as `*this`, with every cell's text
     title-cased.
 
-## Examples
+## Errors
 
-Example 1. The common case: clean, space-separated words title-case exactly as
-expected.
+Raises `pluss::Error` when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+The common case: clean, space-separated words title-case exactly as expected.
+
+<!-- example: table/reference/shelf/titlecase_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto places = Shelf(pluss::make_note(
-    {"accra central market", "east legon", "north kaneshie"}));
-auto out = places.titlecase();
-std::cout << out;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto places = Shelf(pluss::make_note(
+      {"accra central market", "east legon", "north kaneshie"}));
+  auto out = places.titlecase();
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  Accra Central Market
 1  East Legon
 2  North Kaneshie
-
 ptype: Note
 ```
+<!-- /example -->
 
-Example 2. The word-boundary quirk in action: apostrophes and hyphens reset the
-"start of a word" detector.
+### Example 2
 
+The word-boundary quirk in action: apostrophes and hyphens reset the "start of a word" detector.
+
+<!-- example: table/reference/shelf/titlecase_2.cpp -->
 ```cpp
-auto phrases = Shelf(pluss::make_note(
-    {"don't stop", "rock 'n' roll", "co-op bank"}));
-auto out2 = phrases.titlecase();
-std::cout << out2;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto phrases = Shelf(pluss::make_note(
+      {"don't stop", "rock 'n' roll", "co-op bank"}));
+  auto out2 = phrases.titlecase();
+  std::cout << out2; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  Don't Stop
@@ -79,20 +105,38 @@ std::cout << out2;
 2  Co-Op Bank
 ptype: Note
 ```
+<!-- /example -->
 
-`"don't"` becomes `"Don'T"`: the apostrophe is a non-alphanumeric character, so the
-letter right after it (`t`) is treated as the start of a new "word" and capitalized.
-The same thing happens to the `n` between the two apostrophes in `"rock 'n' roll"`,
-and to the `o` right after the hyphen in `"co-op"`. There is no built-in way to make
-`titlecase()` treat apostrophes or hyphens as internal-to-a-word — post-process the
-result with [`replace()`](replace.md) for known quirks that matter for a given
-column.
+### Example 3
 
-## Notes
+An error: a shelf without a value cannot be used.
 
-- A null cell on input stays null on output.
-- Word-boundary detection resets on *any* non-alphanumeric character, not just
-  whitespace — see the warning above.
+<!-- example: table/reference/shelf/titlecase_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto phrases = Shelf(pluss::make_note(
+      {"don't stop", "rock 'n' roll", "co-op bank"}));
+  Shelf bad;
+  try {
+    auto out2 = bad.titlecase();
+  } catch (const pluss::Error& e) {
+    std::cout << "titlecase: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+titlecase: Shelf: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -111,3 +155,4 @@ column.
     <span class="title">tl</span>
   </a>
 </div>
+

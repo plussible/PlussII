@@ -1,5 +1,4 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 1e5863ac5e69 -->
 
 # Shelf::sort
 
@@ -18,6 +17,8 @@ Starts sorting the values of the shelf. `sort` itself does not reorder anything:
 [`asc`](../shelf-sort/asc.md), [`desc`](../shelf-sort/desc.md) or [`done`](../shelf-sort/done.md) produces the sorted shelf.
 The builder also converts to `Shelf` on its own.
 
+- Every method of the builder has its own page in the [`ShelfSortBuilder` reference](../../shelf_sort_accessor_api_reference).
+
 ## Parameters
 
 **ascending** (`bool`, default `true`)
@@ -33,21 +34,35 @@ Where `NULL` values go: at the end when `true`, at the start when `false`.
 `ShelfSortBuilder`
     The binder. Call [`asc`](../shelf-sort/asc.md), [`desc`](../shelf-sort/desc.md) or [`done`](../shelf-sort/done.md) on it.
 
-## Examples
+## Errors
 
-Example 1. Sort ascending, descending and with the builder's own direction.
+Raises `pluss::Error` when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Sort ascending, descending and with the builder's own direction.
+
+<!-- example: table/reference/shelf/sort_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto values = Shelf(pluss::make_series({30.0, 10.0, 20.0}));
+#include <iostream>
 
-std::cout << values.sort().asc();
-std::cout << values.sort().desc();
-std::cout << values.sort(false).done();
+int main() {
+  using namespace pluss::table;
+
+  auto values = Shelf(pluss::make_series({30.0, 10.0, 20.0}));
+
+  std::cout << values.sort().asc();
+  std::cout << values.sort().desc();
+  std::cout << values.sort(false).done();
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  10
@@ -63,11 +78,74 @@ ptype: Series
 2  10
 ptype: Series
 ```
+<!-- /example -->
 
-## Notes
+### Example 2
 
-- Every method of the builder has its own page in the [`ShelfSortBuilder` reference](../../shelf_sort_accessor_api_reference).
+Descending order with `false`.
+
+<!-- example: table/reference/shelf/sort_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto s = Shelf(pluss::make_series({4.0, 1.0, 3.0}));
+  std::cout << s << "\n";
+  std::cout << s.sort(false).done() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+0  4
+1  1
+2  3
+ptype: Series
+
+0  4
+1  3
+2  1
+ptype: Series
+```
+<!-- /example -->
+
+### Example 3
+
+An error: a shelf without a value cannot be used.
+
+<!-- example: table/reference/shelf/sort_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto s = Shelf(pluss::make_series({4.0, 1.0, 3.0}));
+  Shelf bad;
+  try {
+    std::cout << bad.sort(false).done() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "sort: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+sort: Shelf: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
 - [`TimeSeriesAccessor::sort`](../shelf-ts/sort.md): order values by a separate time axis.
+
+

@@ -1,11 +1,10 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: a59f7312f40b -->
 
 # Shelf::compare
 
 [Back to Shelf API Reference](../../shelf_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 Shelf Shelf::compare(double other, ShelfBinaryCompareOp op) const
@@ -50,6 +49,14 @@ a lexical string comparison — the literal is parsed as a timestamp first (via
 fallback, everything else) compare the literal as plain text. See Example 4.
 ```
 
+- Invalid (`NULL`) rows in the source shelf compare `false`, not `NULL` — `compare()`
+  never propagates invalidity into the result.
+- A scalar `Series`/`Note` payload (`dim() == 0`) broadcasts; a 1D payload must match
+  `size()` exactly or the call throws.
+- Every named comparison method (`eq`, `ne`, `lt`, `le`, `gt`, `ge`) and every free
+  comparison operator ultimately calls `compare()` with a fixed `op` — prefer those for
+  readability when the operator is known at the call site.
+
 ## Parameters
 
 **other**
@@ -70,20 +77,34 @@ Which comparison to perform — `Eq`, `Ne`, `Lt`, `Le`, `Gt`, or `Ge`.
     A `Series`-kind shelf of `Bool` values, one per row. Rows that are invalid in the
     source shelf compare `false` rather than propagating invalidity.
 
-## Examples
+## Errors
 
-Example 1. Broadcast one numeric scalar across a numeric shelf.
+Raises `pluss::Error` when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Broadcast one numeric scalar across a numeric shelf.
+
+<!-- example: table/reference/shelf/compare_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto scores = Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0}));
+#include <iostream>
 
-auto out = scores.compare(20.0, ShelfBinaryCompareOp::Ge);
-std::cout << out;
+int main() {
+  using namespace pluss::table;
+
+  auto scores = Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0}));
+
+  auto out = scores.compare(20.0, ShelfBinaryCompareOp::Ge);
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  false
@@ -92,18 +113,29 @@ std::cout << out;
 3  true
 ptype: Series
 ```
+<!-- /example -->
 
-Example 2. Compare a `Note`-backed shelf against a text literal — case-sensitive, exact
-text comparison, since the source is `Note`-kind.
+### Example 2
 
+Compare a `Note`-backed shelf against a text literal — case-sensitive, exact text comparison, since the source is `Note`-kind.
+
+<!-- example: table/reference/shelf/compare_2.cpp -->
 ```cpp
-auto names = Shelf(pluss::make_note({"Ada", "BOLA", "cHeN"}));
+#include <pluss/pluss.h>
 
-auto out = names.compare("BOLA", ShelfBinaryCompareOp::Eq);
-std::cout << out;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto names = Shelf(pluss::make_note({"Ada", "BOLA", "cHeN"}));
+
+  auto out = names.compare("BOLA", ShelfBinaryCompareOp::Eq);
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  false
@@ -111,19 +143,30 @@ std::cout << out;
 2  false
 ptype: Series
 ```
+<!-- /example -->
 
-Example 3. Compare two numeric shelves element by element — a positional, row-by-row
-comparison, not a broadcast.
+### Example 3
 
+Compare two numeric shelves element by element — a positional, row-by-row comparison, not a broadcast.
+
+<!-- example: table/reference/shelf/compare_3.cpp -->
 ```cpp
-auto scores = Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0}));
-auto other = Shelf(pluss::make_series({10.0, 10.0, 35.0, 45.0}));
+#include <pluss/pluss.h>
 
-auto out = scores.compare(other, ShelfBinaryCompareOp::Ne);
-std::cout << out;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto scores = Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0}));
+  auto other = Shelf(pluss::make_series({10.0, 10.0, 35.0, 45.0}));
+
+  auto out = scores.compare(other, ShelfBinaryCompareOp::Ne);
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  false
@@ -132,56 +175,99 @@ std::cout << out;
 3  true
 ptype: Series
 ```
+<!-- /example -->
 
-Example 4. Against a `Timeline`-kind shelf, a text literal is parsed as a date before
-comparing — see the important callout above.
+### Example 4
 
+Against a `Timeline`-kind shelf, a text literal is parsed as a date before comparing — see the important callout above.
+
+<!-- example: table/reference/shelf/compare_4.cpp -->
 ```cpp
-auto stamps = Shelf(pluss::make_timeline({
-    "2024-01-01T00:00:00Z",
-    "2024-02-01T00:00:00Z",
-}));
+#include <pluss/pluss.h>
 
-auto out = stamps.compare("2024-01-15T00:00:00Z", ShelfBinaryCompareOp::Lt);
-std::cout << out;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto stamps = Shelf(pluss::make_timeline({
+      "2024-01-01T00:00:00Z",
+      "2024-02-01T00:00:00Z",
+  }));
+
+  auto out = stamps.compare("2024-01-15T00:00:00Z", ShelfBinaryCompareOp::Lt);
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  true
 1  false
 ptype: Series
 ```
+<!-- /example -->
 
-Example 5. Positional (`Shelf`-to-`Shelf`) comparison requires matching lengths — a
-size mismatch throws rather than broadcasting or truncating.
+### Example 5
 
+Positional (`Shelf`-to-`Shelf`) comparison requires matching lengths — a size mismatch throws rather than broadcasting or truncating.
+
+<!-- example: table/reference/shelf/compare_5.cpp -->
 ```cpp
-auto a = Shelf(pluss::make_series({1.0, 2.0}));
-auto b = Shelf(pluss::make_series({1.0, 2.0, 3.0}));
-try {
-  auto out = a.compare(b, ShelfBinaryCompareOp::Eq);
-} catch (const pluss::Error& e) {
-  std::cout << e.message();
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto a = Shelf(pluss::make_series({1.0, 2.0}));
+  auto b = Shelf(pluss::make_series({1.0, 2.0, 3.0}));
+  try {
+    auto out = a.compare(b, ShelfBinaryCompareOp::Eq);
+  } catch (const pluss::Error& e) {
+    std::cout << e.message();
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
 Shelf::compare: positional alignment requires identical lengths
 ```
+<!-- /example -->
 
-## Notes
+### Example 6
 
-- Invalid (`NULL`) rows in the source shelf compare `false`, not `NULL` — `compare()`
-  never propagates invalidity into the result.
-- A scalar `Series`/`Note` payload (`dim() == 0`) broadcasts; a 1D payload must match
-  `size()` exactly or the call throws.
-- Every named comparison method (`eq`, `ne`, `lt`, `le`, `gt`, `ge`) and every free
-  comparison operator ultimately calls `compare()` with a fixed `op` — prefer those for
-  readability when the operator is known at the call site.
+An error: a shelf without a value cannot be used.
+
+<!-- example: table/reference/shelf/compare_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto names = Shelf(pluss::make_note({"Ada", "BOLA", "cHeN"}));
+  Shelf bad;
+  try {
+    auto out = bad.compare("BOLA", ShelfBinaryCompareOp::Eq);
+  } catch (const pluss::Error& e) {
+    std::cout << "compare: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+compare: Shelf: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -200,3 +286,4 @@ Shelf::compare: positional alignment requires identical lengths
     <span class="title">corr</span>
   </a>
 </div>
+

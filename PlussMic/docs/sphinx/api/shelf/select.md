@@ -1,11 +1,10 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: f5745db1ddc1 -->
 
 # Shelf::select
 
 [Back to Shelf API Reference](../../shelf_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 static Shelf Shelf::select(pluss::RangeView<Shelf> conditions,
@@ -52,6 +51,16 @@ length. Each `choice` (and `default_value`) may be either scalar-like (one value
 broadcasting to every selected row) or exactly that same length.
 ```
 
+- `Shelf::select` is `static` — call it on the class (`Shelf::select(...)`), not on an
+  instance.
+- Evaluation order matters: the **first** `true` condition at each row wins, even if a
+  later condition also matches that row.
+- Every `choice` and the `default_value` must agree on payload kind; every `condition` must
+  be a `Bool`-dtype `Series`-backed shelf of matching length. See the important callout
+  above.
+- [`Shelf::put`](put.md) is the single-condition specialization of this same construct —
+  `put(mask, value)` is exactly `Shelf::select({mask}, {value}, *this)`.
+
 ## Parameters
 
 **conditions** (`pluss::RangeView<Shelf>` or `std::initializer_list<Shelf>`)
@@ -78,26 +87,39 @@ payload kind (or be `pluss::series::null`, which is always accepted).
     A new shelf, one row per condition's length, built by picking each row's value from
     the first matching condition's corresponding choice (or `default_value`).
 
-## Examples
+## Errors
 
-Example 1. Classic multi-branch "if/elif/elif/else" grading, multi-branch select style — first
-matching condition wins.
+Raises `pluss::Error` when the conditions and choices differ in count or length.
 
+## Practical Examples
+
+### Example 1
+
+Classic multi-branch "if/elif/elif/else" grading, multi-branch select style — first matching condition wins.
+
+<!-- example: table/reference/shelf/select_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto scores = Shelf(pluss::make_series({45.0, 65.0, 82.0, 95.0}));
-auto is_low = scores.compare(60.0, ShelfBinaryCompareOp::Lt);
-auto is_mid = scores.compare(80.0, ShelfBinaryCompareOp::Lt);
+#include <iostream>
 
-auto grade_f = Shelf(pluss::make_note(std::vector<std::string>{"F"}));
-auto grade_c = Shelf(pluss::make_note(std::vector<std::string>{"C"}));
+int main() {
+  using namespace pluss::table;
 
-auto out = Shelf::select({is_low, is_mid}, {grade_f, grade_c}, std::string_view("A"));
-std::cout << out;
+  auto scores = Shelf(pluss::make_series({45.0, 65.0, 82.0, 95.0}));
+  auto is_low = scores.compare(60.0, ShelfBinaryCompareOp::Lt);
+  auto is_mid = scores.compare(80.0, ShelfBinaryCompareOp::Lt);
+
+  auto grade_f = Shelf(pluss::make_note(std::vector<std::string>{"F"}));
+  auto grade_c = Shelf(pluss::make_note(std::vector<std::string>{"C"}));
+
+  auto out = Shelf::select({is_low, is_mid}, {grade_f, grade_c}, std::string_view("A"));
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  F
@@ -106,26 +128,34 @@ std::cout << out;
 3  A
 ptype: Note
 ```
+<!-- /example -->
 
-Score `82.0` is neither `< 60` nor `< 80`, so neither condition matches and it falls
-through to the `"A"` default — same for `95.0`.
+### Example 2
 
-Example 2. Rows where no condition matches at all fall back to `default_value` — here, a
-numeric `-1.0` sentinel for "unclassified."
+Rows where no condition matches at all fall back to `default_value` — here, a numeric `-1.0` sentinel for "unclassified."
 
+<!-- example: table/reference/shelf/select_2.cpp -->
 ```cpp
-auto values = Shelf(pluss::make_series({1.0, 2.0, 3.0}));
-auto is_one = values.compare(1.0, ShelfBinaryCompareOp::Eq);
-auto is_two = values.compare(2.0, ShelfBinaryCompareOp::Eq);
+#include <pluss/pluss.h>
 
-auto choice_one = Shelf(pluss::make_series({100.0}));
-auto choice_two = Shelf(pluss::make_series({200.0}));
+#include <iostream>
 
-auto out = Shelf::select({is_one, is_two}, {choice_one, choice_two}, -1.0);
-std::cout << out;
+int main() {
+  using namespace pluss::table;
+  auto values = Shelf(pluss::make_series({1.0, 2.0, 3.0}));
+  auto is_one = values.compare(1.0, ShelfBinaryCompareOp::Eq);
+  auto is_two = values.compare(2.0, ShelfBinaryCompareOp::Eq);
+
+  auto choice_one = Shelf(pluss::make_series({100.0}));
+  auto choice_two = Shelf(pluss::make_series({200.0}));
+
+  auto out = Shelf::select({is_one, is_two}, {choice_one, choice_two}, -1.0);
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  100
@@ -133,40 +163,72 @@ std::cout << out;
 2  -1
 ptype: Series
 ```
+<!-- /example -->
 
-Example 3. Condition/choice count mismatch throws immediately — the two lists must be
-parallel.
+### Example 3
 
+Condition/choice count mismatch throws immediately — the two lists must be parallel.
+
+<!-- example: table/reference/shelf/select_3.cpp -->
 ```cpp
-auto values = Shelf(pluss::make_series({1.0, 2.0}));
-auto c1 = values.compare(1.0, ShelfBinaryCompareOp::Eq);
-auto c2 = values.compare(2.0, ShelfBinaryCompareOp::Eq);
-auto choice_one = Shelf(pluss::make_series({100.0}));
+#include <pluss/pluss.h>
 
-try {
-  auto out = Shelf::select({c1, c2}, {choice_one}, -1.0);
-} catch (const pluss::Error& e) {
-  std::cout << e.message();
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto values = Shelf(pluss::make_series({1.0, 2.0}));
+  auto c1 = values.compare(1.0, ShelfBinaryCompareOp::Eq);
+  auto c2 = values.compare(2.0, ShelfBinaryCompareOp::Eq);
+  auto choice_one = Shelf(pluss::make_series({100.0}));
+
+  try {
+    auto out = Shelf::select({c1, c2}, {choice_one}, -1.0);
+  } catch (const pluss::Error& e) {
+    std::cout << e.message();
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
 Shelf::select: condition/choice count mismatch
 ```
+<!-- /example -->
 
-## Notes
+### Example 4
 
-- `Shelf::select` is `static` — call it on the class (`Shelf::select(...)`), not on an
-  instance.
-- Evaluation order matters: the **first** `true` condition at each row wins, even if a
-  later condition also matches that row.
-- Every `choice` and the `default_value` must agree on payload kind; every `condition` must
-  be a `Bool`-dtype `Series`-backed shelf of matching length. See the important callout
-  above.
-- [`Shelf::put`](put.md) is the single-condition specialization of this same construct —
-  `put(mask, value)` is exactly `Shelf::select({mask}, {value}, *this)`.
+An error: two conditions but one choice.
+
+<!-- example: table/reference/shelf/select_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto c1 = Shelf(pluss::make_series(std::vector<bool>{true, false}));
+  auto c2 = Shelf(pluss::make_series(std::vector<bool>{false, true}));
+  auto v1 = Shelf(pluss::make_series({1.0, 2.0}));
+  try {
+    auto out = Shelf::select({c1, c2}, {v1}, Shelf(pluss::make_series({0.0, 0.0})));
+    std::cout << out << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+Shelf::select: condition/choice count mismatch
+```
+<!-- /example -->
 
 ## See Also
 
@@ -186,3 +248,4 @@ Shelf::select: condition/choice count mismatch
     <span class="title">shape</span>
   </a>
 </div>
+

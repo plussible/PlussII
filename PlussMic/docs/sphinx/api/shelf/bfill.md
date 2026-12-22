@@ -1,5 +1,4 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: e610dc4f24c0 -->
 
 # Shelf::bfill
 
@@ -29,6 +28,17 @@ See [`ffill()`'s note](ffill.md) on what counts as "missing": only entries marke
 missing are filled, and a `NaN` is a value, so it is not (Example 4 shows how to
 fill across `NaN` holes).
 
+- `limit` counts positions filled from the anchor backward per run — it resets
+  at every naturally valid entry, not per call.
+- A trailing missing run (nothing valid follows it) always stays missing,
+  regardless of `limit`.
+- Only entries marked missing are filled. A `NaN` is a value: it is left as it is
+  (mark it missing first if it should be filled, as in Example 4).
+- `limit` must be `-1` or `>= 0`; anything else throws `"Shelf::bfill: limit
+  must be -1 or >= 0"`.
+- Works on every payload kind, including `TimeIndex` (via its underlying
+  `Timeline`).
+
 ## Parameters
 
 **limit** (`std::int64_t`, default `-1`)
@@ -44,24 +54,38 @@ the valid anchor backward. `-1` means unlimited (fill the entire run). Must be
     validity mask and nothing was missing, the original shelf is returned
     unchanged. `limit == 0` is also a no-op.
 
-## Examples
+## Errors
 
-Example 1. Backward-fill every eligible missing position.
+Raises `pluss::Error` when an argument is outside its allowed range; or when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Backward-fill every eligible missing position.
+
+<!-- example: table/reference/shelf/bfill_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto readings = Shelf(pluss::make_series({
-    10.0,
-    0.0,
-    0.0,
-    40.0,
-    50.0}), pluss::make_series(std::vector<bool>{true, false, false, true, true}));
-auto out = readings.bfill();
-std::cout << out;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto readings = Shelf(pluss::make_series({
+      10.0,
+      0.0,
+      0.0,
+      40.0,
+      50.0}), pluss::make_series(std::vector<bool>{true, false, false, true, true}));
+  auto out = readings.bfill();
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  10
@@ -69,22 +93,35 @@ std::cout << out;
 2  40
 3  40
 4  50
-
 ptype: Series
 ```
+<!-- /example -->
 
-Both missing positions borrow from the single valid value at position `3` — the
-run fills as a block, working backward from the anchor.
+### Example 2
 
-Example 2. `limit = 1` caps the fill to one position per run, counted from the
-anchor backward — the position furthest from the anchor stays missing.
+`limit = 1` caps the fill to one position per run, counted from the anchor backward — the position furthest from the anchor stays missing.
 
+<!-- example: table/reference/shelf/bfill_2.cpp -->
 ```cpp
-auto out2 = readings.bfill(1);
-std::cout << out2;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto readings = Shelf(pluss::make_series({
+      10.0,
+      0.0,
+      0.0,
+      40.0,
+      50.0}), pluss::make_series(std::vector<bool>{true, false, false, true, true}));
+  auto out2 = readings.bfill(1);
+  std::cout << out2; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  10
@@ -92,51 +129,71 @@ std::cout << out2;
 2  40
 3  40
 4  50
-
 ptype: Series
 ```
+<!-- /example -->
 
-Example 3. A trailing missing run is never filled — there's nothing after it to
-borrow from.
+### Example 3
 
+A trailing missing run is never filled — there's nothing after it to borrow from.
+
+<!-- example: table/reference/shelf/bfill_3.cpp -->
 ```cpp
-auto trailing = Shelf(pluss::make_series({
-    30.0,
-    0.0,
-    0.0}), pluss::make_series(std::vector<bool>{true, false, false}));
-auto out3 = trailing.bfill();
-std::cout << out3;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto trailing = Shelf(pluss::make_series({
+      30.0,
+      0.0,
+      0.0}), pluss::make_series(std::vector<bool>{true, false, false}));
+  auto out3 = trailing.bfill();
+  std::cout << out3; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  30
 1  NULL
 2  NULL
-
 ptype: Series
 ```
+<!-- /example -->
 
-Example 4. `NaN` is not missing: mark it missing first to fill across it.
+### Example 4
 
+`NaN` is not missing: mark it missing first to fill across it.
+
+<!-- example: table/reference/shelf/bfill_4.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-const double nan = std::numeric_limits<double>::quiet_NaN();
-auto sensor = Shelf(pluss::make_series({1.0, nan, nan, 4.0, 5.0}));
+#include <iostream>
 
-// A NaN is a value, not a missing entry, so bfill() leaves it where it is.
-auto untouched = sensor.bfill();
-std::cout << untouched << "\n";
+int main() {
+  using namespace pluss::table;
 
-// To fill across NaN holes, mark them missing first (an entry that is already missing stays missing).
-auto marked = Shelf(sensor.as_series(), sensor.notnull().land(sensor.notnan()).as_series());
-auto filled = marked.bfill();
-std::cout << filled << "\n";
+  const double nan = std::numeric_limits<double>::quiet_NaN();
+  auto sensor = Shelf(pluss::make_series({1.0, nan, nan, 4.0, 5.0}));
+
+  // A NaN is a value, not a missing entry, so bfill() leaves it where it is.
+  auto untouched = sensor.bfill();
+  std::cout << untouched << "\n";
+
+  // To fill across NaN holes, mark them missing first (an entry that is already missing stays missing).
+  auto marked = Shelf(sensor.as_series(), sensor.notnull().land(sensor.notnan()).as_series());
+  auto filled = marked.bfill();
+  std::cout << filled << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  1
@@ -153,21 +210,71 @@ ptype: Series
 4  5
 ptype: Series
 ```
+<!-- /example -->
 
-`bfill()` left both `NaN` cells alone. After marking them missing, the same call fills them from the next observed value, `4`.
+### Example 5
 
-## Notes
+An error: an argument outside its allowed range.
 
-- `limit` counts positions filled from the anchor backward per run — it resets
-  at every naturally valid entry, not per call.
-- A trailing missing run (nothing valid follows it) always stays missing,
-  regardless of `limit`.
-- Only entries marked missing are filled. A `NaN` is a value: it is left as it is
-  (mark it missing first if it should be filled, as in Example 4).
-- `limit` must be `-1` or `>= 0`; anything else throws `"Shelf::bfill: limit
-  must be -1 or >= 0"`.
-- Works on every payload kind, including `TimeIndex` (via its underlying
-  `Timeline`).
+<!-- example: table/reference/shelf/bfill_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto s = Shelf(pluss::make_series({1.0, 2.0, 3.0}));
+  auto t = Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}));
+  try {
+    auto r = s.bfill(-5);
+    std::cout << "bfill: no error\n";
+  } catch (const pluss::Error& err) {
+    std::cout << err.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+Shelf::bfill: limit must be -1 or >= 0
+```
+<!-- /example -->
+
+### Example 6
+
+An error: a shelf without a value cannot be used.
+
+<!-- example: table/reference/shelf/bfill_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto trailing = Shelf(pluss::make_series({
+      30.0,
+      0.0,
+      0.0}), pluss::make_series(std::vector<bool>{true, false, false}));
+  Shelf bad;
+  try {
+    auto out3 = bad.bfill();
+  } catch (const pluss::Error& e) {
+    std::cout << "bfill: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+bfill: Shelf: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -188,3 +295,4 @@ ptype: Series
     <span class="title">bottom</span>
   </a>
 </div>
+

@@ -1,11 +1,10 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 99bedd0e0188 -->
 
 # Shelf::rmul
 
 [Back to Shelf API Reference](../../shelf_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 Shelf Shelf::rmul(double other) const
@@ -18,6 +17,9 @@ The reflected form of [`mul()`](mul.md). Multiplication is commutative, so `rmul
 and `mul()` always agree — including for `Note`-shelf repetition, since the
 repetition special case never inspects operand order.
 
+- `rmul()` exists purely for API symmetry with the rest of the reflected family —
+  there is no case where it behaves differently from `mul()`.
+
 ## Parameters
 
 **other** (`double` or `const Shelf&`)
@@ -29,40 +31,117 @@ Same shape as [`mul()`](mul.md).
 `Shelf`
     Identical to what `mul()` would produce for the same arguments.
 
-## Examples
+## Errors
 
-Example 1. `rmul()` and `mul()` agree, for numbers and for `Note` repetition alike.
+Raises `pluss::Error` when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+`rmul()` and `mul()` agree, for numbers and for `Note` repetition alike.
+
+<!-- example: table/reference/shelf/rmul_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto prices = Shelf(pluss::make_series({10.0, 20.0, 30.0}));
-auto word = Shelf(pluss::make_note({"ab", "xy", "q"}));
+#include <iostream>
 
-std::cout << prices.rmul(2.0) << "\n" << word.rmul(3.0);
+int main() {
+  using namespace pluss::table;
+
+  auto prices = Shelf(pluss::make_series({10.0, 20.0, 30.0}));
+  auto word = Shelf(pluss::make_note({"ab", "xy", "q"}));
+
+  std::cout << prices.rmul(2.0) << "\n" << word.rmul(3.0);
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  20
 1  40
 2  60
-
 ptype: Series
+
 0  ababab
 1  xyxyxy
 2  qqq
-
 ptype: Note
 ```
+<!-- /example -->
 
-Both match [`prices.mul(2.0)`](mul.md) and [`word.mul(3.0)`](mul.md) exactly.
+### Example 2
 
-## Notes
+Two scalars on the left.
 
-- `rmul()` exists purely for API symmetry with the rest of the reflected family —
-  there is no case where it behaves differently from `mul()`.
+<!-- example: table/reference/shelf/rmul_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto s = Shelf(pluss::make_series({4.0, 1.0, 3.0}));
+  std::cout << s << "\n";
+  std::cout << s.rmul(10.0) << "\n";
+  std::cout << s.rmul(-1.0) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+0  4
+1  1
+2  3
+ptype: Series
+
+0  40
+1  10
+2  30
+ptype: Series
+
+0  -4
+1  -1
+2  -3
+ptype: Series
+```
+<!-- /example -->
+
+### Example 3
+
+An error: a shelf without a value cannot be used.
+
+<!-- example: table/reference/shelf/rmul_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto s = Shelf(pluss::make_series({4.0, 1.0, 3.0}));
+  Shelf bad;
+  try {
+    std::cout << bad.rmul(10.0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "rmul: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+rmul: Shelf::rmul(double): Shelf is undefined. It has no value: it was declared without one, or its value was moved to another variable. Give it a value before passing it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -79,3 +158,4 @@ Both match [`prices.mul(2.0)`](mul.md) and [`word.mul(3.0)`](mul.md) exactly.
     <span class="title">ror</span>
   </a>
 </div>
+

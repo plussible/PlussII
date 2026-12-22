@@ -1,5 +1,4 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: c932069d74cd -->
 
 # Shelf::duplicated
 
@@ -29,6 +28,15 @@ appears only once is never marked, regardless of the policy. This method only
 *reports* duplicate membership — it never removes or reorders anything itself;
 pass the result to [`filter()`](filter.md) to actually drop the flagged rows.
 
+- Grouping is by each value's string form, matching
+  [`distinct()`](distinct.md)/[`freq()`](freq.md); works across every payload
+  kind.
+- A value occurring only once is never flagged, under either policy.
+- Reports membership only — combine with [`filter()`](filter.md) (or its
+  logical negation) to actually drop or keep duplicates.
+- `keep_first && keep_last` throws `"Shelf::duplicated: keep_first and
+  keep_last cannot both be true"`.
+
 ## Parameters
 
 **keep_first** (`bool`, default `true`)
@@ -46,19 +54,33 @@ Cannot be `true` at the same time as `keep_first`.
     A boolean `Series`, same length as the source, `true` at every non-survivor
     duplicate position.
 
-## Examples
+## Errors
 
-Example 1. Default policy — keep the first occurrence of each value.
+Raises `pluss::Error` when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Default policy — keep the first occurrence of each value.
+
+<!-- example: table/reference/shelf/duplicated_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto cities = Shelf(pluss::make_note({"Accra", "Tema", "Accra", "Kumasi", "Tema"}));
-auto out = cities.duplicated();
-std::cout << out;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto cities = Shelf(pluss::make_note({"Accra", "Tema", "Accra", "Kumasi", "Tema"}));
+  auto out = cities.duplicated();
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  false
@@ -66,22 +88,30 @@ std::cout << out;
 2  true
 3  false
 4  true
-
 ptype: Series
 ```
+<!-- /example -->
 
-Positions `0` and `1` (the first `"Accra"` and first `"Tema"`) stay `false`;
-their later repeats at `2` and `4` are flagged `true`. `"Kumasi"` (unique) is
-never flagged.
+### Example 2
 
-Example 2. `keep_last = true` flips which occurrence survives.
+`keep_last = true` flips which occurrence survives.
 
+<!-- example: table/reference/shelf/duplicated_2.cpp -->
 ```cpp
-auto out2 = cities.duplicated(false, true);
-std::cout << out2;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto cities = Shelf(pluss::make_note({"Accra", "Tema", "Accra", "Kumasi", "Tema"}));
+  auto out2 = cities.duplicated(false, true);
+  std::cout << out2; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  true
@@ -89,39 +119,68 @@ std::cout << out2;
 2  false
 3  false
 4  false
-
 ptype: Series
 ```
+<!-- /example -->
 
-Now the *last* `"Accra"` (position `2`) and last `"Tema"` (position `4`) are the
-survivors; their earlier occurrences flip to `true` instead.
+### Example 3
 
-Example 3. `keep_first` and `keep_last` cannot both be `true`.
+`keep_first` and `keep_last` cannot both be `true`.
 
+<!-- example: table/reference/shelf/duplicated_3.cpp -->
 ```cpp
-try {
-  auto bad = cities.duplicated(true, true);
-} catch (const pluss::Error& e) {
-  std::cout << e.message();
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto cities = Shelf(pluss::make_note({"Accra", "Tema", "Accra", "Kumasi", "Tema"}));
+  try {
+    auto bad = cities.duplicated(true, true);
+  } catch (const pluss::Error& e) {
+    std::cout << e.message();
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
 Shelf::duplicated: keep_first and keep_last cannot both be true
 ```
+<!-- /example -->
 
-## Notes
+### Example 4
 
-- Grouping is by each value's string form, matching
-  [`distinct()`](distinct.md)/[`freq()`](freq.md); works across every payload
-  kind.
-- A value occurring only once is never flagged, under either policy.
-- Reports membership only — combine with [`filter()`](filter.md) (or its
-  logical negation) to actually drop or keep duplicates.
-- `keep_first && keep_last` throws `"Shelf::duplicated: keep_first and
-  keep_last cannot both be true"`.
+An error: a shelf without a value cannot be used.
+
+<!-- example: table/reference/shelf/duplicated_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto cities = Shelf(pluss::make_note({"Accra", "Tema", "Accra", "Kumasi", "Tema"}));
+  Shelf bad;
+  try {
+    auto out2 = bad.duplicated(false, true);
+  } catch (const pluss::Error& e) {
+    std::cout << "duplicated: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+duplicated: Shelf: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -142,3 +201,4 @@ Shelf::duplicated: keep_first and keep_last cannot both be true
     <span class="title">encode</span>
   </a>
 </div>
+

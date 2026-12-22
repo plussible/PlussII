@@ -1,5 +1,4 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: b1a2aeba4233 -->
 
 # Shelf::info_string
 
@@ -19,6 +18,12 @@ unlike [`to_string()`](to_string.md), it never renders the shelf's
 actual row values. Use it for logging, quick sanity checks, or anywhere you want a
 one-glance summary of what a shelf contains without printing every row.
 
+- Metadata only — never renders row values. Use [`to_string()`](to_string.md)
+  instead if you want the actual data rendered.
+- The returned string has **no trailing newline** — [`info()`](info.md) is the
+  convenience wrapper that both calls this and adds one when writing to a stream.
+- `Name:` reads `<unnamed>` unless the shelf was given one via [`name()`](name.md).
+
 ## Parameters
 
 `None`
@@ -37,20 +42,34 @@ one-glance summary of what a shelf contains without printing every row.
     Null Cases: <invalid row count>
     ```
 
-## Examples
+## Errors
 
-Example 1. An unnamed numeric shelf with no `NULL` rows.
+Raises `pluss::Error` when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+An unnamed numeric shelf with no `NULL` rows.
+
+<!-- example: table/reference/shelf/info_string_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto scores = Shelf(pluss::make_series({10.0, 20.0, 30.0}));
+#include <iostream>
 
-auto out = scores.info_string();
-std::cout << out;
+int main() {
+  using namespace pluss::table;
+
+  auto scores = Shelf(pluss::make_series({10.0, 20.0, 30.0}));
+
+  auto out = scores.info_string();
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 Shelf Info
@@ -61,19 +80,30 @@ Cases: 3
 Non-Null Cases: 3
 Null Cases: 0
 ```
+<!-- /example -->
 
-Example 2. A named shelf with a `NULL` row — [`name()`](name.md) assigns the display name
-that shows up as `Name:` here, and `Non-Null Cases`/`Null Cases` reflect the validity mask.
+### Example 2
 
+A named shelf with a `NULL` row — [`name()`](name.md) assigns the display name that shows up as `Name:` here, and `Non-Null Cases`/`Null Cases` reflect the validity mask.
+
+<!-- example: table/reference/shelf/info_string_2.cpp -->
 ```cpp
-auto scores = Shelf(pluss::make_series({10.0, 20.0, 30.0}),
-    pluss::make_series(std::vector<bool>{true, false, true})).name("sales");
+#include <pluss/pluss.h>
 
-auto out = scores.info_string();
-std::cout << out;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto scores = Shelf(pluss::make_series({10.0, 20.0, 30.0}),
+      pluss::make_series(std::vector<bool>{true, false, true})).name("sales");
+
+  auto out = scores.info_string();
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 Shelf Info
@@ -84,18 +114,29 @@ Cases: 3
 Non-Null Cases: 2
 Null Cases: 1
 ```
+<!-- /example -->
 
-Example 3. Non-numeric payload kinds report their own `Kind`/`Dtype` — here, `Note`-kind
-text reports dtype `utf8`.
+### Example 3
 
+Non-numeric payload kinds report their own `Kind`/`Dtype` — here, `Note`-kind text reports dtype `utf8`.
+
+<!-- example: table/reference/shelf/info_string_3.cpp -->
 ```cpp
-auto names = Shelf(pluss::make_note({"Ada", "Bola"}));
+#include <pluss/pluss.h>
 
-auto out = names.info_string();
-std::cout << out;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto names = Shelf(pluss::make_note({"Ada", "Bola"}));
+
+  auto out = names.info_string();
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 Shelf Info
@@ -106,14 +147,37 @@ Cases: 2
 Non-Null Cases: 2
 Null Cases: 0
 ```
+<!-- /example -->
 
-## Notes
+### Example 4
 
-- Metadata only — never renders row values. Use [`to_string()`](to_string.md)
-  instead if you want the actual data rendered.
-- The returned string has **no trailing newline** — [`info()`](info.md) is the
-  convenience wrapper that both calls this and adds one when writing to a stream.
-- `Name:` reads `<unnamed>` unless the shelf was given one via [`name()`](name.md).
+An error: a shelf without a value cannot be used.
+
+<!-- example: table/reference/shelf/info_string_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto names = Shelf(pluss::make_note({"Ada", "Bola"}));
+  Shelf bad;
+  try {
+    auto out = bad.info_string();
+  } catch (const pluss::Error& e) {
+    std::cout << "info_string: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+info_string: Shelf: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -136,3 +200,4 @@ Null Cases: 0
     <span class="title">interp</span>
   </a>
 </div>
+

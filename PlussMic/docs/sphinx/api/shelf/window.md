@@ -1,5 +1,4 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: f650f04d5a30 -->
 
 # Shelf::window
 
@@ -40,6 +39,14 @@ and including `window` itself — to require a *full* window before producing a 
 that don't yet have enough valid history come back `NULL` instead. See Example 3.
 ```
 
+- The window is trailing and inclusive of the current row: row `i` summarizes
+  `[i - window + 1, i]`, clipped at index `0`.
+- `min_periods` (not the window size) controls whether the shrinking window near the start
+  of the shelf produces a value or `NULL` — see the important callout above.
+- Requires a numeric `Series`-kind shelf; throws on `Note`/`Timeline`/`TimeIndex` payloads,
+  and on `window <= 0` or `min_periods` outside `(0, window]`.
+- The result is always `Float64`, regardless of the input's numeric dtype.
+
 ## Parameters
 
 **window** (`std::int64_t`)
@@ -62,21 +69,34 @@ produce a result; rows with fewer are `NULL`. Must be `> 0` and `<= window`.
     A `Float64` `Series`-kind shelf, the same length as `*this`, holding one rolling
     aggregate per row.
 
-## Examples
+## Errors
 
-Example 1. `RollingMean` with the default `min_periods = 1` — the first two rows still
-produce a value, over a shrinking (not full-size) window.
+Raises `pluss::Error` when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+`RollingMean` with the default `min_periods = 1` — the first two rows still produce a value, over a shrinking (not full-size) window.
+
+<!-- example: table/reference/shelf/window_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto values = Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}));
+#include <iostream>
 
-auto out = values.window(3, ShelfWindowOp::RollingMean);
-std::cout << out;
+int main() {
+  using namespace pluss::table;
+
+  auto values = Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}));
+
+  auto out = values.window(3, ShelfWindowOp::RollingMean);
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  10
@@ -86,20 +106,29 @@ std::cout << out;
 4  40
 ptype: Series
 ```
+<!-- /example -->
 
-Row `0`'s window is just `{10}` (mean `10`); row `1`'s is `{10, 20}` (mean `15`); row `2`
-onward has a full 3-row window (e.g. row `2`: `{10, 20, 30}`, mean `20`).
+### Example 2
 
-Example 2. `RollingSum` over the same data and window.
+`RollingSum` over the same data and window.
 
+<!-- example: table/reference/shelf/window_2.cpp -->
 ```cpp
-auto values = Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}));
+#include <pluss/pluss.h>
 
-auto out = values.window(3, ShelfWindowOp::RollingSum);
-std::cout << out;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto values = Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}));
+
+  auto out = values.window(3, ShelfWindowOp::RollingSum);
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  10
@@ -109,19 +138,29 @@ std::cout << out;
 4  120
 ptype: Series
 ```
+<!-- /example -->
 
-Example 3. Raising `min_periods` to the full `window` size requires a complete window
-before producing a value — the first `window - 1` rows come back `NULL` instead of a
-partial-window result.
+### Example 3
 
+Raising `min_periods` to the full `window` size requires a complete window before producing a value — the first `window - 1` rows come back `NULL` instead of a partial-window result.
+
+<!-- example: table/reference/shelf/window_3.cpp -->
 ```cpp
-auto values = Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}));
+#include <pluss/pluss.h>
 
-auto out = values.window(3, ShelfWindowOp::RollingMean, 3);
-std::cout << out;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto values = Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}));
+
+  auto out = values.window(3, ShelfWindowOp::RollingMean, 3);
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  NULL
@@ -131,17 +170,29 @@ std::cout << out;
 4  40
 ptype: Series
 ```
+<!-- /example -->
 
-Example 4. `RollingMin` and `RollingMax` over a 2-row trailing window.
+### Example 4
 
+`RollingMin` and `RollingMax` over a 2-row trailing window.
+
+<!-- example: table/reference/shelf/window_4.cpp -->
 ```cpp
-auto values = Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}));
+#include <pluss/pluss.h>
 
-std::cout << values.window(2, ShelfWindowOp::RollingMin) << "\n";
-std::cout << values.window(2, ShelfWindowOp::RollingMax);
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto values = Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}));
+
+  std::cout << values.window(2, ShelfWindowOp::RollingMin) << "\n";
+  std::cout << values.window(2, ShelfWindowOp::RollingMax);
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  10
@@ -158,34 +209,66 @@ ptype: Series
 4  50
 ptype: Series
 ```
+<!-- /example -->
 
-Example 5. `window()` requires a numeric `Series`-kind shelf — calling it on any other
-payload kind throws.
+### Example 5
 
+`window()` requires a numeric `Series`-kind shelf — calling it on any other payload kind throws.
+
+<!-- example: table/reference/shelf/window_5.cpp -->
 ```cpp
-auto notes = Shelf(pluss::make_note({"a", "b", "c"}));
-try {
-  auto out = notes.window(2, ShelfWindowOp::RollingMean);
-} catch (const pluss::Error& e) {
-  std::cout << e.message();
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto notes = Shelf(pluss::make_note({"a", "b", "c"}));
+  try {
+    auto out = notes.window(2, ShelfWindowOp::RollingMean);
+  } catch (const pluss::Error& e) {
+    std::cout << e.message();
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
 Shelf::window: only Series payload supports rolling ops
 ```
+<!-- /example -->
 
-## Notes
+### Example 6
 
-- The window is trailing and inclusive of the current row: row `i` summarizes
-  `[i - window + 1, i]`, clipped at index `0`.
-- `min_periods` (not the window size) controls whether the shrinking window near the start
-  of the shelf produces a value or `NULL` — see the important callout above.
-- Requires a numeric `Series`-kind shelf; throws on `Note`/`Timeline`/`TimeIndex` payloads,
-  and on `window <= 0` or `min_periods` outside `(0, window]`.
-- The result is always `Float64`, regardless of the input's numeric dtype.
+An error: a shelf without a value cannot be used.
+
+<!-- example: table/reference/shelf/window_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto values = Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}));
+  Shelf bad;
+  try {
+    auto out = bad.window(3, ShelfWindowOp::RollingSum);
+  } catch (const pluss::Error& e) {
+    std::cout << "window: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+window: Shelf: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -202,3 +285,4 @@ Shelf::window: only Series payload supports rolling ops
     <span class="title">weigh</span>
   </a>
 </div>
+

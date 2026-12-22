@@ -1,5 +1,4 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 14fdad7dbd52 -->
 
 # Shelf::median
 
@@ -27,6 +26,16 @@ See [`Shelf::sum`'s note on printing a `ShelfValue`](sum.md) — every example
 below uses `.to_dbl()` to extract a clean number instead of streaming the
 `ShelfValue` directly.
 
+- Missing entries are excluded before the median is computed.
+- Even-length observed sets average their two middle values, using the same
+  linear-interpolation convention as `describe()`'s `50%` quartile.
+- Always computed in `Float64` (CPU) or `Float32` (off-CPU), regardless of the
+  source dtype.
+- An empty shelf, or one where every entry is missing, throws
+  `"Shelf::median on an empty (all-null) selection"`.
+- Restricted to `Series` payloads; anything else throws `"Shelf::median is
+  only valid for Series payload"`.
+
 ## Parameters
 
 `None`
@@ -37,93 +46,186 @@ below uses `.to_dbl()` to extract a clean number instead of streaming the
     A scalar `Float64` (or `Float32` off-CPU) holding the median of the
     observed values.
 
-## Examples
+## Errors
 
-Example 1. Median of an odd-length shelf — the exact middle value.
+Raises `pluss::Error` when the shelf holds a kind of value this call does not accept (for example text where numbers are required); or when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Median of an odd-length shelf — the exact middle value.
+
+<!-- example: table/reference/shelf/median_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto scores = Shelf(pluss::make_series({1.0, 9.0, 5.0}));
-auto out = scores.median();
-std::cout << out.to_dbl();
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto scores = Shelf(pluss::make_series({1.0, 9.0, 5.0}));
+  auto out = scores.median();
+  std::cout << out.to_dbl();
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 5
 ```
+<!-- /example -->
 
-Example 2. Median of an even-length shelf — the average of the two middle
-values.
+### Example 2
 
+Median of an even-length shelf — the average of the two middle values.
+
+<!-- example: table/reference/shelf/median_2.cpp -->
 ```cpp
-auto scores2 = Shelf(pluss::make_series({1.0, 3.0, 5.0, 9.0}));
-auto out2 = scores2.median();
-std::cout << out2.to_dbl();
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto scores2 = Shelf(pluss::make_series({1.0, 3.0, 5.0, 9.0}));
+  auto out2 = scores2.median();
+  std::cout << out2.to_dbl();
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 4
 ```
+<!-- /example -->
 
-The two middle values (sorted) are `3` and `5`; the median is their average,
-`4` — not either value alone.
+### Example 3
 
-Example 3. Missing entries are excluded before finding the median.
+Missing entries are excluded before finding the median.
 
+<!-- example: table/reference/shelf/median_3.cpp -->
 ```cpp
-auto with_gap = Shelf(
-    pluss::make_series({1.0, 100.0, 5.0, 9.0}),
-    pluss::make_series(std::vector<bool>{true, false, true, true})
-);
-auto out3 = with_gap.median();
-std::cout << out3.to_dbl();
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto with_gap = Shelf(
+      pluss::make_series({1.0, 100.0, 5.0, 9.0}),
+      pluss::make_series(std::vector<bool>{true, false, true, true})
+  );
+  auto out3 = with_gap.median();
+  std::cout << out3.to_dbl();
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 5
 ```
+<!-- /example -->
 
-Excluding the missing `100.0`, the observed values are `{1, 5, 9}` — median
-`5`. The excluded value never enters the sort at all, however extreme it is.
+### Example 4
 
-Example 4. A shelf with no observed values throws.
+A shelf with no observed values throws.
 
+<!-- example: table/reference/shelf/median_4.cpp -->
 ```cpp
-auto all_missing = Shelf(
-    pluss::make_series({1.0, 2.0}),
-    pluss::make_series(std::vector<bool>{false, false})
-);
-try {
-  auto bad = all_missing.median();
-} catch (const pluss::Error& e) {
-  std::cout << e.message();
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto all_missing = Shelf(
+      pluss::make_series({1.0, 2.0}),
+      pluss::make_series(std::vector<bool>{false, false})
+  );
+  try {
+    auto bad = all_missing.median();
+  } catch (const pluss::Error& e) {
+    std::cout << e.message();
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
 Shelf::median on an empty (all-null) selection
 ```
+<!-- /example -->
 
-## Notes
+### Example 5
 
-- Missing entries are excluded before the median is computed.
-- Even-length observed sets average their two middle values, using the same
-  linear-interpolation convention as `describe()`'s `50%` quartile.
-- Always computed in `Float64` (CPU) or `Float32` (off-CPU), regardless of the
-  source dtype.
-- An empty shelf, or one where every entry is missing, throws
-  `"Shelf::median on an empty (all-null) selection"`.
-- Restricted to `Series` payloads; anything else throws `"Shelf::median is
-  only valid for Series payload"`.
+An error: a text shelf where a numeric one is required.
+
+<!-- example: table/reference/shelf/median_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto s = Shelf(pluss::make_series({1.0, 2.0, 3.0}));
+  auto t = Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}));
+  try {
+    auto r = t.median();
+    std::cout << "median: no error\n";
+  } catch (const pluss::Error& err) {
+    std::cout << err.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+Shelf::median is only valid for Series payload
+```
+<!-- /example -->
+
+### Example 6
+
+An error: a shelf without a value cannot be used.
+
+<!-- example: table/reference/shelf/median_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto scores2 = Shelf(pluss::make_series({1.0, 3.0, 5.0, 9.0}));
+  Shelf bad;
+  try {
+    auto out2 = bad.median();
+  } catch (const pluss::Error& e) {
+    std::cout << "median: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+median: Shelf: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -144,3 +246,4 @@ Shelf::median on an empty (all-null) selection
     <span class="title">min</span>
   </a>
 </div>
+

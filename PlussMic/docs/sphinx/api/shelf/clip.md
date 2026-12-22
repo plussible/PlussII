@@ -1,5 +1,4 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 86ae8f2fc8be -->
 
 # Shelf::clip
 
@@ -18,6 +17,10 @@ below `min_value` becomes `min_value`, a value above `max_value` becomes
 `max_value`, and everything in between is left untouched. Requires the shelf to be
 `Series`-kind.
 
+- Requires the calling shelf to be `Series`-kind.
+- Both bounds are inclusive.
+- A `NULL` cell on input stays `NULL` on output.
+
 ## Parameters
 
 **min_value** (`double`)
@@ -34,55 +37,133 @@ The upper bound. Values above this are lowered to it.
     A new `Series`-kind shelf, same length as `*this`, with every value clamped
     into `[min_value, max_value]`.
 
-## Examples
+## Errors
 
-Example 1. Values outside the bounds are pulled to the nearest bound; values already
-inside are untouched.
+Raises `pluss::Error` when the shelf holds a kind of value this call does not accept (for example text where numbers are required); or when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Values outside the bounds are pulled to the nearest bound; values already inside are untouched.
+
+<!-- example: table/reference/shelf/clip_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto scores = Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0}));
-auto out = scores.clip(15.0, 35.0);
-std::cout << out;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto scores = Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0}));
+  auto out = scores.clip(15.0, 35.0);
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  15
 1  20
 2  30
 3  35
-
 ptype: Series
 ```
+<!-- /example -->
 
-`10.0` (below `15.0`) is raised to `15.0`; `40.0` (above `35.0`) is lowered to
-`35.0`; `20.0` and `30.0`, already inside `[15.0, 35.0]`, are unchanged.
+### Example 2
 
-Example 2. A non-`Series` shelf throws.
+A non-`Series` shelf throws.
 
+<!-- example: table/reference/shelf/clip_2.cpp -->
 ```cpp
-auto notes = Shelf(pluss::make_note({"a", "b"}));
-try {
-  auto bad = notes.clip(0.0, 1.0);
-} catch (const pluss::Error& e) {
-  std::cout << e.message();
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto notes = Shelf(pluss::make_note({"a", "b"}));
+  try {
+    auto bad = notes.clip(0.0, 1.0);
+  } catch (const pluss::Error& e) {
+    std::cout << e.message();
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
 Shelf::clip is only valid for Series payload
 ```
+<!-- /example -->
 
-## Notes
+### Example 3
 
-- Requires the calling shelf to be `Series`-kind.
-- Both bounds are inclusive.
-- A `NULL` cell on input stays `NULL` on output.
+An error: a text shelf where a numeric one is required.
+
+<!-- example: table/reference/shelf/clip_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto s = Shelf(pluss::make_series({1.0, 2.0, 3.0}));
+  auto t = Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}));
+  try {
+    auto r = t.clip(1.0,2.0);
+    std::cout << "clip: no error\n";
+  } catch (const pluss::Error& err) {
+    std::cout << err.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+Shelf::clip is only valid for Series payload
+```
+<!-- /example -->
+
+### Example 4
+
+An error: a shelf without a value cannot be used.
+
+<!-- example: table/reference/shelf/clip_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto scores = Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0}));
+  Shelf bad;
+  try {
+    auto out = bad.clip(15.0, 35.0);
+  } catch (const pluss::Error& e) {
+    std::cout << "clip: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+clip: Shelf: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -99,3 +180,4 @@ Shelf::clip is only valid for Series payload
     <span class="title">compare</span>
   </a>
 </div>
+

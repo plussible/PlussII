@@ -1,5 +1,4 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: ec882a7cdc0d -->
 
 # Shelf::land
 
@@ -28,6 +27,11 @@ carry through the reflected forms of this family — genuinely different from th
 of this reference's reflected-method pairs.
 ```
 
+- Matching is purely positional, the same as the arithmetic and comparison
+  families — there is no case-label alignment.
+- The result's display labels always come from `*this` (the object `land()` was
+  called on), never from `other`.
+
 ## Parameters
 
 **other** (`const Shelf&`)
@@ -41,82 +45,208 @@ A `Bool`-typed `Series` shelf, the same length as `*this`.
     logical AND. Display labels (if `*this` has any set via `label().set()`) carry
     through onto the result.
 
-## Examples
+## Errors
 
-Example 1. AND two boolean shelves, with display labels set on both sides.
+Raises `pluss::Error` when the shelf holds a kind of value this call does not accept (for example text where numbers are required); or when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+AND two boolean shelves, with display labels set on both sides.
+
+<!-- example: table/reference/shelf/land_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto left = Shelf(pluss::make_series({true, false, true}, pluss::ScalarType::Bool))
-                .label().set(Shelf(pluss::make_note({"p", "q", "r"})));
-auto right = Shelf(pluss::make_series({true, true, false}, pluss::ScalarType::Bool))
-                 .label().set(Shelf(pluss::make_note({"x", "y", "z"})));
+#include <iostream>
 
-auto out = left.land(right);
-std::cout << out;
+int main() {
+  using namespace pluss::table;
+
+  auto left = Shelf(pluss::make_series({true, false, true}, pluss::ScalarType::Bool))
+                  .label().set(Shelf(pluss::make_note({"p", "q", "r"})));
+  auto right = Shelf(pluss::make_series({true, true, false}, pluss::ScalarType::Bool))
+                   .label().set(Shelf(pluss::make_note({"x", "y", "z"})));
+
+  auto out = left.land(right);
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 p  true
 q  false
 r  false
-
 ptype: Series
 ```
+<!-- /example -->
 
-`true & true = true`, `false & true = false`, `true & false = false` — and the
-result's row labels (`p, q, r`) come from `left`, the shelf `land()` was called on.
-`right`'s labels (`x, y, z`) never appear. See [`rand()`](rand.md) for how the
-reflected form differs here.
+### Example 2
 
-Example 2. A non-`Bool` operand throws.
+A non-`Bool` operand throws.
 
+<!-- example: table/reference/shelf/land_2.cpp -->
 ```cpp
-auto numeric = Shelf(pluss::make_series({1.0, 0.0, 1.0}));
-try {
-  auto bad = left.land(numeric);
-} catch (const pluss::Error& e) {
-  std::string msg(e.message());
-  std::cout << msg.substr(0, msg.find('\n')) << "\n";
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto left = Shelf(pluss::make_series({true, false, true}, pluss::ScalarType::Bool))
+                  .label().set(Shelf(pluss::make_note({"p", "q", "r"})));
+  auto numeric = Shelf(pluss::make_series({1.0, 0.0, 1.0}));
+  try {
+    auto bad = left.land(numeric);
+  } catch (const pluss::Error& e) {
+    std::string msg(e.message());
+    std::cout << msg.substr(0, msg.find('\n')) << "\n";
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
 Shelf::land(Shelf): operation requires a Bool Series payload
 ```
+<!-- /example -->
 
-Even though `1.0`/`0.0` look boolean-ish, `land()` requires the shelf's actual
-scalar type to be `Bool` — cast first with `astype(pluss::ScalarType::Bool)`.
+### Example 3
 
-Example 3. A length mismatch throws too.
+A length mismatch throws too.
 
+<!-- example: table/reference/shelf/land_3.cpp -->
 ```cpp
-auto too_short = Shelf(pluss::make_series({true, false}, pluss::ScalarType::Bool));
-try {
-  auto bad = left.land(too_short);
-} catch (const pluss::Error& e) {
-  std::string msg(e.message());
-  std::cout << msg.substr(0, msg.find('\n')) << "\n";
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto left = Shelf(pluss::make_series({true, false, true}, pluss::ScalarType::Bool))
+                  .label().set(Shelf(pluss::make_note({"p", "q", "r"})));
+  auto too_short = Shelf(pluss::make_series({true, false}, pluss::ScalarType::Bool));
+  try {
+    auto bad = left.land(too_short);
+  } catch (const pluss::Error& e) {
+    std::string msg(e.message());
+    std::cout << msg.substr(0, msg.find('\n')) << "\n";
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
 Shelf::land(Shelf): positional logical operation requires identical lengths
 ```
+<!-- /example -->
 
-## Notes
+### Example 4
 
-- Matching is purely positional, the same as the arithmetic and comparison
-  families — there is no case-label alignment.
-- The result's display labels always come from `*this` (the object `land()` was
-  called on), never from `other`.
+The same call with the operands swapped in role (`a` and `b` exchange places).
+
+<!-- example: table/reference/shelf/land_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto a = Shelf(pluss::make_series(std::vector<bool>{true, true, false, false}));
+  auto b = Shelf(pluss::make_series(std::vector<bool>{true, false, true, false}));
+  std::cout << a.land(b) << "\n";
+  std::cout << b.land(a) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+0  true
+1  false
+2  false
+3  false
+ptype: Series
+
+0  true
+1  false
+2  false
+3  false
+ptype: Series
+```
+<!-- /example -->
+
+### Example 5
+
+An error: a text shelf where a numeric one is required.
+
+<!-- example: table/reference/shelf/land_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto s = Shelf(pluss::make_series({1.0, 2.0, 3.0}));
+  auto t = Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}));
+  try {
+    auto r = s.land(s);
+    std::cout << "land: no error\n";
+  } catch (const pluss::Error& err) {
+    std::cout << err.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+Shelf::land(Shelf): operation requires a Bool Series payload
+```
+<!-- /example -->
+
+### Example 6
+
+An error: a shelf without a value cannot be used.
+
+<!-- example: table/reference/shelf/land_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto a = Shelf(pluss::make_series(std::vector<bool>{true, true, false, false}));
+  auto b = Shelf(pluss::make_series(std::vector<bool>{true, false, true, false}));
+  Shelf bad;
+  try {
+    std::cout << bad.land(b) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "land: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+land: Shelf::land(Shelf): operand is undefined. It has no value: it was declared without one, or its value was moved to another variable. Give it a value before passing it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -136,3 +266,4 @@ Shelf::land(Shelf): positional logical operation requires identical lengths
     <span class="title">le</span>
   </a>
 </div>
+

@@ -1,5 +1,4 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 939a8e4d6885 -->
 
 # Shelf::repeated
 
@@ -23,6 +22,12 @@ both `B`s are `true`, `C` (unique) is `false` — whereas `duplicated()` with th
 default policy would mark only the second `A` and second `B`
 (`[false, false, true, false, true]`).
 
+- Grouping is by each value's string form, matching
+  [`distinct()`](distinct.md)/[`duplicated()`](duplicated.md)/[`freq()`](freq.md);
+  works across every payload kind.
+- Marks the whole repeated group, unlike `duplicated()`, which leaves one
+  designated survivor per group unmarked.
+
 ## Parameters
 
 `None`
@@ -33,19 +38,33 @@ default policy would mark only the second `A` and second `B`
     A boolean `Series`, same length as the source, `true` at every position
     whose value occurs more than once anywhere in the shelf.
 
-## Examples
+## Errors
 
-Example 1. Mark every member of a repeated value's group.
+Raises `pluss::Error` when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Mark every member of a repeated value's group.
+
+<!-- example: table/reference/shelf/repeated_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto cities = Shelf(pluss::make_note({"Accra", "Tema", "Accra", "Kumasi", "Tema"}));
-auto out = cities.repeated();
-std::cout << out;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto cities = Shelf(pluss::make_note({"Accra", "Tema", "Accra", "Kumasi", "Tema"}));
+  auto out = cities.repeated();
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  true
@@ -53,20 +72,67 @@ std::cout << out;
 2  true
 3  false
 4  true
-
 ptype: Series
 ```
+<!-- /example -->
 
-Both `"Accra"` occurrences (positions `0`, `2`) and both `"Tema"` occurrences
-(positions `1`, `4`) are `true`. Only `"Kumasi"` (unique) is `false`.
+### Example 2
 
-## Notes
+A shelf without repeated values.
 
-- Grouping is by each value's string form, matching
-  [`distinct()`](distinct.md)/[`duplicated()`](duplicated.md)/[`freq()`](freq.md);
-  works across every payload kind.
-- Marks the whole repeated group, unlike `duplicated()`, which leaves one
-  designated survivor per group unmarked.
+<!-- example: table/reference/shelf/repeated_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto s = Shelf(pluss::make_series({1.0, 2.0, 3.0}));
+  std::cout << s.repeated() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+0  false
+1  false
+2  false
+ptype: Series
+```
+<!-- /example -->
+
+### Example 3
+
+An error: a shelf without a value cannot be used.
+
+<!-- example: table/reference/shelf/repeated_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto s = Shelf(pluss::make_series({1.0, 2.0, 3.0}));
+  Shelf bad;
+  try {
+    std::cout << bad.repeated() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "repeated: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+repeated: Shelf: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -86,3 +152,4 @@ Both `"Accra"` occurrences (positions `0`, `2`) and both `"Tema"` occurrences
     <span class="title">replace</span>
   </a>
 </div>
+

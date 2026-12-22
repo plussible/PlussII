@@ -1,11 +1,10 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 9985d67645bb -->
 
 # Shelf::lt
 
 [Back to Shelf API Reference](../../shelf_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 Shelf Shelf::lt(double other) const
@@ -29,6 +28,13 @@ lexicographically (`'1' < '9'` as the first character), even though `10 > 9`
 numerically. Example 3 below shows this concretely.
 ```
 
+- See [`eq()`](eq.md) for the family-wide mechanics: positional matching and the
+  length-mismatch throw (`"Shelf::lt(Shelf): positional comparison requires
+  identical lengths"`).
+- There is no `strict`/inclusive toggle on `Shelf`'s comparison family the way
+  [`DataFrame::lt`](../dataframe/lt.md) has — `lt()` is always strict;
+  [`le()`](le.md) is the separate, independently-implemented inclusive form.
+
 ## Parameters
 
 **other** (`double`, `std::string_view`, or `const Shelf&`)
@@ -41,87 +47,169 @@ Same shape as [`eq()`](eq.md).
     A new `Bool`-typed shelf, same length as `*this`, holding the elementwise
     "less than" result.
 
-## Examples
+## Errors
 
-Example 1. Compare every value against a scalar.
+Raises `pluss::Error` when the shelf holds a kind of value this call does not accept (for example text where numbers are required); or when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Compare every value against a scalar.
+
+<!-- example: table/reference/shelf/lt_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto scores = Shelf(pluss::make_series({72.0, 85.0, 91.0}));
-auto out = scores.lt(85.0);
-std::cout << out;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto scores = Shelf(pluss::make_series({72.0, 85.0, 91.0}));
+  auto out = scores.lt(85.0);
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  true
 1  false
 2  false
-
 ptype: Series
 ```
+<!-- /example -->
 
-Example 2. Compare two shelves positionally.
+### Example 2
 
+Compare two shelves positionally.
+
+<!-- example: table/reference/shelf/lt_2.cpp -->
 ```cpp
-auto targets = Shelf(pluss::make_series({72.0, 80.0, 95.0}));
-auto out_pair = scores.lt(targets);
-std::cout << out_pair;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto scores = Shelf(pluss::make_series({72.0, 85.0, 91.0}));
+  auto targets = Shelf(pluss::make_series({72.0, 80.0, 95.0}));
+  auto out_pair = scores.lt(targets);
+  std::cout << out_pair; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  false
 1  false
 2  true
-
 ptype: Series
 ```
+<!-- /example -->
 
-Example 3. The string-overload lexicographic gotcha on a numeric shelf.
+### Example 3
 
+The string-overload lexicographic gotcha on a numeric shelf.
+
+<!-- example: table/reference/shelf/lt_3.cpp -->
 ```cpp
-auto values = Shelf(pluss::make_series({2.0, 10.0, 21.0}));
+#include <pluss/pluss.h>
 
-auto lexicographic = values.lt("9");
-auto numeric = values.lt(9.0);
-std::cout << lexicographic << "\n" << numeric;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto values = Shelf(pluss::make_series({2.0, 10.0, 21.0}));
+
+  auto lexicographic = values.lt("9");
+  auto numeric = values.lt(9.0);
+  std::cout << lexicographic << "\n" << numeric;
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  true
 1  true
 2  true
-
 ptype: Series
+
 0  true
 1  false
 2  false
-
 ptype: Series
 ```
+<!-- /example -->
 
-Calling `lt("9")` stringifies `2.0`, `10.0`, `21.0` to `"2"`, `"10"`, `"21"` and
-compares each lexicographically against `"9"` — since every one of those strings
-starts with a digit less than `'9'`, **all three** come back `true`, even though only
-`2` is actually less than `9`. Calling `lt(9.0)` (the numeric overload) gives the
-mathematically correct `true, false, false`. Passing a string when you mean a number
-silently changes what gets compared — always prefer the `double` overload for
-numeric thresholds.
+### Example 4
 
-## Notes
+An error: a text shelf where a numeric one is required.
 
-- See [`eq()`](eq.md) for the family-wide mechanics: positional matching and the
-  length-mismatch throw (`"Shelf::lt(Shelf): positional comparison requires
-  identical lengths"`).
-- There is no `strict`/inclusive toggle on `Shelf`'s comparison family the way
-  [`DataFrame::lt`](../dataframe/lt.md) has — `lt()` is always strict;
-  [`le()`](le.md) is the separate, independently-implemented inclusive form.
+<!-- example: table/reference/shelf/lt_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto s = Shelf(pluss::make_series({1.0, 2.0, 3.0}));
+  auto t = Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}));
+  try {
+    auto r = t.lt(1.0);
+    std::cout << "lt: no error\n";
+  } catch (const pluss::Error& err) {
+    std::cout << err.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+Shelf::lt(double): operation requires a Series-backed Shelf
+```
+<!-- /example -->
+
+### Example 5
+
+An error: a shelf without a value cannot be used.
+
+<!-- example: table/reference/shelf/lt_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto scores = Shelf(pluss::make_series({72.0, 85.0, 91.0}));
+  Shelf bad;
+  try {
+    auto out = bad.lt(85.0);
+  } catch (const pluss::Error& e) {
+    std::cout << "lt: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+lt: Shelf::lt(double): Shelf is undefined. It has no value: it was declared without one, or its value was moved to another variable. Give it a value before passing it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -139,3 +227,4 @@ numeric thresholds.
     <span class="title">lxor</span>
   </a>
 </div>
+

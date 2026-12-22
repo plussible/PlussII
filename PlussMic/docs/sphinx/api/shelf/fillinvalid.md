@@ -1,5 +1,4 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 882fabd66512 -->
 
 # Shelf::fillinvalid
 
@@ -29,6 +28,11 @@ Here is what `fillinvalid(value)` does to each kind of cell:
 
 `Shelf` holds the rule: the question is asked of the shelf's numeric payload directly, and the answer is combined with the validity mask so that a missing entry never counts as a value.
 
+- This is the catch-all for the three kinds: it also handles `NULL`. To treat the kinds differently, use the single-kind methods (`dropnull`, `dropnan`, `dropinf`, `fillnull`, `fillnan`, `fillinf`) one after another.
+- Data whose type cannot hold `NaN` or an infinity (integers, booleans, text, timestamps, durations) is never affected: it has none to find, so it is reported as having none, kept whole, and left unchanged.
+- A `Timeline`'s "not a time" (`NaT`) is a separate thing from `NaN`: it is asked about with `isnat`, never with this method.
+- Printing keeps the kinds apart: `head()`, `tail()` and `std::cout` show `NULL`, `NaN`, `inf` and `-inf`, and a PlussView window shows `NULL` on a red background and `NAN`, `INF` and `-INF` on a neutral one.
+
 ## Parameters
 
 **value** (`double`)
@@ -40,25 +44,39 @@ Here is what `fillinvalid(value)` does to each kind of cell:
 `Shelf`
     A shelf of the same length; the matching entries hold `value`. A validity mask on the input is kept, so `NULL` entries stay `NULL`.
 
-## Examples
+## Errors
 
-Example 1. Replace every NULL, NaN and infinity with `0.0`.
+Raises `pluss::Error` when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Replace every NULL, NaN and infinity with `0.0`.
+
+<!-- example: table/reference/shelf/fillinvalid_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-const double nan = std::numeric_limits<double>::quiet_NaN();
-const double inf = std::numeric_limits<double>::infinity();
+#include <iostream>
 
-auto values = pluss::make_series({1.0, nan, inf, -inf, 0.0, 5.0});
-auto present = pluss::make_series(std::vector<bool>{true, true, true, true, false, true});
-auto x = Shelf(values, present);
+int main() {
+  using namespace pluss::table;
 
-auto out = x.fillinvalid(0.0);
-std::cout << out << "\n";
+  const double nan = std::numeric_limits<double>::quiet_NaN();
+  const double inf = std::numeric_limits<double>::infinity();
+
+  auto values = pluss::make_series({1.0, nan, inf, -inf, 0.0, 5.0});
+  auto present = pluss::make_series(std::vector<bool>{true, true, true, true, false, true});
+  auto x = Shelf(values, present);
+
+  auto out = x.fillinvalid(0.0);
+  std::cout << out << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  1
@@ -69,26 +87,35 @@ std::cout << out << "\n";
 5  5
 ptype: Series
 ```
+<!-- /example -->
 
-Every matching position now holds `0.0`; the result is [1, 0, 0, 0, 0, 5]. The `NULL` is filled too, because `fillinvalid` covers all three kinds.
+### Example 2
 
-Example 2. A different value for each kind: chain the single-kind fills instead.
+A different value for each kind: chain the single-kind fills instead.
 
+<!-- example: table/reference/shelf/fillinvalid_2.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-const double nan = std::numeric_limits<double>::quiet_NaN();
-const double inf = std::numeric_limits<double>::infinity();
+#include <iostream>
 
-auto values = pluss::make_series({1.0, nan, inf, -inf, 0.0, 5.0});
-auto present = pluss::make_series(std::vector<bool>{true, true, true, true, false, true});
-auto x = Shelf(values, present);
+int main() {
+  using namespace pluss::table;
 
-auto out = x.fillnull(0.0).fillnan(-1.0).fillposinf(100.0).fillneginf(-100.0);
-std::cout << out << "\n";
+  const double nan = std::numeric_limits<double>::quiet_NaN();
+  const double inf = std::numeric_limits<double>::infinity();
+
+  auto values = pluss::make_series({1.0, nan, inf, -inf, 0.0, 5.0});
+  auto present = pluss::make_series(std::vector<bool>{true, true, true, true, false, true});
+  auto x = Shelf(values, present);
+
+  auto out = x.fillnull(0.0).fillnan(-1.0).fillposinf(100.0).fillneginf(-100.0);
+  std::cout << out << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  1
@@ -99,21 +126,30 @@ std::cout << out << "\n";
 5  5
 ptype: Series
 ```
+<!-- /example -->
 
-`fillinvalid(value)` puts the **same** value everywhere, which is rarely what an analysis wants: a missing reading, an invalid computation and an unbounded one mean different things. Chaining `fillnull`, `fillnan`, `fillposinf` and `fillneginf` lets each kind get its own value: here `NULL` becomes 0, `NaN` becomes -1, `+inf` becomes 100 and `-inf` becomes -100.
+### Example 3
 
-Example 3. Integer data holds nothing to fill (and has no NULL here), so it is unchanged.
+Integer data holds nothing to fill (and has no NULL here), so it is unchanged.
 
+<!-- example: table/reference/shelf/fillinvalid_3.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto x = Shelf(pluss::make_series(std::vector<std::int64_t>{1, 2, 3, 4, 5, 6}));
+#include <iostream>
 
-auto out = x.fillinvalid(0.0);
-std::cout << out << "\n";
+int main() {
+  using namespace pluss::table;
+
+  auto x = Shelf(pluss::make_series(std::vector<std::int64_t>{1, 2, 3, 4, 5, 6}));
+
+  auto out = x.fillinvalid(0.0);
+  std::cout << out << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  1
@@ -124,15 +160,38 @@ std::cout << out << "\n";
 5  6
 ptype: Series
 ```
+<!-- /example -->
 
-An integer cell cannot be `NaN` or infinite, and this data has no missing entries, so the call changes nothing.
+### Example 4
 
-## Notes
+An error: a shelf without a value cannot be used.
 
-- This is the catch-all for the three kinds: it also handles `NULL`. To treat the kinds differently, use the single-kind methods (`dropnull`, `dropnan`, `dropinf`, `fillnull`, `fillnan`, `fillinf`) one after another.
-- Data whose type cannot hold `NaN` or an infinity (integers, booleans, text, timestamps, durations) is never affected: it has none to find, so it is reported as having none, kept whole, and left unchanged.
-- A `Timeline`'s "not a time" (`NaT`) is a separate thing from `NaN`: it is asked about with `isnat`, never with this method.
-- Printing keeps the kinds apart: `head()`, `tail()` and `std::cout` show `NULL`, `NaN`, `inf` and `-inf`, and a PlussView window shows `NULL` on a red background and `NAN`, `INF` and `-INF` on a neutral one.
+<!-- example: table/reference/shelf/fillinvalid_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto x = Shelf(pluss::make_series(std::vector<std::int64_t>{1, 2, 3, 4, 5, 6}));
+  Shelf bad;
+  try {
+    auto out = bad.fillinvalid(0.0);
+  } catch (const pluss::Error& e) {
+    std::cout << "fillinvalid: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+fillinvalid: Shelf: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -152,3 +211,4 @@ An integer cell cannot be `NaN` or infinite, and this data has no missing entrie
     <span class="title">fillnan</span>
   </a>
 </div>
+

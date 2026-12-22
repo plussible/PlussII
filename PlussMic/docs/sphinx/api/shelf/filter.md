@@ -1,5 +1,4 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 50c69fc28089 -->
 
 # Shelf::filter
 
@@ -33,6 +32,17 @@ Two overloads, same behaviour:
 This mirrors [`Shelf::put`](put.md), [`DataFrame::filter`](../dataframe/filter.md),
 and `ShelfGrouped::filter`, which all already accept a bare `Shelf` mask.
 
+- `bool_mask` must be exactly `size()` elements long, 1D, and `Bool`-typed, or the
+  call throws (`"Shelf::filter: bool mask length mismatch"`,
+  `"...bool mask must be 1D"`, or `"...bool mask dtype must be Bool"`, depending on
+  which check fails).
+- The `Shelf` overload additionally requires `kind() == ShelfKind::Series`;
+  a `Note`/`Timeline`/`TimeIndex`-kind shelf throws
+  `"Shelf::filter: bool mask must be a Bool-typed Series shelf"`.
+- Built on [`take()`](take.md) — the true-position indices are gathered and passed
+  straight through.
+- Preserves relative order of the kept entries.
+
 ## Parameters
 
 **bool_mask** (`const pluss::Series&` or `const Shelf&`)
@@ -47,109 +57,188 @@ overload additionally requires the shelf's payload kind to be `Series`.
     A new shelf holding only the entries where `bool_mask` was `true`, in their
     original relative order.
 
-## Examples
+## Errors
 
-Example 1. Pass a comparison result straight in — no `.as_series()` needed.
+Raises `pluss::Error` when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Pass a comparison result straight in — no `.as_series()` needed.
+
+<!-- example: table/reference/shelf/filter_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto scores = Shelf(pluss::make_series({10.0, 25.0, 30.0, 15.0}));
-auto out = scores.filter(scores.gt(20.0));
-std::cout << out;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto scores = Shelf(pluss::make_series({10.0, 25.0, 30.0, 15.0}));
+  auto out = scores.filter(scores.gt(20.0));
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  25
 1  30
-
 ptype: Series
 ```
+<!-- /example -->
 
-Example 2. The `Series` overload is still there for a mask you already hold as a
-`Series` (here via an explicit `.as_series()`).
+### Example 2
 
+The `Series` overload is still there for a mask you already hold as a `Series` (here via an explicit `.as_series()`).
+
+<!-- example: table/reference/shelf/filter_2.cpp -->
 ```cpp
-auto mask = scores.gt(20.0).as_series();
-auto out2 = scores.filter(mask);
-std::cout << out2;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto scores = Shelf(pluss::make_series({10.0, 25.0, 30.0, 15.0}));
+  auto mask = scores.gt(20.0).as_series();
+  auto out2 = scores.filter(mask);
+  std::cout << out2; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  25
 1  30
-
 ptype: Series
 ```
+<!-- /example -->
 
-Example 3. A hand-built mask works the same way.
+### Example 3
 
+A hand-built mask works the same way.
+
+<!-- example: table/reference/shelf/filter_3.cpp -->
 ```cpp
-auto mask3 = pluss::make_series(std::vector<bool>{true, false, true, false});
-auto out3 = scores.filter(mask3);
-std::cout << out3;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto scores = Shelf(pluss::make_series({10.0, 25.0, 30.0, 15.0}));
+  auto mask3 = pluss::make_series(std::vector<bool>{true, false, true, false});
+  auto out3 = scores.filter(mask3);
+  std::cout << out3; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  10
 1  30
-
 ptype: Series
 ```
+<!-- /example -->
 
-Example 4. Drop duplicate case-label rows by feeding [`duplicated()`](duplicated.md)
-straight in — the `value_counts()`-style pattern.
+### Example 4
 
+Drop duplicate case-label rows by feeding [`duplicated()`](duplicated.md) straight in — the `value_counts()`-style pattern.
+
+<!-- example: table/reference/shelf/filter_4.cpp -->
 ```cpp
-auto ids = Shelf(pluss::make_note({"a", "b", "a", "c", "b"}));
-auto counts = ids.freq();                       // case labels: a, b, c
-auto repeats = counts.filter(counts.gt(1.0));   // keep counts > 1
-std::cout << repeats;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto ids = Shelf(pluss::make_note({"a", "b", "a", "c", "b"}));
+  auto counts = ids.freq();                       // case labels: a, b, c
+  auto repeats = counts.filter(counts.gt(1.0));   // keep counts > 1
+  std::cout << repeats; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 a  2
 b  2
 Name: count, ptype: Series
 ```
+<!-- /example -->
 
-Example 5. A length-mismatched mask throws.
+### Example 5
 
+A length-mismatched mask throws.
+
+<!-- example: table/reference/shelf/filter_5.cpp -->
 ```cpp
-try {
-  auto bad_mask = pluss::make_series(std::vector<bool>{true, false});
-  auto bad = scores.filter(bad_mask);
-} catch (const pluss::Error& e) {
-  std::cout << e.message();
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto scores = Shelf(pluss::make_series({10.0, 25.0, 30.0, 15.0}));
+  try {
+    auto bad_mask = pluss::make_series(std::vector<bool>{true, false});
+    auto bad = scores.filter(bad_mask);
+  } catch (const pluss::Error& e) {
+    std::cout << e.message();
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
 Shelf::filter: bool mask length mismatch
 ```
+<!-- /example -->
 
-## Notes
+### Example 6
 
-- `bool_mask` must be exactly `size()` elements long, 1D, and `Bool`-typed, or the
-  call throws (`"Shelf::filter: bool mask length mismatch"`,
-  `"...bool mask must be 1D"`, or `"...bool mask dtype must be Bool"`, depending on
-  which check fails).
-- The `Shelf` overload additionally requires `kind() == ShelfKind::Series`;
-  a `Note`/`Timeline`/`TimeIndex`-kind shelf throws
-  `"Shelf::filter: bool mask must be a Bool-typed Series shelf"`.
-- Built on [`take()`](take.md) — the true-position indices are gathered and passed
-  straight through.
-- Preserves relative order of the kept entries.
+An error: a shelf without a value cannot be used.
+
+<!-- example: table/reference/shelf/filter_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto scores = Shelf(pluss::make_series({10.0, 25.0, 30.0, 15.0}));
+  Shelf bad;
+  try {
+    auto out = bad.filter(scores.gt(20.0));
+  } catch (const pluss::Error& e) {
+    std::cout << "filter: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+filter: Shelf: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -168,3 +257,4 @@ Shelf::filter: bool mask length mismatch
     <span class="title">floordiv</span>
   </a>
 </div>
+

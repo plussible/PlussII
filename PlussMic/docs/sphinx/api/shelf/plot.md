@@ -1,11 +1,10 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 07e4a5e49238 -->
 
 # Shelf::plot
 
 [Back to Shelf API Reference](../../shelf_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 ShelfPlotAccessor Shelf::plot() const
@@ -30,6 +29,15 @@ two-shelf overloads, a second companion shelf) into a small one- or two-column
 and [`line()`](../shelf-plot/line.md)'s page, for the full naming and row-label rules
 that wrapping follows.
 
+- `plot()` never touches or copies the shelf's data beyond what the requested chart needs
+  to draw — it is a lightweight accessor, not a materialized copy.
+- Every chart method returns a `pluss::pl::Studio`; that type's own methods (theming,
+  sizing, legends, exporting) are documented in `PlussPl`'s reference, not here.
+- `DataFramePlotOptions::default_x_feature`/`default_hue_feature` have no effect on this
+  accessor — see the Parameters section above.
+- There is no `Shelf::plot3d` — 3D charting is only available on
+  [`DataFrame::plot3d`](../dataframe/plot3d.md).
+
 ## Parameters
 
 **options** (`const DataFramePlotOptions&`, optional)
@@ -47,48 +55,105 @@ explicitly via a second `Shelf` argument rather than a named feature string.
     (`.line()`, `.scatter()`, `.bar()`, `.hist()`, and so on) builds and returns a
     `pluss::pl::Studio` figure, ready to further customize or save.
 
-## Examples
+## Errors
 
-Example 1. Enter the plotting accessor and draw a line chart with default options.
+Raises `pluss::Error` when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Enter the plotting accessor and draw a line chart with default options.
+
+<!-- example: table/reference/shelf/plot_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto revenue = Shelf(pluss::make_series({100.0, 120.0, 90.0, 150.0}));
-revenue = revenue.name("revenue");
+#include <iostream>
 
-auto chart = revenue.plot().line();
-chart.save_svg("revenue_line.svg");
+int main() {
+  using namespace pluss::table;
+
+  auto revenue = Shelf(pluss::make_series({100.0, 120.0, 90.0, 150.0}));
+  revenue = revenue.name("revenue");
+
+  auto chart = revenue.plot().line();
+  chart.save_svg("revenue_line.svg");
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
 ```
 
-`revenue.plot()` returns a `ShelfPlotAccessor` bound to `revenue`; `.line()` draws
-`revenue`'s own values against the default numeric case index (since no companion `x`
-shelf is given) and returns a `pluss::pl::Studio`, which `.save_svg(...)` then writes to
-disk.
+Output
 
-Example 2. Share chart-wide options (figure size) across every chart drawn from one
-accessor.
+```text
+panes: 1
+```
+<!-- /example -->
 
+### Example 2
+
+Share chart-wide options (figure size) across every chart drawn from one accessor.
+
+<!-- example: table/reference/shelf/plot_2.cpp -->
 ```cpp
-DataFramePlotOptions options;
-options.width = 900.0;
-options.height = 500.0;
+#include <pluss/pluss.h>
 
-auto accessor = revenue.plot(options);
-auto chart = accessor.line();
-chart.save_png("revenue_wide.png");
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto revenue = Shelf(pluss::make_series({100.0, 120.0, 90.0, 150.0}));
+  DataFramePlotOptions options;
+  options.width = 900.0;
+  options.height = 500.0;
+
+  auto accessor = revenue.plot(options);
+  auto chart = accessor.line();
+  chart.save_png("revenue_wide.png");
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- `plot()` never touches or copies the shelf's data beyond what the requested chart needs
-  to draw — it is a lightweight accessor, not a materialized copy.
-- Every chart method returns a `pluss::pl::Studio`; that type's own methods (theming,
-  sizing, legends, exporting) are documented in `PlussPl`'s reference, not here.
-- `DataFramePlotOptions::default_x_feature`/`default_hue_feature` have no effect on this
-  accessor — see the Parameters section above.
-- There is no `Shelf::plot3d` — 3D charting is only available on
-  [`DataFrame::plot3d`](../dataframe/plot3d.md).
+```text
+panes: 1
+```
+<!-- /example -->
+
+### Example 3
+
+An error: a shelf without a value cannot be used.
+
+<!-- example: table/reference/shelf/plot_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto revenue = Shelf(pluss::make_series({100.0, 120.0, 90.0, 150.0}));
+  revenue = revenue.name("revenue");
+  Shelf bad;
+  try {
+    auto chart = bad.plot().line();
+  } catch (const pluss::Error& e) {
+    std::cout << "plot: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+plot: Shelf: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -107,3 +172,4 @@ chart.save_png("revenue_wide.png");
     <span class="title">pow</span>
   </a>
 </div>
+

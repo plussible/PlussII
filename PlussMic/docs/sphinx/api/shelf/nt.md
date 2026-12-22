@@ -1,5 +1,4 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 4eb67b49b32b -->
 
 # Shelf::nt
 
@@ -35,6 +34,13 @@ has its own dedicated, example-rich reference page — start at the
 its left sidebar to jump straight to any method (`strip`, `has`, `count`, `split`,
 `pad`, `replace`, and more).
 
+- `nt()` performs no eager validation, unlike [`tl()`](tl.md) — a non-`Note` shelf
+  only fails once you call a method on the accessor, not at `.nt()` itself.
+- Every accessor method independently enforces the `Note`-kind requirement with its
+  own error message (for example `"Shelf::lower: expected Note payload"`).
+- No `options`/narrowing step is needed before calling `.nt()`, unlike
+  [`DataFrame::nt()`](../dataframe/nt.md) — a `Shelf` is already a single payload.
+
 ## Parameters
 
 `None`
@@ -46,78 +52,111 @@ its left sidebar to jump straight to any method (`strip`, `has`, `count`, `split
     Nearly every method on it returns a new `Shelf` with the text operation applied;
     the source shelf is never mutated.
 
-## Examples
+## Errors
 
-Example 1. Lowercase a `Note` shelf, then check whether it starts with a prefix.
+Raises `pluss::Error` when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Lowercase a `Note` shelf, then check whether it starts with a prefix.
+
+<!-- example: table/reference/shelf/nt_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto cities = Shelf(pluss::make_note({"Accra", "TEMA", "Kumasi"}));
+#include <iostream>
 
-auto lowered = cities.nt().lower();
-std::cout << lowered;
+int main() {
+  using namespace pluss::table;
+
+  auto cities = Shelf(pluss::make_note({"Accra", "TEMA", "Kumasi"}));
+
+  auto lowered = cities.nt().lower();
+  std::cout << lowered; std::cout << "\n";
+  auto starts_a = cities.nt().starts("A");
+  std::cout << starts_a; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  accra
 1  tema
 2  kumasi
-
 ptype: Note
-```
 
-```cpp
-auto starts_a = cities.nt().starts("A");
-std::cout << starts_a;
-```
-
-### Output
-
-```text
 0  true
 1  false
 2  false
-
 ptype: Series
 ```
+<!-- /example -->
 
-`.lower()` returns a new `Note`-kind shelf; `.starts(prefix)` returns a `bool`
-`Series`-kind shelf — only `"Accra"` (case-sensitively) starts with `"A"`.
+### Example 2
 
-Example 2. `nt()` itself never throws — the `Note`-kind check happens lazily, on the
-accessor's first method call.
+`nt()` itself never throws — the `Note`-kind check happens lazily, on the accessor's first method call.
 
+<!-- example: table/reference/shelf/nt_2.cpp -->
 ```cpp
-auto numbers = Shelf(pluss::make_series({1.0, 2.0}));
-auto accessor = numbers.nt();  // does not throw
+#include <pluss/pluss.h>
 
-try {
-  auto bad = accessor.lower();
-} catch (const pluss::Error& e) {
-  std::cout << e.message();
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto numbers = Shelf(pluss::make_series({1.0, 2.0}));
+  auto accessor = numbers.nt();  // does not throw
+
+  try {
+    auto bad = accessor.lower();
+  } catch (const pluss::Error& e) {
+    std::cout << e.message();
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
 Shelf::lower: expected Note payload
 ```
+<!-- /example -->
 
-Compare this to [`.tl()`](tl.md) on the same non-matching shelf, which throws
-immediately at the `.tl()` call itself rather than waiting for a method call.
+### Example 3
 
-## Notes
+An error: a shelf without a value cannot be used.
 
-- `nt()` performs no eager validation, unlike [`tl()`](tl.md) — a non-`Note` shelf
-  only fails once you call a method on the accessor, not at `.nt()` itself.
-- Every accessor method independently enforces the `Note`-kind requirement with its
-  own error message (for example `"Shelf::lower: expected Note payload"`).
-- No `options`/narrowing step is needed before calling `.nt()`, unlike
-  [`DataFrame::nt()`](../dataframe/nt.md) — a `Shelf` is already a single payload.
+<!-- example: table/reference/shelf/nt_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto cities = Shelf(pluss::make_note({"Accra", "TEMA", "Kumasi"}));
+  Shelf bad;
+  try {
+    auto lowered = bad.nt().lower();
+  } catch (const pluss::Error& e) {
+    std::cout << "nt: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+nt: Shelf: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -138,3 +177,4 @@ immediately at the `.tl()` call itself rather than waiting for a method call.
     <span class="title">pad</span>
   </a>
 </div>
+

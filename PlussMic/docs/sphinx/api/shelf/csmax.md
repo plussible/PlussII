@@ -1,5 +1,4 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 010958d33d26 -->
 
 # Shelf::csmax
 
@@ -28,6 +27,14 @@ See [`Shelf::sum`'s note on printing a `ShelfValue`](sum.md) — the examples
 below use `.to_int()` (default integer labels) or `.to_str()` (explicit `Note`
 labels) instead of streaming the `ShelfValue` directly.
 
+- Returns the **case label**, not the value — pair with [`max()`](max.md) if
+  you want the value itself.
+- Ties keep the first occurrence.
+- Works on every payload kind, since row comparison is delegated to the same
+  logic [`arrange()`](arrange.md) uses.
+- An empty shelf throws `"Shelf::csmax on an empty Shelf"`; a shelf with no
+  observed values throws `"Shelf::csmax on an all-null Shelf"`.
+
 ## Parameters
 
 `None`
@@ -39,112 +46,182 @@ labels) instead of streaming the `ShelfValue` directly.
     position by default, or whatever payload kind the shelf's own case labels
     use if explicit labels are set.
 
-## Examples
+## Errors
 
-Example 1. Without explicit case labels, `csmax()` returns the `0`-based
-position of the largest value.
+Raises `pluss::Error` when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Without explicit case labels, `csmax()` returns the `0`-based position of the largest value.
+
+<!-- example: table/reference/shelf/csmax_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto scores = Shelf(pluss::make_series({30.0, 10.0, 50.0, 20.0, 40.0}));
-auto out = scores.csmax();
-std::cout << out.to_int();
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto scores = Shelf(pluss::make_series({30.0, 10.0, 50.0, 20.0, 40.0}));
+  auto out = scores.csmax();
+  std::cout << out.to_int();
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 2
 ```
+<!-- /example -->
 
-`50.0` (the largest value) sits at position `2` — the position, not the value.
+### Example 2
 
-Example 2. With explicit `Note` case labels attached, `csmax()` returns that
-row's actual label text.
+With explicit `Note` case labels attached, `csmax()` returns that row's actual label text.
 
+<!-- example: table/reference/shelf/csmax_2.cpp -->
 ```cpp
-auto labeled = scores.label().set(Shelf(pluss::make_note({"Ada", "Bo", "Cy", "Dee", "Evan"})));
-auto out2 = labeled.csmax();
-std::cout << out2.to_str();
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto scores = Shelf(pluss::make_series({30.0, 10.0, 50.0, 20.0, 40.0}));
+  auto labeled = scores.label().set(Shelf(pluss::make_note({"Ada", "Bo", "Cy", "Dee", "Evan"})));
+  auto out2 = labeled.csmax();
+  std::cout << out2.to_str();
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 Cy
 ```
+<!-- /example -->
 
-Position `2` (still where `50.0` lives) is now labeled `"Cy"`.
+### Example 3
 
-Example 3. Ties keep the first occurrence.
+Ties keep the first occurrence.
 
+<!-- example: table/reference/shelf/csmax_3.cpp -->
 ```cpp
-auto tied = Shelf(pluss::make_series({30.0, 30.0, 10.0}));
-auto out3 = tied.csmax();
-std::cout << out3.to_int();
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto tied = Shelf(pluss::make_series({30.0, 30.0, 10.0}));
+  auto out3 = tied.csmax();
+  std::cout << out3.to_int();
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0
 ```
+<!-- /example -->
 
-Positions `0` and `1` are tied at the maximum value `30.0`; the earlier one
-(`0`) wins.
+### Example 4
 
-Example 4. Missing entries are skipped when scanning, regardless of their
-underlying stored value.
+Missing entries are skipped when scanning, regardless of their underlying stored value.
 
+<!-- example: table/reference/shelf/csmax_4.cpp -->
 ```cpp
-auto with_gap = Shelf(
-    pluss::make_series({5.0, 100.0, 8.0}),
-    pluss::make_series(std::vector<bool>{true, false, true})
-);
-auto out4 = with_gap.csmax();
-std::cout << out4.to_int();
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto with_gap = Shelf(
+      pluss::make_series({5.0, 100.0, 8.0}),
+      pluss::make_series(std::vector<bool>{true, false, true})
+  );
+  auto out4 = with_gap.csmax();
+  std::cout << out4.to_int();
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 2
 ```
+<!-- /example -->
 
-Position `1` (stored value `100.0`, which would otherwise be the overall
-largest) is missing and skipped entirely — the maximum among the *observed*
-rows is `8.0` at position `2`.
+### Example 5
 
-Example 5. An empty or entirely-missing shelf throws.
+An empty or entirely-missing shelf throws.
 
+<!-- example: table/reference/shelf/csmax_5.cpp -->
 ```cpp
-auto all_missing = Shelf(
-    pluss::make_series({1.0, 2.0}),
-    pluss::make_series(std::vector<bool>{false, false})
-);
-try {
-  auto bad = all_missing.csmax();
-} catch (const pluss::Error& e) {
-  std::cout << e.message();
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto all_missing = Shelf(
+      pluss::make_series({1.0, 2.0}),
+      pluss::make_series(std::vector<bool>{false, false})
+  );
+  try {
+    auto bad = all_missing.csmax();
+  } catch (const pluss::Error& e) {
+    std::cout << e.message();
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
 Shelf::csmax on an all-null Shelf
 ```
+<!-- /example -->
 
-## Notes
+### Example 6
 
-- Returns the **case label**, not the value — pair with [`max()`](max.md) if
-  you want the value itself.
-- Ties keep the first occurrence.
-- Works on every payload kind, since row comparison is delegated to the same
-  logic [`arrange()`](arrange.md) uses.
-- An empty shelf throws `"Shelf::csmax on an empty Shelf"`; a shelf with no
-  observed values throws `"Shelf::csmax on an all-null Shelf"`.
+An error: a shelf without a value cannot be used.
+
+<!-- example: table/reference/shelf/csmax_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto tied = Shelf(pluss::make_series({30.0, 30.0, 10.0}));
+  Shelf bad;
+  try {
+    auto out3 = bad.csmax();
+  } catch (const pluss::Error& e) {
+    std::cout << "csmax: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+csmax: Shelf: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -164,3 +241,4 @@ Shelf::csmax on an all-null Shelf
     <span class="title">csmin</span>
   </a>
 </div>
+

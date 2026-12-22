@@ -1,5 +1,4 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 39bec392fe32 -->
 
 # Shelf::se
 
@@ -23,6 +22,14 @@ throws rather than silently computing something else. Like the
 `min_count` — see [`Shelf::sum`'s note](sum.md) on why you should check
 the scalar validity mask rather than trust the printed number in that case.
 
+- Only `ErrorTarget::Mean` is implemented; `ErrorTarget::Median` throws
+  `"Shelf::se: only ErrorTarget::Mean is implemented in this pass"`.
+- Below `min_count`, the result is marked invalid rather than thrown — see the
+  important caveat on [`Shelf::sum`'s page](sum.md) about checking
+  the scalar validity mask rather than trusting the printed number.
+- Restricted to numeric `Series` payloads; anything else throws
+  `"Shelf::se: expected a real numeric Series Shelf"`.
+
 ## Parameters
 
 **target** (`ErrorTarget`, default `Mean`)
@@ -42,66 +49,124 @@ valid; below it, the result is marked invalid rather than thrown.
     A scalar `Float64` (or `Float32` off-CPU) holding the standard error of
     the mean.
 
-## Examples
+## Errors
 
-Example 1. Standard error of the mean, default options.
+Raises `pluss::Error` when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Standard error of the mean, default options.
+
+<!-- example: table/reference/shelf/se_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto values = Shelf(pluss::make_series({2.0, 4.0, 6.0, 8.0}));
-auto out = values.se();
-std::cout << out.to_dbl();
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto values = Shelf(pluss::make_series({2.0, 4.0, 6.0, 8.0}));
+  auto out = values.se();
+  std::cout << out.to_dbl();
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 1.29099
 ```
+<!-- /example -->
 
-This is `sqrt(var() / count)` — `sqrt(6.66667 / 4)`.
+### Example 2
 
-Example 2. `ErrorTarget::Median` throws — it isn't implemented.
+`ErrorTarget::Median` throws — it isn't implemented.
 
+<!-- example: table/reference/shelf/se_2.cpp -->
 ```cpp
-try {
-  auto bad = values.se(ErrorTarget::Median);
-} catch (const pluss::Error& e) {
-  std::cout << e.message();
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto values = Shelf(pluss::make_series({2.0, 4.0, 6.0, 8.0}));
+  try {
+    auto bad = values.se(ErrorTarget::Median);
+  } catch (const pluss::Error& e) {
+    std::cout << e.message();
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
 Shelf::se: only ErrorTarget::Mean is implemented in this pass
 ```
+<!-- /example -->
 
-Example 3. Below `min_count`, the result is marked invalid rather than
-thrown.
+### Example 3
 
+Below `min_count`, the result is marked invalid rather than thrown.
+
+<!-- example: table/reference/shelf/se_3.cpp -->
 ```cpp
-auto small = Shelf(pluss::make_series({10.0, 20.0}));
-auto out3 = small.se(ErrorTarget::Mean, StatisticOptions{.ddof = 1, .min_count = 5});
-std::cout << out3.shelf().notnull().as_series().host<bool>()[0];
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto small = Shelf(pluss::make_series({10.0, 20.0}));
+  auto out3 = small.se(ErrorTarget::Mean, StatisticOptions{.ddof = 1, .min_count = 5});
+  std::cout << out3.shelf().notnull().as_series().host<bool>()[0];
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0
 ```
+<!-- /example -->
 
-## Notes
+### Example 4
 
-- Only `ErrorTarget::Mean` is implemented; `ErrorTarget::Median` throws
-  `"Shelf::se: only ErrorTarget::Mean is implemented in this pass"`.
-- Below `min_count`, the result is marked invalid rather than thrown — see the
-  important caveat on [`Shelf::sum`'s page](sum.md) about checking
-  the scalar validity mask rather than trusting the printed number.
-- Restricted to numeric `Series` payloads; anything else throws
-  `"Shelf::se: expected a real numeric Series Shelf"`.
+An error: a shelf without a value cannot be used.
+
+<!-- example: table/reference/shelf/se_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto values = Shelf(pluss::make_series({2.0, 4.0, 6.0, 8.0}));
+  Shelf bad;
+  try {
+    auto out = bad.se();
+  } catch (const pluss::Error& e) {
+    std::cout << "se: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+se: Shelf: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -120,3 +185,4 @@ std::cout << out3.shelf().notnull().as_series().host<bool>()[0];
     <span class="title">select</span>
   </a>
 </div>
+

@@ -1,11 +1,10 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 5841168ee47b -->
 
 # Shelf::between
 
 [Back to Shelf API Reference](../../shelf_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 Shelf Shelf::between(double a, double b, bool inclusive = false) const
@@ -42,6 +41,15 @@ temporal/text-scalar and rowwise-`Shelf` overloads both default to `inclusive = 
 want to be certain rather than relying on the default. See Examples 1 and 5.
 ```
 
+- The one-flag `inclusive` shorthand's **default value differs by overload family** —
+  `false` for the numeric-scalar overload, `true` for the temporal/text-scalar and
+  rowwise-`Shelf` overloads. Pass the flag explicitly if you want the interval closure to
+  be self-documenting at the call site.
+- If the lower bound is greater than the upper bound, `between()` swaps them (and their
+  `include_*` flags) rather than returning `false` for every row.
+- Equivalent to two chained [`compare()`](compare.md) calls combined with a logical AND —
+  `(*this >= lo) & (*this <= hi)`, with the operators adjusted per the inclusion flags.
+
 ## Parameters
 
 **a**, **b** (`double`)
@@ -74,21 +82,34 @@ the upper bound. Use this form when the two boundaries need different treatment.
 `Shelf`
     A `Series`-kind shelf of `Bool` values, one interval-membership result per row.
 
-## Examples
+## Errors
 
-Example 1. Numeric bounds with the default `inclusive` — note that the default is
-**`false`** here, so values sitting exactly on either boundary are excluded.
+Raises `pluss::Error` when the shelf holds a kind of value this call does not accept (for example text where numbers are required); or when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Numeric bounds with the default `inclusive` — note that the default is **`false`** here, so values sitting exactly on either boundary are excluded.
+
+<!-- example: table/reference/shelf/between_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto scores = Shelf(pluss::make_series({10.0, 20.0, 30.0}));
+#include <iostream>
 
-auto out = scores.between(10.0, 30.0);
-std::cout << out;
+int main() {
+  using namespace pluss::table;
+
+  auto scores = Shelf(pluss::make_series({10.0, 20.0, 30.0}));
+
+  auto out = scores.between(10.0, 30.0);
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  false
@@ -96,18 +117,29 @@ std::cout << out;
 2  false
 ptype: Series
 ```
+<!-- /example -->
 
-Example 2. Numeric bounds with shared inclusion explicitly requested — now the boundary
-values are included.
+### Example 2
 
+Numeric bounds with shared inclusion explicitly requested — now the boundary values are included.
+
+<!-- example: table/reference/shelf/between_2.cpp -->
 ```cpp
-auto scores = Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}));
+#include <pluss/pluss.h>
 
-auto out = scores.between(20.0, 40.0, true);
-std::cout << out;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto scores = Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}));
+
+  auto out = scores.between(20.0, 40.0, true);
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  false
@@ -117,17 +149,29 @@ std::cout << out;
 4  false
 ptype: Series
 ```
+<!-- /example -->
 
-Example 3. Numeric bounds with asymmetric boundaries — lower open, upper closed.
+### Example 3
 
+Numeric bounds with asymmetric boundaries — lower open, upper closed.
+
+<!-- example: table/reference/shelf/between_3.cpp -->
 ```cpp
-auto scores = Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}));
+#include <pluss/pluss.h>
 
-auto out = scores.between(20.0, 40.0, false, true);
-std::cout << out;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto scores = Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}));
+
+  auto out = scores.between(20.0, 40.0, false, true);
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  false
@@ -137,21 +181,33 @@ std::cout << out;
 4  false
 ptype: Series
 ```
+<!-- /example -->
 
-Example 4. Temporal scalar bounds with shared inclusion, explicitly requested.
+### Example 4
 
+Temporal scalar bounds with shared inclusion, explicitly requested.
+
+<!-- example: table/reference/shelf/between_4.cpp -->
 ```cpp
-auto dates = Shelf(pluss::make_timeline({
-    "2024-01-01T00:00:00Z",
-    "2024-01-02T00:00:00Z",
-    "2024-01-03T00:00:00Z",
-}));
+#include <pluss/pluss.h>
 
-auto out = dates.between("2024-01-01T00:00:00Z", "2024-01-02T00:00:00Z", true);
-std::cout << out;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto dates = Shelf(pluss::make_timeline({
+      "2024-01-01T00:00:00Z",
+      "2024-01-02T00:00:00Z",
+      "2024-01-03T00:00:00Z",
+  }));
+
+  auto out = dates.between("2024-01-01T00:00:00Z", "2024-01-02T00:00:00Z", true);
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  true
@@ -159,41 +215,63 @@ std::cout << out;
 2  false
 ptype: Series
 ```
+<!-- /example -->
 
-Example 5. Temporal scalar bounds with the default `inclusive` — the default here is
-**`true`**, the opposite of the numeric overload's default in Example 1.
+### Example 5
 
+Temporal scalar bounds with the default `inclusive` — the default here is **`true`**, the opposite of the numeric overload's default in Example 1.
+
+<!-- example: table/reference/shelf/between_5.cpp -->
 ```cpp
-auto dates = Shelf(pluss::make_timeline({
-    "2024-01-01T00:00:00Z",
-    "2024-01-05T00:00:00Z",
-}));
+#include <pluss/pluss.h>
 
-auto out = dates.between("2024-01-01T00:00:00Z", "2024-01-05T00:00:00Z");
-std::cout << out;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto dates = Shelf(pluss::make_timeline({
+      "2024-01-01T00:00:00Z",
+      "2024-01-05T00:00:00Z",
+  }));
+
+  auto out = dates.between("2024-01-01T00:00:00Z", "2024-01-05T00:00:00Z");
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  true
 1  true
 ptype: Series
 ```
+<!-- /example -->
 
-Example 6. Rowwise lower and upper bound shelves — a different interval per row, useful
-for tolerance bands.
+### Example 6
 
+Rowwise lower and upper bound shelves — a different interval per row, useful for tolerance bands.
+
+<!-- example: table/reference/shelf/between_6.cpp -->
 ```cpp
-auto scores = Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}));
-auto lower = Shelf(pluss::make_series({10.0, 20.0, 35.0, 35.0, 45.0}));
-auto upper = Shelf(pluss::make_series({15.0, 25.0, 35.0, 45.0, 50.0}));
+#include <pluss/pluss.h>
 
-auto out = scores.between(lower, upper, true);
-std::cout << out;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto scores = Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}));
+  auto lower = Shelf(pluss::make_series({10.0, 20.0, 35.0, 35.0, 45.0}));
+  auto upper = Shelf(pluss::make_series({15.0, 25.0, 35.0, 45.0, 50.0}));
+
+  auto out = scores.between(lower, upper, true);
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  true
@@ -203,34 +281,97 @@ std::cout << out;
 4  true
 ptype: Series
 ```
+<!-- /example -->
 
-Example 7. Calling the numeric-scalar overload on a non-`Series` shelf throws.
+### Example 7
 
+Calling the numeric-scalar overload on a non-`Series` shelf throws.
+
+<!-- example: table/reference/shelf/between_7.cpp -->
 ```cpp
-auto notes = Shelf(pluss::make_note({"a", "b"}));
-try {
-  auto out = notes.between(1.0, 2.0);
-} catch (const pluss::Error& e) {
-  std::cout << e.message();
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto notes = Shelf(pluss::make_note({"a", "b"}));
+  try {
+    auto out = notes.between(1.0, 2.0);
+  } catch (const pluss::Error& e) {
+    std::cout << e.message();
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
 Shelf::between(double,double,...): requires Series payload; use temporal overloads for date/time shelves
 ```
+<!-- /example -->
 
-## Notes
+### Example 8
 
-- The one-flag `inclusive` shorthand's **default value differs by overload family** —
-  `false` for the numeric-scalar overload, `true` for the temporal/text-scalar and
-  rowwise-`Shelf` overloads. Pass the flag explicitly if you want the interval closure to
-  be self-documenting at the call site.
-- If the lower bound is greater than the upper bound, `between()` swaps them (and their
-  `include_*` flags) rather than returning `false` for every row.
-- Equivalent to two chained [`compare()`](compare.md) calls combined with a logical AND —
-  `(*this >= lo) & (*this <= hi)`, with the operators adjusted per the inclusion flags.
+An error: a text shelf where a numeric one is required.
+
+<!-- example: table/reference/shelf/between_8.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto s = Shelf(pluss::make_series({1.0, 2.0, 3.0}));
+  auto t = Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}));
+  try {
+    auto r = t.between(1.0,2.0);
+    std::cout << "between: no error\n";
+  } catch (const pluss::Error& err) {
+    std::cout << err.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+Shelf::between(double,double,...): requires Series payload; use temporal overloads for date/time shelves
+```
+<!-- /example -->
+
+### Example 9
+
+An error: a shelf without a value cannot be used.
+
+<!-- example: table/reference/shelf/between_9.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto scores = Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}));
+  Shelf bad;
+  try {
+    auto out = bad.between(20.0, 40.0, true);
+  } catch (const pluss::Error& e) {
+    std::cout << "between: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+between: Shelf: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -252,3 +393,4 @@ Shelf::between(double,double,...): requires Series payload; use temporal overloa
     <span class="title">bfill</span>
   </a>
 </div>
+

@@ -1,5 +1,4 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 7ef94413804f -->
 
 # Shelf::partition
 
@@ -32,6 +31,15 @@ is valid in all three output columns even when the separator wasn't found; only 
 that was already invalid on input produces `NULL` in all three. See Example 1.
 ```
 
+- Requires the calling shelf to be `Note`-kind.
+- Always literal (no regex mode) and always stops at the *first* occurrence — for a
+  regex-aware or multi-way split, use [`split()`](split.md).
+- Always produces exactly three output columns, regardless of the input.
+- A missing separator yields empty strings in the second and third columns, not
+  `NULL` — see the important callout above. Only a row that was already invalid on
+  input produces `NULL` in any of the three columns.
+- An empty `separator` throws `"Shelf::partition: separator cannot be empty"`.
+
 ## Parameters
 
 **separator** (`std::string_view`)
@@ -49,23 +57,36 @@ separator, or `""` if not found), `<prefix>_2` (after, or `""` if not found).
 `DataFrame`
     A new frame with exactly three features: `<prefix>_0`, `<prefix>_1`, `<prefix>_2`.
 
-## Examples
+## Errors
 
-Example 1. The core behavior, including the not-found case's empty strings and the
-genuinely-invalid row's `NULL`s, side by side.
+Raises `pluss::Error` when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+The core behavior, including the not-found case's empty strings and the genuinely-invalid row's `NULL`s, side by side.
+
+<!-- example: table/reference/shelf/partition_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto entries = Shelf(pluss::make_note({"key=value", "no-equals", "a=b=c", "x"}),
-    pluss::make_series(std::vector<bool>{true, true, true, false}));
-std::cout << entries;
+#include <iostream>
 
-auto out1 = entries.partition("=");
-std::cout << out1;
+int main() {
+  using namespace pluss::table;
+
+  auto entries = Shelf(pluss::make_note({"key=value", "no-equals", "a=b=c", "x"}),
+      pluss::make_series(std::vector<bool>{true, true, true, false}));
+  std::cout << entries; std::cout << "\n";
+
+  auto out1 = entries.partition("=");
+  std::cout << out1; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (before)
+Output
 
 ```text
 0  key=value
@@ -73,11 +94,7 @@ std::cout << out1;
 2  a=b=c
 3  NULL
 ptype: Note
-```
 
-### Output
-
-```text
 ================================
      | part_0     part_1  part_2
 --------------------------------
@@ -88,22 +105,29 @@ ptype: Note
 --------------------------------
 [4 cs x 3 feat]
 ```
+<!-- /example -->
 
-Row 0 splits cleanly: `"key"`, `"="`, `"value"`. Row 1 has no `=` at all — its
-`part_1` and `part_2` cells are **empty strings** (the blank space between the pipes
-above, not the literal text `"NULL"`), because the row itself is valid. Row 2
-(`"a=b=c"`) partitions only at the *first* `=`: `"a"`, `"="`, `"b=c"` — the second `=`
-is left inside `part_2` untouched. Row 3 was invalid on input, so all three of its
-output columns are genuinely `NULL`.
+### Example 2
 
-Example 2. A custom column prefix.
+A custom column prefix.
 
+<!-- example: table/reference/shelf/partition_2.cpp -->
 ```cpp
-auto out2 = entries.partition("=", "kv");
-std::cout << out2;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto entries = Shelf(pluss::make_note({"key=value", "no-equals", "a=b=c", "x"}),
+      pluss::make_series(std::vector<bool>{true, true, true, false}));
+  auto out2 = entries.partition("=", "kv");
+  std::cout << out2; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 =============================
@@ -116,54 +140,98 @@ std::cout << out2;
 -----------------------------
 [4 cs x 3 feat]
 ```
+<!-- /example -->
 
-Same values as Example 1, just under `kv_0`/`kv_1`/`kv_2` instead of the default
-`part_0`/`part_1`/`part_2`.
+### Example 3
 
-Example 3. An empty separator throws immediately.
+An empty separator throws immediately.
 
+<!-- example: table/reference/shelf/partition_3.cpp -->
 ```cpp
-try {
-  auto bad = entries.partition("");
-} catch (const pluss::Error& e) {
-  std::cout << e.message();
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto entries = Shelf(pluss::make_note({"key=value", "no-equals", "a=b=c", "x"}),
+      pluss::make_series(std::vector<bool>{true, true, true, false}));
+  try {
+    auto bad = entries.partition("");
+  } catch (const pluss::Error& e) {
+    std::cout << e.message();
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
 Shelf::partition: separator cannot be empty
 ```
+<!-- /example -->
 
-Example 4. A non-`Note` shelf throws.
+### Example 4
 
+A non-`Note` shelf throws.
+
+<!-- example: table/reference/shelf/partition_4.cpp -->
 ```cpp
-auto numbers = Shelf(pluss::make_series({1.0, 2.0, 3.0}));
-try {
-  auto bad = numbers.partition("=");
-} catch (const pluss::Error& e) {
-  std::string msg(e.message());
-  std::cout << msg.substr(0, msg.find('\n')) << "\n";
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto numbers = Shelf(pluss::make_series({1.0, 2.0, 3.0}));
+  try {
+    auto bad = numbers.partition("=");
+  } catch (const pluss::Error& e) {
+    std::string msg(e.message());
+    std::cout << msg.substr(0, msg.find('\n')) << "\n";
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
 Shelf::partition: expected Note payload
 ```
+<!-- /example -->
 
-## Notes
+### Example 5
 
-- Requires the calling shelf to be `Note`-kind.
-- Always literal (no regex mode) and always stops at the *first* occurrence — for a
-  regex-aware or multi-way split, use [`split()`](split.md).
-- Always produces exactly three output columns, regardless of the input.
-- A missing separator yields empty strings in the second and third columns, not
-  `NULL` — see the important callout above. Only a row that was already invalid on
-  input produces `NULL` in any of the three columns.
-- An empty `separator` throws `"Shelf::partition: separator cannot be empty"`.
+An error: a shelf without a value cannot be used.
+
+<!-- example: table/reference/shelf/partition_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto entries = Shelf(pluss::make_note({"key=value", "no-equals", "a=b=c", "x"}),
+      pluss::make_series(std::vector<bool>{true, true, true, false}));
+  Shelf bad;
+  try {
+    auto out2 = bad.partition("=", "kv");
+  } catch (const pluss::Error& e) {
+    std::cout << "partition: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+partition: Shelf: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -182,3 +250,4 @@ Shelf::partition: expected Note payload
     <span class="title">percentiles</span>
   </a>
 </div>
+

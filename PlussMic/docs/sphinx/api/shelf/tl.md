@@ -1,5 +1,4 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: dee92f8f065b -->
 
 # Shelf::tl
 
@@ -29,6 +28,15 @@ has its own dedicated, example-rich reference page — start at the
 and use its left sidebar to jump straight to any method (`year`, `month`, `fmt`,
 `floor`, `tz`, `span`, and more).
 
+- `tl()` validates eagerly: the shelf must be defined and must already be
+  `Timeline`- or `TimeIndex`-kind, or `.tl()` itself throws
+  (`"Shelf::tl: Shelf is undefined"` / `"Shelf::tl: expected Timeline or
+  TimeIndex payload"`) before any accessor method runs.
+- Compare [`nt()`](nt.md), whose `Note`-kind check is lazy (deferred to the first
+  method call on the accessor) rather than eager.
+- No `options`/narrowing step is needed before calling `.tl()`, unlike
+  [`DataFrame::tl()`](../dataframe/tl.md) — a `Shelf` is already a single payload.
+
 ## Parameters
 
 `None`
@@ -40,79 +48,117 @@ and use its left sidebar to jump straight to any method (`year`, `month`, `fmt`,
     shelf. Nearly every method on it returns a new `Shelf`; the source shelf is
     never mutated.
 
-## Examples
+## Errors
 
-Example 1. Pull calendar components off a `Timeline` shelf.
+Raises `pluss::Error` when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Pull calendar components off a `Timeline` shelf.
+
+<!-- example: table/reference/shelf/tl_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto dates = Shelf(pluss::make_timeline({
-    "2024-01-15T00:00:00Z",
-    "2024-06-30T00:00:00Z",
-    "2024-12-25T00:00:00Z",
-}));
+#include <iostream>
 
-auto years = dates.tl().year();
-std::cout << years;
+int main() {
+  using namespace pluss::table;
+
+  auto dates = Shelf(pluss::make_timeline({
+      "2024-01-15T00:00:00Z",
+      "2024-06-30T00:00:00Z",
+      "2024-12-25T00:00:00Z",
+  }));
+
+  auto years = dates.tl().year();
+  std::cout << years; std::cout << "\n";
+  auto weekdays = dates.tl().weekday_name();
+  std::cout << weekdays; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  2024
 1  2024
 2  2024
-
 ptype: Series
-```
 
-```cpp
-auto weekdays = dates.tl().weekday_name();
-std::cout << weekdays;
-```
-
-### Output
-
-```text
 0  Monday
 1  Sunday
 2  Wednesday
-
 ptype: Note
 ```
+<!-- /example -->
 
-`.year()` returns an `Int64` `Series`-kind shelf; `.weekday_name()` returns a
-`Note`-kind shelf of full weekday names.
+### Example 2
 
-Example 2. `tl()` throws immediately on a non-`Timeline`/`TimeIndex` shelf — unlike
-[`nt()`](nt.md), the check happens at the `.tl()` call itself, not on first method use.
+`tl()` throws immediately on a non-`Timeline`/`TimeIndex` shelf — unlike [`nt()`](nt.md), the check happens at the `.tl()` call itself, not on first method use.
 
+<!-- example: table/reference/shelf/tl_2.cpp -->
 ```cpp
-auto numbers = Shelf(pluss::make_series({10.0, 20.0, 30.0}));
-try {
-  auto bad = numbers.tl();
-} catch (const pluss::Error& e) {
-  std::cout << e.message();
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto numbers = Shelf(pluss::make_series({10.0, 20.0, 30.0}));
+  try {
+    auto bad = numbers.tl();
+  } catch (const pluss::Error& e) {
+    std::cout << e.message();
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
 Shelf::tl: expected Timeline payload
 ```
+<!-- /example -->
 
-## Notes
+### Example 3
 
-- `tl()` validates eagerly: the shelf must be defined and must already be
-  `Timeline`- or `TimeIndex`-kind, or `.tl()` itself throws
-  (`"Shelf::tl: Shelf is undefined"` / `"Shelf::tl: expected Timeline or
-  TimeIndex payload"`) before any accessor method runs.
-- Compare [`nt()`](nt.md), whose `Note`-kind check is lazy (deferred to the first
-  method call on the accessor) rather than eager.
-- No `options`/narrowing step is needed before calling `.tl()`, unlike
-  [`DataFrame::tl()`](../dataframe/tl.md) — a `Shelf` is already a single payload.
+An error: a shelf without a value cannot be used.
+
+<!-- example: table/reference/shelf/tl_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto dates = Shelf(pluss::make_timeline({
+      "2024-01-15T00:00:00Z",
+      "2024-06-30T00:00:00Z",
+      "2024-12-25T00:00:00Z",
+  }));
+  Shelf bad;
+  try {
+    auto years = bad.tl().year();
+  } catch (const pluss::Error& e) {
+    std::cout << "tl: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+tl: Shelf::tl: Shelf is undefined. It has no value: it was declared without one, or its value was moved to another variable. Give it a value before passing it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -133,3 +179,4 @@ Shelf::tl: expected Timeline payload
     <span class="title">to_string</span>
   </a>
 </div>
+

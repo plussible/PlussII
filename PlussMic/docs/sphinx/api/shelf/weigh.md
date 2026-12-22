@@ -1,5 +1,4 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 83c8412b6872 -->
 
 # Shelf::weigh
 
@@ -35,6 +34,18 @@ statistics fall back to a plain (unweighted) rolling min/max over a window the
 same width as `weights`.
 ```
 
+- `weights[0]` applies to the oldest position in each window, `weights.back()`
+  to the most recent — the window width is always `weights.size()`.
+- Near the start of the shelf, unavailable leading positions contribute zero
+  weight (not a zero value), so early results are still properly normalized
+  weighted averages over a smaller effective window.
+- `Minimum`/`Maximum` ignore the actual weight values — see the important note
+  above.
+- `weights` must be non-empty, or it throws `"Shelf::weigh: weights cannot be
+  empty"`. `min_count` must be in `(0, weights.size()]`, or it throws
+  `"Shelf::weigh: invalid min_count"`.
+- Restricted to numeric `Series` payloads.
+
 ## Parameters
 
 **weights** (`pluss::RangeView<double>`)
@@ -60,20 +71,33 @@ throws.
     A new shelf the same length as the source, holding the weighted
     statistic at each position.
 
-## Examples
+## Errors
 
-Example 1. A weighted moving average — later (more recent) positions in each
-window count for more.
+Raises `pluss::Error` when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+A weighted moving average — later (more recent) positions in each window count for more.
+
+<!-- example: table/reference/shelf/weigh_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto readings = Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}));
-auto out = readings.weigh({1.0, 2.0, 3.0});
-std::cout << out;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto readings = Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}));
+  auto out = readings.weigh({1.0, 2.0, 3.0});
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  10
@@ -81,27 +105,30 @@ std::cout << out;
 2  23.33333333
 3  33.33333333
 4  43.33333333
-
 ptype: Series
 ```
+<!-- /example -->
 
-Position `2` onward has a full 3-wide window (weights `1, 2, 3` applied to the
-oldest, middle, and newest of the three values respectively): `(10*1 + 20*2 +
-30*3) / (1+2+3) = 140/6 ≈ 23.333`. Position `0` has only itself available (the
-two leading window slots don't exist yet), so it's weighted only by `3` (the
-weight for "most recent"), normalizing to exactly `10`. Position `1` has two
-real values, weighted by `2` and `3` (the window's last two weights): `(10*2 +
-20*3) / (2+3) = 80/5 = 16`.
+### Example 2
 
-Example 2. `min_count` can require a fuller window before a position counts as
-valid.
+`min_count` can require a fuller window before a position counts as valid.
 
+<!-- example: table/reference/shelf/weigh_2.cpp -->
 ```cpp
-auto out2 = readings.weigh({1.0, 2.0, 3.0}, WindowStatistic::Mean, 3);
-std::cout << out2;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto readings = Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}));
+  auto out2 = readings.weigh({1.0, 2.0, 3.0}, WindowStatistic::Mean, 3);
+  std::cout << out2; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  NULL
@@ -109,22 +136,30 @@ std::cout << out2;
 2  23.33333333
 3  33.33333333
 4  43.33333333
-
 ptype: Series
 ```
+<!-- /example -->
 
-With `min_count = 3` (the full window width), positions `0` and `1` — which
-only had `1` and `2` real values available, respectively — are `NULL`.
+### Example 3
 
-Example 3. `Sum` reports the weighted total directly, without normalizing by
-the weight total.
+`Sum` reports the weighted total directly, without normalizing by the weight total.
 
+<!-- example: table/reference/shelf/weigh_3.cpp -->
 ```cpp
-auto out3 = readings.weigh({1.0, 2.0, 3.0}, WindowStatistic::Sum);
-std::cout << out3;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto readings = Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}));
+  auto out3 = readings.weigh({1.0, 2.0, 3.0}, WindowStatistic::Sum);
+  std::cout << out3; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  30
@@ -132,26 +167,39 @@ std::cout << out3;
 2  140
 3  200
 4  260
-
 ptype: Series
 ```
+<!-- /example -->
 
-These are the same weighted sums computed for Example 1's means — just not
-divided by the weight total (`6` for a full window).
+### Example 4
 
-## Notes
+An error: a shelf without a value cannot be used.
 
-- `weights[0]` applies to the oldest position in each window, `weights.back()`
-  to the most recent — the window width is always `weights.size()`.
-- Near the start of the shelf, unavailable leading positions contribute zero
-  weight (not a zero value), so early results are still properly normalized
-  weighted averages over a smaller effective window.
-- `Minimum`/`Maximum` ignore the actual weight values — see the important note
-  above.
-- `weights` must be non-empty, or it throws `"Shelf::weigh: weights cannot be
-  empty"`. `min_count` must be in `(0, weights.size()]`, or it throws
-  `"Shelf::weigh: invalid min_count"`.
-- Restricted to numeric `Series` payloads.
+<!-- example: table/reference/shelf/weigh_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto readings = Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}));
+  Shelf bad;
+  try {
+    auto out3 = bad.weigh({1.0, 2.0, 3.0}, WindowStatistic::Sum);
+  } catch (const pluss::Error& e) {
+    std::cout << "weigh: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+weigh: Shelf: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -170,3 +218,4 @@ divided by the weight total (`6` for a full window).
     <span class="title">window</span>
   </a>
 </div>
+

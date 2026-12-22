@@ -1,5 +1,4 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 427614c5d2ce -->
 
 # Shelf::cummin
 
@@ -20,6 +19,11 @@ exactly how missing entries are handled under `skip_nulls`, and why the throw
 message for a non-numeric shelf reads `"Shelf::scan"` rather than
 `"Shelf::cummin"`.
 
+- See [`Shelf::scan`](scan.md) for the full shared mechanics, including the
+  identity-substitution behavior underneath `skip_nulls` and the
+  `"Shelf::scan"`-branded throw message.
+- Restricted to numeric `Series` payloads.
+
 ## Parameters
 
 **skip_nulls** (`bool`, default `true`)
@@ -35,81 +39,170 @@ position makes every subsequent output position missing too. See
     A shelf the same length as the source, holding the running minimum at
     each position.
 
-## Examples
+## Errors
 
-Example 1. Running minimum, no missing entries.
+Raises `pluss::Error` when the shelf holds a kind of value this call does not accept (for example text where numbers are required); or when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Running minimum, no missing entries.
+
+<!-- example: table/reference/shelf/cummin_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto scores = Shelf(pluss::make_series({30.0, 10.0, 50.0, 5.0}));
-auto out = scores.cummin();
-std::cout << out;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto scores = Shelf(pluss::make_series({30.0, 10.0, 50.0, 5.0}));
+  auto out = scores.cummin();
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  30
 1  10
 2  10
 3  5
-
 ptype: Series
 ```
+<!-- /example -->
 
-Example 2. `skip_nulls = true` (the default) — the missing position stays
-missing, but the running minimum continues correctly underneath it.
+### Example 2
 
+`skip_nulls = true` (the default) — the missing position stays missing, but the running minimum continues correctly underneath it.
+
+<!-- example: table/reference/shelf/cummin_2.cpp -->
 ```cpp
-auto readings = Shelf(
-    pluss::make_series({30.0, 1.0, 10.0, 50.0}),
-    pluss::make_series(std::vector<bool>{true, false, true, true})
-);
-auto out2 = readings.cummin();
-std::cout << out2;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto readings = Shelf(
+      pluss::make_series({30.0, 1.0, 10.0, 50.0}),
+      pluss::make_series(std::vector<bool>{true, false, true, true})
+  );
+  auto out2 = readings.cummin();
+  std::cout << out2; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  30
 1  NULL
 2  10
 3  10
-
 ptype: Series
 ```
+<!-- /example -->
 
-The missing `1.0` — which would otherwise pull the running minimum down to `1`
-— never enters the computation, so position `2`'s running minimum stays `10`,
-not `1`.
+### Example 3
 
-Example 3. `skip_nulls = false` — the missing position poisons every position
-after it.
+`skip_nulls = false` — the missing position poisons every position after it.
 
+<!-- example: table/reference/shelf/cummin_3.cpp -->
 ```cpp
-auto out3 = readings.cummin(false);
-std::cout << out3;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto readings = Shelf(
+      pluss::make_series({30.0, 1.0, 10.0, 50.0}),
+      pluss::make_series(std::vector<bool>{true, false, true, true})
+  );
+  auto out3 = readings.cummin(false);
+  std::cout << out3; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  30
 1  NULL
 2  NULL
 3  NULL
-
 ptype: Series
 ```
+<!-- /example -->
 
-## Notes
+### Example 4
 
-- See [`Shelf::scan`](scan.md) for the full shared mechanics, including the
-  identity-substitution behavior underneath `skip_nulls` and the
-  `"Shelf::scan"`-branded throw message.
-- Restricted to numeric `Series` payloads.
+An error: a text shelf where a numeric one is required.
+
+<!-- example: table/reference/shelf/cummin_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto s = Shelf(pluss::make_series({1.0, 2.0, 3.0}));
+  auto t = Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}));
+  try {
+    auto r = t.cummin();
+    std::cout << "cummin: no error\n";
+  } catch (const pluss::Error& err) {
+    std::cout << err.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+Shelf::cummin: expected a real numeric Series Shelf
+```
+<!-- /example -->
+
+### Example 5
+
+An error: a shelf without a value cannot be used.
+
+<!-- example: table/reference/shelf/cummin_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto scores = Shelf(pluss::make_series({30.0, 10.0, 50.0, 5.0}));
+  Shelf bad;
+  try {
+    auto out = bad.cummin();
+  } catch (const pluss::Error& e) {
+    std::cout << "cummin: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+cummin: Shelf: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -129,3 +222,4 @@ ptype: Series
     <span class="title">cumprod</span>
   </a>
 </div>
+

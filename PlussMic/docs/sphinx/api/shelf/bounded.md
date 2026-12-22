@@ -1,5 +1,4 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: a1af46b6e0c5 -->
 
 # Shelf::bounded
 
@@ -26,6 +25,15 @@ each output row needs its own, independently-computed window.
 `WindowOptions`, and must return a `{starts, ends}` pair of equal-length
 vectors — one `[start, end)` half-open interval per output row. Restricted to
 numeric `Series` payloads; every other kind or dtype throws.
+
+- `bounds` must return `starts`/`ends` vectors the same length as the source
+  shelf; each row's window is `[start, end)`, half-open.
+- `centered` and `closure` in `options` have no effect here, since your
+  `bounds` callback already fully controls each window's shape — they only
+  matter for the fixed-width wrappers built on top of this method.
+- An empty `bounds` callback throws `"Shelf::bounded: bounds callback is
+  empty"`.
+- Restricted to numeric `Series` payloads.
 
 ## Parameters
 
@@ -54,31 +62,44 @@ window's shape.
     A new shelf the same length as the source, holding the requested
     statistic evaluated over each row's custom window.
 
-## Examples
+## Errors
 
-Example 1. An expanding mean — every row's window runs from the very start
-through that row.
+Raises `pluss::Error` when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+An expanding mean — every row's window runs from the very start through that row.
+
+<!-- example: table/reference/shelf/bounded_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto scores = Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}));
+#include <iostream>
 
-auto out = scores.bounded(
-    [](std::int64_t size, const WindowOptions&) {
-      std::vector<std::int64_t> starts(static_cast<std::size_t>(size), 0);
-      std::vector<std::int64_t> ends;
-      ends.reserve(static_cast<std::size_t>(size));
-      for (std::int64_t row = 0; row < size; ++row) {
-        ends.push_back(row + 1);
-      }
-      return std::pair{std::move(starts), std::move(ends)};
-    },
-    WindowStatistic::Mean);
-std::cout << out;
+int main() {
+  using namespace pluss::table;
+
+  auto scores = Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}));
+
+  auto out = scores.bounded(
+      [](std::int64_t size, const WindowOptions&) {
+        std::vector<std::int64_t> starts(static_cast<std::size_t>(size), 0);
+        std::vector<std::int64_t> ends;
+        ends.reserve(static_cast<std::size_t>(size));
+        for (std::int64_t row = 0; row < size; ++row) {
+          ends.push_back(row + 1);
+        }
+        return std::pair{std::move(starts), std::move(ends)};
+      },
+      WindowStatistic::Mean);
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  10
@@ -86,35 +107,43 @@ std::cout << out;
 2  20
 3  25
 4  30
-
 ptype: Series
 ```
+<!-- /example -->
 
-Each row's mean is over every value seen so far — `15` is `mean(10, 20)`, `20`
-is `mean(10, 20, 30)`, and so on.
+### Example 2
 
-Example 2. A trailing two-row window, requiring at least two observed values
-per window.
+A trailing two-row window, requiring at least two observed values per window.
 
+<!-- example: table/reference/shelf/bounded_2.cpp -->
 ```cpp
-auto out2 = scores.bounded(
-    [](std::int64_t size, const WindowOptions&) {
-      std::vector<std::int64_t> starts;
-      std::vector<std::int64_t> ends;
-      starts.reserve(static_cast<std::size_t>(size));
-      ends.reserve(static_cast<std::size_t>(size));
-      for (std::int64_t row = 0; row < size; ++row) {
-        starts.push_back(std::max<std::int64_t>(0, row - 1));
-        ends.push_back(row + 1);
-      }
-      return std::pair{std::move(starts), std::move(ends)};
-    },
-    WindowStatistic::Mean,
-    WindowOptions{.min_count = 2});
-std::cout << out2;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto scores = Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}));
+  auto out2 = scores.bounded(
+      [](std::int64_t size, const WindowOptions&) {
+        std::vector<std::int64_t> starts;
+        std::vector<std::int64_t> ends;
+        starts.reserve(static_cast<std::size_t>(size));
+        ends.reserve(static_cast<std::size_t>(size));
+        for (std::int64_t row = 0; row < size; ++row) {
+          starts.push_back(std::max<std::int64_t>(0, row - 1));
+          ends.push_back(row + 1);
+        }
+        return std::pair{std::move(starts), std::move(ends)};
+      },
+      WindowStatistic::Mean,
+      WindowOptions{.min_count = 2});
+  std::cout << out2; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  NULL
@@ -122,24 +151,50 @@ std::cout << out2;
 2  25
 3  35
 4  45
-
 ptype: Series
 ```
+<!-- /example -->
 
-Row `0`'s window is just `[0, 1)` — only one observed value, below
-`min_count = 2` — so it's `NULL`. Every later row has a genuine two-value
-window: `15 = mean(10, 20)`, `25 = mean(20, 30)`, and so on.
+### Example 3
 
-## Notes
+An error: a shelf without a value cannot be used.
 
-- `bounds` must return `starts`/`ends` vectors the same length as the source
-  shelf; each row's window is `[start, end)`, half-open.
-- `centered` and `closure` in `options` have no effect here, since your
-  `bounds` callback already fully controls each window's shape — they only
-  matter for the fixed-width wrappers built on top of this method.
-- An empty `bounds` callback throws `"Shelf::bounded: bounds callback is
-  empty"`.
-- Restricted to numeric `Series` payloads.
+<!-- example: table/reference/shelf/bounded_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto scores = Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}));
+  Shelf bad;
+  try {
+    auto out = bad.bounded(
+        [](std::int64_t size, const WindowOptions&) {
+          std::vector<std::int64_t> starts(static_cast<std::size_t>(size), 0);
+          std::vector<std::int64_t> ends;
+          ends.reserve(static_cast<std::size_t>(size));
+          for (std::int64_t row = 0; row < size; ++row) {
+            ends.push_back(row + 1);
+          }
+          return std::pair{std::move(starts), std::move(ends)};
+        },
+        WindowStatistic::Mean);
+  } catch (const pluss::Error& e) {
+    std::cout << "bounded: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+bounded: Shelf: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -159,3 +214,4 @@ window: `15 = mean(10, 20)`, `25 = mean(20, 30)`, and so on.
     <span class="title">bucketize</span>
   </a>
 </div>
+

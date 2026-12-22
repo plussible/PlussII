@@ -1,5 +1,4 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: f49c0da03656 -->
 
 # Shelf::lower
 
@@ -24,6 +23,10 @@ On plain ASCII text, `lower()` behaves exactly as you'd expect: `A`-`Z` becomes
 build links the optional Unicode backend (GNU libunistring).
 ```
 
+- A null cell on input stays null on output.
+- For the opposite transform, see [`upper()`](upper.md). For a comparison-oriented
+  case normalization, see [`casefold()`](casefold.md).
+
 ## Parameters
 
 `None`
@@ -35,51 +38,102 @@ build links the optional Unicode backend (GNU libunistring).
     lowercased; non-alphabetic characters (digits, punctuation, whitespace) are left
     exactly as they were.
 
-## Examples
+## Errors
 
-Example 1. Lowercase a text shelf.
+Raises `pluss::Error` when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Lowercase a text shelf.
+
+<!-- example: table/reference/shelf/lower_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto cities = Shelf(pluss::make_note({"Accra", "TEMA", "Kumasi"}));
-auto out = cities.lower();
-std::cout << out;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto cities = Shelf(pluss::make_note({"Accra", "TEMA", "Kumasi"}));
+  auto out = cities.lower();
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  accra
 1  tema
 2  kumasi
-
 ptype: Note
 ```
+<!-- /example -->
 
-Example 2. A non-`Note` shelf throws.
+### Example 2
 
+A non-`Note` shelf throws.
+
+<!-- example: table/reference/shelf/lower_2.cpp -->
 ```cpp
-auto numbers = Shelf(pluss::make_series({1.0, 2.0, 3.0}));
-try {
-  auto bad = numbers.lower();
-} catch (const pluss::Error& e) {
-  std::string msg(e.message());
-  std::cout << msg.substr(0, msg.find('\n')) << "\n";
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto numbers = Shelf(pluss::make_series({1.0, 2.0, 3.0}));
+  try {
+    auto bad = numbers.lower();
+  } catch (const pluss::Error& e) {
+    std::string msg(e.message());
+    std::cout << msg.substr(0, msg.find('\n')) << "\n";
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
 Shelf::lower: expected Note payload
 ```
+<!-- /example -->
 
-## Notes
+### Example 3
 
-- A null cell on input stays null on output.
-- For the opposite transform, see [`upper()`](upper.md). For a comparison-oriented
-  case normalization, see [`casefold()`](casefold.md).
+An error: a shelf without a value cannot be used.
+
+<!-- example: table/reference/shelf/lower_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto cities = Shelf(pluss::make_note({"Accra", "TEMA", "Kumasi"}));
+  Shelf bad;
+  try {
+    auto out = bad.lower();
+  } catch (const pluss::Error& e) {
+    std::cout << "lower: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+lower: Shelf: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -99,3 +153,4 @@ Shelf::lower: expected Note payload
     <span class="title">lstrip</span>
   </a>
 </div>
+

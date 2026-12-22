@@ -1,11 +1,10 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 83080dbb55cf -->
 
 # Shelf::cast
 
 [Back to Shelf API Reference](../../shelf_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 ShelfCastAccessor Shelf::cast() const
@@ -63,6 +62,14 @@ consulted at all, regardless of which value you set it to. See Examples 3 and 4 
 sides of this.
 ```
 
+- `cast()` alone performs no conversion — it only binds an accessor; the actual work
+  happens in `.series()`/`.note()`/`.timeline()`/`.duration()`.
+- `ShelfCastOptions::invalid` only actually affects the `Timeline` and `Duration` targets —
+  see the important callout above. `astype()`, which delegates to `cast().series()`
+  internally, inherits this same "always null on unparseable text" behavior.
+- Converting to a shelf's own current kind is a cheap identity (subject to
+  `series_dtype`, if a different numeric dtype is also requested).
+
 ## Parameters
 
 **options** (`const ShelfCastOptions&`, optional)
@@ -80,20 +87,34 @@ actually honors it.
     A lightweight accessor bound to the current shelf (and `options`, if given). Each of
     its four methods performs one conversion and returns a `Shelf`.
 
-## Examples
+## Errors
 
-Example 1. Parse numeric text into a `Series`, using the default `Float64` dtype.
+Raises `pluss::Error` when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Parse numeric text into a `Series`, using the default `Float64` dtype.
+
+<!-- example: table/reference/shelf/cast_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto texts = Shelf(pluss::make_note({"1.0", "2.0", "3.0"}));
+#include <iostream>
 
-auto out = texts.cast().series();
-std::cout << out;
+int main() {
+  using namespace pluss::table;
+
+  auto texts = Shelf(pluss::make_note({"1.0", "2.0", "3.0"}));
+
+  auto out = texts.cast().series();
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  1
@@ -101,19 +122,31 @@ std::cout << out;
 2  3
 ptype: Series
 ```
+<!-- /example -->
 
-Example 2. Request a specific `series_dtype` via `ShelfCastOptions`.
+### Example 2
 
+Request a specific `series_dtype` via `ShelfCastOptions`.
+
+<!-- example: table/reference/shelf/cast_2.cpp -->
 ```cpp
-ShelfCastOptions options;
-options.series_dtype = pluss::codem::ScalarType::Int64;
+#include <pluss/pluss.h>
 
-auto out = Shelf(pluss::make_note({"1", "2", "3"})).cast(options).series();
-std::cout << out << "\n";
-std::cout << out.dtype();
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  ShelfCastOptions options;
+  options.series_dtype = pluss::codem::ScalarType::Int64;
+
+  auto out = Shelf(pluss::make_note({"1", "2", "3"})).cast(options).series();
+  std::cout << out << "\n";
+  std::cout << out.dtype();
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  1
@@ -123,19 +156,29 @@ ptype: Series
 
 int64
 ```
+<!-- /example -->
 
-Example 3. Unparseable `Note` text becomes `NULL` when casting to `Series` — this happens
-**regardless** of `options.invalid`, even at its `Raise` default. See the important
-callout above.
+### Example 3
 
+Unparseable `Note` text becomes `NULL` when casting to `Series` — this happens **regardless** of `options.invalid`, even at its `Raise` default. See the important callout above.
+
+<!-- example: table/reference/shelf/cast_3.cpp -->
 ```cpp
-auto messy = Shelf(pluss::make_note({"4.0", "oops", "6.0"}));
+#include <pluss/pluss.h>
 
-auto out = messy.cast().series();
-std::cout << out;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto messy = Shelf(pluss::make_note({"4.0", "oops", "6.0"}));
+
+  auto out = messy.cast().series();
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  4
@@ -143,26 +186,36 @@ std::cout << out;
 2  6
 ptype: Series
 ```
+<!-- /example -->
 
-Example 4. The same unparseable-text scenario, but casting to `Timeline` instead — here,
-`options.invalid`'s default `Raise` actually does throw. The message comes from the
-underlying datetime parser, not a `Shelf`-specific wrapper.
+### Example 4
 
+The same unparseable-text scenario, but casting to `Timeline` instead — here, `options.invalid`'s default `Raise` actually does throw. The message comes from the underlying datetime parser, not a `Shelf`-specific wrapper.
+
+<!-- example: table/reference/shelf/cast_4.cpp -->
 ```cpp
-auto bad_dates = Shelf(pluss::make_note({"2024-01-01T00:00:00Z", "not a date"}));
-try {
-  auto out = bad_dates.cast().timeline();
-} catch (const pluss::Error& e) {
-  std::cout << e.message() << "\n";
-}
+#include <pluss/pluss.h>
 
-ShelfCastOptions null_on_invalid;
-null_on_invalid.invalid = ParseInvalid::Null;
-auto out2 = bad_dates.cast(null_on_invalid).timeline();
-std::cout << out2;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto bad_dates = Shelf(pluss::make_note({"2024-01-01T00:00:00Z", "not a date"}));
+  try {
+    auto out = bad_dates.cast().timeline();
+  } catch (const pluss::Error& e) {
+    std::cout << e.message() << "\n";
+  }
+
+  ShelfCastOptions null_on_invalid;
+  null_on_invalid.invalid = ParseInvalid::Null;
+  auto out2 = bad_dates.cast(null_on_invalid).timeline();
+  std::cout << out2; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 moment: failed to parse datetime
@@ -170,36 +223,66 @@ moment: failed to parse datetime
 1  NULL
 ptype: Timeline
 ```
+<!-- /example -->
 
-Setting `invalid = ParseInvalid::Null` avoids the throw and marks the unparseable row
-`NULL` instead.
+### Example 5
 
-Example 5. Cast a numeric shelf to text with `note()`.
+Cast a numeric shelf to text with `note()`.
 
+<!-- example: table/reference/shelf/cast_5.cpp -->
 ```cpp
-auto amounts = Shelf(pluss::make_series({1.5, 2.5}));
+#include <pluss/pluss.h>
 
-auto out = amounts.cast().note();
-std::cout << out;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto amounts = Shelf(pluss::make_series({1.5, 2.5}));
+
+  auto out = amounts.cast().note();
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  1.5
 1  2.5
 ptype: Note
 ```
+<!-- /example -->
 
-## Notes
+### Example 6
 
-- `cast()` alone performs no conversion — it only binds an accessor; the actual work
-  happens in `.series()`/`.note()`/`.timeline()`/`.duration()`.
-- `ShelfCastOptions::invalid` only actually affects the `Timeline` and `Duration` targets —
-  see the important callout above. `astype()`, which delegates to `cast().series()`
-  internally, inherits this same "always null on unparseable text" behavior.
-- Converting to a shelf's own current kind is a cheap identity (subject to
-  `series_dtype`, if a different numeric dtype is also requested).
+An error: a shelf without a value cannot be used.
+
+<!-- example: table/reference/shelf/cast_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto amounts = Shelf(pluss::make_series({1.5, 2.5}));
+  Shelf bad;
+  try {
+    auto out = bad.cast().note();
+  } catch (const pluss::Error& e) {
+    std::cout << "cast: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+cast: Shelf: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -221,3 +304,4 @@ ptype: Note
     <span class="title">chars</span>
   </a>
 </div>
+

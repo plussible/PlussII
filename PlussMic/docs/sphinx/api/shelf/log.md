@@ -1,5 +1,4 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 4c8e099a6f37 -->
 
 # Shelf::log
 
@@ -21,6 +20,12 @@ being integer.
 Standard IEEE-754 domain behavior applies: `log(0.0)` produces `-Inf`, and
 `log(negative)` produces `NaN`, rather than throwing.
 
+- Requires the calling shelf to be `Series`-kind.
+- Integer/bool input is promoted to `Float64` automatically before computing.
+- `log(0.0)` yields `-Inf`; `log(negative)` yields `NaN` — neither throws. Check
+  with [`isfinite()`](isfinite.md) / [`isnan()`](isnan.md) afterward if that matters.
+- A `NULL` cell on input stays `NULL` on output.
+
 ## Parameters
 
 `None`
@@ -31,69 +36,159 @@ Standard IEEE-754 domain behavior applies: `log(0.0)` produces `-Inf`, and
     A new `Series`-kind shelf, same length as `*this`, holding the natural log of
     each element (promoted to a floating scalar type if the input was integral).
 
-## Examples
+## Errors
 
-Example 1. Natural log of positive values.
+Raises `pluss::Error` when the shelf holds a kind of value this call does not accept (for example text where numbers are required); or when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Natural log of positive values.
+
+<!-- example: table/reference/shelf/log_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto values = Shelf(pluss::make_series({1.0, 10.0, 100.0}));
-auto out = values.log();
-std::cout << out;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto values = Shelf(pluss::make_series({1.0, 10.0, 100.0}));
+  auto out = values.log();
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  0
 1  2.302585093
 2  4.605170186
-
 ptype: Series
 ```
+<!-- /example -->
 
-Example 2. `log(0.0)` and `log(negative)` don't throw — they produce `-Inf` and
-`NaN`, following standard IEEE-754 domain conventions.
+### Example 2
 
+`log(0.0)` and `log(negative)` don't throw — they produce `-Inf` and `NaN`, following standard IEEE-754 domain conventions.
+
+<!-- example: table/reference/shelf/log_2.cpp -->
 ```cpp
-auto edge_cases = Shelf(pluss::make_series({0.0, -5.0}));
-auto out2 = edge_cases.log();
-std::cout << out2;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto edge_cases = Shelf(pluss::make_series({0.0, -5.0}));
+  auto out2 = edge_cases.log();
+  std::cout << out2; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  -inf
 1  NaN
 ptype: Series
 ```
+<!-- /example -->
 
-Example 3. A non-`Series` shelf throws.
+### Example 3
 
+A non-`Series` shelf throws.
+
+<!-- example: table/reference/shelf/log_3.cpp -->
 ```cpp
-auto notes = Shelf(pluss::make_note({"a", "b"}));
-try {
-  auto bad = notes.log();
-} catch (const pluss::Error& e) {
-  std::cout << e.message();
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto notes = Shelf(pluss::make_note({"a", "b"}));
+  try {
+    auto bad = notes.log();
+  } catch (const pluss::Error& e) {
+    std::cout << e.message();
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
 Shelf::log is only valid for Series payload
 ```
+<!-- /example -->
 
-## Notes
+### Example 4
 
-- Requires the calling shelf to be `Series`-kind.
-- Integer/bool input is promoted to `Float64` automatically before computing.
-- `log(0.0)` yields `-Inf`; `log(negative)` yields `NaN` — neither throws. Check
-  with [`isfinite()`](isfinite.md) / [`isnan()`](isnan.md) afterward if that matters.
-- A `NULL` cell on input stays `NULL` on output.
+An error: a text shelf where a numeric one is required.
+
+<!-- example: table/reference/shelf/log_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto s = Shelf(pluss::make_series({1.0, 2.0, 3.0}));
+  auto t = Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}));
+  try {
+    auto r = t.log();
+    std::cout << "log: no error\n";
+  } catch (const pluss::Error& err) {
+    std::cout << err.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+Shelf::log is only valid for Series payload
+```
+<!-- /example -->
+
+### Example 5
+
+An error: a shelf without a value cannot be used.
+
+<!-- example: table/reference/shelf/log_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto edge_cases = Shelf(pluss::make_series({0.0, -5.0}));
+  Shelf bad;
+  try {
+    auto out2 = bad.log();
+  } catch (const pluss::Error& e) {
+    std::cout << "log: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+log: Shelf: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -110,3 +205,4 @@ Shelf::log is only valid for Series payload
     <span class="title">lor</span>
   </a>
 </div>
+

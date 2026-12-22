@@ -1,11 +1,10 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 2b58c5f16d88 -->
 
 # Shelf::put
 
 [Back to Shelf API Reference](../../shelf_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 Shelf Shelf::put(const Shelf& bool_mask, const Shelf& value) const
@@ -42,6 +41,15 @@ stored values untouched (just marked invalid). This is the masked equivalent of
 [`fillnull`](fillnull.md) run in reverse — see Example 4.
 ```
 
+- Non-mutating — `put()` returns a new `Shelf` and leaves `*this` unchanged; reassign the
+  result (`shelf = shelf.put(...)`) if you want the effect to stick.
+- `put(mask, value)` is exactly `Shelf::select({mask}, {value}, *this)` — see
+  [`Shelf::select`](select.md) for the general multi-condition form this specializes.
+- `put(mask, pluss::series::null)` is the one overload that doesn't go through `select()` — it nulls
+  the validity mask directly rather than writing a value.
+- The `pluss::Series`-mask overloads exist purely for convenience; they're identical to
+  wrapping the mask in `Shelf(...)` first.
+
 ## Parameters
 
 **bool_mask** (`const Shelf&` or `const pluss::Series&`)
@@ -62,21 +70,35 @@ length supplies one replacement value per row instead.
     A new shelf the same length as `*this`, with masked rows replaced and every other row
     unchanged.
 
-## Examples
+## Errors
 
-Example 1. Replace every row above a threshold with a fixed scalar.
+Raises `pluss::Error` when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Replace every row above a threshold with a fixed scalar.
+
+<!-- example: table/reference/shelf/put_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto scores = Shelf(pluss::make_series({10.0, 20.0, 30.0}));
-auto mask = scores.compare(15.0, ShelfBinaryCompareOp::Gt);
+#include <iostream>
 
-auto out = scores.put(mask, 0.0);
-std::cout << out;
+int main() {
+  using namespace pluss::table;
+
+  auto scores = Shelf(pluss::make_series({10.0, 20.0, 30.0}));
+  auto mask = scores.compare(15.0, ShelfBinaryCompareOp::Gt);
+
+  auto out = scores.put(mask, 0.0);
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  10
@@ -84,20 +106,31 @@ std::cout << out;
 2  0
 ptype: Series
 ```
+<!-- /example -->
 
-Example 2. Replace masked rows with a **rowwise** `Shelf` of replacement values — row `i`
-of `value` supplies row `i`'s replacement, rather than one value broadcasting everywhere.
+### Example 2
 
+Replace masked rows with a **rowwise** `Shelf` of replacement values — row `i` of `value` supplies row `i`'s replacement, rather than one value broadcasting everywhere.
+
+<!-- example: table/reference/shelf/put_2.cpp -->
 ```cpp
-auto scores = Shelf(pluss::make_series({10.0, 20.0, 30.0}));
-auto mask = scores.compare(15.0, ShelfBinaryCompareOp::Gt);
-auto replacements = Shelf(pluss::make_series({-1.0, -2.0, -3.0}));
+#include <pluss/pluss.h>
 
-auto out = scores.put(mask, replacements);
-std::cout << out;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto scores = Shelf(pluss::make_series({10.0, 20.0, 30.0}));
+  auto mask = scores.compare(15.0, ShelfBinaryCompareOp::Gt);
+  auto replacements = Shelf(pluss::make_series({-1.0, -2.0, -3.0}));
+
+  auto out = scores.put(mask, replacements);
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  10
@@ -105,19 +138,30 @@ std::cout << out;
 2  -3
 ptype: Series
 ```
+<!-- /example -->
 
-Example 3. Replace masked rows in a `Note`-kind shelf with a text scalar — useful for
-redaction-style rewrites.
+### Example 3
 
+Replace masked rows in a `Note`-kind shelf with a text scalar — useful for redaction-style rewrites.
+
+<!-- example: table/reference/shelf/put_3.cpp -->
 ```cpp
-auto names = Shelf(pluss::make_note({"Ada", "Bola", "Chen"}));
-auto mask = names.compare("Bola", ShelfBinaryCompareOp::Eq);
+#include <pluss/pluss.h>
 
-auto out = names.put(mask, "REDACTED");
-std::cout << out;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto names = Shelf(pluss::make_note({"Ada", "Bola", "Chen"}));
+  auto mask = names.compare("Bola", ShelfBinaryCompareOp::Eq);
+
+  auto out = names.put(mask, "REDACTED");
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  Ada
@@ -125,19 +169,30 @@ std::cout << out;
 2  Chen
 ptype: Note
 ```
+<!-- /example -->
 
-Example 4. `put(mask, pluss::series::null)` nulls out masked rows instead of writing a value —
-see the important callout above.
+### Example 4
 
+`put(mask, pluss::series::null)` nulls out masked rows instead of writing a value — see the important callout above.
+
+<!-- example: table/reference/shelf/put_4.cpp -->
 ```cpp
-auto scores = Shelf(pluss::make_series({10.0, 20.0, 30.0}));
-auto mask = scores.compare(15.0, ShelfBinaryCompareOp::Gt);
+#include <pluss/pluss.h>
 
-auto out = scores.put(mask, pluss::series::null);
-std::cout << out;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto scores = Shelf(pluss::make_series({10.0, 20.0, 30.0}));
+  auto mask = scores.compare(15.0, ShelfBinaryCompareOp::Gt);
+
+  auto out = scores.put(mask, pluss::series::null);
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  10
@@ -145,17 +200,38 @@ std::cout << out;
 2  NULL
 ptype: Series
 ```
+<!-- /example -->
 
-## Notes
+### Example 5
 
-- Non-mutating — `put()` returns a new `Shelf` and leaves `*this` unchanged; reassign the
-  result (`shelf = shelf.put(...)`) if you want the effect to stick.
-- `put(mask, value)` is exactly `Shelf::select({mask}, {value}, *this)` — see
-  [`Shelf::select`](select.md) for the general multi-condition form this specializes.
-- `put(mask, pluss::series::null)` is the one overload that doesn't go through `select()` — it nulls
-  the validity mask directly rather than writing a value.
-- The `pluss::Series`-mask overloads exist purely for convenience; they're identical to
-  wrapping the mask in `Shelf(...)` first.
+An error: a shelf without a value cannot be used.
+
+<!-- example: table/reference/shelf/put_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto names = Shelf(pluss::make_note({"Ada", "Bola", "Chen"}));
+  auto mask = names.compare("Bola", ShelfBinaryCompareOp::Eq);
+  Shelf bad;
+  try {
+    auto out = bad.put(mask, "REDACTED");
+  } catch (const pluss::Error& e) {
+    std::cout << "put: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+put: Shelf::put(mask): alignment source/target must be defined
+```
+<!-- /example -->
 
 ## See Also
 
@@ -176,3 +252,4 @@ ptype: Series
     <span class="title">radd</span>
   </a>
 </div>
+

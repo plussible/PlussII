@@ -1,5 +1,4 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: b638cd06eeac -->
 
 # Shelf::covar
 
@@ -30,6 +29,18 @@ trusting the printed number in that case.
 Unlike `corr()`, this method requires both shelves to already share the same
 platform (CPU/CUDA/MPS) — there's no automatic host-side conversion here.
 
+- If either shelf carries explicit case labels, pairing is by matching
+  label — see [`corr()`'s callout](corr.md).
+- `ddof = 1` (the default) gives the sample covariance; `ddof = 0` gives the
+  population covariance.
+- Below `min_count` valid pairs, the result is marked invalid rather than
+  thrown.
+- Both shelves must already share the same platform, or it throws
+  `"Shelf::covar: operands must share a platform"` — unlike `corr()`, this
+  method doesn't convert to a common host representation first.
+- Restricted to numeric `Series` payloads; anything else throws
+  `"Shelf::covar: expected a real numeric Series Shelf"`.
+
 ## Parameters
 
 **other** (`const Shelf&`)
@@ -48,67 +59,125 @@ marked invalid.
 `ShelfValue`
     A scalar `Float64` (or `Float32` off-CPU) holding the covariance.
 
-## Examples
+## Errors
 
-Example 1. Sample covariance (the default) between two related shelves.
+Raises `pluss::Error` when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Sample covariance (the default) between two related shelves.
+
+<!-- example: table/reference/shelf/covar_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto scores = Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0}));
-auto other = Shelf(pluss::make_series({10.0, 10.0, 35.0, 45.0}));
-auto out = scores.covar(other);
-std::cout << out.to_dbl();
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto scores = Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0}));
+  auto other = Shelf(pluss::make_series({10.0, 10.0, 35.0, 45.0}));
+  auto out = scores.covar(other);
+  std::cout << out.to_dbl();
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 216.667
 ```
+<!-- /example -->
 
-Example 2. Population covariance — `ddof = 0` instead of the default `1`.
+### Example 2
 
+Population covariance — `ddof = 0` instead of the default `1`.
+
+<!-- example: table/reference/shelf/covar_2.cpp -->
 ```cpp
-auto out2 = scores.covar(other, StatisticOptions{.ddof = 0});
-std::cout << out2.to_dbl();
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto scores = Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0}));
+  auto other = Shelf(pluss::make_series({10.0, 10.0, 35.0, 45.0}));
+  auto out2 = scores.covar(other, StatisticOptions{.ddof = 0});
+  std::cout << out2.to_dbl();
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 162.5
 ```
+<!-- /example -->
 
-Example 3. Below `min_count` valid pairs, the result is marked invalid rather
-than thrown.
+### Example 3
 
+Below `min_count` valid pairs, the result is marked invalid rather than thrown.
+
+<!-- example: table/reference/shelf/covar_3.cpp -->
 ```cpp
-auto small = Shelf(pluss::make_series({1.0, 2.0}));
-auto small_other = Shelf(pluss::make_series({3.0, 4.0}));
-auto out3 = small.covar(small_other, StatisticOptions{.ddof = 1, .min_count = 5});
-std::cout << out3.shelf().notnull().as_series().host<bool>()[0];
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto small = Shelf(pluss::make_series({1.0, 2.0}));
+  auto small_other = Shelf(pluss::make_series({3.0, 4.0}));
+  auto out3 = small.covar(small_other, StatisticOptions{.ddof = 1, .min_count = 5});
+  std::cout << out3.shelf().notnull().as_series().host<bool>()[0];
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0
 ```
+<!-- /example -->
 
-## Notes
+### Example 4
 
-- If either shelf carries explicit case labels, pairing is by matching
-  label — see [`corr()`'s callout](corr.md).
-- `ddof = 1` (the default) gives the sample covariance; `ddof = 0` gives the
-  population covariance.
-- Below `min_count` valid pairs, the result is marked invalid rather than
-  thrown.
-- Both shelves must already share the same platform, or it throws
-  `"Shelf::covar: operands must share a platform"` — unlike `corr()`, this
-  method doesn't convert to a common host representation first.
-- Restricted to numeric `Series` payloads; anything else throws
-  `"Shelf::covar: expected a real numeric Series Shelf"`.
+An error: a shelf without a value cannot be used.
+
+<!-- example: table/reference/shelf/covar_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto scores = Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0}));
+  auto other = Shelf(pluss::make_series({10.0, 10.0, 35.0, 45.0}));
+  Shelf bad;
+  try {
+    auto out = bad.covar(other);
+  } catch (const pluss::Error& e) {
+    std::cout << "covar: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+covar: Shelf: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -127,3 +196,4 @@ std::cout << out3.shelf().notnull().as_series().host<bool>()[0];
     <span class="title">csmax</span>
   </a>
 </div>
+

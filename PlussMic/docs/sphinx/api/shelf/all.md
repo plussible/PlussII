@@ -1,5 +1,4 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 6a5e61ce2fb2 -->
 
 # Shelf::all
 
@@ -24,6 +23,16 @@ See [`Shelf::sum`'s note on printing a `ShelfValue`](sum.md) — every example
 below uses `.to_str()` to print a clean `"true"`/`"false"` instead of streaming
 the `ShelfValue` directly.
 
+- Missing entries are always excluded from consideration when a validity mask
+  is present — their raw stored value never contributes.
+- An empty or entirely-missing shelf reports `true` (vacuous truth), not
+  `false`.
+- `skipnull = false` with a validity mask throws `"Shelf::all(skipnull=false)
+  is not supported for nullable Bool Series payload"`.
+- Restricted to `Bool` `Series`; a non-`Series` kind throws `"Shelf::all is
+  only valid for Series payload"`, and a non-`Bool` `Series` throws
+  `"Shelf::all is only valid for Bool Series payload"`.
+
 ## Parameters
 
 **skipnull** (`bool`, default `true`)
@@ -39,90 +48,159 @@ false` together with a validity mask throws.
     entirely-missing shelf reports `true` — vacuously, there's no observed
     `false` to disprove it).
 
-## Examples
+## Errors
 
-Example 1. One `false` value makes the result `false`.
+Raises `pluss::Error` when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+One `false` value makes the result `false`.
+
+<!-- example: table/reference/shelf/all_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto flags = Shelf(pluss::make_series(std::vector<bool>{true, false, true}));
-auto out = flags.all();
-std::cout << out.to_str();
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto flags = Shelf(pluss::make_series(std::vector<bool>{true, false, true}));
+  auto out = flags.all();
+  std::cout << out.to_str();
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 false
 ```
+<!-- /example -->
 
-Example 2. A missing entry is excluded, even if its underlying stored value
-happens to be `false` — it never spuriously breaks the result.
+### Example 2
 
+A missing entry is excluded, even if its underlying stored value happens to be `false` — it never spuriously breaks the result.
+
+<!-- example: table/reference/shelf/all_2.cpp -->
 ```cpp
-auto masked = Shelf(
-    pluss::make_series(std::vector<bool>{true, false, true}),
-    pluss::make_series(std::vector<bool>{true, false, true})
-);
-auto out2 = masked.all();
-std::cout << out2.to_str();
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto masked = Shelf(
+      pluss::make_series(std::vector<bool>{true, false, true}),
+      pluss::make_series(std::vector<bool>{true, false, true})
+  );
+  auto out2 = masked.all();
+  std::cout << out2.to_str();
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 true
 ```
+<!-- /example -->
 
-Position `1` is missing; its stored `false` is excluded from consideration, so
-only the two observed `true`s remain — the result is `true`, not `false`.
+### Example 3
 
-Example 3. `skipnull = false` together with a validity mask throws.
+`skipnull = false` together with a validity mask throws.
 
+<!-- example: table/reference/shelf/all_3.cpp -->
 ```cpp
-try {
-  auto bad = masked.all(false);
-} catch (const pluss::Error& e) {
-  std::cout << e.message();
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto masked = Shelf(
+      pluss::make_series(std::vector<bool>{true, false, true}),
+      pluss::make_series(std::vector<bool>{true, false, true})
+  );
+  try {
+    auto bad = masked.all(false);
+  } catch (const pluss::Error& e) {
+    std::cout << e.message();
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
 Shelf::all(skipnull=false) is not supported for nullable Bool Series payload
 ```
+<!-- /example -->
 
-Example 4. Restricted to `Bool` `Series` — any other dtype or payload kind
-throws.
+### Example 4
 
+Restricted to `Bool` `Series` — any other dtype or payload kind throws.
+
+<!-- example: table/reference/shelf/all_4.cpp -->
 ```cpp
-auto numbers = Shelf(pluss::make_series({1.0, 0.0}));
-try {
-  auto bad = numbers.all();
-} catch (const pluss::Error& e) {
-  std::cout << e.message();
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto numbers = Shelf(pluss::make_series({1.0, 0.0}));
+  try {
+    auto bad = numbers.all();
+  } catch (const pluss::Error& e) {
+    std::cout << e.message();
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
 Shelf::all is only valid for Bool Series payload
 ```
+<!-- /example -->
 
-## Notes
+### Example 5
 
-- Missing entries are always excluded from consideration when a validity mask
-  is present — their raw stored value never contributes.
-- An empty or entirely-missing shelf reports `true` (vacuous truth), not
-  `false`.
-- `skipnull = false` with a validity mask throws `"Shelf::all(skipnull=false)
-  is not supported for nullable Bool Series payload"`.
-- Restricted to `Bool` `Series`; a non-`Series` kind throws `"Shelf::all is
-  only valid for Series payload"`, and a non-`Bool` `Series` throws
-  `"Shelf::all is only valid for Bool Series payload"`.
+An error: a shelf without a value cannot be used.
+
+<!-- example: table/reference/shelf/all_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto flags = Shelf(pluss::make_series(std::vector<bool>{true, false, true}));
+  Shelf bad;
+  try {
+    auto out = bad.all();
+  } catch (const pluss::Error& e) {
+    std::cout << "all: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+all: Shelf: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -141,3 +219,4 @@ Shelf::all is only valid for Bool Series payload
     <span class="title">any</span>
   </a>
 </div>
+

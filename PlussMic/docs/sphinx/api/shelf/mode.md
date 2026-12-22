@@ -1,5 +1,4 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 4d12139495b1 -->
 
 # Shelf::mode
 
@@ -31,6 +30,18 @@ at all:
 Throws if there are no values to consider at all (an empty shelf, or one that
 is entirely missing while `drop_nulls = true`).
 
+- Returns every tied value, not just one — length `1` only when there's a
+  single unambiguous mode.
+- With `drop_nulls = true`, missing entries never compete, regardless of how
+  frequent they are.
+- With `drop_nulls = false`, a `NULL` entry appears in the result (after every
+  tied real-value mode) if missing is itself the single most frequent
+  "value."
+- Throws `"Shelf::mode: no values"` for an empty shelf, or one with nothing
+  left to consider.
+- For a numeric `Series` payload, restricted to numeric dtypes — a non-numeric
+  `Series` throws `"Shelf::mode: expected a real numeric Series Shelf"`.
+
 ## Parameters
 
 **drop_nulls** (`bool`, default `true`)
@@ -44,136 +55,213 @@ is entirely missing while `drop_nulls = true`).
     A new shelf holding every value tied for most frequent, in ascending
     order. Length `1` if there's a single mode, longer if there's a tie.
 
-## Examples
+## Errors
 
-Example 1. A single, unambiguous mode.
+Raises `pluss::Error` when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+A single, unambiguous mode.
+
+<!-- example: table/reference/shelf/mode_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto values = Shelf(pluss::make_series({10.0, 20.0, 10.0, 30.0, 20.0, 20.0}));
-auto out = values.mode();
-std::cout << out;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto values = Shelf(pluss::make_series({10.0, 20.0, 10.0, 30.0, 20.0, 20.0}));
+  auto out = values.mode();
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  20
-
 ptype: Series
 ```
+<!-- /example -->
 
-`20.0` occurs three times, more than any other value.
+### Example 2
 
-Example 2. A tie returns every tied value, in ascending order.
+A tie returns every tied value, in ascending order.
 
+<!-- example: table/reference/shelf/mode_2.cpp -->
 ```cpp
-auto tied = Shelf(pluss::make_series({10.0, 20.0, 10.0, 20.0, 30.0}));
-auto out2 = tied.mode();
-std::cout << out2;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto tied = Shelf(pluss::make_series({10.0, 20.0, 10.0, 20.0, 30.0}));
+  auto out2 = tied.mode();
+  std::cout << out2; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  10
 1  20
-
 ptype: Series
 ```
+<!-- /example -->
 
-Both `10.0` and `20.0` occur twice; `30.0` occurs once and doesn't qualify.
+### Example 3
 
-Example 3. `drop_nulls = true` (the default) excludes missing entries from
-candidacy, even when they're the single most common "value" in the shelf.
+`drop_nulls = true` (the default) excludes missing entries from candidacy, even when they're the single most common "value" in the shelf.
 
+<!-- example: table/reference/shelf/mode_3.cpp -->
 ```cpp
-auto mostly_missing = Shelf(
-    pluss::make_series({10.0, 10.0, 1.0, 1.0, 1.0}),
-    pluss::make_series(std::vector<bool>{true, true, false, false, false})
-);
-auto out3 = mostly_missing.mode();
-std::cout << out3;
-```
+#include <pluss/pluss.h>
 
-### Output
+#include <iostream>
 
-```text
-0  10
-
-ptype: Series
-```
-
-Three of the five entries are missing — more than any real value's count — but
-they're excluded from competing at all, so `10.0` (observed twice) wins.
-
-Example 4. `drop_nulls = false` lets missing entries win, appearing as a
-`NULL` entry in the result.
-
-```cpp
-auto out4 = mostly_missing.mode(false);
-std::cout << out4;
-```
-
-### Output
-
-```text
-0  NULL
-
-ptype: Series
-```
-
-Now missing (three occurrences) beats `10.0`'s two, so the sole mode is
-`NULL`.
-
-Example 5. `Note`-kind shelves work the same way, alphabetically ordered on
-ties.
-
-```cpp
-auto words = Shelf(pluss::make_note({"apple", "banana", "apple", "cherry"}));
-auto out5 = words.mode();
-std::cout << out5;
-```
-
-### Output
-
-```text
-0  apple
-
-ptype: Note
-```
-
-Example 6. No values at all throws.
-
-```cpp
-auto empty = Shelf(pluss::make_series(std::vector<double>{}));
-try {
-  auto bad = empty.mode();
-} catch (const pluss::Error& e) {
-  std::cout << e.message();
+int main() {
+  using namespace pluss::table;
+  auto mostly_missing = Shelf(
+      pluss::make_series({10.0, 10.0, 1.0, 1.0, 1.0}),
+      pluss::make_series(std::vector<bool>{true, true, false, false, false})
+  );
+  auto out3 = mostly_missing.mode();
+  std::cout << out3; std::cout << "\n";
+  return 0;
 }
 ```
 
-### Output
+Output
+
+```text
+0  10
+ptype: Series
+```
+<!-- /example -->
+
+### Example 4
+
+`drop_nulls = false` lets missing entries win, appearing as a `NULL` entry in the result.
+
+<!-- example: table/reference/shelf/mode_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto mostly_missing = Shelf(
+      pluss::make_series({10.0, 10.0, 1.0, 1.0, 1.0}),
+      pluss::make_series(std::vector<bool>{true, true, false, false, false})
+  );
+  auto out4 = mostly_missing.mode(false);
+  std::cout << out4; std::cout << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+0  NULL
+ptype: Series
+```
+<!-- /example -->
+
+### Example 5
+
+`Note`-kind shelves work the same way, alphabetically ordered on ties.
+
+<!-- example: table/reference/shelf/mode_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto words = Shelf(pluss::make_note({"apple", "banana", "apple", "cherry"}));
+  auto out5 = words.mode();
+  std::cout << out5; std::cout << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+0  apple
+ptype: Note
+```
+<!-- /example -->
+
+### Example 6
+
+No values at all throws.
+
+<!-- example: table/reference/shelf/mode_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto empty = Shelf(pluss::make_series(std::vector<double>{}));
+  try {
+    auto bad = empty.mode();
+  } catch (const pluss::Error& e) {
+    std::cout << e.message();
+  }
+  return 0;
+}
+```
+
+Output
 
 ```text
 Shelf::mode: no values
 ```
+<!-- /example -->
 
-## Notes
+### Example 7
 
-- Returns every tied value, not just one — length `1` only when there's a
-  single unambiguous mode.
-- With `drop_nulls = true`, missing entries never compete, regardless of how
-  frequent they are.
-- With `drop_nulls = false`, a `NULL` entry appears in the result (after every
-  tied real-value mode) if missing is itself the single most frequent
-  "value."
-- Throws `"Shelf::mode: no values"` for an empty shelf, or one with nothing
-  left to consider.
-- For a numeric `Series` payload, restricted to numeric dtypes — a non-numeric
-  `Series` throws `"Shelf::mode: expected a real numeric Series Shelf"`.
+An error: a shelf without a value cannot be used.
+
+<!-- example: table/reference/shelf/mode_7.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto tied = Shelf(pluss::make_series({10.0, 20.0, 10.0, 20.0, 30.0}));
+  Shelf bad;
+  try {
+    auto out2 = bad.mode();
+  } catch (const pluss::Error& e) {
+    std::cout << "mode: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+mode: Shelf: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -195,3 +283,4 @@ Shelf::mode: no values
     <span class="title">mul</span>
   </a>
 </div>
+

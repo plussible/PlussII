@@ -1,5 +1,4 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: c02906d3915c -->
 
 # Shelf::percentiles
 
@@ -28,6 +27,15 @@ requested point comes back **missing** rather than throwing — the underlying
 storage is `0`, but it's marked invalid, so it renders and inspects as `NULL`
 like any other missing entry.
 
+- The `0.5` point always matches [`median()`](median.md) exactly, and every
+  point matches the corresponding quartile row in
+  [`describe()`](describe.md) when it happens to request `0.25`/`0.5`/`0.75`.
+- No observed values (or a count below `min_count`) produces a fully-missing
+  result, not a thrown error.
+- `points` must be non-empty and every value in `[0, 1]`, or it throws.
+- Restricted to numeric `Series` payloads; anything else throws
+  `"Shelf::percentiles: expected a real numeric Series Shelf"`.
+
 ## Parameters
 
 **points** (`pluss::RangeView<double>`, default `{0.25, 0.5, 0.75}`)
@@ -46,118 +54,223 @@ every requested point comes back missing rather than throwing.
     A new shelf, one entry per requested point (in the order given), holding
     the interpolated value at each fractional position.
 
-## Examples
+## Errors
 
-Example 1. Default quartiles.
+Raises `pluss::Error` when an argument is outside its allowed range; or when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Default quartiles.
+
+<!-- example: table/reference/shelf/percentiles_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto scores = Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0}));
-auto out = scores.percentiles();
-std::cout << out;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto scores = Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0}));
+  auto out = scores.percentiles();
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  17.5
 1  25
 2  32.5
-
 ptype: Series
 ```
+<!-- /example -->
 
-Position `1` (the `0.5` point) is exactly [`scores.median()`](median.md)'s
-result — `25`.
+### Example 2
 
-Example 2. Custom points — the minimum and maximum, as `0.0` and `1.0`.
+Custom points — the minimum and maximum, as `0.0` and `1.0`.
 
+<!-- example: table/reference/shelf/percentiles_2.cpp -->
 ```cpp
-auto out2 = scores.percentiles({0.0, 1.0});
-std::cout << out2;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto scores = Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0}));
+  auto out2 = scores.percentiles({0.0, 1.0});
+  std::cout << out2; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  10
 1  40
-
 ptype: Series
 ```
+<!-- /example -->
 
-Example 3. Missing entries are excluded before computing.
+### Example 3
 
+Missing entries are excluded before computing.
+
+<!-- example: table/reference/shelf/percentiles_3.cpp -->
 ```cpp
-auto with_gap = Shelf(
-    pluss::make_series({10.0, 100.0, 20.0, 30.0, 40.0}),
-    pluss::make_series(std::vector<bool>{true, false, true, true, true})
-);
-auto out3 = with_gap.percentiles();
-std::cout << out3;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto with_gap = Shelf(
+      pluss::make_series({10.0, 100.0, 20.0, 30.0, 40.0}),
+      pluss::make_series(std::vector<bool>{true, false, true, true, true})
+  );
+  auto out3 = with_gap.percentiles();
+  std::cout << out3; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  17.5
 1  25
 2  32.5
-
 ptype: Series
 ```
+<!-- /example -->
 
-Same result as Example 1 — the missing `100.0` never enters the computation.
+### Example 4
 
-Example 4. No observed values (or fewer than `min_count`) — every point comes
-back missing, rather than throwing.
+No observed values (or fewer than `min_count`) — every point comes back missing, rather than throwing.
 
+<!-- example: table/reference/shelf/percentiles_4.cpp -->
 ```cpp
-auto all_missing = Shelf(
-    pluss::make_series({1.0, 2.0}),
-    pluss::make_series(std::vector<bool>{false, false})
-);
-auto out4 = all_missing.percentiles();
-std::cout << out4;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto all_missing = Shelf(
+      pluss::make_series({1.0, 2.0}),
+      pluss::make_series(std::vector<bool>{false, false})
+  );
+  auto out4 = all_missing.percentiles();
+  std::cout << out4; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  NULL
 1  NULL
 2  NULL
-
 ptype: Series
 ```
+<!-- /example -->
 
-Example 5. A point outside `[0, 1]` throws.
+### Example 5
 
+A point outside `[0, 1]` throws.
+
+<!-- example: table/reference/shelf/percentiles_5.cpp -->
 ```cpp
-try {
-  auto bad = scores.percentiles({0.5, 1.5});
-} catch (const pluss::Error& e) {
-  std::cout << e.message();
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto scores = Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0}));
+  try {
+    auto bad = scores.percentiles({0.5, 1.5});
+  } catch (const pluss::Error& e) {
+    std::cout << e.message();
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
 Shelf::percentiles: points must be in [0, 1]
 ```
+<!-- /example -->
 
-## Notes
+### Example 6
 
-- The `0.5` point always matches [`median()`](median.md) exactly, and every
-  point matches the corresponding quartile row in
-  [`describe()`](describe.md) when it happens to request `0.25`/`0.5`/`0.75`.
-- No observed values (or a count below `min_count`) produces a fully-missing
-  result, not a thrown error.
-- `points` must be non-empty and every value in `[0, 1]`, or it throws.
-- Restricted to numeric `Series` payloads; anything else throws
-  `"Shelf::percentiles: expected a real numeric Series Shelf"`.
+An error: an argument outside its allowed range.
+
+<!-- example: table/reference/shelf/percentiles_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto s = Shelf(pluss::make_series({1.0, 2.0, 3.0}));
+  auto t = Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}));
+  try {
+    auto r = s.percentiles({2.0});
+    std::cout << "percentiles: no error\n";
+  } catch (const pluss::Error& err) {
+    std::cout << err.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+Shelf::percentiles: points must be in [0, 1]
+```
+<!-- /example -->
+
+### Example 7
+
+An error: a shelf without a value cannot be used.
+
+<!-- example: table/reference/shelf/percentiles_7.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto scores = Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0}));
+  Shelf bad;
+  try {
+    auto out2 = bad.percentiles({0.0, 1.0});
+  } catch (const pluss::Error& e) {
+    std::cout << "percentiles: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+percentiles: Shelf: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -178,3 +291,4 @@ Shelf::percentiles: points must be in [0, 1]
     <span class="title">plot</span>
   </a>
 </div>
+

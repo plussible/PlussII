@@ -1,5 +1,4 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 99981b709fea -->
 
 # Shelf::chars
 
@@ -28,6 +27,15 @@ different lengths in the same shelf can each keep a different *number* of charac
 from the same `(start, stop, step)` call — exactly as it would if you ran the
 equivalent string slice separately over each string.
 
+- Requires the calling shelf to be `Note`-kind.
+- Slices by Unicode codepoint, the same unit [`length()`](length.md) counts.
+- Out-of-range `start`/`stop` values are clamped rather than throwing — only
+  `step == 0` throws.
+- Bounds are evaluated per-cell against that cell's own length, so a single call can
+  keep a different number of characters from cells of different lengths (Examples 1
+  and 2).
+- A null cell on input stays null on output.
+
 ## Parameters
 
 **start** (`std::int64_t`)
@@ -54,166 +62,226 @@ other character; a negative step walks backwards. Must not be `0` —
 `Shelf`
     A new `Note`-kind shelf, same length as `*this`, holding the sliced text.
 
-## Examples
+## Errors
 
-The examples below share one input shelf:
+Raises `pluss::Error` when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+A plain forward range: `chars(0, 5)` keeps the first five characters of each cell (or fewer, if the cell is shorter).
+
+<!-- example: table/reference/shelf/chars_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto words = Shelf(pluss::make_note({"hello world", "Accra", "ab", "x"}),
-    pluss::make_series(std::vector<bool>{true, true, true, false}));
-std::cout << words;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto words = Shelf(pluss::make_note({"hello world", "Accra", "ab", "x"}),
+      pluss::make_series(std::vector<bool>{true, true, true, false}));
+  auto out1 = words.chars(0, 5);
+  std::cout << out1; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (before, shared by every example)
-
-```text
-0  hello world
-1  Accra
-2  ab
-3  NULL
-
-ptype: Note
-```
-
-Example 1. A plain forward range: `chars(0, 5)` keeps the first five characters of
-each cell (or fewer, if the cell is shorter).
-
-```cpp
-auto out1 = words.chars(0, 5);
-std::cout << out1;
-```
-
-### Output
+Output
 
 ```text
 0  hello
 1  Accra
 2  ab
 3  NULL
-
 ptype: Note
 ```
+<!-- /example -->
 
-Row 0's first five characters are `"hello"`. Row 1 (`"Accra"`, exactly five
-characters) comes back unchanged. Row 2 (`"ab"`, only two characters) is also
-unchanged — `stop` is clamped to the cell's own length rather than padding or
-erroring. Row 3 is invalid and stays `NULL`.
+### Example 2
 
-Example 2. A negative `start` counts from the end: `chars(-5)` keeps the last five
-characters of each cell (with `stop` defaulted to "the end").
+A negative `start` counts from the end: `chars(-5)` keeps the last five characters of each cell (with `stop` defaulted to "the end").
 
+<!-- example: table/reference/shelf/chars_2.cpp -->
 ```cpp
-auto out2 = words.chars(-5);
-std::cout << out2;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto words = Shelf(pluss::make_note({"hello world", "Accra", "ab", "x"}),
+      pluss::make_series(std::vector<bool>{true, true, true, false}));
+  auto out2 = words.chars(-5);
+  std::cout << out2; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  world
 1  Accra
 2  ab
 3  NULL
-
 ptype: Note
 ```
+<!-- /example -->
 
-Row 0's last five characters are `"world"`. Row 1, exactly five characters long, is
-unchanged (`-5` resolves to index 0). Row 2, only two characters long, is also
-unchanged — `-5` clamps to index 0 once it's out of range.
+### Example 3
 
-Example 3. A negative `step` walks backwards — `chars(-1, std::nullopt, -1)` is the
-idiomatic way to reverse a string with this method, exactly like a slice with step `-1`.
+A negative `step` walks backwards — `chars(-1, std::nullopt, -1)` is the idiomatic way to reverse a string with this method, exactly like a slice with step `-1`.
 
+<!-- example: table/reference/shelf/chars_3.cpp -->
 ```cpp
-auto out3 = words.chars(-1, std::nullopt, -1);
-std::cout << out3;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto words = Shelf(pluss::make_note({"hello world", "Accra", "ab", "x"}),
+      pluss::make_series(std::vector<bool>{true, true, true, false}));
+  auto out3 = words.chars(-1, std::nullopt, -1);
+  std::cout << out3; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  dlrow olleh
 1  arccA
 2  ba
 3  NULL
-
 ptype: Note
 ```
+<!-- /example -->
 
-Every valid cell comes back fully reversed, character by character (including the
-space in row 0, which reverses along with the letters around it).
+### Example 4
 
-Example 4. A `step` greater than 1 takes every Nth character — `chars(0, std::nullopt,
-2)` keeps every other character starting from the first.
+A `step` greater than 1 takes every Nth character — `chars(0, std::nullopt, 2)` keeps every other character starting from the first.
 
+<!-- example: table/reference/shelf/chars_4.cpp -->
 ```cpp
-auto out4 = words.chars(0, std::nullopt, 2);
-std::cout << out4;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto words = Shelf(pluss::make_note({"hello world", "Accra", "ab", "x"}),
+      pluss::make_series(std::vector<bool>{true, true, true, false}));
+  auto out4 = words.chars(0, std::nullopt, 2);
+  std::cout << out4; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  hlowrd
 1  Aca
 2  a
 3  NULL
-
 ptype: Note
 ```
+<!-- /example -->
 
-Row 0 keeps characters at positions 0, 2, 4, 6, 8, 10 (`h`, `l`, `o`, `w`, `r`, `d`) —
-the space at position 5 is skipped since it falls on an odd index. Row 2 (`"ab"`)
-keeps just position 0 (`"a"`); position 2 is past the end of a two-character string,
-so the stride stops there.
+### Example 5
 
-Example 5. `step = 0` throws — there's no sensible stride of zero.
+`step = 0` throws — there's no sensible stride of zero.
 
+<!-- example: table/reference/shelf/chars_5.cpp -->
 ```cpp
-try {
-  auto bad = words.chars(0, std::nullopt, 0);
-} catch (const pluss::Error& e) {
-  std::cout << e.message();
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto words = Shelf(pluss::make_note({"hello world", "Accra", "ab", "x"}),
+      pluss::make_series(std::vector<bool>{true, true, true, false}));
+  try {
+    auto bad = words.chars(0, std::nullopt, 0);
+  } catch (const pluss::Error& e) {
+    std::cout << e.message();
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
 Shelf::chars: step cannot be zero
 ```
+<!-- /example -->
 
-Example 6. A non-`Note` shelf throws.
+### Example 6
 
+A non-`Note` shelf throws.
+
+<!-- example: table/reference/shelf/chars_6.cpp -->
 ```cpp
-auto numbers = Shelf(pluss::make_series({1.0, 2.0, 3.0}));
-try {
-  auto bad = numbers.chars(0, 2);
-} catch (const pluss::Error& e) {
-  std::string msg(e.message());
-  std::cout << msg.substr(0, msg.find('\n')) << "\n";
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto numbers = Shelf(pluss::make_series({1.0, 2.0, 3.0}));
+  try {
+    auto bad = numbers.chars(0, 2);
+  } catch (const pluss::Error& e) {
+    std::string msg(e.message());
+    std::cout << msg.substr(0, msg.find('\n')) << "\n";
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
 Shelf::chars: expected Note payload
 ```
+<!-- /example -->
 
-## Notes
+### Example 7
 
-- Requires the calling shelf to be `Note`-kind.
-- Slices by Unicode codepoint, the same unit [`length()`](length.md) counts.
-- Out-of-range `start`/`stop` values are clamped rather than throwing — only
-  `step == 0` throws.
-- Bounds are evaluated per-cell against that cell's own length, so a single call can
-  keep a different number of characters from cells of different lengths (Examples 1
-  and 2).
-- A null cell on input stays null on output.
+An error: a shelf without a value cannot be used.
+
+<!-- example: table/reference/shelf/chars_7.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto words = Shelf(pluss::make_note({"hello world", "Accra", "ab", "x"}),
+      pluss::make_series(std::vector<bool>{true, true, true, false}));
+  Shelf bad;
+  try {
+    auto out2 = bad.chars(-5);
+  } catch (const pluss::Error& e) {
+    std::cout << "chars: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+chars: Shelf: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -234,3 +302,4 @@ Shelf::chars: expected Note payload
     <span class="title">clip</span>
   </a>
 </div>
+

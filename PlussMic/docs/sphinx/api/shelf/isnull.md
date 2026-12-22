@@ -1,5 +1,4 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: bc7b11e81823 -->
 
 # Shelf::isnull
 
@@ -31,6 +30,14 @@ internal validity signal (its own "not-a-time" sentinel), in addition to the
 shelf's validity mask — so a timestamp that's intrinsically invalid is reported as
 `NULL` here even without an explicit mask entry.
 
+- `isnull` finds missing cells only. A `NaN` or an infinity is a **value**, so it is not flagged here: ask [`isnan`](isnan.md) or [`isinf`](isinf.md) for those, and [`invalid`](invalid.md) for all three at once. See [Missing, NaN and infinity](../../guide/missing_nan_and_inf.md).
+- Works on every payload kind, with no `kind()` restriction.
+- Checks the validity mask (plus, for `Timeline`/`TimeIndex`, the payload's own
+  internal invalid-timestamp signal) — not the numeric value. See the important
+  callout above.
+- A shelf with no validity mask at all reports `false` (not null) at every
+  position.
+
 ## Parameters
 
 `None`
@@ -40,66 +47,106 @@ shelf's validity mask — so a timestamp that's intrinsically invalid is reporte
 `Shelf`
     A new `Bool`-typed `Series` shelf, same length as `*this`.
 
-## Examples
+## Errors
 
-Example 1. `isnull()` works the same way across every payload kind.
+Raises `pluss::Error` when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+`isnull()` works the same way across every payload kind.
+
+<!-- example: table/reference/shelf/isnull_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto numbers = Shelf(pluss::make_series({1.0, 2.0, 3.0}),
-    pluss::make_series(std::vector<bool>{true, false, true}));
-auto out = numbers.isnull();
-std::cout << out;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto numbers = Shelf(pluss::make_series({1.0, 2.0, 3.0}),
+      pluss::make_series(std::vector<bool>{true, false, true}));
+  auto out = numbers.isnull();
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  false
 1  true
 2  false
-
 ptype: Series
 ```
+<!-- /example -->
 
-Example 2. `isnull()` is validity-mask-only — a `NaN` that's still marked valid is
-`false`, not `true`. Compare with [`isnan()`](isnan.md).
+### Example 2
 
+`isnull()` is validity-mask-only — a `NaN` that's still marked valid is `false`, not `true`. Compare with [`isnan()`](isnan.md).
+
+<!-- example: table/reference/shelf/isnull_2.cpp -->
 ```cpp
-auto readings = Shelf(pluss::make_series({1.0, std::nan(""), 3.0}));
-std::cout << readings.isnull() << "\n";
-std::cout << readings.isnan();
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto readings = Shelf(pluss::make_series({1.0, std::nan(""), 3.0}));
+  std::cout << readings.isnull() << "\n";
+  std::cout << readings.isnan();
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  false
 1  false
 2  false
-
 ptype: Series
+
 0  false
 1  true
 2  false
-
 ptype: Series
 ```
+<!-- /example -->
 
-`readings` has no validity mask attached at all, so `isnull()` reports every
-position as valid (`false`) — even the `NaN` at index `1`. `isnan()`, which checks
-the actual floating-point value, correctly flags it.
+### Example 3
 
-## Notes
+An error: a shelf without a value cannot be used.
 
-- `isnull` finds missing cells only. A `NaN` or an infinity is a **value**, so it is not flagged here: ask [`isnan`](isnan.md) or [`isinf`](isinf.md) for those, and [`invalid`](invalid.md) for all three at once. See [Missing, NaN and infinity](../../guide/missing_nan_and_inf.md).
-- Works on every payload kind, with no `kind()` restriction.
-- Checks the validity mask (plus, for `Timeline`/`TimeIndex`, the payload's own
-  internal invalid-timestamp signal) — not the numeric value. See the important
-  callout above.
-- A shelf with no validity mask at all reports `false` (not null) at every
-  position.
+<!-- example: table/reference/shelf/isnull_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto readings = Shelf(pluss::make_series({1.0, std::nan(""), 3.0}));
+  Shelf bad;
+  try {
+    std::cout << bad.isnull() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "isnull: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+isnull: Shelf: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -121,3 +168,4 @@ the actual floating-point value, correctly flags it.
     <span class="title">isposinf</span>
   </a>
 </div>
+

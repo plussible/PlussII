@@ -1,5 +1,4 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: db0065f51ace -->
 
 # Shelf::invalid
 
@@ -32,6 +31,13 @@ for every practical case, but the two are documented separately here because the
 implemented via genuinely different code paths, not simply negated from one another.
 ```
 
+- `invalid` is the union of the three kinds: `true` for `NULL` ([`isnull`](isnull.md)), `NaN` ([`isnan`](isnan.md)) and both infinities ([`isinf`](isinf.md)). Its partners are [`dropinvalid`](dropinvalid.md) and [`fillinvalid`](fillinvalid.md). See [Missing, NaN and infinity](../../guide/missing_nan_and_inf.md).
+- For `Series`-kind shelves, `invalid()` is strictly broader than
+  [`isnull()`](isnull.md) — it also catches `NaN` and `±Inf`.
+- For every other kind, `invalid()` and `isnull()` produce identical results.
+- Always returns a `Bool`-typed `Series` shelf, regardless of the source shelf's
+  own kind.
+
 ## Parameters
 
 `None`
@@ -41,67 +47,109 @@ implemented via genuinely different code paths, not simply negated from one anot
 `Shelf`
     A new `Bool`-typed `Series` shelf, same length as `*this`.
 
-## Examples
+## Errors
 
-Example 1. On a `Series`-kind shelf, `invalid()` catches `NULL`, `NaN`, and `Inf`
-alike.
+Raises `pluss::Error` when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+On a `Series`-kind shelf, `invalid()` catches `NULL`, `NaN`, and `Inf` alike.
+
+<!-- example: table/reference/shelf/invalid_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto readings = Shelf(
-    pluss::make_series({1.0, std::nan(""), std::numeric_limits<double>::infinity(), 4.0}),
-    pluss::make_series(std::vector<bool>{true, true, true, false}));
-std::cout << readings.invalid();
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto readings = Shelf(
+      pluss::make_series({1.0, std::nan(""), std::numeric_limits<double>::infinity(), 4.0}),
+      pluss::make_series(std::vector<bool>{true, true, true, false}));
+  std::cout << readings.invalid();
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  false
 1  true
 2  true
 3  true
-
 ptype: Series
 ```
+<!-- /example -->
 
-Every one of positions `1` through `3` is flagged `true`: `NaN`, `Inf`, and
-masked-`NULL` are all "invalid" together — a strictly broader net than
-[`isnull()`](isnull.md) alone would catch (which would only flag position `3`).
+### Example 2
 
-Example 2. On a `Note`-kind shelf, `invalid()` is exactly `isnull()`.
+On a `Note`-kind shelf, `invalid()` is exactly `isnull()`.
 
+<!-- example: table/reference/shelf/invalid_2.cpp -->
 ```cpp
-auto names = Shelf(pluss::make_note({"Ada", "Bola", "Chen"}),
-    pluss::make_series(std::vector<bool>{true, false, true}));
-std::cout << names.invalid() << "\n";
-std::cout << names.isnull();
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto names = Shelf(pluss::make_note({"Ada", "Bola", "Chen"}),
+      pluss::make_series(std::vector<bool>{true, false, true}));
+  std::cout << names.invalid() << "\n";
+  std::cout << names.isnull();
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  false
 1  true
 2  false
-
 ptype: Series
+
 0  false
 1  true
 2  false
-
 ptype: Series
 ```
+<!-- /example -->
 
-## Notes
+### Example 3
 
-- `invalid` is the union of the three kinds: `true` for `NULL` ([`isnull`](isnull.md)), `NaN` ([`isnan`](isnan.md)) and both infinities ([`isinf`](isinf.md)). Its partners are [`dropinvalid`](dropinvalid.md) and [`fillinvalid`](fillinvalid.md). See [Missing, NaN and infinity](../../guide/missing_nan_and_inf.md).
-- For `Series`-kind shelves, `invalid()` is strictly broader than
-  [`isnull()`](isnull.md) — it also catches `NaN` and `±Inf`.
-- For every other kind, `invalid()` and `isnull()` produce identical results.
-- Always returns a `Bool`-typed `Series` shelf, regardless of the source shelf's
-  own kind.
+An error: a shelf without a value cannot be used.
+
+<!-- example: table/reference/shelf/invalid_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto names = Shelf(pluss::make_note({"Ada", "Bola", "Chen"}),
+      pluss::make_series(std::vector<bool>{true, false, true}));
+  Shelf bad;
+  try {
+    std::cout << bad.invalid() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "invalid: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+invalid: Shelf: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -120,3 +168,4 @@ ptype: Series
     <span class="title">isfinite</span>
   </a>
 </div>
+

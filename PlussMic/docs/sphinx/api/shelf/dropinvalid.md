@@ -1,5 +1,4 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 3a2bb95fc07f -->
 
 # Shelf::dropinvalid
 
@@ -27,6 +26,12 @@ The cells of the other kinds are left exactly as they were. Here is what `dropin
 
 `Shelf` holds the rule: the question is asked of the shelf's numeric payload directly, and the answer is combined with the validity mask so that a missing entry never counts as a value.
 
+- This is the catch-all for the three kinds: it also handles `NULL`. To treat the kinds differently, use the single-kind methods (`dropnull`, `dropnan`, `dropinf`, `fillnull`, `fillnan`, `fillinf`) one after another.
+- Data whose type cannot hold `NaN` or an infinity (integers, booleans, text, timestamps, durations) is never affected: it has none to find, so it is reported as having none, kept whole, and left unchanged.
+- Statistics skip `NULL` cells and **do not** skip `NaN`: a `NaN` makes `sum()`, `mean()`, `min()`, `max()`, `median()` and `std()` of its column `NaN`, and `count()` counts it as a value. An infinity propagates the way arithmetic says it should (`sum` of a column holding `+inf` is `+inf`). Use `dropnan()` (or `dropinvalid()`) first when a statistic should ignore them.
+- A `Timeline`'s "not a time" (`NaT`) is a separate thing from `NaN`: it is asked about with `isnat`, never with this method.
+- Printing keeps the kinds apart: `head()`, `tail()` and `std::cout` show `NULL`, `NaN`, `inf` and `-inf`, and a PlussView window shows `NULL` on a red background and `NAN`, `INF` and `-INF` on a neutral one.
+
 ## Parameters
 
 `None`
@@ -36,55 +41,78 @@ The cells of the other kinds are left exactly as they were. Here is what `dropin
 `Shelf`
     A new, shorter shelf holding the entries that were kept, in their original order. A validity mask on the input is carried over to the kept entries.
 
-## Examples
+## Errors
 
-Example 1. Remove the entries that hold a NULL, a NaN or an infinity.
+Raises `pluss::Error` when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Remove the entries that hold a NULL, a NaN or an infinity.
+
+<!-- example: table/reference/shelf/dropinvalid_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-const double nan = std::numeric_limits<double>::quiet_NaN();
-const double inf = std::numeric_limits<double>::infinity();
+#include <iostream>
 
-auto values = pluss::make_series({1.0, nan, inf, -inf, 0.0, 5.0});
-auto present = pluss::make_series(std::vector<bool>{true, true, true, true, false, true});
-auto x = Shelf(values, present);
+int main() {
+  using namespace pluss::table;
 
-auto out = x.dropinvalid();
-std::cout << out << "\n";
+  const double nan = std::numeric_limits<double>::quiet_NaN();
+  const double inf = std::numeric_limits<double>::infinity();
+
+  auto values = pluss::make_series({1.0, nan, inf, -inf, 0.0, 5.0});
+  auto present = pluss::make_series(std::vector<bool>{true, true, true, true, false, true});
+  auto x = Shelf(values, present);
+
+  auto out = x.dropinvalid();
+  std::cout << out << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  1
 1  5
 ptype: Series
 ```
+<!-- /example -->
 
-The original positions 1, 2, 3, 4 are removed; the other positions remain, in their original order, and the result is numbered again from 0.
+### Example 2
 
-Example 2. One call instead of three: the result is the same as chaining the three single-kind drops.
+One call instead of three: the result is the same as chaining the three single-kind drops.
 
+<!-- example: table/reference/shelf/dropinvalid_2.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-const double nan = std::numeric_limits<double>::quiet_NaN();
-const double inf = std::numeric_limits<double>::infinity();
+#include <iostream>
 
-auto values = pluss::make_series({1.0, nan, inf, -inf, 0.0, 5.0});
-auto present = pluss::make_series(std::vector<bool>{true, true, true, true, false, true});
-auto x = Shelf(values, present);
+int main() {
+  using namespace pluss::table;
 
-auto chained = x.dropnull().dropnan().dropinf();
-auto at_once = x.dropinvalid();
-std::cout << "dropnull().dropnan().dropinf()\n";
-std::cout << chained << "\n";
-std::cout << "dropinvalid\n";
-std::cout << at_once << "\n";
+  const double nan = std::numeric_limits<double>::quiet_NaN();
+  const double inf = std::numeric_limits<double>::infinity();
+
+  auto values = pluss::make_series({1.0, nan, inf, -inf, 0.0, 5.0});
+  auto present = pluss::make_series(std::vector<bool>{true, true, true, true, false, true});
+  auto x = Shelf(values, present);
+
+  auto chained = x.dropnull().dropnan().dropinf();
+  auto at_once = x.dropinvalid();
+  std::cout << "dropnull().dropnan().dropinf()\n";
+  std::cout << chained << "\n";
+  std::cout << "dropinvalid\n";
+  std::cout << at_once << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 dropnull().dropnan().dropinf()
@@ -97,21 +125,30 @@ dropinvalid
 1  5
 ptype: Series
 ```
+<!-- /example -->
 
-`dropinvalid()` is the catch-all. Chaining the three single-kind drops removes the same cells, but it makes three passes over the data and has to be written out each time; the printed results above are identical.
+### Example 3
 
-Example 3. Data with nothing to remove comes back unchanged.
+Data with nothing to remove comes back unchanged.
 
+<!-- example: table/reference/shelf/dropinvalid_3.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto x = Shelf(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0, 6.0}));
+#include <iostream>
 
-auto out = x.dropinvalid();
-std::cout << out << "\n";
+int main() {
+  using namespace pluss::table;
+
+  auto x = Shelf(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0, 6.0}));
+
+  auto out = x.dropinvalid();
+  std::cout << out << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  1
@@ -122,16 +159,38 @@ std::cout << out << "\n";
 5  6
 ptype: Series
 ```
+<!-- /example -->
 
-Every value is an ordinary number, so there is nothing to drop and every row is still there.
+### Example 4
 
-## Notes
+An error: a shelf without a value cannot be used.
 
-- This is the catch-all for the three kinds: it also handles `NULL`. To treat the kinds differently, use the single-kind methods (`dropnull`, `dropnan`, `dropinf`, `fillnull`, `fillnan`, `fillinf`) one after another.
-- Data whose type cannot hold `NaN` or an infinity (integers, booleans, text, timestamps, durations) is never affected: it has none to find, so it is reported as having none, kept whole, and left unchanged.
-- Statistics skip `NULL` cells and **do not** skip `NaN`: a `NaN` makes `sum()`, `mean()`, `min()`, `max()`, `median()` and `std()` of its column `NaN`, and `count()` counts it as a value. An infinity propagates the way arithmetic says it should (`sum` of a column holding `+inf` is `+inf`). Use `dropnan()` (or `dropinvalid()`) first when a statistic should ignore them.
-- A `Timeline`'s "not a time" (`NaT`) is a separate thing from `NaN`: it is asked about with `isnat`, never with this method.
-- Printing keeps the kinds apart: `head()`, `tail()` and `std::cout` show `NULL`, `NaN`, `inf` and `-inf`, and a PlussView window shows `NULL` on a red background and `NAN`, `INF` and `-INF` on a neutral one.
+<!-- example: table/reference/shelf/dropinvalid_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto x = Shelf(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0, 6.0}));
+  Shelf bad;
+  try {
+    auto out = bad.dropinvalid();
+  } catch (const pluss::Error& e) {
+    std::cout << "dropinvalid: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+dropinvalid: Shelf: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -151,3 +210,4 @@ Every value is an ordinary number, so there is nothing to drop and every row is 
     <span class="title">dropnan</span>
   </a>
 </div>
+

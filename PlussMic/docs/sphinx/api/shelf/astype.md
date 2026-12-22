@@ -1,5 +1,4 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 825c5c165e00 -->
 
 # Shelf::astype
 
@@ -23,6 +22,13 @@ before landing at the requested dtype, following the same rules described on
 `ShelfCastOptions::invalid` only actually taking effect for the `Timeline` target — an
 `astype()` call on unparseable `Note` text never throws, it silently produces `NULL`).
 
+- A thin shorthand for [`cast(options).series()`](cast.md) with `options.series_dtype`
+  set — see that page for the full conversion rules per source payload kind.
+- Works from any payload kind, not just `Series` — `Note`/`Timeline`/`TimeIndex` sources
+  are converted to numeric first.
+- Takes no `ShelfCastOptions`, so there's no way to request "throw on unparseable text"
+  through this method — use [`cast()`](cast.md) directly if you need that.
+
 ## Parameters
 
 **dtype** (`pluss::codem::ScalarType`)
@@ -37,20 +43,34 @@ downstream operation you plan to run.
     A new `Series`-kind shelf holding the converted values. The row validity mask is
     preserved (or, for `Note`-kind sources, extended to mark unparseable entries `NULL`).
 
-## Examples
+## Errors
 
-Example 1. Convert a `0`/`1` numeric shelf into a boolean shelf.
+Raises `pluss::Error` when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Convert a `0`/`1` numeric shelf into a boolean shelf.
+
+<!-- example: table/reference/shelf/astype_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto flags = Shelf(pluss::make_series({1.0, 0.0, 1.0}));
+#include <iostream>
 
-auto out = flags.astype(pluss::codem::ScalarType::Bool);
-std::cout << out;
+int main() {
+  using namespace pluss::table;
+
+  auto flags = Shelf(pluss::make_series({1.0, 0.0, 1.0}));
+
+  auto out = flags.astype(pluss::codem::ScalarType::Bool);
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  true
@@ -58,19 +78,30 @@ std::cout << out;
 2  true
 ptype: Series
 ```
+<!-- /example -->
 
-Example 2. `astype()` also works starting from a `Note`-kind shelf — it parses the text
-first, exactly like [`cast(...).series()`](cast.md) would.
+### Example 2
 
+`astype()` also works starting from a `Note`-kind shelf — it parses the text first, exactly like [`cast(...).series()`](cast.md) would.
+
+<!-- example: table/reference/shelf/astype_2.cpp -->
 ```cpp
-auto texts = Shelf(pluss::make_note({"1", "2", "3"}));
+#include <pluss/pluss.h>
 
-auto out = texts.astype(pluss::codem::ScalarType::Int64);
-std::cout << out << "\n";
-std::cout << out.dtype();
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto texts = Shelf(pluss::make_note({"1", "2", "3"}));
+
+  auto out = texts.astype(pluss::codem::ScalarType::Int64);
+  std::cout << out << "\n";
+  std::cout << out.dtype();
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  1
@@ -80,19 +111,29 @@ ptype: Series
 
 int64
 ```
+<!-- /example -->
 
-Example 3. Unparseable `Note` text becomes `NULL`, not a throw — `astype()` has no
-`ShelfCastOptions` to configure that behavior, so it always takes the "silently null"
-path.
+### Example 3
 
+Unparseable `Note` text becomes `NULL`, not a throw — `astype()` has no `ShelfCastOptions` to configure that behavior, so it always takes the "silently null" path.
+
+<!-- example: table/reference/shelf/astype_3.cpp -->
 ```cpp
-auto messy = Shelf(pluss::make_note({"4", "oops", "6"}));
+#include <pluss/pluss.h>
 
-auto out = messy.astype(pluss::codem::ScalarType::Int64);
-std::cout << out;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto messy = Shelf(pluss::make_note({"4", "oops", "6"}));
+
+  auto out = messy.astype(pluss::codem::ScalarType::Int64);
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  4
@@ -100,15 +141,37 @@ std::cout << out;
 2  6
 ptype: Series
 ```
+<!-- /example -->
 
-## Notes
+### Example 4
 
-- A thin shorthand for [`cast(options).series()`](cast.md) with `options.series_dtype`
-  set — see that page for the full conversion rules per source payload kind.
-- Works from any payload kind, not just `Series` — `Note`/`Timeline`/`TimeIndex` sources
-  are converted to numeric first.
-- Takes no `ShelfCastOptions`, so there's no way to request "throw on unparseable text"
-  through this method — use [`cast()`](cast.md) directly if you need that.
+An error: a shelf without a value cannot be used.
+
+<!-- example: table/reference/shelf/astype_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto messy = Shelf(pluss::make_note({"4", "oops", "6"}));
+  Shelf bad;
+  try {
+    auto out = bad.astype(pluss::codem::ScalarType::Int64);
+  } catch (const pluss::Error& e) {
+    std::cout << "astype: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+astype: Shelf: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -129,3 +192,4 @@ ptype: Series
     <span class="title">between</span>
   </a>
 </div>
+

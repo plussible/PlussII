@@ -1,5 +1,4 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: dc616ec7c7fe -->
 
 # Shelf::unname
 
@@ -17,6 +16,11 @@ Removes an attached name from the shelf, returning a new shelf with no name — 
 inverse of [`name(value)`](name.md)'s setter overload. The underlying values, validity
 mask, and row labels are all carried over unchanged; only the name is cleared.
 
+- Non-mutating — always returns a new `Shelf`, even when there was no name to remove.
+- After `unname()`, [`named()`](named.md) reports `false` and [`name()`](name.md)'s getter
+  throws again.
+- Values, validity mask, and row labels are unaffected — only the name is cleared.
+
 ## Parameters
 
 `None`
@@ -27,57 +31,100 @@ mask, and row labels are all carried over unchanged; only the name is cleared.
     A new shelf with no name attached, everything else unchanged. Non-mutating — the
     source shelf is never modified, even if it had no name to begin with.
 
-## Examples
+## Errors
 
-Example 1. Attach a name, then remove it.
+Raises `pluss::Error` when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Attach a name, then remove it.
+
+<!-- example: table/reference/shelf/unname_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto balance = Shelf(pluss::make_series({100.0, 250.5, 75.25}));
-auto named_balance = balance.name("balance");
+#include <iostream>
 
-std::cout << named_balance.named();
+int main() {
+  using namespace pluss::table;
 
-auto unnamed_again = named_balance.unname();
+  auto balance = Shelf(pluss::make_series({100.0, 250.5, 75.25}));
+  auto named_balance = balance.name("balance");
 
-std::cout << unnamed_again.named();
+  std::cout << named_balance.named();
+
+  auto unnamed_again = named_balance.unname();
+
+  std::cout << unnamed_again.named();
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 10
 ```
+<!-- /example -->
 
-```text
-false
-```
+### Example 2
 
-`named_balance` itself is left unmodified — `unname()` is non-mutating, so
-`unnamed_again` is a distinct copy with the name cleared.
+Calling `unname()` on a shelf that already has no name is a no-op; it still returns a valid (still-unnamed) copy rather than throwing.
 
-Example 2. Calling `unname()` on a shelf that already has no name is a no-op; it still
-returns a valid (still-unnamed) copy rather than throwing.
-
+<!-- example: table/reference/shelf/unname_2.cpp -->
 ```cpp
-auto still_unnamed = balance.unname();
+#include <pluss/pluss.h>
 
-std::cout << still_unnamed.named();
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto balance = Shelf(pluss::make_series({100.0, 250.5, 75.25}));
+  auto still_unnamed = balance.unname();
+
+  std::cout << still_unnamed.named();
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0
 ```
+<!-- /example -->
 
-## Notes
+### Example 3
 
-- Non-mutating — always returns a new `Shelf`, even when there was no name to remove.
-- After `unname()`, [`named()`](named.md) reports `false` and [`name()`](name.md)'s getter
-  throws again.
-- Values, validity mask, and row labels are unaffected — only the name is cleared.
+An error: a shelf without a value cannot be used.
+
+<!-- example: table/reference/shelf/unname_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto balance = Shelf(pluss::make_series({100.0, 250.5, 75.25}));
+  Shelf bad;
+  try {
+    auto still_unnamed = bad.unname();
+  } catch (const pluss::Error& e) {
+    std::cout << "unname: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+unname: Shelf: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -94,3 +141,4 @@ std::cout << still_unnamed.named();
     <span class="title">upper</span>
   </a>
 </div>
+

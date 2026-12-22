@@ -1,5 +1,4 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 9adbf3e13280 -->
 
 # Shelf::isneginf
 
@@ -36,6 +35,12 @@ Three different things can sit in a numeric cell, and PlussMic keeps them apart 
 
 `Shelf` holds the rule: the question is asked of the shelf's numeric payload directly, and the answer is combined with the validity mask so that a missing entry never counts as a value.
 
+- `NULL` is **not** `NaN`. A missing cell has no value, so `isnan`/`isinf`/`isposinf`/`isneginf` are `false` for it and the `not...` forms are `true`. Ask `isnull` for missing cells and `invalid` for "missing or not an ordinary number".
+- Data whose type cannot hold `NaN` or an infinity (integers, booleans, text, timestamps, durations) is never affected: it has none to find, so it is reported as having none, kept whole, and left unchanged.
+- Statistics skip `NULL` cells and **do not** skip `NaN`: a `NaN` makes `sum()`, `mean()`, `min()`, `max()`, `median()` and `std()` of its column `NaN`, and `count()` counts it as a value. An infinity propagates the way arithmetic says it should (`sum` of a column holding `+inf` is `+inf`). Use `dropnan()` (or `dropinvalid()`) first when a statistic should ignore them.
+- A `Timeline`'s "not a time" (`NaT`) is a separate thing from `NaN`: it is asked about with `isnat`, never with this method.
+- Printing keeps the kinds apart: `head()`, `tail()` and `std::cout` show `NULL`, `NaN`, `inf` and `-inf`, and a PlussView window shows `NULL` on a red background and `NAN`, `INF` and `-INF` on a neutral one.
+
 ## Parameters
 
 `None`
@@ -45,25 +50,39 @@ Three different things can sit in a numeric cell, and PlussMic keeps them apart 
 `Shelf`
     A Bool shelf with one entry per entry of the input. Display labels are kept. It has no validity mask: a `NULL` entry is an ordinary `false` (or `true` for the `not...` methods), never `NULL`.
 
-## Examples
+## Errors
 
-Example 1. Mark every entry that holds `-inf`, in data that holds all four kinds of cell.
+Raises `pluss::Error` when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Mark every entry that holds `-inf`, in data that holds all four kinds of cell.
+
+<!-- example: table/reference/shelf/isneginf_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-const double nan = std::numeric_limits<double>::quiet_NaN();
-const double inf = std::numeric_limits<double>::infinity();
+#include <iostream>
 
-auto values = pluss::make_series({1.0, nan, inf, -inf, 0.0, 5.0});
-auto present = pluss::make_series(std::vector<bool>{true, true, true, true, false, true});
-auto x = Shelf(values, present);
+int main() {
+  using namespace pluss::table;
 
-auto out = x.isneginf();
-std::cout << out << "\n";
+  const double nan = std::numeric_limits<double>::quiet_NaN();
+  const double inf = std::numeric_limits<double>::infinity();
+
+  auto values = pluss::make_series({1.0, nan, inf, -inf, 0.0, 5.0});
+  auto present = pluss::make_series(std::vector<bool>{true, true, true, true, false, true});
+  auto x = Shelf(values, present);
+
+  auto out = x.isneginf();
+  std::cout << out << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  false
@@ -74,33 +93,42 @@ std::cout << out << "\n";
 5  false
 ptype: Series
 ```
+<!-- /example -->
 
-Position 0 and 5 are ordinary numbers, position 1 is a `NaN`, positions 2 and 3 are `+inf` and `-inf`, and position 4 is `NULL`. `isneginf` gives [false, false, false, true, false, false].
+### Example 2
 
-Example 2. Ask the three questions on the same data, side by side.
+Ask the three questions on the same data, side by side.
 
+<!-- example: table/reference/shelf/isneginf_2.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-const double nan = std::numeric_limits<double>::quiet_NaN();
-const double inf = std::numeric_limits<double>::infinity();
+#include <iostream>
 
-auto values = pluss::make_series({1.0, nan, inf, -inf, 0.0, 5.0});
-auto present = pluss::make_series(std::vector<bool>{true, true, true, true, false, true});
-auto x = Shelf(values, present);
+int main() {
+  using namespace pluss::table;
 
-auto missing = x.isnull();
-auto asked = x.isneginf();
-auto either = x.invalid();
-std::cout << "isnull\n";
-std::cout << missing << "\n";
-std::cout << "isneginf\n";
-std::cout << asked << "\n";
-std::cout << "invalid\n";
-std::cout << either << "\n";
+  const double nan = std::numeric_limits<double>::quiet_NaN();
+  const double inf = std::numeric_limits<double>::infinity();
+
+  auto values = pluss::make_series({1.0, nan, inf, -inf, 0.0, 5.0});
+  auto present = pluss::make_series(std::vector<bool>{true, true, true, true, false, true});
+  auto x = Shelf(values, present);
+
+  auto missing = x.isnull();
+  auto asked = x.isneginf();
+  auto either = x.invalid();
+  std::cout << "isnull\n";
+  std::cout << missing << "\n";
+  std::cout << "isneginf\n";
+  std::cout << asked << "\n";
+  std::cout << "invalid\n";
+  std::cout << either << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 isnull
@@ -130,21 +158,30 @@ invalid
 5  false
 ptype: Series
 ```
+<!-- /example -->
 
-`isnull` is `true` only for the `NULL` position. `isneginf` answers the question about `-inf` and is never `true` for `NULL`. `invalid` is `true` for all three kinds of not-an-ordinary-number at once: `NULL`, `NaN` and the infinities. The three are different questions; none of them is a synonym for another.
+### Example 3
 
-Example 3. Data that cannot hold NaN or infinity: integers give the same answer everywhere.
+Data that cannot hold NaN or infinity: integers give the same answer everywhere.
 
+<!-- example: table/reference/shelf/isneginf_3.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto x = Shelf(pluss::make_series(std::vector<std::int64_t>{1, 2, 3, 4, 5, 6}));
+#include <iostream>
 
-auto out = x.isneginf();
-std::cout << out << "\n";
+int main() {
+  using namespace pluss::table;
+
+  auto x = Shelf(pluss::make_series(std::vector<std::int64_t>{1, 2, 3, 4, 5, 6}));
+
+  auto out = x.isneginf();
+  std::cout << out << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  false
@@ -155,16 +192,38 @@ std::cout << out << "\n";
 5  false
 ptype: Series
 ```
+<!-- /example -->
 
-An integer entry is never a `NaN` and never infinite, so `isneginf` is `false` for all of them. There is no error and no conversion to a floating type: the question simply has the answer "no".
+### Example 4
 
-## Notes
+An error: a shelf without a value cannot be used.
 
-- `NULL` is **not** `NaN`. A missing cell has no value, so `isnan`/`isinf`/`isposinf`/`isneginf` are `false` for it and the `not...` forms are `true`. Ask `isnull` for missing cells and `invalid` for "missing or not an ordinary number".
-- Data whose type cannot hold `NaN` or an infinity (integers, booleans, text, timestamps, durations) is never affected: it has none to find, so it is reported as having none, kept whole, and left unchanged.
-- Statistics skip `NULL` cells and **do not** skip `NaN`: a `NaN` makes `sum()`, `mean()`, `min()`, `max()`, `median()` and `std()` of its column `NaN`, and `count()` counts it as a value. An infinity propagates the way arithmetic says it should (`sum` of a column holding `+inf` is `+inf`). Use `dropnan()` (or `dropinvalid()`) first when a statistic should ignore them.
-- A `Timeline`'s "not a time" (`NaT`) is a separate thing from `NaN`: it is asked about with `isnat`, never with this method.
-- Printing keeps the kinds apart: `head()`, `tail()` and `std::cout` show `NULL`, `NaN`, `inf` and `-inf`, and a PlussView window shows `NULL` on a red background and `NAN`, `INF` and `-INF` on a neutral one.
+<!-- example: table/reference/shelf/isneginf_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto x = Shelf(pluss::make_series(std::vector<std::int64_t>{1, 2, 3, 4, 5, 6}));
+  Shelf bad;
+  try {
+    auto out = bad.isneginf();
+  } catch (const pluss::Error& e) {
+    std::cout << "isneginf: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+isneginf: Shelf: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -183,3 +242,4 @@ An integer entry is never a `NaN` and never infinite, so `isneginf` is `false` f
     <span class="title">isnull</span>
   </a>
 </div>
+

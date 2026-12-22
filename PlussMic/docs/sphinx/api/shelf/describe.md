@@ -1,5 +1,4 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: ee875a1ebd5c -->
 
 # Shelf::describe
 
@@ -32,6 +31,18 @@ the payload kind:
 - **Anything else** (`Timeline`, `TimeIndex`, non-numeric `Series`): throws —
   `describe()` has no defined summary for those payload kinds.
 
+- Numeric statistics match [`DataFrame::describe()`](../dataframe/describe.md)
+  exactly — `std` uses `n - 1` (sample standard deviation), and quartiles use
+  linear interpolation between the two closest ranks, so `50%` coincides with the
+  median exactly, including for even-sized samples.
+- For `Note`-kind shelves, `top` comes from [`freq()`](freq.md); ties for
+  `top` keep first-occurrence order, not alphabetical order.
+- The returned view always has a display name (`"value"` if the source shelf
+  didn't already have one), so the render footer reads `Name: ..., ptype: ...`.
+- Restricted to numeric `Series` and `Note` payloads; `Timeline`, `TimeIndex`, and
+  non-numeric `Series` all throw `"Shelf::describe supports numeric Series and
+  Note payloads"`.
+
 ## Parameters
 
 **render** (`bool`, default `false`)
@@ -48,19 +59,33 @@ only; has no effect on what an explicit `std::cout << ...` prints.
     `Name: {name}, ptype: {kind}` rather than the plain `ptype: {kind}` a default
     shelf shows.
 
-## Examples
+## Errors
 
-Example 1. Describe a numeric shelf.
+Raises `pluss::Error` when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Describe a numeric shelf.
+
+<!-- example: table/reference/shelf/describe_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto scores = Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0}));
-auto out = scores.describe(false);
-std::cout << out;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto scores = Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0}));
+  auto out = scores.describe(false);
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 count  4
@@ -71,24 +96,30 @@ count  4
   50%  25
   75%  32.5
   max  40
-
 Name: value, ptype: Series
 ```
+<!-- /example -->
 
-The leading label column is right-aligned to the widest label in play (`count`,
-five characters) — `mean`, `std`, `min`, and each quartile line up one or two
-spaces further in than `count`/`max`.
+### Example 2
 
-Example 2. Missing values are excluded from every statistic, the same
-per-column skip [`DataFrame::describe()`](../dataframe/describe.md) uses.
+Missing values are excluded from every statistic, the same per-column skip [`DataFrame::describe()`](../dataframe/describe.md) uses.
 
+<!-- example: table/reference/shelf/describe_2.cpp -->
 ```cpp
-auto with_gap = Shelf(pluss::make_series({10.0, 20.0, 0.0, 40.0}), pluss::make_series(std::vector<bool>{true, true, false, true}));
-auto out2 = with_gap.describe(false);
-std::cout << out2;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto with_gap = Shelf(pluss::make_series({10.0, 20.0, 0.0, 40.0}), pluss::make_series(std::vector<bool>{true, true, false, true}));
+  auto out2 = with_gap.describe(false);
+  std::cout << out2; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 count  3
@@ -99,69 +130,98 @@ count  3
   50%  20
   75%  30
   max  40
-
 Name: value, ptype: Series
 ```
+<!-- /example -->
 
-`count` reports `3`, not `4` — the missing entry is dropped before any statistic
-is computed, not treated as `0` or left to propagate a `NaN` through the results.
+### Example 3
 
-Example 3. Describe a `Note`-kind shelf — a frequency summary instead of
-numeric statistics.
+Describe a `Note`-kind shelf — a frequency summary instead of numeric statistics.
 
+<!-- example: table/reference/shelf/describe_3.cpp -->
 ```cpp
-auto cities = Shelf(pluss::make_note({"Accra", "Tema", "Accra", "Kumasi", "Tema"}));
-auto out3 = cities.describe(false);
-std::cout << out3;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto cities = Shelf(pluss::make_note({"Accra", "Tema", "Accra", "Kumasi", "Tema"}));
+  auto out3 = cities.describe(false);
+  std::cout << out3; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
  count  5
 unique  3
    top  Accra
   freq  2
-
 Name: value, ptype: Note
 ```
+<!-- /example -->
 
-`"Accra"` and `"Tema"` are tied at two occurrences each. `top` comes from
-[`freq()`](freq.md) internally, whose tie-break keeps whichever value was
-**first seen** in the source data — `"Accra"` (row `0`) before `"Tema"` (row
-`1`) — not alphabetical order. The two happen to agree here since `"Accra"`
-is both first-seen and alphabetically first; that isn't true in general.
+### Example 4
 
-Example 4. Any other payload kind throws.
+Any other payload kind throws.
 
+<!-- example: table/reference/shelf/describe_4.cpp -->
 ```cpp
-auto events = Shelf(pluss::make_timeline({"2024-01-01T00:00:00Z", "2024-01-02T00:00:00Z"}));
-try {
-  auto bad = events.describe();
-} catch (const pluss::Error& e) {
-  std::cout << e.message();
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto events = Shelf(pluss::make_timeline({"2024-01-01T00:00:00Z", "2024-01-02T00:00:00Z"}));
+  try {
+    auto bad = events.describe();
+  } catch (const pluss::Error& e) {
+    std::cout << e.message();
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
 Shelf::describe supports numeric Series and Note payloads
 ```
+<!-- /example -->
 
-## Notes
+### Example 5
 
-- Numeric statistics match [`DataFrame::describe()`](../dataframe/describe.md)
-  exactly — `std` uses `n - 1` (sample standard deviation), and quartiles use
-  linear interpolation between the two closest ranks, so `50%` coincides with the
-  median exactly, including for even-sized samples.
-- For `Note`-kind shelves, `top` comes from [`freq()`](freq.md); ties for
-  `top` keep first-occurrence order, not alphabetical order.
-- The returned view always has a display name (`"value"` if the source shelf
-  didn't already have one), so the render footer reads `Name: ..., ptype: ...`.
-- Restricted to numeric `Series` and `Note` payloads; `Timeline`, `TimeIndex`, and
-  non-numeric `Series` all throw `"Shelf::describe supports numeric Series and
-  Note payloads"`.
+An error: a shelf without a value cannot be used.
+
+<!-- example: table/reference/shelf/describe_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto cities = Shelf(pluss::make_note({"Accra", "Tema", "Accra", "Kumasi", "Tema"}));
+  Shelf bad;
+  try {
+    auto out3 = bad.describe(false);
+  } catch (const pluss::Error& e) {
+    std::cout << "describe: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+describe: Shelf: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -183,3 +243,4 @@ Shelf::describe supports numeric Series and Note payloads
     <span class="title">distinct</span>
   </a>
 </div>
+

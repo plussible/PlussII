@@ -1,5 +1,4 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 8ab43f1d75c8 -->
 
 # Shelf::head
 
@@ -28,6 +27,12 @@ publicly inherits from `Shelf`. The `ShelfView` wrapper only adds a couple of
 like `Shelf`'s own).
 ```
 
+- `n` is clamped into `[0, size()]`, never throws.
+- The returned `ShelfView` is a full `Shelf` — chain any other method directly on
+  it.
+- `render` only affects auto-render-on-scope-exit behavior in interactive contexts,
+  not what an explicit stream insertion prints.
+
 ## Parameters
 
 **n** (`std::int64_t`, default `5`)
@@ -47,51 +52,99 @@ what every example on this page uses.
 `ShelfView`
     A view over the first `n` entries (or every entry, if `n >= size()`).
 
-## Examples
+## Errors
 
-Example 1. The default `n = 5` on a shorter shelf returns everything.
+Raises `pluss::Error` when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+The default `n = 5` on a shorter shelf returns everything.
+
+<!-- example: table/reference/shelf/head_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto scores = Shelf(pluss::make_series({10.0, 20.0, 30.0}));
-auto out = scores.head(2);
-std::cout << out;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto scores = Shelf(pluss::make_series({10.0, 20.0, 30.0}));
+  auto out = scores.head(2);
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  10
 1  20
-
 ptype: Series
 ```
+<!-- /example -->
 
-Example 2. `n` larger than `size()` clamps — no error, just the whole shelf back.
+### Example 2
 
+`n` larger than `size()` clamps — no error, just the whole shelf back.
+
+<!-- example: table/reference/shelf/head_2.cpp -->
 ```cpp
-auto out2 = scores.head(100);
-std::cout << out2;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto scores = Shelf(pluss::make_series({10.0, 20.0, 30.0}));
+  auto out2 = scores.head(100);
+  std::cout << out2; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  10
 1  20
 2  30
-
 ptype: Series
 ```
+<!-- /example -->
 
-## Notes
+### Example 3
 
-- `n` is clamped into `[0, size()]`, never throws.
-- The returned `ShelfView` is a full `Shelf` — chain any other method directly on
-  it.
-- `render` only affects auto-render-on-scope-exit behavior in interactive contexts,
-  not what an explicit stream insertion prints.
+An error: a shelf without a value cannot be used.
+
+<!-- example: table/reference/shelf/head_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto scores = Shelf(pluss::make_series({10.0, 20.0, 30.0}));
+  Shelf bad;
+  try {
+    auto out2 = bad.head(100);
+  } catch (const pluss::Error& e) {
+    std::cout << "head: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+head: Shelf: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -111,3 +164,4 @@ ptype: Series
     <span class="title">indicate</span>
   </a>
 </div>
+

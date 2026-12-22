@@ -1,5 +1,4 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 3f9d4004ecea -->
 
 # Shelf::dropposinf
 
@@ -29,6 +28,12 @@ It is the exact counterpart of the matching `is...` method: `x.dropposinf()` kee
 
 `Shelf` holds the rule: the question is asked of the shelf's numeric payload directly, and the answer is combined with the validity mask so that a missing entry never counts as a value.
 
+- `NULL` is **not** `NaN`: this method does not look at the validity mask. `dropnull` / `fillnull` handle missing cells; `dropinvalid` / `fillinvalid` handle all three kinds at once.
+- Data whose type cannot hold `NaN` or an infinity (integers, booleans, text, timestamps, durations) is never affected: it has none to find, so it is reported as having none, kept whole, and left unchanged.
+- Statistics skip `NULL` cells and **do not** skip `NaN`: a `NaN` makes `sum()`, `mean()`, `min()`, `max()`, `median()` and `std()` of its column `NaN`, and `count()` counts it as a value. An infinity propagates the way arithmetic says it should (`sum` of a column holding `+inf` is `+inf`). Use `dropnan()` (or `dropinvalid()`) first when a statistic should ignore them.
+- A `Timeline`'s "not a time" (`NaT`) is a separate thing from `NaN`: it is asked about with `isnat`, never with this method.
+- Printing keeps the kinds apart: `head()`, `tail()` and `std::cout` show `NULL`, `NaN`, `inf` and `-inf`, and a PlussView window shows `NULL` on a red background and `NAN`, `INF` and `-INF` on a neutral one.
+
 ## Parameters
 
 `None`
@@ -38,25 +43,39 @@ It is the exact counterpart of the matching `is...` method: `x.dropposinf()` kee
 `Shelf`
     A new, shorter shelf holding the entries that were kept, in their original order. A validity mask on the input is carried over to the kept entries.
 
-## Examples
+## Errors
 
-Example 1. Remove the entries that hold +inf.
+Raises `pluss::Error` when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Remove the entries that hold +inf.
+
+<!-- example: table/reference/shelf/dropposinf_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-const double nan = std::numeric_limits<double>::quiet_NaN();
-const double inf = std::numeric_limits<double>::infinity();
+#include <iostream>
 
-auto values = pluss::make_series({1.0, nan, inf, -inf, 0.0, 5.0});
-auto present = pluss::make_series(std::vector<bool>{true, true, true, true, false, true});
-auto x = Shelf(values, present);
+int main() {
+  using namespace pluss::table;
 
-auto out = x.dropposinf();
-std::cout << out << "\n";
+  const double nan = std::numeric_limits<double>::quiet_NaN();
+  const double inf = std::numeric_limits<double>::infinity();
+
+  auto values = pluss::make_series({1.0, nan, inf, -inf, 0.0, 5.0});
+  auto present = pluss::make_series(std::vector<bool>{true, true, true, true, false, true});
+  auto x = Shelf(values, present);
+
+  auto out = x.dropposinf();
+  std::cout << out << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  1
@@ -66,30 +85,39 @@ std::cout << out << "\n";
 4  5
 ptype: Series
 ```
+<!-- /example -->
 
-The original position 2 is removed; the other positions remain, in their original order, and the result is numbered again from 0.
+### Example 2
 
-Example 2. `dropnull` and `dropposinf` remove different things.
+`dropnull` and `dropposinf` remove different things.
 
+<!-- example: table/reference/shelf/dropposinf_2.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-const double nan = std::numeric_limits<double>::quiet_NaN();
-const double inf = std::numeric_limits<double>::infinity();
+#include <iostream>
 
-auto values = pluss::make_series({1.0, nan, inf, -inf, 0.0, 5.0});
-auto present = pluss::make_series(std::vector<bool>{true, true, true, true, false, true});
-auto x = Shelf(values, present);
+int main() {
+  using namespace pluss::table;
 
-auto without_missing = x.dropnull();
-auto without_this = x.dropposinf();
-std::cout << "dropnull\n";
-std::cout << without_missing << "\n";
-std::cout << "dropposinf\n";
-std::cout << without_this << "\n";
+  const double nan = std::numeric_limits<double>::quiet_NaN();
+  const double inf = std::numeric_limits<double>::infinity();
+
+  auto values = pluss::make_series({1.0, nan, inf, -inf, 0.0, 5.0});
+  auto present = pluss::make_series(std::vector<bool>{true, true, true, true, false, true});
+  auto x = Shelf(values, present);
+
+  auto without_missing = x.dropnull();
+  auto without_this = x.dropposinf();
+  std::cout << "dropnull\n";
+  std::cout << without_missing << "\n";
+  std::cout << "dropposinf\n";
+  std::cout << without_this << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 dropnull
@@ -108,21 +136,30 @@ dropposinf
 4  5
 ptype: Series
 ```
+<!-- /example -->
 
-`dropnull()` removes only the `NULL` position (4) and leaves the `NaN` and the infinities where they are. `dropposinf()` removes only the +inf positions and leaves the `NULL` in place. Neither one is a replacement for the other.
+### Example 3
 
-Example 3. Data with nothing to remove comes back unchanged.
+Data with nothing to remove comes back unchanged.
 
+<!-- example: table/reference/shelf/dropposinf_3.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto x = Shelf(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0, 6.0}));
+#include <iostream>
 
-auto out = x.dropposinf();
-std::cout << out << "\n";
+int main() {
+  using namespace pluss::table;
+
+  auto x = Shelf(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0, 6.0}));
+
+  auto out = x.dropposinf();
+  std::cout << out << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  1
@@ -133,16 +170,38 @@ std::cout << out << "\n";
 5  6
 ptype: Series
 ```
+<!-- /example -->
 
-Every value is an ordinary number, so there is nothing to drop and every row is still there.
+### Example 4
 
-## Notes
+An error: a shelf without a value cannot be used.
 
-- `NULL` is **not** `NaN`: this method does not look at the validity mask. `dropnull` / `fillnull` handle missing cells; `dropinvalid` / `fillinvalid` handle all three kinds at once.
-- Data whose type cannot hold `NaN` or an infinity (integers, booleans, text, timestamps, durations) is never affected: it has none to find, so it is reported as having none, kept whole, and left unchanged.
-- Statistics skip `NULL` cells and **do not** skip `NaN`: a `NaN` makes `sum()`, `mean()`, `min()`, `max()`, `median()` and `std()` of its column `NaN`, and `count()` counts it as a value. An infinity propagates the way arithmetic says it should (`sum` of a column holding `+inf` is `+inf`). Use `dropnan()` (or `dropinvalid()`) first when a statistic should ignore them.
-- A `Timeline`'s "not a time" (`NaT`) is a separate thing from `NaN`: it is asked about with `isnat`, never with this method.
-- Printing keeps the kinds apart: `head()`, `tail()` and `std::cout` show `NULL`, `NaN`, `inf` and `-inf`, and a PlussView window shows `NULL` on a red background and `NAN`, `INF` and `-INF` on a neutral one.
+<!-- example: table/reference/shelf/dropposinf_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto x = Shelf(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0, 6.0}));
+  Shelf bad;
+  try {
+    auto out = bad.dropposinf();
+  } catch (const pluss::Error& e) {
+    std::cout << "dropposinf: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+dropposinf: Shelf: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -161,3 +220,4 @@ Every value is an ordinary number, so there is nothing to drop and every row is 
     <span class="title">dtype</span>
   </a>
 </div>
+

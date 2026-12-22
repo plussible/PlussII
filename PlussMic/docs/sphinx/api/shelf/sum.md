@@ -1,5 +1,4 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 05e3529342c9 -->
 
 # Shelf::sum
 
@@ -55,6 +54,15 @@ result from one of those
 methods.
 ```
 
+- Missing entries are excluded before summing — never treated as `0`.
+- An empty shelf, or one where every entry is missing, throws `"Shelf::sum on
+  an empty (all-null) selection"`.
+- Restricted to `Series` payloads; anything else throws `"Shelf::sum is only
+  valid for Series payload"`.
+- See the callout above for how `ShelfValue` prints — use `.to_dbl()` (or
+  `.host()` if you don't want to commit to a native type) for a clean
+  numeric result.
+
 ## Parameters
 
 `None`
@@ -66,121 +74,242 @@ methods.
     its promoted equivalent, following the same numeric promotion rules as the
     underlying `Series::sum()`).
 
-## Examples
+## Errors
 
-Example 1. Sum a numeric shelf, extracting a clean scalar with `.to_dbl()`.
+Raises `pluss::Error` when the shelf holds a kind of value this call does not accept (for example text where numbers are required); or when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Sum a numeric shelf, extracting a clean scalar with `.to_dbl()`.
+
+<!-- example: table/reference/shelf/sum_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto scores = Shelf(pluss::make_series({10.0, 20.0, 30.0}));
-auto out = scores.sum();
-std::cout << out.to_dbl();
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto scores = Shelf(pluss::make_series({10.0, 20.0, 30.0}));
+  auto out = scores.sum();
+  std::cout << out.to_dbl();
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 60
 ```
+<!-- /example -->
 
-Example 2. Streaming the `ShelfValue` directly prints its full diagnostic
-representation instead of a bare number.
+### Example 2
 
+Streaming the `ShelfValue` directly prints its full diagnostic representation instead of a bare number.
+
+<!-- example: table/reference/shelf/sum_2.cpp -->
 ```cpp
-std::cout << out;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto scores = Shelf(pluss::make_series({10.0, 20.0, 30.0}));
+  auto out = scores.sum();
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 pluss::Series(shape=[1], strides=[1], dtype=float64, platform=cpu, numel=1, contiguous=true)
 data=[60]
 ```
+<!-- /example -->
 
-Example 3. `.host()` prints a clean scalar too, without needing to know the
-underlying native type in advance.
+### Example 3
 
+`.host()` prints a clean scalar too, without needing to know the underlying native type in advance.
+
+<!-- example: table/reference/shelf/sum_3.cpp -->
 ```cpp
-std::cout << out.host();
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto scores = Shelf(pluss::make_series({10.0, 20.0, 30.0}));
+  auto out = scores.sum();
+  std::cout << out.host();
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 60
 ```
+<!-- /example -->
 
-Same value as Example 1 — `.host()` just doesn't require committing to
-`.to_dbl()` specifically to get there.
+### Example 4
 
-Example 4. Missing entries are excluded before summing, not treated as zero.
+Missing entries are excluded before summing, not treated as zero.
 
+<!-- example: table/reference/shelf/sum_4.cpp -->
 ```cpp
-auto with_gap = Shelf(
-    pluss::make_series({10.0, 20.0, 30.0}),
-    pluss::make_series(std::vector<bool>{true, false, true})
-);
-auto out2 = with_gap.sum();
-std::cout << out2.to_dbl();
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto with_gap = Shelf(
+      pluss::make_series({10.0, 20.0, 30.0}),
+      pluss::make_series(std::vector<bool>{true, false, true})
+  );
+  auto out2 = with_gap.sum();
+  std::cout << out2.to_dbl();
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 40
 ```
+<!-- /example -->
 
-Only `10.0` and `30.0` (the two observed entries) contribute — `20.0` is
-excluded entirely, not counted as `0`.
+### Example 5
 
-Example 5. A shelf with no observed values throws — there is nothing to sum.
+A shelf with no observed values throws — there is nothing to sum.
 
+<!-- example: table/reference/shelf/sum_5.cpp -->
 ```cpp
-auto all_missing = Shelf(
-    pluss::make_series({10.0, 20.0}),
-    pluss::make_series(std::vector<bool>{false, false})
-);
-try {
-  auto bad = all_missing.sum();
-} catch (const pluss::Error& e) {
-  std::cout << e.message();
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto all_missing = Shelf(
+      pluss::make_series({10.0, 20.0}),
+      pluss::make_series(std::vector<bool>{false, false})
+  );
+  try {
+    auto bad = all_missing.sum();
+  } catch (const pluss::Error& e) {
+    std::cout << e.message();
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
 Shelf::sum on an empty (all-null) selection
 ```
+<!-- /example -->
 
-Example 6. Any non-`Series` payload throws.
+### Example 6
 
+Any non-`Series` payload throws.
+
+<!-- example: table/reference/shelf/sum_6.cpp -->
 ```cpp
-auto words = Shelf(pluss::make_note({"a", "b"}));
-try {
-  auto bad = words.sum();
-} catch (const pluss::Error& e) {
-  std::cout << e.message();
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto words = Shelf(pluss::make_note({"a", "b"}));
+  try {
+    auto bad = words.sum();
+  } catch (const pluss::Error& e) {
+    std::cout << e.message();
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
 Shelf::sum is only valid for Series payload
 ```
+<!-- /example -->
 
-## Notes
+### Example 7
 
-- Missing entries are excluded before summing — never treated as `0`.
-- An empty shelf, or one where every entry is missing, throws `"Shelf::sum on
-  an empty (all-null) selection"`.
-- Restricted to `Series` payloads; anything else throws `"Shelf::sum is only
-  valid for Series payload"`.
-- See the callout above for how `ShelfValue` prints — use `.to_dbl()` (or
-  `.host()` if you don't want to commit to a native type) for a clean
-  numeric result.
+An error: a text shelf where a numeric one is required.
+
+<!-- example: table/reference/shelf/sum_7.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto s = Shelf(pluss::make_series({1.0, 2.0, 3.0}));
+  auto t = Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}));
+  try {
+    auto r = t.sum();
+    std::cout << "sum: no error\n";
+  } catch (const pluss::Error& err) {
+    std::cout << err.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+Shelf::sum is only valid for Series payload
+```
+<!-- /example -->
+
+### Example 8
+
+An error: a shelf without a value cannot be used.
+
+<!-- example: table/reference/shelf/sum_8.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto scores = Shelf(pluss::make_series({10.0, 20.0, 30.0}));
+  Shelf bad;
+  try {
+    auto out = bad.sum();
+  } catch (const pluss::Error& e) {
+    std::cout << "sum: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+sum: Shelf: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -199,3 +328,4 @@ Shelf::sum is only valid for Series payload
     <span class="title">tail</span>
   </a>
 </div>
+

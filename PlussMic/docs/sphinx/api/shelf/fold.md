@@ -1,5 +1,4 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 73c08840508c -->
 
 # Shelf::fold
 
@@ -36,6 +35,15 @@ row. `fold()`'s `shape` parameter only validates the *size* of whatever `fn` ret
 that single call; it does not change how many times `fn` is invoked.
 ```
 
+- `fn` is called exactly once, with the whole shelf — not once per row. See the important
+  callout above; use [`map()`](map.md) for genuine row-by-row iteration.
+- `shape` only validates the *size* of `fn`'s return value; it never changes how `fn` is
+  invoked or how many times.
+- `Infer` and `Expand` currently behave identically (no size check) — pick whichever name
+  reads more clearly at the call site.
+- [`Shelf::transform`](transform.md)'s `Shelf`-callback overload is a pure alias for
+  `fold()`, forwarding `fn` and `shape` unchanged.
+
 ## Parameters
 
 **fn** (`const std::function<Shelf(const Shelf&)>&`)
@@ -53,41 +61,62 @@ otherwise); `Infer` and `Expand` perform no size check at all.
 `Shelf`
     Exactly what `fn` returned, once its size has been checked against `shape`.
 
-## Examples
+## Practical Examples
 
-Example 1. `ResultShape::Reduce` (the default) — collapse the whole shelf to one value.
+### Example 1
 
+`ResultShape::Reduce` (the default) — collapse the whole shelf to one value.
+
+<!-- example: table/reference/shelf/fold_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto scores = Shelf(pluss::make_series({10.0, 20.0, 30.0}));
+#include <iostream>
 
-auto out = scores.fold([](const Shelf& t) {
-  return Shelf(pluss::make_series({t.sum().to_dbl()}));
-}, ResultShape::Reduce);
-std::cout << out;
+int main() {
+  using namespace pluss::table;
+
+  auto scores = Shelf(pluss::make_series({10.0, 20.0, 30.0}));
+
+  auto out = scores.fold([](const Shelf& t) {
+    return Shelf(pluss::make_series({t.sum().to_dbl()}));
+  }, ResultShape::Reduce);
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  60
 ptype: Series
 ```
+<!-- /example -->
 
-Example 2. `ResultShape::Preserve` — the result must come back the same length as the
-input; here, doubling every value naturally satisfies that.
+### Example 2
 
+`ResultShape::Preserve` — the result must come back the same length as the input; here, doubling every value naturally satisfies that.
+
+<!-- example: table/reference/shelf/fold_2.cpp -->
 ```cpp
-auto scores = Shelf(pluss::make_series({10.0, 20.0, 30.0}));
+#include <pluss/pluss.h>
 
-auto out = scores.fold([](const Shelf& t) {
-  return t.astype(pluss::codem::ScalarType::Float64) * 2.0;
-}, ResultShape::Preserve);
-std::cout << out;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto scores = Shelf(pluss::make_series({10.0, 20.0, 30.0}));
+
+  auto out = scores.fold([](const Shelf& t) {
+    return t.astype(pluss::codem::ScalarType::Float64) * 2.0;
+  }, ResultShape::Preserve);
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  20
@@ -95,57 +124,69 @@ std::cout << out;
 2  60
 ptype: Series
 ```
+<!-- /example -->
 
-Example 3. `ResultShape::Infer` performs no size check at all — a result of any length is
-accepted, even one that neither reduces to one row nor preserves the input length.
+### Example 3
 
+`ResultShape::Infer` performs no size check at all — a result of any length is accepted, even one that neither reduces to one row nor preserves the input length.
+
+<!-- example: table/reference/shelf/fold_3.cpp -->
 ```cpp
-auto scores = Shelf(pluss::make_series({10.0, 20.0, 30.0}));
+#include <pluss/pluss.h>
 
-auto out = scores.fold([](const Shelf& t) {
-  return Shelf(pluss::make_series({1.0, 2.0}));
-}, ResultShape::Infer);
-std::cout << out;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto scores = Shelf(pluss::make_series({10.0, 20.0, 30.0}));
+
+  auto out = scores.fold([](const Shelf& t) {
+    return Shelf(pluss::make_series({1.0, 2.0}));
+  }, ResultShape::Infer);
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  1
 1  2
 ptype: Series
 ```
+<!-- /example -->
 
-Example 4. A size mismatch against the requested `shape` throws — here, a two-row result
-against the default `Reduce` (which requires exactly one row).
+### Example 4
 
+A size mismatch against the requested `shape` throws — here, a two-row result against the default `Reduce` (which requires exactly one row).
+
+<!-- example: table/reference/shelf/fold_4.cpp -->
 ```cpp
-auto scores = Shelf(pluss::make_series({10.0, 20.0, 30.0}));
-try {
-  auto out = scores.fold([](const Shelf& t) {
-    return Shelf(pluss::make_series({1.0, 2.0}));
-  });
-} catch (const pluss::Error& e) {
-  std::cout << e.message();
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto scores = Shelf(pluss::make_series({10.0, 20.0, 30.0}));
+  try {
+    auto out = scores.fold([](const Shelf& t) {
+      return Shelf(pluss::make_series({1.0, 2.0}));
+    });
+  } catch (const pluss::Error& e) {
+    std::cout << e.message();
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
 Shelf::fold: Reduce requires one value
 ```
-
-## Notes
-
-- `fn` is called exactly once, with the whole shelf — not once per row. See the important
-  callout above; use [`map()`](map.md) for genuine row-by-row iteration.
-- `shape` only validates the *size* of `fn`'s return value; it never changes how `fn` is
-  invoked or how many times.
-- `Infer` and `Expand` currently behave identically (no size check) — pick whichever name
-  reads more clearly at the call site.
-- [`Shelf::transform`](transform.md)'s `Shelf`-callback overload is a pure alias for
-  `fold()`, forwarding `fn` and `shape` unchanged.
+<!-- /example -->
 
 ## See Also
 
@@ -166,3 +207,4 @@ Shelf::fold: Reduce requires one value
     <span class="title">framerize</span>
   </a>
 </div>
+

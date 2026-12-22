@@ -1,5 +1,4 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 65c4f9a3c0cc -->
 
 # Shelf::ndistinct
 
@@ -23,6 +22,11 @@ See [`Shelf::sum`'s note on printing a `ShelfValue`](sum.md) — streaming the
 result directly (`std::cout << out`) prints its full diagnostic form, not a
 bare number; both examples below use `.to_int()` for a clean integer instead.
 
+- Equivalent to `distinct(dropnull).size()`; the same first-seen grouping rule
+  applies, though `ndistinct()` doesn't preserve or expose the order.
+- With `dropnull = false`, any number of missing entries contributes at most
+  `1` to the total, never one per occurrence.
+
 ## Parameters
 
 **dropnull** (`bool`, default `true`)
@@ -38,51 +42,98 @@ bare number; both examples below use `.to_int()` for a clean integer instead.
 `ShelfValue`
     A scalar `Int64` holding the distinct-value count.
 
-## Examples
+## Errors
 
-Example 1. Count distinct values.
+Raises `pluss::Error` when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Count distinct values.
+
+<!-- example: table/reference/shelf/ndistinct_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto cities = Shelf(pluss::make_note({"Accra", "Tema", "Accra", "Kumasi"}));
-auto out = cities.ndistinct();
-std::cout << out.to_int();
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto cities = Shelf(pluss::make_note({"Accra", "Tema", "Accra", "Kumasi"}));
+  auto out = cities.ndistinct();
+  std::cout << out.to_int();
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 3
 ```
+<!-- /example -->
 
-Example 2. `dropnull = false` adds one to the count if any entry is missing —
-regardless of how many are missing.
+### Example 2
 
+`dropnull = false` adds one to the count if any entry is missing — regardless of how many are missing.
+
+<!-- example: table/reference/shelf/ndistinct_2.cpp -->
 ```cpp
-auto with_gaps = Shelf(
-    pluss::make_note({"Accra", "", "Tema", ""}),
-    pluss::make_series(std::vector<bool>{true, false, true, false})
-);
-auto out2 = with_gaps.ndistinct(false);
-std::cout << out2.to_int();
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto with_gaps = Shelf(
+      pluss::make_note({"Accra", "", "Tema", ""}),
+      pluss::make_series(std::vector<bool>{true, false, true, false})
+  );
+  auto out2 = with_gaps.ndistinct(false);
+  std::cout << out2.to_int();
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 3
 ```
+<!-- /example -->
 
-Two entries are missing, but they still only add `1` to the total (`"Accra"`,
-`"Tema"`, plus one slot for `NULL`) — not `2`.
+### Example 3
 
-## Notes
+An error: a shelf without a value cannot be used.
 
-- Equivalent to `distinct(dropnull).size()`; the same first-seen grouping rule
-  applies, though `ndistinct()` doesn't preserve or expose the order.
-- With `dropnull = false`, any number of missing entries contributes at most
-  `1` to the total, never one per occurrence.
+<!-- example: table/reference/shelf/ndistinct_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto cities = Shelf(pluss::make_note({"Accra", "Tema", "Accra", "Kumasi"}));
+  Shelf bad;
+  try {
+    auto out = bad.ndistinct();
+  } catch (const pluss::Error& e) {
+    std::cout << "ndistinct: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+ndistinct: Shelf: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -101,3 +152,4 @@ Two entries are missing, but they still only add `1` to the total (`"Accra"`,
     <span class="title">ne</span>
   </a>
 </div>
+

@@ -1,11 +1,10 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: eb863739eb5a -->
 
 # Shelf::floordiv
 
 [Back to Shelf API Reference](../../shelf_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 Shelf Shelf::floordiv(double other) const
@@ -27,6 +26,14 @@ for negative divisors depends on the underlying `Series` library and isn't asser
 here.
 ```
 
+- See [`add()`](add.md) for the family-wide mechanics: positional matching and the
+  length-mismatch throw.
+- See [`mod()`](mod.md) for the complementary remainder: for each position,
+  `divisor * floordiv_result + mod_result` reconstructs the original dividend.
+- Internally computed as `floor(true_divide(a, b))`, always promoting to
+  floating point first — the same underlying `true_divide()` primitive
+  [`truediv()`](truediv.md) uses.
+
 ## Parameters
 
 **other** (`double` or `const Shelf&`)
@@ -38,19 +45,33 @@ The divisor(s). For the `Shelf` overload, must be the same length as `*this`.
 `Shelf`
     A new shelf, same length as `*this`, holding the elementwise floored quotient.
 
-## Examples
+## Errors
 
-Example 1. Divide every value by a scalar and floor the result.
+Raises `pluss::Error` when the shelf holds a kind of value this call does not accept (for example text where numbers are required); or when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Divide every value by a scalar and floor the result.
+
+<!-- example: table/reference/shelf/floordiv_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto amounts = Shelf(pluss::make_series({17.0, 26.0, 33.0}));
-auto out = amounts.floordiv(5.0);
-std::cout << out;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto amounts = Shelf(pluss::make_series({17.0, 26.0, 33.0}));
+  auto out = amounts.floordiv(5.0);
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  3
@@ -58,19 +79,29 @@ std::cout << out;
 2  6
 ptype: Series
 ```
+<!-- /example -->
 
-`floor(17 / 5) = floor(3.4) = 3`; `floor(26 / 5) = floor(5.2) = 5`;
-`floor(33 / 5) = floor(6.6) = 6` — how many whole groups of `5` fit into each amount.
+### Example 2
 
-Example 2. Floor-divide two shelves positionally.
+Floor-divide two shelves positionally.
 
+<!-- example: table/reference/shelf/floordiv_2.cpp -->
 ```cpp
-auto divisors = Shelf(pluss::make_series({4.0, 7.0, 9.0}));
-auto out_pair = amounts.floordiv(divisors);
-std::cout << out_pair;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto amounts = Shelf(pluss::make_series({17.0, 26.0, 33.0}));
+  auto divisors = Shelf(pluss::make_series({4.0, 7.0, 9.0}));
+  auto out_pair = amounts.floordiv(divisors);
+  std::cout << out_pair; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  4
@@ -78,18 +109,69 @@ std::cout << out_pair;
 2  3
 ptype: Series
 ```
+<!-- /example -->
 
-`floor(17 / 4) = 4`, `floor(26 / 7) = 3`, `floor(33 / 9) = 3`.
+### Example 3
 
-## Notes
+An error: a text shelf where a numeric one is required.
 
-- See [`add()`](add.md) for the family-wide mechanics: positional matching and the
-  length-mismatch throw.
-- See [`mod()`](mod.md) for the complementary remainder: for each position,
-  `divisor * floordiv_result + mod_result` reconstructs the original dividend.
-- Internally computed as `floor(true_divide(a, b))`, always promoting to
-  floating point first — the same underlying `true_divide()` primitive
-  [`truediv()`](truediv.md) uses.
+<!-- example: table/reference/shelf/floordiv_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto s = Shelf(pluss::make_series({1.0, 2.0, 3.0}));
+  auto t = Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}));
+  try {
+    auto r = t.floordiv(1.0);
+    std::cout << "floordiv: no error\n";
+  } catch (const pluss::Error& err) {
+    std::cout << err.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+Shelf::floordiv(double): unsupported payload for operator '//' (Note with scalar)
+```
+<!-- /example -->
+
+### Example 4
+
+An error: a shelf without a value cannot be used.
+
+<!-- example: table/reference/shelf/floordiv_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto amounts = Shelf(pluss::make_series({17.0, 26.0, 33.0}));
+  Shelf bad;
+  try {
+    auto out = bad.floordiv(5.0);
+  } catch (const pluss::Error& e) {
+    std::cout << "floordiv: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+floordiv: Shelf::floordiv(double): Shelf is undefined. It has no value: it was declared without one, or its value was moved to another variable. Give it a value before passing it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -109,3 +191,4 @@ ptype: Series
     <span class="title">flow</span>
   </a>
 </div>
+

@@ -1,5 +1,4 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: bddf7db5b10f -->
 
 # Shelf::shuffle
 
@@ -30,6 +29,12 @@ toolchains may legitimately produce a different permutation for the same seed. T
 example output below reflects one particular build.
 ```
 
+- Equivalent to `sample(size(), random_state, false)`, but expresses intent more
+  directly for "reorder everything" use.
+- Same length and kind as the original; no entries are dropped or duplicated.
+- See the important callout above regarding cross-build reproducibility of a given
+  `random_state`.
+
 ## Parameters
 
 **random_state** (`std::optional<std::uint64_t>`, default `std::nullopt`)
@@ -42,19 +47,33 @@ non-reproducible seed each call via `std::random_device`.
 `Shelf`
     A new shelf of the same length and kind, with entries reordered.
 
-## Examples
+## Errors
 
-Example 1. Shuffle with a fixed seed, reproducible on this build.
+Raises `pluss::Error` when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Shuffle with a fixed seed, reproducible on this build.
+
+<!-- example: table/reference/shelf/shuffle_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto scores = Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}));
-auto out = scores.shuffle(42);
-std::cout << out;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto scores = Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}));
+  auto out = scores.shuffle(42);
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (illustrative — see the important callout above)
+Output
 
 ```text
 0  10
@@ -64,41 +83,98 @@ std::cout << out;
 4  20
 ptype: Series
 ```
+<!-- /example -->
 
-Same five values, same length, just reordered — every original value appears
-exactly once.
+### Example 2
 
-Example 2. Two calls with the same `random_state` produce the same permutation on
-a given build.
+Two calls with the same `random_state` produce the same permutation on a given build.
 
+<!-- example: table/reference/shelf/shuffle_2.cpp -->
 ```cpp
-auto a = scores.shuffle(99);
-auto b = scores.shuffle(99);
-std::cout << (a.as_series().host<double>() == b.as_series().host<double>());
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto scores = Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}));
+  auto a = scores.shuffle(99);
+  auto b = scores.shuffle(99);
+  std::cout << (a.as_series().host<double>() == b.as_series().host<double>());
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 1
 ```
+<!-- /example -->
 
-Example 3. Omitting `random_state` draws a fresh seed each call — two calls are
-not guaranteed to (and in practice essentially never do) match.
+### Example 3
 
+Omitting `random_state` draws a fresh seed each call — two calls are not guaranteed to (and in practice essentially never do) match.
+
+<!-- example: table/reference/shelf/shuffle_3.cpp -->
 ```cpp
-auto c = scores.shuffle();
-auto d = scores.shuffle();
-// c and d are each some permutation of {10, 20, 30, 40, 50}, independently drawn
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto scores = Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}));
+  auto c = scores.shuffle();
+  auto d = scores.shuffle();
+  // c and d are each some permutation of {10, 20, 30, 40, 50}, independently drawn
+  std::cout << d << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- Equivalent to `sample(size(), random_state, false)`, but expresses intent more
-  directly for "reorder everything" use.
-- Same length and kind as the original; no entries are dropped or duplicated.
-- See the important callout above regarding cross-build reproducibility of a given
-  `random_state`.
+```text
+0  40
+1  30
+2  50
+3  10
+4  20
+ptype: Series
+```
+<!-- /example -->
+
+### Example 4
+
+An error: a shelf without a value cannot be used.
+
+<!-- example: table/reference/shelf/shuffle_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto scores = Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}));
+  Shelf bad;
+  try {
+    auto out = bad.shuffle(42);
+  } catch (const pluss::Error& e) {
+    std::cout << "shuffle: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+shuffle: Shelf: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -117,3 +193,4 @@ auto d = scores.shuffle();
     <span class="title">size</span>
   </a>
 </div>
+

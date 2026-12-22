@@ -1,5 +1,4 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 00f8fe5cc6f1 -->
 
 # Shelf::as_note
 
@@ -21,6 +20,11 @@ throws.
 Same reference/no-rewrap contract as [`as_series()`](as_series.md) — see that page's
 important callout for the full explanation.
 
+- Returns a reference into the shelf's own storage — no copy, no allocation.
+- Requires `Note`-kind; throws on every other payload kind.
+- The result does not automatically become a `Shelf` again — wrap it explicitly with
+  `Shelf(...)` when a `Shelf`-only API needs it back.
+
 ## Parameters
 
 `None`
@@ -31,21 +35,34 @@ important callout for the full explanation.
     A reference to the underlying note payload, valid as long as the `Shelf` itself
     stays alive.
 
-## Examples
+## Errors
 
-Example 1. Drop to `Note` for chained text cleanup, then wrap the result back into a
-`Shelf`.
+Raises `pluss::Error` when the shelf does not hold that kind of value, or when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Drop to `Note` for chained text cleanup, then wrap the result back into a `Shelf`.
+
+<!-- example: table/reference/shelf/as_note_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto names = Shelf(pluss::make_note({" Ada ", "BOLA", " chen "}));
+#include <iostream>
 
-auto out = Shelf(names.as_note().strip().lower());
-std::cout << out;
+int main() {
+  using namespace pluss::table;
+
+  auto names = Shelf(pluss::make_note({" Ada ", "BOLA", " chen "}));
+
+  auto out = Shelf(names.as_note().strip().lower());
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  ada
@@ -53,30 +70,67 @@ std::cout << out;
 2  chen
 ptype: Note
 ```
+<!-- /example -->
 
-Example 2. Calling `as_note()` on a non-`Note` shelf throws.
+### Example 2
 
+Calling `as_note()` on a non-`Note` shelf throws.
+
+<!-- example: table/reference/shelf/as_note_2.cpp -->
 ```cpp
-auto numbers = Shelf(pluss::make_series({1.0, 2.0}));
-try {
-  const auto& bad = numbers.as_note();
-} catch (const pluss::Error& e) {
-  std::cout << e.message();
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto numbers = Shelf(pluss::make_series({1.0, 2.0}));
+  try {
+    const auto& bad = numbers.as_note();
+  } catch (const pluss::Error& e) {
+    std::cout << e.message();
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
 Shelf: payload is not Note
 ```
+<!-- /example -->
 
-## Notes
+### Example 3
 
-- Returns a reference into the shelf's own storage — no copy, no allocation.
-- Requires `Note`-kind; throws on every other payload kind.
-- The result does not automatically become a `Shelf` again — wrap it explicitly with
-  `Shelf(...)` when a `Shelf`-only API needs it back.
+An error: a shelf without a value cannot be used.
+
+<!-- example: table/reference/shelf/as_note_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto names = Shelf(pluss::make_note({" Ada ", "BOLA", " chen "}));
+  Shelf bad;
+  try {
+    auto out = Shelf(bad.as_note().strip().lower());
+  } catch (const pluss::Error& e) {
+    std::cout << "as_note: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+as_note: Shelf: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -98,3 +152,4 @@ Shelf: payload is not Note
     <span class="title">as_series</span>
   </a>
 </div>
+

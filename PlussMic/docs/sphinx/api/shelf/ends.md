@@ -1,5 +1,4 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 2f29acbe43e8 -->
 
 # Shelf::ends
 
@@ -19,6 +18,11 @@ replacing each cell with a `Bool` — `true` where the cell's text ends with
 same single-overload, no-options shape, anchored at the end instead of the
 beginning. Requires the shelf to be `Note`-kind.
 
+- Case-sensitive, literal comparison only — no regex mode. See Example 2 for the
+  normalize-then-check pattern that works around this.
+- Changes the shelf's payload kind from `Note` to `Series` (`Bool`).
+- A null cell on input stays null on output.
+
 ## Parameters
 
 **suffix** (`std::string_view`)
@@ -32,58 +36,101 @@ non-null cell.
     A new `Bool`-typed `Series` shelf, same length as `*this`, holding the
     elementwise suffix check.
 
-## Examples
+## Errors
 
-Example 1. Check a filenames shelf for a literal, case-sensitive suffix.
+Raises `pluss::Error` when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Check a filenames shelf for a literal, case-sensitive suffix.
+
+<!-- example: table/reference/shelf/ends_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto files = Shelf(pluss::make_note({"report.pdf", "notes.PDF", "summary.docx"}));
-auto out = files.ends(".pdf");
-std::cout << out;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto files = Shelf(pluss::make_note({"report.pdf", "notes.PDF", "summary.docx"}));
+  auto out = files.ends(".pdf");
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  true
 1  false
 2  false
-
 ptype: Series
 ```
+<!-- /example -->
 
-Row `1` (`"notes.PDF"`) doesn't match — the uppercase `".PDF"` extension doesn't
-match lowercase `".pdf"` under a case-sensitive comparison.
+### Example 2
 
-Example 2. Case-insensitive suffix matching by normalizing first.
+Case-insensitive suffix matching by normalizing first.
 
+<!-- example: table/reference/shelf/ends_2.cpp -->
 ```cpp
-auto out2 = files.lower().ends(".pdf");
-std::cout << out2;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto files = Shelf(pluss::make_note({"report.pdf", "notes.PDF", "summary.docx"}));
+  auto out2 = files.lower().ends(".pdf");
+  std::cout << out2; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  true
 1  true
 2  false
-
 ptype: Series
 ```
+<!-- /example -->
 
-Lowercasing first folds `"notes.PDF"` down to `"notes.pdf"`, so row `1` now matches
-too — `ends()` itself never gained a case-insensitivity option; the normalization
-happens entirely in the `lower()` step ahead of it.
+### Example 3
 
-## Notes
+An error: a shelf without a value cannot be used.
 
-- Case-sensitive, literal comparison only — no regex mode. See Example 2 for the
-  normalize-then-check pattern that works around this.
-- Changes the shelf's payload kind from `Note` to `Series` (`Bool`).
-- A null cell on input stays null on output.
+<!-- example: table/reference/shelf/ends_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto files = Shelf(pluss::make_note({"report.pdf", "notes.PDF", "summary.docx"}));
+  Shelf bad;
+  try {
+    auto out = bad.ends(".pdf");
+  } catch (const pluss::Error& e) {
+    std::cout << "ends: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+ends: Shelf: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -102,3 +149,4 @@ happens entirely in the `lower()` step ahead of it.
     <span class="title">eq</span>
   </a>
 </div>
+

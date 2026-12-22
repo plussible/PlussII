@@ -1,0 +1,14 @@
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto readings = Shelf(
+      pluss::make_series({30.0, 1.0, 10.0, 50.0}),
+      pluss::make_series(std::vector<bool>{true, false, true, true})
+  );
+  auto out3 = readings.cummin(false);
+  std::cout << out3; std::cout << "\n";
+  return 0;
+}

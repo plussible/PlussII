@@ -1,5 +1,4 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 57955daa5372 -->
 
 # Shelf::matmul
 
@@ -25,6 +24,12 @@ example, mismatched lengths with no shared case labels to align by). Either situ
 produces the same throw. See Examples 3 and 4.
 ```
 
+- Requires both operands to be numeric `Series`-kind; throws otherwise.
+- No tolerance for `NULL` in either operand — including `NULL`s introduced implicitly by
+  a failed one-to-one alignment. See the important callout above.
+- Returns `ShelfValue`, not `Shelf` — extract the scalar with `.to_dbl()` rather than
+  printing the `ShelfValue` directly (Example 2 shows why).
+
 ## Parameters
 
 **other** (`const Shelf&`)
@@ -39,93 +44,160 @@ matching case labels if both shelves carry them).
     A single-value wrapper holding the dot-product result. Extract it with `.to_dbl()` (or
     the other `ShelfValue` accessors) rather than treating it like a multi-row `Shelf`.
 
-## Examples
+## Errors
 
-Example 1. Dot product of two equal-length numeric shelves — read the scalar out with
-`.to_dbl()`.
+Raises `pluss::Error` when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Dot product of two equal-length numeric shelves — read the scalar out with `.to_dbl()`.
+
+<!-- example: table/reference/shelf/matmul_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto a = Shelf(pluss::make_series({10.0, 20.0, 30.0}));
-auto b = Shelf(pluss::make_series({15.0, 10.0, 35.0}));
+#include <iostream>
 
-auto out = a.matmul(b);
-std::cout << out.to_dbl();
+int main() {
+  using namespace pluss::table;
+
+  auto a = Shelf(pluss::make_series({10.0, 20.0, 30.0}));
+  auto b = Shelf(pluss::make_series({15.0, 10.0, 35.0}));
+
+  auto out = a.matmul(b);
+  std::cout << out.to_dbl();
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 1400
 ```
+<!-- /example -->
 
-`10*15 + 20*10 + 30*35 = 150 + 200 + 1050 = 1400`.
+### Example 2
 
-Example 2. `ShelfValue`'s own `operator<<` prints the raw underlying `Series` debug
-representation, not the friendly row-indexed rendering `Shelf` uses — prefer `.to_dbl()`
-(as in Example 1) when you just want the number.
+`ShelfValue`'s own `operator<<` prints the raw underlying `Series` debug representation, not the friendly row-indexed rendering `Shelf` uses — prefer `.to_dbl()` (as in Example 1) when you just want the number.
 
+<!-- example: table/reference/shelf/matmul_2.cpp -->
 ```cpp
-auto a = Shelf(pluss::make_series({10.0, 20.0, 30.0}));
-auto b = Shelf(pluss::make_series({15.0, 10.0, 35.0}));
+#include <pluss/pluss.h>
 
-auto out = a.matmul(b);
-std::cout << out;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto a = Shelf(pluss::make_series({10.0, 20.0, 30.0}));
+  auto b = Shelf(pluss::make_series({15.0, 10.0, 35.0}));
+
+  auto out = a.matmul(b);
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 pluss::Series(shape=[1], strides=[1], dtype=float64, platform=cpu, numel=1, contiguous=true)
 data=[1400]
 ```
+<!-- /example -->
 
-Example 3. Calling `matmul()` on a non-numeric shelf throws.
+### Example 3
 
+Calling `matmul()` on a non-numeric shelf throws.
+
+<!-- example: table/reference/shelf/matmul_3.cpp -->
 ```cpp
-auto notes = Shelf(pluss::make_note({"a", "b"}));
-auto numbers = Shelf(pluss::make_series({1.0, 2.0}));
-try {
-  auto out = notes.matmul(numbers);
-} catch (const pluss::Error& e) {
-  std::cout << e.message();
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto notes = Shelf(pluss::make_note({"a", "b"}));
+  auto numbers = Shelf(pluss::make_series({1.0, 2.0}));
+  try {
+    auto out = notes.matmul(numbers);
+  } catch (const pluss::Error& e) {
+    std::cout << e.message();
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
 Shelf::matmul: expected a real numeric Series Shelf
 ```
+<!-- /example -->
 
-Example 4. Mismatched lengths (with no shared case labels to align by) also throw — the
-message is the same `NULL`-rejection message as an explicit `NULL`, since the two shelves
-can't be lined up one-to-one without introducing a gap.
+### Example 4
 
+Mismatched lengths (with no shared case labels to align by) also throw — the message is the same `NULL`-rejection message as an explicit `NULL`, since the two shelves can't be lined up one-to-one without introducing a gap.
+
+<!-- example: table/reference/shelf/matmul_4.cpp -->
 ```cpp
-auto a = Shelf(pluss::make_series({1.0, 2.0}));
-auto b = Shelf(pluss::make_series({1.0, 2.0, 3.0}));
-try {
-  auto out = a.matmul(b);
-} catch (const pluss::Error& e) {
-  std::cout << e.message();
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto a = Shelf(pluss::make_series({1.0, 2.0}));
+  auto b = Shelf(pluss::make_series({1.0, 2.0, 3.0}));
+  try {
+    auto out = a.matmul(b);
+  } catch (const pluss::Error& e) {
+    std::cout << e.message();
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
 Shelf::matmul: null values are not supported
 ```
+<!-- /example -->
 
-## Notes
+### Example 5
 
-- Requires both operands to be numeric `Series`-kind; throws otherwise.
-- No tolerance for `NULL` in either operand — including `NULL`s introduced implicitly by
-  a failed one-to-one alignment. See the important callout above.
-- Returns `ShelfValue`, not `Shelf` — extract the scalar with `.to_dbl()` rather than
-  printing the `ShelfValue` directly (Example 2 shows why).
+An error: a shelf without a value cannot be used.
+
+<!-- example: table/reference/shelf/matmul_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto a = Shelf(pluss::make_series({10.0, 20.0, 30.0}));
+  auto b = Shelf(pluss::make_series({15.0, 10.0, 35.0}));
+  Shelf bad;
+  try {
+    auto out = bad.matmul(b);
+  } catch (const pluss::Error& e) {
+    std::cout << "matmul: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+matmul: Shelf: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -144,3 +216,4 @@ Shelf::matmul: null values are not supported
     <span class="title">max</span>
   </a>
 </div>
+

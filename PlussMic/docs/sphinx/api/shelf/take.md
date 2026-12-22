@@ -1,5 +1,4 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: f58500f0e810 -->
 
 # Shelf::take
 
@@ -22,6 +21,13 @@ throws `"Shelf: index out of bounds"`. Both [`slice()`](slice.md) and
 [`filter()`](filter.md) are implemented as `take()` calls with a computed index
 list.
 
+- Order and repeats in `indices` are both preserved/allowed — `take()` is a general
+  gather, not a filter.
+- Negative indices count from the end; anything still out of range throws
+  `"Shelf: index out of bounds"`.
+- [`slice()`](slice.md) and [`filter()`](filter.md) are both implemented on top of
+  `take()`.
+
 ## Parameters
 
 **indices** (`std::span<const std::int64_t>`)
@@ -36,71 +42,163 @@ out-of-range after that resolution throws.
     A new shelf, length `indices.size()`, holding the selected entries in the
     requested order.
 
-## Examples
+## Errors
 
-Example 1. Reorder and duplicate in one call.
+Raises `pluss::Error` when a position is outside the shelf; or when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Reorder and duplicate in one call.
+
+<!-- example: table/reference/shelf/take_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto scores = Shelf(pluss::make_series({10.0, 20.0, 30.0}));
-std::vector<std::int64_t> picks{2, 0, 0};
-auto out = scores.take(picks);
-std::cout << out;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto scores = Shelf(pluss::make_series({10.0, 20.0, 30.0}));
+  std::vector<std::int64_t> picks{2, 0, 0};
+  auto out = scores.take(picks);
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  30
 1  10
 2  10
-
 ptype: Series
 ```
+<!-- /example -->
 
-Example 2. Negative indices count from the end.
+### Example 2
 
+Negative indices count from the end.
+
+<!-- example: table/reference/shelf/take_2.cpp -->
 ```cpp
-std::vector<std::int64_t> picks2{-1, -2};
-auto out2 = scores.take(picks2);
-std::cout << out2;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto scores = Shelf(pluss::make_series({10.0, 20.0, 30.0}));
+  std::vector<std::int64_t> picks2{-1, -2};
+  auto out2 = scores.take(picks2);
+  std::cout << out2; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  30
 1  20
-
 ptype: Series
 ```
+<!-- /example -->
 
-Example 3. An out-of-range index throws.
+### Example 3
 
+An out-of-range index throws.
+
+<!-- example: table/reference/shelf/take_3.cpp -->
 ```cpp
-try {
-  std::vector<std::int64_t> bad_picks{10};
-  auto bad = scores.take(bad_picks);
-} catch (const pluss::Error& e) {
-  std::cout << e.message();
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto scores = Shelf(pluss::make_series({10.0, 20.0, 30.0}));
+  try {
+    std::vector<std::int64_t> bad_picks{10};
+    auto bad = scores.take(bad_picks);
+  } catch (const pluss::Error& e) {
+    std::cout << e.message();
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
-Shelf: index out of bounds
+Shelf: index out of bounds. A position counts from 0 up to the length minus 1; size() gives the length.
+```
+<!-- /example -->
+
+### Example 4
+
+An error: a position outside the shelf.
+
+<!-- example: table/reference/shelf/take_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto s = Shelf(pluss::make_series({1.0, 2.0, 3.0}));
+  auto t = Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}));
+  try {
+    auto r = s.take(std::vector<std::int64_t>{10});
+    std::cout << "take: no error\n";
+  } catch (const pluss::Error& err) {
+    std::cout << err.message() << "\n";
+  }
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- Order and repeats in `indices` are both preserved/allowed — `take()` is a general
-  gather, not a filter.
-- Negative indices count from the end; anything still out of range throws
-  `"Shelf: index out of bounds"`.
-- [`slice()`](slice.md) and [`filter()`](filter.md) are both implemented on top of
-  `take()`.
+```text
+Shelf: index out of bounds. A position counts from 0 up to the length minus 1; size() gives the length.
+```
+<!-- /example -->
+
+### Example 5
+
+An error: a shelf without a value cannot be used.
+
+<!-- example: table/reference/shelf/take_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto scores = Shelf(pluss::make_series({10.0, 20.0, 30.0}));
+  std::vector<std::int64_t> picks2{-1, -2};
+  Shelf bad;
+  try {
+    auto out2 = bad.take(picks2);
+  } catch (const pluss::Error& e) {
+    std::cout << "take: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+take: Shelf: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -117,3 +215,4 @@ Shelf: index out of bounds
     <span class="title">titlecase</span>
   </a>
 </div>
+

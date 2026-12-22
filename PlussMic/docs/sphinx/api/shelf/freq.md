@@ -1,11 +1,10 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: f9805bd28807 -->
 
 # Shelf::freq
 
 [Back to Shelf API Reference](../../shelf_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 Shelf Shelf::freq() const
@@ -22,6 +21,17 @@ default; ties keep the values' original **first-occurrence** relative order
 
 Use [`DataFrame::freq`](../dataframe/freq.md) for grouped frequencies across
 one or more `DataFrame` features instead of a single shelf.
+
+- The default sort is stable: values tied at the same count keep their
+  original first-occurrence relative order. This is different from
+  [`DataFrame::tally`](../dataframe/tally.md), which breaks ties
+  alphabetically by key.
+- `top` truncates *after* sorting (when `sort = true`), so it keeps the
+  highest-count rows, never an arbitrary prefix of the unsorted data.
+- A negative `top` throws.
+- [`Shelf::describe()`](describe.md) uses `freq()` internally to compute a
+  `Note`-kind shelf's `top`/`freq` summary fields, and inherits this same
+  tie-break behavior.
 
 ## Parameters
 
@@ -71,58 +81,92 @@ value. Must be `>= 0` — a negative `top` throws `"Shelf::freq: top must be
     `kind = Prop` — with the distinct source values as its case labels, named
     `"count"` or `"prop"` to match `kind`.
 
-## Examples
+## Errors
 
-Example 1. Default counts, sorted descending, for a `Note`-kind shelf with a
-repeated value.
+Raises `pluss::Error` when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Default counts, sorted descending, for a `Note`-kind shelf with a repeated value.
+
+<!-- example: table/reference/shelf/freq_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto cities = Shelf(pluss::make_note({"Accra", "Tema", "Accra", "Tema", "Accra"}));
-auto counts = cities.freq();
-std::cout << counts;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto cities = Shelf(pluss::make_note({"Accra", "Tema", "Accra", "Tema", "Accra"}));
+  auto counts = cities.freq();
+  std::cout << counts; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 Accra  3
  Tema  2
 Name: count, ptype: Series
 ```
+<!-- /example -->
 
-`"Accra"` occurs three times, `"Tema"` twice — no tie to break here, but see
-Example 4 for how ties are actually resolved.
+### Example 2
 
-Example 2. `ShelfFreqKind::Prop` returns proportions instead of raw counts.
+`ShelfFreqKind::Prop` returns proportions instead of raw counts.
 
+<!-- example: table/reference/shelf/freq_2.cpp -->
 ```cpp
-auto prop = cities.freq({.kind = ShelfFreqKind::Prop});
-std::cout << prop;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto cities = Shelf(pluss::make_note({"Accra", "Tema", "Accra", "Tema", "Accra"}));
+  auto prop = cities.freq({.kind = ShelfFreqKind::Prop});
+  std::cout << prop; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 Accra  0.6
  Tema  0.4
 Name: prop, ptype: Series
 ```
+<!-- /example -->
 
-Example 3. Keep missing values in the tally (under `"NULL"`) and skip
-sorting, so the result stays in first-occurrence order.
+### Example 3
 
+Keep missing values in the tally (under `"NULL"`) and skip sorting, so the result stays in first-occurrence order.
+
+<!-- example: table/reference/shelf/freq_3.cpp -->
 ```cpp
-auto with_gap = Shelf(
-    pluss::make_note({"Accra", "x", "Tema"}),
-    pluss::make_series(std::vector<bool>{true, false, true}));
+#include <pluss/pluss.h>
 
-auto out = with_gap.freq({.dropnull = false, .sort = false});
-std::cout << out;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto with_gap = Shelf(
+      pluss::make_note({"Accra", "x", "Tema"}),
+      pluss::make_series(std::vector<bool>{true, false, true}));
+
+  auto out = with_gap.freq({.dropnull = false, .sort = false});
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 Accra  1
@@ -130,20 +174,28 @@ Accra  1
  Tema  1
 Name: count, ptype: Series
 ```
+<!-- /example -->
 
-With `sort = false`, the three (here all tied at `1`) rows print in the
-order their values were first encountered, not by any count-based ordering.
+### Example 4
 
-Example 4. A genuine tie, to show the tie-break is first-occurrence order,
-not alphabetical.
+A genuine tie, to show the tie-break is first-occurrence order, not alphabetical.
 
+<!-- example: table/reference/shelf/freq_4.cpp -->
 ```cpp
-auto regions = Shelf(pluss::make_note({"east", "west", "east", "north"}));
-auto tied = regions.freq();
-std::cout << tied;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto regions = Shelf(pluss::make_note({"east", "west", "east", "north"}));
+  auto tied = regions.freq();
+  std::cout << tied; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
  east  2
@@ -151,23 +203,37 @@ std::cout << tied;
 north  1
 Name: count, ptype: Series
 ```
+<!-- /example -->
 
-`"west"` and `"north"` are both tied at count `1`. `"west"` (first seen at
-row `1`) comes before `"north"` (first seen at row `3`) — alphabetically
-`"north"` would sort first, but that's not what happens here.
+### Example 5
 
-## Notes
+An error: a shelf without a value cannot be used.
 
-- The default sort is stable: values tied at the same count keep their
-  original first-occurrence relative order. This is different from
-  [`DataFrame::tally`](../dataframe/tally.md), which breaks ties
-  alphabetically by key.
-- `top` truncates *after* sorting (when `sort = true`), so it keeps the
-  highest-count rows, never an arbitrary prefix of the unsorted data.
-- A negative `top` throws.
-- [`Shelf::describe()`](describe.md) uses `freq()` internally to compute a
-  `Note`-kind shelf's `top`/`freq` summary fields, and inherits this same
-  tie-break behavior.
+<!-- example: table/reference/shelf/freq_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto regions = Shelf(pluss::make_note({"east", "west", "east", "north"}));
+  Shelf bad;
+  try {
+    auto tied = bad.freq();
+  } catch (const pluss::Error& e) {
+    std::cout << "freq: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+freq: Shelf: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -188,3 +254,4 @@ row `1`) comes before `"north"` (first seen at row `3`) — alphabetically
     <span class="title">fullmatch</span>
   </a>
 </div>
+
