@@ -233,3 +233,52 @@ kind = "function"
 family = "natsci/biology/population/structured"
 page = "api/natsci/biology/population/structured/elasticity.md"
 summary = "The proportional sensitivity of the growth rate to each matrix entry."
+
+[[family]]
+path = "natsci/biology/population/stochastic_growth"
+page = "api/natsci/biology/population/stochastic_growth.md"
+title = "Stochastic growth"
+maxdepth = 2
+children = ["stochastic_growth/stochastic_growth_rate", "stochastic_growth/lognormal_mean", "stochastic_growth/lognormal_variance", "stochastic_growth/simulate", "stochastic_growth/crossing_probability", "stochastic_growth/feller_extinction_probability"]
+
+[[symbol]]
+qualname = "sg::stochastic_growth_rate"
+kind = "function"
+family = "natsci/biology/population/stochastic_growth"
+page = "api/natsci/biology/population/stochastic_growth/stochastic_growth_rate.md"
+summary = "The long-run growth rate of the log population in a fluctuating environment, `r - s^2 / 2`."
+
+[[symbol]]
+qualname = "sg::lognormal_mean"
+kind = "function"
+family = "natsci/biology/population/stochastic_growth"
+page = "api/natsci/biology/population/stochastic_growth/lognormal_mean.md"
+summary = "The mean density of density-independent stochastic growth, `n0 exp(r t)`."
+
+[[symbol]]
+qualname = "sg::lognormal_variance"
+kind = "function"
+family = "natsci/biology/population/stochastic_growth"
+page = "api/natsci/biology/population/stochastic_growth/lognormal_variance.md"
+summary = "The variance of the density in density-independent stochastic growth."
+
+[[symbol]]
+qualname = "sg::simulate"
+kind = "function"
+family = "natsci/biology/population/stochastic_growth"
+page = "api/natsci/biology/population/stochastic_growth/simulate.md"
+summary = "Simulate the log population of a stochastic growth model in blocks, over many lanes at once."
+
+[[symbol]]
+qualname = "sg::crossing_probability"
+kind = "function"
+family = "natsci/biology/population/stochastic_growth"
+page = "api/natsci/biology/population/stochastic_growth/crossing_probability.md"
+summary = "The probability that a simulated log population has fallen below a barrier, corrected between samples."
+
+[[symbol]]
+qualname = "sg::feller_extinction_probability"
+kind = "function"
+family = "natsci/biology/population/stochastic_growth"
+page = "api/natsci/biology/population/stochastic_growth/feller_extinction_probability.md"
+summary = "The probability that a population with demographic noise has gone extinct by time `t`."
