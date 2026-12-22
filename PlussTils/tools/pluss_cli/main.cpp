@@ -329,7 +329,13 @@ Outcome run_program_keeping_errors(const std::vector<std::string>& args) {
   const fs::path self = self_path();
   if (self.empty()) return {};
   const fs::path prefix = self.parent_path().parent_path();
+#ifdef PLUSS_ASK_ONLY
+  // The command-only build (target pluss_ask) runs from a folder holding bin/ and share/pluss/docs/, with no SDK headers.
+  if (const char* home = std::getenv("PLUSS_ASK_HOME"); home != nullptr && *home != '\0') return fs::absolute(home);
+  return prefix;
+#else
   return fs::exists(prefix / "include" / "pluss" / "pluss.h") ? prefix : fs::path{};
+#endif
 }
 
 [[nodiscard]] fs::path cache_root() {
@@ -2939,6 +2945,10 @@ int main(int argc, char** argv) {
   }
   const std::string command = args[0];
   args.erase(args.begin());
+#ifdef PLUSS_ASK_ONLY
+  if (command != "ask") { std::cerr << "pluss_ask: only the ask command is built into this program\n"; return 2; }
+  return command_ask(args);
+#endif
   if (std::string topic; pluss_cli::help::asked(command, args, topic)) return help({topic});
   if (command == "chronicle") {
     return pluss_cli::failure::command(cache_root() / "chronicle", args, std::string(PLUSS_VERSION_STRING) + " " + PLUSS_RELEASE_CHANNEL);

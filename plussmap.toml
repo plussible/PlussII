@@ -1044,6 +1044,14 @@ sources = ["PlussTils/tools/pluss_cli/main.cpp", "PlussTils/src/doc/doc.cpp"]
 include = ["${gen}", "${gen}/pluss/tils", "PlussQit/include"]
 needs = ["doc_index"]
 
+# `pluss ask` alone, for a server that holds only the documentation bundle: bin/pluss_ask next to share/pluss/docs (or PLUSS_ASK_HOME).
+[target.pluss_ask]
+default = false
+sources = ["PlussTils/tools/pluss_cli/main.cpp", "PlussTils/src/doc/doc.cpp"]
+include = ["${gen}", "${gen}/pluss/tils", "PlussQit/include"]
+define = ["PLUSS_ASK_ONLY=1"]
+needs = ["doc_index"]
+
 [target.pluss_let_frontend_tests]
 type = "test"
 sources = ["PlussTils/test/let_frontend_tests.cpp"]
