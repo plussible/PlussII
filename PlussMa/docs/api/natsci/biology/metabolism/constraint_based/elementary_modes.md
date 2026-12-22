@@ -147,7 +147,7 @@ number of modes = 2
 
 ### Example 4
 
-A limit on the search: allowing only one intermediate mode stops the enumeration with an error.
+A limit on the search: allowing only one intermediate mode stops the search with an error.
 
 <!-- example: natsci/reference/constraint_based/elementary_modes_4.cpp -->
 ```cpp
