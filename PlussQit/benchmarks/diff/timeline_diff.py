@@ -622,7 +622,7 @@ def write_report(path, rows, details, total):
           "## History", "",
           "The first run of this check, before the library read the IANA database, covered four zones (UTC, America/Edmonton, "
           "America/New_York, Europe/London) with the current daylight-saving rules applied to every year, and judged results only from 2007 "
-          "to 2037. It left three rows open. Table 2 keeps them, with what each showed and how it ended.", "",
+          "to 2037. It left three rows open. @@REF[history] keeps them, with what each showed and how it ended.", "",
           "@@TABLE[history] Accuracy: rows that were open before the library read the IANA database", "",
           "| Method | Cases | Same | Mismatches | What it showed | Now |",
           "|---|---:|---:|---:|---|---|",
@@ -630,7 +630,7 @@ def write_report(path, rows, details, total):
           "| `t.hour_other_zones` | 30 | 0 | 30 | The hour in Asia/Kolkata, Australia/Lord_Howe, Pacific/Chatham, Europe/Paris and Asia/Tokyo could not be read | pass (the zones are now in the main table) |",
           "| `t.hour_before_2007` | 12 | 0 | 0 | Dates before 2007 in America/Edmonton and Europe/London got the 2007 rules (Europe/London in 1969 should be UTC+1; "
           "Edmonton in 1900 should be local mean time) | pass (every method is now checked from 1700 to 2250) |", "",
-          "Table 2 keeps the earlier result. The two `Duration` rows opened by the same first run, `d.ne` and `d.mod`, were fixed earlier and show as pass in Table 1.", "",
+          "@@REF[history] keeps the earlier result. The two `Duration` rows opened by the same first run, `d.ne` and `d.mod`, were fixed earlier and show as pass in @@REF[summary].", "",
           "## Mismatches", ""]
     if not details:
         L.append("None.")
