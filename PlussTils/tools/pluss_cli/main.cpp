@@ -2404,10 +2404,30 @@ std::optional<std::pair<std::string, std::string>> ask_complete_example(std::str
   return best;
 }
 
+// The machine-readable form of an answer (an internal switch of `pluss ask`, for the website's assistant): one JSON object on standard output.
+std::string ask_page_json(const pluss_cli::ask::Page& page, const std::string& summary) {
+  std::string signatures;
+  std::istringstream lines(page.signatures);
+  for (std::string line; std::getline(lines, line);) {
+    if (line.empty()) continue;
+    signatures += (signatures.empty() ? "" : ",") + ask_json_string(line);
+  }
+  return "{\"slug\":" + ask_json_string(page.slug) + ",\"title\":" + ask_json_string(page.title) + ",\"url\":" +
+         ask_json_string("https://plussible.org/docs/" + page.slug) + ",\"signatures\":[" + signatures + "],\"summary\":" + ask_json_string(summary) + "}";
+}
+
+int ask_json_out(const std::string& route, const std::string& revision, const std::string& pages, const std::string* program, const std::string* message) {
+  std::cout << "{\"route\":" << ask_json_string(route) << ",\"revision\":" << ask_json_string(revision) << ",\"pages\":[" << pages << "],\"program\":"
+            << (program ? ask_json_string(*program) : "null")
+            << ",\"checked\":{\"signatures_matched\":false,\"syntax_checked\":false,\"compiled\":false,\"executed\":false},\"message\":"
+            << (message ? ask_json_string(*message) : "null") << "}\n";
+  return 0;
+}
+
 int command_ask(const std::vector<std::string>& args) {
   const fs::path prefix = sdk_prefix();
   if (prefix.empty()) { std::cerr << "pluss ask: this command needs a PlussII download.\n"; return 1; }
-  bool search_only = false, example_only = false, offline = false, refresh = false;
+  bool search_only = false, example_only = false, offline = false, refresh = false, json = false;
   std::string provider, model, question;
   int top = 5;
   if (const char* env = std::getenv("PLUSS_ASK_PROVIDER")) provider = env;
@@ -2417,6 +2437,7 @@ int command_ask(const std::vector<std::string>& args) {
     if (arg == "--search") search_only = true;
     else if (arg == "--example") { example_only = true; search_only = true; }
     else if (arg == "--offline") offline = true;
+    else if (arg == "--json") json = true;
     else if (arg == "--refresh") refresh = true;
     else if (arg == "--provider" || arg == "--model" || arg == "--top") {
       if (++i == args.size()) { std::cerr << "pluss ask: missing value for " << arg << '\n'; return 2; }
@@ -2432,6 +2453,7 @@ int command_ask(const std::vector<std::string>& args) {
   }
   if (top < 1 || top > 8 || (offline && refresh)) { std::cerr << "pluss ask: use --top 1..8 and choose --offline or --refresh.\n"; return 2; }
   if (question.empty()) { std::cerr << "pluss ask: give a question or pipe it with -.\n"; return 2; }
+  if (json && (example_only || !provider.empty())) { std::cerr << "pluss ask: --json cannot be combined with --example or --provider.\n"; return 2; }
   if (!provider.empty() && provider != "ollama" && provider != "openai") {
     std::cerr << "pluss ask: --provider must be ollama or openai.\n"; return 2;
   }
@@ -2441,6 +2463,7 @@ int command_ask(const std::vector<std::string>& args) {
   bool other = false, related = question.find("C++") != std::string::npos;
   for (const auto& term : terms) { other |= outside.count(term) != 0; related |= project.count(term) != 0; }
   if (other && !related) {
+    if (json) { const std::string why = "The question is not about PlussII."; return ask_json_out("declined", "bundled", "", nullptr, &why); }
     std::cout << "I can help with PlussII code, APIs, and workflows. For other topics, please use a general assistant or search online.\n";
     return 0;
   }
@@ -2457,6 +2480,12 @@ int command_ask(const std::vector<std::string>& args) {
       program = std::move(plotted.program);
       plot_reason = std::move(plotted.reason);
     }
+    if (program && json) {
+      std::string used;
+      for (const auto& slug : program->sources)
+        if (const auto* page = bundled.page(slug)) used += (used.empty() ? "" : ",") + ask_page_json(*page, page->facts);
+      return ask_json_out("composed", "bundled", used, &program->code, nullptr);
+    }
     if (program) {
       std::cout << "pluss ask composed this program from documented operations (no model request):\n\n"
                 << program->code << "\n\nSave as main.cpp, then run: pluss check main.cpp && pluss run main.cpp\n"
@@ -2465,6 +2494,7 @@ int command_ask(const std::vector<std::string>& args) {
       return 0;
     }
     if (const auto answer = pluss_cli::ask::algorithm_contract_answer(prefix, question)) {
+      if (json) return ask_json_out("search", "bundled", "", nullptr, &*answer);
       std::cout << *answer;
       return 0;
     }
@@ -2536,6 +2566,7 @@ int command_ask(const std::vector<std::string>& args) {
   const std::string space_prefix = example_spaces.size() == 1 ? *example_spaces.begin() : "";
   const auto pages = ranked_index.rank(question, example_only ? 64 : static_cast<std::size_t>(top), space_prefix);
   if (pages.empty()) {
+    if (json) { const std::string why = "No documentation page matches the question."; return ask_json_out("declined", revision, "", nullptr, &why); }
     std::cout << "I can help with PlussII code, APIs, and workflows. If you meant a PlussII task, name a type or method and I will look it up.\n";
     return 0;
   }
@@ -2585,6 +2616,14 @@ int command_ask(const std::vector<std::string>& args) {
   }
   for (std::size_t i = 0; i < pages.size(); ++i)
     facts[i] = bodies[i].empty() ? pages[i]->facts : ask_facts_from_body(bodies[i]);
+  if (json) {
+    std::string listed;
+    for (std::size_t i = 0; i < pages.size(); ++i) listed += (i ? "," : "") + ask_page_json(*pages[i], facts[i]);
+    if (search_only || !pluss_cli::ask::asks_for_code(prefix, question)) return ask_json_out("search", revision, listed, nullptr, nullptr);
+    std::string why = "pluss ask could not write a program for this.";
+    if (!plot_reason.empty()) why += " " + plot_reason + ".";
+    return ask_json_out("declined", revision, listed, nullptr, &why);
+  }
   if (provider.empty() || search_only) {
     if (search_only || !pluss_cli::ask::asks_for_code(prefix, question)) {
       std::cout << "Matching PlussII documentation (no model request):\n";

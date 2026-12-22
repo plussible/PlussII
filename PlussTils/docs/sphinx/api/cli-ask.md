@@ -35,6 +35,7 @@ code has not been compiled. Use `pluss check` or `pluss run` to verify the resul
 ```text
 pluss ask [--search] [--offline | --refresh] [--top 1..8] "question"
 pluss ask --example --offline "PlussII topic or method"
+pluss ask --json [--offline] "question"
 pluss ask --provider ollama --model MODEL "question"
 pluss ask --provider openai --model MODEL "question"
 ```
@@ -188,6 +189,77 @@ description, and links. It ranks exact names and titles above body mentions, and
 strongly. If you mistype a method name, it can suggest a close documented name without silently changing your request.
 It does not synthesize code in this mode. Add `--offline` if you want to use only documentation already on your
 machine.
+
+## Read the answer as JSON
+
+`--json` prints the answer as one JSON object on standard output, followed by a newline, and prints nothing else there. Messages about a bad option or a missing question still go to standard error and keep their exit codes, so a program can read standard output as a single document. `--json` works with the free modes only: combining it with `--example` or `--provider` is an error and ends with exit code 2.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `route` | string | `composed` when a program was written from the documented operations, `search` when matching pages were found, `declined` when the request was refused or needs something it does not have |
+| `revision` | string | `bundled` when the answer came from the documentation in this download, otherwise the first twelve characters of the published documentation revision it used |
+| `pages` | array | the pages the answer draws from, as many as `--top` allows; each has `slug`, `title`, `url`, `signatures` (an array of strings) and `summary` |
+| `program` | string or null | the C++ text when `route` is `composed`, otherwise `null` |
+| `checked` | object | what was verified for `program`: `signatures_matched`, `syntax_checked`, `compiled` and `executed`, each `true` or `false`. `pluss ask` does not compile its output, so all four are `false` |
+| `message` | string or null | the reason when `route` is `declined`; for an answer from a reviewed algorithm contract, the contract text; otherwise `null` |
+
+Check `route` first. Use `pages` for links, and treat `program` as unverified until `pluss check` has accepted it.
+
+### Example 1
+
+A question the documentation answers: the route is `search`, and `pages` holds the matching page.
+
+```bash
+pluss ask --offline --json --top 1 "what does movmean do"
+```
+
+Output
+
+```json
+{"route":"search","revision":"bundled","pages":[{"slug":"qit/api/series-stat/movmean","title":"Series::StatAccessor::movmean","url":"https://plussible.org/docs/qit/api/series-stat/movmean","signatures":["Series Series::StatAccessor::movmean() const","Series Series::StatAccessor::movmean(std::int64_t window) const","Series Series::StatAccessor::movmean(std::int64_t window, std::int64_t dim) const","Series SeriesStatProxy::movmean() const","Series SeriesStatProxy::movmean(std::int64_t window) const","Series SeriesStatProxy::movmean(std::int64_t window, std::int64_t dim) const"],"summary":"Series Series::StatAccessor::movmean() const\u000aSeries Series::StatAccessor::movmean(std::int64_t window) const\u000aSeries Series::StatAccessor::movmean(std::int64_t window, std::int64_t dim) const\u000a… 3 more signature lines in the reference\u000a`movmean()` computes a trailing arithmetic mean at every position while preserving shape. The default is a three-value window on the last axis. Startup positions use only values that exist. Their divisor is the actual partial-window length, not the requested full window. This avoids implicit zero padding and makes the prefix statistically meaningful."}],"program":null,"checked":{"signatures_matched":false,"syntax_checked":false,"compiled":false,"executed":false},"message":null}
+```
+
+### Example 2
+
+A question `pluss ask` can write a program for: the route is `composed`, `program` holds the C++ text, and `pages` lists the pages it was written from.
+
+```bash
+pluss ask --offline --json --top 1 "mean of the squares of [1, 4, 9]"
+```
+
+Output
+
+```json
+{"route":"composed","revision":"bundled","pages":[{"slug":"qit/api/series/square","title":"Series::square","url":"https://plussible.org/docs/qit/api/series/square","signatures":["Series Series::square() const","Series& Series::square_()","Series& Series::square_() const"],"summary":"Series Series::square() const\u000aSeries& Series::square_()\u000aSeries& Series::square_() const\u000a`square()` returns `x * x` elementwise. It is a named primitive rather than `x.mul(x)` or `x.pow(2.0)` for two reasons: - it reads the intent directly, and - its backward is `2 * x`, which is cheaper and more numerically direct than routing a general power rule through `pow()`. Unlike most of the unary math methods, `square()` **preserves the input dtype**. Squaring an `int64` series gives an `int64` series (subject to integer overflow), and squaring a `float32` series gives …"},{"slug":"qit/api/series/mean","title":"Series::mean","url":"https://plussible.org/docs/qit/api/series/mean","signatures":["Series Series::mean() const","Series Series::mean(std::int64_t dim) const","Series Series::mean(std::int64_t dim, bool keepdim) const"],"summary":"Series Series::mean() const\u000aSeries Series::mean(std::int64_t dim) const\u000aSeries Series::mean(std::int64_t dim, bool keepdim) const\u000a`mean()` computes the arithmetic mean, either over the whole `Series` or along one axis. Shape-wise, `mean()` behaves like `sum()`: full reduction returns a scalar, and `mean(dim, keepdim)` removes or preserves the reduced axis depending on `keepdim`. The main extra detail is dtype behavior. A mean is inherently fractional, so integral inputs are promoted in the current CPU implementation instead of staying integral. That gives `mean()` two jobs at once: - it is a reduction, …"}],"program":"#include <pluss/codem/series_factory.h>\u000a#include <iostream>\u000a\u000aint main() {\u000a  const auto input = pluss::make_series({1.0, 4.0, 9.0});\u000a  const auto result = input.square().mean();\u000a  std::cout << \"result = \" << result.item<double>() << '\\n';\u000a}","checked":{"signatures_matched":false,"syntax_checked":false,"compiled":false,"executed":false},"message":null}
+```
+
+### Example 3
+
+A request for a program that is not implemented yet: the route is `declined`, `message` says why, and `pages` still lists pages to read.
+
+```bash
+pluss ask --offline --json --top 1 "write a program that trains a neural network"
+```
+
+Output
+
+```json
+{"route":"declined","revision":"bundled","pages":[{"slug":"ai/api/plussai_nn","title":"PlussAI nn","url":"https://plussible.org/docs/ai/api/plussai_nn","signatures":[],"summary":""}],"program":null,"checked":{"signatures_matched":false,"syntax_checked":false,"compiled":false,"executed":false},"message":"pluss ask could not write a program for this."}
+```
+
+### Example 4
+
+A question that is not about PlussII: the route is `declined` and `pages` is empty.
+
+```bash
+pluss ask --offline --json "what is the weather today"
+```
+
+Output
+
+```json
+{"route":"declined","revision":"bundled","pages":[],"program":null,"checked":{"signatures_matched":false,"syntax_checked":false,"compiled":false,"executed":false},"message":"The question is not about PlussII."}
+```
 
 ## Generate with a local model
 

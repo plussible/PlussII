@@ -329,7 +329,8 @@ EXAMPLES
     {"ask",
      "  pluss ask [--search | --provider ollama|openai --model name] question\n"
      "                                                     compose supported code, find docs, or ask your model\n"
-     "      --offline | --refresh    use bundled docs only | check the published docs now\n",
+     "      --offline | --refresh    use bundled docs only | check the published docs now\n"
+     "      --json                   print the answer as one JSON object\n",
      R"(pluss ask - ask how to do something with PlussII
 
 USAGE
@@ -347,6 +348,8 @@ OPTIONS
   --search              only list matching pages; never compose or call a model
   --example             print one complete documented program on the topic, copied from its page
   --top N               how many pages the answer may draw from, 1 to 8 (default 5)
+  --json                print the answer as one JSON object on standard output (route, revision, pages, program, checked,
+                        message); cannot be combined with --example or --provider
   --offline             use only the documentation in this download; contact nothing on plussible.org
   --refresh             check for newer published documentation now (otherwise every six hours)
                         --offline and --refresh cannot be used together
