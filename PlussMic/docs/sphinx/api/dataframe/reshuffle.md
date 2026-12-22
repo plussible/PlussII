@@ -1,5 +1,4 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 468e0179051a -->
 
 # DataFrame::reshuffle
 
@@ -28,6 +27,16 @@ own `std::shuffle` implementation, this page verifies `reshuffle()`'s *effect* �
 rows or features, same values, different order, reproducible given a seed — rather
 than asserting one specific row order for one specific seed.
 
+- Passing the same `random_state` on the same build reproduces the same permutation;
+  it is not guaranteed to reproduce the same permutation across different platforms,
+  compilers, or standard library implementations, since `std::shuffle`'s exact
+  algorithm is implementation-defined.
+- `Axis::Case` and `Axis::Feature` are mutually exclusive per call — a single call
+  only permutes one axis. Call `reshuffle()` twice (once per axis) to permute both.
+- [`shuffle()`](shuffle.md) is the more discoverable, case-axis-only convenience for
+  the common case; reach for `reshuffle(Axis::Feature, ...)` directly when you
+  specifically need to permute column order instead.
+
 ## Parameters
 
 **axis** (`Axis`, default `Axis::Case`)
@@ -47,23 +56,39 @@ shuffle seeded from `std::random_device`.
     A new frame with the requested axis permuted; the other axis and every
     underlying value are unchanged.
 
-## Examples
+## Errors
 
-Example 1. Reshuffle case order, then verify the result still contains exactly the
-same rows.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Reshuffle case order, then verify the result still contains exactly the same rows.
+
+<!-- example: table/reference/dataframe/reshuffle_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto orders = DataFrame({
-    {"id",    Shelf(pluss::make_series({1, 2, 3}))},
-    {"sales", Shelf(pluss::make_series({100.0, 120.0, 90.0}))},
-    {"city",  Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
-});
-std::cout << orders;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto orders = DataFrame({
+      {"id",    Shelf(pluss::make_series({1, 2, 3}))},
+      {"sales", Shelf(pluss::make_series({100.0, 120.0, 90.0}))},
+      {"city",  Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
+  });
+  std::cout << orders; std::cout << "\n";
+  auto reshuffled = orders.reshuffle(Axis::Case, 42);
+  std::cout << reshuffled.ncases() << "\n";
+  std::cout << reshuffled.arrange({"id"}).equals(orders) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ==========================
@@ -74,58 +99,76 @@ std::cout << orders;
 2    | 3     90     Kumasi
 --------------------------
 [3 cs x 3 feat]
+3
+1
 ```
+<!-- /example -->
 
+### Example 2
+
+Reshuffle feature order instead, and verify the feature set is unchanged.
+
+<!-- example: table/reference/dataframe/reshuffle_2.cpp -->
 ```cpp
-auto reshuffled = orders.reshuffle(Axis::Case, 42);
-std::cout << reshuffled.ncases() << "\n";
-std::cout << reshuffled.arrange({"id"}).equals(orders) << "\n";
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto orders = DataFrame({
+      {"id",    Shelf(pluss::make_series({1, 2, 3}))},
+      {"sales", Shelf(pluss::make_series({100.0, 120.0, 90.0}))},
+      {"city",  Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
+  });
+  auto reordered_features = orders.reshuffle(Axis::Feature, 42);
+  std::cout << reordered_features.nfeatures() << "\n";
+  std::cout << reordered_features.reorder(orders.features()).equals(orders) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 3
 1
 ```
+<!-- /example -->
 
-`reshuffled` still has `3` cases, and re-sorting it back by `id` ascending reproduces
-`orders` exactly (`equals()` returns `true`) — `reshuffle()` only permutes row order,
-it never adds, drops, or changes a value. The exact row order `reshuffled` itself
-prints in is intentionally not shown here, since it depends on the standard library's
-`std::shuffle` implementation for the given seed rather than on anything guaranteed
-by this API.
+### Example 3
 
-Example 2. Reshuffle feature order instead, and verify the feature set is unchanged.
+An error: a frame without a value cannot be used.
 
+<!-- example: table/reference/dataframe/reshuffle_3.cpp -->
 ```cpp
-auto reordered_features = orders.reshuffle(Axis::Feature, 42);
-std::cout << reordered_features.nfeatures() << "\n";
-std::cout << reordered_features.reorder(orders.features()).equals(orders) << "\n";
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto orders = DataFrame({
+      {"id",    Shelf(pluss::make_series({1, 2, 3}))},
+      {"sales", Shelf(pluss::make_series({100.0, 120.0, 90.0}))},
+      {"city",  Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
+  });
+  DataFrame bad;
+  try {
+    auto reordered_features = bad.reshuffle(Axis::Feature, 42);
+  } catch (const pluss::Error& e) {
+    std::cout << "reshuffle: " << e.message() << "\n";
+  }
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-3
-1
+reshuffle: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
 ```
-
-`reordered_features` still has all `3` original features, just in some permuted
-order; reordering it back to `orders`'s original feature sequence via
-[`reorder()`](reorder.md) reproduces `orders` exactly.
-
-## Notes
-
-- Passing the same `random_state` on the same build reproduces the same permutation;
-  it is not guaranteed to reproduce the same permutation across different platforms,
-  compilers, or standard library implementations, since `std::shuffle`'s exact
-  algorithm is implementation-defined.
-- `Axis::Case` and `Axis::Feature` are mutually exclusive per call — a single call
-  only permutes one axis. Call `reshuffle()` twice (once per axis) to permute both.
-- [`shuffle()`](shuffle.md) is the more discoverable, case-axis-only convenience for
-  the common case; reach for `reshuffle(Axis::Feature, ...)` directly when you
-  specifically need to permute column order instead.
+<!-- /example -->
 
 ## See Also
 
@@ -146,3 +189,4 @@ order; reordering it back to `orders`'s original feature sequence via
     <span class="title">rfloordiv</span>
   </a>
 </div>
+

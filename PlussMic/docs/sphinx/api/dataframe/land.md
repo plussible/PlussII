@@ -1,11 +1,10 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 8be7b7abf32b -->
 
 # DataFrame::land
 
 [Back to DataFrame API Reference](../../dataframe_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 DataFrame DataFrame::land(const DataFrame& other) const
@@ -34,6 +33,16 @@ are exactly two overloads: another `DataFrame`, or a single `Shelf`. See "Parame
 below for what each one requires.
 ```
 
+- Requires a genuine `Bool` scalar type on every participating `Series`; a numeric
+  0/1 column throws rather than being treated as truthy.
+- `land(const DataFrame&)` checks only that feature names match (in order) and that
+  case *counts* match — it does not verify or use the case label *values* for
+  alignment, unlike [`add()`](add.md)'s `AlignOptions`-based alignment.
+- The reflected form [`rand()`](rand.md) computes the same cell values (AND is
+  commutative) and, since a fix to an earlier revision, the same case labels and title
+  too — `rand()` and `land()` are now fully interchangeable. See [`rand()`](rand.md)
+  for a worked comparison and a note on the earlier behavior this replaced.
+
 ## Parameters
 
 **other**
@@ -55,22 +64,44 @@ The right-hand operand, in one of two shapes:
     A new frame, same shape as the source, with every feature holding the logical AND
     of the source cell and the corresponding `other` value.
 
-## Examples
+## Errors
 
-Example 1. AND two boolean frames with identical feature names, case-by-case.
+Raises `pluss::Error` when the other frame does not line up with this one (different shape or feature count); or when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+AND two boolean frames with identical feature names, case-by-case.
+
+<!-- example: table/reference/dataframe/land_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto left = DataFrame({
-    {"a", pluss::make_series({true, false, true}, pluss::ScalarType::Bool)},
-    {"b", pluss::make_series({true, true, false}, pluss::ScalarType::Bool)},
-}, pluss::make_note({"p", "q", "r"}));
+#include <iostream>
 
-std::cout << left;
+int main() {
+  using namespace pluss::table;
+
+  auto left = DataFrame({
+      {"a", pluss::make_series({true, false, true}, pluss::ScalarType::Bool)},
+      {"b", pluss::make_series({true, true, false}, pluss::ScalarType::Bool)},
+  }, pluss::make_note({"p", "q", "r"}));
+
+  std::cout << left; std::cout << "\n";
+  auto right = DataFrame({
+      {"a", pluss::make_series({true, true, false}, pluss::ScalarType::Bool)},
+      {"b", pluss::make_series({false, true, true}, pluss::ScalarType::Bool)},
+  }, pluss::make_note({"x", "y", "z"}));
+
+  std::cout << right; std::cout << "\n";
+  auto out = left.land(right);
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (left)
+Output
 
 ```text
 ===================
@@ -81,20 +112,6 @@ q    | false  true
 r    | true   false
 -------------------
 [3 cs x 2 feat]
-```
-
-```cpp
-auto right = DataFrame({
-    {"a", pluss::make_series({true, true, false}, pluss::ScalarType::Bool)},
-    {"b", pluss::make_series({false, true, true}, pluss::ScalarType::Bool)},
-}, pluss::make_note({"x", "y", "z"}));
-
-std::cout << right;
-```
-
-### Output (right)
-
-```text
 ===================
      | a      b    
 -------------------
@@ -103,16 +120,6 @@ y    | true   true
 z    | false  true 
 -------------------
 [3 cs x 2 feat]
-```
-
-```cpp
-auto out = left.land(right);
-std::cout << out;
-```
-
-### Output
-
-```text
 ===================
      | a      b    
 -------------------
@@ -122,24 +129,32 @@ r    | false  false
 -------------------
 [3 cs x 2 feat]
 ```
+<!-- /example -->
 
-Every cell is combined by position, not by case label: position `0` in `left` (case
-`p`) is ANDed with position `0` in `right` (case `x`), and so on, even though `left`'s
-and `right`'s case labels (`p,q,r` vs `x,y,z`) don't overlap at all. `left` and `right`
-each have `3` cases and the same two feature names (`a`, `b`) in the same order, which
-is all `land(DataFrame)` requires — it never checks whether the case labels
-themselves match.
+### Example 2
 
-Example 2. AND a frame against a single shared `Shelf`, applied identically to every
-feature.
+AND a frame against a single shared `Shelf`, applied identically to every feature.
 
+<!-- example: table/reference/dataframe/land_2.cpp -->
 ```cpp
-auto mask = Shelf(pluss::make_series({true, false, true}, pluss::ScalarType::Bool));
-auto out_shelf = left.land(mask);
-std::cout << out_shelf;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto left = DataFrame({
+      {"a", pluss::make_series({true, false, true}, pluss::ScalarType::Bool)},
+      {"b", pluss::make_series({true, true, false}, pluss::ScalarType::Bool)},
+  }, pluss::make_note({"p", "q", "r"}));
+  auto mask = Shelf(pluss::make_series({true, false, true}, pluss::ScalarType::Bool));
+  auto out_shelf = left.land(mask);
+  std::cout << out_shelf; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ===================
@@ -151,22 +166,79 @@ r    | true   false
 -------------------
 [3 cs x 2 feat]
 ```
+<!-- /example -->
 
-The same three-value `mask` is combined against **both** `a` and `b` at matching
-positions — there is no way to supply a different mask per feature in one call, unlike
-[`add()`](add.md)'s `Axis::Feature` `Shelf` overload.
+### Example 3
 
-## Notes
+An error: two frames that do not line up.
 
-- Requires a genuine `Bool` scalar type on every participating `Series`; a numeric
-  0/1 column throws rather than being treated as truthy.
-- `land(const DataFrame&)` checks only that feature names match (in order) and that
-  case *counts* match — it does not verify or use the case label *values* for
-  alignment, unlike [`add()`](add.md)'s `AlignOptions`-based alignment.
-- The reflected form [`rand()`](rand.md) computes the same cell values (AND is
-  commutative) and, since a fix to an earlier revision, the same case labels and title
-  too — `rand()` and `land()` are now fully interchangeable. See [`rand()`](rand.md)
-  for a worked comparison and a note on the earlier behavior this replaced.
+<!-- example: table/reference/dataframe/land_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto df = DataFrame({
+      {"id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))},
+      {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
+      {"units", Shelf(pluss::make_series({2.0, 5.0, 1.0}))},
+  });
+  auto other = DataFrame({
+      {"id", Shelf(pluss::make_series({1.0, 2.0}))},
+      {"units", Shelf(pluss::make_series({9.0, 9.0}))},
+  });
+  try {
+    auto r = df.land(other);
+    std::cout << "land: no error\n";
+  } catch (const pluss::Error& err) {
+    std::cout << err.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+DataFrame::land(DataFrame): feature counts must match
+```
+<!-- /example -->
+
+### Example 4
+
+An error: a frame without a value cannot be used.
+
+<!-- example: table/reference/dataframe/land_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto left = DataFrame({
+      {"a", pluss::make_series({true, false, true}, pluss::ScalarType::Bool)},
+      {"b", pluss::make_series({true, true, false}, pluss::ScalarType::Bool)},
+  }, pluss::make_note({"p", "q", "r"}));
+  auto mask = Shelf(pluss::make_series({true, false, true}, pluss::ScalarType::Bool));
+  DataFrame bad;
+  try {
+    auto out_shelf = bad.land(mask);
+  } catch (const pluss::Error& e) {
+    std::cout << "land: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+land: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -187,3 +259,4 @@ positions — there is no way to supply a different mask per feature in one call
     <span class="title">le</span>
   </a>
 </div>
+

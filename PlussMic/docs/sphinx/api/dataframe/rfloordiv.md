@@ -1,5 +1,4 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: eaac62c03ffa -->
 
 # DataFrame::rfloordiv
 
@@ -19,6 +18,12 @@ is the one reflected arithmetic method whose result genuinely differs from
 [`rdiv()`](rdiv.md)/[`rtruediv()`](rtruediv.md) in value, not just in name — it always
 rounds the quotient down after dividing.
 
+- Non-numeric features are always left unchanged.
+- `rfloordiv()` always rounds the quotient down to the nearest whole number, exactly
+  like the forward [`floordiv()`](floordiv.md), just with the operand order reversed.
+- Only accepts a scalar `double` — see [`radd()`](radd.md) for why there is no
+  reflected `DataFrame` or `Shelf` overload.
+
 ## Parameters
 
 **other** (`double`)
@@ -31,22 +36,38 @@ The scalar that the frame's values floor-divide.
     A new frame, same shape as the source, holding `other` floor-divided by every
     numeric feature's value. Non-numeric features are left unchanged.
 
-## Examples
+## Errors
 
-Example 1. Floor-divide a scalar by every numeric feature.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Floor-divide a scalar by every numeric feature.
+
+<!-- example: table/reference/dataframe/rfloordiv_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto values = DataFrame({
-    {"x", pluss::make_series({2.0, 3.0, 4.0})},
-}, pluss::make_note({"a", "b", "c"}));
+#include <iostream>
 
-auto out = values.rfloordiv(10.0);
-std::cout << out;
+int main() {
+  using namespace pluss::table;
+
+  auto values = DataFrame({
+      {"x", pluss::make_series({2.0, 3.0, 4.0})},
+  }, pluss::make_note({"a", "b", "c"}));
+
+  auto out = values.rfloordiv(10.0);
+  std::cout << out; std::cout << "\n";
+  auto forward = values.floordiv(10.0);
+  std::cout << forward; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ===========
@@ -57,20 +78,6 @@ b    | 3
 c    | 2   
 -----------
 [3 cs x 1 feat]
-```
-
-`10 / 2 = 5` floors to `5` exactly; `10 / 3 ≈ 3.333` floors to `3`; `10 / 4 = 2.5`
-floors to `2` — compare this to [`rdiv(10.0)`](rdiv.md) on the same frame, which would
-return the un-floored `5`, `3.333333333`, `2.5`.
-
-```cpp
-auto forward = values.floordiv(10.0);
-std::cout << forward;
-```
-
-### Output
-
-```text
 ===========
      | x   
 -----------
@@ -80,20 +87,93 @@ c    | 0
 -----------
 [3 cs x 1 feat]
 ```
+<!-- /example -->
 
-The forward `floordiv(10.0)` computes `floor(x / 10)` instead: `2 / 10`, `3 / 10`, and
-`4 / 10` are all less than `1`, so every case floors down to `0` — a very different
-result from the reflected form's `5`, `3`, `2` above. This is a concrete illustration
-of why operand order matters for non-commutative arithmetic: reversing which side is
-the numerator can move results from "always zero" to "always at least two".
+### Example 2
 
-## Notes
+The scalar goes on the left, so each value `a` becomes `floor(10.0 / a)`; a second scalar shows the same rule.
 
-- Non-numeric features are always left unchanged.
-- `rfloordiv()` always rounds the quotient down to the nearest whole number, exactly
-  like the forward [`floordiv()`](floordiv.md), just with the operand order reversed.
-- Only accepts a scalar `double` — see [`radd()`](radd.md) for why there is no
-  reflected `DataFrame` or `Shelf` overload.
+<!-- example: table/reference/dataframe/rfloordiv_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto frame = DataFrame({
+      {"a", Shelf(pluss::make_series({1.0, 4.0, 9.0}))},
+      {"b", Shelf(pluss::make_series({2.0, 3.0, 5.0}))},
+  });
+  std::cout << frame << "\n";
+  std::cout << frame.rfloordiv(10.0) << "\n";
+  std::cout << frame.rfloordiv(2.0) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+=================
+     | a     b   
+-----------------
+0    | 1     2   
+1    | 4     3   
+2    | 9     5   
+-----------------
+[3 cs x 2 feat]
+=================
+     | a     b   
+-----------------
+0    | 10    5   
+1    | 2     3   
+2    | 1     2   
+-----------------
+[3 cs x 2 feat]
+=================
+     | a     b   
+-----------------
+0    | 2     1   
+1    | 0     0   
+2    | 0     0   
+-----------------
+[3 cs x 2 feat]
+```
+<!-- /example -->
+
+### Example 3
+
+An error: a frame without a value cannot be used.
+
+<!-- example: table/reference/dataframe/rfloordiv_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto frame = DataFrame({
+      {"a", Shelf(pluss::make_series({1.0, 4.0, 9.0}))},
+      {"b", Shelf(pluss::make_series({2.0, 3.0, 5.0}))},
+  });
+  DataFrame bad;
+  try {
+    std::cout << bad.rfloordiv(10.0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "rfloordiv: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+rfloordiv: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -113,3 +193,4 @@ the numerator can move results from "always zero" to "always at least two".
     <span class="title">rmod</span>
   </a>
 </div>
+

@@ -1,8 +1,10 @@
+<!-- pluss-hand-authored -->
+
 # DataFrame::scribbelize
 
 [Back to DataFrame API Reference](../../dataframe_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 pluss::scribble::Registry DataFrame::scribbelize()
@@ -25,42 +27,128 @@ Policy object that changes the structural behavior of this overload.
 `pluss::scribble::Registry`
     Value produced by this call.
 
-## Examples
+## Errors
 
-Example 1. Call the simplest overload.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Call the simplest overload.
+
+<!-- example: table/reference/dataframe/scribbelize_1.cpp -->
 ```cpp
-auto df = pluss::table::DataFrame({
-    {"id", pluss::table::Shelf(pluss::make_series({1, 2, 3}))},
-    {"sales", pluss::table::Shelf(pluss::make_series({100.0, 120.0, 90.0}))},
-    {"city", pluss::table::Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
-});
+#include <pluss/pluss.h>
 
-auto out = df.scribbelize();
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto df = pluss::table::DataFrame({
+      {"id", pluss::table::Shelf(pluss::make_series({1, 2, 3}))},
+      {"sales", pluss::table::Shelf(pluss::make_series({100.0, 120.0, 90.0}))},
+      {"city", pluss::table::Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
+  });
+
+  auto out = df.scribbelize();
+  std::cout << out << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-The call completes and returns the contract described under Output.
+========================================================================================================================
+scribble::Registry  tracks=3
+states=3
+------------------------------------------------------------------------------------------------------------------------
+track | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+id    | Series | 3      | [1, 2, 3]
+sales | Series | 3      | [100, 120, 90]
+city  | Note   | 3      | [Accra, Tema, Kumasi]
+========================================================================================================================
 ```
-Example 2. Use the overload whose parameter combination matches the data you already have and the amount of control you want over the result.
+<!-- /example -->
 
+### Example 2
+
+Use the overload whose parameter combination matches the data you already have and the amount of control you want over the result.
+
+<!-- example: table/reference/dataframe/scribbelize_2.cpp -->
 ```cpp
-auto df = pluss::table::DataFrame({
-    {"id", pluss::table::Shelf(pluss::make_series({1, 2, 3}))},
-    {"sales", pluss::table::Shelf(pluss::make_series({100.0, 120.0, 90.0}))},
-    {"city", pluss::table::Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
-});
+#include <pluss/pluss.h>
 
-auto out = df.scribbelize();
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto df = pluss::table::DataFrame({
+      {"id", pluss::table::Shelf(pluss::make_series({1, 2, 3}))},
+      {"sales", pluss::table::Shelf(pluss::make_series({100.0, 120.0, 90.0}))},
+      {"city", pluss::table::Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
+  });
+
+  auto out = df.scribbelize();
+  std::cout << out << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-The call completes and returns the contract described under Output.
+========================================================================================================================
+scribble::Registry  tracks=3
+states=3
+------------------------------------------------------------------------------------------------------------------------
+track | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+id    | Series | 3      | [1, 2, 3]
+sales | Series | 3      | [100, 120, 90]
+city  | Note   | 3      | [Accra, Tema, Kumasi]
+========================================================================================================================
 ```
+<!-- /example -->
+
+### Example 3
+
+An error: a frame without a value cannot be used.
+
+<!-- example: table/reference/dataframe/scribbelize_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto df = pluss::table::DataFrame({
+      {"id", pluss::table::Shelf(pluss::make_series({1, 2, 3}))},
+      {"sales", pluss::table::Shelf(pluss::make_series({100.0, 120.0, 90.0}))},
+      {"city", pluss::table::Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
+  });
+  DataFrame bad;
+  try {
+    auto out = bad.scribbelize();
+  } catch (const pluss::Error& e) {
+    std::cout << "scribbelize: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+scribbelize: DataFrame::scribbelize requires a defined DataFrame
+```
+<!-- /example -->
+
+## See Also
+
 
 
 <div class="pluss-inline-prev-next">
@@ -73,3 +161,4 @@ The call completes and returns the contract described under Output.
     <span class="title">se</span>
   </a>
 </div>
+

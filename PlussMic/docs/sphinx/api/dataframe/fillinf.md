@@ -1,11 +1,10 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: d40de2fcc177 -->
 
 # DataFrame::fillinf
 
 [Back to DataFrame API Reference](../../dataframe_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 DataFrame DataFrame::fillinf(double value) const
@@ -34,6 +33,12 @@ A missing cell is never filled by this method, because a missing cell holds no i
 
 `DataFrame` applies the one-dimensional rule of [`Shelf`](../shelf/fillinf.md) to its numeric features. Features of the same numeric type are processed together in one batch, so the cost grows with the amount of data, not with the number of features.
 
+- `NULL` is **not** `NaN`: this method does not look at the validity mask. `dropnull` / `fillnull` handle missing cells; `dropinvalid` / `fillinvalid` handle all three kinds at once.
+- Data whose type cannot hold `NaN` or an infinity (integers, booleans, text, timestamps, durations) is never affected: it has none to find, so it is reported as having none, kept whole, and left unchanged.
+- `features` accepts a brace list of names (`{"a", "b"}`), a `std::vector<std::string>` or any other range of names. An unknown name throws a `pluss::Error`.
+- A `Timeline`'s "not a time" (`NaT`) is a separate thing from `NaN`: it is asked about with `isnat`, never with this method.
+- Printing keeps the kinds apart: `head()`, `tail()` and `std::cout` show `NULL`, `NaN`, `inf` and `-inf`, and a PlussView window shows `NULL` on a red background and `NAN`, `INF` and `-INF` on a neutral one.
+
 ## Parameters
 
 **value** (`double`)
@@ -49,84 +54,107 @@ A missing cell is never filled by this method, because a missing cell holds no i
 `DataFrame`
     A frame of the same shape; the matching cells of the selected numeric features hold `value`. Other features are untouched.
 
-## Examples
+## Errors
 
-Example 1. Replace every infinity with `999.0`.
+Raises `pluss::Error` when a feature name is not in the frame; or when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Replace every infinity with `999.0`.
+
+<!-- example: table/reference/dataframe/fillinf_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-const double nan = std::numeric_limits<double>::quiet_NaN();
-const double inf = std::numeric_limits<double>::infinity();
+#include <iostream>
 
-auto values = pluss::make_series({1.0, nan, inf, -inf, 0.0, 5.0});
-auto present = pluss::make_series(std::vector<bool>{true, true, true, true, false, true});
-auto x = DataFrame({
-    {"a", Shelf(values, present)},
-    {"b", Shelf(pluss::make_series({10.0, nan, nan, 40.0, 50.0, 60.0}))},
-});
+int main() {
+  using namespace pluss::table;
 
-auto out = x.fillinf(999.0);
-std::cout << out << "\n";
+  const double nan = std::numeric_limits<double>::quiet_NaN();
+  const double inf = std::numeric_limits<double>::infinity();
+
+  auto values = pluss::make_series({1.0, nan, inf, -inf, 0.0, 5.0});
+  auto present = pluss::make_series(std::vector<bool>{true, true, true, true, false, true});
+  auto x = DataFrame({
+      {"a", Shelf(values, present)},
+      {"b", Shelf(pluss::make_series({10.0, nan, nan, 40.0, 50.0, 60.0}))},
+  });
+
+  auto out = x.fillinf(999.0);
+  std::cout << out << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 =================
-     | a     b
+     | a     b   
 -----------------
-0    | 1     10
-1    | NaN   NaN
-2    | 999   NaN
-3    | 999   40
-4    | NULL  50
-5    | 5     60
+0    | 1     10  
+1    | NaN   NaN 
+2    | 999   NaN 
+3    | 999   40  
+4    | NULL  50  
+5    | 5     60  
 -----------------
 [6 cs x 2 feat]
 ```
+<!-- /example -->
 
-Every matching cell now holds `999.0`: feature `a` is [1, NaN, 999, 999, NULL, 5] and feature `b` is [10, NaN, NaN, 40, 50, 60]. The `NULL` position is not touched: it is still `NULL`.
+### Example 2
 
-Example 2. A fill never invents a value for a missing cell.
+A fill never invents a value for a missing cell.
 
+<!-- example: table/reference/dataframe/fillinf_2.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-const double nan = std::numeric_limits<double>::quiet_NaN();
-const double inf = std::numeric_limits<double>::infinity();
+#include <iostream>
 
-auto values = pluss::make_series({1.0, nan, inf, -inf, 0.0, 5.0});
-auto present = pluss::make_series(std::vector<bool>{true, true, true, true, false, true});
-auto x = DataFrame({
-    {"a", Shelf(values, present)},
-    {"b", Shelf(pluss::make_series({10.0, nan, nan, 40.0, 50.0, 60.0}))},
-});
+int main() {
+  using namespace pluss::table;
 
-auto out = x.fillinf(999.0);
-auto still_null = out.isnull();
-std::cout << out << "\n";
-std::cout << "isnull\n";
-std::cout << still_null << "\n";
+  const double nan = std::numeric_limits<double>::quiet_NaN();
+  const double inf = std::numeric_limits<double>::infinity();
+
+  auto values = pluss::make_series({1.0, nan, inf, -inf, 0.0, 5.0});
+  auto present = pluss::make_series(std::vector<bool>{true, true, true, true, false, true});
+  auto x = DataFrame({
+      {"a", Shelf(values, present)},
+      {"b", Shelf(pluss::make_series({10.0, nan, nan, 40.0, 50.0, 60.0}))},
+  });
+
+  auto out = x.fillinf(999.0);
+  auto still_null = out.isnull();
+  std::cout << out << "\n";
+  std::cout << "isnull\n";
+  std::cout << still_null << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 =================
-     | a     b
+     | a     b   
 -----------------
-0    | 1     10
-1    | NaN   NaN
-2    | 999   NaN
-3    | 999   40
-4    | NULL  50
-5    | 5     60
+0    | 1     10  
+1    | NaN   NaN 
+2    | 999   NaN 
+3    | 999   40  
+4    | NULL  50  
+5    | 5     60  
 -----------------
 [6 cs x 2 feat]
 isnull
 ===================
-     | a      b
+     | a      b    
 -------------------
 0    | false  false
 1    | false  false
@@ -137,90 +165,176 @@ isnull
 -------------------
 [6 cs x 2 feat]
 ```
+<!-- /example -->
 
-`fillinf` only touches infinity cells. The `isnull` check on the result still reports the `NULL` at position 4 (`true` there and `false` elsewhere); filling `NULL` is the job of `fillnull`.
+### Example 3
 
-Example 3. Give each kind its own value by chaining the fills.
+Give each kind its own value by chaining the fills.
 
+<!-- example: table/reference/dataframe/fillinf_3.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-const double nan = std::numeric_limits<double>::quiet_NaN();
-const double inf = std::numeric_limits<double>::infinity();
+#include <iostream>
 
-auto values = pluss::make_series({1.0, nan, inf, -inf, 0.0, 5.0});
-auto present = pluss::make_series(std::vector<bool>{true, true, true, true, false, true});
-auto x = DataFrame({
-    {"a", Shelf(values, present)},
-    {"b", Shelf(pluss::make_series({10.0, nan, nan, 40.0, 50.0, 60.0}))},
-});
+int main() {
+  using namespace pluss::table;
 
-auto out = x.fillnull(0.0).fillnan(-1.0).fillposinf(100.0).fillneginf(-100.0);
-std::cout << out << "\n";
+  const double nan = std::numeric_limits<double>::quiet_NaN();
+  const double inf = std::numeric_limits<double>::infinity();
+
+  auto values = pluss::make_series({1.0, nan, inf, -inf, 0.0, 5.0});
+  auto present = pluss::make_series(std::vector<bool>{true, true, true, true, false, true});
+  auto x = DataFrame({
+      {"a", Shelf(values, present)},
+      {"b", Shelf(pluss::make_series({10.0, nan, nan, 40.0, 50.0, 60.0}))},
+  });
+
+  auto out = x.fillnull(0.0).fillnan(-1.0).fillposinf(100.0).fillneginf(-100.0);
+  std::cout << out << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 =================
-     | a     b
+     | a     b   
 -----------------
-0    |  1     10
-1    | -1    -1
-2    |  100  -1
-3    | -100   40
-4    |  0     50
-5    |  5     60
+0    |  1     10 
+1    | -1    -1  
+2    |  100  -1  
+3    | -100   40 
+4    |  0     50 
+5    |  5     60 
 -----------------
 [6 cs x 2 feat]
 ```
+<!-- /example -->
 
-`fillinf` is one link of this chain. Chained, `NULL` becomes 0, `NaN` becomes -1, `+inf` becomes 100 and `-inf` becomes -100, so every cell ends up an ordinary number with a value chosen for what it was.
+### Example 4
 
-Example 4. Fill one feature only.
+Fill one feature only.
 
+<!-- example: table/reference/dataframe/fillinf_4.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-const double nan = std::numeric_limits<double>::quiet_NaN();
-const double inf = std::numeric_limits<double>::infinity();
+#include <iostream>
 
-auto values = pluss::make_series({1.0, nan, inf, -inf, 0.0, 5.0});
-auto present = pluss::make_series(std::vector<bool>{true, true, true, true, false, true});
-auto x = DataFrame({
-    {"a", Shelf(values, present)},
-    {"b", Shelf(pluss::make_series({10.0, nan, nan, 40.0, 50.0, 60.0}))},
-});
+int main() {
+  using namespace pluss::table;
 
-auto out = x.fillinf(999.0, {"a"});
-std::cout << out << "\n";
+  const double nan = std::numeric_limits<double>::quiet_NaN();
+  const double inf = std::numeric_limits<double>::infinity();
+
+  auto values = pluss::make_series({1.0, nan, inf, -inf, 0.0, 5.0});
+  auto present = pluss::make_series(std::vector<bool>{true, true, true, true, false, true});
+  auto x = DataFrame({
+      {"a", Shelf(values, present)},
+      {"b", Shelf(pluss::make_series({10.0, nan, nan, 40.0, 50.0, 60.0}))},
+  });
+
+  auto out = x.fillinf(999.0, {"a"});
+  std::cout << out << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 =================
-     | a     b
+     | a     b   
 -----------------
-0    | 1     10
-1    | NaN   NaN
-2    | 999   NaN
-3    | 999   40
-4    | NULL  50
-5    | 5     60
+0    | 1     10  
+1    | NaN   NaN 
+2    | 999   NaN 
+3    | 999   40  
+4    | NULL  50  
+5    | 5     60  
 -----------------
 [6 cs x 2 feat]
 ```
+<!-- /example -->
 
-With `features` given, only those features are filled. The `NaN` cells of `b` stay `NaN`.
+### Example 5
 
-## Notes
+An error: a feature name that is not in the frame.
 
-- `NULL` is **not** `NaN`: this method does not look at the validity mask. `dropnull` / `fillnull` handle missing cells; `dropinvalid` / `fillinvalid` handle all three kinds at once.
-- Data whose type cannot hold `NaN` or an infinity (integers, booleans, text, timestamps, durations) is never affected: it has none to find, so it is reported as having none, kept whole, and left unchanged.
-- `features` accepts a brace list of names (`{"a", "b"}`), a `std::vector<std::string>` or any other range of names. An unknown name throws a `pluss::Error`.
-- A `Timeline`'s "not a time" (`NaT`) is a separate thing from `NaN`: it is asked about with `isnat`, never with this method.
-- Printing keeps the kinds apart: `head()`, `tail()` and `std::cout` show `NULL`, `NaN`, `inf` and `-inf`, and a PlussView window shows `NULL` on a red background and `NAN`, `INF` and `-INF` on a neutral one.
+<!-- example: table/reference/dataframe/fillinf_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto df = DataFrame({
+      {"id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))},
+      {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
+      {"units", Shelf(pluss::make_series({2.0, 5.0, 1.0}))},
+  });
+  auto other = DataFrame({
+      {"id", Shelf(pluss::make_series({1.0, 2.0}))},
+      {"units", Shelf(pluss::make_series({9.0, 9.0}))},
+  });
+  try {
+    auto r = df.fillinf(0.0, {"nope"});
+    std::cout << "fillinf: no error\n";
+  } catch (const pluss::Error& err) {
+    std::cout << err.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+DataFrame::fillinf: unknown feature 'nope'
+```
+<!-- /example -->
+
+### Example 6
+
+An error: a frame without a value cannot be used.
+
+<!-- example: table/reference/dataframe/fillinf_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  const double nan = std::numeric_limits<double>::quiet_NaN();
+  const double inf = std::numeric_limits<double>::infinity();
+
+  auto values = pluss::make_series({1.0, nan, inf, -inf, 0.0, 5.0});
+  auto present = pluss::make_series(std::vector<bool>{true, true, true, true, false, true});
+  auto x = DataFrame({
+      {"a", Shelf(values, present)},
+      {"b", Shelf(pluss::make_series({10.0, nan, nan, 40.0, 50.0, 60.0}))},
+  });
+  DataFrame bad;
+  try {
+    auto out = bad.fillinf(999.0);
+  } catch (const pluss::Error& e) {
+    std::cout << "fillinf: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+fillinf: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -242,3 +356,4 @@ With `features` given, only those features are filled. The `NaN` cells of `b` st
     <span class="title">fillinvalid</span>
   </a>
 </div>
+

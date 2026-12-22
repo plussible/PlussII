@@ -1,15 +1,8 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: c1bb75008010 -->
 
 # DataFrame::encode
 
 [Back to DataFrame API Reference](../../dataframe_api_reference)
-
-```{note} New method
-`DataFrame::encode()` did not exist prior to this page — it was added to close a real
-gap in the categorical-encoding surface (see "What It Does" below) and is documented
-here for the first time alongside its implementation.
-```
 
 ## Signature
 
@@ -40,6 +33,22 @@ expansion for delimiter-separated tag strings, and returns only the new columns 
 than the whole frame). `encode()` is the direct, single-call "turn this one column into
 model-ready numbers, in place, on the whole frame" entry point either mode's use case
 was previously missing.
+
+- `OneHot` mode only ever compares distinct-value *keys* (the same string-key
+  comparison [`factor()`](factor.md) uses via `unify_key_parts`), so it works on
+  numeric or calendar features too, not just `Note` text — a small-cardinality
+  `Series` of status codes can be one-hot encoded exactly the same way.
+- A missing source value propagates as `NULL` to every generated indicator column in
+  `OneHot` mode, and to the single code column in `Ordinal` mode — it is never
+  silently coerced into `false` or into its own numeric code.
+- `sort_levels` controls category order (and therefore both indicator-column order and
+  which value gets dropped by `drop_first`, or which value gets code `0`) — pass
+  `true` for a stable, data-independent ordering across repeated runs on frames whose
+  row order might change.
+- `Ordinal` mode is a thin convenience wrapper: `customers.encode(feature,
+  EncodeMode::Ordinal, opts)` is equivalent to taking `factor(feature, opts.ordered,
+  opts.sort_levels).codes` and splicing it back into the frame at `feature`'s position
+  — reach for [`factor()`](factor.md) directly if you also need the level list.
 
 ## Parameters
 
@@ -77,27 +86,42 @@ determined the same way [`factor()`](factor.md) determines it, not restricted to
     or `level_count - 2` with `drop_first`) or by a single `Int64` code column
     (`Ordinal`, same column count as before). Every other feature is unchanged.
 
-## Examples
+## Errors
 
-Example 1. One-hot encode a categorical feature with the defaults, including a
-missing value.
+Raises `pluss::Error` when a feature name is not in the frame; or when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+One-hot encode a categorical feature with the defaults, including a missing value.
+
+<!-- example: table/reference/dataframe/encode_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-// The last row's city is missing; construct that NULL cell directly via an
-// explicit companion Bool validity Series (see count.md).
-auto city_valid = pluss::make_series({true, true, true, true, false}, pluss::ScalarType::Bool);
+#include <iostream>
 
-auto customers = DataFrame({
-    {"id",    Shelf(pluss::make_series({1, 2, 3, 4, 5}))},
-    {"city",  Shelf(pluss::make_note({"Accra", "Tema", "Accra", "Kumasi", ""}), city_valid)},
-    {"score", Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}))},
-});
-std::cout << customers;
+int main() {
+  using namespace pluss::table;
+
+  // The last row's city is missing; construct that NULL cell directly via an
+  // explicit companion Bool validity Series (see count.md).
+  auto city_valid = pluss::make_series({true, true, true, true, false}, pluss::ScalarType::Bool);
+
+  auto customers = DataFrame({
+      {"id",    Shelf(pluss::make_series({1, 2, 3, 4, 5}))},
+      {"city",  Shelf(pluss::make_note({"Accra", "Tema", "Accra", "Kumasi", ""}), city_valid)},
+      {"score", Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}))},
+  });
+  std::cout << customers; std::cout << "\n";
+  auto one_hot = customers.encode("city");
+  std::cout << one_hot; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ==========================
@@ -110,16 +134,6 @@ std::cout << customers;
 4    | 5     NULL    50   
 --------------------------
 [5 cs x 3 feat]
-```
-
-```cpp
-auto one_hot = customers.encode("city");
-std::cout << one_hot;
-```
-
-### Output
-
-```text
 =========================================================
      | id    city_Accra  city_Tema  city_Kumasi  score
 ---------------------------------------------------------
@@ -131,25 +145,36 @@ std::cout << one_hot;
 ---------------------------------------------------------
 [5 cs x 5 feat]
 ```
+<!-- /example -->
 
-`city` is replaced, in place, by three `Bool` columns — `city_Accra`, `city_Tema`,
-`city_Kumasi`, in first-seen order, prefixed with the default `"city_"`. Row `4`
-(originally a missing city) is `NULL` in all three, not `false` in all three — the
-distinction matters downstream, since "no city recorded" and "confirmed to be none of
-these three cities" are different claims. `id` and `score` are untouched, and the new
-columns land exactly where `city` used to be.
+### Example 2
 
-Example 2. Drop the first indicator column to avoid the dummy-variable trap.
+Drop the first indicator column to avoid the dummy-variable trap.
 
+<!-- example: table/reference/dataframe/encode_2.cpp -->
 ```cpp
-EncodeOptions drop_opts;
-drop_opts.drop_first = true;
+#include <pluss/pluss.h>
 
-auto reduced = customers.encode("city", EncodeMode::OneHot, drop_opts);
-std::cout << reduced;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto city_valid = pluss::make_series({true, true, true, true, false}, pluss::ScalarType::Bool);
+  auto customers = DataFrame({
+      {"id",    Shelf(pluss::make_series({1, 2, 3, 4, 5}))},
+      {"city",  Shelf(pluss::make_note({"Accra", "Tema", "Accra", "Kumasi", ""}), city_valid)},
+      {"score", Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}))},
+  });
+  EncodeOptions drop_opts;
+  drop_opts.drop_first = true;
+
+  auto reduced = customers.encode("city", EncodeMode::OneHot, drop_opts);
+  std::cout << reduced; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ============================================
@@ -163,19 +188,33 @@ std::cout << reduced;
 --------------------------------------------
 [5 cs x 4 feat]
 ```
+<!-- /example -->
 
-`city_Accra` (the first-seen level) is omitted. A row can now still be inferred as
-`Accra` when both remaining indicators are `false` — the classic "one fewer column
-than categories" encoding some linear models expect to avoid collinear predictors.
+### Example 3
 
-Example 3. Ordinal mode: integer codes in place of the text, rather than new columns.
+Ordinal mode: integer codes in place of the text, rather than new columns.
 
+<!-- example: table/reference/dataframe/encode_3.cpp -->
 ```cpp
-auto ordinal = customers.encode("city", EncodeMode::Ordinal);
-std::cout << ordinal;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto city_valid = pluss::make_series({true, true, true, true, false}, pluss::ScalarType::Bool);
+  auto customers = DataFrame({
+      {"id",    Shelf(pluss::make_series({1, 2, 3, 4, 5}))},
+      {"city",  Shelf(pluss::make_note({"Accra", "Tema", "Accra", "Kumasi", ""}), city_valid)},
+      {"score", Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}))},
+  });
+  auto ordinal = customers.encode("city", EncodeMode::Ordinal);
+  std::cout << ordinal; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ========================
@@ -189,29 +228,80 @@ std::cout << ordinal;
 ------------------------
 [5 cs x 3 feat]
 ```
+<!-- /example -->
 
-`city` keeps its name and position, but is now an `Int64` `Series` of codes
-(`Accra -> 0`, `Tema -> 1`, `Kumasi -> 2`, assigned in first-seen order) instead of a
-`Note` of text. The originally-missing row `4` stays `NULL` rather than becoming a
-fourth, spurious category code.
+### Example 4
 
-## Notes
+An error: a feature name that is not in the frame.
 
-- `OneHot` mode only ever compares distinct-value *keys* (the same string-key
-  comparison [`factor()`](factor.md) uses via `unify_key_parts`), so it works on
-  numeric or calendar features too, not just `Note` text — a small-cardinality
-  `Series` of status codes can be one-hot encoded exactly the same way.
-- A missing source value propagates as `NULL` to every generated indicator column in
-  `OneHot` mode, and to the single code column in `Ordinal` mode — it is never
-  silently coerced into `false` or into its own numeric code.
-- `sort_levels` controls category order (and therefore both indicator-column order and
-  which value gets dropped by `drop_first`, or which value gets code `0`) — pass
-  `true` for a stable, data-independent ordering across repeated runs on frames whose
-  row order might change.
-- `Ordinal` mode is a thin convenience wrapper: `customers.encode(feature,
-  EncodeMode::Ordinal, opts)` is equivalent to taking `factor(feature, opts.ordered,
-  opts.sort_levels).codes` and splicing it back into the frame at `feature`'s position
-  — reach for [`factor()`](factor.md) directly if you also need the level list.
+<!-- example: table/reference/dataframe/encode_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto df = DataFrame({
+      {"id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))},
+      {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
+      {"units", Shelf(pluss::make_series({2.0, 5.0, 1.0}))},
+  });
+  auto other = DataFrame({
+      {"id", Shelf(pluss::make_series({1.0, 2.0}))},
+      {"units", Shelf(pluss::make_series({9.0, 9.0}))},
+  });
+  try {
+    auto r = df.encode("nope");
+    std::cout << "encode: no error\n";
+  } catch (const pluss::Error& err) {
+    std::cout << err.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+DataFrame::encode: unknown feature 'nope'
+```
+<!-- /example -->
+
+### Example 5
+
+An error: a frame without a value cannot be used.
+
+<!-- example: table/reference/dataframe/encode_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto city_valid = pluss::make_series({true, true, true, true, false}, pluss::ScalarType::Bool);
+  auto customers = DataFrame({
+      {"id",    Shelf(pluss::make_series({1, 2, 3, 4, 5}))},
+      {"city",  Shelf(pluss::make_note({"Accra", "Tema", "Accra", "Kumasi", ""}), city_valid)},
+      {"score", Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}))},
+  });
+  DataFrame bad;
+  try {
+    auto ordinal = bad.encode("city", EncodeMode::Ordinal);
+  } catch (const pluss::Error& e) {
+    std::cout << "encode: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+encode: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -233,3 +323,4 @@ fourth, spurious category code.
     <span class="title">eq</span>
   </a>
 </div>
+

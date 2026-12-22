@@ -1,11 +1,10 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: dfea90fd2ef5 -->
 
 # DataFrame::put_
 
 [Back to DataFrame API Reference](../../dataframe_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 DataFrame& DataFrame::put_(std::string_view feature, const Shelf& bool_mask, const Shelf& value)
@@ -29,6 +28,15 @@ rows where `bool_mask` is `true`, mutating `*this` directly and returning a refe
 to it, instead of returning a new frame. Every parameter and replacement rule is
 identical to `put()` — see that page for the full breakdown of scalar-vs-`Shelf`
 replacement semantics; this page only covers what differs about mutating in place.
+
+- `put_()` mutates and returns `*this` by reference; it never allocates a new
+  `DataFrame` the way `put()` does.
+- Any other `DataFrame` value that shares the same underlying columns (via a prior
+  copy) does not see this mutation — `pluss::table::DataFrame`'s copies are
+  value-like, not aliased references to shared state.
+- See [`put()`](put.md) for the complete parameter and replacement-semantics
+  breakdown; every rule there (scalar vs. per-row `Shelf` replacement, `Series`-mask
+  convenience overloads, kind constraints) applies identically here.
 
 ## Parameters
 
@@ -56,26 +64,39 @@ Controls how `bool_mask` is aligned to the frame's case axis, identical to
 `DataFrame&`
     A reference to `*this`, after `feature`'s masked rows have been rewritten.
 
-## Examples
+## Errors
 
-Example 1. Rewrite a feature's masked rows in place, then keep working with the same
-frame.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Rewrite a feature's masked rows in place, then keep working with the same frame.
+
+<!-- example: table/reference/dataframe/put__1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto orders = DataFrame({
-    {"id",    Shelf(pluss::make_series({1, 2, 3}))},
-    {"sales", Shelf(pluss::make_series({100.0, 120.0, 90.0}))},
-    {"city",  Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
-});
+#include <iostream>
 
-auto is_middle = orders.features("id") == 2.0;
-orders.put_("sales", is_middle, 999.0);
-std::cout << orders;
+int main() {
+  using namespace pluss::table;
+
+  auto orders = DataFrame({
+      {"id",    Shelf(pluss::make_series({1, 2, 3}))},
+      {"sales", Shelf(pluss::make_series({100.0, 120.0, 90.0}))},
+      {"city",  Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
+  });
+
+  auto is_middle = orders.features("id") == 2.0;
+  orders.put_("sales", is_middle, 999.0);
+  std::cout << orders; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ==========================
@@ -87,44 +108,80 @@ std::cout << orders;
 --------------------------
 [3 cs x 3 feat]
 ```
+<!-- /example -->
 
-`orders` itself now has `999` at case `1` — no separate result variable was needed,
-unlike [`put()`](put.md), which would have left `orders` unchanged and returned a new
-frame instead.
+### Example 2
 
-Example 2. Chain a second in-place rewrite onto the same frame.
+Chain a second in-place rewrite onto the same frame.
 
+<!-- example: table/reference/dataframe/put__2.cpp -->
 ```cpp
-orders.put_("city", is_middle, "Tamale");
-std::cout << orders;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto orders = DataFrame({
+      {"id",    Shelf(pluss::make_series({1, 2, 3}))},
+      {"sales", Shelf(pluss::make_series({100.0, 120.0, 90.0}))},
+      {"city",  Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
+  });
+  auto is_middle = orders.features("id") == 2.0;
+  orders.put_("city", is_middle, "Tamale");
+  std::cout << orders; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ==========================
      | id    sales  city  
 --------------------------
 0    | 1     100    Accra 
-1    | 2     999    Tamale
+1    | 2     120    Tamale
 2    | 3     90     Kumasi
 --------------------------
 [3 cs x 3 feat]
 ```
+<!-- /example -->
 
-Both rewrites accumulate on the same `orders` object — case `1`'s `sales` (from
-Example 1) and now its `city` too, both replaced in place.
+### Example 3
 
-## Notes
+An error: a frame without a value cannot be used.
 
-- `put_()` mutates and returns `*this` by reference; it never allocates a new
-  `DataFrame` the way `put()` does.
-- Any other `DataFrame` value that shares the same underlying columns (via a prior
-  copy) does not see this mutation — `pluss::table::DataFrame`'s copies are
-  value-like, not aliased references to shared state.
-- See [`put()`](put.md) for the complete parameter and replacement-semantics
-  breakdown; every rule there (scalar vs. per-row `Shelf` replacement, `Series`-mask
-  convenience overloads, kind constraints) applies identically here.
+<!-- example: table/reference/dataframe/put__3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto orders = DataFrame({
+      {"id",    Shelf(pluss::make_series({1, 2, 3}))},
+      {"sales", Shelf(pluss::make_series({100.0, 120.0, 90.0}))},
+      {"city",  Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
+  });
+  auto is_middle = orders.features("id") == 2.0;
+  DataFrame bad;
+  try {
+    bad.put_("city", is_middle, "Tamale");
+  } catch (const pluss::Error& e) {
+    std::cout << "put_: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+put_: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -143,3 +200,4 @@ Example 1) and now its `city` too, both replaced in place.
     <span class="title">query</span>
   </a>
 </div>
+

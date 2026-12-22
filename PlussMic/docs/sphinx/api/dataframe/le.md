@@ -1,11 +1,10 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 3f2e2a97318a -->
 
 # DataFrame::le
 
 [Back to DataFrame API Reference](../../dataframe_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 DataFrame DataFrame::le(double other) const
@@ -31,6 +30,13 @@ parameter on `le()` itself — if you need the strict "less than" relation on th
 call site, use [`lt()`](lt.md) directly instead.
 ```
 
+- `le()` always delegates to [`lt(other, false)`](lt.md); there is no separate code
+  path and no `strict` parameter on `le()` itself.
+- A cell compared against a missing value on either side is `NULL`, not `false`,
+  matching [`eq()`](eq.md).
+- Shares its full comparison-family overload shape with [`eq()`](eq.md), [`ne()`](ne.md),
+  [`lt()`](lt.md), `gt()`, and `ge()`.
+
 ## Parameters
 
 **other**
@@ -55,23 +61,37 @@ Same meaning as [`eq()`](eq.md)'s `options`.
     against a missing value on either side is itself missing (`NULL`), matching
     [`eq()`](eq.md).
 
-## Examples
+## Errors
 
-Example 1. "Less than or equal to" against a scalar threshold.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+"Less than or equal to" against a scalar threshold.
+
+<!-- example: table/reference/dataframe/le_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto scores = DataFrame({
-    {"quiz",  pluss::make_series({84.0, 90.0, 84.0})},
-    {"final", pluss::make_series({84.0, 88.0, 72.0})},
-}, pluss::make_note({"s1", "s2", "s3"}));
+#include <iostream>
 
-auto out = scores.le(88.0);
-std::cout << out;
+int main() {
+  using namespace pluss::table;
+
+  auto scores = DataFrame({
+      {"quiz",  pluss::make_series({84.0, 90.0, 84.0})},
+      {"final", pluss::make_series({84.0, 88.0, 72.0})},
+  }, pluss::make_note({"s1", "s2", "s3"}));
+
+  auto out = scores.le(88.0);
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ===================
@@ -83,24 +103,31 @@ s3   | true   true
 -------------------
 [3 cs x 2 feat]
 ```
+<!-- /example -->
 
-`90 <= 88` is the only `false` here — every other cell in both features is at or below
-`88`. Note that `final`'s `s2` value (`88`) reports `true` because the boundary value
-itself counts as satisfying `<=`, unlike the strict [`lt()`](lt.md) relation.
+### Example 2
 
-Example 2. Broadcast one text value against a `Note`-kind feature — lexicographic
-comparison, same ordering `std::string` itself uses.
+Broadcast one text value against a `Note`-kind feature — lexicographic comparison, same ordering `std::string` itself uses.
 
+<!-- example: table/reference/dataframe/le_2.cpp -->
 ```cpp
-auto names = DataFrame({
-    {"name", pluss::make_note({"Ada", "Bola", "Ada"})},
-}, pluss::make_note({"s1", "s2", "s3"}));
+#include <pluss/pluss.h>
 
-auto out_names = names.le("Ada");
-std::cout << out_names;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto names = DataFrame({
+      {"name", pluss::make_note({"Ada", "Bola", "Ada"})},
+  }, pluss::make_note({"s1", "s2", "s3"}));
+
+  auto out_names = names.le("Ada");
+  std::cout << out_names; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ============
@@ -112,23 +139,36 @@ s3   | true
 ------------
 [3 cs x 1 feat]
 ```
+<!-- /example -->
 
-`"Ada" <= "Ada"` holds (the boundary case), but `"Bola" <= "Ada"` does not —
-`"Bola"` sorts after `"Ada"` lexicographically.
+### Example 3
 
-Example 3. Compare two frames cell by cell once they share the same structure.
+Compare two frames cell by cell once they share the same structure.
 
+<!-- example: table/reference/dataframe/le_3.cpp -->
 ```cpp
-auto changed = DataFrame({
-    {"quiz",  pluss::make_series({84.0, 90.0, 83.0})},
-    {"final", pluss::make_series({84.0, 88.0, 72.0})},
-}, pluss::make_note({"s1", "s2", "s3"}));
+#include <pluss/pluss.h>
 
-auto out_frames = scores.le(changed);
-std::cout << out_frames;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto scores = DataFrame({
+      {"quiz",  pluss::make_series({84.0, 90.0, 84.0})},
+      {"final", pluss::make_series({84.0, 88.0, 72.0})},
+  }, pluss::make_note({"s1", "s2", "s3"}));
+  auto changed = DataFrame({
+      {"quiz",  pluss::make_series({84.0, 90.0, 83.0})},
+      {"final", pluss::make_series({84.0, 88.0, 72.0})},
+  }, pluss::make_note({"s1", "s2", "s3"}));
+
+  auto out_frames = scores.le(changed);
+  std::cout << out_frames; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ===================
@@ -140,21 +180,32 @@ s3   | false  true
 -------------------
 [3 cs x 2 feat]
 ```
+<!-- /example -->
 
-Only `s3`'s `quiz` fails: `scores`'s `84` is not `<=` `changed`'s `83`. Every equal
-cell (all of `final`, and `quiz` at `s1`/`s2`) reports `true`, since equality
-satisfies `<=`.
+### Example 4
 
-Example 4. Compare against a `Shelf` with one value per feature — `quiz` checked
-against `84`, `final` checked against `88`.
+Compare against a `Shelf` with one value per feature — `quiz` checked against `84`, `final` checked against `88`.
 
+<!-- example: table/reference/dataframe/le_4.cpp -->
 ```cpp
-auto thresholds = Shelf(pluss::make_series({84.0, 88.0}));
-auto out_shelf = scores.le(thresholds);
-std::cout << out_shelf;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto scores = DataFrame({
+      {"quiz",  pluss::make_series({84.0, 90.0, 84.0})},
+      {"final", pluss::make_series({84.0, 88.0, 72.0})},
+  }, pluss::make_note({"s1", "s2", "s3"}));
+  auto thresholds = Shelf(pluss::make_series({84.0, 88.0}));
+  auto out_shelf = scores.le(thresholds);
+  std::cout << out_shelf; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ===================
@@ -166,18 +217,39 @@ s3   | true   true
 -------------------
 [3 cs x 2 feat]
 ```
+<!-- /example -->
 
-`quiz <= 84` fails only at `s2` (`90`); `final <= 88` holds everywhere, since every
-`final` value is at most `88`.
+### Example 5
 
-## Notes
+An error: a frame without a value cannot be used.
 
-- `le()` always delegates to [`lt(other, false)`](lt.md); there is no separate code
-  path and no `strict` parameter on `le()` itself.
-- A cell compared against a missing value on either side is `NULL`, not `false`,
-  matching [`eq()`](eq.md).
-- Shares its full comparison-family overload shape with [`eq()`](eq.md), [`ne()`](ne.md),
-  [`lt()`](lt.md), `gt()`, and `ge()`.
+<!-- example: table/reference/dataframe/le_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto names = DataFrame({
+      {"name", pluss::make_note({"Ada", "Bola", "Ada"})},
+  }, pluss::make_note({"s1", "s2", "s3"}));
+  DataFrame bad;
+  try {
+    auto out_names = bad.le("Ada");
+  } catch (const pluss::Error& e) {
+    std::cout << "le: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+le: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -197,3 +269,4 @@ s3   | true   true
     <span class="title">length</span>
   </a>
 </div>
+

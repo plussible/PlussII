@@ -1,5 +1,4 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: b67accad4c2b -->
 
 # DataFrame::se
 
@@ -22,6 +21,14 @@ more precision (either lower spread, more observations, or both).
 Only `ErrorTarget::Mean` is currently supported — `target` exists as a forward-looking
 parameter, and passing anything else throws `"DataFrame::se: only ErrorTarget::Mean is
 currently supported"`.
+
+- `se()`'s result is labeled by feature name and prints like a small labeled
+  `Series`, the same shape as [`var()`](var.md) and [`std()`](std.md)'s results.
+- Non-numeric features never appear in the result.
+- A feature with one observed value has no sample variance (0 divided by 1 - 1), so its
+  standard error is `NaN`. A feature with no observed value, or fewer than `min_count`,
+  reports `NULL`.
+- Only `ErrorTarget::Mean` is currently supported; passing any other target throws.
 
 ## Parameters
 
@@ -52,25 +59,39 @@ The same structured policy [`var()`](var.md) and [`std()`](std.md) accept:
     One entry per participating numeric feature, labeled by feature name, holding
     that feature's standard error of the mean.
 
-## Examples
+## Errors
 
-Example 1. Compute the standard error of the mean for each numeric feature.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Compute the standard error of the mean for each numeric feature.
+
+<!-- example: table/reference/dataframe/se_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto orders = DataFrame({
-    {"order_id",   Shelf(pluss::make_series({101, 102, 103, 104, 105, 106}))},
-    {"units",      Shelf(pluss::make_series({2, 5, 1, 3, 4, 2}))},
-    {"unit_price", Shelf(pluss::make_series({1200.0, 45.5, 1150.0, 320.0, 42.0, 0.0}), pluss::make_series(std::vector<bool>{true, true, true, true, true, false}))},
-    {"discount",   Shelf(pluss::make_series({0.1, 0.05, 0.0, 0.08, 0.05, 0.12}), pluss::make_series(std::vector<bool>{true, true, false, true, true, true}))},
-});
+#include <iostream>
 
-auto standard_errors = orders.se();
-std::cout << standard_errors;
+int main() {
+  using namespace pluss::table;
+
+  auto orders = DataFrame({
+      {"order_id",   Shelf(pluss::make_series({101, 102, 103, 104, 105, 106}))},
+      {"units",      Shelf(pluss::make_series({2, 5, 1, 3, 4, 2}))},
+      {"unit_price", Shelf(pluss::make_series({1200.0, 45.5, 1150.0, 320.0, 42.0, 0.0}), pluss::make_series(std::vector<bool>{true, true, true, true, true, false}))},
+      {"discount",   Shelf(pluss::make_series({0.1, 0.05, 0.0, 0.08, 0.05, 0.12}), pluss::make_series(std::vector<bool>{true, true, false, true, true, true}))},
+  });
+
+  auto standard_errors = orders.se();
+  std::cout << standard_errors; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
   order_id  0.7637626158
@@ -79,22 +100,80 @@ unit_price  259.6124997
   discount  0.01378404875
 ptype: Series
 ```
+<!-- /example -->
 
-Each entry is `sqrt(variance / n)` using [`var()`](var.md)'s own results on this
-identical dataset: `order_id`'s variance is `3.5` over `6` observations, so its
-standard error is `sqrt(3.5 / 6) ≈ 0.7638`. `unit_price` and `discount` each have one
-missing observation (case `5`), so their standard errors divide by `5`, not `6` —
-`sqrt(336993.25 / 5) ≈ 259.61`.
+### Example 2
 
-## Notes
+Standard errors across the features of each case instead of down each feature.
 
-- `se()`'s result is labeled by feature name and prints like a small labeled
-  `Series`, the same shape as [`var()`](var.md) and [`std()`](std.md)'s results.
-- Non-numeric features never appear in the result.
-- A feature with one observed value has no sample variance (0 divided by 1 - 1), so its
-  standard error is `NaN`. A feature with no observed value, or fewer than `min_count`,
-  reports `NULL`.
-- Only `ErrorTarget::Mean` is currently supported; passing any other target throws.
+<!-- example: table/reference/dataframe/se_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto frame = DataFrame({
+      {"a", Shelf(pluss::make_series({1.0, 4.0, 9.0}))},
+      {"b", Shelf(pluss::make_series({2.0, 3.0, 5.0}))},
+  });
+  std::cout << frame << "\n";
+  std::cout << frame.se(Axis::Feature) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+=================
+     | a     b   
+-----------------
+0    | 1     2   
+1    | 4     3   
+2    | 9     5   
+-----------------
+[3 cs x 2 feat]
+0  0.5
+1  0.5
+2  2
+ptype: Series
+```
+<!-- /example -->
+
+### Example 3
+
+An error: a frame without a value cannot be used.
+
+<!-- example: table/reference/dataframe/se_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto frame = DataFrame({
+      {"a", Shelf(pluss::make_series({1.0, 4.0, 9.0}))},
+      {"b", Shelf(pluss::make_series({2.0, 3.0, 5.0}))},
+  });
+  DataFrame bad;
+  try {
+    std::cout << bad.se(Axis::Feature) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "se: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+se: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -114,3 +193,4 @@ missing observation (case `5`), so their standard errors divide by `5`, not `6` 
     <span class="title">select</span>
   </a>
 </div>
+

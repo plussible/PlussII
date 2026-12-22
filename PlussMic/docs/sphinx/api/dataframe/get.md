@@ -1,5 +1,4 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 006100e7eb37 -->
 
 # DataFrame::get
 
@@ -21,6 +20,14 @@ feature name comes from somewhere you don't fully control (user input, a config 
 an upstream schema you can't guarantee) and a missing column should be handled rather
 than treated as a programming error.
 
+- `get()` never raises for an unknown feature name; that's the entire reason it exists
+  alongside [`features(name)`](features.md), which does raise.
+- The returned `Shelf`, when present, carries the feature's name as its display name
+  and the frame's case labels as its display labels — identical to what
+  `features(name)` returns.
+- `get()` only looks up a single feature by exact name; it has no fuzzy-matching or
+  case-insensitivity built in.
+
 ## Parameters
 
 **feature_name** (`std::string_view`)
@@ -34,26 +41,40 @@ The feature name to look up.
     feature name as its display name, if `feature_name` exists on the frame.
     `std::nullopt` otherwise.
 
-## Examples
+## Errors
 
-Example 1. Look up a feature that exists.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Look up a feature that exists.
+
+<!-- example: table/reference/dataframe/get_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto orders = DataFrame({
-    {"order_id",   Shelf(pluss::make_series({101, 102, 103, 104, 105, 106}))},
-    {"units",      Shelf(pluss::make_series({2, 5, 1, 3, 4, 2}))},
-    {"unit_price", Shelf(pluss::make_series({1200.0, 45.5, 1150.0, 320.0, 42.0, 0.0}), pluss::make_series(std::vector<bool>{true, true, true, true, true, false}))},
-});
+#include <iostream>
 
-auto units = orders.get("units");
-if (units.has_value()) {
-    std::cout << *units;
+int main() {
+  using namespace pluss::table;
+
+  auto orders = DataFrame({
+      {"order_id",   Shelf(pluss::make_series({101, 102, 103, 104, 105, 106}))},
+      {"units",      Shelf(pluss::make_series({2, 5, 1, 3, 4, 2}))},
+      {"unit_price", Shelf(pluss::make_series({1200.0, 45.5, 1150.0, 320.0, 42.0, 0.0}), pluss::make_series(std::vector<bool>{true, true, true, true, true, false}))},
+  });
+
+  auto units = orders.get("units");
+  if (units.has_value()) {
+      std::cout << *units;
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
 0  2
@@ -64,36 +85,73 @@ if (units.has_value()) {
 5  2
 Name: units, ptype: Series
 ```
+<!-- /example -->
 
-`units` is a real feature, so `get()` returns an engaged `std::optional<Shelf>`
-holding the same column [`features("units")`](features.md) would return.
+### Example 2
 
-Example 2. Look up a feature that doesn't exist.
+Look up a feature that doesn't exist.
 
+<!-- example: table/reference/dataframe/get_2.cpp -->
 ```cpp
-auto missing = orders.get("customer_email");
-std::cout << std::boolalpha << missing.has_value();
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto orders = DataFrame({
+      {"order_id",   Shelf(pluss::make_series({101, 102, 103, 104, 105, 106}))},
+      {"units",      Shelf(pluss::make_series({2, 5, 1, 3, 4, 2}))},
+      {"unit_price", Shelf(pluss::make_series({1200.0, 45.5, 1150.0, 320.0, 42.0, 0.0}), pluss::make_series(std::vector<bool>{true, true, true, true, true, false}))},
+  });
+  auto units = orders.get("units");
+  auto missing = orders.get("customer_email");
+  std::cout << std::boolalpha << missing.has_value();
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 false
 ```
+<!-- /example -->
 
-There is no `customer_email` feature on `orders`, so `get()` returns `std::nullopt`
-rather than raising — the call site decides how to handle the absence (fall back to a
-default, skip the column, report a schema mismatch, and so on).
+### Example 3
 
-## Notes
+An error: a frame without a value cannot be used.
 
-- `get()` never raises for an unknown feature name; that's the entire reason it exists
-  alongside [`features(name)`](features.md), which does raise.
-- The returned `Shelf`, when present, carries the feature's name as its display name
-  and the frame's case labels as its display labels — identical to what
-  `features(name)` returns.
-- `get()` only looks up a single feature by exact name; it has no fuzzy-matching or
-  case-insensitivity built in.
+<!-- example: table/reference/dataframe/get_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto orders = DataFrame({
+      {"order_id",   Shelf(pluss::make_series({101, 102, 103, 104, 105, 106}))},
+      {"units",      Shelf(pluss::make_series({2, 5, 1, 3, 4, 2}))},
+      {"unit_price", Shelf(pluss::make_series({1200.0, 45.5, 1150.0, 320.0, 42.0, 0.0}), pluss::make_series(std::vector<bool>{true, true, true, true, true, false}))},
+  });
+  DataFrame bad;
+  try {
+    auto units = bad.get("units");
+  } catch (const pluss::Error& e) {
+    std::cout << "get: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+get: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -112,3 +170,4 @@ default, skip the column, report a schema mismatch, and so on).
     <span class="title">group</span>
   </a>
 </div>
+

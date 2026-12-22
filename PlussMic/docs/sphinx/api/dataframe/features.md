@@ -1,11 +1,10 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: e5f072896b3c -->
 
 # DataFrame::features
 
 [Back to DataFrame API Reference](../../dataframe_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 const std::vector<std::string>& DataFrame::features() const
@@ -33,6 +32,14 @@ entirely by how many names you pass:
 
 Every non-trivial name lookup throws if the name doesn't exist on the frame.
 
+- All three overload families throw if any requested name doesn't exist on the frame.
+- The multi-name overload's result order follows the order you list names in, not the
+  source frame's order — use this to reorder columns as a side effect of selecting
+  them.
+- The single-name overload's returned `Shelf` carries the source frame's case labels
+  and the feature's own name for display; the no-argument overload returns a plain
+  name list with no such attachment.
+
 ## Parameters
 
 **name** (`std::string_view`, single-feature overload)
@@ -57,23 +64,40 @@ follows this list, not the source frame's original order.
     A new frame containing only the named features, in the order requested, with
     every case preserved.
 
-## Examples
+## Errors
 
-Example 1. List every feature name.
+Raises `pluss::Error` when a feature name is not in the frame; or when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+List every feature name.
+
+<!-- example: table/reference/dataframe/features_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto orders = DataFrame({
-    {"id",    pluss::make_series({1, 2, 3})},
-    {"sales", pluss::make_series({100.0, 120.0, 90.0})},
-    {"city",  pluss::make_note({"Accra", "Tema", "Kumasi"})},
-}, pluss::make_note({"p1", "p2", "p3"}));
+#include <iostream>
 
-std::cout << orders;
+int main() {
+  using namespace pluss::table;
+
+  auto orders = DataFrame({
+      {"id",    pluss::make_series({1, 2, 3})},
+      {"sales", pluss::make_series({100.0, 120.0, 90.0})},
+      {"city",  pluss::make_note({"Accra", "Tema", "Kumasi"})},
+  }, pluss::make_note({"p1", "p2", "p3"}));
+
+  std::cout << orders; std::cout << "\n";
+  for (const auto& name : orders.features()) {
+    std::cout << name << " ";
+  }
+  return 0;
+}
 ```
 
-### Output (orders)
+Output
 
 ```text
 ==========================
@@ -84,28 +108,34 @@ p2   | 2     120    Tema
 p3   | 3     90     Kumasi
 --------------------------
 [3 cs x 3 feat]
+id sales city 
 ```
+<!-- /example -->
 
+### Example 2
+
+Extract a single feature as a standalone `Shelf`.
+
+<!-- example: table/reference/dataframe/features_2.cpp -->
 ```cpp
-for (const auto& name : orders.features()) {
-  std::cout << name << " ";
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto orders = DataFrame({
+      {"id",    pluss::make_series({1, 2, 3})},
+      {"sales", pluss::make_series({100.0, 120.0, 90.0})},
+      {"city",  pluss::make_note({"Accra", "Tema", "Kumasi"})},
+  }, pluss::make_note({"p1", "p2", "p3"}));
+  auto sales_col = orders.features("sales");
+  std::cout << sales_col; std::cout << "\n";
+  return 0;
 }
 ```
 
-### Output
-
-```text
-id sales city
-```
-
-Example 2. Extract a single feature as a standalone `Shelf`.
-
-```cpp
-auto sales_col = orders.features("sales");
-std::cout << sales_col;
-```
-
-### Output
+Output
 
 ```text
 p1  100
@@ -113,18 +143,32 @@ p2  120
 p3  90
 Name: sales, ptype: Series
 ```
+<!-- /example -->
 
-Unlike a raw column pulled some other way, `sales_col` carries `orders`'s case labels
-(`p1, p2, p3`) and its own name (`sales`) for display — the footer shows both.
+### Example 3
 
-Example 3. Project a named subset into a new frame.
+Project a named subset into a new frame.
 
+<!-- example: table/reference/dataframe/features_3.cpp -->
 ```cpp
-auto subset = orders.features({"id", "sales"});
-std::cout << subset;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto orders = DataFrame({
+      {"id",    pluss::make_series({1, 2, 3})},
+      {"sales", pluss::make_series({100.0, 120.0, 90.0})},
+      {"city",  pluss::make_note({"Accra", "Tema", "Kumasi"})},
+  }, pluss::make_note({"p1", "p2", "p3"}));
+  auto subset = orders.features({"id", "sales"});
+  std::cout << subset; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ==================
@@ -136,20 +180,79 @@ p3   | 3     90
 ------------------
 [3 cs x 2 feat]
 ```
+<!-- /example -->
 
-`city` is dropped entirely; `id` and `sales` keep their original values and case
-labels, in the order requested. Listing names in a different order (say,
-`{"sales", "id"}`) would reorder the result's columns to match.
+### Example 4
 
-## Notes
+An error: a feature name that is not in the frame.
 
-- All three overload families throw if any requested name doesn't exist on the frame.
-- The multi-name overload's result order follows the order you list names in, not the
-  source frame's order — use this to reorder columns as a side effect of selecting
-  them.
-- The single-name overload's returned `Shelf` carries the source frame's case labels
-  and the feature's own name for display; the no-argument overload returns a plain
-  name list with no such attachment.
+<!-- example: table/reference/dataframe/features_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto df = DataFrame({
+      {"id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))},
+      {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
+      {"units", Shelf(pluss::make_series({2.0, 5.0, 1.0}))},
+  });
+  auto other = DataFrame({
+      {"id", Shelf(pluss::make_series({1.0, 2.0}))},
+      {"units", Shelf(pluss::make_series({9.0, 9.0}))},
+  });
+  try {
+    auto r = df.features("nope");
+    std::cout << "features: no error\n";
+  } catch (const pluss::Error& err) {
+    std::cout << err.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+DataFrame: unknown column 'nope'
+```
+<!-- /example -->
+
+### Example 5
+
+An error: a frame without a value cannot be used.
+
+<!-- example: table/reference/dataframe/features_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto orders = DataFrame({
+      {"id",    pluss::make_series({1, 2, 3})},
+      {"sales", pluss::make_series({100.0, 120.0, 90.0})},
+      {"city",  pluss::make_note({"Accra", "Tema", "Kumasi"})},
+  }, pluss::make_note({"p1", "p2", "p3"}));
+  DataFrame bad;
+  try {
+    auto sales_col = bad.features("sales");
+  } catch (const pluss::Error& e) {
+    std::cout << "features: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+features: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -169,3 +272,4 @@ labels, in the order requested. Listing names in a different order (say,
     <span class="title">ffill</span>
   </a>
 </div>
+

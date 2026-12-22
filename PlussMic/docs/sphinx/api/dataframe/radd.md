@@ -1,5 +1,4 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 26b0360b1cc8 -->
 
 # DataFrame::radd
 
@@ -26,6 +25,14 @@ with the rest of the reflected family (where operand order genuinely changes the
 result, such as [`rsub()`](rsub.md)) and for call sites where "the scalar comes first"
 reads more naturally.
 
+- All eight reflected methods (`radd`, `rsub`, `rmul`, `rdiv`, `rtruediv`,
+  `rfloordiv`, `rmod`, `rpow`) only accept a scalar `double`; there is no reflected
+  `DataFrame` or `Shelf` overload.
+- For commutative operations (`radd`, `rmul`), the reflected and forward forms always
+  agree. For non-commutative operations (`rsub`, `rdiv`, `rtruediv`, `rfloordiv`,
+  `rmod`, `rpow`), the reflected form computes a genuinely different result — see
+  [`rsub()`](rsub.md) for a worked example.
+
 ## Parameters
 
 **other** (`double`)
@@ -38,22 +45,36 @@ The scalar added to every numeric feature on the frame.
     A new frame, same shape as the source, with every numeric feature increased by
     `other`. Non-numeric features are left unchanged.
 
-## Examples
+## Errors
 
-Example 1. `radd()` and `add()` produce the same result for addition.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+`radd()` and `add()` produce the same result for addition.
+
+<!-- example: table/reference/dataframe/radd_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto values = DataFrame({
-    {"x", pluss::make_series({2.0, 3.0, 4.0})},
-}, pluss::make_note({"a", "b", "c"}));
+#include <iostream>
 
-auto out = values.radd(10.0);
-std::cout << out;
+int main() {
+  using namespace pluss::table;
+
+  auto values = DataFrame({
+      {"x", pluss::make_series({2.0, 3.0, 4.0})},
+  }, pluss::make_note({"a", "b", "c"}));
+
+  auto out = values.radd(10.0);
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ===========
@@ -65,19 +86,93 @@ c    | 14
 -----------
 [3 cs x 1 feat]
 ```
+<!-- /example -->
 
-`values.add(10.0)` would produce this identical result — `10 + x` and `x + 10` are the
-same number.
+### Example 2
 
-## Notes
+The scalar goes on the left, so each value `a` becomes `10.0 + a`; a second scalar shows the same rule.
 
-- All eight reflected methods (`radd`, `rsub`, `rmul`, `rdiv`, `rtruediv`,
-  `rfloordiv`, `rmod`, `rpow`) only accept a scalar `double`; there is no reflected
-  `DataFrame` or `Shelf` overload.
-- For commutative operations (`radd`, `rmul`), the reflected and forward forms always
-  agree. For non-commutative operations (`rsub`, `rdiv`, `rtruediv`, `rfloordiv`,
-  `rmod`, `rpow`), the reflected form computes a genuinely different result — see
-  [`rsub()`](rsub.md) for a worked example.
+<!-- example: table/reference/dataframe/radd_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto frame = DataFrame({
+      {"a", Shelf(pluss::make_series({1.0, 4.0, 9.0}))},
+      {"b", Shelf(pluss::make_series({2.0, 3.0, 5.0}))},
+  });
+  std::cout << frame << "\n";
+  std::cout << frame.radd(10.0) << "\n";
+  std::cout << frame.radd(2.0) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+=================
+     | a     b   
+-----------------
+0    | 1     2   
+1    | 4     3   
+2    | 9     5   
+-----------------
+[3 cs x 2 feat]
+=================
+     | a     b   
+-----------------
+0    | 11    12  
+1    | 14    13  
+2    | 19    15  
+-----------------
+[3 cs x 2 feat]
+=================
+     | a     b   
+-----------------
+0    | 3     4   
+1    | 6     5   
+2    | 11    7   
+-----------------
+[3 cs x 2 feat]
+```
+<!-- /example -->
+
+### Example 3
+
+An error: a frame without a value cannot be used.
+
+<!-- example: table/reference/dataframe/radd_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto values = DataFrame({
+      {"x", pluss::make_series({2.0, 3.0, 4.0})},
+  }, pluss::make_note({"a", "b", "c"}));
+  DataFrame bad;
+  try {
+    auto out = bad.radd(10.0);
+  } catch (const pluss::Error& e) {
+    std::cout << "radd: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+radd: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -96,3 +191,4 @@ same number.
     <span class="title">rand</span>
   </a>
 </div>
+

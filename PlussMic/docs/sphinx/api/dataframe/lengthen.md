@@ -1,5 +1,4 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: cd8baa0841d9 -->
 
 # DataFrame::lengthen
 
@@ -19,6 +18,16 @@ value feature, and every `value_feature` is stacked into two new columns — one
 (`value_name`) holding the actual stacked values. This is the "melt" / "pivot longer"
 direction of reshaping; [`pivot()`](pivot.md) / [`pivot_table()`](pivot_table.md)
 build wide frames back out of long ones.
+
+- Every selected value feature must share one `Shelf` kind (and, for numeric data,
+  the same scalar dtype and platform); mixing a `Series` value feature with a `Note`
+  one in the same call is not supported, since they must concatenate into a single
+  homogeneous output column.
+- Any validity (null) mask on a stacked value feature is concatenated along with the
+  values, so missing cells in the source stay missing in the output.
+- `fresh_cases = false` deliberately produces a case axis with repeated labels (one
+  repeat per value-feature block) — pass `true` (the default) unless you specifically
+  need to trace each output row back to its original case label.
 
 ## Parameters
 
@@ -54,22 +63,38 @@ Output column name holding the actual stacked values.
     `ncases() * value_features.size()` rows (or `ncases() * (nfeatures() -
     id_features.size())` rows when `value_features` is left empty).
 
-## Examples
+## Errors
 
-Example 1. Melt two quarterly sales columns into long form.
+Raises `pluss::Error` when a feature name is not in the frame; or when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Melt two quarterly sales columns into long form.
+
+<!-- example: table/reference/dataframe/lengthen_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto wide = DataFrame({
-    {"id",        Shelf(pluss::make_series({1, 2}))},
-    {"q1_sales",  Shelf(pluss::make_series({100.0, 150.0}))},
-    {"q2_sales",  Shelf(pluss::make_series({110.0, 130.0}))},
-});
-std::cout << wide;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto wide = DataFrame({
+      {"id",        Shelf(pluss::make_series({1, 2}))},
+      {"q1_sales",  Shelf(pluss::make_series({100.0, 150.0}))},
+      {"q2_sales",  Shelf(pluss::make_series({110.0, 130.0}))},
+  });
+  std::cout << wide; std::cout << "\n";
+  auto long_form = wide.lengthen({"id"}, {"q1_sales", "q2_sales"}, "quarter", "sales");
+  std::cout << long_form; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (before)
+Output
 
 ```text
 ===============================
@@ -79,16 +104,6 @@ std::cout << wide;
 1    | 2     150       130     
 -------------------------------
 [2 cs x 3 feat]
-```
-
-```cpp
-auto long_form = wide.lengthen({"id"}, {"q1_sales", "q2_sales"}, "quarter", "sales");
-std::cout << long_form;
-```
-
-### Output (after)
-
-```text
 ============================
      | id    quarter   sales
 ----------------------------
@@ -99,32 +114,117 @@ std::cout << long_form;
 ----------------------------
 [4 cs x 3 feat]
 ```
+<!-- /example -->
 
-`id` is repeated once per value-feature block (`1, 2` for the `q1_sales` block, then
-`1, 2` again for the `q2_sales` block); `quarter` records which source column each row
-came from; `sales` holds the stacked values themselves, in the same block order.
+### Example 2
 
-Example 2. Leave `value_features` empty to stack every non-id feature automatically.
+Leave `value_features` empty to stack every non-id feature automatically.
 
+<!-- example: table/reference/dataframe/lengthen_2.cpp -->
 ```cpp
-auto same_result = wide.lengthen({"id"});
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto wide = DataFrame({
+      {"id",        Shelf(pluss::make_series({1, 2}))},
+      {"q1_sales",  Shelf(pluss::make_series({100.0, 150.0}))},
+      {"q2_sales",  Shelf(pluss::make_series({110.0, 130.0}))},
+  });
+  auto same_result = wide.lengthen({"id"});
+  std::cout << same_result << "\n";
+  return 0;
+}
 ```
 
-Since `q1_sales` and `q2_sales` are the only two features besides `id`, this produces
-the identical result as Example 1 — useful when the wide frame's value columns aren't
-known by name ahead of time.
+Output
 
-## Notes
+```text
+============================
+     | id    feature   value
+----------------------------
+0    | 1     q1_sales  100  
+1    | 2     q1_sales  150  
+2    | 1     q2_sales  110  
+3    | 2     q2_sales  130  
+----------------------------
+[4 cs x 3 feat]
+```
+<!-- /example -->
 
-- Every selected value feature must share one `Shelf` kind (and, for numeric data,
-  the same scalar dtype and platform); mixing a `Series` value feature with a `Note`
-  one in the same call is not supported, since they must concatenate into a single
-  homogeneous output column.
-- Any validity (null) mask on a stacked value feature is concatenated along with the
-  values, so missing cells in the source stay missing in the output.
-- `fresh_cases = false` deliberately produces a case axis with repeated labels (one
-  repeat per value-feature block) — pass `true` (the default) unless you specifically
-  need to trace each output row back to its original case label.
+### Example 3
+
+An error: a feature name that is not in the frame.
+
+<!-- example: table/reference/dataframe/lengthen_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto df = DataFrame({
+      {"id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))},
+      {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
+      {"units", Shelf(pluss::make_series({2.0, 5.0, 1.0}))},
+  });
+  auto other = DataFrame({
+      {"id", Shelf(pluss::make_series({1.0, 2.0}))},
+      {"units", Shelf(pluss::make_series({9.0, 9.0}))},
+  });
+  try {
+    auto r = df.lengthen({"nope"});
+    std::cout << "lengthen: no error\n";
+  } catch (const pluss::Error& err) {
+    std::cout << err.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+DataFrame::lengthen: unknown id feature 'nope'
+```
+<!-- /example -->
+
+### Example 4
+
+An error: a frame without a value cannot be used.
+
+<!-- example: table/reference/dataframe/lengthen_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto wide = DataFrame({
+      {"id",        Shelf(pluss::make_series({1, 2}))},
+      {"q1_sales",  Shelf(pluss::make_series({100.0, 150.0}))},
+      {"q2_sales",  Shelf(pluss::make_series({110.0, 130.0}))},
+  });
+  DataFrame bad;
+  try {
+    auto same_result = bad.lengthen({"id"});
+  } catch (const pluss::Error& e) {
+    std::cout << "lengthen: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+lengthen: DataFrame::lengthen: frame is undefined. It has no value: it was declared without one, or its value was moved to another variable. Give it a value before passing it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -146,3 +246,4 @@ known by name ahead of time.
     <span class="title">load</span>
   </a>
 </div>
+

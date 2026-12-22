@@ -1,11 +1,10 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: b43ad493f0d4 -->
 
 # DataFrame::unify
 
 [Back to DataFrame API Reference](../../dataframe_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 DataFrame DataFrame::unify(std::string_view left_on, const DataFrame& right, std::string_view right_on = "", std::string_view how = "common", std::string right_suffix = "_right", std::string_view validate = "many_to_many") const
@@ -24,6 +23,18 @@ feature (or several), the same shape as a SQL `JOIN` or a dataframe merge.
 `right_on` defaults to reusing `left_on`'s names when left and right share the same
 key column name(s); pass it explicitly when the two frames name their keys
 differently.
+
+- `unify()` matches rows by key **value**, never by case label or row position —
+  this is the key distinction from [`combine()`](combine.md),
+  [`join()`](join.md), and [`align()`](align.md).
+- Repeated key values expand to every matching pair on the opposing side — a key
+  that appears twice on the left and three times on the right produces six paired
+  rows in the joined result (subject to `how`).
+- `right_suffix` is only ever applied to right-hand, **non-key** feature names that
+  collide with an existing left-hand name — the shared key column itself is never
+  suffixed.
+- The result's case labels are always a fresh default index, regardless of `how` —
+  neither input frame's case labels carry through.
 
 ## Parameters
 
@@ -80,62 +91,39 @@ mirror image). A violated constraint throws.
     labels are not preserved from either input — the result gets a fresh default
     case index.
 
-## Examples
+## Errors
 
-The dataset used throughout — `id = 1` exists only in `customers`, `id = 4` exists
-only in `orders`, and `2`/`3` exist on both sides:
+Raises `pluss::Error` when a feature name is not in the frame; or when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+The default `how = "common"` (inner join): only keys present on **both** sides survive.
+
+<!-- example: table/reference/dataframe/unify_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto customers = DataFrame({
-    {"id",   Shelf(pluss::make_series({1.0, 2.0, 3.0}))},
-    {"name", Shelf(pluss::make_note({"Ada", "Bola", "Chen"}))},
-});
-std::cout << customers;
+#include <iostream>
 
-auto orders = DataFrame({
-    {"id",     Shelf(pluss::make_series({2.0, 3.0, 4.0}))},
-    {"amount", Shelf(pluss::make_series({100.0, 200.0, 300.0}))},
-});
-std::cout << orders;
+int main() {
+  using namespace pluss::table;
+  auto customers = DataFrame({
+      {"id",   Shelf(pluss::make_series({1.0, 2.0, 3.0}))},
+      {"name", Shelf(pluss::make_note({"Ada", "Bola", "Chen"}))},
+  });
+  auto orders = DataFrame({
+      {"id",     Shelf(pluss::make_series({2.0, 3.0, 4.0}))},
+      {"amount", Shelf(pluss::make_series({100.0, 200.0, 300.0}))},
+  });
+  auto common = customers.unify("id", orders);
+  std::cout << common; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (customers)
-
-```text
-=================
-     | id    name
------------------
-0    | 1     Ada 
-1    | 2     Bola
-2    | 3     Chen
------------------
-[3 cs x 2 feat]
-```
-
-### Output (orders)
-
-```text
-===================
-     | id    amount
--------------------
-0    | 2     100   
-1    | 3     200   
-2    | 4     300   
--------------------
-[3 cs x 2 feat]
-```
-
-Example 1. The default `how = "common"` (inner join): only keys present on **both**
-sides survive.
-
-```cpp
-auto common = customers.unify("id", orders);
-std::cout << common;
-```
-
-### Output
+Output
 
 ```text
 =========================
@@ -146,20 +134,35 @@ std::cout << common;
 -------------------------
 [2 cs x 3 feat]
 ```
+<!-- /example -->
 
-`id = 1` (only in `customers`) and `id = 4` (only in `orders`) both disappear. Since
-`left_on` and `right_on` share the name `"id"`, only one `id` column survives in the
-output — the right side's copy of the shared key is dropped, not merged separately.
+### Example 2
 
-Example 2. `how = "keep_left"`: every `customers` row survives; unmatched cells from
-`orders` become `NULL`.
+`how = "keep_left"`: every `customers` row survives; unmatched cells from `orders` become `NULL`.
 
+<!-- example: table/reference/dataframe/unify_2.cpp -->
 ```cpp
-auto keep_left = customers.unify("id", orders, "id", "keep_left");
-std::cout << keep_left;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto customers = DataFrame({
+      {"id",   Shelf(pluss::make_series({1.0, 2.0, 3.0}))},
+      {"name", Shelf(pluss::make_note({"Ada", "Bola", "Chen"}))},
+  });
+  auto orders = DataFrame({
+      {"id",     Shelf(pluss::make_series({2.0, 3.0, 4.0}))},
+      {"amount", Shelf(pluss::make_series({100.0, 200.0, 300.0}))},
+  });
+  auto keep_left = customers.unify("id", orders, "id", "keep_left");
+  std::cout << keep_left; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 =========================
@@ -171,19 +174,35 @@ std::cout << keep_left;
 -------------------------
 [3 cs x 3 feat]
 ```
+<!-- /example -->
 
-`id = 1` survives with `amount = NULL` since no `orders` row has that key — the
-mirror image of Example 1 dropping it entirely.
+### Example 3
 
-Example 3. `how = "keep_right"`: every `orders` row survives instead; unmatched cells
-from `customers` become `NULL`.
+`how = "keep_right"`: every `orders` row survives instead; unmatched cells from `customers` become `NULL`.
 
+<!-- example: table/reference/dataframe/unify_3.cpp -->
 ```cpp
-auto keep_right = customers.unify("id", orders, "id", "keep_right");
-std::cout << keep_right;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto customers = DataFrame({
+      {"id",   Shelf(pluss::make_series({1.0, 2.0, 3.0}))},
+      {"name", Shelf(pluss::make_note({"Ada", "Bola", "Chen"}))},
+  });
+  auto orders = DataFrame({
+      {"id",     Shelf(pluss::make_series({2.0, 3.0, 4.0}))},
+      {"amount", Shelf(pluss::make_series({100.0, 200.0, 300.0}))},
+  });
+  auto keep_right = customers.unify("id", orders, "id", "keep_right");
+  std::cout << keep_right; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 =========================
@@ -195,18 +214,35 @@ std::cout << keep_right;
 -------------------------
 [3 cs x 3 feat]
 ```
+<!-- /example -->
 
-Now `id = 4` survives (from `orders`) with `name = NULL`, and `id = 1` (only in
-`customers`) is gone.
+### Example 4
 
-Example 4. `how = "unite"`: every key from **either** side survives — the union.
+`how = "unite"`: every key from **either** side survives — the union.
 
+<!-- example: table/reference/dataframe/unify_4.cpp -->
 ```cpp
-auto united = customers.unify("id", orders, "id", "unite");
-std::cout << united;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto customers = DataFrame({
+      {"id",   Shelf(pluss::make_series({1.0, 2.0, 3.0}))},
+      {"name", Shelf(pluss::make_note({"Ada", "Bola", "Chen"}))},
+  });
+  auto orders = DataFrame({
+      {"id",     Shelf(pluss::make_series({2.0, 3.0, 4.0}))},
+      {"amount", Shelf(pluss::make_series({100.0, 200.0, 300.0}))},
+  });
+  auto united = customers.unify("id", orders, "id", "unite");
+  std::cout << united; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 =========================
@@ -219,20 +255,35 @@ std::cout << united;
 -------------------------
 [4 cs x 3 feat]
 ```
+<!-- /example -->
 
-Both of Examples 2 and 3's "only on one side" rows (`id = 1` and `id = 4`) survive
-together here, each `NULL` on whichever side didn't have them. `customers`'s own rows
-come first, in their original order, followed by any `orders`-only rows.
+### Example 5
 
-Example 5. `how = "left_only"`: an anti-join — keep only `customers` rows with **no**
-match in `orders`.
+`how = "left_only"`: an anti-join — keep only `customers` rows with **no** match in `orders`.
 
+<!-- example: table/reference/dataframe/unify_5.cpp -->
 ```cpp
-auto left_only = customers.unify("id", orders, "id", "left_only");
-std::cout << left_only;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto customers = DataFrame({
+      {"id",   Shelf(pluss::make_series({1.0, 2.0, 3.0}))},
+      {"name", Shelf(pluss::make_note({"Ada", "Bola", "Chen"}))},
+  });
+  auto orders = DataFrame({
+      {"id",     Shelf(pluss::make_series({2.0, 3.0, 4.0}))},
+      {"amount", Shelf(pluss::make_series({100.0, 200.0, 300.0}))},
+  });
+  auto left_only = customers.unify("id", orders, "id", "left_only");
+  std::cout << left_only; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 =========================
@@ -242,20 +293,35 @@ std::cout << left_only;
 -------------------------
 [1 cs x 3 feat]
 ```
+<!-- /example -->
 
-Only `id = 1` qualifies — every other `customers` row has a match in `orders` and is
-excluded. `amount` still appears as a column (structurally identical to a
-`"keep_left"` row), just `NULL` throughout, since there's never a match to fill it.
+### Example 6
 
-Example 6. `how = "right_only"`: the mirror-image anti-join — `orders` rows with no
-match in `customers`.
+`how = "right_only"`: the mirror-image anti-join — `orders` rows with no match in `customers`.
 
+<!-- example: table/reference/dataframe/unify_6.cpp -->
 ```cpp
-auto right_only = customers.unify("id", orders, "id", "right_only");
-std::cout << right_only;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto customers = DataFrame({
+      {"id",   Shelf(pluss::make_series({1.0, 2.0, 3.0}))},
+      {"name", Shelf(pluss::make_note({"Ada", "Bola", "Chen"}))},
+  });
+  auto orders = DataFrame({
+      {"id",     Shelf(pluss::make_series({2.0, 3.0, 4.0}))},
+      {"amount", Shelf(pluss::make_series({100.0, 200.0, 300.0}))},
+  });
+  auto right_only = customers.unify("id", orders, "id", "right_only");
+  std::cout << right_only; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 =========================
@@ -265,26 +331,36 @@ std::cout << right_only;
 -------------------------
 [1 cs x 3 feat]
 ```
+<!-- /example -->
 
-Example 7. `how = "cross"`: the cartesian product of every row in both frames.
-`left_on`/`right_on` must both be empty for this mode — there is no key to match on,
-every row pairs with every row.
+### Example 7
 
+`how = "cross"`: the cartesian product of every row in both frames. `left_on`/`right_on` must both be empty for this mode — there is no key to match on, every row pairs with every row.
+
+<!-- example: table/reference/dataframe/unify_7.cpp -->
 ```cpp
-auto small_customers = DataFrame({
-    {"id",   Shelf(pluss::make_series({1.0, 2.0}))},
-    {"name", Shelf(pluss::make_note({"Ada", "Bola"}))},
-});
-auto small_orders = DataFrame({
-    {"id",     Shelf(pluss::make_series({2.0, 3.0}))},
-    {"amount", Shelf(pluss::make_series({100.0, 200.0}))},
-});
+#include <pluss/pluss.h>
 
-auto crossed = small_customers.unify({}, small_orders, {}, "cross");
-std::cout << crossed;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto small_customers = DataFrame({
+      {"id",   Shelf(pluss::make_series({1.0, 2.0}))},
+      {"name", Shelf(pluss::make_note({"Ada", "Bola"}))},
+  });
+  auto small_orders = DataFrame({
+      {"id",     Shelf(pluss::make_series({2.0, 3.0}))},
+      {"amount", Shelf(pluss::make_series({100.0, 200.0}))},
+  });
+
+  auto crossed = small_customers.unify({}, small_orders, {}, "cross");
+  std::cout << crossed; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ===================================
@@ -297,31 +373,45 @@ std::cout << crossed;
 -----------------------------------
 [4 cs x 4 feat]
 ```
+<!-- /example -->
 
-`2` customers × `2` orders gives `4` result rows. With no join keys at all, `id` is no
-longer a *shared* key column to dedupe — both frames' own `id` columns survive, and
-since the name collides, `orders`'s copy is automatically renamed `id_right` (the
-default `right_suffix`).
+### Example 8
 
-Example 8. `right_suffix` applies to **any** colliding non-key column name, not just
-`"cross"`'s unkeyed columns — here both frames happen to have their own `"name"`
-feature.
+`right_suffix` applies to **any** colliding non-key column name, not just `"cross"`'s unkeyed columns — here both frames happen to have their own `"name"` feature.
 
+<!-- example: table/reference/dataframe/unify_8.cpp -->
 ```cpp
-auto orders_with_names = DataFrame({
-    {"id",     Shelf(pluss::make_series({2.0, 3.0, 4.0}))},
-    {"name",   Shelf(pluss::make_note({"Ba", "Ch", "Da"}))},
-    {"amount", Shelf(pluss::make_series({100.0, 200.0, 300.0}))},
-});
+#include <pluss/pluss.h>
 
-auto default_suffix = customers.unify("id", orders_with_names);
-std::cout << default_suffix;
+#include <iostream>
 
-auto custom_suffix = customers.unify("id", orders_with_names, "id", "common", "_o");
-std::cout << custom_suffix;
+int main() {
+  using namespace pluss::table;
+  auto customers = DataFrame({
+      {"id",   Shelf(pluss::make_series({1.0, 2.0, 3.0}))},
+      {"name", Shelf(pluss::make_note({"Ada", "Bola", "Chen"}))},
+  });
+  auto orders = DataFrame({
+      {"id",     Shelf(pluss::make_series({2.0, 3.0, 4.0}))},
+      {"amount", Shelf(pluss::make_series({100.0, 200.0, 300.0}))},
+  });
+  auto common = customers.unify("id", orders);
+  auto orders_with_names = DataFrame({
+      {"id",     Shelf(pluss::make_series({2.0, 3.0, 4.0}))},
+      {"name",   Shelf(pluss::make_note({"Ba", "Ch", "Da"}))},
+      {"amount", Shelf(pluss::make_series({100.0, 200.0, 300.0}))},
+  });
+
+  auto default_suffix = customers.unify("id", orders_with_names);
+  std::cout << default_suffix; std::cout << "\n";
+
+  auto custom_suffix = customers.unify("id", orders_with_names, "id", "common", "_o");
+  std::cout << custom_suffix; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (default `right_suffix = "_right"`)
+Output
 
 ```text
 =====================================
@@ -331,11 +421,6 @@ std::cout << custom_suffix;
 1    | 3     Chen  Ch          200   
 -------------------------------------
 [2 cs x 4 feat]
-```
-
-### Output (`right_suffix = "_o"`)
-
-```text
 =================================
      | id    name  name_o  amount
 ---------------------------------
@@ -344,51 +429,125 @@ std::cout << custom_suffix;
 ---------------------------------
 [2 cs x 4 feat]
 ```
+<!-- /example -->
 
-`name` (the shared key in Example 1) is never suffixed — only *non-key* collisions
-go through `right_suffix`, and here it's `orders_with_names`'s own `name` feature
-that collides with `customers`'s `name`, not a join key at all.
+### Example 9
 
-Example 9. `validate = "one_to_one"` throws when either side has a repeated key —
-here `customers` has `id = 2` twice.
+`validate = "one_to_one"` throws when either side has a repeated key — here `customers` has `id = 2` twice.
 
+<!-- example: table/reference/dataframe/unify_9.cpp -->
 ```cpp
-auto dup_customers = DataFrame({
-    {"id",   Shelf(pluss::make_series({2.0, 2.0, 3.0}))},
-    {"name", Shelf(pluss::make_note({"Ada", "Bola", "Chen"}))},
-});
+#include <pluss/pluss.h>
 
-try {
-  auto bad = dup_customers.unify("id", orders, "id", "common", "_right", "one_to_one");
-} catch (const pluss::Error& e) {
-  std::string msg(e.message());
-  std::cout << msg.substr(0, msg.find('\n')) << "\n";
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto customers = DataFrame({
+      {"id",   Shelf(pluss::make_series({1.0, 2.0, 3.0}))},
+      {"name", Shelf(pluss::make_note({"Ada", "Bola", "Chen"}))},
+  });
+  auto orders = DataFrame({
+      {"id",     Shelf(pluss::make_series({2.0, 3.0, 4.0}))},
+      {"amount", Shelf(pluss::make_series({100.0, 200.0, 300.0}))},
+  });
+  auto common = customers.unify("id", orders);
+  auto dup_customers = DataFrame({
+      {"id",   Shelf(pluss::make_series({2.0, 2.0, 3.0}))},
+      {"name", Shelf(pluss::make_note({"Ada", "Bola", "Chen"}))},
+  });
+
+  try {
+    auto bad = dup_customers.unify("id", orders, "id", "common", "_right", "one_to_one");
+  } catch (const pluss::Error& e) {
+    std::string msg(e.message());
+    std::cout << msg.substr(0, msg.find('\n')) << "\n";
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
 DataFrame::unify: validate='one_to_one' requires unique left keys
 ```
+<!-- /example -->
 
-The default `"many_to_many"` allows repeated keys on either side freely; `"one_to_one"`,
-`"one_to_many"` (unique left required), and `"many_to_one"` (unique right required)
-each enforce a cardinality constraint and throw the moment it's violated.
+### Example 10
 
-## Notes
+An error: a feature name that is not in the frame.
 
-- `unify()` matches rows by key **value**, never by case label or row position —
-  this is the key distinction from [`combine()`](combine.md),
-  [`join()`](join.md), and [`align()`](align.md).
-- Repeated key values expand to every matching pair on the opposing side — a key
-  that appears twice on the left and three times on the right produces six paired
-  rows in the joined result (subject to `how`).
-- `right_suffix` is only ever applied to right-hand, **non-key** feature names that
-  collide with an existing left-hand name — the shared key column itself is never
-  suffixed.
-- The result's case labels are always a fresh default index, regardless of `how` —
-  neither input frame's case labels carry through.
+<!-- example: table/reference/dataframe/unify_10.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto df = DataFrame({
+      {"id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))},
+      {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
+      {"units", Shelf(pluss::make_series({2.0, 5.0, 1.0}))},
+  });
+  auto other = DataFrame({
+      {"id", Shelf(pluss::make_series({1.0, 2.0}))},
+      {"units", Shelf(pluss::make_series({9.0, 9.0}))},
+  });
+  try {
+    auto r = df.unify("nope", other);
+    std::cout << "unify: no error\n";
+  } catch (const pluss::Error& err) {
+    std::cout << err.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+DataFrame::unify: left key feature not found 'nope'
+```
+<!-- /example -->
+
+### Example 11
+
+An error: a frame without a value cannot be used.
+
+<!-- example: table/reference/dataframe/unify_11.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto customers = DataFrame({
+      {"id",   Shelf(pluss::make_series({1.0, 2.0, 3.0}))},
+      {"name", Shelf(pluss::make_note({"Ada", "Bola", "Chen"}))},
+  });
+  auto orders = DataFrame({
+      {"id",     Shelf(pluss::make_series({2.0, 3.0, 4.0}))},
+      {"amount", Shelf(pluss::make_series({100.0, 200.0, 300.0}))},
+  });
+  DataFrame bad;
+  try {
+    auto common = bad.unify("id", orders);
+  } catch (const pluss::Error& e) {
+    std::cout << "unify: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+unify: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -408,3 +567,4 @@ each enforce a cardinality constraint and throw the moment it's violated.
     <span class="title">unsqueeze</span>
   </a>
 </div>
+

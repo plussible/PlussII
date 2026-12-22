@@ -1,11 +1,10 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 4322456e1936 -->
 
 # DataFrame::ne
 
 [Back to DataFrame API Reference](../../dataframe_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 DataFrame DataFrame::ne(double other) const
@@ -24,6 +23,12 @@ boolean-valued frame the same shape as the source. `ne()` shares the exact same
 overload shape as `eq()` — a scalar, a string, another `DataFrame`, or a `Shelf`
 broadcast by `axis` — see `eq()`'s "What It Does" for the full explanation of the
 operand shapes and the `axis`/`options` parameters.
+
+- `ne()` is the logical negation of [`eq()`](eq.md), cell for cell, with the one
+  exception of missing-value cells, which stay `NULL` under both rather than flipping
+  to the opposite boolean.
+- Shares its full overload shape and alignment semantics with [`eq()`](eq.md),
+  [`lt()`](lt.md), [`le()`](le.md), `gt()`, and `ge()`.
 
 ## Parameters
 
@@ -48,23 +53,37 @@ Same meaning as [`eq()`](eq.md)'s `options`.
     according to whether that cell differs from `other`. A cell compared against a
     missing value on either side is itself missing (`NULL`), matching [`eq()`](eq.md).
 
-## Examples
+## Errors
 
-Example 1. Broadcast one numeric scalar across every numeric feature.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Broadcast one numeric scalar across every numeric feature.
+
+<!-- example: table/reference/dataframe/ne_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto scores = DataFrame({
-    {"quiz",  pluss::make_series({84.0, 90.0, 84.0})},
-    {"final", pluss::make_series({84.0, 88.0, 72.0})},
-}, pluss::make_note({"s1", "s2", "s3"}));
+#include <iostream>
 
-auto out = scores.ne(84.0);
-std::cout << out;
+int main() {
+  using namespace pluss::table;
+
+  auto scores = DataFrame({
+      {"quiz",  pluss::make_series({84.0, 90.0, 84.0})},
+      {"final", pluss::make_series({84.0, 88.0, 72.0})},
+  }, pluss::make_note({"s1", "s2", "s3"}));
+
+  auto out = scores.ne(84.0);
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ===================
@@ -76,23 +95,31 @@ s3   | false  true
 -------------------
 [3 cs x 2 feat]
 ```
+<!-- /example -->
 
-Every cell here is the exact opposite of what [`scores.eq(84.0)`](eq.md) would report
-— `ne()` and `eq()` always partition the same cells into complementary `true`/`false`
-sets, except where either side is missing (`NULL` stays `NULL` under both).
+### Example 2
 
-Example 2. Broadcast one text value against a `Note`-kind feature.
+Broadcast one text value against a `Note`-kind feature.
 
+<!-- example: table/reference/dataframe/ne_2.cpp -->
 ```cpp
-auto names = DataFrame({
-    {"name", pluss::make_note({"Ada", "Bola", "Ada"})},
-}, pluss::make_note({"s1", "s2", "s3"}));
+#include <pluss/pluss.h>
 
-auto out_names = names.ne("Bola");
-std::cout << out_names;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto names = DataFrame({
+      {"name", pluss::make_note({"Ada", "Bola", "Ada"})},
+  }, pluss::make_note({"s1", "s2", "s3"}));
+
+  auto out_names = names.ne("Bola");
+  std::cout << out_names; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ============
@@ -104,24 +131,36 @@ s3   | true
 ------------
 [3 cs x 1 feat]
 ```
+<!-- /example -->
 
-Only `s2`'s `"Bola"` matches the compared value, so it's the sole `false` — everything
-else differs and reports `true`.
+### Example 3
 
-Example 3. Compare two frames cell by cell — only `s3`'s `quiz` value actually
-differs.
+Compare two frames cell by cell — only `s3`'s `quiz` value actually differs.
 
+<!-- example: table/reference/dataframe/ne_3.cpp -->
 ```cpp
-auto changed = DataFrame({
-    {"quiz",  pluss::make_series({84.0, 90.0, 83.0})},
-    {"final", pluss::make_series({84.0, 88.0, 72.0})},
-}, pluss::make_note({"s1", "s2", "s3"}));
+#include <pluss/pluss.h>
 
-auto out_frames = scores.ne(changed);
-std::cout << out_frames;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto scores = DataFrame({
+      {"quiz",  pluss::make_series({84.0, 90.0, 84.0})},
+      {"final", pluss::make_series({84.0, 88.0, 72.0})},
+  }, pluss::make_note({"s1", "s2", "s3"}));
+  auto changed = DataFrame({
+      {"quiz",  pluss::make_series({84.0, 90.0, 83.0})},
+      {"final", pluss::make_series({84.0, 88.0, 72.0})},
+  }, pluss::make_note({"s1", "s2", "s3"}));
+
+  auto out_frames = scores.ne(changed);
+  std::cout << out_frames; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ===================
@@ -133,20 +172,32 @@ s3   | true   false
 -------------------
 [3 cs x 2 feat]
 ```
+<!-- /example -->
 
-Exactly one `true` cell — `s3`'s `quiz` (`84` vs. `83`) — the complement of what
-[`scores.eq(changed)`](eq.md) reports for the same two frames.
+### Example 4
 
-Example 4. Compare against a `Shelf` with one value per feature — `quiz` checked
-against `84`, `final` checked against `88`.
+Compare against a `Shelf` with one value per feature — `quiz` checked against `84`, `final` checked against `88`.
 
+<!-- example: table/reference/dataframe/ne_4.cpp -->
 ```cpp
-auto thresholds = Shelf(pluss::make_series({84.0, 88.0}));
-auto out_shelf = scores.ne(thresholds);
-std::cout << out_shelf;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto scores = DataFrame({
+      {"quiz",  pluss::make_series({84.0, 90.0, 84.0})},
+      {"final", pluss::make_series({84.0, 88.0, 72.0})},
+  }, pluss::make_note({"s1", "s2", "s3"}));
+  auto thresholds = Shelf(pluss::make_series({84.0, 88.0}));
+  auto out_shelf = scores.ne(thresholds);
+  std::cout << out_shelf; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ===================
@@ -158,18 +209,39 @@ s3   | false  true
 -------------------
 [3 cs x 2 feat]
 ```
+<!-- /example -->
 
-Each feature is checked against its own threshold, independently per column, exactly
-as [`eq()`](eq.md)'s matching example does — every cell here is that example's logical
-complement.
+### Example 5
 
-## Notes
+An error: a frame without a value cannot be used.
 
-- `ne()` is the logical negation of [`eq()`](eq.md), cell for cell, with the one
-  exception of missing-value cells, which stay `NULL` under both rather than flipping
-  to the opposite boolean.
-- Shares its full overload shape and alignment semantics with [`eq()`](eq.md),
-  [`lt()`](lt.md), [`le()`](le.md), `gt()`, and `ge()`.
+<!-- example: table/reference/dataframe/ne_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto names = DataFrame({
+      {"name", pluss::make_note({"Ada", "Bola", "Ada"})},
+  }, pluss::make_note({"s1", "s2", "s3"}));
+  DataFrame bad;
+  try {
+    auto out_names = bad.ne("Bola");
+  } catch (const pluss::Error& e) {
+    std::cout << "ne: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+ne: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -187,3 +259,4 @@ complement.
     <span class="title">nfeatures</span>
   </a>
 </div>
+

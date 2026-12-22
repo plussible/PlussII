@@ -1,11 +1,10 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 74584aa20988 -->
 
 # DataFrame::load_csv
 
 [Back to DataFrame API Reference](../../dataframe_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 static DataFrame load_csv(std::string_view filepath)
@@ -64,6 +63,17 @@ The overload set trades off convenience against control:
 All overloads perform the same parse-and-type-infer work under the hood; picking an
 overload is about how you want to *express* the loader settings, not about different
 parsing behavior.
+
+- Type inference happens per column, from the observed values in that column only —
+  `load_csv` does not accept an explicit dtype schema. If a numeric-looking column
+  contains even one non-numeric value, expect it to be inferred as `Note` rather than
+  `Series`; clean the source data or post-process with [`astype()`](astype.md) /
+  [`cast()`](cast.md) if that happens unintentionally.
+- Empty cells become missing values (visible as `NULL` when the frame is printed and
+  reflected in `info()`'s non-null counts), not the literal string `""` or `"nan"`.
+- Excel loading (`load_excel()`) can return several frames at once from a multi-sheet
+  workbook, which is why its return type differs (`pluss::loader::LoadResult`) from the
+  single-frame `load_csv()`.
 
 ## Parameters
 
@@ -135,28 +145,42 @@ non-auto-detected routing.
     as `Series`; text columns are typed as `Note`; malformed or empty cells become
     missing values rather than empty strings or `"nan"` text.
 
-## Examples
+## Errors
 
-Example 1. Load a plain, comma-separated CSV with a header row.
+Raises `pluss::Error` when the file does not exist or cannot be read as this format.
 
-Given `orders.csv`:
+## Practical Examples
 
-```text
-order_id,city,product,units,unit_price
-101,Accra,Laptop,2,1200
-102,Accra,Headphones,5,45.5
-103,Tema,Laptop,1,1150
-104,Tema,Monitor,3,320
-```
+### Example 1
 
+Load a plain, comma-separated CSV with a header row.
+
+<!-- example: table/reference/dataframe/load_csv_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto orders = DataFrame::load_csv("orders.csv");
-std::cout << orders;
+#include <fstream>
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  {
+    std::ofstream file("orders.csv");
+    file << "order_id,city,product,units,unit_price\n";
+    file << "101,Accra,Laptop,2,1200\n";
+    file << "102,Accra,Headphones,5,45.5\n";
+    file << "103,Tema,Laptop,1,1150\n";
+    file << "104,Tema,Monitor,3,320\n";
+  }
+  using namespace pluss::table;
+
+  auto orders = DataFrame::load_csv("orders.csv");
+  std::cout << orders; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 =====================================================
@@ -169,45 +193,121 @@ std::cout << orders;
 -----------------------------------------------------
 [4 cs x 5 feat]
 ```
+<!-- /example -->
 
-`order_id` and `units` are parsed as integer `Series`, `unit_price` as a floating-point
-`Series`, and `city` / `product` as `Note` — all inferred purely from the file's
-contents, with no schema declared up front.
+### Example 2
 
-Example 2. Load only a subset of columns and cap the number of rows.
+Load only a subset of columns and cap the number of rows.
 
+<!-- example: table/reference/dataframe/load_csv_2.cpp -->
 ```cpp
-auto preview = DataFrame::load_csv(
-    "orders.csv", ',', std::size_t{2}, std::vector<std::string>{"city", "unit_price"});
+#include <pluss/pluss.h>
+
+#include <fstream>
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  {
+    std::ofstream file("orders.csv");
+    file << "order_id,city,product,units,unit_price\n";
+    file << "101,Accra,Laptop,2,1200\n";
+    file << "102,Accra,Headphones,5,45.5\n";
+    file << "103,Tema,Laptop,1,1150\n";
+    file << "104,Tema,Monitor,3,320\n";
+  }
+  auto orders = DataFrame::load_csv("orders.csv");
+  auto preview = DataFrame::load_csv(
+      "orders.csv", ',', std::size_t{2}, std::vector<std::string>{"city", "unit_price"});
+  std::cout << preview << "\n";
+  return 0;
+}
 ```
 
-`preview` has only the `city` and `unit_price` features, and stops after the first `2`
-data rows, without reading (or even parsing) the rest of the file — useful for a quick
-peek at a source file that may be much larger than you want to load in full.
+Output
 
-Example 3. Use `case_col` to promote an existing column to the case axis.
+```text
+========================
+     | city   unit_price
+------------------------
+0    | Accra  1200      
+1    | Accra  45.5      
+------------------------
+[2 cs x 2 feat]
+```
+<!-- /example -->
 
+### Example 3
+
+Use `case_col` to promote an existing column to the case axis.
+
+<!-- example: table/reference/dataframe/load_csv_3.cpp -->
 ```cpp
-auto by_order_id = DataFrame::load_csv(
-    "orders.csv", ',', std::nullopt, std::vector<std::string>{}, std::string{"order_id"});
+#include <pluss/pluss.h>
+
+#include <fstream>
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  {
+    std::ofstream file("orders.csv");
+    file << "order_id,city,product,units,unit_price\n";
+    file << "101,Accra,Laptop,2,1200\n";
+    file << "102,Accra,Headphones,5,45.5\n";
+    file << "103,Tema,Laptop,1,1150\n";
+    file << "104,Tema,Monitor,3,320\n";
+  }
+  auto orders = DataFrame::load_csv("orders.csv");
+  auto by_order_id = DataFrame::load_csv(
+      "orders.csv", ',', std::nullopt, std::vector<std::string>{}, std::string{"order_id"});
+  std::cout << by_order_id << "\n";
+  return 0;
+}
 ```
 
-`order_id` is consumed from the ordinary feature set and becomes the frame's case label,
-so the resulting frame has four features (`city`, `product`, `units`, `unit_price`) with
-case labels `101, 102, 103, 104` instead of a plain `0..3` index.
+Output
 
-## Notes
+```text
+===========================================
+     | city   product     units  unit_price
+-------------------------------------------
+101  | Accra  Laptop      2      1200      
+102  | Accra  Headphones  5      45.5      
+103  | Tema   Laptop      1      1150      
+104  | Tema   Monitor     3      320       
+-------------------------------------------
+[4 cs x 4 feat]
+```
+<!-- /example -->
 
-- Type inference happens per column, from the observed values in that column only —
-  `load_csv` does not accept an explicit dtype schema. If a numeric-looking column
-  contains even one non-numeric value, expect it to be inferred as `Note` rather than
-  `Series`; clean the source data or post-process with [`astype()`](astype.md) /
-  [`cast()`](cast.md) if that happens unintentionally.
-- Empty cells become missing values (visible as `NULL` when the frame is printed and
-  reflected in `info()`'s non-null counts), not the literal string `""` or `"nan"`.
-- Excel loading (`load_excel()`) can return several frames at once from a multi-sheet
-  workbook, which is why its return type differs (`pluss::loader::LoadResult`) from the
-  single-frame `load_csv()`.
+### Example 4
+
+An error: the file does not exist.
+
+<!-- example: table/reference/dataframe/load_csv_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  try {
+    auto frame = DataFrame::load_csv("missing.csv");
+  } catch (const pluss::Error& e) {
+    std::cout << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+load_csv: failed to open file 'missing.csv'
+```
+<!-- /example -->
 
 ## See Also
 
@@ -227,3 +327,4 @@ case labels `101, 102, 103, 104` instead of a plain `0..3` index.
     <span class="title">load_excel</span>
   </a>
 </div>
+

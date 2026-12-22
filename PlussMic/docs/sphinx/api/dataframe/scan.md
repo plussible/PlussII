@@ -1,11 +1,10 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 2573bc7ad7c9 -->
 
 # DataFrame::scan
 
 [Back to DataFrame API Reference](../../dataframe_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 DataFrame DataFrame::scan(ScanStatistic statistic, bool skip_nulls = true) const
@@ -27,6 +26,13 @@ The general-purpose running/cumulative-statistic engine behind
 Call `scan()` directly when you want to select the statistic dynamically (as a
 variable rather than a fixed call name); reach for the four named convenience
 methods otherwise, since they read more clearly at the call site.
+
+- `scan()` **replaces** each numeric feature's values with the running statistic; it
+  does not add a new column alongside the original.
+- Non-numeric features pass through completely unchanged.
+- `ScanStatistic::Sum`/`Product`/`Minimum`/`Maximum` are the only four supported
+  statistics; there is no running mean or running standard deviation available
+  through `scan()`.
 
 ## Parameters
 
@@ -57,21 +63,37 @@ Controls what happens once a null is encountered — identical semantics to
     A new frame, same shape as the source, with every numeric feature replaced by
     its running `statistic`. Non-numeric features are left unchanged.
 
-## Examples
+## Errors
 
-Example 1. Compute a running maximum — a null is a gap, not a break (the default).
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Compute a running maximum — a null is a gap, not a break (the default).
+
+<!-- example: table/reference/dataframe/scan_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto scores = DataFrame({
-    {"student", Shelf(pluss::make_note({"Ada", "Bola", "Chen", "Dede"}))},
-    {"score",   Shelf(pluss::make_series({10.0, 20.0, 0.0, 5.0}), pluss::make_series(std::vector<bool>{true, true, false, true}))},
-});
-std::cout << scores;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto scores = DataFrame({
+      {"student", Shelf(pluss::make_note({"Ada", "Bola", "Chen", "Dede"}))},
+      {"score",   Shelf(pluss::make_series({10.0, 20.0, 0.0, 5.0}), pluss::make_series(std::vector<bool>{true, true, false, true}))},
+  });
+  std::cout << scores; std::cout << "\n";
+  auto running_max = scores.scan(ScanStatistic::Maximum);  // skip_nulls = true (default)
+  std::cout << running_max; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (before)
+Output
 
 ```text
 =====================
@@ -83,16 +105,6 @@ std::cout << scores;
 3    | Dede     5    
 ---------------------
 [4 cs x 2 feat]
-```
-
-```cpp
-auto running_max = scores.scan(ScanStatistic::Maximum);  // skip_nulls = true (default)
-std::cout << running_max;
-```
-
-### Output (after)
-
-```text
 =====================
      | student  score
 ---------------------
@@ -103,20 +115,31 @@ std::cout << running_max;
 ---------------------
 [4 cs x 2 feat]
 ```
+<!-- /example -->
 
-Case `3` (`Dede`)'s own value (`5`) is smaller than the running maximum carried
-forward from case `1` (`20`), so the running maximum stays `20` — exactly what
-[`cummax()`](cummax.md) would produce, since `cummax()` is this same call with
-`ScanStatistic::Maximum` hardcoded.
+### Example 2
 
-Example 2. `skip_nulls = false`: the null poisons everything after it.
+`skip_nulls = false`: the null poisons everything after it.
 
+<!-- example: table/reference/dataframe/scan_2.cpp -->
 ```cpp
-auto strict = scores.scan(ScanStatistic::Maximum, false);
-std::cout << strict;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto scores = DataFrame({
+      {"student", Shelf(pluss::make_note({"Ada", "Bola", "Chen", "Dede"}))},
+      {"score",   Shelf(pluss::make_series({10.0, 20.0, 0.0, 5.0}), pluss::make_series(std::vector<bool>{true, true, false, true}))},
+  });
+  auto strict = scores.scan(ScanStatistic::Maximum, false);
+  std::cout << strict; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 =====================
@@ -129,18 +152,40 @@ std::cout << strict;
 ---------------------
 [4 cs x 2 feat]
 ```
+<!-- /example -->
 
-Case `3` is `NULL` here even though `Dede`'s own `score` (`5`) is perfectly present —
-the missing value at case `2` invalidates every running result downstream of it.
+### Example 3
 
-## Notes
+An error: a frame without a value cannot be used.
 
-- `scan()` **replaces** each numeric feature's values with the running statistic; it
-  does not add a new column alongside the original.
-- Non-numeric features pass through completely unchanged.
-- `ScanStatistic::Sum`/`Product`/`Minimum`/`Maximum` are the only four supported
-  statistics; there is no running mean or running standard deviation available
-  through `scan()`.
+<!-- example: table/reference/dataframe/scan_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto scores = DataFrame({
+      {"student", Shelf(pluss::make_note({"Ada", "Bola", "Chen", "Dede"}))},
+      {"score",   Shelf(pluss::make_series({10.0, 20.0, 0.0, 5.0}), pluss::make_series(std::vector<bool>{true, true, false, true}))},
+  });
+  DataFrame bad;
+  try {
+    auto strict = bad.scan(ScanStatistic::Maximum, false);
+  } catch (const pluss::Error& e) {
+    std::cout << "scan: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+scan: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -160,3 +205,4 @@ the missing value at case `2` invalidates every running result downstream of it.
     <span class="title">scribbelize</span>
   </a>
 </div>
+

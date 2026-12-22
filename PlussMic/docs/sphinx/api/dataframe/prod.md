@@ -1,5 +1,4 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 0d0124ac5959 -->
 
 # DataFrame::prod
 
@@ -18,6 +17,15 @@ whose entries line up with the frame's numeric feature names — the same shape
 [`sum()`](sum.md) returns, but multiplying instead of adding. Non-numeric features are
 skipped entirely, the same rule every other single-statistic reducer in this family
 follows.
+
+- `prod()`'s result is labeled by feature name (`Axis::Case`) or by case index
+  (`Axis::Feature`), and prints like a small labeled `Series`, not like a row sliced
+  from the source frame.
+- Non-numeric features never appear in the result; they are neither multiplied as an
+  error nor silently coerced.
+- A product that would overflow or underflow `double` precision follows ordinary IEEE
+  754 behavior (`inf` / `0.0`), the same as any other floating-point multiplication in
+  the library.
 
 ## Parameters
 
@@ -43,26 +51,39 @@ Controls how a missing value affects that reduction's result:
     One entry per participating numeric feature (`Axis::Case`) or per case
     (`Axis::Feature`), holding the product of that reduction's values.
 
-## Examples
+## Errors
 
-Example 1. Multiply every numeric feature's values, skipping missing values (the
-default).
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Multiply every numeric feature's values, skipping missing values (the default).
+
+<!-- example: table/reference/dataframe/prod_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto orders = DataFrame({
-    {"order_id",   Shelf(pluss::make_series({101, 102, 103, 104, 105, 106}))},
-    {"units",      Shelf(pluss::make_series({2, 5, 1, 3, 4, 2}))},
-    {"unit_price", Shelf(pluss::make_series({1200.0, 45.5, 1150.0, 320.0, 42.0, 0.0}), pluss::make_series(std::vector<bool>{true, true, true, true, true, false}))},
-    {"discount",   Shelf(pluss::make_series({0.1, 0.05, 0.0, 0.08, 0.05, 0.12}), pluss::make_series(std::vector<bool>{true, true, false, true, true, true}))},
-});
+#include <iostream>
 
-auto products = orders.prod();
-std::cout << products;
+int main() {
+  using namespace pluss::table;
+
+  auto orders = DataFrame({
+      {"order_id",   Shelf(pluss::make_series({101, 102, 103, 104, 105, 106}))},
+      {"units",      Shelf(pluss::make_series({2, 5, 1, 3, 4, 2}))},
+      {"unit_price", Shelf(pluss::make_series({1200.0, 45.5, 1150.0, 320.0, 42.0, 0.0}), pluss::make_series(std::vector<bool>{true, true, true, true, true, false}))},
+      {"discount",   Shelf(pluss::make_series({0.1, 0.05, 0.0, 0.08, 0.05, 0.12}), pluss::make_series(std::vector<bool>{true, true, false, true, true, true}))},
+  });
+
+  auto products = orders.prod();
+  std::cout << products; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
   order_id  1.228251417e+12
@@ -71,22 +92,33 @@ unit_price  8.438976e+11
   discount  2.4e-06
 ptype: Series
 ```
+<!-- /example -->
 
-`unit_price`'s missing observation (case `5`) is excluded from the product, the same
-way [`mean()`](mean.md) and [`std()`](std.md) treat that column's missing value — the
-product runs over the remaining five prices only. Note the scientific notation on
-`order_id`, `unit_price`, and `discount`: `prod()`'s outputs grow (or shrink) fast, and
-the same `{:.10g}` formatting every `Shelf`/`Series` render uses switches to
-scientific notation once a value's magnitude crosses ten significant digits either way.
+### Example 2
 
-Example 2. Disable null-skipping to see a missing value propagate.
+Disable null-skipping to see a missing value propagate.
 
+<!-- example: table/reference/dataframe/prod_2.cpp -->
 ```cpp
-auto products_strict = orders.prod(Axis::Case, false);
-std::cout << products_strict;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto orders = DataFrame({
+      {"order_id",   Shelf(pluss::make_series({101, 102, 103, 104, 105, 106}))},
+      {"units",      Shelf(pluss::make_series({2, 5, 1, 3, 4, 2}))},
+      {"unit_price", Shelf(pluss::make_series({1200.0, 45.5, 1150.0, 320.0, 42.0, 0.0}), pluss::make_series(std::vector<bool>{true, true, true, true, true, false}))},
+      {"discount",   Shelf(pluss::make_series({0.1, 0.05, 0.0, 0.08, 0.05, 0.12}), pluss::make_series(std::vector<bool>{true, true, false, true, true, true}))},
+  });
+  auto products_strict = orders.prod(Axis::Case, false);
+  std::cout << products_strict; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
   order_id  1.228251417e+12
@@ -95,20 +127,33 @@ unit_price  NULL
   discount  NULL
 ptype: Series
 ```
+<!-- /example -->
 
-With `skipnull = false`, `unit_price` and `discount` — the two features that each have
-one missing value — come back `NULL` entirely, while `order_id` and `units` are
-unaffected.
+### Example 3
 
-Example 3. Use `Axis::Feature` to multiply across a row's features instead of down a
-feature's cases — here, computing each order's line total as `units * unit_price`.
+Use `Axis::Feature` to multiply across a row's features instead of down a feature's cases — here, computing each order's line total as `units * unit_price`.
 
+<!-- example: table/reference/dataframe/prod_3.cpp -->
 ```cpp
-auto line_totals = orders.features({"units", "unit_price"}).prod(Axis::Feature);
-std::cout << line_totals;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto orders = DataFrame({
+      {"order_id",   Shelf(pluss::make_series({101, 102, 103, 104, 105, 106}))},
+      {"units",      Shelf(pluss::make_series({2, 5, 1, 3, 4, 2}))},
+      {"unit_price", Shelf(pluss::make_series({1200.0, 45.5, 1150.0, 320.0, 42.0, 0.0}), pluss::make_series(std::vector<bool>{true, true, true, true, true, false}))},
+      {"discount",   Shelf(pluss::make_series({0.1, 0.05, 0.0, 0.08, 0.05, 0.12}), pluss::make_series(std::vector<bool>{true, true, false, true, true, true}))},
+  });
+  auto line_totals = orders.features({"units", "unit_price"}).prod(Axis::Feature);
+  std::cout << line_totals; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  2400
@@ -119,23 +164,42 @@ std::cout << line_totals;
 5  2
 ptype: Series
 ```
+<!-- /example -->
 
-Cases `0` through `4` show the expected `units * unit_price` line total. Case `5` is
-`2`, not `NULL` — its `unit_price` is missing, and with the default `skipnull = true`
-the missing factor is simply excluded from that row's product rather than poisoning
-it, leaving only `units` (`2`) to multiply. Pass `false` as the second argument if a
-missing price should invalidate the whole row's total instead.
+### Example 4
 
-## Notes
+An error: a frame without a value cannot be used.
 
-- `prod()`'s result is labeled by feature name (`Axis::Case`) or by case index
-  (`Axis::Feature`), and prints like a small labeled `Series`, not like a row sliced
-  from the source frame.
-- Non-numeric features never appear in the result; they are neither multiplied as an
-  error nor silently coerced.
-- A product that would overflow or underflow `double` precision follows ordinary IEEE
-  754 behavior (`inf` / `0.0`), the same as any other floating-point multiplication in
-  the library.
+<!-- example: table/reference/dataframe/prod_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto orders = DataFrame({
+      {"order_id",   Shelf(pluss::make_series({101, 102, 103, 104, 105, 106}))},
+      {"units",      Shelf(pluss::make_series({2, 5, 1, 3, 4, 2}))},
+      {"unit_price", Shelf(pluss::make_series({1200.0, 45.5, 1150.0, 320.0, 42.0, 0.0}), pluss::make_series(std::vector<bool>{true, true, true, true, true, false}))},
+      {"discount",   Shelf(pluss::make_series({0.1, 0.05, 0.0, 0.08, 0.05, 0.12}), pluss::make_series(std::vector<bool>{true, true, false, true, true, true}))},
+  });
+  DataFrame bad;
+  try {
+    auto products_strict = bad.prod(Axis::Case, false);
+  } catch (const pluss::Error& e) {
+    std::cout << "prod: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+prod: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -156,3 +220,4 @@ missing price should invalidate the whole row's total instead.
     <span class="title">ptypes</span>
   </a>
 </div>
+

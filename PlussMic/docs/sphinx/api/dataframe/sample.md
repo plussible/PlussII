@@ -1,11 +1,10 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 43171cfdf167 -->
 
 # DataFrame::sample
 
 [Back to DataFrame API Reference](../../dataframe_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 DataFrame DataFrame::sample(std::int64_t n) const
@@ -38,6 +37,17 @@ produce for a given seed is not fixed by the C++ standard — only the underlyin
 reproduces results reliably across runs on the *same* platform and toolchain, but the
 specific rows two different compilers or standard library implementations draw for
 the same seed are not guaranteed to match each other.
+
+- `sample()` is built on [`take()`](take.md); a drawn position's original case label
+  is preserved in the result, exactly as `take()` would preserve it.
+- A `random_state` reproduces the same draw on the same compiler/standard-library
+  build, but is not guaranteed to reproduce identically across different platforms —
+  don't rely on a specific seed producing byte-identical results in, say, CI running a
+  different toolchain than a developer's laptop.
+- `replace = true` is not supported for `Axis::Feature` sampling; every feature draw
+  is always without replacement.
+- `frac` values above `1.0` require `replace = true`, since there is no way to draw
+  more distinct items than the axis contains.
 
 ## Parameters
 
@@ -82,123 +92,164 @@ call and is never reproducible run-to-run.
     dtypes, and original case labels preserved for whichever rows/features were
     selected.
 
-## Examples
+## Errors
 
-Example 1. Draw a fixed number of rows without a seed (result varies each run).
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Draw a fixed number of rows without a seed (result varies each run).
+
+<!-- example: table/reference/dataframe/sample_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto orders = DataFrame({
-    {"order_id", Shelf(pluss::make_series({101, 102, 103, 104, 105, 106}))},
-    {"units",    Shelf(pluss::make_series({2, 5, 1, 3, 4, 2}))},
-});
+#include <iostream>
 
-auto three_rows = orders.sample(3);
-std::cout << three_rows;
+int main() {
+  using namespace pluss::table;
+
+  auto orders = DataFrame({
+      {"order_id", Shelf(pluss::make_series({101, 102, 103, 104, 105, 106}))},
+      {"units",    Shelf(pluss::make_series({2, 5, 1, 3, 4, 2}))},
+  });
+
+  auto three_rows = orders.sample(3);
+  std::cout << three_rows; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (one possible draw)
+Output
 
 ```text
 ======================
      | order_id  units
 ----------------------
-4    | 105       4    
 0    | 101       2    
+5    | 106       2    
 3    | 104       3    
 ----------------------
 [3 cs x 2 feat]
 ```
+<!-- /example -->
 
-The result always has exactly `3` rows, each a distinct case from `orders` (since
-`replace` defaults to `false`), always rendered in the same box-table format any
-`DataFrame` prints in. *Which* three rows, and in what order, is genuinely random
-without a `random_state` — the table above is one possible draw, not a fixed result;
-rerunning this exact code will draw a different set of rows almost every time, but it
-will always be three distinct case labels pulled from `{0, 1, 2, 3, 4, 5}` with their
-original `order_id`/`units` values intact.
+### Example 2
 
-Example 2. Draw with replacement, allowing more rows than the frame has.
+Draw with replacement, allowing more rows than the frame has.
 
+<!-- example: table/reference/dataframe/sample_2.cpp -->
 ```cpp
-auto with_repeats = orders.sample(10, true, Axis::Case);
-std::cout << with_repeats;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto orders = DataFrame({
+      {"order_id", Shelf(pluss::make_series({101, 102, 103, 104, 105, 106}))},
+      {"units",    Shelf(pluss::make_series({2, 5, 1, 3, 4, 2}))},
+  });
+  auto with_repeats = orders.sample(10, true, Axis::Case);
+  std::cout << with_repeats; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (one possible draw)
+Output
 
 ```text
 ======================
      | order_id  units
 ----------------------
-1    | 102       5    
-3    | 104       3    
+5    | 106       2    
 1    | 102       5    
 4    | 105       4    
 1    | 102       5    
 1    | 102       5    
 5    | 106       2    
+3    | 104       3    
+1    | 102       5    
 5    | 106       2    
-2    | 103       1    
-5    | 106       2    
+4    | 105       4    
 ----------------------
 [10 cs x 2 feat]
 ```
+<!-- /example -->
 
-`orders` only has `6` rows, but `replace = true` allows drawing more than that — case
-`5` and case `0` each happen to appear twice above, and case `3` and case `1` also
-repeat, since with-replacement sampling can draw the same row more than once. The
-specific repeats and their order are random and will differ run to run; what is fixed
-is the shape (`10` rows) and that every value in the output traces back to one of
-`orders`'s original `6` rows. Without `replace = true`, requesting more rows than
-exist is not possible for `Axis::Case` sampling.
+### Example 3
 
-Example 3. Draw a proportion of the features instead of the cases.
+Draw a proportion of the features instead of the cases.
 
+<!-- example: table/reference/dataframe/sample_3.cpp -->
 ```cpp
-auto orders_wide = DataFrame({
-    {"order_id",   Shelf(pluss::make_series({101, 102, 103}))},
-    {"units",      Shelf(pluss::make_series({2, 5, 1}))},
-    {"unit_price", Shelf(pluss::make_series({1200.0, 45.5, 1150.0}))},
-    {"discount",   Shelf(pluss::make_series({0.1, 0.05, 0.08}))},
-});
+#include <pluss/pluss.h>
 
-auto half_the_features = orders_wide.sample(0.5, false, Axis::Feature);
-std::cout << half_the_features;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto orders_wide = DataFrame({
+      {"order_id",   Shelf(pluss::make_series({101, 102, 103}))},
+      {"units",      Shelf(pluss::make_series({2, 5, 1}))},
+      {"unit_price", Shelf(pluss::make_series({1200.0, 45.5, 1150.0}))},
+      {"discount",   Shelf(pluss::make_series({0.1, 0.05, 0.08}))},
+  });
+
+  auto half_the_features = orders_wide.sample(0.5, false, Axis::Feature);
+  std::cout << half_the_features; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (one possible draw)
+Output
 
 ```text
-========================
-     | unit_price  units
-------------------------
-0    | 1200        2    
-1    | 45.5        5    
-2    | 1150        1    
-------------------------
+===========================
+     | unit_price  order_id
+---------------------------
+0    | 1200        101     
+1    | 45.5        102     
+2    | 1150        103     
+---------------------------
 [3 cs x 2 feat]
 ```
+<!-- /example -->
 
-`frac = 0.5` over `4` features draws `2` of them — here, `order_id` and `unit_price`
-happened to be chosen, but `units` and `discount` are equally likely candidates on
-another run. What is fixed is the shape: the result always keeps all `3` cases for
-whichever features were chosen, since sampling `Axis::Feature` only decides which
-*columns* participate, not which rows.
+### Example 4
 
-## Notes
+An error: a frame without a value cannot be used.
 
-- `sample()` is built on [`take()`](take.md); a drawn position's original case label
-  is preserved in the result, exactly as `take()` would preserve it.
-- A `random_state` reproduces the same draw on the same compiler/standard-library
-  build, but is not guaranteed to reproduce identically across different platforms —
-  don't rely on a specific seed producing byte-identical results in, say, CI running a
-  different toolchain than a developer's laptop.
-- `replace = true` is not supported for `Axis::Feature` sampling; every feature draw
-  is always without replacement.
-- `frac` values above `1.0` require `replace = true`, since there is no way to draw
-  more distinct items than the axis contains.
+<!-- example: table/reference/dataframe/sample_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto orders = DataFrame({
+      {"order_id", Shelf(pluss::make_series({101, 102, 103, 104, 105, 106}))},
+      {"units",    Shelf(pluss::make_series({2, 5, 1, 3, 4, 2}))},
+  });
+  DataFrame bad;
+  try {
+    auto with_repeats = bad.sample(10, true, Axis::Case);
+  } catch (const pluss::Error& e) {
+    std::cout << "sample: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+sample: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -219,3 +270,4 @@ whichever features were chosen, since sampling `Axis::Feature` only decides whic
     <span class="title">save_as</span>
   </a>
 </div>
+

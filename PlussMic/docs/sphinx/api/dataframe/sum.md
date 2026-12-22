@@ -1,5 +1,4 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 0bb9422320b9 -->
 
 # DataFrame::sum
 
@@ -22,6 +21,14 @@ Note the return type: `sum()` returns a `Shelf`, not a `DataFrame`. It behaves l
 labeled, one-dimensional result — printed the way a `Shelf`/`Series` prints, with each
 feature name as its row label and a `ptype:` footer — not like the boxed, multi-column
 table that `DataFrame`-returning methods produce.
+
+- `sum()`'s result is labeled by feature name, not by case — printing it looks like a
+  small labeled `Series`, not like a row from the source frame.
+- Non-numeric features never appear in the result at all; they are not summed as `0` or
+  reported as an error, they are simply absent from the returned `Shelf`.
+- For a summary that also frees you from committing to one specific statistic, see
+  [`describe()`](describe.md), which reports `sum`-adjacent statistics (`mean`, `std`,
+  quartiles) all at once.
 
 ## Parameters
 
@@ -46,25 +53,39 @@ Controls how a missing value affects that feature's total:
     One entry per participating numeric feature, labeled by feature name, holding that
     feature's total.
 
-## Examples
+## Errors
 
-Example 1. Sum every numeric feature, skipping missing values (the default).
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Sum every numeric feature, skipping missing values (the default).
+
+<!-- example: table/reference/dataframe/sum_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto orders = DataFrame({
-    {"order_id",   Shelf(pluss::make_series({101, 102, 103, 104, 105, 106}))},
-    {"units",      Shelf(pluss::make_series({2, 5, 1, 3, 4, 2}))},
-    {"unit_price", Shelf(pluss::make_series({1200.0, 45.5, 1150.0, 320.0, 42.0, 0.0}), pluss::make_series(std::vector<bool>{true, true, true, true, true, false}))},
-    {"discount",   Shelf(pluss::make_series({0.1, 0.05, 0.0, 0.08, 0.05, 0.12}), pluss::make_series(std::vector<bool>{true, true, false, true, true, true}))},
-});
+#include <iostream>
 
-auto totals = orders.sum();
-std::cout << totals;
+int main() {
+  using namespace pluss::table;
+
+  auto orders = DataFrame({
+      {"order_id",   Shelf(pluss::make_series({101, 102, 103, 104, 105, 106}))},
+      {"units",      Shelf(pluss::make_series({2, 5, 1, 3, 4, 2}))},
+      {"unit_price", Shelf(pluss::make_series({1200.0, 45.5, 1150.0, 320.0, 42.0, 0.0}), pluss::make_series(std::vector<bool>{true, true, true, true, true, false}))},
+      {"discount",   Shelf(pluss::make_series({0.1, 0.05, 0.0, 0.08, 0.05, 0.12}), pluss::make_series(std::vector<bool>{true, true, false, true, true, true}))},
+  });
+
+  auto totals = orders.sum();
+  std::cout << totals; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
   order_id  621
@@ -73,19 +94,33 @@ unit_price  2757.5
   discount  0.4
 ptype: Series
 ```
+<!-- /example -->
 
-`unit_price`'s total (`2757.5`) is the sum of its five *observed* values — case `5`'s
-missing entry simply didn't contribute, rather than forcing the whole total to `NULL`.
-`order_id` and `units`, which have no missing values, sum normally.
+### Example 2
 
-Example 2. Disable null-skipping to see a missing value propagate.
+Disable null-skipping to see a missing value propagate.
 
+<!-- example: table/reference/dataframe/sum_2.cpp -->
 ```cpp
-auto totals_strict = orders.sum(pluss::table::Axis::Case, false);
-std::cout << totals_strict;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto orders = DataFrame({
+      {"order_id",   Shelf(pluss::make_series({101, 102, 103, 104, 105, 106}))},
+      {"units",      Shelf(pluss::make_series({2, 5, 1, 3, 4, 2}))},
+      {"unit_price", Shelf(pluss::make_series({1200.0, 45.5, 1150.0, 320.0, 42.0, 0.0}), pluss::make_series(std::vector<bool>{true, true, true, true, true, false}))},
+      {"discount",   Shelf(pluss::make_series({0.1, 0.05, 0.0, 0.08, 0.05, 0.12}), pluss::make_series(std::vector<bool>{true, true, false, true, true, true}))},
+  });
+  auto totals_strict = orders.sum(pluss::table::Axis::Case, false);
+  std::cout << totals_strict; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
   order_id  621
@@ -94,21 +129,43 @@ unit_price  NULL
   discount  NULL
 ptype: Series
 ```
+<!-- /example -->
 
-With `skipnull = false`, both `unit_price` and `discount` — the two features that each
-have exactly one missing value — come back `NULL` entirely, because at least one input
-to their total was missing. `order_id` and `units` are unaffected, since neither had any
-missing values to begin with.
+### Example 3
 
-## Notes
+An error: a frame without a value cannot be used.
 
-- `sum()`'s result is labeled by feature name, not by case — printing it looks like a
-  small labeled `Series`, not like a row from the source frame.
-- Non-numeric features never appear in the result at all; they are not summed as `0` or
-  reported as an error, they are simply absent from the returned `Shelf`.
-- For a summary that also frees you from committing to one specific statistic, see
-  [`describe()`](describe.md), which reports `sum`-adjacent statistics (`mean`, `std`,
-  quartiles) all at once.
+<!-- example: table/reference/dataframe/sum_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto orders = DataFrame({
+      {"order_id",   Shelf(pluss::make_series({101, 102, 103, 104, 105, 106}))},
+      {"units",      Shelf(pluss::make_series({2, 5, 1, 3, 4, 2}))},
+      {"unit_price", Shelf(pluss::make_series({1200.0, 45.5, 1150.0, 320.0, 42.0, 0.0}), pluss::make_series(std::vector<bool>{true, true, true, true, true, false}))},
+      {"discount",   Shelf(pluss::make_series({0.1, 0.05, 0.0, 0.08, 0.05, 0.12}), pluss::make_series(std::vector<bool>{true, true, false, true, true, true}))},
+  });
+  DataFrame bad;
+  try {
+    auto totals = bad.sum();
+  } catch (const pluss::Error& e) {
+    std::cout << "sum: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+sum: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -129,3 +186,4 @@ missing values to begin with.
     <span class="title">tail</span>
   </a>
 </div>
+

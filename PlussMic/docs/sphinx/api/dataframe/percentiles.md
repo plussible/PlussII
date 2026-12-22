@@ -1,5 +1,4 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 38c3847c43a8 -->
 
 # DataFrame::percentiles
 
@@ -26,6 +25,18 @@ interpolation [`median()`](median.md) itself uses internally). Non-numeric featu
 are skipped entirely; a frame with no numeric features raises an error, since there
 would be nothing to tabulate.
 
+- Unlike every other reducer documented alongside it (`sum`, `mean`, `std`, `var`,
+  `skew`, `kurtosis`), `percentiles()` returns a `DataFrame`, not a `Shelf` — because
+  its result is inherently a small table (points × features), not one value per
+  feature.
+- Non-numeric features never appear in the result; they are neither computed as an
+  error nor silently coerced.
+- Row labels are percentage strings derived from `points`, not the numeric point
+  values themselves — `0.25` becomes `"25%"`.
+- For a single statistic instead of a table of points, see [`median()`](median.md)
+  (equivalent to the `0.5` point) or [`describe()`](describe.md) for a broader summary
+  that includes the default quartiles alongside other statistics.
+
 ## Parameters
 
 **points** (`pluss::RangeView<double>`, default `{0.25, 0.5, 0.75}`)
@@ -49,25 +60,39 @@ per feature, not once per point.
     one column per participating numeric feature, holding that feature's value at
     that point.
 
-## Examples
+## Errors
 
-Example 1. Compute the default quartiles for every numeric feature.
+Raises `pluss::Error` when an argument is outside its allowed range; or when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Compute the default quartiles for every numeric feature.
+
+<!-- example: table/reference/dataframe/percentiles_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto orders = DataFrame({
-    {"order_id",   Shelf(pluss::make_series({101, 102, 103, 104, 105, 106}))},
-    {"units",      Shelf(pluss::make_series({2, 5, 1, 3, 4, 2}))},
-    {"unit_price", Shelf(pluss::make_series({1200.0, 45.5, 1150.0, 320.0, 42.0, 0.0}), pluss::make_series(std::vector<bool>{true, true, true, true, true, false}))},
-    {"discount",   Shelf(pluss::make_series({0.1, 0.05, 0.0, 0.08, 0.05, 0.12}), pluss::make_series(std::vector<bool>{true, true, false, true, true, true}))},
-});
+#include <iostream>
 
-auto quartiles = orders.percentiles();
-std::cout << quartiles;
+int main() {
+  using namespace pluss::table;
+
+  auto orders = DataFrame({
+      {"order_id",   Shelf(pluss::make_series({101, 102, 103, 104, 105, 106}))},
+      {"units",      Shelf(pluss::make_series({2, 5, 1, 3, 4, 2}))},
+      {"unit_price", Shelf(pluss::make_series({1200.0, 45.5, 1150.0, 320.0, 42.0, 0.0}), pluss::make_series(std::vector<bool>{true, true, true, true, true, false}))},
+      {"discount",   Shelf(pluss::make_series({0.1, 0.05, 0.0, 0.08, 0.05, 0.12}), pluss::make_series(std::vector<bool>{true, true, false, true, true, true}))},
+  });
+
+  auto quartiles = orders.percentiles();
+  std::cout << quartiles; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ============================================
@@ -79,22 +104,33 @@ std::cout << quartiles;
 --------------------------------------------
 [3 cs x 4 feat]
 ```
+<!-- /example -->
 
-`unit_price` and `discount` are each computed over their five observed values (case
-`5` and case `2` respectively are missing and excluded before ranking), the same
-null-handling [`median()`](median.md) and [`std()`](std.md) apply. These are the exact
-same `25%` / `50%` / `75%` numbers [`describe()`](describe.md) reports for this frame —
-`percentiles()` is what `describe()` calls internally for its quartile rows.
+### Example 2
 
-Example 2. Request a custom set of points — here, the 10th and 90th percentiles
-instead of quartiles.
+Request a custom set of points — here, the 10th and 90th percentiles instead of quartiles.
 
+<!-- example: table/reference/dataframe/percentiles_2.cpp -->
 ```cpp
-auto deciles = orders.percentiles({0.1, 0.9});
-std::cout << deciles;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto orders = DataFrame({
+      {"order_id",   Shelf(pluss::make_series({101, 102, 103, 104, 105, 106}))},
+      {"units",      Shelf(pluss::make_series({2, 5, 1, 3, 4, 2}))},
+      {"unit_price", Shelf(pluss::make_series({1200.0, 45.5, 1150.0, 320.0, 42.0, 0.0}), pluss::make_series(std::vector<bool>{true, true, true, true, true, false}))},
+      {"discount",   Shelf(pluss::make_series({0.1, 0.05, 0.0, 0.08, 0.05, 0.12}), pluss::make_series(std::vector<bool>{true, true, false, true, true, true}))},
+  });
+  auto deciles = orders.percentiles({0.1, 0.9});
+  std::cout << deciles; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ============================================
@@ -105,18 +141,33 @@ std::cout << deciles;
 --------------------------------------------
 [2 cs x 4 feat]
 ```
+<!-- /example -->
 
-The result has exactly two rows, `"10%"` and `"90%"`, in the order the points were
-passed in — `points` controls both how many rows come back and what they're labeled.
+### Example 3
 
-Example 3. Use `min_count` to suppress features that don't have enough observations.
+Use `min_count` to suppress features that don't have enough observations.
 
+<!-- example: table/reference/dataframe/percentiles_3.cpp -->
 ```cpp
-auto strict = orders.percentiles({0.5}, 6);
-std::cout << strict;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto orders = DataFrame({
+      {"order_id",   Shelf(pluss::make_series({101, 102, 103, 104, 105, 106}))},
+      {"units",      Shelf(pluss::make_series({2, 5, 1, 3, 4, 2}))},
+      {"unit_price", Shelf(pluss::make_series({1200.0, 45.5, 1150.0, 320.0, 42.0, 0.0}), pluss::make_series(std::vector<bool>{true, true, true, true, true, false}))},
+      {"discount",   Shelf(pluss::make_series({0.1, 0.05, 0.0, 0.08, 0.05, 0.12}), pluss::make_series(std::vector<bool>{true, true, false, true, true, true}))},
+  });
+  auto strict = orders.percentiles({0.5}, 6);
+  std::cout << strict; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ============================================
@@ -126,25 +177,80 @@ std::cout << strict;
 --------------------------------------------
 [1 cs x 4 feat]
 ```
+<!-- /example -->
 
-`order_id` and `units` have all six values observed, so `min_count = 6` doesn't affect
-them. `unit_price` and `discount` each have only five observed values — one short of
-six — so **every** requested point for those two columns comes back `NULL`, not just
-the ones that would have needed the missing observation.
+### Example 4
 
-## Notes
+An error: an argument outside its allowed range.
 
-- Unlike every other reducer documented alongside it (`sum`, `mean`, `std`, `var`,
-  `skew`, `kurtosis`), `percentiles()` returns a `DataFrame`, not a `Shelf` — because
-  its result is inherently a small table (points × features), not one value per
-  feature.
-- Non-numeric features never appear in the result; they are neither computed as an
-  error nor silently coerced.
-- Row labels are percentage strings derived from `points`, not the numeric point
-  values themselves — `0.25` becomes `"25%"`.
-- For a single statistic instead of a table of points, see [`median()`](median.md)
-  (equivalent to the `0.5` point) or [`describe()`](describe.md) for a broader summary
-  that includes the default quartiles alongside other statistics.
+<!-- example: table/reference/dataframe/percentiles_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto df = DataFrame({
+      {"id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))},
+      {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
+      {"units", Shelf(pluss::make_series({2.0, 5.0, 1.0}))},
+  });
+  auto other = DataFrame({
+      {"id", Shelf(pluss::make_series({1.0, 2.0}))},
+      {"units", Shelf(pluss::make_series({9.0, 9.0}))},
+  });
+  try {
+    auto r = df.percentiles({2.0});
+    std::cout << "percentiles: no error\n";
+  } catch (const pluss::Error& err) {
+    std::cout << err.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+DataFrame::percentiles: points must be in [0, 1]
+```
+<!-- /example -->
+
+### Example 5
+
+An error: a frame without a value cannot be used.
+
+<!-- example: table/reference/dataframe/percentiles_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto orders = DataFrame({
+      {"order_id",   Shelf(pluss::make_series({101, 102, 103, 104, 105, 106}))},
+      {"units",      Shelf(pluss::make_series({2, 5, 1, 3, 4, 2}))},
+      {"unit_price", Shelf(pluss::make_series({1200.0, 45.5, 1150.0, 320.0, 42.0, 0.0}), pluss::make_series(std::vector<bool>{true, true, true, true, true, false}))},
+      {"discount",   Shelf(pluss::make_series({0.1, 0.05, 0.0, 0.08, 0.05, 0.12}), pluss::make_series(std::vector<bool>{true, true, false, true, true, true}))},
+  });
+  DataFrame bad;
+  try {
+    auto strict = bad.percentiles({0.5}, 6);
+  } catch (const pluss::Error& e) {
+    std::cout << "percentiles: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+percentiles: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -165,3 +271,4 @@ the ones that would have needed the missing observation.
     <span class="title">pivot</span>
   </a>
 </div>
+

@@ -1,5 +1,4 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: df250dfceff0 -->
 
 # DataFrame::matrix
 
@@ -24,6 +23,16 @@ This is the lower-level escape hatch behind higher-level numeric operations like
 [`matmul()`](matmul.md) and [`corr()`](corr.md), for when you need direct access to
 the packed matrix payload itself.
 
+- All features of one kind are packed into a single block, so numeric features must share one dtype (here all `double`); mixing, for example, `int64` and `double` features raises a `pluss::Error` ("dtype mismatch"). Cast the features to a common dtype first.
+- `matrix()` groups by payload kind only; it never mixes `Series` and `Note` data
+  into one block, since they have no shared numeric representation.
+- `.as_series()` (and its `Note` / `Timeline` / `Duration` counterparts) throw if
+  that kind isn't present on the frame at all — check `.series_span().size()` (or the
+  equivalent for the kind you need) first if the frame's composition isn't already
+  known.
+- The packed matrix's row order always matches the frame's case order, and its
+  column order always matches the order those features appear in the frame.
+
 ## Parameters
 
 `None`
@@ -41,22 +50,41 @@ the packed matrix payload itself.
     kind exists — which never happens in practice, since `matrix()` always packs a
     kind into exactly one block).
 
-## Examples
+## Errors
 
-Example 1. Inspect how many matrix blocks a mixed-kind frame produces.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Inspect how many matrix blocks a mixed-kind frame produces.
+
+<!-- example: table/reference/dataframe/matrix_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto orders = DataFrame({
-    {"id",    Shelf(pluss::make_series({1.0, 2.0, 3.0}))},
-    {"sales", Shelf(pluss::make_series({100.0, 120.0, 90.0}))},
-    {"city",  Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
-});
-std::cout << orders;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto orders = DataFrame({
+      {"id",    Shelf(pluss::make_series({1.0, 2.0, 3.0}))},
+      {"sales", Shelf(pluss::make_series({100.0, 120.0, 90.0}))},
+      {"city",  Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
+  });
+  std::cout << orders; std::cout << "\n";
+  auto blocks = orders.matrix();
+  std::cout << blocks.series_span().size() << "\n";
+  std::cout << blocks.note_span().size() << "\n";
+  std::cout << blocks.timeline_span().size() << "\n";
+  std::cout << blocks.duration_span().size() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ==========================
@@ -67,56 +95,77 @@ std::cout << orders;
 2    | 3     90     Kumasi
 --------------------------
 [3 cs x 3 feat]
-```
-
-```cpp
-auto blocks = orders.matrix();
-std::cout << blocks.series_span().size() << "\n";
-std::cout << blocks.note_span().size() << "\n";
-std::cout << blocks.timeline_span().size() << "\n";
-std::cout << blocks.duration_span().size() << "\n";
-```
-
-### Output
-
-```text
 1
 1
 0
 0
 ```
+<!-- /example -->
 
-`id` and `sales` (both `Series`) are packed together into one numeric matrix block;
-`city` (`Note`) is packed into its own separate text matrix block. There are no
-`Timeline` or `Duration` features on this frame, so those two counts are `0`.
+### Example 2
 
-Example 2. Pull out the packed numeric matrix directly.
+Pull out the packed numeric matrix directly.
 
+<!-- example: table/reference/dataframe/matrix_2.cpp -->
 ```cpp
-auto numeric_matrix = blocks.as_series();
-std::cout << numeric_matrix.sizes()[0] << " x " << numeric_matrix.sizes()[1] << "\n";
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto orders = DataFrame({
+      {"id",    Shelf(pluss::make_series({1.0, 2.0, 3.0}))},
+      {"sales", Shelf(pluss::make_series({100.0, 120.0, 90.0}))},
+      {"city",  Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
+  });
+  auto blocks = orders.matrix();
+  auto numeric_matrix = blocks.as_series();
+  std::cout << numeric_matrix.sizes()[0] << " x " << numeric_matrix.sizes()[1] << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 3 x 2
 ```
+<!-- /example -->
 
-`orders` has `3` cases and `2` numeric features (`id`, `sales`), so the packed
-`Series` matrix has shape `3 x 2` — cases as rows, features as columns.
+### Example 3
 
-## Notes
+An error: a frame without a value cannot be used.
 
-- All features of one kind are packed into a single block, so numeric features must share one dtype (here all `double`); mixing, for example, `int64` and `double` features raises a `pluss::Error` ("dtype mismatch"). Cast the features to a common dtype first.
-- `matrix()` groups by payload kind only; it never mixes `Series` and `Note` data
-  into one block, since they have no shared numeric representation.
-- `.as_series()` (and its `Note` / `Timeline` / `Duration` counterparts) throw if
-  that kind isn't present on the frame at all — check `.series_span().size()` (or the
-  equivalent for the kind you need) first if the frame's composition isn't already
-  known.
-- The packed matrix's row order always matches the frame's case order, and its
-  column order always matches the order those features appear in the frame.
+<!-- example: table/reference/dataframe/matrix_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto orders = DataFrame({
+      {"id",    Shelf(pluss::make_series({1.0, 2.0, 3.0}))},
+      {"sales", Shelf(pluss::make_series({100.0, 120.0, 90.0}))},
+      {"city",  Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
+  });
+  DataFrame bad;
+  try {
+    auto blocks = bad.matrix();
+  } catch (const pluss::Error& e) {
+    std::cout << "matrix: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+matrix: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -137,3 +186,4 @@ std::cout << numeric_matrix.sizes()[0] << " x " << numeric_matrix.sizes()[1] << 
     <span class="title">max</span>
   </a>
 </div>
+

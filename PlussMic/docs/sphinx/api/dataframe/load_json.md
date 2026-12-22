@@ -1,11 +1,10 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: d94571dd355b -->
 
 # DataFrame::load_json
 
 [Back to DataFrame API Reference](../../dataframe_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 static DataFrame load_json(std::string_view filepath)
@@ -35,6 +34,14 @@ one stray string" falling back to `Note`) apply here too, even though the source
 had unambiguous per-value JSON types.
 ```
 
+- Type inference happens the same way it does for [`load_csv()`](load_csv.md) — from
+  each column's string-converted values, not from JSON's own type tags. See the
+  caution above.
+- A JSON root that is neither an array of objects nor a `{"columns", "data"}` object
+  fails to parse.
+- Empty/`null` JSON values become missing cells, matching `load_csv()`'s empty-cell
+  behavior.
+
 ## Parameters
 
 **filepath** (`std::string_view`)
@@ -55,61 +62,42 @@ itself and is not a setting you choose.
     A new, fully typed frame, with the same numeric/text type inference behavior as
     [`load_csv()`](load_csv.md).
 
-## Examples
+## Errors
 
-Example 1. Load a records-style JSON file (an array of row objects).
+Raises `pluss::Error` when the file does not exist or cannot be read as this format.
 
-Given `orders.json`:
+## Practical Examples
 
-```json
-[
-  {"id": 101, "city": "Accra", "units": 2},
-  {"id": 102, "city": "Tema", "units": 1},
-  {"id": 103, "city": "Kumasi", "units": 4}
-]
-```
+### Example 1
 
+Load a records-style JSON file (an array of row objects).
+
+<!-- example: table/reference/dataframe/load_json_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto orders = DataFrame::load_json("orders.json");
-std::cout << orders;
-```
+#include <fstream>
+#include <iostream>
 
-### Output
+int main() {
+  using namespace pluss::table;
+  {
+    std::ofstream file("orders.json");
+    file << "[\n";
+    file << "  {\"id\": 101, \"city\": \"Accra\", \"units\": 2},\n";
+    file << "  {\"id\": 102, \"city\": \"Tema\", \"units\": 1},\n";
+    file << "  {\"id\": 103, \"city\": \"Kumasi\", \"units\": 4}\n";
+    file << "]\n";
+  }
+  using namespace pluss::table;
 
-```text
-==========================
-     | id    city    units
---------------------------
-0    | 101   Accra   2    
-1    | 102   Tema    1    
-2    | 103   Kumasi  4    
---------------------------
-[3 cs x 3 feat]
-```
-
-Example 2. Load a split-style JSON file (columns and row-data kept separately).
-
-Given `orders_split.json`:
-
-```json
-{
-  "columns": ["id", "city", "units"],
-  "data": [
-    [101, "Accra", 2],
-    [102, "Tema", 1],
-    [103, "Kumasi", 4]
-  ]
+  auto orders = DataFrame::load_json("orders.json");
+  std::cout << orders; std::cout << "\n";
+  return 0;
 }
 ```
 
-```cpp
-auto orders_split = DataFrame::load_json("orders_split.json");
-std::cout << orders_split;
-```
-
-### Output
+Output
 
 ```text
 ==========================
@@ -121,21 +109,79 @@ std::cout << orders_split;
 --------------------------
 [3 cs x 3 feat]
 ```
+<!-- /example -->
 
-Both files produce the identical frame — `load_json()` detects which of the two
-layouts it's looking at from the JSON root's shape (an array means records; an object
-with `"columns"`/`"data"` means split) rather than requiring you to specify which one
-the file uses.
+### Example 2
 
-## Notes
+Load a split-style JSON file (columns and row-data kept separately).
 
-- Type inference happens the same way it does for [`load_csv()`](load_csv.md) — from
-  each column's string-converted values, not from JSON's own type tags. See the
-  caution above.
-- A JSON root that is neither an array of objects nor a `{"columns", "data"}` object
-  fails to parse.
-- Empty/`null` JSON values become missing cells, matching `load_csv()`'s empty-cell
-  behavior.
+<!-- example: table/reference/dataframe/load_json_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <fstream>
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  {
+    std::ofstream file("orders_split.json");
+    file << "{\n";
+    file << "  \"columns\": [\"id\", \"city\", \"units\"],\n";
+    file << "  \"data\": [\n";
+    file << "    [101, \"Accra\", 2],\n";
+    file << "    [102, \"Tema\", 1],\n";
+    file << "    [103, \"Kumasi\", 4]\n";
+    file << "  ]\n";
+    file << "}\n";
+  }
+  auto orders_split = DataFrame::load_json("orders_split.json");
+  std::cout << orders_split; std::cout << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+==========================
+     | id    city    units
+--------------------------
+0    | 101   Accra   2    
+1    | 102   Tema    1    
+2    | 103   Kumasi  4    
+--------------------------
+[3 cs x 3 feat]
+```
+<!-- /example -->
+
+### Example 3
+
+An error: the file does not exist.
+
+<!-- example: table/reference/dataframe/load_json_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  try {
+    auto frame = DataFrame::load_json("missing.json");
+  } catch (const pluss::Error& e) {
+    std::cout << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+loader::read_json_raw_batch: failed to open file 'missing.json'
+```
+<!-- /example -->
 
 ## See Also
 
@@ -157,3 +203,4 @@ the file uses.
     <span class="title">load_parquet</span>
   </a>
 </div>
+

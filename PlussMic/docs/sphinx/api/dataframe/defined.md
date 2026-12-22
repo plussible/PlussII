@@ -1,5 +1,4 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 3685d9f2e68b -->
 
 # DataFrame::defined
 
@@ -25,6 +24,14 @@ contain nulls?". For missing-data questions, use [`isnull()`](isnull.md),
 nulls in every cell is still `defined() == true`.
 ```
 
+- `defined()` is `noexcept` and cheap — it's a pointer check, not a data scan.
+- Most factory methods (`load_csv()`, arithmetic results, `copy()`, and so on) always
+  return a defined frame; the main way to encounter an undefined one is the default
+  constructor, or a moved-from handle.
+- Calling most other methods on an undefined frame throws — `defined()` exists to let
+  you check first, particularly around optional construction branches or defensive API
+  boundaries.
+
 ## Parameters
 
 `None`
@@ -35,79 +42,94 @@ nulls in every cell is still `defined() == true`.
     `true` if the frame owns a usable backing object and is safe to use in ordinary
     operations; `false` for a default-constructed, not-yet-initialized handle.
 
-## Examples
+## Practical Examples
 
-Example 1. An ordinarily constructed frame is defined.
+### Example 1
 
+An ordinarily constructed frame is defined.
+
+<!-- example: table/reference/dataframe/defined_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto grades = DataFrame({
-    {"student", pluss::make_note({"Ada", "Bola", "Chen"})},
-    {"score",   pluss::make_series({88.0, 79.0, 91.0})},
-});
+#include <iostream>
 
-auto out = grades.defined();
-std::cout << std::boolalpha << out;
+int main() {
+  using namespace pluss::table;
+
+  auto grades = DataFrame({
+      {"student", pluss::make_note({"Ada", "Bola", "Chen"})},
+      {"score",   pluss::make_series({88.0, 79.0, 91.0})},
+  });
+
+  auto out = grades.defined();
+  std::cout << std::boolalpha << out;
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 true
 ```
+<!-- /example -->
 
-Example 2. A default-constructed frame is not.
+### Example 2
 
+A default-constructed frame is not.
+
+<!-- example: table/reference/dataframe/defined_2.cpp -->
 ```cpp
-auto empty_handle = DataFrame();
-auto out_empty = empty_handle.defined();
-std::cout << std::boolalpha << out_empty;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto empty_handle = DataFrame();
+  auto out_empty = empty_handle.defined();
+  std::cout << std::boolalpha << out_empty;
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 false
 ```
+<!-- /example -->
 
-`empty_handle` was constructed with no columns argument at all — it has no backing
-object yet, unlike a frame constructed with an empty column list, which would be
-defined but hold zero features.
+### Example 3
 
-Example 3. Calling an ordinary method on an undefined frame throws, exactly as
-the warning above states.
+Calling an ordinary method on an undefined frame throws, exactly as the warning above states.
 
+<!-- example: table/reference/dataframe/defined_3.cpp -->
 ```cpp
-try {
-  auto n = empty_handle.ncases();
-} catch (const pluss::Error& e) {
-  std::string msg(e.message());
-  std::cout << msg.substr(0, msg.find('\n')) << "\n";
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto empty_handle = DataFrame();
+  try {
+    auto n = empty_handle.ncases();
+  } catch (const pluss::Error& e) {
+    std::string msg(e.message());
+    std::cout << msg.substr(0, msg.find('\n')) << "\n";
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
-DataFrame: undefined handle
+DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
 ```
-
-`ncases()` (like nearly every other `DataFrame` method) needs a real backing
-object to read from; calling it on `empty_handle` — which `defined()` already
-reported as `false` in Example 2 — rejects immediately rather than returning a
-meaningless `0` or crashing. Checking `defined()` first, as this page
-recommends, lets calling code sidestep this throw entirely.
-
-## Notes
-
-- `defined()` is `noexcept` and cheap — it's a pointer check, not a data scan.
-- Most factory methods (`load_csv()`, arithmetic results, `copy()`, and so on) always
-  return a defined frame; the main way to encounter an undefined one is the default
-  constructor, or a moved-from handle.
-- Calling most other methods on an undefined frame throws — `defined()` exists to let
-  you check first, particularly around optional construction branches or defensive API
-  boundaries.
+<!-- /example -->
 
 ## See Also
 
@@ -126,3 +148,4 @@ recommends, lets calling code sidestep this throw entirely.
     <span class="title">describe</span>
   </a>
 </div>
+

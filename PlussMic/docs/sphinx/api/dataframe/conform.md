@@ -1,5 +1,4 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: a5b738f01fb3 -->
 
 # DataFrame::conform
 
@@ -27,143 +26,6 @@ that checks structural correspondence (feature order and case count) rather than
 matching by label itself, or simply to present two related frames with an identical
 row and column order for a side-by-side report.
 
-## Parameters
-
-**other** (`const DataFrame&`)
-
-The reference frame whose structure (feature order and case-label order) this frame
-should be reshaped to match. `other`'s own *values* are irrelevant to the result —
-only its `features()` list and `label().values()` axis are consulted.
-
-## Returns
-
-`DataFrame`
-    A new frame with `other`'s feature order and `other`'s case order. Feature count
-    must match `other`'s exactly; case labels absent from this frame appear as `NULL`
-    rows, matching `align()`'s no-fill behavior.
-
-## Examples
-
-Example 1. Reorder features and rows to match a reference frame with a different
-column order and a different (reordered) subset of case labels.
-
-```cpp
-using namespace pluss::table;
-
-auto raw = DataFrame({
-    {"b", Shelf(pluss::make_series({1, 2, 3}))},
-    {"a", Shelf(pluss::make_series({10, 20, 30}))},
-    {"c", Shelf(pluss::make_note({"p", "q", "r"}))},
-}, Shelf(pluss::make_note({"x", "y", "z"})));
-std::cout << raw;
-```
-
-### Output
-
-```text
-=======================
-     | b     a     c   
------------------------
-x    | 1     10    p   
-y    | 2     20    q   
-z    | 3     30    r   
------------------------
-[3 cs x 3 feat]
-```
-
-```cpp
-auto reference = DataFrame({
-    {"a", Shelf(pluss::make_series({0, 0, 0}))},
-    {"b", Shelf(pluss::make_series({0, 0, 0}))},
-    {"c", Shelf(pluss::make_note({"", "", ""}))},
-}, Shelf(pluss::make_note({"z", "x", "y"})));
-
-auto conformed = raw.conform(reference);
-std::cout << conformed;
-```
-
-### Output
-
-```text
-=======================
-     | a     b     c   
------------------------
-z    | 30    3     r   
-x    | 10    1     p   
-y    | 20    2     q   
------------------------
-[3 cs x 3 feat]
-```
-
-`reference`'s own values (all zeros and empty strings) never appear in the result —
-only its feature *order* (`a, b, c`) and case-label *order* (`z, x, y`) matter. The
-output carries `raw`'s original values, reordered on both axes: row `z` is `raw`'s
-third row (`30, 3, r`), now listed first because `reference` lists `z` first.
-
-Example 2. A case label present in `other` but absent from this frame becomes a
-`NULL` row, following the same no-fill rule as `align(new_label)`.
-
-```cpp
-auto raw2 = DataFrame({
-    {"a", Shelf(pluss::make_series({1, 2}))},
-    {"b", Shelf(pluss::make_series({10, 20}))},
-}, Shelf(pluss::make_note({"x", "y"})));
-
-auto reference2 = DataFrame({
-    {"a", Shelf(pluss::make_series({0, 0, 0}))},
-    {"b", Shelf(pluss::make_series({0, 0, 0}))},
-}, Shelf(pluss::make_note({"x", "z", "y"})));
-
-auto conformed2 = raw2.conform(reference2);
-std::cout << conformed2;
-```
-
-### Output
-
-```text
-=================
-     | a     b   
------------------
-x    | 1     10  
-z    | NULL  NULL
-y    | 2     20  
------------------
-[3 cs x 2 feat]
-```
-
-`reference2` lists case `z` between `x` and `y`, but `raw2` only ever had `x` and
-`y`. `conform()`'s case-reindexing step matches `x` and `y` by label as usual and
-inserts `z` as a brand-new row, `NULL` in every feature — the feature-count check
-only requires the two frames to have the *same number* of features, it says
-nothing about the case axis lining up too.
-
-Example 3. Name a feature in `other` that this frame doesn't have, to see the
-call throw.
-
-```cpp
-try {
-  auto bad_reference = DataFrame({
-      {"a", Shelf(pluss::make_series({0, 0}))},
-      {"c", Shelf(pluss::make_series({0, 0}))},
-  }, Shelf(pluss::make_note({"x", "y"})));
-  auto out = raw2.conform(bad_reference);
-} catch (const pluss::Error& e) {
-  std::string msg(e.message());
-  std::cout << msg.substr(0, msg.find('\n')) << "\n";
-}
-```
-
-### Output
-
-```text
-DataFrame::conform: missing feature 'c'
-```
-
-`raw2` only has `a` and `b`; `bad_reference` lists `a` and `c`, and `c` doesn't
-exist on `raw2` at all, so the call rejects it before reordering anything.
-
-## Notes
-
 - Both frames must have exactly the same number of features, and every name in
   `other`'s feature list must already exist on this frame — `conform()` reorders, it
   never introduces or drops features the way [`align()`](align.md)'s `AlignSpec` can.
@@ -180,6 +42,235 @@ exist on `raw2` at all, so the call rejects it before reordering anything.
   absent from this frame becomes a `NULL` row rather than an error.
 - `conform()` is purely structural — it never combines or merges values between the
   two frames the way [`combine()`](combine.md) does.
+
+## Parameters
+
+**other** (`const DataFrame&`)
+
+The reference frame whose structure (feature order and case-label order) this frame
+should be reshaped to match. `other`'s own *values* are irrelevant to the result —
+only its `features()` list and `label().values()` axis are consulted.
+
+## Returns
+
+`DataFrame`
+    A new frame with `other`'s feature order and `other`'s case order. Feature count
+    must match `other`'s exactly; case labels absent from this frame appear as `NULL`
+    rows, matching `align()`'s no-fill behavior.
+
+## Errors
+
+Raises `pluss::Error` when the other frame does not line up with this one (different shape or feature count); or when the frame was declared without a value, or its value was moved to another variable.
+
+## Practical Examples
+
+### Example 1
+
+Reorder features and rows to match a reference frame with a different column order and a different (reordered) subset of case labels.
+
+<!-- example: table/reference/dataframe/conform_1.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto raw = DataFrame({
+      {"b", Shelf(pluss::make_series({1, 2, 3}))},
+      {"a", Shelf(pluss::make_series({10, 20, 30}))},
+      {"c", Shelf(pluss::make_note({"p", "q", "r"}))},
+  }, Shelf(pluss::make_note({"x", "y", "z"})));
+  std::cout << raw; std::cout << "\n";
+  auto reference = DataFrame({
+      {"a", Shelf(pluss::make_series({0, 0, 0}))},
+      {"b", Shelf(pluss::make_series({0, 0, 0}))},
+      {"c", Shelf(pluss::make_note({"", "", ""}))},
+  }, Shelf(pluss::make_note({"z", "x", "y"})));
+
+  auto conformed = raw.conform(reference);
+  std::cout << conformed; std::cout << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+=======================
+     | b     a     c   
+-----------------------
+x    | 1     10    p   
+y    | 2     20    q   
+z    | 3     30    r   
+-----------------------
+[3 cs x 3 feat]
+=======================
+     | a     b     c   
+-----------------------
+z    | 30    3     r   
+x    | 10    1     p   
+y    | 20    2     q   
+-----------------------
+[3 cs x 3 feat]
+```
+<!-- /example -->
+
+### Example 2
+
+A case label present in `other` but absent from this frame becomes a `NULL` row, following the same no-fill rule as `align(new_label)`.
+
+<!-- example: table/reference/dataframe/conform_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto raw2 = DataFrame({
+      {"a", Shelf(pluss::make_series({1, 2}))},
+      {"b", Shelf(pluss::make_series({10, 20}))},
+  }, Shelf(pluss::make_note({"x", "y"})));
+
+  auto reference2 = DataFrame({
+      {"a", Shelf(pluss::make_series({0, 0, 0}))},
+      {"b", Shelf(pluss::make_series({0, 0, 0}))},
+  }, Shelf(pluss::make_note({"x", "z", "y"})));
+
+  auto conformed2 = raw2.conform(reference2);
+  std::cout << conformed2; std::cout << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+=================
+     | a     b   
+-----------------
+x    | 1     10  
+z    | NULL  NULL
+y    | 2     20  
+-----------------
+[3 cs x 2 feat]
+```
+<!-- /example -->
+
+### Example 3
+
+Name a feature in `other` that this frame doesn't have, to see the call throw.
+
+<!-- example: table/reference/dataframe/conform_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto raw2 = DataFrame({
+      {"a", Shelf(pluss::make_series({1, 2}))},
+      {"b", Shelf(pluss::make_series({10, 20}))},
+  }, Shelf(pluss::make_note({"x", "y"})));
+  try {
+    auto bad_reference = DataFrame({
+        {"a", Shelf(pluss::make_series({0, 0}))},
+        {"c", Shelf(pluss::make_series({0, 0}))},
+    }, Shelf(pluss::make_note({"x", "y"})));
+    auto out = raw2.conform(bad_reference);
+  } catch (const pluss::Error& e) {
+    std::string msg(e.message());
+    std::cout << msg.substr(0, msg.find('\n')) << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+DataFrame::conform: missing feature 'c'
+```
+<!-- /example -->
+
+### Example 4
+
+An error: two frames that do not line up.
+
+<!-- example: table/reference/dataframe/conform_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto df = DataFrame({
+      {"id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))},
+      {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
+      {"units", Shelf(pluss::make_series({2.0, 5.0, 1.0}))},
+  });
+  auto other = DataFrame({
+      {"id", Shelf(pluss::make_series({1.0, 2.0}))},
+      {"units", Shelf(pluss::make_series({9.0, 9.0}))},
+  });
+  try {
+    auto r = df.conform(other);
+    std::cout << "conform: no error\n";
+  } catch (const pluss::Error& err) {
+    std::cout << err.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+DataFrame::conform: both frames must have same feature count
+```
+<!-- /example -->
+
+### Example 5
+
+An error: a frame without a value cannot be used.
+
+<!-- example: table/reference/dataframe/conform_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto raw2 = DataFrame({
+      {"a", Shelf(pluss::make_series({1, 2}))},
+      {"b", Shelf(pluss::make_series({10, 20}))},
+  }, Shelf(pluss::make_note({"x", "y"})));
+
+  auto reference2 = DataFrame({
+      {"a", Shelf(pluss::make_series({0, 0, 0}))},
+      {"b", Shelf(pluss::make_series({0, 0, 0}))},
+  }, Shelf(pluss::make_note({"x", "z", "y"})));
+  DataFrame bad;
+  try {
+    auto conformed2 = bad.conform(reference2);
+  } catch (const pluss::Error& e) {
+    std::cout << "conform: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+conform: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -200,3 +291,4 @@ exist on `raw2` at all, so the call rejects it before reordering anything.
     <span class="title">contingency</span>
   </a>
 </div>
+

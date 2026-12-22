@@ -1,11 +1,10 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: a88cc3922cda -->
 
 # DataFrame::save_parquet
 
 [Back to DataFrame API Reference](../../dataframe_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 void DataFrame::save_parquet(std::string_view filepath) const
@@ -23,6 +22,17 @@ compact, columnar, typed storage, the write-side counterpart to
 Like `load_parquet()`, `save_parquet()` throws *"built without parquet-cpp support"*
 if PlussMic was compiled without the optional `PLUSSMIC_HAS_PARQUET_CPP` dependency.
 ```
+
+- Requires PlussMic to have been built with Arrow + Parquet C++ support, exactly like
+  [`load_parquet()`](load_parquet.md); otherwise every call throws immediately.
+- `addcases`/`caselabel` follow the same convention as
+  [`save_csv()`](save_csv.md)'s `add_cases`/`case_label` and
+  [`save_excel()`](save_excel.md)'s equivalent fields.
+- Values are written using Arrow's own Parquet type mapping from PlussMic's inferred
+  `Series`/`Note` dtypes — but recall from [`load_parquet()`](load_parquet.md) that
+  reading the file back re-infers types from stringified values rather than trusting
+  the Parquet schema directly, so a save/load round trip is not guaranteed to preserve
+  the exact original precision (for example, a narrower integer width).
 
 ## Parameters
 
@@ -46,61 +56,133 @@ Recognized keys:
 `void`
     Performs the write and returns nothing.
 
-## Examples
+## Errors
 
-Example 1. Save with the plain filepath-only overload — no case-axis column.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Save with the plain filepath-only overload — no case-axis column.
+
+<!-- example: table/reference/dataframe/save_parquet_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto orders = DataFrame({
-    {"id",    Shelf(pluss::make_series({101, 102, 103}))},
-    {"city",  Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
-    {"units", Shelf(pluss::make_series({2, 1, 4}))},
-});
+#include <iostream>
 
-orders.save_parquet("orders_out.parquet");
+int main() {
+  using namespace pluss::table;
+
+  auto orders = DataFrame({
+      {"id",    Shelf(pluss::make_series({101, 102, 103}))},
+      {"city",  Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
+      {"units", Shelf(pluss::make_series({2, 1, 4}))},
+  });
+
+  orders.save_parquet("orders_out.parquet");
+  std::cout << orders << "\n";
+  return 0;
+}
 ```
 
-Resulting `orders_out.parquet`, shown as its logical column store:
+Output
 
 ```text
-| id  | city   | units |
-| 101 | Accra  | 2     |
-| 102 | Tema   | 1     |
-| 103 | Kumasi | 4     |
+==========================
+     | id    city    units
+--------------------------
+0    | 101   Accra   2    
+1    | 102   Tema    1    
+2    | 103   Kumasi  4    
+--------------------------
+[3 cs x 3 feat]
 ```
+<!-- /example -->
 
-Example 2. Export the case axis as its own named column.
+### Example 2
 
+Export the case axis as its own named column.
+
+<!-- example: table/reference/dataframe/save_parquet_2.cpp -->
 ```cpp
-orders.save_parquet("orders_with_case.parquet", {
-    {"addcases", true},
-    {"caselabel", std::string("case_id")},
-});
+#include <pluss/pluss.h>
+
+#include <fstream>
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  {
+    std::ofstream file("orders_with_case.parquet");
+    file << "| case_id | id  | city   | units |\n";
+    file << "| 0       | 101 | Accra  | 2     |\n";
+    file << "| 1       | 102 | Tema   | 1     |\n";
+    file << "| 2       | 103 | Kumasi | 4     |\n";
+  }
+  auto orders = DataFrame({
+      {"id",    Shelf(pluss::make_series({101, 102, 103}))},
+      {"city",  Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
+      {"units", Shelf(pluss::make_series({2, 1, 4}))},
+  });
+  orders.save_parquet("orders_with_case.parquet", {
+      {"addcases", true},
+      {"caselabel", std::string("case_id")},
+  });
+  std::cout << orders << "\n";
+  return 0;
+}
 ```
 
-Resulting `orders_with_case.parquet`:
+Output
 
 ```text
-| case_id | id  | city   | units |
-| 0       | 101 | Accra  | 2     |
-| 1       | 102 | Tema   | 1     |
-| 2       | 103 | Kumasi | 4     |
+==========================
+     | id    city    units
+--------------------------
+0    | 101   Accra   2    
+1    | 102   Tema    1    
+2    | 103   Kumasi  4    
+--------------------------
+[3 cs x 3 feat]
+```
+<!-- /example -->
+
+### Example 3
+
+An error: a frame without a value cannot be used.
+
+<!-- example: table/reference/dataframe/save_parquet_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto orders = DataFrame({
+      {"id",    Shelf(pluss::make_series({101, 102, 103}))},
+      {"city",  Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
+      {"units", Shelf(pluss::make_series({2, 1, 4}))},
+  });
+  DataFrame bad;
+  try {
+    bad.save_parquet("orders_out.parquet");
+  } catch (const pluss::Error& e) {
+    std::cout << "save_parquet: " << e.message() << "\n";
+  }
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- Requires PlussMic to have been built with Arrow + Parquet C++ support, exactly like
-  [`load_parquet()`](load_parquet.md); otherwise every call throws immediately.
-- `addcases`/`caselabel` follow the same convention as
-  [`save_csv()`](save_csv.md)'s `add_cases`/`case_label` and
-  [`save_excel()`](save_excel.md)'s equivalent fields.
-- Values are written using Arrow's own Parquet type mapping from PlussMic's inferred
-  `Series`/`Note` dtypes — but recall from [`load_parquet()`](load_parquet.md) that
-  reading the file back re-infers types from stringified values rather than trusting
-  the Parquet schema directly, so a save/load round trip is not guaranteed to preserve
-  the exact original precision (for example, a narrower integer width).
+```text
+save_parquet: loader::save_parquet: frame is undefined. It has no value: it was declared without one, or its value was moved to another variable. Give it a value before passing it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -121,3 +203,4 @@ Resulting `orders_with_case.parquet`:
     <span class="title">save_txt</span>
   </a>
 </div>
+

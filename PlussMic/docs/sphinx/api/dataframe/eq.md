@@ -1,11 +1,10 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 387f5f0fbad7 -->
 
 # DataFrame::eq
 
 [Back to DataFrame API Reference](../../dataframe_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 DataFrame DataFrame::eq(double other) const
@@ -28,6 +27,16 @@ comparison method returns a `Series<bool>` per feature instead of a numeric resu
 
 Reach for the named method over the `==` operator when you want to chain it inline in
 a pipeline, or when comparing against another frame with non-default alignment rules.
+
+- A cell where either operand is missing (`NULL`) produces `NULL` in the result, not
+  `false` — a missing value is never considered equal or unequal to anything, including
+  another missing value.
+- String comparison only applies to `Note`-kind features; attempting it against a
+  numeric feature is not a supported combination.
+- Shares its full overload shape and alignment semantics with [`ne()`](ne.md),
+  [`lt()`](lt.md), [`le()`](le.md), `gt()`, and `ge()` — see those pages for the
+  distinct relations, and [`add()`](add.md) for the fuller explanation of the shared
+  `axis`/`options` parameters.
 
 ## Parameters
 
@@ -60,22 +69,38 @@ frame before the comparison runs. Same meaning as [`add()`](add.md)'s `options`.
     according to whether that cell equals `other`. A cell compared against a missing
     value on either side is itself missing (`NULL`) rather than `false`.
 
-## Examples
+## Errors
 
-Example 1. Broadcast one numeric scalar across every numeric feature.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Broadcast one numeric scalar across every numeric feature.
+
+<!-- example: table/reference/dataframe/eq_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto scores = DataFrame({
-    {"quiz",  pluss::make_series({84.0, 90.0, 84.0})},
-    {"final", pluss::make_series({84.0, 88.0, 72.0})},
-}, pluss::make_note({"s1", "s2", "s3"}));
+#include <iostream>
 
-std::cout << scores;
+int main() {
+  using namespace pluss::table;
+
+  auto scores = DataFrame({
+      {"quiz",  pluss::make_series({84.0, 90.0, 84.0})},
+      {"final", pluss::make_series({84.0, 88.0, 72.0})},
+  }, pluss::make_note({"s1", "s2", "s3"}));
+
+  std::cout << scores; std::cout << "\n";
+  auto out = scores.eq(84.0);
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (before)
+Output
 
 ```text
 ==================
@@ -86,16 +111,6 @@ s2   | 90    88
 s3   | 84    72   
 ------------------
 [3 cs x 2 feat]
-```
-
-```cpp
-auto out = scores.eq(84.0);
-std::cout << out;
-```
-
-### Output (after)
-
-```text
 ===================
      | quiz   final
 -------------------
@@ -105,19 +120,31 @@ s3   | true   false
 -------------------
 [3 cs x 2 feat]
 ```
+<!-- /example -->
 
-Example 2. Broadcast one text value against a `Note`-kind feature.
+### Example 2
 
+Broadcast one text value against a `Note`-kind feature.
+
+<!-- example: table/reference/dataframe/eq_2.cpp -->
 ```cpp
-auto names = DataFrame({
-    {"name", pluss::make_note({"Ada", "Bola", "Ada"})},
-}, pluss::make_note({"s1", "s2", "s3"}));
+#include <pluss/pluss.h>
 
-auto out_names = names.eq("Ada");
-std::cout << out_names;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto names = DataFrame({
+      {"name", pluss::make_note({"Ada", "Bola", "Ada"})},
+  }, pluss::make_note({"s1", "s2", "s3"}));
+
+  auto out_names = names.eq("Ada");
+  std::cout << out_names; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ============
@@ -129,20 +156,36 @@ s3   | true
 ------------
 [3 cs x 1 feat]
 ```
+<!-- /example -->
 
-Example 3. Compare two frames cell by cell once they share the same structure.
+### Example 3
 
+Compare two frames cell by cell once they share the same structure.
+
+<!-- example: table/reference/dataframe/eq_3.cpp -->
 ```cpp
-auto changed = DataFrame({
-    {"quiz",  pluss::make_series({84.0, 90.0, 83.0})},
-    {"final", pluss::make_series({84.0, 88.0, 72.0})},
-}, pluss::make_note({"s1", "s2", "s3"}));
+#include <pluss/pluss.h>
 
-auto out_frames = scores.eq(changed);
-std::cout << out_frames;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto scores = DataFrame({
+      {"quiz",  pluss::make_series({84.0, 90.0, 84.0})},
+      {"final", pluss::make_series({84.0, 88.0, 72.0})},
+  }, pluss::make_note({"s1", "s2", "s3"}));
+  auto changed = DataFrame({
+      {"quiz",  pluss::make_series({84.0, 90.0, 83.0})},
+      {"final", pluss::make_series({84.0, 88.0, 72.0})},
+  }, pluss::make_note({"s1", "s2", "s3"}));
+
+  auto out_frames = scores.eq(changed);
+  std::cout << out_frames; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ===================
@@ -154,20 +197,32 @@ s3   | false  true
 -------------------
 [3 cs x 2 feat]
 ```
+<!-- /example -->
 
-Only `s3`'s `quiz` value differs between `scores` (`84`) and `changed` (`83`) — every
-other cell still compares equal.
+### Example 4
 
-Example 4. Compare against a `Shelf` with one value per feature — `quiz` checked
-against `84`, `final` checked against `88`.
+Compare against a `Shelf` with one value per feature — `quiz` checked against `84`, `final` checked against `88`.
 
+<!-- example: table/reference/dataframe/eq_4.cpp -->
 ```cpp
-auto thresholds = Shelf(pluss::make_series({84.0, 88.0}));
-auto out_shelf = scores.eq(thresholds);
-std::cout << out_shelf;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto scores = DataFrame({
+      {"quiz",  pluss::make_series({84.0, 90.0, 84.0})},
+      {"final", pluss::make_series({84.0, 88.0, 72.0})},
+  }, pluss::make_note({"s1", "s2", "s3"}));
+  auto thresholds = Shelf(pluss::make_series({84.0, 88.0}));
+  auto out_shelf = scores.eq(thresholds);
+  std::cout << out_shelf; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ===================
@@ -179,22 +234,39 @@ s3   | true   false
 -------------------
 [3 cs x 2 feat]
 ```
+<!-- /example -->
 
-Each feature is checked against its own threshold: `quiz == 84` gives `true, false,
-true`, while `final == 88` gives `false, true, false` — independent per-column
-comparisons in a single call.
+### Example 5
 
-## Notes
+An error: a frame without a value cannot be used.
 
-- A cell where either operand is missing (`NULL`) produces `NULL` in the result, not
-  `false` — a missing value is never considered equal or unequal to anything, including
-  another missing value.
-- String comparison only applies to `Note`-kind features; attempting it against a
-  numeric feature is not a supported combination.
-- Shares its full overload shape and alignment semantics with [`ne()`](ne.md),
-  [`lt()`](lt.md), [`le()`](le.md), `gt()`, and `ge()` — see those pages for the
-  distinct relations, and [`add()`](add.md) for the fuller explanation of the shared
-  `axis`/`options` parameters.
+<!-- example: table/reference/dataframe/eq_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto names = DataFrame({
+      {"name", pluss::make_note({"Ada", "Bola", "Ada"})},
+  }, pluss::make_note({"s1", "s2", "s3"}));
+  DataFrame bad;
+  try {
+    auto out_names = bad.eq("Ada");
+  } catch (const pluss::Error& e) {
+    std::cout << "eq: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+eq: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -214,3 +286,4 @@ comparisons in a single call.
     <span class="title">equals</span>
   </a>
 </div>
+

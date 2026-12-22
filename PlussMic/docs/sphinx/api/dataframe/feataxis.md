@@ -1,5 +1,4 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: c5aad472cb43 -->
 
 # DataFrame::feataxis
 
@@ -34,6 +33,18 @@ reference page — start at the
 [DataFrameFeatureAxisAccessor API Reference](../../dataframe_feataxis_accessor_api_reference)
 and use its left sidebar to jump straight to any method.
 
+- `.like()` and `.match()` operate on **feature names**, not on the text values inside
+  `Note` columns — pattern-matching a column's text contents is a job for
+  [`nt()`](nt.md)'s own text methods instead.
+- `.prefix()` / `.suffix()` rename every feature on the frame unconditionally; there is
+  no selective "rename only these columns" mode on this accessor — for that, see
+  [`rename()`](rename.md).
+- `feataxis()` deliberately does not expose a name-existence check or a positional
+  setter; use [`get(name).has_value()`](get.md) to check whether a feature exists, and
+  [`rename()`](rename.md) for a full positional name replacement.
+- An invalid regex passed to `.match()` throws with the message
+  `"DataFrame::feataxis().match: invalid regex '<pattern>': <reason>"`.
+
 ## Parameters
 
 `feataxis()` itself takes no parameters. See each accessor method's own signature
@@ -46,23 +57,39 @@ above for what it accepts.
     a new `DataFrame` (a selected subset, or the same columns under new names); the
     source frame is never mutated.
 
-## Examples
+## Errors
 
-Example 1. Select every feature whose name contains a substring.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Select every feature whose name contains a substring.
+
+<!-- example: table/reference/dataframe/feataxis_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto stats = DataFrame({
-    {"id",          Shelf(pluss::make_series({1, 2, 3}))},
-    {"sales_2023",  Shelf(pluss::make_series({100.0, 150.0, 120.0}))},
-    {"sales_2024",  Shelf(pluss::make_series({110.0, 130.0, 140.0}))},
-    {"region",      Shelf(pluss::make_note({"East", "West", "East"}))},
-});
-std::cout << stats;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto stats = DataFrame({
+      {"id",          Shelf(pluss::make_series({1, 2, 3}))},
+      {"sales_2023",  Shelf(pluss::make_series({100.0, 150.0, 120.0}))},
+      {"sales_2024",  Shelf(pluss::make_series({110.0, 130.0, 140.0}))},
+      {"region",      Shelf(pluss::make_note({"East", "West", "East"}))},
+  });
+  std::cout << stats; std::cout << "\n";
+  auto sales_only = stats.feataxis().like("sales");
+  std::cout << sales_only; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ===========================================
@@ -73,16 +100,6 @@ std::cout << stats;
 2    | 3     120         140         East  
 -------------------------------------------
 [3 cs x 4 feat]
-```
-
-```cpp
-auto sales_only = stats.feataxis().like("sales");
-std::cout << sales_only;
-```
-
-### Output
-
-```text
 =============================
      | sales_2023  sales_2024
 -----------------------------
@@ -92,18 +109,33 @@ std::cout << sales_only;
 -----------------------------
 [3 cs x 2 feat]
 ```
+<!-- /example -->
 
-`id` and `region` are dropped — neither name contains `"sales"` — leaving only the two
-year-over-year sales columns, in their original order.
+### Example 2
 
-Example 2. Select every numeric feature by payload kind.
+Select every numeric feature by payload kind.
 
+<!-- example: table/reference/dataframe/feataxis_2.cpp -->
 ```cpp
-auto numeric_only = stats.feataxis().series();
-std::cout << numeric_only;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto stats = DataFrame({
+      {"id",          Shelf(pluss::make_series({1, 2, 3}))},
+      {"sales_2023",  Shelf(pluss::make_series({100.0, 150.0, 120.0}))},
+      {"sales_2024",  Shelf(pluss::make_series({110.0, 130.0, 140.0}))},
+      {"region",      Shelf(pluss::make_note({"East", "West", "East"}))},
+  });
+  auto numeric_only = stats.feataxis().series();
+  std::cout << numeric_only; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ===================================
@@ -115,20 +147,33 @@ std::cout << numeric_only;
 -----------------------------------
 [3 cs x 3 feat]
 ```
+<!-- /example -->
 
-`region` (a `Note` feature) is dropped; `id`, `sales_2023`, and `sales_2024` (all
-`Series`) are kept, in their original relative order. The mirror-image
-`.note()` and `.timeline()` methods keep only `Note` or `Timeline`/`TimeIndex`
-features instead.
+### Example 3
 
-Example 3. Rename every feature at once with a prefix.
+Rename every feature at once with a prefix.
 
+<!-- example: table/reference/dataframe/feataxis_3.cpp -->
 ```cpp
-auto renamed = stats.feataxis().prefix("q_");
-std::cout << renamed;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto stats = DataFrame({
+      {"id",          Shelf(pluss::make_series({1, 2, 3}))},
+      {"sales_2023",  Shelf(pluss::make_series({100.0, 150.0, 120.0}))},
+      {"sales_2024",  Shelf(pluss::make_series({110.0, 130.0, 140.0}))},
+      {"region",      Shelf(pluss::make_note({"East", "West", "East"}))},
+  });
+  auto renamed = stats.feataxis().prefix("q_");
+  std::cout << renamed; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 =================================================
@@ -140,24 +185,42 @@ std::cout << renamed;
 -------------------------------------------------
 [3 cs x 4 feat]
 ```
+<!-- /example -->
 
-Every feature name gets `"q_"` prepended, including `id` and `region` — `.prefix()`
-and `.suffix()` are whole-frame renames, unlike `.like()` / `.match()` / `.series()` /
-`.note()` / `.timeline()`, which are selective.
+### Example 4
 
-## Notes
+An error: a frame without a value cannot be used.
 
-- `.like()` and `.match()` operate on **feature names**, not on the text values inside
-  `Note` columns — pattern-matching a column's text contents is a job for
-  [`nt()`](nt.md)'s own text methods instead.
-- `.prefix()` / `.suffix()` rename every feature on the frame unconditionally; there is
-  no selective "rename only these columns" mode on this accessor — for that, see
-  [`rename()`](rename.md).
-- `feataxis()` deliberately does not expose a name-existence check or a positional
-  setter; use [`get(name).has_value()`](get.md) to check whether a feature exists, and
-  [`rename()`](rename.md) for a full positional name replacement.
-- An invalid regex passed to `.match()` throws with the message
-  `"DataFrame::feataxis().match: invalid regex '<pattern>': <reason>"`.
+<!-- example: table/reference/dataframe/feataxis_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto stats = DataFrame({
+      {"id",          Shelf(pluss::make_series({1, 2, 3}))},
+      {"sales_2023",  Shelf(pluss::make_series({100.0, 150.0, 120.0}))},
+      {"sales_2024",  Shelf(pluss::make_series({110.0, 130.0, 140.0}))},
+      {"region",      Shelf(pluss::make_note({"East", "West", "East"}))},
+  });
+  DataFrame bad;
+  try {
+    auto renamed = bad.feataxis().prefix("q_");
+  } catch (const pluss::Error& e) {
+    std::cout << "feataxis: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+feataxis: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -178,3 +241,4 @@ and `.suffix()` are whole-frame renames, unlike `.like()` / `.match()` / `.serie
     <span class="title">features</span>
   </a>
 </div>
+

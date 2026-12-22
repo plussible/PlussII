@@ -1,5 +1,4 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 0c5713173b46 -->
 
 # DataFrame::ndistinct
 
@@ -26,6 +25,14 @@ features together.
 *entire* current frame, so narrow first with [`features()`](features.md) when only
 some features should be counted.
 
+- This is a per-feature count computed independently for each feature on the current
+  frame; it never builds a composite cross-feature key the way [`freq()`](freq.md) and
+  [`duplicated()`](duplicated.md) do.
+- With `dropnull = false`, a missing value counts as one additional distinct "value"
+  for that feature, rather than being excluded from the count.
+- `ndistinct()` has no feature selector of its own — use [`features()`](features.md)
+  to narrow the frame first.
+
 ## Parameters
 
 **dropnull** (`bool`, default `true`)
@@ -39,21 +46,37 @@ from the distinct count entirely (`true`, the default).
     One `Int64` entry per selected feature, labeled by feature name, named
     `"ndistinct"`.
 
-## Examples
+## Errors
 
-Example 1. Count distinct values per feature on a small frame.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Count distinct values per feature on a small frame.
+
+<!-- example: table/reference/dataframe/ndistinct_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto orders = DataFrame({
-    {"id",   Shelf(pluss::make_series({1, 2, 3, 4}))},
-    {"city", Shelf(pluss::make_note({"Accra", "Tema", "Accra", "Kumasi"}))},
-});
-std::cout << orders;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto orders = DataFrame({
+      {"id",   Shelf(pluss::make_series({1, 2, 3, 4}))},
+      {"city", Shelf(pluss::make_note({"Accra", "Tema", "Accra", "Kumasi"}))},
+  });
+  std::cout << orders; std::cout << "\n";
+  auto counts = orders.ndistinct();
+  std::cout << counts; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ===================
@@ -65,35 +88,74 @@ std::cout << orders;
 3    | 4     Kumasi
 -------------------
 [4 cs x 2 feat]
-```
-
-```cpp
-auto counts = orders.ndistinct();
-std::cout << counts;
-```
-
-### Output
-
-```text
   id  4
 city  3
 Name: ndistinct, ptype: Series
 ```
+<!-- /example -->
 
-`id` has `4` distinct values (every row is unique); `city` has `3` distinct values
-(`Accra`, `Tema`, `Kumasi` — `Accra` repeats, but that doesn't add a fourth distinct
-value). These are two independent, per-feature counts — not a count of distinct
-`(id, city)` combinations.
+### Example 2
 
-## Notes
+Keep null in the count by passing `false` for `dropnull`.
 
-- This is a per-feature count computed independently for each feature on the current
-  frame; it never builds a composite cross-feature key the way [`freq()`](freq.md) and
-  [`duplicated()`](duplicated.md) do.
-- With `dropnull = false`, a missing value counts as one additional distinct "value"
-  for that feature, rather than being excluded from the count.
-- `ndistinct()` has no feature selector of its own — use [`features()`](features.md)
-  to narrow the frame first.
+<!-- example: table/reference/dataframe/ndistinct_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto frame = DataFrame({
+      {"city", Shelf(pluss::make_note({"Accra", "Tema", "Accra", "Kumasi"}))},
+      {"units", Shelf(pluss::make_series({2.0, 2.0, 5.0, 1.0}))},
+  });
+  std::cout << frame.ndistinct(false) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+ city  3
+units  3
+Name: ndistinct, ptype: Series
+```
+<!-- /example -->
+
+### Example 3
+
+An error: a frame without a value cannot be used.
+
+<!-- example: table/reference/dataframe/ndistinct_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto frame = DataFrame({
+      {"city", Shelf(pluss::make_note({"Accra", "Tema", "Accra", "Kumasi"}))},
+      {"units", Shelf(pluss::make_series({2.0, 2.0, 5.0, 1.0}))},
+  });
+  DataFrame bad;
+  try {
+    std::cout << bad.ndistinct(false) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "ndistinct: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+ndistinct: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -116,3 +178,4 @@ value). These are two independent, per-feature counts — not a count of distinc
     <span class="title">ne</span>
   </a>
 </div>
+

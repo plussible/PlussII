@@ -1,11 +1,10 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: c3243745ae01 -->
 
 # DataFrame::fillnull_
 
 [Back to DataFrame API Reference](../../dataframe_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 DataFrame& DataFrame::fillnull_(double value)
@@ -44,6 +43,19 @@ A feature of a *different* kind than the overload you called is left completely
 untouched — calling `fillnull_(0.0)` never affects a `Note` column, even if that
 column also has missing values.
 
+- These overloads mutate the frame in place and return `DataFrame&` — the only mutating
+  members in the missing-data family. [`fillnull()`](fillnull.md) is the `const`,
+  non-mutating alternative that also supports per-feature targeting and forward/backward
+  fill strategies.
+- There is no feature-selection parameter on any `fillnull_()` overload; the fill always
+  applies to every feature of the matching kind.
+- A feature whose kind doesn't match the overload called is left completely alone, even
+  if it has nulls of its own — call the matching overload for each kind you need filled.
+- The `pluss::Timeline` and `pluss::Duration` overloads follow the exact same
+  kind-scoped, whole-frame, mutating pattern as the `double` and `std::string_view`
+  overloads shown above, filling every `Timeline` or `Duration` feature's nulls with
+  the given scalar.
+
 ## Parameters
 
 **value**
@@ -59,24 +71,39 @@ every matching feature on the frame — there is no per-feature value list.
     A reference to the same frame, now mutated in place. Every feature of the matching
     kind has had its nulls replaced; every feature of a different kind is unchanged.
 
-## Examples
+## Errors
 
-Example 1. Fill every numeric feature's nulls with `0.0` in one call — note that both
-numeric columns are affected, not just one.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Fill every numeric feature's nulls with `0.0` in one call — note that both numeric columns are affected, not just one.
+
+<!-- example: table/reference/dataframe/fillnull__1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto readings = DataFrame({
-    {"temp",     Shelf(pluss::make_series({68.5, std::numeric_limits<double>::quiet_NaN(), 71.2}),
-                        pluss::make_series({true, false, true}, pluss::ScalarType::Bool))},
-    {"humidity", Shelf(pluss::make_series({30.0, 40.0, std::numeric_limits<double>::quiet_NaN()}),
-                        pluss::make_series({true, true, false}, pluss::ScalarType::Bool))},
-});
-std::cout << readings;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto readings = DataFrame({
+      {"temp",     Shelf(pluss::make_series({68.5, std::numeric_limits<double>::quiet_NaN(), 71.2}),
+                          pluss::make_series({true, false, true}, pluss::ScalarType::Bool))},
+      {"humidity", Shelf(pluss::make_series({30.0, 40.0, std::numeric_limits<double>::quiet_NaN()}),
+                          pluss::make_series({true, true, false}, pluss::ScalarType::Bool))},
+  });
+  std::cout << readings; std::cout << "\n";
+  readings.fillnull_(0.0);
+  std::cout << readings; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (before)
+Output
 
 ```text
 =====================
@@ -87,16 +114,6 @@ std::cout << readings;
 2    | 71.2  NULL    
 ---------------------
 [3 cs x 2 feat]
-```
-
-```cpp
-readings.fillnull_(0.0);
-std::cout << readings;
-```
-
-### Output (after)
-
-```text
 =====================
      | temp  humidity
 ---------------------
@@ -106,24 +123,34 @@ std::cout << readings;
 ---------------------
 [3 cs x 2 feat]
 ```
+<!-- /example -->
 
-Both `temp`'s null (case `1`) and `humidity`'s null (case `2`) are filled with the same
-`0.0` in a single call — `fillnull_(double)` never singles out one numeric column.
+### Example 2
 
-Example 2. Fill a `Note` feature's nulls; a numeric feature with its own null is left
-completely alone, since it isn't the kind this overload targets.
+Fill a `Note` feature's nulls; a numeric feature with its own null is left completely alone, since it isn't the kind this overload targets.
 
+<!-- example: table/reference/dataframe/fillnull__2.cpp -->
 ```cpp
-auto orders = DataFrame({
-    {"city",  Shelf(pluss::make_note({"Accra", "", "Tema"}),
-                     pluss::make_series({true, false, true}, pluss::ScalarType::Bool))},
-    {"score", Shelf(pluss::make_series({88.5, std::numeric_limits<double>::quiet_NaN(), 79.5}),
-                     pluss::make_series({true, false, true}, pluss::ScalarType::Bool))},
-});
-std::cout << orders;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto orders = DataFrame({
+      {"city",  Shelf(pluss::make_note({"Accra", "", "Tema"}),
+                       pluss::make_series({true, false, true}, pluss::ScalarType::Bool))},
+      {"score", Shelf(pluss::make_series({88.5, std::numeric_limits<double>::quiet_NaN(), 79.5}),
+                       pluss::make_series({true, false, true}, pluss::ScalarType::Bool))},
+  });
+  std::cout << orders; std::cout << "\n";
+  orders.fillnull_("Unknown");
+  std::cout << orders; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (before)
+Output
 
 ```text
 ===================
@@ -134,16 +161,6 @@ std::cout << orders;
 2    | Tema   79.5 
 -------------------
 [3 cs x 2 feat]
-```
-
-```cpp
-orders.fillnull_("Unknown");
-std::cout << orders;
-```
-
-### Output (after)
-
-```text
 =====================
      | city     score
 ---------------------
@@ -153,25 +170,42 @@ std::cout << orders;
 ---------------------
 [3 cs x 2 feat]
 ```
+<!-- /example -->
 
-Only `city` (a `Note` feature) changed; `score`'s own null at case `1` is completely
-untouched, since `fillnull_(std::string_view)` never looks at `Series` columns at all
-— a second call to `fillnull_(0.0)` would be needed to fill it.
+### Example 3
 
-## Notes
+An error: a frame without a value cannot be used.
 
-- These overloads mutate the frame in place and return `DataFrame&` — the only mutating
-  members in the missing-data family. [`fillnull()`](fillnull.md) is the `const`,
-  non-mutating alternative that also supports per-feature targeting and forward/backward
-  fill strategies.
-- There is no feature-selection parameter on any `fillnull_()` overload; the fill always
-  applies to every feature of the matching kind.
-- A feature whose kind doesn't match the overload called is left completely alone, even
-  if it has nulls of its own — call the matching overload for each kind you need filled.
-- The `pluss::Timeline` and `pluss::Duration` overloads follow the exact same
-  kind-scoped, whole-frame, mutating pattern as the `double` and `std::string_view`
-  overloads shown above, filling every `Timeline` or `Duration` feature's nulls with
-  the given scalar.
+<!-- example: table/reference/dataframe/fillnull__3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto orders = DataFrame({
+      {"city",  Shelf(pluss::make_note({"Accra", "", "Tema"}),
+                       pluss::make_series({true, false, true}, pluss::ScalarType::Bool))},
+      {"score", Shelf(pluss::make_series({88.5, std::numeric_limits<double>::quiet_NaN(), 79.5}),
+                       pluss::make_series({true, false, true}, pluss::ScalarType::Bool))},
+  });
+  DataFrame bad;
+  try {
+    bad.fillnull_("Unknown");
+  } catch (const pluss::Error& e) {
+    std::cout << "fillnull_: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+fillnull_: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -192,3 +226,4 @@ untouched, since `fillnull_(std::string_view)` never looks at `Series` columns a
     <span class="title">fillposinf</span>
   </a>
 </div>
+

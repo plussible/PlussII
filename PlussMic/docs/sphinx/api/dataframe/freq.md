@@ -1,11 +1,10 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 5b1581db3efd -->
 
 # DataFrame::freq
 
 [Back to DataFrame API Reference](../../dataframe_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 Shelf DataFrame::freq() const
@@ -30,6 +29,9 @@ feature selector itself.
 
 For multi-feature counts, the result carries structured case labels and prints like a
 stacked index instead of packing keys into a pipe-joined string.
+
+- `DataFrame::FreqKind` is the frequency measure used by `FreqOptions`.
+- `DataFrame::FreqOptions` is the public options for `freq()`.
 
 ## Parameters
 
@@ -69,23 +71,33 @@ Keeps only the first `top` rows after ordering. `0` keeps every group.
 - With several grouping features, labels are structured and render as separate
   index columns.
 
-## Examples
+## Practical Examples
 
-Example 1. Count distinct combinations of two grouping features.
+### Example 1
 
+Count distinct combinations of two grouping features.
+
+<!-- example: table/reference/dataframe/freq_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto df = DataFrame({
-    {"default",  Shelf(pluss::make_note({"yes", "yes", "yes", "no", "yes", "no"}))},
-    {"is_adult", Shelf(pluss::make_series(std::vector<bool>{true, true, true, true, false, false}))},
-});
+#include <iostream>
 
-auto counts = df.features({"default", "is_adult"}).freq();
-std::cout << counts;
+int main() {
+  using namespace pluss::table;
+
+  auto df = DataFrame({
+      {"default",  Shelf(pluss::make_note({"yes", "yes", "yes", "no", "yes", "no"}))},
+      {"is_adult", Shelf(pluss::make_series(std::vector<bool>{true, true, true, true, false, false}))},
+  });
+
+  auto counts = df.features({"default", "is_adult"}).freq();
+  std::cout << counts; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 default  is_adult
@@ -95,17 +107,33 @@ yes      false     1
 no       false     1
 Name: count, ptype: Series
 ```
+<!-- /example -->
 
-Example 2. Use `FreqKind::Prop` to get proportions instead of raw counts.
+### Example 2
 
+Use `FreqKind::Prop` to get proportions instead of raw counts.
+
+<!-- example: table/reference/dataframe/freq_2.cpp -->
 ```cpp
-auto prop = df.features({"default", "is_adult"}).freq({
-    .kind = DataFrame::FreqKind::Prop,
-});
-std::cout << prop;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto df = DataFrame({
+      {"default",  Shelf(pluss::make_note({"yes", "yes", "yes", "no", "yes", "no"}))},
+      {"is_adult", Shelf(pluss::make_series(std::vector<bool>{true, true, true, true, false, false}))},
+  });
+  auto prop = df.features({"default", "is_adult"}).freq({
+      .kind = DataFrame::FreqKind::Prop,
+  });
+  std::cout << prop; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 default  is_adult
@@ -115,24 +143,36 @@ yes      false     0.1666666667
 no       false     0.1666666667
 Name: prop, ptype: Series
 ```
+<!-- /example -->
 
-Example 3. Keep missing grouping values instead of dropping them, and skip sorting.
+### Example 3
 
+Keep missing grouping values instead of dropping them, and skip sorting.
+
+<!-- example: table/reference/dataframe/freq_3.cpp -->
 ```cpp
-auto keep_null = DataFrame({
-    {"city", Shelf(pluss::make_note({"Accra", "Accra", "Tema"}))},
-    {"zone", Shelf(pluss::make_note({"West", "", "North"}),
-                    pluss::make_series(std::vector<bool>{true, false, true}, pluss::ScalarType::Bool))},
-});
+#include <pluss/pluss.h>
 
-auto out = keep_null.features({"city", "zone"}).freq({
-    .dropnull = false,
-    .sort = false,
-});
-std::cout << out;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto keep_null = DataFrame({
+      {"city", Shelf(pluss::make_note({"Accra", "Accra", "Tema"}))},
+      {"zone", Shelf(pluss::make_note({"West", "", "North"}),
+                      pluss::make_series(std::vector<bool>{true, false, true}, pluss::ScalarType::Bool))},
+  });
+
+  auto out = keep_null.features({"city", "zone"}).freq({
+      .dropnull = false,
+      .sort = false,
+  });
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 city   zone 
@@ -141,11 +181,7 @@ Accra  NULL   1
 Tema   North  1
 Name: count, ptype: Series
 ```
-
-## Notes
-
-- `DataFrame::FreqKind` is the frequency measure used by `FreqOptions`.
-- `DataFrame::FreqOptions` is the public options for `freq()`.
+<!-- /example -->
 
 ## See Also
 
@@ -162,3 +198,4 @@ Name: count, ptype: Series
     <span class="title">ge</span>
   </a>
 </div>
+

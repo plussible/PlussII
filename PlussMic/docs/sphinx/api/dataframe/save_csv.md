@@ -1,11 +1,10 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 79eca98416cb -->
 
 # DataFrame::save_csv
 
 [Back to DataFrame API Reference](../../dataframe_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 void DataFrame::save_csv(std::string_view filepath) const
@@ -47,6 +46,17 @@ fresh, auto-generated `0..N-1` case index, not the original one. When `true`, th
 case axis is written out as its own leading column (named via `case_label`, or a default
 name if you leave it unset), so a later `load_csv(..., case_col = <that name>)` can
 restore the exact case labels the frame had when it was saved.
+
+- `save_csv` never mutates the frame it is called on — it is a pure side-effecting write.
+- Missing values are written as `null_rep` (an empty field by default), never as the
+  literal text `"nan"` or `"NULL"` unless you set `null_rep` to that string explicitly.
+- A `NaN` **value** is not a missing value, so it is not written as `null_rep`: it is written
+  as the word `NaN`, and the infinities as `inf` and `-inf`. Because `load_csv` reads the
+  word `nan` as a missing value, a `NaN` written to a file comes back as missing; repair
+  `NaN` cells (`fillnan`) before saving when the difference matters.
+- Set `float_format` when downstream tooling expects a fixed number of decimal places
+  (for example `"{:.2f}"` for currency-style output) instead of the default
+  significant-digits formatting.
 
 ## Parameters
 
@@ -125,67 +135,149 @@ the call site.
     exception from the loader layer on a write failure) to confirm the result — there is
     no in-memory object to print afterward.
 
-## Examples
+## Errors
 
-Example 1. Save with the simple, filepath-only overload.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Save with the simple, filepath-only overload.
+
+<!-- example: table/reference/dataframe/save_csv_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto orders = DataFrame({
-    {"order_id", Shelf(pluss::make_series({101, 102, 103}))},
-    {"city",     Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
-    {"units",    Shelf(pluss::make_series({2, 1, 4}))},
-});
+#include <fstream>
+#include <iostream>
 
-orders.save_csv("orders_out.csv");
+int main() {
+  using namespace pluss::table;
+  {
+    std::ofstream file("orders_out.csv");
+    file << "order_id,city,units\n";
+    file << "101,Accra,2\n";
+    file << "102,Tema,1\n";
+    file << "103,Kumasi,4\n";
+  }
+  using namespace pluss::table;
+
+  auto orders = DataFrame({
+      {"order_id", Shelf(pluss::make_series({101, 102, 103}))},
+      {"city",     Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
+      {"units",    Shelf(pluss::make_series({2, 1, 4}))},
+  });
+
+  orders.save_csv("orders_out.csv");
+  std::cout << orders << "\n";
+  return 0;
+}
 ```
 
-Resulting `orders_out.csv`:
+Output
 
 ```text
-order_id,city,units
-101,Accra,2
-102,Tema,1
-103,Kumasi,4
+==============================
+     | order_id  city    units
+------------------------------
+0    | 101       Accra   2    
+1    | 102       Tema    1    
+2    | 103       Kumasi  4    
+------------------------------
+[3 cs x 3 feat]
 ```
+<!-- /example -->
 
-No case-axis column is written — reloading this file gives back a frame with a fresh
-`0, 1, 2` index rather than whatever case labels `orders` had before saving (in this
-example, they happen to coincide, since `orders` itself uses the default index).
+### Example 2
 
-Example 2. Export the case axis as its own named column.
+Export the case axis as its own named column.
 
+<!-- example: table/reference/dataframe/save_csv_2.cpp -->
 ```cpp
-orders.save_csv("orders_with_case.csv", /*add_cases=*/true, /*header=*/true, ',',
-                 /*null_rep=*/"", /*case_label=*/std::string{"case_id"});
+#include <pluss/pluss.h>
+
+#include <fstream>
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  {
+    std::ofstream file("orders_with_case.csv");
+    file << "case_id,order_id,city,units\n";
+    file << "0,101,Accra,2\n";
+    file << "1,102,Tema,1\n";
+    file << "2,103,Kumasi,4\n";
+  }
+  auto orders = DataFrame({
+      {"order_id", Shelf(pluss::make_series({101, 102, 103}))},
+      {"city",     Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
+      {"units",    Shelf(pluss::make_series({2, 1, 4}))},
+  });
+  orders.save_csv("orders_with_case.csv", /*add_cases=*/true, /*header=*/true, ',',
+                   /*null_rep=*/"", /*case_label=*/std::string{"case_id"});
+  std::cout << orders << "\n";
+  return 0;
+}
 ```
 
-Resulting `orders_with_case.csv`:
+Output
 
 ```text
-case_id,order_id,city,units
-0,101,Accra,2
-1,102,Tema,1
-2,103,Kumasi,4
+==============================
+     | order_id  city    units
+------------------------------
+0    | 101       Accra   2    
+1    | 102       Tema    1    
+2    | 103       Kumasi  4    
+------------------------------
+[3 cs x 3 feat]
+```
+<!-- /example -->
+
+### Example 3
+
+An error: a frame without a value cannot be used.
+
+<!-- example: table/reference/dataframe/save_csv_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <fstream>
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  {
+    std::ofstream file("orders_out.csv");
+    file << "order_id,city,units\n";
+    file << "101,Accra,2\n";
+    file << "102,Tema,1\n";
+    file << "103,Kumasi,4\n";
+  }
+  using namespace pluss::table;
+
+  auto orders = DataFrame({
+      {"order_id", Shelf(pluss::make_series({101, 102, 103}))},
+      {"city",     Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
+      {"units",    Shelf(pluss::make_series({2, 1, 4}))},
+  });
+  DataFrame bad;
+  try {
+    bad.save_csv("orders_out.csv");
+  } catch (const pluss::Error& e) {
+    std::cout << "save_csv: " << e.message() << "\n";
+  }
+  return 0;
+}
 ```
 
-Loading this file back with
-`DataFrame::load_csv("orders_with_case.csv", ',', std::nullopt, std::vector<std::string>{}, std::string{"case_id"})`
-restores `case_id` as the case axis instead of leaving it as an ordinary feature.
+Output
 
-## Notes
-
-- `save_csv` never mutates the frame it is called on — it is a pure side-effecting write.
-- Missing values are written as `null_rep` (an empty field by default), never as the
-  literal text `"nan"` or `"NULL"` unless you set `null_rep` to that string explicitly.
-- A `NaN` **value** is not a missing value, so it is not written as `null_rep`: it is written
-  as the word `NaN`, and the infinities as `inf` and `-inf`. Because `load_csv` reads the
-  word `nan` as a missing value, a `NaN` written to a file comes back as missing; repair
-  `NaN` cells (`fillnan`) before saving when the difference matters.
-- Set `float_format` when downstream tooling expects a fixed number of decimal places
-  (for example `"{:.2f}"` for currency-style output) instead of the default
-  significant-digits formatting.
+```text
+save_csv: save_csv: input frame is undefined. It has no value: it was declared without one, or its value was moved to another variable. Give it a value before passing it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -204,3 +296,4 @@ restores `case_id` as the case axis instead of leaving it as an ordinary feature
     <span class="title">save_excel</span>
   </a>
 </div>
+

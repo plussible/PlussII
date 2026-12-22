@@ -1,11 +1,10 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: f1b667c74756 -->
 
 # DataFrame::floordiv
 
 [Back to DataFrame API Reference](../../dataframe_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 DataFrame DataFrame::floordiv(double other) const
@@ -26,6 +25,14 @@ family whose result is genuinely different from [`div()`](div.md)/[`truediv()`](
 afterward. Every example on this page uses the identical dataset and divisors as
 [`mod()`](mod.md)'s own examples, since the two satisfy
 `x == divisor * x.floordiv(divisor) + x.mod(divisor)`.
+
+- Non-numeric features are always left unchanged.
+- `floordiv()` is the one member of this arithmetic family that differs from
+  `div()`/`truediv()` in its actual result, not just its name — it always rounds the
+  quotient down to the nearest whole number.
+- Shares its full overload shape, alignment semantics, and `AlignOptions` behavior with
+  [`add()`](add.md), [`sub()`](sub.md), [`mul()`](mul.md), [`div()`](div.md),
+  [`mod()`](mod.md), and [`pow()`](pow.md).
 
 ## Parameters
 
@@ -54,22 +61,38 @@ alignment (`AlignBy::Pos`).
     A new frame, same shape as the source, with every numeric feature floor-divided by
     `other`. Non-numeric features are left unchanged.
 
-## Examples
+## Errors
 
-Example 1. Floor-divide every numeric feature by a scalar.
+Raises `pluss::Error` when the other frame does not line up with this one (different shape or feature count); or when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Floor-divide every numeric feature by a scalar.
+
+<!-- example: table/reference/dataframe/floordiv_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto counts = DataFrame({
-    {"total", pluss::make_series({7.0, 9.0, 10.0})},
-    {"extra", pluss::make_series({15.0, 22.0, 13.0})},
-}, pluss::make_note({"a", "b", "c"}));
+#include <iostream>
 
-std::cout << counts;
+int main() {
+  using namespace pluss::table;
+
+  auto counts = DataFrame({
+      {"total", pluss::make_series({7.0, 9.0, 10.0})},
+      {"extra", pluss::make_series({15.0, 22.0, 13.0})},
+  }, pluss::make_note({"a", "b", "c"}));
+
+  std::cout << counts; std::cout << "\n";
+  auto out = counts.floordiv(2.0);
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (before)
+Output
 
 ```text
 ===================
@@ -80,16 +103,6 @@ b    | 9      22
 c    | 10     13   
 -------------------
 [3 cs x 2 feat]
-```
-
-```cpp
-auto out = counts.floordiv(2.0);
-std::cout << out;
-```
-
-### Output (after)
-
-```text
 ===================
      | total  extra
 -------------------
@@ -99,22 +112,32 @@ c    | 5      6
 -------------------
 [3 cs x 2 feat]
 ```
+<!-- /example -->
 
-`7 / 2 = 3.5` floors to `3`; `10 / 2 = 5` divides evenly, so `floordiv()` and
-plain [`div()`](div.md) would agree on that one cell — compare against
-[`mod(2.0)`](mod.md) on the same frame, which gives `0` for that same evenly-divided
-cell and non-zero remainders everywhere else.
+### Example 2
 
-Example 2. A `Shelf` with one divisor per feature (`Axis::Feature`, the default) —
-`total` is floor-divided by `2`, `extra` by `3`.
+A `Shelf` with one divisor per feature (`Axis::Feature`, the default) — `total` is floor-divided by `2`, `extra` by `3`.
 
+<!-- example: table/reference/dataframe/floordiv_2.cpp -->
 ```cpp
-auto per_feature_divisor = Shelf(pluss::make_series({2.0, 3.0}));
-auto out = counts.floordiv(per_feature_divisor);
-std::cout << out;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto counts = DataFrame({
+      {"total", pluss::make_series({7.0, 9.0, 10.0})},
+      {"extra", pluss::make_series({15.0, 22.0, 13.0})},
+  }, pluss::make_note({"a", "b", "c"}));
+  auto per_feature_divisor = Shelf(pluss::make_series({2.0, 3.0}));
+  auto out = counts.floordiv(per_feature_divisor);
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ===================
@@ -126,17 +149,32 @@ c    | 5      4
 -------------------
 [3 cs x 2 feat]
 ```
+<!-- /example -->
 
-Example 3. A `Shelf` with one divisor per *case* instead (`Axis::Case`) — row `a`'s
-divisor is `2`, row `b`'s is `3`, row `c`'s is `4`.
+### Example 3
 
+A `Shelf` with one divisor per *case* instead (`Axis::Case`) — row `a`'s divisor is `2`, row `b`'s is `3`, row `c`'s is `4`.
+
+<!-- example: table/reference/dataframe/floordiv_3.cpp -->
 ```cpp
-auto per_case_divisor = Shelf(pluss::make_series({2.0, 3.0, 4.0}));
-auto out = counts.floordiv(per_case_divisor, Axis::Case);
-std::cout << out;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto counts = DataFrame({
+      {"total", pluss::make_series({7.0, 9.0, 10.0})},
+      {"extra", pluss::make_series({15.0, 22.0, 13.0})},
+  }, pluss::make_note({"a", "b", "c"}));
+  auto per_case_divisor = Shelf(pluss::make_series({2.0, 3.0, 4.0}));
+  auto out = counts.floordiv(per_case_divisor, Axis::Case);
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ===================
@@ -148,22 +186,37 @@ c    | 2      3
 -------------------
 [3 cs x 2 feat]
 ```
+<!-- /example -->
 
-Example 4. Divide by another `DataFrame` using the default (`const DataFrame&`)
-overload — a plain positional pairing that ignores both frames' case labels.
+### Example 4
 
+Divide by another `DataFrame` using the default (`const DataFrame&`) overload — a plain positional pairing that ignores both frames' case labels.
+
+<!-- example: table/reference/dataframe/floordiv_4.cpp -->
 ```cpp
-auto divisors = DataFrame({
-    {"col1", Shelf(pluss::make_series({2.0, 3.0, 4.0}))},
-    {"col2", Shelf(pluss::make_series({4.0, 5.0, 3.0}))},
-}, Shelf(pluss::make_note({"x", "y", "z"})));
-std::cout << divisors;
+#include <pluss/pluss.h>
 
-auto out = counts.floordiv(divisors);
-std::cout << out;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto counts = DataFrame({
+      {"total", pluss::make_series({7.0, 9.0, 10.0})},
+      {"extra", pluss::make_series({15.0, 22.0, 13.0})},
+  }, pluss::make_note({"a", "b", "c"}));
+  auto divisors = DataFrame({
+      {"col1", Shelf(pluss::make_series({2.0, 3.0, 4.0}))},
+      {"col2", Shelf(pluss::make_series({4.0, 5.0, 3.0}))},
+  }, Shelf(pluss::make_note({"x", "y", "z"})));
+  std::cout << divisors; std::cout << "\n";
+
+  auto out = counts.floordiv(divisors);
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (divisors)
+Output
 
 ```text
 =================
@@ -174,11 +227,6 @@ y    | 3     5
 z    | 4     3   
 -----------------
 [3 cs x 2 feat]
-```
-
-### Output (counts.floordiv(divisors))
-
-```text
 ===================
      | total  extra
 -------------------
@@ -188,69 +236,129 @@ c    | 2      4
 -------------------
 [3 cs x 2 feat]
 ```
+<!-- /example -->
 
-`divisors`'s case labels (`x`, `y`, `z`) share nothing with `counts`'s (`a`, `b`,
-`c`); the default overload pairs purely by physical row position, regardless of what
-either side's case labels say.
+### Example 5
 
-Example 5. The exact same `divisors` values, but with the case labels shuffled to
-`c`, `a`, `b` — now using `AlignOptions{.align = AlignBy::Caselbl}` to pair rows by
-case label instead of physical position.
+The exact same `divisors` values, but with the case labels shuffled to `c`, `a`, `b` — now using `AlignOptions{.align = AlignBy::Caselbl}` to pair rows by case label instead of physical position.
 
+<!-- example: table/reference/dataframe/floordiv_5.cpp -->
 ```cpp
-auto divisors_by_label = DataFrame({
-    {"col1", Shelf(pluss::make_series({2.0, 3.0, 4.0}))},
-    {"col2", Shelf(pluss::make_series({4.0, 5.0, 3.0}))},
-}, Shelf(pluss::make_note({"c", "a", "b"})));
-std::cout << divisors_by_label;
+#include <pluss/pluss.h>
 
-auto out = counts.floordiv(divisors_by_label, AlignOptions{.align = AlignBy::Caselbl});
-std::cout << out;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto counts = DataFrame({
+      {"total", pluss::make_series({7.0, 9.0, 10.0})},
+      {"extra", pluss::make_series({15.0, 22.0, 13.0})},
+  }, pluss::make_note({"a", "b", "c"}));
+  auto divisors_by_label = DataFrame({
+      {"col1", Shelf(pluss::make_series({2.0, 3.0, 4.0}))},
+      {"col2", Shelf(pluss::make_series({4.0, 5.0, 3.0}))},
+  }, Shelf(pluss::make_note({"c", "a", "b"})));
+  std::cout << divisors_by_label; std::cout << "\n";
+
+  auto out = counts.floordiv(divisors_by_label, AlignOptions{.align = AlignBy::Caselbl});
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (divisors_by_label)
+Output
 
 ```text
-==================
-      | col1  col2
-------------------
-c     | 2     4   
-a     | 3     5   
-b     | 4     3   
-------------------
+=================
+     | col1  col2
+-----------------
+c    | 2     4   
+a    | 3     5   
+b    | 4     3   
+-----------------
+[3 cs x 2 feat]
+===================
+     | total  extra
+-------------------
+a    | 2      3    
+b    | 2      7    
+c    | 5      3    
+-------------------
 [3 cs x 2 feat]
 ```
+<!-- /example -->
 
-### Output (counts.floordiv(divisors_by_label, Caselbl))
+### Example 6
+
+An error: two frames that do not line up.
+
+<!-- example: table/reference/dataframe/floordiv_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto df = DataFrame({
+      {"id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))},
+      {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
+      {"units", Shelf(pluss::make_series({2.0, 5.0, 1.0}))},
+  });
+  auto other = DataFrame({
+      {"id", Shelf(pluss::make_series({1.0, 2.0}))},
+      {"units", Shelf(pluss::make_series({9.0, 9.0}))},
+  });
+  try {
+    auto r = df.floordiv(other);
+    std::cout << "floordiv: no error\n";
+  } catch (const pluss::Error& err) {
+    std::cout << err.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
 
 ```text
-====================
-      | total  extra
---------------------
-a     | 2      3    
-b     | 2      7    
-c     | 5      3    
---------------------
-[3 cs x 2 feat]
+DataFrame::floordiv(DataFrame): positional frame alignment requires identical shape (lhs=(3, 3), rhs=(2, 2))
+```
+<!-- /example -->
+
+### Example 7
+
+An error: a frame without a value cannot be used.
+
+<!-- example: table/reference/dataframe/floordiv_7.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto counts = DataFrame({
+      {"total", pluss::make_series({7.0, 9.0, 10.0})},
+      {"extra", pluss::make_series({15.0, 22.0, 13.0})},
+  }, pluss::make_note({"a", "b", "c"}));
+  DataFrame bad;
+  try {
+    auto out = bad.floordiv(2.0);
+  } catch (const pluss::Error& e) {
+    std::cout << "floordiv: " << e.message() << "\n";
+  }
+  return 0;
+}
 ```
 
-With `AlignBy::Caselbl`, case `"a"` in `counts` is matched to case `"a"` in
-`divisors_by_label` — its *second* physical row here (`col1 = 3, col2 = 5`) — giving
-`total_a // 3 = 7 // 3 = 2` and `extra_a // 5 = 15 // 5 = 3`. Compare this to
-Example 4's positional pairing, which matched `counts`'s row 0 (`"a"`) to
-`divisors`'s row 0 (`"x"`, `col1 = 2, col2 = 4`) and got a different answer
-(`3`, `3`) — same underlying divisor values, different pairing rule, different
-result for `total_a` specifically (`extra_a` happens to agree at `3` both ways here).
+Output
 
-## Notes
-
-- Non-numeric features are always left unchanged.
-- `floordiv()` is the one member of this arithmetic family that differs from
-  `div()`/`truediv()` in its actual result, not just its name — it always rounds the
-  quotient down to the nearest whole number.
-- Shares its full overload shape, alignment semantics, and `AlignOptions` behavior with
-  [`add()`](add.md), [`sub()`](sub.md), [`mul()`](mul.md), [`div()`](div.md),
-  [`mod()`](mod.md), and [`pow()`](pow.md).
+```text
+floordiv: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -271,3 +379,4 @@ result for `total_a` specifically (`extra_a` happens to agree at `3` both ways h
     <span class="title">flow</span>
   </a>
 </div>
+

@@ -1,11 +1,10 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 8367845ae0f8 -->
 
 # DataFrame::unstack
 
 [Back to DataFrame API Reference](../../dataframe_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 DataFrame DataFrame::unstack(const UnstackOptions& options) const
@@ -27,6 +26,16 @@ many ordinary features remain on the frame at the time of the call: with exactly
 remaining feature, the pivoted columns are named directly after the level's distinct
 values; with more than one, each gets prefixed as `feature + options.separator +
 value` to keep them distinguishable.
+
+- `unstack()` requires the frame to already have named case-label level(s) — build
+  them first with [`label().set({...}, true)`](labels.md); it throws
+  `"DataFrame::unstack: current DataFrame has no case labels"` otherwise.
+- If a `(remaining-level combination, pivoted value)` pair occurs more than once in
+  the source, `unstack()` throws `"duplicate cells found; aggregate before
+  unstacking"` rather than silently picking one — aggregate with
+  [`pivot_table()`](pivot_table.md) first if that's the actual intent.
+- A remaining-level combination that never occurs for a given pivoted value produces
+  a `NULL` cell there, the same convention [`pivot_table()`](pivot_table.md) uses.
 
 ## Parameters
 
@@ -54,23 +63,39 @@ default (`drop = true`, `sort = true`, `separator = "_"`).
     A new frame with one row per distinct combination of the *remaining* case-label
     level(s), and one column per distinct value of the pivoted `label`.
 
-## Examples
+## Errors
 
-Example 1. Pivot one level out of a two-level case-label axis, with a single
-remaining feature (no column prefix).
+Raises `pluss::Error` when an argument is outside its allowed range; or when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Pivot one level out of a two-level case-label axis, with a single remaining feature (no column prefix).
+
+<!-- example: table/reference/dataframe/unstack_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto grades = DataFrame({
-    {"student", Shelf(pluss::make_note({"Ada", "Ada", "Kojo", "Kojo"}))},
-    {"term",    Shelf(pluss::make_note({"mid", "final", "mid", "final"}))},
-    {"score",   Shelf(pluss::make_series({88.0, 91.0, 84.0, 89.0}))},
-});
-std::cout << grades;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto grades = DataFrame({
+      {"student", Shelf(pluss::make_note({"Ada", "Ada", "Kojo", "Kojo"}))},
+      {"term",    Shelf(pluss::make_note({"mid", "final", "mid", "final"}))},
+      {"score",   Shelf(pluss::make_series({88.0, 91.0, 84.0, 89.0}))},
+  });
+  std::cout << grades; std::cout << "\n";
+  auto keyed = grades.labels().set({"student", "term"}, /*drop_features=*/true, "|");
+  auto by_term = keyed.unstack("term");
+  std::cout << by_term; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (before)
+Output
 
 ```text
 ============================
@@ -82,17 +107,6 @@ std::cout << grades;
 3    | Kojo     final  89   
 ----------------------------
 [4 cs x 3 feat]
-```
-
-```cpp
-auto keyed = grades.labels().set({"student", "term"}, /*drop_features=*/true, "|");
-auto by_term = keyed.unstack("term");
-std::cout << by_term;
-```
-
-### Output (after)
-
-```text
 ==================
      | final  mid 
 ------------------
@@ -101,32 +115,35 @@ Kojo | 84     89
 ------------------
 [2 cs x 2 feat]
 ```
+<!-- /example -->
 
-`"student"` and `"term"` both became case-label levels (dropped as ordinary
-features), leaving `"score"` as the only remaining feature. `unstack("term")` pivots
-`term`'s two distinct values (`"final"`, `"mid"`, alphabetically sorted since
-`sort = true` by default) into columns, and — since only one feature (`score`)
-remained — those columns are named directly `final`/`mid`, with no `score_` prefix.
-`"student"`, the one remaining level, is promoted back into the result's case
-labels (`drop = true` by default), rather than kept as a visible column.
+### Example 2
 
-Example 2. With more than one remaining feature, pivoted columns get prefixed by
-feature name.
+With more than one remaining feature, pivoted columns get prefixed by feature name.
 
+<!-- example: table/reference/dataframe/unstack_2.cpp -->
 ```cpp
-auto grades_with_attendance = DataFrame({
-    {"student",    Shelf(pluss::make_note({"Ada", "Ada", "Kojo", "Kojo"}))},
-    {"term",       Shelf(pluss::make_note({"mid", "final", "mid", "final"}))},
-    {"score",      Shelf(pluss::make_series({88.0, 91.0, 84.0, 89.0}))},
-    {"attendance", Shelf(pluss::make_series({95.0, 90.0, 98.0, 92.0}))},
-});
+#include <pluss/pluss.h>
 
-auto keyed_multi = grades_with_attendance.labels().set({"student", "term"}, true, "|");
-auto wide = keyed_multi.unstack("term");
-std::cout << wide;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto grades_with_attendance = DataFrame({
+      {"student",    Shelf(pluss::make_note({"Ada", "Ada", "Kojo", "Kojo"}))},
+      {"term",       Shelf(pluss::make_note({"mid", "final", "mid", "final"}))},
+      {"score",      Shelf(pluss::make_series({88.0, 91.0, 84.0, 89.0}))},
+      {"attendance", Shelf(pluss::make_series({95.0, 90.0, 98.0, 92.0}))},
+  });
+
+  auto keyed_multi = grades_with_attendance.labels().set({"student", "term"}, true, "|");
+  auto wide = keyed_multi.unstack("term");
+  std::cout << wide; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ===============================================================
@@ -137,23 +154,82 @@ Kojo | 84           89         98                92
 ---------------------------------------------------------------
 [2 cs x 4 feat]
 ```
+<!-- /example -->
 
-Now that **two** features (`score` and `attendance`) remain after promoting
-`student`/`term`, every pivoted column is prefixed with its source feature name and
-`options.separator` (`"_"` by default) — `score_final`, `score_mid`,
-`attendance_final`, `attendance_mid`.
+### Example 3
 
-## Notes
+An error: an argument outside its allowed range.
 
-- `unstack()` requires the frame to already have named case-label level(s) — build
-  them first with [`label().set({...}, true)`](labels.md); it throws
-  `"DataFrame::unstack: current DataFrame has no case labels"` otherwise.
-- If a `(remaining-level combination, pivoted value)` pair occurs more than once in
-  the source, `unstack()` throws `"duplicate cells found; aggregate before
-  unstacking"` rather than silently picking one — aggregate with
-  [`pivot_table()`](pivot_table.md) first if that's the actual intent.
-- A remaining-level combination that never occurs for a given pivoted value produces
-  a `NULL` cell there, the same convention [`pivot_table()`](pivot_table.md) uses.
+<!-- example: table/reference/dataframe/unstack_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto df = DataFrame({
+      {"id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))},
+      {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
+      {"units", Shelf(pluss::make_series({2.0, 5.0, 1.0}))},
+  });
+  auto other = DataFrame({
+      {"id", Shelf(pluss::make_series({1.0, 2.0}))},
+      {"units", Shelf(pluss::make_series({9.0, 9.0}))},
+  });
+  try {
+    auto r = df.unstack("nope");
+    std::cout << "unstack: no error\n";
+  } catch (const pluss::Error& err) {
+    std::cout << err.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+DataFrame::unstack: current DataFrame has no case labels
+```
+<!-- /example -->
+
+### Example 4
+
+An error: a frame without a value cannot be used.
+
+<!-- example: table/reference/dataframe/unstack_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto grades = DataFrame({
+      {"student", Shelf(pluss::make_note({"Ada", "Ada", "Kojo", "Kojo"}))},
+      {"term",    Shelf(pluss::make_note({"mid", "final", "mid", "final"}))},
+      {"score",   Shelf(pluss::make_series({88.0, 91.0, 84.0, 89.0}))},
+  });
+
+  auto keyed = grades.labels().set({"student", "term"}, /*drop_features=*/true, "|");
+  DataFrame bad;
+  try {
+    auto by_term = bad.unstack("term");
+  } catch (const pluss::Error& e) {
+    std::cout << "unstack: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+unstack: DataFrame::unstack: frame is undefined. It has no value: it was declared without one, or its value was moved to another variable. Give it a value before passing it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -173,3 +249,4 @@ Now that **two** features (`score` and `attendance`) remain after promoting
     <span class="title">update</span>
   </a>
 </div>
+

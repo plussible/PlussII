@@ -1,11 +1,10 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 0c7c832ce1e8 -->
 
 # DataFrame::load
 
 [Back to DataFrame API Reference](../../dataframe_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 static DataFrame load(std::string_view source_type, std::string_view filepath)
@@ -35,6 +34,18 @@ overloads throws *"unsupported source type"*, even though the same string works 
 with the `Config`-based overloads. This is a real asymmetry in the overload set, not
 an oversight in this documentation.
 ```
+
+- `load()` never invents its own parsing or type-inference logic — it is purely a
+  string-keyed dispatch to the format-specific static loaders. Reading the dispatched
+  method's own documentation ([`load_csv()`](load_csv.md), [`load_excel()`](load_excel.md),
+  and so on) tells you exactly what a given call will do.
+- The `ReadCsvOptions` and positional overloads are CSV/TXT-only; use the `Config`
+  overload if the `source_type` might resolve to `"excel"`, `"json"`, or `"parquet"`
+  at runtime.
+- `load()` can never return a multi-sheet `pluss::loader::LoadResult` — even with
+  `source_type = "excel"`, it always calls the single-frame [`load_excel()`](load_excel.md)
+  overload. For multi-sheet loading, call `load_excel()` directly with its
+  `sheet_names`/`sheet_indices`/`nullptr` overloads.
 
 ## Parameters
 
@@ -72,27 +83,41 @@ the `"csv"`/`"txt"`/`"text"` source types only.
     A new, fully typed frame, exactly as if you had called the format-specific loader
     directly with equivalent settings.
 
-## Examples
+## Errors
 
-Example 1. Dispatch to the CSV loader by runtime string.
+Raises `pluss::Error` when the source type is not one of the supported formats, or the file cannot be read.
 
-Given `orders.csv`:
+## Practical Examples
 
-```text
-id,city,units
-101,Accra,2
-102,Tema,1
-103,Kumasi,4
-```
+### Example 1
 
+Dispatch to the CSV loader by runtime string.
+
+<!-- example: table/reference/dataframe/load_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto orders = DataFrame::load("csv", "orders.csv");
-std::cout << orders;
+#include <fstream>
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  {
+    std::ofstream file("orders.csv");
+    file << "id,city,units\n";
+    file << "101,Accra,2\n";
+    file << "102,Tema,1\n";
+    file << "103,Kumasi,4\n";
+  }
+  using namespace pluss::table;
+
+  auto orders = DataFrame::load("csv", "orders.csv");
+  std::cout << orders; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ==========================
@@ -104,46 +129,76 @@ std::cout << orders;
 --------------------------
 [3 cs x 3 feat]
 ```
+<!-- /example -->
 
-This produces exactly what `DataFrame::load_csv("orders.csv")` would.
+### Example 2
 
-Example 2. Dispatch with a `Config` scribble — works for any of the five formats.
+Dispatch with a `Config` scribble — works for any of the five formats.
 
+<!-- example: table/reference/dataframe/load_2.cpp -->
 ```cpp
-pluss::loader::Config config{{"ncases", std::int64_t{2}}};
-auto preview = DataFrame::load("csv", "orders.csv", config);
-std::cout << preview;
+#include <pluss/pluss.h>
+
+#include <fstream>
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  {
+    std::ofstream file("orders.csv");
+    file << "id,city,units\n";
+    file << "101,Accra,2\n";
+    file << "102,Tema,1\n";
+    file << "103,Kumasi,4\n";
+  }
+  auto orders = DataFrame::load("csv", "orders.csv");
+  pluss::loader::Config config{{"ncases", std::int64_t{2}}};
+  auto preview = DataFrame::load("csv", "orders.csv", config);
+  std::cout << preview; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-==========================
-     | id    city    units
---------------------------
-0    | 101   Accra   2    
-1    | 102   Tema    1    
---------------------------
+=========================
+     | id    city   units
+-------------------------
+0    | 101   Accra  2    
+1    | 102   Tema   1    
+-------------------------
 [2 cs x 3 feat]
 ```
+<!-- /example -->
 
-The same `config` object (and the same call shape) would work equally well with
-`"json"`, `"parquet"`, or `"excel"` as `source_type`, dispatching to that format's
-loader with the same `ncases` setting applied.
+### Example 3
 
-## Notes
+An error: an unknown source type.
 
-- `load()` never invents its own parsing or type-inference logic — it is purely a
-  string-keyed dispatch to the format-specific static loaders. Reading the dispatched
-  method's own documentation ([`load_csv()`](load_csv.md), [`load_excel()`](load_excel.md),
-  and so on) tells you exactly what a given call will do.
-- The `ReadCsvOptions` and positional overloads are CSV/TXT-only; use the `Config`
-  overload if the `source_type` might resolve to `"excel"`, `"json"`, or `"parquet"`
-  at runtime.
-- `load()` can never return a multi-sheet `pluss::loader::LoadResult` — even with
-  `source_type = "excel"`, it always calls the single-frame [`load_excel()`](load_excel.md)
-  overload. For multi-sheet loading, call `load_excel()` directly with its
-  `sheet_names`/`sheet_indices`/`nullptr` overloads.
+<!-- example: table/reference/dataframe/load_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  try {
+    auto frame = DataFrame::load("nope", "orders.dat");
+  } catch (const pluss::Error& e) {
+    std::cout << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+DataFrame::load: unsupported source type 'nope'
+```
+<!-- /example -->
 
 ## See Also
 
@@ -164,3 +219,4 @@ loader with the same `ncases` setting applied.
     <span class="title">load_csv</span>
   </a>
 </div>
+

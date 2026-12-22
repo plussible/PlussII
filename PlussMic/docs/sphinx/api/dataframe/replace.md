@@ -1,11 +1,10 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 4709cc40a0b9 -->
 
 # DataFrame::replace
 
 [Back to DataFrame API Reference](../../dataframe_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 DataFrame DataFrame::replace(double from, double to, pluss::RangeView<std::string_view> features = {}) const
@@ -62,6 +61,16 @@ values instead of a replacement value, or pass it as `from` to replace **existin
 nulls with a concrete value (`replace(pluss::series::null, 0.0)` is a targeted, single-value
 alternative to a broader [`fillnull(0.0)`](fillnull.md) call).
 
+- `from`'s type is the whole dispatch rule: a `double` never touches `Note` features, a
+  string never touches `Series` features, and so on, regardless of what `features` you
+  pass.
+- Passing `features` narrows the search further, but never widens it beyond what `from`'s
+  type already allows.
+- `replace()` matches values exactly. It has no tolerance, rounding, or pattern-matching
+  behavior for numeric or string values — use [`query()`](query.md) or a mask built with
+  [`filter()`](filter.md) for anything more elaborate than an exact-value swap.
+- `replace()` is non-mutating; it always returns a new frame.
+
 ## Parameters
 
 **from** (`double` / `std::string_view` / `const char*` / `const pluss::Series&` (one value) /
@@ -88,23 +97,37 @@ compatible feature (every feature whose kind matches `from`'s type).
     `from`'s type, and cells within compatible features that don't match `from`'s value,
     are left exactly as they were.
 
-## Examples
+## Errors
 
-Example 1. Replace a specific text value in one feature.
+Raises `pluss::Error` when a feature name is not in the frame; or when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Replace a specific text value in one feature.
+
+<!-- example: table/reference/dataframe/replace_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto orders = DataFrame({
-    {"order_id", Shelf(pluss::make_series({101, 102, 103, 104, 105, 106}))},
-    {"city",     Shelf(pluss::make_note({"Accra", "Accra", "Tema", "Tema", "Kumasi", "Kumasi"}))},
-});
+#include <iostream>
 
-auto out = orders.replace("Kumasi", "Kumasi City");
-std::cout << out;
+int main() {
+  using namespace pluss::table;
+
+  auto orders = DataFrame({
+      {"order_id", Shelf(pluss::make_series({101, 102, 103, 104, 105, 106}))},
+      {"city",     Shelf(pluss::make_note({"Accra", "Accra", "Tema", "Tema", "Kumasi", "Kumasi"}))},
+  });
+
+  auto out = orders.replace("Kumasi", "Kumasi City");
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ============================
@@ -119,24 +142,33 @@ std::cout << out;
 ----------------------------
 [6 cs x 2 feat]
 ```
+<!-- /example -->
 
-`replace("Kumasi", "Kumasi City")` only ever considers `Note` features (since `from` is a
-string), so `order_id` was never a candidate no matter what value it held.
+### Example 2
 
-Example 2. Turn a specific sentinel value into a genuine null.
+Turn a specific sentinel value into a genuine null.
 
+<!-- example: table/reference/dataframe/replace_2.cpp -->
 ```cpp
-auto orders_with_price = DataFrame({
-    {"order_id",   Shelf(pluss::make_series({101, 102, 103, 104}))},
-    {"unit_price", Shelf(pluss::make_series({1200.0, 42.0, 1150.0, 320.0}))},
-});
+#include <pluss/pluss.h>
 
-// Suppose 42.0 was actually a placeholder for "price not yet set" upstream.
-auto out = orders_with_price.replace(42.0, pluss::series::null);
-std::cout << out;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto orders_with_price = DataFrame({
+      {"order_id",   Shelf(pluss::make_series({101, 102, 103, 104}))},
+      {"unit_price", Shelf(pluss::make_series({1200.0, 42.0, 1150.0, 320.0}))},
+  });
+
+  // Suppose 42.0 was actually a placeholder for "price not yet set" upstream.
+  auto out = orders_with_price.replace(42.0, pluss::series::null);
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ===========================
@@ -149,21 +181,31 @@ std::cout << out;
 ---------------------------
 [4 cs x 2 feat]
 ```
+<!-- /example -->
 
-Case `1`'s `unit_price` was exactly `42.0`, so it becomes `NULL` — useful when an
-upstream system used a magic-number sentinel instead of a genuine missing-value marker,
-and you want to normalize it into PlussMic's null representation before running
-`describe()`, `fillnull()`, or any other null-aware method. Every other `unit_price`
-value, none of which equal `42.0`, is left untouched.
+### Example 3
 
-Example 3. Replace existing nulls with a concrete fallback in one named column.
+Replace existing nulls with a concrete fallback in one named column.
 
+<!-- example: table/reference/dataframe/replace_3.cpp -->
 ```cpp
-auto out2 = orders_with_price.replace(42.0, pluss::series::null).replace(pluss::series::null, 0.0, {"unit_price"});
-std::cout << out2;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto orders_with_price = DataFrame({
+      {"order_id",   Shelf(pluss::make_series({101, 102, 103, 104}))},
+      {"unit_price", Shelf(pluss::make_series({1200.0, 42.0, 1150.0, 320.0}))},
+  });
+  auto out2 = orders_with_price.replace(42.0, pluss::series::null).replace(pluss::series::null, 0.0, {"unit_price"});
+  std::cout << out2; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ===========================
@@ -176,28 +218,34 @@ std::cout << out2;
 ---------------------------
 [4 cs x 2 feat]
 ```
+<!-- /example -->
 
-This is the mirror image of Example 2, and functionally similar to
-`fillnull(0.0, {"unit_price"})` — `replace(pluss::series::null, ...)` is most useful when you
-want the "search for a value" framing to read consistently alongside other
-`replace(...)` calls in the same block of code, rather than switching vocabulary to
-`fillnull` mid-pipeline.
+### Example 4
 
-Example 4. The `Series` overload takes a single value: a one-element `Series` for `from` and for `to`.
+The `Series` overload takes a single value: a one-element `Series` for `from` and for `to`.
 
+<!-- example: table/reference/dataframe/replace_4.cpp -->
 ```cpp
-auto ids = DataFrame({
-    {"order_id",   Shelf(pluss::make_series({101, 102, 103, 104}))},
-    {"unit_price", Shelf(pluss::make_series({1200.0, 42.0, 1150.0, 320.0}))},
-});
-auto renumbered = ids.replace(
-    pluss::make_series({101}),
-    pluss::make_series({9101}),
-    {"order_id"});
-std::cout << renumbered;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto ids = DataFrame({
+      {"order_id",   Shelf(pluss::make_series({101, 102, 103, 104}))},
+      {"unit_price", Shelf(pluss::make_series({1200.0, 42.0, 1150.0, 320.0}))},
+  });
+  auto renumbered = ids.replace(
+      pluss::make_series({101}),
+      pluss::make_series({9101}),
+      {"order_id"});
+  std::cout << renumbered; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ===========================
@@ -210,23 +258,79 @@ std::cout << renumbered;
 ---------------------------
 [4 cs x 2 feat]
 ```
+<!-- /example -->
 
-`from` and `to` must each hold exactly one value (a longer `Series` throws a `pluss::Error`
-saying it "must be scalar"). Every occurrence of `101` in `order_id` becomes `9101`; the other
-order ids and the whole `unit_price` feature are untouched. To renumber several values, chain
-one `replace` call per pair.
+### Example 5
 
-## Notes
+An error: a feature name that is not in the frame.
 
-- `from`'s type is the whole dispatch rule: a `double` never touches `Note` features, a
-  string never touches `Series` features, and so on, regardless of what `features` you
-  pass.
-- Passing `features` narrows the search further, but never widens it beyond what `from`'s
-  type already allows.
-- `replace()` matches values exactly. It has no tolerance, rounding, or pattern-matching
-  behavior for numeric or string values — use [`query()`](query.md) or a mask built with
-  [`filter()`](filter.md) for anything more elaborate than an exact-value swap.
-- `replace()` is non-mutating; it always returns a new frame.
+<!-- example: table/reference/dataframe/replace_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto df = DataFrame({
+      {"id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))},
+      {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
+      {"units", Shelf(pluss::make_series({2.0, 5.0, 1.0}))},
+  });
+  auto other = DataFrame({
+      {"id", Shelf(pluss::make_series({1.0, 2.0}))},
+      {"units", Shelf(pluss::make_series({9.0, 9.0}))},
+  });
+  try {
+    auto r = df.replace(1.0, 2.0, {"nope"});
+    std::cout << "replace: no error\n";
+  } catch (const pluss::Error& err) {
+    std::cout << err.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+DataFrame::replace(double, double): unknown feature 'nope'
+```
+<!-- /example -->
+
+### Example 6
+
+An error: a frame without a value cannot be used.
+
+<!-- example: table/reference/dataframe/replace_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto orders = DataFrame({
+      {"order_id", Shelf(pluss::make_series({101, 102, 103, 104, 105, 106}))},
+      {"city",     Shelf(pluss::make_note({"Accra", "Accra", "Tema", "Tema", "Kumasi", "Kumasi"}))},
+  });
+  DataFrame bad;
+  try {
+    auto out = bad.replace("Kumasi", "Kumasi City");
+  } catch (const pluss::Error& e) {
+    std::cout << "replace: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+replace: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -247,3 +351,4 @@ one `replace` call per pair.
     <span class="title">reshuffle</span>
   </a>
 </div>
+

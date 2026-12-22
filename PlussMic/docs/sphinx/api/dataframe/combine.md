@@ -1,11 +1,10 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 863edfaef91e -->
 
 # DataFrame::combine
 
 [Back to DataFrame API Reference](../../dataframe_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 DataFrame DataFrame::combine(const DataFrame& other) const
@@ -35,6 +34,18 @@ around `combine()`: `join(other, suffix)` is `combine(other, {.op = Features,
 .collision_suffix = suffix})`, and `update(other, overwrite)` is `combine(other, {.op
 = Update, .overwrite = overwrite, .cases = FrameMatchRule::KeepLeft})`.
 
+- Case matching is always by label value, never by physical row position — a `left`
+  row and a `right` row line up because they share a case label, not because they
+  occupy the same index.
+- `Features` mode never overwrites anything from the left frame; `Update` mode never
+  introduces a feature the left frame didn't already have. Pick the mode based on
+  which invariant you need.
+- Setting `overwrite = false` in `Update` mode is a "fill gaps only" merge: only cells
+  that are already `NULL` on the left get replaced by `other`'s value, and only if
+  `other`'s value there is itself non-null.
+- A feature-name collision in `Features` mode with an empty `collision_suffix` throws
+  rather than silently dropping or overwriting either side's column.
+
 ## Parameters
 
 **other** (`const DataFrame&`)
@@ -63,29 +74,42 @@ case-label value, not physical row position.
 `DataFrame`
     The combined frame, following the case-matching rule and feature policy above.
 
-## Examples
+## Errors
 
-Example 1. Default `Features` mode: bring in a right-hand frame's features, with a
-name collision disambiguated by suffix, and case labels united across both sides.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Default `Features` mode: bring in a right-hand frame's features, with a name collision disambiguated by suffix, and case labels united across both sides.
+
+<!-- example: table/reference/dataframe/combine_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto left = DataFrame({
-    {"name", Shelf(pluss::make_note({"Ama", "Kofi", "Efua"}))},
-    {"age",  Shelf(pluss::make_series({30.0, 0.0, 28.0}), pluss::make_series(std::vector<bool>{true, false, true}))},
-}, Shelf(pluss::make_note({"c1", "c2", "c3"})));
+#include <iostream>
 
-auto right = DataFrame({
-    {"age",   Shelf(pluss::make_series({26.0, 40.0, 22.0}))},
-    {"score", Shelf(pluss::make_series({88.0, 91.0, 75.0}))},
-}, Shelf(pluss::make_note({"c2", "c3", "c4"})));
+int main() {
+  using namespace pluss::table;
 
-auto out = left.combine(right);
-std::cout << out;
+  auto left = DataFrame({
+      {"name", Shelf(pluss::make_note({"Ama", "Kofi", "Efua"}))},
+      {"age",  Shelf(pluss::make_series({30.0, 0.0, 28.0}), pluss::make_series(std::vector<bool>{true, false, true}))},
+  }, Shelf(pluss::make_note({"c1", "c2", "c3"})));
+
+  auto right = DataFrame({
+      {"age",   Shelf(pluss::make_series({26.0, 40.0, 22.0}))},
+      {"score", Shelf(pluss::make_series({88.0, 91.0, 75.0}))},
+  }, Shelf(pluss::make_note({"c2", "c3", "c4"})));
+
+  auto out = left.combine(right);
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ===================================
@@ -98,24 +122,35 @@ c4   | NULL  NULL  22         75
 -----------------------------------
 [4 cs x 4 feat]
 ```
+<!-- /example -->
 
-The default `cases = Unite` produces the union `c1, c2, c3, c4`. `left`'s `name` and
-`age` are carried over as-is (`c4` is brand-new, so both are `NULL` there). `right`'s
-`age` collides with `left`'s own `age`, so it lands as `age_right` instead of
-overwriting anything; `right`'s `score` is entirely new, so it's added under its own
-name. `c1` is missing from `right` entirely, so `age_right` and `score` are both
-`NULL` there.
+### Example 2
 
-Example 2. `Update` mode via the [`update()`](update.md) convenience wrapper:
-overwrite matching feature values, keep only the left frame's own cases, and ignore
-any right-only feature.
+`Update` mode via the [`update()`](update.md) convenience wrapper: overwrite matching feature values, keep only the left frame's own cases, and ignore any right-only feature.
 
+<!-- example: table/reference/dataframe/combine_2.cpp -->
 ```cpp
-auto out = left.update(right);
-std::cout << out;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto left = DataFrame({
+      {"name", Shelf(pluss::make_note({"Ama", "Kofi", "Efua"}))},
+      {"age",  Shelf(pluss::make_series({30.0, 0.0, 28.0}), pluss::make_series(std::vector<bool>{true, false, true}))},
+  }, Shelf(pluss::make_note({"c1", "c2", "c3"})));
+  auto right = DataFrame({
+      {"age",   Shelf(pluss::make_series({26.0, 40.0, 22.0}))},
+      {"score", Shelf(pluss::make_series({88.0, 91.0, 75.0}))},
+  }, Shelf(pluss::make_note({"c2", "c3", "c4"})));
+  auto out = left.update(right);
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 =================
@@ -127,29 +162,38 @@ c3   | Efua  40
 -----------------
 [3 cs x 2 feat]
 ```
+<!-- /example -->
 
-`update()` forces `cases = KeepLeft`, so only `c1`, `c2`, `c3` survive — `c4` (present
-only in `right`) never appears. `right`'s `score` is ignored entirely, since `Update`
-mode never introduces new features. For `age`: `c1` is missing from `right`, so the
-left's original `30` is kept; `c2` and `c3` both have a non-null value in `right`
-(`26`, `40`), so — with the default `overwrite = true` — they replace the left's
-values outright, even overwriting `c2`'s already-non-null-looking gap and `c3`'s
-already-present `28`.
+### Example 3
 
-Example 3. `Update` mode with `overwrite = false`: only fill the left frame's own
-gaps, leaving its already-present values untouched, and keep the default
-`cases = Unite` so a right-only case still appears (with `name` left `NULL` there,
-since `Update` never introduces a right-only feature to populate it).
+`Update` mode with `overwrite = false`: only fill the left frame's own gaps, leaving its already-present values untouched, and keep the default `cases = Unite` so a right-only case still appears (with `name` left `NULL` there, since `Update` never introduces a right-only feature to populate it).
 
+<!-- example: table/reference/dataframe/combine_3.cpp -->
 ```cpp
-auto filled = left.combine(right, DataFrame::CombineSpec{
-    .op = DataFrame::CombineOp::Update,
-    .overwrite = false,
-});
-std::cout << filled;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto left = DataFrame({
+      {"name", Shelf(pluss::make_note({"Ama", "Kofi", "Efua"}))},
+      {"age",  Shelf(pluss::make_series({30.0, 0.0, 28.0}), pluss::make_series(std::vector<bool>{true, false, true}))},
+  }, Shelf(pluss::make_note({"c1", "c2", "c3"})));
+  auto right = DataFrame({
+      {"age",   Shelf(pluss::make_series({26.0, 40.0, 22.0}))},
+      {"score", Shelf(pluss::make_series({88.0, 91.0, 75.0}))},
+  }, Shelf(pluss::make_note({"c2", "c3", "c4"})));
+  auto filled = left.combine(right, DataFrame::CombineSpec{
+      .op = DataFrame::CombineOp::Update,
+      .overwrite = false,
+  });
+  std::cout << filled; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 =================
@@ -162,52 +206,83 @@ c4   | NULL  NULL
 -----------------
 [4 cs x 2 feat]
 ```
+<!-- /example -->
 
-Compare this to Example 2's `update()` (which forces `overwrite = true` and
-`cases = KeepLeft`): here `c4` survives because `cases` stayed at the default
-`Unite`, and `c2`'s `age` still ends up `26` — not because `overwrite` replaced it,
-but because the left's own `age` was already `NULL` there, so `overwrite = false`'s
-"fill gaps only" rule still lets `right`'s value through. `c3`'s left-side `age`
-(`28`) is non-null, so it survives untouched instead of being replaced by `right`'s
-`40` — the one cell where `overwrite = false` visibly diverges from Example 2's
-`overwrite = true` behavior.
+### Example 4
 
-Example 4. An empty `collision_suffix` with a genuine feature-name collision
-throws instead of silently overwriting or dropping either side's column.
+An empty `collision_suffix` with a genuine feature-name collision throws instead of silently overwriting or dropping either side's column.
 
+<!-- example: table/reference/dataframe/combine_4.cpp -->
 ```cpp
-try {
-  auto out = left.combine(right, DataFrame::CombineSpec{.collision_suffix = ""});
-} catch (const pluss::Error& e) {
-  std::string msg(e.message());
-  std::cout << msg.substr(0, msg.find('\n')) << "\n";
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto left = DataFrame({
+      {"name", Shelf(pluss::make_note({"Ama", "Kofi", "Efua"}))},
+      {"age",  Shelf(pluss::make_series({30.0, 0.0, 28.0}), pluss::make_series(std::vector<bool>{true, false, true}))},
+  }, Shelf(pluss::make_note({"c1", "c2", "c3"})));
+  auto right = DataFrame({
+      {"age",   Shelf(pluss::make_series({26.0, 40.0, 22.0}))},
+      {"score", Shelf(pluss::make_series({88.0, 91.0, 75.0}))},
+  }, Shelf(pluss::make_note({"c2", "c3", "c4"})));
+  try {
+    auto out = left.combine(right, DataFrame::CombineSpec{.collision_suffix = ""});
+  } catch (const pluss::Error& e) {
+    std::string msg(e.message());
+    std::cout << msg.substr(0, msg.find('\n')) << "\n";
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
 DataFrame::combine(features): collision_suffix must be non-empty when duplicate features exist
 ```
+<!-- /example -->
 
-`left` and `right` both have an `age` feature, so the default `Features` mode
-needs to disambiguate one of them with `collision_suffix` — leaving it empty
-removes any way to do that safely, so the call rejects it up front rather than
-guessing.
+### Example 5
 
-## Notes
+An error: a frame without a value cannot be used.
 
-- Case matching is always by label value, never by physical row position — a `left`
-  row and a `right` row line up because they share a case label, not because they
-  occupy the same index.
-- `Features` mode never overwrites anything from the left frame; `Update` mode never
-  introduces a feature the left frame didn't already have. Pick the mode based on
-  which invariant you need.
-- Setting `overwrite = false` in `Update` mode is a "fill gaps only" merge: only cells
-  that are already `NULL` on the left get replaced by `other`'s value, and only if
-  `other`'s value there is itself non-null.
-- A feature-name collision in `Features` mode with an empty `collision_suffix` throws
-  rather than silently dropping or overwriting either side's column.
+<!-- example: table/reference/dataframe/combine_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto left = DataFrame({
+      {"name", Shelf(pluss::make_note({"Ama", "Kofi", "Efua"}))},
+      {"age",  Shelf(pluss::make_series({30.0, 0.0, 28.0}), pluss::make_series(std::vector<bool>{true, false, true}))},
+  }, Shelf(pluss::make_note({"c1", "c2", "c3"})));
+
+  auto right = DataFrame({
+      {"age",   Shelf(pluss::make_series({26.0, 40.0, 22.0}))},
+      {"score", Shelf(pluss::make_series({88.0, 91.0, 75.0}))},
+  }, Shelf(pluss::make_note({"c2", "c3", "c4"})));
+  DataFrame bad;
+  try {
+    auto out = bad.combine(right);
+  } catch (const pluss::Error& e) {
+    std::cout << "combine: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+combine: DataFrame::match: left frame is undefined. It has no value: it was declared without one, or its value was moved to another variable. Give it a value before passing it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -230,3 +305,4 @@ guessing.
     <span class="title">compare</span>
   </a>
 </div>
+

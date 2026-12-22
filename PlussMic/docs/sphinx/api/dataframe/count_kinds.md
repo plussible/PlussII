@@ -1,5 +1,4 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 05f0f3598d24 -->
 
 # DataFrame::count_kinds
 
@@ -23,6 +22,10 @@ The four non-ordinary kinds never overlap, so `null + nan + posinf + neginf + fi
 | `nan` | an invalid computation (`0/0`, `x % 0`, `sqrt(-1)`) | find the cause, then `fillnan` or `dropnan` |
 | `posinf` / `neginf` | an unbounded one (`5/0`, `log(0)`) | `fillposinf` / `fillneginf`, or `dropinf` |
 
+- The report is a `DataFrame`, so everything you can do with one (`print`, `features("nan")`, filtering, sorting) works on it directly.
+- A feature that cannot hold `NaN` or an infinity reports `0` for `nan`, `posinf` and `neginf`; its `null` count is its number of missing cells.
+- Printing keeps the kinds apart: `head()`, `tail()` and `std::cout` show `NULL`, `NaN`, `inf` and `-inf`, and a PlussView window shows `NULL` on a red background and `NAN`, `INF` and `-INF` on a neutral one.
+
 ## Parameters
 
 `None`
@@ -32,62 +35,85 @@ The four non-ordinary kinds never overlap, so `null + nan + posinf + neginf + fi
 `DataFrame`
     One row per feature (labelled with its name); the integer columns `null`, `nan`, `posinf`, `neginf`, `finite` and `total`.
 
-## Examples
+## Errors
 
-Example 1. Count the cells of each kind in every feature.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Count the cells of each kind in every feature.
+
+<!-- example: table/reference/dataframe/count_kinds_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-const double nan = std::numeric_limits<double>::quiet_NaN();
-const double inf = std::numeric_limits<double>::infinity();
+#include <iostream>
 
-auto values = pluss::make_series({1.0, nan, inf, -inf, 0.0, 5.0});
-auto present = pluss::make_series(std::vector<bool>{true, true, true, true, false, true});
-auto x = DataFrame({
-    {"a", Shelf(values, present)},
-    {"b", Shelf(pluss::make_series({10.0, nan, nan, 40.0, 50.0, 60.0}))},
-});
+int main() {
+  using namespace pluss::table;
 
-auto report = x.count_kinds();
-std::cout << report;
+  const double nan = std::numeric_limits<double>::quiet_NaN();
+  const double inf = std::numeric_limits<double>::infinity();
+
+  auto values = pluss::make_series({1.0, nan, inf, -inf, 0.0, 5.0});
+  auto present = pluss::make_series(std::vector<bool>{true, true, true, true, false, true});
+  auto x = DataFrame({
+      {"a", Shelf(values, present)},
+      {"b", Shelf(pluss::make_series({10.0, nan, nan, 40.0, 50.0, 60.0}))},
+  });
+
+  auto report = x.count_kinds();
+  std::cout << report; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ================================================
      | null  nan   posinf  neginf  finite  total
 ------------------------------------------------
-a    | 1     1     1       1       2       6
-b    | 0     2     0       0       4       6
+a    | 1     1     1       1       2       6    
+b    | 0     2     0       0       4       6    
 ------------------------------------------------
 [2 cs x 6 feat]
 ```
+<!-- /example -->
 
-One row per feature. `a` has one cell of each kind (`NULL`, `NaN`, `+inf`, `-inf`) and two ordinary numbers; `b` has two `NaN` cells and four ordinary numbers. The kinds never overlap, so `null + nan + posinf + neginf + finite` is always `total`.
+### Example 2
 
-Example 2. Read one kind across all of them: which of my columns contain NaN?
+Read one kind across all of them: which of my columns contain NaN?
 
+<!-- example: table/reference/dataframe/count_kinds_2.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-const double nan = std::numeric_limits<double>::quiet_NaN();
-const double inf = std::numeric_limits<double>::infinity();
+#include <iostream>
 
-auto values = pluss::make_series({1.0, nan, inf, -inf, 0.0, 5.0});
-auto present = pluss::make_series(std::vector<bool>{true, true, true, true, false, true});
-auto x = DataFrame({
-    {"a", Shelf(values, present)},
-    {"b", Shelf(pluss::make_series({10.0, nan, nan, 40.0, 50.0, 60.0}))},
-});
+int main() {
+  using namespace pluss::table;
 
-auto report = x.count_kinds();
-std::cout << report.features("nan");
-std::cout << report.features("null");
+  const double nan = std::numeric_limits<double>::quiet_NaN();
+  const double inf = std::numeric_limits<double>::infinity();
+
+  auto values = pluss::make_series({1.0, nan, inf, -inf, 0.0, 5.0});
+  auto present = pluss::make_series(std::vector<bool>{true, true, true, true, false, true});
+  auto x = DataFrame({
+      {"a", Shelf(values, present)},
+      {"b", Shelf(pluss::make_series({10.0, nan, nan, 40.0, 50.0, 60.0}))},
+  });
+
+  auto report = x.count_kinds();
+  std::cout << report.features("nan");
+  std::cout << report.features("null");
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 a  1
@@ -97,42 +123,78 @@ a  1
 b  0
 Name: null, ptype: Series
 ```
+<!-- /example -->
 
-Each column of the report is itself a column you can print, filter or compare. This is the quick audit: a non-zero `nan` or `null` count tells you which features need attention and what kind of attention they need.
+### Example 3
 
-Example 3. A feature that cannot hold NaN or infinity reports zero of each.
+A feature that cannot hold NaN or infinity reports zero of each.
 
+<!-- example: table/reference/dataframe/count_kinds_3.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto x = DataFrame({
-    {"a", Shelf(pluss::make_series(std::vector<std::int64_t>{1, 2, 3, 4, 5, 6}))},
-    {"b", Shelf(pluss::make_series(std::vector<std::int64_t>{10, 20, 30, 40, 50, 60}))},
-});
+#include <iostream>
 
-auto report = x.count_kinds();
-std::cout << report;
+int main() {
+  using namespace pluss::table;
+
+  auto x = DataFrame({
+      {"a", Shelf(pluss::make_series(std::vector<std::int64_t>{1, 2, 3, 4, 5, 6}))},
+      {"b", Shelf(pluss::make_series(std::vector<std::int64_t>{10, 20, 30, 40, 50, 60}))},
+  });
+
+  auto report = x.count_kinds();
+  std::cout << report; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ================================================
      | null  nan   posinf  neginf  finite  total
 ------------------------------------------------
-a    | 0     0     0       0       6       6
-b    | 0     0     0       0       6       6
+a    | 0     0     0       0       6       6    
+b    | 0     0     0       0       6       6    
 ------------------------------------------------
 [2 cs x 6 feat]
 ```
+<!-- /example -->
 
-Integer features cannot hold `NaN` or an infinity and this data has no missing entries, so everything is `finite` and the other counts are `0`.
+### Example 4
 
-## Notes
+An error: a frame without a value cannot be used.
 
-- The report is a `DataFrame`, so everything you can do with one (`print`, `features("nan")`, filtering, sorting) works on it directly.
-- A feature that cannot hold `NaN` or an infinity reports `0` for `nan`, `posinf` and `neginf`; its `null` count is its number of missing cells.
-- Printing keeps the kinds apart: `head()`, `tail()` and `std::cout` show `NULL`, `NaN`, `inf` and `-inf`, and a PlussView window shows `NULL` on a red background and `NAN`, `INF` and `-INF` on a neutral one.
+<!-- example: table/reference/dataframe/count_kinds_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto x = DataFrame({
+      {"a", Shelf(pluss::make_series(std::vector<std::int64_t>{1, 2, 3, 4, 5, 6}))},
+      {"b", Shelf(pluss::make_series(std::vector<std::int64_t>{10, 20, 30, 40, 50, 60}))},
+  });
+  DataFrame bad;
+  try {
+    auto report = bad.count_kinds();
+  } catch (const pluss::Error& e) {
+    std::cout << "count_kinds: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+count_kinds: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -149,3 +211,4 @@ Integer features cannot hold `NaN` or an infinity and this data has no missing e
     <span class="title">covar</span>
   </a>
 </div>
+

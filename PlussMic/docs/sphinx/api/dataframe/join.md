@@ -1,5 +1,4 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 7ef0c5c1472c -->
 
 # DataFrame::join
 
@@ -28,6 +27,19 @@ performs no key matching or row reordering at all.
 Both frames must have a compatible number of cases for the result to make sense — `join`
 does not reindex, sort, or fill in gaps between mismatched case axes.
 
+- `join()` is non-mutating: the current frame and `other` are both left untouched, and a
+  new frame is returned.
+- Because alignment is positional, `join()` is cheap — it does not need to hash or sort
+  either frame's case axis the way a key-based merge would.
+- If you need to combine frames that are *not* already in matching case order — the
+  common "match customers across two tables by ID" scenario — build the relationship
+  explicitly first (for example by sorting or re-indexing both frames onto the same key
+  order, or using [`sql()`](sql.md) for an actual key-based join) rather than calling
+  `join()` directly on mismatched frames.
+- `join()` does not deduplicate or validate that `other` has the same number of cases as
+  the current frame; mismatched case counts are a programming error to avoid upstream,
+  not something `join()` corrects for you.
+
 ## Parameters
 
 **other** (`const DataFrame&`)
@@ -51,30 +63,43 @@ join, for instance).
     in order, with any name collisions in `other` renamed using `collision_suffix`. The
     case axis of the result matches the current frame's case axis.
 
-## Examples
+## Errors
 
-Example 1. Attach warehouse and shipping metadata onto an orders frame, with no
-overlapping feature names.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Attach warehouse and shipping metadata onto an orders frame, with no overlapping feature names.
+
+<!-- example: table/reference/dataframe/join_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto orders = DataFrame({
-    {"order_id", Shelf(pluss::make_series({101, 102, 103}))},
-    {"city",     Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
-    {"units",    Shelf(pluss::make_series({2, 1, 4}))},
-});
+#include <iostream>
 
-auto logistics = DataFrame({
-    {"warehouse",  Shelf(pluss::make_note({"WH-Accra", "WH-Tema", "WH-Kumasi"}))},
-    {"ship_days",  Shelf(pluss::make_series({2, 3, 5}))},
-});
+int main() {
+  using namespace pluss::table;
 
-auto out = orders.join(logistics);
-std::cout << out;
+  auto orders = DataFrame({
+      {"order_id", Shelf(pluss::make_series({101, 102, 103}))},
+      {"city",     Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
+      {"units",    Shelf(pluss::make_series({2, 1, 4}))},
+  });
+
+  auto logistics = DataFrame({
+      {"warehouse",  Shelf(pluss::make_note({"WH-Accra", "WH-Tema", "WH-Kumasi"}))},
+      {"ship_days",  Shelf(pluss::make_series({2, 3, 5}))},
+  });
+
+  auto out = orders.join(logistics);
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ====================================================
@@ -86,35 +111,39 @@ std::cout << out;
 ----------------------------------------------------
 [3 cs x 5 feat]
 ```
+<!-- /example -->
 
-`logistics` has no explicit relationship to `orders` beyond having the same number of
-cases in the same order — case `0` of `logistics` ("WH-Accra") lands on case `0` of
-`orders` ("Accra") purely because they occupy the same position. If `logistics` had been
-built or filtered independently and its rows were not already in the same order as
-`orders`, the join would silently pair the wrong rows together; `join()` has no way to
-detect that for you.
+### Example 2
 
-Example 2. Feature name collisions get the suffix.
+Feature name collisions get the suffix.
 
+<!-- example: table/reference/dataframe/join_2.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto orders = DataFrame({
-    {"order_id", Shelf(pluss::make_series({101, 102, 103}))},
-    {"city",     Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
-    {"units",    Shelf(pluss::make_series({2, 1, 4}))},
-});
+#include <iostream>
 
-auto region_lookup = DataFrame({
-    {"city",       Shelf(pluss::make_note({"Accra Region", "Tema Region", "Kumasi Region"}))},
-    {"ship_days",  Shelf(pluss::make_series({2, 3, 5}))},
-});
+int main() {
+  using namespace pluss::table;
 
-auto out = orders.join(region_lookup);  // collision_suffix defaults to "_right"
-std::cout << out;
+  auto orders = DataFrame({
+      {"order_id", Shelf(pluss::make_series({101, 102, 103}))},
+      {"city",     Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
+      {"units",    Shelf(pluss::make_series({2, 1, 4}))},
+  });
+
+  auto region_lookup = DataFrame({
+      {"city",       Shelf(pluss::make_note({"Accra Region", "Tema Region", "Kumasi Region"}))},
+      {"ship_days",  Shelf(pluss::make_series({2, 3, 5}))},
+  });
+
+  auto out = orders.join(region_lookup);  // collision_suffix defaults to "_right"
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ========================================================
@@ -126,26 +155,47 @@ std::cout << out;
 --------------------------------------------------------
 [3 cs x 5 feat]
 ```
+<!-- /example -->
 
-`orders`'s own `city` feature is untouched; only `region_lookup`'s colliding `city`
-column was renamed to `city_right`. Pass an explicit `collision_suffix` (for example
-`orders.join(region_lookup, "_lookup")`) if `"_right"` is not descriptive enough for the
-frame you are attaching.
+### Example 3
 
-## Notes
+An error: a frame without a value cannot be used.
 
-- `join()` is non-mutating: the current frame and `other` are both left untouched, and a
-  new frame is returned.
-- Because alignment is positional, `join()` is cheap — it does not need to hash or sort
-  either frame's case axis the way a key-based merge would.
-- If you need to combine frames that are *not* already in matching case order — the
-  common "match customers across two tables by ID" scenario — build the relationship
-  explicitly first (for example by sorting or re-indexing both frames onto the same key
-  order, or using [`sql()`](sql.md) for an actual key-based join) rather than calling
-  `join()` directly on mismatched frames.
-- `join()` does not deduplicate or validate that `other` has the same number of cases as
-  the current frame; mismatched case counts are a programming error to avoid upstream,
-  not something `join()` corrects for you.
+<!-- example: table/reference/dataframe/join_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto orders = DataFrame({
+      {"order_id", Shelf(pluss::make_series({101, 102, 103}))},
+      {"city",     Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
+      {"units",    Shelf(pluss::make_series({2, 1, 4}))},
+  });
+
+  auto logistics = DataFrame({
+      {"warehouse",  Shelf(pluss::make_note({"WH-Accra", "WH-Tema", "WH-Kumasi"}))},
+      {"ship_days",  Shelf(pluss::make_series({2, 3, 5}))},
+  });
+  DataFrame bad;
+  try {
+    auto out = bad.join(logistics);
+  } catch (const pluss::Error& e) {
+    std::cout << "join: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+join: DataFrame::match: left frame is undefined. It has no value: it was declared without one, or its value was moved to another variable. Give it a value before passing it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -166,3 +216,4 @@ frame you are attaching.
     <span class="title">kindelize</span>
   </a>
 </div>
+

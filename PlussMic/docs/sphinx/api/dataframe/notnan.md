@@ -1,11 +1,10 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 231c2a5b58f1 -->
 
 # DataFrame::notnan
 
 [Back to DataFrame API Reference](../../dataframe_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 DataFrame DataFrame::notnan(pluss::RangeView<std::string_view> features = {}) const
@@ -39,6 +38,13 @@ Three different things can sit in a numeric cell, and PlussMic keeps them apart 
 
 `DataFrame` applies the one-dimensional rule of [`Shelf`](../shelf/notnan.md) to its numeric features. Features of the same numeric type are processed together in one batch, so the cost grows with the amount of data, not with the number of features.
 
+- `NULL` is **not** `NaN`. A missing cell has no value, so `isnan`/`isinf`/`isposinf`/`isneginf` are `false` for it and the `not...` forms are `true`. Ask `isnull` for missing cells and `invalid` for "missing or not an ordinary number".
+- Data whose type cannot hold `NaN` or an infinity (integers, booleans, text, timestamps, durations) is never affected: it has none to find, so it is reported as having none, kept whole, and left unchanged.
+- Statistics skip `NULL` cells and **do not** skip `NaN`: a `NaN` makes `sum()`, `mean()`, `min()`, `max()`, `median()` and `std()` of its column `NaN`, and `count()` counts it as a value. An infinity propagates the way arithmetic says it should (`sum` of a column holding `+inf` is `+inf`). Use `dropnan()` (or `dropinvalid()`) first when a statistic should ignore them.
+- `features` accepts a brace list of names (`{"a", "b"}`), a `std::vector<std::string>` or any other range of names. An unknown name throws a `pluss::Error`.
+- A `Timeline`'s "not a time" (`NaT`) is a separate thing from `NaN`: it is asked about with `isnat`, never with this method.
+- Printing keeps the kinds apart: `head()`, `tail()` and `std::cout` show `NULL`, `NaN`, `inf` and `-inf`, and a PlussView window shows `NULL` on a red background and `NAN`, `INF` and `-INF` on a neutral one.
+
 ## Parameters
 
 **features** (range of names, optional)
@@ -50,77 +56,100 @@ Three different things can sit in a numeric cell, and PlussMic keeps them apart 
 `DataFrame`
     A frame of Bool features with the same cases and case labels. With `features` given, only those features appear in the result. A feature that cannot hold NaN or infinity (integers, text, times) comes back all `false` (all `true` for the `not...` methods).
 
-## Examples
+## Errors
 
-Example 1. Mark every row that does **not** hold a `NaN`, in data that holds all four kinds of cell.
+Raises `pluss::Error` when a feature name is not in the frame; or when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Mark every row that does **not** hold a `NaN`, in data that holds all four kinds of cell.
+
+<!-- example: table/reference/dataframe/notnan_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-const double nan = std::numeric_limits<double>::quiet_NaN();
-const double inf = std::numeric_limits<double>::infinity();
+#include <iostream>
 
-auto values = pluss::make_series({1.0, nan, inf, -inf, 0.0, 5.0});
-auto present = pluss::make_series(std::vector<bool>{true, true, true, true, false, true});
-auto x = DataFrame({
-    {"a", Shelf(values, present)},
-    {"b", Shelf(pluss::make_series({10.0, nan, nan, 40.0, 50.0, 60.0}))},
-});
+int main() {
+  using namespace pluss::table;
 
-auto out = x.notnan();
-std::cout << out << "\n";
+  const double nan = std::numeric_limits<double>::quiet_NaN();
+  const double inf = std::numeric_limits<double>::infinity();
+
+  auto values = pluss::make_series({1.0, nan, inf, -inf, 0.0, 5.0});
+  auto present = pluss::make_series(std::vector<bool>{true, true, true, true, false, true});
+  auto x = DataFrame({
+      {"a", Shelf(values, present)},
+      {"b", Shelf(pluss::make_series({10.0, nan, nan, 40.0, 50.0, 60.0}))},
+  });
+
+  auto out = x.notnan();
+  std::cout << out << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ===================
-     | a      b
+     | a      b    
 -------------------
-0    | true   true
+0    | true   true 
 1    | false  false
 2    | true   false
-3    | true   true
-4    | true   true
-5    | true   true
+3    | true   true 
+4    | true   true 
+5    | true   true 
 -------------------
 [6 cs x 2 feat]
 ```
+<!-- /example -->
 
-Position 0 and 5 are ordinary numbers, position 1 is a `NaN`, positions 2 and 3 are `+inf` and `-inf`, and position 4 is `NULL`. For feature `a` the answers are [true, false, true, true, true, true]; feature `b` has `NaN` at positions 1 and 2 only, so its answers are [true, false, false, true, true, true].
+### Example 2
 
-Example 2. Ask the three questions on the same data, side by side.
+Ask the three questions on the same data, side by side.
 
+<!-- example: table/reference/dataframe/notnan_2.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-const double nan = std::numeric_limits<double>::quiet_NaN();
-const double inf = std::numeric_limits<double>::infinity();
+#include <iostream>
 
-auto values = pluss::make_series({1.0, nan, inf, -inf, 0.0, 5.0});
-auto present = pluss::make_series(std::vector<bool>{true, true, true, true, false, true});
-auto x = DataFrame({
-    {"a", Shelf(values, present)},
-    {"b", Shelf(pluss::make_series({10.0, nan, nan, 40.0, 50.0, 60.0}))},
-});
+int main() {
+  using namespace pluss::table;
 
-auto missing = x.isnull();
-auto asked = x.notnan();
-auto either = x.invalid();
-std::cout << "isnull\n";
-std::cout << missing << "\n";
-std::cout << "notnan\n";
-std::cout << asked << "\n";
-std::cout << "invalid\n";
-std::cout << either << "\n";
+  const double nan = std::numeric_limits<double>::quiet_NaN();
+  const double inf = std::numeric_limits<double>::infinity();
+
+  auto values = pluss::make_series({1.0, nan, inf, -inf, 0.0, 5.0});
+  auto present = pluss::make_series(std::vector<bool>{true, true, true, true, false, true});
+  auto x = DataFrame({
+      {"a", Shelf(values, present)},
+      {"b", Shelf(pluss::make_series({10.0, nan, nan, 40.0, 50.0, 60.0}))},
+  });
+
+  auto missing = x.isnull();
+  auto asked = x.notnan();
+  auto either = x.invalid();
+  std::cout << "isnull\n";
+  std::cout << missing << "\n";
+  std::cout << "notnan\n";
+  std::cout << asked << "\n";
+  std::cout << "invalid\n";
+  std::cout << either << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 isnull
 ===================
-     | a      b
+     | a      b    
 -------------------
 0    | false  false
 1    | false  false
@@ -132,51 +161,60 @@ isnull
 [6 cs x 2 feat]
 notnan
 ===================
-     | a      b
+     | a      b    
 -------------------
-0    | true   true
+0    | true   true 
 1    | false  false
 2    | true   false
-3    | true   true
-4    | true   true
-5    | true   true
+3    | true   true 
+4    | true   true 
+5    | true   true 
 -------------------
 [6 cs x 2 feat]
 invalid
 ===================
-     | a      b
+     | a      b    
 -------------------
 0    | false  false
-1    | true   true
-2    | true   true
+1    | true   true 
+2    | true   true 
 3    | true   false
 4    | true   false
 5    | false  false
 -------------------
 [6 cs x 2 feat]
 ```
+<!-- /example -->
 
-`isnull` is `true` only for the `NULL` position. `notnan` answers the question about a `NaN` and is never `true` for `NULL`. `invalid` is `true` for all three kinds of not-an-ordinary-number at once: `NULL`, `NaN` and the infinities. The three are different questions; none of them is a synonym for another.
+### Example 3
 
-Example 3. Data that cannot hold NaN or infinity: integers give the same answer everywhere.
+Data that cannot hold NaN or infinity: integers give the same answer everywhere.
 
+<!-- example: table/reference/dataframe/notnan_3.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto x = DataFrame({
-    {"a", Shelf(pluss::make_series(std::vector<std::int64_t>{1, 2, 3, 4, 5, 6}))},
-    {"b", Shelf(pluss::make_series(std::vector<std::int64_t>{10, 20, 30, 40, 50, 60}))},
-});
+#include <iostream>
 
-auto out = x.notnan();
-std::cout << out << "\n";
+int main() {
+  using namespace pluss::table;
+
+  auto x = DataFrame({
+      {"a", Shelf(pluss::make_series(std::vector<std::int64_t>{1, 2, 3, 4, 5, 6}))},
+      {"b", Shelf(pluss::make_series(std::vector<std::int64_t>{10, 20, 30, 40, 50, 60}))},
+  });
+
+  auto out = x.notnan();
+  std::cout << out << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 =================
-     | a     b
+     | a     b   
 -----------------
 0    | true  true
 1    | true  true
@@ -187,54 +225,125 @@ std::cout << out << "\n";
 -----------------
 [6 cs x 2 feat]
 ```
+<!-- /example -->
 
-An integer row is never a `NaN` and never infinite, so `notnan` is `true` for all of them. There is no error and no conversion to a floating type: the question simply has the answer "no".
+### Example 4
 
-Example 4. Ask about one feature only.
+Ask about one feature only.
 
+<!-- example: table/reference/dataframe/notnan_4.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-const double nan = std::numeric_limits<double>::quiet_NaN();
-const double inf = std::numeric_limits<double>::infinity();
+#include <iostream>
 
-auto values = pluss::make_series({1.0, nan, inf, -inf, 0.0, 5.0});
-auto present = pluss::make_series(std::vector<bool>{true, true, true, true, false, true});
-auto x = DataFrame({
-    {"a", Shelf(values, present)},
-    {"b", Shelf(pluss::make_series({10.0, nan, nan, 40.0, 50.0, 60.0}))},
-});
+int main() {
+  using namespace pluss::table;
 
-auto out = x.notnan({"a"});
-std::cout << out << "\n";
+  const double nan = std::numeric_limits<double>::quiet_NaN();
+  const double inf = std::numeric_limits<double>::infinity();
+
+  auto values = pluss::make_series({1.0, nan, inf, -inf, 0.0, 5.0});
+  auto present = pluss::make_series(std::vector<bool>{true, true, true, true, false, true});
+  auto x = DataFrame({
+      {"a", Shelf(values, present)},
+      {"b", Shelf(pluss::make_series({10.0, nan, nan, 40.0, 50.0, 60.0}))},
+  });
+
+  auto out = x.notnan({"a"});
+  std::cout << out << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ============
-     | a
+     | a    
 ------------
-0    | true
+0    | true 
 1    | false
-2    | true
-3    | true
-4    | true
-5    | true
+2    | true 
+3    | true 
+4    | true 
+5    | true 
 ------------
 [6 cs x 1 feat]
 ```
+<!-- /example -->
 
-With `features` given, only those features are in the result. Here the result has the single feature `a`; `b` is not asked about.
+### Example 5
 
-## Notes
+An error: a feature name that is not in the frame.
 
-- `NULL` is **not** `NaN`. A missing cell has no value, so `isnan`/`isinf`/`isposinf`/`isneginf` are `false` for it and the `not...` forms are `true`. Ask `isnull` for missing cells and `invalid` for "missing or not an ordinary number".
-- Data whose type cannot hold `NaN` or an infinity (integers, booleans, text, timestamps, durations) is never affected: it has none to find, so it is reported as having none, kept whole, and left unchanged.
-- Statistics skip `NULL` cells and **do not** skip `NaN`: a `NaN` makes `sum()`, `mean()`, `min()`, `max()`, `median()` and `std()` of its column `NaN`, and `count()` counts it as a value. An infinity propagates the way arithmetic says it should (`sum` of a column holding `+inf` is `+inf`). Use `dropnan()` (or `dropinvalid()`) first when a statistic should ignore them.
-- `features` accepts a brace list of names (`{"a", "b"}`), a `std::vector<std::string>` or any other range of names. An unknown name throws a `pluss::Error`.
-- A `Timeline`'s "not a time" (`NaT`) is a separate thing from `NaN`: it is asked about with `isnat`, never with this method.
-- Printing keeps the kinds apart: `head()`, `tail()` and `std::cout` show `NULL`, `NaN`, `inf` and `-inf`, and a PlussView window shows `NULL` on a red background and `NAN`, `INF` and `-INF` on a neutral one.
+<!-- example: table/reference/dataframe/notnan_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto df = DataFrame({
+      {"id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))},
+      {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
+      {"units", Shelf(pluss::make_series({2.0, 5.0, 1.0}))},
+  });
+  auto other = DataFrame({
+      {"id", Shelf(pluss::make_series({1.0, 2.0}))},
+      {"units", Shelf(pluss::make_series({9.0, 9.0}))},
+  });
+  try {
+    auto r = df.notnan({"nope"});
+    std::cout << "notnan: no error\n";
+  } catch (const pluss::Error& err) {
+    std::cout << err.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+DataFrame::notnan: unknown feature 'nope'
+```
+<!-- /example -->
+
+### Example 6
+
+An error: a frame without a value cannot be used.
+
+<!-- example: table/reference/dataframe/notnan_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto x = DataFrame({
+      {"a", Shelf(pluss::make_series(std::vector<std::int64_t>{1, 2, 3, 4, 5, 6}))},
+      {"b", Shelf(pluss::make_series(std::vector<std::int64_t>{10, 20, 30, 40, 50, 60}))},
+  });
+  DataFrame bad;
+  try {
+    auto out = bad.notnan();
+  } catch (const pluss::Error& e) {
+    std::cout << "notnan: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+notnan: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -254,3 +363,4 @@ With `features` given, only those features are in the result. Here the result ha
     <span class="title">notnull</span>
   </a>
 </div>
+

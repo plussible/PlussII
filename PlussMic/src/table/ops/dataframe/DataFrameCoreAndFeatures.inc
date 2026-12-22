@@ -2015,7 +2015,11 @@ DataFrame DataFrame::bucketize(pluss::msharp::RangeView::Of<std::string_view> fe
   for (const auto& name : selected) {
     const auto it = src.name_to_idx_.find(name);
     PLUSS_CHECK(it != src.name_to_idx_.end(), "DataFrame::bucketize: unknown feature '" + name + "'", name, pluss::exception::map_keys(src.name_to_idx_));
-    out_cols[it->second] = src.columns_[it->second].bucketize(bins, labels, right, include_lowest);
+    try {
+      out_cols[it->second] = src.columns_[it->second].bucketize(bins, labels, right, include_lowest);
+    } catch (const pluss::Error& error) {
+      pluss::mic::rethrow_as(error, "DataFrame");
+    }
   }
 
   return DataFrame(pluss::msharp::make_intrusive<detail::DataFrameImpl>(
@@ -2460,8 +2464,12 @@ DataFrame DataFrame::top(std::string_view feature_name, std::int64_t n) const {
   if (n == 0) {
     return slice(0, 0);
   }
-  return arrange({ArrangeSpec{owned_name(feature_name), false, true}})
-      .head(n, false);
+  try {
+    return arrange({ArrangeSpec{owned_name(feature_name), false, true}})
+        .head(n, false);
+  } catch (const pluss::Error& error) {
+    pluss::mic::rethrow_calling(error, "DataFrame", "DataFrame::arrange", "DataFrame::top");
+  }
 }
 
 DataFrame DataFrame::bottom(std::string_view feature_name, std::int64_t n) const {
@@ -2469,8 +2477,12 @@ DataFrame DataFrame::bottom(std::string_view feature_name, std::int64_t n) const
   if (n == 0) {
     return slice(0, 0);
   }
-  return arrange({ArrangeSpec{owned_name(feature_name), true, true}})
-      .head(n, false);
+  try {
+    return arrange({ArrangeSpec{owned_name(feature_name), true, true}})
+        .head(n, false);
+  } catch (const pluss::Error& error) {
+    pluss::mic::rethrow_calling(error, "DataFrame", "DataFrame::arrange", "DataFrame::bottom");
+  }
 }
 
 pluss::Series DataFrame::repeated_caselbl(pluss::msharp::RangeView::Of<std::string_view> features) const {

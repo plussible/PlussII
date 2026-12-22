@@ -1,11 +1,10 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 1513f55ed159 -->
 
 # DataFrame::ffill
 
 [Back to DataFrame API Reference](../../dataframe_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 DataFrame DataFrame::ffill(std::int64_t limit = -1) const
@@ -22,6 +21,16 @@ numeric features.
 
 A leading run of nulls with no earlier observed value in the same feature is left
 `NULL` — there is nothing above it to carry forward.
+
+- `ffill()` propagates downward feature by feature; values never cross feature
+  boundaries.
+- Unlike [`interp()`](interp.md), `ffill()` is not restricted to numeric `Series`
+  features — it works on `Note`, `Timeline`, and `TimeIndex` columns too.
+- A leading run of nulls with no earlier observed value in that feature stays `NULL`,
+  no matter the `limit`.
+- For the opposite direction (propagating the next observed value backward), see
+  [`bfill()`](bfill.md). For numeric linear interpolation between two observed
+  neighbors, see [`interp()`](interp.md).
 
 ## Parameters
 
@@ -48,28 +57,44 @@ Structured form for targeting a feature subset:
     A new frame, same shape as the source, with nulls forward-filled in the targeted
     features. Untargeted features are unchanged.
 
-## Examples
+## Errors
 
-Example 1. Forward-fill a numeric feature with no run-length limit.
+Raises `pluss::Error` when an argument is outside its allowed range; or when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Forward-fill a numeric feature with no run-length limit.
+
+<!-- example: table/reference/dataframe/ffill_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto sensor = DataFrame({
-    {"sales", Shelf(pluss::make_series({
-        0.0,
-        0.0,
-        10.0,
-        0.0,
-        0.0,
-        0.0,
-        20.0}), pluss::make_series(std::vector<bool>{false, false, true, false, false, false, true}))},
-});
+#include <iostream>
 
-std::cout << sensor;
+int main() {
+  using namespace pluss::table;
+
+  auto sensor = DataFrame({
+      {"sales", Shelf(pluss::make_series({
+          0.0,
+          0.0,
+          10.0,
+          0.0,
+          0.0,
+          0.0,
+          20.0}), pluss::make_series(std::vector<bool>{false, false, true, false, false, false, true}))},
+  });
+
+  std::cout << sensor; std::cout << "\n";
+  auto filled = sensor.ffill();
+  std::cout << filled; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (before)
+Output
 
 ```text
 ============
@@ -84,16 +109,6 @@ std::cout << sensor;
 6    | 20   
 ------------
 [7 cs x 1 feat]
-```
-
-```cpp
-auto filled = sensor.ffill();
-std::cout << filled;
-```
-
-### Output (after)
-
-```text
 ============
      | sales
 ------------
@@ -107,18 +122,37 @@ std::cout << filled;
 ------------
 [7 cs x 1 feat]
 ```
+<!-- /example -->
 
-Cases `0` and `1` stayed `NULL` — there is no earlier observed value to carry forward
-into them. Cases `3` through `5` all picked up `10`, the last observed value above them.
+### Example 2
 
-Example 2. Cap the run length with `limit = 2`.
+Cap the run length with `limit = 2`.
 
+<!-- example: table/reference/dataframe/ffill_2.cpp -->
 ```cpp
-auto partially_filled = sensor.ffill(2);
-std::cout << partially_filled;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto sensor = DataFrame({
+      {"sales", Shelf(pluss::make_series({
+          0.0,
+          0.0,
+          10.0,
+          0.0,
+          0.0,
+          0.0,
+          20.0}), pluss::make_series(std::vector<bool>{false, false, true, false, false, false, true}))},
+  });
+  auto partially_filled = sensor.ffill(2);
+  std::cout << partially_filled; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ============
@@ -134,22 +168,84 @@ std::cout << partially_filled;
 ------------
 [7 cs x 1 feat]
 ```
+<!-- /example -->
 
-With `limit = 2`, only the first two nulls after `10` (cases `3` and `4`) get filled;
-case `5`, the third null in that same run, stays `NULL` because the run already used
-up its two allowed fills.
+### Example 3
 
-## Notes
+An error: an argument outside its allowed range.
 
-- `ffill()` propagates downward feature by feature; values never cross feature
-  boundaries.
-- Unlike [`interp()`](interp.md), `ffill()` is not restricted to numeric `Series`
-  features — it works on `Note`, `Timeline`, and `TimeIndex` columns too.
-- A leading run of nulls with no earlier observed value in that feature stays `NULL`,
-  no matter the `limit`.
-- For the opposite direction (propagating the next observed value backward), see
-  [`bfill()`](bfill.md). For numeric linear interpolation between two observed
-  neighbors, see [`interp()`](interp.md).
+<!-- example: table/reference/dataframe/ffill_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto df = DataFrame({
+      {"id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))},
+      {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
+      {"units", Shelf(pluss::make_series({2.0, 5.0, 1.0}))},
+  });
+  auto other = DataFrame({
+      {"id", Shelf(pluss::make_series({1.0, 2.0}))},
+      {"units", Shelf(pluss::make_series({9.0, 9.0}))},
+  });
+  try {
+    auto r = df.ffill(-5);
+    std::cout << "ffill: no error\n";
+  } catch (const pluss::Error& err) {
+    std::cout << err.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+DataFrame::ffill: limit must be -1 or >= 0
+```
+<!-- /example -->
+
+### Example 4
+
+An error: a frame without a value cannot be used.
+
+<!-- example: table/reference/dataframe/ffill_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto sensor = DataFrame({
+      {"sales", Shelf(pluss::make_series({
+          0.0,
+          0.0,
+          10.0,
+          0.0,
+          0.0,
+          0.0,
+          20.0}), pluss::make_series(std::vector<bool>{false, false, true, false, false, false, true}))},
+  });
+  DataFrame bad;
+  try {
+    auto partially_filled = bad.ffill(2);
+  } catch (const pluss::Error& e) {
+    std::cout << "ffill: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+ffill: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -170,3 +266,4 @@ up its two allowed fills.
     <span class="title">fillinf</span>
   </a>
 </div>
+

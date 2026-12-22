@@ -1,11 +1,10 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: c92c98fe3f4d -->
 
 # DataFrame::show
 
 [Back to DataFrame API Reference](../../dataframe_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 void DataFrame::show(const display::DisplayOptions& options = {}) const
@@ -28,6 +27,15 @@ plain text is guaranteed at all:
   and the environment), it opens a native or HTML viewer window and **does not**
   print anything to `std::cout` at all.
 
+- `show(os, options)` is the reliable, deterministic overload for capturing or
+  redirecting output — it never opens a viewer window regardless of `options`.
+- `show(options)` (no stream) may open a GUI or HTML viewer window instead of
+  printing to `std::cout`, depending on the resolved display backend — do not rely on
+  it always producing text on `std::cout` in every environment.
+- `to_string()` returns the identical rendered text as a `std::string`, without any
+  of `show()`'s stream-writing or backend-resolution behavior — reach for it when you
+  want the text itself rather than a printing side effect.
+
 ## Parameters
 
 **options** (`const display::DisplayOptions&`, default `{}`)
@@ -47,25 +55,39 @@ regardless of any backend setting.
 `void`
     Performs the print (or opens a viewer window); no value is returned.
 
-## Examples
+## Errors
 
-Example 1. Print a frame's rendered text to an explicit stream.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Print a frame's rendered text to an explicit stream.
+
+<!-- example: table/reference/dataframe/show_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto orders = DataFrame({
-    {"id",    Shelf(pluss::make_series({1, 2, 3}))},
-    {"sales", Shelf(pluss::make_series({100.0, 120.0, 90.0}))},
-    {"city",  Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
-});
+#include <iostream>
 
-std::ostringstream captured;
-orders.show(captured);
-std::cout << captured.str();
+int main() {
+  using namespace pluss::table;
+
+  auto orders = DataFrame({
+      {"id",    Shelf(pluss::make_series({1, 2, 3}))},
+      {"sales", Shelf(pluss::make_series({100.0, 120.0, 90.0}))},
+      {"city",  Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
+  });
+
+  std::ostringstream captured;
+  orders.show(captured);
+  std::cout << captured.str();
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ==========================
@@ -76,30 +98,79 @@ std::cout << captured.str();
 2    | 3     90     Kumasi
 --------------------------
 [3 cs x 3 feat]
-
 ```
+<!-- /example -->
 
-The captured text is identical to what `std::cout << orders` or
-`orders.to_string()` would produce, with one trailing newline appended after the
-`[3 cs x 3 feat]` footer line.
+### Example 2
 
-Example 2. `show()` with no stream is equivalent to `std::cout << orders` in a plain
-terminal context.
+`show()` with no stream is equivalent to `std::cout << orders` in a plain terminal context.
 
+<!-- example: table/reference/dataframe/show_2.cpp -->
 ```cpp
-orders.show();  // same rendered text as std::cout << orders, in a terminal context
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto orders = DataFrame({
+      {"id",    Shelf(pluss::make_series({1, 2, 3}))},
+      {"sales", Shelf(pluss::make_series({100.0, 120.0, 90.0}))},
+      {"city",  Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
+  });
+  orders.show(std::cout);
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- `show(os, options)` is the reliable, deterministic overload for capturing or
-  redirecting output — it never opens a viewer window regardless of `options`.
-- `show(options)` (no stream) may open a GUI or HTML viewer window instead of
-  printing to `std::cout`, depending on the resolved display backend — do not rely on
-  it always producing text on `std::cout` in every environment.
-- `to_string()` returns the identical rendered text as a `std::string`, without any
-  of `show()`'s stream-writing or backend-resolution behavior — reach for it when you
-  want the text itself rather than a printing side effect.
+```text
+==========================
+     | id    sales  city  
+--------------------------
+0    | 1     100    Accra 
+1    | 2     120    Tema  
+2    | 3     90     Kumasi
+--------------------------
+[3 cs x 3 feat]
+```
+<!-- /example -->
+
+### Example 3
+
+An error: a frame without a value cannot be used.
+
+<!-- example: table/reference/dataframe/show_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+    auto orders = DataFrame({
+        {"id",    Shelf(pluss::make_series({1, 2, 3}))},
+        {"sales", Shelf(pluss::make_series({100.0, 120.0, 90.0}))},
+        {"city",  Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
+    });
+  DataFrame bad;
+  try {
+      bad.show(std::cout);
+  } catch (const pluss::Error& e) {
+    std::cout << "show: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+show: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -118,3 +189,4 @@ orders.show();  // same rendered text as std::cout << orders, in a terminal cont
     <span class="title">shownull</span>
   </a>
 </div>
+

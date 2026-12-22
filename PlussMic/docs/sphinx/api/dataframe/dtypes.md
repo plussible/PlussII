@@ -1,5 +1,4 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 32b1b06ab8af -->
 
 # DataFrame::dtypes
 
@@ -29,6 +28,17 @@ value-owned), range-based iteration, and its own `operator<<` for a quick printo
 `ptypes()` returns the *same* object with coarser type strings; its page carries
 the [full `DTypes` member reference](ptypes.md).
 
+- `dtypes()` reports the *concrete* dtype (`Series<float64>`, `Note<utf8>`,
+  `Timeline<datetime64[ns, UTC]>`, `TimeIndex<datetime64[ns, UTC]>`). Use
+  [`ptypes()`](ptypes.md) instead when you only need the coarse payload family without
+  the concrete scalar type.
+- `TimeIndex` is intentionally reported separately from `Timeline`: a `Timeline` stores
+  temporal *values*, while a `TimeIndex` is the temporal *axis* payload used for
+  time-label alignment and resampling — they are different roles even when the
+  underlying concrete type looks similar.
+- Iteration order matches the frame's current feature order, the same order
+  [`features()`](features.md) returns.
+
 ## Parameters
 
 `None`
@@ -42,24 +52,38 @@ the [full `DTypes` member reference](ptypes.md).
     strings (value-owned) with `payloads()`. Full member reference on the
     [`ptypes()` page](ptypes.md).
 
-## Examples
+## Errors
 
-Example 1. Inspect concrete dtypes before deciding whether to cast anything.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Inspect concrete dtypes before deciding whether to cast anything.
+
+<!-- example: table/reference/dataframe/dtypes_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto raw = DataFrame({
-    {"student_id", pluss::make_series({101.0, 102.0, 103.0})},
-    {"passed",     pluss::make_series({1.0, 0.0, 1.0})},
-    {"raw_name",   pluss::make_note({"Ada", "Bola", "Chen"})},
-});
+#include <iostream>
 
-auto out = raw.dtypes();
-std::cout << out;
+int main() {
+  using namespace pluss::table;
+
+  auto raw = DataFrame({
+      {"student_id", pluss::make_series({101.0, 102.0, 103.0})},
+      {"passed",     pluss::make_series({1.0, 0.0, 1.0})},
+      {"raw_name",   pluss::make_note({"Ada", "Bola", "Chen"})},
+  });
+
+  auto out = raw.dtypes();
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 features  dtype
@@ -68,40 +92,74 @@ student_id  Series<float64>
 passed  Series<float64>
 raw_name  Note<utf8>
 ```
+<!-- /example -->
 
-Both `student_id` and `passed` came in as `Series<float64>` even though `passed` clearly
-holds a 0/1 flag — the loader/constructor did not infer `bool` on its own. That is
-precisely the kind of thing `dtypes()` exists to surface before you commit to a
-computation: follow up with
-[`astype({"passed"}, pluss::ScalarType::Bool)`](astype.md) once you have confirmed it
-from this output, rather than assuming the flag column is already boolean.
+### Example 2
 
-Note the row alignment above is not a typo: `DTypes::operator<<` prints a fixed
-`"features  dtype"` header and a fixed-width separator, then each `name  dtype` pair with
-a plain two-space gap and no further column padding — unlike `DataFrame`'s own renderer,
-this printout does not widen its columns to fit the longest name.
+Look up one feature's dtype directly, without iterating everything.
 
-Example 2. Look up one feature's dtype directly, without iterating everything.
-
+<!-- example: table/reference/dataframe/dtypes_2.cpp -->
 ```cpp
-auto out = raw.dtypes();
-if (out.contains("passed")) {
-  std::cout << out["passed"] << "\n";  // "Series<float64>"
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto raw = DataFrame({
+      {"student_id", pluss::make_series({101.0, 102.0, 103.0})},
+      {"passed",     pluss::make_series({1.0, 0.0, 1.0})},
+      {"raw_name",   pluss::make_note({"Ada", "Bola", "Chen"})},
+  });
+  auto out = raw.dtypes();
+  if (out.contains("passed")) {
+    std::cout << out["passed"] << "\n";  // "Series<float64>"
+  }
+  return 0;
 }
 ```
 
-## Notes
+Output
 
-- `dtypes()` reports the *concrete* dtype (`Series<float64>`, `Note<utf8>`,
-  `Timeline<datetime64[ns, UTC]>`, `TimeIndex<datetime64[ns, UTC]>`). Use
-  [`ptypes()`](ptypes.md) instead when you only need the coarse payload family without
-  the concrete scalar type.
-- `TimeIndex` is intentionally reported separately from `Timeline`: a `Timeline` stores
-  temporal *values*, while a `TimeIndex` is the temporal *axis* payload used for
-  time-label alignment and resampling — they are different roles even when the
-  underlying concrete type looks similar.
-- Iteration order matches the frame's current feature order, the same order
-  [`features()`](features.md) returns.
+```text
+Series<float64>
+```
+<!-- /example -->
+
+### Example 3
+
+An error: a frame without a value cannot be used.
+
+<!-- example: table/reference/dataframe/dtypes_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto raw = DataFrame({
+      {"student_id", pluss::make_series({101.0, 102.0, 103.0})},
+      {"passed",     pluss::make_series({1.0, 0.0, 1.0})},
+      {"raw_name",   pluss::make_note({"Ada", "Bola", "Chen"})},
+  });
+  DataFrame bad;
+  try {
+    auto out = bad.dtypes();
+  } catch (const pluss::Error& e) {
+    std::cout << "dtypes: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+dtypes: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -121,3 +179,4 @@ if (out.contains("passed")) {
     <span class="title">duplicated</span>
   </a>
 </div>
+

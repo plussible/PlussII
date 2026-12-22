@@ -1,11 +1,10 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 0a5ff6189402 -->
 
 # DataFrame::pow
 
 [Back to DataFrame API Reference](../../dataframe_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 DataFrame DataFrame::pow(double other) const
@@ -25,6 +24,14 @@ rules as [`add()`](add.md) and the rest of the arithmetic family
 [`floordiv`](floordiv.md), [`mod`](mod.md)) — only the operation itself differs. See
 `add()`'s "What It Does" for the general explanation of why each shape exists; this
 page demonstrates every one of them with `pow()`'s own numbers.
+
+- Non-numeric features are always left unchanged.
+- Unlike the other arithmetic methods in this family, `pow()` always evaluates
+  feature-by-feature rather than as a single batched matrix operation internally —
+  this is an implementation detail with no observable effect on the result.
+- Shares its full overload shape, alignment semantics, and `AlignOptions` behavior with
+  [`add()`](add.md), [`sub()`](sub.md), [`mul()`](mul.md), [`div()`](div.md),
+  [`floordiv()`](floordiv.md), and [`mod()`](mod.md).
 
 ## Parameters
 
@@ -58,22 +65,38 @@ alignment (`AlignBy::Pos`).
     A new frame, same shape as the source, with every numeric feature raised to the
     power of `other`. Non-numeric features are left unchanged.
 
-## Examples
+## Errors
 
-Example 1. Raise every numeric feature to a scalar power.
+Raises `pluss::Error` when the other frame does not line up with this one (different shape or feature count); or when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Raise every numeric feature to a scalar power.
+
+<!-- example: table/reference/dataframe/pow_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto values = DataFrame({
-    {"base",  pluss::make_series({2.0, 3.0, 4.0})},
-    {"scale", pluss::make_series({10.0, 20.0, 30.0})},
-}, pluss::make_note({"a", "b", "c"}));
+#include <iostream>
 
-std::cout << values;
+int main() {
+  using namespace pluss::table;
+
+  auto values = DataFrame({
+      {"base",  pluss::make_series({2.0, 3.0, 4.0})},
+      {"scale", pluss::make_series({10.0, 20.0, 30.0})},
+  }, pluss::make_note({"a", "b", "c"}));
+
+  std::cout << values; std::cout << "\n";
+  auto out = values.pow(2.0);
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (before)
+Output
 
 ```text
 ==================
@@ -84,16 +107,6 @@ b    | 3     20
 c    | 4     30   
 ------------------
 [3 cs x 2 feat]
-```
-
-```cpp
-auto out = values.pow(2.0);
-std::cout << out;
-```
-
-### Output (after)
-
-```text
 ==================
      | base  scale
 ------------------
@@ -103,17 +116,32 @@ c    | 16    900
 ------------------
 [3 cs x 2 feat]
 ```
+<!-- /example -->
 
-Example 2. Raise each feature to its own exponent via a `Shelf` with one value per
-feature (`Axis::Feature`, the default) — `base` gets `^2`, `scale` gets `^3`.
+### Example 2
 
+Raise each feature to its own exponent via a `Shelf` with one value per feature (`Axis::Feature`, the default) — `base` gets `^2`, `scale` gets `^3`.
+
+<!-- example: table/reference/dataframe/pow_2.cpp -->
 ```cpp
-auto per_feature_exp = Shelf(pluss::make_series({2.0, 3.0}));
-auto out = values.pow(per_feature_exp);
-std::cout << out;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto values = DataFrame({
+      {"base",  pluss::make_series({2.0, 3.0, 4.0})},
+      {"scale", pluss::make_series({10.0, 20.0, 30.0})},
+  }, pluss::make_note({"a", "b", "c"}));
+  auto per_feature_exp = Shelf(pluss::make_series({2.0, 3.0}));
+  auto out = values.pow(per_feature_exp);
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ==================
@@ -125,18 +153,32 @@ c    | 16    27000
 ------------------
 [3 cs x 2 feat]
 ```
+<!-- /example -->
 
-Example 3. Raise each *case* to its own exponent instead (`Axis::Case`) — row `a`
-gets `^1`, row `b` gets `^2`, row `c` gets `^3`, applied across every feature in that
-row.
+### Example 3
 
+Raise each *case* to its own exponent instead (`Axis::Case`) — row `a` gets `^1`, row `b` gets `^2`, row `c` gets `^3`, applied across every feature in that row.
+
+<!-- example: table/reference/dataframe/pow_3.cpp -->
 ```cpp
-auto per_case_exp = Shelf(pluss::make_series({1.0, 2.0, 3.0}));
-auto out = values.pow(per_case_exp, Axis::Case);
-std::cout << out;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto values = DataFrame({
+      {"base",  pluss::make_series({2.0, 3.0, 4.0})},
+      {"scale", pluss::make_series({10.0, 20.0, 30.0})},
+  }, pluss::make_note({"a", "b", "c"}));
+  auto per_case_exp = Shelf(pluss::make_series({1.0, 2.0, 3.0}));
+  auto out = values.pow(per_case_exp, Axis::Case);
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ==================
@@ -148,22 +190,37 @@ c    | 64    27000
 ------------------
 [3 cs x 2 feat]
 ```
+<!-- /example -->
 
-Example 4. Raise by another `DataFrame` using the default (`const DataFrame&`)
-overload — a plain positional pairing that ignores both frames' case labels.
+### Example 4
 
+Raise by another `DataFrame` using the default (`const DataFrame&`) overload — a plain positional pairing that ignores both frames' case labels.
+
+<!-- example: table/reference/dataframe/pow_4.cpp -->
 ```cpp
-auto exponents = DataFrame({
-    {"col1", Shelf(pluss::make_series({3.0, 1.0, 2.0}))},
-    {"col2", Shelf(pluss::make_series({1.0, 2.0, 1.0}))},
-}, Shelf(pluss::make_note({"x", "y", "z"})));
-std::cout << exponents;
+#include <pluss/pluss.h>
 
-auto out = values.pow(exponents);
-std::cout << out;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto values = DataFrame({
+      {"base",  pluss::make_series({2.0, 3.0, 4.0})},
+      {"scale", pluss::make_series({10.0, 20.0, 30.0})},
+  }, pluss::make_note({"a", "b", "c"}));
+  auto exponents = DataFrame({
+      {"col1", Shelf(pluss::make_series({3.0, 1.0, 2.0}))},
+      {"col2", Shelf(pluss::make_series({1.0, 2.0, 1.0}))},
+  }, Shelf(pluss::make_note({"x", "y", "z"})));
+  std::cout << exponents; std::cout << "\n";
+
+  auto out = values.pow(exponents);
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (exponents)
+Output
 
 ```text
 =================
@@ -174,11 +231,6 @@ y    | 1     2
 z    | 2     1   
 -----------------
 [3 cs x 2 feat]
-```
-
-### Output (values.pow(exponents))
-
-```text
 ==================
      | base  scale
 ------------------
@@ -188,72 +240,129 @@ c    | 16    30
 ------------------
 [3 cs x 2 feat]
 ```
+<!-- /example -->
 
-`exponents`'s case labels (`x`, `y`, `z`) share nothing with `values`'s (`a`, `b`,
-`c`), and the default overload doesn't care — it pairs row 0 with row 0 (`base` = `2`
-raised to `col1`'s row-0 exponent `3`, giving `8`), row 1 with row 1, and so on, purely
-by physical position.
+### Example 5
 
-Example 5. The exact same `exponents` values as Example 4, but with the case labels
-shuffled to `c`, `a`, `b` instead of `x`, `y`, `z` — now using
-`AlignOptions{.align = AlignBy::Caselbl}` to pair rows by case label instead of
-physical position.
+The exact same `exponents` values as Example 4, but with the case labels shuffled to `c`, `a`, `b` instead of `x`, `y`, `z` — now using `AlignOptions{.align = AlignBy::Caselbl}` to pair rows by case label instead of physical position.
 
+<!-- example: table/reference/dataframe/pow_5.cpp -->
 ```cpp
-auto exponents_by_label = DataFrame({
-    {"col1", Shelf(pluss::make_series({3.0, 1.0, 2.0}))},
-    {"col2", Shelf(pluss::make_series({1.0, 2.0, 1.0}))},
-}, Shelf(pluss::make_note({"c", "a", "b"})));
-std::cout << exponents_by_label;
+#include <pluss/pluss.h>
 
-auto out = values.pow(exponents_by_label, AlignOptions{.align = AlignBy::Caselbl});
-std::cout << out;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto values = DataFrame({
+      {"base",  pluss::make_series({2.0, 3.0, 4.0})},
+      {"scale", pluss::make_series({10.0, 20.0, 30.0})},
+  }, pluss::make_note({"a", "b", "c"}));
+  auto exponents_by_label = DataFrame({
+      {"col1", Shelf(pluss::make_series({3.0, 1.0, 2.0}))},
+      {"col2", Shelf(pluss::make_series({1.0, 2.0, 1.0}))},
+  }, Shelf(pluss::make_note({"c", "a", "b"})));
+  std::cout << exponents_by_label; std::cout << "\n";
+
+  auto out = values.pow(exponents_by_label, AlignOptions{.align = AlignBy::Caselbl});
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (exponents_by_label)
+Output
 
 ```text
+=================
+     | col1  col2
+-----------------
+c    | 3     1   
+a    | 1     2   
+b    | 2     1   
+-----------------
+[3 cs x 2 feat]
 ==================
-      | col1  col2
+     | base  scale
 ------------------
-c     | 3     1   
-a     | 1     2   
-b     | 2     1   
+a    | 2     100  
+b    | 9     20   
+c    | 64    30   
 ------------------
 [3 cs x 2 feat]
 ```
+<!-- /example -->
 
-### Output (values.pow(exponents_by_label, Caselbl))
+### Example 6
+
+An error: two frames that do not line up.
+
+<!-- example: table/reference/dataframe/pow_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto df = DataFrame({
+      {"id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))},
+      {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
+      {"units", Shelf(pluss::make_series({2.0, 5.0, 1.0}))},
+  });
+  auto other = DataFrame({
+      {"id", Shelf(pluss::make_series({1.0, 2.0}))},
+      {"units", Shelf(pluss::make_series({9.0, 9.0}))},
+  });
+  try {
+    auto r = df.pow(other);
+    std::cout << "pow: no error\n";
+  } catch (const pluss::Error& err) {
+    std::cout << err.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
 
 ```text
-===================
-      | base  scale
--------------------
-a     | 2     100  
-b     | 9     20   
-c     | 64    30   
--------------------
-[3 cs x 2 feat]
+DataFrame::pow(DataFrame): positional frame alignment requires identical shape (lhs=(3, 3), rhs=(2, 2))
+```
+<!-- /example -->
+
+### Example 7
+
+An error: a frame without a value cannot be used.
+
+<!-- example: table/reference/dataframe/pow_7.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto values = DataFrame({
+      {"base",  pluss::make_series({2.0, 3.0, 4.0})},
+      {"scale", pluss::make_series({10.0, 20.0, 30.0})},
+  }, pluss::make_note({"a", "b", "c"}));
+  DataFrame bad;
+  try {
+    auto out = bad.pow(2.0);
+  } catch (const pluss::Error& e) {
+    std::cout << "pow: " << e.message() << "\n";
+  }
+  return 0;
+}
 ```
 
-With `AlignBy::Caselbl`, case `"a"` in `values` is matched to case `"a"` in
-`exponents_by_label` — which sits in the *second* physical row here (`col1 = 1,
-col2 = 2`) — giving `base_a = 2^1 = 2` and `scale_a = 10^2 = 100`. Compare this to
-Example 4's positional pairing, which matched `values`'s row 0 (`"a"`) to
-`exponents`'s row 0 (`"x"`, `col1 = 3`) and got a different answer, `base_a = 2^3 =
-8`. Same underlying numbers, different pairing rule, different result — exactly the
-contrast [`add()`](add.md)'s own Examples 4 and 5 make with addition instead of
-exponentiation.
+Output
 
-## Notes
-
-- Non-numeric features are always left unchanged.
-- Unlike the other arithmetic methods in this family, `pow()` always evaluates
-  feature-by-feature rather than as a single batched matrix operation internally —
-  this is an implementation detail with no observable effect on the result.
-- Shares its full overload shape, alignment semantics, and `AlignOptions` behavior with
-  [`add()`](add.md), [`sub()`](sub.md), [`mul()`](mul.md), [`div()`](div.md),
-  [`floordiv()`](floordiv.md), and [`mod()`](mod.md).
+```text
+pow: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -273,3 +382,4 @@ exponentiation.
     <span class="title">prod</span>
   </a>
 </div>
+

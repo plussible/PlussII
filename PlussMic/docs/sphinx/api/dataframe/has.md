@@ -1,11 +1,10 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: f8fbd8c67f53 -->
 
 # DataFrame::has
 
 [Back to DataFrame API Reference](../../dataframe_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 DataFrame DataFrame::has(double value) const
@@ -30,6 +29,14 @@ against a whole **set** of candidate values, marking `true` if the cell matches 
 of them — an "is this value one of these?" check, rather than "does this value equal
 one specific thing?".
 
+- `has(double)`/`has(std::string_view)` are plain aliases for [`eq()`](eq.md) — prefer
+  calling `eq()` directly for single-value checks; reach for `has()` specifically for
+  the `Shelf` (set-membership) overload.
+- A null entry in the `values` candidate set never matches anything, including a
+  null cell — nulls in `values` are simply skipped.
+- A null cell in the source frame produces `NULL` in the result, not `false`, matching
+  [`eq()`](eq.md)'s missing-value propagation.
+
 ## Parameters
 
 **value** (`double` or `std::string_view`)
@@ -50,23 +57,37 @@ A set of candidate values to check membership against. Each cell in the frame re
     A new frame, same shape as the source, where every feature holds `true`/`false`
     according to whether that cell matches `value` (or any entry in `values`).
 
-## Examples
+## Errors
 
-Example 1. Check membership against a small set of candidate values.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Check membership against a small set of candidate values.
+
+<!-- example: table/reference/dataframe/has_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto orders = DataFrame({
-    {"status", pluss::make_note({"shipped", "pending", "cancelled", "shipped", "returned"})},
-}, pluss::make_note({"o1", "o2", "o3", "o4", "o5"}));
+#include <iostream>
 
-auto closed_states = Shelf(pluss::make_note({"shipped", "cancelled"}));
-auto out = orders.has(closed_states);
-std::cout << out;
+int main() {
+  using namespace pluss::table;
+
+  auto orders = DataFrame({
+      {"status", pluss::make_note({"shipped", "pending", "cancelled", "shipped", "returned"})},
+  }, pluss::make_note({"o1", "o2", "o3", "o4", "o5"}));
+
+  auto closed_states = Shelf(pluss::make_note({"shipped", "cancelled"}));
+  auto out = orders.has(closed_states);
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 =============
@@ -80,23 +101,31 @@ o5   | false
 -------------
 [5 cs x 1 feat]
 ```
+<!-- /example -->
 
-`o1`, `o3`, and `o4` each match one of the two candidates in `closed_states`
-(`"shipped"` or `"cancelled"`) — `has()` doesn't care *which* candidate matched, only
-that at least one did. `o2` (`"pending"`) and `o5` (`"returned"`) match neither.
+### Example 2
 
-Example 2. `has(84.0)` produces the same result as `eq(84.0)`.
+`has(84.0)` produces the same result as `eq(84.0)`.
 
+<!-- example: table/reference/dataframe/has_2.cpp -->
 ```cpp
-auto scores = DataFrame({
-    {"quiz", pluss::make_series({84.0, 90.0, 84.0})},
-}, pluss::make_note({"s1", "s2", "s3"}));
+#include <pluss/pluss.h>
 
-auto out_has = scores.has(84.0);
-std::cout << out_has;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto scores = DataFrame({
+      {"quiz", pluss::make_series({84.0, 90.0, 84.0})},
+  }, pluss::make_note({"s1", "s2", "s3"}));
+
+  auto out_has = scores.has(84.0);
+  std::cout << out_has; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ============
@@ -108,16 +137,39 @@ s3   | true
 ------------
 [3 cs x 1 feat]
 ```
+<!-- /example -->
 
-## Notes
+### Example 3
 
-- `has(double)`/`has(std::string_view)` are plain aliases for [`eq()`](eq.md) — prefer
-  calling `eq()` directly for single-value checks; reach for `has()` specifically for
-  the `Shelf` (set-membership) overload.
-- A null entry in the `values` candidate set never matches anything, including a
-  null cell — nulls in `values` are simply skipped.
-- A null cell in the source frame produces `NULL` in the result, not `false`, matching
-  [`eq()`](eq.md)'s missing-value propagation.
+An error: a frame without a value cannot be used.
+
+<!-- example: table/reference/dataframe/has_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto scores = DataFrame({
+      {"quiz", pluss::make_series({84.0, 90.0, 84.0})},
+  }, pluss::make_note({"s1", "s2", "s3"}));
+  DataFrame bad;
+  try {
+    auto out_has = bad.has(84.0);
+  } catch (const pluss::Error& e) {
+    std::cout << "has: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+has: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -136,3 +188,4 @@ s3   | true
     <span class="title">head</span>
   </a>
 </div>
+

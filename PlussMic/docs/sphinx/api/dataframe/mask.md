@@ -1,11 +1,10 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: f75f7843888f -->
 
 # DataFrame::mask
 
 [Back to DataFrame API Reference](../../dataframe_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 DataFrame DataFrame::mask(const Shelf& bool_mask, pluss::RangeView<std::string_view> features = {}) const
@@ -20,6 +19,12 @@ cell untouched. This is the inverse of [`filter()`](filter.md): `filter()` keeps
 drops entire **rows** based on a mask, while `mask()` blanks out individual **cells**
 across the selected features without removing any row, and every feature keeps its
 original shape and case count.
+
+- `mask()` never changes the frame's shape or case count — it only ever replaces
+  values with `NULL`, the same way [`isnull()`](isnull.md) never removes rows either.
+- A mask entry that is itself missing behaves like `false`: the corresponding row is
+  left alone, not nulled "just in case."
+- `mask()` is non-mutating; it always returns a new frame.
 
 ## Parameters
 
@@ -46,21 +51,38 @@ comparison families (see [`add()`](add.md)).
     A new frame, same shape as the source, with `NULL` written into every selected
     feature wherever `bool_mask` was `true`.
 
-## Examples
+## Errors
 
-Example 1. Null out every feature on rows where a threshold is crossed.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Null out every feature on rows where a threshold is crossed.
+
+<!-- example: table/reference/dataframe/mask_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto orders = DataFrame({
-    {"score", Shelf(pluss::make_series({45.0, 88.0, 30.0}))},
-    {"bonus", Shelf(pluss::make_series({5.0, 10.0, 2.0}))},
-});
-std::cout << orders;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto orders = DataFrame({
+      {"score", Shelf(pluss::make_series({45.0, 88.0, 30.0}))},
+      {"bonus", Shelf(pluss::make_series({5.0, 10.0, 2.0}))},
+  });
+  std::cout << orders; std::cout << "\n";
+  auto low = orders.features("score") < 50.0;
+  auto masked = orders.mask(low);
+  std::cout << masked; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (before)
+Output
 
 ```text
 ===================
@@ -71,17 +93,6 @@ std::cout << orders;
 2    | 30     2    
 -------------------
 [3 cs x 2 feat]
-```
-
-```cpp
-auto low = orders.features("score") < 50.0;
-auto masked = orders.mask(low);
-std::cout << masked;
-```
-
-### Output (after)
-
-```text
 ===================
      | score  bonus
 -------------------
@@ -91,19 +102,32 @@ std::cout << masked;
 -------------------
 [3 cs x 2 feat]
 ```
+<!-- /example -->
 
-Cases `0` and `2` (both below the `50.0` threshold) are nulled out across **both**
-features, since `features` was left at its default (every column). Case `1` (`88`,
-above the threshold) is untouched.
+### Example 2
 
-Example 2. Restrict the effect to just one feature.
+Restrict the effect to just one feature.
 
+<!-- example: table/reference/dataframe/mask_2.cpp -->
 ```cpp
-auto scoped = orders.mask(low, {"score"});
-std::cout << scoped;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto orders = DataFrame({
+      {"score", Shelf(pluss::make_series({45.0, 88.0, 30.0}))},
+      {"bonus", Shelf(pluss::make_series({5.0, 10.0, 2.0}))},
+  });
+  auto low = orders.features("score") < 50.0;
+  auto scoped = orders.mask(low, {"score"});
+  std::cout << scoped; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ===================
@@ -115,17 +139,41 @@ std::cout << scoped;
 -------------------
 [3 cs x 2 feat]
 ```
+<!-- /example -->
 
-Only `score` is nulled at cases `0` and `2`; `bonus` keeps its original values at
-every case, since it wasn't included in `features`.
+### Example 3
 
-## Notes
+An error: a frame without a value cannot be used.
 
-- `mask()` never changes the frame's shape or case count — it only ever replaces
-  values with `NULL`, the same way [`isnull()`](isnull.md) never removes rows either.
-- A mask entry that is itself missing behaves like `false`: the corresponding row is
-  left alone, not nulled "just in case."
-- `mask()` is non-mutating; it always returns a new frame.
+<!-- example: table/reference/dataframe/mask_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto orders = DataFrame({
+      {"score", Shelf(pluss::make_series({45.0, 88.0, 30.0}))},
+      {"bonus", Shelf(pluss::make_series({5.0, 10.0, 2.0}))},
+  });
+  auto low = orders.features("score") < 50.0;
+  DataFrame bad;
+  try {
+    auto scoped = bad.mask(low, {"score"});
+  } catch (const pluss::Error& e) {
+    std::cout << "mask: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+mask: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -146,3 +194,4 @@ every case, since it wasn't included in `features`.
     <span class="title">match</span>
   </a>
 </div>
+

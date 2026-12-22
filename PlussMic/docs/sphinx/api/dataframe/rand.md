@@ -1,11 +1,10 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 1f4d7a0d42ba -->
 
 # DataFrame::rand
 
 [Back to DataFrame API Reference](../../dataframe_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 DataFrame DataFrame::rand(const DataFrame& other) const
@@ -31,6 +30,14 @@ an older build where this fix isn't present, verify which behavior you're actual
 seeing before relying on either.
 ```
 
+- `rand()` and [`land()`](land.md) are fully interchangeable for `DataFrame` arguments
+  — same values, same case labels, same title. The reflected name exists purely for
+  symmetry with the rest of the reflected method family ([`ror()`](ror.md),
+  [`rxor()`](rxor.md), [`radd()`](radd.md), and so on), not because it produces a
+  different result here.
+- Requires a genuine `Bool` scalar type on every participating `Series`, same as
+  [`land()`](land.md).
+
 ## Parameters
 
 **other**
@@ -47,29 +54,44 @@ seeing before relying on either.
     identical in every respect to what [`land()`](land.md) would produce for the same
     arguments.
 
-## Examples
+## Errors
 
-Example 1. `rand()` and `land()` produce identical results, values and case labels
-both.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+`rand()` and `land()` produce identical results, values and case labels both.
+
+<!-- example: table/reference/dataframe/rand_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto left = DataFrame({
-    {"a", pluss::make_series({true, false, true}, pluss::ScalarType::Bool)},
-    {"b", pluss::make_series({true, true, false}, pluss::ScalarType::Bool)},
-}, pluss::make_note({"p", "q", "r"}));
+#include <iostream>
 
-auto right = DataFrame({
-    {"a", pluss::make_series({true, true, false}, pluss::ScalarType::Bool)},
-    {"b", pluss::make_series({false, true, true}, pluss::ScalarType::Bool)},
-}, pluss::make_note({"x", "y", "z"}));
+int main() {
+  using namespace pluss::table;
 
-auto forward = left.land(right);
-std::cout << forward;
+  auto left = DataFrame({
+      {"a", pluss::make_series({true, false, true}, pluss::ScalarType::Bool)},
+      {"b", pluss::make_series({true, true, false}, pluss::ScalarType::Bool)},
+  }, pluss::make_note({"p", "q", "r"}));
+
+  auto right = DataFrame({
+      {"a", pluss::make_series({true, true, false}, pluss::ScalarType::Bool)},
+      {"b", pluss::make_series({false, true, true}, pluss::ScalarType::Bool)},
+  }, pluss::make_note({"x", "y", "z"}));
+
+  auto forward = left.land(right);
+  std::cout << forward; std::cout << "\n";
+  auto reflected = left.rand(right);
+  std::cout << reflected; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (land)
+Output
 
 ```text
 ===================
@@ -80,16 +102,6 @@ q    | false  true
 r    | false  false
 -------------------
 [3 cs x 2 feat]
-```
-
-```cpp
-auto reflected = left.rand(right);
-std::cout << reflected;
-```
-
-### Output (rand)
-
-```text
 ===================
      | a      b    
 -------------------
@@ -99,21 +111,32 @@ r    | false  false
 -------------------
 [3 cs x 2 feat]
 ```
+<!-- /example -->
 
-Both calls produce the exact same table — same values, same case labels (`p, q, r`,
-from `left`, the frame both methods were called on), even though `right` uses a
-completely different set of case labels (`x, y, z`) that never appear in either
-result.
+### Example 2
 
-Example 2. The `Shelf` overload behaves identically, as it always has.
+The `Shelf` overload behaves identically, as it always has.
 
+<!-- example: table/reference/dataframe/rand_2.cpp -->
 ```cpp
-auto mask = Shelf(pluss::make_series({true, false, true}, pluss::ScalarType::Bool));
-auto out = left.rand(mask);
-std::cout << out;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto left = DataFrame({
+      {"a", pluss::make_series({true, false, true}, pluss::ScalarType::Bool)},
+      {"b", pluss::make_series({true, true, false}, pluss::ScalarType::Bool)},
+  }, pluss::make_note({"p", "q", "r"}));
+  auto mask = Shelf(pluss::make_series({true, false, true}, pluss::ScalarType::Bool));
+  auto out = left.rand(mask);
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ===================
@@ -125,19 +148,41 @@ r    | true   false
 -------------------
 [3 cs x 2 feat]
 ```
+<!-- /example -->
 
-Case labels `p, q, r` come from `left`, exactly as [`land(mask)`](land.md) would
-produce.
+### Example 3
 
-## Notes
+An error: a frame without a value cannot be used.
 
-- `rand()` and [`land()`](land.md) are fully interchangeable for `DataFrame` arguments
-  — same values, same case labels, same title. The reflected name exists purely for
-  symmetry with the rest of the reflected method family ([`ror()`](ror.md),
-  [`rxor()`](rxor.md), [`radd()`](radd.md), and so on), not because it produces a
-  different result here.
-- Requires a genuine `Bool` scalar type on every participating `Series`, same as
-  [`land()`](land.md).
+<!-- example: table/reference/dataframe/rand_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto left = DataFrame({
+      {"a", pluss::make_series({true, false, true}, pluss::ScalarType::Bool)},
+      {"b", pluss::make_series({true, true, false}, pluss::ScalarType::Bool)},
+  }, pluss::make_note({"p", "q", "r"}));
+  auto mask = Shelf(pluss::make_series({true, false, true}, pluss::ScalarType::Bool));
+  DataFrame bad;
+  try {
+    auto out = bad.rand(mask);
+  } catch (const pluss::Error& e) {
+    std::cout << "rand: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+rand: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -156,3 +201,4 @@ produce.
     <span class="title">rank</span>
   </a>
 </div>
+

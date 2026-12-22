@@ -1,5 +1,4 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: be88ea043bdd -->
 
 # DataFrame::top
 
@@ -23,6 +22,13 @@ Missing values in `feature` always sort to the very end, regardless of the desce
 direction — a row with a missing `feature` value can only appear in the result if `n`
 is large enough to reach that far down the ranking.
 
+- `top()` is exactly `arrange({feature}, false).head(n)`; reach for `arrange()`
+  directly if you need more than one sort key or an ascending mix.
+- A missing value in `feature` sorts to the very end regardless of direction — it can
+  only appear in a `top()` result if `n` is large enough to include it.
+- For the smallest values instead of the largest, use [`bottom()`](bottom.md), which
+  shares this exact signature.
+
 ## Parameters
 
 **feature** (`std::string_view`)
@@ -40,27 +46,41 @@ frame, sorted, rather than erroring.
     A new frame with `n` rows (or fewer, if the source frame is smaller), sorted by
     `feature` in descending order, with every feature preserved.
 
-## Examples
+## Errors
 
-Example 1. Get the three highest-priced orders.
+Raises `pluss::Error` when a feature name is not in the frame; or when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Get the three highest-priced orders.
+
+<!-- example: table/reference/dataframe/top_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto orders = DataFrame({
-    {"order_id",   Shelf(pluss::make_series({101, 102, 103, 104, 105, 106}))},
-    {"city",       Shelf(pluss::make_note({"Accra", "Accra", "Tema", "Tema", "Kumasi", "Kumasi"}))},
-    {"product",    Shelf(pluss::make_note({"Laptop", "Headphones", "Laptop", "Monitor", "Headphones", "Monitor"}))},
-    {"units",      Shelf(pluss::make_series({2, 5, 1, 3, 4, 2}))},
-    {"unit_price", Shelf(pluss::make_series({1200.0, 45.5, 1150.0, 320.0, 42.0, 0.0}), pluss::make_series(std::vector<bool>{true, true, true, true, true, false}))},
-    {"discount",   Shelf(pluss::make_series({0.1, 0.05, 0.0, 0.08, 0.05, 0.12}), pluss::make_series(std::vector<bool>{true, true, false, true, true, true}))},
-});
+#include <iostream>
 
-auto priciest = orders.top("unit_price", 3);
-std::cout << priciest;
+int main() {
+  using namespace pluss::table;
+
+  auto orders = DataFrame({
+      {"order_id",   Shelf(pluss::make_series({101, 102, 103, 104, 105, 106}))},
+      {"city",       Shelf(pluss::make_note({"Accra", "Accra", "Tema", "Tema", "Kumasi", "Kumasi"}))},
+      {"product",    Shelf(pluss::make_note({"Laptop", "Headphones", "Laptop", "Monitor", "Headphones", "Monitor"}))},
+      {"units",      Shelf(pluss::make_series({2, 5, 1, 3, 4, 2}))},
+      {"unit_price", Shelf(pluss::make_series({1200.0, 45.5, 1150.0, 320.0, 42.0, 0.0}), pluss::make_series(std::vector<bool>{true, true, true, true, true, false}))},
+      {"discount",   Shelf(pluss::make_series({0.1, 0.05, 0.0, 0.08, 0.05, 0.12}), pluss::make_series(std::vector<bool>{true, true, false, true, true, true}))},
+  });
+
+  auto priciest = orders.top("unit_price", 3);
+  std::cout << priciest; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ============================================================
@@ -72,21 +92,83 @@ std::cout << priciest;
 ------------------------------------------------------------
 [3 cs x 6 feat]
 ```
+<!-- /example -->
 
-The three rows with the largest `unit_price` values (`1200`, `1150`, `320`) come back
-with every feature intact — `discount`'s own missing value at case `2` rides along
-unaffected, since the ranking only cares about `unit_price`. Case `5`, whose
-`unit_price` is missing, does not appear: missing values are always ranked last, no
-matter how few rows are requested.
+### Example 2
 
-## Notes
+An error: a feature name that is not in the frame.
 
-- `top()` is exactly `arrange({feature}, false).head(n)`; reach for `arrange()`
-  directly if you need more than one sort key or an ascending mix.
-- A missing value in `feature` sorts to the very end regardless of direction — it can
-  only appear in a `top()` result if `n` is large enough to include it.
-- For the smallest values instead of the largest, use [`bottom()`](bottom.md), which
-  shares this exact signature.
+<!-- example: table/reference/dataframe/top_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto df = DataFrame({
+      {"id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))},
+      {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
+      {"units", Shelf(pluss::make_series({2.0, 5.0, 1.0}))},
+  });
+  auto other = DataFrame({
+      {"id", Shelf(pluss::make_series({1.0, 2.0}))},
+      {"units", Shelf(pluss::make_series({9.0, 9.0}))},
+  });
+  try {
+    auto r = df.top("nope", 2);
+    std::cout << "top: no error\n";
+  } catch (const pluss::Error& err) {
+    std::cout << err.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+DataFrame::top: unknown feature 'nope'
+```
+<!-- /example -->
+
+### Example 3
+
+An error: a frame without a value cannot be used.
+
+<!-- example: table/reference/dataframe/top_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto orders = DataFrame({
+      {"order_id",   Shelf(pluss::make_series({101, 102, 103, 104, 105, 106}))},
+      {"city",       Shelf(pluss::make_note({"Accra", "Accra", "Tema", "Tema", "Kumasi", "Kumasi"}))},
+      {"product",    Shelf(pluss::make_note({"Laptop", "Headphones", "Laptop", "Monitor", "Headphones", "Monitor"}))},
+      {"units",      Shelf(pluss::make_series({2, 5, 1, 3, 4, 2}))},
+      {"unit_price", Shelf(pluss::make_series({1200.0, 45.5, 1150.0, 320.0, 42.0, 0.0}), pluss::make_series(std::vector<bool>{true, true, true, true, true, false}))},
+      {"discount",   Shelf(pluss::make_series({0.1, 0.05, 0.0, 0.08, 0.05, 0.12}), pluss::make_series(std::vector<bool>{true, true, false, true, true, true}))},
+  });
+  DataFrame bad;
+  try {
+    auto priciest = bad.top("unit_price", 3);
+  } catch (const pluss::Error& e) {
+    std::cout << "top: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+top: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -107,3 +189,4 @@ matter how few rows are requested.
     <span class="title">transform</span>
   </a>
 </div>
+

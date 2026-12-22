@@ -1,11 +1,10 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 8a27c3e7394b -->
 
 # DataFrame::align
 
 [Back to DataFrame API Reference](../../dataframe_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 DataFrame DataFrame::align(const AlignSpec& spec) const
@@ -27,6 +26,17 @@ feature untouched. `align(spec)` is the full form: an `AlignSpec` can reorder fe
 independently of case labels, introduce brand-new feature columns that don't exist in
 the source at all (also null- or fill-filled), or restrict the output to a smaller
 feature subset — all in the same call.
+
+- Matching is by case-label *value*, not physical position — this is what
+  distinguishes `align()` from a plain [`take()`](take.md)-style reorder.
+- A missing target feature is manufactured wholesale rather than rejected, unlike
+  [`features()`](features.md)'s multi-name projection, which throws on an unknown
+  name.
+- `fill` only rescues `Series`-kind gaps from `NULL`; text and calendar features stay
+  `NULL` regardless.
+- [`DataFrame::conform`](conform.md) builds on `align()`: it matches feature order to
+  another frame's exact feature list first, then calls the case-only overload of
+  `align()` to match that frame's case order too.
 
 ## Parameters
 
@@ -59,25 +69,38 @@ to `align(AlignSpec{.label = new_label})`.
     A new frame reindexed onto the requested case axis and/or feature order. Existing
     cells are carried over unchanged; new gaps are `NULL` unless `fill` says otherwise.
 
-## Examples
+## Errors
 
-Example 1. Reindex onto a new case-label order that includes one label absent from
-the source.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Reindex onto a new case-label order that includes one label absent from the source.
+
+<!-- example: table/reference/dataframe/align_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto prices = DataFrame({
-    {"price", Shelf(pluss::make_series({10.0, 20.0, 30.0}))},
-    {"grade", Shelf(pluss::make_note({"A", "B", "C"}))},
-}, Shelf(pluss::make_note({"p1", "p2", "p3"})));
+#include <iostream>
 
-auto target = Shelf(pluss::make_note({"p2", "p4", "p1"}));
-auto reindexed = prices.align(target);
-std::cout << reindexed;
+int main() {
+  using namespace pluss::table;
+
+  auto prices = DataFrame({
+      {"price", Shelf(pluss::make_series({10.0, 20.0, 30.0}))},
+      {"grade", Shelf(pluss::make_note({"A", "B", "C"}))},
+  }, Shelf(pluss::make_note({"p1", "p2", "p3"})));
+
+  auto target = Shelf(pluss::make_note({"p2", "p4", "p1"}));
+  auto reindexed = prices.align(target);
+  std::cout << reindexed; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ===================
@@ -89,25 +112,36 @@ p1   | 10     A
 -------------------
 [3 cs x 2 feat]
 ```
+<!-- /example -->
 
-`p4` doesn't exist in `prices`, so it becomes a brand-new row filled with `NULL` in
-every feature — including `grade`, a `Note` column, since no `fill` was supplied here.
-`p2` and `p1` are matched by label and reordered to the requested position, not left in
-their original physical order.
+### Example 2
 
-Example 2. Restrict and reorder the feature set, introduce a feature that doesn't
-exist at all, and fill every resulting gap with `0.0`.
+Restrict and reorder the feature set, introduce a feature that doesn't exist at all, and fill every resulting gap with `0.0`.
 
+<!-- example: table/reference/dataframe/align_2.cpp -->
 ```cpp
-auto out = prices.align(DataFrame::AlignSpec{
-    .label = target,
-    .features = {"price", "bonus"},
-    .fill = 0.0,
-});
-std::cout << out;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto prices = DataFrame({
+      {"price", Shelf(pluss::make_series({10.0, 20.0, 30.0}))},
+      {"grade", Shelf(pluss::make_note({"A", "B", "C"}))},
+  }, Shelf(pluss::make_note({"p1", "p2", "p3"})));
+  auto target = Shelf(pluss::make_note({"p2", "p4", "p1"}));
+  auto out = prices.align(DataFrame::AlignSpec{
+      .label = target,
+      .features = {"price", "bonus"},
+      .fill = 0.0,
+  });
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ===================
@@ -119,46 +153,76 @@ p1   | 10     0
 -------------------
 [3 cs x 2 feat]
 ```
+<!-- /example -->
 
-`grade` is dropped entirely since it isn't in the requested `features` list. `bonus`
-doesn't exist anywhere on `prices`, so the *entire* column is manufactured from
-scratch — and because `fill = 0.0` is set, it comes back fully valid (`0`) rather than
-`NULL`, exactly like the `p4` gap in `price`. Without `fill`, both would have been
-`NULL` instead.
+### Example 3
 
-Example 3. List the same target feature name twice, to see it throw.
+List the same target feature name twice, to see it throw.
 
+<!-- example: table/reference/dataframe/align_3.cpp -->
 ```cpp
-try {
-  auto out = prices.align(DataFrame::AlignSpec{.features = {"price", "price"}});
-} catch (const pluss::Error& e) {
-  std::string msg(e.message());
-  std::cout << msg.substr(0, msg.find('\n')) << "\n";
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto prices = DataFrame({
+      {"price", Shelf(pluss::make_series({10.0, 20.0, 30.0}))},
+      {"grade", Shelf(pluss::make_note({"A", "B", "C"}))},
+  }, Shelf(pluss::make_note({"p1", "p2", "p3"})));
+  try {
+    auto out = prices.align(DataFrame::AlignSpec{.features = {"price", "price"}});
+  } catch (const pluss::Error& e) {
+    std::string msg(e.message());
+    std::cout << msg.substr(0, msg.find('\n')) << "\n";
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
 DataFrame::align: duplicate target feature 'price'
 ```
+<!-- /example -->
 
-Two identical entries in `features` would mean two output columns both
-called `"price"` — ambiguous, so it's rejected rather than silently
-producing a duplicate or overwriting one with the other.
+### Example 4
 
-## Notes
+An error: a frame without a value cannot be used.
 
-- Matching is by case-label *value*, not physical position — this is what
-  distinguishes `align()` from a plain [`take()`](take.md)-style reorder.
-- A missing target feature is manufactured wholesale rather than rejected, unlike
-  [`features()`](features.md)'s multi-name projection, which throws on an unknown
-  name.
-- `fill` only rescues `Series`-kind gaps from `NULL`; text and calendar features stay
-  `NULL` regardless.
-- [`DataFrame::conform`](conform.md) builds on `align()`: it matches feature order to
-  another frame's exact feature list first, then calls the case-only overload of
-  `align()` to match that frame's case order too.
+<!-- example: table/reference/dataframe/align_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto prices = DataFrame({
+      {"price", Shelf(pluss::make_series({10.0, 20.0, 30.0}))},
+      {"grade", Shelf(pluss::make_note({"A", "B", "C"}))},
+  }, Shelf(pluss::make_note({"p1", "p2", "p3"})));
+
+  auto target = Shelf(pluss::make_note({"p2", "p4", "p1"}));
+  DataFrame bad;
+  try {
+    auto reindexed = bad.align(target);
+  } catch (const pluss::Error& e) {
+    std::cout << "align: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+align: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -179,3 +243,4 @@ producing a duplicate or overwriting one with the other.
     <span class="title">all</span>
   </a>
 </div>
+

@@ -1,11 +1,10 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 2b6363ccc171 -->
 
 # DataFrame::corr
 
 [Back to DataFrame API Reference](../../dataframe_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 DataFrameView DataFrame::corr(bool render = false) const
@@ -32,6 +31,13 @@ you what each feature looks like in isolation, `corr()` tells you how features m
 together — useful for spotting redundant features before modeling, or for a quick check
 that two columns that *should* be related (a price and a cost, a signal and its lagged
 value) actually are.
+
+- Non-numeric features are ignored even when they exist on the current frame — there
+  is no need to drop `Note` or `Timeline` columns manually before calling `corr()`.
+- When you narrow with [`features()`](features.md) first, only that subset
+  participates in the matrix, and only those columns need to be numeric.
+- All three methods report values in `[-1, 1]`; `1` and `-1` indicate a perfect
+  monotonic (Spearman/Kendall) or linear (Pearson) relationship, and `0` indicates none.
 
 ## Parameters
 
@@ -62,25 +68,39 @@ The correlation statistic to compute:
     the participating numeric features (either every numeric feature on the frame, or
     the explicit `features` subset you passed).
 
-## Examples
+## Errors
 
-Example 1. Correlate every numeric feature using the default Pearson method.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Correlate every numeric feature using the default Pearson method.
+
+<!-- example: table/reference/dataframe/corr_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto corr_base = DataFrame({
-    {"x", pluss::make_series({1.0, 2.0, 3.0, 4.0})},
-    {"y", pluss::make_series({2.0, 4.0, 6.0, 8.0})},
-    {"z", pluss::make_series({4.0, 1.0, 3.0, 2.0})},
-    {"city", pluss::make_note({"A", "B", "C", "D"})},
-});
+#include <iostream>
 
-auto out = corr_base.corr(false);
-std::cout << out;
+int main() {
+  using namespace pluss::table;
+
+  auto corr_base = DataFrame({
+      {"x", pluss::make_series({1.0, 2.0, 3.0, 4.0})},
+      {"y", pluss::make_series({2.0, 4.0, 6.0, 8.0})},
+      {"z", pluss::make_series({4.0, 1.0, 3.0, 2.0})},
+      {"city", pluss::make_note({"A", "B", "C", "D"})},
+  });
+
+  auto out = corr_base.corr(false);
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 =======================
@@ -92,20 +112,33 @@ z    | -0.4  -0.4   1
 -----------------------
 [3 cs x 3 feat]
 ```
+<!-- /example -->
 
-`x` and `y` correlate perfectly (`1`) because `y` is exactly `2 * x` — a perfect linear
-relationship. `z` correlates negatively with both (`-0.4`) because it tends to move in
-the opposite direction. `city` is silently excluded, the same non-numeric-skipping rule
-`describe()` and `info()`'s dtype handling follow throughout the table API.
+### Example 2
 
-Example 2. Switch to Spearman correlation without changing the selected feature set.
+Switch to Spearman correlation without changing the selected feature set.
 
+<!-- example: table/reference/dataframe/corr_2.cpp -->
 ```cpp
-auto out = corr_base.corr(DataFrame::CorrMethod::Spearman, false);
-std::cout << out;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto corr_base = DataFrame({
+      {"x", pluss::make_series({1.0, 2.0, 3.0, 4.0})},
+      {"y", pluss::make_series({2.0, 4.0, 6.0, 8.0})},
+      {"z", pluss::make_series({4.0, 1.0, 3.0, 2.0})},
+      {"city", pluss::make_note({"A", "B", "C", "D"})},
+  });
+  auto out = corr_base.corr(DataFrame::CorrMethod::Spearman, false);
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 =======================
@@ -117,23 +150,33 @@ z    | -0.4  -0.4   1
 -----------------------
 [3 cs x 3 feat]
 ```
+<!-- /example -->
 
-The values are unchanged here because `x`, `y`, and `z` are all monotonically related to
-each other in this tiny sample — Pearson and Spearman only tend to diverge once a
-relationship is monotonic but not linear (or once outliers are present), which four
-clean points does not exercise. On real data with heavier tails or a non-linear-but-
-monotonic relationship, expect Pearson and Spearman to disagree, sometimes
-substantially.
+### Example 3
 
-Example 3. Restrict the correlation matrix to an explicit feature subset by narrowing
-with [`features()`](features.md) first.
+Restrict the correlation matrix to an explicit feature subset by narrowing with [`features()`](features.md) first.
 
+<!-- example: table/reference/dataframe/corr_3.cpp -->
 ```cpp
-auto out = corr_base.features({"x", "z"}).corr(false);
-std::cout << out;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto corr_base = DataFrame({
+      {"x", pluss::make_series({1.0, 2.0, 3.0, 4.0})},
+      {"y", pluss::make_series({2.0, 4.0, 6.0, 8.0})},
+      {"z", pluss::make_series({4.0, 1.0, 3.0, 2.0})},
+      {"city", pluss::make_note({"A", "B", "C", "D"})},
+  });
+  auto out = corr_base.features({"x", "z"}).corr(false);
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 =================
@@ -144,19 +187,33 @@ z    | -0.4   1
 -----------------
 [2 cs x 2 feat]
 ```
+<!-- /example -->
 
-Narrowing with `features()` first is not just a display convenience — on a frame with
-many numeric columns, computing the full N×N matrix and then slicing it down is wasted
-work compared to naming the handful of columns you actually want compared.
+### Example 4
 
-Example 4. Combine an explicit subset with a non-default method.
+Combine an explicit subset with a non-default method.
 
+<!-- example: table/reference/dataframe/corr_4.cpp -->
 ```cpp
-auto out = corr_base.features({"x", "z"}).corr(DataFrame::CorrMethod::KendallTau, false);
-std::cout << out;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto corr_base = DataFrame({
+      {"x", pluss::make_series({1.0, 2.0, 3.0, 4.0})},
+      {"y", pluss::make_series({2.0, 4.0, 6.0, 8.0})},
+      {"z", pluss::make_series({4.0, 1.0, 3.0, 2.0})},
+      {"city", pluss::make_note({"A", "B", "C", "D"})},
+  });
+  auto out = corr_base.features({"x", "z"}).corr(DataFrame::CorrMethod::KendallTau, false);
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ===================================
@@ -167,20 +224,33 @@ z    | -0.3333333333   1
 -----------------------------------
 [2 cs x 2 feat]
 ```
+<!-- /example -->
 
-Kendall's tau reports a smaller magnitude (`-0.333` vs. Pearson's `-0.4`) for the same
-pair of features — a reminder that "correlated" is method-dependent, and that the three
-methods are not interchangeable numbers with the same scale, only the same `[-1, 1]`
-range and sign convention.
+### Example 5
 
-Example 5. Pass `render = true` and let the returned view print itself, with no
-explicit `std::cout` at all.
+Pass `render = true` and let the returned view print itself, with no explicit `std::cout` at all.
 
+<!-- example: table/reference/dataframe/corr_5.cpp -->
 ```cpp
-corr_base.corr(true);
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto corr_base = DataFrame({
+      {"x", pluss::make_series({1.0, 2.0, 3.0, 4.0})},
+      {"y", pluss::make_series({2.0, 4.0, 6.0, 8.0})},
+      {"z", pluss::make_series({4.0, 1.0, 3.0, 2.0})},
+      {"city", pluss::make_note({"A", "B", "C", "D"})},
+  });
+  corr_base.corr(true);
+  std::cout << corr_base << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 =======================
@@ -191,24 +261,52 @@ y    |  1     1    -0.4
 z    | -0.4  -0.4   1  
 -----------------------
 [3 cs x 3 feat]
+=============================
+     | x     y     z     city
+-----------------------------
+0    | 1     2     4     A   
+1    | 2     4     1     B   
+2    | 3     6     3     C   
+3    | 4     8     2     D   
+-----------------------------
+[4 cs x 4 feat]
+```
+<!-- /example -->
+
+### Example 6
+
+An error: a frame without a value cannot be used.
+
+<!-- example: table/reference/dataframe/corr_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto corr_base = DataFrame({
+      {"x", pluss::make_series({1.0, 2.0, 3.0, 4.0})},
+      {"y", pluss::make_series({2.0, 4.0, 6.0, 8.0})},
+      {"z", pluss::make_series({4.0, 1.0, 3.0, 2.0})},
+      {"city", pluss::make_note({"A", "B", "C", "D"})},
+  });
+  DataFrame bad;
+  try {
+    bad.corr(true);
+  } catch (const pluss::Error& e) {
+    std::cout << "corr: " << e.message() << "\n";
+  }
+  return 0;
+}
 ```
 
-Same matrix as Example 1 — `corr_base.corr(false)` versus this bare
-`corr_base.corr(true);` statement differ only in `render`. Every other example
-on this page assigns the result to a variable and streams it explicitly; here,
-the temporary `DataFrameView` is destroyed at the end of the statement without
-ever being captured, and `render = true` is what makes that destruction print
-automatically. With the default `render = false`, this same bare statement
-would produce no output.
+Output
 
-## Notes
-
-- Non-numeric features are ignored even when they exist on the current frame — there
-  is no need to drop `Note` or `Timeline` columns manually before calling `corr()`.
-- When you narrow with [`features()`](features.md) first, only that subset
-  participates in the matrix, and only those columns need to be numeric.
-- All three methods report values in `[-1, 1]`; `1` and `-1` indicate a perfect
-  monotonic (Spearman/Kendall) or linear (Pearson) relationship, and `0` indicates none.
+```text
+corr: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -231,3 +329,4 @@ would produce no output.
     <span class="title">corr_with</span>
   </a>
 </div>
+

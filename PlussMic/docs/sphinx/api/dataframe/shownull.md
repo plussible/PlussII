@@ -1,5 +1,4 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: f5f95771ecf1 -->
 
 # DataFrame::shownull
 
@@ -34,6 +33,18 @@ So `shownull()` is the right stop when you are still diagnosing data quality and
 to *look at the actual offending subframe* before deciding whether to drop, fill, or
 ignore it.
 
+- `shownull()` preserves the surviving row order, feature order, and case labels.
+- The default `Axis::Case` + `all = false` behavior is the missingness-reveal mirror
+  of `dropnull(..., all = false)`, which removes those same rows instead of showing
+  them.
+- `Axis::Case, all = true` is intentionally strict: a row survives only if every
+  feature in that row is null. This is mainly useful for spotting fully-empty records
+  after load/merge operations.
+- `Axis::Feature, all = true` is the schema-level equivalent: it helps locate dead
+  columns that never received a value at all.
+- If you need the full cellwise mask rather than the revealed subframe, use
+  [`isnull()`](isnull.md).
+
 ## Parameters
 
 **axis** (`Axis`, default `Axis::Case`)
@@ -56,45 +67,39 @@ How strict the null rule is across the inspected cells:
     A smaller frame containing only the rows or only the features that match the
     requested missingness rule, with order and labels preserved.
 
-## When To Use It
+## Errors
 
-Use `shownull()` when you are still in the inspection stage and want the missing part
-of the frame isolated for you.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
-Typical use cases:
+## Practical Examples
 
-- after a load or merge, to see exactly which rows became incomplete
-- before imputation, to understand whether the missingness is localized or widespread
-- before dropping data, to verify that the rows or features you are about to remove
-  are genuinely low-quality
-- when `info()` reports null-heavy structure and you want the concrete subframe behind
-  that summary
+### Example 1
 
-The important workflow distinction is:
+Default behavior: show rows with any null anywhere on the frame.
 
-- `info()` tells you **how much** missingness you have
-- `shownull()` shows you **where** it lives
-- `fillnull()` or `dropnull()` decides **what to do about it**
-
-## Examples
-
-Example 1. Default behavior: show rows with any null anywhere on the frame.
-
+<!-- example: table/reference/dataframe/shownull_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
 
 
-auto readings = DataFrame({
-    {"a", Shelf(pluss::make_series(std::vector<double>{1.0, 0.0, 3.0, 0.0}), pluss::make_series(std::vector<bool>{true, false, true, false}))},
-    {"b", Shelf(pluss::make_series(std::vector<double>{10.0, 11.0, 0.0, 0.0}), pluss::make_series(std::vector<bool>{true, true, false, false}))},
-    {"c", Shelf(pluss::make_series(std::vector<double>{100.0, 101.0, 102.0, 0.0}), pluss::make_series(std::vector<bool>{true, true, true, false}))},
-});
+  auto readings = DataFrame({
+      {"a", Shelf(pluss::make_series(std::vector<double>{1.0, 0.0, 3.0, 0.0}), pluss::make_series(std::vector<bool>{true, false, true, false}))},
+      {"b", Shelf(pluss::make_series(std::vector<double>{10.0, 11.0, 0.0, 0.0}), pluss::make_series(std::vector<bool>{true, true, false, false}))},
+      {"c", Shelf(pluss::make_series(std::vector<double>{100.0, 101.0, 102.0, 0.0}), pluss::make_series(std::vector<bool>{true, true, true, false}))},
+  });
 
-auto out = readings.shownull();
-std::cout << out;
+  auto out = readings.shownull();
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 =======================
@@ -106,24 +111,35 @@ std::cout << out;
 -----------------------
 [3 cs x 3 feat]
 ```
+<!-- /example -->
 
-Case `0` is omitted because it is fully observed. Cases `1`, `2`, and `3` remain,
-in their original order, because each contains at least one `NULL`.
+### Example 2
 
-Example 2. Feature-wise reveal: keep columns with any null, then only the fully-null one.
+Feature-wise reveal: keep columns with any null, then only the fully-null one.
 
+<!-- example: table/reference/dataframe/shownull_2.cpp -->
 ```cpp
-auto features = DataFrame({
-    {"clean",     pluss::make_series(std::vector<double>{1.0, 2.0, 3.0, 4.0})},
-    {"some_null", Shelf(pluss::make_series(std::vector<double>{5.0, 0.0, 7.0, 8.0}), pluss::make_series(std::vector<bool>{true, false, true, true}))},
-    {"all_null",  Shelf(pluss::make_series(std::vector<double>{0.0, 0.0, 0.0, 0.0}), pluss::make_series(std::vector<bool>{false, false, false, false}))},
-});
+#include <pluss/pluss.h>
 
-auto any_null_feature = features.shownull(Axis::Feature);
-std::cout << any_null_feature;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto features = DataFrame({
+      {"clean",     pluss::make_series(std::vector<double>{1.0, 2.0, 3.0, 4.0})},
+      {"some_null", Shelf(pluss::make_series(std::vector<double>{5.0, 0.0, 7.0, 8.0}), pluss::make_series(std::vector<bool>{true, false, true, true}))},
+      {"all_null",  Shelf(pluss::make_series(std::vector<double>{0.0, 0.0, 0.0, 0.0}), pluss::make_series(std::vector<bool>{false, false, false, false}))},
+  });
+
+  auto any_null_feature = features.shownull(Axis::Feature);
+  std::cout << any_null_feature; std::cout << "\n";
+  auto fully_null_feature = features.shownull(Axis::Feature, true);
+  std::cout << fully_null_feature; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ==========================
@@ -135,16 +151,6 @@ std::cout << any_null_feature;
 3    | 8          NULL    
 --------------------------
 [4 cs x 2 feat]
-```
-
-```cpp
-auto fully_null_feature = features.shownull(Axis::Feature, true);
-std::cout << fully_null_feature;
-```
-
-### Output
-
-```text
 ===============
      | all_null
 ---------------
@@ -155,44 +161,68 @@ std::cout << fully_null_feature;
 ---------------
 [4 cs x 1 feat]
 ```
+<!-- /example -->
 
-With `Axis::Feature`, `all = false` means "keep any column that has at least one
-missing cell." Switching to `all = true` tightens that to "keep only columns that are
-missing everywhere."
+### Example 3
 
-Example 3. Contrast `shownull()` with `dropnull()` on the same frame.
+Contrast `shownull()` with `dropnull()` on the same frame.
 
+<!-- example: table/reference/dataframe/shownull_3.cpp -->
 ```cpp
-auto missing_rows = readings.shownull();
-auto clean_rows = readings.dropnull();
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto readings = DataFrame({
+      {"a", Shelf(pluss::make_series(std::vector<double>{1.0, 0.0, 3.0, 0.0}), pluss::make_series(std::vector<bool>{true, false, true, false}))},
+      {"b", Shelf(pluss::make_series(std::vector<double>{10.0, 11.0, 0.0, 0.0}), pluss::make_series(std::vector<bool>{true, true, false, false}))},
+      {"c", Shelf(pluss::make_series(std::vector<double>{100.0, 101.0, 102.0, 0.0}), pluss::make_series(std::vector<bool>{true, true, true, false}))},
+  });
+  auto missing_rows = readings.shownull();
+  auto clean_rows = readings.dropnull();
+  std::cout << clean_rows << "\n";
+  return 0;
+}
 ```
 
-`missing_rows` contains the rows that need attention; `clean_rows` contains the rows
-already safe to proceed with. They are complementary views of the same missingness
-rule:
+Output
 
-- `shownull(Axis::Case, false)` keeps rows with at least one null.
-- `dropnull({}, false)` keeps rows with no nulls at all.
+```text
+=======================
+     | a     b     c   
+-----------------------
+0    | 1     10    100 
+-----------------------
+[1 cs x 3 feat]
+```
+<!-- /example -->
 
-That pairing is often the cleanest audit workflow:
+### Example 4
 
-1. `shownull()` to inspect what is broken.
-2. `fillnull()` if the gaps are recoverable.
-3. `dropnull()` only if those rows or features truly should be excluded.
+Use `Axis::Case, true` to isolate fully-empty rows only.
 
-Example 4. Use `Axis::Case, true` to isolate fully-empty rows only.
-
+<!-- example: table/reference/dataframe/shownull_4.cpp -->
 ```cpp
-auto sparse = DataFrame({
-    {"x", Shelf(pluss::make_series(std::vector<double>{0.0, 1.0, 0.0, 0.0}), pluss::make_series(std::vector<bool>{false, true, false, false}))},
-    {"y", Shelf(pluss::make_series(std::vector<double>{0.0, 2.0, 0.0, 5.0}), pluss::make_series(std::vector<bool>{false, true, false, true}))},
-});
+#include <pluss/pluss.h>
 
-auto fully_null_rows = sparse.shownull(Axis::Case, true);
-std::cout << fully_null_rows;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto sparse = DataFrame({
+      {"x", Shelf(pluss::make_series(std::vector<double>{0.0, 1.0, 0.0, 0.0}), pluss::make_series(std::vector<bool>{false, true, false, false}))},
+      {"y", Shelf(pluss::make_series(std::vector<double>{0.0, 2.0, 0.0, 5.0}), pluss::make_series(std::vector<bool>{false, true, false, true}))},
+  });
+
+  auto fully_null_rows = sparse.shownull(Axis::Case, true);
+  std::cout << fully_null_rows; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 =================
@@ -203,25 +233,34 @@ std::cout << fully_null_rows;
 -----------------
 [2 cs x 2 feat]
 ```
+<!-- /example -->
 
-This is stricter than the default. Case `3` is excluded because it has one observed
-value (`y = 5`) even though it is still partially incomplete.
+### Example 5
 
-Example 5. Feature-wise reveal is useful after wide joins or feature engineering.
+Feature-wise reveal is useful after wide joins or feature engineering.
 
+<!-- example: table/reference/dataframe/shownull_5.cpp -->
 ```cpp
-auto wide = DataFrame({
-    {"customer_id", pluss::make_series(std::vector<std::int64_t>{1, 2, 3})},
-    {"age",         Shelf(pluss::make_series(std::vector<double>{34.0, 0.0, 29.0}), pluss::make_series(std::vector<bool>{true, false, true}))},
-    {"income",      Shelf(pluss::make_series(std::vector<double>{0.0, 0.0, 0.0}), pluss::make_series(std::vector<bool>{false, false, false}))},
-    {"score",       pluss::make_series(std::vector<double>{710.0, 688.0, 701.0})},
-});
+#include <pluss/pluss.h>
 
-auto null_features = wide.shownull(Axis::Feature);
-std::cout << null_features;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto wide = DataFrame({
+      {"customer_id", pluss::make_series(std::vector<std::int64_t>{1, 2, 3})},
+      {"age",         Shelf(pluss::make_series(std::vector<double>{34.0, 0.0, 29.0}), pluss::make_series(std::vector<bool>{true, false, true}))},
+      {"income",      Shelf(pluss::make_series(std::vector<double>{0.0, 0.0, 0.0}), pluss::make_series(std::vector<bool>{false, false, false}))},
+      {"score",       pluss::make_series(std::vector<double>{710.0, 688.0, 701.0})},
+  });
+
+  auto null_features = wide.shownull(Axis::Feature);
+  std::cout << null_features; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ===================
@@ -233,23 +272,40 @@ std::cout << null_features;
 -------------------
 [3 cs x 2 feat]
 ```
+<!-- /example -->
 
-Here `customer_id` and `score` disappear because they are fully observed. That makes
-`shownull(Axis::Feature)` a compact schema-audit tool on wide frames.
+### Example 6
 
-## Notes
+An error: a frame without a value cannot be used.
 
-- `shownull()` preserves the surviving row order, feature order, and case labels.
-- The default `Axis::Case` + `all = false` behavior is the missingness-reveal mirror
-  of `dropnull(..., all = false)`, which removes those same rows instead of showing
-  them.
-- `Axis::Case, all = true` is intentionally strict: a row survives only if every
-  feature in that row is null. This is mainly useful for spotting fully-empty records
-  after load/merge operations.
-- `Axis::Feature, all = true` is the schema-level equivalent: it helps locate dead
-  columns that never received a value at all.
-- If you need the full cellwise mask rather than the revealed subframe, use
-  [`isnull()`](isnull.md).
+<!-- example: table/reference/dataframe/shownull_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto sparse = DataFrame({
+      {"x", Shelf(pluss::make_series(std::vector<double>{0.0, 1.0, 0.0, 0.0}), pluss::make_series(std::vector<bool>{false, true, false, false}))},
+      {"y", Shelf(pluss::make_series(std::vector<double>{0.0, 2.0, 0.0, 5.0}), pluss::make_series(std::vector<bool>{false, true, false, true}))},
+  });
+  DataFrame bad;
+  try {
+    auto fully_null_rows = bad.shownull(Axis::Case, true);
+  } catch (const pluss::Error& e) {
+    std::cout << "shownull: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+shownull: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -269,3 +325,4 @@ Here `customer_id` and `score` disappear because they are fully observed. That m
     <span class="title">shuffle</span>
   </a>
 </div>
+

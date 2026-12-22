@@ -1,11 +1,10 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: c80d3f1de3b4 -->
 
 # DataFrame::split
 
 [Back to DataFrame API Reference](../../dataframe_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 std::pair<DataFrame, DataFrame> DataFrame::split(double frac) const
@@ -36,6 +35,16 @@ So:
 
 This is useful outside ML-specific train/test workflows too: ordered time-ish
 splits, random analytical holdouts, and wide-frame feature partitioning.
+
+- `split(0.0)` returns `(whole_frame, empty_frame)`.
+- `split(1.0)` returns `(empty_frame, whole_frame)`.
+- The second-output count is rounded with `std::llround(frac * axis_size)`, not
+  floored.
+- For `Axis::Case`, case labels are preserved on each side.
+- For `Axis::Feature`, the original row axis stays intact while features are
+  partitioned.
+- Randomized splits partition the original data; they do not sample with
+  replacement.
 
 ## Parameters
 
@@ -78,29 +87,42 @@ std::llround(frac * axis_size)
 So with `5` rows, `split(0.4)` yields `2` rows on the right, while
 `split(0.3)` also yields `2` rows on the right because `std::llround(1.5) == 2`.
 
-## Examples
+## Errors
 
-Example 1. Ordered row split: keep the leading rows on the left and send the
-trailing `40%` to the right.
+Raises `pluss::Error` when an argument is outside its allowed range; or when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Ordered row split: keep the leading rows on the left and send the trailing `40%` to the right.
+
+<!-- example: table/reference/dataframe/split_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto panel = DataFrame(
-    {
-        {"city", Shelf(pluss::make_note({"A", "A", "B", "B", "C"}))},
-        {"channel", Shelf(pluss::make_note({"Cash", "Card", "Cash", "Card", "Cash"}))},
-        {"amount", Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}))},
-        {"score", Shelf(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0}))},
-    },
-    Shelf(pluss::make_note({"r0", "r1", "r2", "r3", "r4"})));
+#include <iostream>
 
-auto [lhs, rhs] = panel.split(0.4);
-std::cout << lhs;
-std::cout << rhs;
+int main() {
+  using namespace pluss::table;
+
+  auto panel = DataFrame(
+      {
+          {"city", Shelf(pluss::make_note({"A", "A", "B", "B", "C"}))},
+          {"channel", Shelf(pluss::make_note({"Cash", "Card", "Cash", "Card", "Cash"}))},
+          {"amount", Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}))},
+          {"score", Shelf(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0}))},
+      },
+      Shelf(pluss::make_note({"r0", "r1", "r2", "r3", "r4"})));
+
+  auto [lhs, rhs] = panel.split(0.4);
+  std::cout << lhs; std::cout << "\n";
+  std::cout << rhs; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ===================================
@@ -110,7 +132,8 @@ r0   | A     Cash     10      1
 r1   | A     Card     20      2    
 r2   | B     Cash     30      3    
 -----------------------------------
-[3 cs x 4 feat]===================================
+[3 cs x 4 feat]
+===================================
      | city  channel  amount  score
 -----------------------------------
 r3   | B     Card     40      4    
@@ -118,20 +141,36 @@ r4   | C     Cash     50      5
 -----------------------------------
 [2 cs x 4 feat]
 ```
+<!-- /example -->
 
-Because the default axis is `Axis::Case` and the default is `shuffle = false`,
-the split respects the existing row order. With `5` rows and `frac = 0.4`, the
-second output receives `llround(5 * 0.4) = 2` rows.
+### Example 2
 
-Example 2. Ordered feature split: partition columns instead of rows.
+Ordered feature split: partition columns instead of rows.
 
+<!-- example: table/reference/dataframe/split_2.cpp -->
 ```cpp
-auto [left_features, right_features] = panel.split(0.5, Axis::Feature, false);
-std::cout << left_features;
-std::cout << right_features;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto panel = DataFrame(
+      {
+          {"city", Shelf(pluss::make_note({"A", "A", "B", "B", "C"}))},
+          {"channel", Shelf(pluss::make_note({"Cash", "Card", "Cash", "Card", "Cash"}))},
+          {"amount", Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}))},
+          {"score", Shelf(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0}))},
+      },
+      Shelf(pluss::make_note({"r0", "r1", "r2", "r3", "r4"})));
+  auto [left_features, right_features] = panel.split(0.5, Axis::Feature, false);
+  std::cout << left_features; std::cout << "\n";
+  std::cout << right_features; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ====================
@@ -143,7 +182,8 @@ r2   | B     Cash
 r3   | B     Card   
 r4   | C     Cash   
 --------------------
-[5 cs x 2 feat]====================
+[5 cs x 2 feat]
+====================
      | amount  score
 --------------------
 r0   | 10      1    
@@ -154,29 +194,44 @@ r4   | 50      5
 --------------------
 [5 cs x 2 feat]
 ```
+<!-- /example -->
 
-Here the row axis stays intact while the feature axis is split in order. The
-first output keeps the leading features; the second output keeps the trailing
-features.
+### Example 3
 
-Example 3. Seeded random row split: verify reproducibility and lossless
-partitioning without depending on one library-specific shuffle order.
+Seeded random row split: verify reproducibility and lossless partitioning without depending on one library-specific shuffle order.
 
+<!-- example: table/reference/dataframe/split_3.cpp -->
 ```cpp
-auto first = panel.split(0.4, 7);
-auto second = panel.split(0.4, 7);
+#include <pluss/pluss.h>
 
-std::cout << first.first.equals(second.first) << "\n";
-std::cout << first.second.equals(second.second) << "\n";
-std::cout << first.first.ncases() << ", " << first.second.ncases() << "\n";
+#include <iostream>
 
-auto recombined = first.first.extend(first.second)
-                        .arrange({"city", "channel", "amount", "score"});
-auto original_sorted = panel.arrange({"city", "channel", "amount", "score"});
-std::cout << recombined.equals(original_sorted) << "\n";
+int main() {
+  using namespace pluss::table;
+  auto panel = DataFrame(
+      {
+          {"city", Shelf(pluss::make_note({"A", "A", "B", "B", "C"}))},
+          {"channel", Shelf(pluss::make_note({"Cash", "Card", "Cash", "Card", "Cash"}))},
+          {"amount", Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}))},
+          {"score", Shelf(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0}))},
+      },
+      Shelf(pluss::make_note({"r0", "r1", "r2", "r3", "r4"})));
+  auto first = panel.split(0.4, 7);
+  auto second = panel.split(0.4, 7);
+
+  std::cout << first.first.equals(second.first) << "\n";
+  std::cout << first.second.equals(second.second) << "\n";
+  std::cout << first.first.ncases() << ", " << first.second.ncases() << "\n";
+
+  auto recombined = first.first.extend(first.second)
+                          .arrange({"city", "channel", "amount", "score"});
+  auto original_sorted = panel.arrange({"city", "channel", "amount", "score"});
+  std::cout << recombined.equals(original_sorted) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 1
@@ -184,25 +239,40 @@ std::cout << recombined.equals(original_sorted) << "\n";
 3, 2
 1
 ```
+<!-- /example -->
 
-The important portable contract is not the exact shuffled row order. It is that
-the same seed reproduces the same split on the same build, the requested counts
-are respected, and the two outputs still partition the original rows without
-loss or duplication.
+### Example 4
 
-Example 4. Use `SplitOptions` when you want the full policy in one place.
+Use `SplitOptions` when you want the full policy in one place.
 
+<!-- example: table/reference/dataframe/split_4.cpp -->
 ```cpp
-DataFrame::SplitOptions options;
-options.axis = Axis::Case;
-options.shuffle = false;
+#include <pluss/pluss.h>
 
-auto [headish, tailish] = panel.split(0.3, options);
-std::cout << headish.labels().values() << "\n";
-std::cout << tailish.labels().values() << "\n";
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto panel = DataFrame(
+      {
+          {"city", Shelf(pluss::make_note({"A", "A", "B", "B", "C"}))},
+          {"channel", Shelf(pluss::make_note({"Cash", "Card", "Cash", "Card", "Cash"}))},
+          {"amount", Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}))},
+          {"score", Shelf(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0}))},
+      },
+      Shelf(pluss::make_note({"r0", "r1", "r2", "r3", "r4"})));
+  DataFrame::SplitOptions options;
+  options.axis = Axis::Case;
+  options.shuffle = false;
+
+  auto [headish, tailish] = panel.split(0.3, options);
+  std::cout << headish.labels().values() << "\n";
+  std::cout << tailish.labels().values() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  r0
@@ -214,42 +284,122 @@ ptype: Note
 1  r4
 ptype: Note
 ```
+<!-- /example -->
 
-This example is intentionally small because it highlights the rounding rule.
-With `5` rows and `frac = 0.3`, the second output still receives
-`llround(1.5) = 2` rows.
+### Example 5
 
-Example 5. The boundary cases `0.0` and `1.0` produce empty/full extremes.
+The boundary cases `0.0` and `1.0` produce empty/full extremes.
 
+<!-- example: table/reference/dataframe/split_5.cpp -->
 ```cpp
-auto all_left = panel.split(0.0);
-auto all_right = panel.split(1.0);
+#include <pluss/pluss.h>
 
-std::cout << all_left.first.ncases() << ", " << all_left.second.ncases() << "\n";
-std::cout << all_right.first.ncases() << ", " << all_right.second.ncases() << "\n";
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto panel = DataFrame(
+      {
+          {"city", Shelf(pluss::make_note({"A", "A", "B", "B", "C"}))},
+          {"channel", Shelf(pluss::make_note({"Cash", "Card", "Cash", "Card", "Cash"}))},
+          {"amount", Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}))},
+          {"score", Shelf(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0}))},
+      },
+      Shelf(pluss::make_note({"r0", "r1", "r2", "r3", "r4"})));
+  auto first = panel.split(0.4, 7);
+  auto second = panel.split(0.4, 7);
+  auto all_left = panel.split(0.0);
+  auto all_right = panel.split(1.0);
+
+  std::cout << all_left.first.ncases() << ", " << all_left.second.ncases() << "\n";
+  std::cout << all_right.first.ncases() << ", " << all_right.second.ncases() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 5, 0
 0, 5
 ```
+<!-- /example -->
 
-These edge cases are often useful when `frac` is computed dynamically and can
-legitimately collapse to either boundary.
+### Example 6
 
-## Notes
+An error: an argument outside its allowed range.
 
-- `split(0.0)` returns `(whole_frame, empty_frame)`.
-- `split(1.0)` returns `(empty_frame, whole_frame)`.
-- The second-output count is rounded with `std::llround(frac * axis_size)`, not
-  floored.
-- For `Axis::Case`, case labels are preserved on each side.
-- For `Axis::Feature`, the original row axis stays intact while features are
-  partitioned.
-- Randomized splits partition the original data; they do not sample with
-  replacement.
+<!-- example: table/reference/dataframe/split_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto df = DataFrame({
+      {"id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))},
+      {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
+      {"units", Shelf(pluss::make_series({2.0, 5.0, 1.0}))},
+  });
+  auto other = DataFrame({
+      {"id", Shelf(pluss::make_series({1.0, 2.0}))},
+      {"units", Shelf(pluss::make_series({9.0, 9.0}))},
+  });
+  try {
+    auto r = df.split(2.0);
+    std::cout << "split: no error\n";
+  } catch (const pluss::Error& err) {
+    std::cout << err.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+DataFrame::split: frac must be in [0, 1]
+```
+<!-- /example -->
+
+### Example 7
+
+An error: a frame without a value cannot be used.
+
+<!-- example: table/reference/dataframe/split_7.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto panel = DataFrame(
+      {
+          {"city", Shelf(pluss::make_note({"A", "A", "B", "B", "C"}))},
+          {"channel", Shelf(pluss::make_note({"Cash", "Card", "Cash", "Card", "Cash"}))},
+          {"amount", Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}))},
+          {"score", Shelf(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0}))},
+      },
+      Shelf(pluss::make_note({"r0", "r1", "r2", "r3", "r4"})));
+  DataFrame bad;
+  try {
+    auto [lhs, rhs] = bad.split(0.4);
+  } catch (const pluss::Error& e) {
+    std::cout << "split: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+split: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -268,3 +418,4 @@ legitimately collapse to either boundary.
     <span class="title">sql</span>
   </a>
 </div>
+

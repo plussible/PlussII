@@ -1,11 +1,10 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 6a2a3e5952ee -->
 
 # DataFrame::std
 
 [Back to DataFrame API Reference](../../dataframe_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 Shelf DataFrame::std(Axis axis = Axis::Case, bool skipnull = true) const
@@ -25,6 +24,17 @@ estimating a population's spread from a finite sample. The `StatisticOptions` ov
 lets you override that divisor explicitly via `ddof` when you need the **population**
 standard deviation instead (divide by `n`), or require a minimum number of observations
 before a feature's result counts as valid.
+
+- `std()`'s result is labeled by feature name and prints like a small labeled `Series`,
+  not like a row sliced from the source frame.
+- Non-numeric features never appear in the result; they are neither computed as an error
+  nor silently coerced.
+- A feature with one observed value has no sample standard deviation: 0 divided by (1 - 1) is
+  `NaN`. With `ddof = 0` it is 0. A feature with no observed value, or fewer than
+  `min_count`, reports `NULL`.
+- For the corresponding variance (the squared statistic, no square root applied), see
+  [`var()`](var.md), which shares the exact same `axis` / `skipnull` / `StatisticOptions`
+  shape.
 
 ## Parameters
 
@@ -62,25 +72,39 @@ cannot reach:
     One entry per participating numeric feature, labeled by feature name, holding that
     feature's standard deviation.
 
-## Examples
+## Errors
 
-Example 1. Compute the sample standard deviation, skipping missing values (the default).
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Compute the sample standard deviation, skipping missing values (the default).
+
+<!-- example: table/reference/dataframe/std_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto orders = DataFrame({
-    {"order_id",   Shelf(pluss::make_series({101, 102, 103, 104, 105, 106}))},
-    {"units",      Shelf(pluss::make_series({2, 5, 1, 3, 4, 2}))},
-    {"unit_price", Shelf(pluss::make_series({1200.0, 45.5, 1150.0, 320.0, 42.0, 0.0}), pluss::make_series(std::vector<bool>{true, true, true, true, true, false}))},
-    {"discount",   Shelf(pluss::make_series({0.1, 0.05, 0.0, 0.08, 0.05, 0.12}), pluss::make_series(std::vector<bool>{true, true, false, true, true, true}))},
-});
+#include <iostream>
 
-auto spread = orders.std();
-std::cout << spread;
+int main() {
+  using namespace pluss::table;
+
+  auto orders = DataFrame({
+      {"order_id",   Shelf(pluss::make_series({101, 102, 103, 104, 105, 106}))},
+      {"units",      Shelf(pluss::make_series({2, 5, 1, 3, 4, 2}))},
+      {"unit_price", Shelf(pluss::make_series({1200.0, 45.5, 1150.0, 320.0, 42.0, 0.0}), pluss::make_series(std::vector<bool>{true, true, true, true, true, false}))},
+      {"discount",   Shelf(pluss::make_series({0.1, 0.05, 0.0, 0.08, 0.05, 0.12}), pluss::make_series(std::vector<bool>{true, true, false, true, true, true}))},
+  });
+
+  auto spread = orders.std();
+  std::cout << spread; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
   order_id  1.870828693
@@ -89,20 +113,33 @@ unit_price  580.5111971
   discount  0.03082207001
 ptype: Series
 ```
+<!-- /example -->
 
-`unit_price`'s one missing observation (case `5`) is excluded from the computation
-entirely — its standard deviation is computed over the remaining five values, the same
-way [`mean()`](mean.md) and [`describe()`](describe.md) treat that column's missing
-value.
+### Example 2
 
-Example 2. Disable null-skipping to see a missing value propagate.
+Disable null-skipping to see a missing value propagate.
 
+<!-- example: table/reference/dataframe/std_2.cpp -->
 ```cpp
-auto spread_strict = orders.std(Axis::Case, false);
-std::cout << spread_strict;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto orders = DataFrame({
+      {"order_id",   Shelf(pluss::make_series({101, 102, 103, 104, 105, 106}))},
+      {"units",      Shelf(pluss::make_series({2, 5, 1, 3, 4, 2}))},
+      {"unit_price", Shelf(pluss::make_series({1200.0, 45.5, 1150.0, 320.0, 42.0, 0.0}), pluss::make_series(std::vector<bool>{true, true, true, true, true, false}))},
+      {"discount",   Shelf(pluss::make_series({0.1, 0.05, 0.0, 0.08, 0.05, 0.12}), pluss::make_series(std::vector<bool>{true, true, false, true, true, true}))},
+  });
+  auto spread_strict = orders.std(Axis::Case, false);
+  std::cout << spread_strict; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
   order_id  1.870828693
@@ -111,23 +148,36 @@ unit_price  NULL
   discount  NULL
 ptype: Series
 ```
+<!-- /example -->
 
-With `skipnull = false`, `unit_price` and `discount` — the two features that each have
-exactly one missing value — come back `NULL` entirely. `order_id` and `units`, with no
-missing values, are unaffected either way.
+### Example 3
 
-Example 3. Use the `StatisticOptions` overload to compute the population standard
-deviation instead of the sample standard deviation.
+Use the `StatisticOptions` overload to compute the population standard deviation instead of the sample standard deviation.
 
+<!-- example: table/reference/dataframe/std_3.cpp -->
 ```cpp
-StatisticOptions population;
-population.ddof = 0;
+#include <pluss/pluss.h>
 
-auto spread_population = orders.std(Axis::Case, population);
-std::cout << spread_population;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto orders = DataFrame({
+      {"order_id",   Shelf(pluss::make_series({101, 102, 103, 104, 105, 106}))},
+      {"units",      Shelf(pluss::make_series({2, 5, 1, 3, 4, 2}))},
+      {"unit_price", Shelf(pluss::make_series({1200.0, 45.5, 1150.0, 320.0, 42.0, 0.0}), pluss::make_series(std::vector<bool>{true, true, true, true, true, false}))},
+      {"discount",   Shelf(pluss::make_series({0.1, 0.05, 0.0, 0.08, 0.05, 0.12}), pluss::make_series(std::vector<bool>{true, true, false, true, true, true}))},
+  });
+  StatisticOptions population;
+  population.ddof = 0;
+
+  auto spread_population = orders.std(Axis::Case, population);
+  std::cout << spread_population; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
   order_id  1.707825128
@@ -136,25 +186,42 @@ unit_price  519.2249994
   discount  0.0275680975
 ptype: Series
 ```
+<!-- /example -->
 
-Every value is slightly smaller than in Example 1: dividing by the full observed count
-(`ddof = 0`) instead of `count - 1` (`ddof = 1`, the implicit default) always produces a
-standard deviation that is less than or equal to the sample statistic. Reach for
-`ddof = 0` when the data in hand **is** the entire population of interest, not a sample
-drawn from a larger one.
+### Example 4
 
-## Notes
+An error: a frame without a value cannot be used.
 
-- `std()`'s result is labeled by feature name and prints like a small labeled `Series`,
-  not like a row sliced from the source frame.
-- Non-numeric features never appear in the result; they are neither computed as an error
-  nor silently coerced.
-- A feature with one observed value has no sample standard deviation: 0 divided by (1 - 1) is
-  `NaN`. With `ddof = 0` it is 0. A feature with no observed value, or fewer than
-  `min_count`, reports `NULL`.
-- For the corresponding variance (the squared statistic, no square root applied), see
-  [`var()`](var.md), which shares the exact same `axis` / `skipnull` / `StatisticOptions`
-  shape.
+<!-- example: table/reference/dataframe/std_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto orders = DataFrame({
+      {"order_id",   Shelf(pluss::make_series({101, 102, 103, 104, 105, 106}))},
+      {"units",      Shelf(pluss::make_series({2, 5, 1, 3, 4, 2}))},
+      {"unit_price", Shelf(pluss::make_series({1200.0, 45.5, 1150.0, 320.0, 42.0, 0.0}), pluss::make_series(std::vector<bool>{true, true, true, true, true, false}))},
+      {"discount",   Shelf(pluss::make_series({0.1, 0.05, 0.0, 0.08, 0.05, 0.12}), pluss::make_series(std::vector<bool>{true, true, false, true, true, true}))},
+  });
+  DataFrame bad;
+  try {
+    auto spread_strict = bad.std(Axis::Case, false);
+  } catch (const pluss::Error& e) {
+    std::cout << "std: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+std: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -174,3 +241,4 @@ drawn from a larger one.
     <span class="title">sub</span>
   </a>
 </div>
+

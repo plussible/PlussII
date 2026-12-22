@@ -1,5 +1,4 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 298fee51fffc -->
 
 # DataFrame::tl
 
@@ -30,6 +29,16 @@ has its own dedicated, example-rich reference page — start at the
 and use its left sidebar to jump straight to any method (`year`, `month`, `weekday`,
 `floor`, `tz_convert`, and more).
 
+- Every feature on the frame `.tl()` is called on must already be `Timeline`- or
+  `TimeIndex`-kind; select the timestamp feature(s) first with
+  [`features()`](features.md) if the source frame has other kinds mixed in.
+- The accessor's methods each apply to every feature on the (already-time-like)
+  frame, returning a new frame with the transformation applied — some methods (like
+  `.year()`, `.month()`, `.day()`) change the resulting kind from `Timeline` to a
+  numeric `Series`, while others (like `.floor()`, `.utc()`) stay `Timeline`.
+- `tl()` on a frame with no features at all, or a frame containing a feature that
+  isn't Timeline/TimeIndex, throws before constructing the accessor.
+
 ## Parameters
 
 `tl()` itself takes no parameters. See each accessor method's own signature for what
@@ -43,27 +52,37 @@ it accepts.
     applied, keeping each column's original feature name; the source frame is never
     mutated.
 
-## Examples
+## Practical Examples
 
-Example 1. Extract the year from a timestamp feature — after selecting it first.
+### Example 1
 
+Extract the year from a timestamp feature — after selecting it first.
+
+<!-- example: table/reference/dataframe/tl_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto orders = DataFrame({
-    {"order_id",   Shelf(pluss::make_series({1, 2, 3}))},
-    {"ordered_at", Shelf(pluss::make_timeline({
-        "2024-01-02T00:00:00Z",
-        "2024-02-20T00:00:00Z",
-        "2024-03-10T00:00:00Z",
-    }))},
-});
+#include <iostream>
 
-auto years = orders.features({"ordered_at"}).tl().year();
-std::cout << years;
+int main() {
+  using namespace pluss::table;
+
+  auto orders = DataFrame({
+      {"order_id",   Shelf(pluss::make_series({1, 2, 3}))},
+      {"ordered_at", Shelf(pluss::make_timeline({
+          "2024-01-02T00:00:00Z",
+          "2024-02-20T00:00:00Z",
+          "2024-03-10T00:00:00Z",
+      }))},
+  });
+
+  auto years = orders.features({"ordered_at"}).tl().year();
+  std::cout << years; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 =================
@@ -75,21 +94,35 @@ std::cout << years;
 -----------------
 [3 cs x 1 feat]
 ```
+<!-- /example -->
 
-`orders.tl()` directly would have thrown, since `orders` still has a `Series`
-feature (`order_id`) at the time of the call — `.features({"ordered_at"})` narrows
-the frame down to just the timestamp column first, which is what `.tl()` requires.
-The output column keeps the original feature name, `"ordered_at"`, now holding each
-timestamp's year as an `Int64` value.
+### Example 2
 
-Example 2. Extract the month instead.
+Extract the month instead.
 
+<!-- example: table/reference/dataframe/tl_2.cpp -->
 ```cpp
-auto months = orders.features({"ordered_at"}).tl().month();
-std::cout << months;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto orders = DataFrame({
+      {"order_id",   Shelf(pluss::make_series({1, 2, 3}))},
+      {"ordered_at", Shelf(pluss::make_timeline({
+          "2024-01-02T00:00:00Z",
+          "2024-02-20T00:00:00Z",
+          "2024-03-10T00:00:00Z",
+      }))},
+  });
+  auto months = orders.features({"ordered_at"}).tl().month();
+  std::cout << months; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 =================
@@ -101,21 +134,41 @@ std::cout << months;
 -----------------
 [3 cs x 1 feat]
 ```
+<!-- /example -->
 
-`.month()` replaces each timestamp with its calendar month (`1`-`12`) as an `Int64`
-value — `"2024-01-02..."` -> `1`, `"2024-02-20..."` -> `2`, `"2024-03-10..."` -> `3`.
+### Example 3
 
-## Notes
+The month of each timestamp.
 
-- Every feature on the frame `.tl()` is called on must already be `Timeline`- or
-  `TimeIndex`-kind; select the timestamp feature(s) first with
-  [`features()`](features.md) if the source frame has other kinds mixed in.
-- The accessor's methods each apply to every feature on the (already-time-like)
-  frame, returning a new frame with the transformation applied — some methods (like
-  `.year()`, `.month()`, `.day()`) change the resulting kind from `Timeline` to a
-  numeric `Series`, while others (like `.floor()`, `.utc()`) stay `Timeline`.
-- `tl()` on a frame with no features at all, or a frame containing a feature that
-  isn't Timeline/TimeIndex, throws before constructing the accessor.
+<!-- example: table/reference/dataframe/tl_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto orders = DataFrame({
+      {"ordered_at", Shelf(pluss::make_timeline({"2024-01-02T00:00:00Z", "2024-02-20T00:00:00Z", "2024-03-10T00:00:00Z"}))},
+  });
+  std::cout << orders.features({"ordered_at"}).tl().month() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+=================
+     | ordered_at
+-----------------
+0    | 1         
+1    | 2         
+2    | 3         
+-----------------
+[3 cs x 1 feat]
+```
+<!-- /example -->
 
 ## See Also
 
@@ -137,3 +190,4 @@ value — `"2024-01-02..."` -> `1`, `"2024-02-20..."` -> `2`, `"2024-03-10..."` 
     <span class="title">to_string</span>
   </a>
 </div>
+

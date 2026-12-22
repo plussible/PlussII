@@ -1,5 +1,4 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 625130345858 -->
 
 # DataFrame::skew
 
@@ -28,6 +27,17 @@ skewness is even mathematically defined (a sample of one or two points has no
 meaningful notion of asymmetry). `min_count` lets you raise that floor further, but it
 can never lower it below `3`.
 
+- `skew()`'s result is labeled by feature name and prints like a small labeled
+  `Series`, not like a row sliced from the source frame.
+- Non-numeric features never appear in the result; they are neither computed as an
+  error nor silently coerced.
+- A feature whose values have zero variance (every observed value identical) reports a
+  skewness of exactly `0` rather than an undefined `0/0` — the implementation detects a
+  zero second moment and short-circuits to `0` instead of propagating `NaN`.
+- For the corresponding measure of tail weight rather than asymmetry, see
+  [`kurtosis()`](kurtosis.md), which shares the same `axis` / `min_count` shape (with a
+  floor of `4` instead of `3`).
+
 ## Parameters
 
 **axis** (`Axis`, default `Axis::Case`)
@@ -50,25 +60,39 @@ statistically-required minimum of three.
     One entry per participating numeric feature, labeled by feature name, holding that
     feature's sample skewness.
 
-## Examples
+## Errors
 
-Example 1. Compute the skewness of every numeric feature, the default `min_count`.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Compute the skewness of every numeric feature, the default `min_count`.
+
+<!-- example: table/reference/dataframe/skew_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto orders = DataFrame({
-    {"order_id",   Shelf(pluss::make_series({101, 102, 103, 104, 105, 106}))},
-    {"units",      Shelf(pluss::make_series({2, 5, 1, 3, 4, 2}))},
-    {"unit_price", Shelf(pluss::make_series({1200.0, 45.5, 1150.0, 320.0, 42.0, 0.0}), pluss::make_series(std::vector<bool>{true, true, true, true, true, false}))},
-    {"discount",   Shelf(pluss::make_series({0.1, 0.05, 0.0, 0.08, 0.05, 0.12}), pluss::make_series(std::vector<bool>{true, true, false, true, true, true}))},
-});
+#include <iostream>
 
-auto skewness = orders.skew();
-std::cout << skewness;
+int main() {
+  using namespace pluss::table;
+
+  auto orders = DataFrame({
+      {"order_id",   Shelf(pluss::make_series({101, 102, 103, 104, 105, 106}))},
+      {"units",      Shelf(pluss::make_series({2, 5, 1, 3, 4, 2}))},
+      {"unit_price", Shelf(pluss::make_series({1200.0, 45.5, 1150.0, 320.0, 42.0, 0.0}), pluss::make_series(std::vector<bool>{true, true, true, true, true, false}))},
+      {"discount",   Shelf(pluss::make_series({0.1, 0.05, 0.0, 0.08, 0.05, 0.12}), pluss::make_series(std::vector<bool>{true, true, false, true, true, true}))},
+  });
+
+  auto skewness = orders.skew();
+  std::cout << skewness; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
   order_id  0
@@ -77,23 +101,33 @@ unit_price  0.4534323226
   discount  0.256139086
 ptype: Series
 ```
+<!-- /example -->
 
-`order_id` is exactly `0` because its six values are evenly spaced — a perfectly
-symmetric run with no skew. `unit_price`, `units`, and `discount` are all positive
-because each has a handful of low values pulled up by one or two much larger ones (a
-right tail), computed over the observed values only: `unit_price`'s missing case (`5`)
-and `discount`'s missing case (`2`) are excluded from the moment computation, the same
-null-handling every other statistic in this family applies.
+### Example 2
 
-Example 2. Raise `min_count` above the statistical floor to require every case be
-present.
+Raise `min_count` above the statistical floor to require every case be present.
 
+<!-- example: table/reference/dataframe/skew_2.cpp -->
 ```cpp
-auto skewness_strict = orders.skew(Axis::Case, 6);
-std::cout << skewness_strict;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto orders = DataFrame({
+      {"order_id",   Shelf(pluss::make_series({101, 102, 103, 104, 105, 106}))},
+      {"units",      Shelf(pluss::make_series({2, 5, 1, 3, 4, 2}))},
+      {"unit_price", Shelf(pluss::make_series({1200.0, 45.5, 1150.0, 320.0, 42.0, 0.0}), pluss::make_series(std::vector<bool>{true, true, true, true, true, false}))},
+      {"discount",   Shelf(pluss::make_series({0.1, 0.05, 0.0, 0.08, 0.05, 0.12}), pluss::make_series(std::vector<bool>{true, true, false, true, true, true}))},
+  });
+  auto skewness_strict = orders.skew(Axis::Case, 6);
+  std::cout << skewness_strict; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
   order_id  0
@@ -102,21 +136,33 @@ unit_price  NULL
   discount  NULL
 ptype: Series
 ```
+<!-- /example -->
 
-`order_id` and `units` have all six values observed, so `min_count = 6` doesn't change
-their result. `unit_price` and `discount` each have only five observed values — one
-short of the demanded six — so both report `NULL`, even though five values is well
-above the statistical minimum of three.
+### Example 3
 
-Example 3. See the hard floor in effect: a two-case frame can never produce a
-skewness, no matter what `min_count` is passed.
+See the hard floor in effect: a two-case frame can never produce a skewness, no matter what `min_count` is passed.
 
+<!-- example: table/reference/dataframe/skew_3.cpp -->
 ```cpp
-auto skewness_too_small = orders.head(2).skew();
-std::cout << skewness_too_small;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto orders = DataFrame({
+      {"order_id",   Shelf(pluss::make_series({101, 102, 103, 104, 105, 106}))},
+      {"units",      Shelf(pluss::make_series({2, 5, 1, 3, 4, 2}))},
+      {"unit_price", Shelf(pluss::make_series({1200.0, 45.5, 1150.0, 320.0, 42.0, 0.0}), pluss::make_series(std::vector<bool>{true, true, true, true, true, false}))},
+      {"discount",   Shelf(pluss::make_series({0.1, 0.05, 0.0, 0.08, 0.05, 0.12}), pluss::make_series(std::vector<bool>{true, true, false, true, true, true}))},
+  });
+  auto skewness_too_small = orders.head(2).skew();
+  std::cout << skewness_too_small; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
   order_id  NULL
@@ -125,23 +171,42 @@ unit_price  NULL
   discount  NULL
 ptype: Series
 ```
+<!-- /example -->
 
-Every feature has at most two observed values in this two-case slice, below the
-`max(3, min_count)` floor `skew()` always enforces — so every feature comes back
-`NULL`, independent of what `min_count` you pass.
+### Example 4
 
-## Notes
+An error: a frame without a value cannot be used.
 
-- `skew()`'s result is labeled by feature name and prints like a small labeled
-  `Series`, not like a row sliced from the source frame.
-- Non-numeric features never appear in the result; they are neither computed as an
-  error nor silently coerced.
-- A feature whose values have zero variance (every observed value identical) reports a
-  skewness of exactly `0` rather than an undefined `0/0` — the implementation detects a
-  zero second moment and short-circuits to `0` instead of propagating `NaN`.
-- For the corresponding measure of tail weight rather than asymmetry, see
-  [`kurtosis()`](kurtosis.md), which shares the same `axis` / `min_count` shape (with a
-  floor of `4` instead of `3`).
+<!-- example: table/reference/dataframe/skew_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto orders = DataFrame({
+      {"order_id",   Shelf(pluss::make_series({101, 102, 103, 104, 105, 106}))},
+      {"units",      Shelf(pluss::make_series({2, 5, 1, 3, 4, 2}))},
+      {"unit_price", Shelf(pluss::make_series({1200.0, 45.5, 1150.0, 320.0, 42.0, 0.0}), pluss::make_series(std::vector<bool>{true, true, true, true, true, false}))},
+      {"discount",   Shelf(pluss::make_series({0.1, 0.05, 0.0, 0.08, 0.05, 0.12}), pluss::make_series(std::vector<bool>{true, true, false, true, true, true}))},
+  });
+  DataFrame bad;
+  try {
+    auto skewness_strict = bad.skew(Axis::Case, 6);
+  } catch (const pluss::Error& e) {
+    std::cout << "skew: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+skew: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -162,3 +227,4 @@ Every feature has at most two observed values in this two-case slice, below the
     <span class="title">slice</span>
   </a>
 </div>
+

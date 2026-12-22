@@ -1,11 +1,10 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: da48b97365ae -->
 
 # DataFrame::drop_duplicates
 
 [Back to DataFrame API Reference](../../dataframe_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 DataFrame DataFrame::drop_duplicates(bool keep_first = true, bool keep_last = false) const
@@ -30,6 +29,19 @@ selector-bearing reductions in this family — [`any()`](any.md), [`all()`](all.
 on — not what's usually wanted when comparing on a subset of columns. Passing
 `features` directly to `drop_duplicates()` instead compares on just those columns
 while every other column on the frame survives untouched (Example 1).
+
+- `drop_duplicates()`'s result keeps the original feature set, feature order, and case
+  labels of the surviving rows — surviving rows are never renumbered.
+- Called with no `features`, every column on the frame is compared, including any
+  unique identifier — which means nothing will ever be dropped if such a column is
+  present and uncompared. Calling it plain (`orders.drop_duplicates()`) is almost
+  always a mistake on a frame with an ID column; pass the subset of columns that
+  should define a "duplicate" instead (Example 1).
+- Internally, `orders.drop_duplicates(features, keep_first, keep_last)` is exactly
+  `orders.filter(!orders.duplicated(features, keep_first, keep_last))` — anything
+  [`duplicated()`](duplicated.md) would flag `true` for the compared features is
+  excluded, while every other column rides along unchanged on the survivors.
+- `keep_first = true` and `keep_last = true` together is a validation error.
 
 ## Parameters
 
@@ -56,26 +68,38 @@ that group is dropped. Cannot be combined with `keep_first = true`.
     features — the survivor chosen by `keep_first` / `keep_last` — with the original
     feature set, feature order, and case labels of the surviving rows.
 
-## Examples
+## Errors
 
-Example 1. Keep the first occurrence of each `(city, product)` combination, the
-default policy — comparing on a subset of columns while every other column on the
-frame survives untouched.
+Raises `pluss::Error` when a feature name is not in the frame; or when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Keep the first occurrence of each `(city, product)` combination, the default policy — comparing on a subset of columns while every other column on the frame survives untouched.
+
+<!-- example: table/reference/dataframe/drop_duplicates_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto orders = DataFrame({
-    {"order_id", Shelf(pluss::make_series({101, 102, 103, 104, 105, 106}))},
-    {"city",     Shelf(pluss::make_note({"Accra", "Accra", "Tema", "Accra", "Kumasi", "Tema"}))},
-    {"product",  Shelf(pluss::make_note({"Laptop", "Laptop", "Phone", "Laptop", "Laptop", "Phone"}))},
-});
+#include <iostream>
 
-auto unique_combos = orders.drop_duplicates({"city", "product"});
-std::cout << unique_combos;
+int main() {
+  using namespace pluss::table;
+
+  auto orders = DataFrame({
+      {"order_id", Shelf(pluss::make_series({101, 102, 103, 104, 105, 106}))},
+      {"city",     Shelf(pluss::make_note({"Accra", "Accra", "Tema", "Accra", "Kumasi", "Tema"}))},
+      {"product",  Shelf(pluss::make_note({"Laptop", "Laptop", "Phone", "Laptop", "Laptop", "Phone"}))},
+  });
+
+  auto unique_combos = orders.drop_duplicates({"city", "product"});
+  std::cout << unique_combos; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ================================
@@ -87,24 +111,32 @@ std::cout << unique_combos;
 --------------------------------
 [3 cs x 3 feat]
 ```
+<!-- /example -->
 
-Three distinct `(city, product)` combinations exist in the frame; one representative
-of each survives, and it's the **first** row encountered for that combination — case
-`0` for `(Accra, Laptop)`, case `2` for `(Tema, Phone)`, case `4` for the one-off
-`(Kumasi, Laptop)`. Case labels `0`, `2`, and `4` are preserved from the source frame,
-not renumbered to `0`, `1`, `2` — and `order_id` survives on every row even though it
-was never part of the comparison, because `features` only narrows what's *compared*,
-not what's returned.
+### Example 2
 
-Example 2. Use `keep_last = true` to keep the *last* occurrence of each combination
-instead.
+Use `keep_last = true` to keep the *last* occurrence of each combination instead.
 
+<!-- example: table/reference/dataframe/drop_duplicates_2.cpp -->
 ```cpp
-auto unique_combos_last = orders.drop_duplicates({"city", "product"}, false, true);
-std::cout << unique_combos_last;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto orders = DataFrame({
+      {"order_id", Shelf(pluss::make_series({101, 102, 103, 104, 105, 106}))},
+      {"city",     Shelf(pluss::make_note({"Accra", "Accra", "Tema", "Accra", "Kumasi", "Tema"}))},
+      {"product",  Shelf(pluss::make_note({"Laptop", "Laptop", "Phone", "Laptop", "Laptop", "Phone"}))},
+  });
+  auto unique_combos_last = orders.drop_duplicates({"city", "product"}, false, true);
+  std::cout << unique_combos_last; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ================================
@@ -116,26 +148,79 @@ std::cout << unique_combos_last;
 --------------------------------
 [3 cs x 3 feat]
 ```
+<!-- /example -->
 
-The same three combinations survive, but now it's case `3` representing
-`(Accra, Laptop)` and case `5` representing `(Tema, Phone)` — the last occurrence of
-each, rather than the first. Rows are still reported in their original case order,
-not grouped by combination.
+### Example 3
 
-## Notes
+An error: a feature name that is not in the frame.
 
-- `drop_duplicates()`'s result keeps the original feature set, feature order, and case
-  labels of the surviving rows — surviving rows are never renumbered.
-- Called with no `features`, every column on the frame is compared, including any
-  unique identifier — which means nothing will ever be dropped if such a column is
-  present and uncompared. Calling it plain (`orders.drop_duplicates()`) is almost
-  always a mistake on a frame with an ID column; pass the subset of columns that
-  should define a "duplicate" instead (Example 1).
-- Internally, `orders.drop_duplicates(features, keep_first, keep_last)` is exactly
-  `orders.filter(!orders.duplicated(features, keep_first, keep_last))` — anything
-  [`duplicated()`](duplicated.md) would flag `true` for the compared features is
-  excluded, while every other column rides along unchanged on the survivors.
-- `keep_first = true` and `keep_last = true` together is a validation error.
+<!-- example: table/reference/dataframe/drop_duplicates_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto df = DataFrame({
+      {"id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))},
+      {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
+      {"units", Shelf(pluss::make_series({2.0, 5.0, 1.0}))},
+  });
+  auto other = DataFrame({
+      {"id", Shelf(pluss::make_series({1.0, 2.0}))},
+      {"units", Shelf(pluss::make_series({9.0, 9.0}))},
+  });
+  try {
+    auto r = df.drop_duplicates(std::vector<std::string_view>{"nope"});
+    std::cout << "drop_duplicates: no error\n";
+  } catch (const pluss::Error& err) {
+    std::cout << err.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+DataFrame::features: unknown column 'nope'
+```
+<!-- /example -->
+
+### Example 4
+
+An error: a frame without a value cannot be used.
+
+<!-- example: table/reference/dataframe/drop_duplicates_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto orders = DataFrame({
+      {"order_id", Shelf(pluss::make_series({101, 102, 103, 104, 105, 106}))},
+      {"city",     Shelf(pluss::make_note({"Accra", "Accra", "Tema", "Accra", "Kumasi", "Tema"}))},
+      {"product",  Shelf(pluss::make_note({"Laptop", "Laptop", "Phone", "Laptop", "Laptop", "Phone"}))},
+  });
+  DataFrame bad;
+  try {
+    auto unique_combos_last = bad.drop_duplicates({"city", "product"}, false, true);
+  } catch (const pluss::Error& e) {
+    std::cout << "drop_duplicates: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+drop_duplicates: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -160,3 +245,4 @@ not grouped by combination.
     <span class="title">dropinf</span>
   </a>
 </div>
+

@@ -1,11 +1,10 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: f8dc0a1d5c1a -->
 
 # DataFrame::place
 
 [Back to DataFrame API Reference](../../dataframe_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 DataFrame DataFrame::place(std::string name,
@@ -28,6 +27,14 @@ if it does, the existing column is replaced in place with `feature`'s values and
 if it wasn't already adjacent to `anchor`, moved there. The second overload always
 moves an existing feature (by name only, keeping its current values) relative to
 `anchor_feature`.
+
+- With the first overload, if `name` already exists on the frame, `feature` replaces
+  its current values in addition to relocating it — this overload can both rewrite
+  and reposition a column in one call.
+- `anchor_feature` must always already exist on the frame; an unknown anchor throws.
+- Unlike [`reorder()`](reorder.md), `place()` only ever positions one feature at a
+  time, relative to exactly one anchor — reach for `reorder()` when several features
+  need to move in the same call.
 
 ## Parameters
 
@@ -58,25 +65,39 @@ immediately **after**.
     A new frame with `name` inserted or relocated next to `anchor_feature`; every
     other feature keeps its relative order.
 
-## Examples
+## Errors
 
-Example 1. Insert a brand-new feature right after an existing one.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Insert a brand-new feature right after an existing one.
+
+<!-- example: table/reference/dataframe/place_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto orders = DataFrame({
-    {"id",    Shelf(pluss::make_series({1, 2, 3}))},
-    {"sales", Shelf(pluss::make_series({100.0, 120.0, 90.0}))},
-    {"city",  Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
-});
+#include <iostream>
 
-auto profit = Shelf(pluss::make_series({40.0, 35.0, 30.0}));
-auto with_profit = orders.place("profit", profit, "sales", /*after=*/true);
-std::cout << with_profit;
+int main() {
+  using namespace pluss::table;
+
+  auto orders = DataFrame({
+      {"id",    Shelf(pluss::make_series({1, 2, 3}))},
+      {"sales", Shelf(pluss::make_series({100.0, 120.0, 90.0}))},
+      {"city",  Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
+  });
+
+  auto profit = Shelf(pluss::make_series({40.0, 35.0, 30.0}));
+  auto with_profit = orders.place("profit", profit, "sales", /*after=*/true);
+  std::cout << with_profit; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ==================================
@@ -88,18 +109,32 @@ std::cout << with_profit;
 ----------------------------------
 [3 cs x 4 feat]
 ```
+<!-- /example -->
 
-`"profit"` didn't previously exist on `orders`, so `place()` inserts it as a new
-column, positioned right after its anchor, `"sales"`.
+### Example 2
 
-Example 2. Move an existing feature next to a different anchor.
+Move an existing feature next to a different anchor.
 
+<!-- example: table/reference/dataframe/place_2.cpp -->
 ```cpp
-auto city_first = orders.place("city", "id", /*after=*/false);
-std::cout << city_first;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto orders = DataFrame({
+      {"id",    Shelf(pluss::make_series({1, 2, 3}))},
+      {"sales", Shelf(pluss::make_series({100.0, 120.0, 90.0}))},
+      {"city",  Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
+  });
+  auto city_first = orders.place("city", "id", /*after=*/false);
+  std::cout << city_first; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ==========================
@@ -111,20 +146,41 @@ std::cout << city_first;
 --------------------------
 [3 cs x 3 feat]
 ```
+<!-- /example -->
 
-`"city"` already exists, so this overload just relocates it — its values are
-untouched, only its column position changes, landing immediately before its anchor,
-`"id"`, since `after = false`.
+### Example 3
 
-## Notes
+An error: a frame without a value cannot be used.
 
-- With the first overload, if `name` already exists on the frame, `feature` replaces
-  its current values in addition to relocating it — this overload can both rewrite
-  and reposition a column in one call.
-- `anchor_feature` must always already exist on the frame; an unknown anchor throws.
-- Unlike [`reorder()`](reorder.md), `place()` only ever positions one feature at a
-  time, relative to exactly one anchor — reach for `reorder()` when several features
-  need to move in the same call.
+<!-- example: table/reference/dataframe/place_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto orders = DataFrame({
+      {"id",    Shelf(pluss::make_series({1, 2, 3}))},
+      {"sales", Shelf(pluss::make_series({100.0, 120.0, 90.0}))},
+      {"city",  Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
+  });
+  DataFrame bad;
+  try {
+    auto city_first = bad.place("city", "id", /*after=*/false);
+  } catch (const pluss::Error& e) {
+    std::cout << "place: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+place: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -145,3 +201,4 @@ untouched, only its column position changes, landing immediately before its anch
     <span class="title">plot</span>
   </a>
 </div>
+

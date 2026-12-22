@@ -1,11 +1,10 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 78295a534c64 -->
 
 # DataFrame::cast
 
 [Back to DataFrame API Reference](../../dataframe_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 DataFrameCastAccessor DataFrame::cast() const
@@ -39,6 +38,14 @@ Every method on the accessor has its own dedicated page — start at the
 and use its left sidebar to jump straight to `series`, `note`, `timeline`, or
 `duration`.
 
+- `cast()` does not select columns. Selection belongs on [`features(names)`](features.md).
+- If you need to preserve the full frame while replacing only one or more casted
+  columns, compose `features(...).cast()` with [`set(...)`](set.md).
+- The accessor applies one shared `ShelfCastOptions` scribble to every currently bound
+  feature.
+- Calling `cast()` on a zero-feature frame is valid; the accessor methods simply
+  return the same zero-feature frame.
+
 ## Parameters
 
 **options** (`const ShelfCastOptions&`, overload)
@@ -57,29 +64,38 @@ The zero-argument overload is shorthand for default `ShelfCastOptions{}`.
     A lightweight accessor bound to the current frame. Each accessor method returns
     a new `DataFrame`; the source frame is never mutated.
 
-## Examples
+## Practical Examples
 
-Example 1. Cast two selected text date columns together without repeating their names
-inside `CastSpec`s.
+### Example 1
 
+Cast two selected text date columns together without repeating their names inside `CastSpec`s.
+
+<!-- example: table/reference/dataframe/cast_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto raw = DataFrame({
-    {"opened_at", Shelf(pluss::make_note({"2024-01-01 08:00:00", "bad-date"}))},
-    {"closed_at", Shelf(pluss::make_note({"2024-01-02 09:30:00", "2024-01-03 10:45:00"}))},
-    {"city",      Shelf(pluss::make_note({"Accra", "Tema"}))},
-});
+#include <iostream>
 
-ShelfCastOptions options;
-options.format = "%Y-%m-%d %H:%M:%S";
-options.invalid = ParseInvalid::Null;
+int main() {
+  using namespace pluss::table;
 
-auto temporal = raw.features({"opened_at", "closed_at"}).cast(options).timeline();
-std::cout << temporal;
+  auto raw = DataFrame({
+      {"opened_at", Shelf(pluss::make_note({"2024-01-01 08:00:00", "bad-date"}))},
+      {"closed_at", Shelf(pluss::make_note({"2024-01-02 09:30:00", "2024-01-03 10:45:00"}))},
+      {"city",      Shelf(pluss::make_note({"Accra", "Tema"}))},
+  });
+
+  ShelfCastOptions options;
+  options.format = "%Y-%m-%d %H:%M:%S";
+  options.invalid = ParseInvalid::Null;
+
+  auto temporal = raw.features({"opened_at", "closed_at"}).cast(options).timeline();
+  std::cout << temporal; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ===============================================
@@ -90,27 +106,35 @@ std::cout << temporal;
 -----------------------------------------------
 [2 cs x 2 feat]
 ```
+<!-- /example -->
 
-Both selected features are cast with one shared `format` and one shared
-`invalid = Null` policy. `city` is untouched because it was never part of the
-selected subframe.
+### Example 2
 
-Example 2. Parse one selected text column into numeric `Series`.
+Parse one selected text column into numeric `Series`.
 
+<!-- example: table/reference/dataframe/cast_2.cpp -->
 ```cpp
-ShelfCastOptions numeric;
-numeric.series_dtype = pluss::codem::ScalarType::Float64;
+#include <pluss/pluss.h>
 
-auto amounts = DataFrame({
-    {"amount_text", Shelf(pluss::make_note({"10.5", "oops"}))},
-    {"city",        Shelf(pluss::make_note({"Accra", "Tema"}))},
-});
+#include <iostream>
 
-auto parsed = amounts.features({"amount_text"}).cast(numeric).series();
-std::cout << parsed;
+int main() {
+  using namespace pluss::table;
+  ShelfCastOptions numeric;
+  numeric.series_dtype = pluss::codem::ScalarType::Float64;
+
+  auto amounts = DataFrame({
+      {"amount_text", Shelf(pluss::make_note({"10.5", "oops"}))},
+      {"city",        Shelf(pluss::make_note({"Accra", "Tema"}))},
+  });
+
+  auto parsed = amounts.features({"amount_text"}).cast(numeric).series();
+  std::cout << parsed; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ==================
@@ -121,19 +145,41 @@ std::cout << parsed;
 ------------------
 [2 cs x 1 feat]
 ```
+<!-- /example -->
 
-Only the selected `amount_text` feature is cast. `"oops"` fails numeric parsing and
-becomes `NULL`, matching the normal `Note -> Series` conversion path.
+### Example 3
 
-## Notes
+Text that holds numbers is converted to numbers with `astype`; `cast()` is for parsing with options.
 
-- `cast()` does not select columns. Selection belongs on [`features(names)`](features.md).
-- If you need to preserve the full frame while replacing only one or more casted
-  columns, compose `features(...).cast()` with [`set(...)`](set.md).
-- The accessor applies one shared `ShelfCastOptions` scribble to every currently bound
-  feature.
-- Calling `cast()` on a zero-feature frame is valid; the accessor methods simply
-  return the same zero-feature frame.
+<!-- example: table/reference/dataframe/cast_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto raw = DataFrame({
+      {"units", Shelf(pluss::make_note({"2", "5", "1"}))},
+  });
+  std::cout << raw.astype(pluss::ScalarType::Float64) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+============
+     | units
+------------
+0    | 2    
+1    | 5    
+2    | 1    
+------------
+[3 cs x 1 feat]
+```
+<!-- /example -->
 
 ## See Also
 
@@ -155,3 +201,4 @@ becomes `NULL`, matching the normal `Note -> Series` conversion path.
     <span class="title">clip</span>
   </a>
 </div>
+

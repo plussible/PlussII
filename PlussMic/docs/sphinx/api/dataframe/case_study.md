@@ -1,5 +1,4 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 98118355ce18 -->
 
 # DataFrame::case_study
 
@@ -11,82 +10,145 @@
 DataFrameCaseStudyAccessor DataFrame::case_study() const
 ```
 
-## What It Opens
+## What It Does
 
-Returns the frame's case-selection accessor. Calling `case_study()` alone does not
-select, copy, or reorder data; it binds a lightweight handle to the current frame so
-the following terminal can state how cases are identified.
 
-The accessor separates four selection languages that should not be conflated:
 
-- `at`, `slice`, and `take` identify physical positions;
-- `label`, `labels`, and `span` identify values on the current case-label axis;
-- `where` applies a Boolean decision per case;
-- `pick` constrains named levels of a structured case axis.
+## Parameters
 
-Every terminal returns a `DataFrame`, including one-row and one-feature results. This
-preserves frame shape, feature types, case labels, and ordinary chaining. Feature
-selection deliberately remains on the returned frame:
+`None`
 
+## Returns
+
+
+
+## Errors
+
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
+
+## Practical Examples
+
+### Example 1
+
+A case study of a small numeric frame.
+
+<!-- example: table/reference/dataframe/case_study_1.cpp -->
 ```cpp
-auto review = orders.case_study().take({2, 0, 2})
-                    .features({"account", "amount"});
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto frame = DataFrame({
+      {"a", Shelf(pluss::make_series({1.0, 4.0, 9.0}))},
+      {"b", Shelf(pluss::make_series({2.0, 3.0, 5.0}))},
+  });
+  std::cout << frame << "\n";
+  std::cout << frame.case_study().at(1) << "\n";
+  return 0;
+}
 ```
 
-The [DataFrameCaseStudyAccessor API Reference](../../dataframe_case_study_accessor_api_reference)
-covers every terminal separately, including overloads, duplicate-label behavior,
-negative positions, inclusive versus half-open bounds, mask alignment, structured
-case levels, and failures.
+Output
 
-## Choosing A Terminal
+```text
+=================
+     | a     b   
+-----------------
+0    | 1     2   
+1    | 4     3   
+2    | 9     5   
+-----------------
+[3 cs x 2 feat]
+=================
+     | a     b   
+-----------------
+1    | 4     3   
+-----------------
+[1 cs x 2 feat]
+```
+<!-- /example -->
 
-Use positions when row location itself is meaningful. Use labels when the case axis
-is the durable identity. Use `where()` when the decision is already expressed as a
-Boolean `Shelf` or `Series`. Use `pick()` only after named levels have been created
-with `label().set(...)`.
+### Example 2
 
-The closest root alternatives are intentionally narrower: `filter()` performs only
-mask selection, `take()` performs only positional gather, and `features()` projects
-only the feature axis. `case_study()` groups the complete case vocabulary without
-overloading those root names further.
+A range of cases with `slice`, counted from zero and excluding the stop.
 
-## Examples
-
-Select one physical case and retain the result as a frame:
-
+<!-- example: table/reference/dataframe/case_study_2.cpp -->
 ```cpp
-using namespace pluss::table;
-auto orders = DataFrame({
-    {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
-    {"units", Shelf(pluss::make_series({10, 7, 12}))},
-});
+#include <pluss/pluss.h>
 
-auto last = orders.case_study().at(-1);
-assert(last.shape() == std::pair<std::int64_t, std::int64_t>{1, 2});
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto frame = DataFrame({
+      {"a", Shelf(pluss::make_series({1.0, 4.0, 9.0}))},
+      {"b", Shelf(pluss::make_series({2.0, 3.0, 5.0}))},
+  });
+  std::cout << frame << "\n";
+  std::cout << frame.case_study().slice(0, 2) << "\n";
+  return 0;
+}
 ```
 
-Select by case label, retaining all duplicate matches:
+Output
 
+```text
+=================
+     | a     b   
+-----------------
+0    | 1     2   
+1    | 4     3   
+2    | 9     5   
+-----------------
+[3 cs x 2 feat]
+=================
+     | a     b   
+-----------------
+0    | 1     2   
+1    | 4     3   
+-----------------
+[2 cs x 2 feat]
+```
+<!-- /example -->
+
+### Example 3
+
+An error: a frame without a value cannot be used.
+
+<!-- example: table/reference/dataframe/case_study_3.cpp -->
 ```cpp
-auto labeled = orders.labels().set(
-    Shelf(pluss::make_note({"south", "coast", "coast"})));
-auto coast = labeled.case_study().label("coast");
-assert(coast.ncases() == 2);
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto frame = DataFrame({
+      {"a", Shelf(pluss::make_series({1.0, 4.0, 9.0}))},
+      {"b", Shelf(pluss::make_series({2.0, 3.0, 5.0}))},
+  });
+  DataFrame bad;
+  try {
+    std::cout << bad.case_study().at(1) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "case_study: " << e.message() << "\n";
+  }
+  return 0;
+}
 ```
 
-Compose case selection with ordinary feature projection:
+Output
 
-```cpp
-auto large = orders.case_study().where(orders.features("units") >= 10)
-                   .features({"city"});
-assert(large.shape() == std::pair<std::int64_t, std::int64_t>{2, 1});
+```text
+case_study: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
 ```
+<!-- /example -->
 
-## Lifetime And Cost
+## See Also
 
-The accessor stores a cheap owning frame handle, so it remains valid independently of
-the expression that produced it. Accessor construction is constant-time. Allocation
-and validation occur in the terminal operation; the original frame is never mutated.
+
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="bucketize.html">
@@ -98,3 +160,4 @@ and validation occur in the terminal operation; the original frame is never muta
     <span class="title">cast</span>
   </a>
 </div>
+

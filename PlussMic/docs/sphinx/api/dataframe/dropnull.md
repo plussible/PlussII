@@ -1,11 +1,10 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 1f364eb9df7b -->
 
 # DataFrame::dropnull
 
 [Back to DataFrame API Reference](../../dataframe_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 DataFrame DataFrame::dropnull(const DropOptions& options) const
@@ -34,6 +33,19 @@ Two overloads cover the same underlying policy at different levels of explicitne
   `all`, and additionally `threshold` (a minimum count of non-missing values a row must
   have to survive) as named value fields — reach for this once the short overload's two
   positional arguments stop being expressive enough.
+
+- `dropnull` removes missing cells only; a `NaN` or an infinity is a value and stays. Use [`dropnan`](dropnan.md), [`dropinf`](dropinf.md) or [`dropinvalid`](dropinvalid.md) for those. See [Missing, NaN and infinity](../../guide/missing_nan_and_inf.md).
+- The short overload is the common "drop rows with missing values in these columns"
+  route; `DropOptions` is the more explicit route when the null policy — including
+  `threshold` — needs to be written out field by field.
+- The output preserves the original row order of every surviving case; `dropnull()`
+  never reorders rows, it only removes some.
+- `student` was never inspected in either example (it wasn't listed in `features`), so a
+  missing `student` value would not by itself cause a row to drop — only `quiz` and
+  `final` participate in the decision.
+- To replace missing values instead of discarding their rows, see
+  [`fillnull()`](fillnull.md); to inspect missingness without acting on it at all, see
+  [`isnull()`](isnull.md) and [`notnull()`](notnull.md).
 
 ## Parameters
 
@@ -69,24 +81,38 @@ arguments.
     A new frame containing only the rows that survive the requested null policy, in
     their original row order.
 
-## Examples
+## Errors
 
-Example 1. Drop rows when any selected grading column is missing.
+Raises `pluss::Error` when a feature name is not in the frame; or when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Drop rows when any selected grading column is missing.
+
+<!-- example: table/reference/dataframe/dropnull_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto missing = DataFrame({
-    {"student", pluss::make_note({"Ada", "Bola", "Chen", "Dede"})},
-    {"quiz",    Shelf(pluss::make_series({10.0, 0.0, 8.0, 0.0}), pluss::make_series(std::vector<bool>{true, false, true, false}))},
-    {"final",   Shelf(pluss::make_series({80.0, 75.0, 0.0, 90.0}), pluss::make_series(std::vector<bool>{true, true, false, true}))},
-});
+#include <iostream>
 
-auto out = missing.dropnull({"quiz", "final"}, false);
-std::cout << out;
+int main() {
+  using namespace pluss::table;
+
+  auto missing = DataFrame({
+      {"student", pluss::make_note({"Ada", "Bola", "Chen", "Dede"})},
+      {"quiz",    Shelf(pluss::make_series({10.0, 0.0, 8.0, 0.0}), pluss::make_series(std::vector<bool>{true, false, true, false}))},
+      {"final",   Shelf(pluss::make_series({80.0, 75.0, 0.0, 90.0}), pluss::make_series(std::vector<bool>{true, true, false, true}))},
+  });
+
+  auto out = missing.dropnull({"quiz", "final"}, false);
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ===========================
@@ -96,33 +122,39 @@ std::cout << out;
 ---------------------------
 [1 cs x 3 feat]
 ```
+<!-- /example -->
 
-Only `Ada` (case `0`) has both `quiz` and `final` present. `Bola` is missing `quiz`,
-`Chen` is missing `final`, and `Dede` is missing `quiz` — under `all = false`, any one
-missing value among the selected features is enough to drop the row, so all three are
-excluded and only the fully-complete row remains.
+### Example 2
 
-Example 2. Spell the same rule through `DropOptions`.
+Spell the same rule through `DropOptions`.
 
+<!-- example: table/reference/dataframe/dropnull_2.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto missing = DataFrame({
-    {"student", pluss::make_note({"Ada", "Bola", "Chen", "Dede"})},
-    {"quiz",    Shelf(pluss::make_series({10.0, 0.0, 8.0, 0.0}), pluss::make_series(std::vector<bool>{true, false, true, false}))},
-    {"final",   Shelf(pluss::make_series({80.0, 75.0, 0.0, 90.0}), pluss::make_series(std::vector<bool>{true, true, false, true}))},
-});
+#include <iostream>
 
-DataFrame::DropOptions options;
-options.features = {"quiz", "final"};
-options.axis = Axis::Case;
-options.all = false;
+int main() {
+  using namespace pluss::table;
 
-auto out = missing.dropnull(options);
-std::cout << out;
+  auto missing = DataFrame({
+      {"student", pluss::make_note({"Ada", "Bola", "Chen", "Dede"})},
+      {"quiz",    Shelf(pluss::make_series({10.0, 0.0, 8.0, 0.0}), pluss::make_series(std::vector<bool>{true, false, true, false}))},
+      {"final",   Shelf(pluss::make_series({80.0, 75.0, 0.0, 90.0}), pluss::make_series(std::vector<bool>{true, true, false, true}))},
+  });
+
+  DataFrame::DropOptions options;
+  options.features = {"quiz", "final"};
+  options.axis = Axis::Case;
+  options.all = false;
+
+  auto out = missing.dropnull(options);
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ===========================
@@ -132,33 +164,37 @@ std::cout << out;
 ---------------------------
 [1 cs x 3 feat]
 ```
+<!-- /example -->
 
-Identical result to Example 1 — `DropOptions` states the same `any-missing-among-{quiz,
-final}` rule explicitly as value fields instead of positional arguments. This is the
-overload to reach for once a call site also needs `threshold` (say, "keep a row if at
-least 2 of 3 inspected columns are present" rather than an all-or-nothing rule), which
-has no positional-argument equivalent in the short overload.
+### Example 3
 
-Example 3. `all = true`: only drop a row when *every* selected feature is
-missing, keeping a row that's missing just one of them.
+`all = true`: only drop a row when *every* selected feature is missing, keeping a row that's missing just one of them.
 
+<!-- example: table/reference/dataframe/dropnull_3.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto missing2 = DataFrame({
-    {"student", pluss::make_note({"Ada", "Bola", "Chen", "Dede"})},
-    {"quiz",    Shelf(pluss::make_series({10.0, 0.0, 0.0, 5.0}), pluss::make_series(std::vector<bool>{true, false, false, true}))},
-    {"final",   Shelf(pluss::make_series({80.0, 75.0, 0.0, 0.0}), pluss::make_series(std::vector<bool>{true, true, false, false}))},
-});
+#include <iostream>
 
-auto kept_any = missing2.dropnull({"quiz", "final"}, false);
-std::cout << kept_any;
+int main() {
+  using namespace pluss::table;
 
-auto kept_all = missing2.dropnull({"quiz", "final"}, true);
-std::cout << kept_all;
+  auto missing2 = DataFrame({
+      {"student", pluss::make_note({"Ada", "Bola", "Chen", "Dede"})},
+      {"quiz",    Shelf(pluss::make_series({10.0, 0.0, 0.0, 5.0}), pluss::make_series(std::vector<bool>{true, false, false, true}))},
+      {"final",   Shelf(pluss::make_series({80.0, 75.0, 0.0, 0.0}), pluss::make_series(std::vector<bool>{true, true, false, false}))},
+  });
+
+  auto kept_any = missing2.dropnull({"quiz", "final"}, false);
+  std::cout << kept_any; std::cout << "\n";
+
+  auto kept_all = missing2.dropnull({"quiz", "final"}, true);
+  std::cout << kept_all; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (all = false, the default)
+Output
 
 ```text
 ===========================
@@ -167,11 +203,6 @@ std::cout << kept_all;
 0    | Ada      10    80   
 ---------------------------
 [1 cs x 3 feat]
-```
-
-### Output (all = true)
-
-```text
 ===========================
      | student  quiz  final
 ---------------------------
@@ -181,31 +212,80 @@ std::cout << kept_all;
 ---------------------------
 [3 cs x 3 feat]
 ```
+<!-- /example -->
 
-`missing2` has one row (`Chen`, case `2`) missing both `quiz` and `final`, and
-two rows each missing exactly one of them (`Bola` missing `quiz`, `Dede`
-missing `final`). With the default `all = false`, any one missing value is
-enough to drop a row, so only `Ada` (fully complete) survives. With `all =
-true`, only `Chen` — missing *both* selected features — is dropped; `Bola` and
-`Dede` survive despite each still having one `NULL` cell, since they aren't
-missing *everywhere* the rule is checking. Note the surviving case labels
-(`0, 1, 3`): `dropnull()` never renumbers rows, so the gap left by dropping
-case `2` stays a gap.
+### Example 4
 
-## Notes
+An error: a feature name that is not in the frame.
 
-- `dropnull` removes missing cells only; a `NaN` or an infinity is a value and stays. Use [`dropnan`](dropnan.md), [`dropinf`](dropinf.md) or [`dropinvalid`](dropinvalid.md) for those. See [Missing, NaN and infinity](../../guide/missing_nan_and_inf.md).
-- The short overload is the common "drop rows with missing values in these columns"
-  route; `DropOptions` is the more explicit route when the null policy — including
-  `threshold` — needs to be written out field by field.
-- The output preserves the original row order of every surviving case; `dropnull()`
-  never reorders rows, it only removes some.
-- `student` was never inspected in either example (it wasn't listed in `features`), so a
-  missing `student` value would not by itself cause a row to drop — only `quiz` and
-  `final` participate in the decision.
-- To replace missing values instead of discarding their rows, see
-  [`fillnull()`](fillnull.md); to inspect missingness without acting on it at all, see
-  [`isnull()`](isnull.md) and [`notnull()`](notnull.md).
+<!-- example: table/reference/dataframe/dropnull_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto df = DataFrame({
+      {"id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))},
+      {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
+      {"units", Shelf(pluss::make_series({2.0, 5.0, 1.0}))},
+  });
+  auto other = DataFrame({
+      {"id", Shelf(pluss::make_series({1.0, 2.0}))},
+      {"units", Shelf(pluss::make_series({9.0, 9.0}))},
+  });
+  try {
+    auto r = df.dropnull({"nope"});
+    std::cout << "dropnull: no error\n";
+  } catch (const pluss::Error& err) {
+    std::cout << err.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+DataFrame::dropnull: unknown feature 'nope'
+```
+<!-- /example -->
+
+### Example 5
+
+An error: a frame without a value cannot be used.
+
+<!-- example: table/reference/dataframe/dropnull_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto missing = DataFrame({
+      {"student", pluss::make_note({"Ada", "Bola", "Chen", "Dede"})},
+      {"quiz",    Shelf(pluss::make_series({10.0, 0.0, 8.0, 0.0}), pluss::make_series(std::vector<bool>{true, false, true, false}))},
+      {"final",   Shelf(pluss::make_series({80.0, 75.0, 0.0, 90.0}), pluss::make_series(std::vector<bool>{true, true, false, true}))},
+  });
+  DataFrame bad;
+  try {
+    auto out = bad.dropnull({"quiz", "final"}, false);
+  } catch (const pluss::Error& e) {
+    std::cout << "dropnull: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+dropnull: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -225,3 +305,4 @@ case `2` stays a gap.
     <span class="title">dropposinf</span>
   </a>
 </div>
+

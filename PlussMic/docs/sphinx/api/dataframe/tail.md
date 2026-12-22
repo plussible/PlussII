@@ -1,5 +1,4 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: f135e47c2487 -->
 
 # DataFrame::tail
 
@@ -24,6 +23,14 @@ original labels renumbered from `0` — they are preserved exactly as they were 
 source frame, so the last three rows of a six-row frame are still labeled `3`, `4`,
 `5`, not `0`, `1`, `2`.
 
+- For the top of a frame instead of the bottom, use [`head(n, render)`](head.md),
+  which has an identical signature and clamping behavior.
+- Case labels are preserved verbatim from the source frame — if you need a fresh
+  `0`-based index on the result, combine this with [`label().set(...)`](labels.md) or
+  a reset step rather than expecting `tail()` to renumber for you.
+- `tail()` never triggers a copy of the underlying column storage beyond what is
+  needed to build the smaller result frame.
+
 ## Parameters
 
 **n** (`std::int64_t`, default `5`)
@@ -45,27 +52,41 @@ standalone temporary expression.
     source frame, in the source frame's feature order and with the source frame's
     original case labels.
 
-## Examples
+## Errors
 
-Example 1. Preview the last three rows of a six-row order log.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Preview the last three rows of a six-row order log.
+
+<!-- example: table/reference/dataframe/tail_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto orders = DataFrame({
-    {"order_id",   Shelf(pluss::make_series({101, 102, 103, 104, 105, 106}))},
-    {"city",       Shelf(pluss::make_note({"Accra", "Accra", "Tema", "Tema", "Kumasi", "Kumasi"}))},
-    {"product",    Shelf(pluss::make_note({"Laptop", "Headphones", "Laptop", "Monitor", "Headphones", "Monitor"}))},
-    {"units",      Shelf(pluss::make_series({2, 5, 1, 3, 4, 2}))},
-    {"unit_price", Shelf(pluss::make_series({1200.0, 45.5, 1150.0, 320.0, 42.0, 0.0}), pluss::make_series(std::vector<bool>{true, true, true, true, true, false}))},
-    {"discount",   Shelf(pluss::make_series({0.1, 0.05, 0.0, 0.08, 0.05, 0.12}), pluss::make_series(std::vector<bool>{true, true, false, true, true, true}))},
-});
+#include <iostream>
 
-auto recent = orders.tail(3);
-std::cout << recent;
+int main() {
+  using namespace pluss::table;
+
+  auto orders = DataFrame({
+      {"order_id",   Shelf(pluss::make_series({101, 102, 103, 104, 105, 106}))},
+      {"city",       Shelf(pluss::make_note({"Accra", "Accra", "Tema", "Tema", "Kumasi", "Kumasi"}))},
+      {"product",    Shelf(pluss::make_note({"Laptop", "Headphones", "Laptop", "Monitor", "Headphones", "Monitor"}))},
+      {"units",      Shelf(pluss::make_series({2, 5, 1, 3, 4, 2}))},
+      {"unit_price", Shelf(pluss::make_series({1200.0, 45.5, 1150.0, 320.0, 42.0, 0.0}), pluss::make_series(std::vector<bool>{true, true, true, true, true, false}))},
+      {"discount",   Shelf(pluss::make_series({0.1, 0.05, 0.0, 0.08, 0.05, 0.12}), pluss::make_series(std::vector<bool>{true, true, false, true, true, true}))},
+  });
+
+  auto recent = orders.tail(3);
+  std::cout << recent; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ================================================================
@@ -77,28 +98,87 @@ std::cout << recent;
 ----------------------------------------------------------------
 [3 cs x 6 feat]
 ```
+<!-- /example -->
 
-The row labels are `3`, `4`, `5` — the original positions in `orders` — not `0`, `1`,
-`2`. `tail()` never renumbers; it only changes which cases are included.
+### Example 2
 
-Example 2. Ask for more rows than the frame has.
+Ask for more rows than the frame has.
 
+<!-- example: table/reference/dataframe/tail_2.cpp -->
 ```cpp
-auto whole_frame = orders.tail(100);  // orders only has 6 cases
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto orders = DataFrame({
+      {"order_id",   Shelf(pluss::make_series({101, 102, 103, 104, 105, 106}))},
+      {"city",       Shelf(pluss::make_note({"Accra", "Accra", "Tema", "Tema", "Kumasi", "Kumasi"}))},
+      {"product",    Shelf(pluss::make_note({"Laptop", "Headphones", "Laptop", "Monitor", "Headphones", "Monitor"}))},
+      {"units",      Shelf(pluss::make_series({2, 5, 1, 3, 4, 2}))},
+      {"unit_price", Shelf(pluss::make_series({1200.0, 45.5, 1150.0, 320.0, 42.0, 0.0}), pluss::make_series(std::vector<bool>{true, true, true, true, true, false}))},
+      {"discount",   Shelf(pluss::make_series({0.1, 0.05, 0.0, 0.08, 0.05, 0.12}), pluss::make_series(std::vector<bool>{true, true, false, true, true, true}))},
+  });
+  auto whole_frame = orders.tail(100);  // orders only has 6 cases
+  std::cout << whole_frame << "\n";
+  return 0;
+}
 ```
 
-`whole_frame` is equivalent to the full `orders` frame: `tail()` clamps `n` to
-`ncases()` rather than raising, exactly like `head()` does.
+Output
 
-## Notes
+```text
+================================================================
+     | order_id  city    product     units  unit_price  discount
+----------------------------------------------------------------
+0    | 101       Accra   Laptop      2      1200        0.1     
+1    | 102       Accra   Headphones  5      45.5        0.05    
+2    | 103       Tema    Laptop      1      1150        NULL    
+3    | 104       Tema    Monitor     3      320         0.08    
+4    | 105       Kumasi  Headphones  4      42          0.05    
+5    | 106       Kumasi  Monitor     2      NULL        0.12    
+----------------------------------------------------------------
+[6 cs x 6 feat]
+```
+<!-- /example -->
 
-- For the top of a frame instead of the bottom, use [`head(n, render)`](head.md),
-  which has an identical signature and clamping behavior.
-- Case labels are preserved verbatim from the source frame — if you need a fresh
-  `0`-based index on the result, combine this with [`label().set(...)`](labels.md) or
-  a reset step rather than expecting `tail()` to renumber for you.
-- `tail()` never triggers a copy of the underlying column storage beyond what is
-  needed to build the smaller result frame.
+### Example 3
+
+An error: a frame without a value cannot be used.
+
+<!-- example: table/reference/dataframe/tail_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto orders = DataFrame({
+      {"order_id",   Shelf(pluss::make_series({101, 102, 103, 104, 105, 106}))},
+      {"city",       Shelf(pluss::make_note({"Accra", "Accra", "Tema", "Tema", "Kumasi", "Kumasi"}))},
+      {"product",    Shelf(pluss::make_note({"Laptop", "Headphones", "Laptop", "Monitor", "Headphones", "Monitor"}))},
+      {"units",      Shelf(pluss::make_series({2, 5, 1, 3, 4, 2}))},
+      {"unit_price", Shelf(pluss::make_series({1200.0, 45.5, 1150.0, 320.0, 42.0, 0.0}), pluss::make_series(std::vector<bool>{true, true, true, true, true, false}))},
+      {"discount",   Shelf(pluss::make_series({0.1, 0.05, 0.0, 0.08, 0.05, 0.12}), pluss::make_series(std::vector<bool>{true, true, false, true, true, true}))},
+  });
+  DataFrame bad;
+  try {
+    auto whole_frame = bad.tail(100);
+  } catch (const pluss::Error& e) {
+    std::cout << "tail: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+tail: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -118,3 +198,4 @@ auto whole_frame = orders.tail(100);  // orders only has 6 cases
     <span class="title">take</span>
   </a>
 </div>
+

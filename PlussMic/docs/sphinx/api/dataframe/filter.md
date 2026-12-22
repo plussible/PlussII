@@ -1,11 +1,10 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 0d1e690b0c1c -->
 
 # DataFrame::filter
 
 [Back to DataFrame API Reference](../../dataframe_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 DataFrame DataFrame::filter(const pluss::Series& bool_mask) const
@@ -33,6 +32,13 @@ Masks are usually built by comparing the `Shelf` returned from
 lookup), so it needs `.value()` before it supports comparison operators —
 `features(name)` is the more direct accessor when you already know the feature exists.
 
+- `filter()` performs no reordering — surviving rows keep both their original relative
+  order and their original case labels.
+- A mask entry that is null (rather than `true` or `false`) behaves like `false`: the
+  corresponding row is dropped, not kept "just in case."
+- `filter()` is non-mutating; it always returns a new frame rather than editing the
+  current one.
+
 ## Parameters
 
 **bool_mask** (`const pluss::Series&` / `const Shelf&`)
@@ -58,28 +64,42 @@ and needs no special alignment policy.
     original feature set, feature order, and case labels of the surviving rows
     preserved.
 
-## Examples
+## Errors
 
-Example 1. Filter using a mask built from comparing a feature to a scalar.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Filter using a mask built from comparing a feature to a scalar.
+
+<!-- example: table/reference/dataframe/filter_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto orders = DataFrame({
-    {"order_id",   Shelf(pluss::make_series({101, 102, 103, 104, 105, 106}))},
-    {"city",       Shelf(pluss::make_note({"Accra", "Accra", "Tema", "Tema", "Kumasi", "Kumasi"}))},
-    {"product",    Shelf(pluss::make_note({"Laptop", "Headphones", "Laptop", "Monitor", "Headphones", "Monitor"}))},
-    {"units",      Shelf(pluss::make_series({2, 5, 1, 3, 4, 2}))},
-    {"unit_price", Shelf(pluss::make_series({1200.0, 45.5, 1150.0, 320.0, 42.0, 0.0}), pluss::make_series(std::vector<bool>{true, true, true, true, true, false}))},
-    {"discount",   Shelf(pluss::make_series({0.1, 0.05, 0.0, 0.08, 0.05, 0.12}), pluss::make_series(std::vector<bool>{true, true, false, true, true, true}))},
-});
+#include <iostream>
 
-auto mask = orders.features("unit_price") > 100.0;
-auto premium = orders.filter(mask);
-std::cout << premium;
+int main() {
+  using namespace pluss::table;
+
+  auto orders = DataFrame({
+      {"order_id",   Shelf(pluss::make_series({101, 102, 103, 104, 105, 106}))},
+      {"city",       Shelf(pluss::make_note({"Accra", "Accra", "Tema", "Tema", "Kumasi", "Kumasi"}))},
+      {"product",    Shelf(pluss::make_note({"Laptop", "Headphones", "Laptop", "Monitor", "Headphones", "Monitor"}))},
+      {"units",      Shelf(pluss::make_series({2, 5, 1, 3, 4, 2}))},
+      {"unit_price", Shelf(pluss::make_series({1200.0, 45.5, 1150.0, 320.0, 42.0, 0.0}), pluss::make_series(std::vector<bool>{true, true, true, true, true, false}))},
+      {"discount",   Shelf(pluss::make_series({0.1, 0.05, 0.0, 0.08, 0.05, 0.12}), pluss::make_series(std::vector<bool>{true, true, false, true, true, true}))},
+  });
+
+  auto mask = orders.features("unit_price") > 100.0;
+  auto premium = orders.filter(mask);
+  std::cout << premium; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ============================================================
@@ -91,32 +111,87 @@ std::cout << premium;
 ------------------------------------------------------------
 [3 cs x 6 feat]
 ```
+<!-- /example -->
 
-Case `5`, whose `unit_price` is `NULL`, is excluded from the result along with every row
-where `unit_price <= 100.0` — a null comparison never evaluates to `true`, so rows with a
-missing value in the compared feature never survive a `filter()` unless the mask
-explicitly accounts for that (for example, by combining the comparison with
-`orders.features("unit_price").isnull()`).
+### Example 2
 
-Example 2. Build a compound mask in C++ instead of a query string.
+Build a compound mask in C++ instead of a query string.
 
+<!-- example: table/reference/dataframe/filter_2.cpp -->
 ```cpp
-auto mask = (orders.features("units") >= 3) && (orders.features("city") != "Kumasi");
-auto out = orders.filter(mask);
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto orders = DataFrame({
+      {"order_id",   Shelf(pluss::make_series({101, 102, 103, 104, 105, 106}))},
+      {"city",       Shelf(pluss::make_note({"Accra", "Accra", "Tema", "Tema", "Kumasi", "Kumasi"}))},
+      {"product",    Shelf(pluss::make_note({"Laptop", "Headphones", "Laptop", "Monitor", "Headphones", "Monitor"}))},
+      {"units",      Shelf(pluss::make_series({2, 5, 1, 3, 4, 2}))},
+      {"unit_price", Shelf(pluss::make_series({1200.0, 45.5, 1150.0, 320.0, 42.0, 0.0}), pluss::make_series(std::vector<bool>{true, true, true, true, true, false}))},
+      {"discount",   Shelf(pluss::make_series({0.1, 0.05, 0.0, 0.08, 0.05, 0.12}), pluss::make_series(std::vector<bool>{true, true, false, true, true, true}))},
+  });
+  auto mask = (orders.features("units") >= 3) & (orders.features("city") != "Kumasi");
+  auto out = orders.filter(mask);
+  std::cout << out << "\n";
+  return 0;
+}
 ```
 
-Composing boolean shelves with `&&` / `||` reads naturally once a mask needs more than
-one condition, and keeps the logic in ordinary C++ rather than a string that only gets
-checked at runtime.
+Output
 
-## Notes
+```text
+===============================================================
+     | order_id  city   product     units  unit_price  discount
+---------------------------------------------------------------
+1    | 102       Accra  Headphones  5      45.5        0.05    
+3    | 104       Tema   Monitor     3      320         0.08    
+---------------------------------------------------------------
+[2 cs x 6 feat]
+```
+<!-- /example -->
 
-- `filter()` performs no reordering — surviving rows keep both their original relative
-  order and their original case labels.
-- A mask entry that is null (rather than `true` or `false`) behaves like `false`: the
-  corresponding row is dropped, not kept "just in case."
-- `filter()` is non-mutating; it always returns a new frame rather than editing the
-  current one.
+### Example 3
+
+An error: a frame without a value cannot be used.
+
+<!-- example: table/reference/dataframe/filter_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto orders = DataFrame({
+      {"order_id",   Shelf(pluss::make_series({101, 102, 103, 104, 105, 106}))},
+      {"city",       Shelf(pluss::make_note({"Accra", "Accra", "Tema", "Tema", "Kumasi", "Kumasi"}))},
+      {"product",    Shelf(pluss::make_note({"Laptop", "Headphones", "Laptop", "Monitor", "Headphones", "Monitor"}))},
+      {"units",      Shelf(pluss::make_series({2, 5, 1, 3, 4, 2}))},
+      {"unit_price", Shelf(pluss::make_series({1200.0, 45.5, 1150.0, 320.0, 42.0, 0.0}), pluss::make_series(std::vector<bool>{true, true, true, true, true, false}))},
+      {"discount",   Shelf(pluss::make_series({0.1, 0.05, 0.0, 0.08, 0.05, 0.12}), pluss::make_series(std::vector<bool>{true, true, false, true, true, true}))},
+  });
+
+  auto mask = orders.features("unit_price") > 100.0;
+  DataFrame bad;
+  try {
+    auto premium = bad.filter(mask);
+  } catch (const pluss::Error& e) {
+    std::cout << "filter: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+filter: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -139,3 +214,4 @@ checked at runtime.
     <span class="title">floordiv</span>
   </a>
 </div>
+

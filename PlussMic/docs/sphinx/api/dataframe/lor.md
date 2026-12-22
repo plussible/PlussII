@@ -1,11 +1,10 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: f7bd5d978167 -->
 
 # DataFrame::lor
 
 [Back to DataFrame API Reference](../../dataframe_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 DataFrame DataFrame::lor(const DataFrame& other) const
@@ -17,6 +16,16 @@ DataFrame DataFrame::lor(const Shelf& other) const
 Elementwise logical OR — the same overload shape, `Bool`-only requirement, and
 positional (not case-label) matching as [`land()`](land.md). See `land()`'s "What It
 Does" for the full explanation of the two overloads and the constraints on `other`.
+
+- Requires a genuine `Bool` scalar type on every participating `Series` — see
+  [`land()`](land.md)'s note on casting first with
+  [`astype(..., pluss::ScalarType::Bool)`](astype.md).
+- `lor(const DataFrame&)` matches positionally by feature name and case count only —
+  it does not align by case label. See [`land()`](land.md) for the full explanation.
+- The reflected form [`ror()`](ror.md) computes the same cell values (OR is
+  commutative) and the same case labels and title too — `ror()` and `lor()` are fully
+  interchangeable. See [`rand()`](rand.md) for the fuller explanation, including a
+  note on an earlier revision where this wasn't the case.
 
 ## Parameters
 
@@ -32,28 +41,42 @@ feature). See [`land()`](land.md) for the full breakdown.
     A new frame, same shape as the source, with every feature holding the logical OR
     of the source cell and the corresponding `other` value.
 
-## Examples
+## Errors
 
-Example 1. OR two boolean frames with identical feature names, case-by-case.
+Raises `pluss::Error` when the other frame does not line up with this one (different shape or feature count); or when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+OR two boolean frames with identical feature names, case-by-case.
+
+<!-- example: table/reference/dataframe/lor_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto left = DataFrame({
-    {"a", pluss::make_series({true, false, true}, pluss::ScalarType::Bool)},
-    {"b", pluss::make_series({true, true, false}, pluss::ScalarType::Bool)},
-}, pluss::make_note({"p", "q", "r"}));
+#include <iostream>
 
-auto right = DataFrame({
-    {"a", pluss::make_series({false, false, false}, pluss::ScalarType::Bool)},
-    {"b", pluss::make_series({false, false, true}, pluss::ScalarType::Bool)},
-}, pluss::make_note({"x", "y", "z"}));
+int main() {
+  using namespace pluss::table;
 
-auto out = left.lor(right);
-std::cout << out;
+  auto left = DataFrame({
+      {"a", pluss::make_series({true, false, true}, pluss::ScalarType::Bool)},
+      {"b", pluss::make_series({true, true, false}, pluss::ScalarType::Bool)},
+  }, pluss::make_note({"p", "q", "r"}));
+
+  auto right = DataFrame({
+      {"a", pluss::make_series({false, false, false}, pluss::ScalarType::Bool)},
+      {"b", pluss::make_series({false, false, true}, pluss::ScalarType::Bool)},
+  }, pluss::make_note({"x", "y", "z"}));
+
+  auto out = left.lor(right);
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ==================
@@ -65,22 +88,32 @@ r    | true   true
 ------------------
 [3 cs x 2 feat]
 ```
+<!-- /example -->
 
-Position `1` (`q`) is the only cell where OR reports `false` for feature `a` — that's
-the one position where **both** operands (`left`'s `false` and `right`'s `false`) are
-false at once. Every other cell has at least one `true` operand on either side, so OR
-reports `true`.
+### Example 2
 
-Example 2. OR a frame against a single shared `Shelf`, applied identically to every
-feature.
+OR a frame against a single shared `Shelf`, applied identically to every feature.
 
+<!-- example: table/reference/dataframe/lor_2.cpp -->
 ```cpp
-auto mask = Shelf(pluss::make_series({false, true, false}, pluss::ScalarType::Bool));
-auto out_shelf = left.lor(mask);
-std::cout << out_shelf;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto left = DataFrame({
+      {"a", pluss::make_series({true, false, true}, pluss::ScalarType::Bool)},
+      {"b", pluss::make_series({true, true, false}, pluss::ScalarType::Bool)},
+  }, pluss::make_note({"p", "q", "r"}));
+  auto mask = Shelf(pluss::make_series({false, true, false}, pluss::ScalarType::Bool));
+  auto out_shelf = left.lor(mask);
+  std::cout << out_shelf; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ==================
@@ -92,22 +125,79 @@ r    | true  false
 ------------------
 [3 cs x 2 feat]
 ```
+<!-- /example -->
 
-The same three-value `mask` is combined against **both** `a` and `b` at matching
-positions — there is no way to supply a different mask per feature in one call,
-unlike [`add()`](add.md)'s `Axis::Feature` `Shelf` overload.
+### Example 3
 
-## Notes
+An error: two frames that do not line up.
 
-- Requires a genuine `Bool` scalar type on every participating `Series` — see
-  [`land()`](land.md)'s note on casting first with
-  [`astype(..., pluss::ScalarType::Bool)`](astype.md).
-- `lor(const DataFrame&)` matches positionally by feature name and case count only —
-  it does not align by case label. See [`land()`](land.md) for the full explanation.
-- The reflected form [`ror()`](ror.md) computes the same cell values (OR is
-  commutative) and the same case labels and title too — `ror()` and `lor()` are fully
-  interchangeable. See [`rand()`](rand.md) for the fuller explanation, including a
-  note on an earlier revision where this wasn't the case.
+<!-- example: table/reference/dataframe/lor_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto df = DataFrame({
+      {"id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))},
+      {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
+      {"units", Shelf(pluss::make_series({2.0, 5.0, 1.0}))},
+  });
+  auto other = DataFrame({
+      {"id", Shelf(pluss::make_series({1.0, 2.0}))},
+      {"units", Shelf(pluss::make_series({9.0, 9.0}))},
+  });
+  try {
+    auto r = df.lor(other);
+    std::cout << "lor: no error\n";
+  } catch (const pluss::Error& err) {
+    std::cout << err.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+DataFrame::lor(DataFrame): feature counts must match
+```
+<!-- /example -->
+
+### Example 4
+
+An error: a frame without a value cannot be used.
+
+<!-- example: table/reference/dataframe/lor_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto left = DataFrame({
+      {"a", pluss::make_series({true, false, true}, pluss::ScalarType::Bool)},
+      {"b", pluss::make_series({true, true, false}, pluss::ScalarType::Bool)},
+  }, pluss::make_note({"p", "q", "r"}));
+  auto mask = Shelf(pluss::make_series({false, true, false}, pluss::ScalarType::Bool));
+  DataFrame bad;
+  try {
+    auto out_shelf = bad.lor(mask);
+  } catch (const pluss::Error& e) {
+    std::cout << "lor: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+lor: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -126,3 +216,4 @@ unlike [`add()`](add.md)'s `Axis::Feature` `Shelf` overload.
     <span class="title">lt</span>
   </a>
 </div>
+

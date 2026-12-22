@@ -1,11 +1,10 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 6085bd8c12e2 -->
 
 # DataFrame::sql
 
 [Back to DataFrame API Reference](../../dataframe_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 DataFrameSqlAccessor DataFrame::sql() const
@@ -32,6 +31,15 @@ will run many times with different bound parameter values.
 See the [DataFrameSqlAccessor API Reference](../../dataframe_sql_accessor_api_reference)
 for `.execute()`'s full parameter and behavior details.
 
+- `sql()` returns the accessor only; it never executes a statement by itself — you
+  must call `.execute(statement)` to get a result.
+- The calling frame is always available in the statement as the source table
+  `df`; `options.sources` can bind additional named frames for joins.
+- Bare source-name shorthand is accepted: `df.sql().execute("df")` is treated like
+  `SELECT * FROM df`, like reading a whole table by name.
+- Statements still need to produce a result set. This surface is query-oriented, not
+  a mutation API for arbitrary DDL/DML workflows.
+
 ## Parameters
 
 **options** (`SqlOptions`, optional)
@@ -48,24 +56,38 @@ Omit it entirely to use every default.
     `.execute(statement)` on it to parse and run a `SELECT` statement, returning a new
     `DataFrame`.
 
-## Examples
+## Errors
 
-Example 1. Run a filtering `SELECT` statement with the default options.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Run a filtering `SELECT` statement with the default options.
+
+<!-- example: table/reference/dataframe/sql_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto orders = DataFrame({
-    {"id",    Shelf(pluss::make_series({1, 2, 3}))},
-    {"sales", Shelf(pluss::make_series({100.0, 120.0, 90.0}))},
-    {"city",  Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
-});
+#include <iostream>
 
-auto high_sales = orders.sql().execute("SELECT id, sales FROM df WHERE sales > 95");
-std::cout << high_sales;
+int main() {
+  using namespace pluss::table;
+
+  auto orders = DataFrame({
+      {"id",    Shelf(pluss::make_series({1, 2, 3}))},
+      {"sales", Shelf(pluss::make_series({100.0, 120.0, 90.0}))},
+      {"city",  Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
+  });
+
+  auto high_sales = orders.sql().execute("SELECT id, sales FROM df WHERE sales > 95");
+  std::cout << high_sales; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ==================
@@ -76,20 +98,35 @@ std::cout << high_sales;
 ------------------
 [2 cs x 2 feat]
 ```
+<!-- /example -->
 
-The `SELECT id, sales` projection means `city` never appears in the result at all.
+### Example 2
 
-Example 2. Pass an `{param}` placeholder value through `SqlOptions`.
+Pass an `{param}` placeholder value through `SqlOptions`.
 
+<!-- example: table/reference/dataframe/sql_2.cpp -->
 ```cpp
-DataFrame::SqlOptions options;
-options.params["target_city"] = std::string("Tema");
+#include <pluss/pluss.h>
 
-auto matched = orders.sql(options).execute("SELECT * FROM df WHERE city = {target_city}");
-std::cout << matched;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto orders = DataFrame({
+      {"id",    Shelf(pluss::make_series({1, 2, 3}))},
+      {"sales", Shelf(pluss::make_series({100.0, 120.0, 90.0}))},
+      {"city",  Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
+  });
+  DataFrame::SqlOptions options;
+  options.params["target_city"] = std::string("Tema");
+
+  auto matched = orders.sql(options).execute("SELECT * FROM df WHERE city = {target_city}");
+  std::cout << matched; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ========================
@@ -99,24 +136,36 @@ std::cout << matched;
 ------------------------
 [1 cs x 3 feat]
 ```
+<!-- /example -->
 
-`{target_city}` is substituted with the quoted string `'Tema'` before the statement
-runs, matching only case `1`. `SELECT *` keeps every column this time, unlike Example
-1's explicit projection.
+### Example 3
 
-Example 3. Use grouped SQL directly instead of spelling the aggregation as chained
-table verbs.
+Use grouped SQL directly instead of spelling the aggregation as chained table verbs.
 
+<!-- example: table/reference/dataframe/sql_3.cpp -->
 ```cpp
-auto grouped = orders.sql().execute(
-    "SELECT city, COUNT(*) AS n, AVG(sales) AS mean_sales "
-    "FROM df "
-    "GROUP BY city "
-    "ORDER BY mean_sales DESC");
-std::cout << grouped;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto orders = DataFrame({
+      {"id",    Shelf(pluss::make_series({1, 2, 3}))},
+      {"sales", Shelf(pluss::make_series({100.0, 120.0, 90.0}))},
+      {"city",  Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
+  });
+  auto grouped = orders.sql().execute(
+      "SELECT city, COUNT(*) AS n, AVG(sales) AS mean_sales "
+      "FROM df "
+      "GROUP BY city "
+      "ORDER BY mean_sales DESC");
+  std::cout << grouped; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ===============================
@@ -128,20 +177,42 @@ std::cout << grouped;
 -------------------------------
 [3 cs x 3 feat]
 ```
+<!-- /example -->
 
-This is the main reason to use `sql()`: when the operation reads more clearly as SQL
-than as a long sequence of C++ table verbs, you can just write the query.
+### Example 4
 
-## Notes
+An error: a frame without a value cannot be used.
 
-- `sql()` returns the accessor only; it never executes a statement by itself — you
-  must call `.execute(statement)` to get a result.
-- The calling frame is always available in the statement as the source table
-  `df`; `options.sources` can bind additional named frames for joins.
-- Bare source-name shorthand is accepted: `df.sql().execute("df")` is treated like
-  `SELECT * FROM df`, like reading a whole table by name.
-- Statements still need to produce a result set. This surface is query-oriented, not
-  a mutation API for arbitrary DDL/DML workflows.
+<!-- example: table/reference/dataframe/sql_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto orders = DataFrame({
+      {"id",    Shelf(pluss::make_series({1, 2, 3}))},
+      {"sales", Shelf(pluss::make_series({100.0, 120.0, 90.0}))},
+      {"city",  Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
+  });
+  DataFrame bad;
+  try {
+    auto high_sales = bad.sql().execute("SELECT id, sales FROM df WHERE sales > 95");
+  } catch (const pluss::Error& e) {
+    std::cout << "sql: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+sql: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -160,3 +231,4 @@ than as a long sequence of C++ table verbs, you can just write the query.
     <span class="title">stack</span>
   </a>
 </div>
+

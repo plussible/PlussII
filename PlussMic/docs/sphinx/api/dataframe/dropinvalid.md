@@ -1,5 +1,4 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: cc6b9d76c965 -->
 
 # DataFrame::dropinvalid
 
@@ -27,6 +26,13 @@ The cells of the other kinds are left exactly as they were. Here is what `dropin
 
 `DataFrame` applies the one-dimensional rule of [`Shelf`](../shelf/dropinvalid.md) to its numeric features. Features of the same numeric type are processed together in one batch, so the cost grows with the amount of data, not with the number of features.
 
+- This is the catch-all for the three kinds: it also handles `NULL`. To treat the kinds differently, use the single-kind methods (`dropnull`, `dropnan`, `dropinf`, `fillnull`, `fillnan`, `fillinf`) one after another.
+- Data whose type cannot hold `NaN` or an infinity (integers, booleans, text, timestamps, durations) is never affected: it has none to find, so it is reported as having none, kept whole, and left unchanged.
+- Statistics skip `NULL` cells and **do not** skip `NaN`: a `NaN` makes `sum()`, `mean()`, `min()`, `max()`, `median()` and `std()` of its column `NaN`, and `count()` counts it as a value. An infinity propagates the way arithmetic says it should (`sum` of a column holding `+inf` is `+inf`). Use `dropnan()` (or `dropinvalid()`) first when a statistic should ignore them.
+- `features` accepts a brace list of names (`{"a", "b"}`), a `std::vector<std::string>` or any other range of names. An unknown name throws a `pluss::Error`.
+- A `Timeline`'s "not a time" (`NaT`) is a separate thing from `NaN`: it is asked about with `isnat`, never with this method.
+- Printing keeps the kinds apart: `head()`, `tail()` and `std::cout` show `NULL`, `NaN`, `inf` and `-inf`, and a PlussView window shows `NULL` on a red background and `NAN`, `INF` and `-INF` on a neutral one.
+
 ## Parameters
 
 **features** (range of names, optional)
@@ -42,195 +48,307 @@ The cells of the other kinds are left exactly as they were. Here is what `dropin
 `DataFrame`
     A new frame holding the rows that were kept, with every feature present. Case labels follow their rows.
 
-## Examples
+## Errors
 
-Example 1. Remove the rows that hold a NULL, a NaN or an infinity.
+Raises `pluss::Error` when a feature name is not in the frame; or when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Remove the rows that hold a NULL, a NaN or an infinity.
+
+<!-- example: table/reference/dataframe/dropinvalid_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-const double nan = std::numeric_limits<double>::quiet_NaN();
-const double inf = std::numeric_limits<double>::infinity();
+#include <iostream>
 
-auto values = pluss::make_series({1.0, nan, inf, -inf, 0.0, 5.0});
-auto present = pluss::make_series(std::vector<bool>{true, true, true, true, false, true});
-auto x = DataFrame({
-    {"a", Shelf(values, present)},
-    {"b", Shelf(pluss::make_series({10.0, nan, nan, 40.0, 50.0, 60.0}))},
-});
+int main() {
+  using namespace pluss::table;
 
-auto out = x.dropinvalid();
-std::cout << out << "\n";
+  const double nan = std::numeric_limits<double>::quiet_NaN();
+  const double inf = std::numeric_limits<double>::infinity();
+
+  auto values = pluss::make_series({1.0, nan, inf, -inf, 0.0, 5.0});
+  auto present = pluss::make_series(std::vector<bool>{true, true, true, true, false, true});
+  auto x = DataFrame({
+      {"a", Shelf(values, present)},
+      {"b", Shelf(pluss::make_series({10.0, nan, nan, 40.0, 50.0, 60.0}))},
+  });
+
+  auto out = x.dropinvalid();
+  std::cout << out << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 =================
-     | a     b
+     | a     b   
 -----------------
-0    | 1     10
-5    | 5     60
+0    | 1     10  
+5    | 5     60  
 -----------------
 [2 cs x 2 feat]
 ```
+<!-- /example -->
 
-A row goes when **any** of its features holds the targeted kind: rows 1, 2, 3, 4 are removed and rows 0, 5 remain, in their original order.
+### Example 2
 
-Example 2. One call instead of three: the result is the same as chaining the three single-kind drops.
+One call instead of three: the result is the same as chaining the three single-kind drops.
 
+<!-- example: table/reference/dataframe/dropinvalid_2.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-const double nan = std::numeric_limits<double>::quiet_NaN();
-const double inf = std::numeric_limits<double>::infinity();
+#include <iostream>
 
-auto values = pluss::make_series({1.0, nan, inf, -inf, 0.0, 5.0});
-auto present = pluss::make_series(std::vector<bool>{true, true, true, true, false, true});
-auto x = DataFrame({
-    {"a", Shelf(values, present)},
-    {"b", Shelf(pluss::make_series({10.0, nan, nan, 40.0, 50.0, 60.0}))},
-});
+int main() {
+  using namespace pluss::table;
 
-auto chained = x.dropnull().dropnan().dropinf();
-auto at_once = x.dropinvalid();
-std::cout << "dropnull().dropnan().dropinf()\n";
-std::cout << chained << "\n";
-std::cout << "dropinvalid\n";
-std::cout << at_once << "\n";
+  const double nan = std::numeric_limits<double>::quiet_NaN();
+  const double inf = std::numeric_limits<double>::infinity();
+
+  auto values = pluss::make_series({1.0, nan, inf, -inf, 0.0, 5.0});
+  auto present = pluss::make_series(std::vector<bool>{true, true, true, true, false, true});
+  auto x = DataFrame({
+      {"a", Shelf(values, present)},
+      {"b", Shelf(pluss::make_series({10.0, nan, nan, 40.0, 50.0, 60.0}))},
+  });
+
+  auto chained = x.dropnull().dropnan().dropinf();
+  auto at_once = x.dropinvalid();
+  std::cout << "dropnull().dropnan().dropinf()\n";
+  std::cout << chained << "\n";
+  std::cout << "dropinvalid\n";
+  std::cout << at_once << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 dropnull().dropnan().dropinf()
 =================
-     | a     b
+     | a     b   
 -----------------
-0    | 1     10
-5    | 5     60
+0    | 1     10  
+5    | 5     60  
 -----------------
 [2 cs x 2 feat]
 dropinvalid
 =================
-     | a     b
+     | a     b   
 -----------------
-0    | 1     10
-5    | 5     60
+0    | 1     10  
+5    | 5     60  
 -----------------
 [2 cs x 2 feat]
 ```
+<!-- /example -->
 
-`dropinvalid()` is the catch-all. Chaining the three single-kind drops removes the same cells, but it makes three passes over the data and has to be written out each time; the printed results above are identical.
+### Example 3
 
-Example 3. Data with nothing to remove comes back unchanged.
+Data with nothing to remove comes back unchanged.
 
+<!-- example: table/reference/dataframe/dropinvalid_3.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto x = DataFrame({
-    {"a", Shelf(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0, 6.0}))},
-    {"b", Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0, 60.0}))},
-});
+#include <iostream>
 
-auto out = x.dropinvalid();
-std::cout << out << "\n";
+int main() {
+  using namespace pluss::table;
+
+  auto x = DataFrame({
+      {"a", Shelf(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0, 6.0}))},
+      {"b", Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0, 60.0}))},
+  });
+
+  auto out = x.dropinvalid();
+  std::cout << out << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 =================
-     | a     b
+     | a     b   
 -----------------
-0    | 1     10
-1    | 2     20
-2    | 3     30
-3    | 4     40
-4    | 5     50
-5    | 6     60
+0    | 1     10  
+1    | 2     20  
+2    | 3     30  
+3    | 4     40  
+4    | 5     50  
+5    | 6     60  
 -----------------
 [6 cs x 2 feat]
 ```
+<!-- /example -->
 
-Every value is an ordinary number, so there is nothing to drop and every row is still there.
+### Example 4
 
-Example 4. Decide by one feature only.
+Decide by one feature only.
 
+<!-- example: table/reference/dataframe/dropinvalid_4.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-const double nan = std::numeric_limits<double>::quiet_NaN();
-const double inf = std::numeric_limits<double>::infinity();
+#include <iostream>
 
-auto values = pluss::make_series({1.0, nan, inf, -inf, 0.0, 5.0});
-auto present = pluss::make_series(std::vector<bool>{true, true, true, true, false, true});
-auto x = DataFrame({
-    {"a", Shelf(values, present)},
-    {"b", Shelf(pluss::make_series({10.0, nan, nan, 40.0, 50.0, 60.0}))},
-});
+int main() {
+  using namespace pluss::table;
 
-auto out = x.dropinvalid({"a"});
-std::cout << out << "\n";
+  const double nan = std::numeric_limits<double>::quiet_NaN();
+  const double inf = std::numeric_limits<double>::infinity();
+
+  auto values = pluss::make_series({1.0, nan, inf, -inf, 0.0, 5.0});
+  auto present = pluss::make_series(std::vector<bool>{true, true, true, true, false, true});
+  auto x = DataFrame({
+      {"a", Shelf(values, present)},
+      {"b", Shelf(pluss::make_series({10.0, nan, nan, 40.0, 50.0, 60.0}))},
+  });
+
+  auto out = x.dropinvalid({"a"});
+  std::cout << out << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 =================
-     | a     b
+     | a     b   
 -----------------
-0    | 1     10
-5    | 5     60
+0    | 1     10  
+5    | 5     60  
 -----------------
 [2 cs x 2 feat]
 ```
+<!-- /example -->
 
-Only feature `a` is examined, so only rows 1, 2, 3, 4 go. Whatever `b` holds does not matter here (its `NaN` in row 2 stays), and `b` is still in the result.
+### Example 5
 
-Example 5. `all = true`: drop a row only when every selected feature holds the targeted kind.
+`all = true`: drop a row only when every selected feature holds the targeted kind.
 
+<!-- example: table/reference/dataframe/dropinvalid_5.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-const double nan = std::numeric_limits<double>::quiet_NaN();
-const double inf = std::numeric_limits<double>::infinity();
+#include <iostream>
 
-auto values = pluss::make_series({1.0, nan, inf, -inf, 0.0, 5.0});
-auto present = pluss::make_series(std::vector<bool>{true, true, true, true, false, true});
-auto x = DataFrame({
-    {"a", Shelf(values, present)},
-    {"b", Shelf(pluss::make_series({10.0, nan, nan, 40.0, 50.0, 60.0}))},
-});
+int main() {
+  using namespace pluss::table;
 
-auto out = x.dropinvalid({"a", "b"}, true);
-std::cout << out << "\n";
+  const double nan = std::numeric_limits<double>::quiet_NaN();
+  const double inf = std::numeric_limits<double>::infinity();
+
+  auto values = pluss::make_series({1.0, nan, inf, -inf, 0.0, 5.0});
+  auto present = pluss::make_series(std::vector<bool>{true, true, true, true, false, true});
+  auto x = DataFrame({
+      {"a", Shelf(values, present)},
+      {"b", Shelf(pluss::make_series({10.0, nan, nan, 40.0, 50.0, 60.0}))},
+  });
+
+  auto out = x.dropinvalid({"a", "b"}, true);
+  std::cout << out << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 =================
-     | a     b
+     | a     b   
 -----------------
-0    |  1    10
-3    | -inf  40
-4    | NULL  50
-5    |  5    60
+0    |  1    10  
+3    | -inf  40  
+4    | NULL  50  
+5    |  5    60  
 -----------------
 [4 cs x 2 feat]
 ```
+<!-- /example -->
 
-With `all = true` a row goes only when **both** `a` and `b` hold it. That is true for rows 1, 2 only, so rows 0, 3, 4, 5 remain.
+### Example 6
 
-## Notes
+An error: a feature name that is not in the frame.
 
-- This is the catch-all for the three kinds: it also handles `NULL`. To treat the kinds differently, use the single-kind methods (`dropnull`, `dropnan`, `dropinf`, `fillnull`, `fillnan`, `fillinf`) one after another.
-- Data whose type cannot hold `NaN` or an infinity (integers, booleans, text, timestamps, durations) is never affected: it has none to find, so it is reported as having none, kept whole, and left unchanged.
-- Statistics skip `NULL` cells and **do not** skip `NaN`: a `NaN` makes `sum()`, `mean()`, `min()`, `max()`, `median()` and `std()` of its column `NaN`, and `count()` counts it as a value. An infinity propagates the way arithmetic says it should (`sum` of a column holding `+inf` is `+inf`). Use `dropnan()` (or `dropinvalid()`) first when a statistic should ignore them.
-- `features` accepts a brace list of names (`{"a", "b"}`), a `std::vector<std::string>` or any other range of names. An unknown name throws a `pluss::Error`.
-- A `Timeline`'s "not a time" (`NaT`) is a separate thing from `NaN`: it is asked about with `isnat`, never with this method.
-- Printing keeps the kinds apart: `head()`, `tail()` and `std::cout` show `NULL`, `NaN`, `inf` and `-inf`, and a PlussView window shows `NULL` on a red background and `NAN`, `INF` and `-INF` on a neutral one.
+<!-- example: table/reference/dataframe/dropinvalid_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto df = DataFrame({
+      {"id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))},
+      {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
+      {"units", Shelf(pluss::make_series({2.0, 5.0, 1.0}))},
+  });
+  auto other = DataFrame({
+      {"id", Shelf(pluss::make_series({1.0, 2.0}))},
+      {"units", Shelf(pluss::make_series({9.0, 9.0}))},
+  });
+  try {
+    auto r = df.dropinvalid({"nope"});
+    std::cout << "dropinvalid: no error\n";
+  } catch (const pluss::Error& err) {
+    std::cout << err.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+DataFrame::invalid: unknown feature 'nope'
+```
+<!-- /example -->
+
+### Example 7
+
+An error: a frame without a value cannot be used.
+
+<!-- example: table/reference/dataframe/dropinvalid_7.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto x = DataFrame({
+      {"a", Shelf(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0, 6.0}))},
+      {"b", Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0, 60.0}))},
+  });
+  DataFrame bad;
+  try {
+    auto out = bad.dropinvalid();
+  } catch (const pluss::Error& e) {
+    std::cout << "dropinvalid: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+dropinvalid: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -251,3 +369,4 @@ With `all = true` a row goes only when **both** `a` and `b` hold it. That is tru
     <span class="title">dropnan</span>
   </a>
 </div>
+

@@ -1,11 +1,10 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 1b13f6de74c4 -->
 
 # DataFrame::load_excel
 
 [Back to DataFrame API Reference](../../dataframe_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 static DataFrame load_excel(std::string_view filepath)
@@ -35,6 +34,16 @@ can hold more than one sheet:
   names/indices) — returns a `pluss::loader::LoadResult`, a tagged scribble holding
   either a single frame or a whole `Workbook` (`std::vector<std::pair<std::string,
   DataFrame>>`) depending on which overload produced it.
+
+- Requesting `sheet_name = "none"` on the single-sheet overload throws, redirecting
+  you to the `nullptr` overload — `"none"` is not itself a magic value meaning "all
+  sheets" for that particular overload.
+- An empty `sheet_names`/`sheet_indices` list on the multi-sheet overloads behaves
+  identically to the explicit `nullptr` (all-sheets) overload.
+- `header` applies uniformly to every sheet loaded in a single call — there is no way
+  to set a different header mode per sheet within one multi-sheet call.
+- Only `load_excel()` (among all the loaders in this family) can return
+  `pluss::loader::LoadResult` — every other loader always returns a plain `DataFrame`.
 
 ## Parameters
 
@@ -89,30 +98,44 @@ chain of positional parameters.
     `.sheets("Name")` / `.sheet(i)` reach one sheet directly without
     unwrapping the whole vector yourself.
 
-## Examples
+## Errors
 
-Example 1. Load the default (first) sheet as a plain frame.
+Raises `pluss::Error` when the file does not exist or cannot be read as this format.
 
+## Practical Examples
+
+### Example 1
+
+Load the default (first) sheet as a plain frame.
+
+<!-- example: table/reference/dataframe/load_excel_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-// A two-sheet workbook to read back: "Sheet1" (orders) and "Regions".
-auto first_sheet = DataFrame({
-    {"id",    Shelf(pluss::make_series({101, 102, 103}))},
-    {"city",  Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
-    {"units", Shelf(pluss::make_series({2, 1, 4}))},
-});
-auto second_sheet = DataFrame({
-    {"id",     Shelf(pluss::make_series({201, 202}))},
-    {"region", Shelf(pluss::make_note({"North", "South"}))},
-});
-pluss::loader::save_excel(pluss::loader::Workbook{{"Sheet1", first_sheet}, {"Regions", second_sheet}}, "workbook.xlsx");
+#include <iostream>
 
-auto orders = DataFrame::load_excel("workbook.xlsx");
-std::cout << orders;
+int main() {
+  using namespace pluss::table;
+
+  // A two-sheet workbook to read back: "Sheet1" (orders) and "Regions".
+  auto first_sheet = DataFrame({
+      {"id",    Shelf(pluss::make_series({101, 102, 103}))},
+      {"city",  Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
+      {"units", Shelf(pluss::make_series({2, 1, 4}))},
+  });
+  auto second_sheet = DataFrame({
+      {"id",     Shelf(pluss::make_series({201, 202}))},
+      {"region", Shelf(pluss::make_note({"North", "South"}))},
+  });
+  pluss::loader::save_excel(pluss::loader::Workbook{{"Sheet1", first_sheet}, {"Regions", second_sheet}}, "workbook.xlsx");
+
+  auto orders = DataFrame::load_excel("workbook.xlsx");
+  std::cout << orders; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ==========================
@@ -124,15 +147,38 @@ std::cout << orders;
 --------------------------
 [3 cs x 3 feat]
 ```
+<!-- /example -->
 
-Example 2. Load one named sheet explicitly.
+### Example 2
 
+Load one named sheet explicitly.
+
+<!-- example: table/reference/dataframe/load_excel_2.cpp -->
 ```cpp
-auto regions = DataFrame::load_excel("workbook.xlsx", "Regions");
-std::cout << regions;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto first_sheet = DataFrame({
+      {"id",    Shelf(pluss::make_series({101, 102, 103}))},
+      {"city",  Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
+      {"units", Shelf(pluss::make_series({2, 1, 4}))},
+  });
+  auto second_sheet = DataFrame({
+      {"id",     Shelf(pluss::make_series({201, 202}))},
+      {"region", Shelf(pluss::make_note({"North", "South"}))},
+  });
+  pluss::loader::save_excel(pluss::loader::Workbook{{"Sheet1", first_sheet}, {"Regions", second_sheet}}, "workbook.xlsx");
+
+  auto regions = DataFrame::load_excel("workbook.xlsx", "Regions");
+  std::cout << regions; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ===================
@@ -143,39 +189,80 @@ std::cout << regions;
 -------------------
 [2 cs x 2 feat]
 ```
+<!-- /example -->
 
-Example 3. Load every sheet in the workbook at once.
+### Example 3
 
+Load every sheet in the workbook at once.
+
+<!-- example: table/reference/dataframe/load_excel_3.cpp -->
 ```cpp
-auto all_sheets = DataFrame::load_excel("workbook.xlsx", nullptr);
-std::cout << std::boolalpha << all_sheets.is_workbook() << "\n";
+#include <pluss/pluss.h>
 
-for (const auto& [name, frame] : all_sheets.workbook()) {
-  std::cout << name << " -> [" << frame.ncases() << " cs x " << frame.nfeatures() << " feat]\n";
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto first_sheet = DataFrame({
+      {"id",    Shelf(pluss::make_series({101, 102, 103}))},
+      {"city",  Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
+      {"units", Shelf(pluss::make_series({2, 1, 4}))},
+  });
+  auto second_sheet = DataFrame({
+      {"id",     Shelf(pluss::make_series({201, 202}))},
+      {"region", Shelf(pluss::make_note({"North", "South"}))},
+  });
+  pluss::loader::save_excel(pluss::loader::Workbook{{"Sheet1", first_sheet}, {"Regions", second_sheet}}, "workbook.xlsx");
+
+  auto all_sheets = DataFrame::load_excel("workbook.xlsx", nullptr);
+  std::cout << std::boolalpha << all_sheets.is_workbook() << "\n";
+
+  for (const auto& [name, frame] : all_sheets.workbook()) {
+    std::cout << name << " -> [" << frame.ncases() << " cs x " << frame.nfeatures() << " feat]\n";
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
 true
 Sheet1 -> [3 cs x 3 feat]
 Regions -> [2 cs x 2 feat]
 ```
+<!-- /example -->
 
-`all_sheets.is_workbook()` is `true` because more than one sheet came back — reach one
-sheet directly with `all_sheets.sheets("Regions")` instead of iterating the whole
-`.workbook()` vector, if you only need one.
+### Example 4
 
-Example 4. Load a specific named subset of sheets — an empty list would have the same
-effect as Example 3's `nullptr`.
+Load a specific named subset of sheets — an empty list would have the same effect as Example 3's `nullptr`.
 
+<!-- example: table/reference/dataframe/load_excel_4.cpp -->
 ```cpp
-auto subset = DataFrame::load_excel("workbook.xlsx", std::vector<std::string>{"Regions"});
-std::cout << subset.sheets("Regions");
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto first_sheet = DataFrame({
+      {"id",    Shelf(pluss::make_series({101, 102, 103}))},
+      {"city",  Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
+      {"units", Shelf(pluss::make_series({2, 1, 4}))},
+  });
+  auto second_sheet = DataFrame({
+      {"id",     Shelf(pluss::make_series({201, 202}))},
+      {"region", Shelf(pluss::make_note({"North", "South"}))},
+  });
+  pluss::loader::save_excel(pluss::loader::Workbook{{"Sheet1", first_sheet}, {"Regions", second_sheet}}, "workbook.xlsx");
+
+  auto subset = DataFrame::load_excel("workbook.xlsx", std::vector<std::string>{"Regions"});
+  std::cout << subset.sheets("Regions");
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ===================
@@ -186,18 +273,35 @@ std::cout << subset.sheets("Regions");
 -------------------
 [2 cs x 2 feat]
 ```
+<!-- /example -->
 
-## Notes
+### Example 5
 
-- Requesting `sheet_name = "none"` on the single-sheet overload throws, redirecting
-  you to the `nullptr` overload — `"none"` is not itself a magic value meaning "all
-  sheets" for that particular overload.
-- An empty `sheet_names`/`sheet_indices` list on the multi-sheet overloads behaves
-  identically to the explicit `nullptr` (all-sheets) overload.
-- `header` applies uniformly to every sheet loaded in a single call — there is no way
-  to set a different header mode per sheet within one multi-sheet call.
-- Only `load_excel()` (among all the loaders in this family) can return
-  `pluss::loader::LoadResult` — every other loader always returns a plain `DataFrame`.
+An error: the file does not exist.
+
+<!-- example: table/reference/dataframe/load_excel_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  try {
+    auto frame = DataFrame::load_excel("missing.xlsx");
+  } catch (const pluss::Error& e) {
+    std::cout << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+read_excel_raw_batch: failed to open workbook
+```
+<!-- /example -->
 
 ## See Also
 
@@ -217,3 +321,4 @@ std::cout << subset.sheets("Regions");
     <span class="title">load_json</span>
   </a>
 </div>
+

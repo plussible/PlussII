@@ -1,11 +1,10 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: e742ad1ddcf5 -->
 
 # DataFrame::tally
 
 [Back to DataFrame API Reference](../../dataframe_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 DataFrameView DataFrame::tally(std::int64_t top_n = 0, bool dropnull = true, bool render = false) const
@@ -26,6 +25,11 @@ there's more than one key feature to inspect.
 
 Key columns keep their source feature's type: a numeric key stays numeric and a
 text key stays text.
+
+- `top_n` truncation happens **after** sorting by count descending, so it always
+  keeps the highest-count rows, never an arbitrary prefix.
+- A missing value and a text value that reads `"NULL"` are different values and
+  are counted separately.
 
 ## Parameters
 
@@ -58,22 +62,38 @@ Display toggle for the returned `DataFrameView`, identical to [`head()`](head.md
     feature's own type) plus `"count"`, sorted by count descending, ties by key
     ascending.
 
-## Examples
+## Errors
 
-Example 1. Tally over two named features.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Tally over two named features.
+
+<!-- example: table/reference/dataframe/tally_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto orders = DataFrame({
-    {"city",    Shelf(pluss::make_note({"Accra", "Accra", "Tema", "Tema", "Accra"}))},
-    {"product", Shelf(pluss::make_note({"A", "B", "A", "B", "A"}))},
-    {"sales",   Shelf(pluss::make_series({100.0, 120.0, 90.0, 150.0, 95.0}))},
-});
-std::cout << orders;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto orders = DataFrame({
+      {"city",    Shelf(pluss::make_note({"Accra", "Accra", "Tema", "Tema", "Accra"}))},
+      {"product", Shelf(pluss::make_note({"A", "B", "A", "B", "A"}))},
+      {"sales",   Shelf(pluss::make_series({100.0, 120.0, 90.0, 150.0, 95.0}))},
+  });
+  std::cout << orders; std::cout << "\n";
+  auto by_pair = orders.tally(std::vector<std::string>{"city", "product"});
+  std::cout << by_pair; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (before)
+Output
 
 ```text
 ============================
@@ -86,16 +106,6 @@ std::cout << orders;
 4    | Accra  A        95   
 ----------------------------
 [5 cs x 3 feat]
-```
-
-```cpp
-auto by_pair = orders.tally(std::vector<std::string>{"city", "product"});
-std::cout << by_pair;
-```
-
-### Output (after)
-
-```text
 ============================
      | city   product  count
 ----------------------------
@@ -106,20 +116,32 @@ std::cout << by_pair;
 ----------------------------
 [4 cs x 3 feat]
 ```
+<!-- /example -->
 
-`(Accra, A)` occurs twice (cases `0` and `4`), so it sorts first with `count = 2`.
-The three remaining combinations each occur once, tied at `count = 1`, so they're
-ordered by `(city, product)`: `Accra|B`, then `Tema|A`, then `Tema|B`.
-`sales` is untouched by this call; it isn't one of the tallied key features.
+### Example 2
 
-Example 2. Tally a single feature.
+Tally a single feature.
 
+<!-- example: table/reference/dataframe/tally_2.cpp -->
 ```cpp
-auto by_city = orders.tally("city");
-std::cout << by_city;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto orders = DataFrame({
+      {"city",    Shelf(pluss::make_note({"Accra", "Accra", "Tema", "Tema", "Accra"}))},
+      {"product", Shelf(pluss::make_note({"A", "B", "A", "B", "A"}))},
+      {"sales",   Shelf(pluss::make_series({100.0, 120.0, 90.0, 150.0, 95.0}))},
+  });
+  auto by_city = orders.tally("city");
+  std::cout << by_city; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ===================
@@ -130,16 +152,33 @@ std::cout << by_city;
 -------------------
 [2 cs x 2 feat]
 ```
+<!-- /example -->
 
-Example 3. Tally over every feature, including a numeric one.
+### Example 3
 
+Tally over every feature, including a numeric one.
+
+<!-- example: table/reference/dataframe/tally_3.cpp -->
 ```cpp
-auto by_row = orders.tally();
-std::cout << by_row;
-std::cout << by_row.dtypes();
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto orders = DataFrame({
+      {"city",    Shelf(pluss::make_note({"Accra", "Accra", "Tema", "Tema", "Accra"}))},
+      {"product", Shelf(pluss::make_note({"A", "B", "A", "B", "A"}))},
+      {"sales",   Shelf(pluss::make_series({100.0, 120.0, 90.0, 150.0, 95.0}))},
+  });
+  auto by_row = orders.tally();
+  std::cout << by_row; std::cout << "\n";
+  std::cout << by_row.dtypes();
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ===================================
@@ -159,24 +198,31 @@ product  Note<utf8>
 sales  Series<float64>
 count  Series<int64>
 ```
+<!-- /example -->
 
-Every combination of `(city, product, sales)` is unique here, so every row's count
-is `1` and the order comes from the keys. Within `Accra`/`A`, `95` comes before
-`100` because `sales` is compared as a number, and it is still a `float64`
-feature in the result.
+### Example 4
 
-Example 4. Count missing values with `dropnull = false`.
+Count missing values with `dropnull = false`.
 
+<!-- example: table/reference/dataframe/tally_4.cpp -->
 ```cpp
-auto visits = DataFrame({
-    {"city", Shelf(pluss::make_note({"Accra", "", "Accra", "Tema", ""}),
-                   pluss::make_series(std::vector<bool>{true, false, true, true, false}))},
-});
-std::cout << visits.tally("city", 0, false);
-std::cout << visits.tally("city");
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto visits = DataFrame({
+      {"city", Shelf(pluss::make_note({"Accra", "", "Accra", "Tema", ""}),
+                     pluss::make_series(std::vector<bool>{true, false, true, true, false}))},
+  });
+  std::cout << visits.tally("city", 0, false);
+  std::cout << visits.tally("city");
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ===================
@@ -186,8 +232,7 @@ std::cout << visits.tally("city");
 1    | Accra  2    
 2    | Tema   1    
 -------------------
-[3 cs x 2 feat]
-===================
+[3 cs x 2 feat]===================
      | city   count
 -------------------
 0    | Accra  2    
@@ -195,18 +240,40 @@ std::cout << visits.tally("city");
 -------------------
 [2 cs x 2 feat]
 ```
+<!-- /example -->
 
-With `dropnull = false`, the two missing cities are counted together as one value;
-it ties with `Accra` at `2` and comes first, because a missing value sorts before
-any value. The cell is missing in the result, not text. With the default
-`dropnull = true`, those two rows are left out.
+### Example 5
 
-## Notes
+An error: a frame without a value cannot be used.
 
-- `top_n` truncation happens **after** sorting by count descending, so it always
-  keeps the highest-count rows, never an arbitrary prefix.
-- A missing value and a text value that reads `"NULL"` are different values and
-  are counted separately.
+<!-- example: table/reference/dataframe/tally_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto visits = DataFrame({
+      {"city", Shelf(pluss::make_note({"Accra", "", "Accra", "Tema", ""}),
+                     pluss::make_series(std::vector<bool>{true, false, true, true, false}))},
+  });
+  DataFrame bad;
+  try {
+    std::cout << bad.tally("city", 0, false);
+  } catch (const pluss::Error& e) {
+    std::cout << "tally: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+tally: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -226,3 +293,4 @@ any value. The cell is missing in the result, not text. With the default
     <span class="title">title</span>
   </a>
 </div>
+

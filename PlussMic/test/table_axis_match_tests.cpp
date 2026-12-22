@@ -1716,9 +1716,36 @@ void test_strided_series_columns() {
   }
 }
 
+
+// An error from a call that hands its work to a shared routine names the call the user made.
+void test_error_names_the_call_made() {
+  const DataFrame frame({{"a", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}});
+  const DataFrame small({{"a", Shelf(pluss::make_series({1.0}))}});
+  const auto message_of = [](const auto& fn) {
+    try {
+      fn();
+    } catch (const pluss::Error& e) {
+      return e.message();
+    }
+    return std::string("no error");
+  };
+  const auto expect = [&](const std::string& got, const std::string& prefix) {
+    if (got.rfind(prefix, 0) != 0) fail("expected an error starting with '" + prefix + "', got: " + got);
+  };
+  expect(message_of([&] { (void)frame.dropnan({"nope"}); }), "DataFrame::dropnan: unknown feature");
+  expect(message_of([&] { (void)frame.fillnull(0.0, {"nope"}); }), "DataFrame::fillnull: unknown feature");
+  expect(message_of([&] { (void)frame.isinf({"nope"}); }), "DataFrame::isinf: unknown feature");
+  expect(message_of([&] { (void)frame.top("nope", 1); }), "DataFrame::top: unknown feature");
+  expect(message_of([&] { (void)frame.bottom("nope", 1); }), "DataFrame::bottom: unknown feature");
+  expect(message_of([&] { (void)frame.bucketize({1.0}); }), "DataFrame::bucketize");
+  expect(message_of([&] { (void)frame.add(small); }), "DataFrame::add(DataFrame)");
+  expect(message_of([&] { (void)frame.truediv(small); }), "DataFrame::truediv(DataFrame)");
+}
+
 int main(int argc, char** argv) {
   using Test = std::pair<std::string, std::function<void()>>;
   const std::vector<Test> tests{
+      {"error_names_the_call_made", test_error_names_the_call_made},
       {"union_matching_for_frame_math", test_union_matching_for_frame_math},
       {"explicit_common_matching", test_explicit_common_matching},
       {"repeated_caselbl_pair_in_order", test_repeated_caselbl_pair_in_order},

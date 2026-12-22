@@ -1,11 +1,10 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 3148ac69e8a5 -->
 
 # DataFrame::assign
 
 [Back to DataFrame API Reference](../../dataframe_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 DataFrame DataFrame::assign(pluss::RangeView<DeriveSpec> specs)
@@ -27,6 +26,18 @@ mutating a frame in a sequence of separate statements
 derivations read as a single expression —
 `df.assign({...}).filter(...).arrange({...})` — which keeps intermediate,
 partially-derived frames out of named variables you would otherwise have to track.
+
+## What It Does
+
+
+
+The `assignments` overload is best when you already computed the target `Shelf` values before the call.
+
+The `DeriveSpec` overload evaluates specs from left to right against the progressively updated frame. That means later specs in the same call can depend on features created by earlier specs.
+
+`assign(...)` is non-mutating. The current frame is not edited in place.
+
+The two single-feature overloads (`assign(name, value)` and `assign(name, expr)`) are pure convenience — each is implemented as a one-element call into the matching collection overload, so they share the same empty-name check, the same replace-in-place-if-the-name-exists behavior, and the same non-mutating semantics. Reach for them when you're assigning exactly one feature and don't want the syntactic overhead of a collection literal.
 
 ## Parameters
 
@@ -68,125 +79,143 @@ A callback receiving the current frame and returning the derived `Shelf` — equ
 
     Existing features keep their current order. New features are appended in the order you supply them unless a name collision causes one to overwrite an existing feature in place.
 
-## See Also
+## Errors
 
-- <a href="transform.html"><code>DataFrame::transform</code></a>: compute one derived shelf from a callback when you are working row-wise or feature-wise.
-- <a href="set.html"><code>DataFrame::set</code></a>: write one feature directly when you already have the final shelf.
-- <a href="put.html"><code>DataFrame::put</code></a>: update selected cells rather than constructing whole derived features.
+Raises `pluss::Error` when an argument is outside its allowed range; or when the frame was declared without a value, or its value was moved to another variable.
 
-## Notes
+## Practical Examples
 
-The `assignments` overload is best when you already computed the target `Shelf` values before the call.
+### Example 1
 
-The `DeriveSpec` overload evaluates specs from left to right against the progressively updated frame. That means later specs in the same call can depend on features created by earlier specs.
+Assign a feature from a shelf you already computed.
 
-`assign(...)` is non-mutating. The current frame is not edited in place.
-
-The two single-feature overloads (`assign(name, value)` and `assign(name, expr)`) are pure convenience — each is implemented as a one-element call into the matching collection overload, so they share the same empty-name check, the same replace-in-place-if-the-name-exists behavior, and the same non-mutating semantics. Reach for them when you're assigning exactly one feature and don't want the syntactic overhead of a collection literal.
-
-## Examples
-
-Example 1. Assign a feature from a shelf you already computed.
-
+<!-- example: table/reference/dataframe/assign_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto grades = DataFrame({
-    {"student", pluss::make_note({"Ada", "Bola", "Chen"})},
-    {"assignment", pluss::make_series({9.5, 8.0, 7.5})},
-    {"final", pluss::make_series({28.0, 24.0, 21.5})},
-}, pluss::make_note({"s1", "s2", "s3"})).title("grades");
+#include <iostream>
 
-auto total_grade = [](const DataFrame& df) {
-  return df.features("assignment") + df.features("final");
-};
+int main() {
+  using namespace pluss::table;
 
-auto out = grades.assign({
-    std::pair<std::string, pluss::table::Shelf>{"total", total_grade(grades)},
-});
-std::cout << out;
+  auto grades = DataFrame({
+      {"student", pluss::make_note({"Ada", "Bola", "Chen"})},
+      {"assignment", pluss::make_series({9.5, 8.0, 7.5})},
+      {"final", pluss::make_series({28.0, 24.0, 21.5})},
+  }, pluss::make_note({"s1", "s2", "s3"})).title("grades");
+
+  auto total_grade = [](const DataFrame& df) {
+    return df.features("assignment") + df.features("final");
+  };
+
+  auto out = grades.assign({
+      std::pair<std::string, pluss::table::Shelf>{"total", total_grade(grades)},
+  });
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ========================================
      | student  assignment  final  total
 ----------------------------------------
-s1   | Ada      9.5         28     37.5
-s2   | Bola     8           24     32
-s3   | Chen     7.5         21.5   29
+s1   | Ada      9.5         28     37.5 
+s2   | Bola     8           24     32   
+s3   | Chen     7.5         21.5   29   
 ----------------------------------------
 [3 cs x 4 feat]
 ```
+<!-- /example -->
 
-Example 2. Compute several derived features inside one assign call.
+### Example 2
 
+Compute several derived features inside one assign call.
+
+<!-- example: table/reference/dataframe/assign_2.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto grades = DataFrame({
-    {"student", pluss::make_note({"Ada", "Bola", "Chen"})},
-    {"assignment", pluss::make_series({9.5, 8.0, 7.5})},
-    {"final", pluss::make_series({28.0, 24.0, 21.5})},
-}, pluss::make_note({"s1", "s2", "s3"})).title("grades");
+#include <iostream>
 
-auto total_grade = [](const DataFrame& df) {
-  return df.features("assignment") + df.features("final");
-};
+int main() {
+  using namespace pluss::table;
 
-auto out = grades.assign({
-    DataFrame::DeriveSpec{
-        .feature = "total",
-        .expr = total_grade,
-    },
-    DataFrame::DeriveSpec{
-        .feature = "passed",
-        .expr = [](const DataFrame& df) {
-          return df.features("total") >= 30.0;
-        },
-    },
-});
-std::cout << out;
+  auto grades = DataFrame({
+      {"student", pluss::make_note({"Ada", "Bola", "Chen"})},
+      {"assignment", pluss::make_series({9.5, 8.0, 7.5})},
+      {"final", pluss::make_series({28.0, 24.0, 21.5})},
+  }, pluss::make_note({"s1", "s2", "s3"})).title("grades");
+
+  auto total_grade = [](const DataFrame& df) {
+    return df.features("assignment") + df.features("final");
+  };
+
+  auto out = grades.assign({
+      DataFrame::DeriveSpec{
+          .feature = "total",
+          .expr = total_grade,
+      },
+      DataFrame::DeriveSpec{
+          .feature = "passed",
+          .expr = [](const DataFrame& df) {
+            return df.features("total") >= 30.0;
+          },
+      },
+  });
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ================================================
      | student  assignment  final  total  passed
 ------------------------------------------------
-s1   | Ada      9.5         28     37.5   true
-s2   | Bola     8           24     32     true
-s3   | Chen     7.5         21.5   29     false
+s1   | Ada      9.5         28     37.5   true  
+s2   | Bola     8           24     32     true  
+s3   | Chen     7.5         21.5   29     false 
 ------------------------------------------------
 [3 cs x 5 feat]
 ```
+<!-- /example -->
 
-Example 3. The single-feature overloads assign exactly one feature at a time — one from an
-already-computed `Shelf`, the other from a callback — without wrapping it in a collection
-literal.
+### Example 3
 
+The single-feature overloads assign exactly one feature at a time — one from an already-computed `Shelf`, the other from a callback — without wrapping it in a collection literal.
+
+<!-- example: table/reference/dataframe/assign_3.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto grades = DataFrame({
-    {"student", pluss::make_note({"Ada", "Bola", "Chen"})},
-    {"assignment", pluss::make_series({9.5, 8.0, 7.5})},
-    {"final", pluss::make_series({28.0, 24.0, 21.5})},
-}, pluss::make_note({"s1", "s2", "s3"})).title("grades");
+#include <iostream>
 
-auto total_shelf = Shelf(pluss::make_series({37.5, 32.0, 29.0}));
-auto out1 = grades.assign("total", total_shelf);
-std::cout << out1;
+int main() {
+  using namespace pluss::table;
 
-auto out2 = grades.assign("total", [](const DataFrame& df) {
-  return df.features("assignment") + df.features("final");
-});
-std::cout << out2;
+  auto grades = DataFrame({
+      {"student", pluss::make_note({"Ada", "Bola", "Chen"})},
+      {"assignment", pluss::make_series({9.5, 8.0, 7.5})},
+      {"final", pluss::make_series({28.0, 24.0, 21.5})},
+  }, pluss::make_note({"s1", "s2", "s3"})).title("grades");
+
+  auto total_shelf = Shelf(pluss::make_series({37.5, 32.0, 29.0}));
+  auto out1 = grades.assign("total", total_shelf);
+  std::cout << out1; std::cout << "\n";
+
+  auto out2 = grades.assign("total", [](const DataFrame& df) {
+    return df.features("assignment") + df.features("final");
+  });
+  std::cout << out2; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ========================================
@@ -196,7 +225,8 @@ s1   | Ada      9.5         28     37.5
 s2   | Bola     8           24     32   
 s3   | Chen     7.5         21.5   29   
 ----------------------------------------
-[3 cs x 4 feat]========================================
+[3 cs x 4 feat]
+========================================
      | student  assignment  final  total
 ----------------------------------------
 s1   | Ada      9.5         28     37.5 
@@ -205,29 +235,39 @@ s3   | Chen     7.5         21.5   29
 ----------------------------------------
 [3 cs x 4 feat]
 ```
+<!-- /example -->
 
-Example 4. Assigning under a name that already exists replaces it in place — same
-collision behavior as the collection overloads.
+### Example 4
 
+Assigning under a name that already exists replaces it in place — same collision behavior as the collection overloads.
+
+<!-- example: table/reference/dataframe/assign_4.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto grades = DataFrame({
-    {"student", pluss::make_note({"Ada", "Bola", "Chen"})},
-    {"assignment", pluss::make_series({9.5, 8.0, 7.5})},
-    {"final", pluss::make_series({28.0, 24.0, 21.5})},
-}, pluss::make_note({"s1", "s2", "s3"})).title("grades");
+#include <iostream>
 
-auto with_total = grades.assign("total", [](const DataFrame& df) {
-  return df.features("assignment") + df.features("final");
-});
-auto doubled = with_total.assign("total", [](const DataFrame& df) {
-  return df.features("total") * 2.0;
-});
-std::cout << doubled;
+int main() {
+  using namespace pluss::table;
+
+  auto grades = DataFrame({
+      {"student", pluss::make_note({"Ada", "Bola", "Chen"})},
+      {"assignment", pluss::make_series({9.5, 8.0, 7.5})},
+      {"final", pluss::make_series({28.0, 24.0, 21.5})},
+  }, pluss::make_note({"s1", "s2", "s3"})).title("grades");
+
+  auto with_total = grades.assign("total", [](const DataFrame& df) {
+    return df.features("assignment") + df.features("final");
+  });
+  auto doubled = with_total.assign("total", [](const DataFrame& df) {
+    return df.features("total") * 2.0;
+  });
+  std::cout << doubled; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ========================================
@@ -239,6 +279,92 @@ s3   | Chen     7.5         21.5   58
 ----------------------------------------
 [3 cs x 4 feat]
 ```
+<!-- /example -->
+
+### Example 5
+
+An error: an argument outside its allowed range.
+
+<!-- example: table/reference/dataframe/assign_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto df = DataFrame({
+      {"id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))},
+      {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
+      {"units", Shelf(pluss::make_series({2.0, 5.0, 1.0}))},
+  });
+  auto other = DataFrame({
+      {"id", Shelf(pluss::make_series({1.0, 2.0}))},
+      {"units", Shelf(pluss::make_series({9.0, 9.0}))},
+  });
+  try {
+    auto r = df.assign({{"x", Shelf(pluss::make_series({1.0}))}});
+    std::cout << "assign: no error\n";
+  } catch (const pluss::Error& err) {
+    std::cout << err.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+DataFrame::set_features: positional assignment requires rhs length to match DataFrame cases (rhs=1, cases=3)
+```
+<!-- /example -->
+
+### Example 6
+
+An error: a frame without a value cannot be used.
+
+<!-- example: table/reference/dataframe/assign_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto grades = DataFrame({
+      {"student", pluss::make_note({"Ada", "Bola", "Chen"})},
+      {"assignment", pluss::make_series({9.5, 8.0, 7.5})},
+      {"final", pluss::make_series({28.0, 24.0, 21.5})},
+  }, pluss::make_note({"s1", "s2", "s3"})).title("grades");
+
+  auto total_grade = [](const DataFrame& df) {
+    return df.features("assignment") + df.features("final");
+  };
+  DataFrame bad;
+  try {
+    auto out = bad.assign({
+        std::pair<std::string, pluss::table::Shelf>{"total", total_grade(grades)},
+    });
+  } catch (const pluss::Error& e) {
+    std::cout << "assign: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+assign: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
+
+## See Also
+
+- <a href="transform.html"><code>DataFrame::transform</code></a>: compute one derived shelf from a callback when you are working row-wise or feature-wise.
+- <a href="set.html"><code>DataFrame::set</code></a>: write one feature directly when you already have the final shelf.
+- <a href="put.html"><code>DataFrame::put</code></a>: update selected cells rather than constructing whole derived features.
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="arrange.html">
@@ -250,3 +376,4 @@ s3   | Chen     7.5         21.5   58
     <span class="title">astype</span>
   </a>
 </div>
+

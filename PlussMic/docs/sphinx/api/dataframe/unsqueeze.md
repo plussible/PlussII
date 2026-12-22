@@ -1,11 +1,10 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 95276c24cfe8 -->
 
 # DataFrame::unsqueeze
 
 [Back to DataFrame API Reference](../../dataframe_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 Atlas DataFrame::unsqueeze() const
@@ -20,6 +19,15 @@ than a lone `DataFrame`. `unsqueeze()` is literally `Atlas({*this})`; the
 `depth_labels` overload is `Atlas({*this}, depth_labels)`, additionally naming that
 one depth layer.
 
+- `unsqueeze()` never copies or transforms the frame's data — the atlas's one layer
+  is exactly this frame, unchanged.
+- The `depth_labels` overload requires exactly one label (`size() == 1`); passing a
+  `Shelf` of any other length throws `"DataFrame::unsqueeze: depth labels must have
+  size 1"`.
+- This is the natural entry point when an API expects an `Atlas` (for example,
+  multi-frame plotting or archival) but the data in hand is currently a single
+  `DataFrame`.
+
 ## Parameters
 
 **depth_labels** (`const Shelf&`, one-argument overload only)
@@ -33,63 +41,108 @@ A single label naming the frame's one depth layer. Must be defined and have exac
     A new atlas of `depth() == 1`, whose one frame (`.frame(0)`) is exactly this
     frame.
 
-## Examples
+## Errors
 
-Example 1. Lift a frame into a one-layer atlas with no depth label.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Lift a frame into a one-layer atlas with no depth label.
+
+<!-- example: table/reference/dataframe/unsqueeze_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto orders = DataFrame({
-    {"id",    Shelf(pluss::make_series({1, 2, 3}))},
-    {"sales", Shelf(pluss::make_series({100.0, 120.0, 90.0}))},
-});
+#include <iostream>
 
-auto atlas = orders.unsqueeze();
-std::cout << atlas.depth() << "\n";
-std::cout << atlas.frame(0).equals(orders) << "\n";
-std::cout << atlas.axis0_labels().has_value() << "\n";
+int main() {
+  using namespace pluss::table;
+
+  auto orders = DataFrame({
+      {"id",    Shelf(pluss::make_series({1, 2, 3}))},
+      {"sales", Shelf(pluss::make_series({100.0, 120.0, 90.0}))},
+  });
+
+  auto atlas = orders.unsqueeze();
+  std::cout << atlas.depth() << "\n";
+  std::cout << atlas.frame(0).equals(orders) << "\n";
+  std::cout << atlas.axis0_labels().has_value() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 1
 1
 0
 ```
+<!-- /example -->
 
-`atlas` has exactly one depth layer, and that layer (`.frame(0)`) is `orders`
-itself — `equals()` confirms it matches exactly. No `depth_labels` were given, so
-`axis0_labels()` reports no value.
+### Example 2
 
-Example 2. Attach a depth label to that one layer.
+Attach a depth label to that one layer.
 
+<!-- example: table/reference/dataframe/unsqueeze_2.cpp -->
 ```cpp
-auto labeled_atlas = orders.unsqueeze(Shelf(pluss::make_note({"train"})));
-std::cout << labeled_atlas.axis0_labels().has_value() << "\n";
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto orders = DataFrame({
+      {"id",    Shelf(pluss::make_series({1, 2, 3}))},
+      {"sales", Shelf(pluss::make_series({100.0, 120.0, 90.0}))},
+  });
+  auto labeled_atlas = orders.unsqueeze(Shelf(pluss::make_note({"train"})));
+  std::cout << labeled_atlas.axis0_labels().has_value() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 1
 ```
+<!-- /example -->
 
-`labeled_atlas` carries one depth label, `"train"`, alongside its single frame —
-useful when this frame is about to be combined with other unsqueezed frames into a
-multi-depth atlas (say, one layer per dataset split) and each layer needs a name.
+### Example 3
 
-## Notes
+An error: a frame without a value cannot be used.
 
-- `unsqueeze()` never copies or transforms the frame's data — the atlas's one layer
-  is exactly this frame, unchanged.
-- The `depth_labels` overload requires exactly one label (`size() == 1`); passing a
-  `Shelf` of any other length throws `"DataFrame::unsqueeze: depth labels must have
-  size 1"`.
-- This is the natural entry point when an API expects an `Atlas` (for example,
-  multi-frame plotting or archival) but the data in hand is currently a single
-  `DataFrame`.
+<!-- example: table/reference/dataframe/unsqueeze_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto orders = DataFrame({
+      {"id",    Shelf(pluss::make_series({1, 2, 3}))},
+      {"sales", Shelf(pluss::make_series({100.0, 120.0, 90.0}))},
+  });
+  DataFrame bad;
+  try {
+    auto labeled_atlas = bad.unsqueeze(Shelf(pluss::make_note({"train"})));
+  } catch (const pluss::Error& e) {
+    std::cout << "unsqueeze: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+unsqueeze: DataFrame::unsqueeze requires a defined DataFrame
+```
+<!-- /example -->
 
 ## See Also
 
@@ -107,3 +160,4 @@ multi-depth atlas (say, one layer per dataset split) and each layer needs a name
     <span class="title">unstack</span>
   </a>
 </div>
+

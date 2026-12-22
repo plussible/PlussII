@@ -1,11 +1,10 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 04a81f09aaf3 -->
 
 # DataFrame::rename
 
 [Back to DataFrame API Reference](../../dataframe_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 DataFrame DataFrame::rename(std::string_view old_name, std::string new_name) const
@@ -36,6 +35,15 @@ Mixing these up is the most common mistake: passing a short list intending a tar
 rename will instead try to rename *every* feature positionally (and fail or misname
 things if the count doesn't match). Use the pair-based overloads unless you genuinely
 mean "replace the entire schema in one shot."
+
+- The full-axis overload (a plain list, no pairing) requires the list length to match
+  `nfeatures()` exactly. A shorter or longer list is a programming error, not something
+  `rename()` pads or truncates for you.
+- `rename()` never changes values, dtypes, feature order, or case labels — it is a
+  pure schema-naming operation.
+- For an in-place variant on a single feature, see [`rename_()`](rename_.md) (note the
+  trailing underscore, the project-wide convention for mutating siblings of a
+  non-mutating method).
 
 ## Parameters
 
@@ -68,24 +76,38 @@ explicit `RangeView`.
     A new frame with the requested names applied. Feature order, values, dtypes, and the
     case axis are all unchanged — only names move.
 
-## Examples
+## Errors
 
-Example 1. Rename two specific features, leaving the rest alone.
+Raises `pluss::Error` when a feature name is not in the frame; or when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Rename two specific features, leaving the rest alone.
+
+<!-- example: table/reference/dataframe/rename_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto df = DataFrame({
-    {"order_id", Shelf(pluss::make_series({101, 102, 103}))},
-    {"sales",    Shelf(pluss::make_series({100.0, 120.0, 90.0}))},
-    {"city",     Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
-});
+#include <iostream>
 
-auto out = df.rename({{"sales", "revenue"}, {"city", "location"}});
-std::cout << out;
+int main() {
+  using namespace pluss::table;
+
+  auto df = DataFrame({
+      {"order_id", Shelf(pluss::make_series({101, 102, 103}))},
+      {"sales",    Shelf(pluss::make_series({100.0, 120.0, 90.0}))},
+      {"city",     Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
+  });
+
+  auto out = df.rename({{"sales", "revenue"}, {"city", "location"}});
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ==================================
@@ -97,17 +119,32 @@ std::cout << out;
 ----------------------------------
 [3 cs x 3 feat]
 ```
+<!-- /example -->
 
-`order_id` was never mentioned in the rename pairs, so it keeps its original name.
+### Example 2
 
-Example 2. Rename a single feature with the shorthand two-argument overload.
+Rename a single feature with the shorthand two-argument overload.
 
+<!-- example: table/reference/dataframe/rename_2.cpp -->
 ```cpp
-auto out = df.rename("sales", "revenue");
-std::cout << out;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto df = DataFrame({
+      {"order_id", Shelf(pluss::make_series({101, 102, 103}))},
+      {"sales",    Shelf(pluss::make_series({100.0, 120.0, 90.0}))},
+      {"city",     Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
+  });
+  auto out = df.rename("sales", "revenue");
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ================================
@@ -119,18 +156,32 @@ std::cout << out;
 --------------------------------
 [3 cs x 3 feat]
 ```
+<!-- /example -->
 
-Equivalent to `df.rename({{"sales", "revenue"}})`, but reads more directly when you only
-have one feature to rename.
+### Example 3
 
-Example 3. Replace every feature name at once, positionally.
+Replace every feature name at once, positionally.
 
+<!-- example: table/reference/dataframe/rename_3.cpp -->
 ```cpp
-auto out = df.rename({"id_new", "revenue", "location"});
-std::cout << out;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto df = DataFrame({
+      {"order_id", Shelf(pluss::make_series({101, 102, 103}))},
+      {"sales",    Shelf(pluss::make_series({100.0, 120.0, 90.0}))},
+      {"city",     Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
+  });
+  auto out = df.rename({"id_new", "revenue", "location"});
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ================================
@@ -142,22 +193,79 @@ std::cout << out;
 --------------------------------
 [3 cs x 3 feat]
 ```
+<!-- /example -->
 
-All three names changed here, including `order_id` -> `id_new` — this overload has no
-concept of matching by the *old* name; `{"id_new", "revenue", "location"}` is applied
-purely by position, so it must list exactly as many names as `df` has features, in the
-frame's current left-to-right feature order.
+### Example 4
 
-## Notes
+An error: a feature name that is not in the frame.
 
-- The full-axis overload (a plain list, no pairing) requires the list length to match
-  `nfeatures()` exactly. A shorter or longer list is a programming error, not something
-  `rename()` pads or truncates for you.
-- `rename()` never changes values, dtypes, feature order, or case labels — it is a
-  pure schema-naming operation.
-- For an in-place variant on a single feature, see [`rename_()`](rename_.md) (note the
-  trailing underscore, the project-wide convention for mutating siblings of a
-  non-mutating method).
+<!-- example: table/reference/dataframe/rename_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto df = DataFrame({
+      {"id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))},
+      {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
+      {"units", Shelf(pluss::make_series({2.0, 5.0, 1.0}))},
+  });
+  auto other = DataFrame({
+      {"id", Shelf(pluss::make_series({1.0, 2.0}))},
+      {"units", Shelf(pluss::make_series({9.0, 9.0}))},
+  });
+  try {
+    auto r = df.rename("nope", "x");
+    std::cout << "rename: no error\n";
+  } catch (const pluss::Error& err) {
+    std::cout << err.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+DataFrame::rename: unknown column 'nope'
+```
+<!-- /example -->
+
+### Example 5
+
+An error: a frame without a value cannot be used.
+
+<!-- example: table/reference/dataframe/rename_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto df = DataFrame({
+      {"order_id", Shelf(pluss::make_series({101, 102, 103}))},
+      {"sales",    Shelf(pluss::make_series({100.0, 120.0, 90.0}))},
+      {"city",     Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
+  });
+  DataFrame bad;
+  try {
+    auto out = bad.rename("sales", "revenue");
+  } catch (const pluss::Error& e) {
+    std::cout << "rename: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+rename: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -176,3 +284,4 @@ frame's current left-to-right feature order.
     <span class="title">rename_</span>
   </a>
 </div>
+

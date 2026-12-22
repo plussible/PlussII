@@ -1,5 +1,4 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 55095b828ba9 -->
 
 # DataFrame::log
 
@@ -27,6 +26,15 @@ check with [`gt()`](gt.md)/[`ge()`](ge.md) before calling `log()`, rather than r
 on the result to flag the problem for you.
 ```
 
+- Non-numeric features are always left unchanged.
+- Integer-typed features are upcast to `float64` before taking the log; the result is
+  always a floating-point `Series`.
+- `log(0)` yields `-inf` and `log(negative)` yields `NaN` — neither is converted to a
+  missing (`NULL`) cell. A pre-existing `NULL` cell in the input stays `NULL` in the
+  output, but `log()` never introduces new nulls on its own.
+- `log()` is the inverse of [`exp()`](exp.md): `x.exp().log()` reconstructs `x` (up to
+  floating-point precision) for every input.
+
 ## Parameters
 
 `None`
@@ -37,22 +45,36 @@ on the result to flag the problem for you.
     A new frame, same shape as the source, with every numeric feature replaced by its
     natural logarithm. Non-numeric features are left unchanged.
 
-## Examples
+## Errors
 
-Example 1. Take the natural log of a numeric feature.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Take the natural log of a numeric feature.
+
+<!-- example: table/reference/dataframe/log_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto values = DataFrame({
-    {"x", pluss::make_series({1.0, 2.718281828459045, 7.38905609893065})},
-}, pluss::make_note({"a", "b", "c"}));
+#include <iostream>
 
-auto out = values.log();
-std::cout << out;
+int main() {
+  using namespace pluss::table;
+
+  auto values = DataFrame({
+      {"x", pluss::make_series({1.0, 2.718281828459045, 7.38905609893065})},
+  }, pluss::make_note({"a", "b", "c"}));
+
+  auto out = values.log();
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ===========
@@ -64,20 +86,84 @@ c    | 2
 -----------
 [3 cs x 1 feat]
 ```
+<!-- /example -->
 
-`ln(1) = 0`, `ln(e) = 1`, and `ln(e^2) = 2` — the input values here are `1`, `e`, and
-`e^2`, chosen so the result comes out to clean whole numbers.
+### Example 2
 
-## Notes
+Natural logarithms of a frame of positive values.
 
-- Non-numeric features are always left unchanged.
-- Integer-typed features are upcast to `float64` before taking the log; the result is
-  always a floating-point `Series`.
-- `log(0)` yields `-inf` and `log(negative)` yields `NaN` — neither is converted to a
-  missing (`NULL`) cell. A pre-existing `NULL` cell in the input stays `NULL` in the
-  output, but `log()` never introduces new nulls on its own.
-- `log()` is the inverse of [`exp()`](exp.md): `x.exp().log()` reconstructs `x` (up to
-  floating-point precision) for every input.
+<!-- example: table/reference/dataframe/log_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto frame = DataFrame({
+      {"a", Shelf(pluss::make_series({1.0, 4.0, 9.0}))},
+      {"b", Shelf(pluss::make_series({2.0, 3.0, 5.0}))},
+  });
+  std::cout << frame << "\n";
+  std::cout << frame.log() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+=================
+     | a     b   
+-----------------
+0    | 1     2   
+1    | 4     3   
+2    | 9     5   
+-----------------
+[3 cs x 2 feat]
+================================
+     | a            b           
+--------------------------------
+0    | 0            0.6931471806
+1    | 1.386294361  1.098612289 
+2    | 2.197224577  1.609437912 
+--------------------------------
+[3 cs x 2 feat]
+```
+<!-- /example -->
+
+### Example 3
+
+An error: a frame without a value cannot be used.
+
+<!-- example: table/reference/dataframe/log_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto frame = DataFrame({
+      {"a", Shelf(pluss::make_series({1.0, 4.0, 9.0}))},
+      {"b", Shelf(pluss::make_series({2.0, 3.0, 5.0}))},
+  });
+  DataFrame bad;
+  try {
+    std::cout << bad.log() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "log: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+log: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -97,3 +183,4 @@ c    | 2
     <span class="title">lor</span>
   </a>
 </div>
+

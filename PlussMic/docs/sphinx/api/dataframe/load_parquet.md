@@ -1,11 +1,10 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: ef5ab9ebc62c -->
 
 # DataFrame::load_parquet
 
 [Back to DataFrame API Reference](../../dataframe_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 static DataFrame load_parquet(std::string_view filepath)
@@ -36,6 +35,14 @@ compiled without the optional `PLUSSMIC_HAS_PARQUET_CPP` support — Parquet rea
 available at build time, unlike CSV/TXT/JSON support, which is always present.
 ```
 
+- Requires PlussMic to have been built with Arrow + Parquet C++ support; otherwise
+  every call throws immediately.
+- Dtypes come from PlussMic's own string-based inference (the same engine
+  [`load_csv()`](load_csv.md) uses), not directly from Parquet's embedded schema — see
+  the caution above.
+- `usefeats` is pushed down to the Arrow column read, so unwanted columns are never
+  even decoded from disk, unlike a post-hoc [`features()`](features.md) projection.
+
 ## Parameters
 
 **filepath** (`std::string_view`)
@@ -56,25 +63,39 @@ file via Arrow, rather than reading everything and discarding columns afterward.
     A new, fully typed frame, with the same numeric/text type inference behavior as
     [`load_csv()`](load_csv.md) — not Parquet's own embedded schema.
 
-## Examples
+## Errors
 
-Example 1. Load a Parquet file with the plain filepath-only overload.
+Raises `pluss::Error` when the file does not exist or cannot be read as this format.
 
+## Practical Examples
+
+### Example 1
+
+Load a Parquet file with the plain filepath-only overload.
+
+<!-- example: table/reference/dataframe/load_parquet_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto source = DataFrame({
-    {"city",  Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
-    {"units", Shelf(pluss::make_series({2, 5, 1}))},
-    {"price", Shelf(pluss::make_series({1200.0, 45.5, 1150.0}))},
-});
-source.save_parquet("orders.parquet");
+#include <iostream>
 
-auto orders = DataFrame::load_parquet("orders.parquet");
-std::cout << orders;
+int main() {
+  using namespace pluss::table;
+
+  auto source = DataFrame({
+      {"city",  Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
+      {"units", Shelf(pluss::make_series({2, 5, 1}))},
+      {"price", Shelf(pluss::make_series({1200.0, 45.5, 1150.0}))},
+  });
+  source.save_parquet("orders.parquet");
+
+  auto orders = DataFrame::load_parquet("orders.parquet");
+  std::cout << orders; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ===========================
@@ -86,17 +107,37 @@ std::cout << orders;
 ---------------------------
 [3 cs x 3 feat]
 ```
+<!-- /example -->
 
-Example 2. Read only a subset of columns directly from the Parquet file.
+### Example 2
 
+Read only a subset of columns directly from the Parquet file.
+
+<!-- example: table/reference/dataframe/load_parquet_2.cpp -->
 ```cpp
-auto narrowed = DataFrame::load_parquet("orders.parquet", {
-    {"usefeats", std::vector<std::string>{"city", "units"}},
-});
-std::cout << narrowed;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto source = DataFrame({
+      {"city",  Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
+      {"units", Shelf(pluss::make_series({2, 5, 1}))},
+      {"price", Shelf(pluss::make_series({1200.0, 45.5, 1150.0}))},
+  });
+  source.save_parquet("orders.parquet");
+
+  auto orders = DataFrame::load_parquet("orders.parquet");
+  auto narrowed = DataFrame::load_parquet("orders.parquet", {
+      {"usefeats", std::vector<std::string>{"city", "units"}},
+  });
+  std::cout << narrowed; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ====================
@@ -108,19 +149,35 @@ std::cout << narrowed;
 --------------------
 [3 cs x 2 feat]
 ```
+<!-- /example -->
 
-`id` is never read out of the underlying Parquet column store at all — `usefeats`
-here is pushed down to the Arrow read step, not applied after the fact.
+### Example 3
 
-## Notes
+An error: the file does not exist.
 
-- Requires PlussMic to have been built with Arrow + Parquet C++ support; otherwise
-  every call throws immediately.
-- Dtypes come from PlussMic's own string-based inference (the same engine
-  [`load_csv()`](load_csv.md) uses), not directly from Parquet's embedded schema — see
-  the caution above.
-- `usefeats` is pushed down to the Arrow column read, so unwanted columns are never
-  even decoded from disk, unlike a post-hoc [`features()`](features.md) projection.
+<!-- example: table/reference/dataframe/load_parquet_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  try {
+    auto frame = DataFrame::load_parquet("missing.parquet");
+  } catch (const pluss::Error& e) {
+    std::cout << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+loader::read_parquet_raw_batch: unable to open file 'missing.parquet'
+```
+<!-- /example -->
 
 ## See Also
 
@@ -141,3 +198,4 @@ here is pushed down to the Arrow read step, not applied after the fact.
     <span class="title">load_txt</span>
   </a>
 </div>
+

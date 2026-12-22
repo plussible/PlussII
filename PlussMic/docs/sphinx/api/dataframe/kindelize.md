@@ -1,11 +1,10 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 21934c3a7eb6 -->
 
 # DataFrame::kindelize
 
 [Back to DataFrame API Reference](../../dataframe_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 pluss::kindle::Catalog DataFrame::kindelize() const
@@ -25,6 +24,15 @@ By default, every feature on the frame becomes one `Catalog` entry, keyed by its
 existing feature name, and each resulting `Stream` carries the frame's case labels
 along with it (so per-stream operations later can still refer back to which case each
 value belonged to).
+
+- `kindelize()` requires a defined frame; calling it on a default-constructed
+  `DataFrame` throws `"DataFrame::kindelize requires a defined DataFrame"`.
+- The reverse conversion now lives on the source object: use
+  [`Catalog::tabelize(policy)`](../catalog/tabelize.md) to rebuild a `DataFrame`
+  from a `Catalog`.
+- `materialize_label`'s label key collides-with-an-existing-feature check only runs
+  when `materialize_label` is `true`; leaving it at the default `false` never performs
+  this check, since no extra entry is added.
 
 ## Parameters
 
@@ -51,22 +59,41 @@ default-constructed `KindelizePolicy`. Its fields:
     feature order), plus one extra `label_key`-keyed entry when
     `policy.materialize_label` is `true`.
 
-## Examples
+## Errors
 
-Example 1. Convert a frame into a catalog using the default policy.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Convert a frame into a catalog using the default policy.
+
+<!-- example: table/reference/dataframe/kindelize_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto orders = DataFrame({
-    {"id",    Shelf(pluss::make_series({1, 2, 3}))},
-    {"city",  Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
-    {"sales", Shelf(pluss::make_series({100.0, 150.0, 90.0}))},
-}, Shelf(pluss::make_note({"o1", "o2", "o3"})));
-std::cout << orders;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto orders = DataFrame({
+      {"id",    Shelf(pluss::make_series({1, 2, 3}))},
+      {"city",  Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
+      {"sales", Shelf(pluss::make_series({100.0, 150.0, 90.0}))},
+  }, Shelf(pluss::make_note({"o1", "o2", "o3"})));
+  std::cout << orders; std::cout << "\n";
+  auto catalog = orders.kindelize();
+  std::cout << catalog.nkeys() << "\n";
+  for (const auto& key : catalog.keys()) {
+    std::cout << key << ": " << catalog.keys(key).size() << " cases\n";
+  }
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ==========================
@@ -77,61 +104,93 @@ o2   | 2     Tema    150
 o3   | 3     Kumasi  90   
 --------------------------
 [3 cs x 3 feat]
-```
-
-```cpp
-auto catalog = orders.kindelize();
-std::cout << catalog.nkeys() << "\n";
-for (const auto& key : catalog.keys()) {
-  std::cout << key << ": " << catalog.keys(key).size() << " cases\n";
-}
-```
-
-### Output
-
-```text
 3
 id: 3 cases
 city: 3 cases
 sales: 3 cases
 ```
+<!-- /example -->
 
-Each of the three features becomes its own catalog entry, keyed by its original
-feature name, and each `Stream` carries `orders`'s three cases with it.
+### Example 2
 
-Example 2. Materialize the case-label shelf as its own catalog entry.
+Materialize the case-label shelf as its own catalog entry.
 
+<!-- example: table/reference/dataframe/kindelize_2.cpp -->
 ```cpp
-pluss::kindle::KindelizePolicy policy;
-policy.materialize_label = true;
+#include <pluss/pluss.h>
 
-auto catalog_with_label = orders.kindelize(policy);
-std::cout << catalog_with_label.nkeys() << "\n";
-std::cout << catalog_with_label.has("_label") << "\n";
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto orders = DataFrame({
+      {"id",    Shelf(pluss::make_series({1, 2, 3}))},
+      {"city",  Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
+      {"sales", Shelf(pluss::make_series({100.0, 150.0, 90.0}))},
+  }, Shelf(pluss::make_note({"o1", "o2", "o3"})));
+  pluss::kindle::KindelizePolicy policy;
+  policy.materialize_label = true;
+
+  auto catalog_with_label = orders.kindelize(policy);
+  std::cout << catalog_with_label.nkeys() << "\n";
+  std::cout << catalog_with_label.has("_label") << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 4
-1
+========================================================================================================================
+kindle::Catalog  keys=4
+keys: [id, city, sales, _label]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+id                       | Series       | Series[bool]     | 3       | [false, false, false]                            
+city                     | Series       | Series[bool]     | 3       | [false, false, false]                            
+sales                    | Series       | Series[bool]     | 3       | [false, false, false]                            
+_label                   | Series       | Series[bool]     | 3       | [false, false, false]                            
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 3
+
+An error: a frame without a value cannot be used.
+
+<!-- example: table/reference/dataframe/kindelize_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto orders = DataFrame({
+      {"id",    Shelf(pluss::make_series({1, 2, 3}))},
+      {"city",  Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
+      {"sales", Shelf(pluss::make_series({100.0, 150.0, 90.0}))},
+  }, Shelf(pluss::make_note({"o1", "o2", "o3"})));
+  pluss::kindle::KindelizePolicy policy;
+  policy.materialize_label = true;
+  DataFrame bad;
+  try {
+    auto catalog_with_label = bad.kindelize(policy);
+  } catch (const pluss::Error& e) {
+    std::cout << "kindelize: " << e.message() << "\n";
+  }
+  return 0;
+}
 ```
 
-With `materialize_label = true`, a fourth entry appears — keyed `"_label"` by default
-— holding the case-label shelf (`o1, o2, o3`) as a stream in its own right, in
-addition to it already being attached to `id`, `city`, and `sales`'s individual
-streams.
+Output
 
-## Notes
-
-- `kindelize()` requires a defined frame; calling it on a default-constructed
-  `DataFrame` throws `"DataFrame::kindelize requires a defined DataFrame"`.
-- The reverse conversion now lives on the source object: use
-  [`Catalog::tabelize(policy)`](../catalog/tabelize.md) to rebuild a `DataFrame`
-  from a `Catalog`.
-- `materialize_label`'s label key collides-with-an-existing-feature check only runs
-  when `materialize_label` is `true`; leaving it at the default `false` never performs
-  this check, since no extra entry is added.
+```text
+kindelize: DataFrame::kindelize requires a defined DataFrame
+```
+<!-- /example -->
 
 ## See Also
 
@@ -150,3 +209,4 @@ streams.
     <span class="title">kurtosis</span>
   </a>
 </div>
+

@@ -1,5 +1,4 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 975d9abc571b -->
 
 # DataFrame::nt
 
@@ -28,6 +27,15 @@ has its own dedicated, example-rich reference page — start at the
 use its left sidebar to jump straight to any method (`starts`, `has`, `count`,
 `encode`, `matches`, `split`, `pad`, `replace`, and more).
 
+- Every feature on the frame `.nt()` is called on must already be `Note`-kind;
+  select the text feature(s) first with [`features()`](features.md) or
+  [`feataxis().note()`](feataxis.md) if the source frame has other kinds mixed in.
+- The accessor's methods each apply to every feature on the (already-`Note`-only)
+  frame, returning a new frame with the transformation applied — some methods (like
+  `.length()`) change the resulting kind from `Note` to `Series`.
+- `nt()` on a frame with no features at all, or a frame containing a non-`Note`
+  feature, throws before constructing the accessor.
+
 ## Parameters
 
 `nt()` itself takes no parameters. See each accessor method's own signature for what
@@ -40,21 +48,33 @@ it accepts.
     method on it returns a new `DataFrame` with the text operation applied; the
     source frame is never mutated.
 
-## Examples
+## Practical Examples
 
-Example 1. Lowercase a text feature — after selecting it first.
+### Example 1
 
+Lowercase a text feature — after selecting it first.
+
+<!-- example: table/reference/dataframe/nt_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto orders = DataFrame({
-    {"id",   Shelf(pluss::make_series({1, 2, 3}))},
-    {"city", Shelf(pluss::make_note({"Accra", "TEMA", "Kumasi"}))},
-});
-std::cout << orders;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto orders = DataFrame({
+      {"id",   Shelf(pluss::make_series({1, 2, 3}))},
+      {"city", Shelf(pluss::make_note({"Accra", "TEMA", "Kumasi"}))},
+  });
+  std::cout << orders; std::cout << "\n";
+  auto lowered = orders.features({"city"}).nt().lower();
+  std::cout << lowered; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (before)
+Output
 
 ```text
 ===================
@@ -65,16 +85,6 @@ std::cout << orders;
 2    | 3     Kumasi
 -------------------
 [3 cs x 2 feat]
-```
-
-```cpp
-auto lowered = orders.features({"city"}).nt().lower();
-std::cout << lowered;
-```
-
-### Output (after)
-
-```text
 =============
      | city  
 -------------
@@ -84,19 +94,31 @@ std::cout << lowered;
 -------------
 [3 cs x 1 feat]
 ```
+<!-- /example -->
 
-`orders.nt()` directly would have thrown, since `orders` still has a `Series`
-feature (`id`) at the time of the call — `.features({"city"})` narrows the frame down
-to just the `Note` column first, which is what `.nt()` requires.
+### Example 2
 
-Example 2. Compute each string's length.
+Compute each string's length.
 
+<!-- example: table/reference/dataframe/nt_2.cpp -->
 ```cpp
-auto lengths = orders.features({"city"}).nt().length();
-std::cout << lengths;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto orders = DataFrame({
+      {"id",   Shelf(pluss::make_series({1, 2, 3}))},
+      {"city", Shelf(pluss::make_note({"Accra", "TEMA", "Kumasi"}))},
+  });
+  auto lengths = orders.features({"city"}).nt().length();
+  std::cout << lengths; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ===========
@@ -108,20 +130,41 @@ std::cout << lengths;
 -----------
 [3 cs x 1 feat]
 ```
+<!-- /example -->
 
-`.length()` replaces the text with its character count as an `Int64` `Series` —
-`"Accra"` -> `5`, `"TEMA"` -> `4`, `"Kumasi"` -> `6`.
+### Example 3
 
-## Notes
+Upper case instead of lower case.
 
-- Every feature on the frame `.nt()` is called on must already be `Note`-kind;
-  select the text feature(s) first with [`features()`](features.md) or
-  [`feataxis().note()`](feataxis.md) if the source frame has other kinds mixed in.
-- The accessor's methods each apply to every feature on the (already-`Note`-only)
-  frame, returning a new frame with the transformation applied — some methods (like
-  `.length()`) change the resulting kind from `Note` to `Series`.
-- `nt()` on a frame with no features at all, or a frame containing a non-`Note`
-  feature, throws before constructing the accessor.
+<!-- example: table/reference/dataframe/nt_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto orders = DataFrame({
+      {"city", Shelf(pluss::make_note({"Accra", "tema", "Kumasi"}))},
+  });
+  std::cout << orders.features({"city"}).nt().upper() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+=============
+     | city  
+-------------
+0    | ACCRA 
+1    | TEMA  
+2    | KUMASI
+-------------
+[3 cs x 1 feat]
+```
+<!-- /example -->
 
 ## See Also
 
@@ -142,3 +185,4 @@ std::cout << lengths;
     <span class="title">observe</span>
   </a>
 </div>
+

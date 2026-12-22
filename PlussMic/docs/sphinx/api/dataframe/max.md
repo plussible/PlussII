@@ -1,5 +1,4 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: d8811619d0e3 -->
 
 # DataFrame::max
 
@@ -17,6 +16,14 @@ Reduces every numeric feature to its largest observed value, returning one `Shel
 whose entries line up with the frame's numeric feature names — the same shape
 [`min()`](min.md), [`sum()`](sum.md), and [`mean()`](mean.md) return. Non-numeric
 features are skipped entirely rather than compared as an error.
+
+- `max()`'s result is labeled by feature name and prints like a small labeled `Series`,
+  not like a row sliced from the source frame.
+- Non-numeric features never appear in the result; text and time features are not
+  compared as an error, they are simply absent from the returned `Shelf`.
+- `max()` reports the largest *value*, not the case it came from — pair it with
+  [`arrange()`](arrange.md) or a boolean mask built from
+  [`filter()`](filter.md) if you also need the row that produced it.
 
 ## Parameters
 
@@ -41,26 +48,39 @@ Controls how a missing value affects that feature's result:
     One entry per participating numeric feature, labeled by feature name, holding that
     feature's largest observed value.
 
-## Examples
+## Errors
 
-Example 1. Find the maximum of every numeric feature, skipping missing values (the
-default).
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Find the maximum of every numeric feature, skipping missing values (the default).
+
+<!-- example: table/reference/dataframe/max_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto orders = DataFrame({
-    {"order_id",   Shelf(pluss::make_series({101, 102, 103, 104, 105, 106}))},
-    {"units",      Shelf(pluss::make_series({2, 5, 1, 3, 4, 2}))},
-    {"unit_price", Shelf(pluss::make_series({1200.0, 45.5, 1150.0, 320.0, 42.0, 0.0}), pluss::make_series(std::vector<bool>{true, true, true, true, true, false}))},
-    {"discount",   Shelf(pluss::make_series({0.1, 0.05, 0.0, 0.08, 0.05, 0.12}), pluss::make_series(std::vector<bool>{true, true, false, true, true, true}))},
-});
+#include <iostream>
 
-auto largest = orders.max();
-std::cout << largest;
+int main() {
+  using namespace pluss::table;
+
+  auto orders = DataFrame({
+      {"order_id",   Shelf(pluss::make_series({101, 102, 103, 104, 105, 106}))},
+      {"units",      Shelf(pluss::make_series({2, 5, 1, 3, 4, 2}))},
+      {"unit_price", Shelf(pluss::make_series({1200.0, 45.5, 1150.0, 320.0, 42.0, 0.0}), pluss::make_series(std::vector<bool>{true, true, true, true, true, false}))},
+      {"discount",   Shelf(pluss::make_series({0.1, 0.05, 0.0, 0.08, 0.05, 0.12}), pluss::make_series(std::vector<bool>{true, true, false, true, true, true}))},
+  });
+
+  auto largest = orders.max();
+  std::cout << largest; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
   order_id  106
@@ -69,19 +89,33 @@ unit_price  1200
   discount  0.12
 ptype: Series
 ```
+<!-- /example -->
 
-`unit_price`'s missing observation (case `5`) is simply excluded from the comparison —
-its maximum of `1200` is the largest of the five values that were actually observed, not
-a `NULL` result.
+### Example 2
 
-Example 2. Disable null-skipping to see a missing value propagate.
+Disable null-skipping to see a missing value propagate.
 
+<!-- example: table/reference/dataframe/max_2.cpp -->
 ```cpp
-auto largest_strict = orders.max(Axis::Case, false);
-std::cout << largest_strict;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto orders = DataFrame({
+      {"order_id",   Shelf(pluss::make_series({101, 102, 103, 104, 105, 106}))},
+      {"units",      Shelf(pluss::make_series({2, 5, 1, 3, 4, 2}))},
+      {"unit_price", Shelf(pluss::make_series({1200.0, 45.5, 1150.0, 320.0, 42.0, 0.0}), pluss::make_series(std::vector<bool>{true, true, true, true, true, false}))},
+      {"discount",   Shelf(pluss::make_series({0.1, 0.05, 0.0, 0.08, 0.05, 0.12}), pluss::make_series(std::vector<bool>{true, true, false, true, true, true}))},
+  });
+  auto largest_strict = orders.max(Axis::Case, false);
+  std::cout << largest_strict; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
   order_id  106
@@ -90,20 +124,42 @@ unit_price  NULL
   discount  NULL
 ptype: Series
 ```
+<!-- /example -->
 
-With `skipnull = false`, `unit_price` and `discount` come back `NULL` entirely rather
-than the maximum of their remaining observed values. `order_id` and `units`, with no
-missing values, are unaffected either way.
+### Example 3
 
-## Notes
+An error: a frame without a value cannot be used.
 
-- `max()`'s result is labeled by feature name and prints like a small labeled `Series`,
-  not like a row sliced from the source frame.
-- Non-numeric features never appear in the result; text and time features are not
-  compared as an error, they are simply absent from the returned `Shelf`.
-- `max()` reports the largest *value*, not the case it came from — pair it with
-  [`arrange()`](arrange.md) or a boolean mask built from
-  [`filter()`](filter.md) if you also need the row that produced it.
+<!-- example: table/reference/dataframe/max_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto orders = DataFrame({
+      {"order_id",   Shelf(pluss::make_series({101, 102, 103, 104, 105, 106}))},
+      {"units",      Shelf(pluss::make_series({2, 5, 1, 3, 4, 2}))},
+      {"unit_price", Shelf(pluss::make_series({1200.0, 45.5, 1150.0, 320.0, 42.0, 0.0}), pluss::make_series(std::vector<bool>{true, true, true, true, true, false}))},
+      {"discount",   Shelf(pluss::make_series({0.1, 0.05, 0.0, 0.08, 0.05, 0.12}), pluss::make_series(std::vector<bool>{true, true, false, true, true, true}))},
+  });
+  DataFrame bad;
+  try {
+    auto largest_strict = bad.max(Axis::Case, false);
+  } catch (const pluss::Error& e) {
+    std::cout << "max: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+max: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -124,3 +180,4 @@ missing values, are unaffected either way.
     <span class="title">mean</span>
   </a>
 </div>
+

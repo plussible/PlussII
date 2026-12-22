@@ -1,5 +1,4 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: e9067bf84f98 -->
 
 # DataFrame::zoom
 
@@ -42,6 +41,18 @@ indexing language. It is the compact "rectangular block" helper:
 That makes it especially useful when you are visually inspecting a large table,
 debugging a generated frame, or preparing a focused block for display/export.
 
+- `zoom()` is purely positional. It is not meant to replace
+  [`case_study()`](case_study.md); it is the shorter matrix-block convenience for the
+  common positional rectangle case.
+- Case labels on the surviving rows are preserved exactly; they are not renumbered.
+- Feature order inside the carved block is preserved exactly as it appeared on the
+  source frame.
+- `zoom()` is half-open on both axes, not inclusive. This keeps it consistent with
+  positional `slice(start, stop)` semantics elsewhere in the table stack.
+- If you only need rows, [`slice()`](slice.md) is clearer. If you only need columns,
+  [`features()`](features.md) is clearer. `zoom()` earns its place when both axes are
+  part of the selection at once.
+
 ## Parameters
 
 **case_start**, **case_stop** (`std::int64_t`)
@@ -61,41 +72,39 @@ the case-study accessor's positional slice does on the row axis.
     A new frame containing only the requested rectangular block, preserving the
     original case labels and feature order inside that block.
 
-## When To Use It
+## Errors
 
-Use `zoom()` when the thing you want is specifically a rectangular positional block.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
-That usually happens in three situations:
+## Practical Examples
 
-- you are visually inspecting a large frame and want to focus on one local region
-- you are debugging generated data and need a compact "window" into the middle or tail
-  of a table
-- you want a matrix-like block extraction without selecting cases and then resolving
-  the corresponding feature names yourself
+### Example 1
 
-If your selection is not rectangular, not positional, or not contiguous, then
-`zoom()` is the wrong tool. In that case, `case_study()`, `slice()`, `features()`, or
-label-driven selection will be clearer.
+Extract a middle rectangle from a labeled frame.
 
-## Examples
-
-Example 1. Extract a middle rectangle from a labeled frame.
-
+<!-- example: table/reference/dataframe/zoom_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto grid = DataFrame({
-    {"w", pluss::make_series(std::vector<std::int64_t>{1, 2, 3, 4})},
-    {"x", pluss::make_series(std::vector<std::int64_t>{5, 6, 7, 8})},
-    {"y", pluss::make_series(std::vector<std::int64_t>{9, 10, 11, 12})},
-    {"z", pluss::make_series(std::vector<std::int64_t>{13, 14, 15, 16})},
-}).labels().set(pluss::make_note({"r0", "r1", "r2", "r3"}));
+#include <iostream>
 
-auto out = grid.zoom(1, 3, 1, 4);
-std::cout << out;
+int main() {
+  using namespace pluss::table;
+
+  auto grid = DataFrame({
+      {"w", pluss::make_series(std::vector<std::int64_t>{1, 2, 3, 4})},
+      {"x", pluss::make_series(std::vector<std::int64_t>{5, 6, 7, 8})},
+      {"y", pluss::make_series(std::vector<std::int64_t>{9, 10, 11, 12})},
+      {"z", pluss::make_series(std::vector<std::int64_t>{13, 14, 15, 16})},
+  }).labels().set(pluss::make_note({"r0", "r1", "r2", "r3"}));
+
+  auto out = grid.zoom(1, 3, 1, 4);
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 =======================
@@ -106,22 +115,33 @@ r2   | 7     11    15
 -----------------------
 [2 cs x 3 feat]
 ```
+<!-- /example -->
 
-`zoom(1, 3, 1, 4)` means:
+### Example 2
 
-- cases `[1, 3)` -> rows `1` and `2`
-- features `[1, 4)` -> columns `x`, `y`, `z`
+Use negative indices to zoom relative to the end on both axes.
 
-Both axes are half-open, so case `3` and any feature at position `4` are excluded.
-
-Example 2. Use negative indices to zoom relative to the end on both axes.
-
+<!-- example: table/reference/dataframe/zoom_2.cpp -->
 ```cpp
-auto tail_block = grid.zoom(-2, 4, -3, -1);
-std::cout << tail_block;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto grid = DataFrame({
+      {"w", pluss::make_series(std::vector<std::int64_t>{1, 2, 3, 4})},
+      {"x", pluss::make_series(std::vector<std::int64_t>{5, 6, 7, 8})},
+      {"y", pluss::make_series(std::vector<std::int64_t>{9, 10, 11, 12})},
+      {"z", pluss::make_series(std::vector<std::int64_t>{13, 14, 15, 16})},
+  }).labels().set(pluss::make_note({"r0", "r1", "r2", "r3"}));
+  auto tail_block = grid.zoom(-2, 4, -3, -1);
+  std::cout << tail_block; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 =================
@@ -132,23 +152,33 @@ r3   | 8     12
 -----------------
 [2 cs x 2 feat]
 ```
+<!-- /example -->
 
-Here:
+### Example 3
 
-- cases `[-2, 4)` normalize to `[2, 4)` -> rows `r2`, `r3`
-- features `[-3, -1)` normalize to `[1, 3)` -> columns `x`, `y`
+`zoom()` preserves labels and feature order inside the carved block.
 
-So `zoom()` inherits the same practical negative-index ergonomics users already expect
-from the case-side slicing family.
-
-Example 3. `zoom()` preserves labels and feature order inside the carved block.
-
+<!-- example: table/reference/dataframe/zoom_3.cpp -->
 ```cpp
-auto block = grid.zoom(0, 2, 0, 2);
-std::cout << block;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto grid = DataFrame({
+      {"w", pluss::make_series(std::vector<std::int64_t>{1, 2, 3, 4})},
+      {"x", pluss::make_series(std::vector<std::int64_t>{5, 6, 7, 8})},
+      {"y", pluss::make_series(std::vector<std::int64_t>{9, 10, 11, 12})},
+      {"z", pluss::make_series(std::vector<std::int64_t>{13, 14, 15, 16})},
+  }).labels().set(pluss::make_note({"r0", "r1", "r2", "r3"}));
+  auto block = grid.zoom(0, 2, 0, 2);
+  std::cout << block; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 =================
@@ -159,23 +189,36 @@ r1   | 2     6
 -----------------
 [2 cs x 2 feat]
 ```
+<!-- /example -->
 
-Notice that the surviving labels remain `r0` and `r1`; they are not renumbered to
-new local positions. This matters when you are matching a zoomed block back to the
-source frame during debugging or reporting.
+### Example 4
 
-Example 4. `zoom()` is equivalent to an accessor slice followed by feature
-projection.
+`zoom()` is equivalent to an accessor slice followed by feature projection.
 
+<!-- example: table/reference/dataframe/zoom_4.cpp -->
 ```cpp
-auto via_zoom = grid.zoom(1, 4, 2, 4);
-auto via_case_study = grid.case_study().slice(1, 4)
-                          .features({"y", "z"});
+#include <pluss/pluss.h>
 
-std::cout << via_zoom;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto grid = DataFrame({
+      {"w", pluss::make_series(std::vector<std::int64_t>{1, 2, 3, 4})},
+      {"x", pluss::make_series(std::vector<std::int64_t>{5, 6, 7, 8})},
+      {"y", pluss::make_series(std::vector<std::int64_t>{9, 10, 11, 12})},
+      {"z", pluss::make_series(std::vector<std::int64_t>{13, 14, 15, 16})},
+  }).labels().set(pluss::make_note({"r0", "r1", "r2", "r3"}));
+  auto via_zoom = grid.zoom(1, 4, 2, 4);
+  auto via_case_study = grid.case_study().slice(1, 4)
+                            .features({"y", "z"});
+
+  std::cout << via_zoom; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 =================
@@ -187,40 +230,82 @@ r3   | 12    16
 -----------------
 [3 cs x 2 feat]
 ```
+<!-- /example -->
 
-`via_zoom` and `via_case_study` describe the same rectangle. `zoom()` exists because
-that pattern is common enough to deserve the shorter surface.
+### Example 5
 
-Example 5. Reach for `zoom()` only when both axes matter.
+Reach for `zoom()` only when both axes matter.
 
-If you only wanted the last two rows, this is clearer:
-
+<!-- example: table/reference/dataframe/zoom_5.cpp -->
 ```cpp
-auto rows_only = grid.slice(-2, 4);
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto grid = DataFrame({
+      {"w", pluss::make_series(std::vector<std::int64_t>{1, 2, 3, 4})},
+      {"x", pluss::make_series(std::vector<std::int64_t>{5, 6, 7, 8})},
+      {"y", pluss::make_series(std::vector<std::int64_t>{9, 10, 11, 12})},
+      {"z", pluss::make_series(std::vector<std::int64_t>{13, 14, 15, 16})},
+  }).labels().set(pluss::make_note({"r0", "r1", "r2", "r3"}));
+  auto rows_only = grid.slice(-2, 4);
+  auto cols_only = grid.features({"x", "y"});
+  std::cout << cols_only << "\n";
+  return 0;
+}
 ```
 
-If you only wanted columns `x` and `y`, this is clearer:
+Output
 
+```text
+=================
+     | x     y   
+-----------------
+r0   | 5     9   
+r1   | 6     10  
+r2   | 7     11  
+r3   | 8     12  
+-----------------
+[4 cs x 2 feat]
+```
+<!-- /example -->
+
+### Example 6
+
+An error: a frame without a value cannot be used.
+
+<!-- example: table/reference/dataframe/zoom_6.cpp -->
 ```cpp
-auto cols_only = grid.features({"x", "y"});
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto grid = DataFrame({
+      {"w", pluss::make_series(std::vector<std::int64_t>{1, 2, 3, 4})},
+      {"x", pluss::make_series(std::vector<std::int64_t>{5, 6, 7, 8})},
+      {"y", pluss::make_series(std::vector<std::int64_t>{9, 10, 11, 12})},
+      {"z", pluss::make_series(std::vector<std::int64_t>{13, 14, 15, 16})},
+  }).labels().set(pluss::make_note({"r0", "r1", "r2", "r3"}));
+  DataFrame bad;
+  try {
+    auto block = bad.zoom(0, 2, 0, 2);
+  } catch (const pluss::Error& e) {
+    std::cout << "zoom: " << e.message() << "\n";
+  }
+  return 0;
+}
 ```
 
-`zoom()` earns its place when you want a row interval and a feature interval together
-as one rectangular cut.
+Output
 
-## Notes
-
-- `zoom()` is purely positional. It is not meant to replace
-  [`case_study()`](case_study.md); it is the shorter matrix-block convenience for the
-  common positional rectangle case.
-- Case labels on the surviving rows are preserved exactly; they are not renumbered.
-- Feature order inside the carved block is preserved exactly as it appeared on the
-  source frame.
-- `zoom()` is half-open on both axes, not inclusive. This keeps it consistent with
-  positional `slice(start, stop)` semantics elsewhere in the table stack.
-- If you only need rows, [`slice()`](slice.md) is clearer. If you only need columns,
-  [`features()`](features.md) is clearer. `zoom()` earns its place when both axes are
-  part of the selection at once.
+```text
+zoom: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -235,3 +320,4 @@ as one rectangular cut.
     <span class="title">width</span>
   </a>
 </div>
+

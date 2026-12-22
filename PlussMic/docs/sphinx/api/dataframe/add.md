@@ -1,11 +1,10 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 07ec125a087d -->
 
 # DataFrame::add
 
 [Back to DataFrame API Reference](../../dataframe_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 DataFrame DataFrame::add(double other) const
@@ -26,6 +25,15 @@ same overload set and alignment rules — only the arithmetic operation itself d
 Reach for the named method over the `+` operator when you want to chain it inline in a
 pipeline, or when the broadcast direction needs to be explicit rather than implied by
 operator overloading.
+
+- Non-numeric features (`Note`, `Timeline`, `TimeIndex`) are always left unchanged,
+  whether the right-hand operand is a scalar, a `Shelf`, or another `DataFrame`.
+- `Axis::Feature` (one value per column) is the default for the `Shelf` overload;
+  `Axis::Case` (one value per row) must be requested explicitly.
+- For the reflected form (useful mainly for readability when the frame is the
+  right-hand conceptual operand), see [`radd()`](radd.md) — though for addition
+  specifically, `a.add(b)` and `b.radd(a)`-style reflection produce the same result
+  either way, since addition is commutative.
 
 ## Parameters
 
@@ -61,22 +69,38 @@ missing values are filled during alignment. Defaults to strict positional alignm
     A new frame, same shape as the source, with every numeric feature increased by
     `other`. Non-numeric features are left unchanged.
 
-## Examples
+## Errors
 
-Example 1. Broadcast one scalar across every numeric feature.
+Raises `pluss::Error` when the other frame does not line up with this one (different shape or feature count); or when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Broadcast one scalar across every numeric feature.
+
+<!-- example: table/reference/dataframe/add_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto prices = DataFrame({
-    {"units", pluss::make_series({2.0, 5.0, 1.0})},
-    {"price", pluss::make_series({10.0, 20.0, 30.0})},
-}, pluss::make_note({"a", "b", "c"}));
+#include <iostream>
 
-std::cout << prices;
+int main() {
+  using namespace pluss::table;
+
+  auto prices = DataFrame({
+      {"units", pluss::make_series({2.0, 5.0, 1.0})},
+      {"price", pluss::make_series({10.0, 20.0, 30.0})},
+  }, pluss::make_note({"a", "b", "c"}));
+
+  std::cout << prices; std::cout << "\n";
+  auto out = prices.add(10.0);
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (before)
+Output
 
 ```text
 ===================
@@ -87,16 +111,6 @@ b    | 5      20
 c    | 1      30   
 -------------------
 [3 cs x 2 feat]
-```
-
-```cpp
-auto out = prices.add(10.0);
-std::cout << out;
-```
-
-### Output (after)
-
-```text
 ===================
      | units  price
 -------------------
@@ -106,17 +120,32 @@ c    | 11     40
 -------------------
 [3 cs x 2 feat]
 ```
+<!-- /example -->
 
-Example 2. Add a `Shelf` with one value per feature (`Axis::Feature`, the default) —
-`units` gets `+100`, `price` gets `+1`.
+### Example 2
 
+Add a `Shelf` with one value per feature (`Axis::Feature`, the default) — `units` gets `+100`, `price` gets `+1`.
+
+<!-- example: table/reference/dataframe/add_2.cpp -->
 ```cpp
-auto per_feature_bump = Shelf(pluss::make_series({100.0, 1.0}));
-auto out = prices.add(per_feature_bump);
-std::cout << out;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto prices = DataFrame({
+      {"units", pluss::make_series({2.0, 5.0, 1.0})},
+      {"price", pluss::make_series({10.0, 20.0, 30.0})},
+  }, pluss::make_note({"a", "b", "c"}));
+  auto per_feature_bump = Shelf(pluss::make_series({100.0, 1.0}));
+  auto out = prices.add(per_feature_bump);
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ===================
@@ -128,17 +157,32 @@ c    | 101    31
 -------------------
 [3 cs x 2 feat]
 ```
+<!-- /example -->
 
-Example 3. Add a `Shelf` with one value per case (`Axis::Case`) instead — row `a` gets
-`+1`, row `b` gets `+2`, row `c` gets `+3`, applied across every feature in that row.
+### Example 3
 
+Add a `Shelf` with one value per case (`Axis::Case`) instead — row `a` gets `+1`, row `b` gets `+2`, row `c` gets `+3`, applied across every feature in that row.
+
+<!-- example: table/reference/dataframe/add_3.cpp -->
 ```cpp
-auto per_case_bump = Shelf(pluss::make_series({1.0, 2.0, 3.0}));
-auto out = prices.add(per_case_bump, Axis::Case);
-std::cout << out;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto prices = DataFrame({
+      {"units", pluss::make_series({2.0, 5.0, 1.0})},
+      {"price", pluss::make_series({10.0, 20.0, 30.0})},
+  }, pluss::make_note({"a", "b", "c"}));
+  auto per_case_bump = Shelf(pluss::make_series({1.0, 2.0, 3.0}));
+  auto out = prices.add(per_case_bump, Axis::Case);
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ===================
@@ -150,23 +194,37 @@ c    | 4      33
 -------------------
 [3 cs x 2 feat]
 ```
+<!-- /example -->
 
-Example 4. Add another `DataFrame` using the default (`const DataFrame&)` overload
-— a plain positional pairing that ignores both frames' case labels and feature
-names.
+### Example 4
 
+Add another `DataFrame` using the default (`const DataFrame&)` overload — a plain positional pairing that ignores both frames' case labels and feature names.
+
+<!-- example: table/reference/dataframe/add_4.cpp -->
 ```cpp
-auto bumps = DataFrame({
-    {"col1", Shelf(pluss::make_series({300.0, 100.0, 200.0}))},
-    {"col2", Shelf(pluss::make_series({3000.0, 1000.0, 2000.0}))},
-}, Shelf(pluss::make_note({"c", "a", "b"})));
-std::cout << bumps;
+#include <pluss/pluss.h>
 
-auto out = prices.add(bumps);
-std::cout << out;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto prices = DataFrame({
+      {"units", pluss::make_series({2.0, 5.0, 1.0})},
+      {"price", pluss::make_series({10.0, 20.0, 30.0})},
+  }, pluss::make_note({"a", "b", "c"}));
+  auto bumps = DataFrame({
+      {"col1", Shelf(pluss::make_series({300.0, 100.0, 200.0}))},
+      {"col2", Shelf(pluss::make_series({3000.0, 1000.0, 2000.0}))},
+  }, Shelf(pluss::make_note({"c", "a", "b"})));
+  std::cout << bumps; std::cout << "\n";
+
+  auto out = prices.add(bumps);
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (bumps)
+Output
 
 ```text
 =================
@@ -177,11 +235,6 @@ a    | 100   1000
 b    | 200   2000
 -----------------
 [3 cs x 2 feat]
-```
-
-### Output (prices.add(bumps))
-
-```text
 ===================
      | units  price
 -------------------
@@ -191,26 +244,35 @@ c    | 201    2030
 -------------------
 [3 cs x 2 feat]
 ```
+<!-- /example -->
 
-`bumps`'s case labels are `"c"`, `"a"`, `"b"` — a different order than
-`prices`'s `"a"`, `"b"`, `"c"` — and its own feature names (`col1`, `col2`)
-don't match `prices`'s (`units`, `price`) at all. Neither matters for the
-default overload: it only requires identical shape (`3` cases, `2` features
-on both sides), then pairs cells purely by physical position, keeping
-`prices`'s own case labels and feature names in the result. The result is
-almost certainly *not* what you want when the two frames' rows represent the
-same entities in a different order — see Example 5 for the label-aware
-alternative.
+### Example 5
 
-Example 5. The same two frames, using `AlignOptions{.align =
-AlignBy::Caselbl}` to pair rows by case label instead of physical position.
+The same two frames, using `AlignOptions{.align = AlignBy::Caselbl}` to pair rows by case label instead of physical position.
 
+<!-- example: table/reference/dataframe/add_5.cpp -->
 ```cpp
-auto out_by_label = prices.add(bumps, AlignOptions{.align = pluss::table::AlignBy::Caselbl});
-std::cout << out_by_label;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto prices = DataFrame({
+      {"units", pluss::make_series({2.0, 5.0, 1.0})},
+      {"price", pluss::make_series({10.0, 20.0, 30.0})},
+  }, pluss::make_note({"a", "b", "c"}));
+  auto bumps = DataFrame({
+      {"col1", Shelf(pluss::make_series({300.0, 100.0, 200.0}))},
+      {"col2", Shelf(pluss::make_series({3000.0, 1000.0, 2000.0}))},
+  }, Shelf(pluss::make_note({"c", "a", "b"})));
+  auto out_by_label = prices.add(bumps, AlignOptions{.align = pluss::table::AlignBy::Caselbl});
+  std::cout << out_by_label; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ===================
@@ -222,23 +284,79 @@ c    | 301    3030
 -------------------
 [3 cs x 2 feat]
 ```
+<!-- /example -->
 
-With `AlignBy::Caselbl`, `bumps`'s rows are matched to `prices`'s by their
-case label first — `"a"` pairs with `"a"` (`2 + 100 = 102`, `10 + 1000 =
-1010`) regardless of which physical row it occupies in `bumps` — rather than
-Example 4's row-0-with-row-0 positional pairing, which silently paired
-mismatched entities (`"a"` with `"c"`'s values).
+### Example 6
 
-## Notes
+An error: two frames that do not line up.
 
-- Non-numeric features (`Note`, `Timeline`, `TimeIndex`) are always left unchanged,
-  whether the right-hand operand is a scalar, a `Shelf`, or another `DataFrame`.
-- `Axis::Feature` (one value per column) is the default for the `Shelf` overload;
-  `Axis::Case` (one value per row) must be requested explicitly.
-- For the reflected form (useful mainly for readability when the frame is the
-  right-hand conceptual operand), see [`radd()`](radd.md) — though for addition
-  specifically, `a.add(b)` and `b.radd(a)`-style reflection produce the same result
-  either way, since addition is commutative.
+<!-- example: table/reference/dataframe/add_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto df = DataFrame({
+      {"id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))},
+      {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
+      {"units", Shelf(pluss::make_series({2.0, 5.0, 1.0}))},
+  });
+  auto other = DataFrame({
+      {"id", Shelf(pluss::make_series({1.0, 2.0}))},
+      {"units", Shelf(pluss::make_series({9.0, 9.0}))},
+  });
+  try {
+    auto r = df.add(other);
+    std::cout << "add: no error\n";
+  } catch (const pluss::Error& err) {
+    std::cout << err.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+DataFrame::add(DataFrame): positional frame alignment requires identical shape (lhs=(3, 3), rhs=(2, 2))
+```
+<!-- /example -->
+
+### Example 7
+
+An error: a frame without a value cannot be used.
+
+<!-- example: table/reference/dataframe/add_7.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto prices = DataFrame({
+      {"units", pluss::make_series({2.0, 5.0, 1.0})},
+      {"price", pluss::make_series({10.0, 20.0, 30.0})},
+  }, pluss::make_note({"a", "b", "c"}));
+  DataFrame bad;
+  try {
+    auto out = bad.add(10.0);
+  } catch (const pluss::Error& e) {
+    std::cout << "add: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+add: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -259,3 +377,4 @@ mismatched entities (`"a"` with `"c"`'s values).
     <span class="title">aggregate</span>
   </a>
 </div>
+

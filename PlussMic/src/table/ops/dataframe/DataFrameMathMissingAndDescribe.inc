@@ -1739,6 +1739,37 @@ DataFrameView DataFrame::corr(pluss::msharp::RangeView::Of<std::string_view> fea
   return DataFrameView(std::move(out), render, "corr", title());
 }
 
+namespace {
+// The public call a missing-value operation belongs to, so an error names the call the user made.
+const char* missing_call_name(DataFrame::MissingOp op) {
+  using Op = DataFrame::MissingOp;
+  switch (op) {
+    case Op::Fill: return "DataFrame::fillnull";
+    case Op::ForwardFill: return "DataFrame::ffill";
+    case Op::BackwardFill: return "DataFrame::bfill";
+    case Op::DropAny: case Op::DropAll: return "DataFrame::dropnull";
+    case Op::IsNull: return "DataFrame::isnull";
+    case Op::NotNull: return "DataFrame::notnull";
+    case Op::Invalid: return "DataFrame::invalid";
+    case Op::IsNan: return "DataFrame::isnan";
+    case Op::NotNan: return "DataFrame::notnan";
+    case Op::DropNanAny: case Op::DropNanAll: return "DataFrame::dropnan";
+    case Op::FillNan: return "DataFrame::fillnan";
+    case Op::IsInf: return "DataFrame::isinf";
+    case Op::NotInf: return "DataFrame::notinf";
+    case Op::DropInfAny: case Op::DropInfAll: return "DataFrame::dropinf";
+    case Op::FillInf: return "DataFrame::fillinf";
+    case Op::IsPosInf: return "DataFrame::isposinf";
+    case Op::IsNegInf: return "DataFrame::isneginf";
+    case Op::FillPosInf: return "DataFrame::fillposinf";
+    case Op::FillNegInf: return "DataFrame::fillneginf";
+    case Op::DropPosInfAny: case Op::DropPosInfAll: return "DataFrame::dropposinf";
+    case Op::DropNegInfAny: case Op::DropNegInfAll: return "DataFrame::dropneginf";
+  }
+  return "DataFrame::missing";
+}
+}  // namespace
+
 DataFrame DataFrame::missing(const MissingSpec& spec) const {
   const auto& src = impl_ref_();
   std::vector<std::size_t> target_indices;
@@ -1753,7 +1784,7 @@ DataFrame DataFrame::missing(const MissingSpec& spec) const {
     seen.reserve(spec.features.size());
     for (const auto& name : spec.features) {
       const auto it = src.name_to_idx_.find(name);
-      PLUSS_CHECK(it != src.name_to_idx_.end(), "DataFrame::missing: unknown feature '" + name + "'", name, pluss::exception::map_keys(src.name_to_idx_));
+      PLUSS_CHECK(it != src.name_to_idx_.end(), std::string(missing_call_name(spec.op)) + ": unknown feature '" + name + "'", name, pluss::exception::map_keys(src.name_to_idx_));
       if (seen.insert(it->second).second) {
         target_indices.push_back(it->second);
       }
@@ -1882,7 +1913,7 @@ DataFrame DataFrame::missing(const MissingSpec& spec) const {
     }
 
     if (fill_op) {
-      PLUSS_CHECK(spec.value.has_value(), "DataFrame::missing(fill): value must be provided");
+      PLUSS_CHECK(spec.value.has_value(), std::string(missing_call_name(spec.op)) + ": value must be provided");
       std::vector<Shelf> out_cols = src.columns_;
       for (const auto& batch : batches) {
         const auto flagged = nonfinite::flags(batch.values, kind, batch.present);
@@ -1946,7 +1977,7 @@ DataFrame DataFrame::missing(const MissingSpec& spec) const {
   }
 
   if (spec.op == MissingOp::Fill) {
-    PLUSS_CHECK(spec.value.has_value(), "DataFrame::missing(fill): value must be provided");
+    PLUSS_CHECK(spec.value.has_value(), std::string(missing_call_name(spec.op)) + ": value must be provided");
   }
 
   std::vector<Shelf> out_cols;

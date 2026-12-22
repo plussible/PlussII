@@ -1,5 +1,4 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: c932069d74cd -->
 
 # DataFrame::duplicated
 
@@ -31,6 +30,18 @@ column that is unique per row by design.
 both the first and last occurrence exempt from `true` is ambiguous when a group has
 three or more rows, so the two flags are mutually exclusive.
 
+- `duplicated()`'s result is always named `"duplicated"` and labeled by case index,
+  and prints like a small labeled `Series`, not like a row sliced from the source
+  frame.
+- Grouping is done by comparing string representations of every feature currently on
+  the frame, so it works uniformly across numeric, `Note`, `Timeline`, and `TimeIndex`
+  features in the same call.
+- Missing cells compare as a shared placeholder, so two rows that are both missing the
+  same feature can still be grouped as duplicates of each other on that basis.
+- `keep_first = true` and `keep_last = true` together is a validation error.
+- `duplicated()` has no feature selector of its own — narrow with
+  [`features()`](features.md) first to compare on a subset of columns.
+
 ## Parameters
 
 **keep_first** (`bool`, default `true`)
@@ -56,25 +67,34 @@ occurrences.
     `true` wherever that row is considered a duplicate under the current
     `keep_first` / `keep_last` policy.
 
-## Examples
+## Practical Examples
 
-Example 1. Flag every occurrence after the first one in each duplicate group — the
-default policy.
+### Example 1
 
+Flag every occurrence after the first one in each duplicate group — the default policy.
+
+<!-- example: table/reference/dataframe/duplicated_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto orders = DataFrame({
-    {"order_id", Shelf(pluss::make_series({101, 102, 103, 104, 105, 106}))},
-    {"city",     Shelf(pluss::make_note({"Accra", "Accra", "Tema", "Accra", "Kumasi", "Tema"}))},
-    {"product",  Shelf(pluss::make_note({"Laptop", "Laptop", "Phone", "Laptop", "Laptop", "Phone"}))},
-});
+#include <iostream>
 
-auto dupes = orders.features({"city", "product"}).duplicated();
-std::cout << dupes;
+int main() {
+  using namespace pluss::table;
+
+  auto orders = DataFrame({
+      {"order_id", Shelf(pluss::make_series({101, 102, 103, 104, 105, 106}))},
+      {"city",     Shelf(pluss::make_note({"Accra", "Accra", "Tema", "Accra", "Kumasi", "Tema"}))},
+      {"product",  Shelf(pluss::make_note({"Laptop", "Laptop", "Phone", "Laptop", "Laptop", "Phone"}))},
+  });
+
+  auto dupes = orders.features({"city", "product"}).duplicated();
+  std::cout << dupes; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  false
@@ -85,23 +105,32 @@ std::cout << dupes;
 5  true
 Name: duplicated, ptype: Series
 ```
+<!-- /example -->
 
-Cases `0`, `1`, and `3` all share `(Accra, Laptop)`; case `0` is the first occurrence
-and stays `false`, while `1` and `3` are flagged. Cases `2` and `5` share
-`(Tema, Phone)`; case `2` stays `false`, case `5` is flagged. Case `4` (`Kumasi,
-Laptop`) has no match anywhere else in the frame, so it is never flagged. `order_id`
-was deliberately narrowed out with [`features()`](features.md) first — including it
-would make every row unique and nothing would ever be flagged.
+### Example 2
 
-Example 2. Use `keep_last = true` to exempt the *last* occurrence in each group
-instead of the first.
+Use `keep_last = true` to exempt the *last* occurrence in each group instead of the first.
 
+<!-- example: table/reference/dataframe/duplicated_2.cpp -->
 ```cpp
-auto dupes_keep_last = orders.features({"city", "product"}).duplicated(false, true);
-std::cout << dupes_keep_last;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto orders = DataFrame({
+      {"order_id", Shelf(pluss::make_series({101, 102, 103, 104, 105, 106}))},
+      {"city",     Shelf(pluss::make_note({"Accra", "Accra", "Tema", "Accra", "Kumasi", "Tema"}))},
+      {"product",  Shelf(pluss::make_note({"Laptop", "Laptop", "Phone", "Laptop", "Laptop", "Phone"}))},
+  });
+  auto dupes_keep_last = orders.features({"city", "product"}).duplicated(false, true);
+  std::cout << dupes_keep_last; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  true
@@ -112,20 +141,32 @@ std::cout << dupes_keep_last;
 5  false
 Name: duplicated, ptype: Series
 ```
+<!-- /example -->
 
-The flags flip relative to Example 1: within `(Accra, Laptop)`, cases `0` and `1` are
-now flagged and case `3` (the last one) is exempt; within `(Tema, Phone)`, case `2` is
-flagged and case `5` (the last one) is exempt.
+### Example 3
 
-Example 3. Pass `false` for both flags to mark every row in a duplicate group,
-including what would otherwise be the exempted first or last occurrence.
+Pass `false` for both flags to mark every row in a duplicate group, including what would otherwise be the exempted first or last occurrence.
 
+<!-- example: table/reference/dataframe/duplicated_3.cpp -->
 ```cpp
-auto dupes_all = orders.features({"city", "product"}).duplicated(false, false);
-std::cout << dupes_all;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto orders = DataFrame({
+      {"order_id", Shelf(pluss::make_series({101, 102, 103, 104, 105, 106}))},
+      {"city",     Shelf(pluss::make_note({"Accra", "Accra", "Tema", "Accra", "Kumasi", "Tema"}))},
+      {"product",  Shelf(pluss::make_note({"Laptop", "Laptop", "Phone", "Laptop", "Laptop", "Phone"}))},
+  });
+  auto dupes_all = orders.features({"city", "product"}).duplicated(false, false);
+  std::cout << dupes_all; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  true
@@ -136,24 +177,7 @@ std::cout << dupes_all;
 5  true
 Name: duplicated, ptype: Series
 ```
-
-Every case belonging to a group with more than one member is now flagged `true` —
-there is no exempted representative — while case `4` (the one group with a single
-member) is still `false`, since a group of one is never a duplicate of anything.
-
-## Notes
-
-- `duplicated()`'s result is always named `"duplicated"` and labeled by case index,
-  and prints like a small labeled `Series`, not like a row sliced from the source
-  frame.
-- Grouping is done by comparing string representations of every feature currently on
-  the frame, so it works uniformly across numeric, `Note`, `Timeline`, and `TimeIndex`
-  features in the same call.
-- Missing cells compare as a shared placeholder, so two rows that are both missing the
-  same feature can still be grouped as duplicates of each other on that basis.
-- `keep_first = true` and `keep_last = true` together is a validation error.
-- `duplicated()` has no feature selector of its own — narrow with
-  [`features()`](features.md) first to compare on a subset of columns.
+<!-- /example -->
 
 ## See Also
 
@@ -178,3 +202,4 @@ member) is still `false`, since a group of one is never a duplicate of anything.
     <span class="title">encode</span>
   </a>
 </div>
+

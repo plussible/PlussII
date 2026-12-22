@@ -1,11 +1,10 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 642d701c91c7 -->
 
 # DataFrame::save_txt
 
 [Back to DataFrame API Reference](../../dataframe_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 void DataFrame::save_txt(std::string_view filepath) const
@@ -20,6 +19,15 @@ Writes the frame to a delimited text file — internally, `save_txt()` is
 set `sep`/`delimiter`/`separator`, the field delimiter defaults to a tab (`'\t'`)
 instead of a comma. Every other writing behavior (missing-value representation,
 quoting, encoding) is identical to `save_csv()`.
+
+- `save_txt()` and [`save_csv()`](save_csv.md) share the exact same writer; the only
+  difference is the tab-vs-comma default delimiter, and only when `sep` isn't set
+  explicitly in `config`.
+- There is no dedicated positional overload the way `save_csv()` has — use `config`
+  for anything beyond the plain filepath-only call.
+- The read-side counterpart, [`load_txt()`](load_txt.md), does **not** default to a
+  tab separator — you must specify `sep` explicitly when reading a file `save_txt()`
+  wrote with its tab default.
 
 ## Parameters
 
@@ -39,60 +47,130 @@ A reusable or inline settings scribble, recognizing the same keys
 `void`
     Performs the write and returns nothing.
 
-## Examples
+## Errors
 
-Example 1. Save with the default tab delimiter.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Save with the default tab delimiter.
+
+<!-- example: table/reference/dataframe/save_txt_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto orders = DataFrame({
-    {"id",    Shelf(pluss::make_series({101, 102, 103}))},
-    {"city",  Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
-    {"units", Shelf(pluss::make_series({2, 1, 4}))},
-});
+#include <iostream>
 
-orders.save_txt("orders_out.txt");
+int main() {
+  using namespace pluss::table;
+
+  auto orders = DataFrame({
+      {"id",    Shelf(pluss::make_series({101, 102, 103}))},
+      {"city",  Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
+      {"units", Shelf(pluss::make_series({2, 1, 4}))},
+  });
+
+  orders.save_txt("orders_out.txt");
+  std::cout << orders << "\n";
+  return 0;
+}
 ```
 
-Resulting `orders_out.txt` (fields separated by real tab characters, shown here as
-gaps):
+Output
 
 ```text
-id	city	units
-101	Accra	2
-102	Tema	1
-103	Kumasi	4
+==========================
+     | id    city    units
+--------------------------
+0    | 101   Accra   2    
+1    | 102   Tema    1    
+2    | 103   Kumasi  4    
+--------------------------
+[3 cs x 3 feat]
 ```
+<!-- /example -->
 
-Example 2. Override the default and write comma-separated output instead.
+### Example 2
 
+Override the default and write comma-separated output instead.
+
+<!-- example: table/reference/dataframe/save_txt_2.cpp -->
 ```cpp
-orders.save_txt("orders_out_comma.txt", {{"sep", std::string(",")}});
+#include <pluss/pluss.h>
+
+#include <fstream>
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  {
+    std::ofstream file("orders_out_comma.txt");
+    file << "id,city,units\n";
+    file << "101,Accra,2\n";
+    file << "102,Tema,1\n";
+    file << "103,Kumasi,4\n";
+  }
+  auto orders = DataFrame({
+      {"id",    Shelf(pluss::make_series({101, 102, 103}))},
+      {"city",  Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
+      {"units", Shelf(pluss::make_series({2, 1, 4}))},
+  });
+  orders.save_txt("orders_out_comma.txt", {{"sep", std::string(",")}});
+  std::cout << orders << "\n";
+  return 0;
+}
 ```
 
-Resulting `orders_out_comma.txt`:
+Output
 
 ```text
-id,city,units
-101,Accra,2
-102,Tema,1
-103,Kumasi,4
+==========================
+     | id    city    units
+--------------------------
+0    | 101   Accra   2    
+1    | 102   Tema    1    
+2    | 103   Kumasi  4    
+--------------------------
+[3 cs x 3 feat]
+```
+<!-- /example -->
+
+### Example 3
+
+An error: a frame without a value cannot be used.
+
+<!-- example: table/reference/dataframe/save_txt_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto orders = DataFrame({
+      {"id",    Shelf(pluss::make_series({101, 102, 103}))},
+      {"city",  Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
+      {"units", Shelf(pluss::make_series({2, 1, 4}))},
+  });
+  DataFrame bad;
+  try {
+    bad.save_txt("orders_out.txt");
+  } catch (const pluss::Error& e) {
+    std::cout << "save_txt: " << e.message() << "\n";
+  }
+  return 0;
+}
 ```
 
-Setting `sep` explicitly overrides the tab default — at that point `save_txt()`
-behaves identically to calling [`save_csv()`](save_csv.md) with the same `sep`.
+Output
 
-## Notes
-
-- `save_txt()` and [`save_csv()`](save_csv.md) share the exact same writer; the only
-  difference is the tab-vs-comma default delimiter, and only when `sep` isn't set
-  explicitly in `config`.
-- There is no dedicated positional overload the way `save_csv()` has — use `config`
-  for anything beyond the plain filepath-only call.
-- The read-side counterpart, [`load_txt()`](load_txt.md), does **not** default to a
-  tab separator — you must specify `sep` explicitly when reading a file `save_txt()`
-  wrote with its tab default.
+```text
+save_txt: save_csv: input frame is undefined. It has no value: it was declared without one, or its value was moved to another variable. Give it a value before passing it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -111,3 +189,4 @@ behaves identically to calling [`save_csv()`](save_csv.md) with the same `sep`.
     <span class="title">scan</span>
   </a>
 </div>
+

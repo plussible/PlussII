@@ -1,11 +1,10 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 1e79a25e5a11 -->
 
 # DataFrame::where
 
 [Back to DataFrame API Reference](../../dataframe_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 DataFrame DataFrame::where(const pluss::Series& bool_mask) const
@@ -21,6 +20,14 @@ overloads, keeping only the rows where the mask is `true` and dropping the rest.
 Note this is **not** a replace-in-place `.where()` (which
 keeps every row and only replaces individual masked-out *values*) — for that kind
 of masked replacement within a single feature, reach for [`put()`](put.md) instead.
+
+- `where()` is a pure alias for [`filter()`](filter.md) — anything documented there
+  (mask-length validation, `NULL`-in-mask handling, case-label preservation) applies
+  identically here.
+- This is **not** a replace-in-place `.where()` — it drops rows
+  rather than replacing individual masked values while keeping every row. Use
+  [`put()`](put.md) for masked, in-place-style value replacement within one feature.
+- Kept rows retain their original case labels; the result is never re-indexed.
 
 ## Parameters
 
@@ -39,22 +46,39 @@ against this frame's own case labels before filtering.
 `DataFrame`
     A new frame containing only the rows where `bool_mask` is `true`.
 
-## Examples
+## Errors
 
-Example 1. Filter rows with an explicit boolean mask.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Filter rows with an explicit boolean mask.
+
+<!-- example: table/reference/dataframe/where_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto orders = DataFrame({
-    {"id",    Shelf(pluss::make_series({1, 2, 3}))},
-    {"sales", Shelf(pluss::make_series({100.0, 120.0, 90.0}))},
-    {"city",  Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
-});
-std::cout << orders;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto orders = DataFrame({
+      {"id",    Shelf(pluss::make_series({1, 2, 3}))},
+      {"sales", Shelf(pluss::make_series({100.0, 120.0, 90.0}))},
+      {"city",  Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
+  });
+  std::cout << orders; std::cout << "\n";
+  auto mask = pluss::make_series({true, false, true}, pluss::ScalarType::Bool);
+  auto kept = orders.where(mask);
+  std::cout << kept; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (before)
+Output
 
 ```text
 ==========================
@@ -65,17 +89,6 @@ std::cout << orders;
 2    | 3     90     Kumasi
 --------------------------
 [3 cs x 3 feat]
-```
-
-```cpp
-auto mask = pluss::make_series({true, false, true}, pluss::ScalarType::Bool);
-auto kept = orders.where(mask);
-std::cout << kept;
-```
-
-### Output (after)
-
-```text
 ==========================
      | id    sales  city  
 --------------------------
@@ -84,19 +97,33 @@ std::cout << kept;
 --------------------------
 [2 cs x 3 feat]
 ```
+<!-- /example -->
 
-Case `1` (`Tema`, `sales = 120`) is dropped since `mask[1]` is `false`; the two
-`true` cases keep their original case labels (`0` and `2`), not renumbered.
+### Example 2
 
-Example 2. Build the mask from a frame expression instead of a literal.
+Build the mask from a frame expression instead of a literal.
 
+<!-- example: table/reference/dataframe/where_2.cpp -->
 ```cpp
-auto mask_expr = orders.features("sales") >= 95.0;
-auto kept2 = orders.where(mask_expr);
-std::cout << kept2;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto orders = DataFrame({
+      {"id",    Shelf(pluss::make_series({1, 2, 3}))},
+      {"sales", Shelf(pluss::make_series({100.0, 120.0, 90.0}))},
+      {"city",  Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
+  });
+  auto mask_expr = orders.features("sales") >= 95.0;
+  auto kept2 = orders.where(mask_expr);
+  std::cout << kept2; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 =========================
@@ -107,20 +134,42 @@ std::cout << kept2;
 -------------------------
 [2 cs x 3 feat]
 ```
+<!-- /example -->
 
-`sales >= 95.0` is `true` for cases `0` (`100`) and `1` (`120`), and `false` for
-case `2` (`90`), so this mask keeps a different pair of rows than Example 1's
-literal mask did.
+### Example 3
 
-## Notes
+An error: a frame without a value cannot be used.
 
-- `where()` is a pure alias for [`filter()`](filter.md) — anything documented there
-  (mask-length validation, `NULL`-in-mask handling, case-label preservation) applies
-  identically here.
-- This is **not** a replace-in-place `.where()` — it drops rows
-  rather than replacing individual masked values while keeping every row. Use
-  [`put()`](put.md) for masked, in-place-style value replacement within one feature.
-- Kept rows retain their original case labels; the result is never re-indexed.
+<!-- example: table/reference/dataframe/where_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto orders = DataFrame({
+      {"id",    Shelf(pluss::make_series({1, 2, 3}))},
+      {"sales", Shelf(pluss::make_series({100.0, 120.0, 90.0}))},
+      {"city",  Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
+  });
+  auto mask_expr = orders.features("sales") >= 95.0;
+  DataFrame bad;
+  try {
+    auto kept2 = bad.where(mask_expr);
+  } catch (const pluss::Error& e) {
+    std::cout << "where: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+where: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -141,3 +190,4 @@ literal mask did.
     <span class="title">width</span>
   </a>
 </div>
+

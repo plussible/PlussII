@@ -1,11 +1,10 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: ecbac9a77d5b -->
 
 # DataFrame::corr_with
 
 [Back to DataFrame API Reference](../../dataframe_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 Shelf DataFrame::corr_with(const DataFrame& other, CorrMethod method = CorrMethod::Pearson, std::int64_t min_count = 1) const
@@ -28,6 +27,14 @@ The single-frame overload returns a `Shelf` whose case labels *are* the shared
 feature names; the multi-frame overload runs the same computation once per peer frame
 and lays the results side by side as columns named `frame_0`, `frame_1`, ... in the
 order `others` was given.
+
+- Only features present, by name, on *both* frames participate; a feature unique to
+  either side is silently skipped, never padded with `NULL`.
+- Rows are matched by case-label value before the statistic is computed — this is a
+  case-aware comparison, not a blind positional zip of the two columns.
+- The multi-peer overload's output columns are always named positionally
+  (`frame_0`, `frame_1`, ...); there is no way to have it adopt a peer frame's
+  `title()` or some other identifying name automatically.
 
 ## Parameters
 
@@ -65,55 +72,83 @@ to be computed at all; must be `>= 1`.
     for that one comparison — including the same `"no common numeric features"` throw,
     per peer frame, since each column is computed via one single-peer call.
 
-## Examples
+## Errors
 
-Example 1. Correlate against one peer frame, feature-by-feature.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Correlate against one peer frame, feature-by-feature.
+
+<!-- example: table/reference/dataframe/corr_with_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto this_run = DataFrame({
-    {"x", Shelf(pluss::make_series({1.0, 2.0, 3.0, 4.0}))},
-    {"y", Shelf(pluss::make_series({2.0, 4.0, 6.0, 8.0}))},
-});
+#include <iostream>
 
-auto other_run = DataFrame({
-    {"x", Shelf(pluss::make_series({2.0, 4.0, 5.0, 8.0}))},
-    {"y", Shelf(pluss::make_series({1.0, 3.0, 2.0, 4.0}))},
-});
+int main() {
+  using namespace pluss::table;
 
-auto out = this_run.corr_with(other_run);
-std::cout << out;
+  auto this_run = DataFrame({
+      {"x", Shelf(pluss::make_series({1.0, 2.0, 3.0, 4.0}))},
+      {"y", Shelf(pluss::make_series({2.0, 4.0, 6.0, 8.0}))},
+  });
+
+  auto other_run = DataFrame({
+      {"x", Shelf(pluss::make_series({2.0, 4.0, 5.0, 8.0}))},
+      {"y", Shelf(pluss::make_series({1.0, 3.0, 2.0, 4.0}))},
+  });
+
+  auto out = this_run.corr_with(other_run);
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 x  0.981155781
 y  0.8
 ptype: Series
 ```
+<!-- /example -->
 
-`x` correlates almost perfectly (`0.981...`) between the two runs; `y` correlates more
-loosely (`0.8`). Each value compares *this frame's* `x` against *the other frame's*
-`x`, row-for-row — not `this_run.x` against `this_run.y`, which is what
-[`corr()`](corr.md) would give you instead.
+### Example 2
 
-Example 2. Correlate against two peer frames at once, one of which is a perfect
-mirror-image (and therefore perfectly *anti*-correlated).
+Correlate against two peer frames at once, one of which is a perfect mirror-image (and therefore perfectly *anti*-correlated).
 
+<!-- example: table/reference/dataframe/corr_with_2.cpp -->
 ```cpp
-auto mirrored_run = DataFrame({
-    {"x", Shelf(pluss::make_series({4.0, 3.0, 2.0, 1.0}))},
-    {"y", Shelf(pluss::make_series({8.0, 6.0, 4.0, 2.0}))},
-});
+#include <pluss/pluss.h>
 
-std::array<DataFrame, 2> peers{other_run, mirrored_run};
-auto out = this_run.corr_with(peers);
-std::cout << out;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto this_run = DataFrame({
+      {"x", Shelf(pluss::make_series({1.0, 2.0, 3.0, 4.0}))},
+      {"y", Shelf(pluss::make_series({2.0, 4.0, 6.0, 8.0}))},
+  });
+  auto other_run = DataFrame({
+      {"x", Shelf(pluss::make_series({2.0, 4.0, 5.0, 8.0}))},
+      {"y", Shelf(pluss::make_series({1.0, 3.0, 2.0, 4.0}))},
+  });
+  auto mirrored_run = DataFrame({
+      {"x", Shelf(pluss::make_series({4.0, 3.0, 2.0, 1.0}))},
+      {"y", Shelf(pluss::make_series({8.0, 6.0, 4.0, 2.0}))},
+  });
+
+  std::array<DataFrame, 2> peers{other_run, mirrored_run};
+  auto out = this_run.corr_with(peers);
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ===========================
@@ -124,96 +159,131 @@ std::cout << out;
 ---------------------------
 [2 cs x 2 feat]
 ```
+<!-- /example -->
 
-`frame_0` repeats Example 1's result against `other_run`; `frame_1` compares against
-`mirrored_run`, whose `x` and `y` are exact reversals of `this_run`'s — an exact
-linear anti-correlation, so both features come back at exactly `-1`.
+### Example 3
 
-Example 3. Pass `method` explicitly, and see `Pearson` and `Spearman` disagree
-on a relationship that is monotonic but not linear.
+Pass `method` explicitly, and see `Pearson` and `Spearman` disagree on a relationship that is monotonic but not linear.
 
+<!-- example: table/reference/dataframe/corr_with_3.cpp -->
 ```cpp
-auto this_mono = DataFrame({
-    {"x", Shelf(pluss::make_series({1.0, 2.0, 3.0, 4.0}))},
-});
-auto other_mono = DataFrame({
-    {"x", Shelf(pluss::make_series({1.0, 4.0, 9.0, 16.0}))},
-});
+#include <pluss/pluss.h>
 
-auto pearson_out = this_mono.corr_with(other_mono, DataFrame::CorrMethod::Pearson);
-std::cout << pearson_out;
+#include <iostream>
 
-auto spearman_out = this_mono.corr_with(other_mono, DataFrame::CorrMethod::Spearman);
-std::cout << spearman_out;
+int main() {
+  using namespace pluss::table;
+  auto this_mono = DataFrame({
+      {"x", Shelf(pluss::make_series({1.0, 2.0, 3.0, 4.0}))},
+  });
+  auto other_mono = DataFrame({
+      {"x", Shelf(pluss::make_series({1.0, 4.0, 9.0, 16.0}))},
+  });
+
+  auto pearson_out = this_mono.corr_with(other_mono, DataFrame::CorrMethod::Pearson);
+  std::cout << pearson_out; std::cout << "\n";
+
+  auto spearman_out = this_mono.corr_with(other_mono, DataFrame::CorrMethod::Spearman);
+  std::cout << spearman_out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (Pearson)
+Output
 
 ```text
 x  0.9843740387
 ptype: Series
-```
 
-### Output (Spearman)
-
-```text
 x  1
 ptype: Series
 ```
+<!-- /example -->
 
-`other_mono.x` is `this_mono.x` squared — strictly increasing, so every rank in
-one sequence corresponds exactly to the same rank in the other, and `Spearman`
-(rank correlation) reports a perfect `1`. `Pearson` sees the same relationship
-but measures straight-line fit, and `x²` is not a straight line, so it comes
-back lower at `0.984...` — the same distinction [`corr()`](corr.md) describes for
-its own `method` parameter.
+### Example 4
 
-Example 4. Two throws: no shared numeric feature name between the frames
-(single-peer overload), and an empty peer list (multi-peer overload).
+Two throws: no shared numeric feature name between the frames (single-peer overload), and an empty peer list (multi-peer overload).
 
+<!-- example: table/reference/dataframe/corr_with_4.cpp -->
 ```cpp
-auto disjoint = DataFrame({
-    {"z", Shelf(pluss::make_series({1.0, 2.0, 3.0, 4.0}))},
-});
+#include <pluss/pluss.h>
 
-try {
-  auto out = this_run.corr_with(disjoint);
-} catch (const pluss::Error& e) {
-  std::string msg(e.message());
-  std::cout << msg.substr(0, msg.find('\n')) << "\n";
-}
+#include <iostream>
 
-try {
-  std::array<DataFrame, 0> empty_peers{};
-  auto out = this_run.corr_with(empty_peers);
-} catch (const pluss::Error& e) {
-  std::string msg(e.message());
-  std::cout << msg.substr(0, msg.find('\n')) << "\n";
+int main() {
+  using namespace pluss::table;
+  auto this_run = DataFrame({
+      {"x", Shelf(pluss::make_series({1.0, 2.0, 3.0, 4.0}))},
+      {"y", Shelf(pluss::make_series({2.0, 4.0, 6.0, 8.0}))},
+  });
+  auto disjoint = DataFrame({
+      {"z", Shelf(pluss::make_series({1.0, 2.0, 3.0, 4.0}))},
+  });
+
+  try {
+    auto out = this_run.corr_with(disjoint);
+  } catch (const pluss::Error& e) {
+    std::string msg(e.message());
+    std::cout << msg.substr(0, msg.find('\n')) << "\n";
+  }
+
+  try {
+    std::array<DataFrame, 0> empty_peers{};
+    auto out = this_run.corr_with(empty_peers);
+  } catch (const pluss::Error& e) {
+    std::string msg(e.message());
+    std::cout << msg.substr(0, msg.find('\n')) << "\n";
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
 DataFrame::corr_with: no common numeric features
 DataFrame::corr_with: expected at least one comparison frame
 ```
+<!-- /example -->
 
-`this_run` only has `x` and `y`; `disjoint` only has `z` — with no shared
-feature name at all, there is nothing to correlate, so the single-peer overload
-rejects the call outright rather than returning an empty `Shelf`. The
-multi-peer overload separately rejects an empty `others` list before looking at
-feature names at all.
+### Example 5
 
-## Notes
+An error: a frame without a value cannot be used.
 
-- Only features present, by name, on *both* frames participate; a feature unique to
-  either side is silently skipped, never padded with `NULL`.
-- Rows are matched by case-label value before the statistic is computed — this is a
-  case-aware comparison, not a blind positional zip of the two columns.
-- The multi-peer overload's output columns are always named positionally
-  (`frame_0`, `frame_1`, ...); there is no way to have it adopt a peer frame's
-  `title()` or some other identifying name automatically.
+<!-- example: table/reference/dataframe/corr_with_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto this_run = DataFrame({
+      {"x", Shelf(pluss::make_series({1.0, 2.0, 3.0, 4.0}))},
+      {"y", Shelf(pluss::make_series({2.0, 4.0, 6.0, 8.0}))},
+  });
+
+  auto other_run = DataFrame({
+      {"x", Shelf(pluss::make_series({2.0, 4.0, 5.0, 8.0}))},
+      {"y", Shelf(pluss::make_series({1.0, 3.0, 2.0, 4.0}))},
+  });
+  DataFrame bad;
+  try {
+    auto out = bad.corr_with(other_run);
+  } catch (const pluss::Error& e) {
+    std::cout << "corr_with: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+corr_with: DataFrame::match: left frame is undefined. It has no value: it was declared without one, or its value was moved to another variable. Give it a value before passing it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -233,3 +303,4 @@ feature names at all.
     <span class="title">count</span>
   </a>
 </div>
+

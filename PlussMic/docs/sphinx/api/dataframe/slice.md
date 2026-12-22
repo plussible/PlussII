@@ -1,5 +1,4 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: c3b538890444 -->
 
 # DataFrame::slice
 
@@ -24,6 +23,16 @@ Internally, `slice(start, stop)` is `take(indices)` for the computed contiguous 
 range, so its result-shape guarantees (feature order, dtypes, case labels) are
 identical to [`take()`](take.md)'s.
 
+- `slice()` never renumbers case labels; the result carries the source frame's
+  original labels for the surviving rows.
+- Both endpoints are clamped, never an error — an out-of-range `start`/`stop` degrades
+  gracefully instead of throwing, unlike a single out-of-range position passed to
+  [`take()`](take.md), which does raise.
+- For "from the top" or "from the bottom" shortcuts, [`head()`](head.md) and
+  [`tail()`](tail.md) read more clearly than an equivalent `slice()` call.
+- For an arbitrary (non-contiguous, reorderable, repeatable) set of positions, use
+  [`take()`](take.md) instead.
+
 ## Parameters
 
 **start** (`std::int64_t`)
@@ -44,27 +53,41 @@ result is an empty (zero-case) frame rather than an error.
     A new frame holding the cases in `[start, stop)`, in their original order, with
     every feature and the source frame's original case labels preserved.
 
-## Examples
+## Errors
 
-Example 1. Slice a contiguous middle range using ordinary positive indices.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Slice a contiguous middle range using ordinary positive indices.
+
+<!-- example: table/reference/dataframe/slice_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto orders = DataFrame({
-    {"order_id",   Shelf(pluss::make_series({101, 102, 103, 104, 105, 106}))},
-    {"city",       Shelf(pluss::make_note({"Accra", "Accra", "Tema", "Tema", "Kumasi", "Kumasi"}))},
-    {"product",    Shelf(pluss::make_note({"Laptop", "Headphones", "Laptop", "Monitor", "Headphones", "Monitor"}))},
-    {"units",      Shelf(pluss::make_series({2, 5, 1, 3, 4, 2}))},
-    {"unit_price", Shelf(pluss::make_series({1200.0, 45.5, 1150.0, 320.0, 42.0, 0.0}), pluss::make_series(std::vector<bool>{true, true, true, true, true, false}))},
-    {"discount",   Shelf(pluss::make_series({0.1, 0.05, 0.0, 0.08, 0.05, 0.12}), pluss::make_series(std::vector<bool>{true, true, false, true, true, true}))},
-});
+#include <iostream>
 
-auto middle = orders.slice(1, 4);
-std::cout << middle;
+int main() {
+  using namespace pluss::table;
+
+  auto orders = DataFrame({
+      {"order_id",   Shelf(pluss::make_series({101, 102, 103, 104, 105, 106}))},
+      {"city",       Shelf(pluss::make_note({"Accra", "Accra", "Tema", "Tema", "Kumasi", "Kumasi"}))},
+      {"product",    Shelf(pluss::make_note({"Laptop", "Headphones", "Laptop", "Monitor", "Headphones", "Monitor"}))},
+      {"units",      Shelf(pluss::make_series({2, 5, 1, 3, 4, 2}))},
+      {"unit_price", Shelf(pluss::make_series({1200.0, 45.5, 1150.0, 320.0, 42.0, 0.0}), pluss::make_series(std::vector<bool>{true, true, true, true, true, false}))},
+      {"discount",   Shelf(pluss::make_series({0.1, 0.05, 0.0, 0.08, 0.05, 0.12}), pluss::make_series(std::vector<bool>{true, true, false, true, true, true}))},
+  });
+
+  auto middle = orders.slice(1, 4);
+  std::cout << middle; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ===============================================================
@@ -76,18 +99,35 @@ std::cout << middle;
 ---------------------------------------------------------------
 [3 cs x 6 feat]
 ```
+<!-- /example -->
 
-Three cases come back — `1`, `2`, `3` — since `stop = 4` is exclusive. Case labels are
-the original positions, not renumbered from `0`.
+### Example 2
 
-Example 2. Use negative indices to slice relative to the end of the frame.
+Use negative indices to slice relative to the end of the frame.
 
+<!-- example: table/reference/dataframe/slice_2.cpp -->
 ```cpp
-auto near_the_end = orders.slice(-3, -1);
-std::cout << near_the_end;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto orders = DataFrame({
+      {"order_id",   Shelf(pluss::make_series({101, 102, 103, 104, 105, 106}))},
+      {"city",       Shelf(pluss::make_note({"Accra", "Accra", "Tema", "Tema", "Kumasi", "Kumasi"}))},
+      {"product",    Shelf(pluss::make_note({"Laptop", "Headphones", "Laptop", "Monitor", "Headphones", "Monitor"}))},
+      {"units",      Shelf(pluss::make_series({2, 5, 1, 3, 4, 2}))},
+      {"unit_price", Shelf(pluss::make_series({1200.0, 45.5, 1150.0, 320.0, 42.0, 0.0}), pluss::make_series(std::vector<bool>{true, true, true, true, true, false}))},
+      {"discount",   Shelf(pluss::make_series({0.1, 0.05, 0.0, 0.08, 0.05, 0.12}), pluss::make_series(std::vector<bool>{true, true, false, true, true, true}))},
+  });
+  auto near_the_end = orders.slice(-3, -1);
+  std::cout << near_the_end; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ================================================================
@@ -98,19 +138,35 @@ std::cout << near_the_end;
 ----------------------------------------------------------------
 [2 cs x 6 feat]
 ```
+<!-- /example -->
 
-`-3` normalizes to `6 - 3 = 3` and `-1` normalizes to `6 - 1 = 5`, so this returns
-`[3, 5)` — cases `3` and `4`. Case `5`, the actual last row, is excluded, exactly as
-`-1` in a slice means "stop right before the last element."
+### Example 3
 
-Example 3. Pass a `stop` well beyond the frame's size.
+Pass a `stop` well beyond the frame's size.
 
+<!-- example: table/reference/dataframe/slice_3.cpp -->
 ```cpp
-auto to_the_end = orders.slice(4, 100);
-std::cout << to_the_end;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto orders = DataFrame({
+      {"order_id",   Shelf(pluss::make_series({101, 102, 103, 104, 105, 106}))},
+      {"city",       Shelf(pluss::make_note({"Accra", "Accra", "Tema", "Tema", "Kumasi", "Kumasi"}))},
+      {"product",    Shelf(pluss::make_note({"Laptop", "Headphones", "Laptop", "Monitor", "Headphones", "Monitor"}))},
+      {"units",      Shelf(pluss::make_series({2, 5, 1, 3, 4, 2}))},
+      {"unit_price", Shelf(pluss::make_series({1200.0, 45.5, 1150.0, 320.0, 42.0, 0.0}), pluss::make_series(std::vector<bool>{true, true, true, true, true, false}))},
+      {"discount",   Shelf(pluss::make_series({0.1, 0.05, 0.0, 0.08, 0.05, 0.12}), pluss::make_series(std::vector<bool>{true, true, false, true, true, true}))},
+  });
+  auto to_the_end = orders.slice(4, 100);
+  std::cout << to_the_end; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ================================================================
@@ -121,22 +177,44 @@ std::cout << to_the_end;
 ----------------------------------------------------------------
 [2 cs x 6 feat]
 ```
+<!-- /example -->
 
-`stop = 100` is clamped down to `ncases() = 6`, so this is equivalent to
-`orders.slice(4, 6)` — a convenient way to say "from case `4` to the end" without
-having to know or compute the frame's exact length first.
+### Example 4
 
-## Notes
+An error: a frame without a value cannot be used.
 
-- `slice()` never renumbers case labels; the result carries the source frame's
-  original labels for the surviving rows.
-- Both endpoints are clamped, never an error — an out-of-range `start`/`stop` degrades
-  gracefully instead of throwing, unlike a single out-of-range position passed to
-  [`take()`](take.md), which does raise.
-- For "from the top" or "from the bottom" shortcuts, [`head()`](head.md) and
-  [`tail()`](tail.md) read more clearly than an equivalent `slice()` call.
-- For an arbitrary (non-contiguous, reorderable, repeatable) set of positions, use
-  [`take()`](take.md) instead.
+<!-- example: table/reference/dataframe/slice_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto orders = DataFrame({
+      {"order_id",   Shelf(pluss::make_series({101, 102, 103, 104, 105, 106}))},
+      {"city",       Shelf(pluss::make_note({"Accra", "Accra", "Tema", "Tema", "Kumasi", "Kumasi"}))},
+      {"product",    Shelf(pluss::make_note({"Laptop", "Headphones", "Laptop", "Monitor", "Headphones", "Monitor"}))},
+      {"units",      Shelf(pluss::make_series({2, 5, 1, 3, 4, 2}))},
+      {"unit_price", Shelf(pluss::make_series({1200.0, 45.5, 1150.0, 320.0, 42.0, 0.0}), pluss::make_series(std::vector<bool>{true, true, true, true, true, false}))},
+      {"discount",   Shelf(pluss::make_series({0.1, 0.05, 0.0, 0.08, 0.05, 0.12}), pluss::make_series(std::vector<bool>{true, true, false, true, true, true}))},
+  });
+  DataFrame bad;
+  try {
+    auto to_the_end = bad.slice(4, 100);
+  } catch (const pluss::Error& e) {
+    std::cout << "slice: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+slice: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -157,3 +235,4 @@ having to know or compute the frame's exact length first.
     <span class="title">sort</span>
   </a>
 </div>
+

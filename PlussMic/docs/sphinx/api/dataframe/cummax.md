@@ -1,11 +1,10 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 34ef56b0fc49 -->
 
 # DataFrame::cummax
 
 [Back to DataFrame API Reference](../../dataframe_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 DataFrame DataFrame::cummax(bool skip_nulls = true) const
@@ -22,6 +21,15 @@ case through case `i`, not a single reduced summary value.
 [`cumsum()`](cumsum.md) are all thin wrappers over the same underlying running-statistic
 machinery, so they all share identical `axis` and `skip_nulls` semantics — only the
 running operation itself (max, min, product, or sum) differs.
+
+- `cummax()` **replaces** each numeric feature's values with the running maximum; it
+  does not add a new column alongside the original.
+- Non-numeric features pass through completely unchanged.
+- For the running sum, product, or minimum instead, see [`cumsum()`](cumsum.md),
+  [`cumprod()`](cumprod.md), and [`cummin()`](cummin.md) — all four share the
+  `skip_nulls` semantics described here.
+- To find *which case* holds each feature's maximum instead of a running value, see
+  [`csmax()`](csmax.md).
 
 ## Parameters
 
@@ -47,22 +55,38 @@ Controls what happens to the running maximum once a null is encountered:
     A new frame, same shape as the source, with every numeric feature replaced by its
     running maximum. Non-numeric features are left unchanged.
 
-## Examples
+## Errors
 
-Example 1. Default behavior: a null is a gap, not a break.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Default behavior: a null is a gap, not a break.
+
+<!-- example: table/reference/dataframe/cummax_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto scores = DataFrame({
-    {"student", pluss::make_note({"Ada", "Bola", "Chen", "Dede"})},
-    {"score",   Shelf(pluss::make_series({10.0, 20.0, 0.0, 5.0}), pluss::make_series(std::vector<bool>{true, true, false, true}))},
-});
+#include <iostream>
 
-std::cout << scores;
+int main() {
+  using namespace pluss::table;
+
+  auto scores = DataFrame({
+      {"student", pluss::make_note({"Ada", "Bola", "Chen", "Dede"})},
+      {"score",   Shelf(pluss::make_series({10.0, 20.0, 0.0, 5.0}), pluss::make_series(std::vector<bool>{true, true, false, true}))},
+  });
+
+  std::cout << scores; std::cout << "\n";
+  auto running_max = scores.cummax();  // skip_nulls = true (default)
+  std::cout << running_max; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (before)
+Output
 
 ```text
 =====================
@@ -74,16 +98,6 @@ std::cout << scores;
 3    | Dede     5    
 ---------------------
 [4 cs x 2 feat]
-```
-
-```cpp
-auto running_max = scores.cummax();  // skip_nulls = true (default)
-std::cout << running_max;
-```
-
-### Output (after)
-
-```text
 =====================
      | student  score
 ---------------------
@@ -94,19 +108,31 @@ std::cout << running_max;
 ---------------------
 [4 cs x 2 feat]
 ```
+<!-- /example -->
 
-Case `2` (`Chen`) is `NULL` because that case's own value was missing — but case `3`
-(`Dede`) is `20`, not `NULL`: the running maximum silently carried `20` forward under
-the null and compared it against `5`, keeping `20`.
+### Example 2
 
-Example 2. `skip_nulls = false`: the null poisons everything after it.
+`skip_nulls = false`: the null poisons everything after it.
 
+<!-- example: table/reference/dataframe/cummax_2.cpp -->
 ```cpp
-auto running_max_strict = scores.cummax(false);
-std::cout << running_max_strict;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto scores = DataFrame({
+      {"student", pluss::make_note({"Ada", "Bola", "Chen", "Dede"})},
+      {"score",   Shelf(pluss::make_series({10.0, 20.0, 0.0, 5.0}), pluss::make_series(std::vector<bool>{true, true, false, true}))},
+  });
+  auto running_max_strict = scores.cummax(false);
+  std::cout << running_max_strict; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 =====================
@@ -119,21 +145,40 @@ std::cout << running_max_strict;
 ---------------------
 [4 cs x 2 feat]
 ```
+<!-- /example -->
 
-With `skip_nulls = false`, case `3` is also `NULL` even though `Dede`'s own `score` was
-a perfectly good `5` — the missing value at case `2` invalidated every running maximum
-downstream of it.
+### Example 3
 
-## Notes
+An error: a frame without a value cannot be used.
 
-- `cummax()` **replaces** each numeric feature's values with the running maximum; it
-  does not add a new column alongside the original.
-- Non-numeric features pass through completely unchanged.
-- For the running sum, product, or minimum instead, see [`cumsum()`](cumsum.md),
-  [`cumprod()`](cumprod.md), and [`cummin()`](cummin.md) — all four share the
-  `skip_nulls` semantics described here.
-- To find *which case* holds each feature's maximum instead of a running value, see
-  [`csmax()`](csmax.md).
+<!-- example: table/reference/dataframe/cummax_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto scores = DataFrame({
+      {"student", pluss::make_note({"Ada", "Bola", "Chen", "Dede"})},
+      {"score",   Shelf(pluss::make_series({10.0, 20.0, 0.0, 5.0}), pluss::make_series(std::vector<bool>{true, true, false, true}))},
+  });
+  DataFrame bad;
+  try {
+    auto running_max_strict = bad.cummax(false);
+  } catch (const pluss::Error& e) {
+    std::cout << "cummax: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+cummax: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -153,3 +198,4 @@ downstream of it.
     <span class="title">cummin</span>
   </a>
 </div>
+

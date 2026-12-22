@@ -1,11 +1,10 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: b6e812347843 -->
 
 # DataFrame::transform
 
 [Back to DataFrame API Reference](../../dataframe_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 // Whole-frame, shelf-wise
@@ -49,6 +48,17 @@ one from its own values), reach for [`assign()`](assign.md) instead — `transfo
 `TransformSpec` overload only ever sees one feature's own `Shelf` at a time, so it
 can rewrite an existing feature but never create one that doesn't already exist.
 
+- `transform(fn)` (no `specs`) always applies `fn` to every feature; use the
+  `TransformSpec` overload to target specific, already-existing features instead.
+- `transform()` can only **rewrite** features that already exist on the frame —
+  passing a name not already present throws. To **create** a new feature, use
+  [`assign()`](assign.md) instead.
+- Every returned `Shelf` (whole-frame and `TransformSpec` overloads) must have the
+  same length as the frame's case count, or the call throws.
+- For the row-wise `DataFrame`-callback overload, `ResultShape::Infer` (the
+  default) performs **no** shape consistency check across cases at all — reach for
+  `Reduce`, `Preserve`, or `Expand` explicitly when you need that guarantee enforced.
+
 ## Parameters
 
 **fn**
@@ -87,22 +97,40 @@ other).
     (Row-wise `ShelfValue`-callback overload) One entry per case, concatenated from
     each case's scalar result.
 
-## Examples
+## Errors
 
-Example 1. Rewrite every feature with the same shelf-level function.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Rewrite every feature with the same shelf-level function.
+
+<!-- example: table/reference/dataframe/transform_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto orders = DataFrame({
-    {"id",    Shelf(pluss::make_series({1, 2, 3}))},
-    {"sales", Shelf(pluss::make_series({100.0, 120.0, 90.0}))},
-    {"city",  Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
-});
-std::cout << orders;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto orders = DataFrame({
+      {"id",    Shelf(pluss::make_series({1, 2, 3}))},
+      {"sales", Shelf(pluss::make_series({100.0, 120.0, 90.0}))},
+      {"city",  Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
+  });
+  std::cout << orders; std::cout << "\n";
+  auto clipped = orders.transform([](const Shelf& t) {
+    return t.kind() == ShelfKind::Series ? t.clip(0.0, 110.0) : t;
+  });
+  std::cout << clipped; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (before)
+Output
 
 ```text
 ==========================
@@ -113,16 +141,43 @@ std::cout << orders;
 2    | 3     90     Kumasi
 --------------------------
 [3 cs x 3 feat]
+==========================
+     | id    sales  city  
+--------------------------
+0    | 1     100    Accra 
+1    | 2     110    Tema  
+2    | 3     90     Kumasi
+--------------------------
+[3 cs x 3 feat]
 ```
+<!-- /example -->
 
+### Example 2
+
+Rewrite just one named feature with a `TransformSpec`, leaving the rest of the frame alone by construction rather than by the callback's own logic.
+
+<!-- example: table/reference/dataframe/transform_2.cpp -->
 ```cpp
-auto clipped = orders.transform([](const Shelf& t) {
-  return t.kind() == ShelfKind::Series ? t.clip(0.0, 110.0) : t;
-});
-std::cout << clipped;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto orders = DataFrame({
+      {"id",    Shelf(pluss::make_series({1, 2, 3}))},
+      {"sales", Shelf(pluss::make_series({100.0, 120.0, 90.0}))},
+      {"city",  Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
+  });
+  auto sales_clipped = orders.transform({
+      {"sales", [](const Shelf& t) { return t.clip(0.0, 110.0); }},
+  });
+  std::cout << sales_clipped; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (after)
+Output
 
 ```text
 ==========================
@@ -134,47 +189,35 @@ std::cout << clipped;
 --------------------------
 [3 cs x 3 feat]
 ```
+<!-- /example -->
 
-`sales`'s `120` is clipped down to `110`; `id` (already within `[0, 110]`) is
-unaffected; `city` is untouched because the callback returns it unchanged for any
-non-`Series` kind. `transform(fn)` applies `fn` to **every** feature — there is no
-way to skip a feature except by having `fn` itself return it unchanged, as done
-here.
+### Example 3
 
-Example 2. Rewrite just one named feature with a `TransformSpec`, leaving the rest of
-the frame alone by construction rather than by the callback's own logic.
+Rewrite two named features with different callbacks in one call.
 
+<!-- example: table/reference/dataframe/transform_3.cpp -->
 ```cpp
-auto sales_clipped = orders.transform({
-    {"sales", [](const Shelf& t) { return t.clip(0.0, 110.0); }},
-});
-std::cout << sales_clipped;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto orders = DataFrame({
+      {"id",    Shelf(pluss::make_series({1, 2, 3}))},
+      {"sales", Shelf(pluss::make_series({100.0, 120.0, 90.0}))},
+      {"city",  Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
+  });
+  auto both = orders.transform({
+      {"id",    [](const Shelf& t) { return t.add(100.0); }},
+      {"sales", [](const Shelf& t) { return t.clip(0.0, 110.0); }},
+  });
+  std::cout << both; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
-
-```text
-==========================
-     | id    sales  city  
---------------------------
-0    | 1     100    Accra 
-1    | 2     110    Tema  
-2    | 3     90     Kumasi
---------------------------
-[3 cs x 3 feat]
-```
-
-Example 3. Rewrite two named features with different callbacks in one call.
-
-```cpp
-auto both = orders.transform({
-    {"id",    [](const Shelf& t) { return t.add(100.0); }},
-    {"sales", [](const Shelf& t) { return t.clip(0.0, 110.0); }},
-});
-std::cout << both;
-```
-
-### Output
+Output
 
 ```text
 ==========================
@@ -186,21 +229,43 @@ std::cout << both;
 --------------------------
 [3 cs x 3 feat]
 ```
+<!-- /example -->
 
-`city` is untouched since it wasn't named in `specs`.
+### Example 4
 
-## Notes
+An error: a frame without a value cannot be used.
 
-- `transform(fn)` (no `specs`) always applies `fn` to every feature; use the
-  `TransformSpec` overload to target specific, already-existing features instead.
-- `transform()` can only **rewrite** features that already exist on the frame —
-  passing a name not already present throws. To **create** a new feature, use
-  [`assign()`](assign.md) instead.
-- Every returned `Shelf` (whole-frame and `TransformSpec` overloads) must have the
-  same length as the frame's case count, or the call throws.
-- For the row-wise `DataFrame`-callback overload, `ResultShape::Infer` (the
-  default) performs **no** shape consistency check across cases at all — reach for
-  `Reduce`, `Preserve`, or `Expand` explicitly when you need that guarantee enforced.
+<!-- example: table/reference/dataframe/transform_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto orders = DataFrame({
+      {"id",    Shelf(pluss::make_series({1, 2, 3}))},
+      {"sales", Shelf(pluss::make_series({100.0, 120.0, 90.0}))},
+      {"city",  Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
+  });
+  DataFrame bad;
+  try {
+    auto sales_clipped = bad.transform({
+        {"sales", [](const Shelf& t) { return t.clip(0.0, 110.0); }},
+    });
+  } catch (const pluss::Error& e) {
+    std::cout << "transform: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+transform: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -224,3 +289,4 @@ std::cout << both;
     <span class="title">transpose</span>
   </a>
 </div>
+

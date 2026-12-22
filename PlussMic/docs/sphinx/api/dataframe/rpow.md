@@ -1,5 +1,4 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 53a7ae31299c -->
 
 # DataFrame::rpow
 
@@ -19,6 +18,13 @@ scalar raised to each feature's value as the exponent) instead of `frame ^ other
 not commutative, so this is one of the reflected methods where the result looks
 nothing like its forward counterpart.
 
+- Non-numeric features are always left unchanged.
+- Like [`pow()`](pow.md), `rpow()` always evaluates feature-by-feature rather than as a
+  single batched matrix operation internally — an implementation detail with no
+  observable effect on the result.
+- Only accepts a scalar `double` — see [`radd()`](radd.md) for why there is no
+  reflected `DataFrame` or `Shelf` overload.
+
 ## Parameters
 
 **other** (`double`)
@@ -31,22 +37,38 @@ The scalar base; each numeric feature's value is used as the exponent.
     A new frame, same shape as the source, holding `other` raised to the power of
     every numeric feature's value. Non-numeric features are left unchanged.
 
-## Examples
+## Errors
 
-Example 1. Compare `rpow()` against plain `pow()` on the same data.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Compare `rpow()` against plain `pow()` on the same data.
+
+<!-- example: table/reference/dataframe/rpow_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto values = DataFrame({
-    {"x", pluss::make_series({2.0, 3.0, 4.0})},
-}, pluss::make_note({"a", "b", "c"}));
+#include <iostream>
 
-auto reflected = values.rpow(2.0);
-std::cout << reflected;
+int main() {
+  using namespace pluss::table;
+
+  auto values = DataFrame({
+      {"x", pluss::make_series({2.0, 3.0, 4.0})},
+  }, pluss::make_note({"a", "b", "c"}));
+
+  auto reflected = values.rpow(2.0);
+  std::cout << reflected; std::cout << "\n";
+  auto forward = values.pow(2.0);
+  std::cout << forward; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ===========
@@ -57,18 +79,6 @@ b    | 8
 c    | 16  
 -----------
 [3 cs x 1 feat]
-```
-
-`values.rpow(2.0)` computes `2 ^ x` for every case: `2^2 = 4`, `2^3 = 8`, `2^4 = 16`.
-
-```cpp
-auto forward = values.pow(2.0);
-std::cout << forward;
-```
-
-### Output
-
-```text
 ===========
      | x   
 -----------
@@ -78,21 +88,93 @@ c    | 16
 -----------
 [3 cs x 1 feat]
 ```
+<!-- /example -->
 
-The forward `pow(2.0)` computes `x ^ 2` instead: `2^2 = 4` happens to coincide with the
-reflected result on this one row, but `3^2 = 9` and `4^2 = 16` diverge from the
-reflected form's `8` and `16` — the two agree only where base and exponent trade
-places without changing the result (`2^2` either way), which is a coincidence of this
-particular value, not a general property of exponentiation.
+### Example 2
 
-## Notes
+The scalar goes on the left, so each value `a` becomes `10.0 ^ a`; a second scalar shows the same rule.
 
-- Non-numeric features are always left unchanged.
-- Like [`pow()`](pow.md), `rpow()` always evaluates feature-by-feature rather than as a
-  single batched matrix operation internally — an implementation detail with no
-  observable effect on the result.
-- Only accepts a scalar `double` — see [`radd()`](radd.md) for why there is no
-  reflected `DataFrame` or `Shelf` overload.
+<!-- example: table/reference/dataframe/rpow_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto frame = DataFrame({
+      {"a", Shelf(pluss::make_series({1.0, 4.0, 9.0}))},
+      {"b", Shelf(pluss::make_series({2.0, 3.0, 5.0}))},
+  });
+  std::cout << frame << "\n";
+  std::cout << frame.rpow(10.0) << "\n";
+  std::cout << frame.rpow(2.0) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+=================
+     | a     b   
+-----------------
+0    | 1     2   
+1    | 4     3   
+2    | 9     5   
+-----------------
+[3 cs x 2 feat]
+=========================
+     | a           b     
+-------------------------
+0    | 10          100   
+1    | 10000       1000  
+2    | 1000000000  100000
+-------------------------
+[3 cs x 2 feat]
+=================
+     | a     b   
+-----------------
+0    | 2     4   
+1    | 16    8   
+2    | 512   32  
+-----------------
+[3 cs x 2 feat]
+```
+<!-- /example -->
+
+### Example 3
+
+An error: a frame without a value cannot be used.
+
+<!-- example: table/reference/dataframe/rpow_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto frame = DataFrame({
+      {"a", Shelf(pluss::make_series({1.0, 4.0, 9.0}))},
+      {"b", Shelf(pluss::make_series({2.0, 3.0, 5.0}))},
+  });
+  DataFrame bad;
+  try {
+    std::cout << bad.rpow(10.0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "rpow: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+rpow: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -112,3 +194,4 @@ particular value, not a general property of exponentiation.
     <span class="title">rsub</span>
   </a>
 </div>
+

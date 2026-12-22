@@ -1,5 +1,4 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: edcf831687c0 -->
 
 # DataFrame::round
 
@@ -18,6 +17,16 @@ default `decimals = 0`, each value rounds to the nearest whole number. A null ce
 stays null — `round()` only ever changes an observed number's precision, never invents
 a value for a missing one.
 
+- `round()` applies to **every** numeric feature on the frame at once; there is no
+  per-feature selector. Round one feature at a time via [`assign()`](assign.md) if only
+  some columns should change.
+- Non-numeric features pass through completely unchanged.
+- Nulls pass through completely unchanged — `round()` is not a substitute for
+  [`fillnull()`](fillnull.md).
+- This is the numeric, whole-frame `round()`. `DataFrame::tl()`'s
+  [`DataFrameTimelineAccessor::round`](../dataframe-timeline/round.md) is a different,
+  unrelated method that rounds timestamps to a calendar unit.
+
 ## Parameters
 
 **decimals** (`std::int64_t`, default `0`)
@@ -33,21 +42,37 @@ keeps that many digits after the decimal point (internally, the value is scaled 
     `decimals` places. Non-numeric features (`Note`, `Timeline`, `TimeIndex`) are left
     exactly as they were.
 
-## Examples
+## Errors
 
-Example 1. Round to whole numbers with the default `decimals = 0`.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Round to whole numbers with the default `decimals = 0`.
+
+<!-- example: table/reference/dataframe/round_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto readings = DataFrame({
-    {"reading", Shelf(pluss::make_series({3.14159, 2.71828, 0.0, -1.4142}), pluss::make_series(std::vector<bool>{true, true, false, true}))},
-});
+#include <iostream>
 
-std::cout << readings;
+int main() {
+  using namespace pluss::table;
+
+  auto readings = DataFrame({
+      {"reading", Shelf(pluss::make_series({3.14159, 2.71828, 0.0, -1.4142}), pluss::make_series(std::vector<bool>{true, true, false, true}))},
+  });
+
+  std::cout << readings; std::cout << "\n";
+  auto whole = readings.round();
+  std::cout << whole; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (before)
+Output
 
 ```text
 ===============
@@ -59,16 +84,6 @@ std::cout << readings;
 3    | -1.4142 
 ---------------
 [4 cs x 1 feat]
-```
-
-```cpp
-auto whole = readings.round();
-std::cout << whole;
-```
-
-### Output (after)
-
-```text
 ==============
      | reading
 --------------
@@ -79,18 +94,30 @@ std::cout << whole;
 --------------
 [4 cs x 1 feat]
 ```
+<!-- /example -->
 
-Every observed value rounded to the nearest integer; the `NULL` at case `2` stayed
-`NULL`.
+### Example 2
 
-Example 2. Round to two decimal places instead.
+Round to two decimal places instead.
 
+<!-- example: table/reference/dataframe/round_2.cpp -->
 ```cpp
-auto two_places = readings.round(2);
-std::cout << two_places;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto readings = DataFrame({
+      {"reading", Shelf(pluss::make_series({3.14159, 2.71828, 0.0, -1.4142}), pluss::make_series(std::vector<bool>{true, true, false, true}))},
+  });
+  auto two_places = readings.round(2);
+  std::cout << two_places; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ==============
@@ -103,22 +130,39 @@ std::cout << two_places;
 --------------
 [4 cs x 1 feat]
 ```
+<!-- /example -->
 
-`2.71828` rounds up to `2.72` and `-1.4142` rounds up (in magnitude) to `-1.41` — each
-value keeps exactly two digits after the decimal point instead of being collapsed to a
-whole number.
+### Example 3
 
-## Notes
+An error: a frame without a value cannot be used.
 
-- `round()` applies to **every** numeric feature on the frame at once; there is no
-  per-feature selector. Round one feature at a time via [`assign()`](assign.md) if only
-  some columns should change.
-- Non-numeric features pass through completely unchanged.
-- Nulls pass through completely unchanged — `round()` is not a substitute for
-  [`fillnull()`](fillnull.md).
-- This is the numeric, whole-frame `round()`. `DataFrame::tl()`'s
-  [`DataFrameTimelineAccessor::round`](../dataframe-timeline/round.md) is a different,
-  unrelated method that rounds timestamps to a calendar unit.
+<!-- example: table/reference/dataframe/round_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto readings = DataFrame({
+      {"reading", Shelf(pluss::make_series({3.14159, 2.71828, 0.0, -1.4142}), pluss::make_series(std::vector<bool>{true, true, false, true}))},
+  });
+  DataFrame bad;
+  try {
+    auto two_places = bad.round(2);
+  } catch (const pluss::Error& e) {
+    std::cout << "round: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+round: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -139,3 +183,4 @@ whole number.
     <span class="title">rpow</span>
   </a>
 </div>
+

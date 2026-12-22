@@ -1,5 +1,4 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 0aa9dbe3a73a -->
 
 # DataFrame::factor
 
@@ -22,6 +21,18 @@ the frame in place of `feature`. Reach for `factor()` directly (instead of
 `encode(feature, EncodeMode::Ordinal)`) whenever you need the level list too — to
 label a chart axis, to build a lookup table, or to apply the same code assignment to a
 second frame later.
+
+- `codes` carries no case labels or display name of its own; it prints with a plain
+  `0, 1, 2, ...` index, the same as a fresh `Shelf` built directly from a `Series`.
+- A missing `feature` value always produces a `NULL` code — it is never assigned to an
+  implicit "unknown" level, and it never appears in `levels`.
+- [`encode(feature, EncodeMode::Ordinal, options)`](encode.md) is equivalent to
+  `factor(feature, options.ordered, options.sort_levels).codes`, spliced back into the
+  frame at `feature`'s original position — use `encode()` directly when you only need
+  the codes back inside the frame and don't need `levels`.
+- `CategoryEncoding::decode()` reverses the process: given `codes` and `levels`, it
+  reconstructs a `Shelf` equal to the original `feature` (missing codes decode back to
+  `NULL`).
 
 ## Parameters
 
@@ -57,23 +68,39 @@ shelf.
     the value passed in). `CategoryEncoding` also exposes a `.decode()` method that
     reconstructs a `Shelf` of original values from `codes` and `levels`.
 
-## Examples
+## Errors
 
-Example 1. Factor a text feature with the default first-seen ordering, including a
-missing value.
+Raises `pluss::Error` when a feature name is not in the frame; or when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Factor a text feature with the default first-seen ordering, including a missing value.
+
+<!-- example: table/reference/dataframe/factor_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto orders = DataFrame({
-    {"id",   Shelf(pluss::make_series({1, 2, 3, 4, 5}))},
-    {"city", Shelf(pluss::make_note({"Tema", "Accra", "Tema", "Kumasi", ""}),
-                    pluss::make_series({true, true, true, true, false}, pluss::ScalarType::Bool))},
-});
-std::cout << orders;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto orders = DataFrame({
+      {"id",   Shelf(pluss::make_series({1, 2, 3, 4, 5}))},
+      {"city", Shelf(pluss::make_note({"Tema", "Accra", "Tema", "Kumasi", ""}),
+                      pluss::make_series({true, true, true, true, false}, pluss::ScalarType::Bool))},
+  });
+  std::cout << orders; std::cout << "\n";
+  auto factored = orders.factor("city");
+  std::cout << factored.codes;
+  std::cout << factored.levels;
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ===================
@@ -86,17 +113,6 @@ std::cout << orders;
 4    | 5     NULL  
 -------------------
 [5 cs x 2 feat]
-```
-
-```cpp
-auto factored = orders.factor("city");
-std::cout << factored.codes;
-std::cout << factored.levels;
-```
-
-### Output
-
-```text
 0  0
 1  1
 2  0
@@ -108,29 +124,33 @@ ptype: Series
 3  Kumasi
 Name: city, ptype: Note
 ```
+<!-- /example -->
 
-```text
-0  Tema
-1  Accra
-2  Kumasi
-ptype: Note
-```
+### Example 2
 
-`Tema` is the first distinct value encountered, so it gets code `0`; `Accra` (first
-seen at case `1`) gets `1`; `Kumasi` (first seen at case `3`) gets `2`. Case `4`'s
-missing city stays `NULL` in `codes` rather than becoming a fourth, spurious level.
-`levels[0]` is `"Tema"`, `levels[1]` is `"Accra"`, `levels[2]` is `"Kumasi"` — reading
-`levels[code]` for any row recovers its original city.
+Sort levels lexicographically instead of by first appearance.
 
-Example 2. Sort levels lexicographically instead of by first appearance.
-
+<!-- example: table/reference/dataframe/factor_2.cpp -->
 ```cpp
-auto sorted_factor = orders.factor("city", false, /*sort_levels=*/true);
-std::cout << sorted_factor.codes;
-std::cout << sorted_factor.levels;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto orders = DataFrame({
+      {"id",   Shelf(pluss::make_series({1, 2, 3, 4, 5}))},
+      {"city", Shelf(pluss::make_note({"Tema", "Accra", "Tema", "Kumasi", ""}),
+                      pluss::make_series({true, true, true, true, false}, pluss::ScalarType::Bool))},
+  });
+  auto sorted_factor = orders.factor("city", false, /*sort_levels=*/true);
+  std::cout << sorted_factor.codes;
+  std::cout << sorted_factor.levels;
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  2
@@ -144,32 +164,79 @@ ptype: Series
 0  Tema
 Name: city, ptype: Note
 ```
+<!-- /example -->
 
-```text
-0  Accra
-1  Kumasi
-2  Tema
-ptype: Note
+### Example 3
+
+An error: a feature name that is not in the frame.
+
+<!-- example: table/reference/dataframe/factor_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto df = DataFrame({
+      {"id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))},
+      {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
+      {"units", Shelf(pluss::make_series({2.0, 5.0, 1.0}))},
+  });
+  auto other = DataFrame({
+      {"id", Shelf(pluss::make_series({1.0, 2.0}))},
+      {"units", Shelf(pluss::make_series({9.0, 9.0}))},
+  });
+  try {
+    auto r = df.factor("nope");
+    std::cout << "factor: no error\n";
+  } catch (const pluss::Error& err) {
+    std::cout << err.message() << "\n";
+  }
+  return 0;
+}
 ```
 
-The level order is now alphabetical (`Accra, Kumasi, Tema`), so the codes shift to
-match: `Tema` is now `2` instead of `0`. `sort_levels` is the right choice when the
-code assignment needs to be stable and reproducible across separately-built frames
-that might encounter their distinct values in a different order.
+Output
 
-## Notes
+```text
+DataFrame: unknown column 'nope'
+```
+<!-- /example -->
 
-- `codes` carries no case labels or display name of its own; it prints with a plain
-  `0, 1, 2, ...` index, the same as a fresh `Shelf` built directly from a `Series`.
-- A missing `feature` value always produces a `NULL` code — it is never assigned to an
-  implicit "unknown" level, and it never appears in `levels`.
-- [`encode(feature, EncodeMode::Ordinal, options)`](encode.md) is equivalent to
-  `factor(feature, options.ordered, options.sort_levels).codes`, spliced back into the
-  frame at `feature`'s original position — use `encode()` directly when you only need
-  the codes back inside the frame and don't need `levels`.
-- `CategoryEncoding::decode()` reverses the process: given `codes` and `levels`, it
-  reconstructs a `Shelf` equal to the original `feature` (missing codes decode back to
-  `NULL`).
+### Example 4
+
+An error: a frame without a value cannot be used.
+
+<!-- example: table/reference/dataframe/factor_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto orders = DataFrame({
+      {"id",   Shelf(pluss::make_series({1, 2, 3, 4, 5}))},
+      {"city", Shelf(pluss::make_note({"Tema", "Accra", "Tema", "Kumasi", ""}),
+                      pluss::make_series({true, true, true, true, false}, pluss::ScalarType::Bool))},
+  });
+  DataFrame bad;
+  try {
+    auto sorted_factor = bad.factor("city", false, /*sort_levels=*/true);
+  } catch (const pluss::Error& e) {
+    std::cout << "factor: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+factor: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -192,3 +259,4 @@ that might encounter their distinct values in a different order.
     <span class="title">feataxis</span>
   </a>
 </div>
+

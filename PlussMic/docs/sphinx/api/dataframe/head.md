@@ -1,5 +1,4 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: ef82b71d1d4b -->
 
 # DataFrame::head
 
@@ -30,6 +29,15 @@ repeatedly calling [`extend`](extend.md) in a loop.
 currently ordered on the frame. If you want the first `n` cases after sorting by some
 key, call [`arrange`](arrange.md) first and then `head()` the result — the two
 compose exactly like `df.arrange(...).head(...)` reads.
+
+- `head()` composes naturally with the rest of the pipeline-style API:
+  `orders.arrange({{.feature = "unit_price", .ascending = false}}).head(3)` gives you
+  the three highest-priced orders without a separate sort-then-slice step.
+- For the tail end of a frame instead of the top, use [`tail(n, render)`](tail.md), which
+  has an identical signature and clamping behavior.
+- `head()` never triggers a copy of the underlying column storage beyond what is needed
+  to build the smaller result frame — cheap enough to call repeatedly while exploring
+  data interactively.
 
 ## Parameters
 
@@ -62,27 +70,41 @@ Display toggle for the returned `DataFrameView`.
     affects auto-render behavior via `render`, plus a source/operation label used when a
     GUI viewer window is opened.
 
-## Examples
+## Errors
 
-Example 1. Preview the first three rows of a six-row order log.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Preview the first three rows of a six-row order log.
+
+<!-- example: table/reference/dataframe/head_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto orders = DataFrame({
-    {"order_id",   Shelf(pluss::make_series({101, 102, 103, 104, 105, 106}))},
-    {"city",       Shelf(pluss::make_note({"Accra", "Accra", "Tema", "Tema", "Kumasi", "Kumasi"}))},
-    {"product",    Shelf(pluss::make_note({"Laptop", "Headphones", "Laptop", "Monitor", "Headphones", "Monitor"}))},
-    {"units",      Shelf(pluss::make_series({2, 5, 1, 3, 4, 2}))},
-    {"unit_price", Shelf(pluss::make_series({1200.0, 45.5, 1150.0, 320.0, 42.0, 0.0}), pluss::make_series(std::vector<bool>{true, true, true, true, true, false}))},
-    {"discount",   Shelf(pluss::make_series({0.1, 0.05, 0.0, 0.08, 0.05, 0.12}), pluss::make_series(std::vector<bool>{true, true, false, true, true, true}))},
-});
+#include <iostream>
 
-auto preview = orders.head(3);
-std::cout << preview;
+int main() {
+  using namespace pluss::table;
+
+  auto orders = DataFrame({
+      {"order_id",   Shelf(pluss::make_series({101, 102, 103, 104, 105, 106}))},
+      {"city",       Shelf(pluss::make_note({"Accra", "Accra", "Tema", "Tema", "Kumasi", "Kumasi"}))},
+      {"product",    Shelf(pluss::make_note({"Laptop", "Headphones", "Laptop", "Monitor", "Headphones", "Monitor"}))},
+      {"units",      Shelf(pluss::make_series({2, 5, 1, 3, 4, 2}))},
+      {"unit_price", Shelf(pluss::make_series({1200.0, 45.5, 1150.0, 320.0, 42.0, 0.0}), pluss::make_series(std::vector<bool>{true, true, true, true, true, false}))},
+      {"discount",   Shelf(pluss::make_series({0.1, 0.05, 0.0, 0.08, 0.05, 0.12}), pluss::make_series(std::vector<bool>{true, true, false, true, true, true}))},
+  });
+
+  auto preview = orders.head(3);
+  std::cout << preview; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ===============================================================
@@ -94,41 +116,129 @@ std::cout << preview;
 ---------------------------------------------------------------
 [3 cs x 6 feat]
 ```
+<!-- /example -->
 
-All six features are still present; only the case count changed from `6` to `3`. Row `2`
-carries a `NULL` for `discount` exactly as it did in the source frame — `head()` never
-alters values, only which cases are included.
+### Example 2
 
-Example 2. Use the default argument to grab a standard five-row preview.
+Use the default argument to grab a standard five-row preview.
 
+<!-- example: table/reference/dataframe/head_2.cpp -->
 ```cpp
-auto preview = orders.head();  // same as orders.head(5)
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto orders = DataFrame({
+      {"order_id",   Shelf(pluss::make_series({101, 102, 103, 104, 105, 106}))},
+      {"city",       Shelf(pluss::make_note({"Accra", "Accra", "Tema", "Tema", "Kumasi", "Kumasi"}))},
+      {"product",    Shelf(pluss::make_note({"Laptop", "Headphones", "Laptop", "Monitor", "Headphones", "Monitor"}))},
+      {"units",      Shelf(pluss::make_series({2, 5, 1, 3, 4, 2}))},
+      {"unit_price", Shelf(pluss::make_series({1200.0, 45.5, 1150.0, 320.0, 42.0, 0.0}), pluss::make_series(std::vector<bool>{true, true, true, true, true, false}))},
+      {"discount",   Shelf(pluss::make_series({0.1, 0.05, 0.0, 0.08, 0.05, 0.12}), pluss::make_series(std::vector<bool>{true, true, false, true, true, true}))},
+  });
+  auto preview = orders.head();  // same as orders.head(5)
+  std::cout << preview << "\n";
+  return 0;
+}
 ```
 
-Calling `head()` with no arguments returns the first `5` rows, the default most people
-reach for first when opening an unfamiliar frame.
+Output
 
-Example 3. Ask for more rows than the frame has.
+```text
+================================================================
+     | order_id  city    product     units  unit_price  discount
+----------------------------------------------------------------
+0    | 101       Accra   Laptop      2      1200        0.1     
+1    | 102       Accra   Headphones  5      45.5        0.05    
+2    | 103       Tema    Laptop      1      1150        NULL    
+3    | 104       Tema    Monitor     3      320         0.08    
+4    | 105       Kumasi  Headphones  4      42          0.05    
+----------------------------------------------------------------
+[5 cs x 6 feat]
+```
+<!-- /example -->
 
+### Example 3
+
+Ask for more rows than the frame has.
+
+<!-- example: table/reference/dataframe/head_3.cpp -->
 ```cpp
-auto preview = orders.head(100);  // orders only has 6 cases
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto orders = DataFrame({
+      {"order_id",   Shelf(pluss::make_series({101, 102, 103, 104, 105, 106}))},
+      {"city",       Shelf(pluss::make_note({"Accra", "Accra", "Tema", "Tema", "Kumasi", "Kumasi"}))},
+      {"product",    Shelf(pluss::make_note({"Laptop", "Headphones", "Laptop", "Monitor", "Headphones", "Monitor"}))},
+      {"units",      Shelf(pluss::make_series({2, 5, 1, 3, 4, 2}))},
+      {"unit_price", Shelf(pluss::make_series({1200.0, 45.5, 1150.0, 320.0, 42.0, 0.0}), pluss::make_series(std::vector<bool>{true, true, true, true, true, false}))},
+      {"discount",   Shelf(pluss::make_series({0.1, 0.05, 0.0, 0.08, 0.05, 0.12}), pluss::make_series(std::vector<bool>{true, true, false, true, true, true}))},
+  });
+  auto preview = orders.head(100);  // orders only has 6 cases
+  std::cout << preview << "\n";
+  return 0;
+}
 ```
 
-`preview` is equivalent to the full `orders` frame (all `6` cases): `head()` clamps `n`
-to `ncases()` rather than raising, so it is always safe to call with a generously large
-`n` when you simply want "the whole frame, if it's small" without checking its size
-first.
+Output
 
-## Notes
+```text
+================================================================
+     | order_id  city    product     units  unit_price  discount
+----------------------------------------------------------------
+0    | 101       Accra   Laptop      2      1200        0.1     
+1    | 102       Accra   Headphones  5      45.5        0.05    
+2    | 103       Tema    Laptop      1      1150        NULL    
+3    | 104       Tema    Monitor     3      320         0.08    
+4    | 105       Kumasi  Headphones  4      42          0.05    
+5    | 106       Kumasi  Monitor     2      NULL        0.12    
+----------------------------------------------------------------
+[6 cs x 6 feat]
+```
+<!-- /example -->
 
-- `head()` composes naturally with the rest of the pipeline-style API:
-  `orders.arrange({{.feature = "unit_price", .ascending = false}}).head(3)` gives you
-  the three highest-priced orders without a separate sort-then-slice step.
-- For the tail end of a frame instead of the top, use [`tail(n, render)`](tail.md), which
-  has an identical signature and clamping behavior.
-- `head()` never triggers a copy of the underlying column storage beyond what is needed
-  to build the smaller result frame — cheap enough to call repeatedly while exploring
-  data interactively.
+### Example 4
+
+An error: a frame without a value cannot be used.
+
+<!-- example: table/reference/dataframe/head_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto orders = DataFrame({
+      {"order_id",   Shelf(pluss::make_series({101, 102, 103, 104, 105, 106}))},
+      {"city",       Shelf(pluss::make_note({"Accra", "Accra", "Tema", "Tema", "Kumasi", "Kumasi"}))},
+      {"product",    Shelf(pluss::make_note({"Laptop", "Headphones", "Laptop", "Monitor", "Headphones", "Monitor"}))},
+      {"units",      Shelf(pluss::make_series({2, 5, 1, 3, 4, 2}))},
+      {"unit_price", Shelf(pluss::make_series({1200.0, 45.5, 1150.0, 320.0, 42.0, 0.0}), pluss::make_series(std::vector<bool>{true, true, true, true, true, false}))},
+      {"discount",   Shelf(pluss::make_series({0.1, 0.05, 0.0, 0.08, 0.05, 0.12}), pluss::make_series(std::vector<bool>{true, true, false, true, true, true}))},
+  });
+  DataFrame bad;
+  try {
+    auto preview = bad.head();
+  } catch (const pluss::Error& e) {
+    std::cout << "head: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+head: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -149,3 +259,4 @@ first.
     <span class="title">height</span>
   </a>
 </div>
+

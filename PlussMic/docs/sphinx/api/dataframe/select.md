@@ -1,11 +1,10 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: e82f58af304f -->
 
 # DataFrame::select
 
 [Back to DataFrame API Reference](../../dataframe_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 static DataFrame DataFrame::select(
@@ -47,6 +46,34 @@ overlapping conditions produce different results depending on which one is liste
 first.
 ```
 
+- Unlike the `Shelf`-level `Shelf::select()` this delegates to internally, the
+  `DataFrame`-level `select()` does **not** support scalar-like (single-row)
+  `choices` or `default_value` — every choice's `ncases()` must exactly match
+  `default_value.ncases()`. Broadcasting a single-row candidate across every case is a
+  `Shelf::select()`-only capability.
+- Every `choices` entry is checked against `default_value` for feature names (in
+  order), case count, case labels, and case-axis metadata, and throws if any of them
+  disagree — quoting the exact checks: *"all choices must match default feature
+  order"*, *"all choices must match default case labels"*, and *"all choices must
+  match default structured case metadata"*. Only cell values may differ between
+  candidates.
+- `conditions` and `choices` must have the same length, and at least one condition is
+  required — an empty `conditions` list throws (*"at least one condition is
+  required"*).
+- Each condition `Shelf` must be a `Bool`-typed `Series` — the same constraint
+  documented on [`land()`](land.md). A numeric 0/1 column is rejected, not treated as
+  truthy.
+- The same condition list drives every feature identically — there is no per-feature
+  condition list the way [`add()`](add.md)'s `Shelf` overload has an `axis` choice.
+
+```{caution} A generator/coverage gap, not just a documentation gap
+`select()` had no generated page at all prior to this entry — every other
+`DataFrame` method, even undocumented ones, at least had an auto-generated stub. If
+you add other static, `RangeView`-based factory methods to `DataFrame` in the future,
+verify `generate_api_reference.py` actually discovers them before assuming a missing
+page means the method doesn't exist.
+```
+
 ## Parameters
 
 **conditions** (`pluss::RangeView<Shelf>` or `std::initializer_list<Shelf>`)
@@ -79,23 +106,53 @@ that every entry in `choices` is checked against.
     from the first candidate in `choices` whose matching condition is `true` — or from
     `default_value` itself if no condition matched that case.
 
-## Examples
+## Practical Examples
 
-Example 1. Build a three-tier billing frame from a usage metric: a `true`
-`conditions[0]` picks the premium rate, `conditions[1]` picks the standard rate, and
-cases matching neither fall through to the basic (default) rate.
+### Example 1
 
+Build a three-tier billing frame from a usage metric: a `true` `conditions[0]` picks the premium rate, `conditions[1]` picks the standard rate, and cases matching neither fall through to the basic (default) rate.
+
+<!-- example: table/reference/dataframe/select_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto customers = DataFrame({
-    {"usage", pluss::make_series({10.0, 250.0, 80.0, 500.0, 30.0})},
-}, pluss::make_note({"c1", "c2", "c3", "c4", "c5"}));
+#include <iostream>
 
-std::cout << customers;
+int main() {
+  using namespace pluss::table;
+
+  auto customers = DataFrame({
+      {"usage", pluss::make_series({10.0, 250.0, 80.0, 500.0, 30.0})},
+  }, pluss::make_note({"c1", "c2", "c3", "c4", "c5"}));
+
+  std::cout << customers; std::cout << "\n";
+  auto tier_high = Shelf(pluss::make_series(
+      {false, true, false, true, false}, pluss::ScalarType::Bool));
+  auto tier_mid = Shelf(pluss::make_series(
+      {false, true, true, true, false}, pluss::ScalarType::Bool));
+
+  auto premium = DataFrame({
+      {"rate", pluss::make_series({0.05, 0.05, 0.05, 0.05, 0.05})},
+      {"fee",  pluss::make_series({0.0, 0.0, 0.0, 0.0, 0.0})},
+  }, pluss::make_note({"c1", "c2", "c3", "c4", "c5"}));
+
+  auto standard = DataFrame({
+      {"rate", pluss::make_series({0.08, 0.08, 0.08, 0.08, 0.08})},
+      {"fee",  pluss::make_series({2.0, 2.0, 2.0, 2.0, 2.0})},
+  }, pluss::make_note({"c1", "c2", "c3", "c4", "c5"}));
+
+  auto basic = DataFrame({
+      {"rate", pluss::make_series({0.12, 0.12, 0.12, 0.12, 0.12})},
+      {"fee",  pluss::make_series({5.0, 5.0, 5.0, 5.0, 5.0})},
+  }, pluss::make_note({"c1", "c2", "c3", "c4", "c5"}));
+
+  auto billing = DataFrame::select({tier_high, tier_mid}, {premium, standard}, basic);
+  std::cout << billing; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (customers)
+Output
 
 ```text
 ============
@@ -108,36 +165,6 @@ c4   | 500
 c5   | 30   
 ------------
 [5 cs x 1 feat]
-```
-
-```cpp
-auto tier_high = Shelf(pluss::make_series(
-    {false, true, false, true, false}, pluss::ScalarType::Bool));
-auto tier_mid = Shelf(pluss::make_series(
-    {false, true, true, true, false}, pluss::ScalarType::Bool));
-
-auto premium = DataFrame({
-    {"rate", pluss::make_series({0.05, 0.05, 0.05, 0.05, 0.05})},
-    {"fee",  pluss::make_series({0.0, 0.0, 0.0, 0.0, 0.0})},
-}, pluss::make_note({"c1", "c2", "c3", "c4", "c5"}));
-
-auto standard = DataFrame({
-    {"rate", pluss::make_series({0.08, 0.08, 0.08, 0.08, 0.08})},
-    {"fee",  pluss::make_series({2.0, 2.0, 2.0, 2.0, 2.0})},
-}, pluss::make_note({"c1", "c2", "c3", "c4", "c5"}));
-
-auto basic = DataFrame({
-    {"rate", pluss::make_series({0.12, 0.12, 0.12, 0.12, 0.12})},
-    {"fee",  pluss::make_series({5.0, 5.0, 5.0, 5.0, 5.0})},
-}, pluss::make_note({"c1", "c2", "c3", "c4", "c5"}));
-
-auto billing = DataFrame::select({tier_high, tier_mid}, {premium, standard}, basic);
-std::cout << billing;
-```
-
-### Output (billing)
-
-```text
 =================
      | rate  fee 
 -----------------
@@ -149,37 +176,44 @@ c5   | 0.12  5
 -----------------
 [5 cs x 2 feat]
 ```
+<!-- /example -->
 
-`c2` and `c4` clear the `tier_high` threshold (`250` and `500` usage), so they pick up
-`premium`'s `rate`/`fee`. `c3` (`80` usage) misses `tier_high` but clears `tier_mid`,
-landing on `standard`. `c1` and `c5` (`10` and `30` usage) miss both conditions and
-fall through to `basic`, the `default_value`. Note both features move together per
-case — `select()` doesn't pick `rate` from one candidate and `fee` from another.
+### Example 2
 
-Example 2. Overlapping conditions: when more than one condition is `true` for the same
-case, the **first** one listed wins — reordering the arguments changes the result.
+Overlapping conditions: when more than one condition is `true` for the same case, the **first** one listed wins — reordering the arguments changes the result.
 
+<!-- example: table/reference/dataframe/select_2.cpp -->
 ```cpp
-auto cond_a = Shelf(pluss::make_series({true, true}, pluss::ScalarType::Bool));
-auto cond_b = Shelf(pluss::make_series({true, false}, pluss::ScalarType::Bool));
+#include <pluss/pluss.h>
 
-auto choice_a = DataFrame({
-    {"tag", pluss::make_note({"A", "A"})},
-}, pluss::make_note({"c1", "c2"}));
+#include <iostream>
 
-auto choice_b = DataFrame({
-    {"tag", pluss::make_note({"B", "B"})},
-}, pluss::make_note({"c1", "c2"}));
+int main() {
+  using namespace pluss::table;
+  auto cond_a = Shelf(pluss::make_series({true, true}, pluss::ScalarType::Bool));
+  auto cond_b = Shelf(pluss::make_series({true, false}, pluss::ScalarType::Bool));
 
-auto fallback = DataFrame({
-    {"tag", pluss::make_note({"D", "D"})},
-}, pluss::make_note({"c1", "c2"}));
+  auto choice_a = DataFrame({
+      {"tag", pluss::make_note({"A", "A"})},
+  }, pluss::make_note({"c1", "c2"}));
 
-auto a_first = DataFrame::select({cond_a, cond_b}, {choice_a, choice_b}, fallback);
-std::cout << a_first;
+  auto choice_b = DataFrame({
+      {"tag", pluss::make_note({"B", "B"})},
+  }, pluss::make_note({"c1", "c2"}));
+
+  auto fallback = DataFrame({
+      {"tag", pluss::make_note({"D", "D"})},
+  }, pluss::make_note({"c1", "c2"}));
+
+  auto a_first = DataFrame::select({cond_a, cond_b}, {choice_a, choice_b}, fallback);
+  std::cout << a_first; std::cout << "\n";
+  auto b_first = DataFrame::select({cond_b, cond_a}, {choice_b, choice_a}, fallback);
+  std::cout << b_first; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (`cond_a` listed first)
+Output
 
 ```text
 ===========
@@ -189,16 +223,6 @@ c1   | A
 c2   | A   
 -----------
 [2 cs x 1 feat]
-```
-
-```cpp
-auto b_first = DataFrame::select({cond_b, cond_a}, {choice_b, choice_a}, fallback);
-std::cout << b_first;
-```
-
-### Output (`cond_b` listed first)
-
-```text
 ===========
      | tag 
 -----------
@@ -207,36 +231,41 @@ c2   | A
 -----------
 [2 cs x 1 feat]
 ```
+<!-- /example -->
 
-`c1` satisfies both `cond_a` and `cond_b` in both calls — the *only* thing that changed
-between the two calls is which condition/choice pair comes first in the list. When
-`cond_a` leads, `c1` gets `"A"`; when `cond_b` leads, the same case gets `"B"` instead.
-`c2` only ever satisfies `cond_a`, so it lands on `"A"` regardless of ordering.
+### Example 3
 
-Example 3. A winning candidate's own missing values pass straight through — `select()`
-does not treat a chosen cell's `NULL` as a reason to fall back to a lower-priority
-candidate or the default.
+A winning candidate's own missing values pass straight through — `select()` does not treat a chosen cell's `NULL` as a reason to fall back to a lower-priority candidate or the default.
 
+<!-- example: table/reference/dataframe/select_3.cpp -->
 ```cpp
-auto cond = Shelf(pluss::make_series({true, false}, pluss::ScalarType::Bool));
+#include <pluss/pluss.h>
 
-// "c1"'s label is explicitly missing: an empty-string placeholder paired with an
-// invalid entry in the companion validity mask, the same idiom used whenever a Note
-// needs an explicit NULL cell (see count.md).
-auto label_valid = pluss::make_series({false, true}, pluss::ScalarType::Bool);
-auto choice = DataFrame({
-    {"label", Shelf(pluss::make_note({"", "y"}), label_valid)},
-}, pluss::make_note({"c1", "c2"}));
+#include <iostream>
 
-auto fallback = DataFrame({
-    {"label", pluss::make_note({"def0", "def1"})},
-}, pluss::make_note({"c1", "c2"}));
+int main() {
+  using namespace pluss::table;
+  auto cond = Shelf(pluss::make_series({true, false}, pluss::ScalarType::Bool));
 
-auto out = DataFrame::select({cond}, {choice}, fallback);
-std::cout << out;
+  // "c1"'s label is explicitly missing: an empty-string placeholder paired with an
+  // invalid entry in the companion validity mask, the same idiom used whenever a Note
+  // needs an explicit NULL cell (see count.md).
+  auto label_valid = pluss::make_series({false, true}, pluss::ScalarType::Bool);
+  auto choice = DataFrame({
+      {"label", Shelf(pluss::make_note({"", "y"}), label_valid)},
+  }, pluss::make_note({"c1", "c2"}));
+
+  auto fallback = DataFrame({
+      {"label", pluss::make_note({"def0", "def1"})},
+  }, pluss::make_note({"c1", "c2"}));
+
+  auto out = DataFrame::select({cond}, {choice}, fallback);
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ============
@@ -247,21 +276,44 @@ c2   | def1
 ------------
 [2 cs x 1 feat]
 ```
+<!-- /example -->
 
-`c1` satisfies `cond`, so `choice`'s row wins for that case — but `choice`'s `"c1"`
-value is itself missing, so the result is `NULL`, not a silent fallback to
-`fallback`'s `"def0"`. `c2` never satisfies `cond`, so it takes `fallback`'s `"def1"`
-as expected.
+### Example 4
 
-Example 4. The result is an ordinary `DataFrame` — keep working with it exactly like
-any other frame.
+The result is an ordinary `DataFrame` — keep working with it exactly like any other frame.
 
+<!-- example: table/reference/dataframe/select_4.cpp -->
 ```cpp
-auto rounded_billing = billing.round(1);
-std::cout << rounded_billing;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto tier_high = Shelf(pluss::make_series(
+      {false, true, false, true, false}, pluss::ScalarType::Bool));
+  auto tier_mid = Shelf(pluss::make_series(
+      {false, true, true, true, false}, pluss::ScalarType::Bool));
+  auto premium = DataFrame({
+      {"rate", pluss::make_series({0.05, 0.05, 0.05, 0.05, 0.05})},
+      {"fee",  pluss::make_series({0.0, 0.0, 0.0, 0.0, 0.0})},
+  }, pluss::make_note({"c1", "c2", "c3", "c4", "c5"}));
+  auto standard = DataFrame({
+      {"rate", pluss::make_series({0.08, 0.08, 0.08, 0.08, 0.08})},
+      {"fee",  pluss::make_series({2.0, 2.0, 2.0, 2.0, 2.0})},
+  }, pluss::make_note({"c1", "c2", "c3", "c4", "c5"}));
+  auto basic = DataFrame({
+      {"rate", pluss::make_series({0.12, 0.12, 0.12, 0.12, 0.12})},
+      {"fee",  pluss::make_series({5.0, 5.0, 5.0, 5.0, 5.0})},
+  }, pluss::make_note({"c1", "c2", "c3", "c4", "c5"}));
+  auto billing = DataFrame::select({tier_high, tier_mid}, {premium, standard}, basic);
+  auto rounded_billing = billing.round(1);
+  std::cout << rounded_billing; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 =================
@@ -275,40 +327,7 @@ c5   | 0.1   5
 -----------------
 [5 cs x 2 feat]
 ```
-
-`select()`'s output from Example 1 chains straight into [`round()`](round.md) — or
-[`assign()`](assign.md), [`save_csv()`](save_csv.md), or anything else that takes a
-`DataFrame` — with no special handling required.
-
-## Notes
-
-- Unlike the `Shelf`-level `Shelf::select()` this delegates to internally, the
-  `DataFrame`-level `select()` does **not** support scalar-like (single-row)
-  `choices` or `default_value` — every choice's `ncases()` must exactly match
-  `default_value.ncases()`. Broadcasting a single-row candidate across every case is a
-  `Shelf::select()`-only capability.
-- Every `choices` entry is checked against `default_value` for feature names (in
-  order), case count, case labels, and case-axis metadata, and throws if any of them
-  disagree — quoting the exact checks: *"all choices must match default feature
-  order"*, *"all choices must match default case labels"*, and *"all choices must
-  match default structured case metadata"*. Only cell values may differ between
-  candidates.
-- `conditions` and `choices` must have the same length, and at least one condition is
-  required — an empty `conditions` list throws (*"at least one condition is
-  required"*).
-- Each condition `Shelf` must be a `Bool`-typed `Series` — the same constraint
-  documented on [`land()`](land.md). A numeric 0/1 column is rejected, not treated as
-  truthy.
-- The same condition list drives every feature identically — there is no per-feature
-  condition list the way [`add()`](add.md)'s `Shelf` overload has an `axis` choice.
-
-```{caution} A generator/coverage gap, not just a documentation gap
-`select()` had no generated page at all prior to this entry — every other
-`DataFrame` method, even undocumented ones, at least had an auto-generated stub. If
-you add other static, `RangeView`-based factory methods to `DataFrame` in the future,
-verify `generate_api_reference.py` actually discovers them before assuming a missing
-page means the method doesn't exist.
-```
+<!-- /example -->
 
 ## See Also
 
@@ -329,3 +348,4 @@ page means the method doesn't exist.
     <span class="title">set</span>
   </a>
 </div>
+

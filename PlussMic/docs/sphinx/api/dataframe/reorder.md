@@ -1,11 +1,10 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 4d73c05d3bfd -->
 
 # DataFrame::reorder
 
 [Back to DataFrame API Reference](../../dataframe_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 DataFrame DataFrame::reorder(pluss::RangeView<std::string_view> names) const
@@ -33,6 +32,16 @@ Each `ReorderSpec` in a multi-spec sequence sees the column order left behind by
 previous spec — later specs can reference columns by name regardless of where an
 earlier spec moved them.
 
+- `reorder({"a", "b"})` moves `"a"` and `"b"` together to the front, preserving the
+  relative order of every other feature — it does not mean "replace the entire
+  feature order with just these two."
+- `ReorderSpec::move_regex(pattern)` selects every feature whose name matches
+  `pattern` (ECMAScript regex), instead of naming them explicitly — useful when
+  moving a family of similarly-named columns (for example, `move_regex("^col_2[1-4]$")`).
+- Every feature named in a `ReorderSpec` must exist exactly once across the frame; an
+  unknown name, a duplicate within one spec, or a `before`/`after` anchor that is
+  itself one of the moved features throws.
+
 ## Parameters
 
 **names** (`pluss::RangeView<std::string_view>`)
@@ -54,25 +63,39 @@ given, each seeing the previous spec's resulting order.
     A new frame with the moved feature(s) repositioned as described; every untouched
     feature keeps its relative order (values, dtypes, and case labels are unchanged).
 
-## Examples
+## Errors
 
-Example 1. Move one feature to sit immediately after a named anchor.
+Raises `pluss::Error` when a feature name is not in the frame; or when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Move one feature to sit immediately after a named anchor.
+
+<!-- example: table/reference/dataframe/reorder_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto orders = DataFrame({
-    {"id",    Shelf(pluss::make_series({1, 2, 3}))},
-    {"sales", Shelf(pluss::make_series({100.0, 120.0, 90.0}))},
-    {"city",  Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
-});
+#include <iostream>
 
-auto spec = DataFrame::ReorderSpec::move("sales").after("city");
-auto reordered = orders.reorder(spec);
-std::cout << reordered;
+int main() {
+  using namespace pluss::table;
+
+  auto orders = DataFrame({
+      {"id",    Shelf(pluss::make_series({1, 2, 3}))},
+      {"sales", Shelf(pluss::make_series({100.0, 120.0, 90.0}))},
+      {"city",  Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
+  });
+
+  auto spec = DataFrame::ReorderSpec::move("sales").after("city");
+  auto reordered = orders.reorder(spec);
+  std::cout << reordered; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ==========================
@@ -84,24 +107,37 @@ std::cout << reordered;
 --------------------------
 [3 cs x 3 feat]
 ```
+<!-- /example -->
 
-`"sales"` moves to sit right after `"city"`; `"id"` (not part of the move) keeps its
-original front position.
+### Example 2
 
-Example 2. Apply a multi-step reorder plan, where each step sees the previous step's
-result.
+Apply a multi-step reorder plan, where each step sees the previous step's result.
 
+<!-- example: table/reference/dataframe/reorder_2.cpp -->
 ```cpp
-using Move = DataFrame::ReorderSpec;
-std::vector<Move> plan{
-    Move::move({"city", "sales"}).first(),
-    Move::move("id").after("sales"),
-};
-auto out = orders.reorder(plan);
-std::cout << out;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto orders = DataFrame({
+      {"id",    Shelf(pluss::make_series({1, 2, 3}))},
+      {"sales", Shelf(pluss::make_series({100.0, 120.0, 90.0}))},
+      {"city",  Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
+  });
+  using Move = DataFrame::ReorderSpec;
+  std::vector<Move> plan{
+      Move::move({"city", "sales"}).first(),
+      Move::move("id").after("sales"),
+  };
+  auto out = orders.reorder(plan);
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ==========================
@@ -113,21 +149,32 @@ std::cout << out;
 --------------------------
 [3 cs x 3 feat]
 ```
+<!-- /example -->
 
-The first step moves `{"city", "sales"}` to the front (in exactly that order,
-regardless of their original position); the second step moves `"id"` to sit after
-`"sales"` in the order that first step produced — since `"id"` was already last, this
-step leaves the order unchanged.
+### Example 3
 
-Example 3. Move a subset of features to the front using the plain-name-list
-shorthand.
+Move a subset of features to the front using the plain-name-list shorthand.
 
+<!-- example: table/reference/dataframe/reorder_3.cpp -->
 ```cpp
-auto front_moved = orders.reorder({"city"});
-std::cout << front_moved;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto orders = DataFrame({
+      {"id",    Shelf(pluss::make_series({1, 2, 3}))},
+      {"sales", Shelf(pluss::make_series({100.0, 120.0, 90.0}))},
+      {"city",  Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
+  });
+  auto front_moved = orders.reorder({"city"});
+  std::cout << front_moved; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ==========================
@@ -139,22 +186,79 @@ std::cout << front_moved;
 --------------------------
 [3 cs x 3 feat]
 ```
+<!-- /example -->
 
-`reorder({"city"})` is shorthand for `reorder(ReorderSpec::move("city").first())` —
-`"city"` moves to the front, and `"id"`/`"sales"` keep their original relative order
-behind it.
+### Example 4
 
-## Notes
+An error: a feature name that is not in the frame.
 
-- `reorder({"a", "b"})` moves `"a"` and `"b"` together to the front, preserving the
-  relative order of every other feature — it does not mean "replace the entire
-  feature order with just these two."
-- `ReorderSpec::move_regex(pattern)` selects every feature whose name matches
-  `pattern` (ECMAScript regex), instead of naming them explicitly — useful when
-  moving a family of similarly-named columns (for example, `move_regex("^col_2[1-4]$")`).
-- Every feature named in a `ReorderSpec` must exist exactly once across the frame; an
-  unknown name, a duplicate within one spec, or a `before`/`after` anchor that is
-  itself one of the moved features throws.
+<!-- example: table/reference/dataframe/reorder_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto df = DataFrame({
+      {"id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))},
+      {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
+      {"units", Shelf(pluss::make_series({2.0, 5.0, 1.0}))},
+  });
+  auto other = DataFrame({
+      {"id", Shelf(pluss::make_series({1.0, 2.0}))},
+      {"units", Shelf(pluss::make_series({9.0, 9.0}))},
+  });
+  try {
+    auto r = df.reorder({"nope"});
+    std::cout << "reorder: no error\n";
+  } catch (const pluss::Error& err) {
+    std::cout << err.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+DataFrame::reorder unknown column 'nope'
+```
+<!-- /example -->
+
+### Example 5
+
+An error: a frame without a value cannot be used.
+
+<!-- example: table/reference/dataframe/reorder_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto orders = DataFrame({
+      {"id",    Shelf(pluss::make_series({1, 2, 3}))},
+      {"sales", Shelf(pluss::make_series({100.0, 120.0, 90.0}))},
+      {"city",  Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
+  });
+  DataFrame bad;
+  try {
+    auto front_moved = bad.reorder({"city"});
+  } catch (const pluss::Error& e) {
+    std::cout << "reorder: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+reorder: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -175,3 +279,4 @@ behind it.
     <span class="title">repeated</span>
   </a>
 </div>
+

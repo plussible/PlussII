@@ -1,11 +1,10 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: cf2d815ed24b -->
 
 # DataFrame::load_txt
 
 [Back to DataFrame API Reference](../../dataframe_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 static DataFrame load_txt(std::string_view filepath)
@@ -19,6 +18,17 @@ static DataFrame load_txt(std::string_view filepath, std::initializer_list<pluss
 necessarily comma-separated — the same underlying parser and type-inference machinery
 as [`load_csv()`](load_csv.md), read through a `Config`/`ConfigEntry` settings scribble
 instead of `load_csv()`'s rich set of dedicated positional/typed overloads.
+
+- `load_txt()` shares its type-inference engine with [`load_csv()`](load_csv.md) —
+  numeric-looking columns become `Series`, everything else becomes `Note`, and empty
+  cells become missing values, exactly as documented there.
+- There is no dedicated `ReadTxtOptions` or positional overload the way
+  [`load_csv()`](load_csv.md) has — the `Config`/`ConfigEntry` overloads are the only
+  way to customize parsing.
+- The corresponding writer, [`save_txt()`](save_txt.md), *does* default to a tab
+  separator on the write side unless you override it — but `load_txt()`'s read side
+  has no such default; specify `sep` explicitly to match whatever delimiter the file
+  actually uses.
 
 ## Parameters
 
@@ -41,28 +51,42 @@ A reusable or inline settings scribble. Recognizes the same kind of keys `load_c
     A new, fully typed frame, with the same numeric/text type inference behavior as
     [`load_csv()`](load_csv.md).
 
-## Examples
+## Errors
 
-Example 1. Load a tab-separated text file by naming the delimiter explicitly.
+Raises `pluss::Error` when the file does not exist or cannot be read as this format.
 
-Given `orders.txt`:
+## Practical Examples
 
-```text
-id	city	units
-101	Accra	2
-102	Tema	1
-103	Kumasi	4
-```
+### Example 1
 
+Load a tab-separated text file by naming the delimiter explicitly.
+
+<!-- example: table/reference/dataframe/load_txt_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-pluss::loader::Config config{{"sep", std::string("\t")}};
-auto orders = DataFrame::load_txt("orders.txt", config);
-std::cout << orders;
+#include <fstream>
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  {
+    std::ofstream file("orders.txt");
+    file << "id\tcity\tunits\n";
+    file << "101\tAccra\t2\n";
+    file << "102\tTema\t1\n";
+    file << "103\tKumasi\t4\n";
+  }
+  using namespace pluss::table;
+
+  pluss::loader::Config config{{"sep", std::string("\t")}};
+  auto orders = DataFrame::load_txt("orders.txt", config);
+  std::cout << orders; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ==========================
@@ -74,41 +98,74 @@ std::cout << orders;
 --------------------------
 [3 cs x 3 feat]
 ```
+<!-- /example -->
 
-Example 2. Cap the number of rows read with an inline config entry.
+### Example 2
 
+Cap the number of rows read with an inline config entry.
+
+<!-- example: table/reference/dataframe/load_txt_2.cpp -->
 ```cpp
-auto preview = DataFrame::load_txt("orders.txt", {
-    {"sep", std::string("\t")},
-    {"ncases", std::int64_t{2}},
-});
-std::cout << preview;
+#include <pluss/pluss.h>
+
+#include <fstream>
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  {
+    std::ofstream file("orders.txt");
+    file << "id\tcity\tunits\n101\tAccra\t2\n102\tTema\t1\n103\tKumasi\t4\n";
+  }
+  auto preview = DataFrame::load_txt("orders.txt", {
+      {"sep", std::string("\t")},
+      {"ncases", std::int64_t{2}},
+  });
+  std::cout << preview; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-==========================
-     | id    city    units
---------------------------
-0    | 101   Accra   2    
-1    | 102   Tema    1    
---------------------------
+=========================
+     | id    city   units
+-------------------------
+0    | 101   Accra  2    
+1    | 102   Tema   1    
+-------------------------
 [2 cs x 3 feat]
 ```
+<!-- /example -->
 
-## Notes
+### Example 3
 
-- `load_txt()` shares its type-inference engine with [`load_csv()`](load_csv.md) —
-  numeric-looking columns become `Series`, everything else becomes `Note`, and empty
-  cells become missing values, exactly as documented there.
-- There is no dedicated `ReadTxtOptions` or positional overload the way
-  [`load_csv()`](load_csv.md) has — the `Config`/`ConfigEntry` overloads are the only
-  way to customize parsing.
-- The corresponding writer, [`save_txt()`](save_txt.md), *does* default to a tab
-  separator on the write side unless you override it — but `load_txt()`'s read side
-  has no such default; specify `sep` explicitly to match whatever delimiter the file
-  actually uses.
+An error: the file does not exist.
+
+<!-- example: table/reference/dataframe/load_txt_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  try {
+    auto frame = DataFrame::load_txt("missing.txt");
+  } catch (const pluss::Error& e) {
+    std::cout << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+loader::read_txt_raw_batch: failed to open file 'missing.txt'
+```
+<!-- /example -->
 
 ## See Also
 
@@ -129,3 +186,4 @@ std::cout << preview;
     <span class="title">log</span>
   </a>
 </div>
+

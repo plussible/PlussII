@@ -1,11 +1,10 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 93b1baabaed8 -->
 
 # DataFrame::rxor
 
 [Back to DataFrame API Reference](../../dataframe_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 DataFrame DataFrame::rxor(const DataFrame& other) const
@@ -22,6 +21,13 @@ See [`rand()`](rand.md) for the full explanation, including a note on a previous
 revision where the `DataFrame` overload's case labels came from `other` instead —
 that has since been fixed, and `rxor()` shares the fix.
 
+- `rxor()` and [`lxor()`](lxor.md) are fully interchangeable for `DataFrame`
+  arguments — same values, same case labels, same title. The reflected name exists
+  purely for symmetry with the rest of the reflected method family, not because it
+  produces a different result here.
+- Requires a genuine `Bool` scalar type on every participating `Series`, same as
+  [`land()`](land.md).
+
 ## Parameters
 
 **other**
@@ -37,29 +43,42 @@ that has since been fixed, and `rxor()` shares the fix.
     identical in every respect to what [`lxor()`](lxor.md) would produce for the same
     arguments.
 
-## Examples
+## Errors
 
-Example 1. `rxor()` and `lxor()` produce identical results, values and case labels
-both.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+`rxor()` and `lxor()` produce identical results, values and case labels both.
+
+<!-- example: table/reference/dataframe/rxor_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto left = DataFrame({
-    {"a", pluss::make_series({true, false, true}, pluss::ScalarType::Bool)},
-    {"b", pluss::make_series({true, true, false}, pluss::ScalarType::Bool)},
-}, pluss::make_note({"p", "q", "r"}));
+#include <iostream>
 
-auto right = DataFrame({
-    {"a", pluss::make_series({true, true, false}, pluss::ScalarType::Bool)},
-    {"b", pluss::make_series({false, true, true}, pluss::ScalarType::Bool)},
-}, pluss::make_note({"x", "y", "z"}));
+int main() {
+  using namespace pluss::table;
 
-auto out = left.rxor(right);
-std::cout << out;
+  auto left = DataFrame({
+      {"a", pluss::make_series({true, false, true}, pluss::ScalarType::Bool)},
+      {"b", pluss::make_series({true, true, false}, pluss::ScalarType::Bool)},
+  }, pluss::make_note({"p", "q", "r"}));
+
+  auto right = DataFrame({
+      {"a", pluss::make_series({true, true, false}, pluss::ScalarType::Bool)},
+      {"b", pluss::make_series({false, true, true}, pluss::ScalarType::Bool)},
+  }, pluss::make_note({"x", "y", "z"}));
+
+  auto out = left.rxor(right);
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ===================
@@ -71,20 +90,32 @@ r    | true   true
 -------------------
 [3 cs x 2 feat]
 ```
+<!-- /example -->
 
-The values match [`left.lxor(right)`](lxor.md) exactly, and the case labels are
-`left`'s own (`p, q, r`) — `right`'s labels (`x, y, z`) never appear in the result.
+### Example 2
 
-Example 2. XOR against a single shared `Shelf`, applied identically to every
-feature — same result as [`left.lxor(mask)`](lxor.md).
+XOR against a single shared `Shelf`, applied identically to every feature — same result as [`left.lxor(mask)`](lxor.md).
 
+<!-- example: table/reference/dataframe/rxor_2.cpp -->
 ```cpp
-auto mask = Shelf(pluss::make_series({false, true, false}, pluss::ScalarType::Bool));
-auto out_shelf = left.rxor(mask);
-std::cout << out_shelf;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto left = DataFrame({
+      {"a", pluss::make_series({true, false, true}, pluss::ScalarType::Bool)},
+      {"b", pluss::make_series({true, true, false}, pluss::ScalarType::Bool)},
+  }, pluss::make_note({"p", "q", "r"}));
+  auto mask = Shelf(pluss::make_series({false, true, false}, pluss::ScalarType::Bool));
+  auto out_shelf = left.rxor(mask);
+  std::cout << out_shelf; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ==================
@@ -96,15 +127,41 @@ r    | true  false
 ------------------
 [3 cs x 2 feat]
 ```
+<!-- /example -->
 
-## Notes
+### Example 3
 
-- `rxor()` and [`lxor()`](lxor.md) are fully interchangeable for `DataFrame`
-  arguments — same values, same case labels, same title. The reflected name exists
-  purely for symmetry with the rest of the reflected method family, not because it
-  produces a different result here.
-- Requires a genuine `Bool` scalar type on every participating `Series`, same as
-  [`land()`](land.md).
+An error: a frame without a value cannot be used.
+
+<!-- example: table/reference/dataframe/rxor_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto left = DataFrame({
+      {"a", pluss::make_series({true, false, true}, pluss::ScalarType::Bool)},
+      {"b", pluss::make_series({true, true, false}, pluss::ScalarType::Bool)},
+  }, pluss::make_note({"p", "q", "r"}));
+  auto mask = Shelf(pluss::make_series({false, true, false}, pluss::ScalarType::Bool));
+  DataFrame bad;
+  try {
+    auto out_shelf = bad.rxor(mask);
+  } catch (const pluss::Error& e) {
+    std::cout << "rxor: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+rxor: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -123,3 +180,4 @@ r    | true  false
     <span class="title">sample</span>
   </a>
 </div>
+

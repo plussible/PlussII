@@ -1,5 +1,4 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 3bc4e8774099 -->
 
 # DataFrame::map
 
@@ -33,6 +32,20 @@ Unlike [`transform()`](transform.md), which operates on a whole feature `Shelf` 
 once (so it can do things like a running total), `map()` only ever sees one value at
 a time — it is the right tool for a pure, independent per-cell computation.
 
+- `fn` is never invoked for a missing cell; the cell stays `NULL` in the output
+  without needing special-case handling inside `fn` itself.
+- Every non-null result within one feature must share the same `ShelfKind`; mixing
+  kinds within a single feature's output throws `"Shelf::map: output kinds must be
+  consistent"`.
+- `map()` has no feature selector of its own and applies `fn` to literally every
+  feature on the current frame, including features of different kinds — narrow with
+  [`features()`](features.md) first unless `fn` is written to handle every kind
+  present (typically by branching on `v.kind()` inside the lambda).
+- `map()` itself is non-mutating; it always returns a new frame scoped to whatever
+  features it was called on. Recombine a narrowed result with
+  [`update()`](update.md) when the output kind matches the original, or with
+  [`set()`](set.md) when `fn` changed the feature's kind (Example 2).
+
 ## Parameters
 
 **fn** (`const std::function<ShelfValue(const ShelfValue&)>&`)
@@ -50,21 +63,44 @@ result) is a valid, kind-changing use of `map()`.
     A new frame, same shape as the (possibly `features()`-narrowed) source, with every
     feature replaced by `fn`'s output. Missing cells stay missing.
 
-## Examples
+## Errors
 
-Example 1. Square every value in one numeric feature.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Square every value in one numeric feature.
+
+<!-- example: table/reference/dataframe/map_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto students = DataFrame({
-    {"score", Shelf(pluss::make_series({80.0, 90.0, 70.0}))},
-    {"city",  Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
-});
-std::cout << students;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto students = DataFrame({
+      {"score", Shelf(pluss::make_series({80.0, 90.0, 70.0}))},
+      {"city",  Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
+  });
+  std::cout << students; std::cout << "\n";
+  auto score_squared = students.features({"score"}).map(
+      [](const ShelfValue& v) {
+        const auto x = v.to_dbl();
+        return ShelfValue(Shelf(pluss::make_series({x * x})));
+      });
+  std::cout << score_squared; std::cout << "\n";
+
+  auto squared = students.update(score_squared);
+  std::cout << squared; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (before)
+Output
 
 ```text
 ====================
@@ -75,23 +111,6 @@ std::cout << students;
 2    | 70     Kumasi
 --------------------
 [3 cs x 2 feat]
-```
-
-```cpp
-auto score_squared = students.features({"score"}).map(
-    [](const ShelfValue& v) {
-      const auto x = v.to_dbl();
-      return ShelfValue(Shelf(pluss::make_series({x * x})));
-    });
-std::cout << score_squared;
-
-auto squared = students.update(score_squared);
-std::cout << squared;
-```
-
-### Output (narrowed, mapped-only result)
-
-```text
 ============
      | score
 ------------
@@ -100,11 +119,6 @@ std::cout << squared;
 2    | 4900 
 ------------
 [3 cs x 1 feat]
-```
-
-### Output (merged back into the full frame)
-
-```text
 ====================
      | score  city  
 --------------------
@@ -114,29 +128,38 @@ std::cout << squared;
 --------------------
 [3 cs x 2 feat]
 ```
+<!-- /example -->
 
-Only `score` changed (`80 -> 6400`, `90 -> 8100`, `70 -> 4900`); `city` was never
-part of the narrowed frame `map()` ran against, so [`update()`](update.md) leaves it
-untouched.
+### Example 2
 
-Example 2. A kind-changing map: replace text with its length, then splice the
-kind-changed result back in with [`set()`](set.md) — not `update()`, since `update()`
-only refreshes values within a feature's existing kind and cannot swap `Note` for
-`Int64`.
+A kind-changing map: replace text with its length, then splice the kind-changed result back in with [`set()`](set.md) — not `update()`, since `update()` only refreshes values within a feature's existing kind and cannot swap `Note` for `Int64`.
 
+<!-- example: table/reference/dataframe/map_2.cpp -->
 ```cpp
-auto city_length = students.features({"city"}).map(
-    [](const ShelfValue& v) {
-      const auto s = v.to_str();
-      return ShelfValue(Shelf(pluss::make_series({static_cast<std::int64_t>(s.size())})));
-    });
+#include <pluss/pluss.h>
 
-auto with_length = students;
-with_length.set("city") = city_length;
-std::cout << with_length;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto students = DataFrame({
+      {"score", Shelf(pluss::make_series({80.0, 90.0, 70.0}))},
+      {"city",  Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
+  });
+  auto city_length = students.features({"city"}).map(
+      [](const ShelfValue& v) {
+        const auto s = v.to_str();
+        return ShelfValue(Shelf(pluss::make_series({static_cast<std::int64_t>(s.size())})));
+      });
+
+  auto with_length = students;
+  with_length.set("city") = city_length;
+  std::cout << with_length; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ==================
@@ -148,29 +171,74 @@ std::cout << with_length;
 ------------------
 [3 cs x 2 feat]
 ```
+<!-- /example -->
 
-`city` is now an `Int64` `Series` of string lengths (`"Accra"` -> `5`, `"Tema"` -> `4`,
-`"Kumasi"` -> `6`) rather than the original `Note` text — `map()` does not require the
-output kind to match the input kind, as long as every row of that one feature agrees
-on the output kind. [`set(name)`](set.md) overwrites a feature outright regardless of
-its previous kind, unlike [`update()`](update.md), which only refreshes values within
-a matching kind.
+### Example 3
 
-## Notes
+`map` can leave a value unchanged for the values it does not handle.
 
-- `fn` is never invoked for a missing cell; the cell stays `NULL` in the output
-  without needing special-case handling inside `fn` itself.
-- Every non-null result within one feature must share the same `ShelfKind`; mixing
-  kinds within a single feature's output throws `"Shelf::map: output kinds must be
-  consistent"`.
-- `map()` has no feature selector of its own and applies `fn` to literally every
-  feature on the current frame, including features of different kinds — narrow with
-  [`features()`](features.md) first unless `fn` is written to handle every kind
-  present (typically by branching on `v.kind()` inside the lambda).
-- `map()` itself is non-mutating; it always returns a new frame scoped to whatever
-  features it was called on. Recombine a narrowed result with
-  [`update()`](update.md) when the output kind matches the original, or with
-  [`set()`](set.md) when `fn` changed the feature's kind (Example 2).
+<!-- example: table/reference/dataframe/map_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto words = DataFrame({
+      {"w", Shelf(pluss::make_series({1.0, 2.0, 3.0}))},
+  });
+  auto doubled = words.map([](const ShelfValue& v) { return ShelfValue(Shelf(pluss::make_series({v.to_dbl() * 2.0}))); });
+  std::cout << doubled << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+===========
+     | w   
+-----------
+0    | 2   
+1    | 4   
+2    | 6   
+-----------
+[3 cs x 1 feat]
+```
+<!-- /example -->
+
+### Example 4
+
+An error: a frame without a value cannot be used.
+
+<!-- example: table/reference/dataframe/map_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto words = DataFrame({
+      {"w", Shelf(pluss::make_series({1.0, 2.0, 3.0}))},
+  });
+  DataFrame bad;
+  try {
+    auto doubled = bad.map([](const ShelfValue& v) { return ShelfValue(Shelf(pluss::make_series({v.to_dbl() * 2.0}))); });
+  } catch (const pluss::Error& e) {
+    std::cout << "map: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+map: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -196,3 +264,4 @@ a matching kind.
     <span class="title">mask</span>
   </a>
 </div>
+

@@ -1,5 +1,4 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 4f457ab7dcbd -->
 
 # DataFrame::insert
 
@@ -18,6 +17,15 @@ or past that position one slot to the right, and returns the resulting frame.
 [`place()`](place.md) builds on this directly — it computes a position relative to an
 existing "anchor" feature and calls `insert()` internally when the target name doesn't
 already exist.
+
+- An out-of-range `feature_index` is silently clamped into `[0, nfeatures()]`; it is
+  never a validation error on its own.
+- `name` colliding with an existing feature *is* a validation error — `insert()` never
+  overwrites an existing column; use [`assign()`](assign.md) for that.
+- `feature_value`'s length must match `ncases()` unless the frame currently has no
+  features at all (in which case the new feature also defines the frame's case count
+  going forward).
+- `insert()` is non-mutating; it always returns a new frame.
 
 ## Parameters
 
@@ -48,21 +56,37 @@ features — must have exactly `ncases()` entries; throws
     A new frame with `name` inserted at the (clamped) requested position, every other
     feature's relative order preserved, and the same case axis as the source.
 
-## Examples
+## Errors
 
-Example 1. Insert a new feature in the middle of the frame.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Insert a new feature in the middle of the frame.
+
+<!-- example: table/reference/dataframe/insert_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto students = DataFrame({
-    {"id",    Shelf(pluss::make_series({1, 2, 3}))},
-    {"score", Shelf(pluss::make_series({88.5, 92.0, 79.5}))},
-});
-std::cout << students;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto students = DataFrame({
+      {"id",    Shelf(pluss::make_series({1, 2, 3}))},
+      {"score", Shelf(pluss::make_series({88.5, 92.0, 79.5}))},
+  });
+  std::cout << students; std::cout << "\n";
+  auto with_grade = students.insert(1, "grade", Shelf(pluss::make_note({"B", "A", "C"})));
+  std::cout << with_grade; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (before)
+Output
 
 ```text
 ==================
@@ -73,16 +97,6 @@ std::cout << students;
 2    | 3     79.5 
 ------------------
 [3 cs x 2 feat]
-```
-
-```cpp
-auto with_grade = students.insert(1, "grade", Shelf(pluss::make_note({"B", "A", "C"})));
-std::cout << with_grade;
-```
-
-### Output (after)
-
-```text
 =========================
      | id    grade  score
 -------------------------
@@ -92,19 +106,33 @@ std::cout << with_grade;
 -------------------------
 [3 cs x 3 feat]
 ```
+<!-- /example -->
 
-`grade` lands at position `1`, between `id` (position `0`) and `score` (shifted from
-position `1` to `2`).
+### Example 2
 
-Example 2. An out-of-range index is clamped, not rejected — `0` prepends, and an index
-past the end appends.
+An out-of-range index is clamped, not rejected — `0` prepends, and an index past the end appends.
 
+<!-- example: table/reference/dataframe/insert_2.cpp -->
 ```cpp
-auto prepended = students.insert(0, "region", Shelf(pluss::make_note({"East", "West", "East"})));
-std::cout << prepended;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto students = DataFrame({
+      {"id",    Shelf(pluss::make_series({1, 2, 3}))},
+      {"score", Shelf(pluss::make_series({88.5, 92.0, 79.5}))},
+  });
+  auto prepended = students.insert(0, "region", Shelf(pluss::make_note({"East", "West", "East"})));
+  std::cout << prepended; std::cout << "\n";
+  auto appended = students.insert(100, "flag", Shelf(pluss::make_series({true, false, true})));
+  std::cout << appended; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ==========================
@@ -115,16 +143,6 @@ std::cout << prepended;
 2    | East    3     79.5 
 --------------------------
 [3 cs x 3 feat]
-```
-
-```cpp
-auto appended = students.insert(100, "flag", Shelf(pluss::make_series({true, false, true})));
-std::cout << appended;
-```
-
-### Output
-
-```text
 =========================
      | id    score  flag 
 -------------------------
@@ -134,21 +152,41 @@ std::cout << appended;
 -------------------------
 [3 cs x 3 feat]
 ```
+<!-- /example -->
 
-`feature_index = 100` is well past `nfeatures() = 2`, so it's clamped down to `2` —
-the frame's current feature count — which places `flag` at the end, exactly as if
-`insert(nfeatures(), ...)` had been called directly.
+### Example 3
 
-## Notes
+An error: a frame without a value cannot be used.
 
-- An out-of-range `feature_index` is silently clamped into `[0, nfeatures()]`; it is
-  never a validation error on its own.
-- `name` colliding with an existing feature *is* a validation error — `insert()` never
-  overwrites an existing column; use [`assign()`](assign.md) for that.
-- `feature_value`'s length must match `ncases()` unless the frame currently has no
-  features at all (in which case the new feature also defines the frame's case count
-  going forward).
-- `insert()` is non-mutating; it always returns a new frame.
+<!-- example: table/reference/dataframe/insert_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto students = DataFrame({
+      {"id",    Shelf(pluss::make_series({1, 2, 3}))},
+      {"score", Shelf(pluss::make_series({88.5, 92.0, 79.5}))},
+  });
+  DataFrame bad;
+  try {
+    auto with_grade = bad.insert(1, "grade", Shelf(pluss::make_note({"B", "A", "C"})));
+  } catch (const pluss::Error& e) {
+    std::cout << "insert: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+insert: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -169,3 +207,4 @@ the frame's current feature count — which places `flag` at the end, exactly as
     <span class="title">interp</span>
   </a>
 </div>
+

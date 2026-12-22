@@ -1,5 +1,4 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: dcae0208eb69 -->
 
 # DataFrame::exp
 
@@ -19,6 +18,14 @@ delegation pattern as [`abs()`](abs.md) and [`round()`](round.md). Non-float num
 features are upcast to `float64` first, since `e^x` is rarely a whole number even for
 integer `x`.
 
+- Non-numeric features are always left unchanged.
+- Integer-typed features are upcast to `float64` before exponentiating; the result is
+  always a floating-point `Series`.
+- No domain restriction: `exp()` is defined for every finite input. Very large inputs
+  overflow to `inf` following ordinary floating-point behavior, rather than throwing.
+- `exp()` is the inverse of [`log()`](log.md): `x.log().exp()` reconstructs `x` (up to
+  floating-point precision) for every positive value in `x`.
+
 ## Parameters
 
 `None`
@@ -29,22 +36,36 @@ integer `x`.
     A new frame, same shape as the source, with every numeric feature replaced by
     `e` raised to that value. Non-numeric features are left unchanged.
 
-## Examples
+## Errors
 
-Example 1. Exponentiate a numeric feature.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Exponentiate a numeric feature.
+
+<!-- example: table/reference/dataframe/exp_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto values = DataFrame({
-    {"x", pluss::make_series({0.0, 1.0, 2.0})},
-}, pluss::make_note({"a", "b", "c"}));
+#include <iostream>
 
-auto out = values.exp();
-std::cout << out;
+int main() {
+  using namespace pluss::table;
+
+  auto values = DataFrame({
+      {"x", pluss::make_series({0.0, 1.0, 2.0})},
+  }, pluss::make_note({"a", "b", "c"}));
+
+  auto out = values.exp();
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ==================
@@ -56,19 +77,84 @@ c    | 7.389056099
 ------------------
 [3 cs x 1 feat]
 ```
+<!-- /example -->
 
-`e^0 = 1`, `e^1 ≈ 2.718281828`, and `e^2 ≈ 7.389056099` — exactly the inverse of
-[`log()`](log.md) applied to these same three results.
+### Example 2
 
-## Notes
+Exponentials of a small frame; zero maps to one.
 
-- Non-numeric features are always left unchanged.
-- Integer-typed features are upcast to `float64` before exponentiating; the result is
-  always a floating-point `Series`.
-- No domain restriction: `exp()` is defined for every finite input. Very large inputs
-  overflow to `inf` following ordinary floating-point behavior, rather than throwing.
-- `exp()` is the inverse of [`log()`](log.md): `x.log().exp()` reconstructs `x` (up to
-  floating-point precision) for every positive value in `x`.
+<!-- example: table/reference/dataframe/exp_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto frame = DataFrame({
+      {"a", Shelf(pluss::make_series({-1.5, 2.0, -3.0}))},
+      {"b", Shelf(pluss::make_series({0.0, -4.0, 6.0}))},
+  });
+  std::cout << frame << "\n";
+  std::cout << frame.exp() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+=================
+     | a     b   
+-----------------
+0    | -1.5   0  
+1    |  2    -4  
+2    | -3     6  
+-----------------
+[3 cs x 2 feat]
+===================================
+     | a              b            
+-----------------------------------
+0    | 0.2231301601   1            
+1    | 7.389056099    0.01831563889
+2    | 0.04978706837  403.4287935  
+-----------------------------------
+[3 cs x 2 feat]
+```
+<!-- /example -->
+
+### Example 3
+
+An error: a frame without a value cannot be used.
+
+<!-- example: table/reference/dataframe/exp_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto values = DataFrame({
+      {"x", pluss::make_series({0.0, 1.0, 2.0})},
+  }, pluss::make_note({"a", "b", "c"}));
+  DataFrame bad;
+  try {
+    auto out = bad.exp();
+  } catch (const pluss::Error& e) {
+    std::cout << "exp: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+exp: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -89,3 +175,4 @@ c    | 7.389056099
     <span class="title">extend</span>
   </a>
 </div>
+

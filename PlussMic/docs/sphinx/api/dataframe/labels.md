@@ -1,5 +1,4 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 3bdcc612e1e3 -->
 
 # DataFrame::labels
 
@@ -30,6 +29,15 @@ has its own dedicated, example-rich reference page — start at the
 and use its left sidebar to jump straight to any method (`values`, `set`, `reset`,
 `sort`, `unite`, `distinct`, and more).
 
+- `labels()` is the dedicated surface for row-label operations, kept separate from
+  `features()` and the feature-axis surface (`feataxis()`), which operate on column
+  names instead.
+- `.set(feature, true)` promotes a feature into the label axis and drops it from the
+  columns; `.set(feature, false)` (the default) keeps the source feature as an
+  ordinary column alongside the new label axis.
+- `.reset(name)` is the inverse of `.set()`: it materializes the current label axis
+  back into an ordinary feature under the given name.
+
 ## Parameters
 
 `labels()` itself takes no parameters. See each accessor method's own signature for
@@ -43,21 +51,37 @@ what it accepts.
     the label axis or the frame return a new `DataFrame`. The source frame is never
     mutated.
 
-## Examples
+## Errors
 
-Example 1. Read the current case-label axis as a plain `Shelf`.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Read the current case-label axis as a plain `Shelf`.
+
+<!-- example: table/reference/dataframe/labels_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto sales = DataFrame({
-    {"id",    Shelf(pluss::make_series({1, 2, 3}))},
-    {"units", Shelf(pluss::make_series({10.0, 7.0, 12.0}))},
-}, Shelf(pluss::make_note({"c1", "c2", "c3"})));
-std::cout << sales;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto sales = DataFrame({
+      {"id",    Shelf(pluss::make_series({1, 2, 3}))},
+      {"units", Shelf(pluss::make_series({10.0, 7.0, 12.0}))},
+  }, Shelf(pluss::make_note({"c1", "c2", "c3"})));
+  std::cout << sales; std::cout << "\n";
+  auto labels = sales.labels().values();
+  std::cout << labels; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ==================
@@ -68,38 +92,42 @@ c2   | 2     7
 c3   | 3     12   
 ------------------
 [3 cs x 2 feat]
-```
-
-```cpp
-auto labels = sales.labels().values();
-std::cout << labels;
-```
-
-### Output
-
-```text
 0  c1
 1  c2
 2  c3
 ptype: Note
 ```
+<!-- /example -->
 
-`.values()` is the direct read of the case-label axis — the same shelf `caselbl()`
-returns.
+### Example 2
 
-Example 2. Promote a feature into the case-label axis, dropping it from the columns.
+Promote a feature into the case-label axis, dropping it from the columns.
 
+<!-- example: table/reference/dataframe/labels_2.cpp -->
 ```cpp
-auto customers = DataFrame({
-    {"id",   Shelf(pluss::make_series({1, 2, 3}))},
-    {"city", Shelf(pluss::make_note({"Tema", "Accra", "Kumasi"}))},
-}, Shelf(pluss::make_note({"c1", "c2", "c3"})));
+#include <pluss/pluss.h>
 
-auto by_city = customers.labels().set("city", /*drop_feature=*/true);
-std::cout << by_city;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto sales = DataFrame({
+      {"id",    Shelf(pluss::make_series({1, 2, 3}))},
+      {"units", Shelf(pluss::make_series({10.0, 7.0, 12.0}))},
+  }, Shelf(pluss::make_note({"c1", "c2", "c3"})));
+  auto labels = sales.labels().values();
+  auto customers = DataFrame({
+      {"id",   Shelf(pluss::make_series({1, 2, 3}))},
+      {"city", Shelf(pluss::make_note({"Tema", "Accra", "Kumasi"}))},
+  }, Shelf(pluss::make_note({"c1", "c2", "c3"})));
+
+  auto by_city = customers.labels().set("city", /*drop_feature=*/true);
+  std::cout << by_city; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 =============
@@ -111,20 +139,37 @@ Kumasi | 3
 -------------
 [3 cs x 1 feat]
 ```
+<!-- /example -->
 
-`city`'s original values (`Tema`, `Accra`, `Kumasi`) become the new case labels,
-replacing `customers`'s original `c1, c2, c3` axis entirely, and `city` itself is
-dropped from the feature columns since `drop_feature = true`. Pass `false` to keep
-`city` as an ordinary feature alongside the new label axis.
+### Example 3
 
-Example 3. Sort the frame by its case labels.
+Sort the frame by its case labels.
 
+<!-- example: table/reference/dataframe/labels_3.cpp -->
 ```cpp
-auto sorted_by_city = by_city.labels().sort();
-std::cout << sorted_by_city;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto sales = DataFrame({
+      {"id",    Shelf(pluss::make_series({1, 2, 3}))},
+      {"units", Shelf(pluss::make_series({10.0, 7.0, 12.0}))},
+  }, Shelf(pluss::make_note({"c1", "c2", "c3"})));
+  auto labels = sales.labels().values();
+  auto customers = DataFrame({
+      {"id",   Shelf(pluss::make_series({1, 2, 3}))},
+      {"city", Shelf(pluss::make_note({"Tema", "Accra", "Kumasi"}))},
+  }, Shelf(pluss::make_note({"c1", "c2", "c3"})));
+  auto by_city = customers.labels().set("city", /*drop_feature=*/true);
+  auto sorted_by_city = by_city.labels().sort();
+  std::cout << sorted_by_city; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 =============
@@ -136,20 +181,41 @@ Tema   | 1
 -------------
 [3 cs x 1 feat]
 ```
+<!-- /example -->
 
-Rows are reordered into ascending alphabetical order by case label (`Accra`,
-`Kumasi`, `Tema`), carrying each row's `id` value along with it.
+### Example 4
 
-## Notes
+An error: a frame without a value cannot be used.
 
-- `labels()` is the dedicated surface for row-label operations, kept separate from
-  `features()` and the feature-axis surface (`feataxis()`), which operate on column
-  names instead.
-- `.set(feature, true)` promotes a feature into the label axis and drops it from the
-  columns; `.set(feature, false)` (the default) keeps the source feature as an
-  ordinary column alongside the new label axis.
-- `.reset(name)` is the inverse of `.set()`: it materializes the current label axis
-  back into an ordinary feature under the given name.
+<!-- example: table/reference/dataframe/labels_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto sales = DataFrame({
+      {"id",    Shelf(pluss::make_series({1, 2, 3}))},
+      {"units", Shelf(pluss::make_series({10.0, 7.0, 12.0}))},
+  }, Shelf(pluss::make_note({"c1", "c2", "c3"})));
+  DataFrame bad;
+  try {
+    auto labels = bad.labels().values();
+  } catch (const pluss::Error& e) {
+    std::cout << "labels: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+labels: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -170,3 +236,4 @@ Rows are reordered into ascending alphabetical order by case label (`Accra`,
     <span class="title">land</span>
   </a>
 </div>
+

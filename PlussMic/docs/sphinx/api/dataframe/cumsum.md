@@ -1,11 +1,10 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: d8adecc3f2cb -->
 
 # DataFrame::cumsum
 
 [Back to DataFrame API Reference](../../dataframe_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 DataFrame DataFrame::cumsum(bool skip_nulls = true) const
@@ -22,6 +21,15 @@ The interesting behavior to understand up front is what happens at a null. `cums
 does not simply skip the *cell* the way [`sum()`](sum.md) skips nulls when reducing to
 one total; a running total has to decide what to do at every case *after* the null too,
 and that decision is controlled entirely by `skip_nulls`.
+
+- `cumsum()` **replaces** each numeric feature's values with the running total; it does
+  not add a new column alongside the original. Copy the original feature first (for
+  example with [`assign()`](assign.md)) if you need both the raw and cumulative values
+  side by side.
+- Non-numeric features pass through completely unchanged.
+- For the running product, minimum, or maximum instead of a running sum, see
+  [`cumprod()`](cumprod.md), [`cummin()`](cummin.md), and [`cummax()`](cummax.md) — all
+  four share the same `skip_nulls` semantics described here.
 
 ## Parameters
 
@@ -47,22 +55,38 @@ Controls what happens to the running total once a null is encountered:
     A new frame, same shape as the source, with every numeric feature replaced by its
     running total. Non-numeric features are left unchanged.
 
-## Examples
+## Errors
 
-Example 1. Default behavior: a null is a gap, not a break.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Default behavior: a null is a gap, not a break.
+
+<!-- example: table/reference/dataframe/cumsum_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto scores = DataFrame({
-    {"student", pluss::make_note({"Ada", "Bola", "Chen", "Dede"})},
-    {"score",   Shelf(pluss::make_series({10.0, 20.0, 0.0, 5.0}), pluss::make_series(std::vector<bool>{true, true, false, true}))},
-});
+#include <iostream>
 
-std::cout << scores;
+int main() {
+  using namespace pluss::table;
+
+  auto scores = DataFrame({
+      {"student", pluss::make_note({"Ada", "Bola", "Chen", "Dede"})},
+      {"score",   Shelf(pluss::make_series({10.0, 20.0, 0.0, 5.0}), pluss::make_series(std::vector<bool>{true, true, false, true}))},
+  });
+
+  std::cout << scores; std::cout << "\n";
+  auto running = scores.cumsum();  // skip_nulls = true (default)
+  std::cout << running; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (before)
+Output
 
 ```text
 =====================
@@ -74,16 +98,6 @@ std::cout << scores;
 3    | Dede     5    
 ---------------------
 [4 cs x 2 feat]
-```
-
-```cpp
-auto running = scores.cumsum();  // skip_nulls = true (default)
-std::cout << running;
-```
-
-### Output (after)
-
-```text
 =====================
      | student  score
 ---------------------
@@ -94,19 +108,31 @@ std::cout << running;
 ---------------------
 [4 cs x 2 feat]
 ```
+<!-- /example -->
 
-Case `2` (`Chen`) is `NULL` because that case's own value was missing — but case `3`
-(`Dede`) is `35`, not `NULL`: the running total silently carried `30` forward under the
-null and added `5` to it. The null only ever affected its own row's output cell.
+### Example 2
 
-Example 2. `skip_nulls = false`: the null poisons everything after it.
+`skip_nulls = false`: the null poisons everything after it.
 
+<!-- example: table/reference/dataframe/cumsum_2.cpp -->
 ```cpp
-auto running_strict = scores.cumsum(false);
-std::cout << running_strict;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto scores = DataFrame({
+      {"student", pluss::make_note({"Ada", "Bola", "Chen", "Dede"})},
+      {"score",   Shelf(pluss::make_series({10.0, 20.0, 0.0, 5.0}), pluss::make_series(std::vector<bool>{true, true, false, true}))},
+  });
+  auto running_strict = scores.cumsum(false);
+  std::cout << running_strict; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 =====================
@@ -119,23 +145,40 @@ std::cout << running_strict;
 ---------------------
 [4 cs x 2 feat]
 ```
+<!-- /example -->
 
-With `skip_nulls = false`, case `3` is also `NULL` even though `Dede`'s own `score` was a
-perfectly good `5` — the missing value at case `2` invalidated every running total from
-that point on. Reach for `false` specifically when a gap in the source data should mean
-"we can no longer trust any total downstream of it," such as an interrupted sensor feed
-or a broken audit trail.
+### Example 3
 
-## Notes
+An error: a frame without a value cannot be used.
 
-- `cumsum()` **replaces** each numeric feature's values with the running total; it does
-  not add a new column alongside the original. Copy the original feature first (for
-  example with [`assign()`](assign.md)) if you need both the raw and cumulative values
-  side by side.
-- Non-numeric features pass through completely unchanged.
-- For the running product, minimum, or maximum instead of a running sum, see
-  [`cumprod()`](cumprod.md), [`cummin()`](cummin.md), and [`cummax()`](cummax.md) — all
-  four share the same `skip_nulls` semantics described here.
+<!-- example: table/reference/dataframe/cumsum_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto scores = DataFrame({
+      {"student", pluss::make_note({"Ada", "Bola", "Chen", "Dede"})},
+      {"score",   Shelf(pluss::make_series({10.0, 20.0, 0.0, 5.0}), pluss::make_series(std::vector<bool>{true, true, false, true}))},
+  });
+  DataFrame bad;
+  try {
+    auto running_strict = bad.cumsum(false);
+  } catch (const pluss::Error& e) {
+    std::cout << "cumsum: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+cumsum: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -156,3 +199,4 @@ or a broken audit trail.
     <span class="title">defined</span>
   </a>
 </div>
+

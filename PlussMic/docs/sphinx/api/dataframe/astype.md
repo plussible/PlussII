@@ -1,11 +1,10 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 9d3ec457e720 -->
 
 # DataFrame::astype
 
 [Back to DataFrame API Reference](../../dataframe_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 DataFrame DataFrame::astype(pluss::ScalarType dtype)
@@ -40,6 +39,26 @@ frame contains only whatever features were on the current (possibly narrowed) fr
 when you called it — see the Notes below for recombining a narrowed cast back into
 the full original frame.
 
+- Use the shared-dtype overload (`astype(dtype)`) — narrowed to the target feature(s)
+  with [`features()`](features.md) first — when several features should land on the
+  same target dtype; use the mapping overload
+  (`astype({{"a", dtype_a}, {"b", dtype_b}})`) directly on the full frame when each
+  feature needs its own dtype.
+- This method returns a new frame; it does not mutate the current `DataFrame` in place.
+- The shared-dtype overload has no feature selector of its own and always casts
+  *every* feature on the current frame — the result of a `features()`-narrowed call
+  contains only the narrowed feature(s). Recombine with [`update()`](update.md) (as in
+  Example 1) if the untouched features need to survive alongside the cast.
+- Casting does not validate that the conversion is lossless — casting a `Float64` column
+  with fractional values to `Int64` truncates, the same way a `static_cast<int>` would.
+  Confirm the source values are already integral before casting for cleanliness rather
+  than for rounding.
+- For casting an entire feature onto a different *payload family* (for example forcing a
+  numeric-looking column onto the `Note` text family before string operations), see
+  [`cast()`](cast.md) instead — `astype()` changes the scalar dtype within a feature's
+  existing payload family, not the family itself. `cast()`'s `CastSpec` overload accepts a
+  `ShelfCastTarget` (e.g. `ShelfCastTarget::Note`) for exactly that purpose.
+
 ## Parameters
 
 **dtype** (`pluss::ScalarType`)
@@ -67,25 +86,39 @@ column to `Bool` in the same call. Features not named here are left unchanged.
     features that were present on the (possibly `features()`-narrowed) frame the call
     was made on.
 
-## Examples
+## Errors
 
-Example 1. Cast one selected feature to a shared target dtype by narrowing with
-[`features()`](features.md) first, then merge the cast column back into the full
-frame with [`update()`](update.md).
+Raises `pluss::Error` when a feature name is not in the frame; or when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Cast one selected feature to a shared target dtype by narrowing with [`features()`](features.md) first, then merge the cast column back into the full frame with [`update()`](update.md).
+
+<!-- example: table/reference/dataframe/astype_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto raw = DataFrame({
-    {"student_id", pluss::make_series({101.0, 102.0, 103.0})},
-    {"passed",     pluss::make_series({1.0, 0.0, 1.0})},
-}).title("raw");
+#include <iostream>
 
-auto passed_bool = raw.features({"passed"}).astype(pluss::ScalarType::Bool);
-std::cout << passed_bool;
+int main() {
+  using namespace pluss::table;
+
+  auto raw = DataFrame({
+      {"student_id", pluss::make_series({101.0, 102.0, 103.0})},
+      {"passed",     pluss::make_series({1.0, 0.0, 1.0})},
+  }).title("raw");
+
+  auto passed_bool = raw.features({"passed"}).astype(pluss::ScalarType::Bool);
+  std::cout << passed_bool; std::cout << "\n";
+  auto out = raw.update(passed_bool);
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (the narrowed, cast-only result)
+Output
 
 ```text
 =============
@@ -96,20 +129,6 @@ std::cout << passed_bool;
 2    | true  
 -------------
 [3 cs x 1 feat]
-```
-
-`passed_bool` only has the one narrowed feature — `student_id` isn't part of the
-result at all, since `.features({"passed"})` projected it out before `astype()` ever
-ran.
-
-```cpp
-auto out = raw.update(passed_bool);
-std::cout << out;
-```
-
-### Output (merged back into the full frame)
-
-```text
 =========================
      | student_id  passed
 -------------------------
@@ -119,33 +138,36 @@ std::cout << out;
 -------------------------
 [3 cs x 2 feat]
 ```
+<!-- /example -->
 
-`passed` arrived as a raw `float64` 0.0/1.0 flag — a common shape for numeric data
-loaded from CSV or a database export where booleans have no native representation.
-Casting it to `Bool` here makes its intent explicit and lets later code branch on it
-directly (`if (row["passed"])`) instead of comparing against `1.0` every time.
-[`update()`](update.md) refreshes just `passed` on `raw` — `update()` never introduces
-a feature that wasn't already on the target frame, and `student_id` was never part of
-`passed_bool` to begin with, so it stays exactly as it was.
+### Example 2
 
-Example 2. Cast several features to different dtypes in one call.
+Cast several features to different dtypes in one call.
 
+<!-- example: table/reference/dataframe/astype_2.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto raw = DataFrame({
-    {"student_id", pluss::make_series({101.0, 102.0, 103.0})},
-    {"passed",     pluss::make_series({1.0, 0.0, 1.0})},
-}).title("raw");
+#include <iostream>
 
-auto out = raw.astype({
-    {"student_id", pluss::ScalarType::Int64},
-    {"passed",     pluss::ScalarType::Bool},
-});
-std::cout << out;
+int main() {
+  using namespace pluss::table;
+
+  auto raw = DataFrame({
+      {"student_id", pluss::make_series({101.0, 102.0, 103.0})},
+      {"passed",     pluss::make_series({1.0, 0.0, 1.0})},
+  }).title("raw");
+
+  auto out = raw.astype({
+      {"student_id", pluss::ScalarType::Int64},
+      {"passed",     pluss::ScalarType::Bool},
+  });
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 =========================
@@ -157,55 +179,115 @@ std::cout << out;
 -------------------------
 [3 cs x 2 feat]
 ```
+<!-- /example -->
 
-Here both features needed a different target dtype: `student_id` moves from `float64`
-to `Int64` (its values were always whole numbers; there was no reason to keep floating
-storage), and `passed` moves to `Bool` as before. The mapping overload applies both
-casts atomically in one call, rather than requiring two chained `astype()` calls.
+### Example 3
 
-Example 3. Name a feature that doesn't exist on the frame, to see `features()` throw
-before `astype()` is ever reached.
+Name a feature that doesn't exist on the frame, to see `features()` throw before `astype()` is ever reached.
 
+<!-- example: table/reference/dataframe/astype_3.cpp -->
 ```cpp
-try {
-  auto out = raw.features({"not_a_column"}).astype(pluss::ScalarType::Bool);
-} catch (const pluss::Error& e) {
-  std::string msg(e.message());
-  std::cout << msg.substr(0, msg.find('\n')) << "\n";
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto raw = DataFrame({
+      {"student_id", pluss::make_series({101.0, 102.0, 103.0})},
+      {"passed",     pluss::make_series({1.0, 0.0, 1.0})},
+  }).title("raw");
+  try {
+    auto out = raw.features({"not_a_column"}).astype(pluss::ScalarType::Bool);
+  } catch (const pluss::Error& e) {
+    std::string msg(e.message());
+    std::cout << msg.substr(0, msg.find('\n')) << "\n";
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
 DataFrame::features: unknown column 'not_a_column'
 ```
+<!-- /example -->
 
-`raw` only has `student_id` and `passed` — the failure comes from
-[`features()`](features.md) itself, rejecting the unknown name before `astype()` gets
-a chance to run at all.
+### Example 4
 
-## Notes
+An error: a feature name that is not in the frame.
 
-- Use the shared-dtype overload (`astype(dtype)`) — narrowed to the target feature(s)
-  with [`features()`](features.md) first — when several features should land on the
-  same target dtype; use the mapping overload
-  (`astype({{"a", dtype_a}, {"b", dtype_b}})`) directly on the full frame when each
-  feature needs its own dtype.
-- This method returns a new frame; it does not mutate the current `DataFrame` in place.
-- The shared-dtype overload has no feature selector of its own and always casts
-  *every* feature on the current frame — the result of a `features()`-narrowed call
-  contains only the narrowed feature(s). Recombine with [`update()`](update.md) (as in
-  Example 1) if the untouched features need to survive alongside the cast.
-- Casting does not validate that the conversion is lossless — casting a `Float64` column
-  with fractional values to `Int64` truncates, the same way a `static_cast<int>` would.
-  Confirm the source values are already integral before casting for cleanliness rather
-  than for rounding.
-- For casting an entire feature onto a different *payload family* (for example forcing a
-  numeric-looking column onto the `Note` text family before string operations), see
-  [`cast()`](cast.md) instead — `astype()` changes the scalar dtype within a feature's
-  existing payload family, not the family itself. `cast()`'s `CastSpec` overload accepts a
-  `ShelfCastTarget` (e.g. `ShelfCastTarget::Note`) for exactly that purpose.
+<!-- example: table/reference/dataframe/astype_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto df = DataFrame({
+      {"id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))},
+      {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
+      {"units", Shelf(pluss::make_series({2.0, 5.0, 1.0}))},
+  });
+  auto other = DataFrame({
+      {"id", Shelf(pluss::make_series({1.0, 2.0}))},
+      {"units", Shelf(pluss::make_series({9.0, 9.0}))},
+  });
+  try {
+    auto r = df.astype({{"nope", pluss::ScalarType::Float64}});
+    std::cout << "astype: no error\n";
+  } catch (const pluss::Error& err) {
+    std::cout << err.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+DataFrame::cast: unknown feature 'nope'
+```
+<!-- /example -->
+
+### Example 5
+
+An error: a frame without a value cannot be used.
+
+<!-- example: table/reference/dataframe/astype_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto raw = DataFrame({
+      {"student_id", pluss::make_series({101.0, 102.0, 103.0})},
+      {"passed",     pluss::make_series({1.0, 0.0, 1.0})},
+  }).title("raw");
+  DataFrame bad;
+  try {
+    auto out = bad.astype({
+        {"student_id", pluss::ScalarType::Int64},
+        {"passed",     pluss::ScalarType::Bool},
+    });
+  } catch (const pluss::Error& e) {
+    std::cout << "astype: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+astype: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -227,3 +309,4 @@ a chance to run at all.
     <span class="title">bfill</span>
   </a>
 </div>
+

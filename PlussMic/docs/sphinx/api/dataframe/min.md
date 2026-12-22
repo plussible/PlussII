@@ -1,5 +1,4 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 5d9d2d4847e5 -->
 
 # DataFrame::min
 
@@ -17,6 +16,14 @@ Reduces every numeric feature to its smallest observed value, returning one `She
 whose entries line up with the frame's numeric feature names — the same shape
 [`max()`](max.md), [`sum()`](sum.md), and [`mean()`](mean.md) return. Non-numeric
 features are skipped entirely rather than compared as an error.
+
+- `min()`'s result is labeled by feature name and prints like a small labeled `Series`,
+  not like a row sliced from the source frame.
+- Non-numeric features never appear in the result; text and time features are not
+  compared as an error, they are simply absent from the returned `Shelf`.
+- `min()` reports the smallest *value*, not the case it came from — pair it with
+  [`arrange()`](arrange.md) or a boolean mask built from
+  [`filter()`](filter.md) if you also need the row that produced it.
 
 ## Parameters
 
@@ -41,26 +48,39 @@ Controls how a missing value affects that feature's result:
     One entry per participating numeric feature, labeled by feature name, holding that
     feature's smallest observed value.
 
-## Examples
+## Errors
 
-Example 1. Find the minimum of every numeric feature, skipping missing values (the
-default).
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Find the minimum of every numeric feature, skipping missing values (the default).
+
+<!-- example: table/reference/dataframe/min_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto orders = DataFrame({
-    {"order_id",   Shelf(pluss::make_series({101, 102, 103, 104, 105, 106}))},
-    {"units",      Shelf(pluss::make_series({2, 5, 1, 3, 4, 2}))},
-    {"unit_price", Shelf(pluss::make_series({1200.0, 45.5, 1150.0, 320.0, 42.0, 0.0}), pluss::make_series(std::vector<bool>{true, true, true, true, true, false}))},
-    {"discount",   Shelf(pluss::make_series({0.1, 0.05, 0.0, 0.08, 0.05, 0.12}), pluss::make_series(std::vector<bool>{true, true, false, true, true, true}))},
-});
+#include <iostream>
 
-auto smallest = orders.min();
-std::cout << smallest;
+int main() {
+  using namespace pluss::table;
+
+  auto orders = DataFrame({
+      {"order_id",   Shelf(pluss::make_series({101, 102, 103, 104, 105, 106}))},
+      {"units",      Shelf(pluss::make_series({2, 5, 1, 3, 4, 2}))},
+      {"unit_price", Shelf(pluss::make_series({1200.0, 45.5, 1150.0, 320.0, 42.0, 0.0}), pluss::make_series(std::vector<bool>{true, true, true, true, true, false}))},
+      {"discount",   Shelf(pluss::make_series({0.1, 0.05, 0.0, 0.08, 0.05, 0.12}), pluss::make_series(std::vector<bool>{true, true, false, true, true, true}))},
+  });
+
+  auto smallest = orders.min();
+  std::cout << smallest; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
   order_id  101
@@ -69,19 +89,33 @@ unit_price  42
   discount  0.05
 ptype: Series
 ```
+<!-- /example -->
 
-`unit_price`'s missing observation (case `5`) is simply excluded from the comparison —
-its minimum of `42` is the smallest of the five values that were actually observed, not a
-`NULL` result.
+### Example 2
 
-Example 2. Disable null-skipping to see a missing value propagate.
+Disable null-skipping to see a missing value propagate.
 
+<!-- example: table/reference/dataframe/min_2.cpp -->
 ```cpp
-auto smallest_strict = orders.min(Axis::Case, false);
-std::cout << smallest_strict;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto orders = DataFrame({
+      {"order_id",   Shelf(pluss::make_series({101, 102, 103, 104, 105, 106}))},
+      {"units",      Shelf(pluss::make_series({2, 5, 1, 3, 4, 2}))},
+      {"unit_price", Shelf(pluss::make_series({1200.0, 45.5, 1150.0, 320.0, 42.0, 0.0}), pluss::make_series(std::vector<bool>{true, true, true, true, true, false}))},
+      {"discount",   Shelf(pluss::make_series({0.1, 0.05, 0.0, 0.08, 0.05, 0.12}), pluss::make_series(std::vector<bool>{true, true, false, true, true, true}))},
+  });
+  auto smallest_strict = orders.min(Axis::Case, false);
+  std::cout << smallest_strict; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
   order_id  101
@@ -90,20 +124,42 @@ unit_price  NULL
   discount  NULL
 ptype: Series
 ```
+<!-- /example -->
 
-With `skipnull = false`, `unit_price` and `discount` come back `NULL` entirely rather
-than the minimum of their remaining observed values. `order_id` and `units`, with no
-missing values, are unaffected either way.
+### Example 3
 
-## Notes
+An error: a frame without a value cannot be used.
 
-- `min()`'s result is labeled by feature name and prints like a small labeled `Series`,
-  not like a row sliced from the source frame.
-- Non-numeric features never appear in the result; text and time features are not
-  compared as an error, they are simply absent from the returned `Shelf`.
-- `min()` reports the smallest *value*, not the case it came from — pair it with
-  [`arrange()`](arrange.md) or a boolean mask built from
-  [`filter()`](filter.md) if you also need the row that produced it.
+<!-- example: table/reference/dataframe/min_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto orders = DataFrame({
+      {"order_id",   Shelf(pluss::make_series({101, 102, 103, 104, 105, 106}))},
+      {"units",      Shelf(pluss::make_series({2, 5, 1, 3, 4, 2}))},
+      {"unit_price", Shelf(pluss::make_series({1200.0, 45.5, 1150.0, 320.0, 42.0, 0.0}), pluss::make_series(std::vector<bool>{true, true, true, true, true, false}))},
+      {"discount",   Shelf(pluss::make_series({0.1, 0.05, 0.0, 0.08, 0.05, 0.12}), pluss::make_series(std::vector<bool>{true, true, false, true, true, true}))},
+  });
+  DataFrame bad;
+  try {
+    auto smallest_strict = bad.min(Axis::Case, false);
+  } catch (const pluss::Error& e) {
+    std::cout << "min: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+min: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -124,3 +180,4 @@ missing values, are unaffected either way.
     <span class="title">mod</span>
   </a>
 </div>
+

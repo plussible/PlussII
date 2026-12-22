@@ -1,11 +1,10 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 3a54210e172e -->
 
 # DataFrame::title
 
 [Back to DataFrame API Reference](../../dataframe_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 std::string DataFrame::title() const
@@ -25,6 +24,13 @@ A frame's title has no effect on its plain-text box-table rendering
 title in [`show()`](show.md)'s GUI/HTML viewer backend, and is carried along
 unchanged by most reshaping and selection operations elsewhere in this reference.
 
+- Setting a title never changes any value, dtype, feature order, or case label —
+  it is pure metadata.
+- The one-argument overload is non-mutating, like nearly every other method in this
+  reference; use [`title_()`](title_.md) for the in-place equivalent.
+- Most reshaping and selection methods elsewhere in this reference carry the
+  source frame's title forward onto their result unchanged.
+
 ## Parameters
 
 **title** (`std::string`, one-argument overload only)
@@ -41,36 +47,67 @@ The title text to attach to the returned frame.
     (One-argument overload) A new frame, identical to the source in every other
     respect, carrying `title` as its title.
 
-## Examples
+## Errors
 
-Example 1. Attach a title to a frame, then read it back.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Attach a title to a frame, then read it back.
+
+<!-- example: table/reference/dataframe/title_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto orders = DataFrame({
-    {"id",    Shelf(pluss::make_series({1, 2, 3}))},
-    {"sales", Shelf(pluss::make_series({100.0, 120.0, 90.0}))},
-});
+#include <iostream>
 
-auto titled = orders.title("sales_report");
-std::cout << titled.title() << "\n";
+int main() {
+  using namespace pluss::table;
+
+  auto orders = DataFrame({
+      {"id",    Shelf(pluss::make_series({1, 2, 3}))},
+      {"sales", Shelf(pluss::make_series({100.0, 120.0, 90.0}))},
+  });
+
+  auto titled = orders.title("sales_report");
+  std::cout << titled.title() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 sales_report
 ```
+<!-- /example -->
 
-Example 2. The title has no effect on the frame's own printed box table.
+### Example 2
 
+The title has no effect on the frame's own printed box table.
+
+<!-- example: table/reference/dataframe/title_2.cpp -->
 ```cpp
-std::cout << titled;
-std::cout << orders.title() << "\n";
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto orders = DataFrame({
+      {"id",    Shelf(pluss::make_series({1, 2, 3}))},
+      {"sales", Shelf(pluss::make_series({100.0, 120.0, 90.0}))},
+  });
+  auto titled = orders.title("sales_report");
+  std::cout << titled; std::cout << "\n";
+  std::cout << orders.title() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ==================
@@ -81,22 +118,41 @@ std::cout << orders.title() << "\n";
 2    | 3     90   
 ------------------
 [3 cs x 2 feat]
+```
+<!-- /example -->
 
+### Example 3
+
+An error: a frame without a value cannot be used.
+
+<!-- example: table/reference/dataframe/title_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto orders = DataFrame({
+      {"id",    Shelf(pluss::make_series({1, 2, 3}))},
+      {"sales", Shelf(pluss::make_series({100.0, 120.0, 90.0}))},
+  });
+  DataFrame bad;
+  try {
+    auto titled = bad.title("sales_report");
+  } catch (const pluss::Error& e) {
+    std::cout << "title: " << e.message() << "\n";
+  }
+  return 0;
+}
 ```
 
-`titled`'s box table is identical to what an untitled frame with the same data would
-print — the title is metadata carried alongside the frame, not part of the rendered
-table itself. `orders` (never titled) reads back an empty string from `title()`,
-since `title("sales_report")` returned a new frame rather than mutating `orders`.
+Output
 
-## Notes
-
-- Setting a title never changes any value, dtype, feature order, or case label —
-  it is pure metadata.
-- The one-argument overload is non-mutating, like nearly every other method in this
-  reference; use [`title_()`](title_.md) for the in-place equivalent.
-- Most reshaping and selection methods elsewhere in this reference carry the
-  source frame's title forward onto their result unchanged.
+```text
+title: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -115,3 +171,4 @@ since `title("sales_report")` returned a new frame rather than mutating `orders`
     <span class="title">title_</span>
   </a>
 </div>
+

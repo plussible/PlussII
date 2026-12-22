@@ -1,11 +1,10 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 8b3147e9f2c7 -->
 
 # DataFrame::compare
 
 [Back to DataFrame API Reference](../../dataframe_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 DataFrame DataFrame::compare(double other) const
@@ -31,6 +30,12 @@ evaluate — it is hardwired to not-equal. For any other relation, call
 [`eq()`](eq.md), [`lt()`](lt.md), [`le()`](le.md), `gt()`, or `ge()` directly.
 ```
 
+- There is no `std::string_view` overload here, unlike the rest of the comparison
+  family — text comparison must go through [`ne()`](ne.md) (or [`eq()`](eq.md))
+  directly.
+- Missing-value propagation is identical to [`ne()`](ne.md): a cell compared against a
+  missing value on either side is itself missing (`NULL`), not `false`.
+
 ## Parameters
 
 **other**
@@ -55,23 +60,39 @@ Same meaning as [`eq()`](eq.md)'s `options`.
     according to whether that cell differs from `other` — identical to what
     [`ne(other)`](ne.md) would return for the same arguments.
 
-## Examples
+## Errors
 
-Example 1. `compare()` and `ne()` produce byte-for-byte identical results.
+Raises `pluss::Error` when the other frame does not line up with this one (different shape or feature count); or when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+`compare()` and `ne()` produce byte-for-byte identical results.
+
+<!-- example: table/reference/dataframe/compare_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto scores = DataFrame({
-    {"quiz",  pluss::make_series({84.0, 90.0, 84.0})},
-    {"final", pluss::make_series({84.0, 88.0, 72.0})},
-}, pluss::make_note({"s1", "s2", "s3"}));
+#include <iostream>
 
-auto out = scores.compare(84.0);
-std::cout << out;
+int main() {
+  using namespace pluss::table;
+
+  auto scores = DataFrame({
+      {"quiz",  pluss::make_series({84.0, 90.0, 84.0})},
+      {"final", pluss::make_series({84.0, 88.0, 72.0})},
+  }, pluss::make_note({"s1", "s2", "s3"}));
+
+  auto out = scores.compare(84.0);
+  std::cout << out; std::cout << "\n";
+  auto out_ne = scores.ne(84.0);
+  std::cout << out_ne; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ===================
@@ -82,16 +103,6 @@ s2   | true   true
 s3   | false  true 
 -------------------
 [3 cs x 2 feat]
-```
-
-```cpp
-auto out_ne = scores.ne(84.0);
-std::cout << out_ne;
-```
-
-### Output
-
-```text
 ===================
      | quiz   final
 -------------------
@@ -101,21 +112,32 @@ s3   | false  true
 -------------------
 [3 cs x 2 feat]
 ```
+<!-- /example -->
 
-Same call arguments, same output — `compare(84.0)` is `ne(84.0)` under a different
-name, with nothing distinguishing the two at the result level.
+### Example 2
 
-Example 2. The `Shelf` overload's `axis` parameter, left at its default
-`Axis::Feature`: one threshold value per feature, broadcast down every case in
-that column.
+The `Shelf` overload's `axis` parameter, left at its default `Axis::Feature`: one threshold value per feature, broadcast down every case in that column.
 
+<!-- example: table/reference/dataframe/compare_2.cpp -->
 ```cpp
-auto per_feature = Shelf(pluss::make_series({84.0, 88.0}));
-auto out_feature = scores.compare(per_feature);
-std::cout << out_feature;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto scores = DataFrame({
+      {"quiz",  pluss::make_series({84.0, 90.0, 84.0})},
+      {"final", pluss::make_series({84.0, 88.0, 72.0})},
+  }, pluss::make_note({"s1", "s2", "s3"}));
+  auto per_feature = Shelf(pluss::make_series({84.0, 88.0}));
+  auto out_feature = scores.compare(per_feature);
+  std::cout << out_feature; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ===================
@@ -127,22 +149,32 @@ s3   | false  true
 -------------------
 [3 cs x 2 feat]
 ```
+<!-- /example -->
 
-With `axis` defaulted to `Axis::Feature`, `per_feature`'s two values pair up with
-`quiz` and `final` respectively: every row's `quiz` is checked against `84`
-(`false, true, false`), and every row's `final` is checked against `88` (`true,
-false, true`), independent of one another.
+### Example 3
 
-Example 3. The same `Shelf` overload with `axis = Axis::Case`: one threshold
-value per case instead, broadcast across every feature in that row.
+The same `Shelf` overload with `axis = Axis::Case`: one threshold value per case instead, broadcast across every feature in that row.
 
+<!-- example: table/reference/dataframe/compare_3.cpp -->
 ```cpp
-auto per_case = Shelf(pluss::make_series({84.0, 90.0, 72.0}));
-auto out_case = scores.compare(per_case, Axis::Case);
-std::cout << out_case;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto scores = DataFrame({
+      {"quiz",  pluss::make_series({84.0, 90.0, 84.0})},
+      {"final", pluss::make_series({84.0, 88.0, 72.0})},
+  }, pluss::make_note({"s1", "s2", "s3"}));
+  auto per_case = Shelf(pluss::make_series({84.0, 90.0, 72.0}));
+  auto out_case = scores.compare(per_case, Axis::Case);
+  std::cout << out_case; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ===================
@@ -154,20 +186,79 @@ s3   | true   false
 -------------------
 [3 cs x 2 feat]
 ```
+<!-- /example -->
 
-Now `per_case`'s three values pair up with `s1`, `s2`, and `s3` instead: `s1`'s
-`quiz` and `final` are both checked against `84` (`false, false` — both cells
-equal `84`), `s2`'s row is checked against `90` (`false, true`), and `s3`'s row
-against `72` (`true, false`) — the opposite broadcast direction from Example 2,
-using the exact same two-argument overload.
+### Example 4
 
-## Notes
+An error: two frames that do not line up.
 
-- There is no `std::string_view` overload here, unlike the rest of the comparison
-  family — text comparison must go through [`ne()`](ne.md) (or [`eq()`](eq.md))
-  directly.
-- Missing-value propagation is identical to [`ne()`](ne.md): a cell compared against a
-  missing value on either side is itself missing (`NULL`), not `false`.
+<!-- example: table/reference/dataframe/compare_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto df = DataFrame({
+      {"id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))},
+      {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
+      {"units", Shelf(pluss::make_series({2.0, 5.0, 1.0}))},
+  });
+  auto other = DataFrame({
+      {"id", Shelf(pluss::make_series({1.0, 2.0}))},
+      {"units", Shelf(pluss::make_series({9.0, 9.0}))},
+  });
+  try {
+    auto r = df.compare(other);
+    std::cout << "compare: no error\n";
+  } catch (const pluss::Error& err) {
+    std::cout << err.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+DataFrame::compare(DataFrame): positional frame alignment requires identical shape (lhs=(3, 3), rhs=(2, 2))
+```
+<!-- /example -->
+
+### Example 5
+
+An error: a frame without a value cannot be used.
+
+<!-- example: table/reference/dataframe/compare_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto scores = DataFrame({
+      {"quiz",  pluss::make_series({84.0, 90.0, 84.0})},
+      {"final", pluss::make_series({84.0, 88.0, 72.0})},
+  }, pluss::make_note({"s1", "s2", "s3"}));
+  auto per_feature = Shelf(pluss::make_series({84.0, 88.0}));
+  DataFrame bad;
+  try {
+    auto out_feature = bad.compare(per_feature);
+  } catch (const pluss::Error& e) {
+    std::cout << "compare: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+compare: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -188,3 +279,4 @@ using the exact same two-argument overload.
     <span class="title">conform</span>
   </a>
 </div>
+

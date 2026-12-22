@@ -1,5 +1,4 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 1462bd28be17 -->
 
 # DataFrame::rename_
 
@@ -23,6 +22,14 @@ full positional-list replace), `rename_()` only supports the single-feature form
 there is no in-place equivalent of `rename()`'s multi-pair or full-axis-replace
 overloads.
 
+- `rename_()` throws if `old_name` doesn't exist, or if `new_name` collides with a
+  different, already-existing feature name.
+- Renaming a feature to its own current name (`old_name == new_name`) is a harmless
+  no-op.
+- For renaming several features at once, or replacing every feature name
+  positionally, use [`rename()`](rename.md) — `rename_()` only covers the
+  single-feature, in-place case.
+
 ## Parameters
 
 **old_name** (`std::string_view`)
@@ -39,24 +46,38 @@ The replacement name. Must not already be used by another feature on the frame
 `DataFrame&`
     A reference to `*this`, with `old_name` renamed to `new_name`.
 
-## Examples
+## Errors
 
-Example 1. Rename one feature in place.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Rename one feature in place.
+
+<!-- example: table/reference/dataframe/rename__1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto orders = DataFrame({
-    {"id",    Shelf(pluss::make_series({1, 2, 3}))},
-    {"sales", Shelf(pluss::make_series({100.0, 120.0, 90.0}))},
-    {"city",  Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
-});
+#include <iostream>
 
-orders.rename_("sales", "revenue");
-std::cout << orders;
+int main() {
+  using namespace pluss::table;
+
+  auto orders = DataFrame({
+      {"id",    Shelf(pluss::make_series({1, 2, 3}))},
+      {"sales", Shelf(pluss::make_series({100.0, 120.0, 90.0}))},
+      {"city",  Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
+  });
+
+  orders.rename_("sales", "revenue");
+  std::cout << orders; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ============================
@@ -68,19 +89,74 @@ std::cout << orders;
 ----------------------------
 [3 cs x 3 feat]
 ```
+<!-- /example -->
 
-`orders` itself is renamed — every value, dtype, and case label is unchanged, only
-the column header text differs.
+### Example 2
 
-## Notes
+`rename_` changes the frame in place, and a second call renames the already renamed feature.
 
-- `rename_()` throws if `old_name` doesn't exist, or if `new_name` collides with a
-  different, already-existing feature name.
-- Renaming a feature to its own current name (`old_name == new_name`) is a harmless
-  no-op.
-- For renaming several features at once, or replacing every feature name
-  positionally, use [`rename()`](rename.md) — `rename_()` only covers the
-  single-feature, in-place case.
+<!-- example: table/reference/dataframe/rename__2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto frame = DataFrame({
+      {"a", Shelf(pluss::make_series({1.0, 2.0}))},
+  });
+  frame.rename_("a", "alpha");
+  frame.rename_("alpha", "first");
+  std::cout << frame << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+============
+     | first
+------------
+0    | 1    
+1    | 2    
+------------
+[2 cs x 1 feat]
+```
+<!-- /example -->
+
+### Example 3
+
+An error: a frame without a value cannot be used.
+
+<!-- example: table/reference/dataframe/rename__3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto frame = DataFrame({
+      {"a", Shelf(pluss::make_series({1.0, 2.0}))},
+  });
+  DataFrame bad;
+  try {
+    bad.rename_("a", "alpha");
+  } catch (const pluss::Error& e) {
+    std::cout << "rename_: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+rename_: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -99,3 +175,4 @@ the column header text differs.
     <span class="title">reorder</span>
   </a>
 </div>
+

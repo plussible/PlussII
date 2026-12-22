@@ -1,5 +1,4 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 3c9eedb1acd4 -->
 
 # DataFrame::mode
 
@@ -26,6 +25,16 @@ too. The result has one row per rank position (`mode_0`, `mode_1`, …) up to ho
 many-way the widest tie in the frame is; features with fewer tied modes than that are
 padded with `NULL` in their remaining rows.
 
+- `mode()`'s result is a `DataFrame`, not a `Shelf` — like `percentiles()`, because
+  the result can have more than one row per call when ties occur.
+- Every feature type participates: numeric `Series`, `Note`, `Timeline`, and
+  `TimeIndex` — this is not restricted to numeric features the way `sum()` and
+  `mean()` are.
+- Ties are reported in ascending sorted order (numerically for `Series`, lexically for
+  `Note`), never in original column order or insertion order.
+- A feature with no observed values at all (every cell missing, or a numeric feature
+  with `drop_nulls = true` and only missing cells) is a validation error.
+
 ## Parameters
 
 **drop_nulls** (`bool`, default `true`)
@@ -46,23 +55,37 @@ Controls whether a missing value can itself become "the mode":
     column per participating feature, holding that feature's mode(s). Features with
     fewer modes than the widest tie in the result are padded with `NULL`.
 
-## Examples
+## Errors
 
-Example 1. Find the single mode of a categorical and a numeric feature.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Find the single mode of a categorical and a numeric feature.
+
+<!-- example: table/reference/dataframe/mode_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto sales = DataFrame({
-    {"region", Shelf(pluss::make_note({"West", "East", "West", "North", "East", "West"}))},
-    {"units",  Shelf(pluss::make_series({2, 5, 2, 3, 5, 2}))},
-});
+#include <iostream>
 
-auto common = sales.mode();
-std::cout << common;
+int main() {
+  using namespace pluss::table;
+
+  auto sales = DataFrame({
+      {"region", Shelf(pluss::make_note({"West", "East", "West", "North", "East", "West"}))},
+      {"units",  Shelf(pluss::make_series({2, 5, 2, 3, 5, 2}))},
+  });
+
+  auto common = sales.mode();
+  std::cout << common; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ======================
@@ -72,25 +95,32 @@ mode_0 | West    2
 ----------------------
 [1 cs x 2 feat]
 ```
+<!-- /example -->
 
-`region` appears `West` three times (more than `East` twice or `North` once), and
-`units` is `2` three times (more than `5` twice or `3` once). Both features have a
-single, unambiguous mode, so the result has exactly one row.
+### Example 2
 
-Example 2. See a tie produce more than one mode in the same call, and a shorter
-column padded with `NULL`.
+See a tie produce more than one mode in the same call, and a shorter column padded with `NULL`.
 
+<!-- example: table/reference/dataframe/mode_2.cpp -->
 ```cpp
-auto sales_tied = DataFrame({
-    {"region", Shelf(pluss::make_note({"West", "East", "West", "North", "East", "West"}))},
-    {"units",  Shelf(pluss::make_series({2, 5, 2, 5, 3, 1}))},
-});
+#include <pluss/pluss.h>
 
-auto common_tied = sales_tied.mode();
-std::cout << common_tied;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto sales_tied = DataFrame({
+      {"region", Shelf(pluss::make_note({"West", "East", "West", "North", "East", "West"}))},
+      {"units",  Shelf(pluss::make_series({2, 5, 2, 5, 3, 1}))},
+  });
+
+  auto common_tied = sales_tied.mode();
+  std::cout << common_tied; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ======================
@@ -101,29 +131,35 @@ mode_1 | NULL    5
 ----------------------
 [2 cs x 2 feat]
 ```
+<!-- /example -->
 
-`units` now has a genuine two-way tie: `2` and `5` each occur twice, so both are
-reported, in ascending order (`mode_0 = 2`, `mode_1 = 5`). `region` still has a single
-mode (`West`, unchanged from Example 1), so its `mode_1` row is padded with `NULL` —
-the result's row count is set by the *widest* tie in the frame, not by each feature
-individually.
+### Example 3
 
-Example 3. Use `drop_nulls = false` to let a missing value itself become the mode.
+Use `drop_nulls = false` to let a missing value itself become the mode.
 
+<!-- example: table/reference/dataframe/mode_3.cpp -->
 ```cpp
-auto status_valid = pluss::make_series({true, false, false, false, true, false}, pluss::ScalarType::Bool);
-auto shipments = DataFrame({
-    {"status", Shelf(pluss::make_note({"shipped", "", "", "", "paid", ""}), status_valid)},
-});
+#include <pluss/pluss.h>
 
-auto common_status = shipments.mode();
-std::cout << common_status;
+#include <iostream>
 
-auto common_status_with_nulls = shipments.mode(false);
-std::cout << common_status_with_nulls;
+int main() {
+  using namespace pluss::table;
+  auto status_valid = pluss::make_series({true, false, false, false, true, false}, pluss::ScalarType::Bool);
+  auto shipments = DataFrame({
+      {"status", Shelf(pluss::make_note({"shipped", "", "", "", "paid", ""}), status_valid)},
+  });
+
+  auto common_status = shipments.mode();
+  std::cout << common_status; std::cout << "\n";
+
+  auto common_status_with_nulls = shipments.mode(false);
+  std::cout << common_status_with_nulls; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ================
@@ -132,31 +168,48 @@ std::cout << common_status_with_nulls;
 mode_0 | paid   
 mode_1 | shipped
 ----------------
-[2 cs x 1 feat]===============
+[2 cs x 1 feat]
+===============
        | status
 ---------------
 mode_0 | NULL  
 ---------------
 [1 cs x 1 feat]
 ```
+<!-- /example -->
 
-With the default `drop_nulls = true`, only the two observed values are candidates —
-`"paid"` and `"shipped"` each occur once, so both are reported as a tie. With
-`drop_nulls = false`, the four missing cells outnumber either observed value (`4` vs
-`1`), so the mode becomes `NULL` — the most common thing in this column really is that
-it's empty.
+### Example 4
 
-## Notes
+An error: a frame without a value cannot be used.
 
-- `mode()`'s result is a `DataFrame`, not a `Shelf` — like `percentiles()`, because
-  the result can have more than one row per call when ties occur.
-- Every feature type participates: numeric `Series`, `Note`, `Timeline`, and
-  `TimeIndex` — this is not restricted to numeric features the way `sum()` and
-  `mean()` are.
-- Ties are reported in ascending sorted order (numerically for `Series`, lexically for
-  `Note`), never in original column order or insertion order.
-- A feature with no observed values at all (every cell missing, or a numeric feature
-  with `drop_nulls = true` and only missing cells) is a validation error.
+<!-- example: table/reference/dataframe/mode_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto sales_tied = DataFrame({
+      {"region", Shelf(pluss::make_note({"West", "East", "West", "North", "East", "West"}))},
+      {"units",  Shelf(pluss::make_series({2, 5, 2, 5, 3, 1}))},
+  });
+  DataFrame bad;
+  try {
+    auto common_tied = bad.mode();
+  } catch (const pluss::Error& e) {
+    std::cout << "mode: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+mode: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -177,3 +230,4 @@ it's empty.
     <span class="title">mul</span>
   </a>
 </div>
+

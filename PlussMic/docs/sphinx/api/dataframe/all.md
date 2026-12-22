@@ -1,11 +1,10 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: a871f3b02572 -->
 
 # DataFrame::all
 
 [Back to DataFrame API Reference](../../dataframe_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 Shelf DataFrame::all(bool skipnull = true) const
@@ -25,6 +24,17 @@ narrowed down first with [`features()`](features.md) — `checks.features({"in_s
 The two overloads differ only in whether you supply an axis: the short overload always
 reduces `Axis::Case` (down each feature's cases); the longer overload lets you choose
 `Axis::Feature` instead (across each row's selected features).
+
+- `all()`'s result is labeled by feature name (`Axis::Case`) or by case index
+  (`Axis::Feature`), and prints like a small labeled `Series`, not like a row sliced
+  from the source frame.
+- Every feature on the current frame must already be a `Bool` `Series` — narrow with
+  [`features()`](features.md) first whenever the frame contains non-boolean columns.
+- A missing value never makes an `all()` result `false` by itself; it can only make
+  the result `NULL` (under `skipnull = false`) or be silently excluded (under
+  `skipnull = true`).
+- An empty selection (a frame with zero cases, or narrowed to zero features) is a
+  validation error, not a vacuously-`true` result.
 
 ## Parameters
 
@@ -53,46 +63,70 @@ computed result is trusted:
     One `Bool` entry per participating feature (`Axis::Case`, the default) or per case
     (`Axis::Feature`), holding whether every value was `true`.
 
-## Examples
+## Errors
 
-Example 1. Check whether each flag was true on every case, the default axis.
+Raises `pluss::Error` when an argument is outside its allowed range; or when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Check whether each flag was true on every case, the default axis.
+
+<!-- example: table/reference/dataframe/all_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto checks = DataFrame({
-    {"order_id", Shelf(pluss::make_series({101, 102, 103, 104, 105, 106}))},
-    {"in_stock", Shelf(pluss::make_series({true, true, false, true, false, true}, pluss::ScalarType::Bool))},
-    {"paid",     Shelf(pluss::make_series({true, false, false, true, false, true}, pluss::ScalarType::Bool))},
-});
+#include <iostream>
 
-auto always_true = checks.features({"in_stock", "paid"}).all();
-std::cout << always_true;
+int main() {
+  using namespace pluss::table;
+
+  auto checks = DataFrame({
+      {"order_id", Shelf(pluss::make_series({101, 102, 103, 104, 105, 106}))},
+      {"in_stock", Shelf(pluss::make_series({true, true, false, true, false, true}, pluss::ScalarType::Bool))},
+      {"paid",     Shelf(pluss::make_series({true, false, false, true, false, true}, pluss::ScalarType::Bool))},
+  });
+
+  auto always_true = checks.features({"in_stock", "paid"}).all();
+  std::cout << always_true; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 in_stock  false
     paid  false
 ptype: Series
 ```
+<!-- /example -->
 
-Both flags have at least one `false` case (`in_stock` at cases `2` and `4`; `paid` at
-cases `1`, `2`, and `4`), so both come back `false`. `order_id` was deliberately
-narrowed out with [`features()`](features.md) first — calling `all()` directly on
-`checks` (all three columns) would fail, because `all()` requires every feature on
-the current frame to already be a `Bool` `Series`.
+### Example 2
 
-Example 2. Use `Axis::Feature` to ask, per row, whether *both* flags are set — a
-"ready to ship" eligibility gate.
+Use `Axis::Feature` to ask, per row, whether *both* flags are set — a "ready to ship" eligibility gate.
 
+<!-- example: table/reference/dataframe/all_2.cpp -->
 ```cpp
-auto ready_to_ship = checks.features({"in_stock", "paid"}).all(Axis::Feature);
-std::cout << ready_to_ship;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto checks = DataFrame({
+      {"order_id", Shelf(pluss::make_series({101, 102, 103, 104, 105, 106}))},
+      {"in_stock", Shelf(pluss::make_series({true, true, false, true, false, true}, pluss::ScalarType::Bool))},
+      {"paid",     Shelf(pluss::make_series({true, false, false, true, false, true}, pluss::ScalarType::Bool))},
+  });
+  auto ready_to_ship = checks.features({"in_stock", "paid"}).all(Axis::Feature);
+  std::cout << ready_to_ship; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  true
@@ -103,54 +137,115 @@ std::cout << ready_to_ship;
 5  true
 ptype: Series
 ```
+<!-- /example -->
 
-Cases `0`, `3`, and `5` are `true` because both `in_stock` and `paid` are `true` for
-those orders. Case `1` is `false` because `paid` is `false`; cases `2` and `4` are
-`false` because neither flag is `true`.
+### Example 3
 
-Example 3. See how `skipnull` affects a reduction that includes a missing value.
+See how `skipnull` affects a reduction that includes a missing value.
 
+<!-- example: table/reference/dataframe/all_3.cpp -->
 ```cpp
-auto priority_valid = pluss::make_series({true, true, false, true}, pluss::ScalarType::Bool);
-auto flags = DataFrame({
-    {"is_priority", Shelf(pluss::make_series({true, false, false, false}, pluss::ScalarType::Bool), priority_valid)},
-});
+#include <pluss/pluss.h>
 
-auto lenient = flags.all();
-std::cout << lenient;
+#include <iostream>
 
-auto strict = flags.all(false);
-std::cout << strict;
+int main() {
+  using namespace pluss::table;
+  auto priority_valid = pluss::make_series({true, true, false, true}, pluss::ScalarType::Bool);
+  auto flags = DataFrame({
+      {"is_priority", Shelf(pluss::make_series({true, false, false, false}, pluss::ScalarType::Bool), priority_valid)},
+  });
+
+  auto lenient = flags.all();
+  std::cout << lenient; std::cout << "\n";
+
+  auto strict = flags.all(false);
+  std::cout << strict; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 is_priority  false
 ptype: Series
+
 is_priority  NULL
 ptype: Series
 ```
+<!-- /example -->
 
-`is_priority` has an observed `false` value (case `1`), so `all()` computes `false`
-either way. With the default `skipnull = true`, that `false` is reported as-is. With
-`skipnull = false`, the missing cell at case `2` invalidates the whole result — the
-presence of *any* missing value in a `skipnull = false` reduction is enough to make
-that feature's result `NULL`, even though the computed answer didn't depend on the
-missing cell.
+### Example 4
 
-## Notes
+An error: an argument outside its allowed range.
 
-- `all()`'s result is labeled by feature name (`Axis::Case`) or by case index
-  (`Axis::Feature`), and prints like a small labeled `Series`, not like a row sliced
-  from the source frame.
-- Every feature on the current frame must already be a `Bool` `Series` — narrow with
-  [`features()`](features.md) first whenever the frame contains non-boolean columns.
-- A missing value never makes an `all()` result `false` by itself; it can only make
-  the result `NULL` (under `skipnull = false`) or be silently excluded (under
-  `skipnull = true`).
-- An empty selection (a frame with zero cases, or narrowed to zero features) is a
-  validation error, not a vacuously-`true` result.
+<!-- example: table/reference/dataframe/all_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto df = DataFrame({
+      {"id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))},
+      {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
+      {"units", Shelf(pluss::make_series({2.0, 5.0, 1.0}))},
+  });
+  auto other = DataFrame({
+      {"id", Shelf(pluss::make_series({1.0, 2.0}))},
+      {"units", Shelf(pluss::make_series({9.0, 9.0}))},
+  });
+  try {
+    auto r = df.all();
+    std::cout << "all: no error\n";
+  } catch (const pluss::Error& err) {
+    std::cout << err.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+DataFrame::all: feature 'id' must be a Bool Series
+```
+<!-- /example -->
+
+### Example 5
+
+An error: a frame without a value cannot be used.
+
+<!-- example: table/reference/dataframe/all_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto priority_valid = pluss::make_series({true, true, false, true}, pluss::ScalarType::Bool);
+  auto flags = DataFrame({
+      {"is_priority", Shelf(pluss::make_series({true, false, false, false}, pluss::ScalarType::Bool), priority_valid)},
+  });
+  DataFrame bad;
+  try {
+    auto lenient = bad.all();
+  } catch (const pluss::Error& e) {
+    std::cout << "all: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+all: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -171,3 +266,4 @@ missing cell.
     <span class="title">any</span>
   </a>
 </div>
+

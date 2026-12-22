@@ -1,11 +1,10 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 02e5808719a7 -->
 
 # DataFrame::equals
 
 [Back to DataFrame API Reference](../../dataframe_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 bool DataFrame::equals(const DataFrame& other) const
@@ -46,6 +45,25 @@ compare two frames that carry the same data in a different feature or case order
 [`reorder()`](reorder.md)/[`arrange()`](arrange.md) (or the alignment-aware
 [`eq()`](eq.md)) first.
 
+- The exact overload (`equals(other)`) compares values via their formatted string
+  representation, with no floating-point tolerance — two numerically-close-but-not-
+  identical floats will **not** compare equal. Use the tolerant overload
+  (`equals(other, atol, rtol)`) when small floating-point discrepancies from
+  independent computation paths should be treated as equal.
+- The tolerant overload's `atol`/`rtol` only apply to numeric-to-numeric feature cell
+  comparisons; case labels, non-numeric features, and any cell where one side isn't
+  numeric always fall back to exact string comparison.
+- Under the tolerant overload, two `NaN` values compare equal to each other (unlike
+  ordinary IEEE 754 `NaN != NaN` semantics), and two infinities compare equal only if
+  they have the same sign.
+- Feature order matters: a frame with the same features in a different order is not
+  `equals()`-equal, even though [`eq()`](eq.md) with `AlignBy::Feature` alignment would
+  happily compare them.
+- Missingness is part of the contract — a valid cell and a `NULL` cell at the same
+  position never compare equal, even if the underlying storage happens to hold the
+  same bit pattern.
+- There is no `AlignOptions` overload; `equals()` never re-aligns before comparing.
+
 ## Parameters
 
 **other** (`const DataFrame&`)
@@ -70,97 +88,148 @@ each cell. Must be non-negative.
     validity pattern, and cell values (exactly, or within `atol`/`rtol` for numeric
     cells under the tolerant overload). `false` otherwise.
 
-## Examples
+## Errors
 
-Example 1. A copy always compares equal to its source.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+A copy always compares equal to its source.
+
+<!-- example: table/reference/dataframe/equals_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto official = DataFrame({
-    {"quiz",  pluss::make_series({84.0, 90.0, 84.0})},
-    {"final", pluss::make_series({84.0, 88.0, 72.0})},
-}, pluss::make_note({"s1", "s2", "s3"}));
+#include <iostream>
 
-auto out = official.equals(official.copy());
-std::cout << std::boolalpha << out;
+int main() {
+  using namespace pluss::table;
+
+  auto official = DataFrame({
+      {"quiz",  pluss::make_series({84.0, 90.0, 84.0})},
+      {"final", pluss::make_series({84.0, 88.0, 72.0})},
+  }, pluss::make_note({"s1", "s2", "s3"}));
+
+  auto out = official.equals(official.copy());
+  std::cout << std::boolalpha << out;
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 true
 ```
+<!-- /example -->
 
-Example 2. One changed value anywhere is enough to fail the check.
+### Example 2
 
+One changed value anywhere is enough to fail the check.
+
+<!-- example: table/reference/dataframe/equals_2.cpp -->
 ```cpp
-auto changed = DataFrame({
-    {"quiz",  pluss::make_series({84.0, 90.0, 83.0})},
-    {"final", pluss::make_series({84.0, 88.0, 72.0})},
-}, pluss::make_note({"s1", "s2", "s3"}));
+#include <pluss/pluss.h>
 
-auto out_changed = official.equals(changed);
-std::cout << std::boolalpha << out_changed;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto official = DataFrame({
+      {"quiz",  pluss::make_series({84.0, 90.0, 84.0})},
+      {"final", pluss::make_series({84.0, 88.0, 72.0})},
+  }, pluss::make_note({"s1", "s2", "s3"}));
+  auto changed = DataFrame({
+      {"quiz",  pluss::make_series({84.0, 90.0, 83.0})},
+      {"final", pluss::make_series({84.0, 88.0, 72.0})},
+  }, pluss::make_note({"s1", "s2", "s3"}));
+
+  auto out_changed = official.equals(changed);
+  std::cout << std::boolalpha << out_changed;
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 false
 ```
+<!-- /example -->
 
-Only `s3`'s `quiz` value differs (`84` vs `83`) — every other cell matches, but the
-exact `equals()` overload has no notion of "mostly the same": any single mismatched
-cell fails the whole check.
+### Example 3
 
-Example 3. A tiny floating-point discrepancy fails the exact overload but passes the
-tolerant one.
+A tiny floating-point discrepancy fails the exact overload but passes the tolerant one.
 
+<!-- example: table/reference/dataframe/equals_3.cpp -->
 ```cpp
-auto nearly_official = DataFrame({
-    {"quiz",  pluss::make_series({84.0000001, 90.0, 84.0})},
-    {"final", pluss::make_series({84.0, 88.0, 72.0})},
-}, pluss::make_note({"s1", "s2", "s3"}));
+#include <pluss/pluss.h>
 
-auto out_exact = official.equals(nearly_official);
-std::cout << std::boolalpha << out_exact << "\n";
+#include <iostream>
 
-auto out_tolerant = official.equals(nearly_official, /* atol = */ 1e-6, /* rtol = */ 0.0);
-std::cout << std::boolalpha << out_tolerant;
+int main() {
+  using namespace pluss::table;
+  auto official = DataFrame({
+      {"quiz",  pluss::make_series({84.0, 90.0, 84.0})},
+      {"final", pluss::make_series({84.0, 88.0, 72.0})},
+  }, pluss::make_note({"s1", "s2", "s3"}));
+  auto nearly_official = DataFrame({
+      {"quiz",  pluss::make_series({84.0000001, 90.0, 84.0})},
+      {"final", pluss::make_series({84.0, 88.0, 72.0})},
+  }, pluss::make_note({"s1", "s2", "s3"}));
+
+  auto out_exact = official.equals(nearly_official);
+  std::cout << std::boolalpha << out_exact << "\n";
+
+  auto out_tolerant = official.equals(nearly_official, /* atol = */ 1e-6, /* rtol = */ 0.0);
+  std::cout << std::boolalpha << out_tolerant;
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 false
 true
 ```
+<!-- /example -->
 
-`s1`'s `quiz` value differs by `1e-7` between the two frames — enough to fail the
-exact, string-representation-based check, but well within the `atol = 1e-6` tolerance
-passed to the second call, which reports `true`.
+### Example 4
 
-## Notes
+An error: a frame without a value cannot be used.
 
-- The exact overload (`equals(other)`) compares values via their formatted string
-  representation, with no floating-point tolerance — two numerically-close-but-not-
-  identical floats will **not** compare equal. Use the tolerant overload
-  (`equals(other, atol, rtol)`) when small floating-point discrepancies from
-  independent computation paths should be treated as equal.
-- The tolerant overload's `atol`/`rtol` only apply to numeric-to-numeric feature cell
-  comparisons; case labels, non-numeric features, and any cell where one side isn't
-  numeric always fall back to exact string comparison.
-- Under the tolerant overload, two `NaN` values compare equal to each other (unlike
-  ordinary IEEE 754 `NaN != NaN` semantics), and two infinities compare equal only if
-  they have the same sign.
-- Feature order matters: a frame with the same features in a different order is not
-  `equals()`-equal, even though [`eq()`](eq.md) with `AlignBy::Feature` alignment would
-  happily compare them.
-- Missingness is part of the contract — a valid cell and a `NULL` cell at the same
-  position never compare equal, even if the underlying storage happens to hold the
-  same bit pattern.
-- There is no `AlignOptions` overload; `equals()` never re-aligns before comparing.
+<!-- example: table/reference/dataframe/equals_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto official = DataFrame({
+      {"quiz",  pluss::make_series({84.0, 90.0, 84.0})},
+      {"final", pluss::make_series({84.0, 88.0, 72.0})},
+  }, pluss::make_note({"s1", "s2", "s3"}));
+  DataFrame bad;
+  try {
+    auto out = bad.equals(official.copy());
+  } catch (const pluss::Error& e) {
+    std::cout << "equals: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+equals: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -181,3 +250,4 @@ passed to the second call, which reports `true`.
     <span class="title">exp</span>
   </a>
 </div>
+

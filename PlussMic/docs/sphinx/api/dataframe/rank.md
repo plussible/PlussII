@@ -1,5 +1,4 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 6492ca4d5725 -->
 
 # DataFrame::rank
 
@@ -25,6 +24,15 @@ summary.
 Two things need a policy decision that plain sorting doesn't: what happens when two
 values are **tied**, and what happens to a **null**. `rank()` exposes both as explicit
 parameters instead of picking a silent default you'd have to discover by testing.
+
+- `rank()` **replaces** each numeric feature's values with ranks; it does not add a new
+  column alongside the original. Keep the original values with [`assign()`](assign.md)
+  first if you need both.
+- `RankNullRule::Keep` (the default) means a row with a null in the ranked feature simply
+  has no rank there — it does not consume a rank position, so the remaining values still
+  rank as if that row didn't exist for this feature.
+- `percentage = true` is useful when you want a `[0, 1]`-scaled competitive standing
+  (percentile rank) rather than a raw position number, without a separate division step.
 
 ## Parameters
 
@@ -63,22 +71,38 @@ percentile-style rank in `(0, 1]` instead of a raw integer-like rank.
     A new frame, same shape as the source, with every numeric feature's values replaced
     by their rank under the requested policy. Non-numeric features are left unchanged.
 
-## Examples
+## Errors
 
-Example 1. Default tie policy: tied values share the average of their ranks.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Default tie policy: tied values share the average of their ranks.
+
+<!-- example: table/reference/dataframe/rank_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto scores = DataFrame({
-    {"student", pluss::make_note({"Ada", "Bola", "Chen", "Dede"})},
-    {"score",   pluss::make_series({80.0, 95.0, 80.0, 60.0})},
-});
+#include <iostream>
 
-std::cout << scores;
+int main() {
+  using namespace pluss::table;
+
+  auto scores = DataFrame({
+      {"student", pluss::make_note({"Ada", "Bola", "Chen", "Dede"})},
+      {"score",   pluss::make_series({80.0, 95.0, 80.0, 60.0})},
+  });
+
+  std::cout << scores; std::cout << "\n";
+  auto ranked = scores.rank();  // ties = Average, ascending = true (defaults)
+  std::cout << ranked; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (before)
+Output
 
 ```text
 =====================
@@ -90,16 +114,6 @@ std::cout << scores;
 3    | Dede     60   
 ---------------------
 [4 cs x 2 feat]
-```
-
-```cpp
-auto ranked = scores.rank();  // ties = Average, ascending = true (defaults)
-std::cout << ranked;
-```
-
-### Output (after)
-
-```text
 =====================
      | student  score
 ---------------------
@@ -110,19 +124,31 @@ std::cout << ranked;
 ---------------------
 [4 cs x 2 feat]
 ```
+<!-- /example -->
 
-Sorted ascending, the four scores occupy ranks `1` (`60`), `2` and `3` (the tied `80`s),
-and `4` (`95`). `Ada` and `Chen` — both at `80` — split the difference and each land on
-`2.5` rather than one arbitrarily beating the other.
+### Example 2
 
-Example 2. Break the same tie by row order instead of averaging.
+Break the same tie by row order instead of averaging.
 
+<!-- example: table/reference/dataframe/rank_2.cpp -->
 ```cpp
-auto ranked_first = scores.rank(RankTieRule::First);
-std::cout << ranked_first;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto scores = DataFrame({
+      {"student", pluss::make_note({"Ada", "Bola", "Chen", "Dede"})},
+      {"score",   pluss::make_series({80.0, 95.0, 80.0, 60.0})},
+  });
+  auto ranked_first = scores.rank(RankTieRule::First);
+  std::cout << ranked_first; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 =====================
@@ -135,23 +161,40 @@ std::cout << ranked_first;
 ---------------------
 [4 cs x 2 feat]
 ```
+<!-- /example -->
 
-With `RankTieRule::First`, `Ada`'s `80` (case `0`) beats `Chen`'s `80` (case `2`) purely
-because it appears earlier in the frame — `Ada` gets `2` and `Chen` gets `3`, with no tie
-left unresolved. This is the policy to reach for when downstream logic needs a strict,
-unambiguous ordering (assigning unique positions in a leaderboard, for instance) rather
-than a statistically fair split.
+### Example 3
 
-## Notes
+An error: a frame without a value cannot be used.
 
-- `rank()` **replaces** each numeric feature's values with ranks; it does not add a new
-  column alongside the original. Keep the original values with [`assign()`](assign.md)
-  first if you need both.
-- `RankNullRule::Keep` (the default) means a row with a null in the ranked feature simply
-  has no rank there — it does not consume a rank position, so the remaining values still
-  rank as if that row didn't exist for this feature.
-- `percentage = true` is useful when you want a `[0, 1]`-scaled competitive standing
-  (percentile rank) rather than a raw position number, without a separate division step.
+<!-- example: table/reference/dataframe/rank_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto scores = DataFrame({
+      {"student", pluss::make_note({"Ada", "Bola", "Chen", "Dede"})},
+      {"score",   pluss::make_series({80.0, 95.0, 80.0, 60.0})},
+  });
+  DataFrame bad;
+  try {
+    auto ranked_first = bad.rank(RankTieRule::First);
+  } catch (const pluss::Error& e) {
+    std::cout << "rank: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+rank: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -170,3 +213,4 @@ than a statistically fair split.
     <span class="title">rdiv</span>
   </a>
 </div>
+

@@ -1,5 +1,4 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 09afa7d273ed -->
 
 # DataFrame::covar
 
@@ -27,6 +26,14 @@ of joint variation matters (for example, feeding a covariance matrix into a down
 statistical model), at the cost of values that aren't directly comparable across
 feature pairs with different units or scales.
 
+- Non-numeric features never participate and are never padded into the matrix as
+  `NULL` rows/columns — they simply don't appear.
+- `ddof = 0` (population) and `ddof = 1` (sample, the default) differ by a constant
+  `(n-1)/n` scaling factor for a given pair, assuming the same paired-observation
+  count for both.
+- Use [`corr()`](corr.md) instead when you want values on a fixed, comparable
+  `[-1, 1]` scale rather than each feature's own units.
+
 ## Parameters
 
 **options** (`const StatisticOptions&`, default `{}`)
@@ -50,26 +57,39 @@ Display toggle for the returned `DataFrameView`, following the same convention a
     A square covariance matrix over the frame's numeric features, in the same feature
     order as [`corr()`](corr.md) would produce for the same frame.
 
-## Examples
+## Errors
 
-Example 1. Compute the sample covariance matrix (the default `ddof = 1`) across every
-numeric feature, ignoring a non-numeric one.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Compute the sample covariance matrix (the default `ddof = 1`) across every numeric feature, ignoring a non-numeric one.
+
+<!-- example: table/reference/dataframe/covar_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto sample = DataFrame({
-    {"x", Shelf(pluss::make_series({1.0, 2.0, 3.0, 4.0}))},
-    {"y", Shelf(pluss::make_series({2.0, 4.0, 6.0, 8.0}))},
-    {"z", Shelf(pluss::make_series({4.0, 1.0, 3.0, 2.0}))},
-    {"city", Shelf(pluss::make_note({"A", "B", "C", "D"}))},
-});
+#include <iostream>
 
-auto out = sample.covar();
-std::cout << out;
+int main() {
+  using namespace pluss::table;
+
+  auto sample = DataFrame({
+      {"x", Shelf(pluss::make_series({1.0, 2.0, 3.0, 4.0}))},
+      {"y", Shelf(pluss::make_series({2.0, 4.0, 6.0, 8.0}))},
+      {"z", Shelf(pluss::make_series({4.0, 1.0, 3.0, 2.0}))},
+      {"city", Shelf(pluss::make_note({"A", "B", "C", "D"}))},
+  });
+
+  auto out = sample.covar();
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 =================================================
@@ -81,24 +101,36 @@ z    | -0.6666666667  -1.333333333   1.666666667
 -------------------------------------------------
 [3 cs x 3 feat]
 ```
+<!-- /example -->
 
-`city` is silently excluded, the same non-numeric-skipping rule [`corr()`](corr.md)
-follows. `x`'s own variance (`1.666...`, the top-left diagonal cell) is the sample
-variance of `[1, 2, 3, 4]`; `y`, being exactly `2 * x`, has four times that variance
-(`6.666...`), consistent with `Var(2X) = 4 * Var(X)`.
+### Example 2
 
-Example 2. Switch to population covariance (`ddof = 0`) and see every value shrink by
-the same `(n-1)/n` ratio.
+Switch to population covariance (`ddof = 0`) and see every value shrink by the same `(n-1)/n` ratio.
 
+<!-- example: table/reference/dataframe/covar_2.cpp -->
 ```cpp
-StatisticOptions population_options;
-population_options.ddof = 0;
+#include <pluss/pluss.h>
 
-auto out = sample.covar(population_options);
-std::cout << out;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto sample = DataFrame({
+      {"x", Shelf(pluss::make_series({1.0, 2.0, 3.0, 4.0}))},
+      {"y", Shelf(pluss::make_series({2.0, 4.0, 6.0, 8.0}))},
+      {"z", Shelf(pluss::make_series({4.0, 1.0, 3.0, 2.0}))},
+      {"city", Shelf(pluss::make_note({"A", "B", "C", "D"}))},
+  });
+  StatisticOptions population_options;
+  population_options.ddof = 0;
+
+  auto out = sample.covar(population_options);
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 =========================
@@ -110,20 +142,33 @@ z    | -0.5   -1     1.25
 -------------------------
 [3 cs x 3 feat]
 ```
+<!-- /example -->
 
-With four paired observations, `ddof = 0` divides by `4` instead of `3`, so every
-value in Example 1's matrix is scaled down by exactly `3/4` here (`1.666... * 0.75 =
-1.25`, and so on) — the same relationship as between a sample variance and a
-population variance anywhere else in the library.
+### Example 3
 
-Example 3. Pass `render = true` and let the returned view print itself, with no
-explicit `std::cout` at all.
+Pass `render = true` and let the returned view print itself, with no explicit `std::cout` at all.
 
+<!-- example: table/reference/dataframe/covar_3.cpp -->
 ```cpp
-sample.covar({}, true);
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto sample = DataFrame({
+      {"x", Shelf(pluss::make_series({1.0, 2.0, 3.0, 4.0}))},
+      {"y", Shelf(pluss::make_series({2.0, 4.0, 6.0, 8.0}))},
+      {"z", Shelf(pluss::make_series({4.0, 1.0, 3.0, 2.0}))},
+      {"city", Shelf(pluss::make_note({"A", "B", "C", "D"}))},
+  });
+  sample.covar({}, true);
+  std::cout << sample << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 =================================================
@@ -134,23 +179,52 @@ y    |  3.333333333    6.666666667  -1.333333333
 z    | -0.6666666667  -1.333333333   1.666666667 
 -------------------------------------------------
 [3 cs x 3 feat]
+=============================
+     | x     y     z     city
+-----------------------------
+0    | 1     2     4     A   
+1    | 2     4     1     B   
+2    | 3     6     3     C   
+3    | 4     8     2     D   
+-----------------------------
+[4 cs x 4 feat]
+```
+<!-- /example -->
+
+### Example 4
+
+An error: a frame without a value cannot be used.
+
+<!-- example: table/reference/dataframe/covar_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto sample = DataFrame({
+      {"x", Shelf(pluss::make_series({1.0, 2.0, 3.0, 4.0}))},
+      {"y", Shelf(pluss::make_series({2.0, 4.0, 6.0, 8.0}))},
+      {"z", Shelf(pluss::make_series({4.0, 1.0, 3.0, 2.0}))},
+      {"city", Shelf(pluss::make_note({"A", "B", "C", "D"}))},
+  });
+  DataFrame bad;
+  try {
+    bad.covar({}, true);
+  } catch (const pluss::Error& e) {
+    std::cout << "covar: " << e.message() << "\n";
+  }
+  return 0;
+}
 ```
 
-Same matrix as Example 1's default `ddof = 1` result — this bare statement
-differs only in `render`. The temporary `DataFrameView` is destroyed at the end
-of the statement without ever being captured or streamed, and `render = true`
-is what makes that destruction print automatically; with the default `render =
-false`, the same unassigned call would produce no output.
+Output
 
-## Notes
-
-- Non-numeric features never participate and are never padded into the matrix as
-  `NULL` rows/columns — they simply don't appear.
-- `ddof = 0` (population) and `ddof = 1` (sample, the default) differ by a constant
-  `(n-1)/n` scaling factor for a given pair, assuming the same paired-observation
-  count for both.
-- Use [`corr()`](corr.md) instead when you want values on a fixed, comparable
-  `[-1, 1]` scale rather than each feature's own units.
+```text
+covar: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -170,3 +244,4 @@ false`, the same unassigned call would produce no output.
     <span class="title">csmax</span>
   </a>
 </div>
+

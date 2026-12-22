@@ -1,5 +1,4 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 9a4e634028f7 -->
 
 # DataFrame::median
 
@@ -24,6 +23,18 @@ of the two middle observations, for a feature with an even number of observed va
 That makes it a useful cross-check against `mean()` on a feature you suspect has extreme
 values on one side, such as `unit_price` in the example below.
 
+- `median()`'s result is labeled by feature name and prints like a small labeled
+  `Series`, not like a row sliced from the source frame.
+- Non-numeric features never appear in the result; they are neither sorted as an error
+  nor silently coerced.
+- For a feature with an even number of observed values, the median is the arithmetic
+  average of the two central sorted values — it will not necessarily equal any actual
+  observation in the data, the same way `units`' median of `2.5` does not appear in its
+  source values `{2, 5, 1, 3, 4, 2}`.
+- `median()` is a special case of [`percentiles()`](percentiles.md) at the `0.5` point;
+  reach for `percentiles()` directly when you also need the `25%`/`75%` quartiles in the
+  same call.
+
 ## Parameters
 
 **axis** (`Axis`, default `Axis::Case`)
@@ -47,26 +58,39 @@ Controls how a missing value affects that feature's result:
     One entry per participating numeric feature, labeled by feature name, holding that
     feature's median.
 
-## Examples
+## Errors
 
-Example 1. Compute the median of every numeric feature, skipping missing values (the
-default).
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Compute the median of every numeric feature, skipping missing values (the default).
+
+<!-- example: table/reference/dataframe/median_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto orders = DataFrame({
-    {"order_id",   Shelf(pluss::make_series({101, 102, 103, 104, 105, 106}))},
-    {"units",      Shelf(pluss::make_series({2, 5, 1, 3, 4, 2}))},
-    {"unit_price", Shelf(pluss::make_series({1200.0, 45.5, 1150.0, 320.0, 42.0, 0.0}), pluss::make_series(std::vector<bool>{true, true, true, true, true, false}))},
-    {"discount",   Shelf(pluss::make_series({0.1, 0.05, 0.0, 0.08, 0.05, 0.12}), pluss::make_series(std::vector<bool>{true, true, false, true, true, true}))},
-});
+#include <iostream>
 
-auto middles = orders.median();
-std::cout << middles;
+int main() {
+  using namespace pluss::table;
+
+  auto orders = DataFrame({
+      {"order_id",   Shelf(pluss::make_series({101, 102, 103, 104, 105, 106}))},
+      {"units",      Shelf(pluss::make_series({2, 5, 1, 3, 4, 2}))},
+      {"unit_price", Shelf(pluss::make_series({1200.0, 45.5, 1150.0, 320.0, 42.0, 0.0}), pluss::make_series(std::vector<bool>{true, true, true, true, true, false}))},
+      {"discount",   Shelf(pluss::make_series({0.1, 0.05, 0.0, 0.08, 0.05, 0.12}), pluss::make_series(std::vector<bool>{true, true, false, true, true, true}))},
+  });
+
+  auto middles = orders.median();
+  std::cout << middles; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
   order_id  103.5
@@ -75,22 +99,33 @@ unit_price  320
   discount  0.08
 ptype: Series
 ```
+<!-- /example -->
 
-`unit_price`'s median (`320`) sits much closer to the bulk of its values (`45.5`, `42.0`,
-`320.0`) than its mean of `551.5` (see [`mean()`](mean.md)'s Example 1) does — the two
-large values `1200.0` and `1150.0` pull the mean upward but only shift the median by one
-sorted position. `units` has an even count of observed values (`6`), so its median
-(`2.5`) is the average of the two middle sorted values (`2` and `3`), not one of the
-original observations.
+### Example 2
 
-Example 2. Disable null-skipping to see a missing value propagate.
+Disable null-skipping to see a missing value propagate.
 
+<!-- example: table/reference/dataframe/median_2.cpp -->
 ```cpp
-auto middles_strict = orders.median(Axis::Case, false);
-std::cout << middles_strict;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto orders = DataFrame({
+      {"order_id",   Shelf(pluss::make_series({101, 102, 103, 104, 105, 106}))},
+      {"units",      Shelf(pluss::make_series({2, 5, 1, 3, 4, 2}))},
+      {"unit_price", Shelf(pluss::make_series({1200.0, 45.5, 1150.0, 320.0, 42.0, 0.0}), pluss::make_series(std::vector<bool>{true, true, true, true, true, false}))},
+      {"discount",   Shelf(pluss::make_series({0.1, 0.05, 0.0, 0.08, 0.05, 0.12}), pluss::make_series(std::vector<bool>{true, true, false, true, true, true}))},
+  });
+  auto middles_strict = orders.median(Axis::Case, false);
+  std::cout << middles_strict; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
   order_id  103.5
@@ -99,24 +134,42 @@ unit_price  NULL
   discount  NULL
 ptype: Series
 ```
+<!-- /example -->
 
-With `skipnull = false`, `unit_price` and `discount` — the two features with a missing
-value — come back `NULL` entirely rather than a median computed from a reduced set of
-observations. `order_id` and `units`, with no missing values, are unaffected either way.
+### Example 3
 
-## Notes
+An error: a frame without a value cannot be used.
 
-- `median()`'s result is labeled by feature name and prints like a small labeled
-  `Series`, not like a row sliced from the source frame.
-- Non-numeric features never appear in the result; they are neither sorted as an error
-  nor silently coerced.
-- For a feature with an even number of observed values, the median is the arithmetic
-  average of the two central sorted values — it will not necessarily equal any actual
-  observation in the data, the same way `units`' median of `2.5` does not appear in its
-  source values `{2, 5, 1, 3, 4, 2}`.
-- `median()` is a special case of [`percentiles()`](percentiles.md) at the `0.5` point;
-  reach for `percentiles()` directly when you also need the `25%`/`75%` quartiles in the
-  same call.
+<!-- example: table/reference/dataframe/median_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto orders = DataFrame({
+      {"order_id",   Shelf(pluss::make_series({101, 102, 103, 104, 105, 106}))},
+      {"units",      Shelf(pluss::make_series({2, 5, 1, 3, 4, 2}))},
+      {"unit_price", Shelf(pluss::make_series({1200.0, 45.5, 1150.0, 320.0, 42.0, 0.0}), pluss::make_series(std::vector<bool>{true, true, true, true, true, false}))},
+      {"discount",   Shelf(pluss::make_series({0.1, 0.05, 0.0, 0.08, 0.05, 0.12}), pluss::make_series(std::vector<bool>{true, true, false, true, true, true}))},
+  });
+  DataFrame bad;
+  try {
+    auto middles_strict = bad.median(Axis::Case, false);
+  } catch (const pluss::Error& e) {
+    std::cout << "median: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+median: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -137,3 +190,4 @@ observations. `order_id` and `units`, with no missing values, are unaffected eit
     <span class="title">min</span>
   </a>
 </div>
+

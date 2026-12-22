@@ -1,5 +1,4 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: b4b83a3b3bd3 -->
 
 # DataFrame::shuffle
 
@@ -21,6 +20,13 @@ rows" is literally what you mean, which covers the large majority of cases
 split, and so on); reach for [`reshuffle()`](reshuffle.md) directly only when you
 specifically need to permute the *feature* axis instead.
 
+- `shuffle()` never changes the feature order or any cell's value — only row
+  position moves.
+- Omitting `random_state` draws a fresh seed from `std::random_device` each call, so
+  two unseeded calls essentially never produce the same order.
+- `shuffle(random_state)` is identical to `reshuffle(Axis::Case, random_state)`;
+  pick whichever name reads better at the call site.
+
 ## Parameters
 
 **random_state** (`std::optional<std::uint64_t>`, default `std::nullopt`)
@@ -35,22 +41,39 @@ for why a given seed's exact resulting permutation is not portable across builds
     A new frame with the same feature set and the same per-row values, in a
     permuted row order.
 
-## Examples
+## Errors
 
-Example 1. Shuffle row order, then verify the same rows are still all present.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Shuffle row order, then verify the same rows are still all present.
+
+<!-- example: table/reference/dataframe/shuffle_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto orders = DataFrame({
-    {"id",    Shelf(pluss::make_series({1, 2, 3}))},
-    {"sales", Shelf(pluss::make_series({100.0, 120.0, 90.0}))},
-    {"city",  Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
-});
-std::cout << orders;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto orders = DataFrame({
+      {"id",    Shelf(pluss::make_series({1, 2, 3}))},
+      {"sales", Shelf(pluss::make_series({100.0, 120.0, 90.0}))},
+      {"city",  Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
+  });
+  std::cout << orders; std::cout << "\n";
+  auto shuffled = orders.shuffle(42);
+  std::cout << shuffled.ncases() << "\n";
+  std::cout << shuffled.arrange({"id"}).equals(orders) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ==========================
@@ -61,53 +84,75 @@ std::cout << orders;
 2    | 3     90     Kumasi
 --------------------------
 [3 cs x 3 feat]
-```
-
-```cpp
-auto shuffled = orders.shuffle(42);
-std::cout << shuffled.ncases() << "\n";
-std::cout << shuffled.arrange({"id"}).equals(orders) << "\n";
-```
-
-### Output
-
-```text
 3
 1
 ```
+<!-- /example -->
 
-`shuffled` still has all `3` original rows — re-sorting it back by `id` ascending
-reproduces `orders` exactly. As with [`reshuffle()`](reshuffle.md), the specific row
-order a given `random_state` produces depends on the standard library's own
-`std::shuffle` implementation, so it isn't asserted here as a fixed, portable
-sequence.
+### Example 2
 
-Example 2. The same `random_state` reproduces the same permutation within one build.
+The same `random_state` reproduces the same permutation within one build.
 
+<!-- example: table/reference/dataframe/shuffle_2.cpp -->
 ```cpp
-auto first = orders.shuffle(7);
-auto second = orders.shuffle(7);
-std::cout << first.equals(second) << "\n";
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto orders = DataFrame({
+      {"id",    Shelf(pluss::make_series({1, 2, 3}))},
+      {"sales", Shelf(pluss::make_series({100.0, 120.0, 90.0}))},
+      {"city",  Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
+  });
+  auto first = orders.shuffle(7);
+  auto second = orders.shuffle(7);
+  std::cout << first.equals(second) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 1
 ```
+<!-- /example -->
 
-Two calls with the identical seed `7` produce the identical row order on the same
-build — `shuffle()` is deterministic given a fixed seed, even though the exact
-permutation itself is not part of this API's portable contract.
+### Example 3
 
-## Notes
+An error: a frame without a value cannot be used.
 
-- `shuffle()` never changes the feature order or any cell's value — only row
-  position moves.
-- Omitting `random_state` draws a fresh seed from `std::random_device` each call, so
-  two unseeded calls essentially never produce the same order.
-- `shuffle(random_state)` is identical to `reshuffle(Axis::Case, random_state)`;
-  pick whichever name reads better at the call site.
+<!-- example: table/reference/dataframe/shuffle_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto orders = DataFrame({
+      {"id",    Shelf(pluss::make_series({1, 2, 3}))},
+      {"sales", Shelf(pluss::make_series({100.0, 120.0, 90.0}))},
+      {"city",  Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
+  });
+  DataFrame bad;
+  try {
+    auto first = bad.shuffle(7);
+  } catch (const pluss::Error& e) {
+    std::cout << "shuffle: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+shuffle: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -126,3 +171,4 @@ permutation itself is not part of this API's portable contract.
     <span class="title">skew</span>
   </a>
 </div>
+

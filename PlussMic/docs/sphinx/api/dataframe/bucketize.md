@@ -1,5 +1,4 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 7da62ed497ae -->
 
 # DataFrame::bucketize
 
@@ -30,6 +29,20 @@ the bucketed result.
 A value that doesn't fall into any bucket — outside the full `[bins.front(),
 bins.back()]` span, given the current `right`/`include_lowest` settings — becomes
 `NULL` in the output rather than being clamped into the nearest bucket.
+
+- Bin edges must be strictly increasing and non-`NaN`, checked once up front for the
+  whole call — a single bad edge rejects the entire `bucketize()` call before any
+  column is touched.
+- Out-of-range values become `NULL`, never clamped into the nearest bucket — a value
+  below the first edge or above the last edge (given the current `right` setting) is
+  simply missing in the output.
+- `bucketize()` silently limits itself to numeric `Series` features on the current
+  frame; it never attempts to bucketize a `Note`, `Timeline`, or `TimeIndex` column.
+- It has no feature selector of its own — narrow with [`features()`](features.md)
+  first to bucketize only some features, and recombine with [`update()`](update.md)
+  if the untouched features need to survive alongside the result (Example 3).
+- Follow up with [`group`](group.md) on the bucketed feature (`.group().by({bucketed_feature}).count()`)
+  to get a frequency table of how many cases fell into each band.
 
 ## Parameters
 
@@ -66,21 +79,36 @@ a value sitting exactly on the lowest edge is bucketed rather than dropped by de
     A new frame where every targeted feature has been replaced by its integer bucket
     codes (or `NULL` for out-of-range values); every other feature is unchanged.
 
-## Examples
+## Errors
 
-Example 1. Bucketize a single feature with default labels, including an out-of-range
-value.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Bucketize a single feature with default labels, including an out-of-range value.
+
+<!-- example: table/reference/dataframe/bucketize_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto readings = DataFrame({
-    {"amount", Shelf(pluss::make_series({5.0, 15.0, 25.0, 35.0, 45.0, 100.0}))},
-});
-std::cout << readings;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto readings = DataFrame({
+      {"amount", Shelf(pluss::make_series({5.0, 15.0, 25.0, 35.0, 45.0, 100.0}))},
+  });
+  std::cout << readings; std::cout << "\n";
+  auto bucketed = readings.bucketize({0.0, 10.0, 20.0, 30.0, 40.0, 50.0});
+  std::cout << bucketed; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 =============
@@ -94,16 +122,6 @@ std::cout << readings;
 5    | 100   
 -------------
 [6 cs x 1 feat]
-```
-
-```cpp
-auto bucketed = readings.bucketize({0.0, 10.0, 20.0, 30.0, 40.0, 50.0});
-std::cout << bucketed;
-```
-
-### Output
-
-```text
 =============
      | amount
 -------------
@@ -116,26 +134,33 @@ std::cout << bucketed;
 -------------
 [6 cs x 1 feat]
 ```
+<!-- /example -->
 
-Five buckets from six edges, default labels `0..4`. `100.0` falls outside the full
-`[0, 50]` span covered by the bins, so it becomes `NULL` rather than clamping into
-bucket `4`.
+### Example 2
 
-Example 2. Switch to left-closed intervals (`right = false`) with custom labels, to
-see how a boundary value moves between buckets.
+Switch to left-closed intervals (`right = false`) with custom labels, to see how a boundary value moves between buckets.
 
+<!-- example: table/reference/dataframe/bucketize_2.cpp -->
 ```cpp
-auto readings2 = DataFrame({
-    {"amount", Shelf(pluss::make_series({0.0, 10.0, 20.0, 30.0}))},
-});
+#include <pluss/pluss.h>
 
-auto bucketed2 = readings2.bucketize(
-    {0.0, 10.0, 20.0, 30.0, 40.0}, {100, 200, 300, 400},
-    /*right=*/false);
-std::cout << bucketed2;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto readings2 = DataFrame({
+      {"amount", Shelf(pluss::make_series({0.0, 10.0, 20.0, 30.0}))},
+  });
+
+  auto bucketed2 = readings2.bucketize(
+      {0.0, 10.0, 20.0, 30.0, 40.0}, {100, 200, 300, 400},
+      /*right=*/false);
+  std::cout << bucketed2; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 =============
@@ -148,32 +173,36 @@ std::cout << bucketed2;
 -------------
 [4 cs x 1 feat]
 ```
+<!-- /example -->
 
-With `right = false`, every bucket is `[edge, next_edge)`: `10.0` lands in bucket
-`[10, 20)` (label `200`), not in `[0, 10)`. Had `right` stayed at its default `true`,
-that same `10.0` would instead have landed in the *first* bucket (`(0, 10]`, or
-`[0, 10]` with `include_lowest`), one bucket earlier than shown here.
+### Example 3
 
-Example 3. Bucketize two numeric features together, leaving a third, non-numeric
-feature untouched — narrow to the two target features with
-[`features()`](features.md), then merge the bucketed pair back into the full frame
-with [`update()`](update.md).
+Bucketize two numeric features together, leaving a third, non-numeric feature untouched — narrow to the two target features with [`features()`](features.md), then merge the bucketed pair back into the full frame with [`update()`](update.md).
 
+<!-- example: table/reference/dataframe/bucketize_3.cpp -->
 ```cpp
-auto orders = DataFrame({
-    {"amount", Shelf(pluss::make_series({5.0, 15.0, 25.0, 35.0}))},
-    {"weight", Shelf(pluss::make_series({8.0, 22.0, 12.0, 38.0}))},
-    {"region", Shelf(pluss::make_note({"north", "south", "north", "east"}))},
-});
+#include <pluss/pluss.h>
 
-auto bucketed_pair = orders.features({"amount", "weight"}).bucketize({0.0, 10.0, 20.0, 30.0, 40.0});
-std::cout << bucketed_pair;
+#include <iostream>
 
-auto bucketed3 = orders.update(bucketed_pair);
-std::cout << bucketed3;
+int main() {
+  using namespace pluss::table;
+  auto orders = DataFrame({
+      {"amount", Shelf(pluss::make_series({5.0, 15.0, 25.0, 35.0}))},
+      {"weight", Shelf(pluss::make_series({8.0, 22.0, 12.0, 38.0}))},
+      {"region", Shelf(pluss::make_note({"north", "south", "north", "east"}))},
+  });
+
+  auto bucketed_pair = orders.features({"amount", "weight"}).bucketize({0.0, 10.0, 20.0, 30.0, 40.0});
+  std::cout << bucketed_pair; std::cout << "\n";
+
+  auto bucketed3 = orders.update(bucketed_pair);
+  std::cout << bucketed3; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (the narrowed, bucketed-only pair)
+Output
 
 ```text
 =====================
@@ -185,11 +214,6 @@ std::cout << bucketed3;
 3    | 3       3     
 ---------------------
 [4 cs x 2 feat]
-```
-
-### Output (merged back into the full frame)
-
-```text
 =============================
      | amount  weight  region
 -----------------------------
@@ -200,31 +224,35 @@ std::cout << bucketed3;
 -----------------------------
 [4 cs x 3 feat]
 ```
+<!-- /example -->
 
-Both `amount` and `weight` are bucketed with the same edges and default labels,
-landing in different buckets independently based on their own values —
-`weight`'s `22.0` (bucket `2`) and `amount`'s `15.0` (bucket `1`) demonstrate that
-each column is evaluated on its own values, not jointly. `region` was never part of
-the narrowed frame `bucketize()` ran against, so [`update()`](update.md) leaves it
-exactly as it was on `orders`.
+### Example 4
 
-Example 4. Pass `include_lowest = false` to see a value sitting exactly on the
-lowest edge fall out of every bucket.
+Pass `include_lowest = false` to see a value sitting exactly on the lowest edge fall out of every bucket.
 
+<!-- example: table/reference/dataframe/bucketize_4.cpp -->
 ```cpp
-auto edge_case = DataFrame({
-    {"amount", Shelf(pluss::make_series({0.0, 10.0, 25.0}))},
-});
+#include <pluss/pluss.h>
 
-auto default_lowest = edge_case.bucketize({0.0, 10.0, 20.0, 30.0});
-std::cout << default_lowest;
+#include <iostream>
 
-auto excluded_lowest = edge_case.bucketize(
-    {0.0, 10.0, 20.0, 30.0}, {}, /*right=*/true, /*include_lowest=*/false);
-std::cout << excluded_lowest;
+int main() {
+  using namespace pluss::table;
+  auto edge_case = DataFrame({
+      {"amount", Shelf(pluss::make_series({0.0, 10.0, 25.0}))},
+  });
+
+  auto default_lowest = edge_case.bucketize({0.0, 10.0, 20.0, 30.0});
+  std::cout << default_lowest; std::cout << "\n";
+
+  auto excluded_lowest = edge_case.bucketize(
+      {0.0, 10.0, 20.0, 30.0}, {}, /*right=*/true, /*include_lowest=*/false);
+  std::cout << excluded_lowest; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (include_lowest = true, the default)
+Output
 
 ```text
 =============
@@ -235,11 +263,6 @@ std::cout << excluded_lowest;
 2    | 2     
 -------------
 [3 cs x 1 feat]
-```
-
-### Output (include_lowest = false)
-
-```text
 =============
      | amount
 -------------
@@ -249,51 +272,73 @@ std::cout << excluded_lowest;
 -------------
 [3 cs x 1 feat]
 ```
+<!-- /example -->
 
-With the default `include_lowest = true`, the very first bucket is
-`[0, 10]` (closed on both ends), so `0.0` lands in bucket `0` alongside
-`10.0`. With `include_lowest = false`, that first bucket shrinks to
-`(0, 10]` — `0.0` no longer satisfies *any* bucket's lower bound, so it
-becomes `NULL` instead. `10.0` and `25.0` are unaffected either way, since
-`include_lowest` only ever changes the lowest bucket's lower edge.
+### Example 5
 
-Example 5. Pass bin edges that aren't strictly increasing, to see the call
-throw.
+Pass bin edges that aren't strictly increasing, to see the call throw.
 
+<!-- example: table/reference/dataframe/bucketize_5.cpp -->
 ```cpp
-try {
-  auto out = edge_case.bucketize({0.0, 20.0, 10.0, 30.0});
-} catch (const pluss::Error& e) {
-  std::string msg(e.message());
-  std::cout << msg.substr(0, msg.find('\n')) << "\n";
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto edge_case = DataFrame({
+      {"amount", Shelf(pluss::make_series({0.0, 10.0, 25.0}))},
+  });
+  try {
+    auto out = edge_case.bucketize({0.0, 20.0, 10.0, 30.0});
+  } catch (const pluss::Error& e) {
+    std::string msg(e.message());
+    std::cout << msg.substr(0, msg.find('\n')) << "\n";
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
-Shelf::bucketize: bin edges must be strictly increasing
+DataFrame::bucketize: bin edges must be strictly increasing
+```
+<!-- /example -->
+
+### Example 6
+
+An error: a frame without a value cannot be used.
+
+<!-- example: table/reference/dataframe/bucketize_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto readings2 = DataFrame({
+      {"amount", Shelf(pluss::make_series({0.0, 10.0, 20.0, 30.0}))},
+  });
+  DataFrame bad;
+  try {
+    auto bucketed2 = bad.bucketize(
+        {0.0, 10.0, 20.0, 30.0, 40.0}, {100, 200, 300, 400},
+        /*right=*/false);
+  } catch (const pluss::Error& e) {
+    std::cout << "bucketize: " << e.message() << "\n";
+  }
+  return 0;
+}
 ```
 
-`20.0` followed by `10.0` decreases, violating the strictly-increasing
-requirement — checked up front for the whole edge list before any value is
-bucketed.
+Output
 
-## Notes
-
-- Bin edges must be strictly increasing and non-`NaN`, checked once up front for the
-  whole call — a single bad edge rejects the entire `bucketize()` call before any
-  column is touched.
-- Out-of-range values become `NULL`, never clamped into the nearest bucket — a value
-  below the first edge or above the last edge (given the current `right` setting) is
-  simply missing in the output.
-- `bucketize()` silently limits itself to numeric `Series` features on the current
-  frame; it never attempts to bucketize a `Note`, `Timeline`, or `TimeIndex` column.
-- It has no feature selector of its own — narrow with [`features()`](features.md)
-  first to bucketize only some features, and recombine with [`update()`](update.md)
-  if the untouched features need to survive alongside the result (Example 3).
-- Follow up with [`group`](group.md) on the bucketed feature (`.group().by({bucketed_feature}).count()`)
-  to get a frequency table of how many cases fell into each band.
+```text
+bucketize: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -316,3 +361,4 @@ bucketed.
     <span class="title">case_study</span>
   </a>
 </div>
+

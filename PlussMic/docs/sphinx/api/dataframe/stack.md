@@ -1,5 +1,4 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 3d1114851b47 -->
 
 # DataFrame::stack
 
@@ -29,6 +28,16 @@ column, every feature on the frame must share the same `Shelf` kind (and, for
 numeric features, the same concrete dtype) — the same constraint
 [`lengthen()`](lengthen.md) places on its `value_features`.
 
+- Every feature on the source frame must share the same `Shelf` kind (and, for
+  numeric features, the same concrete scalar dtype and platform), since their values
+  are concatenated into one `value_name` column.
+- If the source frame already has named case labels, every one of those levels is
+  carried into the result's case-label axis alongside `feature_name` — not just a
+  single default position column.
+- Reach for [`lengthen()`](lengthen.md) instead when you want some columns to stay
+  as identifying features rather than being folded into the case-label axis, or when
+  only a subset of features should be stacked.
+
 ## Parameters
 
 **feature_name** (`std::string`, default `"feature"`)
@@ -48,22 +57,38 @@ Name of the new column holding each output row's stacked value. Must differ from
     `value_name`. The original case index and `feature_name` are promoted into the
     result's (multi-level) case-label axis rather than kept as ordinary columns.
 
-## Examples
+## Errors
 
-Example 1. Stack a small two-feature frame, then inspect the tidy long-format
-result.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Stack a small two-feature frame, then inspect the tidy long-format result.
+
+<!-- example: table/reference/dataframe/stack_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto monthly = DataFrame({
-    {"jan_sales", Shelf(pluss::make_series({100.0, 200.0}))},
-    {"feb_sales", Shelf(pluss::make_series({150.0, 250.0}))},
-});
-std::cout << monthly;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto monthly = DataFrame({
+      {"jan_sales", Shelf(pluss::make_series({100.0, 200.0}))},
+      {"feb_sales", Shelf(pluss::make_series({150.0, 250.0}))},
+  });
+  std::cout << monthly; std::cout << "\n";
+  auto stacked = monthly.stack();
+  std::cout << stacked.labels().names().size() << "\n";  // case-label levels: "case", "feature"
+  std::cout << stacked.features().size() << "\n";        // remaining ordinary feature: "value"
+  return 0;
+}
 ```
 
-### Output (before)
+Output
 
 ```text
 ===========================
@@ -73,37 +98,37 @@ std::cout << monthly;
 1    | 200        250      
 ---------------------------
 [2 cs x 2 feat]
-```
-
-```cpp
-auto stacked = monthly.stack();
-std::cout << stacked.labels().names().size() << "\n";  // case-label levels: "case", "feature"
-std::cout << stacked.features().size() << "\n";        // remaining ordinary feature: "value"
-```
-
-### Output
-
-```text
 2
 1
 ```
+<!-- /example -->
 
-`stacked` no longer has `jan_sales`/`feb_sales` as its features at all — it has a
-single feature, `"value"`, with the original row position (`"case"`, `stack()`'s
-default level name for a frame with no pre-existing case labels) and the source
-feature name (`"feature"`) both promoted into its case-label axis instead.
+### Example 2
 
-Example 2. Pull the promoted levels back out as ordinary columns to see the tidy
-result plainly.
+Pull the promoted levels back out as ordinary columns to see the tidy result plainly.
 
+<!-- example: table/reference/dataframe/stack_2.cpp -->
 ```cpp
-DataFrame::ResetLabelOptions options;
-options.names = {"case", "feature"};
-auto plain = stacked.labels().reset(options);
-std::cout << plain;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto monthly = DataFrame({
+      {"jan_sales", Shelf(pluss::make_series({100.0, 200.0}))},
+      {"feb_sales", Shelf(pluss::make_series({150.0, 250.0}))},
+  });
+  auto stacked = monthly.stack();
+  DataFrame::ResetLabelOptions options;
+  options.names = {"case", "feature"};
+  auto plain = stacked.labels().reset(options);
+  std::cout << plain; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 =============================
@@ -116,23 +141,40 @@ std::cout << plain;
 -----------------------------
 [4 cs x 3 feat]
 ```
+<!-- /example -->
 
-Four output rows — `2` original cases times `2` original features. Row `0` is
-`monthly`'s case `0`, feature `jan_sales`, value `100`; row `2` is case `0`, feature
-`feb_sales`, value `150`; and so on. `stack()` concatenates feature-by-feature (every
-`jan_sales` row before any `feb_sales` row), not case-by-case.
+### Example 3
 
-## Notes
+An error: a frame without a value cannot be used.
 
-- Every feature on the source frame must share the same `Shelf` kind (and, for
-  numeric features, the same concrete scalar dtype and platform), since their values
-  are concatenated into one `value_name` column.
-- If the source frame already has named case labels, every one of those levels is
-  carried into the result's case-label axis alongside `feature_name` — not just a
-  single default position column.
-- Reach for [`lengthen()`](lengthen.md) instead when you want some columns to stay
-  as identifying features rather than being folded into the case-label axis, or when
-  only a subset of features should be stacked.
+<!-- example: table/reference/dataframe/stack_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto monthly = DataFrame({
+      {"jan_sales", Shelf(pluss::make_series({100.0, 200.0}))},
+      {"feb_sales", Shelf(pluss::make_series({150.0, 250.0}))},
+  });
+  DataFrame bad;
+  try {
+    auto stacked = bad.stack();
+  } catch (const pluss::Error& e) {
+    std::cout << "stack: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+stack: DataFrame::stack: frame is undefined. It has no value: it was declared without one, or its value was moved to another variable. Give it a value before passing it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -153,3 +195,4 @@ Four output rows — `2` original cases times `2` original features. Row `0` is
     <span class="title">std</span>
   </a>
 </div>
+

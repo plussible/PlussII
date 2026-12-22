@@ -1,11 +1,10 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 9e4f0d84257f -->
 
 # DataFrame::contingency
 
 [Back to DataFrame API Reference](../../dataframe_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 ContingencyTable DataFrame::contingency(std::string_view row_feature,
@@ -77,74 +76,24 @@ That means the old builder-style methods such as `count()`, `rowshare()`,
 `colshare()`, `sum()`, `mean()`, and friends are intentionally gone from this
 surface. The retained table itself is the object now; rendering is explicit.
 
-## Mental Model
-
-The right way to think about `contingency(...)` is:
-
-1. `DataFrame` supplies the observed rows.
-2. `contingency(...)` cross-classifies one or more dimensions and stores the joint
-   counts as a retained N-dimensional object.
-3. You manipulate that object mathematically:
-   `slice(...)`, `marginalize(...)`, `share()`, `condition(...)`.
-4. Only after that do you choose a 2D view:
-   `to_frame(...)` for one flattened table or `facet(...)` for several tables.
-
-That separation is the main architectural difference from a traditional one-shot
-`crosstab()` call. A crosstab API usually says "build me this 2D table now."
-PlussMic's retained contingency surface says "build the joint distribution once, then
-let me decide how to analyze and render it."
-
-## When To Use It
-
-Use `contingency(...)` when the thing you care about is a joint distribution over
-categorical or discrete dimensions.
-
-Good fits:
-
-- counts of how often category combinations occur
-- global shares and conditional shares
-- fixing some dimensions at concrete levels while retaining the others
-- collapsing dimensions out to form lower-dimensional marginals
-- switching between one 2D render and several faceted 2D renders without rebuilding
-  the counts
-
-Use something else when your problem is different:
-
-- arbitrary numeric aggregation by keys -> [`group()`](group.md)
-- spreadsheet-style summarized value tables -> [`pivot_table()`](pivot_table.md)
-- pure feature frequencies one column at a time -> [`freq()`](freq.md)
-
-## Overload Guide
-
-There are three conceptual construction styles.
-
-**1. Classic two-way form**
-
-```cpp
-auto ct = df.contingency("city", "channel");
-```
-
-This is the direct replacement for the ordinary row-by-column contingency table.
-
-**2. One-list retained form**
-
-```cpp
-auto ct = df.contingency({"city", "channel", "weekend"});
-```
-
-This keeps all named dimensions and remembers a default render of:
-
-- first dimension -> default row side
-- remaining dimensions -> default column side
-
-**3. Explicit row-side / column-side retained form**
-
-```cpp
-auto ct = df.contingency({"city"}, {"channel", "weekend"});
-```
-
-This keeps the same dimensions but remembers the intended row/column split for later
-`to_frame()` and `facet()` calls.
+- Sorting is lexicographic by full tuple within each rendered side. With
+  `{"channel", "weekend"}`, `channel` is the primary key and `weekend` is the
+  tie-breaker.
+- The one-list overload remembers the first dimension as the default row side
+  and the remaining dimensions as the default column side.
+- The row/column overload remembers exactly the supplied row and column sides
+  for later `to_frame()` / `facet()` calls.
+- `share()` is the global-table share.
+- `condition({...})` is the targeted conditional share surface. When you later
+  render `to_frame({"city"}, {"channel"})`, `condition({"city"})` is the
+  retained-object equivalent of a row-normalized contingency table.
+- This surface is intentionally focused on joint frequencies/distributions.
+  For arbitrary numeric value aggregation, use `group(...).agg(...)` or
+  `pivot_table(...)`.
+- `to_frame(...)` appends any unassigned remaining dimensions onto the column side.
+  `facet(...)` leaves those remaining dimensions as the facet axis instead.
+- The retained dimension order matters. It drives `dims()`, `shape()`, and the axis
+  order of `to_array()`.
 
 ## Parameters
 
@@ -193,41 +142,38 @@ Two option details matter more than they first appear:
 `ContingencyTable`
     A retained N-dimensional contingency object.
 
-## Performance Profile
+## Errors
 
-This surface is built for vectorized construction and reuse:
+Raises `pluss::Error` when a feature name is not in the frame; or when the frame was declared without a value, or its value was moved to another variable.
 
-- the joint counts are built once
-- `share()` and `condition(...)` normalize the retained tensor instead of rebuilding
-  the grouping
-- `slice(...)` and `marginalize(...)` work on the retained object rather than walking
-  the source frame again
+## Practical Examples
 
-But it is still a **dense** retained tensor. That is the important tradeoff to understand.
+### Example 1
 
-If you cross-classify dimensions with extremely high cardinality, the dense cell count
-can explode even when many combinations never occur. That is why this API is excellent
-for genuinely categorical/discrete dimensions and much less appropriate for raw
-high-cardinality identifiers unless you bucket or reduce them first.
+Build a classic two-way table, then render it.
 
-## Examples
-
-Example 1. Build a classic two-way table, then render it.
-
+<!-- example: table/reference/dataframe/contingency_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto df = DataFrame({
-    {"city", Shelf(pluss::make_note({"A", "A", "B", "B", "B"}))},
-    {"channel", Shelf(pluss::make_note({"Cash", "Card", "Cash", "Cash", "Card"}))},
-    {"weekend", Shelf(pluss::make_note({"no", "no", "no", "yes", "yes"}))},
-});
+#include <iostream>
 
-auto ct = df.contingency("city", "channel");
-std::cout << ct.to_frame();
+int main() {
+  using namespace pluss::table;
+
+  auto df = DataFrame({
+      {"city", Shelf(pluss::make_note({"A", "A", "B", "B", "B"}))},
+      {"channel", Shelf(pluss::make_note({"Cash", "Card", "Cash", "Cash", "Card"}))},
+      {"weekend", Shelf(pluss::make_note({"no", "no", "no", "yes", "yes"}))},
+  });
+
+  auto ct = df.contingency("city", "channel");
+  std::cout << ct.to_frame();
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 =======================
@@ -238,21 +184,33 @@ std::cout << ct.to_frame();
 -----------------------
 [2 cs x 3 feat]
 ```
+<!-- /example -->
 
-Example 2. Keep three dimensions, then choose a projection later.
+### Example 2
 
+Keep three dimensions, then choose a projection later.
+
+<!-- example: table/reference/dataframe/contingency_2.cpp -->
 ```cpp
-auto df = DataFrame({
-    {"city", Shelf(pluss::make_note({"A", "A", "B", "B", "B"}))},
-    {"channel", Shelf(pluss::make_note({"Cash", "Card", "Cash", "Cash", "Card"}))},
-    {"weekend", Shelf(pluss::make_note({"no", "no", "no", "yes", "yes"}))},
-});
+#include <pluss/pluss.h>
 
-auto ct = df.contingency({"city", "channel", "weekend"});
-std::cout << ct.to_frame({"city"}, {"channel"});
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto df = DataFrame({
+      {"city", Shelf(pluss::make_note({"A", "A", "B", "B", "B"}))},
+      {"channel", Shelf(pluss::make_note({"Cash", "Card", "Cash", "Cash", "Card"}))},
+      {"weekend", Shelf(pluss::make_note({"no", "no", "no", "yes", "yes"}))},
+  });
+
+  auto ct = df.contingency({"city", "channel", "weekend"});
+  std::cout << ct.to_frame({"city"}, {"channel"});
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ===========================================================================================================
@@ -263,15 +221,32 @@ std::cout << ct.to_frame({"city"}, {"channel"});
 -----------------------------------------------------------------------------------------------------------
 [2 cs x 5 feat]
 ```
+<!-- /example -->
 
-Example 3. The row/column overload remembers a default projection.
+### Example 3
 
+The row/column overload remembers a default projection.
+
+<!-- example: table/reference/dataframe/contingency_3.cpp -->
 ```cpp
-auto ct = df.contingency({"city"}, {"channel", "weekend"});
-std::cout << ct.to_frame();
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto df = DataFrame({
+      {"city", Shelf(pluss::make_note({"A", "A", "B", "B", "B"}))},
+      {"channel", Shelf(pluss::make_note({"Cash", "Card", "Cash", "Cash", "Card"}))},
+      {"weekend", Shelf(pluss::make_note({"no", "no", "no", "yes", "yes"}))},
+  });
+  auto ct = df.contingency({"city"}, {"channel", "weekend"});
+  std::cout << ct.to_frame();
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ===========================================================================================================
@@ -282,21 +257,34 @@ std::cout << ct.to_frame();
 -----------------------------------------------------------------------------------------------------------
 [2 cs x 5 feat]
 ```
+<!-- /example -->
 
-Because `"city"` was supplied on the row side and `{"channel", "weekend"}`
-were supplied on the column side at construction time, plain `to_frame()`
-reuses that remembered layout.
+### Example 4
 
-Example 4. Transform the retained object before rendering.
+Transform the retained object before rendering.
 
+<!-- example: table/reference/dataframe/contingency_4.cpp -->
 ```cpp
-auto ct = df.contingency({"city", "channel", "weekend"});
-std::cout << ct.slice({{"weekend", "yes"}})
-               .condition({"city"})
-               .to_frame({"city"}, {"channel"});
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto df = DataFrame({
+      {"city", Shelf(pluss::make_note({"A", "A", "B", "B", "B"}))},
+      {"channel", Shelf(pluss::make_note({"Cash", "Card", "Cash", "Cash", "Card"}))},
+      {"weekend", Shelf(pluss::make_note({"no", "no", "no", "yes", "yes"}))},
+  });
+  auto ct = df.contingency({"city", "channel", "weekend"});
+  std::cout << ct.slice({{"weekend", "yes"}})
+                 .condition({"city"})
+                 .to_frame({"city"}, {"channel"});
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 =======================
@@ -307,19 +295,35 @@ std::cout << ct.slice({{"weekend", "yes"}})
 -----------------------
 [2 cs x 3 feat]
 ```
+<!-- /example -->
 
-Example 5. `ContingencyOptions` affect construction and later rendering, not
-the retained method surface.
+### Example 5
 
+`ContingencyOptions` affect construction and later rendering, not the retained method surface.
+
+<!-- example: table/reference/dataframe/contingency_5.cpp -->
 ```cpp
-DataFrame::ContingencyOptions options;
-options.totals = true;
+#include <pluss/pluss.h>
 
-auto ct = df.contingency("city", "channel", options);
-std::cout << ct.to_frame();
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto df = DataFrame({
+      {"city", Shelf(pluss::make_note({"A", "A", "B", "B", "B"}))},
+      {"channel", Shelf(pluss::make_note({"Cash", "Card", "Cash", "Cash", "Card"}))},
+      {"weekend", Shelf(pluss::make_note({"no", "no", "no", "yes", "yes"}))},
+  });
+  DataFrame::ContingencyOptions options;
+  options.totals = true;
+
+  auto ct = df.contingency("city", "channel", options);
+  std::cout << ct.to_frame();
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ===============================
@@ -331,23 +335,35 @@ std::cout << ct.to_frame();
 -------------------------------
 [3 cs x 4 feat]
 ```
+<!-- /example -->
 
-That is the architectural difference from a plain crosstab: the object stays
-N-dimensional until you decide what 2D view you want, and options like totals
-are applied at render time rather than through a separate builder method.
+### Example 6
 
-Example 6. Change the flattened label style without rebuilding the contingency
-tensor.
+Change the flattened label style without rebuilding the contingency tensor.
 
+<!-- example: table/reference/dataframe/contingency_6.cpp -->
 ```cpp
-DataFrame::ContingencyOptions options;
-options.separator = " -> ";
+#include <pluss/pluss.h>
 
-auto ct = df.contingency({"city", "channel", "weekend"});
-std::cout << ct.to_frame({"city"}, {"channel"}, options);
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto df = DataFrame({
+      {"city", Shelf(pluss::make_note({"A", "A", "B", "B", "B"}))},
+      {"channel", Shelf(pluss::make_note({"Cash", "Card", "Cash", "Cash", "Card"}))},
+      {"weekend", Shelf(pluss::make_note({"no", "no", "no", "yes", "yes"}))},
+  });
+  DataFrame::ContingencyOptions options;
+  options.separator = " -> ";
+
+  auto ct = df.contingency({"city", "channel", "weekend"});
+  std::cout << ct.to_frame({"city"}, {"channel"}, options);
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ===========================================================================================================
@@ -358,63 +374,79 @@ std::cout << ct.to_frame({"city"}, {"channel"}, options);
 -----------------------------------------------------------------------------------------------------------
 [2 cs x 5 feat]
 ```
+<!-- /example -->
 
-The retained object is the same. Only the flattened 2D column naming convention
-changed.
+### Example 7
 
-## Common Workflow
+An error: a feature name that is not in the frame.
 
-The most common study pattern looks like this:
-
+<!-- example: table/reference/dataframe/contingency_7.cpp -->
 ```cpp
-auto ct = df.contingency({"city", "channel", "weekend"});
+#include <pluss/pluss.h>
 
-auto counts = ct.to_frame({"city"}, {"channel"});
-auto global = ct.share().to_frame({"city"}, {"channel"});
-auto weekend_yes = ct.slice({{"weekend", "yes"}}).to_frame({"city"}, {"channel"});
-auto by_city = ct.condition({"city"}).to_frame({"city"}, {"channel"});
-auto no_weekend = ct.marginalize({"weekend"}).to_frame({"city"}, {"channel"});
-auto faceted = ct.facet({"city"}, {"channel"});
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto df = DataFrame({
+      {"id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))},
+      {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
+      {"units", Shelf(pluss::make_series({2.0, 5.0, 1.0}))},
+  });
+  auto other = DataFrame({
+      {"id", Shelf(pluss::make_series({1.0, 2.0}))},
+      {"units", Shelf(pluss::make_series({9.0, 9.0}))},
+  });
+  try {
+    auto r = df.contingency("nope", "city");
+    std::cout << "contingency: no error\n";
+  } catch (const pluss::Error& err) {
+    std::cout << err.message() << "\n";
+  }
+  return 0;
+}
 ```
 
-That is the sequence to internalize:
+Output
 
-- build once
-- choose whether you want counts or shares
-- choose whether you want to fix dimensions or sum them away
-- then choose one-frame rendering or faceted rendering
+```text
+DataFrame::contingency: unknown row feature 'nope'
+```
+<!-- /example -->
 
-## Failure Modes
+### Example 8
 
-- empty feature list -> validation error
-- unknown feature name -> validation error
-- duplicate feature name on one side -> validation error
-- the same feature named on both row and column sides -> validation error
-- dense tensor size overflow from extreme cardinality -> validation error
+An error: a frame without a value cannot be used.
 
-On very large cardinality products, that final failure is a feature, not a defect. It
-prevents silently attempting an impossible dense materialization.
+<!-- example: table/reference/dataframe/contingency_8.cpp -->
+```cpp
+#include <pluss/pluss.h>
 
-## Notes
+#include <iostream>
 
-- Sorting is lexicographic by full tuple within each rendered side. With
-  `{"channel", "weekend"}`, `channel` is the primary key and `weekend` is the
-  tie-breaker.
-- The one-list overload remembers the first dimension as the default row side
-  and the remaining dimensions as the default column side.
-- The row/column overload remembers exactly the supplied row and column sides
-  for later `to_frame()` / `facet()` calls.
-- `share()` is the global-table share.
-- `condition({...})` is the targeted conditional share surface. When you later
-  render `to_frame({"city"}, {"channel"})`, `condition({"city"})` is the
-  retained-object equivalent of a row-normalized contingency table.
-- This surface is intentionally focused on joint frequencies/distributions.
-  For arbitrary numeric value aggregation, use `group(...).agg(...)` or
-  `pivot_table(...)`.
-- `to_frame(...)` appends any unassigned remaining dimensions onto the column side.
-  `facet(...)` leaves those remaining dimensions as the facet axis instead.
-- The retained dimension order matters. It drives `dims()`, `shape()`, and the axis
-  order of `to_array()`.
+int main() {
+  using namespace pluss::table;
+  auto df = DataFrame({
+      {"city", Shelf(pluss::make_note({"A", "A", "B", "B", "B"}))},
+      {"channel", Shelf(pluss::make_note({"Cash", "Card", "Cash", "Cash", "Card"}))},
+      {"weekend", Shelf(pluss::make_note({"no", "no", "no", "yes", "yes"}))},
+  });
+  DataFrame bad;
+  try {
+    auto ct = bad.contingency({"city"}, {"channel", "weekend"});
+  } catch (const pluss::Error& e) {
+    std::cout << "contingency: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+contingency: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -432,3 +464,4 @@ prevents silently attempting an impossible dense materialization.
     <span class="title">copy</span>
   </a>
 </div>
+

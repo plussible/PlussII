@@ -1,5 +1,4 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: ea75a19adafb -->
 
 # DataFrame::invalid
 
@@ -24,6 +23,17 @@ This distinction matters in practice: a raw `NaN` sitting in a `Series` column t
 never explicitly masked as missing (for example, produced by a `0.0 / 0.0` upstream) is
 invisible to `isnull()`, but is caught by `invalid()`.
 
+- `invalid` is the union of the three kinds: `true` for `NULL` ([`isnull`](isnull.md)), `NaN` ([`isnan`](isnan.md)) and both infinities ([`isinf`](isinf.md)). Its partners are [`dropinvalid`](dropinvalid.md) and [`fillinvalid`](fillinvalid.md). See [Missing, NaN and infinity](../../guide/missing_nan_and_inf.md).
+- For any non-`Series` feature, `invalid()` and `isnull()` produce identical results —
+  the "non-finite" extension only applies to numeric `Series` data, since concepts like
+  `NaN` and `Infinity` are specific to floating-point representation.
+- A masked-`NULL` `Series` cell is always `true` under `invalid()` too, whatever its
+  underlying (masked-over) raw bits happen to be — being masked is sufficient on its
+  own, independent of the finiteness check.
+- Use `invalid()` instead of `isnull()` whenever upstream numeric computation (division,
+  logarithms, and similar) could have produced `NaN` or `Infinity` without an explicit
+  validity mask ever being attached.
+
 ## Parameters
 
 **features** (`pluss::RangeView<std::string_view>`, default `{}`)
@@ -38,24 +48,39 @@ pass a subset to restrict the result to just those columns.
     column: `true` where that cell is either masked-`NULL` or (for a `Series` feature)
     non-finite; `false` elsewhere.
 
-## Examples
+## Errors
 
-Example 1. Contrast `invalid()` against `isnull()` on a frame with both an unmasked
-`NaN` and a genuinely masked null.
+Raises `pluss::Error` when a feature name is not in the frame; or when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Contrast `invalid()` against `isnull()` on a frame with both an unmasked `NaN` and a genuinely masked null.
+
+<!-- example: table/reference/dataframe/invalid_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto readings = DataFrame({
-    {"a", Shelf(pluss::make_series({1.0, std::numeric_limits<double>::quiet_NaN(), 3.0, 0.0}),
-                pluss::make_series({true, true, true, false}, pluss::ScalarType::Bool))},
-    {"b", Shelf(pluss::make_note({"x", "y", "", "z"}),
-                pluss::make_series({true, true, false, true}, pluss::ScalarType::Bool))},
-});
-std::cout << readings;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto readings = DataFrame({
+      {"a", Shelf(pluss::make_series({1.0, std::numeric_limits<double>::quiet_NaN(), 3.0, 0.0}),
+                  pluss::make_series({true, true, true, false}, pluss::ScalarType::Bool))},
+      {"b", Shelf(pluss::make_note({"x", "y", "", "z"}),
+                  pluss::make_series({true, true, false, true}, pluss::ScalarType::Bool))},
+  });
+  std::cout << readings; std::cout << "\n";
+  std::cout << readings.isnull();
+  std::cout << readings.invalid();
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 =================
@@ -67,15 +92,6 @@ std::cout << readings;
 3    | NULL  z   
 -----------------
 [4 cs x 2 feat]
-```
-
-```cpp
-std::cout << readings.isnull();
-```
-
-### Output
-
-```text
 ===================
      | a      b    
 -------------------
@@ -84,17 +100,7 @@ std::cout << readings.isnull();
 2    | false  true 
 3    | true   false
 -------------------
-[4 cs x 2 feat]
-```
-
-```cpp
-std::cout << readings.invalid();
-```
-
-### Output
-
-```text
-===================
+[4 cs x 2 feat]===================
      | a      b    
 -------------------
 0    | false  false
@@ -104,25 +110,81 @@ std::cout << readings.invalid();
 -------------------
 [4 cs x 2 feat]
 ```
+<!-- /example -->
 
-`b` (a `Note` feature) is identical between the two masks — case `2`'s masked-empty
-cell is the only invalid entry either way. `a` (a `Series` feature) differs at case
-`1`: the raw `NaN` there was never masked as missing, so `isnull()` reports `false`,
-but `invalid()` reports `true` — it treats a non-finite float as invalid regardless of
-whether a validity mask was ever attached to that cell.
+### Example 2
 
-## Notes
+An error: a feature name that is not in the frame.
 
-- `invalid` is the union of the three kinds: `true` for `NULL` ([`isnull`](isnull.md)), `NaN` ([`isnan`](isnan.md)) and both infinities ([`isinf`](isinf.md)). Its partners are [`dropinvalid`](dropinvalid.md) and [`fillinvalid`](fillinvalid.md). See [Missing, NaN and infinity](../../guide/missing_nan_and_inf.md).
-- For any non-`Series` feature, `invalid()` and `isnull()` produce identical results —
-  the "non-finite" extension only applies to numeric `Series` data, since concepts like
-  `NaN` and `Infinity` are specific to floating-point representation.
-- A masked-`NULL` `Series` cell is always `true` under `invalid()` too, whatever its
-  underlying (masked-over) raw bits happen to be — being masked is sufficient on its
-  own, independent of the finiteness check.
-- Use `invalid()` instead of `isnull()` whenever upstream numeric computation (division,
-  logarithms, and similar) could have produced `NaN` or `Infinity` without an explicit
-  validity mask ever being attached.
+<!-- example: table/reference/dataframe/invalid_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto df = DataFrame({
+      {"id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))},
+      {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
+      {"units", Shelf(pluss::make_series({2.0, 5.0, 1.0}))},
+  });
+  auto other = DataFrame({
+      {"id", Shelf(pluss::make_series({1.0, 2.0}))},
+      {"units", Shelf(pluss::make_series({9.0, 9.0}))},
+  });
+  try {
+    auto r = df.invalid({"nope"});
+    std::cout << "invalid: no error\n";
+  } catch (const pluss::Error& err) {
+    std::cout << err.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+DataFrame::invalid: unknown feature 'nope'
+```
+<!-- /example -->
+
+### Example 3
+
+An error: a frame without a value cannot be used.
+
+<!-- example: table/reference/dataframe/invalid_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto readings = DataFrame({
+      {"a", Shelf(pluss::make_series({1.0, std::numeric_limits<double>::quiet_NaN(), 3.0, 0.0}),
+                  pluss::make_series({true, true, true, false}, pluss::ScalarType::Bool))},
+      {"b", Shelf(pluss::make_note({"x", "y", "", "z"}),
+                  pluss::make_series({true, true, false, true}, pluss::ScalarType::Bool))},
+  });
+  DataFrame bad;
+  try {
+    std::cout << bad.invalid();
+  } catch (const pluss::Error& e) {
+    std::cout << "invalid: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+invalid: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -143,3 +205,4 @@ whether a validity mask was ever attached to that cell.
     <span class="title">isinf</span>
   </a>
 </div>
+

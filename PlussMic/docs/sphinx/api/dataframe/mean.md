@@ -1,5 +1,4 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: c6fd10a60712 -->
 
 # DataFrame::mean
 
@@ -17,6 +16,14 @@ Reduces every numeric feature to its arithmetic mean, returning one `Shelf` whos
 entries line up with the frame's numeric feature names — the column-wise mean, one
 number per feature, the same shape `DataFrame::sum()` returns. Non-numeric features are
 skipped entirely rather than averaged into a meaningless result.
+
+- `mean()`'s result is labeled by feature name, and prints like a small labeled `Series`
+  (an index column plus a `ptype:` footer), not like a row sliced from the source frame.
+- Non-numeric features never appear in the result; they are neither averaged as an error
+  nor silently coerced.
+- If you need several statistics at once (mean, spread, quartiles), reach for
+  [`describe()`](describe.md) instead of calling `mean()`, `std()`, and
+  `percentiles()` separately.
 
 ## Parameters
 
@@ -41,25 +48,39 @@ Controls how a missing value affects that feature's mean:
     One entry per participating numeric feature, labeled by feature name, holding that
     feature's mean.
 
-## Examples
+## Errors
 
-Example 1. Average every numeric feature, skipping missing values (the default).
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Average every numeric feature, skipping missing values (the default).
+
+<!-- example: table/reference/dataframe/mean_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto orders = DataFrame({
-    {"order_id",   Shelf(pluss::make_series({101, 102, 103, 104, 105, 106}))},
-    {"units",      Shelf(pluss::make_series({2, 5, 1, 3, 4, 2}))},
-    {"unit_price", Shelf(pluss::make_series({1200.0, 45.5, 1150.0, 320.0, 42.0, 0.0}), pluss::make_series(std::vector<bool>{true, true, true, true, true, false}))},
-    {"discount",   Shelf(pluss::make_series({0.1, 0.05, 0.0, 0.08, 0.05, 0.12}), pluss::make_series(std::vector<bool>{true, true, false, true, true, true}))},
-});
+#include <iostream>
 
-auto averages = orders.mean();
-std::cout << averages;
+int main() {
+  using namespace pluss::table;
+
+  auto orders = DataFrame({
+      {"order_id",   Shelf(pluss::make_series({101, 102, 103, 104, 105, 106}))},
+      {"units",      Shelf(pluss::make_series({2, 5, 1, 3, 4, 2}))},
+      {"unit_price", Shelf(pluss::make_series({1200.0, 45.5, 1150.0, 320.0, 42.0, 0.0}), pluss::make_series(std::vector<bool>{true, true, true, true, true, false}))},
+      {"discount",   Shelf(pluss::make_series({0.1, 0.05, 0.0, 0.08, 0.05, 0.12}), pluss::make_series(std::vector<bool>{true, true, false, true, true, true}))},
+  });
+
+  auto averages = orders.mean();
+  std::cout << averages; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
   order_id  103.5
@@ -68,21 +89,33 @@ unit_price  551.5
   discount  0.08
 ptype: Series
 ```
+<!-- /example -->
 
-`unit_price`'s mean (`551.5`) divides by `5`, not `6` — its one missing observation
-(case `5`) is excluded from both the running sum and the count used to divide it, the
-same null-skipping rule [`describe()`](describe.md) applies to its own `mean` row. These
-are in fact the exact same numbers `describe()` reports for this frame; `mean()` gives
-you just that one statistic without computing the other seven.
+### Example 2
 
-Example 2. See a missing value poison the mean when null-skipping is disabled.
+See a missing value poison the mean when null-skipping is disabled.
 
+<!-- example: table/reference/dataframe/mean_2.cpp -->
 ```cpp
-auto averages_strict = orders.mean(pluss::table::Axis::Case, false);
-std::cout << averages_strict;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto orders = DataFrame({
+      {"order_id",   Shelf(pluss::make_series({101, 102, 103, 104, 105, 106}))},
+      {"units",      Shelf(pluss::make_series({2, 5, 1, 3, 4, 2}))},
+      {"unit_price", Shelf(pluss::make_series({1200.0, 45.5, 1150.0, 320.0, 42.0, 0.0}), pluss::make_series(std::vector<bool>{true, true, true, true, true, false}))},
+      {"discount",   Shelf(pluss::make_series({0.1, 0.05, 0.0, 0.08, 0.05, 0.12}), pluss::make_series(std::vector<bool>{true, true, false, true, true, true}))},
+  });
+  auto averages_strict = orders.mean(pluss::table::Axis::Case, false);
+  std::cout << averages_strict; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
   order_id  103.5
@@ -91,21 +124,43 @@ unit_price  NULL
   discount  NULL
 ptype: Series
 ```
+<!-- /example -->
 
-With `skipnull = false`, any feature that has even one missing value averages to `NULL`
-rather than silently averaging over a smaller sample — useful when a missing value
-should be a hard stop rather than something quietly absorbed into "however many values
-happened to be observed."
+### Example 3
 
-## Notes
+An error: a frame without a value cannot be used.
 
-- `mean()`'s result is labeled by feature name, and prints like a small labeled `Series`
-  (an index column plus a `ptype:` footer), not like a row sliced from the source frame.
-- Non-numeric features never appear in the result; they are neither averaged as an error
-  nor silently coerced.
-- If you need several statistics at once (mean, spread, quartiles), reach for
-  [`describe()`](describe.md) instead of calling `mean()`, `std()`, and
-  `percentiles()` separately.
+<!-- example: table/reference/dataframe/mean_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto orders = DataFrame({
+      {"order_id",   Shelf(pluss::make_series({101, 102, 103, 104, 105, 106}))},
+      {"units",      Shelf(pluss::make_series({2, 5, 1, 3, 4, 2}))},
+      {"unit_price", Shelf(pluss::make_series({1200.0, 45.5, 1150.0, 320.0, 42.0, 0.0}), pluss::make_series(std::vector<bool>{true, true, true, true, true, false}))},
+      {"discount",   Shelf(pluss::make_series({0.1, 0.05, 0.0, 0.08, 0.05, 0.12}), pluss::make_series(std::vector<bool>{true, true, false, true, true, true}))},
+  });
+  DataFrame bad;
+  try {
+    auto averages = bad.mean();
+  } catch (const pluss::Error& e) {
+    std::cout << "mean: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+mean: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -126,3 +181,4 @@ happened to be observed."
     <span class="title">median</span>
   </a>
 </div>
+

@@ -1,5 +1,4 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 47c85add7b3f -->
 
 # DataFrame::ptypes
 
@@ -26,6 +25,15 @@ bulk value accessor, and its own `operator<<`. Its full member surface is
 [documented below](#the-dtypes-result-type); the two calls produce the same object
 shape and differ only in what each type string says.
 
+- `ptypes()` reports the *coarse* payload family only (`Series`, `Note`, `Timeline`,
+  `TimeIndex`). Use [`dtypes()`](dtypes.md) when you need the concrete scalar type
+  (`Series<float64>` vs `Series<int64>`) as well.
+- Iteration order, `entries()`, and `payloads()` all follow the frame's current
+  feature order — the same order [`features()`](features.md) returns.
+- `payloads()` returns owned strings, so `const auto p = df.ptypes().payloads();`
+  is safe; a reference from `at()` / `operator[]` / `entries()` is not — bind the
+  `DTypes` object to a name first.
+
 ## Parameters
 
 `None`
@@ -39,82 +47,32 @@ shape and differ only in what each type string says.
 
 (the-dtypes-result-type)=
 
-## The `DTypes` result type
+## Errors
 
-`DataFrame::DTypes` is the small read-only object returned by both `ptypes()` and
-`dtypes()`. It is an **ordered feature-to-type map**: one `(feature name, type
-string)` pair per column, in the frame's current feature order. `ptypes()` fills
-the type string with the payload family alone (`Series`, `Note`, ...); `dtypes()`
-fills it with family *and* concrete type (`Series<float64>`, `Note<utf8>`, ...).
-Everything here applies to the object from either call.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Inspect payload families without the concrete scalar type.
+
+<!-- example: table/reference/dataframe/ptypes_1.cpp -->
 ```cpp
-using Entry = std::pair<std::string, std::string>;   // (feature name, type string)
-```
-
-| Member | Returns | Purpose |
-| --- | --- | --- |
-| `size()` / `empty()` | `std::int64_t` / `bool` | feature count described (always matches the frame), and whether it is zero |
-| `contains(name)` | `bool` | whether `name` is one of the described columns — guard a lookup instead of catching `at()`'s throw |
-| `at(name)` | `const std::string&` | the type string for one feature by name; throws `"DataFrame::DTypes::at: unknown feature '<name>'"` if absent |
-| `operator[](name)` | `const std::string&` | identical to `at(name)` — same throw on an unknown name, no separate unchecked path |
-| `entries()` | `const std::vector<Entry>&` | the whole `(name, type)` list by reference, in feature order — hold it, index it, hand it to an algorithm |
-| `payloads()` | `std::vector<std::string>` | just the type strings, **value-owned**, in feature order — safe to call on a temporary |
-| `begin()` / `end()` | `const_iterator` | range-`for` over `Entry` pairs; same order as `entries()` |
-| `operator<<` | `std::ostream&` | a fixed `features  dtype` header, a `--------  --------` rule, then one unpadded `name  type` line per feature |
-
-Notes on lifetime: `at()` / `operator[]` / `entries()` return references *into* the
-`DTypes` object, so bind it to a name (`const auto dt = df.dtypes();`) before
-taking a reference — a reference into a temporary dangles. `payloads()` is the
-exception: it returns owned strings and is safe directly on `df.ptypes().payloads()`.
-
-`DTypes` holds no reference to the frame. It is a snapshot — mutating the frame
-afterwards does not change a `DTypes` you already have.
-
-### The full surface at a glance
-
-```cpp
-#include <iostream>
 #include <pluss/pluss.h>
+
+#include <iostream>
 
 int main() {
   using namespace pluss::table;
-  using pluss::make_note;
-  using pluss::make_series;
 
-  const auto df = DataFrame({
-      {"user_id", make_series({101.0, 102.0, 103.0})},
-      {"score",   make_series({1.5, 2.0, 3.5})},
-      {"name",    make_note({"Ada", "Bola", "Chen"})},
+  auto users = DataFrame({
+      {"user_id",     pluss::make_series({101.0, 102.0, 103.0})},
+      {"signup_note", pluss::make_note({"referral", "ad", "referral"})},
   });
 
-  const auto pt = df.ptypes();
-
-  std::cout << pt << "\n\n";                                  // operator<<
-  std::cout << "size=" << pt.size() << " empty=" << std::boolalpha << pt.empty() << "\n";
-  std::cout << "contains(name)=" << pt.contains("name")
-            << " contains(missing)=" << pt.contains("missing") << "\n";
-  std::cout << "at(name)=" << pt.at("name")
-            << "  operator[](score)=" << pt["score"] << "\n";
-
-  std::cout << "entries():\n";
-  for (const auto& [feature, type] : pt.entries()) {
-    std::cout << "  " << feature << " -> " << type << "\n";
-  }
-
-  std::cout << "payloads():";
-  for (const auto& p : pt.payloads()) std::cout << " " << p;
-  std::cout << "\n";
-
-  std::cout << "range-for:\n";
-  for (const auto& [feature, type] : pt) {
-    std::cout << "  " << feature << " : " << type << "\n";
-  }
-
-  // dtypes() -> same object, richer strings
-  std::cout << "dtypes payloads():";
-  for (const auto& p : df.dtypes().payloads()) std::cout << " [" << p << "]";
-  std::cout << "\n";
+  auto out = users.ptypes();
+  std::cout << out; std::cout << "\n";
   return 0;
 }
 ```
@@ -125,101 +83,116 @@ Output
 features  dtype
 --------  --------
 user_id  Series
-score  Series
-name  Note
-
-size=3 empty=false
-contains(name)=true contains(missing)=false
-at(name)=Note  operator[](score)=Series
-entries():
-  user_id -> Series
-  score -> Series
-  name -> Note
-payloads(): Series Series Note
-range-for:
-  user_id : Series
-  score : Series
-  name : Note
-dtypes payloads(): [Series<float64>] [Series<float64>] [Note<utf8>]
-```
-
-## Examples
-
-Example 1. Inspect payload families without the concrete scalar type.
-
-```cpp
-using namespace pluss::table;
-
-auto users = DataFrame({
-    {"user_id",     pluss::make_series({101.0, 102.0, 103.0})},
-    {"signup_note", pluss::make_note({"referral", "ad", "referral"})},
-});
-
-auto out = users.ptypes();
-std::cout << out;
-```
-
-### Output
-
-```text
-features  dtype
---------  --------
-user_id  Series
 signup_note  Note
 ```
+<!-- /example -->
 
-`ptypes()` reports `Series` for `user_id` regardless of whether it's stored as
-`float64` or `int64` underneath — for that level of detail, use
-[`dtypes()`](dtypes.md) instead. As with `dtypes()`, the row alignment above is not a
-typo: `DTypes::operator<<` prints a fixed header and separator, then each `name  ptype`
-pair with a plain two-space gap and no column-width padding.
+### Example 2
 
-Example 2. Look up one feature's payload family directly.
+Look up one feature's payload family directly.
 
+<!-- example: table/reference/dataframe/ptypes_2.cpp -->
 ```cpp
-auto out = users.ptypes();
-if (out.contains("signup_note")) {
-  std::cout << out["signup_note"] << "\n";  // "Note"
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto users = DataFrame({
+      {"user_id",     pluss::make_series({101.0, 102.0, 103.0})},
+      {"signup_note", pluss::make_note({"referral", "ad", "referral"})},
+  });
+  auto out = users.ptypes();
+  if (out.contains("signup_note")) {
+    std::cout << out["signup_note"] << "\n";  // "Note"
+  }
+  return 0;
 }
 ```
 
-Example 3. Route work by payload family — iterate the pairs, keep the names you
-want.
+Output
 
+```text
+Note
+```
+<!-- /example -->
+
+### Example 3
+
+Route work by payload family — iterate the pairs, keep the names you want.
+
+<!-- example: table/reference/dataframe/ptypes_3.cpp -->
 ```cpp
-const auto pt = users.ptypes();
+#include <pluss/pluss.h>
 
-std::vector<std::string> numeric;
-std::vector<std::string> text;
-for (const auto& [name, family] : pt) {
-  if (family == "Series") numeric.push_back(name);
-  else if (family == "Note") text.push_back(name);
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto users = DataFrame({
+      {"user_id",     pluss::make_series({101.0, 102.0, 103.0})},
+      {"signup_note", pluss::make_note({"referral", "ad", "referral"})},
+  });
+  const auto pt = users.ptypes();
+
+  std::vector<std::string> numeric;
+  std::vector<std::string> text;
+  for (const auto& [name, family] : pt) {
+    if (family == "Series") numeric.push_back(name);
+    else if (family == "Note") text.push_back(name);
+  }
+
+  std::cout << "numeric:";
+  for (const auto& n : numeric) std::cout << " " << n;
+  std::cout << "\ntext:";
+  for (const auto& n : text) std::cout << " " << n;
+  std::cout << "\n";
+  return 0;
 }
-
-std::cout << "numeric:";
-for (const auto& n : numeric) std::cout << " " << n;
-std::cout << "\ntext:";
-for (const auto& n : text) std::cout << " " << n;
-std::cout << "\n";
 ```
 
-### Output
+Output
 
 ```text
 numeric: user_id
 text: signup_note
 ```
+<!-- /example -->
 
-## Notes
+### Example 4
 
-- `ptypes()` reports the *coarse* payload family only (`Series`, `Note`, `Timeline`,
-  `TimeIndex`). Use [`dtypes()`](dtypes.md) when you need the concrete scalar type
-  (`Series<float64>` vs `Series<int64>`) as well.
-- Iteration order, `entries()`, and `payloads()` all follow the frame's current
-  feature order — the same order [`features()`](features.md) returns.
-- `payloads()` returns owned strings, so `const auto p = df.ptypes().payloads();`
-  is safe; a reference from `at()` / `operator[]` / `entries()` is not — bind the
-  `DTypes` object to a name first.
+An error: a frame without a value cannot be used.
+
+<!-- example: table/reference/dataframe/ptypes_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto users = DataFrame({
+      {"user_id",     pluss::make_series({101.0, 102.0, 103.0})},
+      {"signup_note", pluss::make_note({"referral", "ad", "referral"})},
+  });
+  DataFrame bad;
+  try {
+    auto out = bad.ptypes();
+  } catch (const pluss::Error& e) {
+    std::cout << "ptypes: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+ptypes: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -241,3 +214,4 @@ text: signup_note
     <span class="title">put</span>
   </a>
 </div>
+

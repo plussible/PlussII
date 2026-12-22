@@ -1,11 +1,10 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: ce737d05b56f -->
 
 # DataFrame::put
 
 [Back to DataFrame API Reference](../../dataframe_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 DataFrame DataFrame::put(const Shelf& bool_mask, const Shelf& value) const
@@ -46,6 +45,19 @@ parameter directly — reach for that instead of narrowing.
 `put()` returns a new frame; [`put_()`](put_.md) is the in-place counterpart that
 mutates `*this` directly instead.
 
+- A scalar `value` (`double`, string, or `pluss::series::null`) is the same replacement for
+  every masked row; a `Shelf` `value` supplies a different replacement per row,
+  taken from that row's own position in `value`.
+- `bool_mask` may be a `Shelf` or a `pluss::Series` — the `Series` overloads are pure
+  convenience wrappers with identical behavior.
+- `put()` never changes a column's kind: a scalar `double`/`pluss::series::null` value only
+  works against numeric (`Series`-kind) columns, and a string/`pluss::series::null` value only
+  works against `Note`-kind columns. Calling `put()` on a frame that mixes kinds throws
+  as soon as it reaches an incompatible column — narrow with
+  [`features()`](features.md) first to a kind-compatible subset.
+- For a single named feature, prefer [`put_()`](put_.md) (still public with its own
+  `feature` parameter) over narrowing — it's both simpler and mutating.
+
 ## Parameters
 
 **bool_mask** (`const Shelf&` or `const pluss::Series&`)
@@ -74,27 +86,36 @@ match exactly, the same alignment mechanism used by [`filter()`](filter.md) and
     A new frame, same shape as the (possibly `features()`-narrowed) source, with every
     column's masked rows replaced by `value`.
 
-## Examples
+## Practical Examples
 
-Example 1. Narrow to one numeric feature, replace a scalar value at the masked row,
-and merge the result back into the full frame.
+### Example 1
 
+Narrow to one numeric feature, replace a scalar value at the masked row, and merge the result back into the full frame.
+
+<!-- example: table/reference/dataframe/put_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto orders = DataFrame({
-    {"id",    Shelf(pluss::make_series({1, 2, 3}))},
-    {"sales", Shelf(pluss::make_series({100.0, 120.0, 90.0}))},
-    {"city",  Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
-});
+#include <iostream>
 
-auto is_middle = orders.features("id") == 2.0;
-auto sales_only = orders.features({"sales"}).put(is_middle, 999.0);
-auto corrected = orders.update(sales_only);
-std::cout << corrected;
+int main() {
+  using namespace pluss::table;
+
+  auto orders = DataFrame({
+      {"id",    Shelf(pluss::make_series({1, 2, 3}))},
+      {"sales", Shelf(pluss::make_series({100.0, 120.0, 90.0}))},
+      {"city",  Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
+  });
+
+  auto is_middle = orders.features("id") == 2.0;
+  auto sales_only = orders.features({"sales"}).put(is_middle, 999.0);
+  auto corrected = orders.update(sales_only);
+  std::cout << corrected; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ==========================
@@ -106,23 +127,34 @@ std::cout << corrected;
 --------------------------
 [3 cs x 3 feat]
 ```
+<!-- /example -->
 
-Only case `1` (where `id == 2`) is rewritten; cases `0` and `2` keep their original
-`sales` values untouched. Narrowing to `{"sales"}` first keeps `put()`'s scalar
-`double` compatible with every column it touches — calling it on the unnarrowed
-`orders` directly would fail once it reached the `Note`-kind `city` column.
+### Example 2
 
-Example 2. Replace with a per-row `Shelf` instead of one shared scalar, across two
-compatible numeric features at once.
+Replace with a per-row `Shelf` instead of one shared scalar, across two compatible numeric features at once.
 
+<!-- example: table/reference/dataframe/put_2.cpp -->
 ```cpp
-auto mask = Shelf(pluss::make_series({true, false, true}));
-auto replacements = Shelf(pluss::make_series({500.0, 999.0, 700.0}));
-auto both = orders.features({"id", "sales"}).put(mask, replacements);
-std::cout << both;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto orders = DataFrame({
+      {"id",    Shelf(pluss::make_series({1, 2, 3}))},
+      {"sales", Shelf(pluss::make_series({100.0, 120.0, 90.0}))},
+      {"city",  Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
+  });
+  auto mask = Shelf(pluss::make_series({true, false, true}));
+  auto replacements = Shelf(pluss::make_series({500.0, 999.0, 700.0}));
+  auto both = orders.features({"id", "sales"}).put(mask, replacements);
+  std::cout << both; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ==================
@@ -134,21 +166,33 @@ std::cout << both;
 ------------------
 [3 cs x 2 feat]
 ```
+<!-- /example -->
 
-`mask` is `true` at rows `0` and `2`; both narrowed columns pick up `replacements`'
-own values at those same positions on every masked row. Row `1` is unmasked, so both
-columns keep their original values there — `replacements`' row-`1` value (`999`) is
-never used, since a `Shelf` replacement supplies per-row values rather than a single
-broadcast value.
+### Example 3
 
-Example 3. Replace with `pluss::series::null` to mark matched cells as missing.
+Replace with `pluss::series::null` to mark matched cells as missing.
 
+<!-- example: table/reference/dataframe/put_3.cpp -->
 ```cpp
-auto out = orders.features({"sales"}).put(is_middle, pluss::series::null);
-std::cout << orders.update(out);
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto orders = DataFrame({
+      {"id",    Shelf(pluss::make_series({1, 2, 3}))},
+      {"sales", Shelf(pluss::make_series({100.0, 120.0, 90.0}))},
+      {"city",  Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
+  });
+  auto is_middle = orders.features("id") == 2.0;
+  auto out = orders.features({"sales"}).put(is_middle, pluss::series::null);
+  std::cout << orders.update(out);
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ==========================
@@ -160,21 +204,7 @@ std::cout << orders.update(out);
 --------------------------
 [3 cs x 3 feat]
 ```
-
-## Notes
-
-- A scalar `value` (`double`, string, or `pluss::series::null`) is the same replacement for
-  every masked row; a `Shelf` `value` supplies a different replacement per row,
-  taken from that row's own position in `value`.
-- `bool_mask` may be a `Shelf` or a `pluss::Series` — the `Series` overloads are pure
-  convenience wrappers with identical behavior.
-- `put()` never changes a column's kind: a scalar `double`/`pluss::series::null` value only
-  works against numeric (`Series`-kind) columns, and a string/`pluss::series::null` value only
-  works against `Note`-kind columns. Calling `put()` on a frame that mixes kinds throws
-  as soon as it reaches an incompatible column — narrow with
-  [`features()`](features.md) first to a kind-compatible subset.
-- For a single named feature, prefer [`put_()`](put_.md) (still public with its own
-  `feature` parameter) over narrowing — it's both simpler and mutating.
+<!-- /example -->
 
 ## See Also
 
@@ -197,3 +227,4 @@ std::cout << orders.update(out);
     <span class="title">put_</span>
   </a>
 </div>
+

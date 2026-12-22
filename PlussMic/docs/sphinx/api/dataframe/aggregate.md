@@ -1,5 +1,4 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: d03113246cdc -->
 
 # DataFrame::aggregate
 
@@ -25,6 +24,16 @@ like.
 Internally, `aggregate()` is a thin `DataFrameView` wrapper around the frame-oriented
 `summarize()`; use `summarize()` directly if you want the plain one-row `DataFrame`
 without the view's auto-render behavior.
+
+- Duplicate output names (whether explicit or auto-generated) are rejected up front,
+  before any reduction runs — give each spec a distinct output name.
+- `Count`/`Ndistinct` tolerate any feature kind; every other `SummaryOp` requires a
+  numeric `Series` feature and throws otherwise.
+- `Sum` on an all-null numeric feature (after dropping nulls) returns `0`, and `Prod`
+  returns `1` — the identity element for each operation — rather than `NaN`; every
+  other op returns `NaN` in that case.
+- `aggregate()` always collapses to exactly one row; for a per-group breakdown instead
+  of a single summary row, use [`group`](group.md).
 
 ## Parameters
 
@@ -62,27 +71,41 @@ the view to auto-render itself in a temporary-expression context.
     A one-row view (case label `"summary"`) with one output column per spec, in the
     order the specs were given.
 
-## Examples
+## Errors
 
-Example 1. Build a compact summary row from three different reductions.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Build a compact summary row from three different reductions.
+
+<!-- example: table/reference/dataframe/aggregate_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto orders = DataFrame({
-    {"region", Shelf(pluss::make_note({"East", "West", "East", "West", "East"}))},
-    {"amount", Shelf(pluss::make_series({120.0, 85.0, 200.0, 60.0, 95.0}))},
-});
+#include <iostream>
 
-auto summary = orders.aggregate({
-    {"total_amount", "amount", DataFrame::SummaryOp::Sum},
-    {"avg_amount", "amount", DataFrame::SummaryOp::Mean},
-    {"n_orders", "region", DataFrame::SummaryOp::Count},
-});
-std::cout << summary;
+int main() {
+  using namespace pluss::table;
+
+  auto orders = DataFrame({
+      {"region", Shelf(pluss::make_note({"East", "West", "East", "West", "East"}))},
+      {"amount", Shelf(pluss::make_series({120.0, 85.0, 200.0, 60.0, 95.0}))},
+  });
+
+  auto summary = orders.aggregate({
+      {"total_amount", "amount", DataFrame::SummaryOp::Sum},
+      {"avg_amount", "amount", DataFrame::SummaryOp::Mean},
+      {"n_orders", "region", DataFrame::SummaryOp::Count},
+  });
+  std::cout << summary; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ============================================
@@ -92,22 +115,33 @@ summary | 560           112         5
 --------------------------------------------
 [1 cs x 3 feat]
 ```
+<!-- /example -->
 
-`total_amount` and `avg_amount` both reduce the numeric `amount` feature; `n_orders`
-counts non-null entries of `region` instead — `Count` works on the `Note` feature
-without complaint, since it only needs to count present values, not do arithmetic on
-them.
+### Example 2
 
-Example 2. Leave `output` empty and let PlussMic auto-name the result column.
+Leave `output` empty and let PlussMic auto-name the result column.
 
+<!-- example: table/reference/dataframe/aggregate_2.cpp -->
 ```cpp
-auto summary = orders.aggregate({
-    {"", "amount", DataFrame::SummaryOp::Max},
-});
-std::cout << summary;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto orders = DataFrame({
+      {"region", Shelf(pluss::make_note({"East", "West", "East", "West", "East"}))},
+      {"amount", Shelf(pluss::make_series({120.0, 85.0, 200.0, 60.0, 95.0}))},
+  });
+  auto summary = orders.aggregate({
+      {"", "amount", DataFrame::SummaryOp::Max},
+  });
+  std::cout << summary; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ====================
@@ -117,20 +151,33 @@ summary | 200
 --------------------
 [1 cs x 1 feat]
 ```
+<!-- /example -->
 
-The output column is named `amount_max` — `"{feature}_{op_name}"` — since no explicit
-name was given.
+### Example 3
 
-Example 3. Pass `render = true` and let the returned view print itself, with
-no explicit `std::cout` at all.
+Pass `render = true` and let the returned view print itself, with no explicit `std::cout` at all.
 
+<!-- example: table/reference/dataframe/aggregate_3.cpp -->
 ```cpp
-orders.aggregate({
-    {"total_amount", "amount", DataFrame::SummaryOp::Sum},
-}, true);
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto orders = DataFrame({
+      {"region", Shelf(pluss::make_note({"East", "West", "East", "West", "East"}))},
+      {"amount", Shelf(pluss::make_series({120.0, 85.0, 200.0, 60.0, 95.0}))},
+  });
+  orders.aggregate({
+      {"total_amount", "amount", DataFrame::SummaryOp::Sum},
+  }, true);
+  std::cout << orders << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ======================
@@ -139,63 +186,99 @@ orders.aggregate({
 summary | 560         
 ----------------------
 [1 cs x 1 feat]
+=====================
+     | region  amount
+---------------------
+0    | East    120   
+1    | West    85    
+2    | East    200   
+3    | West    60    
+4    | East    95    
+---------------------
+[5 cs x 2 feat]
 ```
+<!-- /example -->
 
-Every other example on this page explicitly writes `std::cout << summary;`
-after capturing the result in a variable. Here, the call is a bare statement:
-the temporary `DataFrameView` is destroyed at the end of that statement
-without ever being assigned or streamed, and `render = true` makes exactly
-that destruction trigger an automatic print. With the default `render =
-false`, the same bare-statement call would produce no output at all.
+### Example 4
 
-Example 4. A non-numeric feature under a numeric-only `SummaryOp`, and two
-specs that collide on the same output name, each throw.
+A non-numeric feature under a numeric-only `SummaryOp`, and two specs that collide on the same output name, each throw.
 
+<!-- example: table/reference/dataframe/aggregate_4.cpp -->
 ```cpp
-try {
-  auto bad = orders.aggregate({
-      {"bad", "region", DataFrame::SummaryOp::Sum},
-  });
-} catch (const pluss::Error& e) {
-  std::string msg(e.message());
-  std::cout << msg.substr(0, msg.find('\n')) << "\n";
-}
+#include <pluss/pluss.h>
 
-try {
-  auto dup = orders.aggregate({
-      {"x", "amount", DataFrame::SummaryOp::Sum},
-      {"x", "amount", DataFrame::SummaryOp::Mean},
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto orders = DataFrame({
+      {"region", Shelf(pluss::make_note({"East", "West", "East", "West", "East"}))},
+      {"amount", Shelf(pluss::make_series({120.0, 85.0, 200.0, 60.0, 95.0}))},
   });
-} catch (const pluss::Error& e) {
-  std::string msg(e.message());
-  std::cout << msg.substr(0, msg.find('\n')) << "\n";
+  try {
+    auto bad = orders.aggregate({
+        {"bad", "region", DataFrame::SummaryOp::Sum},
+    });
+  } catch (const pluss::Error& e) {
+    std::string msg(e.message());
+    std::cout << msg.substr(0, msg.find('\n')) << "\n";
+  }
+
+  try {
+    auto dup = orders.aggregate({
+        {"x", "amount", DataFrame::SummaryOp::Sum},
+        {"x", "amount", DataFrame::SummaryOp::Mean},
+    });
+  } catch (const pluss::Error& e) {
+    std::string msg(e.message());
+    std::cout << msg.substr(0, msg.find('\n')) << "\n";
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
 DataFrame::summarize: numeric reductions require Series feature
 DataFrame::summarize: duplicate output name 'x'
 ```
+<!-- /example -->
 
-`region` is a `Note` feature; `Sum` needs an actual numeric `Series` to add
-up, so it throws rather than treating text as `0`. The second call gives two
-different specs the same explicit output name (`"x"`) — rejected up front,
-before either reduction runs, exactly like an auto-generated name collision
-would be.
+### Example 5
 
-## Notes
+An error: a frame without a value cannot be used.
 
-- Duplicate output names (whether explicit or auto-generated) are rejected up front,
-  before any reduction runs — give each spec a distinct output name.
-- `Count`/`Ndistinct` tolerate any feature kind; every other `SummaryOp` requires a
-  numeric `Series` feature and throws otherwise.
-- `Sum` on an all-null numeric feature (after dropping nulls) returns `0`, and `Prod`
-  returns `1` — the identity element for each operation — rather than `NaN`; every
-  other op returns `NaN` in that case.
-- `aggregate()` always collapses to exactly one row; for a per-group breakdown instead
-  of a single summary row, use [`group`](group.md).
+<!-- example: table/reference/dataframe/aggregate_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto orders = DataFrame({
+      {"region", Shelf(pluss::make_note({"East", "West", "East", "West", "East"}))},
+      {"amount", Shelf(pluss::make_series({120.0, 85.0, 200.0, 60.0, 95.0}))},
+  });
+  DataFrame bad;
+  try {
+    bad.aggregate({
+        {"total_amount", "amount", DataFrame::SummaryOp::Sum},
+    }, true);
+  } catch (const pluss::Error& e) {
+    std::cout << "aggregate: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+aggregate: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -214,3 +297,4 @@ would be.
     <span class="title">align</span>
   </a>
 </div>
+

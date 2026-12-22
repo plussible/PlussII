@@ -1,11 +1,10 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 3e1b392a43a7 -->
 
 # DataFrame::isnull
 
 [Back to DataFrame API Reference](../../dataframe_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 DataFrame DataFrame::isnull(pluss::RangeView<std::string_view> features = {}) const
@@ -26,6 +25,15 @@ Leave `features` empty (the default) to check every feature on the frame; pass a
 explicit subset when only certain columns matter for a downstream decision (a join key,
 say, where nulls elsewhere on the frame are expected and irrelevant).
 
+- `isnull` finds missing cells only. A `NaN` or an infinity is a **value**, so it is not flagged here: ask [`isnan`](isnan.md) or [`isinf`](isinf.md) for those, and [`invalid`](invalid.md) for all three at once. See [Missing, NaN and infinity](../../guide/missing_nan_and_inf.md).
+- `isnull()` never mutates the frame or changes which cells are null; it is a pure
+  read-only inspection.
+- Combine the result with [`any(Axis::Case)`](any.md) to collapse the per-cell mask down
+  to one boolean per row (`orders.isnull().any(pluss::table::Axis::Case)`), which is
+  exactly how [`info()`](info.md) computes its `Null Case Rows` count.
+- `isnull()` and [`notnull()`](notnull.md) are exact complements of each other,
+  cell-for-cell.
+
 ## Parameters
 
 **features** (`pluss::RangeView<std::string_view>`, default empty)
@@ -42,27 +50,41 @@ explicit `RangeView`.
     A frame with the same case axis as the source and one boolean feature per checked
     column, `true` wherever that cell was null in the source.
 
-## Examples
+## Errors
 
-Example 1. Check every feature on a frame with two independently missing cells.
+Raises `pluss::Error` when a feature name is not in the frame; or when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Check every feature on a frame with two independently missing cells.
+
+<!-- example: table/reference/dataframe/isnull_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto orders = DataFrame({
-    {"order_id",   Shelf(pluss::make_series({101, 102, 103, 104, 105, 106}))},
-    {"city",       Shelf(pluss::make_note({"Accra", "Accra", "Tema", "Tema", "Kumasi", "Kumasi"}))},
-    {"product",    Shelf(pluss::make_note({"Laptop", "Headphones", "Laptop", "Monitor", "Headphones", "Monitor"}))},
-    {"units",      Shelf(pluss::make_series({2, 5, 1, 3, 4, 2}))},
-    {"unit_price", Shelf(pluss::make_series({1200.0, 45.5, 1150.0, 320.0, 42.0, 0.0}), pluss::make_series(std::vector<bool>{true, true, true, true, true, false}))},
-    {"discount",   Shelf(pluss::make_series({0.1, 0.05, 0.0, 0.08, 0.05, 0.12}), pluss::make_series(std::vector<bool>{true, true, false, true, true, true}))},
-});
+#include <iostream>
 
-auto mask = orders.isnull();
-std::cout << mask;
+int main() {
+  using namespace pluss::table;
+
+  auto orders = DataFrame({
+      {"order_id",   Shelf(pluss::make_series({101, 102, 103, 104, 105, 106}))},
+      {"city",       Shelf(pluss::make_note({"Accra", "Accra", "Tema", "Tema", "Kumasi", "Kumasi"}))},
+      {"product",    Shelf(pluss::make_note({"Laptop", "Headphones", "Laptop", "Monitor", "Headphones", "Monitor"}))},
+      {"units",      Shelf(pluss::make_series({2, 5, 1, 3, 4, 2}))},
+      {"unit_price", Shelf(pluss::make_series({1200.0, 45.5, 1150.0, 320.0, 42.0, 0.0}), pluss::make_series(std::vector<bool>{true, true, true, true, true, false}))},
+      {"discount",   Shelf(pluss::make_series({0.1, 0.05, 0.0, 0.08, 0.05, 0.12}), pluss::make_series(std::vector<bool>{true, true, false, true, true, true}))},
+  });
+
+  auto mask = orders.isnull();
+  std::cout << mask; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ============================================================
@@ -77,34 +99,125 @@ std::cout << mask;
 ------------------------------------------------------------
 [6 cs x 6 feat]
 ```
+<!-- /example -->
 
-Only two cells in the entire mask are `true`: `discount` at case `2`, and `unit_price` at
-case `5` — matching exactly the two nulls that show up in [`info()`](info.md)'s non-null
-counts for this frame. Every other feature and case is `false`, including the `Note`
-columns (`city`, `product`), which participate in the missingness check even though
-they aren't numeric.
+### Example 2
 
-Example 2. Restrict the check to one feature you specifically care about.
+Restrict the check to one feature you specifically care about.
 
+<!-- example: table/reference/dataframe/isnull_2.cpp -->
 ```cpp
-auto price_mask = orders.isnull({"unit_price"});
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto orders = DataFrame({
+      {"order_id",   Shelf(pluss::make_series({101, 102, 103, 104, 105, 106}))},
+      {"city",       Shelf(pluss::make_note({"Accra", "Accra", "Tema", "Tema", "Kumasi", "Kumasi"}))},
+      {"product",    Shelf(pluss::make_note({"Laptop", "Headphones", "Laptop", "Monitor", "Headphones", "Monitor"}))},
+      {"units",      Shelf(pluss::make_series({2, 5, 1, 3, 4, 2}))},
+      {"unit_price", Shelf(pluss::make_series({1200.0, 45.5, 1150.0, 320.0, 42.0, 0.0}), pluss::make_series(std::vector<bool>{true, true, true, true, true, false}))},
+      {"discount",   Shelf(pluss::make_series({0.1, 0.05, 0.0, 0.08, 0.05, 0.12}), pluss::make_series(std::vector<bool>{true, true, false, true, true, true}))},
+  });
+  auto price_mask = orders.isnull({"unit_price"});
+  std::cout << price_mask << "\n";
+  return 0;
+}
 ```
 
-`price_mask` is a one-column frame — only `unit_price`'s missingness, ignoring whether
-anything else on the frame is null. This is the shape to reach for when you are about to
-make a decision based on one specific column (skip a row in a loop, guard a downstream
-calculation) and do not want to accidentally react to nulls elsewhere on the frame.
+Output
 
-## Notes
+```text
+=================
+     | unit_price
+-----------------
+0    | false     
+1    | false     
+2    | false     
+3    | false     
+4    | false     
+5    | true      
+-----------------
+[6 cs x 1 feat]
+```
+<!-- /example -->
 
-- `isnull` finds missing cells only. A `NaN` or an infinity is a **value**, so it is not flagged here: ask [`isnan`](isnan.md) or [`isinf`](isinf.md) for those, and [`invalid`](invalid.md) for all three at once. See [Missing, NaN and infinity](../../guide/missing_nan_and_inf.md).
-- `isnull()` never mutates the frame or changes which cells are null; it is a pure
-  read-only inspection.
-- Combine the result with [`any(Axis::Case)`](any.md) to collapse the per-cell mask down
-  to one boolean per row (`orders.isnull().any(pluss::table::Axis::Case)`), which is
-  exactly how [`info()`](info.md) computes its `Null Case Rows` count.
-- `isnull()` and [`notnull()`](notnull.md) are exact complements of each other,
-  cell-for-cell.
+### Example 3
+
+An error: a feature name that is not in the frame.
+
+<!-- example: table/reference/dataframe/isnull_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto df = DataFrame({
+      {"id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))},
+      {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
+      {"units", Shelf(pluss::make_series({2.0, 5.0, 1.0}))},
+  });
+  auto other = DataFrame({
+      {"id", Shelf(pluss::make_series({1.0, 2.0}))},
+      {"units", Shelf(pluss::make_series({9.0, 9.0}))},
+  });
+  try {
+    auto r = df.isnull({"nope"});
+    std::cout << "isnull: no error\n";
+  } catch (const pluss::Error& err) {
+    std::cout << err.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+DataFrame::isnull: unknown feature 'nope'
+```
+<!-- /example -->
+
+### Example 4
+
+An error: a frame without a value cannot be used.
+
+<!-- example: table/reference/dataframe/isnull_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto orders = DataFrame({
+      {"order_id",   Shelf(pluss::make_series({101, 102, 103, 104, 105, 106}))},
+      {"city",       Shelf(pluss::make_note({"Accra", "Accra", "Tema", "Tema", "Kumasi", "Kumasi"}))},
+      {"product",    Shelf(pluss::make_note({"Laptop", "Headphones", "Laptop", "Monitor", "Headphones", "Monitor"}))},
+      {"units",      Shelf(pluss::make_series({2, 5, 1, 3, 4, 2}))},
+      {"unit_price", Shelf(pluss::make_series({1200.0, 45.5, 1150.0, 320.0, 42.0, 0.0}), pluss::make_series(std::vector<bool>{true, true, true, true, true, false}))},
+      {"discount",   Shelf(pluss::make_series({0.1, 0.05, 0.0, 0.08, 0.05, 0.12}), pluss::make_series(std::vector<bool>{true, true, false, true, true, true}))},
+  });
+  DataFrame bad;
+  try {
+    auto price_mask = bad.isnull({"unit_price"});
+  } catch (const pluss::Error& e) {
+    std::cout << "isnull: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+isnull: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -126,3 +239,4 @@ calculation) and do not want to accidentally react to nulls elsewhere on the fra
     <span class="title">isposinf</span>
   </a>
 </div>
+

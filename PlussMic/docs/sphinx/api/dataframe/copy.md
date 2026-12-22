@@ -1,5 +1,4 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: b2d2ce92b989 -->
 
 # DataFrame::copy
 
@@ -25,6 +24,17 @@ never need to reason about the sharing directly — it's an implementation detai
 only exists to make `copy()` (and ordinary handle copies in general) cheap when no
 mutation ever happens.
 
+- `copy()` preserves feature order, case labels, title, and case-axis metadata exactly
+  alongside every cell value — nothing is normalized or reset.
+- The overwhelming majority of `DataFrame`'s own methods are `const` and already
+  return a new frame rather than mutating in place, so `copy()` is mainly useful right
+  before calling one of the trailing-underscore in-place mutators
+  ([`rename_()`](rename_.md), [`title_()`](title_.md), [`set_()`](set_.md),
+  [`put_()`](put_.md), [`fillnull_()`](fillnull_.md)) on a value you want to keep a
+  pristine original of.
+- `copy()` always returns a defined frame if called on a defined frame — see
+  [`defined()`](defined.md).
+
 ## Parameters
 
 `None`
@@ -35,23 +45,33 @@ mutation ever happens.
     A new handle to the frame's data. Feature order, case labels, title, and every
     cell value are preserved exactly.
 
-## Examples
+## Practical Examples
 
-Example 1. Copy a frame before downstream experimentation.
+### Example 1
 
+Copy a frame before downstream experimentation.
+
+<!-- example: table/reference/dataframe/copy_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto scores = DataFrame({
-    {"math",    pluss::make_series({80.0, 90.0, 70.0})},
-    {"science", pluss::make_series({75.0, 88.0, 92.0})},
-}, pluss::make_note({"s1", "s2", "s3"}));
+#include <iostream>
 
-auto out = scores.copy();
-std::cout << out;
+int main() {
+  using namespace pluss::table;
+
+  auto scores = DataFrame({
+      {"math",    pluss::make_series({80.0, 90.0, 70.0})},
+      {"science", pluss::make_series({75.0, 88.0, 92.0})},
+  }, pluss::make_note({"s1", "s2", "s3"}));
+
+  auto out = scores.copy();
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ====================
@@ -63,41 +83,95 @@ s3   | 70    92
 --------------------
 [3 cs x 2 feat]
 ```
+<!-- /example -->
 
-Example 2. The copy is independent under mutation, even though it started out sharing
-storage with the source.
+### Example 2
 
+The copy is independent under mutation, even though it started out sharing storage with the source.
+
+<!-- example: table/reference/dataframe/copy_2.cpp -->
 ```cpp
-auto renamed = scores.copy();
-renamed.rename_("math", "mathematics");
+#include <pluss/pluss.h>
 
-std::cout << scores.features()[0] << "\n";    // still "math"
-std::cout << renamed.features()[0] << "\n";   // "mathematics"
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto scores = DataFrame({
+      {"math",    pluss::make_series({80.0, 90.0, 70.0})},
+      {"science", pluss::make_series({75.0, 88.0, 92.0})},
+  }, pluss::make_note({"s1", "s2", "s3"}));
+  auto renamed = scores.copy();
+  renamed.rename_("math", "mathematics");
+
+  std::cout << scores.features()[0] << "\n";    // still "math"
+  std::cout << renamed.features()[0] << "\n";   // "mathematics"
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 math
 mathematics
 ```
+<!-- /example -->
 
-`renamed.rename_(...)` mutates `renamed` in place — internally, this triggers a
-copy-on-write clone the moment it detects the underlying storage is still shared with
-`scores`, so `scores` itself is completely unaffected.
+### Example 3
 
-## Notes
+Changing the copy leaves the original untouched.
 
-- `copy()` preserves feature order, case labels, title, and case-axis metadata exactly
-  alongside every cell value — nothing is normalized or reset.
-- The overwhelming majority of `DataFrame`'s own methods are `const` and already
-  return a new frame rather than mutating in place, so `copy()` is mainly useful right
-  before calling one of the trailing-underscore in-place mutators
-  ([`rename_()`](rename_.md), [`title_()`](title_.md), [`set_()`](set_.md),
-  [`put_()`](put_.md), [`fillnull_()`](fillnull_.md)) on a value you want to keep a
-  pristine original of.
-- `copy()` always returns a defined frame if called on a defined frame — see
-  [`defined()`](defined.md).
+<!-- example: table/reference/dataframe/copy_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto frame = DataFrame({
+      {"a", Shelf(pluss::make_series({1.0, 4.0, 9.0}))},
+      {"b", Shelf(pluss::make_series({2.0, 3.0, 5.0}))},
+  });
+  std::cout << frame << "\n";
+  auto twin = frame.copy();
+  twin.rename_("a", "alpha");
+  std::cout << twin << "\n";
+  std::cout << frame << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+=================
+     | a     b   
+-----------------
+0    | 1     2   
+1    | 4     3   
+2    | 9     5   
+-----------------
+[3 cs x 2 feat]
+==================
+     | alpha  b   
+------------------
+0    | 1      2   
+1    | 4      3   
+2    | 9      5   
+------------------
+[3 cs x 2 feat]
+=================
+     | a     b   
+-----------------
+0    | 1     2   
+1    | 4     3   
+2    | 9     5   
+-----------------
+[3 cs x 2 feat]
+```
+<!-- /example -->
 
 ## See Also
 
@@ -116,3 +190,4 @@ copy-on-write clone the moment it detects the underlying storage is still shared
     <span class="title">corr</span>
   </a>
 </div>
+

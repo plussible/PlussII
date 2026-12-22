@@ -1,11 +1,10 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 8c181bbc894b -->
 
 # DataFrame::take
 
 [Back to DataFrame API Reference](../../dataframe_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 DataFrame DataFrame::take(pluss::RangeView<std::int64_t> indices) const
@@ -33,6 +32,18 @@ The second overload accepts the positions as a numeric `Shelf` instead of a
 (the output of another selection or a boolean-to-position conversion) rather
 than a literal list. A non-numeric `Shelf` (e.g. `Note`-kind) throws.
 
+- Unlike `slice()`, an out-of-range position in `indices` (after negative-index
+  normalization) is a validation error, not silently clamped.
+- `take()` is the primitive `slice()`, `head()`, `tail()`, `sample()`, and
+  `shuffle()`/`reshuffle()` all delegate to internally, so its result-shape guarantees
+  (feature order, dtypes, original case labels) apply to all of them.
+- Repeating a position produces a row-level duplicate in the result, including a
+  duplicated case label — useful for bootstrapped resampling or building a synthetic
+  frame from an existing one's rows.
+- The `Shelf`-indices overload requires a numeric (`Series`-kind) `Shelf`; a
+  `Note`/`Timeline`/`TimeIndex` shelf throws `"DataFrame::take: indices shelf
+  must be a Series"` — see Example 4.
+
 ## Parameters
 
 **indices** (`pluss::RangeView<std::int64_t>`, first overload)
@@ -54,27 +65,41 @@ throws `"DataFrame::take: indices shelf must be a Series"`.
     every feature of the source frame and the original case label of each selected
     position.
 
-## Examples
+## Errors
 
-Example 1. Reorder and duplicate rows in a single call.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Reorder and duplicate rows in a single call.
+
+<!-- example: table/reference/dataframe/take_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto orders = DataFrame({
-    {"order_id",   Shelf(pluss::make_series({101, 102, 103, 104, 105, 106}))},
-    {"city",       Shelf(pluss::make_note({"Accra", "Accra", "Tema", "Tema", "Kumasi", "Kumasi"}))},
-    {"product",    Shelf(pluss::make_note({"Laptop", "Headphones", "Laptop", "Monitor", "Headphones", "Monitor"}))},
-    {"units",      Shelf(pluss::make_series({2, 5, 1, 3, 4, 2}))},
-    {"unit_price", Shelf(pluss::make_series({1200.0, 45.5, 1150.0, 320.0, 42.0, 0.0}), pluss::make_series(std::vector<bool>{true, true, true, true, true, false}))},
-    {"discount",   Shelf(pluss::make_series({0.1, 0.05, 0.0, 0.08, 0.05, 0.12}), pluss::make_series(std::vector<bool>{true, true, false, true, true, true}))},
-});
+#include <iostream>
 
-auto picked = orders.take({5, 0, 0, 2});
-std::cout << picked;
+int main() {
+  using namespace pluss::table;
+
+  auto orders = DataFrame({
+      {"order_id",   Shelf(pluss::make_series({101, 102, 103, 104, 105, 106}))},
+      {"city",       Shelf(pluss::make_note({"Accra", "Accra", "Tema", "Tema", "Kumasi", "Kumasi"}))},
+      {"product",    Shelf(pluss::make_note({"Laptop", "Headphones", "Laptop", "Monitor", "Headphones", "Monitor"}))},
+      {"units",      Shelf(pluss::make_series({2, 5, 1, 3, 4, 2}))},
+      {"unit_price", Shelf(pluss::make_series({1200.0, 45.5, 1150.0, 320.0, 42.0, 0.0}), pluss::make_series(std::vector<bool>{true, true, true, true, true, false}))},
+      {"discount",   Shelf(pluss::make_series({0.1, 0.05, 0.0, 0.08, 0.05, 0.12}), pluss::make_series(std::vector<bool>{true, true, false, true, true, true}))},
+  });
+
+  auto picked = orders.take({5, 0, 0, 2});
+  std::cout << picked; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 =============================================================
@@ -87,20 +112,36 @@ std::cout << picked;
 -------------------------------------------------------------
 [4 cs x 6 feat]
 ```
+<!-- /example -->
 
-The result has four rows even though only three distinct positions were requested,
-because case `0` was listed twice — it appears twice in the output, each copy keeping
-the label `0`. The row order follows `indices` exactly, not the source frame's order.
+### Example 2
 
-Example 2. Reverse the entire frame.
+Reverse the entire frame.
 
+<!-- example: table/reference/dataframe/take_2.cpp -->
 ```cpp
-std::vector<std::int64_t> reversed_order{5, 4, 3, 2, 1, 0};
-auto reversed = orders.take(reversed_order);
-std::cout << reversed;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto orders = DataFrame({
+      {"order_id",   Shelf(pluss::make_series({101, 102, 103, 104, 105, 106}))},
+      {"city",       Shelf(pluss::make_note({"Accra", "Accra", "Tema", "Tema", "Kumasi", "Kumasi"}))},
+      {"product",    Shelf(pluss::make_note({"Laptop", "Headphones", "Laptop", "Monitor", "Headphones", "Monitor"}))},
+      {"units",      Shelf(pluss::make_series({2, 5, 1, 3, 4, 2}))},
+      {"unit_price", Shelf(pluss::make_series({1200.0, 45.5, 1150.0, 320.0, 42.0, 0.0}), pluss::make_series(std::vector<bool>{true, true, true, true, true, false}))},
+      {"discount",   Shelf(pluss::make_series({0.1, 0.05, 0.0, 0.08, 0.05, 0.12}), pluss::make_series(std::vector<bool>{true, true, false, true, true, true}))},
+  });
+  std::vector<std::int64_t> reversed_order{5, 4, 3, 2, 1, 0};
+  auto reversed = orders.take(reversed_order);
+  std::cout << reversed; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ================================================================
@@ -115,21 +156,43 @@ std::cout << reversed;
 ----------------------------------------------------------------
 [6 cs x 6 feat]
 ```
+<!-- /example -->
 
-Every row is present exactly once, but the case order — and the case labels — run
-from `5` down to `0`.
+### Example 3
 
-Example 3. The second overload accepts the positions as a `Shelf` instead
-of a `RangeView` — the same selection as Example 1, expressed with an
-already-existing numeric `Shelf` of indices.
+The second overload accepts the positions as a `Shelf` instead of a `RangeView` — the same selection as Example 1, expressed with an already-existing numeric `Shelf` of indices.
 
+<!-- example: table/reference/dataframe/take_3.cpp -->
 ```cpp
-auto idx = Shelf(pluss::make_series({5, 0, 0, 2}));
-auto picked2 = orders.take(idx);
-std::cout << picked2;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto orders = DataFrame({
+      {"order_id",   Shelf(pluss::make_series({101, 102, 103, 104, 105, 106}))},
+      {"city",       Shelf(pluss::make_note({"Accra", "Accra", "Tema", "Tema", "Kumasi", "Kumasi"}))},
+      {"product",    Shelf(pluss::make_note({"Laptop", "Headphones", "Laptop", "Monitor", "Headphones", "Monitor"}))},
+      {"units",      Shelf(pluss::make_series({2, 5, 1, 3, 4, 2}))},
+      {"unit_price", Shelf(pluss::make_series({1200.0, 45.5, 1150.0, 320.0, 42.0, 0.0}), pluss::make_series(std::vector<bool>{true, true, true, true, true, false}))},
+      {"discount",   Shelf(pluss::make_series({0.1, 0.05, 0.0, 0.08, 0.05, 0.12}), pluss::make_series(std::vector<bool>{true, true, false, true, true, true}))},
+  });
+  auto idx = Shelf(pluss::make_series({5, 0, 0, 2}));
+  auto picked2 = orders.take(idx);
+  std::cout << picked2; std::cout << "\n";
+  auto bad_idx = Shelf(pluss::make_note({"a", "b"}));
+  try {
+    auto bad = orders.take(bad_idx);
+  } catch (const pluss::Error& e) {
+    std::string msg(e.message());
+    std::cout << msg.substr(0, msg.find('\n'));
+  }
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 =============================================================
@@ -141,43 +204,47 @@ std::cout << picked2;
 2    | 103       Tema    Laptop   1      1150        NULL    
 -------------------------------------------------------------
 [4 cs x 6 feat]
+DataFrame::take: indices shelf must be a Series
 ```
+<!-- /example -->
 
-Same result as Example 1 — the `Shelf` overload is a drop-in alternative
-when the indices are already wrapped in a `Shelf` rather than a bare
-`RangeView`/`std::vector`.
+### Example 4
 
-Example 4 (edge case). A non-numeric `Shelf` throws.
+An error: a frame without a value cannot be used.
 
+<!-- example: table/reference/dataframe/take_4.cpp -->
 ```cpp
-auto bad_idx = Shelf(pluss::make_note({"a", "b"}));
-try {
-  auto bad = orders.take(bad_idx);
-} catch (const pluss::Error& e) {
-  std::string msg(e.message());
-  std::cout << msg.substr(0, msg.find('\n'));
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto orders = DataFrame({
+      {"order_id",   Shelf(pluss::make_series({101, 102, 103, 104, 105, 106}))},
+      {"city",       Shelf(pluss::make_note({"Accra", "Accra", "Tema", "Tema", "Kumasi", "Kumasi"}))},
+      {"product",    Shelf(pluss::make_note({"Laptop", "Headphones", "Laptop", "Monitor", "Headphones", "Monitor"}))},
+      {"units",      Shelf(pluss::make_series({2, 5, 1, 3, 4, 2}))},
+      {"unit_price", Shelf(pluss::make_series({1200.0, 45.5, 1150.0, 320.0, 42.0, 0.0}), pluss::make_series(std::vector<bool>{true, true, true, true, true, false}))},
+      {"discount",   Shelf(pluss::make_series({0.1, 0.05, 0.0, 0.08, 0.05, 0.12}), pluss::make_series(std::vector<bool>{true, true, false, true, true, true}))},
+  });
+  DataFrame bad;
+  try {
+    auto picked = bad.take({5, 0, 0, 2});
+  } catch (const pluss::Error& e) {
+    std::cout << "take: " << e.message() << "\n";
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
-DataFrame::take: indices shelf must be a Series
+take: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
 ```
-
-## Notes
-
-- Unlike `slice()`, an out-of-range position in `indices` (after negative-index
-  normalization) is a validation error, not silently clamped.
-- `take()` is the primitive `slice()`, `head()`, `tail()`, `sample()`, and
-  `shuffle()`/`reshuffle()` all delegate to internally, so its result-shape guarantees
-  (feature order, dtypes, original case labels) apply to all of them.
-- Repeating a position produces a row-level duplicate in the result, including a
-  duplicated case label — useful for bootstrapped resampling or building a synthetic
-  frame from an existing one's rows.
-- The `Shelf`-indices overload requires a numeric (`Series`-kind) `Shelf`; a
-  `Note`/`Timeline`/`TimeIndex` shelf throws `"DataFrame::take: indices shelf
-  must be a Series"` — see Example 4.
+<!-- /example -->
 
 ## See Also
 
@@ -196,3 +263,4 @@ DataFrame::take: indices shelf must be a Series
     <span class="title">tally</span>
   </a>
 </div>
+

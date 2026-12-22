@@ -1,5 +1,4 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 0e5f956a12bf -->
 
 # DataFrame::shift
 
@@ -27,6 +26,16 @@ the current frame. Narrow to one or a few features first with
 [`update()`](update.md) afterward if the untouched features need to survive alongside
 the shifted result.
 
+- `periods = 0` (not the default) or an empty frame both return `*this` unchanged
+  rather than doing any work.
+- `shift()` never reorders case labels — only the feature values move; the case
+  axis stays exactly as it was.
+- Shifting a `Note` feature fills the vacated positions with a missing (`NULL`)
+  text value, the same missing-value convention used across every other kind.
+- `shift()` has no feature selector of its own — narrow with
+  [`features()`](features.md) first to shift a subset, and recombine with
+  [`update()`](update.md) to preserve the untouched features (Example 1).
+
 ## Parameters
 
 **periods** (`std::int64_t`, default `1`)
@@ -42,23 +51,41 @@ case `i` becomes case `i - periods`'s old value, and the first `periods` rows be
     A new frame, same shape as the (possibly `features()`-narrowed) source, with every
     feature's values shifted and `NULL`-padded at the vacated end.
 
-## Examples
+## Errors
 
-Example 1. Shift one selected feature, then merge it back so the rest of the frame is
-untouched.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Shift one selected feature, then merge it back so the rest of the frame is untouched.
+
+<!-- example: table/reference/dataframe/shift_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto orders = DataFrame({
-    {"id",    Shelf(pluss::make_series({1, 2, 3}))},
-    {"sales", Shelf(pluss::make_series({100.0, 120.0, 90.0}))},
-    {"city",  Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
-});
-std::cout << orders;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto orders = DataFrame({
+      {"id",    Shelf(pluss::make_series({1, 2, 3}))},
+      {"sales", Shelf(pluss::make_series({100.0, 120.0, 90.0}))},
+      {"city",  Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
+  });
+  std::cout << orders; std::cout << "\n";
+  auto shifted_sales_only = orders.features({"sales"}).shift(2);
+  std::cout << shifted_sales_only; std::cout << "\n";
+
+  auto shifted_sales = orders.update(shifted_sales_only);
+  std::cout << shifted_sales; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (before)
+Output
 
 ```text
 ==========================
@@ -69,19 +96,6 @@ std::cout << orders;
 2    | 3     90     Kumasi
 --------------------------
 [3 cs x 3 feat]
-```
-
-```cpp
-auto shifted_sales_only = orders.features({"sales"}).shift(2);
-std::cout << shifted_sales_only;
-
-auto shifted_sales = orders.update(shifted_sales_only);
-std::cout << shifted_sales;
-```
-
-### Output (narrowed, shifted-only result)
-
-```text
 ============
      | sales
 ------------
@@ -90,11 +104,6 @@ std::cout << shifted_sales;
 2    | 100  
 ------------
 [3 cs x 1 feat]
-```
-
-### Output (merged back into the full frame)
-
-```text
 ==========================
      | id    sales  city  
 --------------------------
@@ -104,20 +113,32 @@ std::cout << shifted_sales;
 --------------------------
 [3 cs x 3 feat]
 ```
+<!-- /example -->
 
-Only `sales` moved: case `2` now shows case `0`'s old value (`100`), and cases `0`
-and `1` — which have no source row two positions back — become `NULL`. `id` and
-`city` were never part of the narrowed frame `shift()` ran against, so
-[`update()`](update.md) leaves them exactly as they were.
+### Example 2
 
-Example 2. Shift every feature by the same amount.
+Shift every feature by the same amount.
 
+<!-- example: table/reference/dataframe/shift_2.cpp -->
 ```cpp
-auto shifted_all = orders.shift(2);
-std::cout << shifted_all;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto orders = DataFrame({
+      {"id",    Shelf(pluss::make_series({1, 2, 3}))},
+      {"sales", Shelf(pluss::make_series({100.0, 120.0, 90.0}))},
+      {"city",  Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
+  });
+  auto shifted_all = orders.shift(2);
+  std::cout << shifted_all; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 =========================
@@ -129,18 +150,32 @@ std::cout << shifted_all;
 -------------------------
 [3 cs x 3 feat]
 ```
+<!-- /example -->
 
-Every feature — including `city`, a `Note` — shifted together; case `2` now carries
-case `0`'s complete original row, and cases `0` and `1` are entirely `NULL`.
+### Example 3
 
-Example 3. A negative `periods` shifts upward (a lead) instead.
+A negative `periods` shifts upward (a lead) instead.
 
+<!-- example: table/reference/dataframe/shift_3.cpp -->
 ```cpp
-auto led = orders.shift(-1);
-std::cout << led;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto orders = DataFrame({
+      {"id",    Shelf(pluss::make_series({1, 2, 3}))},
+      {"sales", Shelf(pluss::make_series({100.0, 120.0, 90.0}))},
+      {"city",  Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
+  });
+  auto led = orders.shift(-1);
+  std::cout << led; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ==========================
@@ -152,22 +187,41 @@ std::cout << led;
 --------------------------
 [3 cs x 3 feat]
 ```
+<!-- /example -->
 
-With `periods = -1`, case `0` now shows what used to be at case `1`, and case `1`
-shows what used to be at case `2` — the vacated gap lands at the **end** (case `2`)
-instead of the start.
+### Example 4
 
-## Notes
+An error: a frame without a value cannot be used.
 
-- `periods = 0` (not the default) or an empty frame both return `*this` unchanged
-  rather than doing any work.
-- `shift()` never reorders case labels — only the feature values move; the case
-  axis stays exactly as it was.
-- Shifting a `Note` feature fills the vacated positions with a missing (`NULL`)
-  text value, the same missing-value convention used across every other kind.
-- `shift()` has no feature selector of its own — narrow with
-  [`features()`](features.md) first to shift a subset, and recombine with
-  [`update()`](update.md) to preserve the untouched features (Example 1).
+<!-- example: table/reference/dataframe/shift_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto orders = DataFrame({
+      {"id",    Shelf(pluss::make_series({1, 2, 3}))},
+      {"sales", Shelf(pluss::make_series({100.0, 120.0, 90.0}))},
+      {"city",  Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
+  });
+  DataFrame bad;
+  try {
+    auto led = bad.shift(-1);
+  } catch (const pluss::Error& e) {
+    std::cout << "shift: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+shift: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -190,3 +244,4 @@ instead of the start.
     <span class="title">show</span>
   </a>
 </div>
+

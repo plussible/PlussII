@@ -1,5 +1,4 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 786bebeb14f1 -->
 
 # DataFrame::describe
 
@@ -26,6 +25,17 @@ wildly different from what you expected, a `min` that is negative when it should
 or a `max` several orders of magnitude larger than the `75%` line are all visible in one
 glance at the summary, long before you would spot them by scrolling through raw rows.
 
+- `describe()` summarizes numeric `Series` features only. `Note`, `Timeline`, and
+  `TimeIndex` features are skipped entirely, the same way `city` was skipped in Example 1.
+- Quartiles (`25%`, `50%`, `75%`) are computed with linear interpolation between the two
+  closest ranks — `50%` therefore coincides with the median exactly, including for
+  even-sized samples.
+- `std` uses `n - 1` in the denominator (sample standard deviation, Bessel's correction),
+  not `n`. A single-observation feature would have an undefined `std` — describe a
+  wider sample, or treat a `count = 1` column's `std` as not meaningful.
+- `render` changes display behavior only; it never changes which statistics are computed
+  or how missing values are handled.
+
 ## Parameters
 
 **render** (`bool`, default `false`)
@@ -47,25 +57,39 @@ methods:
     it (`round()`, `save_csv()`, `corr()`, and so on) exactly as you would on any other
     frame.
 
-## Examples
+## Errors
 
-Example 1. Summarize a frame with a mix of numeric and text features.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Summarize a frame with a mix of numeric and text features.
+
+<!-- example: table/reference/dataframe/describe_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto corr_base = DataFrame({
-    {"x", pluss::make_series({1.0, 2.0, 3.0, 4.0})},
-    {"y", pluss::make_series({2.0, 4.0, 6.0, 8.0})},
-    {"z", pluss::make_series({4.0, 1.0, 3.0, 2.0})},
-    {"city", pluss::make_note({"A", "B", "C", "D"})},
-});
+#include <iostream>
 
-auto out = corr_base.describe(false);
-std::cout << out;
+int main() {
+  using namespace pluss::table;
+
+  auto corr_base = DataFrame({
+      {"x", pluss::make_series({1.0, 2.0, 3.0, 4.0})},
+      {"y", pluss::make_series({2.0, 4.0, 6.0, 8.0})},
+      {"z", pluss::make_series({4.0, 1.0, 3.0, 2.0})},
+      {"city", pluss::make_note({"A", "B", "C", "D"})},
+  });
+
+  auto out = corr_base.describe(false);
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 =============================================
@@ -82,29 +106,35 @@ max   | 4            8            4
 ---------------------------------------------
 [8 cs x 3 feat]
 ```
+<!-- /example -->
 
-`city` never appears anywhere in the result — `describe()` silently restricts itself to
-numeric `Series` features, so text columns are excluded rather than coerced or reported
-as an error. `std` here is the **sample** standard deviation (divides by `n - 1`, not
-`n`), the conventional default for an unbiased estimate from observed data.
+### Example 2
 
-Example 2. Missing values are skipped per feature, not per row.
+Missing values are skipped per feature, not per row.
 
+<!-- example: table/reference/dataframe/describe_2.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto orders = DataFrame({
-    {"order_id",   Shelf(pluss::make_series({101, 102, 103, 104, 105, 106}))},
-    {"units",      Shelf(pluss::make_series({2, 5, 1, 3, 4, 2}))},
-    {"unit_price", Shelf(pluss::make_series({1200.0, 45.5, 1150.0, 320.0, 42.0, 0.0}), pluss::make_series(std::vector<bool>{true, true, true, true, true, false}))},
-    {"discount",   Shelf(pluss::make_series({0.1, 0.05, 0.0, 0.08, 0.05, 0.12}), pluss::make_series(std::vector<bool>{true, true, false, true, true, true}))},
-});
+#include <iostream>
 
-auto summary = orders.describe(false);
-std::cout << summary;
+int main() {
+  using namespace pluss::table;
+
+  auto orders = DataFrame({
+      {"order_id",   Shelf(pluss::make_series({101, 102, 103, 104, 105, 106}))},
+      {"units",      Shelf(pluss::make_series({2, 5, 1, 3, 4, 2}))},
+      {"unit_price", Shelf(pluss::make_series({1200.0, 45.5, 1150.0, 320.0, 42.0, 0.0}), pluss::make_series(std::vector<bool>{true, true, true, true, true, false}))},
+      {"discount",   Shelf(pluss::make_series({0.1, 0.05, 0.0, 0.08, 0.05, 0.12}), pluss::make_series(std::vector<bool>{true, true, false, true, true, true}))},
+  });
+
+  auto summary = orders.describe(false);
+  std::cout << summary; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ============================================================
@@ -121,21 +151,33 @@ max   | 106          5            1200         0.12
 ------------------------------------------------------------
 [8 cs x 4 feat]
 ```
+<!-- /example -->
 
-`unit_price` and `discount` each report `count = 5`, not `6` — their one missing value
-(different rows for each feature: case `5` for `unit_price`, case `2` for `discount`) is
-excluded from every statistic for that column independently. A row missing one feature
-does not disqualify its other, observed features from that feature's own summary; the
-skip happens per-column, not per-row.
+### Example 3
 
-Example 3. Pass `render = true` and let the returned view print itself, with no
-explicit `std::cout` at all.
+Pass `render = true` and let the returned view print itself, with no explicit `std::cout` at all.
 
+<!-- example: table/reference/dataframe/describe_3.cpp -->
 ```cpp
-corr_base.describe(true);
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto corr_base = DataFrame({
+      {"x", pluss::make_series({1.0, 2.0, 3.0, 4.0})},
+      {"y", pluss::make_series({2.0, 4.0, 6.0, 8.0})},
+      {"z", pluss::make_series({4.0, 1.0, 3.0, 2.0})},
+      {"city", pluss::make_note({"A", "B", "C", "D"})},
+  });
+  corr_base.describe(true);
+  std::cout << corr_base << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 =============================================
@@ -151,26 +193,52 @@ min   | 1            2            1
 max   | 4            8            4          
 ---------------------------------------------
 [8 cs x 3 feat]
+=============================
+     | x     y     z     city
+-----------------------------
+0    | 1     2     4     A   
+1    | 2     4     1     B   
+2    | 3     6     3     C   
+3    | 4     8     2     D   
+-----------------------------
+[4 cs x 4 feat]
+```
+<!-- /example -->
+
+### Example 4
+
+An error: a frame without a value cannot be used.
+
+<!-- example: table/reference/dataframe/describe_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto corr_base = DataFrame({
+      {"x", pluss::make_series({1.0, 2.0, 3.0, 4.0})},
+      {"y", pluss::make_series({2.0, 4.0, 6.0, 8.0})},
+      {"z", pluss::make_series({4.0, 1.0, 3.0, 2.0})},
+      {"city", pluss::make_note({"A", "B", "C", "D"})},
+  });
+  DataFrame bad;
+  try {
+    bad.describe(true);
+  } catch (const pluss::Error& e) {
+    std::cout << "describe: " << e.message() << "\n";
+  }
+  return 0;
+}
 ```
 
-Same summary as Example 1 — this bare statement differs only in `render`. The
-temporary `DataFrameView` is destroyed at the end of the statement without
-ever being captured or streamed, and `render = true` is what makes that
-destruction print automatically; with the default `render = false`, the same
-unassigned call would produce no output.
+Output
 
-## Notes
-
-- `describe()` summarizes numeric `Series` features only. `Note`, `Timeline`, and
-  `TimeIndex` features are skipped entirely, the same way `city` was skipped in Example 1.
-- Quartiles (`25%`, `50%`, `75%`) are computed with linear interpolation between the two
-  closest ranks — `50%` therefore coincides with the median exactly, including for
-  even-sized samples.
-- `std` uses `n - 1` in the denominator (sample standard deviation, Bessel's correction),
-  not `n`. A single-observation feature would have an undefined `std` — describe a
-  wider sample, or treat a `count = 1` column's `std` as not meaningful.
-- `render` changes display behavior only; it never changes which statistics are computed
-  or how missing values are handled.
+```text
+describe: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -194,3 +262,4 @@ unassigned call would produce no output.
     <span class="title">div</span>
   </a>
 </div>
+

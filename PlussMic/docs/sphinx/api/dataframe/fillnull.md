@@ -1,11 +1,10 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: d4a93f9e2cdd -->
 
 # DataFrame::fillnull
 
 [Back to DataFrame API Reference](../../dataframe_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 DataFrame DataFrame::fillnull(double value) const
@@ -56,9 +55,17 @@ the `FillSpec` overload instead of chaining several single-value calls.
 For an in-place variant, see [`fillnull_()`](fillnull_.md) (note the trailing
 underscore, the project-wide convention for mutating siblings of a non-mutating method).
 
-## Whole-number features and fractional fills
-
-Filling a whole-number (integer) feature with a fractional value widens the feature to floating point, so the stored fill is exact: filling an integer feature with `78.75` stores `78.75`, never `78`. A fill that is itself a whole number keeps the feature's integer type.
+- `fillnull` fills missing cells only; a `NaN` or an infinity is a value and is left as it is. Use [`fillnan`](fillnan.md), [`fillinf`](fillinf.md) / [`fillposinf`](fillposinf.md) / [`fillneginf`](fillneginf.md) or [`fillinvalid`](fillinvalid.md) for those, and chain them to give each kind its own value. See [Missing, NaN and infinity](../../guide/missing_nan_and_inf.md).
+- Scalar-typed overloads (`double`, string, `Timeline`, `Duration`) only ever fill
+  columns whose dtype matches the scalar's type. This is the most common source of
+  "why didn't my fill do anything?" confusion — check that the column you expected to
+  change actually has the same logical dtype as the value you passed.
+- Use the `FillSpec` overload when a single call needs to mix fill values across
+  differently-typed columns, instead of chaining `fillnull(0.0).fillnull("Unknown")`
+  (which also works, but rebuilds the frame twice).
+- `fillnull()` never infers a fill value from the data itself (no mean/median/mode
+  imputation). For forward/backward propagation from neighboring rows instead of a fixed
+  scalar, see [`ffill()`](ffill.md) and [`bfill()`](bfill.md).
 
 ## Parameters
 
@@ -94,27 +101,41 @@ in one call, for example filling a numeric column with `0.0` while filling a sib
     A new frame with the requested nulls replaced. Feature order, names, and dtypes are
     unchanged; only cell values move from null to the supplied fill value.
 
-## Examples
+## Errors
 
-Example 1. Fill every missing numeric value on the frame with `0.0`.
+Raises `pluss::Error` when a feature name is not in the frame; or when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Fill every missing numeric value on the frame with `0.0`.
+
+<!-- example: table/reference/dataframe/fillnull_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto orders = DataFrame({
-    {"order_id",   Shelf(pluss::make_series({101, 102, 103, 104, 105, 106}))},
-    {"city",       Shelf(pluss::make_note({"Accra", "Accra", "Tema", "Tema", "Kumasi", "Kumasi"}))},
-    {"product",    Shelf(pluss::make_note({"Laptop", "Headphones", "Laptop", "Monitor", "Headphones", "Monitor"}))},
-    {"units",      Shelf(pluss::make_series({2, 5, 1, 3, 4, 2}))},
-    {"unit_price", Shelf(pluss::make_series({1200.0, 45.5, 1150.0, 320.0, 42.0, 0.0}), pluss::make_series(std::vector<bool>{true, true, true, true, true, false}))},
-    {"discount",   Shelf(pluss::make_series({0.1, 0.05, 0.0, 0.08, 0.05, 0.12}), pluss::make_series(std::vector<bool>{true, true, false, true, true, true}))},
-});
+#include <iostream>
 
-auto filled = orders.fillnull(0.0);
-std::cout << filled;
+int main() {
+  using namespace pluss::table;
+
+  auto orders = DataFrame({
+      {"order_id",   Shelf(pluss::make_series({101, 102, 103, 104, 105, 106}))},
+      {"city",       Shelf(pluss::make_note({"Accra", "Accra", "Tema", "Tema", "Kumasi", "Kumasi"}))},
+      {"product",    Shelf(pluss::make_note({"Laptop", "Headphones", "Laptop", "Monitor", "Headphones", "Monitor"}))},
+      {"units",      Shelf(pluss::make_series({2, 5, 1, 3, 4, 2}))},
+      {"unit_price", Shelf(pluss::make_series({1200.0, 45.5, 1150.0, 320.0, 42.0, 0.0}), pluss::make_series(std::vector<bool>{true, true, true, true, true, false}))},
+      {"discount",   Shelf(pluss::make_series({0.1, 0.05, 0.0, 0.08, 0.05, 0.12}), pluss::make_series(std::vector<bool>{true, true, false, true, true, true}))},
+  });
+
+  auto filled = orders.fillnull(0.0);
+  std::cout << filled; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ================================================================
@@ -129,19 +150,35 @@ std::cout << filled;
 ----------------------------------------------------------------
 [6 cs x 6 feat]
 ```
+<!-- /example -->
 
-Both nulls in the frame were numeric (`unit_price` at case `5`, `discount` at case `2`),
-and both were replaced with `0.0`. `order_id` and `units` had no missing values to begin
-with, so they are identical to the source frame.
+### Example 2
 
-Example 2. Restrict the fill to a single feature, leaving other missing values as-is.
+Restrict the fill to a single feature, leaving other missing values as-is.
 
+<!-- example: table/reference/dataframe/fillnull_2.cpp -->
 ```cpp
-auto filled_discount_only = orders.fillnull(0.0, {"discount"});
-std::cout << filled_discount_only;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto orders = DataFrame({
+      {"order_id",   Shelf(pluss::make_series({101, 102, 103, 104, 105, 106}))},
+      {"city",       Shelf(pluss::make_note({"Accra", "Accra", "Tema", "Tema", "Kumasi", "Kumasi"}))},
+      {"product",    Shelf(pluss::make_note({"Laptop", "Headphones", "Laptop", "Monitor", "Headphones", "Monitor"}))},
+      {"units",      Shelf(pluss::make_series({2, 5, 1, 3, 4, 2}))},
+      {"unit_price", Shelf(pluss::make_series({1200.0, 45.5, 1150.0, 320.0, 42.0, 0.0}), pluss::make_series(std::vector<bool>{true, true, true, true, true, false}))},
+      {"discount",   Shelf(pluss::make_series({0.1, 0.05, 0.0, 0.08, 0.05, 0.12}), pluss::make_series(std::vector<bool>{true, true, false, true, true, true}))},
+  });
+  auto filled_discount_only = orders.fillnull(0.0, {"discount"});
+  std::cout << filled_discount_only; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ================================================================
@@ -156,38 +193,115 @@ std::cout << filled_discount_only;
 ----------------------------------------------------------------
 [6 cs x 6 feat]
 ```
+<!-- /example -->
 
-Only `discount` (case `2`) was filled. `unit_price`'s missing value at case `5` is still
-`NULL`, because `"discount"` was the only feature named in the `features` argument.
+### Example 3
 
-Example 3. Fill a `Note` column's missing entries with a placeholder string.
+Fill a `Note` column's missing entries with a placeholder string.
 
+<!-- example: table/reference/dataframe/fillnull_3.cpp -->
 ```cpp
-auto validity = pluss::make_series({true, false, true}, pluss::ScalarType::Bool);
-auto cities = DataFrame({
-    {"city", Shelf(pluss::make_note({"Accra", "", "Kumasi"}), validity)},
-});
+#include <pluss/pluss.h>
 
-auto filled = cities.fillnull("Unknown");
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto validity = pluss::make_series({true, false, true}, pluss::ScalarType::Bool);
+  auto cities = DataFrame({
+      {"city", Shelf(pluss::make_note({"Accra", "", "Kumasi"}), validity)},
+  });
+
+  auto filled = cities.fillnull("Unknown");
+  std::cout << filled << "\n";
+  return 0;
+}
 ```
 
-`fillnull("Unknown")` only ever considers `Note` features — passing a `const char*` or
-`string_view` never touches `unit_price` or `discount` above, even in the same call,
-because their dtype does not match the fill value's type.
+Output
 
-## Notes
+```text
+==============
+     | city   
+--------------
+0    | Accra  
+1    | Unknown
+2    | Kumasi 
+--------------
+[3 cs x 1 feat]
+```
+<!-- /example -->
 
-- `fillnull` fills missing cells only; a `NaN` or an infinity is a value and is left as it is. Use [`fillnan`](fillnan.md), [`fillinf`](fillinf.md) / [`fillposinf`](fillposinf.md) / [`fillneginf`](fillneginf.md) or [`fillinvalid`](fillinvalid.md) for those, and chain them to give each kind its own value. See [Missing, NaN and infinity](../../guide/missing_nan_and_inf.md).
-- Scalar-typed overloads (`double`, string, `Timeline`, `Duration`) only ever fill
-  columns whose dtype matches the scalar's type. This is the most common source of
-  "why didn't my fill do anything?" confusion — check that the column you expected to
-  change actually has the same logical dtype as the value you passed.
-- Use the `FillSpec` overload when a single call needs to mix fill values across
-  differently-typed columns, instead of chaining `fillnull(0.0).fillnull("Unknown")`
-  (which also works, but rebuilds the frame twice).
-- `fillnull()` never infers a fill value from the data itself (no mean/median/mode
-  imputation). For forward/backward propagation from neighboring rows instead of a fixed
-  scalar, see [`ffill()`](ffill.md) and [`bfill()`](bfill.md).
+### Example 4
+
+An error: a feature name that is not in the frame.
+
+<!-- example: table/reference/dataframe/fillnull_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto df = DataFrame({
+      {"id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))},
+      {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
+      {"units", Shelf(pluss::make_series({2.0, 5.0, 1.0}))},
+  });
+  auto other = DataFrame({
+      {"id", Shelf(pluss::make_series({1.0, 2.0}))},
+      {"units", Shelf(pluss::make_series({9.0, 9.0}))},
+  });
+  try {
+    auto r = df.fillnull(0.0, {"nope"});
+    std::cout << "fillnull: no error\n";
+  } catch (const pluss::Error& err) {
+    std::cout << err.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+DataFrame::fillnull: unknown feature 'nope'
+```
+<!-- /example -->
+
+### Example 5
+
+An error: a frame without a value cannot be used.
+
+<!-- example: table/reference/dataframe/fillnull_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto validity = pluss::make_series({true, false, true}, pluss::ScalarType::Bool);
+  auto cities = DataFrame({
+      {"city", Shelf(pluss::make_note({"Accra", "", "Kumasi"}), validity)},
+  });
+  DataFrame bad;
+  try {
+    auto filled = bad.fillnull("Unknown");
+  } catch (const pluss::Error& e) {
+    std::cout << "fillnull: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+fillnull: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -209,3 +323,4 @@ because their dtype does not match the fill value's type.
     <span class="title">fillnull_</span>
   </a>
 </div>
+

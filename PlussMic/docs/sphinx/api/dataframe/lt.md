@@ -1,11 +1,10 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: de427b480466 -->
 
 # DataFrame::lt
 
 [Back to DataFrame API Reference](../../dataframe_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 DataFrame DataFrame::lt(double other, bool strict = true) const
@@ -30,6 +29,13 @@ extra parameter, `strict`, that the equality/inequality methods don't have.
 code path — passing `strict = false` to `lt()` directly produces the exact same result
 as calling `le()`.
 ```
+
+- `le()` has no independent implementation — it is always `lt(other, false)` under the
+  hood, for every overload shape.
+- A cell compared against a missing value on either side is `NULL`, not `false`,
+  matching [`eq()`](eq.md).
+- Shares its full comparison-family overload shape with [`eq()`](eq.md), [`ne()`](ne.md),
+  [`le()`](le.md), `gt()`, and `ge()`.
 
 ## Parameters
 
@@ -64,23 +70,37 @@ Same meaning as [`eq()`](eq.md)'s `options`.
     or equal to) `other`. A cell compared against a missing value on either side is
     itself missing (`NULL`), matching [`eq()`](eq.md).
 
-## Examples
+## Errors
 
-Example 1. Strict "less than" against a scalar threshold.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Strict "less than" against a scalar threshold.
+
+<!-- example: table/reference/dataframe/lt_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto scores = DataFrame({
-    {"quiz",  pluss::make_series({84.0, 90.0, 84.0})},
-    {"final", pluss::make_series({84.0, 88.0, 72.0})},
-}, pluss::make_note({"s1", "s2", "s3"}));
+#include <iostream>
 
-auto out = scores.lt(85.0);
-std::cout << out;
+int main() {
+  using namespace pluss::table;
+
+  auto scores = DataFrame({
+      {"quiz",  pluss::make_series({84.0, 90.0, 84.0})},
+      {"final", pluss::make_series({84.0, 88.0, 72.0})},
+  }, pluss::make_note({"s1", "s2", "s3"}));
+
+  auto out = scores.lt(85.0);
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ===================
@@ -92,18 +112,31 @@ s3   | true   true
 -------------------
 [3 cs x 2 feat]
 ```
+<!-- /example -->
 
-`84 < 85` is `true`, `90 < 85` is `false`, and `72 < 85` is `true` — an ordinary strict
-comparison.
+### Example 2
 
-Example 2. Passing `strict = false` reproduces [`le()`](le.md) exactly.
+Passing `strict = false` reproduces [`le()`](le.md) exactly.
 
+<!-- example: table/reference/dataframe/lt_2.cpp -->
 ```cpp
-auto out_le_style = scores.lt(84.0, false);
-std::cout << out_le_style;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto scores = DataFrame({
+      {"quiz",  pluss::make_series({84.0, 90.0, 84.0})},
+      {"final", pluss::make_series({84.0, 88.0, 72.0})},
+  }, pluss::make_note({"s1", "s2", "s3"}));
+  auto out_le_style = scores.lt(84.0, false);
+  std::cout << out_le_style; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ===================
@@ -115,20 +148,40 @@ s3   | true   true
 -------------------
 [3 cs x 2 feat]
 ```
+<!-- /example -->
 
-With `strict = false`, `84 < 84` (which would be `false` under the default) now
-reports `true` for every case where the value equals `84` (`s1` and `s3` on both
-features), since `84 <= 84` holds — `scores.le(84.0)` would produce this identical
-result.
+### Example 3
 
-## Notes
+An error: a frame without a value cannot be used.
 
-- `le()` has no independent implementation — it is always `lt(other, false)` under the
-  hood, for every overload shape.
-- A cell compared against a missing value on either side is `NULL`, not `false`,
-  matching [`eq()`](eq.md).
-- Shares its full comparison-family overload shape with [`eq()`](eq.md), [`ne()`](ne.md),
-  [`le()`](le.md), `gt()`, and `ge()`.
+<!-- example: table/reference/dataframe/lt_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto scores = DataFrame({
+      {"quiz",  pluss::make_series({84.0, 90.0, 84.0})},
+      {"final", pluss::make_series({84.0, 88.0, 72.0})},
+  }, pluss::make_note({"s1", "s2", "s3"}));
+  DataFrame bad;
+  try {
+    auto out_le_style = bad.lt(84.0, false);
+  } catch (const pluss::Error& e) {
+    std::cout << "lt: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+lt: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -148,3 +201,4 @@ result.
     <span class="title">lxor</span>
   </a>
 </div>
+

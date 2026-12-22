@@ -1,5 +1,4 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: d39f9e630f2c -->
 
 # DataFrame::observe
 
@@ -37,6 +36,16 @@ Use [`view()`](view.md) / [`slice()`](slice.md) when you want a *range* of rows 
 as a frame to keep computing on; use `observe` when you want to *look at* a single
 observation. It does not mutate the source.
 
+- One card per row by design — `observe` has no range overload. For a contiguous
+  window of rows as a frame, use [`view()`](view.md) or [`slice()`](slice.md).
+- `dtype` reports the full stored type (`Series<float64>` etc.), not just the payload
+  kind — enough to tell an `int64` column from a `float64` one, or a numeric column
+  from a stringified `Note`.
+- The `value` column obeys the normal per-cell display width, so a very long field
+  (a full-precision timestamp, a long string) can show clipped. Pull the column out as
+  in Example 3 for the untruncated text.
+- The card carries the source frame's title; `observe` never mutates the source.
+
 ## Parameters
 
 **row** (`std::int64_t`)
@@ -57,27 +66,41 @@ construction.
     feature name, carrying the source frame's title. `nfeatures()` of the source
     becomes `ncases()` of the card.
 
-## Examples
+## Errors
 
-Example 1. Read one observation out of a wide frame.
+Raises `pluss::Error` when the other frame does not line up with this one (different shape or feature count); or when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Read one observation out of a wide frame.
+
+<!-- example: table/reference/dataframe/observe_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto homes = DataFrame({
-    {"home_id",   Shelf(pluss::make_note({"H-104", "H-887", "H-231"}))},
-    {"built_on",  Shelf(pluss::make_timeline({"2021-06-14T00:00:00Z",
-                                               "2019-02-03T00:00:00Z",
-                                               "2022-11-30T00:00:00Z"}))},
-    {"price",     Shelf(pluss::make_series({412000.0, 268500.0, 559900.0}))},
-    {"bedrooms",  Shelf(pluss::make_series(std::vector<std::int64_t>{3, 2, 4}))},
-    {"inspected", Shelf(pluss::make_series(std::vector<bool>{true, false, true}))},
-}).title("homes");
+#include <iostream>
 
-std::cout << homes.observe(1);
+int main() {
+  using namespace pluss::table;
+
+  auto homes = DataFrame({
+      {"home_id",   Shelf(pluss::make_note({"H-104", "H-887", "H-231"}))},
+      {"built_on",  Shelf(pluss::make_timeline({"2021-06-14T00:00:00Z",
+                                                 "2019-02-03T00:00:00Z",
+                                                 "2022-11-30T00:00:00Z"}))},
+      {"price",     Shelf(pluss::make_series({412000.0, 268500.0, 559900.0}))},
+      {"bedrooms",  Shelf(pluss::make_series(std::vector<std::int64_t>{3, 2, 4}))},
+      {"inspected", Shelf(pluss::make_series(std::vector<bool>{true, false, true}))},
+  }).title("homes");
+
+  std::cout << homes.observe(1);
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ==========================================================
@@ -91,20 +114,41 @@ inspected | Series<bool>            false
 ----------------------------------------------------------
 [5 cs x 2 feat]
 ```
+<!-- /example -->
 
-Example 2. A missing cell renders as `<null>`; negative `row` counts from the end.
+### Example 2
 
+A missing cell renders as `<null>`; negative `row` counts from the end.
+
+<!-- example: table/reference/dataframe/observe_2.cpp -->
 ```cpp
-auto with_gap = homes.assign(
-    "bedrooms",
-    homes.features("bedrooms").put(homes.features("home_id").eq("H-887"),
-                                   pluss::null_t{}));
+#include <pluss/pluss.h>
 
-std::cout << with_gap.observe(-1);   // last row -> H-231
-std::cout << with_gap.observe(1);    // the row whose bedrooms is now null
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto homes = DataFrame({
+      {"home_id",   Shelf(pluss::make_note({"H-104", "H-887", "H-231"}))},
+      {"built_on",  Shelf(pluss::make_timeline({"2021-06-14T00:00:00Z",
+                                                 "2019-02-03T00:00:00Z",
+                                                 "2022-11-30T00:00:00Z"}))},
+      {"price",     Shelf(pluss::make_series({412000.0, 268500.0, 559900.0}))},
+      {"bedrooms",  Shelf(pluss::make_series(std::vector<std::int64_t>{3, 2, 4}))},
+      {"inspected", Shelf(pluss::make_series(std::vector<bool>{true, false, true}))},
+  }).title("homes");
+  auto with_gap = homes.assign(
+      "bedrooms",
+      homes.features("bedrooms").put(homes.features("home_id").eq("H-887"),
+                                     pluss::null_t{}));
+
+  std::cout << with_gap.observe(-1);   // last row -> H-231
+  std::cout << with_gap.observe(1);    // the row whose bedrooms is now null
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ==========================================================
@@ -127,17 +171,37 @@ inspected | Series<bool>            false
 ----------------------------------------------------------
 [5 cs x 2 feat]
 ```
+<!-- /example -->
 
-Example 3. The card is an ordinary `DataFrameView` — pull a column out to work with
-one feature's value as text (handy when a long value is clipped by the display width).
+### Example 3
 
+The card is an ordinary `DataFrameView` — pull a column out to work with one feature's value as text (handy when a long value is clipped by the display width).
+
+<!-- example: table/reference/dataframe/observe_3.cpp -->
 ```cpp
-auto card  = DataFrame(homes.observe(0));
-auto value = card.features("value");   // a Note-kind Shelf, one entry per feature
-std::cout << value;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto homes = DataFrame({
+      {"home_id",   Shelf(pluss::make_note({"H-104", "H-887", "H-231"}))},
+      {"built_on",  Shelf(pluss::make_timeline({"2021-06-14T00:00:00Z",
+                                                 "2019-02-03T00:00:00Z",
+                                                 "2022-11-30T00:00:00Z"}))},
+      {"price",     Shelf(pluss::make_series({412000.0, 268500.0, 559900.0}))},
+      {"bedrooms",  Shelf(pluss::make_series(std::vector<std::int64_t>{3, 2, 4}))},
+      {"inspected", Shelf(pluss::make_series(std::vector<bool>{true, false, true}))},
+  }).title("homes");
+  auto card  = DataFrame(homes.observe(0));
+  auto value = card.features("value");   // a Note-kind Shelf, one entry per feature
+  std::cout << value; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
   home_id  H-104
@@ -147,34 +211,121 @@ std::cout << value;
 inspected  true
 Name: value, ptype: Note
 ```
+<!-- /example -->
 
-Example 4. Out-of-range position throws rather than clamping.
+### Example 4
 
+Out-of-range position throws rather than clamping.
+
+<!-- example: table/reference/dataframe/observe_4.cpp -->
 ```cpp
-try {
-  auto bad = homes.observe(9);
-} catch (const pluss::Error& e) {
-  std::cout << e.message();
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto homes = DataFrame({
+      {"home_id",   Shelf(pluss::make_note({"H-104", "H-887", "H-231"}))},
+      {"built_on",  Shelf(pluss::make_timeline({"2021-06-14T00:00:00Z",
+                                                 "2019-02-03T00:00:00Z",
+                                                 "2022-11-30T00:00:00Z"}))},
+      {"price",     Shelf(pluss::make_series({412000.0, 268500.0, 559900.0}))},
+      {"bedrooms",  Shelf(pluss::make_series(std::vector<std::int64_t>{3, 2, 4}))},
+      {"inspected", Shelf(pluss::make_series(std::vector<bool>{true, false, true}))},
+  }).title("homes");
+  try {
+    auto bad = homes.observe(9);
+  } catch (const pluss::Error& e) {
+    std::cout << e.message();
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
-DataFrame: row index out of bounds
+DataFrame: row index out of bounds. A position counts from 0 up to the length minus 1; size() gives the length.
+```
+<!-- /example -->
+
+### Example 5
+
+An error: two frames that do not line up.
+
+<!-- example: table/reference/dataframe/observe_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto df = DataFrame({
+      {"id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))},
+      {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
+      {"units", Shelf(pluss::make_series({2.0, 5.0, 1.0}))},
+  });
+  auto other = DataFrame({
+      {"id", Shelf(pluss::make_series({1.0, 2.0}))},
+      {"units", Shelf(pluss::make_series({9.0, 9.0}))},
+  });
+  try {
+    auto r = df.observe(10);
+    std::cout << "observe: no error\n";
+  } catch (const pluss::Error& err) {
+    std::cout << err.message() << "\n";
+  }
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- One card per row by design — `observe` has no range overload. For a contiguous
-  window of rows as a frame, use [`view()`](view.md) or [`slice()`](slice.md).
-- `dtype` reports the full stored type (`Series<float64>` etc.), not just the payload
-  kind — enough to tell an `int64` column from a `float64` one, or a numeric column
-  from a stringified `Note`.
-- The `value` column obeys the normal per-cell display width, so a very long field
-  (a full-precision timestamp, a long string) can show clipped. Pull the column out as
-  in Example 3 for the untruncated text.
-- The card carries the source frame's title; `observe` never mutates the source.
+```text
+DataFrame: row index out of bounds. A position counts from 0 up to the length minus 1; size() gives the length.
+```
+<!-- /example -->
+
+### Example 6
+
+An error: a frame without a value cannot be used.
+
+<!-- example: table/reference/dataframe/observe_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto homes = DataFrame({
+      {"home_id",   Shelf(pluss::make_note({"H-104", "H-887", "H-231"}))},
+      {"built_on",  Shelf(pluss::make_timeline({"2021-06-14T00:00:00Z",
+                                                 "2019-02-03T00:00:00Z",
+                                                 "2022-11-30T00:00:00Z"}))},
+      {"price",     Shelf(pluss::make_series({412000.0, 268500.0, 559900.0}))},
+      {"bedrooms",  Shelf(pluss::make_series(std::vector<std::int64_t>{3, 2, 4}))},
+      {"inspected", Shelf(pluss::make_series(std::vector<bool>{true, false, true}))},
+  }).title("homes");
+  DataFrame bad;
+  try {
+    std::cout << bad.observe(1);
+  } catch (const pluss::Error& e) {
+    std::cout << "observe: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+observe: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -195,3 +346,4 @@ DataFrame: row index out of bounds
     <span class="title">percentiles</span>
   </a>
 </div>
+

@@ -1,5 +1,4 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 20e5c9f191f4 -->
 
 # DataFrame::extend
 
@@ -20,6 +19,19 @@ operation, as opposed to [`combine()`](combine.md), which merges two frames'
 `NULL` for the side that doesn't have them) or dropped, depending on the rule. The
 resulting case-label axis is, by default, simply this frame's case labels followed by
 `other`'s — unless `fresh_cases` asks for a brand-new `0..N-1` index instead.
+
+- `extend()` stacks rows; it never merges two frames' features into new combined
+  columns the way [`combine()`](combine.md) does. Use `extend()` when you have "more
+  of the same kind of row" to append, and `combine()` when you have "more columns
+  about the same rows" to bring in.
+- `reject_repeated_cases` only has an effect when `fresh_cases` is `false` — a fresh
+  index can never contain a repeated label, so there's nothing to reject in that case.
+- A duplicate case label across (or within) the two frames is otherwise allowed by
+  default (`reject_repeated_cases = false`); set it to `true` only when you need a
+  guaranteed-unique case axis on the result and would rather fail loudly than silently
+  produce one with repeats.
+- [`head(0)`](head.md) is a common way to get an empty-but-typed seed frame — same
+  features, zero cases — to repeatedly `extend()` inside a loop.
 
 ## Parameters
 
@@ -62,30 +74,43 @@ RepeatedCaseRule::PairInOrder"`.
     A new frame with `other`'s cases stacked beneath this frame's, and features
     reconciled per `features`.
 
-## Examples
+## Errors
 
-Example 1. Stack two frames with the default `Unite` feature rule, where one side has
-an extra feature the other doesn't.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Stack two frames with the default `Unite` feature rule, where one side has an extra feature the other doesn't.
+
+<!-- example: table/reference/dataframe/extend_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto jan = DataFrame({
-    {"id",     Shelf(pluss::make_series({1, 2}))},
-    {"amount", Shelf(pluss::make_series({100.0, 150.0}))},
-}, Shelf(pluss::make_note({"a", "b"})));
+#include <iostream>
 
-auto feb = DataFrame({
-    {"id",     Shelf(pluss::make_series({3, 4}))},
-    {"amount", Shelf(pluss::make_series({200.0, 50.0}))},
-    {"bonus",  Shelf(pluss::make_series({10.0, 20.0}))},
-}, Shelf(pluss::make_note({"c", "d"})));
+int main() {
+  using namespace pluss::table;
 
-auto out = jan.extend(feb);
-std::cout << out;
+  auto jan = DataFrame({
+      {"id",     Shelf(pluss::make_series({1, 2}))},
+      {"amount", Shelf(pluss::make_series({100.0, 150.0}))},
+  }, Shelf(pluss::make_note({"a", "b"})));
+
+  auto feb = DataFrame({
+      {"id",     Shelf(pluss::make_series({3, 4}))},
+      {"amount", Shelf(pluss::make_series({200.0, 50.0}))},
+      {"bonus",  Shelf(pluss::make_series({10.0, 20.0}))},
+  }, Shelf(pluss::make_note({"c", "d"})));
+
+  auto out = jan.extend(feb);
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ==========================
@@ -98,18 +123,36 @@ d    | 4     50      20
 --------------------------
 [4 cs x 3 feat]
 ```
+<!-- /example -->
 
-`bonus` only exists on `feb`, so it's kept (per `Unite`) and `jan`'s two rows get
-`NULL` there. Case labels are simply `jan`'s (`a, b`) followed by `feb`'s (`c, d`).
+### Example 2
 
-Example 2. Discard the original case labels and get a fresh contiguous index instead.
+Discard the original case labels and get a fresh contiguous index instead.
 
+<!-- example: table/reference/dataframe/extend_2.cpp -->
 ```cpp
-auto out = jan.extend(feb, FrameMatchRule::Unite, /*fresh_cases=*/true);
-std::cout << out;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto jan = DataFrame({
+      {"id",     Shelf(pluss::make_series({1, 2}))},
+      {"amount", Shelf(pluss::make_series({100.0, 150.0}))},
+  }, Shelf(pluss::make_note({"a", "b"})));
+  auto feb = DataFrame({
+      {"id",     Shelf(pluss::make_series({3, 4}))},
+      {"amount", Shelf(pluss::make_series({200.0, 50.0}))},
+      {"bonus",  Shelf(pluss::make_series({10.0, 20.0}))},
+  }, Shelf(pluss::make_note({"c", "d"})));
+  auto out = jan.extend(feb, FrameMatchRule::Unite, /*fresh_cases=*/true);
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ==========================
@@ -122,21 +165,36 @@ std::cout << out;
 --------------------------
 [4 cs x 3 feat]
 ```
+<!-- /example -->
 
-Same values and row order as Example 1 — only the case-label axis changed, from
-`a, b, c, d` to a plain `0, 1, 2, 3` index. This is the same "give me a fresh index"
-idiom useful when the original labels (from either side) no longer carry meaningful
-information after stacking.
+### Example 3
 
-Example 3. Use `Common` to drop a feature unique to one side entirely, rather than
-padding it with `NULL`.
+Use `Common` to drop a feature unique to one side entirely, rather than padding it with `NULL`.
 
+<!-- example: table/reference/dataframe/extend_3.cpp -->
 ```cpp
-auto out = jan.extend(feb, FrameMatchRule::Common);
-std::cout << out;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto jan = DataFrame({
+      {"id",     Shelf(pluss::make_series({1, 2}))},
+      {"amount", Shelf(pluss::make_series({100.0, 150.0}))},
+  }, Shelf(pluss::make_note({"a", "b"})));
+  auto feb = DataFrame({
+      {"id",     Shelf(pluss::make_series({3, 4}))},
+      {"amount", Shelf(pluss::make_series({200.0, 50.0}))},
+      {"bonus",  Shelf(pluss::make_series({10.0, 20.0}))},
+  }, Shelf(pluss::make_note({"c", "d"})));
+  auto out = jan.extend(feb, FrameMatchRule::Common);
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ===================
@@ -149,24 +207,45 @@ d    | 4     50
 -------------------
 [4 cs x 2 feat]
 ```
+<!-- /example -->
 
-`bonus` is gone from the result entirely — `Common` keeps only features present on
-both sides, unlike `Unite`'s pad-with-`NULL` behavior in Example 1.
+### Example 4
 
-## Notes
+An error: a frame without a value cannot be used.
 
-- `extend()` stacks rows; it never merges two frames' features into new combined
-  columns the way [`combine()`](combine.md) does. Use `extend()` when you have "more
-  of the same kind of row" to append, and `combine()` when you have "more columns
-  about the same rows" to bring in.
-- `reject_repeated_cases` only has an effect when `fresh_cases` is `false` — a fresh
-  index can never contain a repeated label, so there's nothing to reject in that case.
-- A duplicate case label across (or within) the two frames is otherwise allowed by
-  default (`reject_repeated_cases = false`); set it to `true` only when you need a
-  guaranteed-unique case axis on the result and would rather fail loudly than silently
-  produce one with repeats.
-- [`head(0)`](head.md) is a common way to get an empty-but-typed seed frame — same
-  features, zero cases — to repeatedly `extend()` inside a loop.
+<!-- example: table/reference/dataframe/extend_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto jan = DataFrame({
+      {"id",     Shelf(pluss::make_series({1, 2}))},
+      {"amount", Shelf(pluss::make_series({100.0, 150.0}))},
+  }, Shelf(pluss::make_note({"a", "b"})));
+  auto feb = DataFrame({
+      {"id",     Shelf(pluss::make_series({3, 4}))},
+      {"amount", Shelf(pluss::make_series({200.0, 50.0}))},
+      {"bonus",  Shelf(pluss::make_series({10.0, 20.0}))},
+  }, Shelf(pluss::make_note({"c", "d"})));
+  DataFrame bad;
+  try {
+    auto out = bad.extend(feb, FrameMatchRule::Common);
+  } catch (const pluss::Error& e) {
+    std::cout << "extend: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+extend: DataFrame::extend: left frame is undefined. It has no value: it was declared without one, or its value was moved to another variable. Give it a value before passing it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -187,3 +266,4 @@ both sides, unlike `Unite`'s pad-with-`NULL` behavior in Example 1.
     <span class="title">factor</span>
   </a>
 </div>
+

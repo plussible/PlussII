@@ -1,5 +1,4 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 939a8e4d6885 -->
 
 # DataFrame::repeated
 
@@ -26,6 +25,15 @@ across every feature on the current frame, so narrow first with
 [`features()`](features.md) — `roster.features({"student"}).repeated()` — when only
 some features should form the composite key.
 
+- `repeated()` is literally `duplicated(/*keep_first=*/false, /*keep_last=*/false)`
+  under a different display name — it never has its own separate keep-policy
+  parameters.
+- A missing value in every feature on the current frame is itself a valid "value" for
+  grouping purposes — two rows that are both missing on every feature count as
+  sharing a key, same as [`duplicated()`](duplicated.md).
+- `repeated()` has no feature selector of its own — narrow with
+  [`features()`](features.md) first to compare on a subset of columns.
+
 ## Parameters
 
 `None`
@@ -37,20 +45,32 @@ some features should form the composite key.
     row belonging to a key that occurs more than once anywhere in the frame; `false`
     marks a row whose key is unique.
 
-## Examples
+## Practical Examples
 
-Example 1. Flag every row belonging to a repeated student group.
+### Example 1
 
+Flag every row belonging to a repeated student group.
+
+<!-- example: table/reference/dataframe/repeated_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto roster = DataFrame({
-    {"student", Shelf(pluss::make_note({"Ada", "Bola", "Ada", "Chen", "Bola"}))},
-});
-std::cout << roster;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto roster = DataFrame({
+      {"student", Shelf(pluss::make_note({"Ada", "Bola", "Ada", "Chen", "Bola"}))},
+  });
+  std::cout << roster; std::cout << "\n";
+  auto groups = roster.features({"student"}).repeated();
+  std::cout << groups; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ==============
@@ -63,16 +83,6 @@ std::cout << roster;
 4    | Bola   
 --------------
 [5 cs x 1 feat]
-```
-
-```cpp
-auto groups = roster.features({"student"}).repeated();
-std::cout << groups;
-```
-
-### Output
-
-```text
 0  true
 1  true
 2  true
@@ -80,20 +90,30 @@ std::cout << groups;
 4  true
 Name: repeated, ptype: Series
 ```
+<!-- /example -->
 
-`"Ada"` and `"Bola"` each occur twice, so every row for either name is `true`,
-including case `0` and case `1` — their **first** appearances. `"Chen"` occurs only
-once, so case `3` is `false`.
+### Example 2
 
-Example 2. Compare against `duplicated()`'s default follower-only semantics on the
-same data.
+Compare against `duplicated()`'s default follower-only semantics on the same data.
 
+<!-- example: table/reference/dataframe/repeated_2.cpp -->
 ```cpp
-auto followers = roster.features({"student"}).duplicated();
-std::cout << followers;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto roster = DataFrame({
+      {"student", Shelf(pluss::make_note({"Ada", "Bola", "Ada", "Chen", "Bola"}))},
+  });
+  auto followers = roster.features({"student"}).duplicated();
+  std::cout << followers; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  false
@@ -103,24 +123,37 @@ std::cout << followers;
 4  true
 Name: duplicated, ptype: Series
 ```
+<!-- /example -->
 
-`duplicated()`'s default (`keep_first = true`) marks only the **second and later**
-occurrence of each repeated name (`false` at cases `0` and `1`, the first
-appearances) — `repeated()` marks **all** of them, first appearance included. The two
-methods answer genuinely different questions: "which rows are extras I could drop"
-(`duplicated()`) versus "which rows belong to a group that repeats at all"
-(`repeated()`).
+### Example 3
 
-## Notes
+A feature without repeated values reports no group.
 
-- `repeated()` is literally `duplicated(/*keep_first=*/false, /*keep_last=*/false)`
-  under a different display name — it never has its own separate keep-policy
-  parameters.
-- A missing value in every feature on the current frame is itself a valid "value" for
-  grouping purposes — two rows that are both missing on every feature count as
-  sharing a key, same as [`duplicated()`](duplicated.md).
-- `repeated()` has no feature selector of its own — narrow with
-  [`features()`](features.md) first to compare on a subset of columns.
+<!-- example: table/reference/dataframe/repeated_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto roster = DataFrame({
+      {"student", Shelf(pluss::make_note({"Ada", "Bola", "Chen"}))},
+  });
+  std::cout << roster.features({"student"}).repeated() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+0  false
+1  false
+2  false
+Name: repeated, ptype: Series
+```
+<!-- /example -->
 
 ## See Also
 
@@ -143,3 +176,4 @@ methods answer genuinely different questions: "which rows are extras I could dro
     <span class="title">replace</span>
   </a>
 </div>
+

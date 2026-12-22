@@ -1,11 +1,10 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 2f2cb13e0e11 -->
 
 # DataFrame::interp
 
 [Back to DataFrame API Reference](../../dataframe_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 DataFrame DataFrame::interp(pluss::RangeView<std::string_view> features = {}, std::int64_t limit = -1) const
@@ -28,6 +27,13 @@ Unlike [`ffill()`](ffill.md) and [`bfill()`](bfill.md), `interp()` only ever ope
 on numeric `Series` features — passing a non-numeric feature name explicitly throws.
 A leading or trailing run of nulls with no observed value on *both* sides is left
 `NULL`, because there is no second endpoint to interpolate toward.
+
+- `interp()` only interpolates numeric `Series` features. Passing a non-numeric
+  feature name in `features` throws.
+- A gap needs an observed value on *both* sides to be filled at all — leading and
+  trailing runs of nulls are always left `NULL`, regardless of `limit`.
+- For copying a neighboring observation instead of computing a linear midpoint, see
+  [`ffill()`](ffill.md) and [`bfill()`](bfill.md).
 
 ## Parameters
 
@@ -60,27 +66,43 @@ simple overload.
     A new frame, same shape as the source, with interpolated values in the targeted
     numeric features. Untargeted and non-numeric features are unchanged.
 
-## Examples
+## Errors
 
-Example 1. Interpolate an interior gap with no limit.
+Raises `pluss::Error` when a feature name is not in the frame; or when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Interpolate an interior gap with no limit.
+
+<!-- example: table/reference/dataframe/interp_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto readings = DataFrame({
-    {"reading", Shelf(pluss::make_series({
-        0.0,
-        10.0,
-        0.0,
-        0.0,
-        40.0,
-        0.0}), pluss::make_series(std::vector<bool>{false, true, false, false, true, false}))},
-});
+#include <iostream>
 
-std::cout << readings;
+int main() {
+  using namespace pluss::table;
+
+  auto readings = DataFrame({
+      {"reading", Shelf(pluss::make_series({
+          0.0,
+          10.0,
+          0.0,
+          0.0,
+          40.0,
+          0.0}), pluss::make_series(std::vector<bool>{false, true, false, false, true, false}))},
+  });
+
+  std::cout << readings; std::cout << "\n";
+  auto interpolated = readings.interp();
+  std::cout << interpolated; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (before)
+Output
 
 ```text
 ==============
@@ -94,16 +116,6 @@ std::cout << readings;
 5    | NULL   
 --------------
 [6 cs x 1 feat]
-```
-
-```cpp
-auto interpolated = readings.interp();
-std::cout << interpolated;
-```
-
-### Output (after)
-
-```text
 ==============
      | reading
 --------------
@@ -116,20 +128,36 @@ std::cout << interpolated;
 --------------
 [6 cs x 1 feat]
 ```
+<!-- /example -->
 
-Cases `2` and `3` sit between the observed `10` (case `1`) and `40` (case `4`), so they
-land at the two evenly spaced points between them: `20` and `30`. Case `0` (before any
-observed value) and case `5` (after the last observed value) stay `NULL` — there is no
-second endpoint on the missing side to interpolate toward.
+### Example 2
 
-Example 2. Cap the fill with `limit = 1`.
+Cap the fill with `limit = 1`.
 
+<!-- example: table/reference/dataframe/interp_2.cpp -->
 ```cpp
-auto partially_interpolated = readings.interp({}, 1);
-std::cout << partially_interpolated;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto readings = DataFrame({
+      {"reading", Shelf(pluss::make_series({
+          0.0,
+          10.0,
+          0.0,
+          0.0,
+          40.0,
+          0.0}), pluss::make_series(std::vector<bool>{false, true, false, false, true, false}))},
+  });
+  auto partially_interpolated = readings.interp({}, 1);
+  std::cout << partially_interpolated; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ==============
@@ -144,18 +172,83 @@ std::cout << partially_interpolated;
 --------------
 [6 cs x 1 feat]
 ```
+<!-- /example -->
 
-With `limit = 1`, only the null closest to the left edge of the gap (case `2`) is
-filled; case `3`, one step further into the same gap, stays `NULL`.
+### Example 3
 
-## Notes
+An error: a feature name that is not in the frame.
 
-- `interp()` only interpolates numeric `Series` features. Passing a non-numeric
-  feature name in `features` throws.
-- A gap needs an observed value on *both* sides to be filled at all — leading and
-  trailing runs of nulls are always left `NULL`, regardless of `limit`.
-- For copying a neighboring observation instead of computing a linear midpoint, see
-  [`ffill()`](ffill.md) and [`bfill()`](bfill.md).
+<!-- example: table/reference/dataframe/interp_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto df = DataFrame({
+      {"id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))},
+      {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
+      {"units", Shelf(pluss::make_series({2.0, 5.0, 1.0}))},
+  });
+  auto other = DataFrame({
+      {"id", Shelf(pluss::make_series({1.0, 2.0}))},
+      {"units", Shelf(pluss::make_series({9.0, 9.0}))},
+  });
+  try {
+    auto r = df.interp({"nope"});
+    std::cout << "interp: no error\n";
+  } catch (const pluss::Error& err) {
+    std::cout << err.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+DataFrame::interp: unknown feature 'nope'
+```
+<!-- /example -->
+
+### Example 4
+
+An error: a frame without a value cannot be used.
+
+<!-- example: table/reference/dataframe/interp_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto readings = DataFrame({
+      {"reading", Shelf(pluss::make_series({
+          0.0,
+          10.0,
+          0.0,
+          0.0,
+          40.0,
+          0.0}), pluss::make_series(std::vector<bool>{false, true, false, false, true, false}))},
+  });
+  DataFrame bad;
+  try {
+    auto partially_interpolated = bad.interp({}, 1);
+  } catch (const pluss::Error& e) {
+    std::cout << "interp: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+interp: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -175,3 +268,4 @@ filled; case `3`, one step further into the same gap, stays `NULL`.
     <span class="title">invalid</span>
   </a>
 </div>
+

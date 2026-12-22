@@ -1,5 +1,4 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 1eb390941bc6 -->
 
 # DataFrame::csmin
 
@@ -17,6 +16,13 @@ Reports *where* each numeric feature's minimum value occurs, not the minimum val
 itself — the argmin-style companion to [`min()`](min.md), and the mirror of
 [`csmax()`](csmax.md). The returned `Shelf` always holds label strings (case labels or
 feature names), never numeric values, so it always prints with `ptype: Note`.
+
+- `csmin()` always returns label strings, never the numeric minimum itself — reach for
+  [`min()`](min.md) when the value is what you want, and `csmin()` when you want to
+  know where it came from.
+- The two axes produce results with different lengths and different label kinds: one
+  entry per feature (`Axis::Case`) or one entry per case (`Axis::Feature`) — do not
+  assume the result lines up positionally with the source frame's rows.
 
 ## Parameters
 
@@ -40,22 +46,38 @@ Missing-value policy while searching for the minimum.
     A `Note`-typed label shelf: case labels (`Axis::Case`) or feature names
     (`Axis::Feature`), one per participating numeric feature or case respectively.
 
-## Examples
+## Errors
 
-Example 1. Default axis: for each feature, which case holds its minimum.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Default axis: for each feature, which case holds its minimum.
+
+<!-- example: table/reference/dataframe/csmin_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto regions = DataFrame({
-    {"sales", pluss::make_series({100.0, 120.0, 90.0})},
-    {"cost",  pluss::make_series({60.0, 80.0, 95.0})},
-}, pluss::make_note({"q1", "q2", "q3"}));
+#include <iostream>
 
-std::cout << regions;
+int main() {
+  using namespace pluss::table;
+
+  auto regions = DataFrame({
+      {"sales", pluss::make_series({100.0, 120.0, 90.0})},
+      {"cost",  pluss::make_series({60.0, 80.0, 95.0})},
+  }, pluss::make_note({"q1", "q2", "q3"}));
+
+  std::cout << regions; std::cout << "\n";
+  auto trough_case = regions.csmin();
+  std::cout << trough_case; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (before)
+Output
 
 ```text
 ==================
@@ -66,32 +88,35 @@ q2   | 120    80
 q3   | 90     95  
 ------------------
 [3 cs x 2 feat]
-```
-
-```cpp
-auto trough_case = regions.csmin();
-std::cout << trough_case;
-```
-
-### Output (after)
-
-```text
 sales  q3
  cost  q1
 ptype: Note
 ```
+<!-- /example -->
 
-`sales` bottoms out at case `q3` (`90`), and `cost` bottoms out at case `q1` (`60`). The
-result has one entry per numeric feature, labeled by feature name.
+### Example 2
 
-Example 2. `Axis::Feature`: for each case, which feature holds the smaller value.
+`Axis::Feature`: for each case, which feature holds the smaller value.
 
+<!-- example: table/reference/dataframe/csmin_2.cpp -->
 ```cpp
-auto trough_feature = regions.csmin(Axis::Feature);
-std::cout << trough_feature;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto regions = DataFrame({
+      {"sales", pluss::make_series({100.0, 120.0, 90.0})},
+      {"cost",  pluss::make_series({60.0, 80.0, 95.0})},
+  }, pluss::make_note({"q1", "q2", "q3"}));
+  auto trough_feature = regions.csmin(Axis::Feature);
+  std::cout << trough_feature; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 q1  cost
@@ -99,62 +124,79 @@ q2  cost
 q3  sales
 ptype: Note
 ```
+<!-- /example -->
 
-At `q1` and `q2`, `cost` is smaller than `sales`; at `q3`, `sales` (`90`) drops below
-`cost` (`95`). The result now has one entry per case, labeled by the source frame's
-case labels.
+### Example 3
 
-Example 3. `skipnull = false`: a single missing value anywhere in a feature
-poisons that feature's whole result to `NULL`, even though the same feature
-still finds a perfectly good minimum among its non-null cells under the
-default `skipnull = true`.
+`skipnull = false`: a single missing value anywhere in a feature poisons that feature's whole result to `NULL`, even though the same feature still finds a perfectly good minimum among its non-null cells under the default `skipnull = true`.
 
+<!-- example: table/reference/dataframe/csmin_3.cpp -->
 ```cpp
-auto regions2 = DataFrame({
-    {"sales", Shelf(pluss::make_series({100.0, 0.0, 90.0}), pluss::make_series(std::vector<bool>{true, false, true}))},
-    {"cost",  pluss::make_series({60.0, 80.0, 95.0})},
-}, pluss::make_note({"q1", "q2", "q3"}));
+#include <pluss/pluss.h>
 
-auto trough_skip = regions2.csmin(Axis::Case, true);
-std::cout << trough_skip;
+#include <iostream>
 
-auto trough_no_skip = regions2.csmin(Axis::Case, false);
-std::cout << trough_no_skip;
+int main() {
+  using namespace pluss::table;
+  auto regions2 = DataFrame({
+      {"sales", Shelf(pluss::make_series({100.0, 0.0, 90.0}), pluss::make_series(std::vector<bool>{true, false, true}))},
+      {"cost",  pluss::make_series({60.0, 80.0, 95.0})},
+  }, pluss::make_note({"q1", "q2", "q3"}));
+
+  auto trough_skip = regions2.csmin(Axis::Case, true);
+  std::cout << trough_skip; std::cout << "\n";
+
+  auto trough_no_skip = regions2.csmin(Axis::Case, false);
+  std::cout << trough_no_skip; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (skipnull = true, the default)
+Output
 
 ```text
 sales  q3
  cost  q1
 ptype: Note
-```
 
-### Output (skipnull = false)
-
-```text
 sales  NULL
  cost  q1
 ptype: Note
 ```
+<!-- /example -->
 
-`sales` is missing at `q2`; with `skipnull = true`, the search simply ignores
-that cell and finds the minimum (`90`) among what's left, at `q3`. With
-`skipnull = false`, the presence of any missing value anywhere in `sales`
-invalidates the whole result for that feature — `sales` comes back `NULL`
-outright, even though a perfectly good minimum among the non-null values still
-exists. `cost` has no missing values at all, so it reports `q1` identically
-under both settings. This same call also demonstrates `Axis::Case` passed
-explicitly, rather than relying on it being the default.
+### Example 4
 
-## Notes
+An error: a frame without a value cannot be used.
 
-- `csmin()` always returns label strings, never the numeric minimum itself — reach for
-  [`min()`](min.md) when the value is what you want, and `csmin()` when you want to
-  know where it came from.
-- The two axes produce results with different lengths and different label kinds: one
-  entry per feature (`Axis::Case`) or one entry per case (`Axis::Feature`) — do not
-  assume the result lines up positionally with the source frame's rows.
+<!-- example: table/reference/dataframe/csmin_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto regions = DataFrame({
+      {"sales", pluss::make_series({100.0, 120.0, 90.0})},
+      {"cost",  pluss::make_series({60.0, 80.0, 95.0})},
+  }, pluss::make_note({"q1", "q2", "q3"}));
+  DataFrame bad;
+  try {
+    auto trough_feature = bad.csmin(Axis::Feature);
+  } catch (const pluss::Error& e) {
+    std::cout << "csmin: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+csmin: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -175,3 +217,4 @@ explicitly, rather than relying on it being the default.
     <span class="title">cummax</span>
   </a>
 </div>
+

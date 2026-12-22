@@ -1,11 +1,10 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 39f64dd9bd4f -->
 
 # DataFrame::ts
 
 [Back to DataFrame API Reference](../../dataframe_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 DataFrameTsAccessor DataFrame::ts() const
@@ -33,6 +32,15 @@ has its own dedicated, example-rich reference page — start at the
 use its left sidebar to jump straight to any method (`lag`, `diff`, `rolling`,
 `expanding`, `ewm`, and more).
 
+- Every feature on the frame `.ts()` is called on must already be a numeric
+  `Series`; select the numeric feature(s) first with [`features()`](features.md) if
+  the source frame has other kinds mixed in.
+- `.lag(periods)` on a numeric feature behaves identically to
+  [`shift(periods)`](shift.md) scoped to that same feature — both introduce `NULL`
+  at the vacated end.
+- `ts()` on a frame with no features at all, or a frame containing a non-numeric
+  feature, throws before constructing the accessor.
+
 ## Parameters
 
 **options** (`const TsOptions&`, optional)
@@ -50,22 +58,33 @@ use its left sidebar to jump straight to any method (`lag`, `diff`, `rolling`,
     A lightweight accessor bound to the current (all-numeric) frame and `options`.
     Every method on it returns a new `DataFrame`; the source frame is never mutated.
 
-## Examples
+## Practical Examples
 
-Example 1. Compute a lag and a period-over-period difference on a numeric feature —
-after selecting it first.
+### Example 1
 
+Compute a lag and a period-over-period difference on a numeric feature — after selecting it first.
+
+<!-- example: table/reference/dataframe/ts_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto readings = DataFrame({
-    {"sensor_id", Shelf(pluss::make_series({1, 2, 3, 4}))},
-    {"load",      Shelf(pluss::make_series({10.0, 20.0, 15.0, 30.0}))},
-});
-std::cout << readings;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto readings = DataFrame({
+      {"sensor_id", Shelf(pluss::make_series({1, 2, 3, 4}))},
+      {"load",      Shelf(pluss::make_series({10.0, 20.0, 15.0, 30.0}))},
+  });
+  std::cout << readings; std::cout << "\n";
+  auto lagged = readings.features({"load"}).ts().lag(1);
+  std::cout << lagged; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (before)
+Output
 
 ```text
 ======================
@@ -77,16 +96,6 @@ std::cout << readings;
 3    | 4          30  
 ----------------------
 [4 cs x 2 feat]
-```
-
-```cpp
-auto lagged = readings.features({"load"}).ts().lag(1);
-std::cout << lagged;
-```
-
-### Output
-
-```text
 ===========
      | load
 -----------
@@ -97,23 +106,31 @@ std::cout << lagged;
 -----------
 [4 cs x 1 feat]
 ```
+<!-- /example -->
 
-`sensor_id` is a numeric `Series` too, so `readings.ts()` directly would have
-succeeded without throwing — but its accessor methods apply to **every** bound
-feature, and lagging `sensor_id` isn't wanted here. `.features({"load"})` narrows
-the frame down to just `load` first, so `.lag(1)` only affects that one feature.
-`.lag(1)` is equivalent to [`shift(1)`](shift.md) scoped to `load`: each case now
-shows the previous case's value, with case `0` becoming `NULL` since it has no
-predecessor.
+### Example 2
 
-Example 2. Compute the period-over-period difference instead.
+Compute the period-over-period difference instead.
 
+<!-- example: table/reference/dataframe/ts_2.cpp -->
 ```cpp
-auto changes = readings.features({"load"}).ts().diff(1);
-std::cout << changes;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto readings = DataFrame({
+      {"sensor_id", Shelf(pluss::make_series({1, 2, 3, 4}))},
+      {"load",      Shelf(pluss::make_series({10.0, 20.0, 15.0, 30.0}))},
+  });
+  auto changes = readings.features({"load"}).ts().diff(1);
+  std::cout << changes; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ===========
@@ -126,21 +143,42 @@ std::cout << changes;
 -----------
 [4 cs x 1 feat]
 ```
+<!-- /example -->
 
-`.diff(1)` is `load[i] - load[i - 1]`: case `1` is `20 - 10 = 10`, case `2` is
-`15 - 20 = -5`, case `3` is `30 - 15 = 15`; case `0` has no prior case to subtract,
-so it's `NULL`.
+### Example 3
 
-## Notes
+A lead of one step instead of a lag.
 
-- Every feature on the frame `.ts()` is called on must already be a numeric
-  `Series`; select the numeric feature(s) first with [`features()`](features.md) if
-  the source frame has other kinds mixed in.
-- `.lag(periods)` on a numeric feature behaves identically to
-  [`shift(periods)`](shift.md) scoped to that same feature — both introduce `NULL`
-  at the vacated end.
-- `ts()` on a frame with no features at all, or a frame containing a non-numeric
-  feature, throws before constructing the accessor.
+<!-- example: table/reference/dataframe/ts_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto readings = DataFrame({
+      {"load", Shelf(pluss::make_series({10.0, 20.0, 15.0, 30.0}))},
+  });
+  std::cout << readings.features({"load"}).ts().lag(-1) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+===========
+     | load
+-----------
+0    | 20  
+1    | 15  
+2    | 30  
+3    | NULL
+-----------
+[4 cs x 1 feat]
+```
+<!-- /example -->
 
 ## See Also
 
@@ -162,3 +200,4 @@ so it's `NULL`.
     <span class="title">unify</span>
   </a>
 </div>
+

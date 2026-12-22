@@ -1,5 +1,4 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 690e480431c9 -->
 
 # DataFrame::count
 
@@ -20,6 +19,17 @@ participates, because counting present-vs-missing cells doesn't require numeric
 semantics the way averaging or summing does. There is also no `skipnull` parameter:
 counting *is* the null-aware operation, so there is nothing to toggle.
 
+- `count()`'s result is labeled by feature name (`Axis::Case`) or by case index
+  (`Axis::Feature`), and prints like a small labeled `Series`, not like a row sliced
+  from the source frame.
+- Every feature participates regardless of type — `Series`, `Note`, `Timeline`, and
+  `TimeIndex` columns are all counted. This is the one numeric-style reducer that does
+  not restrict itself to numeric features.
+- There is no `skipnull` parameter because there is nothing to skip: `count()` always
+  reports the non-null count, never a poisoned `NULL` result.
+- For counting distinct values rather than non-null ones, see
+  [`ndistinct()`](ndistinct.md). For the most frequent values, see [`freq()`](freq.md).
+
 ## Parameters
 
 **axis** (`Axis`, default `Axis::Case`)
@@ -35,25 +45,41 @@ case — how many of that row's cells (across every feature) are non-null.
     One `Int64` entry per feature (`Axis::Case`) or per case (`Axis::Feature`),
     holding the number of non-missing cells counted.
 
-## Examples
+## Errors
 
-Example 1. Count non-missing cells per feature, the default axis.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Count non-missing cells per feature, the default axis.
+
+<!-- example: table/reference/dataframe/count_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto orders = DataFrame({
-    {"order_id",   Shelf(pluss::make_series({101, 102, 103, 104, 105, 106}))},
-    {"units",      Shelf(pluss::make_series({2, 5, 1, 3, 4, 2}))},
-    {"unit_price", Shelf(pluss::make_series({1200.0, 45.5, 1150.0, 320.0, 42.0, 0.0}), pluss::make_series(std::vector<bool>{true, true, true, true, true, false}))},
-    {"discount",   Shelf(pluss::make_series({0.1, 0.05, 0.0, 0.08, 0.05, 0.12}), pluss::make_series(std::vector<bool>{true, true, false, true, true, true}))},
-});
+#include <iostream>
 
-auto counts = orders.count();
-std::cout << counts;
+int main() {
+  using namespace pluss::table;
+
+  auto orders = DataFrame({
+      {"order_id",   Shelf(pluss::make_series({101, 102, 103, 104, 105, 106}))},
+      {"units",      Shelf(pluss::make_series({2, 5, 1, 3, 4, 2}))},
+      {"unit_price", Shelf(pluss::make_series({1200.0, 45.5, 1150.0, 320.0, 42.0, 0.0}), pluss::make_series(std::vector<bool>{true, true, true, true, true, false}))},
+      {"discount",   Shelf(pluss::make_series({0.1, 0.05, 0.0, 0.08, 0.05, 0.12}), pluss::make_series(std::vector<bool>{true, true, false, true, true, true}))},
+  });
+
+  auto counts = orders.count();
+  std::cout << counts; std::cout << "\n";
+  auto counts_explicit = orders.count(Axis::Case);
+  std::cout << counts_explicit; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
   order_id  6
@@ -61,40 +87,40 @@ std::cout << counts;
 unit_price  5
   discount  5
 ptype: Series
-```
 
-`order_id` and `units` have no missing cells, so both count all six cases. `unit_price`
-and `discount` each have exactly one missing observation — case `5` and case `2`
-respectively, the same two cells [`mean()`](mean.md) and [`std()`](std.md) exclude from
-their statistics — so each counts only five.
-
-`Axis::Case` is the default, so passing it explicitly changes nothing:
-
-```cpp
-auto counts_explicit = orders.count(Axis::Case);
-std::cout << counts_explicit;
-```
-
-### Output
-
-```text
   order_id  6
      units  6
 unit_price  5
   discount  5
 ptype: Series
 ```
+<!-- /example -->
 
-Byte-for-byte the same result as the bare `orders.count()` call above.
+### Example 2
 
-Example 2. Count non-missing features per case with `Axis::Feature`.
+Count non-missing features per case with `Axis::Feature`.
 
+<!-- example: table/reference/dataframe/count_2.cpp -->
 ```cpp
-auto counts_by_case = orders.count(Axis::Feature);
-std::cout << counts_by_case;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto orders = DataFrame({
+      {"order_id",   Shelf(pluss::make_series({101, 102, 103, 104, 105, 106}))},
+      {"units",      Shelf(pluss::make_series({2, 5, 1, 3, 4, 2}))},
+      {"unit_price", Shelf(pluss::make_series({1200.0, 45.5, 1150.0, 320.0, 42.0, 0.0}), pluss::make_series(std::vector<bool>{true, true, true, true, true, false}))},
+      {"discount",   Shelf(pluss::make_series({0.1, 0.05, 0.0, 0.08, 0.05, 0.12}), pluss::make_series(std::vector<bool>{true, true, false, true, true, true}))},
+  });
+  auto counts_by_case = orders.count(Axis::Feature);
+  std::cout << counts_by_case; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  4
@@ -105,29 +131,36 @@ std::cout << counts_by_case;
 5  3
 ptype: Series
 ```
+<!-- /example -->
 
-Every case has four features. Case `2` counts only `3` because its `discount` cell is
-missing; case `5` counts only `3` because its `unit_price` cell is missing. Every other
-case has all four cells populated and counts `4`.
+### Example 3
 
-Example 3. `count()` includes non-numeric features — unlike `sum()` or `mean()`, a
-`Note` column is counted, not skipped.
+`count()` includes non-numeric features — unlike `sum()` or `mean()`, a `Note` column is counted, not skipped.
 
+<!-- example: table/reference/dataframe/count_3.cpp -->
 ```cpp
-auto status_valid = pluss::make_series({true, true, true, true, false, true}, pluss::ScalarType::Bool);
-auto orders_status = DataFrame({
-    {"order_id",   Shelf(pluss::make_series({101, 102, 103, 104, 105, 106}))},
-    {"units",      Shelf(pluss::make_series({2, 5, 1, 3, 4, 2}))},
-    {"unit_price", Shelf(pluss::make_series({1200.0, 45.5, 1150.0, 320.0, 42.0, 0.0}), pluss::make_series(std::vector<bool>{true, true, true, true, true, false}))},
-    {"discount",   Shelf(pluss::make_series({0.1, 0.05, 0.0, 0.08, 0.05, 0.12}), pluss::make_series(std::vector<bool>{true, true, false, true, true, true}))},
-    {"status",     Shelf(pluss::make_note({"shipped", "shipped", "shipped", "shipped", "", "shipped"}), status_valid)},
-});
+#include <pluss/pluss.h>
 
-auto counts_all = orders_status.count();
-std::cout << counts_all;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto status_valid = pluss::make_series({true, true, true, true, false, true}, pluss::ScalarType::Bool);
+  auto orders_status = DataFrame({
+      {"order_id",   Shelf(pluss::make_series({101, 102, 103, 104, 105, 106}))},
+      {"units",      Shelf(pluss::make_series({2, 5, 1, 3, 4, 2}))},
+      {"unit_price", Shelf(pluss::make_series({1200.0, 45.5, 1150.0, 320.0, 42.0, 0.0}), pluss::make_series(std::vector<bool>{true, true, true, true, true, false}))},
+      {"discount",   Shelf(pluss::make_series({0.1, 0.05, 0.0, 0.08, 0.05, 0.12}), pluss::make_series(std::vector<bool>{true, true, false, true, true, true}))},
+      {"status",     Shelf(pluss::make_note({"shipped", "shipped", "shipped", "shipped", "", "shipped"}), status_valid)},
+  });
+
+  auto counts_all = orders_status.count();
+  std::cout << counts_all; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
   order_id  6
@@ -137,24 +170,42 @@ unit_price  5
     status  5
 ptype: Series
 ```
+<!-- /example -->
 
-`status` (a `Note` column) appears in the result and reports `5`, correctly excluding
-its one missing entry at case `4`. Compare this to [`sum()`](sum.md) or
-[`mean()`](mean.md) on the same frame: those methods would silently drop `status`
-from the result entirely rather than count it.
+### Example 4
 
-## Notes
+An error: a frame without a value cannot be used.
 
-- `count()`'s result is labeled by feature name (`Axis::Case`) or by case index
-  (`Axis::Feature`), and prints like a small labeled `Series`, not like a row sliced
-  from the source frame.
-- Every feature participates regardless of type — `Series`, `Note`, `Timeline`, and
-  `TimeIndex` columns are all counted. This is the one numeric-style reducer that does
-  not restrict itself to numeric features.
-- There is no `skipnull` parameter because there is nothing to skip: `count()` always
-  reports the non-null count, never a poisoned `NULL` result.
-- For counting distinct values rather than non-null ones, see
-  [`ndistinct()`](ndistinct.md). For the most frequent values, see [`freq()`](freq.md).
+<!-- example: table/reference/dataframe/count_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto orders = DataFrame({
+      {"order_id",   Shelf(pluss::make_series({101, 102, 103, 104, 105, 106}))},
+      {"units",      Shelf(pluss::make_series({2, 5, 1, 3, 4, 2}))},
+      {"unit_price", Shelf(pluss::make_series({1200.0, 45.5, 1150.0, 320.0, 42.0, 0.0}), pluss::make_series(std::vector<bool>{true, true, true, true, true, false}))},
+      {"discount",   Shelf(pluss::make_series({0.1, 0.05, 0.0, 0.08, 0.05, 0.12}), pluss::make_series(std::vector<bool>{true, true, false, true, true, true}))},
+  });
+  DataFrame bad;
+  try {
+    auto counts_by_case = bad.count(Axis::Feature);
+  } catch (const pluss::Error& e) {
+    std::cout << "count: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+count: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -174,3 +225,4 @@ from the result entirely rather than count it.
     <span class="title">count_kinds</span>
   </a>
 </div>
+

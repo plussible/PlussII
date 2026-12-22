@@ -1,5 +1,4 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: e90840dde82e -->
 
 # DataFrame::abs
 
@@ -18,6 +17,13 @@ becomes its positive counterpart, a positive value is left as-is, and a null cel
 null — `abs()` only ever changes the sign of an observed number, never invents a value
 for a missing one.
 
+- `abs()` applies to **every** numeric feature on the frame at once; there is no
+  per-feature selector. Apply it to one feature at a time via
+  [`assign()`](assign.md) if only some columns should change.
+- Non-numeric features pass through completely unchanged.
+- Nulls pass through completely unchanged — `abs()` is not a substitute for
+  [`fillnull()`](fillnull.md).
+
 ## Parameters
 
 `None`
@@ -29,22 +35,38 @@ for a missing one.
     absolute value. Non-numeric features (`Note`, `Timeline`, `TimeIndex`) are left
     exactly as they were.
 
-## Examples
+## Errors
 
-Example 1. Take the absolute value of a signed numeric feature.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Take the absolute value of a signed numeric feature.
+
+<!-- example: table/reference/dataframe/abs_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto readings = DataFrame({
-    {"delta", Shelf(pluss::make_series({-5.0, 3.0, 0.0, -2.5}), pluss::make_series(std::vector<bool>{true, true, false, true}))},
-    {"city",  pluss::make_note({"Accra", "Tema", "Kumasi", "Ho"})},
-});
+#include <iostream>
 
-std::cout << readings;
+int main() {
+  using namespace pluss::table;
+
+  auto readings = DataFrame({
+      {"delta", Shelf(pluss::make_series({-5.0, 3.0, 0.0, -2.5}), pluss::make_series(std::vector<bool>{true, true, false, true}))},
+      {"city",  pluss::make_note({"Accra", "Tema", "Kumasi", "Ho"})},
+  });
+
+  std::cout << readings; std::cout << "\n";
+  auto magnitudes = readings.abs();
+  std::cout << magnitudes; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (before)
+Output
 
 ```text
 ====================
@@ -56,16 +78,6 @@ std::cout << readings;
 3    | -2.5   Ho    
 --------------------
 [4 cs x 2 feat]
-```
-
-```cpp
-auto magnitudes = readings.abs();
-std::cout << magnitudes;
-```
-
-### Output (after)
-
-```text
 ====================
      | delta  city  
 --------------------
@@ -76,19 +88,84 @@ std::cout << magnitudes;
 --------------------
 [4 cs x 2 feat]
 ```
+<!-- /example -->
 
-Both negative cells (`-5` at case `0`, `-2.5` at case `3`) flipped sign; the already-positive
-`3` at case `1` is untouched. The `NULL` at case `2` stayed `NULL` — `abs()` never fills
-a missing value — and `city`, a `Note` feature, was never a candidate for the operation.
+### Example 2
 
-## Notes
+Every value in every feature changes sign when it is negative.
 
-- `abs()` applies to **every** numeric feature on the frame at once; there is no
-  per-feature selector. Apply it to one feature at a time via
-  [`assign()`](assign.md) if only some columns should change.
-- Non-numeric features pass through completely unchanged.
-- Nulls pass through completely unchanged — `abs()` is not a substitute for
-  [`fillnull()`](fillnull.md).
+<!-- example: table/reference/dataframe/abs_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto frame = DataFrame({
+      {"a", Shelf(pluss::make_series({-1.5, 2.0, -3.0}))},
+      {"b", Shelf(pluss::make_series({0.0, -4.0, 6.0}))},
+  });
+  std::cout << frame << "\n";
+  std::cout << frame.abs() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+=================
+     | a     b   
+-----------------
+0    | -1.5   0  
+1    |  2    -4  
+2    | -3     6  
+-----------------
+[3 cs x 2 feat]
+=================
+     | a     b   
+-----------------
+0    | 1.5   0   
+1    | 2     4   
+2    | 3     6   
+-----------------
+[3 cs x 2 feat]
+```
+<!-- /example -->
+
+### Example 3
+
+An error: a frame without a value cannot be used.
+
+<!-- example: table/reference/dataframe/abs_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto frame = DataFrame({
+      {"a", Shelf(pluss::make_series({-1.5, 2.0, -3.0}))},
+      {"b", Shelf(pluss::make_series({0.0, -4.0, 6.0}))},
+  });
+  DataFrame bad;
+  try {
+    std::cout << bad.abs() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "abs: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+abs: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -104,3 +181,4 @@ a missing value — and `city`, a `Note` feature, was never a candidate for the 
     <span class="title">add</span>
   </a>
 </div>
+

@@ -1,5 +1,4 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 166f677e2d5d -->
 
 # DataFrame::fold
 
@@ -18,6 +17,17 @@ aggregates ([`sum()`](sum.md), [`mean()`](mean.md), and so on). `fold()` calls `
 with the current frame and returns whatever `Shelf` `fn` produces, optionally checking
 that the result's size matches what `shape` expects. [`flow()`](flow.md) is the sibling
 hook for a callback that returns a whole `DataFrame` instead of a `Shelf`.
+
+- `fold()` does not compute anything itself — all of the actual logic lives in `fn`.
+  It exists purely to standardize "run a callback against this frame and validate the
+  result's size" so ad hoc reductions can slot into a pipeline the same way a built-in
+  aggregate would.
+- `Reduce` and `Preserve` are the two shapes with an enforced size check; `Infer` and
+  `Expand` accept whatever size `fn` returns without validation — reach for them only
+  when neither "exactly one value" nor "exactly one value per case" describes what
+  your callback computes.
+- Because `fn` receives the frame by `const` reference and `fold()` itself is `const`,
+  the original frame is never modified by a `fold()` call.
 
 ## Parameters
 
@@ -45,46 +55,71 @@ Governs what size the returned `Shelf` is checked against:
 `Shelf`
     Exactly whatever `fn` returned, after the `shape` check (if any) passes.
 
-## Examples
+## Errors
 
-Example 1. `ResultShape::Reduce` — compute a single custom aggregate value.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+`ResultShape::Reduce` — compute a single custom aggregate value.
+
+<!-- example: table/reference/dataframe/fold_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto orders = DataFrame({
-    {"units",      Shelf(pluss::make_series({2, 5, 1}))},
-    {"unit_price", Shelf(pluss::make_series({1200.0, 45.5, 1150.0}))},
-}, Shelf(pluss::make_note({"o1", "o2", "o3"})));
+#include <iostream>
 
-auto avg_price = orders.fold([](const DataFrame& f) {
-  return f.features({"unit_price"}).mean();
-}, ResultShape::Reduce);
-std::cout << avg_price;
+int main() {
+  using namespace pluss::table;
+
+  auto orders = DataFrame({
+      {"units",      Shelf(pluss::make_series({2, 5, 1}))},
+      {"unit_price", Shelf(pluss::make_series({1200.0, 45.5, 1150.0}))},
+  }, Shelf(pluss::make_note({"o1", "o2", "o3"})));
+
+  auto avg_price = orders.fold([](const DataFrame& f) {
+    return f.features({"unit_price"}).mean();
+  }, ResultShape::Reduce);
+  std::cout << avg_price; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 unit_price  798.5
 ptype: Series
 ```
+<!-- /example -->
 
-`f.features({"unit_price"})` projects down to a one-column frame first, so `.mean()`
-on it produces exactly one value — satisfying `Reduce`'s "exactly one entry"
-requirement. `(1200 + 45.5 + 1150) / 3 = 798.5`.
+### Example 2
 
-Example 2. `ResultShape::Preserve` — compute a custom per-row value using two
-features together.
+`ResultShape::Preserve` — compute a custom per-row value using two features together.
 
+<!-- example: table/reference/dataframe/fold_2.cpp -->
 ```cpp
-auto revenue = orders.fold([](const DataFrame& f) {
-  return f.features("units") * f.features("unit_price");
-}, ResultShape::Preserve);
-std::cout << revenue;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto orders = DataFrame({
+      {"units",      Shelf(pluss::make_series({2, 5, 1}))},
+      {"unit_price", Shelf(pluss::make_series({1200.0, 45.5, 1150.0}))},
+  }, Shelf(pluss::make_note({"o1", "o2", "o3"})));
+  auto revenue = orders.fold([](const DataFrame& f) {
+    return f.features("units") * f.features("unit_price");
+  }, ResultShape::Preserve);
+  std::cout << revenue; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 o1  2400
@@ -92,24 +127,42 @@ o2  227.5
 o3  1150
 ptype: Series
 ```
+<!-- /example -->
 
-The callback multiplies two feature shelves elementwise, producing one value per case
-— `2 * 1200 = 2400`, `5 * 45.5 = 227.5`, `1 * 1150 = 1150` — which satisfies
-`Preserve`'s "exactly `ncases()` entries" requirement (`3` rows in, `3` values out).
-Each case keeps the case label carried by `features("units")` (`o1`, `o2`, `o3`).
+### Example 3
 
-## Notes
+An error: a frame without a value cannot be used.
 
-- `fold()` does not compute anything itself — all of the actual logic lives in `fn`.
-  It exists purely to standardize "run a callback against this frame and validate the
-  result's size" so ad hoc reductions can slot into a pipeline the same way a built-in
-  aggregate would.
-- `Reduce` and `Preserve` are the two shapes with an enforced size check; `Infer` and
-  `Expand` accept whatever size `fn` returns without validation — reach for them only
-  when neither "exactly one value" nor "exactly one value per case" describes what
-  your callback computes.
-- Because `fn` receives the frame by `const` reference and `fold()` itself is `const`,
-  the original frame is never modified by a `fold()` call.
+<!-- example: table/reference/dataframe/fold_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto orders = DataFrame({
+      {"units",      Shelf(pluss::make_series({2, 5, 1}))},
+      {"unit_price", Shelf(pluss::make_series({1200.0, 45.5, 1150.0}))},
+  }, Shelf(pluss::make_note({"o1", "o2", "o3"})));
+  DataFrame bad;
+  try {
+    auto revenue = bad.fold([](const DataFrame& f) {
+      return f.features("units") * f.features("unit_price");
+    }, ResultShape::Preserve);
+  } catch (const pluss::Error& e) {
+    std::cout << "fold: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+fold: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -131,3 +184,4 @@ Each case keeps the case label carried by `features("units")` (`o1`, `o2`, `o3`)
     <span class="title">freq</span>
   </a>
 </div>
+

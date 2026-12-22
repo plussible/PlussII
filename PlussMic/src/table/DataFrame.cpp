@@ -1,5 +1,6 @@
 #include "table/Spread.h"
 #include "table/DataFrame.h"
+#include "common/ErrorName.h"
 
 #include "table/NonFinite.h"
 
@@ -1371,6 +1372,20 @@ DataFrame dataframe_math_scalar(const DataFrame& frame, double other, BinaryMath
   return DataFrame(std::move(columns), frame.labels().values());
 }
 
+std::string binary_math_call_(BinaryMathOp op) {
+  switch (op) {
+    case BinaryMathOp::Add: return "DataFrame::add";
+    case BinaryMathOp::Sub: return "DataFrame::sub";
+    case BinaryMathOp::Mul: return "DataFrame::mul";
+    case BinaryMathOp::Div: return "DataFrame::div";
+    case BinaryMathOp::TrueDiv: return "DataFrame::truediv";
+    case BinaryMathOp::FloorDiv: return "DataFrame::floordiv";
+    case BinaryMathOp::Mod: return "DataFrame::mod";
+    case BinaryMathOp::Pow: return "DataFrame::pow";
+  }
+  return "DataFrame::math";
+}
+
 DataFrame dataframe_math_frame(const DataFrame& lhs,
                                const DataFrame& rhs,
                                const AlignOptions& options,
@@ -1493,7 +1508,7 @@ DataFrame dataframe_math_frame(const DataFrame& lhs,
                                const DataFrame& rhs,
                                const AlignOptions& options,
                                BinaryMathOp op) {
-  auto matched = prepare_frame_pair_for_alignment_(lhs, rhs, options, "DataFrame::math(DataFrame)");
+  auto matched = prepare_frame_pair_for_alignment_(lhs, rhs, options, binary_math_call_(op) + "(DataFrame)");
   matched.left = fill_numeric_missing_for_alignment_(matched.left, options);
   matched.right = fill_numeric_missing_for_alignment_(matched.right, options);
   const auto lhs_cols = dataframe_columns_(matched.left);

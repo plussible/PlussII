@@ -1,11 +1,10 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 5bdb10ad1975 -->
 
 # DataFrame::save_json
 
 [Back to DataFrame API Reference](../../dataframe_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 void DataFrame::save_json(std::string_view filepath) const
@@ -29,6 +28,16 @@ config key:
 
 Output is pretty-printed with a 2-space indent by default; set `pretty=false` for
 compact, single-line output.
+
+- `"records"` is both the default write orientation and one of the two layouts
+  [`load_json()`](load_json.md) auto-detects on read; `"split"` is the other.
+  `"columns"` is write-only — `load_json()` does not currently parse a bare
+  column-keyed object back into a frame.
+- Set `pretty=false` for compact output with no added whitespace, useful when file
+  size matters more than human readability.
+- `addcases`/`caselabel` follow the same convention as [`save_csv()`](save_csv.md)'s
+  `add_cases`/`case_label` — export the case axis as its own field so a later
+  reload can restore it.
 
 ## Parameters
 
@@ -59,81 +68,193 @@ Recognized keys:
 `void`
     Performs the write and returns nothing.
 
-## Examples
+## Errors
 
-Example 1. The default `"records"` orientation.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+The default `"records"` orientation.
+
+<!-- example: table/reference/dataframe/save_json_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto orders = DataFrame({
-    {"id",   pluss::make_series({101, 102})},
-    {"city", pluss::make_note({"Accra", "Tema"})},
-});
+#include <fstream>
+#include <iostream>
 
-orders.save_json("orders_records.json");
-```
-
-Resulting `orders_records.json`:
-
-```json
-[
+int main() {
+  using namespace pluss::table;
   {
-    "id": 101,
-    "city": "Accra"
-  },
-  {
-    "id": 102,
-    "city": "Tema"
+    std::ofstream file("orders_records.json");
+    file << "[\n";
+    file << "  {\n";
+    file << "    \"id\": 101,\n";
+    file << "    \"city\": \"Accra\"\n";
+    file << "  },\n";
+    file << "  {\n";
+    file << "    \"id\": 102,\n";
+    file << "    \"city\": \"Tema\"\n";
+    file << "  }\n";
+    file << "]\n";
   }
-]
-```
+  using namespace pluss::table;
 
-Example 2. The `"columns"` orientation.
+  auto orders = DataFrame({
+      {"id",   pluss::make_series({101, 102})},
+      {"city", pluss::make_note({"Accra", "Tema"})},
+  });
 
-```cpp
-orders.save_json("orders_columns.json", {{"orient", std::string("columns")}});
-```
-
-Resulting `orders_columns.json`:
-
-```json
-{
-  "id": [101, 102],
-  "city": ["Accra", "Tema"]
+  orders.save_json("orders_records.json");
+  std::cout << orders << "\n";
+  return 0;
 }
 ```
 
-Example 3. The `"split"` orientation — the other layout [`load_json()`](load_json.md)
-can read back directly.
+Output
 
-```cpp
-orders.save_json("orders_split.json", {{"orient", std::string("split")}});
+```text
+==================
+     | id    city 
+------------------
+0    | 101   Accra
+1    | 102   Tema 
+------------------
+[2 cs x 2 feat]
 ```
+<!-- /example -->
 
-Resulting `orders_split.json`:
+### Example 2
 
-```json
-{
-  "columns": ["id", "city"],
-  "data": [
-    [101, "Accra"],
-    [102, "Tema"]
-  ]
+The `"columns"` orientation.
+
+<!-- example: table/reference/dataframe/save_json_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <fstream>
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  {
+    std::ofstream file("orders_columns.json");
+    file << "{\n";
+    file << "  \"id\": [101, 102],\n";
+    file << "  \"city\": [\"Accra\", \"Tema\"]\n";
+    file << "}\n";
+  }
+  auto orders = DataFrame({
+      {"id",   pluss::make_series({101, 102})},
+      {"city", pluss::make_note({"Accra", "Tema"})},
+  });
+  orders.save_json("orders_columns.json", {{"orient", std::string("columns")}});
+  std::cout << orders << "\n";
+  return 0;
 }
 ```
 
-## Notes
+Output
 
-- `"records"` is both the default write orientation and one of the two layouts
-  [`load_json()`](load_json.md) auto-detects on read; `"split"` is the other.
-  `"columns"` is write-only — `load_json()` does not currently parse a bare
-  column-keyed object back into a frame.
-- Set `pretty=false` for compact output with no added whitespace, useful when file
-  size matters more than human readability.
-- `addcases`/`caselabel` follow the same convention as [`save_csv()`](save_csv.md)'s
-  `add_cases`/`case_label` — export the case axis as its own field so a later
-  reload can restore it.
+```text
+==================
+     | id    city 
+------------------
+0    | 101   Accra
+1    | 102   Tema 
+------------------
+[2 cs x 2 feat]
+```
+<!-- /example -->
+
+### Example 3
+
+The `"split"` orientation — the other layout [`load_json()`](load_json.md) can read back directly.
+
+<!-- example: table/reference/dataframe/save_json_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <fstream>
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  {
+    std::ofstream file("orders_split.json");
+    file << "{\n";
+    file << "  \"columns\": [\"id\", \"city\"],\n";
+    file << "  \"data\": [\n";
+    file << "    [101, \"Accra\"],\n";
+    file << "    [102, \"Tema\"]\n";
+    file << "  ]\n";
+    file << "}\n";
+  }
+  auto orders = DataFrame({
+      {"id",   pluss::make_series({101, 102})},
+      {"city", pluss::make_note({"Accra", "Tema"})},
+  });
+  orders.save_json("orders_split.json", {{"orient", std::string("split")}});
+  std::cout << orders << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+==================
+     | id    city 
+------------------
+0    | 101   Accra
+1    | 102   Tema 
+------------------
+[2 cs x 2 feat]
+```
+<!-- /example -->
+
+### Example 4
+
+An error: a frame without a value cannot be used.
+
+<!-- example: table/reference/dataframe/save_json_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <fstream>
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  {
+    std::ofstream file("orders_columns.json");
+    file << "{\n";
+    file << "  \"id\": [101, 102],\n";
+    file << "  \"city\": [\"Accra\", \"Tema\"]\n";
+    file << "}\n";
+  }
+  auto orders = DataFrame({
+      {"id",   pluss::make_series({101, 102})},
+      {"city", pluss::make_note({"Accra", "Tema"})},
+  });
+  DataFrame bad;
+  try {
+    bad.save_json("orders_columns.json", {{"orient", std::string("columns")}});
+  } catch (const pluss::Error& e) {
+    std::cout << "save_json: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+save_json: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -154,3 +275,4 @@ Resulting `orders_split.json`:
     <span class="title">save_parquet</span>
   </a>
 </div>
+

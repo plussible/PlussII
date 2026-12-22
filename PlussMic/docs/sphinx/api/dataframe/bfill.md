@@ -1,11 +1,10 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 6bd3cd38e266 -->
 
 # DataFrame::bfill
 
 [Back to DataFrame API Reference](../../dataframe_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 DataFrame DataFrame::bfill(std::int64_t limit = -1) const
@@ -23,6 +22,16 @@ semantics the way interpolation does.
 
 A trailing run of nulls with no later observed value in the same feature is left
 `NULL` — there is nothing below it to borrow from.
+
+- `bfill()` propagates upward feature by feature; values never cross feature
+  boundaries.
+- Unlike [`interp()`](interp.md), `bfill()` is not restricted to numeric `Series`
+  features — it works on `Note`, `Timeline`, and `TimeIndex` columns too.
+- A trailing run of nulls with no later observed value in that feature stays `NULL`,
+  no matter the `limit`.
+- For the opposite direction (propagating the last observed value forward), see
+  [`ffill()`](ffill.md). For numeric linear interpolation between two observed
+  neighbors, see [`interp()`](interp.md).
 
 ## Parameters
 
@@ -49,22 +58,38 @@ Structured form for targeting a feature subset:
     A new frame, same shape as the source, with nulls backward-filled in the targeted
     features. Untargeted features are unchanged.
 
-## Examples
+## Errors
 
-Example 1. Backward-fill a `Note` feature with no run-length limit.
+Raises `pluss::Error` when an argument is outside its allowed range; or when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Backward-fill a `Note` feature with no run-length limit.
+
+<!-- example: table/reference/dataframe/bfill_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto city_valid = pluss::make_series({true, false, false, true, false, true}, pluss::ScalarType::Bool);
-auto orders = DataFrame({
-    {"city", Shelf(pluss::make_note({"Accra", "", "", "Tema", "", "Kumasi"}), city_valid)},
-});
+#include <iostream>
 
-std::cout << orders;
+int main() {
+  using namespace pluss::table;
+
+  auto city_valid = pluss::make_series({true, false, false, true, false, true}, pluss::ScalarType::Bool);
+  auto orders = DataFrame({
+      {"city", Shelf(pluss::make_note({"Accra", "", "", "Tema", "", "Kumasi"}), city_valid)},
+  });
+
+  std::cout << orders; std::cout << "\n";
+  auto filled = orders.bfill();
+  std::cout << filled; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (before)
+Output
 
 ```text
 =============
@@ -78,16 +103,6 @@ std::cout << orders;
 5    | Kumasi
 -------------
 [6 cs x 1 feat]
-```
-
-```cpp
-auto filled = orders.bfill();
-std::cout << filled;
-```
-
-### Output (after)
-
-```text
 =============
      | city  
 -------------
@@ -100,18 +115,31 @@ std::cout << filled;
 -------------
 [6 cs x 1 feat]
 ```
+<!-- /example -->
 
-Cases `1` and `2` both borrowed `"Tema"` (the next observed value below them), and case
-`4` borrowed `"Kumasi"`. Case `0` was never null, so it is untouched.
+### Example 2
 
-Example 2. Cap the run length with `limit = 1`.
+Cap the run length with `limit = 1`.
 
+<!-- example: table/reference/dataframe/bfill_2.cpp -->
 ```cpp
-auto partially_filled = orders.bfill(1);
-std::cout << partially_filled;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto city_valid = pluss::make_series({true, false, false, true, false, true}, pluss::ScalarType::Bool);
+  auto orders = DataFrame({
+      {"city", Shelf(pluss::make_note({"Accra", "", "", "Tema", "", "Kumasi"}), city_valid)},
+  });
+  auto partially_filled = orders.bfill(1);
+  std::cout << partially_filled; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 =============
@@ -126,23 +154,78 @@ std::cout << partially_filled;
 -------------
 [6 cs x 1 feat]
 ```
+<!-- /example -->
 
-With `limit = 1`, only one null per run gets filled — the one closest to the observed
-value it borrows from. Case `2` (adjacent to `"Tema"`) is filled, but case `1` (one step
-further from the anchor) is not, because the run already used up its one allowed fill.
-Case `4`'s run is only one null long, so it fills either way.
+### Example 3
 
-## Notes
+An error: an argument outside its allowed range.
 
-- `bfill()` propagates upward feature by feature; values never cross feature
-  boundaries.
-- Unlike [`interp()`](interp.md), `bfill()` is not restricted to numeric `Series`
-  features — it works on `Note`, `Timeline`, and `TimeIndex` columns too.
-- A trailing run of nulls with no later observed value in that feature stays `NULL`,
-  no matter the `limit`.
-- For the opposite direction (propagating the last observed value forward), see
-  [`ffill()`](ffill.md). For numeric linear interpolation between two observed
-  neighbors, see [`interp()`](interp.md).
+<!-- example: table/reference/dataframe/bfill_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto df = DataFrame({
+      {"id", Shelf(pluss::make_series({1.0, 2.0, 3.0}))},
+      {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
+      {"units", Shelf(pluss::make_series({2.0, 5.0, 1.0}))},
+  });
+  auto other = DataFrame({
+      {"id", Shelf(pluss::make_series({1.0, 2.0}))},
+      {"units", Shelf(pluss::make_series({9.0, 9.0}))},
+  });
+  try {
+    auto r = df.bfill(-5);
+    std::cout << "bfill: no error\n";
+  } catch (const pluss::Error& err) {
+    std::cout << err.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+DataFrame::bfill: limit must be -1 or >= 0
+```
+<!-- /example -->
+
+### Example 4
+
+An error: a frame without a value cannot be used.
+
+<!-- example: table/reference/dataframe/bfill_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto city_valid = pluss::make_series({true, false, false, true, false, true}, pluss::ScalarType::Bool);
+  auto orders = DataFrame({
+      {"city", Shelf(pluss::make_note({"Accra", "", "", "Tema", "", "Kumasi"}), city_valid)},
+  });
+  DataFrame bad;
+  try {
+    auto partially_filled = bad.bfill(1);
+  } catch (const pluss::Error& e) {
+    std::cout << "bfill: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+bfill: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -163,3 +246,4 @@ Case `4`'s run is only one null long, so it fills either way.
     <span class="title">bottom</span>
   </a>
 </div>
+
