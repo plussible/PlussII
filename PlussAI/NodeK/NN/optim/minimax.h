@@ -54,7 +54,10 @@ struct MinimaxOptions {
   double inequality_penalty{10.0};
   bool project_bounds{true};
   bool enable_constraint_autodiff{true};
-  std::int64_t nan_recovery_attempts{2};
+  // A step is undone when it lands where the objective gradient is not finite: the parameters go back to where the
+  // step started and every later step is multiplied by `nan_recovery_shrink` (the scale stays). The gradient of a
+  // point that cannot be undone, or after this many undone steps in a row, is skipped instead of entering the moments.
+  std::int64_t nan_recovery_attempts{8};
   double nan_recovery_shrink{0.5};
 
   // Adaptive schedules.
@@ -833,8 +836,31 @@ private:
   }
 
   void apply_step_(pluss::msharp::RangeView::Series gradients) override {
-    ++step_;
     auto& params = mutable_parameters_();
+
+    {
+      bool finite_gradients = true;
+      for (const auto& g : gradients) {
+        if (g.defined() && !finite_series_(g)) { finite_gradients = false; break; }
+      }
+      if (!finite_gradients) {
+        const MinimaxOptions& ropt = constraint_options_();
+        if (previous_values_.size() == params.size() && recovery_streak_ < ropt.nan_recovery_attempts) {
+          for (std::size_t i = 0; i < params.size(); ++i) {
+            if (params[i] != nullptr && previous_values_[i].defined()) assign_parameter_(*params[i], previous_values_[i]);
+          }
+          recovery_scale_ *= ropt.nan_recovery_shrink;
+          ++recovery_streak_;
+          previous_values_.clear();
+        }
+        return;  // nothing non-finite enters the moments or the multipliers
+      }
+      recovery_streak_ = 0;
+      previous_values_.clear();
+      previous_values_.reserve(params.size());
+      for (Series* p : params) previous_values_.push_back(p != nullptr && p->defined() ? p->clone() : pluss::series::undefined());
+    }
+    ++step_;
 
     std::vector<Series> params_value;
     params_value.reserve(params.size());
@@ -888,7 +914,7 @@ private:
 
         Series parameter_value = *param_ptr;
         const Series delta = primal_delta_(i, sensitivity, parameter_value, options, b1_correction, b2_correction);
-        Series next_value = nan_recover_step_(parameter_value, delta, i, options);
+        Series next_value = nan_recover_step_(parameter_value, recovery_scale_ < 1.0 ? delta.mul(recovery_scale_) : delta, i, options);
 
         assign_parameter_(*param_ptr, next_value);
         params_value[i] = next_value;
@@ -918,6 +944,9 @@ private:
   std::vector<Series> upper_multipliers_{};
 
   std::int64_t step_{0};
+  std::vector<Series> previous_values_{};
+  double recovery_scale_{1.0};
+  std::int64_t recovery_streak_{0};
   double moving_violation_{0.0};
 };
 

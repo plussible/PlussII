@@ -1823,6 +1823,28 @@ bool run_nn_optimizer_checks(std::ostream* err = nullptr) {
     }
   }
 
+  {
+    // Minimax: a step that lands where the gradient is not finite is undone and shortened. (sqrt(x) - 1)^2 from x = 2
+    // with an Adam step of 3 first lands at -1, where the gradient is NaN.
+    const Config dcfg = Config{}.with_dtype(ScalarType::Float64).with_platform(pluss::pCPU);
+    Series x = pluss::make_series(std::vector<double>{2.0, 2.0}, {2}, dcfg);
+    pluss::nn::optim::MinimaxOptions mo{};
+    mo.learning_rate = 3.0;
+    pluss::nn::optim::Minimax opt({&x}, mo);
+    for (int k = 0; k < 600; ++k) {
+      auto t = pluss::subsp::math::diff::trace(x, true);
+      auto loss = (t.value().sqrt() - 1.0).square().sum();
+      t.clear();
+      loss.reverse();
+      opt.step();
+    }
+    const auto v = vec_f64(x);
+    if (!std::isfinite(v[0]) || std::abs(v[0] - 1.0) > 1e-3) {
+      if (err) *err << "Minimax must recover from a non-finite gradient (got " << v[0] << ")\n";
+      return false;
+    }
+  }
+
   return true;
   } catch (const std::exception& ex) {
     if (err) {
