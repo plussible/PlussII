@@ -478,3 +478,66 @@ kind = "function"
 family = "natsci/biology/population/birth_death"
 page = "api/natsci/biology/population/birth_death/dennis_estimate.md"
 summary = "Estimate the drift and variance of a log population from a census series."
+
+[[family]]
+path = "natsci/biology/population/community"
+page = "api/natsci/biology/population/community.md"
+title = "Community ecology"
+maxdepth = 2
+children = ["community/spectral_abscissa", "community/random_community", "community/invasion_growth_rate", "community/chemostat_rate", "community/r_star", "community/selection_gradient", "community/classify", "community/singular_strategy"]
+
+[[symbol]]
+qualname = "com::spectral_abscissa"
+kind = "function"
+family = "natsci/biology/population/community"
+page = "api/natsci/biology/population/community/spectral_abscissa.md"
+summary = "The largest real part of the eigenvalues of a matrix, the stability measure of a community."
+
+[[symbol]]
+qualname = "com::random_community"
+kind = "function"
+family = "natsci/biology/population/community"
+page = "api/natsci/biology/population/community/random_community.md"
+summary = "Random community matrices with set interaction strength, connectance and pair correlation."
+
+[[symbol]]
+qualname = "com::invasion_growth_rate"
+kind = "function"
+family = "natsci/biology/population/community"
+page = "api/natsci/biology/population/community/invasion_growth_rate.md"
+summary = "The growth rate of a species at low density in a Lotka-Volterra community."
+
+[[symbol]]
+qualname = "com::chemostat_rate"
+kind = "function"
+family = "natsci/biology/population/community"
+page = "api/natsci/biology/population/community/chemostat_rate.md"
+summary = "The right-hand side of a chemostat with one limiting resource and several consumers."
+
+[[symbol]]
+qualname = "com::r_star"
+kind = "function"
+family = "natsci/biology/population/community"
+page = "api/natsci/biology/population/community/r_star.md"
+summary = "The resource level at which a consumer just balances its losses."
+
+[[symbol]]
+qualname = "com::selection_gradient"
+kind = "function"
+family = "natsci/biology/population/community"
+page = "api/natsci/biology/population/community/selection_gradient.md"
+summary = "The fitness gradient `df/dy` of a rare mutant at the resident strategy, which drives adaptive evolution."
+
+[[symbol]]
+qualname = "com::classify"
+kind = "function"
+family = "natsci/biology/population/community"
+page = "api/natsci/biology/population/community/classify.md"
+summary = "Classify a singular strategy: convergence stable, evolutionarily stable, a branching point."
+
+[[symbol]]
+qualname = "com::singular_strategy"
+kind = "function"
+family = "natsci/biology/population/community"
+page = "api/natsci/biology/population/community/singular_strategy.md"
+summary = "Find a singular strategy by Newton's method on the selection gradient."
