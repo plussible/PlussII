@@ -453,7 +453,7 @@ class Translator {
 public:
   Translator(View source, std::string file) : src_(source), file_(std::move(file)) {}
 
-  // f-strings: out.writef("{name} is {age:>3}") becomes out.writef("{} is {:>3}", name, age). The text of a
+  // f-strings: out.format("{name} is {age:>3}") becomes out.format("{} is {:>3}", name, age). The text of a
   // placeholder before its format spec is a C++ expression, taken as written and passed as the next argument:
   // arithmetic, calls, members, indexing, quoted strings (\" inside the literal), and a conditional
   // {ok ? "yes" : "no"} (its colon is not a spec). {x=} prints "x=" and then the value. Fields inside a spec,
@@ -509,10 +509,10 @@ public:
   }
   bool fstring(Index i, std::string& out) const {
     const auto text = word(i);
-    // A raw literal, writef(R"(... {m["key"]} ...)"), needs no escapes for the quotes inside the braces.
+    // A raw literal, format(R"(... {m["key"]} ...)"), needs no escapes for the quotes inside the braces.
     const bool raw = text.starts_with("R\"");
     if (i < 2 || text.size() < 2 || (text.front() != '"' && !raw) || word(i-1) != "(" ||
-        !among(word(i-2), {"writef", "writelnf"}))
+        word(i-2) != "format" || !among(word(i-3), {".", "->"}))
       return false;
     View body = text.substr(1, text.size()-2);
     if (raw) {

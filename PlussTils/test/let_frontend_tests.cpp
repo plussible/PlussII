@@ -61,20 +61,20 @@ const let f(const let& x, let... args) noexcept {
   if (!translate(native, "native.pls").ends_with(native)) return 10;
   if (translate("let _,_,x = f();", "discard.pls").find("pls_discard_") == std::string::npos) return 11;
   if (chain.find("make_once()") == std::string::npos || chain.find("make_once()") != chain.rfind("make_once()")) return 5;
-  // f-strings in writef / writelnf
+  // f-strings in format / format
   const auto fs = translate(R"test(void f() {
-  out.writef("My name is {name} and I am {age:>3} years old, {{ok}} {p.score:.2f} {std::max(a, b)}");
-  out.writelnf("{} of {}", 3, 10);
-  out.writef("{x}, {x}", opts);
-  out.writef("{m[\"key\"]} {s.substr(0, 3)} {ok ? \"yes\" : \"no\"} {n > 1 ? 1 : 2:>4} {a::b::c} {x=} {x * 2 = :.1f} {a == b}");
-  out.writef("{v:{width}.{prec}f} {w:>{n + 1}}");
-  out.writelnf(R"({m["key"]} and {name.substr(0, 2)})");
+  out.format("My name is {name} and I am {age:>3} years old, {{ok}} {p.score:.2f} {std::max(a, b)}");
+  out.format("{} of {}", 3, 10);
+  out.format("{x}, {x}", opts);
+  out.format("{m[\"key\"]} {s.substr(0, 3)} {ok ? \"yes\" : \"no\"} {n > 1 ? 1 : 2:>4} {a::b::c} {x=} {x * 2 = :.1f} {a == b}");
+  out.format("{v:{width}.{prec}f} {w:>{n + 1}}");
+  out.format(R"({m["key"]} and {name.substr(0, 2)})");
 })test", "fstring.pls");
-  for (auto fragment : {"out.writef(\"My name is {} and I am {:>3} years old, {{ok}} {:.2f} {}\", name, age, p.score, std::max(a, b));",
-                        "out.writelnf(\"{} of {}\", 3, 10);", "out.writef(\"{}, {}\", x, x, opts);",
-                        "out.writef(\"{} {} {} {:>4} {} x={} x * 2 = {:.1f} {}\", m[\"key\"], s.substr(0, 3), ok ? \"yes\" : \"no\", n > 1 ? 1 : 2, a::b::c, x, x * 2, a == b);",
-                        "out.writef(\"{:{}.{}f} {:>{}}\", v, width, prec, w, n + 1);",
-                        "out.writelnf(\"{} and {}\", m[\"key\"], name.substr(0, 2));"})
+  for (auto fragment : {"out.format(\"My name is {} and I am {:>3} years old, {{ok}} {:.2f} {}\", name, age, p.score, std::max(a, b));",
+                        "out.format(\"{} of {}\", 3, 10);", "out.format(\"{}, {}\", x, x, opts);",
+                        "out.format(\"{} {} {} {:>4} {} x={} x * 2 = {:.1f} {}\", m[\"key\"], s.substr(0, 3), ok ? \"yes\" : \"no\", n > 1 ? 1 : 2, a::b::c, x, x * 2, a == b);",
+                        "out.format(\"{:{}.{}f} {:>{}}\", v, width, prec, w, n + 1);",
+                        "out.format(\"{} and {}\", m[\"key\"], name.substr(0, 2));"})
     if (fs.find(fragment) == std::string::npos) { std::cerr << "missing " << fragment << '\n'; return 20; }
   const auto nf = translate(R"test(void f() {
   auto a = pluss::note::format("Hello, {name}! {{x}} {a + b} {xs[0]} {xs.size()} {std::sqrt(v)} {n > 1 ? 'many' : 'one'} {name}");
@@ -86,7 +86,7 @@ const let f(const let& x, let... args) noexcept {
                         "format(\"{x}\", {{\"x\", 1}})", "format(\"no names {{}}\")"})
     if (nf.find(fragment) == std::string::npos) { std::cerr << "missing " << fragment << '\n'; return 23; }
   try {
-    translate("void f() { out.writef(\"{} and {name}\", 1); }", "mix.pls");
+    translate("void f() { out.format(\"{} and {name}\", 1); }", "mix.pls");
     return 21;
   } catch (const std::runtime_error& error) {
     if (!std::string_view(error.what()).starts_with("mix.pls:1:")) return 22;
