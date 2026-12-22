@@ -20,6 +20,7 @@ namespace delay = pluss::subsp::natsci::biology::population::delay;
 | [Stochastic growth](natsci/biology/population/stochastic_growth.md) | Population growth in a fluctuating environment and with demographic noise |
 | [Demography](natsci/biology/population/demography.md) | Quantities built on matrix population models beyond the dominant eigenpair: lifetimes and the net reproductive rate, the damping ratio, transient amplification, the Euler-Lotka life table, a decomposition of growth-rate differences, derivatives of the growth rate with respect to parameters, and growth and extinction risk in a random environment |
 | [Age-structured populations](natsci/biology/population/age_structured.md) | Continuous age structure: the McKendrick-von Foerster equation with births at age 0 and density-dependent mortality or fecundity, solved on a diagonal age-time grid |
+| [Birth-death populations](natsci/biology/population/birth_death.md) | Demographic stochasticity: exact theory for populations of discrete individuals |
 
 The reference is being expanded family by family; the user guide covers the rest of the natural sciences.
 
@@ -35,4 +36,5 @@ natsci/biology/population/structured
 natsci/biology/population/stochastic_growth
 natsci/biology/population/demography
 natsci/biology/population/age_structured
+natsci/biology/population/birth_death
 ```

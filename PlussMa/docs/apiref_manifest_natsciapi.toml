@@ -415,3 +415,66 @@ kind = "function"
 family = "natsci/biology/population/age_structured"
 page = "api/natsci/biology/population/age_structured/euler_lotka.md"
 summary = "The intrinsic growth rate, net reproductive rate and stable age density from mortality and fecundity on the age grid."
+
+[[family]]
+path = "natsci/biology/population/birth_death"
+page = "api/natsci/biology/population/birth_death.md"
+title = "Birth-death populations"
+maxdepth = 2
+children = ["birth_death/generator", "birth_death/transient", "birth_death/mean_time_to_extinction", "birth_death/quasi_stationary", "birth_death/linear_extinction_probability", "birth_death/ultimate_extinction", "birth_death/quasi_extinction_cdf", "birth_death/dennis_estimate"]
+
+[[symbol]]
+qualname = "bd::generator"
+kind = "function"
+family = "natsci/biology/population/birth_death"
+page = "api/natsci/biology/population/birth_death/generator.md"
+summary = "The generator matrix of a birth-death chain on the population sizes `0..N`."
+
+[[symbol]]
+qualname = "bd::transient"
+kind = "function"
+family = "natsci/biology/population/birth_death"
+page = "api/natsci/biology/population/birth_death/transient.md"
+summary = "The distribution of the population size at time `t`, `p(t) = p(0) exp(Q t)`."
+
+[[symbol]]
+qualname = "bd::mean_time_to_extinction"
+kind = "function"
+family = "natsci/biology/population/birth_death"
+page = "api/natsci/biology/population/birth_death/mean_time_to_extinction.md"
+summary = "The expected time to extinction from every starting size."
+
+[[symbol]]
+qualname = "bd::quasi_stationary"
+kind = "function"
+family = "natsci/biology/population/birth_death"
+page = "api/natsci/biology/population/birth_death/quasi_stationary.md"
+summary = "The quasi-stationary distribution of a chain that is certain to go extinct, and its extinction rate."
+
+[[symbol]]
+qualname = "bd::linear_extinction_probability"
+kind = "function"
+family = "natsci/biology/population/birth_death"
+page = "api/natsci/biology/population/birth_death/linear_extinction_probability.md"
+summary = "The probability that a linear birth-death process has gone extinct by time `t`."
+
+[[symbol]]
+qualname = "bd::ultimate_extinction"
+kind = "function"
+family = "natsci/biology/population/birth_death"
+page = "api/natsci/biology/population/birth_death/ultimate_extinction.md"
+summary = "The probability that a branching process started from one individual eventually dies out."
+
+[[symbol]]
+qualname = "bd::quasi_extinction_cdf"
+kind = "function"
+family = "natsci/biology/population/birth_death"
+page = "api/natsci/biology/population/birth_death/quasi_extinction_cdf.md"
+summary = "The probability that a count-based population reaches a quasi-extinction threshold by time `t`."
+
+[[symbol]]
+qualname = "bd::dennis_estimate"
+kind = "function"
+family = "natsci/biology/population/birth_death"
+page = "api/natsci/biology/population/birth_death/dennis_estimate.md"
+summary = "Estimate the drift and variance of a log population from a census series."
