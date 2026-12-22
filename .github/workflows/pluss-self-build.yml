@@ -7,7 +7,7 @@ on:
   schedule:
     - cron: "7 4 * * *"
   push:
-    branches: [preview]
+    branches: [preview, main]
     paths:
       - plussmap.toml
       - PlussTils/tools/pluss_cli/**

@@ -12,7 +12,7 @@ on:
   schedule:
     - cron: "37 4 * * *"
   push:
-    branches: [preview]
+    branches: [preview, main]
     paths:
       - PlussTils/tools/pluss_cli/**
       - tools/check_pluss_build.py
