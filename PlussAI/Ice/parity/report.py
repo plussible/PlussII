@@ -1,13 +1,14 @@
 #!/usr/bin/env python
 """Writes the Ice parity report (Markdown).
 
-    python report.py <equivalence table .tsv> <model results .json> ../../reports/ICE_PARITY.md [tft.json text.json forecaster.json outline.json agent.json bench.json]
+    python report.py <equivalence table .tsv> <model results .json> ../../reports/ICE_PARITY.md [tft.json text.json forecaster.json outline.json agent.json bench.json tftresults.json]
 
 The table comes from the ice_nodek_equivalence_test (set ICE_EQUIVALENCE_TABLE to a file before running it) and the model
 results from model_parity.py --json. Every number in the tables comes from those two files.
 """
 
 import json
+import numpy as np
 import sys
 from pathlib import Path
 
@@ -49,7 +50,7 @@ FINDINGS = [
 ]
 
 NOT_YET = [
-    ("`ice::models::TemporalFusionTransformer` as a whole", "only its gating, residual and loss blocks are compared; the variable-selection block (a per-variable network on the raw value, where pytorch-forecasting first applies a linear layer) and the attention (standard multi-head, where pytorch-forecasting shares the value projection across heads) are different designs, so a whole-model comparison needs the weights mapped through a written-out equivalent"),
+    ("`ice::models::TemporalFusionTransformer`, weight for weight", "its variable-selection and attention blocks are different designs from pytorch-forecasting's, so only the gating blocks and the loss are compared by value; the whole model is judged on its results"),
     ("Callbacks other than early stopping, and `save`/`load` of the models other than `Outline`", "covered by the existing Ice tests but not yet by a differential test; the `Outline` round trip is in the standardization and early-stopping part"),
     ("Training on a GPU", "this report is a CPU report; the Metal and CUDA runs are reported with the GPU work"),
 ]
@@ -75,7 +76,7 @@ def main():
     ok_m = sum(1 for m in models if m["ok"])
     ok_u = sum(1 for m in unets if m["ok"])
     out.append("## Accuracy\n")
-    out.append("Tables in this part say whether Ice returns the same numbers as its reference. Each number is a difference, so smaller is better. @@REF[summary] counts the comparisons of each kind and @@REF[fixed] lists what the audit found and fixed. Training is in @@REF[training], resuming in @@REF[resume], the image models in @@REF[images], the U-Net in @@REF[unet], and the transformer blocks, TextJudge, forecaster and agent in @@REF[tft], @@REF[text], @@REF[forecaster] and @@REF[agent], and standardization, early stopping and save/load in @@REF[outline].\n")
+    out.append("Tables in this part say whether Ice returns the same numbers as its reference. Each number is a difference, so smaller is better. @@REF[summary] counts the comparisons of each kind and @@REF[fixed] lists what the audit found and fixed. Training is in @@REF[training], resuming in @@REF[resume], the image models in @@REF[images], the U-Net in @@REF[unet], and the transformer blocks, TextJudge, forecaster and agent in @@REF[tft], @@REF[text], @@REF[forecaster] and @@REF[agent], and standardization, early stopping and save/load in @@REF[outline]. The whole temporal fusion transformer is judged on its results in @@REF[tftloss] and @@REF[tftshape].\n")
     out.append("### Summary\n")
     out.append("@@TABLE[summary] Accuracy: agreement of every Ice comparison, by kind\n")
     out.append("| what | cases | agree |")
@@ -157,6 +158,43 @@ def main():
                 out.append(f"| {m['model']} | {fmt(d)} | {'agrees' if m['ok'] else '**differs** ' + m['note']} |")
             out.append("")
             out.append("")
+    if len(sys.argv) > 10:
+        runs = json.loads(Path(sys.argv[10]).read_text())
+        seeds = len(runs)
+
+        def mean(model, key):
+            return np.mean([r[model][key] for r in runs], axis=0)
+
+        names = [("truth", "True conditional quantiles"), ("ice", "Ice `TemporalFusionTransformer`"),
+                 ("pytorch_forecasting", "pytorch-forecasting `TemporalFusionTransformer`"), ("floor", "No inputs (quantiles of the training targets)")]
+        out.append("### Temporal fusion transformer, whole model, judged on its results\n")
+        out.append("Ice's model is built from the published design with its own variable-selection and attention blocks, so it is not compared "
+                   "weight by weight. A forecasting task is made whose true conditional quantiles are known exactly, and the results that a "
+                   "forecaster is for are measured on windows it has not seen. Every window has a static level, an encoder that shows the level "
+                   "with noise at each of 12 past steps, and a decoder that gives, for each of 6 future steps, its position and a regime flag; "
+                   "the target is the level plus half the position plus noise whose size is 0.1 or 0.5 by regime, so the true quantiles follow "
+                   f"from the inputs. {runs[0]['rows']} training windows, {runs[0]['rows'] // 5} for validation, {runs[0]['rows'] // 2} for the "
+                   f"test; both models get the same windows, hidden size 16, 2 attention heads, no dropout, batch 64, Adam at 1e-3, gradient "
+                   f"clipping at 1 and {runs[0]['epochs']} epochs, on the CPU; the numbers are the mean of {seeds} seeds. The program is "
+                   "[`tft_results.py`](../Ice/parity/tft_results.py).\n")
+        out.append("@@TABLE[tftloss] Accuracy: temporal fusion transformer, pinball loss on unseen windows (lower is better)\n")
+        out.append("| model | loss at 0.1 | loss at 0.5 | loss at 0.9 | mean | above the true quantiles |")
+        out.append("|---|---|---|---|---|---|")
+        base = float(np.mean(mean("truth", "pinball")))
+        for key, label in names:
+            p = mean(key, "pinball")
+            out.append(f"| {label} | {p[0]:.4f} | {p[1]:.4f} | {p[2]:.4f} | {np.mean(p):.4f} | {100 * (np.mean(p) / base - 1):+.1f}% |")
+        out.append("\nThe loss of the true quantiles is the lowest any forecaster can reach on this task; the last column is how far above it a model is.\n")
+        out.append("@@TABLE[tftshape] Accuracy: temporal fusion transformer, calibration and behaviour of the quantiles\n")
+        out.append("| model | share below the 0.1 quantile (ideal 0.10) | below the 0.5 quantile (0.50) | below the 0.9 quantile (0.90) | forecasts with crossing quantiles | median error against the true mean | width of the 0.1 to 0.9 band against the true width | correlation of band width with the noise |")
+        out.append("|---|---|---|---|---|---|---|---|")
+        for key, label in names:
+            c = mean(key, "coverage")
+            out.append(f"| {label} | {c[0]:.3f} | {c[1]:.3f} | {c[2]:.3f} | {mean(key, 'crossing'):.3f} | {mean(key, 'median_error'):.3f} | "
+                       f"{mean(key, 'width_ratio'):.2f} | {mean(key, 'width_correlation'):.2f} |")
+        worst = max(r["attention_sums_to_one"] for r in runs if r["attention_sums_to_one"] is not None)
+        out.append(f"\n@@REF[tftloss] says how close each model is to the best possible loss and @@REF[tftshape] whether its quantiles can be trusted. "
+                   f"The attention weights Ice returns sum to one over the positions attended to (largest deviation {worst:.1e}).\n")
     if len(sys.argv) > 9:
         bench = json.loads(Path(sys.argv[9]).read_text())
         out.append("## Performance\n")

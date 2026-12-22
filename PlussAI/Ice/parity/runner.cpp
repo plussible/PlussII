@@ -181,6 +181,35 @@ int main(int argc, char** argv) {
         for (const auto& e : model.training_report().epochs) val << (e.val_loss ? *e.val_loss : -1.0) << "\n";
         continue;
       }
+      if (kind == "ice.tft") {
+        // ice.tft enc_len= dec_len= hidden= heads= epochs= batch= lr= seed= + files s e d t (training) vs ve vd vt (validation) ts te td (test):
+        // trains a TemporalFusionTransformer on the training windows, writes its forecast of the test windows to <out>.q.bin
+        // ([N, decoder_length, quantiles]) and the attention weights to <out>.attn.bin.
+        ice::models::TemporalFusionTransformer model(ice::models::TFTOptions{
+            .static_size = 1, .encoder_size = 1, .decoder_size = integer(s, "dec_size", 2), .encoder_length = integer(s, "enc_len", 12),
+            .decoder_length = integer(s, "dec_len", 6), .hidden_size = integer(s, "hidden", 16), .lstm_layers = 1,
+            .attention_heads = integer(s, "heads", 2), .dropout = 0.0, .quantiles = {0.1, 0.5, 0.9},
+            .seed = static_cast<std::uint64_t>(integer(s, "seed", 0))});
+        const auto batch_of = [&](const char* st, const char* en, const char* de, const char* ta) {
+          ice::models::TFTBatch b;
+          b.static_inputs = parity::read(s.at(st));
+          b.encoder_inputs = parity::read(s.at(en));
+          b.decoder_inputs = parity::read(s.at(de));
+          if (ta != nullptr) b.target = parity::read(s.at(ta));
+          return b;
+        };
+        ice::models::TFTTrainOptions o;
+        o.batch_size = integer(s, "batch", 64);
+        o.learning_rate = std::stod(s.at("lr"));
+        o.seed = static_cast<std::uint64_t>(integer(s, "seed", 0));
+        o.execution.max_epochs = integer(s, "epochs", 30);
+        o.validation.split_ratio = 0.0;
+        model.learn(batch_of("s", "e", "d", "t"), batch_of("vs", "ve", "vd", "vt"), o);
+        const auto forecast = model.predict(batch_of("ts", "te", "td", nullptr));
+        parity::write(out + ".q.bin", forecast.quantiles);
+        if (forecast.attention_weights.defined()) parity::write(out + ".attn.bin", forecast.attention_weights);
+        continue;
+      }
       if (kind == "ice.text_judge") {
         // ice.text_judge texts=<file, one per line> labels=<file, one per line> width= seed= epochs= lr=: trains a TextJudge
         // (full batch, no validation) and saves it to <out>.judge.
