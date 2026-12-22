@@ -109,7 +109,7 @@
   },
   {
    "rule": "center",
-   "match": "(?:subtract|remove) the mean from (?:each|every)(?: value| element| number)?(?: of| in)? #l",
+   "match": "(?:subtract|remove) the mean from (?:(?:each|every)(?: value| element| number)?(?: of| in)? )?#l",
    "lists": 1,
    "lines": [
     "const auto result = {list1}.sub({list1}.mean());",
@@ -298,7 +298,7 @@
   },
   {
    "rule": "bisection",
-   "match": "(?:the )?root of #e (?:between|on|in) #n and #n(?: (?:with|using|by) (?:the )?bisection(?: method)?)?",
+   "match": "(?:the |a )?root of #e (?:between|on|in) #n and #n(?: (?:with|using|by) (?:the )?bisection(?: method)?)?",
    "lists": 0,
    "header": [
     "#include <pluss/ma.h>",
@@ -812,7 +812,7 @@
   },
   {
    "rule": "european_call",
-   "match": "price an? european call(?: option)? (?:with|using|by) black[- ]scholes,? spot #n,? strike #n,? (?:interest )?rate #n,? volatility #n,? maturity #n(?: years?)?",
+   "match": "price an? european call(?: option)?,? (?:(?:with|using|by) black[- ]scholes,? )?spot #n,? strike #n,? (?:interest )?rate #n,? volatility #n,? maturity #n(?: years?)?",
    "lists": 0,
    "header": [
     "#include <pluss/ma.h>",
@@ -846,7 +846,7 @@
   },
   {
    "rule": "european_put",
-   "match": "price an? european put(?: option)? (?:with|using|by) black[- ]scholes,? spot #n,? strike #n,? (?:interest )?rate #n,? volatility #n,? maturity #n(?: years?)?",
+   "match": "price an? european put(?: option)?,? (?:(?:with|using|by) black[- ]scholes,? )?spot #n,? strike #n,? (?:interest )?rate #n,? volatility #n,? maturity #n(?: years?)?",
    "lists": 0,
    "header": [
     "#include <pluss/ma.h>",
@@ -875,6 +875,25 @@
     {
      "slug": "ma/api/finance/instrument/market_make",
      "signature": "market::State market::make(double spot, double rate, double dividend_yield, pluss::Config cfg = f64_default());"
+    }
+   ]
+  },
+  {
+   "rule": "sum_logs",
+   "match": "(?:the )?sum of (?:the )?(?:logs|logarithms) of #l",
+   "lists": 1,
+   "lines": [
+    "const auto result = {list1}.log().sum();",
+    "std::cout << result << '\\n';"
+   ],
+   "uses": [
+    {
+     "slug": "qit/api/series/log",
+     "signature": "Series Series::log() const"
+    },
+    {
+     "slug": "qit/api/series/sum",
+     "signature": "Series Series::sum() const"
     }
    ]
   }

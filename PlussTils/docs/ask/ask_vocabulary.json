@@ -90,6 +90,62 @@
   [
    "\\b(?:until|up to|through) t(?: =|=| is) ?",
    "up to t = "
+  ],
+  [
+   "\\bsums? up\\b",
+   "sum"
+  ],
+  [
+   "\\bvalue (an? (?:european|american))",
+   "price $1"
+  ],
+  [
+   "\\b(?:smallest|lowest) first\\b",
+   "ascending"
+  ],
+  [
+   "\\b(?:largest|biggest|highest) first\\b",
+   "descending"
+  ],
+  [
+   "\\bcumulative total\\b",
+   "cumulative sum"
+  ],
+  [
+   "\\bdifference between consecutive (?:elements|values|numbers|items) (?:of|in)\\b",
+   "differences of"
+  ],
+  [
+   "\\b(?:the )?(?:vectors?|lists?|arrays?)\\s+(?=\\[)",
+   ""
+  ],
+  [
+   "\\b(?:every|each) (?:number|value|element|item) (?:of|in) ",
+   ""
+  ],
+  [
+   "\\bdisplay\\b",
+   "show"
+  ],
+  [
+   ",? \\b(?:give|tell) me (?:the )?",
+   " the "
+  ],
+  [
+   "\\bchange(?: the)?(?: column| feature)? ([a-z0-9_]+) to ([a-z0-9_]+)",
+   "rename $1 to $2"
+  ],
+  [
+   "\\b(?:zero|solution)s? of\\b",
+   "root of"
+  ],
+  [
+   "\\b(?:above|over|exceeding|more than)\\s+(?=[-+]?[0-9.])",
+   "greater than "
+  ],
+  [
+   "\\b(?:below|under)\\s+(?=[-+]?[0-9.])",
+   "less than "
   ]
  ]
 }

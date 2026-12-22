@@ -131,7 +131,7 @@ inline bool matches_algorithm(const AlgorithmContract& contract, const std::set<
     if (!found) return false;
   }
   for (const auto& token : words) {
-    if (std::all_of(token.begin(), token.end(), [](unsigned char ch) { return std::isdigit(ch) != 0; })) continue;  // the numbers of a request
+    if (std::all_of(token.begin(), token.end(), [](unsigned char ch) { return std::isdigit(ch) != 0 || ch == '.' || ch == '%'; }) && std::any_of(token.begin(), token.end(), [](unsigned char ch) { return std::isdigit(ch) != 0; })) continue;  // the numbers of a request
     if (!contract.accepted.count(token)) return false;
   }
   return true;

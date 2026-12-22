@@ -7,7 +7,7 @@
   "description": "A custom finite-difference C++ solver for GBM. PlussMa's listed Black-Scholes engines do not expose this particular finite-difference path.",
   "usage": "pluss run main.cpp -- put 100 100 0.05 0 0.2 1 200 200 300",
   "match": {
-    "required": [["american"], ["option"], ["gbm", "geometric", "scholes", "volatility"], ["finite", "fdm"]],
+    "required": [["american"], ["option", "put", "call"], ["gbm", "geometric", "scholes", "volatility"], ["finite", "fdm"]],
     "accepted": ["build", "make", "write", "create", "show", "give", "me", "an", "a", "the", "american", "option", "put", "call", "with", "using", "under", "for", "in", "c", "cpp", "code", "program", "solver", "pricer", "pricing", "value", "price", "via", "by", "on", "gbm", "geometric", "brownian", "motion", "black", "scholes", "finite", "difference", "differences", "fdm", "implicit", "backward", "euler", "please", "strike", "spot", "rate", "maturity", "year", "years", "interest", "dividend", "stock", "nodes", "time", "steps", "max", "of", "and", "at", "is", "reusable", "function", "implementation"]
   },
   "request": {

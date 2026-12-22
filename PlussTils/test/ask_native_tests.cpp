@@ -222,6 +222,14 @@ int main() {
     okay &= require(series("sort [5, 3, 9, 1] from largest to smallest", "sort(0, true)"), "from largest to smallest");
     okay &= require(frame("using sales.csv, compute the standard deviation of revenue", ".std()"), "a csv named first with another verb");
     okay &= require(frame("from sales.csv, total revenue per city", ".by({\"city\"}).sum(\"revenue\")"), "per as group by");
+    okay &= require(series("how many elements of [1, 5, 9, 12] are above 6", ".gt(6"), "above is greater than");
+    okay &= require(series("dot product of the vectors [2, 0, 1] and [3, 5, 4]", "first.inner(second)"), "the vectors before a list");
+    okay &= require(series("multiply every number in [1, 2, 3] by 4", "make_series({4.0})"), "every number in");
+    okay &= require(series("sum of the logs of [1, 10, 1000]", ".log().sum()"), "sum of logs");
+    okay &= require(frame("from sales.csv number of items per city", ".count()"), "number of per key");
+    okay &= require(frame("from sales.csv delete rows with missing values and save", "dropnull"), "delete rows with missing values");
+    okay &= require(frame("from sales.csv change the column units to quantity and save", "rename(\"units\", \"quantity\")"), "change a column name");
+    okay &= require(frame("from sales.csv show the first 3 rows", "head(3)"), "show first rows");
     okay &= require(series("multiply [1, 2, 3] by 10", "make_series({10.0})"), "multiply by a number");
     okay &= require(series("reshape [1, 2, 3, 4, 5, 6] into 2 rows and 3 columns", "reshape({2, 3})"), "reshape keeps integers");
     okay &= require(series("write a program that finds the index of the largest value in [3, 8, 2, 6]", "input.argmax()"), "polite request");

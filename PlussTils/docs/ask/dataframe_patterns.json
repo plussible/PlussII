@@ -558,7 +558,7 @@
   },
   {
    "rule": "rolling_mean",
-   "match": "(?:from |in |using )?#f,? (?:and )?(?:then )?(?:compute |calculate |find |get )?an? #i[ -]row rolling (?:mean|average) of #c",
+   "match": "(?:from |in |using )?#f,? (?:and )?(?:then )?(?:compute |calculate |find |get )?(?:an? |the )?#i[ -]row rolling (?:mean|average) of #c",
    "lines": [
     "auto data = DataFrame::load_csv({f1});",
     "auto rolled = data.features({{c1}}).ts().rolling({n1});",
@@ -585,7 +585,7 @@
   },
   {
    "rule": "dropnull_save",
-   "match": "(?:from |in |using )?#f,? (?:and )?(?:then )?drop(?: the)? rows (?:with|that have|having) (?:any )?(?:missing|null|empty) (?:values|entries) and save(?: them| it| the result| the rows)?(?: (?:to|as) #f)?",
+   "match": "(?:from |in |using )?#f,? (?:and )?(?:then )?(?:drop|delete|remove|discard)(?: all| the)? rows (?:with|that have|having|containing) (?:any )?(?:missing|null|empty) (?:values|entries|data) and save(?: them| it| the result| the rows)?(?: (?:to|as) #f)?",
    "lines": [
     "auto data = DataFrame::load_csv({f1});",
     "auto cleaned = data.dropnull();",
@@ -612,7 +612,7 @@
   },
   {
    "rule": "dropnull",
-   "match": "(?:from |in |using )?#f,? (?:and )?(?:then )?drop(?: the)? rows (?:with|that have|having) (?:any )?(?:missing|null|empty) (?:values|entries)",
+   "match": "(?:from |in |using )?#f,? (?:and )?(?:then )?(?:drop|delete|remove|discard)(?: all| the)? rows (?:with|that have|having|containing) (?:any )?(?:missing|null|empty) (?:values|entries|data)",
    "lines": [
     "auto data = DataFrame::load_csv({f1});",
     "auto cleaned = data.dropnull();",
@@ -893,7 +893,7 @@
   },
   {
    "rule": "per_count",
-   "match": "(?:from |in |using )?#f,? (?:and )?(?:then )?(?:count|the count of|the number of)(?: the)?(?: orders| rows| records| entries| items)? (?:per|for each|by|for every) #c",
+   "match": "(?:from |in |using )?#f,? (?:and )?(?:then )?(?:count|the count of|(?:the )?number of)(?: the)?(?: orders| rows| records| entries| items)? (?:per|for each|by|for every) #c",
    "lines": [
     "auto data = DataFrame::load_csv({f1});",
     "auto grouped = data.group().by({{c1}}).count();",
@@ -1185,6 +1185,24 @@
     {
      "slug": "mic/api/dataframe-sort/yield",
      "signature": "DataFrame DataFrameSortBuilder::yield() const"
+    }
+   ]
+  },
+  {
+   "rule": "head_from_first",
+   "match": "(?:from |in |using )?#f,? (?:show|print)(?: me)? (?:the )?first #i rows",
+   "lines": [
+    "auto data = DataFrame::load_csv({f1});",
+    "std::cout << data.head({n1}) << '\\n';"
+   ],
+   "uses": [
+    {
+     "slug": "mic/api/dataframe/load_csv",
+     "signature": "static DataFrame load_csv(std::string_view filepath)"
+    },
+    {
+     "slug": "mic/api/dataframe/head",
+     "signature": "DataFrameView DataFrame::head(std::int64_t n = 5, bool render = false)"
     }
    ]
   }
