@@ -107,7 +107,9 @@ inline Series extinction_by_generation(const Series &p, std::int64_t generations
 }
 // ultimate extinction probability: the smallest fixed point of the pgf (limit of the iteration above; 1 when the mean offspring <= 1)
 inline Series ultimate_extinction(const Series &p, std::int64_t max_iterations = 100000, double tolerance = 1e-15) {
-  Series q = p.sum(-1, false).mul(0.0);
+  // q = 1 is a fixed point of the pgf, and the smallest one when the mean offspring number is at most 1, where the iteration from 0 would only
+  // creep towards it like 1 / n: those lanes start at 1
+  Series q = pluss::series::where(offspring_mean(p).le(1.0 + 1e-12), p.sum(-1, false).mul(0.0).add(1.0), p.sum(-1, false).mul(0.0));
   for (std::int64_t i = 0; i < max_iterations; ++i) {
     const Series next = offspring_pgf(p, q);
     const double d = next.sub(q).abs().max().item<double>();

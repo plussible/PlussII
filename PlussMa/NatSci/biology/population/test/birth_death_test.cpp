@@ -97,6 +97,11 @@ int main() {
       expect(rel_diff(bd::ultimate_extinction(pm), ref::gw_ult) < 1e-9, "ultimate extinction probability vs the smallest root");
       expect(rel_diff(bd::extinction_by_generation(pm, 12), ref::gw_by_gen) < 1e-12, "extinction by generation");
       expect(std::abs(bd::offspring_mean(pm).select(0, 0).item<double>() - 1.3) < 1e-14, "mean offspring");
+      // critical and subcritical laws die out with probability exactly 1 (the pgf iteration alone converges like 1 / n at criticality)
+      const Series law = mat({0.3, 0.4, 0.3, 0.4, 0.4, 0.2, 0.25, 0.3, 0.45}, {3, 3});
+      const Series ult = bd::ultimate_extinction(law);
+      const auto u = ult.host<double>();
+      expect(u[0] == 1.0 && u[1] == 1.0 && std::abs(u[2] - 5.0 / 9.0) < 1e-12, "critical and subcritical extinction is exactly 1, supercritical is the root");
     }
     // ---- diffusion viability: first-passage CDF vs Monte Carlo (barrier crossing between steps handled by the bridge correction)
     {
