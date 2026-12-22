@@ -27,6 +27,7 @@ namespace delay = pluss::subsp::natsci::biology::population::delay;
 | [Host-parasitoid models](natsci/biology/population/parasitoid.md) | Host-parasitoid and coupled-patch models in discrete time |
 | [Vital rates to projection](natsci/biology/population/vital_rates.md) | From individual data to a population projection |
 | [Chain dynamics](natsci/biology/biomechanics/chain.md) | Planar serial multibody dynamics for limbs |
+| [Legged locomotion](natsci/biology/biomechanics/locomotion.md) | Legged-locomotion templates |
 
 The reference is being expanded family by family; the user guide covers the rest of the natural sciences.
 
@@ -49,4 +50,5 @@ natsci/biology/population/ipm
 natsci/biology/population/parasitoid
 natsci/biology/population/vital_rates
 natsci/biology/biomechanics/chain
+natsci/biology/biomechanics/locomotion
 ```

@@ -807,3 +807,38 @@ kind = "function"
 family = "natsci/biology/biomechanics/chain"
 page = "api/natsci/biology/biomechanics/chain/simulate.md"
 summary = "Integrate the motion of a chain under torque feedback, by fourth-order Runge-Kutta."
+
+[[family]]
+path = "natsci/biology/biomechanics/locomotion"
+page = "api/natsci/biology/biomechanics/locomotion.md"
+title = "Legged locomotion"
+maxdepth = 2
+children = ["locomotion/slip_apex_map", "locomotion/lipm_state", "locomotion/lipm_capture_point", "locomotion/lipm_time_to_position"]
+
+[[symbol]]
+qualname = "loc::slip_apex_map"
+kind = "function"
+family = "natsci/biology/biomechanics/locomotion"
+page = "api/natsci/biology/biomechanics/locomotion/slip_apex_map.md"
+summary = "One step of the spring-loaded inverted pendulum from one flight apex to the next."
+
+[[symbol]]
+qualname = "loc::lipm_state"
+kind = "function"
+family = "natsci/biology/biomechanics/locomotion"
+page = "api/natsci/biology/biomechanics/locomotion/lipm_state.md"
+summary = "The closed-form position and velocity of the linear inverted pendulum after a time."
+
+[[symbol]]
+qualname = "loc::lipm_capture_point"
+kind = "function"
+family = "natsci/biology/biomechanics/locomotion"
+page = "api/natsci/biology/biomechanics/locomotion/lipm_capture_point.md"
+summary = "The foot position that brings the inverted pendulum to rest over the foot."
+
+[[symbol]]
+qualname = "loc::lipm_time_to_position"
+kind = "function"
+family = "natsci/biology/biomechanics/locomotion"
+page = "api/natsci/biology/biomechanics/locomotion/lipm_time_to_position.md"
+summary = "The time at which the inverted pendulum first reaches a position."
