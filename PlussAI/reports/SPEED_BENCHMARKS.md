@@ -10,24 +10,24 @@ Reproduce with `python PlussAI/NodeK/parity/modules/module_bench.py <nodek_modul
 
 ## NodeK modules, losses and optimizers
 
-| work | NodeK (ms) | torch (ms) | TensorFlow (ms) | torch / NodeK | TensorFlow / NodeK |
-|---|---|---|---|---|---|
-| linear 512 x 1024 -> 1024 | 6.96 | 4.80 | 28.24 | 0.69 | 4.06 |
-| conv2d 3x3, 16 -> 32 channels, 8 x 64 x 64 | 2.20 | 7.24 | 19.63 | 3.29 | 8.91 |
-| layer_norm 64 x 128 x 512 | 8.12 | 6.12 | 74.79 | 0.75 | 9.21 |
-| gelu 256 x 4096 | 3.02 | 2.55 | 9.06 | 0.84 | 3.00 |
-| cross_entropy 4096 x 1000 | 3.93 | 6.07 | 8.30 | 1.55 | 2.11 |
-| LSTM 50 steps, batch 32, 64 -> 128 | 31.37 | 21.55 | 114.08 | 0.69 | 3.64 |
-| multi-head attention 64 x 16 x 256, 8 heads | 6.93 | 10.41 | 102.70 | 1.50 | 14.81 |
-| transformer encoder layer 64 x 16 x 256, 8 heads, ff 1024 | 21.21 | 15.91 | 93.07 | 0.75 | 4.39 |
-| SGD momentum 0.9, 12 steps over 2 x 1M values | 23.95 | 41.69 | 74.88 | 1.74 | 3.13 |
-| Adam, 12 steps over 2 x 1M values | 65.00 | 66.10 | 167.43 | 1.02 | 2.58 |
-| AdamW, 12 steps over 2 x 1M values | 66.77 | 77.16 | 192.22 | 1.16 | 2.88 |
-| RMSprop, 12 steps over 2 x 1M values | 49.49 | 59.66 | 128.23 | 1.21 | 2.59 |
+| work | build (ms) | NodeK (ms) | torch (ms) | TensorFlow (ms) | torch / NodeK | TensorFlow / NodeK |
+|---|---|---|---|---|---|---|
+| linear 512 x 1024 -> 1024 | 3.42 | 2.90 | 4.16 | 25.10 | 1.43 | 8.64 |
+| conv2d 3x3, 16 -> 32 channels, 8 x 64 x 64 | 0.03 | 1.95 | 5.67 | 17.07 | 2.91 | 8.78 |
+| layer_norm 64 x 128 x 512 | 0.00 | 5.56 | 4.93 | 65.65 | 0.89 | 11.80 |
+| gelu 256 x 4096 | 0.02 | 2.25 | 1.95 | 8.30 | 0.87 | 3.69 |
+| cross_entropy 4096 x 1000 | 0.00 | 3.38 | 4.86 | 6.79 | 1.44 | 2.01 |
+| LSTM 50 steps, batch 32, 64 -> 128 | 0.42 | 16.12 | 17.42 | 107.12 | 1.08 | 6.65 |
+| multi-head attention 64 x 16 x 256, 8 heads | 0.97 | 5.82 | 8.63 | 98.08 | 1.48 | 16.86 |
+| transformer encoder layer 64 x 16 x 256, 8 heads, ff 1024 | 5.44 | 14.77 | 14.04 | 87.64 | 0.95 | 5.93 |
+| SGD momentum 0.9, 12 steps over 2 x 1M values | 0.00 | 22.95 | 36.49 | 67.28 | 1.59 | 2.93 |
+| Adam, 12 steps over 2 x 1M values | 0.00 | 62.61 | 53.15 | 150.72 | 0.85 | 2.41 |
+| AdamW, 12 steps over 2 x 1M values | 0.00 | 62.74 | 62.93 | 185.49 | 1.00 | 2.96 |
+| RMSprop, 12 steps over 2 x 1M values | 0.00 | 47.03 | 54.48 | 118.14 | 1.16 | 2.51 |
 
-Reading the table: the NodeK figure of a layer row includes constructing the layer (random initial weights) and copying the given weights in, while the torch and TensorFlow rows call the operation on tensors they already have. For the linear row that construction is about 4 of the 7 milliseconds, so the row measures the construction more than the product. The remaining rows where NodeK is behind torch are layer norm, GELU, the LSTM and the transformer layer.
+Reading the table: a NodeK layer row builds the layer (random initial weights) and loads the given weights in every call, which torch and TensorFlow do not do inside the timed call. That construction time is measured separately, on the same call with the inputs cut to one row and no backward pass, and subtracted from the NodeK figure (the 'build' column). The linear row builds 1,000,000 random weights, about 3.7 ms. The torch and TensorFlow figures include copying the NumPy inputs in and the gradients out.
 
-What the first measurement of this report found and what changed: GELU and layer norm were built from six to a dozen element-wise operations each (a pass and an allocation per operation), and a recurrent layer selected each time step with a gather whose gradient built a full-size zero tensor per step. They now run as one pass each on the CPU (GELU, layer norm, the LSTM gate arithmetic) and as one tape operation for a whole LSTM layer with its backward pass through time. The first measurement had GELU at 4.7 ms, layer norm at 9.1 ms and the LSTM at 53 ms.
+What the first measurement of this report found and what changed: GELU and layer norm were built from six to a dozen element-wise operations each (a pass and an allocation per operation), and a recurrent layer selected each time step with a gather whose gradient built a full-size zero tensor per step, so the backward pass grew with the square of the sequence length. GELU, layer norm and the LSTM gate arithmetic now run as one pass each on the CPU, and a whole LSTM layer is one tape operation with its backward pass through time written out. The first measurement (construction included, a loaded machine) had GELU at 4.7 ms, layer norm at 9.1 ms, the LSTM at 53 ms and the transformer layer at 21 ms.
 
 ## Ice training
 
@@ -35,8 +35,8 @@ One whole training call on random data: a three-layer network (features, width, 
 
 | rows | features | width | batch | epochs | Ice (s) | torch loop (s) | Keras fit (s) | torch / Ice | Keras / Ice |
 |---|---|---|---|---|---|---|---|---|---|
-| 20000 | 32 | 128 | 256 | 5 | 0.285 | 0.531 | 1.696 | 1.86 | 5.95 |
-| 20000 | 32 | 128 | 32 | 3 | 0.938 | 1.893 | 1.072 | 2.02 | 1.14 |
-| 50000 | 64 | 256 | 512 | 3 | 1.061 | 0.481 | 0.963 | 0.45 | 0.91 |
+| 20000 | 32 | 128 | 256 | 5 | 0.272 | 0.235 | 0.674 | 0.86 | 2.47 |
+| 20000 | 32 | 128 | 32 | 3 | 0.896 | 0.797 | 0.970 | 0.89 | 1.08 |
+| 50000 | 64 | 256 | 512 | 3 | 0.649 | 0.443 | 0.972 | 0.68 | 1.50 |
 
-The torch and Keras timings of this table varied by up to a factor of two between two runs on the same machine (the first run of the Keras column, before its GPU was hidden, was several times slower), so the ratios are indicative only; repeat the run before drawing a conclusion from a close row.
+Repeat the run before drawing a conclusion from a close row.

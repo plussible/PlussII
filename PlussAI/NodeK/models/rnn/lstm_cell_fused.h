@@ -176,15 +176,18 @@ inline std::optional<std::tuple<Series, Series, Series>> lstm_layer_fused(
         const T* mm_p = reinterpret_cast<const T*>(mm.raw_data());
         const std::int64_t total = batch * 4 * hidden;
         for (std::int64_t k = 0; k < total; ++k) g[k] = gi_t[k] + mm_p[k];
-        Series gs = pluss::codem::factory::empty(std::vector<std::int64_t>{batch, 4 * hidden}, type, Platform::CPU);
-        std::memcpy(gs.raw_data(), g, static_cast<std::size_t>(total) * sizeof(T));
         T* out_t = reinterpret_cast<T*>(packed.raw_data()) + t * batch * 2 * hidden;
-        // the fused pass writes [h | c] rows for this step
-        lstm_cell_forward_(reinterpret_cast<const T*>(gs.raw_data()), reinterpret_cast<const T*>(c.contiguous().raw_data()), out_t, batch, hidden);
-        Series step = pluss::codem::factory::empty(std::vector<std::int64_t>{batch, 2 * hidden}, type, Platform::CPU);
-        std::memcpy(step.raw_data(), out_t, static_cast<std::size_t>(batch * 2 * hidden) * sizeof(T));
-        h = ::pluss::detail::nn::narrow_dim_(step, 1, 0, hidden).contiguous();
-        c = ::pluss::detail::nn::narrow_dim_(step, 1, hidden, hidden).contiguous();
+        // the fused pass reads this step's gates and the previous cell state and writes the [h | c] rows
+        const T* c_prev = reinterpret_cast<const T*>(c.raw_data());
+        lstm_cell_forward_(g, c_prev, out_t, batch, hidden);
+        h = pluss::codem::factory::empty(std::vector<std::int64_t>{batch, hidden}, type, Platform::CPU);
+        c = pluss::codem::factory::empty(std::vector<std::int64_t>{batch, hidden}, type, Platform::CPU);
+        T* hp = reinterpret_cast<T*>(h.raw_data());
+        T* cp = reinterpret_cast<T*>(c.raw_data());
+        for (std::int64_t r = 0; r < batch; ++r) {
+          std::memcpy(hp + r * hidden, out_t + r * 2 * hidden, static_cast<std::size_t>(hidden) * sizeof(T));
+          std::memcpy(cp + r * hidden, out_t + r * 2 * hidden + hidden, static_cast<std::size_t>(hidden) * sizeof(T));
+        }
       }
     };
     if (type == ScalarType::Float32) run(float{}); else run(double{});
@@ -211,28 +214,29 @@ inline std::optional<std::tuple<Series, Series, Series>> lstm_layer_fused(
       const auto run = [&](auto tag) {
         using T = decltype(tag);
         for (std::int64_t t = steps - 1; t >= 0; --t) {
-          Series c_prev = t == 0 ? c0.contiguous()
-                                 : ::pluss::detail::nn::narrow_dim_(::pluss::detail::nn::narrow_dim_(packed, 0, t - 1, 1), 2, hidden, hidden)
-                                       .contiguous().reshape({batch, hidden});
-          Series gates_t = ::pluss::detail::nn::narrow_dim_(saved, 0, t, 1).contiguous().reshape({batch, 4 * hidden});
-          Series up_t = ::pluss::detail::nn::narrow_dim_(up, 0, t, 1).contiguous().reshape({batch, 2 * hidden});
-          Series cell_up = pluss::codem::factory::empty(std::vector<std::int64_t>{batch, 2 * hidden}, type, Platform::CPU);
-          {
-            // [dh_ext + dh_next | dc_ext + dc_next]
-            const T* u = reinterpret_cast<const T*>(up_t.raw_data());
-            const T* a = reinterpret_cast<const T*>(dh.contiguous().raw_data());
-            const T* b = reinterpret_cast<const T*>(dc.contiguous().raw_data());
-            T* o = reinterpret_cast<T*>(cell_up.raw_data());
+          std::vector<T> c_prev(static_cast<std::size_t>(batch * hidden));
+          if (t == 0) {
+            std::memcpy(c_prev.data(), c0.contiguous().raw_data(), c_prev.size() * sizeof(T));
+          } else {
+            const T* prev = reinterpret_cast<const T*>(packed.raw_data()) + (t - 1) * batch * 2 * hidden;
             for (std::int64_t r = 0; r < batch; ++r)
-              for (std::int64_t j = 0; j < hidden; ++j) {
-                o[r * 2 * hidden + j] = u[r * 2 * hidden + j] + a[r * hidden + j];
-                o[r * 2 * hidden + hidden + j] = u[r * 2 * hidden + hidden + j] + b[r * hidden + j];
-              }
+              std::memcpy(c_prev.data() + r * hidden, prev + r * 2 * hidden + hidden, static_cast<std::size_t>(hidden) * sizeof(T));
           }
+          const T* gates_t = reinterpret_cast<const T*>(saved.raw_data()) + t * batch * 4 * hidden;
+          const T* u = reinterpret_cast<const T*>(up.raw_data()) + t * batch * 2 * hidden;
+          const Series dh_c = dh.contiguous();
+          const Series dc_c = dc.contiguous();
+          const T* a = reinterpret_cast<const T*>(dh_c.raw_data());
+          const T* b = reinterpret_cast<const T*>(dc_c.raw_data());
+          std::vector<T> cell_up(static_cast<std::size_t>(batch * 2 * hidden));
+          for (std::int64_t r = 0; r < batch; ++r)
+            for (std::int64_t j = 0; j < hidden; ++j) {
+              cell_up[static_cast<std::size_t>(r * 2 * hidden + j)] = u[r * 2 * hidden + j] + a[r * hidden + j];
+              cell_up[static_cast<std::size_t>(r * 2 * hidden + hidden + j)] = u[r * 2 * hidden + hidden + j] + b[r * hidden + j];
+            }
           Series dg = pluss::codem::factory::empty(std::vector<std::int64_t>{batch, 4 * hidden}, type, Platform::CPU);
           Series dcp = pluss::codem::factory::empty(std::vector<std::int64_t>{batch, hidden}, type, Platform::CPU);
-          lstm_cell_backward_(reinterpret_cast<const T*>(gates_t.raw_data()), reinterpret_cast<const T*>(c_prev.raw_data()),
-                              reinterpret_cast<const T*>(cell_up.raw_data()), reinterpret_cast<T*>(dg.raw_data()),
+          lstm_cell_backward_(gates_t, c_prev.data(), cell_up.data(), reinterpret_cast<T*>(dg.raw_data()),
                               reinterpret_cast<T*>(dcp.raw_data()), batch, hidden);
           std::memcpy(reinterpret_cast<T*>(dgates_all.raw_data()) + t * batch * 4 * hidden, dg.raw_data(),
                       static_cast<std::size_t>(batch * 4 * hidden) * sizeof(T));

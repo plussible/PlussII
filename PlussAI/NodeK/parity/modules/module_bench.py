@@ -91,6 +91,17 @@ def items():
     return out
 
 
+def shrink(a):
+    """The same tensor cut to one row (and to 4 x 4 for images): what is left of a call is building the layer and loading weights."""
+    if a.ndim == 4:
+        return a[:1, :, :4, :4]
+    if a.ndim == 3:
+        return a[:1, :1]
+    if a.ndim == 2 and a.dtype.kind == "f":
+        return a[:1]
+    return a
+
+
 def clock(fn, reps):
     fn()
     fn()
@@ -142,18 +153,32 @@ def main():
             words.append(f"bench={a.reps}")
             words.append(f"out={folder}/c{n}")
             lines.append(" ".join(words))
+            # the same call on cut-down inputs and no backward pass: what is left is building the layer and loading its weights
+            if not case.kind.startswith("opt."):
+                small = [w for w in words if not w.startswith(("in=", "sens=", "out="))]
+                small_in = []
+                for j, arr in enumerate(case.inputs):
+                    p = folder / f"c{n}_small{j}.bin"
+                    fw.write_array(p, shrink(arr))
+                    small_in.append(str(p))
+                small += ["in=" + ",".join(small_in), f"out={folder}/s{n}"]
+                lines.append(" ".join(small))
             rows.append((name, case, sens))
         (folder / "cases.txt").write_text("\n".join(lines) + "\n")
         subprocess.run([a.runner, str(folder / "cases.txt")], check=True)
         for n, (name, case, sens) in enumerate(rows):
             t = folder / f"c{n}.time"
             nodek = float(t.read_text()) * 1000.0 if t.exists() else None
+            st = folder / f"s{n}.time"
+            built = float(st.read_text()) * 1000.0 if st.exists() else 0.0
+            nodek_total = nodek
+            nodek = None if nodek is None else max(nodek - built, 0.0)
             torch_ms = clock(lambda: fw.reference_torch(case, sens), a.reps)
             tf_ms = clock(lambda: fw.reference_tf(case, sens), a.reps) if case.tf else None
             fwd = float((folder / f"c{n}.forward").read_text()) * 1000.0 if (folder / f"c{n}.forward").exists() else None
             tfwd = torch_forward_ms(case, a.reps)
-            results.append({"item": name, "nodek_forward_ms": fwd, "torch_forward_ms": tfwd, "nodek_ms": nodek, "torch_ms": torch_ms, "tf_ms": tf_ms})
-            print(f"{name:62s} NodeK {nodek if nodek is None else round(nodek, 3)}  torch {torch_ms:.3f}  TF {tf_ms if tf_ms is None else round(tf_ms, 3)}", flush=True)
+            results.append({"item": name, "nodek_forward_ms": fwd, "torch_forward_ms": tfwd, "nodek_ms": nodek, "nodek_total_ms": nodek_total, "nodek_build_ms": built, "torch_ms": torch_ms, "tf_ms": tf_ms})
+            print(f"{name:62s} build {built:.2f} NodeK {nodek if nodek is None else round(nodek, 3)}  torch {torch_ms:.3f}  TF {tf_ms if tf_ms is None else round(tf_ms, 3)}", flush=True)
     if a.json:
         Path(a.json).write_text(json.dumps({"threads": {"torch": torch.get_num_threads()}, "results": results}, indent=1))
 
