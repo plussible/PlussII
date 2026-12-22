@@ -2727,3 +2727,10 @@ each = ["PlussMic/examples/*/reference/*/*.cpp"]
 name = "plussmic_ref_{folder}_{file}"
 deps = ["PlussMic"]
 default = false
+
+[target.plussqit_series_tape_threads]
+type = "test"
+sources = ["PlussQit/tests/CodeM/test_series_tape_threads.cpp"]
+deps = ["plussqit_codem"]
+include = ["PlussQit/src"]
+pch = "none"
