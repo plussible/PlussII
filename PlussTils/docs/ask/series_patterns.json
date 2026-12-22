@@ -2727,7 +2727,14 @@
      "is",
      "of",
      "bisect",
-     "by"
+     "by",
+     "cross",
+     "crosses",
+     "crossing",
+     "does",
+     "do",
+     "with",
+     "find"
     ]
    }
   },
@@ -2799,7 +2806,9 @@
      "for",
      "at",
      "approximate",
-     "approximately"
+     "approximately",
+     "curve",
+     "of"
     ]
    }
   },
@@ -2840,7 +2849,12 @@
       "trend line",
       "ols",
       "fitted line",
-      "regress"
+      "regress",
+      "best straight line",
+      "straight line",
+      "line of best fit",
+      "best line",
+      "best fitting line"
      ],
      [
       "line",
@@ -2849,7 +2863,11 @@
       "fit",
       "least squares",
       "ols",
-      "trend"
+      "trend",
+      "line",
+      "best straight line",
+      "straight line",
+      "best line"
      ]
     ],
     "accepted": [
@@ -2880,7 +2898,9 @@
      "those",
      "pairs",
      "coordinates",
-     "given"
+     "given",
+     "straight",
+     "fitting"
     ]
    }
   },
@@ -3025,8 +3045,107 @@
      "predict",
      "estimate",
      "numerically",
-     "numerical"
+     "numerical",
+     "end",
+     "time",
+     "final",
+     "stop",
+     "how",
+     "big",
+     "large",
+     "much",
+     "what",
+     "does",
+     "grow",
+     "get",
+     "become",
+     "be",
+     "will",
+     "is",
+     "ending"
     ]
+   }
+  },
+  {
+   "rule": "bag_root_equation",
+   "lists": 0,
+   "header": [
+    "#include <pluss/ma.h>",
+    "#include <iomanip>",
+    "#include <iostream>",
+    "",
+    "namespace roots = pluss::subsp::math::roots;",
+    "using pluss::Series;"
+   ],
+   "lines": [
+    "const auto f64 = pluss::ScalarType::Float64;",
+    "const auto lit = [&](double v) { return pluss::make_series({v}).to(f64); };",
+    "const roots::Fn f = [&](const Series& x) { return {e1}; };",
+    "const auto result = roots::bisect(f, lit({n1}), lit({n2}));",
+    "std::cout << std::setprecision(12) << \"root = \" << result.root.squeeze().item<double>() << \"\\n\";",
+    "std::cout << \"residual = \" << result.residual.squeeze().item<double>() << \"\\n\";"
+   ],
+   "uses": [
+    {
+     "slug": "ma/api/optim/roots/bisect",
+     "signature": "roots::Result roots::bisect(const roots::Fn &f, pluss::Series lo, pluss::Series hi, const roots::Options &options = {});"
+    }
+   ],
+   "bag": {
+    "formula": 1,
+    "numbers": 2,
+    "required": [],
+    "accepted": [
+     "between",
+     "and",
+     "interval",
+     "bisection",
+     "method",
+     "using",
+     "with",
+     "numerical",
+     "numerically",
+     "approximate",
+     "approximately",
+     "for",
+     "equation",
+     "has",
+     "at",
+     "when",
+     "such",
+     "that",
+     "equals",
+     "equal",
+     "does",
+     "on",
+     "in",
+     "over",
+     "from",
+     "to",
+     "its",
+     "lies",
+     "lying",
+     "f",
+     "an",
+     "find",
+     "locate",
+     "located",
+     "bracket",
+     "bracketing",
+     "within",
+     "is",
+     "of",
+     "bisect",
+     "by",
+     "cross",
+     "crosses",
+     "crossing",
+     "does",
+     "do",
+     "with",
+     "find"
+    ],
+    "equation": true
    }
   }
  ]

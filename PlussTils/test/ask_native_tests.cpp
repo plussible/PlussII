@@ -265,6 +265,11 @@ int main() {
     okay &= require(!pluss_cli::ask::compose_series(root, wholes, "integrate x^2 from 0 to 3 and plot it"), "grammar: an unknown word declines");
     okay &= require(!pluss_cli::ask::compose_series(root, wholes, "root of x^2 - 4 and x^2 - 9 between 0 and 5"), "grammar: two formulas decline");
     okay &= require(!pluss_cli::ask::compose_series(root, wholes, "dy/dt = y^2, y(0) = 1"), "grammar: a differential equation without an end time declines");
+    okay &= require(series("find x with x^2 + x - 6 = 0 between 1 and 3", "roots::bisect"), "grammar: an equation needs no root word");
+    okay &= require(series("area between 0 and 2 under 4 - x^2", "integ::quadra"), "grammar: under a formula is not less than");
+    okay &= require(series("y' = 4 - y, y(0) = 0, end time 1", "ode::fluxa"), "grammar: end time");
+    okay &= require(!pluss_cli::ask::compose_series(root, wholes, "find x^2 between 0 and 3"), "grammar: a formula with no equation or root word declines");
+    okay &= require(!pluss_cli::ask::compose_series(root, wholes, "find the root of x^2 - 4 using the secant method"), "grammar: another named method declines");
     okay &= require(series("multiply [1, 2, 3] by 10", "make_series({10.0})"), "multiply by a number");
     okay &= require(series("reshape [1, 2, 3, 4, 5, 6] into 2 rows and 3 columns", "reshape({2, 3})"), "reshape keeps integers");
     okay &= require(series("write a program that finds the index of the largest value in [3, 8, 2, 6]", "input.argmax()"), "polite request");

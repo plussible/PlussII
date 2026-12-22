@@ -224,7 +224,7 @@ inline std::optional<std::pair<std::string, std::string>> linear_system(const st
 // operation. A rule matches when every word of the request is accounted for by the rule's phrases, by its choices (such as
 // ascending or descending), or by the small set of words that only frame a request. The order of the words does not matter,
 // and one word the rule does not know declines the request, so a rule never answers a question it has not fully read.
-struct BagHit { std::vector<std::string> numbers, files, columns, formulas, numbers_first; std::map<std::string, std::string> chosen; };
+struct BagHit { std::vector<std::string> numbers, files, columns, formulas, numbers_first; bool equation = false; std::map<std::string, std::string> chosen; };
 
 inline std::optional<BagHit> bag_match(const Json& bag, const std::string& text, std::size_t lists, std::size_t matrices, bool points) {
   static const std::string num = R"([+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?)";
@@ -260,7 +260,7 @@ inline std::optional<BagHit> bag_match(const Json& bag, const std::string& text,
     std::string first = hit[1].str();
     if (first.find_first_of(".eE") == std::string::npos) first += ".0";
     work.replace(hit.position(), hit.length(), " ");
-    static const std::regex finish(R"((?:(?:up\s+to|until|to|through|for|at|after)\s+(?:t\s*=?\s*)?|\bt\s*=\s*)()" + num + R"())", std::regex::icase);
+    static const std::regex finish(R"((?:(?:up\s+to|until|to|through|for|at|after)\s+(?:t\s*=?\s*)?|\bt\s*=\s*|\b(?:end(?:ing)?|final|stop(?:ping)?)\s+time\s*(?:=|is|of|at)?\s*)()" + num + R"())", std::regex::icase);
     std::smatch last;
     bool found = false;
     for (auto it = std::sregex_iterator(work.begin(), work.end(), finish); it != std::sregex_iterator(); ++it) { last = *it; found = true; }
@@ -336,6 +336,7 @@ inline std::optional<BagHit> bag_match(const Json& bag, const std::string& text,
       if (equals != std::string::npos) {
         if (got.find('=', equals + 1) != std::string::npos) return std::nullopt;
         got = "(" + got.substr(0, equals) + ") - (" + got.substr(equals + 1) + ")";
+        named_hit.equation = true;
       }
       const auto code = FormulaText(got, variable).code();
       if (!code) return std::nullopt;
@@ -344,6 +345,7 @@ inline std::optional<BagHit> bag_match(const Json& bag, const std::string& text,
     }
     work = rebuilt + work.substr(at);
   }
+  if (bag.get("equation") && bag.get("equation")->scalar == "true" && !named_hit.equation) return std::nullopt;
   // tokens: words, the placeholders #l #m #p, numbers
   std::vector<std::string> tokens, original;
   {

@@ -8,6 +8,14 @@
  ],
  "synonyms": [
   [
+   "\\barea (?:under|below|beneath) ",
+   "area of curve "
+  ],
+  [
+   "\\b(area|integral)\\b([^.]*?)\\b(?:under|below|beneath)\\s+",
+   "$1$2of curve "
+  ],
+  [
    "\\bwhere (?:is|are) the (largest|smallest|biggest|highest|lowest|maximum|minimum|greatest|max|min)(?: value| number| element| entry)? ?(?:in|of)",
    "index of the $1 value in"
   ],
