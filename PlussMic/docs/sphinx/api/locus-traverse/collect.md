@@ -7,135 +7,341 @@
 ## Signature
 
 ```cpp
-pluss::kindle::Catalog LocusTraverse::collect() const
+pluss::kindle::Catalog pluss::bundle::LocusTraverse::collect() const
 ```
 
-## Materializing The Plan
+## What It Does
 
-`collect()` is the execution boundary of a `LocusTraverse` chain. The methods
-before it describe work: `join()` appends one hop, `via()` appends a resolved
-path, `options()` replaces relational policy, and `pick()` or `drop()` records a
-final projection. `collect()` reads the captured Locus, executes the hops in
-order, applies the projection, and returns a new `Catalog`.
+Runs the traversal: starts from the first table, joins each step in order, then applies `pick` and `drop`.
 
-A zero-hop plan is valid. Calling `collect()` immediately after
-`locus.from("orders")` returns the anchor Catalog's streams and record layout.
-This makes one builder useful for code that may or may not add relationships:
-the terminal operation does not require a special case.
+## Parameters
 
-Each hop receives the Catalog produced by the previous hop. This matters in a
-long plan because a right-side name collision can suffix a stream, and a later
-hop must find its left key in that accumulated schema. Join matching preserves
-the selected `JoinHow`; ragged stream layout follows the current
-[`options()`](options.md). After the last hop, `pick()` runs first and `drop()`
-runs second.
+None.
 
 ## Returns
 
-`pluss::kindle::Catalog`
-: A newly materialized, defined Catalog. Its stream order is the accumulated
-  join order unless `pick()` supplies an explicit order. The result owns its
-  Catalog structure; the source Locus and builder remain unchanged and may be
-  reused.
+A `Catalog`.
 
-The result can itself be ragged. With the default relational policy, trailing
-absence is preserved rather than padded merely to make every stream the same
-length. Use `options()` with `RaggedMaterialize::Pad` when a rectangular record
-domain is required.
+## Errors
 
-## Examples
+Raises `pluss::Error` when a table is not in the workspace, when no relationship path reaches a table, when a feature to pick or drop is not in the result, and when a join is refused.
 
-All outputs are emitted by
-`PlussMic/examples/bundle/locus_traverse_reference_demo.cpp`.
+## Practical Examples
 
-Example 1. A zero-hop collection returns the anchor Catalog.
+### Example 1
 
+The starting table alone.
+
+<!-- example: bundle/reference/locus_traverse/collect_1.cpp -->
 ```cpp
-const auto anchor = data.from("orders").collect();
-print_keys(anchor);
-print_numbers(anchor, "order_id");
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Locus;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+namespace locus = pluss::bundle::locus;
+
+int main() {
+  const auto base = Locus({
+      {"customers", Catalog({{"customer_id", Stream(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Stream(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Stream(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", Catalog({{"order_id", Stream(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Stream(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Stream(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+      {"cities", Catalog({{"city", Stream(pluss::make_note({"Accra", "Tema", "Kumasi"}))}, {"region", Stream(pluss::make_note({"Greater Accra", "Greater Accra", "Ashanti"}))}})},
+  });
+  locus::TableMeta customers_meta;
+  customers_meta.grain = "one record per customer";
+  customers_meta.primary_key = {"customer_id"};
+  locus::TableMeta orders_meta;
+  orders_meta.grain = "one record per order";
+  orders_meta.primary_key = {"order_id"};
+  locus::TableMeta cities_meta;
+  cities_meta.grain = "one record per city";
+  cities_meta.primary_key = {"city"};
+  locus::Relationship orders_customers;
+  orders_customers.name = "orders_customers";
+  orders_customers.left_table = "orders";
+  orders_customers.right_table = "customers";
+  orders_customers.keys = {{"customer_id", "customer_id"}};
+  orders_customers.cardinality = locus::RelationshipCardinality::ManyToOne;
+  orders_customers.left_optional = true;
+  locus::Relationship customers_cities;
+  customers_cities.name = "customers_cities";
+  customers_cities.left_table = "customers";
+  customers_cities.right_table = "cities";
+  customers_cities.keys = {{"city", "city"}};
+  customers_cities.cardinality = locus::RelationshipCardinality::ManyToOne;
+  const auto data = base.meta("customers", customers_meta).meta("orders", orders_meta).meta("cities", cities_meta).add_relationships({orders_customers, customers_cities});
+  std::cout << data.from("orders").collect() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-keys=[order_id, customer_id, amount, state] rows=5
-order_id=[100, 101, 102, 103, 104]
+========================================================================================================================
+kindle::Catalog  keys=3
+keys: [order_id, customer_id, total]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+order_id                 | Series       | Series[float64]  | 4       | [10, 11, 12, 13]                                 
+customer_id              | Series       | Series[float64]  | 4       | [1, 1, 2, 2]                                     
+total                    | Series       | Series[float64]  | 4       | [25, 40, 15, 30]                                 
+========================================================================================================================
 ```
+<!-- /example -->
 
-Example 2. `collect()` executes an accumulated adjacent join. The default join
-is inner, so the order whose customer key has no partner is omitted.
+### Example 2
 
+Two joins, then a choice of features.
+
+<!-- example: bundle/reference/locus_traverse/collect_2.cpp -->
 ```cpp
-const auto joined = data.from("orders").join("customers").collect();
-print_keys(joined);
-print_words(joined, "name");
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Locus;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+namespace locus = pluss::bundle::locus;
+
+int main() {
+  const auto base = Locus({
+      {"customers", Catalog({{"customer_id", Stream(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Stream(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Stream(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", Catalog({{"order_id", Stream(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Stream(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Stream(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+      {"cities", Catalog({{"city", Stream(pluss::make_note({"Accra", "Tema", "Kumasi"}))}, {"region", Stream(pluss::make_note({"Greater Accra", "Greater Accra", "Ashanti"}))}})},
+  });
+  locus::TableMeta customers_meta;
+  customers_meta.grain = "one record per customer";
+  customers_meta.primary_key = {"customer_id"};
+  locus::TableMeta orders_meta;
+  orders_meta.grain = "one record per order";
+  orders_meta.primary_key = {"order_id"};
+  locus::TableMeta cities_meta;
+  cities_meta.grain = "one record per city";
+  cities_meta.primary_key = {"city"};
+  locus::Relationship orders_customers;
+  orders_customers.name = "orders_customers";
+  orders_customers.left_table = "orders";
+  orders_customers.right_table = "customers";
+  orders_customers.keys = {{"customer_id", "customer_id"}};
+  orders_customers.cardinality = locus::RelationshipCardinality::ManyToOne;
+  orders_customers.left_optional = true;
+  locus::Relationship customers_cities;
+  customers_cities.name = "customers_cities";
+  customers_cities.left_table = "customers";
+  customers_cities.right_table = "cities";
+  customers_cities.keys = {{"city", "city"}};
+  customers_cities.cardinality = locus::RelationshipCardinality::ManyToOne;
+  const auto data = base.meta("customers", customers_meta).meta("orders", orders_meta).meta("cities", cities_meta).add_relationships({orders_customers, customers_cities});
+  std::cout << data.from("orders").via("customers").via("cities").pick({"order_id", "name", "region"}).collect() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-keys=[order_id, customer_id, amount, state, name] rows=4
-name=[Ada, Bola, Bola, Chen]
+========================================================================================================================
+kindle::Catalog  keys=3
+keys: [order_id, name, region]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+order_id                 | Series       | Series[float64]  | 4       | [10, 11, 12, 13]                                 
+name                     | Note         | Note             | 4       | [Ada, Ada, Ben, Ben]                             
+region                   | Note         | Note             | 4       | [Greater Accra, Greater Accra, Greater Accra, Gr~
+========================================================================================================================
 ```
+<!-- /example -->
 
-Example 3. Builders are persistent values. Deriving a projection or a joined
-branch does not mutate the common base plan.
+### Example 3
 
+The records of the starting table come first and keep their number.
+
+<!-- example: bundle/reference/locus_traverse/collect_3.cpp -->
 ```cpp
-const auto base = data.from("orders");
-print_keys(base.pick({"order_id"}).collect());
-print_keys(base.join("customers").pick({"order_id", "name"}).collect());
-print_keys(base.collect());
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Locus;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+namespace locus = pluss::bundle::locus;
+
+int main() {
+  const auto base = Locus({
+      {"customers", Catalog({{"customer_id", Stream(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Stream(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Stream(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", Catalog({{"order_id", Stream(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Stream(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Stream(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+      {"cities", Catalog({{"city", Stream(pluss::make_note({"Accra", "Tema", "Kumasi"}))}, {"region", Stream(pluss::make_note({"Greater Accra", "Greater Accra", "Ashanti"}))}})},
+  });
+  locus::TableMeta customers_meta;
+  customers_meta.grain = "one record per customer";
+  customers_meta.primary_key = {"customer_id"};
+  locus::TableMeta orders_meta;
+  orders_meta.grain = "one record per order";
+  orders_meta.primary_key = {"order_id"};
+  locus::TableMeta cities_meta;
+  cities_meta.grain = "one record per city";
+  cities_meta.primary_key = {"city"};
+  locus::Relationship orders_customers;
+  orders_customers.name = "orders_customers";
+  orders_customers.left_table = "orders";
+  orders_customers.right_table = "customers";
+  orders_customers.keys = {{"customer_id", "customer_id"}};
+  orders_customers.cardinality = locus::RelationshipCardinality::ManyToOne;
+  orders_customers.left_optional = true;
+  locus::Relationship customers_cities;
+  customers_cities.name = "customers_cities";
+  customers_cities.left_table = "customers";
+  customers_cities.right_table = "cities";
+  customers_cities.keys = {{"city", "city"}};
+  customers_cities.cardinality = locus::RelationshipCardinality::ManyToOne;
+  const auto data = base.meta("customers", customers_meta).meta("orders", orders_meta).meta("cities", cities_meta).add_relationships({orders_customers, customers_cities});
+  std::cout << data.from("orders").via("customers").via("cities").collect().maxentries() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-keys=[order_id] rows=5
-keys=[order_id, name] rows=4
-keys=[order_id, customer_id, amount, state] rows=5
+4
 ```
+<!-- /example -->
 
-Example 4. Projection is terminal: `pick()` establishes the candidate schema,
-then `drop()` removes from that schema.
+### Example 4
 
+An error: a feature to pick that is not in the result.
+
+<!-- example: bundle/reference/locus_traverse/collect_4.cpp -->
 ```cpp
-const auto result = data.from("orders")
-    .pick({"order_id", "state"})
-    .drop({"state"})
-    .collect();
-print_keys(result);
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Locus;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+namespace locus = pluss::bundle::locus;
+
+int main() {
+  const auto base = Locus({
+      {"customers", Catalog({{"customer_id", Stream(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Stream(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Stream(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", Catalog({{"order_id", Stream(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Stream(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Stream(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+      {"cities", Catalog({{"city", Stream(pluss::make_note({"Accra", "Tema", "Kumasi"}))}, {"region", Stream(pluss::make_note({"Greater Accra", "Greater Accra", "Ashanti"}))}})},
+  });
+  locus::TableMeta customers_meta;
+  customers_meta.grain = "one record per customer";
+  customers_meta.primary_key = {"customer_id"};
+  locus::TableMeta orders_meta;
+  orders_meta.grain = "one record per order";
+  orders_meta.primary_key = {"order_id"};
+  locus::TableMeta cities_meta;
+  cities_meta.grain = "one record per city";
+  cities_meta.primary_key = {"city"};
+  locus::Relationship orders_customers;
+  orders_customers.name = "orders_customers";
+  orders_customers.left_table = "orders";
+  orders_customers.right_table = "customers";
+  orders_customers.keys = {{"customer_id", "customer_id"}};
+  orders_customers.cardinality = locus::RelationshipCardinality::ManyToOne;
+  orders_customers.left_optional = true;
+  locus::Relationship customers_cities;
+  customers_cities.name = "customers_cities";
+  customers_cities.left_table = "customers";
+  customers_cities.right_table = "cities";
+  customers_cities.keys = {{"city", "city"}};
+  customers_cities.cardinality = locus::RelationshipCardinality::ManyToOne;
+  const auto data = base.meta("customers", customers_meta).meta("orders", orders_meta).meta("cities", cities_meta).add_relationships({orders_customers, customers_cities});
+  try {
+    std::cout << data.from("orders").via("customers").pick({"nope"}).collect() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "collect: " << e.message() << "\n";
+  }
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-keys=[order_id] rows=5
+collect: LocusTraverse::collect: unknown key 'nope'
+```
+<!-- /example -->
+
+### Example 5
+
+An error: a table that is not in the workspace.
+
+<!-- example: bundle/reference/locus_traverse/collect_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Locus;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+namespace locus = pluss::bundle::locus;
+
+int main() {
+  const auto base = Locus({
+      {"customers", Catalog({{"customer_id", Stream(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Stream(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Stream(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", Catalog({{"order_id", Stream(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Stream(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Stream(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+      {"cities", Catalog({{"city", Stream(pluss::make_note({"Accra", "Tema", "Kumasi"}))}, {"region", Stream(pluss::make_note({"Greater Accra", "Greater Accra", "Ashanti"}))}})},
+  });
+  locus::TableMeta customers_meta;
+  customers_meta.grain = "one record per customer";
+  customers_meta.primary_key = {"customer_id"};
+  locus::TableMeta orders_meta;
+  orders_meta.grain = "one record per order";
+  orders_meta.primary_key = {"order_id"};
+  locus::TableMeta cities_meta;
+  cities_meta.grain = "one record per city";
+  cities_meta.primary_key = {"city"};
+  locus::Relationship orders_customers;
+  orders_customers.name = "orders_customers";
+  orders_customers.left_table = "orders";
+  orders_customers.right_table = "customers";
+  orders_customers.keys = {{"customer_id", "customer_id"}};
+  orders_customers.cardinality = locus::RelationshipCardinality::ManyToOne;
+  orders_customers.left_optional = true;
+  locus::Relationship customers_cities;
+  customers_cities.name = "customers_cities";
+  customers_cities.left_table = "customers";
+  customers_cities.right_table = "cities";
+  customers_cities.keys = {{"city", "city"}};
+  customers_cities.cardinality = locus::RelationshipCardinality::ManyToOne;
+  const auto data = base.meta("customers", customers_meta).meta("orders", orders_meta).meta("cities", cities_meta).add_relationships({orders_customers, customers_cities});
+  try {
+    std::cout << data.from("orders").via("items").collect() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "collect: " << e.message() << "\n";
+  }
+  return 0;
+}
 ```
 
-## Validation Boundary
+Output
 
-Some errors occur while the plan is formed: an unknown `join()` target, an
-ambiguous direct relationship, or an unreachable `via()` target. Errors that
-require materialized schemas occur here: unknown projection names, absent join
-keys, incompatible key kinds, contradicted cardinality, output-name collision,
-invalid ragged policy, and loss forbidden by `RaggedLoss::Error`.
+```text
+collect: LocusTraverse::via: unknown catalog 'items'
+```
+<!-- /example -->
 
-Because collection is eager, no partial Catalog is returned when a later hop or
-projection fails.
+## See Also
 
-## Cost And Reuse
-
-`collect()` allocates every join result and the final projection. Key encoding
-and matching are delegated to Catalog's relational kernels; eligible numeric
-built sides may reuse their internal match cache. `pick()` and `drop()` do not
-push stream pruning into earlier joins, so place them for schema clarity rather
-than expecting them to reduce join work. Reuse an uncollected base builder when
-several related outputs share the same prefix, but expect each call to
-`collect()` to execute its own materialization.
+- [`via`](via.md): add a step
+- [`pick`](pick.md): choose features
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="../../locus_traverse_api_reference.html"><span class="label">Previous</span><span class="title">LocusTraverse API Reference</span></a>
-  <a class="next-link" href="drop.html"><span class="label">Next</span><span class="title">drop</span></a>
+  <a class="next-link" href="drop.html">
+    <span class="label">Next</span>
+    <span class="title">drop</span>
+  </a>
 </div>

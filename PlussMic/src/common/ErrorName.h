@@ -136,6 +136,41 @@ inline std::string replace_word(std::string text, std::string_view word, std::st
   rethrow_as(error, owner);
 }
 
+// Called from a catch block of a Locus call that handed its work to the Nexus it is aligned into, to a Catalog, or to the SQL
+// accessors: the error is raised again in the Locus family's words. The leading `Owner::call:` of the message is replaced by `outer`
+// (the call the user made, such as "Locus::summary"), `Nexus...` becomes `Locus...`, and a feature of a table is a key of a catalog.
+[[noreturn]] inline void rethrow_locus(const pluss::Error& error, std::string_view outer) {
+  const std::string message = error.message();
+  std::string out = message;
+  const auto stop = out.find(": ");
+  if (stop != std::string::npos) {
+    const std::string lead = out.substr(0, stop);
+    const auto sep = lead.find("::");
+    const bool qualified = sep != std::string::npos && lead.find(' ') == std::string::npos;
+    const std::string owner = qualified ? lead.substr(0, sep) : std::string();
+    if (qualified && (owner.rfind("Nexus", 0) == 0 || owner == "Catalog" || owner == "Archive" || owner == "DataFrame" || lead == "Locus::nexus"))
+      out = std::string(outer) + out.substr(stop);
+  }
+  for (const auto* name : {"NexusQueryPrepared", "NexusQuery", "NexusTraverse", "NexusPull", "Nexus"}) {
+    const std::string from = name;
+    out = replace_word(std::move(out), from, "Locus" + from.substr(5));
+  }
+  out = replace_word(std::move(out), "features", "keys");
+  out = replace_word(std::move(out), "feature", "key");
+  if (out == message) throw;
+  PLUSS_FAIL(out);
+}
+
+// Runs work of a Locus call that goes through the Nexus or Catalog layers and raises its errors in the Locus family's words.
+template <typename Fn>
+auto for_locus(std::string_view outer, Fn&& fn) -> decltype(fn()) {
+  try {
+    return fn();
+  } catch (const pluss::Error& e) {
+    rethrow_locus(e, outer);
+  }
+}
+
 // Called from a catch block of a Registry call that ran its work on a Catalog: the error is raised again in the registry's words
 // (a field is a key, a state is a row or an entry, a Slot is a Stream).
 [[noreturn]] inline void rethrow_for_registry(const pluss::Error& error) {

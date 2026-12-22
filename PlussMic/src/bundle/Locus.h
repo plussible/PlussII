@@ -49,6 +49,21 @@ using relational::JoinSpec;
 using relational::LoadOptions;
 using relational::MatchReport;
 using relational::PullSpec;
+using relational::PullOp;
+using relational::PullWindow;
+using relational::StoreKind;
+using relational::CaseLabelPolicy;
+// The builders of a PullSpec, the same ones Nexus uses (a spec names a source and an aggregate, not a table kind).
+using bundle::nexus::take;
+using bundle::nexus::count;
+using bundle::nexus::ndistinct;
+using bundle::nexus::sum;
+using bundle::nexus::mean;
+using bundle::nexus::median;
+using bundle::nexus::min;
+using bundle::nexus::max;
+using bundle::nexus::std;
+using bundle::nexus::var;
 using relational::Relationship;
 using relational::RelationshipCardinality;
 using relational::RelationshipSide;
@@ -369,8 +384,12 @@ public:
   LocusPull& add(const locus::PullSpec& spec);
   LocusPull& add(std::initializer_list<locus::PullSpec> specs);
   LocusPull& take(pluss::msharp::RangeView::Of<std::string_view> sources);
-  LocusPull& take(std::initializer_list<std::string_view> sources) {
-    return take(pluss::msharp::RangeView::Of<std::string_view>(sources));
+  // A template, so that a brace list of pairs, {{"a", "x"}, {"b", "y"}}, is never read as a list of names.
+  template <class Name>
+    requires std::convertible_to<const Name&, std::string_view>
+  LocusPull& take(std::initializer_list<Name> sources) {
+    const std::vector<std::string_view> names(sources.begin(), sources.end());
+    return take(pluss::msharp::RangeView::Of<std::string_view>(names));
   }
   LocusPull& take(pluss::msharp::RangeView::Of<std::pair<std::string_view, std::string_view>> fields);
   LocusPull& take(std::initializer_list<std::pair<std::string_view, std::string_view>> fields) {

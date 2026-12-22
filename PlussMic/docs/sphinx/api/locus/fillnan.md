@@ -8,217 +8,261 @@
 ## Signature
 
 ```cpp
-Locus Locus::fillnan(double value) const
+pluss::bundle::Locus pluss::bundle::Locus::fillnan(const pluss::mic::FillValue& value) const
 ```
 
 ## What It Does
 
-Returns the same structure with every NaN cell replaced by `value`. The shape does not change: nothing is removed, only replaced.
-
-Here is what `fillnan(value)` does to each kind of cell:
-
-| A cell holding | After `fillnan(value)` |
-|---|---|
-| An ordinary number (`1`, `5`) | unchanged |
-| `NaN` | `value` |
-| `+inf` | unchanged |
-| `-inf` | unchanged |
-| `NULL` (missing) | `NULL` (unchanged) |
-
-A missing cell is never filled by this method, because a missing cell holds no NaN to replace; use `fillnull` for that.
-
-`Locus` applies the [`Catalog`](../catalog/fillnan.md) method to every catalog in the workspace and returns a new `Locus`; links and table metadata are kept.
+Replaces every NaN in every table with a number.
 
 ## Parameters
 
-**value** (`double`)
-
-    The number written into every matching cell.
+| Parameter | Meaning |
+|---|---|
+| `value` | The replacement, a `pluss::mic::FillValue` holding a number. |
 
 ## Returns
 
-`Locus`
-    A workspace with the same names and links; every catalog is filled.
+A `Locus` with the same table names and the values replaced.
 
-## Examples
+## Errors
 
-Example 1. Replace every NaN with `-1.0`.
+Raises `pluss::Error` when the replacement is not a number, and when the workspace was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Replace the NaN values with a number.
+
+<!-- example: bundle/reference/locus/fillnan_1.cpp -->
 ```cpp
-using namespace pluss::bundle;
-using namespace pluss::kindle;
+#include <pluss/pluss.h>
 
-const double nan = std::numeric_limits<double>::quiet_NaN();
-const double inf = std::numeric_limits<double>::infinity();
+#include <iostream>
 
-auto values = pluss::make_series({1.0, nan, inf, -inf, 0.0, 5.0});
-auto present = pluss::make_series(std::vector<bool>{true, true, true, true, false, true});
-auto a = Catalog(std::vector<std::pair<std::string, Stream>>{
-    {"a", Stream(values, present)},
-    {"b", Stream(pluss::make_series({10.0, nan, nan, 40.0, 50.0, 60.0}))},
-});
-auto b = Catalog(std::vector<std::pair<std::string, Stream>>{
-    {"a", Stream(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0, 6.0}))},
-    {"b", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0, 60.0}))},
-});
-auto x = Locus({{"a", a}, {"b", b}});
+using pluss::bundle::Locus;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
 
-auto out = x.fillnan(-1.0);
-std::cout << out.catalog("a").keys("a") << "\n" << out.catalog("b").keys("a") << "\n";
+int main() {
+  const auto data = Locus({
+      {"readings", Catalog({{"score", Stream(pluss::make_series({-std::numeric_limits<double>::infinity(), std::numeric_limits<double>::quiet_NaN(), std::numeric_limits<double>::infinity(), 3.0, 5.0}), pluss::make_series({true, true, true, true, false}))}, {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}))}})},
+      {"extra", Catalog({{"score", Stream(pluss::make_series({1.0, 2.0, std::numeric_limits<double>::quiet_NaN(), 4.0, 5.0}), pluss::make_series({true, false, true, true, true}))}})},
+  });
+  std::cout << data.fillnan(pluss::mic::FillValue(0.0)).catalog("readings") << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-0  1
-1  -1
-2  inf
-3  -inf
-4  NULL
-5  5
-ptype: Series
-
-0  1
-1  2
-2  3
-3  4
-4  5
-5  6
-ptype: Series
+========================================================================================================================
+kindle::Catalog  keys=2
+keys: [score, visits]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+score                    | Series       | Series[float64]  | 5       | [-inf, 0, inf, ..., NULL]                        
+visits                   | Series       | Series[float64]  | 5       | [10, 20, 30, ..., 50]                            
+========================================================================================================================
 ```
+<!-- /example -->
 
-Every matching cell now holds `-1.0`: stream `a` is [1, -1, inf, -inf, NULL, 5] and stream `b` is [10, -1, -1, 40, 50, 60]. The `NULL` position is not touched: it is still `NULL`. The catalog `b` has no value other than ordinary numbers, so nothing changes.
+### Example 2
 
-Example 2. A fill never invents a value for a missing cell.
+The replacement can be negative or fractional.
 
+<!-- example: bundle/reference/locus/fillnan_2.cpp -->
 ```cpp
-using namespace pluss::bundle;
-using namespace pluss::kindle;
+#include <pluss/pluss.h>
 
-const double nan = std::numeric_limits<double>::quiet_NaN();
-const double inf = std::numeric_limits<double>::infinity();
+#include <iostream>
 
-auto values = pluss::make_series({1.0, nan, inf, -inf, 0.0, 5.0});
-auto present = pluss::make_series(std::vector<bool>{true, true, true, true, false, true});
-auto a = Catalog(std::vector<std::pair<std::string, Stream>>{
-    {"a", Stream(values, present)},
-    {"b", Stream(pluss::make_series({10.0, nan, nan, 40.0, 50.0, 60.0}))},
-});
-auto b = Catalog(std::vector<std::pair<std::string, Stream>>{
-    {"a", Stream(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0, 6.0}))},
-    {"b", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0, 60.0}))},
-});
-auto x = Locus({{"a", a}, {"b", b}});
+using pluss::bundle::Locus;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
 
-auto out = x.fillnan(-1.0);
-auto still_null = out.isnull();
-std::cout << out.catalog("a").keys("a") << "\n" << out.catalog("b").keys("a") << "\n";
-std::cout << "isnull\n";
-std::cout << still_null.catalog("a").keys("a") << "\n" << still_null.catalog("b").keys("a") << "\n";
+int main() {
+  const auto data = Locus({
+      {"readings", Catalog({{"score", Stream(pluss::make_series({-std::numeric_limits<double>::infinity(), std::numeric_limits<double>::quiet_NaN(), std::numeric_limits<double>::infinity(), 3.0, 5.0}), pluss::make_series({true, true, true, true, false}))}, {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}))}})},
+      {"extra", Catalog({{"score", Stream(pluss::make_series({1.0, 2.0, std::numeric_limits<double>::quiet_NaN(), 4.0, 5.0}), pluss::make_series({true, false, true, true, true}))}})},
+  });
+  std::cout << data.fillnan(pluss::mic::FillValue(-1.5)).catalog("readings") << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-0  1
-1  -1
-2  inf
-3  -inf
-4  NULL
-5  5
-ptype: Series
-
-0  1
-1  2
-2  3
-3  4
-4  5
-5  6
-ptype: Series
-
-isnull
-0  false
-1  false
-2  false
-3  false
-4  true
-5  false
-ptype: Series
-
-0  false
-1  false
-2  false
-3  false
-4  false
-5  false
-ptype: Series
+========================================================================================================================
+kindle::Catalog  keys=2
+keys: [score, visits]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+score                    | Series       | Series[float64]  | 5       | [-inf, -1.5, inf, ..., NULL]                     
+visits                   | Series       | Series[float64]  | 5       | [10, 20, 30, ..., 50]                            
+========================================================================================================================
 ```
+<!-- /example -->
 
-`fillnan` only touches NaN cells. The `isnull` check on the result still reports the `NULL` at position 4 (`true` there and `false` elsewhere); filling `NULL` is the job of `fillnull`.
+### Example 3
 
-Example 3. Give each kind its own value by chaining the fills.
+Every table is filled, not only the first.
 
+<!-- example: bundle/reference/locus/fillnan_3.cpp -->
 ```cpp
-using namespace pluss::bundle;
-using namespace pluss::kindle;
+#include <pluss/pluss.h>
 
-const double nan = std::numeric_limits<double>::quiet_NaN();
-const double inf = std::numeric_limits<double>::infinity();
+#include <iostream>
 
-auto values = pluss::make_series({1.0, nan, inf, -inf, 0.0, 5.0});
-auto present = pluss::make_series(std::vector<bool>{true, true, true, true, false, true});
-auto a = Catalog(std::vector<std::pair<std::string, Stream>>{
-    {"a", Stream(values, present)},
-    {"b", Stream(pluss::make_series({10.0, nan, nan, 40.0, 50.0, 60.0}))},
-});
-auto b = Catalog(std::vector<std::pair<std::string, Stream>>{
-    {"a", Stream(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0, 6.0}))},
-    {"b", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0, 60.0}))},
-});
-auto x = Locus({{"a", a}, {"b", b}});
+using pluss::bundle::Locus;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
 
-auto out = x.fillnull(0.0).fillnan(-1.0).fillposinf(100.0).fillneginf(-100.0);
-std::cout << out.catalog("a").keys("a") << "\n" << out.catalog("b").keys("a") << "\n";
+int main() {
+  const auto data = Locus({
+      {"readings", Catalog({{"score", Stream(pluss::make_series({-std::numeric_limits<double>::infinity(), std::numeric_limits<double>::quiet_NaN(), std::numeric_limits<double>::infinity(), 3.0, 5.0}), pluss::make_series({true, true, true, true, false}))}, {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}))}})},
+      {"extra", Catalog({{"score", Stream(pluss::make_series({1.0, 2.0, std::numeric_limits<double>::quiet_NaN(), 4.0, 5.0}), pluss::make_series({true, false, true, true, true}))}})},
+  });
+  std::cout << data.fillnan(pluss::mic::FillValue(0.0)).catalog("extra") << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-0  1
-1  -1
-2  100
-3  -100
-4  0
-5  5
-ptype: Series
+========================================================================================================================
+kindle::Catalog  keys=1
+keys: [score]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+score                    | Series       | Series[float64]  | 5       | [1, NULL, 0, ..., 5]                             
+========================================================================================================================
+```
+<!-- /example -->
 
-0  1
-1  2
-2  3
-3  4
-4  5
-5  6
-ptype: Series
+### Example 4
+
+A stream that is text is left as it is.
+
+<!-- example: bundle/reference/locus/fillnan_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Locus;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Locus({
+      {"places", Catalog({{"city", Stream(pluss::make_note({"Accra", "Tema"}))}, {"score", Stream(pluss::make_series({1.0, 2.0}))}})},
+  });
+  std::cout << data.fillnan(pluss::mic::FillValue(0.0)).catalog("places") << "\n";
+  return 0;
+}
 ```
 
-`fillnan` is one link of this chain. Chained, `NULL` becomes 0, `NaN` becomes -1, `+inf` becomes 100 and `-inf` becomes -100, so every cell ends up an ordinary number with a value chosen for what it was.
+Output
 
-## Notes
+```text
+========================================================================================================================
+kindle::Catalog  keys=2
+keys: [city, score]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+city                     | Note         | Note             | 2       | [Accra, Tema]                                    
+score                    | Series       | Series[float64]  | 2       | [1, 2]                                           
+========================================================================================================================
+```
+<!-- /example -->
 
-- `NULL` is **not** `NaN`: this method does not look at the validity mask. `dropnull` / `fillnull` handle missing cells; `dropinvalid` / `fillinvalid` handle all three kinds at once.
-- Data whose type cannot hold `NaN` or an infinity (integers, booleans, text, timestamps, durations) is never affected: it has none to find, so it is reported as having none, kept whole, and left unchanged.
-- Each member of the stack is processed independently, so one member's answer never depends on another's. In the examples the catalog `a` is built from the six-row data and the catalog `b` from clean data, which is why the second printed result differs.
-- A `Timeline`'s "not a time" (`NaT`) is a separate thing from `NaN`: it is asked about with `isnat`, never with this method.
-- Printing keeps the kinds apart: `head()`, `tail()` and `std::cout` show `NULL`, `NaN`, `inf` and `-inf`, and a PlussView window shows `NULL` on a red background and `NAN`, `INF` and `-INF` on a neutral one.
+### Example 5
+
+An error: the replacement must be a number.
+
+<!-- example: bundle/reference/locus/fillnan_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Locus;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Locus({
+      {"readings", Catalog({{"score", Stream(pluss::make_series({-std::numeric_limits<double>::infinity(), std::numeric_limits<double>::quiet_NaN(), std::numeric_limits<double>::infinity(), 3.0, 5.0}), pluss::make_series({true, true, true, true, false}))}, {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}))}})},
+      {"extra", Catalog({{"score", Stream(pluss::make_series({1.0, 2.0, std::numeric_limits<double>::quiet_NaN(), 4.0, 5.0}), pluss::make_series({true, false, true, true, true}))}})},
+  });
+  try {
+    std::cout << data.fillnan(pluss::mic::FillValue("n/a")) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "fillnan: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+fillnan: Locus::fillnan: this fill needs a number, not text
+```
+<!-- /example -->
+
+### Example 6
+
+An error: a workspace without a value cannot be used.
+
+<!-- example: bundle/reference/locus/fillnan_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Locus;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  auto data = Locus({
+      {"customers", Catalog({{"customer_id", Stream(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Stream(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Stream(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", Catalog({{"order_id", Stream(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Stream(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Stream(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+  });
+  const auto taken = std::move(data);
+  try {
+    std::cout << data.fillnan(pluss::mic::FillValue(0.0)) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "fillnan: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+fillnan: Locus: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Locus::isnan`](isnan.md)
-- [`Locus::dropnan`](dropnan.md)
-- [`Locus::fillnull`](fillnull.md)
-- [`Locus::fillinf`](fillinf.md)
-- [`Locus::fillinvalid`](fillinvalid.md)
-- [`Catalog::fillnan`](../catalog/fillnan.md): the one-dimensional rule this type delegates to.
+- [`isnull`](isnull.md): a neighbour
+- [`isnan`](isnan.md): a neighbour
+- [`isinf`](isinf.md): a neighbour
+- [`invalid`](invalid.md): a neighbour
+- [`dropnull`](dropnull.md): a neighbour
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="fillinvalid.html">

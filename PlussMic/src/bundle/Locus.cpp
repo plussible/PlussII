@@ -4,6 +4,7 @@
 #include <cctype>
 #include <deque>
 #include <memory>
+#include <exception>
 #include <mutex>
 #include <filesystem>
 #include <iostream>
@@ -16,6 +17,7 @@
 #include "CodeM/core/Errors.h"
 #include "MSharp/Parallel.h"
 #include "bundle/WorkspaceStore.h"
+#include "common/ErrorName.h"
 #include "relational/Codec.h"
 #include "relational/Links.h"
 #include "table/io/SnapshotCsv.h"
@@ -575,7 +577,7 @@ LocusJoinResult Locus::join_detailed(std::string_view left,
                                                  /*discover_link=*/true);
   const auto& left_catalog = src.catalogs_[src.name_to_pos_.at(std::string(left))];
   const auto& right_catalog = src.catalogs_[src.name_to_pos_.at(std::string(right))];
-  return left_catalog.join_detailed(right_catalog, catalog_spec(resolved), options);
+  return pluss::mic::for_locus("Locus::join_detailed", [&] { return left_catalog.join_detailed(right_catalog, catalog_spec(resolved), options); });
 }
 
 pluss::kindle::Catalog Locus::join(std::string_view left,
@@ -612,7 +614,7 @@ pluss::kindle::Catalog Locus::join(const locus::JoinPath& path,
                                               "from '{}' (a column may have been renamed by an earlier suffix)",
                                               k, step.from_table));
     }
-    current = current.join(catalog(step.to_table), catalog_spec(resolved), options);
+    current = pluss::mic::for_locus("Locus::join", [&] { return current.join(catalog(step.to_table), catalog_spec(resolved), options); });
     at = step.to_table;
   }
   return current;
@@ -659,12 +661,22 @@ Nexus build_nexus(const detail::LocusImpl& src, const TabelizePolicy& policy) {
     }
   }
   // Misses are independent: align them in parallel (outside the lock).
+  // An error raised on a worker thread must reach the caller, so each block keeps the first one and it is thrown here.
+  std::exception_ptr failure;
+  std::mutex failure_mutex;
   pluss::msharp::parallel_for(0, static_cast<std::int64_t>(todo.size()), 1, [&](std::int64_t a, std::int64_t b) {
     for (std::int64_t t = a; t < b; ++t) {
       const auto i = todo[static_cast<std::size_t>(t)];
-      frames[i] = src.catalogs_[i].tabelize(policy);
+      try {
+        frames[i] = src.catalogs_[i].tabelize(policy);
+      } catch (...) {
+        std::lock_guard<std::mutex> lock(failure_mutex);
+        if (!failure) failure = std::current_exception();
+        return;
+      }
     }
   });
+  if (failure) std::rethrow_exception(failure);
   {
     std::lock_guard<std::mutex> lock(cache.mutex);
     for (const auto i : todo) {
@@ -717,7 +729,7 @@ Nexus Locus::nexus(const Policy& policy) const {
   const auto effective = policy.value_or(src.policy_);
   const auto key = policy_key(effective);
   if (src.nexus_cache_.has_value() && src.nexus_cache_key_ == key) return *src.nexus_cache_;
-  auto built = build_nexus(src, effective);
+  auto built = pluss::mic::for_locus("Locus::nexus", [&] { return build_nexus(src, effective); });
   src.nexus_cache_ = built;
   src.nexus_cache_key_ = key;
   return built;
@@ -766,12 +778,26 @@ Locus Locus::drop(std::initializer_list<std::string_view> names) const {
 
 Locus Locus::drop(const std::vector<std::string>& names) const {
   auto out = *this;
-  for (const auto& name : names) out.without_(name);
+  try {
+    for (const auto& name : names) out.without_(name);
+  } catch (const pluss::Error& error) {
+    pluss::mic::rethrow_calling(error, "Locus", "Locus::without", "Locus::drop");
+  }
   return out;
 }
 
-Locus Locus::inject(std::string_view name, const Catalog& value) const { return with(name, value); }
-Locus& Locus::inject_(std::string_view name, const Catalog& value) { return with_(name, value); }
+Locus Locus::inject(std::string_view name, const Catalog& value) const {
+  auto out = clone_();
+  out.inject_(name, value);
+  return out;
+}
+Locus& Locus::inject_(std::string_view name, const Catalog& value) {
+  try {
+    return with_(name, value);
+  } catch (const pluss::Error& error) {
+    pluss::mic::rethrow_calling(error, "Locus", "Locus::with", "Locus::inject");
+  }
+}
 
 Locus Locus::inject(std::initializer_list<std::pair<std::string_view, Catalog>> catalogs) const {
   auto out = clone_();
@@ -780,7 +806,11 @@ Locus Locus::inject(std::initializer_list<std::pair<std::string_view, Catalog>> 
 }
 
 Locus& Locus::inject_(std::initializer_list<std::pair<std::string_view, Catalog>> catalogs) {
-  for (const auto& [name, value] : catalogs) with_(name, value);
+  try {
+    for (const auto& [name, value] : catalogs) with_(name, value);
+  } catch (const pluss::Error& error) {
+    pluss::mic::rethrow_calling(error, "Locus", "Locus::with", "Locus::inject");
+  }
   return *this;
 }
 
@@ -792,7 +822,11 @@ Locus Locus::inject(const pluss::kindle::Archive& archive) const {
 
 Locus& Locus::inject_(const pluss::kindle::Archive& archive) {
   const auto staged = from_archive(archive);
-  for (std::size_t i = 0; i < staged.keys().size(); ++i) with_(staged.keys()[i], staged.catalogs()[i]);
+  try {
+    for (std::size_t i = 0; i < staged.keys().size(); ++i) with_(staged.keys()[i], staged.catalogs()[i]);
+  } catch (const pluss::Error& error) {
+    pluss::mic::rethrow_calling(error, "Locus", "Locus::with", "Locus::inject");
+  }
   return *this;
 }
 
@@ -1014,8 +1048,18 @@ std::optional<locus::TableMeta> Locus::meta(std::string_view name) const { retur
 
 const std::vector<locus::Relationship>& Locus::links() const { return relationships(); }
 
-Locus Locus::add_relationship(const locus::Relationship& rel) const { return link(rel); }
-Locus& Locus::add_relationship_(const locus::Relationship& rel) { return link_(rel); }
+Locus Locus::add_relationship(const locus::Relationship& rel) const {
+  auto out = clone_();
+  out.add_relationship_(rel);
+  return out;
+}
+Locus& Locus::add_relationship_(const locus::Relationship& rel) {
+  try {
+    return link_(rel);
+  } catch (const pluss::Error& error) {
+    pluss::mic::rethrow_calling(error, "Locus", "Locus::link", "Locus::add_relationship");
+  }
+}
 
 Locus Locus::add_relationships(std::initializer_list<locus::Relationship> rels) const {
   auto out = clone_();
@@ -1024,48 +1068,80 @@ Locus Locus::add_relationships(std::initializer_list<locus::Relationship> rels) 
 }
 
 Locus& Locus::add_relationships_(std::initializer_list<locus::Relationship> rels) {
-  if (std::any_of(rels.begin(), rels.end(), [](const Relationship& rel) { return rel.enforced; })) {
-    auto staged = clone_();
-    for (const auto& rel : rels) staged.link_(rel);
-    impl_ = std::move(staged.impl_);
+  try {
+    if (std::any_of(rels.begin(), rels.end(), [](const Relationship& rel) { return rel.enforced; })) {
+      auto staged = clone_();
+      for (const auto& rel : rels) staged.link_(rel);
+      impl_ = std::move(staged.impl_);
+      return *this;
+    }
+    for (const auto& rel : rels) link_(rel);
     return *this;
+  } catch (const pluss::Error& error) {
+    pluss::mic::rethrow_calling(error, "Locus", "Locus::link", "Locus::add_relationships");
   }
-  for (const auto& rel : rels) link_(rel);
-  return *this;
 }
 
 // -- integrity and reports (delegated) ---------------------------------------
 
-bool Locus::validate_keys(std::string_view table) const { return nexus().validate_keys(table); }
+bool Locus::validate_keys(std::string_view table) const {
+  return pluss::mic::for_locus("Locus::validate_keys", [&] { return nexus().validate_keys(table); });
+}
 
 bool Locus::validate_keys(std::string_view table, std::initializer_list<std::string_view> keys) const {
-  return nexus().validate_keys(table, keys);
+  return pluss::mic::for_locus("Locus::validate_keys", [&] { return nexus().validate_keys(table, keys); });
 }
 
-Catalog Locus::duplicates(std::string_view table) const { return kindled(nexus().duplicates(table)); }
+Catalog Locus::duplicates(std::string_view table) const {
+  return pluss::mic::for_locus("Locus::duplicates", [&] { return kindled(nexus().duplicates(table)); });
+}
 
 Catalog Locus::duplicates(std::string_view table, std::initializer_list<std::string_view> keys) const {
-  return kindled(nexus().duplicates(table, keys));
+  return pluss::mic::for_locus("Locus::duplicates", [&] { return kindled(nexus().duplicates(table, keys)); });
 }
 
-bool Locus::validate_relationship(std::string_view name) const { return nexus().validate_relationship(name); }
+bool Locus::validate_relationship(std::string_view name) const {
+  return pluss::mic::for_locus("Locus::validate_relationship", [&] { return nexus().validate_relationship(name); });
+}
 
 Catalog Locus::detect_orphans(std::string_view relationship_name, locus::RelationshipSide side) const {
-  return kindled(nexus().detect_orphans(relationship_name, side));
+  return pluss::mic::for_locus("Locus::detect_orphans", [&] { return kindled(nexus().detect_orphans(relationship_name, side)); });
 }
 
-bool Locus::check(std::string_view name) const { return nexus().check(name); }
+bool Locus::check(std::string_view name) const {
+  return pluss::mic::for_locus("Locus::check", [&] { return nexus().check(name); });
+}
 
-DataFrame Locus::grain_audit(std::string_view table) const { return nexus().grain_audit(table); }
-DataFrame Locus::relationship_audit(std::string_view name) const { return nexus().relationship_audit(name); }
-DataFrame Locus::audit_report() const { return nexus().audit(); }
-DataFrame Locus::summary() const { return nexus().summary(); }
-DataFrame Locus::profile() const { return nexus().profile(); }
-DataFrame Locus::scan() const { return nexus().scan(); }
-DataFrame Locus::deduce(double min_confidence) const { return nexus().deduce(min_confidence); }
-DataFrame Locus::schema() const { return nexus().schema(); }
-DataFrame Locus::graph() const { return nexus().graph(); }
-std::string Locus::fingerprint() const { return nexus().fingerprint(); }
+DataFrame Locus::grain_audit(std::string_view table) const {
+  return pluss::mic::for_locus("Locus::grain_audit", [&] { return nexus().grain_audit(table); });
+}
+DataFrame Locus::relationship_audit(std::string_view name) const {
+  return pluss::mic::for_locus("Locus::relationship_audit", [&] { return nexus().relationship_audit(name); });
+}
+DataFrame Locus::audit_report() const {
+  return pluss::mic::for_locus("Locus::audit_report", [&] { return nexus().audit(); });
+}
+DataFrame Locus::summary() const {
+  return pluss::mic::for_locus("Locus::summary", [&] { return nexus().summary(); });
+}
+DataFrame Locus::profile() const {
+  return pluss::mic::for_locus("Locus::profile", [&] { return nexus().profile(); });
+}
+DataFrame Locus::scan() const {
+  return pluss::mic::for_locus("Locus::scan", [&] { return nexus().scan(); });
+}
+DataFrame Locus::deduce(double min_confidence) const {
+  return pluss::mic::for_locus("Locus::deduce", [&] { return nexus().deduce(min_confidence); });
+}
+DataFrame Locus::schema() const {
+  return pluss::mic::for_locus("Locus::schema", [&] { return nexus().schema(); });
+}
+DataFrame Locus::graph() const {
+  return pluss::mic::for_locus("Locus::graph", [&] { return nexus().graph(); });
+}
+std::string Locus::fingerprint() const {
+  return pluss::mic::for_locus("Locus::fingerprint", [&] { return nexus().fingerprint(); });
+}
 
 // -- saved plans -------------------------------------------------------------
 
@@ -1096,7 +1172,7 @@ Catalog Locus::materialize(const locus::JoinPlan& plan, const locus::JoinOptions
                                                 "earlier suffix)", k, step.left_table));
       }
     }
-    current = current.join(catalog(step.right_table), catalog_spec(resolved), options);
+    current = pluss::mic::for_locus("Locus::materialize", [&] { return current.join(catalog(step.right_table), catalog_spec(resolved), options); });
   }
   return current;
 }
@@ -1127,31 +1203,47 @@ Catalog Locus::run(std::string_view name, const locus::JoinOptions& options) con
   const auto& plans = impl_ref_().plans_;
   const auto it = plans.find(std::string(name));
   PLUSS_CHECK(it != plans.end(), "Locus::run: unknown saved plan '" + std::string(name) + "'", std::string(name), pluss::exception::map_keys(plans));
-  return materialize(it->second, options);
+  try {
+    return materialize(it->second, options);
+  } catch (const pluss::Error& error) {
+    pluss::mic::rethrow_calling(error, "Locus", "Locus::materialize", "Locus::run");
+  }
 }
 Catalog Locus::run(std::string_view name, const locus::JoinPlan& plan, const locus::JoinOptions& options) const {
   (void)name;  // an inline plan is run as given; the name only labels it
-  return materialize(plan, options);
+  try {
+    return materialize(plan, options);
+  } catch (const pluss::Error& error) {
+    pluss::mic::rethrow_calling(error, "Locus", "Locus::materialize", "Locus::run");
+  }
 }
 // -- builders ----------------------------------------------------------------
 
-LocusQuery Locus::query() const { return LocusQuery(nexus().query()); }
+LocusQuery Locus::query() const {
+  return pluss::mic::for_locus("Locus::query", [&] { return LocusQuery(nexus().query()); });
+}
 LocusQuery Locus::query(pluss::table::DataFrame::SqlOptions options) const {
-  return LocusQuery(nexus().query(std::move(options)));
+  return pluss::mic::for_locus("Locus::query", [&] { return LocusQuery(nexus().query(std::move(options))); });
 }
 
 LocusQueryPrepared::LocusQueryPrepared(NexusQueryPrepared inner) : inner_(std::move(inner)) {}
-Catalog LocusQueryPrepared::execute() const { return kindled(inner_.execute()); }
-Catalog LocusQueryPrepared::execute(Params params) const { return kindled(inner_.execute(std::move(params))); }
+Catalog LocusQueryPrepared::execute() const {
+  return pluss::mic::for_locus("LocusQueryPrepared::execute", [&] { return kindled(inner_.execute()); });
+}
+Catalog LocusQueryPrepared::execute(Params params) const {
+  return pluss::mic::for_locus("LocusQueryPrepared::execute", [&] { return kindled(inner_.execute(std::move(params))); });
+}
 Catalog LocusQueryPrepared::execute(Params params,
                                     std::unordered_map<std::string, std::string> identifier_params) const {
-  return kindled(inner_.execute(std::move(params), std::move(identifier_params)));
+  return pluss::mic::for_locus("LocusQueryPrepared::execute", [&] { return kindled(inner_.execute(std::move(params), std::move(identifier_params))); });
 }
 
 LocusQuery::LocusQuery(NexusQuery inner) : inner_(std::move(inner)) {}
-Catalog LocusQuery::execute(std::string_view statement) const { return kindled(inner_.execute(statement)); }
+Catalog LocusQuery::execute(std::string_view statement) const {
+  return pluss::mic::for_locus("LocusQuery::execute", [&] { return kindled(inner_.execute(statement)); });
+}
 LocusQueryPrepared LocusQuery::prepare(std::string_view statement) const {
-  return LocusQueryPrepared(inner_.prepare(statement));
+  return pluss::mic::for_locus("LocusQuery::prepare", [&] { return LocusQueryPrepared(inner_.prepare(statement)); });
 }
 
 // -- persistence and display -------------------------------------------------
@@ -1215,7 +1307,7 @@ void Locus::save(std::string_view directory, const locus::StoreOptions& options)
 }
 
 Locus Locus::load(std::string_view directory, const locus::LoadOptions& options) {
-  return from_nexus(Nexus::load(directory, options));
+  return pluss::mic::for_locus("Locus::load", [&] { return from_nexus(Nexus::load(directory, options)); });
 }
 
 Locus Locus::read(std::string_view directory, const locus::StoreOptions& options) {

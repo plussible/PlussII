@@ -7,17 +7,12 @@
 ## Signature
 
 ```cpp
-LocusPull& LocusPullAgg::end() const
+pluss::bundle::LocusPull& pluss::bundle::LocusPullAgg::end() const
 ```
 
 ## What It Does
 
-Returns the exact `LocusPull` the scope was opened from -- not a copy, the
-same object [`LocusPull::agg(table)`](../locus-pull/agg.md) borrowed. `end()`
-doesn't execute anything or change what the scope already appended; it's
-purely how a scoped chain hands control back to the owning pull, so further
-calls (more `take()`s, another `agg()` scope, or `collect()`) read naturally
-after it: `.agg("events").sum("spend", "total").end().take("name")`.
+Ends the group and returns the pull, so more fields can be added or the pull collected.
 
 ## Parameters
 
@@ -25,34 +20,217 @@ None.
 
 ## Returns
 
-A reference to the owning `LocusPull`.
+A reference to the `LocusPull` the group belongs to.
 
-## Examples
+## Errors
 
-Example 1. `end()` returns the identical owning builder, confirmed by
-address, and the scope's specs land on that same builder's plan.
+Does not raise.
 
+## Practical Examples
+
+### Example 1
+
+Return to the pull and add a plain field.
+
+<!-- example: bundle/reference/locus_pull_agg/end_1.cpp -->
 ```cpp
-auto scoped_plan = data.pull("customers").take("id");
-auto event_scope = scoped_plan.agg("events");
-event_scope.count("event_id", "events");
-event_scope.sum({{"spend", "spent"}, {"reading", "reading_total"}});
-auto* same_owner = &event_scope.end();
-std::cout << "same_owner=" << std::boolalpha << (same_owner == &scoped_plan)
-          << " specs=" << scoped_plan.specs().size() << "\n";
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Locus;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+namespace locus = pluss::bundle::locus;
+
+int main() {
+  const auto base = Locus({
+      {"customers", Catalog({{"customer_id", Stream(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Stream(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Stream(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", Catalog({{"order_id", Stream(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Stream(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Stream(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+      {"cities", Catalog({{"city", Stream(pluss::make_note({"Accra", "Tema", "Kumasi"}))}, {"region", Stream(pluss::make_note({"Greater Accra", "Greater Accra", "Ashanti"}))}})},
+  });
+  locus::TableMeta customers_meta;
+  customers_meta.grain = "one record per customer";
+  customers_meta.primary_key = {"customer_id"};
+  locus::TableMeta orders_meta;
+  orders_meta.grain = "one record per order";
+  orders_meta.primary_key = {"order_id"};
+  locus::TableMeta cities_meta;
+  cities_meta.grain = "one record per city";
+  cities_meta.primary_key = {"city"};
+  locus::Relationship orders_customers;
+  orders_customers.name = "orders_customers";
+  orders_customers.left_table = "orders";
+  orders_customers.right_table = "customers";
+  orders_customers.keys = {{"customer_id", "customer_id"}};
+  orders_customers.cardinality = locus::RelationshipCardinality::ManyToOne;
+  orders_customers.left_optional = true;
+  locus::Relationship customers_cities;
+  customers_cities.name = "customers_cities";
+  customers_cities.left_table = "customers";
+  customers_cities.right_table = "cities";
+  customers_cities.keys = {{"city", "city"}};
+  customers_cities.cardinality = locus::RelationshipCardinality::ManyToOne;
+  const auto data = base.meta("customers", customers_meta).meta("orders", orders_meta).meta("cities", cities_meta).add_relationships({orders_customers, customers_cities});
+  std::cout << data.pull("customers").take("name").agg("orders").sum("total", "spent").end().take("city").collect() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-same_owner=true specs=4
+========================================================================================================================
+kindle::Catalog  keys=3
+keys: [name, spent, city]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+name                     | Note         | Note             | 3       | [Ada, Ben, Cy]                                   
+spent                    | Series       | Series[float64]  | 3       | [65, 45, NULL]                                   
+city                     | Note         | Note             | 3       | [Accra, Tema, Kumasi]                            
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 2
+
+Collect straight away.
+
+<!-- example: bundle/reference/locus_pull_agg/end_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Locus;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+namespace locus = pluss::bundle::locus;
+
+int main() {
+  const auto base = Locus({
+      {"customers", Catalog({{"customer_id", Stream(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Stream(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Stream(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", Catalog({{"order_id", Stream(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Stream(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Stream(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+      {"cities", Catalog({{"city", Stream(pluss::make_note({"Accra", "Tema", "Kumasi"}))}, {"region", Stream(pluss::make_note({"Greater Accra", "Greater Accra", "Ashanti"}))}})},
+  });
+  locus::TableMeta customers_meta;
+  customers_meta.grain = "one record per customer";
+  customers_meta.primary_key = {"customer_id"};
+  locus::TableMeta orders_meta;
+  orders_meta.grain = "one record per order";
+  orders_meta.primary_key = {"order_id"};
+  locus::TableMeta cities_meta;
+  cities_meta.grain = "one record per city";
+  cities_meta.primary_key = {"city"};
+  locus::Relationship orders_customers;
+  orders_customers.name = "orders_customers";
+  orders_customers.left_table = "orders";
+  orders_customers.right_table = "customers";
+  orders_customers.keys = {{"customer_id", "customer_id"}};
+  orders_customers.cardinality = locus::RelationshipCardinality::ManyToOne;
+  orders_customers.left_optional = true;
+  locus::Relationship customers_cities;
+  customers_cities.name = "customers_cities";
+  customers_cities.left_table = "customers";
+  customers_cities.right_table = "cities";
+  customers_cities.keys = {{"city", "city"}};
+  customers_cities.cardinality = locus::RelationshipCardinality::ManyToOne;
+  const auto data = base.meta("customers", customers_meta).meta("orders", orders_meta).meta("cities", cities_meta).add_relationships({orders_customers, customers_cities});
+  std::cout << data.pull("customers").take("name").agg("orders").count("order_id", "n").end().collect() << "\n";
+  return 0;
+}
 ```
 
-`same_owner` confirms `end()` is the identical `scoped_plan`, not a copy --
-all four specs (`id` plus three scoped reducers) live on the one builder.
+Output
+
+```text
+========================================================================================================================
+kindle::Catalog  keys=2
+keys: [name, n]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+name                     | Note         | Note             | 3       | [Ada, Ben, Cy]                                   
+n                        | Series       | Series[int64]    | 3       | [2, 2, 0]                                        
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 3
+
+Start a second group.
+
+<!-- example: bundle/reference/locus_pull_agg/end_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Locus;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+namespace locus = pluss::bundle::locus;
+
+int main() {
+  const auto base = Locus({
+      {"customers", Catalog({{"customer_id", Stream(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Stream(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Stream(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", Catalog({{"order_id", Stream(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Stream(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Stream(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+      {"cities", Catalog({{"city", Stream(pluss::make_note({"Accra", "Tema", "Kumasi"}))}, {"region", Stream(pluss::make_note({"Greater Accra", "Greater Accra", "Ashanti"}))}})},
+  });
+  locus::TableMeta customers_meta;
+  customers_meta.grain = "one record per customer";
+  customers_meta.primary_key = {"customer_id"};
+  locus::TableMeta orders_meta;
+  orders_meta.grain = "one record per order";
+  orders_meta.primary_key = {"order_id"};
+  locus::TableMeta cities_meta;
+  cities_meta.grain = "one record per city";
+  cities_meta.primary_key = {"city"};
+  locus::Relationship orders_customers;
+  orders_customers.name = "orders_customers";
+  orders_customers.left_table = "orders";
+  orders_customers.right_table = "customers";
+  orders_customers.keys = {{"customer_id", "customer_id"}};
+  orders_customers.cardinality = locus::RelationshipCardinality::ManyToOne;
+  orders_customers.left_optional = true;
+  locus::Relationship customers_cities;
+  customers_cities.name = "customers_cities";
+  customers_cities.left_table = "customers";
+  customers_cities.right_table = "cities";
+  customers_cities.keys = {{"city", "city"}};
+  customers_cities.cardinality = locus::RelationshipCardinality::ManyToOne;
+  const auto data = base.meta("customers", customers_meta).meta("orders", orders_meta).meta("cities", cities_meta).add_relationships({orders_customers, customers_cities});
+  std::cout << data.pull("customers").take("name").agg("orders").sum("total", "spent").end().agg("orders").max("total", "largest").end().collect() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+kindle::Catalog  keys=3
+keys: [name, spent, largest]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+name                     | Note         | Note             | 3       | [Ada, Ben, Cy]                                   
+spent                    | Series       | Series[float64]  | 3       | [65, 45, NULL]                                   
+largest                  | Series       | Series[float64]  | 3       | [40, 30, NULL]                                   
+========================================================================================================================
+```
+<!-- /example -->
 
 ## See Also
 
-- [`LocusPull::agg`](../locus-pull/agg.md): where a scope is opened.
-- [`LocusPull::collect`](../locus-pull/collect.md): the usual next call after
-  `end()`.
+<div class="pluss-inline-prev-next">
+  <a class="prev-link" href="count.html">
+    <span class="label">Previous</span>
+    <span class="title">count</span>
+  </a>
+  <a class="next-link" href="max.html">
+    <span class="label">Next</span>
+    <span class="title">max</span>
+  </a>
+</div>

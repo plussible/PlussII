@@ -7,174 +7,347 @@
 ## Signature
 
 ```cpp
-LocusPull& LocusPull::add(const PullSpec& spec)
-LocusPull& LocusPull::add(std::initializer_list<PullSpec> specs)
+pluss::bundle::LocusPull& pluss::bundle::LocusPull::add(const pluss::bundle::locus::PullSpec& spec)
+pluss::bundle::LocusPull& pluss::bundle::LocusPull::add(std::initializer_list<pluss::bundle::locus::PullSpec> specs)
 ```
 
 ## What It Does
 
-Appends one or more fully-formed `PullSpec` values to the plan directly. Every
-other builder method (`take`, `count`, `sum`, and the rest) is sugar that
-constructs a `PullSpec` through the matching `nexus::` factory function
-(`nexus::take`, `nexus::sum`, ...) and calls `add()` with it -- `add()` is the
-one place the builder actually mutates its stored spec list.
-
-`PullSpec` is a plain, independently-constructible value:
-
-### `PullSpec` fields
-
-| Field | Type | Default |
-|---|---|---|
-| `source` | `std::string` | empty |
-| `op` | `PullOp` | `PullOp::Take` |
-| `alias` | `std::optional<std::string>` | empty |
-| `window` | `std::optional<PullWindow>` | empty |
-| `named` | `Method` | `PullSpec named(std::string_view value) const` |
-| `windowed` | `Method` | `PullSpec windowed(std::int64_t value, std::string_view unit) const` |
-| `root_windowed` | `Method` | `PullSpec root_windowed(std::int64_t value, std::string_view unit) const` |
-
-| Field | Meaning | Default |
-|---|---|---|
-| `source` | The field expression (`"id"`, `"regions.zone"`). | empty |
-| `op` | `Take`, `Count`, `Ndistinct`, `Sum`, `Mean`, `Median`, `Min`, `Max`, `Std`, or `Var`. | `Take` |
-| `alias` | The output column name. Unset means "use `source`'s own name." | unset |
-| `window` | A trailing-window scope, for reducers only. | unset |
-
-`named()`, `windowed()`, and `root_windowed()` each return a modified copy of
-the spec, so they chain off a `nexus::` factory call: `nexus::sum("events.spend")
-.named("recent").windowed(7, "d")`. `windowed(n, unit)` scopes the reduction to
-the `n`-`unit` window ending at each related record's own latest timestamp;
-`root_windowed` anchors that window to the root record's own time field
-instead.
-
-`add()` appends without validating the spec -- an empty `source`, a duplicate
-alias, or an unreachable field are all accepted here and only rejected when
-[`collect()`](collect.md) actually runs the plan. Copying a `PullSpec` into
-`add()` takes an independent value: mutating the original afterward does not
-change what was stored.
+Adds typed field specifications, built with `locus::take`, `count`, `sum` and the others, to the pull. A spec can carry an output name (`named`) and a trailing window (`windowed`, `root_windowed`), which the string forms of the other methods cannot. A brace list adds several at once.
 
 ## Parameters
 
 | Parameter | Meaning |
 |---|---|
-| `spec` | One complete `PullSpec`. |
-| `specs` | Several `PullSpec` values, added in order. |
+| `spec` | One `PullSpec`. |
+| `specs` | A brace list of `PullSpec`. |
 
 ## Returns
 
-A reference to the same builder, so calls chain in place.
+The same `LocusPull` builder.
 
 ## Errors
 
-`add()` itself never throws. A spec it stored that turns out malformed (empty
-source, duplicate output alias, and the rest) throws when
-[`collect()`](collect.md) runs.
+A call never raises; the errors of the specs come from [`collect`](collect.md).
 
-## Examples
+## Practical Examples
 
-Example 1. A single `add()` and a batch `add()`, both via the `nexus::take`/
-`nexus::sum` factories. `add()` returns the same builder (`same_builder`
-confirms it's not a copy).
+### Example 1
 
+One spec.
+
+<!-- example: bundle/reference/locus_pull/add_1.cpp -->
 ```cpp
-auto added = data.pull("customers");
-auto* same = &added.add(nx::take("id", "customer_id"));
-added.add({nx::take("name", "customer_name"), nx::sum("events.spend", "spent")});
-std::cout << "same_builder=" << std::boolalpha << (same == &added) << "\n";
-print_specs(added.specs());
-print_keys(added.collect());
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Locus;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+namespace locus = pluss::bundle::locus;
+
+int main() {
+  const auto base = Locus({
+      {"customers", Catalog({{"customer_id", Stream(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Stream(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Stream(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", Catalog({{"order_id", Stream(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Stream(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Stream(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+      {"cities", Catalog({{"city", Stream(pluss::make_note({"Accra", "Tema", "Kumasi"}))}, {"region", Stream(pluss::make_note({"Greater Accra", "Greater Accra", "Ashanti"}))}})},
+  });
+  locus::TableMeta customers_meta;
+  customers_meta.grain = "one record per customer";
+  customers_meta.primary_key = {"customer_id"};
+  locus::TableMeta orders_meta;
+  orders_meta.grain = "one record per order";
+  orders_meta.primary_key = {"order_id"};
+  locus::TableMeta cities_meta;
+  cities_meta.grain = "one record per city";
+  cities_meta.primary_key = {"city"};
+  locus::Relationship orders_customers;
+  orders_customers.name = "orders_customers";
+  orders_customers.left_table = "orders";
+  orders_customers.right_table = "customers";
+  orders_customers.keys = {{"customer_id", "customer_id"}};
+  orders_customers.cardinality = locus::RelationshipCardinality::ManyToOne;
+  orders_customers.left_optional = true;
+  locus::Relationship customers_cities;
+  customers_cities.name = "customers_cities";
+  customers_cities.left_table = "customers";
+  customers_cities.right_table = "cities";
+  customers_cities.keys = {{"city", "city"}};
+  customers_cities.cardinality = locus::RelationshipCardinality::ManyToOne;
+  const auto data = base.meta("customers", customers_meta).meta("orders", orders_meta).meta("cities", cities_meta).add_relationships({orders_customers, customers_cities});
+  using namespace pluss::bundle::locus;
+  std::cout << data.pull("customers").add(take("name")).collect() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-same_builder=true
-specs=3
-source=id op=take alias=customer_id
-source=name op=take alias=customer_name
-source=events.spend op=sum alias=spent
-keys=[customer_id, customer_name, spent] rows=4
+========================================================================================================================
+kindle::Catalog  keys=1
+keys: [name]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+name                     | Note         | Note             | 3       | [Ada, Ben, Cy]                                   
+========================================================================================================================
 ```
+<!-- /example -->
 
-Example 2. `named()`/`windowed()`/`root_windowed()` chained onto a factory
-spec before `add()`.
+### Example 2
 
+A brace list of specs.
+
+<!-- example: bundle/reference/locus_pull/add_2.cpp -->
 ```cpp
-auto windowed = data.pull("customers");
-windowed.add(nx::sum("events.spend").named("recent").windowed(7, "d"));
-windowed.add(nx::sum("events.spend").named("before_signup").root_windowed(7, "d"));
-print_specs(windowed.specs());
-const auto window_result = windowed.collect();
-print_numbers(window_result, "recent");
-print_numbers(window_result, "before_signup");
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Locus;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+namespace locus = pluss::bundle::locus;
+
+int main() {
+  const auto base = Locus({
+      {"customers", Catalog({{"customer_id", Stream(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Stream(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Stream(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", Catalog({{"order_id", Stream(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Stream(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Stream(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+      {"cities", Catalog({{"city", Stream(pluss::make_note({"Accra", "Tema", "Kumasi"}))}, {"region", Stream(pluss::make_note({"Greater Accra", "Greater Accra", "Ashanti"}))}})},
+  });
+  locus::TableMeta customers_meta;
+  customers_meta.grain = "one record per customer";
+  customers_meta.primary_key = {"customer_id"};
+  locus::TableMeta orders_meta;
+  orders_meta.grain = "one record per order";
+  orders_meta.primary_key = {"order_id"};
+  locus::TableMeta cities_meta;
+  cities_meta.grain = "one record per city";
+  cities_meta.primary_key = {"city"};
+  locus::Relationship orders_customers;
+  orders_customers.name = "orders_customers";
+  orders_customers.left_table = "orders";
+  orders_customers.right_table = "customers";
+  orders_customers.keys = {{"customer_id", "customer_id"}};
+  orders_customers.cardinality = locus::RelationshipCardinality::ManyToOne;
+  orders_customers.left_optional = true;
+  locus::Relationship customers_cities;
+  customers_cities.name = "customers_cities";
+  customers_cities.left_table = "customers";
+  customers_cities.right_table = "cities";
+  customers_cities.keys = {{"city", "city"}};
+  customers_cities.cardinality = locus::RelationshipCardinality::ManyToOne;
+  const auto data = base.meta("customers", customers_meta).meta("orders", orders_meta).meta("cities", cities_meta).add_relationships({orders_customers, customers_cities});
+  using namespace pluss::bundle::locus;
+  std::cout << data.pull("customers").add({take("name"), sum("orders.total").named("spent")}).collect() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-specs=2
-source=events.spend op=sum alias=recent window=7d anchor=latest
-source=events.spend op=sum alias=before_signup window=7d anchor=root
-recent=[14, 17, 4, null]
-before_signup=[4, 13, 4, null]
+========================================================================================================================
+kindle::Catalog  keys=2
+keys: [name, spent]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+name                     | Note         | Note             | 3       | [Ada, Ben, Cy]                                   
+spent                    | Series       | Series[float64]  | 3       | [65, 45, NULL]                                   
+========================================================================================================================
 ```
+<!-- /example -->
 
-`windowed` (`anchor=latest`) sums each customer's spend over the 7 days ending
-at that *event's own* timestamp; `root_windowed` (`anchor=root`) anchors the
-same 7-day window to the *customer's* signup date instead -- different
-customers, different values.
+### Example 3
 
-Example 3. `add()` stores a malformed or duplicate spec without complaint;
-the error surfaces at `collect()`.
+A spec with a window.
 
+<!-- example: bundle/reference/locus_pull/add_3.cpp -->
 ```cpp
-auto malformed = data.pull("customers");
-malformed.add(PullSpec{});
-std::cout << "malformed plan specs=" << malformed.specs().size() << "\n";
-print_error("malformed collect", [&] { (void)malformed.collect(); });
+#include <pluss/pluss.h>
 
-auto duplicate = data.pull("customers");
-duplicate.add({nx::take("id"), nx::take("id")});
-print_error("duplicate", [&] { (void)duplicate.collect(); });
+#include <iostream>
+
+using pluss::bundle::Locus;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+namespace locus = pluss::bundle::locus;
+
+int main() {
+  const auto base = Locus({
+      {"customers", Catalog({{"customer_id", Stream(pluss::make_series({1.0, 2.0}))}, {"name", Stream(pluss::make_note({"Ada", "Ben"}))}})},
+      {"orders", Catalog({{"order_id", Stream(pluss::make_series({101.0, 102.0, 103.0}))}, {"customer_id", Stream(pluss::make_series({1.0, 1.0, 2.0}))}, {"amount", Stream(pluss::make_series({50.0, 30.0, 75.0}))}, {"ordered_at", Stream(pluss::make_timeline({"2024-01-01T00:00:00Z", "2024-01-11T00:00:00Z", "2024-01-01T00:00:00Z"}))}})},
+  });
+  locus::TableMeta customers_meta;
+  customers_meta.primary_key = {"customer_id"};
+  locus::TableMeta orders_meta;
+  orders_meta.time_field = "ordered_at";
+  locus::Relationship rel;
+  rel.name = "orders_customers";
+  rel.left_table = "orders";
+  rel.right_table = "customers";
+  rel.keys = {{"customer_id", "customer_id"}};
+  const auto data = base.meta("customers", customers_meta).meta("orders", orders_meta).add_relationship(rel);
+  using namespace pluss::bundle::locus;
+  std::cout << data.pull("customers").add({take("name"), sum("orders.amount").windowed(7, "d").named("recent")}).collect() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-malformed plan specs=1
-malformed collect: Locus::pull: pull spec source cannot be empty
-duplicate: Locus::pull: duplicate requested field 'customers.id'
+========================================================================================================================
+kindle::Catalog  keys=2
+keys: [name, recent]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+name                     | Note         | Note             | 2       | [Ada, Ben]                                       
+recent                   | Series       | Series[float64]  | 2       | [30, 75]                                         
+========================================================================================================================
 ```
+<!-- /example -->
 
-A default-constructed `PullSpec{}` (empty `source`) is accepted by `add()` --
-`specs()` reports `1` -- and only rejected once `collect()` tries to resolve
-it.
+### Example 4
 
-Example 4. `add(spec)` copies the value; mutating the original afterward does
-not change what was stored.
+Specs and other calls together.
 
+<!-- example: bundle/reference/locus_pull/add_4.cpp -->
 ```cpp
-auto source_spec = nx::take("id", "customer_id");
-auto copied = data.pull("customers");
-copied.add(source_spec);
-source_spec.source = "name";
-source_spec.alias = "changed";
-print_specs(copied.specs());
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Locus;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+namespace locus = pluss::bundle::locus;
+
+int main() {
+  const auto base = Locus({
+      {"customers", Catalog({{"customer_id", Stream(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Stream(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Stream(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", Catalog({{"order_id", Stream(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Stream(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Stream(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+      {"cities", Catalog({{"city", Stream(pluss::make_note({"Accra", "Tema", "Kumasi"}))}, {"region", Stream(pluss::make_note({"Greater Accra", "Greater Accra", "Ashanti"}))}})},
+  });
+  locus::TableMeta customers_meta;
+  customers_meta.grain = "one record per customer";
+  customers_meta.primary_key = {"customer_id"};
+  locus::TableMeta orders_meta;
+  orders_meta.grain = "one record per order";
+  orders_meta.primary_key = {"order_id"};
+  locus::TableMeta cities_meta;
+  cities_meta.grain = "one record per city";
+  cities_meta.primary_key = {"city"};
+  locus::Relationship orders_customers;
+  orders_customers.name = "orders_customers";
+  orders_customers.left_table = "orders";
+  orders_customers.right_table = "customers";
+  orders_customers.keys = {{"customer_id", "customer_id"}};
+  orders_customers.cardinality = locus::RelationshipCardinality::ManyToOne;
+  orders_customers.left_optional = true;
+  locus::Relationship customers_cities;
+  customers_cities.name = "customers_cities";
+  customers_cities.left_table = "customers";
+  customers_cities.right_table = "cities";
+  customers_cities.keys = {{"city", "city"}};
+  customers_cities.cardinality = locus::RelationshipCardinality::ManyToOne;
+  const auto data = base.meta("customers", customers_meta).meta("orders", orders_meta).meta("cities", cities_meta).add_relationships({orders_customers, customers_cities});
+  using namespace pluss::bundle::locus;
+  std::cout << data.pull("customers").take("name").add(mean("orders.total").named("average")).collect() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-specs=1
-source=id op=take alias=customer_id
+========================================================================================================================
+kindle::Catalog  keys=2
+keys: [name, average]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+name                     | Note         | Note             | 3       | [Ada, Ben, Cy]                                   
+average                  | Series       | Series[float64]  | 3       | [32.5, 22.5, NULL]                               
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 5
+
+An error: a spec with no source.
+
+<!-- example: bundle/reference/locus_pull/add_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Locus;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+using pluss::bundle::locus::PullSpec;
+namespace locus = pluss::bundle::locus;
+
+int main() {
+  const auto base = Locus({
+      {"customers", Catalog({{"customer_id", Stream(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Stream(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Stream(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", Catalog({{"order_id", Stream(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Stream(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Stream(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+      {"cities", Catalog({{"city", Stream(pluss::make_note({"Accra", "Tema", "Kumasi"}))}, {"region", Stream(pluss::make_note({"Greater Accra", "Greater Accra", "Ashanti"}))}})},
+  });
+  locus::TableMeta customers_meta;
+  customers_meta.grain = "one record per customer";
+  customers_meta.primary_key = {"customer_id"};
+  locus::TableMeta orders_meta;
+  orders_meta.grain = "one record per order";
+  orders_meta.primary_key = {"order_id"};
+  locus::TableMeta cities_meta;
+  cities_meta.grain = "one record per city";
+  cities_meta.primary_key = {"city"};
+  locus::Relationship orders_customers;
+  orders_customers.name = "orders_customers";
+  orders_customers.left_table = "orders";
+  orders_customers.right_table = "customers";
+  orders_customers.keys = {{"customer_id", "customer_id"}};
+  orders_customers.cardinality = locus::RelationshipCardinality::ManyToOne;
+  orders_customers.left_optional = true;
+  locus::Relationship customers_cities;
+  customers_cities.name = "customers_cities";
+  customers_cities.left_table = "customers";
+  customers_cities.right_table = "cities";
+  customers_cities.keys = {{"city", "city"}};
+  customers_cities.cardinality = locus::RelationshipCardinality::ManyToOne;
+  const auto data = base.meta("customers", customers_meta).meta("orders", orders_meta).meta("cities", cities_meta).add_relationships({orders_customers, customers_cities});
+  using namespace pluss::bundle::locus;
+  try {
+    std::cout << data.pull("customers").add(PullSpec{}).collect() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "add: " << e.message() << "\n";
+  }
+  return 0;
+}
 ```
 
-`copied`'s stored spec still reads `id`/`customer_id` -- the mutation to
-`source_spec` afterward reached only the local variable.
+Output
+
+```text
+add: LocusPull::collect: pull spec source cannot be empty
+```
+<!-- /example -->
 
 ## See Also
 
-- [`take`](take.md), [`sum`](sum.md), and the other reducers: the convenience
-  spellings that build a `PullSpec` and call `add()` for you.
-- [`specs`](specs.md): reading the stored spec list back without executing it.
-- [`collect`](collect.md): where a stored spec is actually validated.
+- [`specs`](specs.md): read the specs back
+- [`take`](take.md): plain fields by name
+- [`collect`](collect.md): run the pull
+
+<div class="pluss-inline-prev-next">
+  <a class="next-link" href="agg.html">
+    <span class="label">Next</span>
+    <span class="title">agg</span>
+  </a>
+</div>

@@ -1324,6 +1324,48 @@ void test_enforced_relationships() {
   fs::remove_all(dir);
 }
 
+void test_locus_error_names_and_ragged() {
+  auto shop = make_linked_shop();
+  auto message_of = [](const std::function<void()>& call) {
+    try {
+      call();
+    } catch (const pluss::Error& e) {
+      return std::string(e.message());
+    }
+    return std::string();
+  };
+  const auto dropped = message_of([&] { (void)shop.drop({"nope"}); });
+  expect(dropped.find("Locus::drop") != std::string::npos && dropped.find("Locus::without") == std::string::npos,
+         "a failed drop is reported under drop");
+  const auto injected = message_of([&] { (void)shop.inject("items", Catalog()); });
+  expect(injected.find("Locus::inject") != std::string::npos && injected.find("Locus::with") == std::string::npos,
+         "a failed inject is reported under inject");
+  // an alignment error raised while the catalogs are aligned in parallel reaches the caller
+  const Locus ragged({{"left", Catalog({{"a", pluss::kindle::Stream(pluss::make_series({1.0, 2.0, 3.0}))},
+                                        {"b", pluss::kindle::Stream(pluss::make_series({4.0, 5.0}))}})}});
+  pluss::kindle::TabelizePolicy strict;
+  strict.align = pluss::kindle::Align::Strict;
+  const auto reported = message_of([&] { (void)ragged.with_policy(strict).summary(); });
+  expect(reported.rfind("Locus::summary: ", 0) == 0, "a report that cannot align the catalogs is reported under the call that was made");
+  const auto checked = message_of([&] { (void)shop.check("nope"); });
+  expect(checked.rfind("Locus::check: ", 0) == 0 && checked.find("Nexus") == std::string::npos, "a check is reported under check, not under the Nexus it runs on");
+  const auto duplicated = message_of([&] { (void)shop.duplicates("orders", {"nope"}); });
+  expect(duplicated.rfind("Locus::duplicates: ", 0) == 0 && duplicated.find("Nexus") == std::string::npos, "duplicates is reported under duplicates");
+  const auto queried = message_of([&] { (void)shop.query().execute("select * from nowhere"); });
+  expect(queried.rfind("LocusQuery::execute: ", 0) == 0, "a query is reported under LocusQuery");
+  Relationship twice;
+  twice.name = "orders->customers";
+  twice.left_table = "orders";
+  twice.right_table = "nowhere";
+  twice.keys = {{"customer_id", "customer_id"}};
+  expect(message_of([&] { (void)shop.add_relationship(twice); }).rfind("Locus::add_relationship: ", 0) == 0, "a refused link is reported under add_relationship");
+  expect(message_of([&] { (void)shop.from("orders").via("nowhere"); }).rfind("LocusTraverse::via: ", 0) == 0, "a step to a missing table is reported under via");
+  const auto traversed = message_of([&] { (void)shop.from("orders").pick({"nope"}).collect(); });
+  expect(traversed.rfind("LocusTraverse::collect: ", 0) == 0, "a pick is reported under LocusTraverse");
+  expect(message_of([&] { (void)ragged.nexus(strict); }).find("padding is opt-in") != std::string::npos,
+         "a strict alignment of a ragged catalog raises an error the caller can catch");
+}
+
 void test_nexus_relationship_key_features() {
   const auto customers = pluss::table::DataFrame({{"customer_id", pluss::table::Shelf(pluss::make_series({1.0, 2.0}))}});
   const auto orders = pluss::table::DataFrame({{"order_id", pluss::table::Shelf(pluss::make_series({10.0, 11.0}))},
@@ -1414,6 +1456,7 @@ int main() {
     test_in_place_and_sharing();
     test_enforced_relationships();
     test_nexus_relationship_key_features();
+    test_locus_error_names_and_ragged();
   } catch (const std::exception& e) {
     std::cerr << "[bundle_locus_tests] failure: " << e.what() << "\n";
     return 1;

@@ -7,89 +7,222 @@
 ## Signature
 
 ```cpp
-const std::vector<PullSpec>& LocusPull::specs() const noexcept
+const std::vector<pluss::bundle::locus::PullSpec>& pluss::bundle::LocusPull::specs() const noexcept
 ```
 
 ## What It Does
 
-Exposes the plan's stored `PullSpec` list, in the order they were added, for
-inspection -- it does not validate or execute anything. The reference stays
-live as the plan grows, so a reference taken early reflects every spec added
-afterward too, rather than a snapshot of what existed when `specs()` was
-called. Every builder spelling -- `take()`, `sum()`, `add()`, scoped
-[`agg()`](agg.md) calls -- ends up appending to this same list, so `specs()`
-is a uniform way to inspect a plan regardless of which methods built it.
+Reads the fields requested so far, as the `PullSpec` values the pull will run. Every call that adds a field, by name or by spec, adds to this list.
 
 ## Parameters
 
 None.
 
+### PullSpec
+
+| Field | Type | Default | Effect and when to change it |
+|---|---|---|---|
+| `source` | ``std::string`` | `empty` | The feature requested: a bare name, or `table.feature`. |
+| `op` | ``PullOp`` | ``Take`` | `Take`, `Count`, `Ndistinct`, `Sum`, `Mean`, `Median`, `Min`, `Max`, `Std` or `Var`. |
+| `alias` | ``std::optional<std::string>`` | `empty` | The output name. |
+| `window` | ``std::optional<PullWindow>`` | `empty` | A trailing window. |
+| `prefer_feature_alias` | ``bool`` | `false` | Name a plain related feature by its own name. |
+
 ## Returns
 
-A reference to the stored spec vector.
+A reference to the `std::vector<PullSpec>`.
 
-## Examples
+## Errors
 
-Example 1. `specs()` is empty on a freshly built plan, and reflects every
-field added, including scoped `agg()` and raw `add()` calls.
+Does not raise.
 
+## Practical Examples
+
+### Example 1
+
+Nothing requested yet.
+
+<!-- example: bundle/reference/locus_pull/specs_1.cpp -->
 ```cpp
-auto spec_plan = data.pull("customers");
-std::cout << "empty specs=" << spec_plan.specs().size() << "\n";
-spec_plan.take("id").sum("events.spend", "spent");
-print_specs(spec_plan.specs());
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Locus;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+namespace locus = pluss::bundle::locus;
+
+int main() {
+  const auto base = Locus({
+      {"customers", Catalog({{"customer_id", Stream(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Stream(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Stream(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", Catalog({{"order_id", Stream(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Stream(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Stream(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+      {"cities", Catalog({{"city", Stream(pluss::make_note({"Accra", "Tema", "Kumasi"}))}, {"region", Stream(pluss::make_note({"Greater Accra", "Greater Accra", "Ashanti"}))}})},
+  });
+  locus::TableMeta customers_meta;
+  customers_meta.grain = "one record per customer";
+  customers_meta.primary_key = {"customer_id"};
+  locus::TableMeta orders_meta;
+  orders_meta.grain = "one record per order";
+  orders_meta.primary_key = {"order_id"};
+  locus::TableMeta cities_meta;
+  cities_meta.grain = "one record per city";
+  cities_meta.primary_key = {"city"};
+  locus::Relationship orders_customers;
+  orders_customers.name = "orders_customers";
+  orders_customers.left_table = "orders";
+  orders_customers.right_table = "customers";
+  orders_customers.keys = {{"customer_id", "customer_id"}};
+  orders_customers.cardinality = locus::RelationshipCardinality::ManyToOne;
+  orders_customers.left_optional = true;
+  locus::Relationship customers_cities;
+  customers_cities.name = "customers_cities";
+  customers_cities.left_table = "customers";
+  customers_cities.right_table = "cities";
+  customers_cities.keys = {{"city", "city"}};
+  customers_cities.cardinality = locus::RelationshipCardinality::ManyToOne;
+  const auto data = base.meta("customers", customers_meta).meta("orders", orders_meta).meta("cities", cities_meta).add_relationships({orders_customers, customers_cities});
+  std::cout << data.pull("customers").specs().size() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-empty specs=0
-specs=2
-source=id op=take alias=<default>
-source=events.spend op=sum alias=spent
+0
 ```
+<!-- /example -->
 
-Example 2. The reference stays live: a reference taken before more fields
-are added reflects them afterward too.
+### Example 2
 
+Plain and aggregate fields in the order added.
+
+<!-- example: bundle/reference/locus_pull/specs_2.cpp -->
 ```cpp
-auto inspected = data.pull("customers");
-inspected.take("id");
-const auto& spec_view = inspected.specs();
-std::cout << "before=" << spec_view.size() << "\n";
-inspected.take("name");
-std::cout << "after=" << spec_view.size() << "\n";
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Locus;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+namespace locus = pluss::bundle::locus;
+
+int main() {
+  const auto base = Locus({
+      {"customers", Catalog({{"customer_id", Stream(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Stream(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Stream(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", Catalog({{"order_id", Stream(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Stream(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Stream(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+      {"cities", Catalog({{"city", Stream(pluss::make_note({"Accra", "Tema", "Kumasi"}))}, {"region", Stream(pluss::make_note({"Greater Accra", "Greater Accra", "Ashanti"}))}})},
+  });
+  locus::TableMeta customers_meta;
+  customers_meta.grain = "one record per customer";
+  customers_meta.primary_key = {"customer_id"};
+  locus::TableMeta orders_meta;
+  orders_meta.grain = "one record per order";
+  orders_meta.primary_key = {"order_id"};
+  locus::TableMeta cities_meta;
+  cities_meta.grain = "one record per city";
+  cities_meta.primary_key = {"city"};
+  locus::Relationship orders_customers;
+  orders_customers.name = "orders_customers";
+  orders_customers.left_table = "orders";
+  orders_customers.right_table = "customers";
+  orders_customers.keys = {{"customer_id", "customer_id"}};
+  orders_customers.cardinality = locus::RelationshipCardinality::ManyToOne;
+  orders_customers.left_optional = true;
+  locus::Relationship customers_cities;
+  customers_cities.name = "customers_cities";
+  customers_cities.left_table = "customers";
+  customers_cities.right_table = "cities";
+  customers_cities.keys = {{"city", "city"}};
+  customers_cities.cardinality = locus::RelationshipCardinality::ManyToOne;
+  const auto data = base.meta("customers", customers_meta).meta("orders", orders_meta).meta("cities", cities_meta).add_relationships({orders_customers, customers_cities});
+  const auto pull = data.pull("customers").take("name").sum("orders.total", "spent");
+  for (const auto& spec : pull.specs()) std::cout << spec.source << " " << (spec.alias ? *spec.alias : std::string("-")) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-before=1
-after=2
+name -
+orders.total spent
 ```
+<!-- /example -->
 
-Example 3. Every builder spelling -- `take()`, `add()`, and a scoped `agg()`
-call -- appends to the same list.
+### Example 3
 
+Specs added with `add` appear too.
+
+<!-- example: bundle/reference/locus_pull/specs_3.cpp -->
 ```cpp
-auto mixed_plan = data.pull("customers");
-mixed_plan.take("id");
-mixed_plan.add(nx::take("name", "customer"));
-mixed_plan.agg("events").sum("spend", "spent").count("event_id", "events").end();
-print_specs(mixed_plan.specs());
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Locus;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+namespace locus = pluss::bundle::locus;
+
+int main() {
+  const auto base = Locus({
+      {"customers", Catalog({{"customer_id", Stream(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Stream(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Stream(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", Catalog({{"order_id", Stream(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Stream(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Stream(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+      {"cities", Catalog({{"city", Stream(pluss::make_note({"Accra", "Tema", "Kumasi"}))}, {"region", Stream(pluss::make_note({"Greater Accra", "Greater Accra", "Ashanti"}))}})},
+  });
+  locus::TableMeta customers_meta;
+  customers_meta.grain = "one record per customer";
+  customers_meta.primary_key = {"customer_id"};
+  locus::TableMeta orders_meta;
+  orders_meta.grain = "one record per order";
+  orders_meta.primary_key = {"order_id"};
+  locus::TableMeta cities_meta;
+  cities_meta.grain = "one record per city";
+  cities_meta.primary_key = {"city"};
+  locus::Relationship orders_customers;
+  orders_customers.name = "orders_customers";
+  orders_customers.left_table = "orders";
+  orders_customers.right_table = "customers";
+  orders_customers.keys = {{"customer_id", "customer_id"}};
+  orders_customers.cardinality = locus::RelationshipCardinality::ManyToOne;
+  orders_customers.left_optional = true;
+  locus::Relationship customers_cities;
+  customers_cities.name = "customers_cities";
+  customers_cities.left_table = "customers";
+  customers_cities.right_table = "cities";
+  customers_cities.keys = {{"city", "city"}};
+  customers_cities.cardinality = locus::RelationshipCardinality::ManyToOne;
+  const auto data = base.meta("customers", customers_meta).meta("orders", orders_meta).meta("cities", cities_meta).add_relationships({orders_customers, customers_cities});
+  using namespace pluss::bundle::locus;
+  const auto pull = data.pull("customers").add({take("name"), count("orders.order_id")});
+  std::cout << pull.specs().size() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-specs=4
-source=id op=take alias=<default>
-source=name op=take alias=customer
-source=events.spend op=sum alias=spent
-source=events.event_id op=count alias=events
+2
 ```
+<!-- /example -->
 
 ## See Also
 
-- [`add`](add.md): where every spec in this list is actually appended.
-- [`root`](root.md): the other read-only planning accessor.
+- [`add`](add.md): add a spec
+- [`root`](root.md): the root table
+- [`collect`](collect.md): run the pull
+
+<div class="pluss-inline-prev-next">
+  <a class="prev-link" href="root.html">
+    <span class="label">Previous</span>
+    <span class="title">root</span>
+  </a>
+  <a class="next-link" href="std.html">
+    <span class="label">Next</span>
+    <span class="title">std</span>
+  </a>
+</div>

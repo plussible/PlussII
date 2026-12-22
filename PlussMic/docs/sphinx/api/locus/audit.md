@@ -1,153 +1,415 @@
 <!-- pluss-hand-authored -->
 
-# Locus::audit, Locus::validate, Locus::validate_keys, Locus::duplicates, Locus::detect_orphans, Locus::check
+# Locus::audit
 
 [Back to Locus API Reference](../../locus_api_reference)
 
 ## Signature
 
 ```cpp
-std::vector<LinkAudit> Locus::audit(const JoinOptions& options = {}) const
-LinkAudit Locus::audit(std::string_view relationship, const JoinOptions& options = {}) const
-void Locus::validate(const JoinOptions& options = {}) const
-bool Locus::validate_keys(std::string_view table) const
-bool Locus::validate_keys(std::string_view table, std::initializer_list<std::string_view> keys) const
-Catalog Locus::duplicates(std::string_view table) const
-Catalog Locus::duplicates(std::string_view table, std::initializer_list<std::string_view> keys) const
-bool Locus::validate_relationship(std::string_view name) const
-bool Locus::check(std::string_view name) const  // alias
-Catalog Locus::detect_orphans(std::string_view relationship_name,
-                               RelationshipSide side = RelationshipSide::Left) const
+std::vector<pluss::bundle::locus::LinkAudit> pluss::bundle::Locus::audit(const pluss::bundle::locus::JoinOptions& options = {}) const
+pluss::bundle::locus::LinkAudit pluss::bundle::Locus::audit(std::string_view relationship, const pluss::bundle::locus::JoinOptions& options = {}) const
 ```
 
 ## What It Does
 
-`audit()` checks every declared relationship against the aligned data and returns one
-`LinkAudit` per link; the one-argument overload checks a single named relationship.
-Each `LinkAudit` reports both sides' row counts, whether each side's key is unique,
-how many rows on each side have no partner (`left_orphans`/`right_orphans`), and a
-`status` -- `Declared` is unreached, `Warning` is orphans on an optional side,
-`Invalid` is a cardinality violation or a missing key. `validate()` throws only on
-`Invalid`; `Warning` is reported, never raised, since an optional-side orphan is
-ordinary data, not a broken workspace.
-
-`validate_keys(table, keys)` checks whether `keys` (the table's declared primary key,
-when `keys` is omitted) are present and hold unique values -- the same check `join`
-and aggregating [`pull`](../../locus_api_reference.md) rely on internally.
-`duplicates(table, keys)` returns the actual rows whose key repeats, so a failed
-`validate_keys` has something concrete to look at.
-
-`validate_relationship`/`check` are the same single-relationship pass/fail check
-(`check` is the shorter alias) -- `true` only when that link's `audit()` status is
-*not* `Invalid`. `detect_orphans(name, side)` returns the records on one side of a
-link that find no partner on the other.
+Checks every declared link against the data and returns one `LinkAudit` for each, in the order the links were declared; or checks the one link that is named and returns its `LinkAudit`. The audit measures whether the keys are unique, whether the declared cardinality holds and how many records have no partner. [`audit_report`](audit_report.md) gives the same counts as a table and [`validate`](validate.md) raises when any link is invalid.
 
 ## Parameters
 
 | Parameter | Meaning |
 |---|---|
-| `options` | Join/raggedness options the audit's underlying alignment uses. |
-| `relationship` / `name` | A declared relationship's name. |
-| `table` | A table name, for `validate_keys` and `duplicates`. |
-| `keys` | Key column names to check; defaults to the table's declared primary key. |
-| `side` | `RelationshipSide::Left` or `Right`, for `detect_orphans`. |
+| `name` | The link to audit. Left out, every link is audited. |
+| `options` | A `JoinOptions` for the raggedness policy the audit reads the tables with; the default keeps every record. |
+
+### LinkAudit
+
+| Field | Type | Default | Effect and when to change it |
+|---|---|---|---|
+| `relationship` | ``std::string`` | `empty` | The name of the link. |
+| `declared` | ``RelationshipCardinality`` | ``ManyToOne`` | The cardinality the link declares. |
+| `status` | ``RelationshipValidationStatus`` | ``Declared`` | What the data says: `Declared` (not yet checked), `Validated` (holds), `Warning` (holds with a note) or `Invalid` (a key is missing or the cardinality is contradicted). |
+| `left_rows, right_rows` | ``std::int64_t`` | `0` | How many records each side has. |
+| `left_unique, right_unique` | ``bool`` | `false` | Whether the key is unique on each side. |
+| `left_orphans, right_orphans` | ``std::int64_t`` | `0` | Records whose key has no counterpart on the other side. |
+| `message` | ``std::string`` | `empty` | A sentence that says why the status is not `Validated`. |
 
 ## Returns
 
-`audit()` (no name) returns `std::vector<LinkAudit>`; the named overload returns one
-`LinkAudit`. `validate` returns `void` (throws instead of returning a verdict).
-`validate_keys`, `validate_relationship`, and `check` return `bool`. `duplicates` and
-`detect_orphans` return a `Catalog` of the matching rows.
+A `std::vector<LinkAudit>` for the form with no name; one `LinkAudit` for the form with a name.
 
 ## Errors
 
-`validate()` throws when any link's status is `Invalid`. The others return a verdict
-rather than throwing for a *failed* check; they still throw on an unknown table or
-relationship name.
+Raises `pluss::Error` when no link has that name, and when the workspace was declared without a value, or its value was moved to another variable.
 
-## Examples
+## Practical Examples
 
-Example 1. A workspace with a deliberate orphan: order `13` names a customer that
-doesn't exist.
+### Example 1
 
+Audit every link.
+
+<!-- example: bundle/reference/locus/audit_1.cpp -->
 ```cpp
-// customers 1..3; orders 10..13 (order 13 points at a customer that does not exist).
-auto shop = make_shop().link("orders", "cust_id", "customers", "id", RelationshipCardinality::ManyToOne);
+#include <pluss/pluss.h>
 
-const auto audits = shop.audit();
-std::cout << "audits.size(): " << audits.size() << '\n';
-const auto& a = audits[0];
-std::cout << "left_unique (orders.cust_id): " << a.left_unique << '\n';
-std::cout << "right_unique (customers.id): " << a.right_unique << '\n';
-std::cout << "left_rows: " << a.left_rows << " right_rows: " << a.right_rows << '\n';
-std::cout << "left_orphans (orders with no customer): " << a.left_orphans << '\n';
-std::cout << "right_orphans (customers with no orders): " << a.right_orphans << '\n';
-std::cout << "status == Warning: " << (a.status == RelationshipValidationStatus::Warning) << '\n';
+#include <iostream>
 
-const auto one = shop.audit("orders->customers");
-std::cout << "audit(name).left_orphans: " << one.left_orphans << '\n';
+using pluss::bundle::Locus;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+namespace locus = pluss::bundle::locus;
 
-shop.validate();
-std::cout << "validate() on warning-only orphans: did not throw\n";
+int main() {
+  const auto base = Locus({
+      {"customers", Catalog({{"customer_id", Stream(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Stream(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Stream(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", Catalog({{"order_id", Stream(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Stream(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Stream(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+      {"cities", Catalog({{"city", Stream(pluss::make_note({"Accra", "Tema", "Kumasi"}))}, {"region", Stream(pluss::make_note({"Greater Accra", "Greater Accra", "Ashanti"}))}})},
+  });
+  locus::TableMeta customers_meta;
+  customers_meta.grain = "one record per customer";
+  customers_meta.primary_key = {"customer_id"};
+  locus::TableMeta orders_meta;
+  orders_meta.grain = "one record per order";
+  orders_meta.primary_key = {"order_id"};
+  locus::TableMeta cities_meta;
+  cities_meta.grain = "one record per city";
+  cities_meta.primary_key = {"city"};
+  locus::Relationship orders_customers;
+  orders_customers.name = "orders_customers";
+  orders_customers.left_table = "orders";
+  orders_customers.right_table = "customers";
+  orders_customers.keys = {{"customer_id", "customer_id"}};
+  orders_customers.cardinality = locus::RelationshipCardinality::ManyToOne;
+  orders_customers.left_optional = true;
+  locus::Relationship customers_cities;
+  customers_cities.name = "customers_cities";
+  customers_cities.left_table = "customers";
+  customers_cities.right_table = "cities";
+  customers_cities.keys = {{"city", "city"}};
+  customers_cities.cardinality = locus::RelationshipCardinality::ManyToOne;
+  const auto data = base.meta("customers", customers_meta).meta("orders", orders_meta).meta("cities", cities_meta).add_relationships({orders_customers, customers_cities});
+  for (const auto& audit : data.audit()) {
+    std::cout << audit.relationship << ": " << static_cast<int>(audit.status) << " " << audit.left_rows << " " << audit.right_rows << " " << audit.left_orphans << " " << audit.right_orphans << "\n";
+  }
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-audits.size(): 1
-left_unique (orders.cust_id): false
-right_unique (customers.id): true
-left_rows: 4 right_rows: 3
-left_orphans (orders with no customer): 1
-right_orphans (customers with no orders): 1
-status == Warning: true
-audit(name).left_orphans: 1
-validate() on warning-only orphans: did not throw
+orders_customers: 2 4 3 0 1
+customers_cities: 1 3 3 0 0
 ```
+<!-- /example -->
 
-Orphans on *both* sides are reported (customer 3 has no orders, order 13 has no
-customer) -- the status is `Warning`, not `Invalid`, because an unmatched row is
-expected on a `ManyToOne` link's optional side, and `validate()` does not raise it.
+### Example 2
 
-Example 2. Key validation, duplicates, single-relationship checks, and
-`detect_orphans`. Continues from Example 1's `shop`.
+Audit one link by name.
 
+<!-- example: bundle/reference/locus/audit_2.cpp -->
 ```cpp
-std::cout << "validate_keys(customers, {id}): " << shop.validate_keys("customers", {"id"}) << '\n';
-std::cout << "validate_keys(orders, {cust_id}): " << shop.validate_keys("orders", {"cust_id"}) << '\n';
+#include <pluss/pluss.h>
 
-const auto dup_rows = shop.duplicates("orders", {"cust_id"});
-std::cout << "duplicates(orders, cust_id) rows: " << dup_rows.get("order_id")->size() << '\n';
+#include <iostream>
 
-const auto orphan_orders = shop.detect_orphans("orders->customers", RelationshipSide::Left);
-std::cout << "detect_orphans(left) rows: " << orphan_orders.get("order_id")->size() << '\n';
+using pluss::bundle::Locus;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+namespace locus = pluss::bundle::locus;
 
-std::cout << "validate_relationship(orders->customers): " << shop.validate_relationship("orders->customers") << '\n';
-std::cout << "check(orders->customers) (alias): " << shop.check("orders->customers") << '\n';
+int main() {
+  const auto base = Locus({
+      {"customers", Catalog({{"customer_id", Stream(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Stream(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Stream(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", Catalog({{"order_id", Stream(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Stream(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Stream(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+      {"cities", Catalog({{"city", Stream(pluss::make_note({"Accra", "Tema", "Kumasi"}))}, {"region", Stream(pluss::make_note({"Greater Accra", "Greater Accra", "Ashanti"}))}})},
+  });
+  locus::TableMeta customers_meta;
+  customers_meta.grain = "one record per customer";
+  customers_meta.primary_key = {"customer_id"};
+  locus::TableMeta orders_meta;
+  orders_meta.grain = "one record per order";
+  orders_meta.primary_key = {"order_id"};
+  locus::TableMeta cities_meta;
+  cities_meta.grain = "one record per city";
+  cities_meta.primary_key = {"city"};
+  locus::Relationship orders_customers;
+  orders_customers.name = "orders_customers";
+  orders_customers.left_table = "orders";
+  orders_customers.right_table = "customers";
+  orders_customers.keys = {{"customer_id", "customer_id"}};
+  orders_customers.cardinality = locus::RelationshipCardinality::ManyToOne;
+  orders_customers.left_optional = true;
+  locus::Relationship customers_cities;
+  customers_cities.name = "customers_cities";
+  customers_cities.left_table = "customers";
+  customers_cities.right_table = "cities";
+  customers_cities.keys = {{"city", "city"}};
+  customers_cities.cardinality = locus::RelationshipCardinality::ManyToOne;
+  const auto data = base.meta("customers", customers_meta).meta("orders", orders_meta).meta("cities", cities_meta).add_relationships({orders_customers, customers_cities});
+  const auto one = data.audit("orders_customers");
+  std::cout << one.relationship << " " << one.left_rows << " " << one.right_rows << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-validate_keys(customers, {id}): true
-validate_keys(orders, {cust_id}): false
-duplicates(orders, cust_id) rows: 2
-detect_orphans(left) rows: 1
-validate_relationship(orders->customers): false
-check(orders->customers) (alias): false
+orders_customers 4 3
+```
+<!-- /example -->
+
+### Example 3
+
+An order whose customer is not there is counted as an orphan.
+
+<!-- example: bundle/reference/locus/audit_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Locus;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+namespace locus = pluss::bundle::locus;
+
+int main() {
+  const auto base = Locus({
+      {"customers", Catalog({{"customer_id", Stream(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Stream(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Stream(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", Catalog({{"order_id", Stream(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Stream(pluss::make_series({1.0, 1.0, 2.0, 9.0}))}, {"total", Stream(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+      {"cities", Catalog({{"city", Stream(pluss::make_note({"Accra", "Tema", "Kumasi"}))}, {"region", Stream(pluss::make_note({"Greater Accra", "Greater Accra", "Ashanti"}))}})},
+  });
+  locus::TableMeta customers_meta;
+  customers_meta.grain = "one record per customer";
+  customers_meta.primary_key = {"customer_id"};
+  locus::TableMeta orders_meta;
+  orders_meta.grain = "one record per order";
+  orders_meta.primary_key = {"order_id"};
+  locus::TableMeta cities_meta;
+  cities_meta.grain = "one record per city";
+  cities_meta.primary_key = {"city"};
+  locus::Relationship orders_customers;
+  orders_customers.name = "orders_customers";
+  orders_customers.left_table = "orders";
+  orders_customers.right_table = "customers";
+  orders_customers.keys = {{"customer_id", "customer_id"}};
+  orders_customers.cardinality = locus::RelationshipCardinality::ManyToOne;
+  orders_customers.left_optional = true;
+  locus::Relationship customers_cities;
+  customers_cities.name = "customers_cities";
+  customers_cities.left_table = "customers";
+  customers_cities.right_table = "cities";
+  customers_cities.keys = {{"city", "city"}};
+  customers_cities.cardinality = locus::RelationshipCardinality::ManyToOne;
+  const auto data = base.meta("customers", customers_meta).meta("orders", orders_meta).meta("cities", cities_meta).add_relationships({orders_customers, customers_cities});
+  for (const auto& audit : data.audit()) {
+    std::cout << audit.relationship << ": " << static_cast<int>(audit.status) << " " << audit.left_rows << " " << audit.right_rows << " " << audit.left_orphans << " " << audit.right_orphans << "\n";
+  }
+  return 0;
+}
 ```
 
-`customers.id` is unique, so `validate_keys` passes; `orders.cust_id` repeats
-(customer `1` has two orders), so it fails. `validate_relationship`/`check` both
-report `false` here even though `validate()` did not throw -- those two answer "is
-this link currently in a perfectly clean state," a stricter question than "is the
-workspace usable."
+Output
+
+```text
+orders_customers: 2 4 3 1 1
+customers_cities: 1 3 3 0 0
+```
+<!-- /example -->
+
+### Example 4
+
+A key that should be unique but repeats makes the link invalid.
+
+<!-- example: bundle/reference/locus/audit_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Locus;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+namespace locus = pluss::bundle::locus;
+
+int main() {
+  const auto base = Locus({
+      {"customers", Catalog({{"customer_id", Stream(pluss::make_series({1.0, 2.0, 2.0}))}, {"name", Stream(pluss::make_note({"Ada", "Ben", "Bo"}))}, {"city", Stream(pluss::make_note({"Accra", "Tema", "Tema"}))}})},
+      {"orders", Catalog({{"order_id", Stream(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Stream(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Stream(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+      {"cities", Catalog({{"city", Stream(pluss::make_note({"Accra", "Tema", "Kumasi"}))}, {"region", Stream(pluss::make_note({"Greater Accra", "Greater Accra", "Ashanti"}))}})},
+  });
+  locus::TableMeta customers_meta;
+  customers_meta.grain = "one record per customer";
+  customers_meta.primary_key = {"customer_id"};
+  locus::TableMeta orders_meta;
+  orders_meta.grain = "one record per order";
+  orders_meta.primary_key = {"order_id"};
+  locus::TableMeta cities_meta;
+  cities_meta.grain = "one record per city";
+  cities_meta.primary_key = {"city"};
+  locus::Relationship orders_customers;
+  orders_customers.name = "orders_customers";
+  orders_customers.left_table = "orders";
+  orders_customers.right_table = "customers";
+  orders_customers.keys = {{"customer_id", "customer_id"}};
+  orders_customers.cardinality = locus::RelationshipCardinality::ManyToOne;
+  orders_customers.left_optional = true;
+  locus::Relationship customers_cities;
+  customers_cities.name = "customers_cities";
+  customers_cities.left_table = "customers";
+  customers_cities.right_table = "cities";
+  customers_cities.keys = {{"city", "city"}};
+  customers_cities.cardinality = locus::RelationshipCardinality::ManyToOne;
+  const auto data = base.meta("customers", customers_meta).meta("orders", orders_meta).meta("cities", cities_meta).add_relationships({orders_customers, customers_cities});
+  const auto one = data.audit("orders_customers");
+  std::cout << static_cast<int>(one.status) << "\n";
+  std::cout << one.message << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+3
+declared many-to-one but right keys repeat
+```
+<!-- /example -->
+
+### Example 5
+
+A workspace with no links gives an empty list.
+
+<!-- example: bundle/reference/locus/audit_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Locus;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Locus({
+      {"customers", Catalog({{"customer_id", Stream(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Stream(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Stream(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", Catalog({{"order_id", Stream(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Stream(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Stream(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+  });
+  std::cout << data.audit().size() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+0
+```
+<!-- /example -->
+
+### Example 6
+
+An error: no link has that name.
+
+<!-- example: bundle/reference/locus/audit_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Locus;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+namespace locus = pluss::bundle::locus;
+
+int main() {
+  const auto base = Locus({
+      {"customers", Catalog({{"customer_id", Stream(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Stream(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Stream(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", Catalog({{"order_id", Stream(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Stream(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Stream(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+      {"cities", Catalog({{"city", Stream(pluss::make_note({"Accra", "Tema", "Kumasi"}))}, {"region", Stream(pluss::make_note({"Greater Accra", "Greater Accra", "Ashanti"}))}})},
+  });
+  locus::TableMeta customers_meta;
+  customers_meta.grain = "one record per customer";
+  customers_meta.primary_key = {"customer_id"};
+  locus::TableMeta orders_meta;
+  orders_meta.grain = "one record per order";
+  orders_meta.primary_key = {"order_id"};
+  locus::TableMeta cities_meta;
+  cities_meta.grain = "one record per city";
+  cities_meta.primary_key = {"city"};
+  locus::Relationship orders_customers;
+  orders_customers.name = "orders_customers";
+  orders_customers.left_table = "orders";
+  orders_customers.right_table = "customers";
+  orders_customers.keys = {{"customer_id", "customer_id"}};
+  orders_customers.cardinality = locus::RelationshipCardinality::ManyToOne;
+  orders_customers.left_optional = true;
+  locus::Relationship customers_cities;
+  customers_cities.name = "customers_cities";
+  customers_cities.left_table = "customers";
+  customers_cities.right_table = "cities";
+  customers_cities.keys = {{"city", "city"}};
+  customers_cities.cardinality = locus::RelationshipCardinality::ManyToOne;
+  const auto data = base.meta("customers", customers_meta).meta("orders", orders_meta).meta("cities", cities_meta).add_relationships({orders_customers, customers_cities});
+  try {
+    std::cout << data.audit("nope").left_rows << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "audit: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+audit: Locus::audit: unknown relationship 'nope'
+```
+<!-- /example -->
+
+### Example 7
+
+An error: a workspace without a value cannot be used.
+
+<!-- example: bundle/reference/locus/audit_7.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Locus;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  auto data = Locus({
+      {"customers", Catalog({{"customer_id", Stream(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Stream(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Stream(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", Catalog({{"order_id", Stream(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Stream(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Stream(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+  });
+  const auto taken = std::move(data);
+  try {
+    std::cout << data.audit().size() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "audit: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+audit: Locus: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`link`](link.md): declaring the relationships these checks examine.
-- [`join`](join.md): where a link's declared cardinality is actually enforced, not
-  just reported.
+- [`audit_report`](audit_report.md): the same counts as a table
+- [`validate`](validate.md): raise when a link is invalid
+- [`check`](check.md): only the yes or no for one link
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="apply_all.html">

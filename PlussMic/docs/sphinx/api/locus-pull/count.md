@@ -7,100 +7,478 @@
 ## Signature
 
 ```cpp
-LocusPull& LocusPull::count(std::string_view source, std::string_view alias = {})
+pluss::bundle::LocusPull& pluss::bundle::LocusPull::count(std::string_view source, std::string_view alias = {})
 ```
 
 ## What It Does
 
-Counts the usable (non-null) related values of `source` for each root
-record -- the fluent spelling of `add(nexus::count(source, alias))`. Unlike
-the other reducers, `count` (and [`ndistinct`](ndistinct.md)) works on *any*
-stream kind -- numeric, text, or `Timeline` -- since counting occurrences
-doesn't need the values themselves to support arithmetic. Omitting `alias`
-derives one from the source: `"events.event_id"` becomes
-`"events_event_id_count"`.
-
-Like every other reducer, `source` must be a field reached through a
-one-to-many (or many-to-many) relationship from root -- counting a
-root-preserving field is refused the same way [`take`](take.md) refuses a
-*plain* read across a one-to-many link, just for the opposite reason: a
-root-preserving field already has exactly one value per root record, so
-counting it is meaningless.
+Adds a field that counts the records of a related table for each root record. A root record with no related records has the count 0. The source is `table.feature`, and the root must have a primary key declared in its metadata. The result is named `<table>_<feature>_count` unless an alias is given. The call adds to the fields already requested and returns the builder.
 
 ## Parameters
 
 | Parameter | Meaning |
 |---|---|
-| `source` | A related field, written `"table.feature"`. |
-| `alias` | The output column name. Empty derives one from `source`. |
+| `source` | The related feature, as `table.feature`. |
+| `alias` | The name of the result feature; left out, `<table>_<feature>_count`. |
 
 ## Returns
 
-A reference to the same builder, so calls chain in place.
+The same `LocusPull` builder.
 
 ## Errors
 
-Throws at [`collect()`](collect.md): an empty `source`, an unknown feature,
-or a `source` that doesn't cross a one-to-many relationship from root.
+A call never raises; the errors come from [`collect`](collect.md), which names a feature that is not in its table, a table that is the root, and a root with no usable primary key.
 
-## Examples
+## Practical Examples
 
-Example 1. `count` alongside the other numeric reducers, on a customer with
-4 events, one with 3, one with 1, and one with none.
+### Example 1
 
+One field with an alias.
+
+<!-- example: bundle/reference/locus_pull/count_1.cpp -->
 ```cpp
-const auto reduced = data.pull("customers")
-                         .take("id")
-                         .count("events.spend", "n")
-                         .sum("events.spend", "total")
-                         .collect();
-print_numbers(reduced, "n");
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Locus;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+namespace locus = pluss::bundle::locus;
+
+int main() {
+  const auto base = Locus({
+      {"customers", Catalog({{"customer_id", Stream(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Stream(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Stream(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", Catalog({{"order_id", Stream(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Stream(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Stream(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+      {"cities", Catalog({{"city", Stream(pluss::make_note({"Accra", "Tema", "Kumasi"}))}, {"region", Stream(pluss::make_note({"Greater Accra", "Greater Accra", "Ashanti"}))}})},
+  });
+  locus::TableMeta customers_meta;
+  customers_meta.grain = "one record per customer";
+  customers_meta.primary_key = {"customer_id"};
+  locus::TableMeta orders_meta;
+  orders_meta.grain = "one record per order";
+  orders_meta.primary_key = {"order_id"};
+  locus::TableMeta cities_meta;
+  cities_meta.grain = "one record per city";
+  cities_meta.primary_key = {"city"};
+  locus::Relationship orders_customers;
+  orders_customers.name = "orders_customers";
+  orders_customers.left_table = "orders";
+  orders_customers.right_table = "customers";
+  orders_customers.keys = {{"customer_id", "customer_id"}};
+  orders_customers.cardinality = locus::RelationshipCardinality::ManyToOne;
+  orders_customers.left_optional = true;
+  locus::Relationship customers_cities;
+  customers_cities.name = "customers_cities";
+  customers_cities.left_table = "customers";
+  customers_cities.right_table = "cities";
+  customers_cities.keys = {{"city", "city"}};
+  customers_cities.cardinality = locus::RelationshipCardinality::ManyToOne;
+  const auto data = base.meta("customers", customers_meta).meta("orders", orders_meta).meta("cities", cities_meta).add_relationships({orders_customers, customers_cities});
+  std::cout << data.pull("customers").take("name").count("orders.order_id", "norders").collect() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-n=[4, 3, 1, 0]
+========================================================================================================================
+kindle::Catalog  keys=2
+keys: [name, norders]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+name                     | Note         | Note             | 3       | [Ada, Ben, Cy]                                   
+norders                  | Series       | Series[int64]    | 3       | [2, 2, 0]                                        
+========================================================================================================================
 ```
+<!-- /example -->
 
-Example 2. `count` works on text and `Timeline` streams too, not just
-numeric ones -- unlike `sum`/`mean`/the other numeric reducers.
+### Example 2
 
+Without an alias the name says where it came from.
+
+<!-- example: bundle/reference/locus_pull/count_2.cpp -->
 ```cpp
-const auto counted = data.pull("customers")
-                         .count("events.tag", "tag_count")
-                         .count("events.at", "time_count")
-                         .collect();
-print_numbers(counted, "tag_count");
-print_numbers(counted, "time_count");
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Locus;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+namespace locus = pluss::bundle::locus;
+
+int main() {
+  const auto base = Locus({
+      {"customers", Catalog({{"customer_id", Stream(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Stream(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Stream(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", Catalog({{"order_id", Stream(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Stream(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Stream(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+      {"cities", Catalog({{"city", Stream(pluss::make_note({"Accra", "Tema", "Kumasi"}))}, {"region", Stream(pluss::make_note({"Greater Accra", "Greater Accra", "Ashanti"}))}})},
+  });
+  locus::TableMeta customers_meta;
+  customers_meta.grain = "one record per customer";
+  customers_meta.primary_key = {"customer_id"};
+  locus::TableMeta orders_meta;
+  orders_meta.grain = "one record per order";
+  orders_meta.primary_key = {"order_id"};
+  locus::TableMeta cities_meta;
+  cities_meta.grain = "one record per city";
+  cities_meta.primary_key = {"city"};
+  locus::Relationship orders_customers;
+  orders_customers.name = "orders_customers";
+  orders_customers.left_table = "orders";
+  orders_customers.right_table = "customers";
+  orders_customers.keys = {{"customer_id", "customer_id"}};
+  orders_customers.cardinality = locus::RelationshipCardinality::ManyToOne;
+  orders_customers.left_optional = true;
+  locus::Relationship customers_cities;
+  customers_cities.name = "customers_cities";
+  customers_cities.left_table = "customers";
+  customers_cities.right_table = "cities";
+  customers_cities.keys = {{"city", "city"}};
+  customers_cities.cardinality = locus::RelationshipCardinality::ManyToOne;
+  const auto data = base.meta("customers", customers_meta).meta("orders", orders_meta).meta("cities", cities_meta).add_relationships({orders_customers, customers_cities});
+  std::cout << data.pull("customers").take("name").count("orders.order_id").collect() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-tag_count=[4, 3, 1, 0]
-time_count=[4, 3, 1, 0]
+========================================================================================================================
+kindle::Catalog  keys=2
+keys: [name, orders_order_id_count]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+name                     | Note         | Note             | 3       | [Ada, Ben, Cy]                                   
+orders_order_id_count    | Series       | Series[int64]    | 3       | [2, 2, 0]                                        
+========================================================================================================================
 ```
+<!-- /example -->
 
-`events.tag` (text) and `events.at` (`Timeline`) both count cleanly -- the
-same four values `events.spend`'s own `count` reported in Example 1, since
-every event has a tag and a timestamp.
+### Example 3
 
-Example 3. The default alias, when none is given.
+Chained with plain fields and another aggregate.
 
+<!-- example: bundle/reference/locus_pull/count_3.cpp -->
 ```cpp
-const auto defaults = data.pull("customers").count("events.event_id").collect();
-print_keys(defaults);
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Locus;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+namespace locus = pluss::bundle::locus;
+
+int main() {
+  const auto base = Locus({
+      {"customers", Catalog({{"customer_id", Stream(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Stream(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Stream(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", Catalog({{"order_id", Stream(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Stream(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Stream(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+      {"cities", Catalog({{"city", Stream(pluss::make_note({"Accra", "Tema", "Kumasi"}))}, {"region", Stream(pluss::make_note({"Greater Accra", "Greater Accra", "Ashanti"}))}})},
+  });
+  locus::TableMeta customers_meta;
+  customers_meta.grain = "one record per customer";
+  customers_meta.primary_key = {"customer_id"};
+  locus::TableMeta orders_meta;
+  orders_meta.grain = "one record per order";
+  orders_meta.primary_key = {"order_id"};
+  locus::TableMeta cities_meta;
+  cities_meta.grain = "one record per city";
+  cities_meta.primary_key = {"city"};
+  locus::Relationship orders_customers;
+  orders_customers.name = "orders_customers";
+  orders_customers.left_table = "orders";
+  orders_customers.right_table = "customers";
+  orders_customers.keys = {{"customer_id", "customer_id"}};
+  orders_customers.cardinality = locus::RelationshipCardinality::ManyToOne;
+  orders_customers.left_optional = true;
+  locus::Relationship customers_cities;
+  customers_cities.name = "customers_cities";
+  customers_cities.left_table = "customers";
+  customers_cities.right_table = "cities";
+  customers_cities.keys = {{"city", "city"}};
+  customers_cities.cardinality = locus::RelationshipCardinality::ManyToOne;
+  const auto data = base.meta("customers", customers_meta).meta("orders", orders_meta).meta("cities", cities_meta).add_relationships({orders_customers, customers_cities});
+  std::cout << data.pull("customers").take("name").count("orders.order_id", "norders").max("orders.total", "other").collect() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-keys=[events_event_id_count] rows=4
+========================================================================================================================
+kindle::Catalog  keys=3
+keys: [name, norders, other]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+name                     | Note         | Note             | 3       | [Ada, Ben, Cy]                                   
+norders                  | Series       | Series[int64]    | 3       | [2, 2, 0]                                        
+other                    | Series       | Series[float64]  | 3       | [40, 30, NULL]                                   
+========================================================================================================================
 ```
+<!-- /example -->
+
+### Example 4
+
+A root record with no related records (Cy has no orders).
+
+<!-- example: bundle/reference/locus_pull/count_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Locus;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+namespace locus = pluss::bundle::locus;
+
+int main() {
+  const auto base = Locus({
+      {"customers", Catalog({{"customer_id", Stream(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Stream(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Stream(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", Catalog({{"order_id", Stream(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Stream(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Stream(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+      {"cities", Catalog({{"city", Stream(pluss::make_note({"Accra", "Tema", "Kumasi"}))}, {"region", Stream(pluss::make_note({"Greater Accra", "Greater Accra", "Ashanti"}))}})},
+  });
+  locus::TableMeta customers_meta;
+  customers_meta.grain = "one record per customer";
+  customers_meta.primary_key = {"customer_id"};
+  locus::TableMeta orders_meta;
+  orders_meta.grain = "one record per order";
+  orders_meta.primary_key = {"order_id"};
+  locus::TableMeta cities_meta;
+  cities_meta.grain = "one record per city";
+  cities_meta.primary_key = {"city"};
+  locus::Relationship orders_customers;
+  orders_customers.name = "orders_customers";
+  orders_customers.left_table = "orders";
+  orders_customers.right_table = "customers";
+  orders_customers.keys = {{"customer_id", "customer_id"}};
+  orders_customers.cardinality = locus::RelationshipCardinality::ManyToOne;
+  orders_customers.left_optional = true;
+  locus::Relationship customers_cities;
+  customers_cities.name = "customers_cities";
+  customers_cities.left_table = "customers";
+  customers_cities.right_table = "cities";
+  customers_cities.keys = {{"city", "city"}};
+  customers_cities.cardinality = locus::RelationshipCardinality::ManyToOne;
+  const auto data = base.meta("customers", customers_meta).meta("orders", orders_meta).meta("cities", cities_meta).add_relationships({orders_customers, customers_cities});
+  std::cout << data.pull("customers").take("name").count("orders.order_id", "norders").collect().keys({"norders"}) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+kindle::Catalog  keys=1
+keys: [norders]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+norders                  | Series       | Series[int64]    | 3       | [2, 2, 0]                                        
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 5
+
+An error: the table is the root itself.
+
+<!-- example: bundle/reference/locus_pull/count_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Locus;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+namespace locus = pluss::bundle::locus;
+
+int main() {
+  const auto base = Locus({
+      {"customers", Catalog({{"customer_id", Stream(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Stream(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Stream(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", Catalog({{"order_id", Stream(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Stream(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Stream(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+      {"cities", Catalog({{"city", Stream(pluss::make_note({"Accra", "Tema", "Kumasi"}))}, {"region", Stream(pluss::make_note({"Greater Accra", "Greater Accra", "Ashanti"}))}})},
+  });
+  locus::TableMeta customers_meta;
+  customers_meta.grain = "one record per customer";
+  customers_meta.primary_key = {"customer_id"};
+  locus::TableMeta orders_meta;
+  orders_meta.grain = "one record per order";
+  orders_meta.primary_key = {"order_id"};
+  locus::TableMeta cities_meta;
+  cities_meta.grain = "one record per city";
+  cities_meta.primary_key = {"city"};
+  locus::Relationship orders_customers;
+  orders_customers.name = "orders_customers";
+  orders_customers.left_table = "orders";
+  orders_customers.right_table = "customers";
+  orders_customers.keys = {{"customer_id", "customer_id"}};
+  orders_customers.cardinality = locus::RelationshipCardinality::ManyToOne;
+  orders_customers.left_optional = true;
+  locus::Relationship customers_cities;
+  customers_cities.name = "customers_cities";
+  customers_cities.left_table = "customers";
+  customers_cities.right_table = "cities";
+  customers_cities.keys = {{"city", "city"}};
+  customers_cities.cardinality = locus::RelationshipCardinality::ManyToOne;
+  const auto data = base.meta("customers", customers_meta).meta("orders", orders_meta).meta("cities", cities_meta).add_relationships({orders_customers, customers_cities});
+  try {
+    std::cout << data.pull("customers").take("name").count("customers.name", "x").collect() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "count: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+count: LocusPull::collect: aggregate field 'customers.name.count' must target a related table, not the root table
+```
+<!-- /example -->
+
+### Example 6
+
+An error: the root has no primary key declared.
+
+<!-- example: bundle/reference/locus_pull/count_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Locus;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+namespace locus = pluss::bundle::locus;
+
+int main() {
+  const auto base = Locus({
+      {"customers", Catalog({{"customer_id", Stream(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Stream(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Stream(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", Catalog({{"order_id", Stream(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Stream(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Stream(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+  });
+  locus::TableMeta customers_meta;
+  customers_meta.grain = "one record per customer";
+  customers_meta.primary_key = {"customer_id"};
+  locus::TableMeta orders_meta;
+  orders_meta.grain = "one record per order";
+  orders_meta.primary_key = {"order_id"};
+  locus::TableMeta cities_meta;
+  cities_meta.grain = "one record per city";
+  cities_meta.primary_key = {"city"};
+  locus::Relationship orders_customers;
+  orders_customers.name = "orders_customers";
+  orders_customers.left_table = "orders";
+  orders_customers.right_table = "customers";
+  orders_customers.keys = {{"customer_id", "customer_id"}};
+  orders_customers.cardinality = locus::RelationshipCardinality::ManyToOne;
+  orders_customers.left_optional = true;
+  locus::Relationship customers_cities;
+  customers_cities.name = "customers_cities";
+  customers_cities.left_table = "customers";
+  customers_cities.right_table = "cities";
+  customers_cities.keys = {{"city", "city"}};
+  customers_cities.cardinality = locus::RelationshipCardinality::ManyToOne;
+  const auto data = base.add_relationship(orders_customers);
+  try {
+    std::cout << data.pull("customers").count("orders.order_id").collect() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "count: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+count: LocusPull::collect: aggregating fields group related records under a root record, so root table 'customers' needs a declared primary key (Locus::meta), or turn off PullOptions::require_primary_key
+```
+<!-- /example -->
+
+### Example 7
+
+An error: a feature that is not in the table.
+
+<!-- example: bundle/reference/locus_pull/count_7.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Locus;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+namespace locus = pluss::bundle::locus;
+
+int main() {
+  const auto base = Locus({
+      {"customers", Catalog({{"customer_id", Stream(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Stream(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Stream(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", Catalog({{"order_id", Stream(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Stream(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Stream(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+      {"cities", Catalog({{"city", Stream(pluss::make_note({"Accra", "Tema", "Kumasi"}))}, {"region", Stream(pluss::make_note({"Greater Accra", "Greater Accra", "Ashanti"}))}})},
+  });
+  locus::TableMeta customers_meta;
+  customers_meta.grain = "one record per customer";
+  customers_meta.primary_key = {"customer_id"};
+  locus::TableMeta orders_meta;
+  orders_meta.grain = "one record per order";
+  orders_meta.primary_key = {"order_id"};
+  locus::TableMeta cities_meta;
+  cities_meta.grain = "one record per city";
+  cities_meta.primary_key = {"city"};
+  locus::Relationship orders_customers;
+  orders_customers.name = "orders_customers";
+  orders_customers.left_table = "orders";
+  orders_customers.right_table = "customers";
+  orders_customers.keys = {{"customer_id", "customer_id"}};
+  orders_customers.cardinality = locus::RelationshipCardinality::ManyToOne;
+  orders_customers.left_optional = true;
+  locus::Relationship customers_cities;
+  customers_cities.name = "customers_cities";
+  customers_cities.left_table = "customers";
+  customers_cities.right_table = "cities";
+  customers_cities.keys = {{"city", "city"}};
+  customers_cities.cardinality = locus::RelationshipCardinality::ManyToOne;
+  const auto data = base.meta("customers", customers_meta).meta("orders", orders_meta).meta("cities", cities_meta).add_relationships({orders_customers, customers_cities});
+  try {
+    std::cout << data.pull("customers").count("orders.nope").collect() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "count: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+count: LocusPull::collect: unknown key 'nope' on table 'orders'
+```
+<!-- /example -->
 
 ## See Also
 
-- [`ndistinct`](ndistinct.md): the other stream-kind-agnostic reducer.
-- [`sum`](sum.md) and the rest: the numeric-only reducers.
-- [`agg`](agg.md): scoping several reducers to one table at once.
+- [`agg`](agg.md): several aggregates of one table
+- [`take`](take.md): plain fields
+- [`collect`](collect.md): run the pull
+
+<div class="pluss-inline-prev-next">
+  <a class="prev-link" href="collect.html">
+    <span class="label">Previous</span>
+    <span class="title">collect</span>
+  </a>
+  <a class="next-link" href="max.html">
+    <span class="label">Next</span>
+    <span class="title">max</span>
+  </a>
+</div>

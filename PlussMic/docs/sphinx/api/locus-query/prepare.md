@@ -7,100 +7,289 @@
 ## Signature
 
 ```cpp
-LocusQueryPrepared LocusQuery::prepare(std::string_view statement) const
+pluss::bundle::LocusQueryPrepared pluss::bundle::LocusQuery::prepare(std::string_view statement) const
 ```
 
 ## What It Does
 
-`prepare()` packages statement text, the current aligned workspace handle, and a
-copy of the accessor's SQL options into a reusable `LocusQueryPrepared`. It is a
-binding and ownership abstraction: runtime values can be supplied without
-rebuilding SQL strings, and the prepared object remains valid independently of
-the local `LocusQuery` variable.
+Keeps a statement as a template so it can be run again and again with different values. Values go in at `{name}` and column or table names at `{@name}`; [`execute`](../locus-query-prepared/execute.md) fills them in.
 
-The name does not imply an open database cursor. Locus creates an in-memory SQL
-workspace for each execution, so this call does not compile the statement or
-resolve table and stream names. Those checks occur in
-[`LocusQueryPrepared::execute()`](../locus-query-prepared/execute.md). This lazy
-boundary lets a template be stored before all runtime values are known, but it
-also means malformed SQL and unknown catalogs are execution errors.
+## Parameters
 
-Templates recognize `{name}` for values and `{@name}` for identifiers. Literal
-opening or closing braces are written as `{{` and `}}`. Placeholder parsing also
-happens at execution, alongside binding.
-
-## Parameter
-
-**statement** (`std::string_view`)
-
-: Owned statement-template text. The caller's string storage need not outlive
-  this call.
+| Parameter | Meaning |
+|---|---|
+| `statement` | The SQL statement with its placeholders. |
 
 ## Returns
 
-`LocusQueryPrepared`
-: A reusable, workspace-owning template. Continue in the
-  [LocusQueryPrepared API Reference](../../locus_query_prepared_api_reference.md).
+A `LocusQueryPrepared`.
 
-## Examples
+## Errors
 
-Example 1. Store a value template and execute it repeatedly with different
-thresholds.
+A call does not raise; a statement that is not valid is reported when it is run.
 
+## Practical Examples
+
+### Example 1
+
+A statement with a value to fill in.
+
+<!-- example: bundle/reference/locus_query/prepare_1.cpp -->
 ```cpp
-const auto threshold = data.query().prepare(
-    "SELECT order_id FROM orders WHERE amount >= {floor} ORDER BY order_id");
-print_numbers(threshold.execute({{"floor", 50.0}}), "order_id");
-print_numbers(threshold.execute({{"floor", 80.0}}), "order_id");
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Locus;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+namespace locus = pluss::bundle::locus;
+
+int main() {
+  const auto base = Locus({
+      {"customers", Catalog({{"customer_id", Stream(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Stream(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Stream(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", Catalog({{"order_id", Stream(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Stream(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Stream(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+      {"cities", Catalog({{"city", Stream(pluss::make_note({"Accra", "Tema", "Kumasi"}))}, {"region", Stream(pluss::make_note({"Greater Accra", "Greater Accra", "Ashanti"}))}})},
+  });
+  locus::TableMeta customers_meta;
+  customers_meta.grain = "one record per customer";
+  customers_meta.primary_key = {"customer_id"};
+  locus::TableMeta orders_meta;
+  orders_meta.grain = "one record per order";
+  orders_meta.primary_key = {"order_id"};
+  locus::TableMeta cities_meta;
+  cities_meta.grain = "one record per city";
+  cities_meta.primary_key = {"city"};
+  locus::Relationship orders_customers;
+  orders_customers.name = "orders_customers";
+  orders_customers.left_table = "orders";
+  orders_customers.right_table = "customers";
+  orders_customers.keys = {{"customer_id", "customer_id"}};
+  orders_customers.cardinality = locus::RelationshipCardinality::ManyToOne;
+  orders_customers.left_optional = true;
+  locus::Relationship customers_cities;
+  customers_cities.name = "customers_cities";
+  customers_cities.left_table = "customers";
+  customers_cities.right_table = "cities";
+  customers_cities.keys = {{"city", "city"}};
+  customers_cities.cardinality = locus::RelationshipCardinality::ManyToOne;
+  const auto data = base.meta("customers", customers_meta).meta("orders", orders_meta).meta("cities", cities_meta).add_relationships({orders_customers, customers_cities});
+  const auto prepared = data.query().prepare("select name from customers where customer_id = {id} order by name");
+  std::cout << prepared.execute({{"id", std::int64_t{2}}}) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-order_id=[100, 101, 103]
-order_id=[103]
+========================================================================================================================
+kindle::Catalog  keys=1
+keys: [name]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+name                     | Note         | Note             | 1       | [Ben]                                            
+========================================================================================================================
 ```
+<!-- /example -->
 
-Example 2. Preparation is lazy: storing a template that names an absent table
-succeeds, and execution reports the schema failure.
+### Example 2
 
+A statement with a name to fill in.
+
+<!-- example: bundle/reference/locus_query/prepare_2.cpp -->
 ```cpp
-const auto lazy = data.query().prepare("SELECT id FROM absent_table");
-std::cout << "prepared\n";
-print_error("on execute", [&] { (void)lazy.execute(); });
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Locus;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+namespace locus = pluss::bundle::locus;
+
+int main() {
+  const auto base = Locus({
+      {"customers", Catalog({{"customer_id", Stream(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Stream(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Stream(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", Catalog({{"order_id", Stream(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Stream(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Stream(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+      {"cities", Catalog({{"city", Stream(pluss::make_note({"Accra", "Tema", "Kumasi"}))}, {"region", Stream(pluss::make_note({"Greater Accra", "Greater Accra", "Ashanti"}))}})},
+  });
+  locus::TableMeta customers_meta;
+  customers_meta.grain = "one record per customer";
+  customers_meta.primary_key = {"customer_id"};
+  locus::TableMeta orders_meta;
+  orders_meta.grain = "one record per order";
+  orders_meta.primary_key = {"order_id"};
+  locus::TableMeta cities_meta;
+  cities_meta.grain = "one record per city";
+  cities_meta.primary_key = {"city"};
+  locus::Relationship orders_customers;
+  orders_customers.name = "orders_customers";
+  orders_customers.left_table = "orders";
+  orders_customers.right_table = "customers";
+  orders_customers.keys = {{"customer_id", "customer_id"}};
+  orders_customers.cardinality = locus::RelationshipCardinality::ManyToOne;
+  orders_customers.left_optional = true;
+  locus::Relationship customers_cities;
+  customers_cities.name = "customers_cities";
+  customers_cities.left_table = "customers";
+  customers_cities.right_table = "cities";
+  customers_cities.keys = {{"city", "city"}};
+  customers_cities.cardinality = locus::RelationshipCardinality::ManyToOne;
+  const auto data = base.meta("customers", customers_meta).meta("orders", orders_meta).meta("cities", cities_meta).add_relationships({orders_customers, customers_cities});
+  const auto prepared = data.query().prepare("select {@column} from customers order by {@column}");
+  std::cout << prepared.execute({}, {{"column", "city"}}) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-prepared
-on execute: DataFrame::sql().execute: the statement could not be prepared: no such table: absent_table
+========================================================================================================================
+kindle::Catalog  keys=1
+keys: [city]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+city                     | Note         | Note             | 3       | [Accra, Kumasi, Tema]                            
+========================================================================================================================
 ```
+<!-- /example -->
 
-Example 3. A prepared object created from a temporary workspace owns everything
-except any external `SourceBinding` pointers supplied in options.
+### Example 3
 
+A statement with no placeholders.
+
+<!-- example: bundle/reference/locus_query/prepare_3.cpp -->
 ```cpp
-const auto fixed = shop().query().prepare(
-    "SELECT order_id FROM orders ORDER BY order_id DESC LIMIT 2");
-print_numbers(fixed.execute(), "order_id");
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Locus;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+namespace locus = pluss::bundle::locus;
+
+int main() {
+  const auto base = Locus({
+      {"customers", Catalog({{"customer_id", Stream(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Stream(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Stream(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", Catalog({{"order_id", Stream(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Stream(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Stream(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+      {"cities", Catalog({{"city", Stream(pluss::make_note({"Accra", "Tema", "Kumasi"}))}, {"region", Stream(pluss::make_note({"Greater Accra", "Greater Accra", "Ashanti"}))}})},
+  });
+  locus::TableMeta customers_meta;
+  customers_meta.grain = "one record per customer";
+  customers_meta.primary_key = {"customer_id"};
+  locus::TableMeta orders_meta;
+  orders_meta.grain = "one record per order";
+  orders_meta.primary_key = {"order_id"};
+  locus::TableMeta cities_meta;
+  cities_meta.grain = "one record per city";
+  cities_meta.primary_key = {"city"};
+  locus::Relationship orders_customers;
+  orders_customers.name = "orders_customers";
+  orders_customers.left_table = "orders";
+  orders_customers.right_table = "customers";
+  orders_customers.keys = {{"customer_id", "customer_id"}};
+  orders_customers.cardinality = locus::RelationshipCardinality::ManyToOne;
+  orders_customers.left_optional = true;
+  locus::Relationship customers_cities;
+  customers_cities.name = "customers_cities";
+  customers_cities.left_table = "customers";
+  customers_cities.right_table = "cities";
+  customers_cities.keys = {{"city", "city"}};
+  customers_cities.cardinality = locus::RelationshipCardinality::ManyToOne;
+  const auto data = base.meta("customers", customers_meta).meta("orders", orders_meta).meta("cities", cities_meta).add_relationships({orders_customers, customers_cities});
+  const auto prepared = data.query().prepare("select count(*) as n from orders");
+  std::cout << prepared.execute() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-order_id=[103, 102]
+========================================================================================================================
+kindle::Catalog  keys=1
+keys: [n]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+n                        | Series       | Series[int64]    | 1       | [4]                                              
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 4
+
+An error: a statement that is not valid is found when it is run.
+
+<!-- example: bundle/reference/locus_query/prepare_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Locus;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+namespace locus = pluss::bundle::locus;
+
+int main() {
+  const auto base = Locus({
+      {"customers", Catalog({{"customer_id", Stream(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Stream(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Stream(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", Catalog({{"order_id", Stream(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Stream(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Stream(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+      {"cities", Catalog({{"city", Stream(pluss::make_note({"Accra", "Tema", "Kumasi"}))}, {"region", Stream(pluss::make_note({"Greater Accra", "Greater Accra", "Ashanti"}))}})},
+  });
+  locus::TableMeta customers_meta;
+  customers_meta.grain = "one record per customer";
+  customers_meta.primary_key = {"customer_id"};
+  locus::TableMeta orders_meta;
+  orders_meta.grain = "one record per order";
+  orders_meta.primary_key = {"order_id"};
+  locus::TableMeta cities_meta;
+  cities_meta.grain = "one record per city";
+  cities_meta.primary_key = {"city"};
+  locus::Relationship orders_customers;
+  orders_customers.name = "orders_customers";
+  orders_customers.left_table = "orders";
+  orders_customers.right_table = "customers";
+  orders_customers.keys = {{"customer_id", "customer_id"}};
+  orders_customers.cardinality = locus::RelationshipCardinality::ManyToOne;
+  orders_customers.left_optional = true;
+  locus::Relationship customers_cities;
+  customers_cities.name = "customers_cities";
+  customers_cities.left_table = "customers";
+  customers_cities.right_table = "cities";
+  customers_cities.keys = {{"city", "city"}};
+  customers_cities.cardinality = locus::RelationshipCardinality::ManyToOne;
+  const auto data = base.meta("customers", customers_meta).meta("orders", orders_meta).meta("cities", cities_meta).add_relationships({orders_customers, customers_cities});
+  const auto prepared = data.query().prepare("select from");
+  try {
+    std::cout << prepared.execute() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "prepare: " << e.message() << "\n";
+  }
+  return 0;
+}
 ```
 
-## When To Use It
+Output
 
-Use `prepare()` to centralize authored template text, enforce typed value versus
-identifier bindings, and retain query options across calls. Do not choose it on
-the assumption that a native SQL statement object is compiled once and reused;
-the current Locus execution model rebuilds the transient workspace per call.
+```text
+prepare: LocusQueryPrepared::execute: the statement could not be prepared: near "from": syntax error
+```
+<!-- /example -->
+
+## See Also
+
+- [`execute`](execute.md): run a statement at once
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="execute.html"><span class="label">Previous</span><span class="title">execute</span></a>
-  <a class="next-link" href="../../locus_query_api_reference.html"><span class="label">Next</span><span class="title">LocusQuery API Reference</span></a>
+  <a class="prev-link" href="execute.html">
+    <span class="label">Previous</span>
+    <span class="title">execute</span>
+  </a>
 </div>
-

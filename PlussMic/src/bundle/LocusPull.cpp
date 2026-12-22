@@ -1,4 +1,5 @@
 #include "bundle/Locus.h"
+#include "common/ErrorName.h"
 
 #include <algorithm>
 #include <limits>
@@ -173,8 +174,8 @@ LOCUS_PULL_AGG(var)
 
 LocusPull& LocusPullAgg::end() const { return *pull_; }
 
-Catalog LocusPull::collect() const {
-  constexpr std::string_view where = "Locus::pull";
+Catalog LocusPull::collect() const try {
+  constexpr std::string_view where = "LocusPull::collect";
   const Locus& loc = locus_;
   const auto& policy = options_.ragged;
   PLUSS_CHECK(loc.has(root_), pluss::tils::OutputEngine::format("{}: unknown catalog '{}'", where, root_));
@@ -404,6 +405,8 @@ Catalog LocusPull::collect() const {
     out.emplace_back(alias, std::move(reduced));
   }
   return Catalog(std::move(out));
+} catch (const pluss::Error& error) {
+  pluss::mic::rethrow_locus(error, "LocusPull::collect");
 }
 
 // ---------------------------------------------------------------------------
@@ -456,7 +459,12 @@ LocusTraverse LocusTraverse::join(std::string_view right, const locus::JoinSpec&
 }
 
 LocusTraverse LocusTraverse::via(std::string_view to, locus::JoinHow how) const {
-  const auto sub = locus_.plan(anchor_, to, how);
+  locus::JoinPlan sub;
+  try {
+    sub = locus_.plan(anchor_, to, how);
+  } catch (const pluss::Error& error) {
+    pluss::mic::rethrow_calling(error, "LocusTraverse", "Locus::plan", "LocusTraverse::via");
+  }
   auto next = plan_;
   for (const auto& step : sub.steps) next.steps.push_back(step);
   next.result_name = relational::stable_plan_result_name(next.root_table, next.steps);
@@ -493,12 +501,17 @@ LocusTraverse LocusTraverse::drop(std::initializer_list<std::string_view> featur
 }
 
 Catalog LocusTraverse::collect() const {
-  auto out = locus_.materialize(plan_, options_);
+  Catalog out;
+  try {
+    out = locus_.materialize(plan_, options_);
+  } catch (const pluss::Error& error) {
+    pluss::mic::rethrow_calling(error, "LocusTraverse", "Locus::materialize", "LocusTraverse::collect");
+  }
   if (picked_.has_value()) {
     const std::vector<std::string_view> views(picked_->begin(), picked_->end());
-    out = out.keys(std::span<const std::string_view>(views.data(), views.size()));
+    out = pluss::mic::for_locus("LocusTraverse::collect", [&] { return out.keys(std::span<const std::string_view>(views.data(), views.size())); });
   }
-  if (dropped_.has_value()) out = out.drop(*dropped_);
+  if (dropped_.has_value()) out = pluss::mic::for_locus("LocusTraverse::collect", [&] { return out.drop(*dropped_); });
   return out;
 }
 

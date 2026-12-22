@@ -24,9 +24,9 @@ their own page.
 ```
 
 ```{note} Full surface coverage
-`Locus` has roughly ninety public members across six classes (`Locus`, `LocusPull`,
+`Locus` has over a hundred public members across six classes (`Locus`, `LocusPull`,
 `LocusPullAgg`, `LocusTraverse`, `LocusQuery`, `LocusQueryPrepared`). Every one has a
-method page: this page's own tranche below covers `Locus` itself; `LocusPull` and
+method page: the sidebar here covers `Locus` itself; `LocusPull` and
 `LocusPullAgg` have their own landing pages
 ([`LocusPull`](locus_pull_api_reference.md), [`LocusPullAgg`](locus_pull_agg_api_reference.md));
 and `LocusTraverse`, `LocusQuery`, and `LocusQueryPrepared` have theirs
@@ -37,75 +37,37 @@ and `LocusTraverse`, `LocusQuery`, and `LocusQueryPrepared` have theirs
 ## Using This Reference
 
 - Use the left sidebar to open one method page at a time.
-- Each method page contains its own signature, parameter details, notes, verified
-  outputs, and working previous/next navigation within this tranche.
+- Each method page contains its own signature, parameter details, notes, and
+  examples with their real output.
 - This landing page stays intentionally short so the content panel is not one giant
   scroll of every method.
 
 ## Method Pages
 
-- [`construction`](api/locus/construction.md) -- `from_archive`, `from_nexus`
-- [`state`](api/locus/state.md) -- `defined`, `unique`, `empty`, `ntables`,
-  `nrelationships`, `shape`
-- [`catalogs`](api/locus/catalogs.md) -- `keys`, `catalogs`, `has`, `catalog`, `get`
-- [`head`](api/locus/head.md) -- `head`, `tail`
-- [`select`](api/locus/select.md) -- `select`
-- [`drop`](api/locus/drop.md) -- `drop`
-- [`with`](api/locus/with.md) -- `with`, `with_`
-- [`inject`](api/locus/inject.md) -- `inject`, `inject_`
-- [`without`](api/locus/without.md) -- `without`, `without_`
-- [`rename`](api/locus/rename.md) -- `rename`, `rename_`
-- [`apply`](api/locus/apply.md) -- `apply`, `apply_`
-- [`apply_all`](api/locus/apply_all.md) -- `apply_all`
-- [`flow`](api/locus/flow.md) -- `flow`
-- [`has_meta`](api/locus/has_meta.md) -- `has_meta`, `table_meta`
-- [`meta`](api/locus/meta.md) -- `meta` (getter and setter), `meta_`
-- [`link`](api/locus/link.md) -- `link` (both overloads), `add_relationship`,
-  `add_relationships`, `unlink`, `has_relationship`, `relationship`, `relationships`,
-  `links`, `neighbors`, `path`
-- [`audit`](api/locus/audit.md) -- `audit` (both overloads), `validate`,
-  `validate_keys`, `duplicates`, `validate_relationship`, `check`, `detect_orphans`
-- [`policy`](api/locus/policy.md) -- `default_policy`, `policy`, `with_policy`,
-  `with_policy_`
-- [`nexus`](api/locus/nexus.md) -- `nexus`
-- [`cache_stats`](api/locus/cache_stats.md) -- `cache_stats`
-- [`join`](api/locus/join.md) -- `join` (both overloads), `join_detailed`
-- [`audit_report`](api/locus/audit_report.md) -- `audit_report`
-- [`grain_audit`](api/locus/grain_audit.md) -- `grain_audit`
-- [`relationship_audit`](api/locus/relationship_audit.md) -- `relationship_audit`
-- [`summary`](api/locus/summary.md) -- `summary`
-- [`profile`](api/locus/profile.md) -- `profile`
-- [`scan`](api/locus/scan.md) -- `scan`
-- [`deduce`](api/locus/deduce.md) -- `deduce`
-- [`schema`](api/locus/schema.md) -- `schema`
-- [`graph`](api/locus/graph.md) -- `graph`
-- [`fingerprint`](api/locus/fingerprint.md) -- `fingerprint`
-- [`plan`](api/locus/plan.md) -- `plan` (both overloads)
-- [`materialize`](api/locus/materialize.md) -- `materialize`
-- [`has_store`](api/locus/has_store.md) -- `has_store`, `stores`
-- [`store`](api/locus/store.md) -- `store` (getter and setter), `store_`
-- [`run`](api/locus/run.md) -- `run` (both overloads)
-- [`persistence`](api/locus/persistence.md) -- `save`, `load`, `read`
-- [`stream`](api/locus/stream.md) -- `to_string`, `show`, `operator<<`
-- [`pull`](api/locus/pull.md) -- `Locus::pull()`, the entry point into the
-  `LocusPull` root-grain feature builder
-- [`from`](api/locus/from.md) -- `Locus::from()`, the entry point into the
-  `LocusTraverse` join-walking builder
-- [`query`](api/locus/query.md) -- `Locus::query()`, the entry point into the
-  `LocusQuery` SQL workspace
+The sidebar lists methods alphabetically. You can also use the search box to jump
+directly to a method name. Every public method has its own page, with its signature, a
+description, parameters, the value it returns, the errors it raises and worked
+examples with their real output. `from_archive` and `from_nexus` are the two named
+ways to start a workspace; `pull`, `from` and `query` open the builders
+described below.
 
 ```{toctree}
 :hidden:
 :maxdepth: 1
 
+api/locus/add_relationship
 api/locus/apply
 api/locus/apply_all
 api/locus/audit
 api/locus/audit_report
 api/locus/cache_stats
+api/locus/catalog
 api/locus/catalogs
-api/locus/construction
+api/locus/check
 api/locus/deduce
+api/locus/default_policy
+api/locus/defined
+api/locus/detect_orphans
 api/locus/drop
 api/locus/dropinf
 api/locus/dropinvalid
@@ -113,6 +75,8 @@ api/locus/dropnan
 api/locus/dropneginf
 api/locus/dropnull
 api/locus/dropposinf
+api/locus/duplicates
+api/locus/empty
 api/locus/fillinf
 api/locus/fillinvalid
 api/locus/fillnan
@@ -122,9 +86,14 @@ api/locus/fillposinf
 api/locus/fingerprint
 api/locus/flow
 api/locus/from
+api/locus/from_archive
+api/locus/from_nexus
+api/locus/get
 api/locus/grain_audit
 api/locus/graph
+api/locus/has
 api/locus/has_meta
+api/locus/has_relationship
 api/locus/has_store
 api/locus/head
 api/locus/inject
@@ -135,30 +104,51 @@ api/locus/isneginf
 api/locus/isnull
 api/locus/isposinf
 api/locus/join
+api/locus/join_detailed
+api/locus/keys
 api/locus/link
+api/locus/links
+api/locus/load
 api/locus/materialize
 api/locus/meta
+api/locus/neighbors
 api/locus/nexus
 api/locus/notinf
 api/locus/notnan
 api/locus/notnull
-api/locus/persistence
+api/locus/nrelationships
+api/locus/ntables
+api/locus/path
 api/locus/plan
 api/locus/policy
 api/locus/profile
 api/locus/pull
 api/locus/query
+api/locus/read
+api/locus/relationship
 api/locus/relationship_audit
+api/locus/relationships
 api/locus/rename
 api/locus/run
+api/locus/save
 api/locus/scan
 api/locus/schema
 api/locus/select
-api/locus/state
+api/locus/shape
+api/locus/show
 api/locus/store
-api/locus/stream
+api/locus/stores
 api/locus/summary
+api/locus/table_meta
+api/locus/tail
+api/locus/to_string
+api/locus/unique
+api/locus/unlink
+api/locus/validate
+api/locus/validate_keys
+api/locus/validate_relationship
 api/locus/with
+api/locus/with_policy
 api/locus/without
 ```
 

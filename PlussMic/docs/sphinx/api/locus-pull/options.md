@@ -7,164 +7,294 @@
 ## Signature
 
 ```cpp
-LocusPull& LocusPull::options(const PullOptions& options)
+pluss::bundle::LocusPull& pluss::bundle::LocusPull::options(const pluss::bundle::locus::PullOptions& options)
 ```
 
 ## What It Does
 
-Replaces the plan's raggedness and root-key policy wholesale -- the most
-recent call wins; `options()` does not merge with whatever was set before.
-
-### `PullOptions` fields
-
-| Field | Type | Default |
-|---|---|---|
-| `defaults` | `Method` | `RaggedPolicy ragged{RaggedPolicy::defaults(OpClass::Relational)}` |
-| `require_primary_key` | `bool` | `true` |
-
-| Field | Meaning | Default |
-|---|---|---|
-| `ragged` | How root and related streams are read: domain, alignment, absent handling, materialize, loss. | Relational defaults (nothing dropped, null for a root record with no related record) |
-| `require_primary_key` | Whether an aggregating pull needs the root table's declared primary key ([`Locus::meta`](../locus/catalogs.md)) to define one output record per root record. | `true` |
-
-Not every `RaggedPolicy` setting is valid for a pull: `collect()` rejects
-`RaggedAlignment::Label`, `RaggedDomain::Anchor`, any `RaggedAbsent` other
-than `Null`, and any `RaggedNulls`/`min_support` other than the defaults --
-see Example 4. Turning `require_primary_key` off lets an aggregating pull run
-without a declared key, grouping by whatever the root record identity
-happens to be, at the cost of the ambiguity a primary key exists to rule out.
+Sets how the pull reads the tables. `ragged` is the raggedness policy: by default nothing is dropped and a root record with no related record gets nulls. `require_primary_key` decides whether an aggregate needs the root primary key declared in its metadata; turn it off to group by root record regardless. The call returns the builder so it can be chained.
 
 ## Parameters
 
 | Parameter | Meaning |
 |---|---|
-| `options` | The complete replacement `PullOptions`. |
+| `options` | The `PullOptions`; see the fields below. |
+
+### PullOptions
+
+| Field | Type | Default | Effect and when to change it |
+|---|---|---|---|
+| `ragged` | ``RaggedPolicy`` | `the relational defaults` | How records of ragged catalogs are matched: nothing is dropped and a root record with no related record gets nulls. Change it to drop or trim records under a policy. |
+| `require_primary_key` | ``bool`` | `true` | Whether an aggregate needs the root primary key declared with `meta`. Turn it off to group the related records by root record anyway. |
 
 ## Returns
 
-A reference to the same builder, so calls chain in place.
+The same `LocusPull` builder.
 
 ## Errors
 
-`options()` itself never throws -- an invalid combination (see Example 4)
-throws at [`collect()`](collect.md).
+A call never raises; the errors come from [`collect`](collect.md).
 
-## Examples
+## Practical Examples
 
-Example 1. `options()` returns the same builder and replaces, rather than
-merges, the previous setting.
+### Example 1
 
+A pull that aggregates without a declared primary key.
+
+<!-- example: bundle/reference/locus_pull/options_1.cpp -->
 ```cpp
-auto option_plan = data.pull("customers").take("id");
-PullOptions relaxed;
-relaxed.require_primary_key = false;
-auto* option_same = &option_plan.options(relaxed);
-std::cout << "same_builder=" << std::boolalpha << (option_same == &option_plan) << " specs=" << option_plan.specs().size() << "\n";
-PullOptions strict;
-option_plan.options(strict);
-print_numbers(option_plan.collect(), "id");
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Locus;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+namespace locus = pluss::bundle::locus;
+
+int main() {
+  const auto base = Locus({
+      {"customers", Catalog({{"customer_id", Stream(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Stream(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Stream(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", Catalog({{"order_id", Stream(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Stream(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Stream(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+  });
+  locus::TableMeta customers_meta;
+  customers_meta.grain = "one record per customer";
+  customers_meta.primary_key = {"customer_id"};
+  locus::TableMeta orders_meta;
+  orders_meta.grain = "one record per order";
+  orders_meta.primary_key = {"order_id"};
+  locus::TableMeta cities_meta;
+  cities_meta.grain = "one record per city";
+  cities_meta.primary_key = {"city"};
+  locus::Relationship orders_customers;
+  orders_customers.name = "orders_customers";
+  orders_customers.left_table = "orders";
+  orders_customers.right_table = "customers";
+  orders_customers.keys = {{"customer_id", "customer_id"}};
+  orders_customers.cardinality = locus::RelationshipCardinality::ManyToOne;
+  orders_customers.left_optional = true;
+  locus::Relationship customers_cities;
+  customers_cities.name = "customers_cities";
+  customers_cities.left_table = "customers";
+  customers_cities.right_table = "cities";
+  customers_cities.keys = {{"city", "city"}};
+  customers_cities.cardinality = locus::RelationshipCardinality::ManyToOne;
+  const auto data = base.add_relationship(orders_customers);
+  locus::PullOptions options;
+  options.require_primary_key = false;
+  std::cout << data.pull("customers").options(options).take("name").sum("orders.total", "spent").collect() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-same_builder=true specs=1
-id=[1, 2, 3, 4]
+========================================================================================================================
+kindle::Catalog  keys=2
+keys: [name, spent]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+name                     | Note         | Note             | 3       | [Ada, Ben, Cy]                                   
+spent                    | Series       | Series[float64]  | 3       | [65, 45, NULL]                                   
+========================================================================================================================
 ```
+<!-- /example -->
 
-The second `options(strict)` call replaces `relaxed` outright -- `specs()`
-is untouched by either call, since options and specs are stored separately.
+### Example 2
 
-Example 2. `require_primary_key`: an aggregating pull on a root table with
-no declared primary key is refused by default, and succeeds once the check
-is turned off.
+Without the option the same pull is refused.
 
+<!-- example: bundle/reference/locus_pull/options_2.cpp -->
 ```cpp
-print_error("strict", [&] { (void)no_meta.pull("customers").sum("events.spend", "spent").collect(); });
-auto relaxed_plan = no_meta.pull("customers");
-relaxed_plan.options(relaxed).sum("events.spend", "spent");
-print_numbers(relaxed_plan.collect(), "spent");
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Locus;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+namespace locus = pluss::bundle::locus;
+
+int main() {
+  const auto base = Locus({
+      {"customers", Catalog({{"customer_id", Stream(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Stream(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Stream(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", Catalog({{"order_id", Stream(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Stream(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Stream(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+  });
+  locus::TableMeta customers_meta;
+  customers_meta.grain = "one record per customer";
+  customers_meta.primary_key = {"customer_id"};
+  locus::TableMeta orders_meta;
+  orders_meta.grain = "one record per order";
+  orders_meta.primary_key = {"order_id"};
+  locus::TableMeta cities_meta;
+  cities_meta.grain = "one record per city";
+  cities_meta.primary_key = {"city"};
+  locus::Relationship orders_customers;
+  orders_customers.name = "orders_customers";
+  orders_customers.left_table = "orders";
+  orders_customers.right_table = "customers";
+  orders_customers.keys = {{"customer_id", "customer_id"}};
+  orders_customers.cardinality = locus::RelationshipCardinality::ManyToOne;
+  orders_customers.left_optional = true;
+  locus::Relationship customers_cities;
+  customers_cities.name = "customers_cities";
+  customers_cities.left_table = "customers";
+  customers_cities.right_table = "cities";
+  customers_cities.keys = {{"city", "city"}};
+  customers_cities.cardinality = locus::RelationshipCardinality::ManyToOne;
+  const auto data = base.add_relationship(orders_customers);
+  try {
+    std::cout << data.pull("customers").take("name").sum("orders.total", "spent").collect() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "options: " << e.message() << "\n";
+  }
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-strict: Locus::pull: aggregating fields group related records under a root record, so root table 'customers' needs a declared primary key (Locus::meta), or turn off PullOptions::require_primary_key
-spent=[20, 22, 4, null]
+options: LocusPull::collect: aggregating fields group related records under a root record, so root table 'customers' needs a declared primary key (Locus::meta), or turn off PullOptions::require_primary_key
 ```
+<!-- /example -->
 
-Example 3. `ragged.materialize = Pad` fills a shorter related stream with a
-null instead of leaving it its own length.
+### Example 3
 
+The defaults read the same as no call at all.
+
+<!-- example: bundle/reference/locus_pull/options_3.cpp -->
 ```cpp
-const auto preserved = ragged.pull("customers").take({"id", "name"}).collect();
-std::cout << "preserve id=" << preserved.keys("id").size()
-          << " name=" << preserved.keys("name").size() << " rows=" << preserved.maxentries() << "\n";
-PullOptions pad;
-pad.ragged.materialize = pluss::bundle::locus::RaggedMaterialize::Pad;
-auto padded_plan = ragged.pull("customers");
-padded_plan.options(pad).take({"id", "name"});
-const auto padded = padded_plan.collect();
-print_words(padded, "name");
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Locus;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+namespace locus = pluss::bundle::locus;
+
+int main() {
+  const auto base = Locus({
+      {"customers", Catalog({{"customer_id", Stream(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Stream(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Stream(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", Catalog({{"order_id", Stream(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Stream(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Stream(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+      {"cities", Catalog({{"city", Stream(pluss::make_note({"Accra", "Tema", "Kumasi"}))}, {"region", Stream(pluss::make_note({"Greater Accra", "Greater Accra", "Ashanti"}))}})},
+  });
+  locus::TableMeta customers_meta;
+  customers_meta.grain = "one record per customer";
+  customers_meta.primary_key = {"customer_id"};
+  locus::TableMeta orders_meta;
+  orders_meta.grain = "one record per order";
+  orders_meta.primary_key = {"order_id"};
+  locus::TableMeta cities_meta;
+  cities_meta.grain = "one record per city";
+  cities_meta.primary_key = {"city"};
+  locus::Relationship orders_customers;
+  orders_customers.name = "orders_customers";
+  orders_customers.left_table = "orders";
+  orders_customers.right_table = "customers";
+  orders_customers.keys = {{"customer_id", "customer_id"}};
+  orders_customers.cardinality = locus::RelationshipCardinality::ManyToOne;
+  orders_customers.left_optional = true;
+  locus::Relationship customers_cities;
+  customers_cities.name = "customers_cities";
+  customers_cities.left_table = "customers";
+  customers_cities.right_table = "cities";
+  customers_cities.keys = {{"city", "city"}};
+  customers_cities.cardinality = locus::RelationshipCardinality::ManyToOne;
+  const auto data = base.meta("customers", customers_meta).meta("orders", orders_meta).meta("cities", cities_meta).add_relationships({orders_customers, customers_cities});
+  locus::PullOptions options;
+  std::cout << std::boolalpha << (data.pull("customers").options(options).take("name").collect().maxentries() == data.pull("customers").take("name").collect().maxentries()) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-preserve id=4 name=2 rows=4
-name=[Ada, Bola, null, null]
+true
 ```
+<!-- /example -->
 
-By default, a ragged root's own shorter streams stay their own length (`id`
-has 4 records, `name` has 2) -- `Pad` fills `name` out to match `id`'s
-length instead, with nulls for the missing tail.
+### Example 4
 
-Example 4. The combinations `collect()` rejects: `Label` alignment, a
-non-`Null` `absent`, an `Anchor` domain, and a non-default `nulls`.
+The options come before or after the fields.
 
+<!-- example: bundle/reference/locus_pull/options_4.cpp -->
 ```cpp
-PullOptions label;
-label.ragged.alignment = pluss::bundle::locus::RaggedAlignment::Label;
-auto label_plan = data.pull("customers");
-label_plan.options(label).take("id");
-print_error("label", [&] { (void)label_plan.collect(); });
+#include <pluss/pluss.h>
 
-PullOptions skip;
-skip.ragged.absent = pluss::bundle::locus::RaggedAbsent::Skip;
-auto skip_plan = data.pull("customers");
-skip_plan.options(skip).take("id");
-print_error("absent", [&] { (void)skip_plan.collect(); });
+#include <iostream>
 
-PullOptions anchor;
-anchor.ragged.domain = pluss::bundle::locus::RaggedDomain::Anchor;
-anchor.ragged.anchor_stream = "id";
-auto anchor_plan = data.pull("customers");
-anchor_plan.options(anchor).take("id");
-print_error("anchor", [&] { (void)anchor_plan.collect(); });
+using pluss::bundle::Locus;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+namespace locus = pluss::bundle::locus;
 
-PullOptions propagate;
-propagate.ragged.nulls = pluss::bundle::locus::RaggedNulls::Propagate;
-auto propagate_plan = data.pull("customers");
-propagate_plan.options(propagate).take("id");
-print_error("nulls", [&] { (void)propagate_plan.collect(); });
+int main() {
+  const auto base = Locus({
+      {"customers", Catalog({{"customer_id", Stream(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Stream(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Stream(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", Catalog({{"order_id", Stream(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Stream(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Stream(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+  });
+  locus::TableMeta customers_meta;
+  customers_meta.grain = "one record per customer";
+  customers_meta.primary_key = {"customer_id"};
+  locus::TableMeta orders_meta;
+  orders_meta.grain = "one record per order";
+  orders_meta.primary_key = {"order_id"};
+  locus::TableMeta cities_meta;
+  cities_meta.grain = "one record per city";
+  cities_meta.primary_key = {"city"};
+  locus::Relationship orders_customers;
+  orders_customers.name = "orders_customers";
+  orders_customers.left_table = "orders";
+  orders_customers.right_table = "customers";
+  orders_customers.keys = {{"customer_id", "customer_id"}};
+  orders_customers.cardinality = locus::RelationshipCardinality::ManyToOne;
+  orders_customers.left_optional = true;
+  locus::Relationship customers_cities;
+  customers_cities.name = "customers_cities";
+  customers_cities.left_table = "customers";
+  customers_cities.right_table = "cities";
+  customers_cities.keys = {{"city", "city"}};
+  customers_cities.cardinality = locus::RelationshipCardinality::ManyToOne;
+  const auto data = base.add_relationship(orders_customers);
+  locus::PullOptions options;
+  options.require_primary_key = false;
+  std::cout << data.pull("customers").take("name").count("orders.order_id", "n").options(options).collect() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-label: Locus::pull: label alignment is not a pull mode
-absent: Locus::pull: a root record with no related record is always an explicit null; absent must be Null
-anchor: Locus::pull: an anchor-stream domain is not supported for pulls
-nulls: Locus::pull: nulls and min_support do not apply to pulls
+========================================================================================================================
+kindle::Catalog  keys=2
+keys: [name, n]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+name                     | Note         | Note             | 3       | [Ada, Ben, Cy]                                   
+n                        | Series       | Series[int64]    | 3       | [2, 2, 0]                                        
+========================================================================================================================
 ```
-
-Each of these builds without complaint -- `options()` stores whatever it's
-given -- and is rejected only once `collect()` checks the policy against
-what a pull actually supports.
+<!-- /example -->
 
 ## See Also
 
-- [`collect`](collect.md): where an invalid `options()` setting is actually
-  caught.
-- [Locus's own `with_policy`](../locus/state.md): the equivalent replacement
-  for `Locus`-wide alignment, separate from a single pull's options.
+- [`collect`](collect.md): run the pull
+- [`agg`](agg.md): aggregates of one table
+
+<div class="pluss-inline-prev-next">
+  <a class="prev-link" href="ndistinct.html">
+    <span class="label">Previous</span>
+    <span class="title">ndistinct</span>
+  </a>
+  <a class="next-link" href="root.html">
+    <span class="label">Next</span>
+    <span class="title">root</span>
+  </a>
+</div>

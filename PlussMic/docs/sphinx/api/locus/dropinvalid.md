@@ -8,199 +8,256 @@
 ## Signature
 
 ```cpp
-Locus Locus::dropinvalid() const
+pluss::bundle::Locus pluss::bundle::Locus::dropinvalid() const
 ```
 
 ## What It Does
 
-Removes every record that is `NULL`, `NaN` or an infinity and returns the rest, in their original order. Nothing is repaired or replaced: the offending records are simply taken out.
-
-The cells of the other kinds are left exactly as they were. Here is what `dropinvalid()` does to each kind of cell:
-
-| A cell holding | After `dropinvalid()` |
-|---|---|
-| An ordinary number (`1`, `5`) | kept |
-| `NaN` | removed |
-| `+inf` | removed |
-| `-inf` | removed |
-| `NULL` (missing) | removed |
-
-`Locus` applies the [`Catalog`](../catalog/dropinvalid.md) method to every catalog in the workspace and returns a new `Locus`; links and table metadata are kept.
+Removes, from every table, the records where any stream holds a missing value, a NaN or an infinity.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`Locus`
-    A workspace with the same names and links; each catalog is filtered on its own.
+A `Locus` with the same table names; each table is shortened on its own.
 
-## Examples
+## Errors
 
-Example 1. Remove the records that hold a NULL, a NaN or an infinity.
+Raises `pluss::Error` when the workspace was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Remove the records that hold a value that cannot be used as a number, in each table separately.
+
+<!-- example: bundle/reference/locus/dropinvalid_1.cpp -->
 ```cpp
-using namespace pluss::bundle;
-using namespace pluss::kindle;
+#include <pluss/pluss.h>
 
-const double nan = std::numeric_limits<double>::quiet_NaN();
-const double inf = std::numeric_limits<double>::infinity();
+#include <iostream>
 
-auto values = pluss::make_series({1.0, nan, inf, -inf, 0.0, 5.0});
-auto present = pluss::make_series(std::vector<bool>{true, true, true, true, false, true});
-auto a = Catalog(std::vector<std::pair<std::string, Stream>>{
-    {"a", Stream(values, present)},
-    {"b", Stream(pluss::make_series({10.0, nan, nan, 40.0, 50.0, 60.0}))},
-});
-auto b = Catalog(std::vector<std::pair<std::string, Stream>>{
-    {"a", Stream(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0, 6.0}))},
-    {"b", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0, 60.0}))},
-});
-auto x = Locus({{"a", a}, {"b", b}});
+using pluss::bundle::Locus;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
 
-auto out = x.dropinvalid();
-std::cout << out.catalog("a").keys("a") << "\n" << out.catalog("b").keys("a") << "\n";
+int main() {
+  const auto data = Locus({
+      {"readings", Catalog({{"score", Stream(pluss::make_series({-std::numeric_limits<double>::infinity(), std::numeric_limits<double>::quiet_NaN(), std::numeric_limits<double>::infinity(), 3.0, 5.0}), pluss::make_series({true, true, true, true, false}))}, {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}))}})},
+      {"extra", Catalog({{"score", Stream(pluss::make_series({1.0, 2.0, std::numeric_limits<double>::quiet_NaN(), 4.0, 5.0}), pluss::make_series({true, false, true, true, true}))}})},
+  });
+  std::cout << data.dropinvalid().catalog("readings") << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-0  1
-1  5
-ptype: Series
-
-0  1
-1  2
-2  3
-3  4
-4  5
-5  6
-ptype: Series
+========================================================================================================================
+kindle::Catalog  keys=2
+keys: [score, visits]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+score                    | Series       | Series[float64]  | 1       | [3]                                              
+visits                   | Series       | Series[float64]  | 1       | [40]                                             
+========================================================================================================================
 ```
+<!-- /example -->
 
-A row goes when **any** of its features holds the targeted kind: rows 1, 2, 3, 4 are removed and rows 0, 5 remain, in their original order. The catalog `b` has no value other than ordinary numbers, so nothing is removed.
+### Example 2
 
-Example 2. One call instead of three: the result is the same as chaining the three single-kind drops.
+A table with nothing to remove is returned as it was.
 
+<!-- example: bundle/reference/locus/dropinvalid_2.cpp -->
 ```cpp
-using namespace pluss::bundle;
-using namespace pluss::kindle;
+#include <pluss/pluss.h>
 
-const double nan = std::numeric_limits<double>::quiet_NaN();
-const double inf = std::numeric_limits<double>::infinity();
+#include <iostream>
 
-auto values = pluss::make_series({1.0, nan, inf, -inf, 0.0, 5.0});
-auto present = pluss::make_series(std::vector<bool>{true, true, true, true, false, true});
-auto a = Catalog(std::vector<std::pair<std::string, Stream>>{
-    {"a", Stream(values, present)},
-    {"b", Stream(pluss::make_series({10.0, nan, nan, 40.0, 50.0, 60.0}))},
-});
-auto b = Catalog(std::vector<std::pair<std::string, Stream>>{
-    {"a", Stream(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0, 6.0}))},
-    {"b", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0, 60.0}))},
-});
-auto x = Locus({{"a", a}, {"b", b}});
+using pluss::bundle::Locus;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
 
-auto chained = x.dropnull().dropnan().dropinf();
-auto at_once = x.dropinvalid();
-std::cout << "dropnull().dropnan().dropinf()\n";
-std::cout << chained.catalog("a").keys("a") << "\n" << chained.catalog("b").keys("a") << "\n";
-std::cout << "dropinvalid\n";
-std::cout << at_once.catalog("a").keys("a") << "\n" << at_once.catalog("b").keys("a") << "\n";
+int main() {
+  const auto data = Locus({
+      {"customers", Catalog({{"customer_id", Stream(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Stream(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Stream(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", Catalog({{"order_id", Stream(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Stream(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Stream(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+  });
+  std::cout << data.dropinvalid().catalog("orders") << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-dropnull().dropnan().dropinf()
-0  1
-1  5
-ptype: Series
-
-0  1
-1  2
-2  3
-3  4
-4  5
-5  6
-ptype: Series
-
-dropinvalid
-0  1
-1  5
-ptype: Series
-
-0  1
-1  2
-2  3
-3  4
-4  5
-5  6
-ptype: Series
+========================================================================================================================
+kindle::Catalog  keys=3
+keys: [order_id, customer_id, total]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+order_id                 | Series       | Series[float64]  | 4       | [10, 11, 12, 13]                                 
+customer_id              | Series       | Series[float64]  | 4       | [1, 1, 2, 2]                                     
+total                    | Series       | Series[float64]  | 4       | [25, 40, 15, 30]                                 
+========================================================================================================================
 ```
+<!-- /example -->
 
-`dropinvalid()` is the catch-all. Chaining the three single-kind drops removes the same cells, but it makes three passes over the data and has to be written out each time; the printed results above are identical.
+### Example 3
 
-Example 3. Data with nothing to remove comes back unchanged.
+Every table is shortened, not only the first.
 
+<!-- example: bundle/reference/locus/dropinvalid_3.cpp -->
 ```cpp
-using namespace pluss::bundle;
-using namespace pluss::kindle;
+#include <pluss/pluss.h>
 
-auto a = Catalog(std::vector<std::pair<std::string, Stream>>{
-    {"a", Stream(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0, 6.0}))},
-    {"b", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0, 60.0}))},
-});
-auto b = Catalog(std::vector<std::pair<std::string, Stream>>{
-    {"a", Stream(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0, 6.0}))},
-    {"b", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0, 60.0}))},
-});
-auto x = Locus({{"a", a}, {"b", b}});
+#include <iostream>
 
-auto out = x.dropinvalid();
-std::cout << out.catalog("a").keys("a") << "\n" << out.catalog("b").keys("a") << "\n";
+using pluss::bundle::Locus;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Locus({
+      {"readings", Catalog({{"score", Stream(pluss::make_series({-std::numeric_limits<double>::infinity(), std::numeric_limits<double>::quiet_NaN(), std::numeric_limits<double>::infinity(), 3.0, 5.0}), pluss::make_series({true, true, true, true, false}))}, {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}))}})},
+      {"extra", Catalog({{"score", Stream(pluss::make_series({1.0, 2.0, std::numeric_limits<double>::quiet_NaN(), 4.0, 5.0}), pluss::make_series({true, false, true, true, true}))}})},
+  });
+  std::cout << data.dropinvalid().catalog("extra") << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-0  1
-1  2
-2  3
-3  4
-4  5
-5  6
-ptype: Series
+========================================================================================================================
+kindle::Catalog  keys=1
+keys: [score]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+score                    | Series       | Series[float64]  | 3       | [1, 4, 5]                                        
+========================================================================================================================
+```
+<!-- /example -->
 
-0  1
-1  2
-2  3
-3  4
-4  5
-5  6
-ptype: Series
+### Example 4
+
+A stream that is text never causes a drop.
+
+<!-- example: bundle/reference/locus/dropinvalid_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Locus;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Locus({
+      {"places", Catalog({{"city", Stream(pluss::make_note({"Accra", "Tema"}))}, {"score", Stream(pluss::make_series({1.0, 2.0}))}})},
+  });
+  std::cout << data.dropinvalid().catalog("places") << "\n";
+  return 0;
+}
 ```
 
-Every value is an ordinary number, so there is nothing to drop and every row is still there.
+Output
 
-## Notes
+```text
+========================================================================================================================
+kindle::Catalog  keys=2
+keys: [city, score]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+city                     | Note         | Note             | 2       | [Accra, Tema]                                    
+score                    | Series       | Series[float64]  | 2       | [1, 2]                                           
+========================================================================================================================
+```
+<!-- /example -->
 
-- This is the catch-all for the three kinds: it also handles `NULL`. To treat the kinds differently, use the single-kind methods (`dropnull`, `dropnan`, `dropinf`, `fillnull`, `fillnan`, `fillinf`) one after another.
-- Data whose type cannot hold `NaN` or an infinity (integers, booleans, text, timestamps, durations) is never affected: it has none to find, so it is reported as having none, kept whole, and left unchanged.
-- Statistics skip `NULL` cells and **do not** skip `NaN`: a `NaN` makes `sum()`, `mean()`, `min()`, `max()`, `median()` and `std()` of its column `NaN`, and `count()` counts it as a value. An infinity propagates the way arithmetic says it should (`sum` of a column holding `+inf` is `+inf`). Use `dropnan()` (or `dropinvalid()`) first when a statistic should ignore them.
-- Each member of the stack is processed independently, so one member's answer never depends on another's. In the examples the catalog `a` is built from the six-row data and the catalog `b` from clean data, which is why the second printed result differs.
-- A `Timeline`'s "not a time" (`NaT`) is a separate thing from `NaN`: it is asked about with `isnat`, never with this method.
-- Printing keeps the kinds apart: `head()`, `tail()` and `std::cout` show `NULL`, `NaN`, `inf` and `-inf`, and a PlussView window shows `NULL` on a red background and `NAN`, `INF` and `-INF` on a neutral one.
+### Example 5
+
+The table names are kept.
+
+<!-- example: bundle/reference/locus/dropinvalid_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Locus;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Locus({
+      {"readings", Catalog({{"score", Stream(pluss::make_series({-std::numeric_limits<double>::infinity(), std::numeric_limits<double>::quiet_NaN(), std::numeric_limits<double>::infinity(), 3.0, 5.0}), pluss::make_series({true, true, true, true, false}))}, {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}))}})},
+      {"extra", Catalog({{"score", Stream(pluss::make_series({1.0, 2.0, std::numeric_limits<double>::quiet_NaN(), 4.0, 5.0}), pluss::make_series({true, false, true, true, true}))}})},
+  });
+  std::cout << data.dropinvalid().ntables() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+2
+```
+<!-- /example -->
+
+### Example 6
+
+An error: a workspace without a value cannot be used.
+
+<!-- example: bundle/reference/locus/dropinvalid_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Locus;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  auto data = Locus({
+      {"customers", Catalog({{"customer_id", Stream(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Stream(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Stream(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", Catalog({{"order_id", Stream(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Stream(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Stream(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+  });
+  const auto taken = std::move(data);
+  try {
+    std::cout << data.dropinvalid() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "dropinvalid: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+dropinvalid: Locus: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Locus::invalid`](invalid.md)
-- [`Locus::fillinvalid`](fillinvalid.md)
-- [`Locus::dropnull`](dropnull.md)
-- [`Locus::dropnan`](dropnan.md)
-- [`Locus::dropinf`](dropinf.md)
-- [`Catalog::dropinvalid`](../catalog/dropinvalid.md): the one-dimensional rule this type delegates to.
+- [`isnull`](isnull.md): a neighbour
+- [`isnan`](isnan.md): a neighbour
+- [`isinf`](isinf.md): a neighbour
+- [`invalid`](invalid.md): a neighbour
+- [`dropnull`](dropnull.md): a neighbour
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="dropinf.html">

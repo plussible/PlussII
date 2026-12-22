@@ -8,261 +8,256 @@
 ## Signature
 
 ```cpp
-Locus Locus::isnull() const
+pluss::bundle::Locus pluss::bundle::Locus::isnull() const
 ```
 
 ## What It Does
 
-Returns a Bool result of the same shape as the input that is `true` wherever a cell is missing (`NULL`). The answer is about the **value** in the cell: a missing cell has no value, so it is never a `NaN` and never infinite.
-
-Three different things can sit in a numeric cell, and PlussMic keeps them apart on purpose:
-
-| A cell can be | It means | Ask about it with |
-|---|---|---|
-| `NULL` | no value was recorded (the validity mask says so) | `isnull`, `notnull`, `dropnull`, `fillnull` |
-| `NaN` | a value that is not a number: `0/0`, `x % 0`, `sqrt(-1)` | `isnan`, `notnan`, `dropnan`, `fillnan` |
-| `+inf` / `-inf` | a value that is unbounded: `5/0`, `log(0)`, overflow | `isinf`, `notinf`, `isposinf`, `isneginf`, `dropinf`, `dropposinf`, `dropneginf`, `fillinf`, `fillposinf`, `fillneginf` |
-| any of the three | not an ordinary number | `invalid`, `dropinvalid`, `fillinvalid` |
-
-`isnull()` answers one precise question. Here is what it says for each kind of cell:
-
-| A cell holding | `isnull()` |
-|---|---|
-| An ordinary number (`1`, `5`) | `false` |
-| `NaN` | `false` |
-| `+inf` | `false` |
-| `-inf` | `false` |
-| `NULL` (missing) | `true` |
-
-`Locus` applies the [`Catalog`](../catalog/isnull.md) method to every catalog in the workspace and returns a new `Locus`; links and table metadata are kept.
+Marks the missing values (nulls) in every table. NaN and infinity are values, not missing cells, so they are false here: [`isnan`](isnan.md) and [`isinf`](isinf.md) find those. Relationships and metadata are kept.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`Locus`
-    A workspace with the same catalog names and links; every catalog replaced by its Bool catalog.
+A `Locus` with the same table names, each holding true and false for every cell.
 
-## Examples
+## Errors
 
-Example 1. Mark every record that is missing (`NULL`), in data that holds all four kinds of cell.
+Raises `pluss::Error` when the workspace was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Mark the missing values in every table.
+
+<!-- example: bundle/reference/locus/isnull_1.cpp -->
 ```cpp
-using namespace pluss::bundle;
-using namespace pluss::kindle;
+#include <pluss/pluss.h>
 
-const double nan = std::numeric_limits<double>::quiet_NaN();
-const double inf = std::numeric_limits<double>::infinity();
+#include <iostream>
 
-auto values = pluss::make_series({1.0, nan, inf, -inf, 0.0, 5.0});
-auto present = pluss::make_series(std::vector<bool>{true, true, true, true, false, true});
-auto a = Catalog(std::vector<std::pair<std::string, Stream>>{
-    {"a", Stream(values, present)},
-    {"b", Stream(pluss::make_series({10.0, nan, nan, 40.0, 50.0, 60.0}))},
-});
-auto b = Catalog(std::vector<std::pair<std::string, Stream>>{
-    {"a", Stream(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0, 6.0}))},
-    {"b", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0, 60.0}))},
-});
-auto x = Locus({{"a", a}, {"b", b}});
+using pluss::bundle::Locus;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
 
-auto out = x.isnull();
-std::cout << out.catalog("a").keys("a") << "\n" << out.catalog("b").keys("a") << "\n";
+int main() {
+  const auto data = Locus({
+      {"readings", Catalog({{"score", Stream(pluss::make_series({-std::numeric_limits<double>::infinity(), std::numeric_limits<double>::quiet_NaN(), std::numeric_limits<double>::infinity(), 3.0, 5.0}), pluss::make_series({true, true, true, true, false}))}, {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}))}})},
+      {"extra", Catalog({{"score", Stream(pluss::make_series({1.0, 2.0, std::numeric_limits<double>::quiet_NaN(), 4.0, 5.0}), pluss::make_series({true, false, true, true, true}))}})},
+  });
+  std::cout << data.isnull().catalog("readings") << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-0  false
-1  false
-2  false
-3  false
-4  true
-5  false
-ptype: Series
-
-0  false
-1  false
-2  false
-3  false
-4  false
-5  false
-ptype: Series
+========================================================================================================================
+kindle::Catalog  keys=2
+keys: [score, visits]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+score                    | Series       | Series[bool]     | 5       | [false, false, false, ..., true]                 
+visits                   | Series       | Series[bool]     | 5       | [false, false, false, ..., false]                
+========================================================================================================================
 ```
+<!-- /example -->
 
-Position 0 and 5 are ordinary numbers, position 1 is a `NaN`, positions 2 and 3 are `+inf` and `-inf`, and position 4 is `NULL`. For stream `a` the answers are [false, false, false, false, true, false]; stream `b` has `NaN` at positions 1 and 2 only, so its answers are [false, false, false, false, false, false]. The catalog `b` has no value other than ordinary numbers, so every answer is `false`.
+### Example 2
 
-Example 2. The four questions side by side, on the same data.
+Nothing to find: every flag is false (or true for the `not` forms).
 
+<!-- example: bundle/reference/locus/isnull_2.cpp -->
 ```cpp
-using namespace pluss::bundle;
-using namespace pluss::kindle;
+#include <pluss/pluss.h>
 
-const double nan = std::numeric_limits<double>::quiet_NaN();
-const double inf = std::numeric_limits<double>::infinity();
+#include <iostream>
 
-auto values = pluss::make_series({1.0, nan, inf, -inf, 0.0, 5.0});
-auto present = pluss::make_series(std::vector<bool>{true, true, true, true, false, true});
-auto a = Catalog(std::vector<std::pair<std::string, Stream>>{
-    {"a", Stream(values, present)},
-    {"b", Stream(pluss::make_series({10.0, nan, nan, 40.0, 50.0, 60.0}))},
-});
-auto b = Catalog(std::vector<std::pair<std::string, Stream>>{
-    {"a", Stream(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0, 6.0}))},
-    {"b", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0, 60.0}))},
-});
-auto x = Locus({{"a", a}, {"b", b}});
+using pluss::bundle::Locus;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
 
-auto missing = x.isnull();
-auto nans = x.isnan();
-auto infinite = x.isinf();
-auto either = x.invalid();
-std::cout << "isnull\n";
-std::cout << missing.catalog("a").keys("a") << "\n" << missing.catalog("b").keys("a") << "\n";
-std::cout << "isnan\n";
-std::cout << nans.catalog("a").keys("a") << "\n" << nans.catalog("b").keys("a") << "\n";
-std::cout << "isinf\n";
-std::cout << infinite.catalog("a").keys("a") << "\n" << infinite.catalog("b").keys("a") << "\n";
-std::cout << "invalid\n";
-std::cout << either.catalog("a").keys("a") << "\n" << either.catalog("b").keys("a") << "\n";
+int main() {
+  const auto data = Locus({
+      {"customers", Catalog({{"customer_id", Stream(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Stream(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Stream(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", Catalog({{"order_id", Stream(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Stream(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Stream(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+  });
+  std::cout << data.isnull().catalog("orders") << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-isnull
-0  false
-1  false
-2  false
-3  false
-4  true
-5  false
-ptype: Series
-
-0  false
-1  false
-2  false
-3  false
-4  false
-5  false
-ptype: Series
-
-isnan
-0  false
-1  true
-2  false
-3  false
-4  false
-5  false
-ptype: Series
-
-0  false
-1  false
-2  false
-3  false
-4  false
-5  false
-ptype: Series
-
-isinf
-0  false
-1  false
-2  true
-3  true
-4  false
-5  false
-ptype: Series
-
-0  false
-1  false
-2  false
-3  false
-4  false
-5  false
-ptype: Series
-
-invalid
-0  false
-1  true
-2  true
-3  true
-4  true
-5  false
-ptype: Series
-
-0  false
-1  false
-2  false
-3  false
-4  false
-5  false
-ptype: Series
+========================================================================================================================
+kindle::Catalog  keys=3
+keys: [order_id, customer_id, total]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+order_id                 | Series       | Series[bool]     | 4       | [false, false, false, false]                     
+customer_id              | Series       | Series[bool]     | 4       | [false, false, false, false]                     
+total                    | Series       | Series[bool]     | 4       | [false, false, false, false]                     
+========================================================================================================================
 ```
+<!-- /example -->
 
-`isnull` is `true` only at the `NULL` position (4). `isnan` is `true` only at the `NaN`, and `isinf` only at the two infinities; none of them is ever `true` for `NULL`. `invalid` is the union: `true` for `NULL`, `NaN` and both infinities, `false` only for the ordinary numbers at positions 0 and 5.
+### Example 3
 
-Example 3. Data that cannot hold NaN or infinity: integers give the same answer everywhere.
+A stream that is text is read too: it holds no NaN or infinity, so each flag says so.
 
+<!-- example: bundle/reference/locus/isnull_3.cpp -->
 ```cpp
-using namespace pluss::bundle;
-using namespace pluss::kindle;
+#include <pluss/pluss.h>
 
-auto a = Catalog(std::vector<std::pair<std::string, Stream>>{
-    {"a", Stream(pluss::make_series(std::vector<std::int64_t>{1, 2, 3, 4, 5, 6}))},
-    {"b", Stream(pluss::make_series(std::vector<std::int64_t>{10, 20, 30, 40, 50, 60}))},
-});
-auto b = Catalog(std::vector<std::pair<std::string, Stream>>{
-    {"a", Stream(pluss::make_series(std::vector<std::int64_t>{1, 2, 3, 4, 5, 6}))},
-    {"b", Stream(pluss::make_series(std::vector<std::int64_t>{10, 20, 30, 40, 50, 60}))},
-});
-auto x = Locus({{"a", a}, {"b", b}});
+#include <iostream>
 
-auto out = x.isnull();
-std::cout << out.catalog("a").keys("a") << "\n" << out.catalog("b").keys("a") << "\n";
+using pluss::bundle::Locus;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Locus({
+      {"places", Catalog({{"city", Stream(pluss::make_note({"Accra", "Tema"}))}, {"score", Stream(pluss::make_series({1.0, 2.0}))}})},
+  });
+  std::cout << data.isnull().catalog("places") << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-0  false
-1  false
-2  false
-3  false
-4  false
-5  false
-ptype: Series
+========================================================================================================================
+kindle::Catalog  keys=2
+keys: [city, score]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+city                     | Series       | Series[bool]     | 2       | [false, false]                                   
+score                    | Series       | Series[bool]     | 2       | [false, false]                                   
+========================================================================================================================
+```
+<!-- /example -->
 
-0  false
-1  false
-2  false
-3  false
-4  false
-5  false
-ptype: Series
+### Example 4
+
+Every table is flagged, not only the first.
+
+<!-- example: bundle/reference/locus/isnull_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Locus;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Locus({
+      {"readings", Catalog({{"score", Stream(pluss::make_series({-std::numeric_limits<double>::infinity(), std::numeric_limits<double>::quiet_NaN(), std::numeric_limits<double>::infinity(), 3.0, 5.0}), pluss::make_series({true, true, true, true, false}))}, {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}))}})},
+      {"extra", Catalog({{"score", Stream(pluss::make_series({1.0, 2.0, std::numeric_limits<double>::quiet_NaN(), 4.0, 5.0}), pluss::make_series({true, false, true, true, true}))}})},
+  });
+  std::cout << data.isnull().catalog("extra") << "\n";
+  return 0;
+}
 ```
 
-Integer data here has no validity mask, so no cell is missing and none can be `NaN` or infinite: `isnull` is `false` everywhere.
+Output
 
-## Notes
+```text
+========================================================================================================================
+kindle::Catalog  keys=1
+keys: [score]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+score                    | Series       | Series[bool]     | 5       | [false, true, false, ..., false]                 
+========================================================================================================================
+```
+<!-- /example -->
 
-- `NULL` is **not** `NaN`. A missing cell has no value, so `isnan`/`isinf`/`isposinf`/`isneginf` are `false` for it and the `not...` forms are `true`. Ask `isnull` for missing cells and `invalid` for "missing or not an ordinary number".
-- Data whose type cannot hold `NaN` or an infinity (integers, booleans, text, timestamps, durations) is never affected: it has none to find, so it is reported as having none, kept whole, and left unchanged.
-- Statistics skip `NULL` cells and **do not** skip `NaN`: a `NaN` makes `sum()`, `mean()`, `min()`, `max()`, `median()` and `std()` of its column `NaN`, and `count()` counts it as a value. An infinity propagates the way arithmetic says it should (`sum` of a column holding `+inf` is `+inf`). Use `dropnan()` (or `dropinvalid()`) first when a statistic should ignore them.
-- Each member of the stack is processed independently, so one member's answer never depends on another's. In the examples the catalog `a` is built from the six-row data and the catalog `b` from clean data, which is why the second printed result differs.
-- A `Timeline`'s "not a time" (`NaT`) is a separate thing from `NaN`: it is asked about with `isnat`, never with this method.
-- Printing keeps the kinds apart: `head()`, `tail()` and `std::cout` show `NULL`, `NaN`, `inf` and `-inf`, and a PlussView window shows `NULL` on a red background and `NAN`, `INF` and `-INF` on a neutral one.
+### Example 5
+
+The table names are kept.
+
+<!-- example: bundle/reference/locus/isnull_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Locus;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Locus({
+      {"readings", Catalog({{"score", Stream(pluss::make_series({-std::numeric_limits<double>::infinity(), std::numeric_limits<double>::quiet_NaN(), std::numeric_limits<double>::infinity(), 3.0, 5.0}), pluss::make_series({true, true, true, true, false}))}, {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}))}})},
+      {"extra", Catalog({{"score", Stream(pluss::make_series({1.0, 2.0, std::numeric_limits<double>::quiet_NaN(), 4.0, 5.0}), pluss::make_series({true, false, true, true, true}))}})},
+  });
+  std::cout << data.isnull().ntables() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+2
+```
+<!-- /example -->
+
+### Example 6
+
+An error: a workspace without a value cannot be used.
+
+<!-- example: bundle/reference/locus/isnull_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Locus;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  auto data = Locus({
+      {"customers", Catalog({{"customer_id", Stream(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Stream(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Stream(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", Catalog({{"order_id", Stream(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Stream(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Stream(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+  });
+  const auto taken = std::move(data);
+  try {
+    std::cout << data.isnull() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "isnull: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+isnull: Locus: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Locus::notnull`](notnull.md)
-- [`Locus::invalid`](invalid.md)
-- [`Locus::isnan`](isnan.md)
-- [`Locus::isinf`](isinf.md)
-- [`Locus::dropnull`](dropnull.md)
-- [`Locus::fillnull`](fillnull.md)
-- [`Catalog::isnull`](../catalog/isnull.md): the one-dimensional rule this type delegates to.
+- [`isnan`](isnan.md): a neighbour
+- [`isinf`](isinf.md): a neighbour
+- [`invalid`](invalid.md): a neighbour
+- [`dropnull`](dropnull.md): a neighbour
+- [`dropnan`](dropnan.md): a neighbour
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="isneginf.html">

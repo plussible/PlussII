@@ -1,83 +1,219 @@
 <!-- pluss-hand-authored -->
 
-# Locus::default_policy, Locus::policy, Locus::with_policy, Locus::with_policy_
+# Locus::policy
 
 [Back to Locus API Reference](../../locus_api_reference)
 
 ## Signature
 
 ```cpp
-static TabelizePolicy Locus::default_policy()
-const TabelizePolicy& Locus::policy() const
-Locus Locus::with_policy(const TabelizePolicy& policy) const
-Locus& Locus::with_policy_(const TabelizePolicy& policy)
+const pluss::kindle::TabelizePolicy& pluss::bundle::Locus::policy() const
 ```
 
 ## What It Does
 
-`policy()` reads the `TabelizePolicy` used whenever a catalog needs
-aligning into a rectangular table -- for [`nexus()`](nexus.md), reports, and
-SQL. `default_policy()` is the value a freshly-constructed `Locus` starts
-with: `Align::Outer` with null fill, so a ragged catalog's missing records
-are never silently dropped the way `Catalog`'s own default
-(`Align::Inner`) would drop them. `with_policy` replaces it with a new
-`Locus`; `with_policy_` replaces it in place.
+Tells how the catalogs of the workspace are aligned whenever a call needs one rectangular table: the reports ([`summary`](summary.md), [`profile`](profile.md), [`scan`](scan.md), [`schema`](schema.md)), [`nexus`](nexus.md) and the SQL of [`query`](query.md). A new workspace starts with [`default_policy`](default_policy.md); [`with_policy`](with_policy.md) changes it.
 
 ## Parameters
 
-| Parameter | Meaning |
-|---|---|
-| `policy` | The complete replacement `TabelizePolicy`. |
+None.
+
+### TabelizePolicy
+
+| Field | Type | Default | Effect and when to change it |
+|---|---|---|---|
+| `align` | ``Align`` | ``Outer`` | `Strict` refuses catalogs whose streams differ in length; `Inner` keeps the shortest length; `Outer` pads to the longest; `Left` and `Right` align to the first or last stream. Change it for ragged data. |
+| `align_by` | ``AlignBy`` | ``Label`` | `Label` matches records by their labels where there are labels; `Pos` matches by place. |
+| `fill` | ``FillPolicy`` | ``Null`` | What pads an absent record: `Null`, `Scalar` (with `fill_scalar` or `fills`), `ForwardFill`, `BackwardFill` or `Interpolate`. |
+| `fill_scalar` | ``std::optional<FillValue>`` | `none` | The value that pads every stream under `FillPolicy::Scalar`. |
+| `fills` | ``std::unordered_map<std::string, FillValue>`` | `empty` | A padding value per stream; takes precedence over `fill_scalar` for that stream. |
+| `dtype` | ``DTypePolicy`` | ``BestEffort`` | How the type of a padded stream is chosen. |
+| `collision` | ``CollisionPolicy`` | ``Error`` | What happens when two records carry the same label. |
+| `anchor` | ``std::optional<std::string>`` | `none` | The stream whose labels the others align to. |
+| `include_label_feature` | ``bool`` | `false` | True adds the record label as a feature named by `label_feature`. |
+| `label_feature` | ``std::string`` | ``"label"`` | The name of that added feature. |
 
 ## Returns
 
-`default_policy` and `policy` return a `TabelizePolicy` (by value and by
-reference, respectively). `with_policy` returns a new `Locus`.
-`with_policy_` returns a reference to the mutated receiver.
+A `const TabelizePolicy&`.
 
-## Examples
+## Errors
 
-Example 1. The default policy aligns `Outer`, and matches what a fresh
-`Locus` actually uses.
+Raises `pluss::Error` when the workspace was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+The policy a new workspace starts with.
+
+<!-- example: bundle/reference/locus/policy_1.cpp -->
 ```cpp
-const auto linked = make_linked_shop();
-std::cout << "default_policy().align == policy().align: "
-          << (Locus::default_policy().align == linked.policy().align) << "\n";
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Locus;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Locus({
+      {"customers", Catalog({{"customer_id", Stream(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Stream(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Stream(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", Catalog({{"order_id", Stream(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Stream(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Stream(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+  });
+  const auto& policy = data.policy();
+  std::cout << std::boolalpha << (policy.align == pluss::kindle::Align::Outer) << "\n";
+  std::cout << std::boolalpha << (policy.fill == pluss::kindle::FillPolicy::Null) << "\n";
+  std::cout << std::boolalpha << (policy.align_by == pluss::kindle::AlignBy::Label) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-default_policy().align == policy().align: true
+true
+true
+true
 ```
+<!-- /example -->
 
-Example 2. `with_policy` returns a new `Locus`; the original keeps its own
-policy.
+### Example 2
 
+The policy decides how a ragged catalog is padded.
+
+<!-- example: bundle/reference/locus/policy_2.cpp -->
 ```cpp
-pluss::kindle::TabelizePolicy strict;
-strict.align = pluss::kindle::Align::Strict;
-const auto strict_locus = linked.with_policy(strict);
-std::cout << "with_policy new align=Strict: " << (strict_locus.policy().align == pluss::kindle::Align::Strict) << "\n";
-std::cout << "original align unchanged: " << (linked.policy().align == pluss::kindle::Align::Outer) << "\n";
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Locus;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Locus({
+      {"left", Catalog({{"a", Stream(pluss::make_series({1.0, 2.0, 3.0}))}, {"b", Stream(pluss::make_series({4.0, 5.0}))}})},
+      {"right", Catalog({{"c", Stream(pluss::make_series({7.0, 8.0, 9.0, 10.0}))}})},
+  });
+  std::cout << data.nexus().frame("left").ncases() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-with_policy new align=Strict: true
-original align unchanged: true
+3
+```
+<!-- /example -->
+
+### Example 3
+
+After `with_policy` the new workspace carries the new policy.
+
+<!-- example: bundle/reference/locus/policy_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Locus;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Locus({
+      {"left", Catalog({{"a", Stream(pluss::make_series({1.0, 2.0, 3.0}))}, {"b", Stream(pluss::make_series({4.0, 5.0}))}})},
+      {"right", Catalog({{"c", Stream(pluss::make_series({7.0, 8.0, 9.0, 10.0}))}})},
+  });
+  pluss::kindle::TabelizePolicy policy;
+  policy.align = pluss::kindle::Align::Inner;
+  const auto trimmed = data.with_policy(policy);
+  std::cout << std::boolalpha << (trimmed.policy().align == pluss::kindle::Align::Inner) << "\n";
+  std::cout << trimmed.nexus().frame("left").ncases() << "\n";
+  return 0;
+}
 ```
 
-`Align::Strict` makes ragged input an error instead of padding it -- a
-different policy for whichever call actually needs that strictness.
+Output
+
+```text
+true
+2
+```
+<!-- /example -->
+
+### Example 4
+
+A workspace with no tables has the default too.
+
+<!-- example: bundle/reference/locus/policy_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Locus;
+using pluss::kindle::Catalog;
+
+int main() {
+  const auto data = Locus(std::vector<std::pair<std::string, Catalog>>{});
+  std::cout << std::boolalpha << (data.policy().align == pluss::kindle::Align::Outer) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+true
+```
+<!-- /example -->
+
+### Example 5
+
+An error: a workspace without a value cannot be used.
+
+<!-- example: bundle/reference/locus/policy_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::bundle::Locus;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  auto data = Locus({
+      {"customers", Catalog({{"customer_id", Stream(pluss::make_series({1.0, 2.0, 3.0}))}, {"name", Stream(pluss::make_note({"Ada", "Ben", "Cy"}))}, {"city", Stream(pluss::make_note({"Accra", "Tema", "Kumasi"}))}})},
+      {"orders", Catalog({{"order_id", Stream(pluss::make_series({10.0, 11.0, 12.0, 13.0}))}, {"customer_id", Stream(pluss::make_series({1.0, 1.0, 2.0, 2.0}))}, {"total", Stream(pluss::make_series({25.0, 40.0, 15.0, 30.0}))}})},
+  });
+  const auto taken = std::move(data);
+  try {
+    std::cout << std::boolalpha << (data.policy().align == pluss::kindle::Align::Outer) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "policy: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+policy: Locus: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`nexus`](nexus.md): the aligned view this policy governs.
-- [`cache_stats`](cache_stats.md): how alignment results
-  under a given policy are cached and reused.
+- [`with_policy`](with_policy.md): set another policy
+- [`default_policy`](default_policy.md): the policy a new workspace starts with
+- [`nexus`](nexus.md): the aligned workspace the policy builds
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="plan.html">
