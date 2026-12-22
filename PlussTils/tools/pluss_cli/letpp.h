@@ -585,12 +585,29 @@ public:
 
   // note::format("Hello, {name}! {xs[0] + n}") becomes note::format("...", {{"name", name}, {"xs", xs}, {"n", n}}):
   // every name in a placeholder is bound from your code. Names that are called ({std::sqrt(x)}, {shout('hi')}),
-  // follow a '.' or '::', sit inside quotes, or are true/false are not bound, and a call that already has its own
-  // bindings is left alone.
+  // follow a '.' or '::', sit inside quotes, or are true/false are not bound. A call that already has bindings
+  // keeps them and gets the names it did not give.
   bool note_format(Index i, std::string& out) const {
-    if (word(i) != "format" || i < 2 || word(i-1) != "::" || word(i-2) != "note" || word(i+1) != "(" ||
-        word(i+3) != ")" || tokens_[i+1].mate != i+3)
+    if (word(i) != "format" || i < 2 || word(i-1) != "::" || word(i-2) != "note" || word(i+1) != "(")
       return false;
+    // format("tpl") or format("tpl", {{"name", value}, ...}); with bindings, the names they do not give are added.
+    const auto close = tokens_[i+1].mate;
+    std::vector<std::string> given;
+    std::string kept;
+    if (word(i+3) == ",") {
+      if (word(i+4) != "{" || tokens_[i+4].mate + 1 != close) return false;
+      const auto list = tokens_[i+4].mate;
+      for (Index k = i+5; k < list; k = next(k)) {
+        if (word(k) == ",") continue;
+        if (word(k) != "{" || !word(k+1).starts_with("\"")) return false;
+        given.emplace_back(word(k+1).substr(1, word(k+1).size()-2));
+      }
+      if (given.empty()) return false;
+      kept = span(i+5, list);
+      while (!kept.empty() && (kept.back() == ',' || std::isspace(static_cast<unsigned char>(kept.back())))) kept.pop_back();
+    } else if (word(i+3) != ")") {
+      return false;
+    }
     const auto text = word(i+2);
     const bool raw = text.starts_with("R\"");
     if (text.size() < 2 || (text.front() != '"' && !raw)) return false;
@@ -626,7 +643,8 @@ public:
           const bool member = before && (e[before-1] == '.' || e[before-1] == ':');
           const bool call = after < e.size() && (e[after] == '(' || (e[after] == ':' && after+1 < e.size() && e[after+1] == ':'));
           if (!member && !call && name != "true" && name != "false" &&
-              std::find(names.begin(), names.end(), name) == names.end())
+              std::find(names.begin(), names.end(), name) == names.end() &&
+              std::find(given.begin(), given.end(), name) == given.end())
             names.push_back(name);
         } else {
           ++m;
@@ -635,7 +653,7 @@ public:
       k = close;
     }
     if (names.empty()) return false;
-    std::string bindings;
+    std::string bindings = kept;
     for (const auto& name : names) bindings += std::string(bindings.empty() ? "" : ", ") + "{\"" + name + "\", " + name + "}";
     out = "format(" + std::string(text) + ", {" + bindings + "})";
     return true;
@@ -701,7 +719,7 @@ public:
       } else if (fstring(i, replacement)) {
         j = i+1;
       } else if (note_format(i, replacement)) {
-        j = i+4;
+        j = tokens_[i+1].mate + 1;
       } else {
         ++i;
         continue;
