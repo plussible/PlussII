@@ -12,20 +12,22 @@ Reproduce with `python PlussAI/NodeK/parity/modules/module_bench.py <nodek_modul
 
 | work | NodeK (ms) | torch (ms) | TensorFlow (ms) | torch / NodeK | TensorFlow / NodeK |
 |---|---|---|---|---|---|
-| linear 512 x 1024 -> 1024 | 7.08 | 4.77 | 29.44 | 0.67 | 4.16 |
-| conv2d 3x3, 16 -> 32 channels, 8 x 64 x 64 | 2.05 | 6.94 | 19.61 | 3.39 | 9.57 |
-| layer_norm 64 x 128 x 512 | 9.35 | 5.91 | 78.20 | 0.63 | 8.36 |
-| gelu 256 x 4096 | 5.44 | 2.42 | 8.68 | 0.44 | 1.60 |
-| cross_entropy 4096 x 1000 | 3.97 | 5.97 | 7.14 | 1.50 | 1.80 |
-| LSTM 50 steps, batch 32, 64 -> 128 | 52.84 | 17.01 | 100.75 | 0.32 | 1.91 |
-| multi-head attention 64 x 16 x 256, 8 heads | 6.87 | 9.62 | 100.86 | 1.40 | 14.68 |
-| transformer encoder layer 64 x 16 x 256, 8 heads, ff 1024 | 21.72 | 15.97 | 92.60 | 0.74 | 4.26 |
-| SGD momentum 0.9, 12 steps over 2 x 1M values | 23.75 | 39.53 | 72.10 | 1.66 | 3.04 |
-| Adam, 12 steps over 2 x 1M values | 63.20 | 63.44 | 164.17 | 1.00 | 2.60 |
-| AdamW, 12 steps over 2 x 1M values | 64.86 | 72.93 | 186.47 | 1.12 | 2.88 |
-| RMSprop, 12 steps over 2 x 1M values | 50.27 | 58.80 | 128.89 | 1.17 | 2.56 |
+| linear 512 x 1024 -> 1024 | 6.96 | 4.80 | 28.24 | 0.69 | 4.06 |
+| conv2d 3x3, 16 -> 32 channels, 8 x 64 x 64 | 2.20 | 7.24 | 19.63 | 3.29 | 8.91 |
+| layer_norm 64 x 128 x 512 | 8.12 | 6.12 | 74.79 | 0.75 | 9.21 |
+| gelu 256 x 4096 | 3.02 | 2.55 | 9.06 | 0.84 | 3.00 |
+| cross_entropy 4096 x 1000 | 3.93 | 6.07 | 8.30 | 1.55 | 2.11 |
+| LSTM 50 steps, batch 32, 64 -> 128 | 31.37 | 21.55 | 114.08 | 0.69 | 3.64 |
+| multi-head attention 64 x 16 x 256, 8 heads | 6.93 | 10.41 | 102.70 | 1.50 | 14.81 |
+| transformer encoder layer 64 x 16 x 256, 8 heads, ff 1024 | 21.21 | 15.91 | 93.07 | 0.75 | 4.39 |
+| SGD momentum 0.9, 12 steps over 2 x 1M values | 23.95 | 41.69 | 74.88 | 1.74 | 3.13 |
+| Adam, 12 steps over 2 x 1M values | 65.00 | 66.10 | 167.43 | 1.02 | 2.58 |
+| AdamW, 12 steps over 2 x 1M values | 66.77 | 77.16 | 192.22 | 1.16 | 2.88 |
+| RMSprop, 12 steps over 2 x 1M values | 49.49 | 59.66 | 128.23 | 1.21 | 2.59 |
 
-Reading the table: a layer row also contains the cost of constructing the layer and copying its weights in, which is why the small rows are dominated by that fixed part. The rows where NodeK is slower than torch (linear, layer norm, GELU, LSTM and the transformer layer) are the places to look for speed work; the convolution, cross-entropy, attention and optimizer rows are at or ahead of torch on this machine.
+Reading the table: the NodeK figure of a layer row includes constructing the layer (random initial weights) and copying the given weights in, while the torch and TensorFlow rows call the operation on tensors they already have. For the linear row that construction is about 4 of the 7 milliseconds, so the row measures the construction more than the product. The remaining rows where NodeK is behind torch are layer norm, GELU, the LSTM and the transformer layer.
+
+What the first measurement of this report found and what changed: GELU and layer norm were built from six to a dozen element-wise operations each (a pass and an allocation per operation), and a recurrent layer selected each time step with a gather whose gradient built a full-size zero tensor per step. They now run as one pass each on the CPU (GELU, layer norm, the LSTM gate arithmetic) and as one tape operation for a whole LSTM layer with its backward pass through time. The first measurement had GELU at 4.7 ms, layer norm at 9.1 ms and the LSTM at 53 ms.
 
 ## Ice training
 

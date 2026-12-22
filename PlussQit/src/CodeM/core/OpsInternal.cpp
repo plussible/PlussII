@@ -3862,8 +3862,102 @@ Series& silu_(Series& a) {
   return a;
 }
 
+static Series gelu_composed_backward_(const Series& a, const Series& g, bool approximate) {
+  const Series half = scalar_like_(a, 0.5);
+  const Series one = scalar_like_(a, 1.0);
+  if (approximate) {
+    const Series three = scalar_like_(a, 3.0);
+    const Series c0 = scalar_like_(a, 0.7978845608028654);
+    const Series c1 = scalar_like_(a, 0.044715);
+    const Series x2 = mul(a, a);
+    const Series inner = mul(c0, add(a, mul(c1, mul(x2, a))));
+    const Series t = tanh(inner);
+    const Series sech2 = sub(one, mul(t, t));
+    const Series dudx = mul(c0, add(one, mul(three, mul(c1, x2))));
+    const Series term1 = mul(half, add(one, t));
+    const Series term2 = mul(mul(half, a), mul(sech2, dudx));
+    return mul(g, add(term1, term2));
+  }
+  const Series inv_sqrt2 = scalar_like_(a, 0.7071067811865475);
+  const Series inv_sqrt2pi = scalar_like_(a, 0.3989422804014327);
+  const Series neg_half = scalar_like_(a, -0.5);
+  const Series cdf = mul(half, add(one, erf(mul(a, inv_sqrt2))));
+  const Series pdf = mul(inv_sqrt2pi, exp(mul(neg_half, mul(a, a))));
+  return mul(g, add(cdf, mul(a, pdf)));
+}
+
+// One pass over a contiguous CPU float tensor for GELU and its gradient: the composed version below makes six full passes
+// (and as many allocations) for the value and a dozen for the gradient.
+static bool gelu_fused_cpu_supported_(const Series& a) {
+  return a.platform() == Platform::CPU &&
+         (a.scalar_type() == ScalarType::Float32 || a.scalar_type() == ScalarType::Float64);
+}
+
+template <typename T>
+static void gelu_fused_pass_(const T* x, const T* g, T* y, std::int64_t n, bool approximate) {
+  constexpr T kInvSqrt2 = static_cast<T>(0.7071067811865475);
+  constexpr T kInvSqrt2Pi = static_cast<T>(0.3989422804014327);
+  constexpr T kC0 = static_cast<T>(0.7978845608028654);
+  constexpr T kC1 = static_cast<T>(0.044715);
+  pluss::msharp::parallel_for(0, n, 1 << 14, [&](std::int64_t begin, std::int64_t end) {
+    for (std::int64_t i = begin; i < end; ++i) {
+      const T v = x[i];
+      if (approximate) {
+        const T x2 = v * v;
+        const T t = std::tanh(kC0 * (v + kC1 * x2 * v));
+        if (g == nullptr) {
+          y[i] = static_cast<T>(0.5) * v * (static_cast<T>(1) + t);
+        } else {
+          const T dudx = kC0 * (static_cast<T>(1) + static_cast<T>(3) * kC1 * x2);
+          y[i] = g[i] * (static_cast<T>(0.5) * (static_cast<T>(1) + t) +
+                         static_cast<T>(0.5) * v * (static_cast<T>(1) - t * t) * dudx);
+        }
+      } else {
+        const T cdf = static_cast<T>(0.5) * (static_cast<T>(1) + std::erf(v * kInvSqrt2));
+        if (g == nullptr) {
+          y[i] = v * cdf;
+        } else {
+          y[i] = g[i] * (cdf + v * kInvSqrt2Pi * std::exp(static_cast<T>(-0.5) * v * v));
+        }
+      }
+    }
+  });
+}
+
+// y = gelu(x) when grad is undefined, otherwise grad * gelu'(x).
+static Series gelu_fused_cpu_(const Series& x, const Series& grad, bool approximate) {
+  const Series xc = x.contiguous();
+  const Series gc = grad.defined() ? grad.contiguous() : grad;
+  Series out = pluss::codem::factory::empty(x.sizes(), x.scalar_type(), x.platform());
+  const std::int64_t n = x.numel();
+  if (x.scalar_type() == ScalarType::Float32) {
+    gelu_fused_pass_(reinterpret_cast<const float*>(xc.raw_data()),
+                     grad.defined() ? reinterpret_cast<const float*>(gc.raw_data()) : nullptr,
+                     reinterpret_cast<float*>(out.raw_data()), n, approximate);
+  } else {
+    gelu_fused_pass_(reinterpret_cast<const double*>(xc.raw_data()),
+                     grad.defined() ? reinterpret_cast<const double*>(gc.raw_data()) : nullptr,
+                     reinterpret_cast<double*>(out.raw_data()), n, approximate);
+  }
+  return out;
+}
+
 Series gelu(const Series& a, bool approximate) {
   Series out = pluss::series::undefined();
+  const bool fused = gelu_fused_cpu_supported_(a);
+  if (fused) {
+    out = gelu_fused_cpu_(a, pluss::series::undefined(), approximate);
+    maybe_link_unary_op_(out, a, approximate ? "gelu_tanh" : "gelu_exact", [a, approximate](const Series& g) {
+      // Plain backward: one pass. When the backward pass is itself recorded (higher-order gradients) the composed
+      // expression keeps it differentiable.
+      if (!series_tape::recording_enabled() && g.scalar_type() == a.scalar_type() && g.sizes() == a.sizes() &&
+          g.platform() == Platform::CPU) {
+        return gelu_fused_cpu_(a, g, approximate);
+      }
+      return gelu_composed_backward_(a, g, approximate);
+    });
+    return out;
+  }
   if (approximate) {
     {
       series_tape::DisableGrad no_grad;
@@ -7605,6 +7699,83 @@ Series Series::var(std::int64_t dim_, bool unbiased, bool keepdim) const {
   return widen ? v.to(ScalarType::Float32) : v;
 }
 
+// Fused CPU layer norm: one pass per row for the value and, when the backward pass is not itself recorded, one for the
+// gradient. The composed expression it replaces makes about a dozen full passes and allocations.
+template <typename T>
+static void layer_norm_fused_forward_(const T* x, const T* w, const T* b, T* y, std::int64_t rows, std::int64_t m, double eps) {
+  pluss::msharp::parallel_for(0, rows, std::max<std::int64_t>(1, (1 << 14) / std::max<std::int64_t>(m, 1)),
+                              [&](std::int64_t begin, std::int64_t end) {
+    for (std::int64_t r = begin; r < end; ++r) {
+      const T* xr = x + r * m;
+      T* yr = y + r * m;
+      double sum = 0.0;
+      for (std::int64_t i = 0; i < m; ++i) sum += xr[i];
+      const double mean = sum / static_cast<double>(m);
+      double sq = 0.0;
+      for (std::int64_t i = 0; i < m; ++i) {
+        const double d = xr[i] - mean;
+        sq += d * d;
+      }
+      const double rstd = 1.0 / std::sqrt(sq / static_cast<double>(m) + eps);
+      for (std::int64_t i = 0; i < m; ++i) {
+        double v = (xr[i] - mean) * rstd;
+        if (w != nullptr) v *= w[i];
+        if (b != nullptr) v += b[i];
+        yr[i] = static_cast<T>(v);
+      }
+    }
+  });
+}
+
+template <typename T>
+static void layer_norm_fused_backward_(const T* x, const T* g, const T* w, T* dx, T* dw, T* db, std::int64_t rows,
+                                       std::int64_t m, double eps) {
+  std::mutex merge;
+  std::vector<double> total_w(dw != nullptr ? static_cast<std::size_t>(m) : 0, 0.0);
+  std::vector<double> total_b(db != nullptr ? static_cast<std::size_t>(m) : 0, 0.0);
+  pluss::msharp::parallel_for(0, rows, std::max<std::int64_t>(1, (1 << 14) / std::max<std::int64_t>(m, 1)),
+                              [&](std::int64_t begin, std::int64_t end) {
+    std::vector<double> lw(total_w.size(), 0.0), lb(total_b.size(), 0.0);
+    for (std::int64_t r = begin; r < end; ++r) {
+      const T* xr = x + r * m;
+      const T* gr = g + r * m;
+      double sum = 0.0;
+      for (std::int64_t i = 0; i < m; ++i) sum += xr[i];
+      const double mean = sum / static_cast<double>(m);
+      double sq = 0.0;
+      for (std::int64_t i = 0; i < m; ++i) {
+        const double d = xr[i] - mean;
+        sq += d * d;
+      }
+      const double rstd = 1.0 / std::sqrt(sq / static_cast<double>(m) + eps);
+      double mean_dxhat = 0.0, mean_dxhat_xhat = 0.0;
+      for (std::int64_t i = 0; i < m; ++i) {
+        const double xhat = (xr[i] - mean) * rstd;
+        const double dxhat = w != nullptr ? gr[i] * static_cast<double>(w[i]) : static_cast<double>(gr[i]);
+        mean_dxhat += dxhat;
+        mean_dxhat_xhat += dxhat * xhat;
+        if (dw != nullptr) lw[static_cast<std::size_t>(i)] += gr[i] * xhat;
+        if (db != nullptr) lb[static_cast<std::size_t>(i)] += gr[i];
+      }
+      mean_dxhat /= static_cast<double>(m);
+      mean_dxhat_xhat /= static_cast<double>(m);
+      if (dx != nullptr) {
+        T* dxr = dx + r * m;
+        for (std::int64_t i = 0; i < m; ++i) {
+          const double xhat = (xr[i] - mean) * rstd;
+          const double dxhat = w != nullptr ? gr[i] * static_cast<double>(w[i]) : static_cast<double>(gr[i]);
+          dxr[i] = static_cast<T>(rstd * (dxhat - mean_dxhat - xhat * mean_dxhat_xhat));
+        }
+      }
+    }
+    std::lock_guard<std::mutex> lock(merge);
+    for (std::size_t i = 0; i < lw.size(); ++i) total_w[i] += lw[i];
+    for (std::size_t i = 0; i < lb.size(); ++i) total_b[i] += lb[i];
+  });
+  for (std::size_t i = 0; i < total_w.size(); ++i) dw[i] = static_cast<T>(total_w[i]);
+  for (std::size_t i = 0; i < total_b.size(); ++i) db[i] = static_cast<T>(total_b[i]);
+}
+
 Series Series::layer_norm(pluss::msharp::RangeView::Int normalized_shape, const Series& weight,
                            const Series& bias, double eps) const {
   const Series& a = *this;
@@ -7636,7 +7807,30 @@ Series Series::layer_norm(pluss::msharp::RangeView::Int normalized_shape, const 
   for (std::int64_t i = 0; i < k; ++i) dims_vec[static_cast<std::size_t>(i)] = nd - k + i;
 
   Series out = pluss::series::undefined();
-  {
+  const bool fused = a.platform() == Platform::CPU &&
+                     (a.scalar_type() == ScalarType::Float32 || a.scalar_type() == ScalarType::Float64) &&
+                     (!weight.defined() || weight.platform() == Platform::CPU) &&
+                     (!bias.defined() || bias.platform() == Platform::CPU);
+  std::int64_t inner = 1;
+  for (std::int64_t i = nd - k; i < nd; ++i) inner *= input_shape[static_cast<std::size_t>(i)];
+  const std::int64_t outer = inner > 0 ? a.numel() / inner : 0;
+  if (fused && inner > 0) {
+    const Series aa = a.contiguous();
+    const Series wc = weight.defined() ? weight.contiguous() : weight;
+    const Series bc = bias.defined() ? bias.contiguous() : bias;
+    out = pluss::codem::factory::empty(a.sizes(), a.scalar_type(), a.platform());
+    if (a.scalar_type() == ScalarType::Float32) {
+      layer_norm_fused_forward_(reinterpret_cast<const float*>(aa.raw_data()),
+                                weight.defined() ? reinterpret_cast<const float*>(wc.raw_data()) : nullptr,
+                                bias.defined() ? reinterpret_cast<const float*>(bc.raw_data()) : nullptr,
+                                reinterpret_cast<float*>(out.raw_data()), outer, inner, eps);
+    } else {
+      layer_norm_fused_forward_(reinterpret_cast<const double*>(aa.raw_data()),
+                                weight.defined() ? reinterpret_cast<const double*>(wc.raw_data()) : nullptr,
+                                bias.defined() ? reinterpret_cast<const double*>(bc.raw_data()) : nullptr,
+                                reinterpret_cast<double*>(out.raw_data()), outer, inner, eps);
+    }
+  } else {
     // The mean/center/var/rsqrt chain here is purely for a throwaway forward
     // value; the analytic reverse rule below recomputes it fresh from `a`,
     // so building tape nodes for these intermediates would be pure waste
@@ -7669,7 +7863,29 @@ Series Series::layer_norm(pluss::msharp::RangeView::Int normalized_shape, const 
     // xhat/rstd are recomputed fresh from `a` here (tracked ops, not the
     // DisableGrad-detached forward values above) so a second differentiation
     // keeps their dependency on `a`/`weight`/`bias` in the graph.
-    link->propagate = [a, weight, bias, dims_vec, eps, ta, tw, tb](const Series& g) {
+    link->propagate = [a, weight, bias, dims_vec, eps, ta, tw, tb, fused, inner, outer](const Series& g) {
+      if (fused && inner > 0 && !series_tape::recording_enabled() && g.scalar_type() == a.scalar_type() &&
+          g.platform() == Platform::CPU && g.sizes() == a.sizes()) {
+        const Series ac = a.contiguous();
+        const Series gc = g.contiguous();
+        const Series wc = weight.defined() ? weight.contiguous() : weight;
+        Series dx = ta ? pluss::codem::factory::empty(a.sizes(), a.scalar_type(), a.platform()) : pluss::series::undefined();
+        Series dw = tw ? pluss::codem::factory::empty(weight.sizes(), a.scalar_type(), a.platform()) : pluss::series::undefined();
+        Series db = tb ? pluss::codem::factory::empty(bias.sizes(), a.scalar_type(), a.platform()) : pluss::series::undefined();
+        const auto run = [&](auto tag) {
+          using T = decltype(tag);
+          layer_norm_fused_backward_(reinterpret_cast<const T*>(ac.raw_data()), reinterpret_cast<const T*>(gc.raw_data()),
+                                     weight.defined() ? reinterpret_cast<const T*>(wc.raw_data()) : nullptr,
+                                     ta ? reinterpret_cast<T*>(dx.raw_data()) : nullptr,
+                                     tw ? reinterpret_cast<T*>(dw.raw_data()) : nullptr,
+                                     tb ? reinterpret_cast<T*>(db.raw_data()) : nullptr, outer, inner, eps);
+        };
+        if (a.scalar_type() == ScalarType::Float32) run(float{}); else run(double{});
+        if (tw) series_tape::accumulate_sensitivity(weight, dw);
+        if (tb) series_tape::accumulate_sensitivity(bias, db);
+        if (ta) series_tape::accumulate_sensitivity(a, dx);
+        return;
+      }
       const Series aa = a.contiguous();
       const Series mu = aa.mean(dims_vec, true);
       const Series xc = aa.sub(mu);

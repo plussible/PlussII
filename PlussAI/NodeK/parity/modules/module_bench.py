@@ -102,6 +102,13 @@ def clock(fn, reps):
     return statistics.median(t) * 1000.0
 
 
+def torch_forward_ms(case, reps):
+    xs = [torch.from_numpy(a) for a in case.inputs]
+    ps = {k: torch.from_numpy(v) for k, v in case.params.items()}
+    with torch.no_grad():
+        return clock(lambda: case.torch(*xs, **ps), reps)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("runner")
@@ -143,7 +150,9 @@ def main():
             nodek = float(t.read_text()) * 1000.0 if t.exists() else None
             torch_ms = clock(lambda: fw.reference_torch(case, sens), a.reps)
             tf_ms = clock(lambda: fw.reference_tf(case, sens), a.reps) if case.tf else None
-            results.append({"item": name, "nodek_ms": nodek, "torch_ms": torch_ms, "tf_ms": tf_ms})
+            fwd = float((folder / f"c{n}.forward").read_text()) * 1000.0 if (folder / f"c{n}.forward").exists() else None
+            tfwd = torch_forward_ms(case, a.reps)
+            results.append({"item": name, "nodek_forward_ms": fwd, "torch_forward_ms": tfwd, "nodek_ms": nodek, "torch_ms": torch_ms, "tf_ms": tf_ms})
             print(f"{name:62s} NodeK {nodek if nodek is None else round(nodek, 3)}  torch {torch_ms:.3f}  TF {tf_ms if tf_ms is None else round(tf_ms, 3)}", flush=True)
     if a.json:
         Path(a.json).write_text(json.dumps({"threads": {"torch": torch.get_num_threads()}, "results": results}, indent=1))

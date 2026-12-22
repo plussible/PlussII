@@ -165,15 +165,21 @@ int main(int argc, char** argv) {
       if (s.count("bench")) {
         const int reps = std::stoi(s.at("bench"));
         const Series sensitivity = backward ? parity::read(s.at("sens")) : Series{};
-        std::vector<double> seconds;
+        std::vector<double> seconds, forward_seconds;
         for (int r = -2; r < reps; ++r) {
           const auto start = std::chrono::steady_clock::now();
           modparity::Built timed = handler->second(c);
+          const auto middle = std::chrono::steady_clock::now();
           if (backward) (timed.y * sensitivity).sum().reverse();
-          const std::chrono::duration<double> took = std::chrono::steady_clock::now() - start;
-          if (r >= 0) seconds.push_back(took.count());
+          const auto stop = std::chrono::steady_clock::now();
+          if (r >= 0) {
+            seconds.push_back(std::chrono::duration<double>(stop - start).count());
+            forward_seconds.push_back(std::chrono::duration<double>(middle - start).count());
+          }
         }
         std::sort(seconds.begin(), seconds.end());
+        std::sort(forward_seconds.begin(), forward_seconds.end());
+        std::ofstream(out + ".forward") << forward_seconds[forward_seconds.size() / 2] << "\n";
         std::ofstream(out + ".time") << seconds[seconds.size() / 2] << "\n";
         continue;
       }

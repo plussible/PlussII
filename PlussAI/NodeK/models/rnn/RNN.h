@@ -103,6 +103,12 @@ inline std::tuple<Series, Series, Series> lstm_layer(const Series& input,
   const std::int64_t seq_len = input.sizes()[0];
   std::vector<Series> outputs;
   outputs.reserve(static_cast<std::size_t>(seq_len));
+  if (cfg.pre_compute_input && !params.weight_hr.defined()) {
+    if (auto fused = lstm_layer_fused(input, initial_hidden, initial_cell, params.weight_ih, params.weight_hh, params.bias,
+                                      params.bias_ih, params.bias_hh, cfg.split_bias)) {
+      return *fused;
+    }
+  }
   Series hidden = initial_hidden;
   Series cell = initial_cell;
   Series precomputed = pluss::series::undefined();
@@ -116,6 +122,14 @@ inline std::tuple<Series, Series, Series> lstm_layer(const Series& input,
       const Series gh = cfg.split_bias ? pluss::ai::ff(hidden, params.weight_hh, params.bias_hh)
                                        : pluss::ai::ff(hidden, params.weight_hh);
       const Series gates = step.add(gh);
+      if (!params.weight_hr.defined()) {
+        if (auto fused = lstm_cell_fused(gates, cell)) {
+          hidden = fused->first;
+          cell = fused->second;
+          outputs.push_back(hidden);
+          continue;
+        }
+      }
       const Series i = gate_chunk(gates, 0, 4).sigmoid();
       const Series f = gate_chunk(gates, 1, 4).sigmoid();
       const Series g = gate_chunk(gates, 2, 4).tanh();
