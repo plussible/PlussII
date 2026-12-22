@@ -1381,3 +1381,304 @@ kind = "function"
 family = "natsci/biology/systems/enzyme_fitting"
 page = "api/natsci/biology/systems/enzyme_fitting/fit_product_inhibition.md"
 summary = "Fit Vmax, Km and a product-inhibition constant to progress curves."
+
+[[family]]
+path = "natsci/physics/thermo/ideal_gas"
+page = "api/natsci/physics/thermo/ideal_gas.md"
+title = "The ideal gas"
+maxdepth = 2
+children = ["ideal_gas/pressure", "ideal_gas/volume", "ideal_gas/temp", "ideal_gas/moles", "ideal_gas/gas_const", "ideal_gas/density", "ideal_gas/cv", "ideal_gas/cp", "ideal_gas/heat_ratio", "ideal_gas/energy", "ideal_gas/enthalpy", "ideal_gas/sound_speed", "ideal_gas/kappa", "ideal_gas/beta", "ideal_gas/delta_e", "ideal_gas/heat_in", "ideal_gas/work_out", "ideal_gas/pv_work", "ideal_gas/iso_v", "ideal_gas/iso_p", "ideal_gas/iso_t", "ideal_gas/iso_s"]
+
+[[symbol]]
+qualname = "thermo::pressure"
+kind = "function"
+family = "natsci/physics/thermo/ideal_gas"
+page = "api/natsci/physics/thermo/ideal_gas/pressure.md"
+summary = "The pressure of an ideal gas from amount, temperature and volume, or from density, temperature and gas constant."
+
+[[symbol]]
+qualname = "thermo::volume"
+kind = "function"
+family = "natsci/physics/thermo/ideal_gas"
+page = "api/natsci/physics/thermo/ideal_gas/volume.md"
+summary = "The volume of an ideal gas from amount, temperature and pressure."
+
+[[symbol]]
+qualname = "thermo::temp"
+kind = "function"
+family = "natsci/physics/thermo/ideal_gas"
+page = "api/natsci/physics/thermo/ideal_gas/temp.md"
+summary = "The temperature of an ideal gas from pressure, volume and amount."
+
+[[symbol]]
+qualname = "thermo::moles"
+kind = "function"
+family = "natsci/physics/thermo/ideal_gas"
+page = "api/natsci/physics/thermo/ideal_gas/moles.md"
+summary = "The amount of an ideal gas from pressure, volume and temperature."
+
+[[symbol]]
+qualname = "thermo::gas_const"
+kind = "function"
+family = "natsci/physics/thermo/ideal_gas"
+page = "api/natsci/physics/thermo/ideal_gas/gas_const.md"
+summary = "The specific gas constant of a gas from its molar mass."
+
+[[symbol]]
+qualname = "thermo::density"
+kind = "function"
+family = "natsci/physics/thermo/ideal_gas"
+page = "api/natsci/physics/thermo/ideal_gas/density.md"
+summary = "The density of an ideal gas from pressure, temperature and specific gas constant."
+
+[[symbol]]
+qualname = "thermo::cv"
+kind = "function"
+family = "natsci/physics/thermo/ideal_gas"
+page = "api/natsci/physics/thermo/ideal_gas/cv.md"
+summary = "The specific heat at constant volume of a calorically perfect gas."
+
+[[symbol]]
+qualname = "thermo::cp"
+kind = "function"
+family = "natsci/physics/thermo/ideal_gas"
+page = "api/natsci/physics/thermo/ideal_gas/cp.md"
+summary = "The specific heat at constant pressure of a calorically perfect gas."
+
+[[symbol]]
+qualname = "thermo::heat_ratio"
+kind = "function"
+family = "natsci/physics/thermo/ideal_gas"
+page = "api/natsci/physics/thermo/ideal_gas/heat_ratio.md"
+summary = "The heat ratio from the two specific heats."
+
+[[symbol]]
+qualname = "thermo::energy"
+kind = "function"
+family = "natsci/physics/thermo/ideal_gas"
+page = "api/natsci/physics/thermo/ideal_gas/energy.md"
+summary = "The internal energy of a calorically perfect gas per unit mass."
+
+[[symbol]]
+qualname = "thermo::enthalpy"
+kind = "function"
+family = "natsci/physics/thermo/ideal_gas"
+page = "api/natsci/physics/thermo/ideal_gas/enthalpy.md"
+summary = "The specific enthalpy of a calorically perfect gas."
+
+[[symbol]]
+qualname = "thermo::sound_speed"
+kind = "function"
+family = "natsci/physics/thermo/ideal_gas"
+page = "api/natsci/physics/thermo/ideal_gas/sound_speed.md"
+summary = "The speed of sound in an ideal gas."
+
+[[symbol]]
+qualname = "thermo::kappa"
+kind = "function"
+family = "natsci/physics/thermo/ideal_gas"
+page = "api/natsci/physics/thermo/ideal_gas/kappa.md"
+summary = "The isothermal compressibility of an ideal gas."
+
+[[symbol]]
+qualname = "thermo::beta"
+kind = "function"
+family = "natsci/physics/thermo/ideal_gas"
+page = "api/natsci/physics/thermo/ideal_gas/beta.md"
+summary = "The thermal expansion coefficient of an ideal gas."
+
+[[symbol]]
+qualname = "thermo::delta_e"
+kind = "function"
+family = "natsci/physics/thermo/ideal_gas"
+page = "api/natsci/physics/thermo/ideal_gas/delta_e.md"
+summary = "The change in stored energy from the heat received and the work delivered."
+
+[[symbol]]
+qualname = "thermo::heat_in"
+kind = "function"
+family = "natsci/physics/thermo/ideal_gas"
+page = "api/natsci/physics/thermo/ideal_gas/heat_in.md"
+summary = "The heat needed for a given change in stored energy and work delivered."
+
+[[symbol]]
+qualname = "thermo::work_out"
+kind = "function"
+family = "natsci/physics/thermo/ideal_gas"
+page = "api/natsci/physics/thermo/ideal_gas/work_out.md"
+summary = "The work delivered from the heat received and the change in stored energy."
+
+[[symbol]]
+qualname = "thermo::pv_work"
+kind = "function"
+family = "natsci/physics/thermo/ideal_gas"
+page = "api/natsci/physics/thermo/ideal_gas/pv_work.md"
+summary = "The work done by a gas along a pressure law, from the area under the pressure curve."
+
+[[symbol]]
+qualname = "thermo::iso_v"
+kind = "function"
+family = "natsci/physics/thermo/ideal_gas"
+page = "api/natsci/physics/thermo/ideal_gas/iso_v.md"
+summary = "Heat, work and stored energy for heating a gas at constant volume."
+
+[[symbol]]
+qualname = "thermo::iso_p"
+kind = "function"
+family = "natsci/physics/thermo/ideal_gas"
+page = "api/natsci/physics/thermo/ideal_gas/iso_p.md"
+summary = "Heat, work and stored energy for heating a gas at constant pressure."
+
+[[symbol]]
+qualname = "thermo::iso_t"
+kind = "function"
+family = "natsci/physics/thermo/ideal_gas"
+page = "api/natsci/physics/thermo/ideal_gas/iso_t.md"
+summary = "Heat, work and stored energy for an isothermal change of volume."
+
+[[symbol]]
+qualname = "thermo::iso_s"
+kind = "function"
+family = "natsci/physics/thermo/ideal_gas"
+page = "api/natsci/physics/thermo/ideal_gas/iso_s.md"
+summary = "Heat, work and stored energy for an adiabatic change of volume."
+
+[[family]]
+path = "natsci/physics/thermo/species"
+page = "api/natsci/physics/thermo/species.md"
+title = "Species thermodynamics"
+maxdepth = 2
+children = ["species/props", "species/mass_props"]
+
+[[symbol]]
+qualname = "thermo::props"
+kind = "function"
+family = "natsci/physics/thermo/species"
+page = "api/natsci/physics/thermo/species/props.md"
+summary = "Molar heat capacity, enthalpy, entropy and Gibbs energy of ideal-gas species from seven-coefficient polynomials."
+
+[[symbol]]
+qualname = "thermo::mass_props"
+kind = "function"
+family = "natsci/physics/thermo/species"
+page = "api/natsci/physics/thermo/species/mass_props.md"
+summary = "The properties of species per kilogram."
+
+[[family]]
+path = "natsci/physics/astro/orbits"
+page = "api/natsci/physics/astro/orbits.md"
+title = "Orbits"
+maxdepth = 2
+children = ["orbits/make_state", "orbits/make_elem", "orbits/to_elem", "orbits/from_elem", "orbits/ang_mom", "orbits/energy", "orbits/ecc_vec", "orbits/peri", "orbits/apo", "orbits/period", "orbits/mean_rate", "orbits/to_mean", "orbits/to_true", "orbits/solve_mean", "orbits/advance", "orbits/lambert"]
+
+[[symbol]]
+qualname = "astro::make_state"
+kind = "function"
+family = "natsci/physics/astro/orbits"
+page = "api/natsci/physics/astro/orbits/make_state.md"
+summary = "An orbit state from a position and a velocity."
+
+[[symbol]]
+qualname = "astro::make_elem"
+kind = "function"
+family = "natsci/physics/astro/orbits"
+page = "api/natsci/physics/astro/orbits/make_elem.md"
+summary = "Orbital elements from the six classical element values."
+
+[[symbol]]
+qualname = "astro::to_elem"
+kind = "function"
+family = "natsci/physics/astro/orbits"
+page = "api/natsci/physics/astro/orbits/to_elem.md"
+summary = "The classical orbital elements of an orbit state."
+
+[[symbol]]
+qualname = "astro::from_elem"
+kind = "function"
+family = "natsci/physics/astro/orbits"
+page = "api/natsci/physics/astro/orbits/from_elem.md"
+summary = "The position and velocity of an orbit from its classical elements."
+
+[[symbol]]
+qualname = "astro::ang_mom"
+kind = "function"
+family = "natsci/physics/astro/orbits"
+page = "api/natsci/physics/astro/orbits/ang_mom.md"
+summary = "The specific angular momentum vector of an orbit state."
+
+[[symbol]]
+qualname = "astro::energy"
+kind = "function"
+family = "natsci/physics/astro/orbits"
+page = "api/natsci/physics/astro/orbits/energy.md"
+summary = "The specific orbital energy of an orbit state."
+
+[[symbol]]
+qualname = "astro::ecc_vec"
+kind = "function"
+family = "natsci/physics/astro/orbits"
+page = "api/natsci/physics/astro/orbits/ecc_vec.md"
+summary = "The eccentricity vector of an orbit state."
+
+[[symbol]]
+qualname = "astro::peri"
+kind = "function"
+family = "natsci/physics/astro/orbits"
+page = "api/natsci/physics/astro/orbits/peri.md"
+summary = "The closest distance of an orbit to the central body."
+
+[[symbol]]
+qualname = "astro::apo"
+kind = "function"
+family = "natsci/physics/astro/orbits"
+page = "api/natsci/physics/astro/orbits/apo.md"
+summary = "The farthest distance of an elliptic orbit from the central body."
+
+[[symbol]]
+qualname = "astro::period"
+kind = "function"
+family = "natsci/physics/astro/orbits"
+page = "api/natsci/physics/astro/orbits/period.md"
+summary = "The orbital period of an elliptic orbit."
+
+[[symbol]]
+qualname = "astro::mean_rate"
+kind = "function"
+family = "natsci/physics/astro/orbits"
+page = "api/natsci/physics/astro/orbits/mean_rate.md"
+summary = "The mean motion of an orbit."
+
+[[symbol]]
+qualname = "astro::to_mean"
+kind = "function"
+family = "natsci/physics/astro/orbits"
+page = "api/natsci/physics/astro/orbits/to_mean.md"
+summary = "The mean anomaly from the true anomaly."
+
+[[symbol]]
+qualname = "astro::to_true"
+kind = "function"
+family = "natsci/physics/astro/orbits"
+page = "api/natsci/physics/astro/orbits/to_true.md"
+summary = "The true anomaly from the eccentric or hyperbolic anomaly."
+
+[[symbol]]
+qualname = "astro::solve_mean"
+kind = "function"
+family = "natsci/physics/astro/orbits"
+page = "api/natsci/physics/astro/orbits/solve_mean.md"
+summary = "Kepler's equation: the eccentric or hyperbolic anomaly from the mean anomaly."
+
+[[symbol]]
+qualname = "astro::advance"
+kind = "function"
+family = "natsci/physics/astro/orbits"
+page = "api/natsci/physics/astro/orbits/advance.md"
+summary = "Move an orbit forward in time exactly, from its elements or its state."
+
+[[symbol]]
+qualname = "astro::lambert"
+kind = "function"
+family = "natsci/physics/astro/orbits"
+page = "api/natsci/physics/astro/orbits/lambert.md"
+summary = "The two velocities of the orbit that joins two positions in a given time."

@@ -1,0 +1,17 @@
+#include <pluss/ma.h>
+#include <pluss/tils/kit/output.h>
+#include <cmath>
+
+namespace thermo = pluss::subsp::natsci::physics::thermo;
+using namespace pluss::tils;
+
+int main() {
+  OutputEngine out;
+  namespace common = pluss::subsp::natsci::common;
+  using common::ScalarQuantity;
+  using common::SeriesQuantity;
+  using common::TemperaturePoint;
+  out.print_defaults(PrintOptions{}.fixed(2));
+  const auto p = thermo::iso_v(ScalarQuantity<common::Mass>::from_si(2.0), ScalarQuantity<thermo::SpecificHeat>::from_si(717.6187), TemperaturePoint<>::from_si(500.0), TemperaturePoint<>::from_si(300.0));
+  out.writeln("heat =", p.heat.si_value(), " J;  first law check =", thermo::delta_e(p.heat, p.work).si_value() - p.delta_u.si_value());
+}

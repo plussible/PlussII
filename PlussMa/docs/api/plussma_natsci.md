@@ -40,6 +40,9 @@ namespace delay = pluss::subsp::natsci::biology::population::delay;
 | [Reaction-diffusion](natsci/biology/spatial/reaction_diffusion.md) | Reaction-diffusion systems on one-, two- and three-dimensional grids of cell centres with periodic, no-flux or fixed-value boundaries: the grid, the Laplacian, and a Runge-Kutta integrator of `du/dt = D lap(u) + f(u)`, all batched over lanes and species |
 | [Turing instability](natsci/biology/spatial/turing.md) | Diffusion-driven (Turing) instability of a homogeneous steady state of a reaction-diffusion system: the conditions and the band of unstable wavenumbers for two species, the growth rate of each wavenumber, and the count of growing modes for any number of species |
 | [Enzyme progress-curve fitting](natsci/biology/systems/enzyme_fitting.md) | Fitting enzyme progress curves: the substrate concentration measured over time at several starting levels, fitted together for the Michaelis-Menten constants, with or without product inhibition, with confidence intervals |
+| [The ideal gas](natsci/physics/thermo/ideal_gas.md) | The ideal gas: the pressure, volume, temperature and amount relations, the gas constant, heat capacities and the speed of sound of a calorically perfect gas, the first law of thermodynamics, and the heat, work and stored energy along constant-volume, constant-pressure, isothermal and adiabatic paths |
+| [Species thermodynamics](natsci/physics/thermo/species.md) | Thermodynamic properties of gas species from seven-coefficient polynomials: heat capacity, enthalpy, entropy and Gibbs energy, per mole or per kilogram, for many species and temperatures in one call |
+| [Orbits](natsci/physics/astro/orbits.md) | Two-body orbits: conversion between position and velocity and the classical orbital elements, the constants of the motion, the anomalies and Kepler's equation, exact propagation in time, and the transfer orbit between two positions (Lambert's problem) |
 
 The reference is being expanded family by family; the user guide covers the rest of the natural sciences.
 
@@ -75,4 +78,7 @@ natsci/biology/metabolism/pathway_thermodynamics
 natsci/biology/spatial/reaction_diffusion
 natsci/biology/spatial/turing
 natsci/biology/systems/enzyme_fitting
+natsci/physics/thermo/ideal_gas
+natsci/physics/thermo/species
+natsci/physics/astro/orbits
 ```
