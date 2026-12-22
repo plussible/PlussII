@@ -56,10 +56,10 @@ Output
 
 ```text
 ========================================================================================================================
-scribble::Registry  fields=2
+scribble::Registry  tracks=2
 states=4
 ------------------------------------------------------------------------------------------------------------------------
-field  | ptype  | states | preview
+track  | ptype  | states | preview
 ------------------------------------------------------------------------------------------------------------------------
 score  | Series | 4      | [false, true, false, false]
 visits | Series | 4      | [false, false, false, false]
@@ -93,10 +93,10 @@ Output
 
 ```text
 ========================================================================================================================
-scribble::Registry  fields=1
+scribble::Registry  tracks=1
 states=2
 ------------------------------------------------------------------------------------------------------------------------
-field | ptype  | states | preview
+track | ptype  | states | preview
 ------------------------------------------------------------------------------------------------------------------------
 x     | Series | 2      | [false, false]
 ========================================================================================================================
@@ -105,9 +105,49 @@ x     | Series | 2      | [false, false]
 
 ### Example 3
 
-An error: a registry declared without a value cannot be used.
+A policy lines up ragged tracks first; the padding is absent, not missing, so it gives false.
 
 <!-- example: scribble/reference/registry/isnull_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Slot(pluss::make_series({10.0, 20.0}))},
+  });
+  pluss::kindle::TabelizePolicy policy;
+  policy.align = pluss::kindle::Align::Outer;
+  std::cout << data.isnull(policy) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+scribble::Registry  tracks=2
+states=4
+------------------------------------------------------------------------------------------------------------------------
+track  | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+score  | Series | 4      | [false, false, false, false]
+visits | Series | 4      | [false, false, false, false]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 4
+
+An error: a registry declared without a value cannot be used.
+
+<!-- example: scribble/reference/registry/isnull_4.cpp -->
 ```cpp
 #include <pluss/pluss.h>
 

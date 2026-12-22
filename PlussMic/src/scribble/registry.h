@@ -420,6 +420,8 @@ public:
   // END generated: binary
   // Same fields in the same order, and each field equal state for state (kind, cells, state labels).
   bool equals(const Registry& other) const;
+  // The same, with numbers equal when within atol + rtol * |other| (tracks of one kind each).
+  bool equals(const Registry& other, double atol, double rtol) const;
 
   // Per-field operations: each field keeps its states and labels, and nothing is aligned or padded. A one-kind
   // field runs as its Stream does (numeric operations pass Note, Timeline and Duration fields through unchanged,
@@ -523,6 +525,10 @@ public:
 
   Registry isnull() const;
   Registry notnull() const;
+  // Over the outer state domain (labels when every track has labels, positions otherwise): isnull is an existing null cell,
+  // isabsent a track with no state there, notnull an existing cell with a value; the three are disjoint.
+  Registry isnull(const pluss::kindle::TabelizePolicy& policy) const;
+  Registry notnull(const pluss::kindle::TabelizePolicy& policy) const;
   Registry invalid() const;
   // NaN and infinity are values, not missing cells (see table/NonFinite.h): isnull / dropnull / fillnull never touch them and
   // these never touch a null.
@@ -622,6 +628,7 @@ public:
   Registry assign(std::string_view key, const Slot& value) const;
   Registry assign(std::string_view key, const std::function<Slot(const Registry&)>& expr) const;
   Registry assign(pluss::msharp::RangeView::Of<std::pair<std::string, Slot>> assignments) const;
+  Registry assign(std::initializer_list<std::pair<std::string_view, Slot>> assignments) const;
 
   // R10, time series: DataFrame's ts() accessor, run on Catalog's (see ops/registry/RegistryTs.inc). Each numeric field is
   // its own series; a ragged registry is handled field by field on its own states, nothing padded.
@@ -790,6 +797,10 @@ public:
   Registry update(const Registry& other, bool overwrite = true) const;
   Registry conform(const Registry& other) const;
   Registry matmul(const Registry& other) const;
+  // A new track `lhs op rhs` added under out_track (default "<lhs><op><rhs>"); ragged operands follow the policy.
+  Registry derive(std::string_view lhs, std::string_view rhs, std::string_view op, std::string_view out_track = {},
+                  const pluss::mic::Policy::Ragged& policy = pluss::mic::Policy::Ragged::defaults(pluss::mic::Policy::Operation::Elementwise)) const;
+  void display() const;
   Registry transpose() const;
   Registry stack(std::string field_name = "feature", std::string value_name = "value") const;
   Registry lengthen(pluss::msharp::RangeView::Of<std::string_view> id_fields = {},
@@ -825,6 +836,15 @@ public:
   pluss::kindle::PayloadValues payloads(const Policy::Kinds& kinds) const;
   pluss::table::DataFrame tabelize() const;
   pluss::table::DataFrame tabelize(const pluss::kindle::TabelizePolicy& policy) const;
+  // Padded with a value instead of nulls: one value for every track, or a value per track.
+  template <typename Fill>
+    requires std::constructible_from<pluss::mic::FillValue, const Fill&>
+  pluss::table::DataFrame tabelize(const Fill& fill) const {
+    return tabelize_fill_(pluss::mic::FillValue(fill));
+  }
+  pluss::table::DataFrame tabelize(const std::unordered_map<std::string, pluss::mic::FillValue>& fills) const;
+  // Decided by a ragged policy (rectangular defaults): domain Exact and loss Error are enforced before padding.
+  pluss::table::DataFrame tabelize(const pluss::mic::Policy::Ragged& policy) const;
 
   void save_csv(std::string_view filepath) const;
   void save_csv(std::string_view filepath, const pluss::loader::Config& config) const;
@@ -850,6 +870,7 @@ public:
   const_iterator end() const;
 
 private:
+  pluss::table::DataFrame tabelize_fill_(const pluss::mic::FillValue& fill) const;
   friend struct detail::RegistryAccess;
   explicit Registry(pluss::msharp::intrusive_ptr<detail::RegistryImpl> impl);
   std::int64_t nslots() const;

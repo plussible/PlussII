@@ -38,39 +38,6 @@ Raises `pluss::Error` when there are no choices, the number of conditions differ
 Choose each state from the first choice whose condition is true.
 
 <!-- example: scribble/reference/registry/select_1.cpp -->
-```cpp
-#include <pluss/pluss.h>
-
-#include <iostream>
-
-using pluss::scribble::Registry;
-using pluss::scribble::Slot;
-
-int main() {
-  const auto low = Registry({{"score", Slot(pluss::make_series({0.0, 0.0, 0.0, 0.0}))}, {"visits", Slot(pluss::make_series({0.0, 0.0, 0.0, 0.0}))}});
-  const auto data = Registry({
-      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
-      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
-  });
-  const auto flags = pluss::table::Shelf(pluss::make_series({true, false, true, false}));
-  std::cout << Registry::select({flags}, {low}, data) << "\n";
-  return 0;
-}
-```
-
-Output
-
-```text
-========================================================================================================================
-scribble::Registry  fields=2
-states=4
-------------------------------------------------------------------------------------------------------------------------
-field  | ptype  | states | preview
-------------------------------------------------------------------------------------------------------------------------
-score  | Series | 4      | [0, 1, 0, 2]
-visits | Series | 4      | [0, 20, 0, 40]
-========================================================================================================================
-```
 <!-- /example -->
 
 ### Example 2
@@ -78,41 +45,6 @@ visits | Series | 4      | [0, 20, 0, 40]
 Several conditions are tried in order.
 
 <!-- example: scribble/reference/registry/select_2.cpp -->
-```cpp
-#include <pluss/pluss.h>
-
-#include <iostream>
-
-using pluss::scribble::Registry;
-using pluss::scribble::Slot;
-
-int main() {
-  const auto zero = Registry({{"score", Slot(pluss::make_series({0.0, 0.0, 0.0, 0.0}))}, {"visits", Slot(pluss::make_series({0.0, 0.0, 0.0, 0.0}))}});
-  const auto one = Registry({{"score", Slot(pluss::make_series({1.0, 1.0, 1.0, 1.0}))}, {"visits", Slot(pluss::make_series({1.0, 1.0, 1.0, 1.0}))}});
-  const auto data = Registry({
-      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
-      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
-  });
-  const auto first = pluss::table::Shelf(pluss::make_series({true, false, false, false}));
-  const auto second = pluss::table::Shelf(pluss::make_series({true, true, false, false}));
-  std::cout << Registry::select({first, second}, {zero, one}, data) << "\n";
-  return 0;
-}
-```
-
-Output
-
-```text
-========================================================================================================================
-scribble::Registry  fields=2
-states=4
-------------------------------------------------------------------------------------------------------------------------
-field  | ptype  | states | preview
-------------------------------------------------------------------------------------------------------------------------
-score  | Series | 4      | [0, 1, 4, 2]
-visits | Series | 4      | [0, 1, 30, 40]
-========================================================================================================================
-```
 <!-- /example -->
 
 ### Example 3
@@ -120,36 +52,6 @@ visits | Series | 4      | [0, 1, 30, 40]
 An error: every choice needs the same tracks as the default.
 
 <!-- example: scribble/reference/registry/select_3.cpp -->
-```cpp
-#include <pluss/pluss.h>
-
-#include <iostream>
-
-using pluss::scribble::Registry;
-using pluss::scribble::Slot;
-
-int main() {
-  const auto other = Registry({{"x", Slot(pluss::make_series({0.0, 0.0, 0.0, 0.0}))}});
-  const auto data = Registry({
-      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
-      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
-  });
-  const auto flags = pluss::table::Shelf(pluss::make_series({true, false, true, false}));
-  try {
-    std::cout << Registry::select({flags}, {other}, data) << "\
-  ";
-  } catch (const pluss::Error& e) {
-    std::cout << "select: " << e.message() << "\n";
-  }
-  return 0;
-}
-```
-
-Output
-
-```text
-select: Registry::select: all choices must have the same tracks and order
-```
 <!-- /example -->
 
 ### Example 4
@@ -157,36 +59,6 @@ select: Registry::select: all choices must have the same tracks and order
 An error: a condition must have one flag per state.
 
 <!-- example: scribble/reference/registry/select_4.cpp -->
-```cpp
-#include <pluss/pluss.h>
-
-#include <iostream>
-
-using pluss::scribble::Registry;
-using pluss::scribble::Slot;
-
-int main() {
-  const auto low = Registry({{"score", Slot(pluss::make_series({0.0, 0.0, 0.0, 0.0}))}, {"visits", Slot(pluss::make_series({0.0, 0.0, 0.0, 0.0}))}});
-  const auto data = Registry({
-      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
-      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
-  });
-  const auto flags = pluss::table::Shelf(pluss::make_series({true, false}));
-  try {
-    std::cout << Registry::select({flags}, {low}, data) << "\
-  ";
-  } catch (const pluss::Error& e) {
-    std::cout << "select: " << e.message() << "\n";
-  }
-  return 0;
-}
-```
-
-Output
-
-```text
-select: Slot::select: default length mismatch
-```
 <!-- /example -->
 
 ## See Also

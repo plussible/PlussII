@@ -141,7 +141,7 @@ pluss::kindle::Catalog RegistryAccess::numeric_catalog(const Registry& registry,
   std::vector<std::pair<std::string, pluss::kindle::Stream>> streams;
   for (auto& f : fields(registry)) {
     const auto payload = f.slot.kind();
-    const std::string at = std::string(where) + ": field '" + f.name + "'";
+    const std::string at = std::string(where) + ": track '" + f.name + "'";
     if (typed(f.slot)) {
       if (numeric_only && payload != SlotKind::Series) {
         if (skip_text) continue;
@@ -203,7 +203,7 @@ Registry RegistryAccess::binary(const Registry& lhs, const Registry& rhs, const 
     auto& l = left[i];
     const auto& r = right[it->second];
     if (typed(l.slot) && typed(r.slot)) continue;
-    const std::string at = op.where + ": field '" + l.name + "'";
+    const std::string at = op.where + ": track '" + l.name + "'";
     PLUSS_CHECK(!op.reads_kinds || resolved.mixed != Policy::Mixed::Strict ||
                     (l.slot.kind() != SlotKind::Mixed && r.slot.kind() != SlotKind::Mixed),
                 at + " holds cells of more than one kind; choose a kinds policy (Registry::kinds(...) or the overload "
@@ -407,7 +407,7 @@ RowView RegistryAccess::view(const Registry& registry, std::string_view where, c
   for (const auto& name : options.reads) {
     const auto at = static_cast<std::size_t>(impl.name_to_pos_.at(name));
     auto value_key = std::string("\x1F") + name;
-    auto values = stream(impl.slots_[at], kinds_used, std::string(where) + ": field '" + name + "'");
+    auto values = stream(impl.slots_[at], kinds_used, std::string(where) + ": track '" + name + "'");
     if (impl.labels_[at]) values = values.with_label(*impl.labels_[at]);
     keys.emplace_back(value_key, std::move(values));
     view.reads.emplace(name, std::move(value_key));

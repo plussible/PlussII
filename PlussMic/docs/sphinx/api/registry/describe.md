@@ -100,10 +100,10 @@ Output
 
 ```text
 ========================================================================================================================
-scribble::Registry  fields=1
+scribble::Registry  tracks=1
 states=8
 ------------------------------------------------------------------------------------------------------------------------
-field | ptype  | states | preview
+track | ptype  | states | preview
 ------------------------------------------------------------------------------------------------------------------------
 score | Series | 8      | [4, 2.25, 0.9574271078, ..., 3]
 ========================================================================================================================
@@ -137,10 +137,10 @@ Output
 
 ```text
 ========================================================================================================================
-scribble::Registry  fields=2
+scribble::Registry  tracks=2
 states=8
 ------------------------------------------------------------------------------------------------------------------------
-field  | ptype  | states | preview
+track  | ptype  | states | preview
 ------------------------------------------------------------------------------------------------------------------------
 score  | Series | 8      | [3, 3, 1, ..., 4]
 visits | Series | 8      | [4, 25, 12.90994449, ..., 40]
@@ -175,10 +175,10 @@ Output
 
 ```text
 ========================================================================================================================
-scribble::Registry  fields=2
+scribble::Registry  tracks=2
 states=8
 ------------------------------------------------------------------------------------------------------------------------
-field  | ptype  | states | preview
+track  | ptype  | states | preview
 ------------------------------------------------------------------------------------------------------------------------
 score  | Series | 8      | [4, 2.5, 1.290994449, ..., 4]
 visits | Series | 8      | [2, 15, 7.071067812, ..., 20]
@@ -222,12 +222,12 @@ describe: Registry: undefined handle. It has no value: it was declared without o
 - [`mean`](mean.md): one statistic
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="defined.html">
+  <a class="prev-link" href="derive.html">
     <span class="label">Previous</span>
-    <span class="title">defined</span>
+    <span class="title">derive</span>
   </a>
-  <a class="next-link" href="distinct.html">
+  <a class="next-link" href="display.html">
     <span class="label">Next</span>
-    <span class="title">distinct</span>
+    <span class="title">display</span>
   </a>
 </div>

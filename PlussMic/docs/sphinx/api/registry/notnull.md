@@ -56,10 +56,10 @@ Output
 
 ```text
 ========================================================================================================================
-scribble::Registry  fields=2
+scribble::Registry  tracks=2
 states=4
 ------------------------------------------------------------------------------------------------------------------------
-field  | ptype  | states | preview
+track  | ptype  | states | preview
 ------------------------------------------------------------------------------------------------------------------------
 score  | Series | 4      | [true, false, true, true]
 visits | Series | 4      | [true, true, true, true]
@@ -69,9 +69,49 @@ visits | Series | 4      | [true, true, true, true]
 
 ### Example 2
 
-An error: a registry declared without a value cannot be used.
+A policy lines up ragged tracks first; padding is absent, so it is neither missing nor present, and gives false.
 
 <!-- example: scribble/reference/registry/notnull_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Slot(pluss::make_series({10.0, 20.0}))},
+  });
+  pluss::kindle::TabelizePolicy policy;
+  policy.align = pluss::kindle::Align::Outer;
+  std::cout << data.notnull(policy) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+scribble::Registry  tracks=2
+states=4
+------------------------------------------------------------------------------------------------------------------------
+track  | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+score  | Series | 4      | [true, true, true, true]
+visits | Series | 4      | [true, true, false, false]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 3
+
+An error: a registry declared without a value cannot be used.
+
+<!-- example: scribble/reference/registry/notnull_3.cpp -->
 ```cpp
 #include <pluss/pluss.h>
 

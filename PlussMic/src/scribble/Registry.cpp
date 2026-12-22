@@ -1,5 +1,7 @@
 #include "scribble/registry.h"
+#include <iostream>
 #include "scribble/RegistryAccess.h"
+#include <iostream>
 #include "common/ErrorName.h"
 #include "kindle/RowDrop.h"
 #include "kindle/Ragged.h"
@@ -342,7 +344,7 @@ pluss::table::display::ModelPage registry_page(const Registry& registry) {
       // A field of mixed cells has no numeric profile to show, so it stays out of the view tabs.
     }
   }
-  return pluss::table::display::ragged_model_page("Registry", "fields", "field", "states",
+  return pluss::table::display::ragged_model_page("Registry", "tracks", "track", "states",
                                                   std::make_shared<display::RegistryGridModel>(registry), std::move(streams));
 }
 

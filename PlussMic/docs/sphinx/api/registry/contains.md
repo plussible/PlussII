@@ -35,29 +35,6 @@ Raises `pluss::Error` when the registry was declared without a value.
 A track that exists.
 
 <!-- example: scribble/reference/registry/contains_1.cpp -->
-```cpp
-#include <pluss/pluss.h>
-
-#include <iostream>
-
-using pluss::scribble::Registry;
-using pluss::scribble::Slot;
-
-int main() {
-  const auto data = Registry({
-      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
-      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
-  });
-  std::cout << std::boolalpha << data.contains("score") << "\n";
-  return 0;
-}
-```
-
-Output
-
-```text
-true
-```
 <!-- /example -->
 
 ### Example 2
@@ -65,29 +42,6 @@ true
 A track that does not.
 
 <!-- example: scribble/reference/registry/contains_2.cpp -->
-```cpp
-#include <pluss/pluss.h>
-
-#include <iostream>
-
-using pluss::scribble::Registry;
-using pluss::scribble::Slot;
-
-int main() {
-  const auto data = Registry({
-      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
-      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
-  });
-  std::cout << std::boolalpha << data.contains("height") << "\n";
-  return 0;
-}
-```
-
-Output
-
-```text
-false
-```
 <!-- /example -->
 
 ### Example 3
@@ -95,29 +49,6 @@ false
 Names are exact: case counts.
 
 <!-- example: scribble/reference/registry/contains_3.cpp -->
-```cpp
-#include <pluss/pluss.h>
-
-#include <iostream>
-
-using pluss::scribble::Registry;
-using pluss::scribble::Slot;
-
-int main() {
-  const auto data = Registry({
-      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
-      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
-  });
-  std::cout << std::boolalpha << data.contains("Score") << "\n";
-  return 0;
-}
-```
-
-Output
-
-```text
-false
-```
 <!-- /example -->
 
 ### Example 4
@@ -125,29 +56,6 @@ false
 An error: a registry declared without a value cannot be used.
 
 <!-- example: scribble/reference/registry/contains_4.cpp -->
-```cpp
-#include <pluss/pluss.h>
-
-#include <iostream>
-
-using pluss::scribble::Registry;
-
-int main() {
-  const Registry data;
-  try {
-    std::cout << std::boolalpha << data.contains("score") << "\n";
-  } catch (const pluss::Error& e) {
-    std::cout << "contains: " << e.message() << "\n";
-  }
-  return 0;
-}
-```
-
-Output
-
-```text
-contains: Registry: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
-```
 <!-- /example -->
 
 ## See Also

@@ -936,4 +936,36 @@ private:
 
 std::ostream& operator<<(std::ostream& os, const Slot& slot);
 
+// Elementwise operators, as Stream has them: each is the method of the same meaning (add, sub, ..., eq, ne, lt, le, gt, ge).
+inline Slot operator+(const Slot& lhs, double rhs) { return lhs.add(rhs); }
+inline Slot operator+(double lhs, const Slot& rhs) { return rhs.add(lhs); }
+inline Slot operator+(const Slot& lhs, const Slot& rhs) { return lhs.add(rhs); }
+inline Slot operator-(const Slot& lhs, double rhs) { return lhs.sub(rhs); }
+inline Slot operator-(double lhs, const Slot& rhs) { return rhs.rsub(lhs); }
+inline Slot operator-(const Slot& lhs, const Slot& rhs) { return lhs.sub(rhs); }
+inline Slot operator*(const Slot& lhs, double rhs) { return lhs.mul(rhs); }
+inline Slot operator*(double lhs, const Slot& rhs) { return rhs.mul(lhs); }
+inline Slot operator*(const Slot& lhs, const Slot& rhs) { return lhs.mul(rhs); }
+inline Slot operator/(const Slot& lhs, double rhs) { return lhs.div(rhs); }
+inline Slot operator/(double lhs, const Slot& rhs) { return rhs.rdiv(lhs); }
+inline Slot operator/(const Slot& lhs, const Slot& rhs) { return lhs.div(rhs); }
+inline Slot operator==(const Slot& lhs, double rhs) { return lhs.eq(rhs); }
+inline Slot operator==(double lhs, const Slot& rhs) { return rhs.eq(lhs); }
+inline Slot operator==(const Slot& lhs, const Slot& rhs) { return lhs.eq(rhs); }
+inline Slot operator!=(const Slot& lhs, double rhs) { return lhs.ne(rhs); }
+inline Slot operator!=(double lhs, const Slot& rhs) { return rhs.ne(lhs); }
+inline Slot operator!=(const Slot& lhs, const Slot& rhs) { return lhs.ne(rhs); }
+inline Slot operator<(const Slot& lhs, double rhs) { return lhs.lt(rhs); }
+inline Slot operator<(double lhs, const Slot& rhs) { return rhs.gt(lhs); }
+inline Slot operator<(const Slot& lhs, const Slot& rhs) { return lhs.lt(rhs); }
+inline Slot operator<=(const Slot& lhs, double rhs) { return lhs.le(rhs); }
+inline Slot operator<=(double lhs, const Slot& rhs) { return rhs.ge(lhs); }
+inline Slot operator<=(const Slot& lhs, const Slot& rhs) { return lhs.le(rhs); }
+inline Slot operator>(const Slot& lhs, double rhs) { return lhs.gt(rhs); }
+inline Slot operator>(double lhs, const Slot& rhs) { return rhs.lt(lhs); }
+inline Slot operator>(const Slot& lhs, const Slot& rhs) { return lhs.gt(rhs); }
+inline Slot operator>=(const Slot& lhs, double rhs) { return lhs.ge(rhs); }
+inline Slot operator>=(double lhs, const Slot& rhs) { return rhs.le(lhs); }
+inline Slot operator>=(const Slot& lhs, const Slot& rhs) { return lhs.ge(rhs); }
+
 } // namespace pluss::scribble

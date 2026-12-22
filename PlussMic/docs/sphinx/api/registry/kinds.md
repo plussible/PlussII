@@ -125,7 +125,7 @@ int main() {
 Output
 
 ```text
-sum: Registry::sum: field 'm': holds cells of more than one kind; choose a kinds policy (Registry::kinds(...) or the overload that takes one, e.g. Policy::series_only)
+sum: Registry::sum: track 'm': holds cells of more than one kind; choose a kinds policy (Registry::kinds(...) or the overload that takes one, e.g. Policy::series_only)
 ```
 <!-- /example -->
 

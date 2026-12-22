@@ -33,37 +33,6 @@ Raises `pluss::Error` when the registry was declared without a value.
 The text as a string.
 
 <!-- example: scribble/reference/registry/info_string_1.cpp -->
-```cpp
-#include <pluss/pluss.h>
-
-#include <iostream>
-
-using pluss::scribble::Registry;
-using pluss::scribble::Slot;
-
-int main() {
-  const auto data = Registry({
-      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
-      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
-  });
-  std::cout << data.info_string();
-  return 0;
-}
-```
-
-Output
-
-```text
-========================================================================================================================
-scribble::Registry  fields=2
-states=4
-------------------------------------------------------------------------------------------------------------------------
-field  | ptype  | states | preview
-------------------------------------------------------------------------------------------------------------------------
-score  | Series | 4      | [3, 1, 4, 2]
-visits | Series | 4      | [10, 20, 30, 40]
-========================================================================================================================
-```
 <!-- /example -->
 
 ### Example 2
@@ -71,37 +40,6 @@ visits | Series | 4      | [10, 20, 30, 40]
 Tracks of different kinds.
 
 <!-- example: scribble/reference/registry/info_string_2.cpp -->
-```cpp
-#include <pluss/pluss.h>
-
-#include <iostream>
-
-using pluss::scribble::Registry;
-using pluss::scribble::Slot;
-
-int main() {
-  const auto data = Registry({
-      {"city", Slot(pluss::make_note({"Accra", "Tema", "Ho", "Wa"}))},
-      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
-  });
-  std::cout << data.info_string();
-  return 0;
-}
-```
-
-Output
-
-```text
-========================================================================================================================
-scribble::Registry  fields=2
-states=4
-------------------------------------------------------------------------------------------------------------------------
-field | ptype  | states | preview
-------------------------------------------------------------------------------------------------------------------------
-city  | Note   | 4      | [Accra, Tema, Ho, Wa]
-score | Series | 4      | [3, 1, 4, 2]
-========================================================================================================================
-```
 <!-- /example -->
 
 ### Example 3
@@ -109,29 +47,6 @@ score | Series | 4      | [3, 1, 4, 2]
 An error: a registry declared without a value cannot be used.
 
 <!-- example: scribble/reference/registry/info_string_3.cpp -->
-```cpp
-#include <pluss/pluss.h>
-
-#include <iostream>
-
-using pluss::scribble::Registry;
-
-int main() {
-  const Registry data;
-  try {
-    std::cout << data.info_string();
-  } catch (const pluss::Error& e) {
-    std::cout << "info_string: " << e.message() << "\n";
-  }
-  return 0;
-}
-```
-
-Output
-
-```text
-scribble::Registry <undefined>
-```
 <!-- /example -->
 
 ## See Also

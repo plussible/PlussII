@@ -36,35 +36,6 @@ Raises `pluss::Error` when the registry was declared without a value.
 A track that exists gives its stream.
 
 <!-- example: scribble/reference/registry/get_1.cpp -->
-```cpp
-#include <pluss/pluss.h>
-
-#include <iostream>
-
-using pluss::scribble::Registry;
-using pluss::scribble::Slot;
-
-int main() {
-  const auto data = Registry({
-      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
-      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
-  });
-  std::cout << std::boolalpha << data.get("score").has_value() << "\n";
-  std::cout << *data.get("score") << "\n";
-  return 0;
-}
-```
-
-Output
-
-```text
-true
-0  3
-1  1
-2  4
-3  2
-ptype: Series
-```
 <!-- /example -->
 
 ### Example 2
@@ -72,29 +43,6 @@ ptype: Series
 A track that does not exist gives nothing, not an error.
 
 <!-- example: scribble/reference/registry/get_2.cpp -->
-```cpp
-#include <pluss/pluss.h>
-
-#include <iostream>
-
-using pluss::scribble::Registry;
-using pluss::scribble::Slot;
-
-int main() {
-  const auto data = Registry({
-      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
-      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
-  });
-  std::cout << std::boolalpha << data.get("height").has_value() << "\n";
-  return 0;
-}
-```
-
-Output
-
-```text
-false
-```
 <!-- /example -->
 
 ### Example 3
@@ -102,29 +50,6 @@ false
 An error: a registry declared without a value cannot be used.
 
 <!-- example: scribble/reference/registry/get_3.cpp -->
-```cpp
-#include <pluss/pluss.h>
-
-#include <iostream>
-
-using pluss::scribble::Registry;
-
-int main() {
-  const Registry data;
-  try {
-    std::cout << std::boolalpha << data.get("score").has_value() << "\n";
-  } catch (const pluss::Error& e) {
-    std::cout << "get: " << e.message() << "\n";
-  }
-  return 0;
-}
-```
-
-Output
-
-```text
-false
-```
 <!-- /example -->
 
 ## See Also

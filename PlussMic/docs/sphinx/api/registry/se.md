@@ -137,7 +137,7 @@ int main() {
 Output
 
 ```text
-se: Registry::se: field 'score': Slot::se: only ErrorTarget::Mean is implemented in this pass
+se: Registry::se: track 'score': Slot::se: only ErrorTarget::Mean is implemented in this pass
 ```
 <!-- /example -->
 

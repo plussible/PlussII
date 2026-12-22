@@ -90,7 +90,7 @@ pluss::kindle::Catalog sql_catalog(const Registry& registry, const std::optional
     if (RegistryAccess::typed(f.slot)) {
       streams.emplace_back(f.name, pluss::kindle::Stream::from_shelf(f.slot.tabelize(), f.label));
     } else if (kinds) {
-      auto read = RegistryAccess::stream(f.slot, *kinds, std::string(where) + ": field '" + f.name + "'");
+      auto read = RegistryAccess::stream(f.slot, *kinds, std::string(where) + ": track '" + f.name + "'");
       if (f.label) read = read.with_label(*f.label);
       streams.emplace_back(f.name, std::move(read));
     } else if (left_out != nullptr) {

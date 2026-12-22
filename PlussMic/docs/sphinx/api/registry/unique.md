@@ -34,29 +34,6 @@ Never raises.
 A new registry is the only handle on its storage.
 
 <!-- example: scribble/reference/registry/unique_1.cpp -->
-```cpp
-#include <pluss/pluss.h>
-
-#include <iostream>
-
-using pluss::scribble::Registry;
-using pluss::scribble::Slot;
-
-int main() {
-  const auto data = Registry({
-      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
-      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
-  });
-  std::cout << std::boolalpha << data.unique() << "\n";
-  return 0;
-}
-```
-
-Output
-
-```text
-true
-```
 <!-- /example -->
 
 ### Example 2
@@ -64,30 +41,6 @@ true
 A copy of the handle shares the storage.
 
 <!-- example: scribble/reference/registry/unique_2.cpp -->
-```cpp
-#include <pluss/pluss.h>
-
-#include <iostream>
-
-using pluss::scribble::Registry;
-using pluss::scribble::Slot;
-
-int main() {
-  const auto data = Registry({
-      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
-      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
-  });
-  const auto same = data;
-  std::cout << std::boolalpha << data.unique() << "\n";
-  return 0;
-}
-```
-
-Output
-
-```text
-false
-```
 <!-- /example -->
 
 ### Example 3
@@ -95,30 +48,6 @@ false
 A deep copy takes its own storage, so the original is still the only handle on its own.
 
 <!-- example: scribble/reference/registry/unique_3.cpp -->
-```cpp
-#include <pluss/pluss.h>
-
-#include <iostream>
-
-using pluss::scribble::Registry;
-using pluss::scribble::Slot;
-
-int main() {
-  const auto data = Registry({
-      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
-      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
-  });
-  const auto deep = data.copy();
-  std::cout << std::boolalpha << data.unique() << "\n";
-  return 0;
-}
-```
-
-Output
-
-```text
-true
-```
 <!-- /example -->
 
 ### Example 4
@@ -126,25 +55,6 @@ true
 A registry without a value is not unique; nothing is raised.
 
 <!-- example: scribble/reference/registry/unique_4.cpp -->
-```cpp
-#include <pluss/pluss.h>
-
-#include <iostream>
-
-using pluss::scribble::Registry;
-
-int main() {
-  Registry data;
-  std::cout << std::boolalpha << data.unique() << "\n";
-  return 0;
-}
-```
-
-Output
-
-```text
-false
-```
 <!-- /example -->
 
 ## See Also

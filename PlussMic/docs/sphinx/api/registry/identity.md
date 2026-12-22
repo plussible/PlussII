@@ -33,30 +33,6 @@ Never raises.
 A handle and its copy are the same handle.
 
 <!-- example: scribble/reference/registry/identity_1.cpp -->
-```cpp
-#include <pluss/pluss.h>
-
-#include <iostream>
-
-using pluss::scribble::Registry;
-using pluss::scribble::Slot;
-
-int main() {
-  const auto data = Registry({
-      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
-      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
-  });
-  const auto same = data;
-  std::cout << std::boolalpha << (data.identity() == same.identity()) << "\n";
-  return 0;
-}
-```
-
-Output
-
-```text
-true
-```
 <!-- /example -->
 
 ### Example 2
@@ -64,29 +40,6 @@ true
 A deep copy is a different handle.
 
 <!-- example: scribble/reference/registry/identity_2.cpp -->
-```cpp
-#include <pluss/pluss.h>
-
-#include <iostream>
-
-using pluss::scribble::Registry;
-using pluss::scribble::Slot;
-
-int main() {
-  const auto data = Registry({
-      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
-      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
-  });
-  std::cout << std::boolalpha << (data.identity() == data.copy().identity()) << "\n";
-  return 0;
-}
-```
-
-Output
-
-```text
-false
-```
 <!-- /example -->
 
 ### Example 3
@@ -94,25 +47,6 @@ false
 A registry without a value has no handle, so its identity is null; nothing is raised.
 
 <!-- example: scribble/reference/registry/identity_3.cpp -->
-```cpp
-#include <pluss/pluss.h>
-
-#include <iostream>
-
-using pluss::scribble::Registry;
-
-int main() {
-  Registry data;
-  std::cout << std::boolalpha << (data.identity() == nullptr) << "\n";
-  return 0;
-}
-```
-
-Output
-
-```text
-true
-```
 <!-- /example -->
 
 ## See Also

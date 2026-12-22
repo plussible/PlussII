@@ -129,10 +129,10 @@ Output
 
 ```text
 ========================================================================================================================
-scribble::Registry  fields=2
+scribble::Registry  tracks=2
 states=4
 ------------------------------------------------------------------------------------------------------------------------
-field  | ptype  | states | preview
+track  | ptype  | states | preview
 ------------------------------------------------------------------------------------------------------------------------
 visits | Series | 4      | [10, 20, 30, 40]
 score  | Series | 4      | [3, 1, 4, 2]
@@ -168,10 +168,10 @@ Output
 
 ```text
 ========================================================================================================================
-scribble::Registry  fields=1
+scribble::Registry  tracks=1
 states=4
 ------------------------------------------------------------------------------------------------------------------------
-field  | ptype  | states | preview
+track  | ptype  | states | preview
 ------------------------------------------------------------------------------------------------------------------------
 visits | Series | 4      | [10, 20, 30, 40]
 ========================================================================================================================
@@ -199,7 +199,7 @@ int main() {
   try {
     std::cout << data.tracks("height") << "\n";
   } catch (const pluss::Error& e) {
-    std::cout << "fields: " << e.message() << "\n";
+    std::cout << "tracks: " << e.message() << "\n";
   }
   return 0;
 }
@@ -208,7 +208,7 @@ int main() {
 Output
 
 ```text
-fields: Registry: track 'height' not found
+tracks: Registry: track 'height' not found
 ```
 <!-- /example -->
 
@@ -229,7 +229,7 @@ int main() {
   try {
     std::cout << data.tracks("score") << "\n";
   } catch (const pluss::Error& e) {
-    std::cout << "fields: " << e.message() << "\n";
+    std::cout << "tracks: " << e.message() << "\n";
   }
   return 0;
 }
@@ -238,7 +238,7 @@ int main() {
 Output
 
 ```text
-fields: Registry: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+tracks: Registry: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
 ```
 <!-- /example -->
 

@@ -211,7 +211,7 @@ std::vector<Result> RegistryAccess::fan(const Registry& registry, std::string_vi
     try {
       outcomes[static_cast<std::size_t>(i)].value.emplace(fn(f));
     } catch (const pluss::Error& e) {
-      outcomes[static_cast<std::size_t>(i)].error = std::string(where) + ": field '" + f.name + "': " + e.message();
+      outcomes[static_cast<std::size_t>(i)].error = std::string(where) + ": track '" + f.name + "': " + e.message();
     }
   };
   const auto n = static_cast<std::int64_t>(all.size());

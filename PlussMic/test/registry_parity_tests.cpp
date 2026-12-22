@@ -34,7 +34,7 @@ TEST_CASE("sort takes several fields with a direction each", "[registry][sort]")
   const auto data = Registry({{"g", Slot(pluss::make_series({1.0, 2.0, 1.0, 2.0}))}, {"v", Slot(pluss::make_series({4.0, 3.0, 2.0, 1.0}))}});
   const auto out = data.sort({"g", "v"}, {true, false});
   CHECK(out.tracks("v").as_series().host<double>() == std::vector<double>{4.0, 2.0, 3.0, 1.0});
-  CHECK(message_of([&] { (void)data.sort({"g", "v"}, {true}); }).find("one direction is needed for each field") != std::string::npos);
+  CHECK(message_of([&] { (void)data.sort({"g", "v"}, {true}); }).find("one direction is needed for each track") != std::string::npos);
   CHECK(!message_of([&] { (void)data.sort("height"); }).empty());
   CHECK(!message_of([&] { (void)Registry().sort("g"); }).empty());
 }
@@ -98,4 +98,34 @@ TEST_CASE("copy and rename_ keep the title", "[registry][title]") {
   CHECK(data.title() == "Sales");
   CHECK(data.copy().title() == "Sales");
   CHECK(data.contains("points"));
+}
+
+TEST_CASE("the forms Catalog has that Registry lacked", "[registry][parity]") {
+  const auto a = Registry({{"x", Slot(pluss::make_series({1.0, 2.0, 3.0}))}, {"y", Slot(pluss::make_series({4.0, 5.0, 6.0}))}});
+  const auto b = Registry({{"x", Slot(pluss::make_series({1.0, 2.0, 3.0000001}))}, {"y", Slot(pluss::make_series({4.0, 5.0, 6.0}))}});
+  CHECK(!a.equals(b));
+  CHECK(a.equals(b, 1e-6, 1e-6));
+  CHECK(!a.equals(b, 0.0, 0.0));
+
+  const auto assigned = a.assign({{"z", Slot(pluss::make_series({7.0, 8.0, 9.0}))}, {"x", Slot(pluss::make_series({0.0, 0.0, 0.0}))}});
+  CHECK(assigned.nfields() == 3);
+  CHECK(assigned.get("x")->size() == 3);
+
+  const auto derived = a.derive("x", "y", "add", "s");
+  CHECK(derived.contains("s"));
+  CHECK(derived.nfields() == 3);
+
+  const auto ragged = Registry({{"x", Slot(pluss::make_series({1.0, 2.0, 3.0}))}, {"y", Slot(pluss::make_series({4.0}))}});
+  const auto nulls = ragged.isnull(pluss::kindle::TabelizePolicy{.align = pluss::kindle::Align::Outer});
+  CHECK(nulls.nfields() == 2);
+  const auto notnulls = ragged.notnull(pluss::kindle::TabelizePolicy{.align = pluss::kindle::Align::Outer});
+  CHECK(notnulls.nfields() == 2);
+  CHECK(ragged.tabelize(0.0).ncases() == 3);
+  CHECK(ragged.tabelize(pluss::kindle::TabelizePolicy{.align = pluss::kindle::Align::Outer}).ncases() == 3);
+
+  const auto s = Slot(pluss::make_series({1.0, 2.0, 3.0}));
+  CHECK((s + 1.0).as_series().host<double>() == std::vector<double>{2.0, 3.0, 4.0});
+  CHECK((10.0 - s).as_series().host<double>() == std::vector<double>{9.0, 8.0, 7.0});
+  CHECK((s * s).as_series().host<double>() == std::vector<double>{1.0, 4.0, 9.0});
+  CHECK((2.0 < s).as_series().host<bool>() == std::vector<bool>{false, false, true});
 }

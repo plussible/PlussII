@@ -36,38 +36,6 @@ Raises `pluss::Error` when the registry was declared without a value.
 Entries where the flag is true.
 
 <!-- example: scribble/reference/registry/filter_1.cpp -->
-```cpp
-#include <pluss/pluss.h>
-
-#include <iostream>
-
-using pluss::scribble::Registry;
-using pluss::scribble::Slot;
-
-int main() {
-  const auto data = Registry({
-      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
-      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
-  });
-  const auto flags = pluss::make_series({true, false, true, false});
-  std::cout << data.filter(flags) << "\n";
-  return 0;
-}
-```
-
-Output
-
-```text
-========================================================================================================================
-scribble::Registry  fields=2
-states=2
-------------------------------------------------------------------------------------------------------------------------
-field  | ptype  | states | preview
-------------------------------------------------------------------------------------------------------------------------
-score  | Series | 2      | [3, 4]
-visits | Series | 2      | [10, 30]
-========================================================================================================================
-```
 <!-- /example -->
 
 ### Example 2
@@ -75,38 +43,6 @@ visits | Series | 2      | [10, 30]
 A condition built from the data itself.
 
 <!-- example: scribble/reference/registry/filter_2.cpp -->
-```cpp
-#include <pluss/pluss.h>
-
-#include <iostream>
-
-using pluss::scribble::Registry;
-using pluss::scribble::Slot;
-
-int main() {
-  const auto data = Registry({
-      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
-      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
-  });
-  const auto flags = data.tracks("score").gt(1.5);
-  std::cout << data.filter(flags) << "\n";
-  return 0;
-}
-```
-
-Output
-
-```text
-========================================================================================================================
-scribble::Registry  fields=2
-states=3
-------------------------------------------------------------------------------------------------------------------------
-field  | ptype  | states | preview
-------------------------------------------------------------------------------------------------------------------------
-score  | Series | 3      | [3, 4, 2]
-visits | Series | 3      | [10, 30, 40]
-========================================================================================================================
-```
 <!-- /example -->
 
 ### Example 3
@@ -114,38 +50,6 @@ visits | Series | 3      | [10, 30, 40]
 All false gives empty tracks.
 
 <!-- example: scribble/reference/registry/filter_3.cpp -->
-```cpp
-#include <pluss/pluss.h>
-
-#include <iostream>
-
-using pluss::scribble::Registry;
-using pluss::scribble::Slot;
-
-int main() {
-  const auto data = Registry({
-      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
-      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
-  });
-  const auto flags = pluss::make_series({false, false, false, false});
-  std::cout << data.filter(flags) << "\n";
-  return 0;
-}
-```
-
-Output
-
-```text
-========================================================================================================================
-scribble::Registry  fields=2
-states=0
-------------------------------------------------------------------------------------------------------------------------
-field  | ptype | states | preview
-------------------------------------------------------------------------------------------------------------------------
-score  | Empty | 0      | []
-visits | Empty | 0      | []
-========================================================================================================================
-```
 <!-- /example -->
 
 ### Example 4
@@ -153,34 +57,6 @@ visits | Empty | 0      | []
 An error: the condition must have as many states as the registry.
 
 <!-- example: scribble/reference/registry/filter_4.cpp -->
-```cpp
-#include <pluss/pluss.h>
-
-#include <iostream>
-
-using pluss::scribble::Registry;
-using pluss::scribble::Slot;
-
-int main() {
-  const auto data = Registry({
-      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
-      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
-  });
-  const auto flags = pluss::make_series({true, false});
-  try {
-    std::cout << data.filter(flags) << "\n";
-  } catch (const pluss::Error& e) {
-    std::cout << "filter: " << e.message() << "\n";
-  }
-  return 0;
-}
-```
-
-Output
-
-```text
-filter: Registry::filter: the condition needs one flag per state
-```
 <!-- /example -->
 
 ### Example 5
@@ -188,30 +64,6 @@ filter: Registry::filter: the condition needs one flag per state
 An error: a registry declared without a value cannot be used.
 
 <!-- example: scribble/reference/registry/filter_5.cpp -->
-```cpp
-#include <pluss/pluss.h>
-
-#include <iostream>
-
-using pluss::scribble::Registry;
-
-int main() {
-  const Registry data;
-  try {
-    const auto flags = pluss::make_series({true});
-    std::cout << data.filter(flags) << "\n";
-  } catch (const pluss::Error& e) {
-    std::cout << "filter: " << e.message() << "\n";
-  }
-  return 0;
-}
-```
-
-Output
-
-```text
-filter: Registry::filter: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
-```
 <!-- /example -->
 
 ## See Also

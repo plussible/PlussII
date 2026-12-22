@@ -13,7 +13,7 @@ int main() {
   try {
     std::cout << data.tracks("height") << "\n";
   } catch (const pluss::Error& e) {
-    std::cout << "fields: " << e.message() << "\n";
+    std::cout << "tracks: " << e.message() << "\n";
   }
   return 0;
 }

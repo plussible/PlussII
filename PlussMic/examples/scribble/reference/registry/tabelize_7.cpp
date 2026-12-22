@@ -7,15 +7,9 @@ using pluss::scribble::Slot;
 
 int main() {
   const auto data = Registry({
-      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
-      {"visits", Slot(pluss::make_series({10.0, 20.0}))},
+      {"a", Slot(pluss::make_series({1.0, 2.0}))},
+      {"b", Slot(pluss::make_series({3.0, 4.0}))},
   });
-  pluss::kindle::TabelizePolicy policy;
-  policy.align = pluss::kindle::Align::Strict;
-  try {
-    std::cout << data.tabelize(policy) << "\n";
-  } catch (const pluss::Error& e) {
-    std::cout << "tabelize: " << e.message() << "\n";
-  }
+  std::cout << data.tabelize() << "\n";
   return 0;
 }

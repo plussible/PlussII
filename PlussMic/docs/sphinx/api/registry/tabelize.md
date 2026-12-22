@@ -111,9 +111,126 @@ Output
 
 ### Example 3
 
-`Inner` keeps only the states every track has.
+A fill value pads with that value instead.
 
 <!-- example: scribble/reference/registry/tabelize_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Slot(pluss::make_series({10.0, 20.0}))},
+  });
+  std::cout << data.tabelize(pluss::mic::FillValue(0.0)) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+====================
+     | score  visits
+--------------------
+0    | 3      10    
+1    | 1      20    
+2    | 4      0     
+3    | 2      0     
+--------------------
+[4 cs x 2 feat]
+```
+<!-- /example -->
+
+### Example 4
+
+Per-track fill values.
+
+<!-- example: scribble/reference/registry/tabelize_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Slot(pluss::make_series({10.0, 20.0}))},
+  });
+  const std::unordered_map<std::string, pluss::mic::FillValue> fills = {{"visits", pluss::mic::FillValue(-1.0)}};
+  std::cout << data.tabelize(fills) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+====================
+     | score  visits
+--------------------
+0    | 3       10   
+1    | 1       20   
+2    | 4      -1    
+3    | 2      -1    
+--------------------
+[4 cs x 2 feat]
+```
+<!-- /example -->
+
+### Example 5
+
+A ragged policy that pads with nulls.
+
+<!-- example: scribble/reference/registry/tabelize_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Slot(pluss::make_series({10.0, 20.0}))},
+  });
+  auto policy = pluss::mic::Policy::Ragged::defaults(pluss::mic::Policy::Operation::Rectangular);
+  policy.absent = pluss::mic::Policy::Absent::Null;
+  std::cout << data.tabelize(policy) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+====================
+     | score  visits
+--------------------
+0    | 3      10    
+1    | 1      20    
+2    | 4      NULL  
+3    | 2      NULL  
+--------------------
+[4 cs x 2 feat]
+```
+<!-- /example -->
+
+### Example 6
+
+`Inner` keeps only the states every track has.
+
+<!-- example: scribble/reference/registry/tabelize_6.cpp -->
 ```cpp
 #include <pluss/pluss.h>
 
@@ -147,11 +264,11 @@ Output
 ```
 <!-- /example -->
 
-### Example 4
+### Example 7
 
 Equal lengths need no padding, so the default policy works.
 
-<!-- example: scribble/reference/registry/tabelize_4.cpp -->
+<!-- example: scribble/reference/registry/tabelize_7.cpp -->
 ```cpp
 #include <pluss/pluss.h>
 
@@ -183,11 +300,11 @@ Output
 ```
 <!-- /example -->
 
-### Example 5
+### Example 8
 
 An error: `Strict` refuses tracks of different lengths.
 
-<!-- example: scribble/reference/registry/tabelize_5.cpp -->
+<!-- example: scribble/reference/registry/tabelize_8.cpp -->
 ```cpp
 #include <pluss/pluss.h>
 
@@ -219,11 +336,11 @@ tabelize: Registry::tabelize: the tracks differ in length or labels, and padding
 ```
 <!-- /example -->
 
-### Example 6
+### Example 9
 
 An error: a registry declared without a value cannot be used.
 
-<!-- example: scribble/reference/registry/tabelize_6.cpp -->
+<!-- example: scribble/reference/registry/tabelize_9.cpp -->
 ```cpp
 #include <pluss/pluss.h>
 

@@ -39,39 +39,6 @@ Raises `pluss::Error` when the registry was declared without a value.
 Store a slot under a new track; the registry changes in place.
 
 <!-- example: scribble/reference/registry/set_1.cpp -->
-```cpp
-#include <pluss/pluss.h>
-
-#include <iostream>
-
-using pluss::scribble::Registry;
-using pluss::scribble::Slot;
-
-int main() {
-  auto data = Registry({
-      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
-      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
-  });
-  data.set("double") = data.tracks("score").mul(2.0);
-  std::cout << data << "\n";
-  return 0;
-}
-```
-
-Output
-
-```text
-========================================================================================================================
-scribble::Registry  fields=3
-states=4
-------------------------------------------------------------------------------------------------------------------------
-field  | ptype  | states | preview
-------------------------------------------------------------------------------------------------------------------------
-score  | Series | 4      | [3, 1, 4, 2]
-visits | Series | 4      | [10, 20, 30, 40]
-double | Series | 4      | [6, 2, 8, 4]
-========================================================================================================================
-```
 <!-- /example -->
 
 ### Example 2
@@ -79,38 +46,6 @@ double | Series | 4      | [6, 2, 8, 4]
 An existing track is replaced.
 
 <!-- example: scribble/reference/registry/set_2.cpp -->
-```cpp
-#include <pluss/pluss.h>
-
-#include <iostream>
-
-using pluss::scribble::Registry;
-using pluss::scribble::Slot;
-
-int main() {
-  auto data = Registry({
-      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
-      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
-  });
-  data.set("score") = Slot(pluss::make_series({0.0, 0.0, 0.0, 0.0}));
-  std::cout << data << "\n";
-  return 0;
-}
-```
-
-Output
-
-```text
-========================================================================================================================
-scribble::Registry  fields=2
-states=4
-------------------------------------------------------------------------------------------------------------------------
-field  | ptype  | states | preview
-------------------------------------------------------------------------------------------------------------------------
-score  | Series | 4      | [0, 0, 0, 0]
-visits | Series | 4      | [10, 20, 30, 40]
-========================================================================================================================
-```
 <!-- /example -->
 
 ### Example 3
@@ -118,39 +53,6 @@ visits | Series | 4      | [10, 20, 30, 40]
 Tracks keep their own lengths; nothing is padded.
 
 <!-- example: scribble/reference/registry/set_3.cpp -->
-```cpp
-#include <pluss/pluss.h>
-
-#include <iostream>
-
-using pluss::scribble::Registry;
-using pluss::scribble::Slot;
-
-int main() {
-  auto data = Registry({
-      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
-      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
-  });
-  data.set("short") = Slot(pluss::make_series({1.0, 2.0}));
-  std::cout << data << "\n";
-  return 0;
-}
-```
-
-Output
-
-```text
-========================================================================================================================
-scribble::Registry  fields=3
-states=2 to 4
-------------------------------------------------------------------------------------------------------------------------
-field  | ptype  | states | preview
-------------------------------------------------------------------------------------------------------------------------
-score  | Series | 4      | [3, 1, 4, 2]
-visits | Series | 4      | [10, 20, 30, 40]
-short  | Series | 2      | [1, 2]
-========================================================================================================================
-```
 <!-- /example -->
 
 ### Example 4
@@ -158,40 +60,6 @@ short  | Series | 2      | [1, 2]
 Several tracks at once from a list of streams.
 
 <!-- example: scribble/reference/registry/set_4.cpp -->
-```cpp
-#include <pluss/pluss.h>
-
-#include <iostream>
-
-using pluss::scribble::Registry;
-using pluss::scribble::Slot;
-
-int main() {
-  auto data = Registry({
-      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
-      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
-  });
-  data.set({"a", "b"}) = {Slot(pluss::make_series({1.0, 2.0})), Slot(pluss::make_series({3.0, 4.0}))};
-  std::cout << data << "\n";
-  return 0;
-}
-```
-
-Output
-
-```text
-========================================================================================================================
-scribble::Registry  fields=4
-states=2 to 4
-------------------------------------------------------------------------------------------------------------------------
-field  | ptype  | states | preview
-------------------------------------------------------------------------------------------------------------------------
-score  | Series | 4      | [3, 1, 4, 2]
-visits | Series | 4      | [10, 20, 30, 40]
-a      | Series | 2      | [1, 2]
-b      | Series | 2      | [3, 4]
-========================================================================================================================
-```
 <!-- /example -->
 
 ### Example 5
@@ -199,38 +67,6 @@ b      | Series | 2      | [3, 4]
 A registry with one track can be stored the same way.
 
 <!-- example: scribble/reference/registry/set_5.cpp -->
-```cpp
-#include <pluss/pluss.h>
-
-#include <iostream>
-
-using pluss::scribble::Registry;
-using pluss::scribble::Slot;
-
-int main() {
-  auto data = Registry({
-      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
-      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
-  });
-  data.set("score") = data.tracks({"visits"});
-  std::cout << data << "\n";
-  return 0;
-}
-```
-
-Output
-
-```text
-========================================================================================================================
-scribble::Registry  fields=2
-states=4
-------------------------------------------------------------------------------------------------------------------------
-field  | ptype  | states | preview
-------------------------------------------------------------------------------------------------------------------------
-score  | Series | 4      | [10, 20, 30, 40]
-visits | Series | 4      | [10, 20, 30, 40]
-========================================================================================================================
-```
 <!-- /example -->
 
 ### Example 6
@@ -238,30 +74,6 @@ visits | Series | 4      | [10, 20, 30, 40]
 An error: a registry declared without a value cannot be used.
 
 <!-- example: scribble/reference/registry/set_6.cpp -->
-```cpp
-#include <pluss/pluss.h>
-
-#include <iostream>
-
-using pluss::scribble::Registry;
-using pluss::scribble::Slot;
-
-int main() {
-  Registry data;
-  try {
-    data.set("x") = Slot(pluss::make_series({1.0}));
-  } catch (const pluss::Error& e) {
-    std::cout << "set: " << e.message() << "\n";
-  }
-  return 0;
-}
-```
-
-Output
-
-```text
-set: Registry: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
-```
 <!-- /example -->
 
 ## See Also

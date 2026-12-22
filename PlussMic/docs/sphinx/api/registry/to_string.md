@@ -34,47 +34,6 @@ Raises `pluss::Error` when the registry was declared without a value.
 The registry as text.
 
 <!-- example: scribble/reference/registry/to_string_1.cpp -->
-```cpp
-#include <pluss/pluss.h>
-
-#include <iostream>
-
-using pluss::scribble::Registry;
-using pluss::scribble::Slot;
-
-int main() {
-  const auto data = Registry({
-      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
-      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
-  });
-  std::cout << data.to_string() << "\n";
-  return 0;
-}
-```
-
-Output
-
-```text
-{
-  "_type": "Registry",
-  "defined": true,
-  "nfields": 2,
-  "fields": {
-    "score": {
-      "size": 4,
-      "types": {
-        "Series": 4
-      }
-    },
-    "visits": {
-      "size": 4,
-      "types": {
-        "Series": 4
-      }
-    }
-  }
-}
-```
 <!-- /example -->
 
 ### Example 2
@@ -82,47 +41,6 @@ Output
 With a title.
 
 <!-- example: scribble/reference/registry/to_string_2.cpp -->
-```cpp
-#include <pluss/pluss.h>
-
-#include <iostream>
-
-using pluss::scribble::Registry;
-using pluss::scribble::Slot;
-
-int main() {
-  const auto data = Registry({
-      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
-      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
-  });
-  std::cout << data.title("Sales").to_string() << "\n";
-  return 0;
-}
-```
-
-Output
-
-```text
-{
-  "_type": "Registry",
-  "defined": true,
-  "nfields": 2,
-  "fields": {
-    "score": {
-      "size": 4,
-      "types": {
-        "Series": 4
-      }
-    },
-    "visits": {
-      "size": 4,
-      "types": {
-        "Series": 4
-      }
-    }
-  }
-}
-```
 <!-- /example -->
 
 ### Example 3
@@ -130,29 +48,6 @@ Output
 An error: a registry declared without a value cannot be used.
 
 <!-- example: scribble/reference/registry/to_string_3.cpp -->
-```cpp
-#include <pluss/pluss.h>
-
-#include <iostream>
-
-using pluss::scribble::Registry;
-
-int main() {
-  const Registry data;
-  try {
-    std::cout << data.to_string() << "\n";
-  } catch (const pluss::Error& e) {
-    std::cout << "to_string: " << e.message() << "\n";
-  }
-  return 0;
-}
-```
-
-Output
-
-```text
-{ "_type": "Registry", "defined": false }
-```
 <!-- /example -->
 
 ## See Also

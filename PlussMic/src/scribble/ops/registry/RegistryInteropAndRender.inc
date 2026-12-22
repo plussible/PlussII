@@ -142,11 +142,11 @@ void Registry::show(std::ostream& os) const {
   }
   const auto& names = field_names();
   pluss::table::display::SummaryView view;
-  view.title = title().empty() ? pluss::tils::OutputEngine::format("scribble::Registry  fields={}", nfields())
-                               : pluss::tils::OutputEngine::format("scribble::Registry  {}  fields={}", title(), nfields());
+  view.title = title().empty() ? pluss::tils::OutputEngine::format("scribble::Registry  tracks={}", nfields())
+                               : pluss::tils::OutputEngine::format("scribble::Registry  {}  tracks={}", title(), nfields());
   view.notes.push_back(minstate() == maxstate() ? pluss::tils::OutputEngine::format("states={}", nstate())
                                                   : pluss::tils::OutputEngine::format("states={} to {}", minstate(), maxstate()));
-  view.columns = {"field", "ptype", "states", "preview"};
+  view.columns = {"track", "ptype", "states", "preview"};
   view.size = static_cast<std::int64_t>(names.size());
   view.row = [&](const std::int64_t i) {
     const auto field = slot(names[static_cast<std::size_t>(i)]);
@@ -189,3 +189,20 @@ std::ostream& operator<<(std::ostream& os, const Registry& registry) {
   registry.show(os);
   return os;
 }
+
+pluss::table::DataFrame Registry::tabelize_fill_(const pluss::mic::FillValue& fill) const {
+  PLUSS_CHECK(defined(), "Registry::tabelize: undefined handle");
+  return pluss::mic::for_registry([&] { return kindelize().tabelize(fill); });
+}
+
+pluss::table::DataFrame Registry::tabelize(const std::unordered_map<std::string, pluss::mic::FillValue>& fills) const {
+  PLUSS_CHECK(defined(), "Registry::tabelize: undefined handle");
+  return pluss::mic::for_registry([&] { return kindelize().tabelize(fills); });
+}
+
+pluss::table::DataFrame Registry::tabelize(const pluss::mic::Policy::Ragged& policy) const {
+  PLUSS_CHECK(defined(), "Registry::tabelize: undefined handle");
+  return pluss::mic::for_registry([&] { return kindelize().tabelize(policy); });
+}
+
+void Registry::display() const { show(std::cout); }

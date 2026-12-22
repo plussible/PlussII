@@ -275,3 +275,13 @@ bool Registry::equals(const Registry& other) const {
   }
   return true;
 }
+
+bool Registry::equals(const Registry& other, double atol, double rtol) const {
+  PLUSS_CHECK(defined() && other.defined(), "Registry::equals: undefined registry");
+  if (tracks() != other.tracks()) return false;
+  PLUSS_CHECK(detail::RegistryAccess::typed(*this) && detail::RegistryAccess::typed(other),
+              "Registry::equals with a tolerance compares tracks of one kind each; this registry has a track of mixed kinds");
+  return pluss::mic::for_registry([&] {
+    return detail::RegistryAccess::catalog(*this, "Registry::equals").equals(detail::RegistryAccess::catalog(other, "Registry::equals"), atol, rtol);
+  });
+}

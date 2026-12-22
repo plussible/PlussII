@@ -67,7 +67,9 @@ api/registry/cummin
 api/registry/cumprod
 api/registry/cumsum
 api/registry/defined
+api/registry/derive
 api/registry/describe
+api/registry/display
 api/registry/distinct
 api/registry/div
 api/registry/drop
@@ -91,7 +93,6 @@ api/registry/factor
 api/registry/featurize
 api/registry/ffill
 api/registry/fieldaxis
-api/registry/tracks
 api/registry/fillabsent
 api/registry/fillinf
 api/registry/fillinvalid
@@ -248,6 +249,7 @@ api/registry/tl
 api/registry/to_json
 api/registry/to_string
 api/registry/top
+api/registry/tracks
 api/registry/transform
 api/registry/transpose
 api/registry/truediv

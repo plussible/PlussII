@@ -190,6 +190,11 @@ Registry Registry::pivot_table(std::string_view label_field, std::string_view fi
   });
 }
 
+Registry Registry::derive(std::string_view lhs, std::string_view rhs, std::string_view op, std::string_view out_track,
+                          const pluss::mic::Policy::Ragged& policy) const {
+  return via_catalog(*this, "Registry::derive", [&](const auto& c) { return c.derive(lhs, rhs, op, out_track, policy); });
+}
+
 Registry Registry::contingency(std::string_view row_field, std::string_view column_field) const {
   return via_catalog(*this, "Registry::contingency", [&](const auto& c) { return c.contingency(row_field, column_field); });
 }

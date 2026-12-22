@@ -290,7 +290,7 @@ Registry registry_drop(const Registry& self, std::string_view where, const std::
   for (const auto& name : targets) {
     PLUSS_CHECK(self.contains(name), std::string(where) + ": unknown track '" + name + "'", name, self.tracks());
     const auto at = std::find_if(all_fields.begin(), all_fields.end(), [&](const auto& f) { return f.name == name; });
-    auto stream = RegistryAccess::stream(bad(at->slot), Policy::Kinds{}, std::string(where) + ": field '" + name + "'");
+    auto stream = RegistryAccess::stream(bad(at->slot), Policy::Kinds{}, std::string(where) + ": track '" + name + "'");
     if (at->label) stream = stream.with_label(*at->label);
     flags.push_back({name, std::move(stream)});
   }

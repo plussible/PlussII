@@ -3,13 +3,15 @@
 #include <iostream>
 
 using pluss::scribble::Registry;
+using pluss::scribble::Slot;
 
 int main() {
-  const Registry data;
-  try {
-    std::cout << data.isnull() << "\n";
-  } catch (const pluss::Error& e) {
-    std::cout << "isnull: " << e.message() << "\n";
-  }
+  const auto data = Registry({
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Slot(pluss::make_series({10.0, 20.0}))},
+  });
+  pluss::kindle::TabelizePolicy policy;
+  policy.align = pluss::kindle::Align::Outer;
+  std::cout << data.isnull(policy) << "\n";
   return 0;
 }

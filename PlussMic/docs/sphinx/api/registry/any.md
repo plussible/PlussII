@@ -232,7 +232,7 @@ int main() {
 Output
 
 ```text
-any: Registry::any: field 'score': Slot::any is only valid for Bool Series payload
+any: Registry::any: track 'score': Slot::any is only valid for Bool Series payload
 ```
 <!-- /example -->
 

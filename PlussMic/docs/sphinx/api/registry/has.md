@@ -39,37 +39,6 @@ Raises `pluss::Error` when the registry was declared without a value.
 True where a value equals a number, in every track.
 
 <!-- example: scribble/reference/registry/has_1.cpp -->
-```cpp
-#include <pluss/pluss.h>
-
-#include <iostream>
-
-using pluss::scribble::Registry;
-using pluss::scribble::Slot;
-
-int main() {
-  const auto data = Registry({
-      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
-      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
-  });
-  std::cout << data.has(3.0) << "\n";
-  return 0;
-}
-```
-
-Output
-
-```text
-========================================================================================================================
-scribble::Registry  fields=2
-states=4
-------------------------------------------------------------------------------------------------------------------------
-field  | ptype  | states | preview
-------------------------------------------------------------------------------------------------------------------------
-score  | Series | 4      | [true, false, false, false]
-visits | Series | 4      | [false, false, false, false]
-========================================================================================================================
-```
 <!-- /example -->
 
 ### Example 2
@@ -77,37 +46,6 @@ visits | Series | 4      | [false, false, false, false]
 True where a text value matches.
 
 <!-- example: scribble/reference/registry/has_2.cpp -->
-```cpp
-#include <pluss/pluss.h>
-
-#include <iostream>
-
-using pluss::scribble::Registry;
-using pluss::scribble::Slot;
-
-int main() {
-  const auto data = Registry({
-      {"city", Slot(pluss::make_note({"Accra", "Tema", "Ho", "Wa"}))},
-      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
-  });
-  std::cout << data.has("Tema") << "\n";
-  return 0;
-}
-```
-
-Output
-
-```text
-========================================================================================================================
-scribble::Registry  fields=2
-states=4
-------------------------------------------------------------------------------------------------------------------------
-field | ptype  | states | preview
-------------------------------------------------------------------------------------------------------------------------
-city  | Series | 4      | [false, true, false, false]
-score | Series | 4      | [false, false, false, false]
-========================================================================================================================
-```
 <!-- /example -->
 
 ### Example 3
@@ -115,37 +53,6 @@ score | Series | 4      | [false, false, false, false]
 True where a value is one of several, given as a slot.
 
 <!-- example: scribble/reference/registry/has_3.cpp -->
-```cpp
-#include <pluss/pluss.h>
-
-#include <iostream>
-
-using pluss::scribble::Registry;
-using pluss::scribble::Slot;
-
-int main() {
-  const auto data = Registry({
-      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
-      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
-  });
-  std::cout << data.has(Slot(pluss::make_series({3.0, 20.0}))) << "\n";
-  return 0;
-}
-```
-
-Output
-
-```text
-========================================================================================================================
-scribble::Registry  fields=2
-states=4
-------------------------------------------------------------------------------------------------------------------------
-field  | ptype  | states | preview
-------------------------------------------------------------------------------------------------------------------------
-score  | Series | 4      | [true, false, false, false]
-visits | Series | 4      | [false, true, false, false]
-========================================================================================================================
-```
 <!-- /example -->
 
 ### Example 4
@@ -153,37 +60,6 @@ visits | Series | 4      | [false, true, false, false]
 A number matches nothing in a text track.
 
 <!-- example: scribble/reference/registry/has_4.cpp -->
-```cpp
-#include <pluss/pluss.h>
-
-#include <iostream>
-
-using pluss::scribble::Registry;
-using pluss::scribble::Slot;
-
-int main() {
-  const auto data = Registry({
-      {"city", Slot(pluss::make_note({"Accra", "Tema", "Ho", "Wa"}))},
-      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
-  });
-  std::cout << data.has(3.0) << "\n";
-  return 0;
-}
-```
-
-Output
-
-```text
-========================================================================================================================
-scribble::Registry  fields=2
-states=4
-------------------------------------------------------------------------------------------------------------------------
-field | ptype  | states | preview
-------------------------------------------------------------------------------------------------------------------------
-city  | Series | 4      | [false, false, false, false]
-score | Series | 4      | [true, false, false, false]
-========================================================================================================================
-```
 <!-- /example -->
 
 ### Example 5
@@ -191,29 +67,6 @@ score | Series | 4      | [true, false, false, false]
 An error: a registry declared without a value cannot be used.
 
 <!-- example: scribble/reference/registry/has_5.cpp -->
-```cpp
-#include <pluss/pluss.h>
-
-#include <iostream>
-
-using pluss::scribble::Registry;
-
-int main() {
-  const Registry data;
-  try {
-    std::cout << data.has(3.0) << "\n";
-  } catch (const pluss::Error& e) {
-    std::cout << "has: " << e.message() << "\n";
-  }
-  return 0;
-}
-```
-
-Output
-
-```text
-has: Registry::eq: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
-```
 <!-- /example -->
 
 ## See Also

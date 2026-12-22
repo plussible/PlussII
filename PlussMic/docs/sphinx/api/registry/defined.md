@@ -34,29 +34,6 @@ Never raises.
 A registry built from tracks.
 
 <!-- example: scribble/reference/registry/defined_1.cpp -->
-```cpp
-#include <pluss/pluss.h>
-
-#include <iostream>
-
-using pluss::scribble::Registry;
-using pluss::scribble::Slot;
-
-int main() {
-  const auto data = Registry({
-      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
-      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
-  });
-  std::cout << std::boolalpha << data.defined() << "\n";
-  return 0;
-}
-```
-
-Output
-
-```text
-true
-```
 <!-- /example -->
 
 ### Example 2
@@ -64,25 +41,6 @@ true
 A registry declared without a value.
 
 <!-- example: scribble/reference/registry/defined_2.cpp -->
-```cpp
-#include <pluss/pluss.h>
-
-#include <iostream>
-
-using pluss::scribble::Registry;
-
-int main() {
-  Registry data;
-  std::cout << std::boolalpha << data.defined() << "\n";
-  return 0;
-}
-```
-
-Output
-
-```text
-false
-```
 <!-- /example -->
 
 ### Example 3
@@ -90,30 +48,6 @@ false
 A moved-from registry has no value.
 
 <!-- example: scribble/reference/registry/defined_3.cpp -->
-```cpp
-#include <pluss/pluss.h>
-
-#include <iostream>
-
-using pluss::scribble::Registry;
-using pluss::scribble::Slot;
-
-int main() {
-  const auto data = Registry({
-      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
-      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
-  });
-  const auto moved = std::move(data);
-  std::cout << std::boolalpha << data.defined() << "\n";
-  return 0;
-}
-```
-
-Output
-
-```text
-true
-```
 <!-- /example -->
 
 ### Example 4
@@ -121,26 +55,6 @@ true
 A registry with no tracks is still defined.
 
 <!-- example: scribble/reference/registry/defined_4.cpp -->
-```cpp
-#include <pluss/pluss.h>
-
-#include <iostream>
-
-using pluss::scribble::Registry;
-using pluss::scribble::Slot;
-
-int main() {
-  const auto data = Registry(std::vector<std::pair<std::string, Slot>>{});
-  std::cout << std::boolalpha << data.defined() << "\n";
-  return 0;
-}
-```
-
-Output
-
-```text
-true
-```
 <!-- /example -->
 
 ## See Also
@@ -152,8 +66,8 @@ true
     <span class="label">Previous</span>
     <span class="title">cumsum</span>
   </a>
-  <a class="next-link" href="describe.html">
+  <a class="next-link" href="derive.html">
     <span class="label">Next</span>
-    <span class="title">describe</span>
+    <span class="title">derive</span>
   </a>
 </div>

@@ -463,6 +463,29 @@ Registry Registry::notnull() const {
   return detail::RegistryAccess::values(*this, [](const Slot& s) { return s.notnull(); }, "Registry::notnull");
 }
 
+Registry Registry::isnull(const pluss::kindle::TabelizePolicy& policy) const {
+  PLUSS_CHECK(defined(), "Registry::isnull: undefined handle");
+  detail::RowsOptions options;
+  options.positions = true;
+  const auto view = detail::RegistryAccess::view(*this, "Registry::isnull", options);
+  return detail::RegistryAccess::registry(pluss::mic::for_registry([&] { return view.catalog.isnull(policy); }), *this);
+}
+
+Registry Registry::notnull(const pluss::kindle::TabelizePolicy& policy) const {
+  PLUSS_CHECK(defined(), "Registry::notnull: undefined handle");
+  detail::RowsOptions options;
+  options.positions = true;
+  const auto view = detail::RegistryAccess::view(*this, "Registry::notnull", options);
+  return detail::RegistryAccess::registry(pluss::mic::for_registry([&] { return view.catalog.notnull(policy); }), *this);
+}
+
+Registry Registry::assign(std::initializer_list<std::pair<std::string_view, Slot>> assignments) const {
+  PLUSS_CHECK(defined(), "Registry: undefined handle");
+  auto out = *this;
+  for (const auto& [key, value] : assignments) out.set_slot_(key, value);
+  return out;
+}
+
 Registry Registry::invalid() const {
   return detail::RegistryAccess::values(*this, [](const Slot& s) { return s.invalid(); }, "Registry::invalid");
 }

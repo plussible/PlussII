@@ -50,7 +50,7 @@ GroupView group_view(const Registry& base, const std::vector<std::string>& keys,
       if (f.label) key_stream = key_stream.with_label(*f.label);
       streams.emplace_back(f.name, std::move(key_stream));
     } else if (kinds) {
-      auto read = RegistryAccess::stream(f.slot, *kinds, std::string(where) + ": field '" + f.name + "'");
+      auto read = RegistryAccess::stream(f.slot, *kinds, std::string(where) + ": track '" + f.name + "'");
       if (f.label) read = read.with_label(*f.label);
       streams.emplace_back(f.name, std::move(read));
     } else if (std::find(named.begin(), named.end(), f.name) != named.end()) {
