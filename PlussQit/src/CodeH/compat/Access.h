@@ -559,8 +559,8 @@ struct Access {
     for (std::int64_t i = 0; i < n; ++i) {
       const auto utc = x[i];
       CODEM_CHECK(utc != ::pluss::codeh::Timeline::kNaT, "TimelineIndexAccessor does not allow NaT");
-      const int off = tz.offset_minutes_at_utc(utc);
-      const std::int64_t local = utc + (std::int64_t)off * 60LL * 1'000'000'000LL;
+      const int off = tz.offset_seconds_at_utc(utc);
+      const std::int64_t local = utc + (std::int64_t)off * 1'000'000'000LL;
       min_local = std::min(min_local, local);
     }
     auto bin_id = pluss::codem::factory::empty({n}, pluss::codem::ScalarType::Int64);
@@ -642,8 +642,8 @@ struct Access {
     for (std::int64_t i = 0; i < n; ++i) {
       const auto utc = x[i];
       CODEM_CHECK(utc != ::pluss::codeh::Timeline::kNaT, "TimelineIndexAccessor does not allow NaT");
-      const int off = tz.offset_minutes_at_utc(utc);
-      const std::int64_t local = utc + (std::int64_t)off * 60LL * 1'000'000'000LL;
+      const int off = tz.offset_seconds_at_utc(utc);
+      const std::int64_t local = utc + (std::int64_t)off * 1'000'000'000LL;
       std::int64_t b = 0;
       if (parsed.kind == ParsedResampleFreq::Kind::Fixed || parsed.kind == ParsedResampleFreq::Kind::Week) {
         const auto shifted = local - anchor_local;

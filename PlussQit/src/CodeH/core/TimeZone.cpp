@@ -1,7 +1,9 @@
 #include "CodeH/core/TimeZone.h"
 
-#include <chrono>
+#include <algorithm>
 #include <cctype>
+#include <chrono>
+#include <cstdlib>
 #include <string>
 
 #include "CodeH/core/Errors.h"
@@ -10,192 +12,225 @@ namespace pluss::codeh {
 
 using namespace std::chrono;
 
-static std::string lower(std::string_view s) {
-  std::string out; out.reserve(s.size());
-  for (char c : s) out.push_back((char)std::tolower((unsigned char)c));
-  return out;
+namespace {
+
+constexpr std::int64_t kNanosPerSecond = 1'000'000'000LL;
+constexpr std::int64_t kSecondsPerDay = 86'400LL;
+
+std::int64_t floor_div(std::int64_t a, std::int64_t b) {
+  std::int64_t q = a / b;
+  if ((a % b != 0) && ((a < 0) != (b < 0))) --q;
+  return q;
 }
 
-static int weekday_of_ymd(int y, unsigned m, unsigned d) {
-  // 0=Sunday..6=Saturday
-  const auto dp = sys_days(year{y}/month{m}/day{d});
-  const auto wd = weekday{dp};
-  return (int)wd.c_encoding();
-}
+} // namespace
 
-static unsigned nth_weekday_of_month(int y, unsigned m, int weekday_sun0, unsigned n) {
-  // Return day-of-month for the nth occurrence of weekday in month.
-  // weekday_sun0: 0=Sunday..6=Saturday.
-  // n >= 1.
-  CODEM_CHECK(n >= 1, "nth_weekday_of_month: n must be >= 1");
-  int w1 = weekday_of_ymd(y, m, 1);
-  int delta = (weekday_sun0 - w1 + 7) % 7;
-  unsigned dom = 1u + (unsigned)delta + 7u * (n - 1u);
-  return dom;
-}
-
-template <int StdOffsetMinutes, int DstOffsetMinutes>
-struct NorthAmericaDstRules {
-  static constexpr int kStd = StdOffsetMinutes;
-  static constexpr int kDst = DstOffsetMinutes;
-
-  static sys_time<nanoseconds> dst_start_utc(int y) {
-    // local standard time 02:00 -> UTC = local - offset
-    const unsigned dom = nth_weekday_of_month(y, 3, 0, 2); // 2nd Sunday March
-    const auto local = sys_days(year{y}/month{3}/day{dom}) + hours(2);
-    return sys_time<nanoseconds>(local.time_since_epoch()) - minutes(kStd);
-  }
-
-  static sys_time<nanoseconds> dst_end_utc(int y) {
-    // local DST time 02:00 -> UTC = local - offset
-    const unsigned dom = nth_weekday_of_month(y, 11, 0, 1); // 1st Sunday Nov
-    const auto local = sys_days(year{y}/month{11}/day{dom}) + hours(2);
-    return sys_time<nanoseconds>(local.time_since_epoch()) - minutes(kDst);
-  }
-
-  static int offset_minutes_at_utc(std::int64_t utc_ns) {
-    const auto tp = sys_time<nanoseconds>(nanoseconds(utc_ns));
-    const auto dp = floor<days>(tp);
-    const auto ymd = year_month_day(dp);
-    const int y = int(ymd.year());
-    const auto s = dst_start_utc(y);
-    const auto e = dst_end_utc(y);
-    // DST active in [s, e)
-    return (tp >= s && tp < e) ? kDst : kStd;
-  }
-
-  static std::int64_t local_to_utc(std::int64_t local_ns, int fold, std::string_view nonexistent) {
-    const auto local_tp = sys_time<nanoseconds>(nanoseconds(local_ns));
-    const auto dp = floor<days>(local_tp);
-    const auto ymd = year_month_day(dp);
-    const int y = int(ymd.year());
-
-    // Build transition instants in local time.
-    const unsigned start_dom = nth_weekday_of_month(y, 3, 0, 2);
-    const unsigned end_dom   = nth_weekday_of_month(y, 11, 0, 1);
-    const auto dst_start_local = sys_days(year{y}/month{3}/day{start_dom}) + hours(2);
-    const auto dst_end_local   = sys_days(year{y}/month{11}/day{end_dom}) + hours(2);
-
-    // Spring forward gap: [02:00, 03:00) local on start day.
-    const auto gap_begin = dst_start_local;
-    const auto gap_end   = dst_start_local + hours(1);
-    if (local_tp >= gap_begin && local_tp < gap_end) {
-      if (nonexistent == "shift_forward") {
-        const auto shifted = gap_end;
-        return (sys_time<nanoseconds>(shifted.time_since_epoch()) - minutes(kDst)).time_since_epoch().count();
-      }
-      CODEM_FAIL("tz_localize: nonexistent local time (DST spring-forward gap)");
-    }
-
-    // Fall back overlap: [01:00, 02:00) local on end day.
-    const auto overlap_begin = dst_end_local - hours(1);
-    const auto overlap_end   = dst_end_local;
-    if (local_tp >= overlap_begin && local_tp < overlap_end) {
-      const int off = (fold == 0) ? kDst : kStd;
-      return (local_tp - minutes(off)).time_since_epoch().count();
-    }
-
-    // Otherwise: determine whether local time is in DST period.
-    // Local time after gap_end is in DST until overlap_begin.
-    const bool in_dst = (local_tp >= gap_end && local_tp < overlap_begin);
-    const int off = in_dst ? kDst : kStd;
-    return (local_tp - minutes(off)).time_since_epoch().count();
-  }
+struct TzType {
+  std::int32_t offset;
+  std::uint8_t dst;
 };
 
-using EdmontonRules = NorthAmericaDstRules<-7 * 60, -6 * 60>;
-using NewYorkRules = NorthAmericaDstRules<-5 * 60, -4 * 60>;
-
-struct LondonRules {
-  static constexpr int kStd = 0;
-  static constexpr int kDst = 60;
-
-  static unsigned last_sunday_of_month(int y, unsigned m) {
-    const auto last_day = sys_days(year{y}/month{m}/std::chrono::last);
-    const auto wd = weekday{last_day};
-    return unsigned(day{year_month_day{last_day - days(wd.c_encoding())}.day()});
-  }
-
-  static sys_time<nanoseconds> dst_start_utc(int y) {
-    const unsigned dom = last_sunday_of_month(y, 3);
-    const auto utc = sys_days(year{y}/month{3}/day{dom}) + hours(1);
-    return sys_time<nanoseconds>(utc.time_since_epoch());
-  }
-
-  static sys_time<nanoseconds> dst_end_utc(int y) {
-    const unsigned dom = last_sunday_of_month(y, 10);
-    const auto utc = sys_days(year{y}/month{10}/day{dom}) + hours(1);
-    return sys_time<nanoseconds>(utc.time_since_epoch());
-  }
-
-  static int offset_minutes_at_utc(std::int64_t utc_ns) {
-    const auto tp = sys_time<nanoseconds>(nanoseconds(utc_ns));
-    const auto dp = floor<days>(tp);
-    const auto ymd = year_month_day(dp);
-    const int y = int(ymd.year());
-    const auto s = dst_start_utc(y);
-    const auto e = dst_end_utc(y);
-    return (tp >= s && tp < e) ? kDst : kStd;
-  }
-
-  static std::int64_t local_to_utc(std::int64_t local_ns, int fold, std::string_view nonexistent) {
-    const auto local_tp = sys_time<nanoseconds>(nanoseconds(local_ns));
-    const auto dp = floor<days>(local_tp);
-    const auto ymd = year_month_day(dp);
-    const int y = int(ymd.year());
-
-    const unsigned start_dom = last_sunday_of_month(y, 3);
-    const unsigned end_dom = last_sunday_of_month(y, 10);
-    const auto dst_start_local = sys_days(year{y}/month{3}/day{start_dom}) + hours(1);
-    const auto dst_end_local = sys_days(year{y}/month{10}/day{end_dom}) + hours(2);
-
-    const auto gap_begin = dst_start_local;
-    const auto gap_end = dst_start_local + hours(1);
-    if (local_tp >= gap_begin && local_tp < gap_end) {
-      if (nonexistent == "shift_forward") {
-        const auto shifted = gap_end;
-        return (sys_time<nanoseconds>(shifted.time_since_epoch()) - minutes(kDst)).time_since_epoch().count();
-      }
-      CODEM_FAIL("tz_localize: nonexistent local time (DST spring-forward gap)");
-    }
-
-    const auto overlap_begin = dst_end_local - hours(1);
-    const auto overlap_end = dst_end_local;
-    if (local_tp >= overlap_begin && local_tp < overlap_end) {
-      const int off = (fold == 0) ? kDst : kStd;
-      return (local_tp - minutes(off)).time_since_epoch().count();
-    }
-
-    const bool in_dst = (local_tp >= gap_end && local_tp < overlap_begin);
-    const int off = in_dst ? kDst : kStd;
-    return (local_tp - minutes(off)).time_since_epoch().count();
-  }
+struct TimeZone::Zone {
+  int count;                   // transitions
+  const std::int64_t *trans;   // UTC seconds, ascending
+  const std::uint8_t *idx;     // type after each transition
+  int type_count;
+  const TzType *types;
+  const char *footer;          // POSIX rule for the time after the last transition
 };
+
+namespace {
+
+struct TzName {
+  const char *name;
+  int zone;
+};
+
+using TzZone = TimeZone::Zone;
+
+#include "CodeH/core/TzData.inc"
+
+// --- POSIX TZ rule ----------------------------------------------------------------------------------------------------------
+
+bool skip_name(const char *&p) {
+  if (*p == '<') {
+    while (*p && *p != '>') ++p;
+    if (*p != '>') return false;
+    ++p;
+    return true;
+  }
+  const char *start = p;
+  while (std::isalpha(static_cast<unsigned char>(*p))) ++p;
+  return p - start >= 3;
+}
+
+// [+-]hh[:mm[:ss]] in seconds.
+bool read_time(const char *&p, int &out) {
+  int sign = 1;
+  if (*p == '+') ++p; else if (*p == '-') { sign = -1; ++p; }
+  if (!std::isdigit(static_cast<unsigned char>(*p))) return false;
+  int parts[3] = {0, 0, 0};
+  for (int i = 0; i < 3; ++i) {
+    char *end = nullptr;
+    parts[i] = static_cast<int>(std::strtol(p, &end, 10));
+    p = end;
+    if (*p == ':' && i < 2) ++p; else break;
+  }
+  out = sign * (parts[0] * 3600 + parts[1] * 60 + parts[2]);
+  return true;
+}
+
+bool read_day(const char *&p, TimeZone::Rule::Day &d) {
+  char *end = nullptr;
+  if (*p == 'M') {
+    d.kind = 'M';
+    ++p;
+    d.month = static_cast<int>(std::strtol(p, &end, 10)); p = end;
+    if (*p++ != '.') return false;
+    d.week = static_cast<int>(std::strtol(p, &end, 10)); p = end;
+    if (*p++ != '.') return false;
+    d.weekday = static_cast<int>(std::strtol(p, &end, 10)); p = end;
+  } else if (*p == 'J') {
+    d.kind = 'J';
+    ++p;
+    d.day = static_cast<int>(std::strtol(p, &end, 10)); p = end;
+  } else {
+    d.kind = 'N';
+    d.day = static_cast<int>(std::strtol(p, &end, 10)); p = end;
+  }
+  d.seconds = 7200;
+  if (*p == '/') {
+    ++p;
+    if (!read_time(p, d.seconds)) return false;
+  }
+  return true;
+}
+
+TimeZone::Rule parse_rule(const char *text) {
+  TimeZone::Rule r;
+  const char *p = text;
+  if (!*p || !skip_name(p)) return r;
+  int std_west = 0;
+  if (!read_time(p, std_west)) return r;
+  r.std_offset = -std_west;
+  r.defined = true;
+  if (!*p) return r;
+  if (!skip_name(p)) return r;
+  int dst_west = std_west - 3600;
+  if (*p && *p != ',') {
+    if (!read_time(p, dst_west)) return r;
+  }
+  r.dst_offset = -dst_west;
+  if (*p++ != ',') return r;
+  if (!read_day(p, r.start)) return r;
+  if (*p++ != ',') return r;
+  if (!read_day(p, r.end)) return r;
+  r.has_dst = true;
+  return r;
+}
+
+// Seconds from the start of `year` (UTC midnight of 1 January) to the local midnight of a rule's day, as days since the epoch.
+std::int64_t rule_day_epoch(int year_v, const TimeZone::Rule::Day &d) {
+  const auto jan1 = sys_days(year{year_v}/January/1);
+  if (d.kind == 'M') {
+    const auto first = sys_days(year{year_v}/month{static_cast<unsigned>(d.month)}/1);
+    const int first_wd = static_cast<int>(weekday{first}.c_encoding());
+    int dom = 1 + (d.weekday - first_wd + 7) % 7 + 7 * (d.week - 1);
+    const auto last = (year{year_v}/month{static_cast<unsigned>(d.month)}/std::chrono::last).day();
+    while (dom > static_cast<int>(unsigned(last))) dom -= 7;  // week 5 means the last one
+    return (first + days{dom - 1}).time_since_epoch().count();
+  }
+  const bool leap = year{year_v}.is_leap();
+  int n = d.day;
+  if (d.kind == 'J') {  // 1..365, February 29 is never counted
+    n -= 1;
+    if (leap && d.day >= 60) n += 1;
+  }
+  return (jan1 + days{n}).time_since_epoch().count();
+}
+
+int rule_offset(const TimeZone::Rule &r, std::int64_t utc_seconds) {
+  if (!r.has_dst) return r.std_offset;
+  const auto days_since = floor_div(utc_seconds + r.std_offset, kSecondsPerDay);
+  const int y = static_cast<int>(year_month_day(sys_days{days{days_since}}).year());
+  const std::int64_t start = rule_day_epoch(y, r.start) * kSecondsPerDay + r.start.seconds - r.std_offset;
+  const std::int64_t end = rule_day_epoch(y, r.end) * kSecondsPerDay + r.end.seconds - r.dst_offset;
+  const bool dst = start < end ? (utc_seconds >= start && utc_seconds < end) : (utc_seconds >= start || utc_seconds < end);
+  return dst ? r.dst_offset : r.std_offset;
+}
+
+} // namespace
+
+namespace {
+
+// Compare a database name with a requested one, ignoring letter case, without making copies.
+int compare_names(const char *a, std::string_view b) {
+  std::size_t i = 0;
+  for (; a[i] && i < b.size(); ++i) {
+    const int x = std::tolower(static_cast<unsigned char>(a[i])), y = std::tolower(static_cast<unsigned char>(b[i]));
+    if (x != y) return x < y ? -1 : 1;
+  }
+  if (!a[i] && i == b.size()) return 0;
+  return a[i] ? 1 : -1;
+}
+
+} // namespace
 
 TimeZone TimeZone::load(std::string_view name) {
-  const auto n = std::string(name);
-  const auto nl = lower(name);
-  if (n.empty() || nl == "utc") return TimeZone("UTC");
-  if (nl == "america/edmonton") return TimeZone("America/Edmonton");
-  if (nl == "america/new_york") return TimeZone("America/New_York");
-  if (nl == "europe/london") return TimeZone("Europe/London");
-  CODEM_FAIL("Unknown timezone: " + n + " (currently supported: UTC, America/Edmonton, America/New_York, Europe/London)");
+  if (name.empty() || compare_names("UTC", name) == 0) return TimeZone("UTC", nullptr, Rule{});
+  const auto *first = std::begin(kTzNames);
+  const auto *last = std::end(kTzNames);
+  const auto *it = std::lower_bound(first, last, name, [](const TzName &a, std::string_view b) { return compare_names(a.name, b) < 0; });
+  if (it == last || compare_names(it->name, name) != 0) {
+    CODEM_FAIL("Unknown timezone: " + std::string(name) + " (use an IANA name such as Europe/Paris or America/Edmonton)");
+  }
+  const Zone *zone = &kTzZones[it->zone];
+  return TimeZone(it->name, zone, parse_rule(zone->footer));
 }
 
-int TimeZone::offset_minutes_at_utc(std::int64_t utc_epoch_nanos) const {
-  if (name_ == "UTC") return 0;
-  if (name_ == "America/Edmonton") return EdmontonRules::offset_minutes_at_utc(utc_epoch_nanos);
-  if (name_ == "America/New_York") return NewYorkRules::offset_minutes_at_utc(utc_epoch_nanos);
-  if (name_ == "Europe/London") return LondonRules::offset_minutes_at_utc(utc_epoch_nanos);
-  return 0;
+int TimeZone::offset_seconds_at_utc(std::int64_t utc_epoch_nanos) const {
+  if (!zone_) return 0;
+  const std::int64_t sec = floor_div(utc_epoch_nanos, kNanosPerSecond);
+  const Zone &z = *zone_;
+  if (z.count == 0 || sec < z.trans[0]) {
+    if (z.count == 0 && rule_.defined) return rule_offset(rule_, sec);
+    return z.types[0].offset;
+  }
+  if (sec >= z.trans[z.count - 1] && rule_.defined) return rule_offset(rule_, sec);
+  const auto *at = std::upper_bound(z.trans, z.trans + z.count, sec);
+  return z.types[z.idx[(at - z.trans) - 1]].offset;
 }
 
 std::int64_t TimeZone::local_to_utc(std::int64_t local_epoch_nanos, int fold, std::string_view nonexistent) const {
-  if (name_ == "UTC") return local_epoch_nanos;
-  if (name_ == "America/Edmonton") return EdmontonRules::local_to_utc(local_epoch_nanos, fold, nonexistent);
-  if (name_ == "America/New_York") return NewYorkRules::local_to_utc(local_epoch_nanos, fold, nonexistent);
-  if (name_ == "Europe/London") return LondonRules::local_to_utc(local_epoch_nanos, fold, nonexistent);
-  return local_epoch_nanos;
+  if (!zone_) return local_epoch_nanos;
+  const std::int64_t local_sec = floor_div(local_epoch_nanos, kNanosPerSecond);
+  // A local time can belong to the offsets in force a day before or after it; keep each that maps back to itself.
+  const int probes[3] = {offset_seconds_at_utc((local_sec - kSecondsPerDay) * kNanosPerSecond),
+                         offset_seconds_at_utc(local_sec * kNanosPerSecond),
+                         offset_seconds_at_utc((local_sec + kSecondsPerDay) * kNanosPerSecond)};
+  int valid[3];
+  int count = 0;
+  for (int o : probes) {
+    if (std::find(valid, valid + count, o) != valid + count) continue;
+    if (offset_seconds_at_utc((local_sec - o) * kNanosPerSecond) == o) valid[count++] = o;
+  }
+  if (count == 1) return local_epoch_nanos - static_cast<std::int64_t>(valid[0]) * kNanosPerSecond;
+  if (count >= 2) {  // an overlap: the earlier instant has the larger offset
+    const int off = fold == 0 ? *std::max_element(valid, valid + count) : *std::min_element(valid, valid + count);
+    return local_epoch_nanos - static_cast<std::int64_t>(off) * kNanosPerSecond;
+  }
+  // A gap: the local time never happens.
+  if (nonexistent == "shift_forward") {
+    const int before = *std::min_element(probes, probes + 3);
+    const int after = *std::max_element(probes, probes + 3);
+    std::int64_t lo = local_sec - after, hi = local_sec - before;  // the offset is `before` at lo and has changed by hi
+    while (lo + 1 < hi) {
+      const std::int64_t mid = lo + (hi - lo) / 2;
+      if (offset_seconds_at_utc(mid * kNanosPerSecond) == before) lo = mid; else hi = mid;
+    }
+    return hi * kNanosPerSecond;
+  }
+  CODEM_FAIL("tz_localize: nonexistent local time (DST spring-forward gap)");
 }
 
 } // namespace pluss::codeh

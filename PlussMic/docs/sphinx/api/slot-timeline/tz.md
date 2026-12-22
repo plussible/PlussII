@@ -26,9 +26,7 @@ call (`fmt()`, `hour()`, another `tz()`, anything) — see Example 1.
 
 **name** (`std::string_view`)
 
-The target timezone. Only `"UTC"` (also the empty string),
-`"America/Edmonton"`, `"America/New_York"`, and `"Europe/London"` are
-recognized (case-insensitive); any other name throws.
+The target timezone. Any IANA zone name, such as `"Europe/Paris"` or `"Asia/Kolkata"`, and `"UTC"` (also the empty string); names match without regard to letter case, and an unknown name throws.
 
 ## Returns
 
@@ -61,9 +59,7 @@ std::cout << std::get<pluss::Note>(fmted.at(0)).at(0);
 
 ## Notes
 
-- Only four timezone names are recognized: `"UTC"` (or empty string),
-  `"America/Edmonton"`, `"America/New_York"`, and `"Europe/London"` — any
-  other name throws.
+- Every IANA zone name is accepted (for example `"Europe/Paris"`, `"Asia/Kolkata"`, `"Australia/Lord_Howe"`), with the offsets and daylight-saving rules the database holds for each year, past and future. Any other name throws.
 - Requires the slot to be `Timeline`-kind — a non-`Timeline` slot throws
   `"Slot::tl: slot kind must be Timeline"`.
 - Internally, a `Slot` stores each row's `Timeline` value independently

@@ -24,9 +24,7 @@ calendar fields (year/month/day/hour, and how they print) shifts.
 
 **name** (`std::string_view`)
 
-The target timezone. Only `"UTC"` (also the empty string), `"America/Edmonton"`,
-`"America/New_York"`, and `"Europe/London"` are recognized (case-insensitive); any
-other name throws.
+The target timezone. Any IANA zone name, such as `"Europe/Paris"` or `"Asia/Kolkata"`, and `"UTC"` (also the empty string); names match without regard to letter case, and an unknown name throws.
 
 ## Returns
 
@@ -79,9 +77,7 @@ July (Eastern Daylight Time).
 
 ## Notes
 
-- Only four timezone names are supported: `"UTC"` (or empty string),
-  `"America/Edmonton"`, `"America/New_York"`, and `"Europe/London"` — any other name
-  throws. There is no general IANA tzdata lookup.
+- Every IANA zone name is accepted (for example `"Europe/Paris"`, `"Asia/Kolkata"`, `"Australia/Lord_Howe"`), with the offsets and daylight-saving rules the database holds for each year, past and future. Any other name throws.
 - **`tz()` never changes the underlying instant** — it only relabels which timezone is
   used to interpret it for display and field extraction. Use
   [`localize()`](localize.md) if the data is naive local wall-clock text that needs to

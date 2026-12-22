@@ -29,8 +29,11 @@ from tables import number_tables  # noqa: E402
 
 NAT = np.iinfo(np.int64).min
 DAY = 86_400_000_000_000
-ZONES = ["UTC", "America/Edmonton", "America/New_York", "Europe/London"]
-OTHER_ZONES = ["Asia/Kolkata", "Australia/Lord_Howe", "Pacific/Chatham", "Europe/Paris", "Asia/Tokyo"]
+# Zones chosen for their rules: whole-hour and half-hour and 45-minute offsets, southern hemisphere summer time, a 30-minute
+# summer-time step, a skipped calendar day, a zone that left summer time, and one with Ramadan-length negative summer time.
+ZONES = ["UTC", "America/Edmonton", "America/New_York", "Europe/London", "Asia/Kolkata", "Asia/Kathmandu", "Australia/Lord_Howe",
+         "Pacific/Chatham", "Europe/Paris", "Asia/Tokyo", "America/Sao_Paulo", "Pacific/Apia", "Africa/Casablanca", "Europe/Dublin"]
+OTHER_ZONES = []
 UNDEF = NAT + 1  # reference value for an element the reference cannot define (a wall time in a daylight-saving gap or overlap)
 UNIT_NS = {"ns": 1, "us": 1000, "ms": 10**6, "s": 10**9, "min": 60 * 10**9, "h": 3600 * 10**9, "D": DAY, "W": 7 * DAY}
 
@@ -98,8 +101,37 @@ def duration_inputs(rng):
 
 
 # --- references -----------------------------------------------------------------------------------------------------------
+_ZONES = {}
+_EPOCH = dt.datetime(1970, 1, 1)
+
+
+def zone_of(name):
+    from zoneinfo import ZoneInfo
+    if name not in _ZONES:
+        _ZONES[name] = ZoneInfo(name)
+    return _ZONES[name]
+
+
+def offset_at_utc(sec, tz):
+    """Seconds east of UTC at an instant, from the zoneinfo database (whole seconds, so local mean time is exact)."""
+    when = (_EPOCH + dt.timedelta(seconds=sec)).replace(tzinfo=dt.timezone.utc)
+    return int(when.astimezone(zone_of(tz)).utcoffset().total_seconds())
+
+
 def index_of(a, tz):
-    return pd.DatetimeIndex(a.reshape(-1).astype("datetime64[ns]")).tz_localize("UTC").tz_convert(tz)
+    """Local wall-clock time of each instant, as naive datetimes. pandas drops the seconds of a historical offset, so the offset
+    comes from zoneinfo instead."""
+    flat = a.reshape(-1).astype(np.int64)
+    out = flat.copy()
+    cache = {}
+    for k, v in enumerate(flat):
+        if v == NAT:
+            continue
+        sec = int(v) // 10**9
+        if sec not in cache:
+            cache[sec] = offset_at_utc(sec, tz)
+        out[k] = v + cache[sec] * 10**9
+    return pd.DatetimeIndex(out.astype("datetime64[ns]"))
 
 
 def field(f, nat_value=-1, dtype=np.int64):
@@ -112,35 +144,39 @@ def field(f, nat_value=-1, dtype=np.int64):
     return run
 
 
-def from_index(idx, shape):
-    out = idx.tz_convert("UTC").tz_localize(None).values.astype("datetime64[ns]").astype(np.int64)
-    return out.reshape(shape)
-
-
 def calendar_move(a, tz, offset):
     """Move on the local calendar: add the offset to the wall time, then place the result in the zone."""
     naive = wall(a, tz)
-    ok = np.asarray(~naive.isna())
     moved = naive + offset
     return localize(moved, tz, a.shape)
 
 
 def wall(a, tz):
     """Local wall-clock values as naive datetimes."""
-    return index_of(a, tz).tz_localize(None)
+    return index_of(a, tz)
 
 
 def localize(naive, tz, shape, fold=0):
-    ok = np.asarray(~naive.isna())
-    out = np.full(len(naive), NAT, dtype=np.int64)
-    if ok.any():
-        sub = naive[ok]
-        loc = sub.tz_localize(tz, ambiguous="NaT", nonexistent="NaT")  # a gap or an overlap has no single answer
-        vals = loc.tz_convert("UTC").tz_localize(None).values.astype("datetime64[ns]").astype(np.int64)
-        undefined = np.asarray(loc.isna())
-        if tz != "UTC":
-            undefined = undefined | (vals < ns("2007-04-01")) | (vals >= ns("2037-01-01"))
-        out[ok] = np.where(undefined, UNDEF, vals)
+    """Instants for local wall times. A wall time that happens twice or never has no single answer: UNDEF."""
+    zone = zone_of(tz)
+    flat = naive.asi8.copy()
+    nat = np.asarray(naive.isna())
+    out = np.full(len(flat), NAT, dtype=np.int64)
+    cache = {}
+    for k, v in enumerate(flat):
+        if nat[k]:
+            continue
+        wall_sec, rest = divmod(int(v), 10**9)
+        if wall_sec not in cache:
+            local = _EPOCH + dt.timedelta(seconds=wall_sec)
+            found = set()
+            for f in (0, 1):
+                off = int(local.replace(tzinfo=zone, fold=f).utcoffset().total_seconds())
+                if offset_at_utc(wall_sec - off, tz) == off:
+                    found.add(wall_sec - off)
+            cache[wall_sec] = found.pop() if len(found) == 1 else None
+        got = cache[wall_sec]
+        out[k] = UNDEF if got is None else got * 10**9 + rest
     return out.reshape(shape)
 
 
@@ -184,6 +220,41 @@ def set_part(part):
                 res.append(t.replace(**{part: v}))
         return localize(pd.DatetimeIndex(res), tz, a.shape)
     return run
+
+
+def tz_localize_ref(a, tz, p):
+    """Read the UTC fields of each instant as a wall time in zone `to` (zoneinfo, which has the fold rule of PEP 495)."""
+    from zoneinfo import ZoneInfo
+    zone, utc = ZoneInfo(p["to"]), dt.timezone.utc
+    fold, shift = int(p["fold"]), p["nonexistent"] == "shift_forward"
+    out = np.full(a.size, NAT, dtype=np.int64)
+    for k, v in enumerate(a.reshape(-1)):
+        if v == NAT:
+            continue
+        secs, rest = divmod(int(v), 10**9)
+        wall = dt.datetime(1970, 1, 1) + dt.timedelta(seconds=secs)
+        local = wall.replace(tzinfo=zone, fold=fold)
+        back = local.astimezone(utc)
+        round_trip = back.astimezone(zone).replace(tzinfo=None)
+        if round_trip != wall:  # the wall time falls in a gap
+            if not shift:
+                out[k] = UNDEF
+                continue
+            o_before = local.replace(fold=0).utcoffset().total_seconds()
+            lo = int((wall - dt.datetime(1970, 1, 1)).total_seconds() - local.replace(fold=1).utcoffset().total_seconds())
+            hi = int((wall - dt.datetime(1970, 1, 1)).total_seconds() - o_before)
+            lo, hi = min(lo, hi) - 1, max(lo, hi) + 1
+            while lo + 1 < hi:
+                mid = (lo + hi) // 2
+                off = dt.datetime.fromtimestamp(mid, utc).astimezone(zone).utcoffset().total_seconds()
+                if off == o_before:
+                    lo = mid
+                else:
+                    hi = mid
+            out[k] = hi * 10**9
+            continue
+        out[k] = int((back - dt.datetime(1970, 1, 1, tzinfo=utc)).total_seconds()) * 10**9 + rest
+    return out.reshape(a.shape)
 
 
 def np_dt(a):
@@ -311,9 +382,9 @@ def specs():
     for part, vals in (("year", (1999, 2024)), ("month", (1, 2, 12)), ("day", (1, 15, 28)), ("hour", (0, 13, 23)),
                        ("minute", (0, 59)), ("second", (0, 59))):
         T("t.set_" + part, "t", set_part(part), [{"v": v} for v in vals], ("UTC", "America/Edmonton"))
-    T("t.tz_convert", "t", lambda a, tz, p: a.copy(), [{"to": z} for z in ZONES + OTHER_ZONES], ("UTC", "America/Edmonton"))
-    T("t.hour_other_zones", "t", field(lambda i: i.hour), tzs=OTHER_ZONES)
-    T("t.hour_before_2007", "t", field(lambda i: i.hour), tzs=("America/Edmonton", "Europe/London"), wide=True)
+    T("t.tz_convert", "t", lambda a, tz, p: a.copy(), [{"to": z} for z in ZONES], ("UTC", "America/Edmonton"))
+    T("t.tz_localize", "t", tz_localize_ref, [{"to": z, "fold": f, "nonexistent": n} for z in ZONES for f in (0, 1) for n in ("raise", "shift_forward")],
+      ("UTC",))
     T("t.fields_after_convert", "t", lambda a, tz, p: field(lambda i: i.hour)(a, p["to"], p), [{"to": z} for z in ZONES], ("America/Edmonton",))
     T("t.min", "t", reduce_valid(np.min))
     T("t.max", "t", reduce_valid(np.max))
@@ -386,7 +457,7 @@ def make_cases(spec, rng):
     du = duration_inputs(rng)
     pools = {True: timeline_pool(rng, True), False: timeline_pool(rng, False)}
     for tz in spec.tzs:
-        tl = pools[tz not in ("UTC",) and not spec.wide]
+        tl = pools[False]
         for p in spec.params:
             for i in range(len(SHAPES)):
                 if spec.kind == "t":
@@ -521,7 +592,8 @@ def write_report(path, rows, details, total):
          "Differential check of `pluss::Timeline` and `pluss::Duration`. The same inputs, generated once in numpy, go to a reference and to "
          "the library; dtype, shape and every value are compared. numpy supplies the tensor behaviour (its `datetime64` and `timedelta64` "
          "arrays have any rank, broadcast and propagate NaT); pandas supplies calendar fields, calendar moves, rounding and time zones "
-         "on the flattened values, reshaped afterwards. Neither library has a temporal tensor with calendars, so shape and calendar "
+         "on the flattened values, reshaped afterwards; time-zone offsets come from Python's `zoneinfo` over the same IANA database, because "
+         "pandas drops the seconds of a historical offset. Neither library has a temporal tensor with calendars, so shape and calendar "
          "results are checked against different references.", "",
          "## Environment", "",
          f"numpy {np.__version__}, pandas {pd.__version__}, tzdata {tzv}, python {platform.python_version()}, {platform.platform()}. "
@@ -535,10 +607,9 @@ def write_report(path, rows, details, total):
          "  --out=PlussQit/benchmarks/TIMELINE_DURATION_CORRECTNESS.md",
          "```", "",
          "## Results", "",
-         f"{total} cases. A row passes when every case matches. Where the reference has no single answer for an element (a local time "
-         "that falls in a daylight-saving gap or overlap, or a result outside the years 2007 to 2037 for a zone other than UTC, "
-         "because the library's rules are the current ones), that element is not compared; an error from the library on such a case "
-         "counts as the library's answer.", "",
+         f"{total} cases over {len(ZONES)} zones, from 1700 to 2250. A row passes when every case matches. Where the reference has no "
+         "single answer for an element (a local time that falls in a daylight-saving gap or overlap), that element is not compared; an "
+         "error from the library on such a case counts as the library's answer.", "",
          "@@TABLE[summary] Accuracy: cases per method and how the library compares with the reference", "",
          "| Method | Cases | Same | Reference rejects | Library also rejects | Library returns a result | Mismatches | Status |",
          "|---|---:|---:|---:|---:|---:|---:|---|"]
@@ -547,8 +618,19 @@ def write_report(path, rows, details, total):
         L.append(f"| `{op}` | {r['cases']} | {r['same']} | {r['ref_rejects']} | {r['also']} | {r['returns']} | {r['mismatch']} | {'pass' if not r['mismatch'] else 'open'} |")
     L += ["", "Columns: Same is the cases where every compared element matched. Reference rejects counts cases the reference refuses; of "
           "those, Library also rejects and Library returns a result add up to it.", "",
-          "Method names: `t.` is a `Timeline` method and `d.` a `Duration` method; `t.hour_other_zones` reads the hour in zones the library "
-          "does not know, and `t.hour_before_2007` reads it for dates before the current daylight-saving rules began.", "",
+          "Method names: `t.` is a `Timeline` method and `d.` a `Duration` method.", "",
+          "## History", "",
+          "The first run of this check, before the library read the IANA database, covered four zones (UTC, America/Edmonton, "
+          "America/New_York, Europe/London) with the current daylight-saving rules applied to every year, and judged results only from 2007 "
+          "to 2037. It left three rows open. Table 2 keeps them, with what each showed and how it ended.", "",
+          "@@TABLE[history] Accuracy: rows that were open before the library read the IANA database", "",
+          "| Method | Cases | Same | Mismatches | What it showed | Now |",
+          "|---|---:|---:|---:|---|---|",
+          "| `t.tz_convert` | 108 | 48 | 60 | Every zone but the four named was refused with `Unknown timezone` | pass |",
+          "| `t.hour_other_zones` | 30 | 0 | 30 | The hour in Asia/Kolkata, Australia/Lord_Howe, Pacific/Chatham, Europe/Paris and Asia/Tokyo could not be read | pass (the zones are now in the main table) |",
+          "| `t.hour_before_2007` | 12 | 0 | 0 | Dates before 2007 in America/Edmonton and Europe/London got the 2007 rules (Europe/London in 1969 should be UTC+1; "
+          "Edmonton in 1900 should be local mean time) | pass (every method is now checked from 1700 to 2250) |", "",
+          "Table 2 keeps the earlier result. The two `Duration` rows opened by the same first run, `d.ne` and `d.mod`, were fixed earlier and show as pass in Table 1.", "",
           "## Mismatches", ""]
     if not details:
         L.append("None.")

@@ -25,7 +25,7 @@ unchanged even though the instant it now represents has shifted.
 
 **options** (`const TimelineLocalizeOptions&`)
 
-`tz` (default `"UTC"`; must be one of the four supported names — see
+`tz` (default `"UTC"`; must be an IANA zone name — see
 [`tz()`](tz.md)'s Notes — and cannot be empty), `fold` (`0` or `1`; during the
 one-hour daylight-saving *fall-back* overlap, `fold = 0` resolves to the
 daylight offset and `fold = 1` resolves to the standard offset), and
@@ -297,7 +297,7 @@ offset is positive rather than negative.
   readings that have never been anchored to a real instant; reach for `tz()`
   when the ticks are already correct and you just want a different display
   timezone.
-- `options.tz` only accepts the same four names as `tz()` — anything else
+- `options.tz` accepts the same names as `tz()` — anything else
   throws — and cannot be empty.
 - `fold` only matters for the one hour of wall-clock time that repeats during
   a fall-back transition; outside that window it has no effect.

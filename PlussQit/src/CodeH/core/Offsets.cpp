@@ -40,11 +40,11 @@ static std::int64_t checked_i64(__int128 value, const char* where) {
   return static_cast<std::int64_t>(value);
 }
 
-static std::int64_t local_nanos(std::int64_t utc_ns, int offset_minutes,
+static std::int64_t local_nanos(std::int64_t utc_ns, int offset_seconds,
                                 const char* where) {
-  constexpr __int128 kNanosPerMinute = 60LL * 1'000'000'000LL;
+  constexpr __int128 kNanosPerSecond = 1'000'000'000LL;
   return checked_i64(static_cast<__int128>(utc_ns) +
-                         static_cast<__int128>(offset_minutes) * kNanosPerMinute,
+                         static_cast<__int128>(offset_seconds) * kNanosPerSecond,
                      where);
 }
 
@@ -77,7 +77,7 @@ static std::int64_t apply_months(std::int64_t utc_epoch_nanos,
                                  const char* tz_name, std::int64_t count,
                                  const char* where) {
   const auto tz = TimeZone::load(tz_name ? tz_name : "UTC");
-  const int off = tz.offset_minutes_at_utc(utc_epoch_nanos);
+  const int off = tz.offset_seconds_at_utc(utc_epoch_nanos);
   const std::int64_t local_ns = local_nanos(utc_epoch_nanos, off, where);
 
   int y, hh, mm, ss, nsec;
@@ -113,7 +113,7 @@ std::int64_t Years::apply_utc(std::int64_t utc_epoch_nanos, const char* tz_name)
 
 std::int64_t Days::apply_utc(std::int64_t utc_epoch_nanos, const char* tz_name) const {
   const auto tz = TimeZone::load(tz_name ? tz_name : "UTC");
-  const int off = tz.offset_minutes_at_utc(utc_epoch_nanos);
+  const int off = tz.offset_seconds_at_utc(utc_epoch_nanos);
   const auto local_ns = local_nanos(utc_epoch_nanos, off, "Timeline::add_days");
   constexpr __int128 kNanosPerDay = 86'400LL * 1'000'000'000LL;
   const auto target_local = checked_i64(
@@ -124,8 +124,8 @@ std::int64_t Days::apply_utc(std::int64_t utc_epoch_nanos, const char* tz_name) 
 
 std::int64_t BusinessDays::apply_utc(std::int64_t utc_epoch_nanos, const char* tz_name) const {
   const auto tz = TimeZone::load(tz_name ? tz_name : "UTC");
-  const int off = tz.offset_minutes_at_utc(utc_epoch_nanos);
-  std::int64_t local_ns = utc_epoch_nanos + (std::int64_t)off * 60LL * 1'000'000'000LL;
+  const int off = tz.offset_seconds_at_utc(utc_epoch_nanos);
+  std::int64_t local_ns = utc_epoch_nanos + (std::int64_t)off * 1'000'000'000LL;
 
   int y, hh, mm, ss, nsec;
   unsigned mo, d;
@@ -150,8 +150,8 @@ std::int64_t BusinessDays::apply_utc(std::int64_t utc_epoch_nanos, const char* t
 
 std::int64_t MonthEnd::apply_utc(std::int64_t utc_epoch_nanos, const char* tz_name) const {
   const auto tz = TimeZone::load(tz_name ? tz_name : "UTC");
-  const int off = tz.offset_minutes_at_utc(utc_epoch_nanos);
-  const std::int64_t local_ns = utc_epoch_nanos + (std::int64_t)off * 60LL * 1'000'000'000LL;
+  const int off = tz.offset_seconds_at_utc(utc_epoch_nanos);
+  const std::int64_t local_ns = utc_epoch_nanos + (std::int64_t)off * 1'000'000'000LL;
 
   int y, hh, mm, ss, nsec;
   unsigned mo, d;
@@ -160,8 +160,8 @@ std::int64_t MonthEnd::apply_utc(std::int64_t utc_epoch_nanos, const char* tz_na
   // Move by n months first.
   Months m(n);
   const auto moved_utc = m.apply_utc(utc_epoch_nanos, tz_name);
-  const int off2 = tz.offset_minutes_at_utc(moved_utc);
-  const std::int64_t moved_local = moved_utc + (std::int64_t)off2 * 60LL * 1'000'000'000LL;
+  const int off2 = tz.offset_seconds_at_utc(moved_utc);
+  const std::int64_t moved_local = moved_utc + (std::int64_t)off2 * 1'000'000'000LL;
   split_local(moved_local, y, mo, d, hh, mm, ss, nsec);
 
   const unsigned dim = days_in_month(y, mo);

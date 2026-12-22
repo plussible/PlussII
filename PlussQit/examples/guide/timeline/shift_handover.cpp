@@ -12,7 +12,7 @@ int main() {
                           .tz_localize("Europe/London");
   show("start, London", london_start.strftime("%a %d %b %H:%M %Z"));
 
-  // 2. The same instants in two other cities (the zones this build knows are UTC, Europe/London, America/New_York and America/Edmonton): tz_convert changes the view, never the moment.
+  // 2. The same instants in two other cities (any IANA zone name works): tz_convert changes the view, never the moment.
   show("start, New York", london_start.tz_convert("America/New_York").strftime("%a %d %b %H:%M %Z"));
   show("start, Edmonton", london_start.tz_convert("America/Edmonton").strftime("%a %d %b %H:%M %Z"));
 

@@ -25,7 +25,7 @@ a single frame, broadcast across the whole `Atlas` via
 
 **options** (`const TimelineLocalizeOptions&`)
 
-`tz` (default `"UTC"`; must be one of the four supported names — see
+`tz` (default `"UTC"`; must be an IANA zone name — see
 [`tz()`](tz.md) — and cannot be empty), `fold` (`0` or `1`; disambiguates the
 daylight-saving fall-back overlap), and `nonexistent` (only `"shift_forward"` is a
 recognized handling mode for a spring-forward-gap reading; anything else, including
@@ -112,7 +112,7 @@ actually moved: `18,000` seconds later for January (Eastern Standard Time, `-5:0
   `localize()` only when the current ticks are naive local readings that have never been
   anchored to a real instant; reach for `tz()` when the ticks are already correct and a
   different display timezone is all that's needed.
-- `options.tz` only accepts the same four names as `tz()`, and cannot be empty.
+- `options.tz` accepts the same names as `tz()`, and cannot be empty.
 - `Atlas::tl()` requires **every** feature on each stacked frame to already be
   `Timeline`-kind, checked lazily per frame the first time a method like this
   one is actually called — see [`Atlas::tl`](../atlas/tl.md).

@@ -106,7 +106,7 @@ int main() {
                           .tz_localize("Europe/London");
   show("start, London", london_start.strftime("%a %d %b %H:%M %Z"));
 
-  // 2. The same instants in two other cities (the zones this build knows are UTC, Europe/London, America/New_York and America/Edmonton): tz_convert changes the view, never the moment.
+  // 2. The same instants in two other cities (any IANA zone name works): tz_convert changes the view, never the moment.
   show("start, New York", london_start.tz_convert("America/New_York").strftime("%a %d %b %H:%M %Z"));
   show("start, Edmonton", london_start.tz_convert("America/Edmonton").strftime("%a %d %b %H:%M %Z"));
 
@@ -157,11 +157,11 @@ hours between the two noons: 25
 - **Calendar or elapsed:** use `add_days` and `add_months` when the rule is stated in calendar terms ("the same time tomorrow", "the last day of the month"); use `Duration` when it is stated in elapsed terms ("30 days of terms", "an eight-hour shift").
 - **Local or instant:** parse and display local times with a zone; compute and compare instants.
 - **Business days:** `is_business_day` is the plain Monday-to-Friday rule, with no holidays; push dates yourself, as the program does, when you need a different rule.
-- **Zones:** this build knows UTC, Europe/London, America/New_York and America/Edmonton; ask for another and you are told so.
+- **Zones:** every IANA zone name is known, with its rules for every year; a name that is in no zone database is refused and named in the error.
 
 ## Pitfalls
 
-A local time that does not exist, and a zone that is not available, are both refused rather than guessed.
+A local time that does not exist, and a zone name that is in no database, are both refused rather than guessed.
 
 ```cpp
 #include <pluss/pluss.h>
@@ -179,9 +179,9 @@ int main() {
   }
   // 2. Say what to do instead: shift forward past the gap.
   std::cout << "with nonexistent=\"shift_forward\": " << pluss::note::print(local.tz_localize("Europe/London", 0, "shift_forward").strftime("%H:%M")) << "\n";
-  // 3. A zone this build does not know is named in the error.
+  // 3. A name that is in no zone database is named in the error.
   try {
-    (void)local.tz_localize("Asia/Tokyo");
+    (void)local.tz_localize("Mars/Olympus_Mons");
   } catch (const pluss::Error &e) {
     std::cout << "error: " << e.message() << "\n";
   }
@@ -194,7 +194,7 @@ Output
 error: tz_localize: nonexistent local time (DST spring-forward gap)
 with nonexistent="shift_forward": Note(shape=[], dim=0, numel=1, encoding=utf8)
 "02:00"
-error: Unknown timezone: Asia/Tokyo (currently supported: UTC, America/Edmonton, America/New_York, Europe/London)
+error: Unknown timezone: Mars/Olympus_Mons (use an IANA name such as Europe/Paris or America/Edmonton)
 ```
 01:30 on the morning the clocks go forward never happens in London, so `tz_localize` refuses it; the argument `"shift_forward"` says to move past the gap. If the data may contain such times, decide on the rule rather than discover it in production.
 

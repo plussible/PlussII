@@ -209,9 +209,9 @@ static inline bool is_day_unit(std::string_view unit) {
 static void epoch_nanos_to_local_fields(std::int64_t ns_utc, const TimeZone& tz,
                                         int& y, int& mo, int& d, int& hh, int& mm, int& ss, int& nsec,
                                         int* out_offset_min = nullptr) {
-  const int off = tz.offset_minutes_at_utc(ns_utc);
-  if (out_offset_min) *out_offset_min = off;
-  const auto tp = sys_time<nanoseconds>(nanoseconds(ns_utc + (std::int64_t)off * 60LL * 1'000'000'000LL));
+  const int off = tz.offset_seconds_at_utc(ns_utc);
+  if (out_offset_min) *out_offset_min = off / 60;
+  const auto tp = sys_time<nanoseconds>(nanoseconds(ns_utc + (std::int64_t)off * 1'000'000'000LL));
   const auto dp = floor<days>(tp);
   const auto ymd = year_month_day(dp);
   y = int(ymd.year());
@@ -690,9 +690,9 @@ Timeline impl_dt_round(const Timeline& a, std::string_view mode, std::string_vie
   it.for_each_index([&](std::int64_t, std::int64_t ao, std::int64_t, std::int64_t oo) {
     const auto v = ap[ao];
     if (v == Timeline::kNaT) { op[oo] = Timeline::kNaT; return; }
-    const int off = tz.offset_minutes_at_utc(v);
+    const int off = tz.offset_seconds_at_utc(v);
     const __int128 local128 = static_cast<__int128>(v) +
-        static_cast<__int128>(off) * 60 * 1'000'000'000LL;
+        static_cast<__int128>(off) * 1'000'000'000LL;
     CODEM_CHECK(local128 > std::numeric_limits<std::int64_t>::min() &&
                     local128 <= std::numeric_limits<std::int64_t>::max(),
                 "Timeline round: local timestamp is outside the supported range");
@@ -724,7 +724,7 @@ Timeline impl_dt_round(const Timeline& a, std::string_view mode, std::string_vie
 
     const auto earlier = tz.local_to_utc(local_rounded, 0, "raise");
     const auto later = tz.local_to_utc(local_rounded, 1, "raise");
-    if (earlier != later && tz.offset_minutes_at_utc(later) == off) {
+    if (earlier != later && tz.offset_seconds_at_utc(later) == off) {
       op[oo] = later;
     } else {
       op[oo] = earlier;
@@ -795,9 +795,9 @@ Timeline impl_date_range(const Timeline& start, const Timeline& end, std::string
 
     constexpr __int128 ns_per_second = 1'000'000'000LL;
     constexpr __int128 ns_per_day = 86'400LL * ns_per_second;
-    const int offset = tz.offset_minutes_at_utc(tick);
+    const int offset = tz.offset_seconds_at_utc(tick);
     const __int128 local_value = static_cast<__int128>(tick) +
-        static_cast<__int128>(offset) * 60 * ns_per_second;
+        static_cast<__int128>(offset) * ns_per_second;
     CODEM_CHECK(local_value > std::numeric_limits<std::int64_t>::min() &&
                     local_value <= std::numeric_limits<std::int64_t>::max(),
                 "date_range local timestamp is outside the supported range");
@@ -1756,10 +1756,10 @@ std::int64_t boundary_years_(const SpanFields& start, const SpanFields& end) {
 }
 
 std::int64_t local_epoch_day_(std::int64_t ns_utc, const TimeZone& tz) {
-  const int off = tz.offset_minutes_at_utc(ns_utc);
+  const int off = tz.offset_seconds_at_utc(ns_utc);
   constexpr __int128 kNanosPerDay = 86'400LL * 1'000'000'000LL;
   const __int128 local_ns = static_cast<__int128>(ns_utc) +
-      static_cast<__int128>(off) * 60LL * 1'000'000'000LL;
+      static_cast<__int128>(off) * 1'000'000'000LL;
   __int128 day = detail::divide_bounded_wide_by_u64(
       local_ns, static_cast<std::uint64_t>(kNanosPerDay));
   if (local_ns < 0 && local_ns - day * kNanosPerDay != 0) {

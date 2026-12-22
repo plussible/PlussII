@@ -30,7 +30,7 @@ explanation and the exact throw message.
 
 **options** (`const pluss::table::TimelineLocalizeOptions&`)
 
-`tz` (default `"UTC"`; must be one of the four supported names — see
+`tz` (default `"UTC"`; must be an IANA zone name — see
 [`tz()`](tz.md) — and cannot be empty), `fold` (`0` or `1`; disambiguates
 the daylight-saving fall-back overlap), and `nonexistent` (only
 `"shift_forward"` is a recognized handling mode for a
@@ -85,7 +85,7 @@ rendered as NY-local wall-clock time.
 ## Notes
 
 - **`localize()` changes the underlying instant; [`tz()`](tz.md) never does.**
-- `options.tz` only accepts the same four names as `tz()`, and cannot be empty.
+- `options.tz` accepts the same names as `tz()`, and cannot be empty.
 - Internally, each bound key stores its `Timeline` values
   independently; the resulting per-row tz labels round-trip correctly through
   the `kindle::Stream` boundary every further `.tl()` call goes through. If

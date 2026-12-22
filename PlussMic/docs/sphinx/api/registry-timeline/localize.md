@@ -24,7 +24,7 @@ further `.tl()` call — see Example 1.
 
 **options** (`const pluss::table::TimelineLocalizeOptions&`)
 
-`tz` (default `"UTC"`; must be one of the four supported names — see
+`tz` (default `"UTC"`; must be an IANA zone name — see
 [`tz()`](tz.md) — and cannot be empty), `fold` (`0` or `1`; disambiguates
 the daylight-saving fall-back overlap), and `nonexistent` (only
 `"shift_forward"` is a recognized handling mode for a
@@ -78,7 +78,7 @@ correctly rendered as NY-local wall-clock time.
 
 - **`localize()` changes the underlying instant; [`tz()`](tz.md) never
   does.**
-- `options.tz` only accepts the same four names as `tz()`, and cannot be
+- `options.tz` accepts the same names as `tz()`, and cannot be
   empty.
 - Requires every bound field to be `Timeline`-kind — a non-`Timeline` field
   throws `"Slot::tl: slot kind must be Timeline"`.

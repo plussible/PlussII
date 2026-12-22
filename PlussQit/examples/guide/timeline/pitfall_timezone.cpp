@@ -1,4 +1,4 @@
-// A wall-clock time is not an instant until it has a zone, and only some zones are available. Both mistakes are reported, not guessed.
+// A wall-clock time is not an instant until it has a zone, and a zone must be a name in the IANA database. Both mistakes are reported, not guessed.
 #include <pluss/pluss.h>
 
 #include <iostream>
@@ -14,9 +14,9 @@ int main() {
   }
   // 2. Say what to do instead: shift forward past the gap.
   std::cout << "with nonexistent=\"shift_forward\": " << pluss::note::print(local.tz_localize("Europe/London", 0, "shift_forward").strftime("%H:%M")) << "\n";
-  // 3. A zone this build does not know is named in the error.
+  // 3. A name that is in no zone database is named in the error.
   try {
-    (void)local.tz_localize("Asia/Tokyo");
+    (void)local.tz_localize("Mars/Olympus_Mons");
   } catch (const pluss::Error &e) {
     std::cout << "error: " << e.message() << "\n";
   }

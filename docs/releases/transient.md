@@ -4,6 +4,8 @@ The latest validated development build. It carries no version number and is repl
 
 ## Changes since 0.0.6
 
+- Time zones: `Timeline` reads the IANA time-zone database, compiled into the library, so every zone name works (`Europe/Paris`, `Asia/Kolkata`, `Australia/Lord_Howe`, ...) and names match without regard to letter case. Offsets and daylight-saving rules are right for every year, not only the current ones: Europe/London in 1969 is UTC+1, and America/Edmonton in 1900 is on local mean time, whose offset has seconds. An unknown name raises a `pluss::Error`. Before, only UTC, America/Edmonton, America/New_York and Europe/London were known, all with the 2007 rules.
+- Fixed: `Duration::ne` is true when one side is absent (it was false); `Duration::mod` gives a remainder with the sign of the divisor, as the floor division does.
 - Fixed: `Model::save` wrote the standardization statistics (`standardize = true`) with six significant digits, so a model loaded from the file predicted slightly differently from the model that was saved; they are now written with full precision.
 - NodeK speed on the CPU: `gelu` and `layer_norm` (value and gradient) run as one pass over float32/float64 tensors instead of a chain of element-wise operations; an LSTM layer is one tape operation with a fused gate pass and a backward pass through time (no per-step gather, whose gradient built a full-size tensor per step). Higher-order gradients through the fused LSTM layer are not supported; GELU and layer norm fall back to the composed form when the backward pass is recorded.
 - `pluss run file.cpp --project <folder>` builds one file against that project's libraries.

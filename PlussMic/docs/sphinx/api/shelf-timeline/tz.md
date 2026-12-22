@@ -21,9 +21,7 @@ and box-table display) shifts.
 
 **name** (`std::string_view`)
 
-The target timezone. Only `"UTC"` (also the empty string),
-`"America/Edmonton"`, `"America/New_York"`, and `"Europe/London"` are
-recognized (case-insensitive); any other name throws.
+The target timezone. Any IANA zone name, such as `"Europe/Paris"` or `"Asia/Kolkata"`, and `"UTC"` (also the empty string); names match without regard to letter case, and an unknown name throws.
 
 ## Returns
 
@@ -79,32 +77,46 @@ Relabeling to `America/New_York` and then straight back to `UTC` reproduces
 the exact original display — confirming no instant was ever altered along the
 way, only the lens used to read it.
 
-Example 3. An unrecognized timezone name throws.
+Example 3. Read the same instants in a half-hour zone, then pass a name that is in no zone database to see the call throw.
 
+<!-- example: kindle/reference/shelf_timeline/tz_3.cpp -->
 ```cpp
-try {
-  auto bad = events.tl().tz("Asia/Tokyo");
-} catch (const pluss::Error& e) {
-  std::string msg(e.message());
-  std::cout << msg.substr(0, msg.find('\n')) << "\n";
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto events = Shelf(pluss::make_timeline({"2024-01-31T09:15:30Z", "2024-07-15T09:15:30Z"}));
+
+  // A real zone the database holds, with its half-hour offset.
+  std::cout << events.tl().tz("Asia/Kolkata");
+
+  // A name that is in no zone database.
+  try {
+    auto bad = events.tl().tz("Mars/Olympus_Mons");
+  } catch (const pluss::Error& e) {
+    std::string msg(e.message());
+    std::cout << msg.substr(0, msg.find('\n')) << "\n";
+  }
 }
 ```
 
-### Output
+Output
 
 ```text
-Unknown timezone: Asia/Tokyo (currently supported: UTC, America/Edmonton, America/New_York, Europe/London)
+0  2024-01-31 14:45:30
+1  2024-07-15 14:45:30
+ptype: Timeline
+Unknown timezone: Mars/Olympus_Mons (use an IANA name such as Europe/Paris or America/Edmonton)
 ```
+<!-- /example -->
 
-`"Asia/Tokyo"` is a real IANA zone name, but this project only ships rules for
-the four zones listed in the error — there's no general tzdata lookup
-backing it.
+`"Asia/Kolkata"` is read from the zone database, which holds every IANA zone and its history; a name that is in no database is refused with the message above.
 
 ## Notes
 
-- Only four timezone names are supported: `"UTC"` (or empty string),
-  `"America/Edmonton"`, `"America/New_York"`, and `"Europe/London"` — any
-  other name throws. There is no general IANA tzdata lookup.
+- Every IANA zone name is accepted (for example `"Europe/Paris"`, `"Asia/Kolkata"`, `"Australia/Lord_Howe"`), with the offsets and daylight-saving rules the database holds for each year, past and future. Any other name throws.
 - **`tz()` never changes the underlying instant** — it only relabels which
   timezone is used to interpret it for display and field extraction (like
   [`hour()`](hour.md)/[`year()`](year.md)). Use [`localize()`](localize.md) if
