@@ -25,7 +25,8 @@ import torch
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent / "NodeK" / "parity" / "modules"))
 from framework import write_array  # noqa: E402
 
-TOLERANCE = 5e-5  # float32 training
+TOLERANCE = 5e-5  # float32 training on the CPU
+GPU_TOLERANCE = 5e-4  # float32 training on a GPU
 
 
 def read_weights(path):
@@ -66,6 +67,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("runner")
     parser.add_argument("--json")
+    parser.add_argument("--device", default="cpu", choices=["cpu", "mps", "cuda"], help="run Ice on this device; the reference stays on the CPU")
     a = parser.parse_args()
     rng = np.random.default_rng(0)
     results, lines, cases = [], [], []
@@ -89,12 +91,15 @@ def main():
             cases.append((f"obs {obs}, {actions} actions, hidden {hidden} x {layers}, discount {discount}, double={double}, sync {sync}, "
                           f"{epochs} epochs of batch {batch}, {'Huber' if huber else 'squared'} loss", (obs, actions, hidden, layers, discount, double, sync, epochs, batch, lr, huber),
                           (o, act, rew, nxt, done)))
-        (folder / "cases.txt").write_text("\n".join(lines) + "\n")
+        (folder / "cases.txt").write_text("\n".join(l + f" device={a.device}" for l in lines) + "\n")
         subprocess.run([a.runner, str(folder / "cases.txt")], check=True)
         for n, (name, spec, data) in enumerate(cases):
             obs, actions, hidden, layers, discount, double, sync, epochs, batch, lr, huber = spec
             row = {"model": name, "ok": False, "output": None, "stages": None, "note": ""}
             try:
+                for tag in ("init", "trained"):
+                    if (folder / f"{tag}{n}.err").exists():
+                        raise RuntimeError("runner: " + (folder / f"{tag}{n}.err").read_text().replace("\n"," | ")[:1500])
                 w0 = read_weights(f"{folder}/init{n}.agent.online.weights")
                 online, target = Tower(obs, actions, hidden, layers), Tower(obs, actions, hidden, layers)
                 online.load(w0)
@@ -125,14 +130,14 @@ def main():
                 d_on = max(float(np.max(np.abs(g - r))) for g, r in zip(got_online, online.flat()))
                 d_tg = max(float(np.max(np.abs(g - r))) for g, r in zip(got_target, target.flat()))
                 row["output"], row["stages"] = d_on, d_tg
-                if max(d_on, d_tg) > TOLERANCE:
+                if max(d_on, d_tg) > (TOLERANCE if a.device == "cpu" else GPU_TOLERANCE):
                     row["note"] = "per tensor: " + " ".join(f"{float(np.max(np.abs(g - r))):.1e}" for g, r in zip(got_online, online.flat()))
-                row["ok"] = max(d_on, d_tg) <= TOLERANCE
+                row["ok"] = max(d_on, d_tg) <= (TOLERANCE if a.device == "cpu" else GPU_TOLERANCE) and (folder / f"trained{n}.device").read_text().strip() == a.device
                 moved = max(float(np.max(np.abs(g - r))) for g, r in zip(got_online, w0))
                 if moved < 1e-3:
                     row["ok"], row["note"] = False, "the weights barely moved"
             except Exception as e:  # noqa: BLE001
-                row["note"] = f"{type(e).__name__}: {e}"[:200]
+                row["note"] = f"{type(e).__name__}: {e}"[:1800]
             results.append(row)
     for r in results:
         print(("ok   " if r["ok"] else "FAIL ") + r["model"], r["output"], r["stages"], r["note"])

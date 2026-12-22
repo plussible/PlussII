@@ -40,6 +40,18 @@ std::int64_t integer(const Settings& s, const std::string& key, std::int64_t fal
   return it == s.end() ? fallback : std::stoll(it->second);
 }
 
+
+// device=cpu|mps|cuda: a training kind asks for a GPU (CUDA where there is one, else Metal; a missing GPU is an error, not a fallback).
+ice::TrainPlatform train_platform(const Settings& s) {
+  const auto it = s.find("device");
+  return it == s.end() || it->second == "cpu" ? ice::TrainPlatform::CPU : ice::TrainPlatform::GPU;
+}
+pluss::Platform device_of(const Settings& s) {
+  const auto it = s.find("device");
+  return it == s.end() || it->second == "cpu" ? pluss::pCPU : it->second == "mps" ? pluss::pMPS : pluss::pCUDA;
+}
+std::string platform_name(const Series& x) { return x.platform() == pluss::pCPU ? "cpu" : x.platform() == pluss::pMPS ? "mps" : "cuda"; }
+
 void load_all(pluss::nn::Module& net, const std::string& path) {
   const auto saved = ice::io::read_safetensors(path);
   pluss::nn::Module::Snapshot snapshot = net.snapshot();
@@ -55,7 +67,7 @@ void load_all(pluss::nn::Module& net, const std::string& path) {
         problems += " shape:" + entry.name;
         continue;
       }
-      entry.value = found->second.to(pluss::pCPU, entry.value.scalar_type());
+      entry.value = found->second.to(entry.value.platform(), entry.value.scalar_type());
     }
   };
   take(snapshot.parameters);
@@ -238,6 +250,7 @@ int main(int argc, char** argv) {
         o.shuffle = false;
         o.validation.split_ratio = 0.0;
         o.execution.max_epochs = integer(s, "epochs", 1);
+        o.execution.platform = train_platform(s);
         o.loop_regularization.min_delta = 0.0;
         judge.learn(lines(s.at("texts")), lines(s.at("labels")), o);
         judge.save(out + ".judge");
@@ -268,6 +281,7 @@ int main(int argc, char** argv) {
         o.execution.max_epochs = integer(s, "epochs", 1);
         o.execution.grad_clip = {.mode = pluss::nn::optim::GradientClipMode::None};
         o.loop_regularization.early_stopping = false;
+        o.execution.platform = train_platform(s);
         ice::models::AutoregressiveBatch batch;
         batch.encoder_inputs = parity::read(s.at("o"));
         batch.decoder_inputs = parity::read(s.at("d"));
@@ -276,6 +290,7 @@ int main(int argc, char** argv) {
         model.learn(batch, o);
         model.save(out + ".fc");
         const auto forecast = model.predict(batch);
+        std::ofstream(out + ".device") << platform_name(forecast.mean) << "\n";
         parity::write(out + ".mean.bin", forecast.mean);
         parity::write(out + ".scale.bin", forecast.scale);
         std::ofstream(out + ".assess.txt") << std::setprecision(17) << model.assess(batch) << "\n";
@@ -295,16 +310,19 @@ int main(int argc, char** argv) {
         o.use_huber = integer(s, "huber", 1) != 0;
         o.validation.split_ratio = 0.0;
         o.execution.max_epochs = integer(s, "epochs", 1);
+        o.execution.platform = train_platform(s);
         o.execution.grad_clip = {.mode = pluss::nn::optim::GradientClipMode::None};
         o.loop_regularization.early_stopping = false;
         agent.learn(ice::models::ActionValueBatch{.observation = parity::read(s.at("o")), .action = parity::read(s.at("a")),
                                                   .reward = parity::read(s.at("r")), .next_observation = parity::read(s.at("n")),
                                                   .done = parity::read(s.at("d"))}, o);
         agent.save(out + ".agent");
-        parity::write(out + ".q.bin", agent.predict(parity::read(s.at("o"))));
+        const Series q = agent.predict(parity::read(s.at("o")));
+        std::ofstream(out + ".device") << platform_name(q) << "\n";
+        parity::write(out + ".q.bin", q);
         continue;
       }
-      const Series x = parity::read(s.at("in"));
+      const Series x = parity::read(s.at("in")).to(device_of(s), device_of(s) == pluss::pCPU ? pluss::ScalarType::Float64 : pluss::ScalarType::Float32);
       const pluss::nn::DisableGrad no_grad;
       if (kind == "ice.tft_grn") {
         // ice.tft_grn input= hidden= output= context=: the gated residual network of the temporal fusion transformer
@@ -328,9 +346,10 @@ int main(int argc, char** argv) {
         ice::models::ResNet model(ice::models::ResNetOptions{.depth = static_cast<int>(integer(s, "depth", 18)),
                                                              .classes = integer(s, "classes", 10),
                                                              .channels = integer(s, "channels", 3)});
-        model.to(pluss::pCPU, pluss::ScalarType::Float64);
+        model.to(device_of(s), device_of(s) == pluss::pCPU ? pluss::ScalarType::Float64 : pluss::ScalarType::Float32);
         load_all(model.module(), s.at("w"));
         model.eval();
+        std::ofstream(out + ".device") << platform_name(model.forward(x)) << "\n";
         parity::write(out + ".y.bin", model.forward(x));
         const auto stages = model.features(x);
         for (std::size_t i = 0; i < stages.size(); ++i) parity::write(out + ".f" + std::to_string(i) + ".bin", stages[i]);
@@ -339,17 +358,19 @@ int main(int argc, char** argv) {
             .classes = integer(s, "classes", 10), .image = integer(s, "image", 32), .patch = integer(s, "patch", 8),
             .channels = integer(s, "channels", 3), .width = integer(s, "width", 16), .depth = integer(s, "depth", 2),
             .heads = integer(s, "heads", 2), .mlp = integer(s, "mlp", 32)});
-        model.to(pluss::pCPU, pluss::ScalarType::Float64);
+        model.to(device_of(s), device_of(s) == pluss::pCPU ? pluss::ScalarType::Float64 : pluss::ScalarType::Float32);
         load_all(model.module(), s.at("w"));
         model.eval();
+        std::ofstream(out + ".device") << platform_name(model.forward(x)) << "\n";
         parity::write(out + ".y.bin", model.forward(x));
         parity::write(out + ".f0.bin", model.features(x));
       } else if (kind == "ice.unet") {
         ice::models::UNet model(ice::models::UNetOptions{.classes = integer(s, "classes", 2), .channels = integer(s, "channels", 3),
                                                          .width = integer(s, "width", 8), .depth = static_cast<int>(integer(s, "depth", 2))});
-        model.to(pluss::pCPU, pluss::ScalarType::Float64);
+        model.to(device_of(s), device_of(s) == pluss::pCPU ? pluss::ScalarType::Float64 : pluss::ScalarType::Float32);
         load_all(model.module(), s.at("w"));
         model.eval();
+        std::ofstream(out + ".device") << platform_name(model.forward(x)) << "\n";
         parity::write(out + ".y.bin", model.forward(x));
       } else {
         PLUSS_FAIL("unknown kind " + kind);

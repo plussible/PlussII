@@ -4,6 +4,7 @@ The latest validated development build. It carries no version number and is repl
 
 ## Changes since 0.0.6
 
+- Fixed: `ActionValueAgent::learn` on a GPU stopped at its first batch with "expected all Series on same platform" (the row indices were made on the CPU); the agent now trains on Metal and CUDA and matches the CPU's training step for step.
 - Time zones: `Timeline` reads the IANA time-zone database, compiled into the library, so every zone name works (`Europe/Paris`, `Asia/Kolkata`, `Australia/Lord_Howe`, ...) and names match without regard to letter case. Offsets and daylight-saving rules are right for every year, not only the current ones: Europe/London in 1969 is UTC+1, and America/Edmonton in 1900 is on local mean time, whose offset has seconds. An unknown name raises a `pluss::Error`. Before, only UTC, America/Edmonton, America/New_York and Europe/London were known, all with the 2007 rules.
 - Fixed: `Duration::ne` is true when one side is absent (it was false); `Duration::mod` gives a remainder with the sign of the divisor, as the floor division does.
 - Fixed: `Model::save` wrote the standardization statistics (`standardize = true`) with six significant digits, so a model loaded from the file predicted slightly differently from the model that was saved; they are now written with full precision.

@@ -28,7 +28,8 @@ from to_safetensors import write as write_safetensors  # noqa: E402
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "NodeK" / "parity" / "modules"))
 from framework import read_array, write_array  # noqa: E402  (the same tensor file format the runner reads)
 
-TOLERANCE = 1e-9
+TOLERANCE = 1e-9  # float64 on the CPU
+GPU_TOLERANCE = 1e-3  # float32 on a GPU, against the float64 reference
 
 
 def randomise(model, seed):
@@ -140,11 +141,20 @@ def relative(a, b):
     return float(np.max(np.abs(a - b) / np.maximum(np.abs(b), 1.0)))
 
 
+def relative_to_largest(a, b):
+    """The largest difference as a share of the largest value: a float32 run of a deep network keeps its digits relative to the size of
+    its activations, which random weights can make very large."""
+    return float(np.max(np.abs(a - b)) / max(float(np.max(np.abs(b))), 1.0))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("runner")
     parser.add_argument("--json")
+    parser.add_argument("--device", default="cpu", choices=["cpu", "mps", "cuda"], help="run Ice on this device; the reference stays on the CPU")
     arguments = parser.parse_args()
+    tolerance = TOLERANCE if arguments.device == "cpu" else GPU_TOLERANCE
+    compare = relative if arguments.device == "cpu" else relative_to_largest
     results = []
     with tempfile.TemporaryDirectory() as folder:
         folder = Path(folder)
@@ -170,6 +180,7 @@ def main():
             refs.append((name, kind, expected))
         listing = folder / "cases.txt"
         listing.write_text("\n".join(lines) + "\n")
+        listing.write_text("\n".join(l + f" device={arguments.device}" for l in listing.read_text().splitlines()) + "\n")
         subprocess.run([arguments.runner, str(listing)], check=True)
         for n, (name, kind, expected) in enumerate(refs):
             err = folder / f"c{n}.err"
@@ -177,14 +188,17 @@ def main():
             if err.exists():
                 row["note"] = err.read_text()[:200]
             else:
-                row["output"] = relative(read_array(folder / f"c{n}.y.bin"), expected[0])
+                ran_on = (folder / f"c{n}.device").read_text().strip() if (folder / f"c{n}.device").exists() else "?"
+                row["output"] = compare(read_array(folder / f"c{n}.y.bin"), expected[0])
                 stages = []
                 for i, e in enumerate(expected[1:]):
                     f = folder / f"c{n}.f{i}.bin"
                     if e is not None and f.exists():
-                        stages.append(relative(read_array(f), e))
+                        stages.append(compare(read_array(f), e))
                 row["stages"] = max(stages) if stages else None
-                row["ok"] = row["output"] <= TOLERANCE and (row["stages"] is None or row["stages"] <= TOLERANCE)
+                row["ok"] = ran_on == arguments.device and row["output"] <= tolerance and (row["stages"] is None or row["stages"] <= tolerance)
+                if ran_on != arguments.device:
+                    row["note"] = f"ran on {ran_on}"
             results.append(row)
     for r in results:
         print(("ok   " if r["ok"] else "FAIL ") + r["model"], r["output"], r["stages"], r["note"])

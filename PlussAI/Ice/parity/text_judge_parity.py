@@ -22,7 +22,8 @@ from pathlib import Path
 import numpy as np
 import torch
 
-TOLERANCE = 2e-5  # float32 training
+TOLERANCE = 2e-5  # float32 training on the CPU
+GPU_TOLERANCE = 2e-4  # float32 training on a GPU
 
 
 def parse(path):
@@ -48,6 +49,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("runner")
     parser.add_argument("--json")
+    parser.add_argument("--device", default="cpu", choices=["cpu", "mps", "cuda"], help="run Ice on this device; the reference stays on the CPU")
     a = parser.parse_args()
     rng = np.random.default_rng(0)
     results = []
@@ -66,7 +68,7 @@ def main():
             for tag, e, rate in (("init", 1, "1e-9"), ("trained", steps, repr(lr))):
                 lines.append(f"ice.text_judge texts={folder}/t{n}.txt labels={folder}/l{n}.txt width={width} seed={n + 3} epochs={e} lr={rate} out={folder}/{tag}{n}")
             cases.append((f"{classes} labels, width {width}, {docs} documents, {steps} steps at {lr}", texts, labels, steps, lr))
-        (folder / "cases.txt").write_text("\n".join(lines) + "\n")
+        (folder / "cases.txt").write_text("\n".join(l + f" device={a.device}" for l in lines) + "\n")
         subprocess.run([a.runner, str(folder / "cases.txt")], check=True)
         for n, (name, texts, labels, steps, lr) in enumerate(cases):
             row = {"model": name, "ok": False, "output": None, "stages": None, "note": ""}
@@ -91,7 +93,7 @@ def main():
                     opt.step()
                 diffs = [np.max(np.abs(emb1 - bag.weight.detach().numpy())), np.max(np.abs(w1 - head.weight.detach().numpy().T)),
                          np.max(np.abs(b1 - head.bias.detach().numpy()))]
-                row["output"], row["ok"] = float(max(diffs)), float(max(diffs)) <= TOLERANCE
+                row["output"], row["ok"] = float(max(diffs)), float(max(diffs)) <= (TOLERANCE if a.device == "cpu" else GPU_TOLERANCE)
                 moved = float(np.max(np.abs(emb1 - emb0)))
                 if moved < 1e-4:
                     row["ok"], row["note"] = False, "the weights did not move"

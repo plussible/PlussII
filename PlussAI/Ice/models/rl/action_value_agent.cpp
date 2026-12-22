@@ -173,7 +173,7 @@ void validate_batch_(const ActionValueBatch& batch,
 
 [[nodiscard]] ActionValueBatch index_select_batch_(const ActionValueBatch& batch,
                                                    const std::vector<std::int64_t>& indices) {
-  const Series index = index_series_(indices);
+  const Series index = index_series_(indices).to(batch.observation.platform());  // the rows are picked where the batch lives
   return ActionValueBatch{
       .observation = batch.observation.index_select(0, index),
       .action = as_vector_(batch.action, "action").index_select(0, index),
