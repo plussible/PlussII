@@ -18,6 +18,7 @@ namespace delay = pluss::subsp::natsci::biology::population::delay;
 | [Population maps](natsci/biology/population/maps.md) | Discrete-time population maps `x_{t+1} = f(x_t)` and their dynamics: iteration, attractor samples for bifurcation diagrams, Lyapunov exponents, cycle detection, periodic points with their multipliers, and superstable parameters of the period-doubling cascade |
 | [Structured populations](natsci/biology/population/structured.md) | Stage- and age-structured populations as matrices: building a Leslie matrix from vital rates, projecting a population forward, and reading the long-run growth rate, stable stage distribution, reproductive values, sensitivities and elasticities from the dominant eigenpair |
 | [Stochastic growth](natsci/biology/population/stochastic_growth.md) | Population growth in a fluctuating environment and with demographic noise |
+| [Demography](natsci/biology/population/demography.md) | Quantities built on matrix population models beyond the dominant eigenpair: lifetimes and the net reproductive rate, the damping ratio, transient amplification, the Euler-Lotka life table, a decomposition of growth-rate differences, derivatives of the growth rate with respect to parameters, and growth and extinction risk in a random environment |
 
 The reference is being expanded family by family; the user guide covers the rest of the natural sciences.
 
@@ -31,4 +32,5 @@ natsci/biology/population/growth
 natsci/biology/population/maps
 natsci/biology/population/structured
 natsci/biology/population/stochastic_growth
+natsci/biology/population/demography
 ```

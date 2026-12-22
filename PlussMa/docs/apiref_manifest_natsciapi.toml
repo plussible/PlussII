@@ -282,3 +282,80 @@ kind = "function"
 family = "natsci/biology/population/stochastic_growth"
 page = "api/natsci/biology/population/stochastic_growth/feller_extinction_probability.md"
 summary = "The probability that a population with demographic noise has gone extinct by time `t`."
+
+[[family]]
+path = "natsci/biology/population/demography"
+page = "api/natsci/biology/population/demography.md"
+title = "Demography"
+maxdepth = 2
+children = ["demography/fundamental_matrix", "demography/net_reproductive_rate", "demography/damping_ratio", "demography/life_table", "demography/ltre_fixed", "demography/tuljapurkar", "demography/simulate_growth", "demography/quasi_extinction_probability", "demography/amplification", "demography/lambda_gradient"]
+
+[[symbol]]
+qualname = "demo::fundamental_matrix"
+kind = "function"
+family = "natsci/biology/population/demography"
+page = "api/natsci/biology/population/demography/fundamental_matrix.md"
+summary = "The fundamental matrix of the transient part of a stage model and the lifetimes it implies."
+
+[[symbol]]
+qualname = "demo::net_reproductive_rate"
+kind = "function"
+family = "natsci/biology/population/demography"
+page = "api/natsci/biology/population/demography/net_reproductive_rate.md"
+summary = "The expected lifetime offspring of a newborn, `R0`, from a stage model."
+
+[[symbol]]
+qualname = "demo::damping_ratio"
+kind = "function"
+family = "natsci/biology/population/demography"
+page = "api/natsci/biology/population/demography/damping_ratio.md"
+summary = "How quickly a stage model converges to its stable distribution, `lambda_1 / |lambda_2|`."
+
+[[symbol]]
+qualname = "demo::life_table"
+kind = "function"
+family = "natsci/biology/population/demography"
+page = "api/natsci/biology/population/demography/life_table.md"
+summary = "Solve the Euler-Lotka equation for a life table: the growth rate, stable age distribution and reproductive values."
+
+[[symbol]]
+qualname = "demo::ltre_fixed"
+kind = "function"
+family = "natsci/biology/population/demography"
+page = "api/natsci/biology/population/demography/ltre_fixed.md"
+summary = "Decompose the difference in growth rate between two environments into the contribution of each matrix entry."
+
+[[symbol]]
+qualname = "demo::tuljapurkar"
+kind = "function"
+family = "natsci/biology/population/demography"
+page = "api/natsci/biology/population/demography/tuljapurkar.md"
+summary = "The small-noise approximation of the stochastic growth rate of a stage model in a random environment."
+
+[[symbol]]
+qualname = "demo::simulate_growth"
+kind = "function"
+family = "natsci/biology/population/demography"
+page = "api/natsci/biology/population/demography/simulate_growth.md"
+summary = "Estimate the stochastic growth rate of a stage model in a random environment by simulation."
+
+[[symbol]]
+qualname = "demo::quasi_extinction_probability"
+kind = "function"
+family = "natsci/biology/population/demography"
+page = "api/natsci/biology/population/demography/quasi_extinction_probability.md"
+summary = "The probability that a simulated population has fallen to a threshold by each time."
+
+[[symbol]]
+qualname = "demo::amplification"
+kind = "function"
+family = "natsci/biology/population/demography"
+page = "api/natsci/biology/population/demography/amplification.md"
+summary = "The largest transient growth of a stage model relative to its long-run growth."
+
+[[symbol]]
+qualname = "demo::lambda_gradient"
+kind = "function"
+family = "natsci/biology/population/demography"
+page = "api/natsci/biology/population/demography/lambda_gradient.md"
+summary = "The derivative of the growth rate with respect to the parameters that build a matrix."
