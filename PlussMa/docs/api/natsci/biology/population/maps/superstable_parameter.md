@@ -121,7 +121,7 @@ ratios = [4.708943, 4.680771, 4.662960, 4.668404, 4.668954]
 
 ### Example 3
 
-A cycle of period 3 sits in the chaotic window: its superstable parameter is 3.8318740552, and the cycle multiplier there is 0.
+A cycle of period 3 sits in the chaotic window: its superstable parameter is 3.8318740553, and the cycle multiplier there is 0.
 
 <!-- example: natsci/reference/maps/superstable_parameter_3.cpp -->
 ```cpp
