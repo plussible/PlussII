@@ -97,9 +97,17 @@ void clear_sensitivity_locked_(const Series& s) {
   maybe_prune_locked_(key_of_(s));
 }
 
+// One node of the reverse sweep. `series` points at the Series the graph holds (the caller's loss, or a parent held by a
+// consumer's link); `link` keeps that consumer's link, and with it every Series it points at, alive until the sweep
+// is done even when the sweep releases the links of visited nodes.
+struct TopoNode {
+  const Series* series;
+  std::shared_ptr<SourceLink> link;
+};
+
 void topo_visit_(const Series& s,
                  std::unordered_set<const SeriesImpl*>& seen,
-                 std::vector<Series>& out) {
+                 std::vector<TopoNode>& out) {
   const auto* key = key_of_(s);
   if (key == nullptr) return;
   if (!seen.insert(key).second) return;
@@ -110,7 +118,7 @@ void topo_visit_(const Series& s,
       topo_visit_(p, seen, out);
     }
   }
-  out.push_back(s);
+  out.push_back(TopoNode{&s, std::move(link)});
 }
 
 bool same_shape_(const Series& a, const Series& b) {
@@ -143,13 +151,13 @@ std::string op_name_of_(const std::shared_ptr<SourceLink>& link) {
 
 std::string captured_at_of_(const std::shared_ptr<SourceLink>& link) {
   if (!link) return "unknown";
-  if (link->capture_file.empty()) return "unknown";
+  if (link->capture_file == nullptr || *link->capture_file == '\0') return "unknown";
   std::ostringstream oss;
   oss << link->capture_file;
   if (link->capture_line != 0) {
     oss << ":" << link->capture_line;
   }
-  if (!link->capture_function.empty()) {
+  if (link->capture_function != nullptr && *link->capture_function != '\0') {
     oss << " (" << link->capture_function << ")";
   }
   return oss.str();
@@ -235,8 +243,8 @@ std::optional<SourceInfo> source_info(const Series& s) {
   SourceInfo info{};
   info.op_name = link->op_name;
   info.parent_count = link->parents.size();
-  info.capture_file = link->capture_file;
-  info.capture_function = link->capture_function;
+  info.capture_file = link->capture_file ? link->capture_file : "";
+  info.capture_function = link->capture_function ? link->capture_function : "";
   info.capture_line = link->capture_line;
   return info;
 }
@@ -248,7 +256,7 @@ void bind_source_link(
     std::shared_ptr<SourceLink> link,
     const std::source_location& loc) {
   if (!s.defined()) return;
-  if (link && link->capture_file.empty()) {
+  if (link && link->capture_file == nullptr) {
     link->capture_file = loc.file_name();
     link->capture_function = loc.function_name();
     link->capture_line = loc.line();
@@ -276,7 +284,7 @@ void bind_alias_link(
     std::shared_ptr<SourceLink> link,
     const std::source_location& loc) {
   if (!s.defined()) return;
-  if (link && link->capture_file.empty()) {
+  if (link && link->capture_file == nullptr) {
     link->capture_file = loc.file_name();
     link->capture_function = loc.function_name();
     link->capture_line = loc.line();
@@ -382,7 +390,7 @@ void backpropagate(const Series& loss,
     }
   }
 
-  std::vector<Series> topo;
+  std::vector<TopoNode> topo;
   std::unordered_set<const SeriesImpl*> seen;
   seen.reserve(1024);
   topo_visit_(loss, seen, topo);
@@ -390,7 +398,7 @@ void backpropagate(const Series& loss,
   if (options.reset_sensitivity_before_run) {
     std::scoped_lock lk(g_mu);
     for (const auto& n : topo) {
-      clear_sensitivity_locked_(n);
+      clear_sensitivity_locked_(*n.series);
     }
   } else {
     // Root sensitivity should not implicitly accumulate across passes unless
@@ -430,7 +438,7 @@ void backpropagate(const Series& loss,
   std::size_t visited_nodes = 0;
   for (auto it = topo.rbegin(); it != topo.rend(); ++it) {
     ++visited_nodes;
-    const auto& cur = *it;
+    const Series& cur = *it->series;
     auto snap = snapshot_(cur);
     auto& sens = snap.sens;
     auto& link = snap.link;
@@ -520,7 +528,7 @@ void backpropagate(const Series& loss,
 
   if (!options.keep_source_links) {
     for (const auto& n : topo) {
-      clear_source_link(n);
+      clear_source_link(*n.series);
     }
   }
 }

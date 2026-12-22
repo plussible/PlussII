@@ -50,8 +50,10 @@ struct SourceLink {
   std::vector<bool> parent_data_guarded{};
   std::int64_t output_version{0};
   std::string op_name{};
-  std::string capture_file{};
-  std::string capture_function{};
+  // Where the link was made: the static text of a std::source_location (nullptr until bound). Pointing at it, not
+  // copying it, keeps two heap allocations off every recorded operation.
+  const char* capture_file{nullptr};
+  const char* capture_function{nullptr};
   std::uint_least32_t capture_line{0};
   // First-order formulas that evaluate outside the tape must identify
   // themselves so higher-order transforms fail instead of treating a detached
