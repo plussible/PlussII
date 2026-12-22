@@ -822,11 +822,54 @@ In all, 266 of 266 comparisons agree.
 
 In all, 578 of 578 cases agree. The float64 cases are left out because Metal has no 64-bit floating point.
 
+### CUDA
+
+The module, loss and optimizer cases of the tables above are run again with NodeK's modules, inputs and parameters on the CUDA GPU (cuda, NVIDIA RTX PRO 6000 Blackwell) and compared with the same torch results computed on the CPU. Both the float32 and the float64 cases are run. The runner records the device each result was computed on and a case that ran anywhere else does not count. The same tolerance as on the CPU is used (1e-4 relative for float32), which a GPU meets because the sums it forms differ from the CPU's only in the last few digits. Table 17 counts the cases and Table 18 the image functions.
+
+**Table 17. Accuracy: NodeK on CUDA against torch on the CPU, by family**
+
+| family | comparisons | agree with torch | worst difference |
+|---|---|---|---|
+| activation | 84 | 84 / 84 | 2.4e-07 |
+| loss | 100 | 100 / 100 | 1.7e-06 |
+| normalization | 32 | 32 / 32 | 1.7e-06 |
+| layers | 14 | 14 / 14 | 0 |
+| pooling | 50 | 50 / 50 | 1.2e-07 |
+| convolution | 40 | 40 / 40 | 2.4e-06 |
+| recurrent | 48 | 48 / 48 | 1.6e-06 |
+| attention | 28 | 28 / 28 | 3.0e-06 |
+| transformer | 60 | 60 / 60 | 9.3e-06 |
+| optimizer | 76 | 76 / 76 | 4.8e-07 |
+
+In all, 532 of 532 comparisons agree.
+
+**Table 18. Accuracy: spatial functions on CUDA against torch on the CPU, agreeing cases**
+
+| function | cases | agree with torch | agree with torch, TF32 off |
+|---|---|---|---|
+| `interpolate` | 270 | 270 / 270 | 270 / 270 |
+| `pad` | 60 | 60 / 60 | 60 / 60 |
+| max pooling | 132 | 132 / 132 | 132 / 132 |
+| average pooling | 164 | 164 / 164 | 164 / 164 |
+| adaptive pooling | 78 | 78 / 78 | 78 / 78 |
+| `conv2d`, value and input gradient | 64 | 62 / 64 | 64 / 64 |
+| `conv2d`, weight gradient | 44 | 42 / 44 | 44 / 44 |
+| `conv2d`, bias gradient | 22 | 22 / 22 | 22 / 22 |
+| `conv_transpose2d`, value and input gradient | 32 | 32 / 32 | 32 / 32 |
+| `conv_transpose2d`, weight gradient | 32 | 32 / 32 | 32 / 32 |
+| `group_norm` | 19 | 19 / 19 | 19 / 19 |
+| `batch_norm`, training | 8 | 8 / 8 | 8 / 8 |
+| `batch_norm`, evaluation | 8 | 8 / 8 | 8 / 8 |
+| `grid_sample` | 64 | 64 / 64 | 64 / 64 |
+| `grid_sample`, gradient with respect to the sampling points | 32 | 32 / 32 | 32 / 32 |
+
+In all, 1025 of 1029 cases agree. With TF32 matrix arithmetic switched off (`PLUSS_CUDA_ALLOW_TF32=0`) 1029 of 1029 agree: the float32 convolutions run on tensor cores in TF32 by default, as torch's do, which keeps about 10 bits of each product and shows as a relative difference of 1e-3 in the weight gradient of a convolution that sums 7840 terms. The float64 cases are left out because Metal has no 64-bit floating point.
+
 ## Performance
 
-Tables in this part say how long a call takes, not whether it is right. The numbers are medians on one machine on the day they were taken (float32, CPU, every library at its own default number of threads, TensorFlow's GPU hidden); they are not a claim about any other machine. The full method, the Ice training timings and what was changed because of them are in [SPEED_BENCHMARKS.md](SPEED_BENCHMARKS.md). Table 17 has the timings.
+Tables in this part say how long a call takes, not whether it is right. The numbers are medians on one machine on the day they were taken (float32, CPU, every library at its own default number of threads, TensorFlow's GPU hidden); they are not a claim about any other machine. The full method, the Ice training timings and what was changed because of them are in [SPEED_BENCHMARKS.md](SPEED_BENCHMARKS.md). Table 19 has the timings.
 
-**Table 17. Performance: time of one forward and backward call, in milliseconds**
+**Table 19. Performance: time of one forward and backward call, in milliseconds**
 
 | work | NodeK build (ms) | NodeK (ms) | torch (ms) | TensorFlow (ms) | torch / NodeK | TensorFlow / NodeK |
 |---|---|---|---|---|---|---|

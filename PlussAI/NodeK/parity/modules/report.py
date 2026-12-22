@@ -140,11 +140,11 @@ def spatial_section(data):
     return "\n".join(out)
 
 
-def gpu_section(device, label, results, spatial):
+def gpu_section(device, label, results, spatial, spatial_full=None, gpu_name=None):
     """The same comparisons run with NodeK on a GPU (the references stay on the CPU), float32 only."""
     out = [f"### {label}\n"]
     out.append(f"The module, loss and optimizer cases of the tables above are run again with NodeK's modules, inputs and parameters on the "
-               f"{label} GPU ({device}) and compared with the same torch results computed on the CPU. {'Metal has no 64-bit floating point, so only the float32 cases are run. ' if device == 'mps' else ''}"
+               f"{label} GPU ({device}{', ' + gpu_name if gpu_name else ''}) and compared with the same torch results computed on the CPU. {'Metal has no 64-bit floating point, so only the float32 cases are run. ' if device == 'mps' else 'Both the float32 and the float64 cases are run. '}"
                f"The runner records the device each result was computed on and a case that ran anywhere else does not count. The same tolerance "
                f"as on the CPU is used (1e-4 relative for float32), which a GPU meets because the sums it forms differ from the CPU's only in "
                f"the last few digits. @@REF[gpu_{device}] counts the cases and @@REF[gpu_{device}_spatial] the image functions.\n")
@@ -165,15 +165,24 @@ def gpu_section(device, label, results, spatial):
     out.append(f"\nIn all, {total[0]} of {total[1]} comparisons agree.\n")
     if spatial is not None:
         out.append(f"@@TABLE[gpu_{device}_spatial] Accuracy: spatial functions on {label} against torch on the CPU, agreeing cases\n")
-        out.append("| function | cases | agree with torch |")
-        out.append("|---|---|---|")
+        full = spatial_full is not None
+        out.append("| function | cases | agree with torch | agree with torch, TF32 off |" if full else "| function | cases | agree with torch |")
+        out.append("|---|---|---|---|" if full else "|---|---|---|")
         names = spatial_names()
-        t = [0, 0]
+        t = [0, 0, 0]
         for group, (agreed, count) in spatial["totals"].items():
-            out.append(f"| {names.get(group, group)} | {count} | {agreed} / {count} |")
+            extra = ""
+            if full:
+                a2 = spatial_full["totals"][group][0]
+                extra = f" {a2} / {count} |"
+                t[2] += a2
+            out.append(f"| {names.get(group, group)} | {count} | {agreed} / {count} |{extra}")
             t[0] += agreed
             t[1] += count
-        out.append(f"\nIn all, {t[0]} of {t[1]} cases agree. The float64 cases are left out because Metal has no 64-bit floating point.\n")
+        tail = (f" With TF32 matrix arithmetic switched off (`PLUSS_CUDA_ALLOW_TF32=0`) {t[2]} of {t[1]} agree: the float32 convolutions "
+                "run on tensor cores in TF32 by default, as torch's do, which keeps about 10 bits of each product and shows as a relative "
+                "difference of 1e-3 in the weight gradient of a convolution that sums 7840 terms.") if full else ""
+        out.append(f"\nIn all, {t[0]} of {t[1]} cases agree.{tail} The float64 cases are left out because Metal has no 64-bit floating point.\n")
     return "\n".join(out)
 
 
@@ -240,8 +249,8 @@ def build(results, findings, versions, bench=None, spatial=None, gpus=()):
         out.append("")
     if spatial is not None:
         out.append(spatial_section(spatial))
-    for device, label, res, sp in gpus:
-        out.append(gpu_section(device, label, res, sp))
+    for device, label, res, sp, full, name in gpus:
+        out.append(gpu_section(device, label, res, sp, full, name))
     if bench is not None:
         out.append(performance(bench))
     return "\n".join(out)
@@ -260,8 +269,9 @@ if __name__ == "__main__":
     labels = {"mps": "Metal (MPS)", "cuda": "CUDA"}
     gpus = []
     for spec in (sys.argv[5].split(",") if len(sys.argv) > 5 else []):  # device:modules.json:spatial.json
-        device, modules, image = (spec.split(":") + [None])[:3]
-        gpus.append((device, labels[device], json.loads(Path(modules).read_text()), json.loads(Path(image).read_text()) if image else None))
+        device, modules, image, full, name = (spec.split(":") + [None] * 5)[:5]
+        gpus.append((device, labels[device], json.loads(Path(modules).read_text()), json.loads(Path(image).read_text()) if image else None,
+                     json.loads(Path(full).read_text()) if full else None, name.replace("_", " ") if name else None))
     sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "tools" / "parity"))
     from tables import number_tables
     Path(sys.argv[2]).write_text(number_tables(build(results, FINDINGS, versions, bench, spatial, gpus)))

@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 """Writes the Ice parity report (Markdown).
 
-    python report.py <equivalence table .tsv> <model results .json> ../../reports/ICE_PARITY.md [tft.json text.json forecaster.json outline.json agent.json bench.json tftresults.json]
+    python report.py <equivalence table .tsv> <model results .json> ../../reports/ICE_PARITY.md [tft.json text.json forecaster.json outline.json agent.json bench.json tftresults.json [device:outline.json:tft.json:gpu_name,...]]
 
 The table comes from the ice_nodek_equivalence_test (set ICE_EQUIVALENCE_TABLE to a file before running it) and the model
 results from model_parity.py --json. Every number in the tables comes from those two files.
@@ -52,7 +52,7 @@ FINDINGS = [
 NOT_YET = [
     ("`ice::models::TemporalFusionTransformer`, weight for weight", "its variable-selection and attention blocks are different designs from pytorch-forecasting's, so only the gating blocks and the loss are compared by value; the whole model is judged on its results"),
     ("Callbacks other than early stopping, and `save`/`load` of the models other than `Outline`", "covered by the existing Ice tests but not yet by a differential test; the `Outline` round trip is in the standardization and early-stopping part"),
-    ("Ice on CUDA, and Ice training of the image, text, forecaster and agent models on Metal", "only the Outline cases and the transformer run on Metal here; the CUDA runs need the cluster"),
+    ("Ice training of the image, text, forecaster and agent models on a GPU", "only the Outline cases and the whole transformer are run on Metal and CUDA; the other models are CPU-only here"),
 ]
 
 
@@ -63,10 +63,10 @@ def fmt(x):
     return "0" if v == 0 else f"{v:.1e}"
 
 
-def tft_section(out, runs, device_label=None):
+def tft_section(out, runs, device_label=None, device=None):
     seeds = len(runs)
-    sfx = "" if device_label is None else "_gpu"
-    where = "" if device_label is None else f" (Ice on {device_label})"
+    sfx = "" if device_label is None else f"_{device}"
+    where = "" if device_label is None else f" (Ice on {device_label.split(',')[0]})"
 
     def mean(model, key):
         return np.mean([r[model][key] for r in runs], axis=0)
@@ -121,7 +121,7 @@ def main():
     ok_m = sum(1 for m in models if m["ok"])
     ok_u = sum(1 for m in unets if m["ok"])
     out.append("## Accuracy\n")
-    out.append("Tables in this part say whether Ice returns the same numbers as its reference. Each number is a difference, so smaller is better. @@REF[summary] counts the comparisons of each kind and @@REF[fixed] lists what the audit found and fixed. Training is in @@REF[training], resuming in @@REF[resume], the image models in @@REF[images], the U-Net in @@REF[unet], and the transformer blocks, TextJudge, forecaster and agent in @@REF[tft], @@REF[text], @@REF[forecaster] and @@REF[agent], and standardization, early stopping and save/load in @@REF[outline]. The whole temporal fusion transformer is judged on its results in @@REF[tftloss] and @@REF[tftshape]. With Ice on the Metal GPU, the Outline cases are in @@REF[outline_gpu] and the transformer in @@REF[tftloss_gpu] and @@REF[tftshape_gpu].\n")
+    out.append("Tables in this part say whether Ice returns the same numbers as its reference. Each number is a difference, so smaller is better. @@REF[summary] counts the comparisons of each kind and @@REF[fixed] lists what the audit found and fixed. Training is in @@REF[training], resuming in @@REF[resume], the image models in @@REF[images], the U-Net in @@REF[unet], and the transformer blocks, TextJudge, forecaster and agent in @@REF[tft], @@REF[text], @@REF[forecaster] and @@REF[agent], and standardization, early stopping and save/load in @@REF[outline]. The whole temporal fusion transformer is judged on its results in @@REF[tftloss] and @@REF[tftshape].@@GPUREFS\n")
     out.append("### Summary\n")
     out.append("@@TABLE[summary] Accuracy: agreement of every Ice comparison, by kind\n")
     out.append("| what | cases | agree |")
@@ -203,13 +203,18 @@ def main():
                 out.append(f"| {m['model']} | {fmt(d)} | {'agrees' if m['ok'] else '**differs** ' + m['note']} |")
             out.append("")
             out.append("")
-    if len(sys.argv) > 11:
-        rows_g = json.loads(Path(sys.argv[11]).read_text())
-        out.append("### Standardization, early stopping and save/load, on the Metal GPU\n")
-        out.append("The cases of @@REF[outline] with Ice training and predicting on the Metal GPU, against the same torch loop on the CPU. A GPU adds in "
+    gpu_specs = []
+    for spec in (sys.argv[11].split(",") if len(sys.argv) > 11 else []):  # device:outline.json:tft.json:gpu_name
+        device, outline_json, tft_json, name = (spec.split(":") + [None] * 4)[:4]
+        gpu_specs.append((device, {"mps": "Metal", "cuda": "CUDA"}[device], json.loads(Path(outline_json).read_text()),
+                          json.loads(Path(tft_json).read_text()) if tft_json else None, name.replace("_", " ") if name else None))
+    for device, label, rows_g, _, name in gpu_specs:
+        gpu = f"the {label} GPU" + (f" ({name})" if name else "")
+        out.append(f"### Standardization, early stopping and save/load, on {gpu}\n")
+        out.append(f"The cases of @@REF[outline] with Ice training and predicting on {gpu}, against the same torch loop on the CPU. A GPU adds in "
                    "another order, so the tolerance is 5e-4 instead of 5e-5, and the reloaded model (built on the CPU) may differ from the trained one "
                    "by up to 1e-6; the number of epochs and the validation-loss sequence must still be the reference's.\n")
-        out.append("@@TABLE[outline_gpu] Accuracy: standardization, early stopping and save/load on the Metal GPU, largest difference\n")
+        out.append(f"@@TABLE[outline_{device}] Accuracy: standardization, early stopping and save/load on {gpu}, largest difference\n")
         out.append("| case | largest difference | verdict |")
         out.append("|---|---|---|")
         for m in rows_g:
@@ -218,8 +223,9 @@ def main():
         out.append("")
     if len(sys.argv) > 10:
         tft_section(out, json.loads(Path(sys.argv[10]).read_text()))
-    if len(sys.argv) > 12:
-        tft_section(out, json.loads(Path(sys.argv[12]).read_text()), "Metal")
+    for device, label, _, runs_g, name in gpu_specs:
+        if runs_g:
+            tft_section(out, runs_g, label + (f", {name}" if name else ""), device)
     if len(sys.argv) > 9:
         bench = json.loads(Path(sys.argv[9]).read_text())
         out.append("## Performance\n")
@@ -241,7 +247,11 @@ def main():
     out.append("")
     sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools" / "parity"))
     from tables import number_tables
-    Path(sys.argv[3]).write_text(number_tables("\n".join(out)))
+    text = "\n".join(out)
+    where = [f"on {label}: the Outline cases in @@REF[outline_{d}]" + (f" and the transformer in @@REF[tftloss_{d}] and @@REF[tftshape_{d}]" if runs else "")
+             for d, label, _, runs, _ in gpu_specs]
+    text = text.replace("@@GPUREFS", (" With Ice on a GPU, " + "; ".join(where) + ".") if where else "")
+    Path(sys.argv[3]).write_text(number_tables(text))
 
 
 if __name__ == "__main__":
