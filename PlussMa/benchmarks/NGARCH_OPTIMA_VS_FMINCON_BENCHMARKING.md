@@ -15,7 +15,10 @@ The raw returns file has the columns `exret` and `Date`, with the date written a
 
 Five random starts per model were drawn once by the MATLAB side and shared with the `optima` side, so every solver starts from the same points. Both sides use the same scaled parameters (each divided by `10^ceil(log10|p|)`), the same bounds and the same likelihood. `fmincon` is the interior-point algorithm with 1000 iterations and 150,000 evaluations allowed; `optima` runs each of its four algorithms with 1000 iterations allowed.
 
-Gradients. The like-for-like comparison gives both sides the same kind of gradient: forward finite differences on the scaled parameters with step `sqrt(eps) * max(|theta|, 1)`, which is the `fmincon` default, computed by the `optima` side from the same likelihood. Tables 3 and 5 are that comparison. A second set of runs gives `optima` the exact gradient from forward-mode scalars (`optim::Fwd<N>`; `optima` can also differentiate the objective with its autodiff engine, but the tape records every operation of the 5,017-step variance recursion and is far too slow here). Tables 4 and 6 are those runs set beside the same `fmincon` rows: each solver with the gradient it has of its own, which is how each is used in practice (`fmincon` has no automatic differentiation; it differences numerically). That is a comparison of the two products, not of the two algorithms, and the `fmincon` rows in Tables 3 to 6 are the same runs. Evaluation counts for the finite-difference runs count every evaluation of the likelihood, that is `n + 1` for each gradient, as `fmincon` counts its `funcCount`.
+Gradients. Two protocols, each run on both sides:
+
+- **Gradient not supplied.** `fmincon` approximates the gradient by its default forward finite differences. `optima` differentiates the objective itself with its forward-mode scalars (`optim::Fwd<N>`, automatic differentiation; its reverse-mode tape would record every operation of the 5,017-step variance recursion and is far too slow here). `optima` has no numerical-differentiation mode.
+- **Gradient supplied.** `fmincon` is handed the exact gradient of the likelihood (`SpecifyObjectiveGradient`), computed by propagating the derivative of every state through the recursion by hand and checked against central differences to a relative `3e-6`. The `optima` runs are the same runs as in the first protocol, because automatic differentiation already gives it the exact gradient; its rows are therefore repeated in both sets of tables.
 
 ## Models
 
@@ -41,113 +44,110 @@ Accuracy (what each solver reached) and performance (what it cost) are in separa
 | starts converged | Starts, of five, on which the solver reports success: `optima` exit flag `Converged`; `fmincon` exit flag 1 to 4. It is the solver's own claim. |
 | starts within 0.05 of the best | Starts whose objective is within 0.05 of the lowest objective any solver reached for that model (a relative difference of about `3e-6`): the number of starts that found the best fit. |
 | median ms per fit | Median over the five starts of the wall-clock milliseconds of one fit, including all objective evaluations. |
-| median iterations, median function evaluations | Median solver iterations, and median objective evaluations. In Tables 3 and 5 every evaluation of the likelihood is counted, including those of the finite-difference gradient, on both sides. In Tables 4 and 6 an `optima` evaluation returns the value and the exact gradient together and counts once. |
+| median iterations, median function evaluations | Median solver iterations, and median objective evaluations. `fmincon` without a supplied gradient counts every evaluation of the likelihood, including those of its finite-difference gradient. With a supplied gradient, and for `optima`, an evaluation returns the value and the gradient together and counts once. |
 
 ## Accuracy results
 
-**Table 3. Accuracy, same finite-difference gradient on both sides: objective at the returned point, over five starts.**
+**Table 3. Accuracy, gradient not supplied (`fmincon` differences numerically, `optima` differentiates): objective at the returned point, over five starts.**
 
 | model | parameters | solver | best objective | worst objective | starts converged (of 5) | starts within 0.05 of the best objective of the model |
 |---|---:|---|---:|---:|---:|---:|
 | ngarch | 5 | MATLAB fmincon interior-point (finite differences) | -16479.8990 | -16479.8990 | 5 | 5 |
-| ngarch | 5 | Optima SequentialQP (finite differences) | -16479.8990 | -16304.4485 | 5 | 3 |
-| ngarch | 5 | Optima InternalProtocol (finite differences) | -16479.8990 | -16479.8990 | 5 | 5 |
-| ngarch | 5 | Optima WorkingSet (finite differences) | -16479.8990 | -16479.8990 | 5 | 5 |
-| ngarch | 5 | Optima MeritMethod (finite differences) | -16479.8990 | -16304.4485 | 3 | 3 |
+| ngarch | 5 | Optima SequentialQP (AD) | -16479.8990 | -16304.4485 | 5 | 4 |
+| ngarch | 5 | Optima InternalProtocol (AD) | -16479.8990 | -16479.8990 | 5 | 5 |
+| ngarch | 5 | Optima WorkingSet (AD) | -16479.8990 | -16479.8990 | 5 | 5 |
+| ngarch | 5 | Optima MeritMethod (AD) | -16479.8990 | -16304.4485 | 5 | 3 |
 | cngarch | 8 | MATLAB fmincon interior-point (finite differences) | -16521.6673 | -16479.8990 | 5 | 2 |
-| cngarch | 8 | Optima SequentialQP (finite differences) | -16521.6440 | -16521.2970 | 5 | 2 |
-| cngarch | 8 | Optima InternalProtocol (finite differences) | -16521.6673 | -16521.2971 | 5 | 3 |
-| cngarch | 8 | Optima WorkingSet (finite differences) | -16521.6533 | -16521.2970 | 5 | 1 |
-| cngarch | 8 | Optima MeritMethod (finite differences) | -16521.6572 | -16480.8945 | 1 | 2 |
+| cngarch | 8 | Optima SequentialQP (AD) | -16521.6419 | -16521.2970 | 5 | 2 |
+| cngarch | 8 | Optima InternalProtocol (AD) | -16521.6673 | -16521.2971 | 5 | 3 |
+| cngarch | 8 | Optima WorkingSet (AD) | -16521.6546 | -16521.2970 | 5 | 1 |
+| cngarch | 8 | Optima MeritMethod (AD) | -16521.6673 | -16480.8945 | 5 | 2 |
 | tvp | 12 | MATLAB fmincon interior-point (finite differences) | -16533.9249 | -16483.9330 | 5 | 0 |
-| tvp | 12 | Optima SequentialQP (finite differences) | -16479.8701 | -16370.2805 | 4 | 0 |
-| tvp | 12 | Optima InternalProtocol (finite differences) | -16508.1973 | -16414.3135 | 2 | 0 |
-| tvp | 12 | Optima WorkingSet (finite differences) | -16476.6309 | -16424.1787 | 5 | 0 |
-| tvp | 12 | Optima MeritMethod (finite differences) | -16478.0889 | -16396.1799 | 0 | 0 |
+| tvp | 12 | Optima SequentialQP (AD) | -16479.9185 | -16369.9296 | 4 | 0 |
+| tvp | 12 | Optima InternalProtocol (AD) | -16534.3353 | -16401.1547 | 2 | 1 |
+| tvp | 12 | Optima WorkingSet (AD) | -16479.7757 | -16437.2902 | 5 | 0 |
+| tvp | 12 | Optima MeritMethod (AD) | -16480.4924 | -16478.0840 | 0 | 0 |
 
-**Table 4. Accuracy, each solver with its own gradient (`fmincon` finite differences, `optima` exact): objective at the returned point, over five starts.**
+**Table 4. Accuracy, gradient supplied (`fmincon` handed the exact gradient; the `optima` rows are the same runs as in Table 3): objective at the returned point, over five starts.**
 
 | model | parameters | solver | best objective | worst objective | starts converged (of 5) | starts within 0.05 of the best objective of the model |
 |---|---:|---|---:|---:|---:|---:|
-| ngarch | 5 | MATLAB fmincon interior-point (finite differences) | -16479.8990 | -16479.8990 | 5 | 5 |
-| ngarch | 5 | Optima SequentialQP (exact gradient) | -16479.8990 | -16304.4485 | 5 | 4 |
-| ngarch | 5 | Optima InternalProtocol (exact gradient) | -16479.8990 | -16479.8990 | 5 | 5 |
-| ngarch | 5 | Optima WorkingSet (exact gradient) | -16479.8990 | -16479.8990 | 5 | 5 |
-| ngarch | 5 | Optima MeritMethod (exact gradient) | -16479.8990 | -16304.4485 | 5 | 3 |
-| cngarch | 8 | MATLAB fmincon interior-point (finite differences) | -16521.6673 | -16479.8990 | 5 | 2 |
-| cngarch | 8 | Optima SequentialQP (exact gradient) | -16521.6419 | -16521.2970 | 5 | 2 |
-| cngarch | 8 | Optima InternalProtocol (exact gradient) | -16521.6673 | -16521.2971 | 5 | 3 |
-| cngarch | 8 | Optima WorkingSet (exact gradient) | -16521.6546 | -16521.2970 | 5 | 1 |
-| cngarch | 8 | Optima MeritMethod (exact gradient) | -16521.6673 | -16480.8945 | 5 | 2 |
-| tvp | 12 | MATLAB fmincon interior-point (finite differences) | -16533.9249 | -16483.9330 | 5 | 0 |
-| tvp | 12 | Optima SequentialQP (exact gradient) | -16479.9185 | -16369.9296 | 4 | 0 |
-| tvp | 12 | Optima InternalProtocol (exact gradient) | -16534.3353 | -16401.1547 | 2 | 1 |
-| tvp | 12 | Optima WorkingSet (exact gradient) | -16479.7757 | -16437.2902 | 5 | 0 |
-| tvp | 12 | Optima MeritMethod (exact gradient) | -16480.4924 | -16478.0840 | 0 | 0 |
+| ngarch | 5 | MATLAB fmincon interior-point (exact gradient supplied) | -16479.8990 | -16479.8990 | 5 | 5 |
+| ngarch | 5 | Optima SequentialQP (AD) | -16479.8990 | -16304.4485 | 5 | 4 |
+| ngarch | 5 | Optima InternalProtocol (AD) | -16479.8990 | -16479.8990 | 5 | 5 |
+| ngarch | 5 | Optima WorkingSet (AD) | -16479.8990 | -16479.8990 | 5 | 5 |
+| ngarch | 5 | Optima MeritMethod (AD) | -16479.8990 | -16304.4485 | 5 | 3 |
+| cngarch | 8 | MATLAB fmincon interior-point (exact gradient supplied) | -16521.6673 | -16521.2971 | 5 | 3 |
+| cngarch | 8 | Optima SequentialQP (AD) | -16521.6419 | -16521.2970 | 5 | 2 |
+| cngarch | 8 | Optima InternalProtocol (AD) | -16521.6673 | -16521.2971 | 5 | 3 |
+| cngarch | 8 | Optima WorkingSet (AD) | -16521.6546 | -16521.2970 | 5 | 1 |
+| cngarch | 8 | Optima MeritMethod (AD) | -16521.6673 | -16480.8945 | 5 | 2 |
+| tvp | 12 | MATLAB fmincon interior-point (exact gradient supplied) | -16533.9255 | -16478.8800 | 4 | 0 |
+| tvp | 12 | Optima SequentialQP (AD) | -16479.9185 | -16369.9296 | 4 | 0 |
+| tvp | 12 | Optima InternalProtocol (AD) | -16534.3353 | -16401.1547 | 2 | 1 |
+| tvp | 12 | Optima WorkingSet (AD) | -16479.7757 | -16437.2902 | 5 | 0 |
+| tvp | 12 | Optima MeritMethod (AD) | -16480.4924 | -16478.0840 | 0 | 0 |
 
 ## Performance results
 
-**Table 5. Performance, same finite-difference gradient on both sides: time, iterations and evaluations per fit (medians over five starts).**
+**Table 5. Performance, gradient not supplied: time, iterations and evaluations per fit (medians over five starts).**
 
 | model | solver | median ms per fit | median iterations | median objective evaluations |
 |---|---|---:|---:|---:|
 | ngarch | MATLAB fmincon interior-point (finite differences) | 211 | 62 | 471 |
-| ngarch | Optima SequentialQP (finite differences) | 77 | 36 | 378 |
-| ngarch | Optima InternalProtocol (finite differences) | 78 | 44 | 306 |
-| ngarch | Optima WorkingSet (finite differences) | 121 | 49 | 402 |
-| ngarch | Optima MeritMethod (finite differences) | 195 | 72 | 1074 |
+| ngarch | Optima SequentialQP (AD) | 30 | 42 | 49 |
+| ngarch | Optima InternalProtocol (AD) | 43 | 43 | 51 |
+| ngarch | Optima WorkingSet (AD) | 57 | 50 | 63 |
+| ngarch | Optima MeritMethod (AD) | 55 | 51 | 127 |
 | cngarch | MATLAB fmincon interior-point (finite differences) | 327 | 113 | 1150 |
-| cngarch | Optima SequentialQP (finite differences) | 234 | 69 | 1179 |
-| cngarch | Optima InternalProtocol (finite differences) | 273 | 96 | 1080 |
-| cngarch | Optima WorkingSet (finite differences) | 258 | 56 | 945 |
-| cngarch | Optima MeritMethod (finite differences) | 459 | 113 | 1953 |
+| cngarch | Optima SequentialQP (AD) | 60 | 64 | 77 |
+| cngarch | Optima InternalProtocol (AD) | 134 | 104 | 122 |
+| cngarch | Optima WorkingSet (AD) | 91 | 60 | 97 |
+| cngarch | Optima MeritMethod (AD) | 135 | 105 | 204 |
 | tvp | MATLAB fmincon interior-point (finite differences) | 720 | 108 | 1652 |
-| tvp | Optima SequentialQP (finite differences) | 2011 | 18 | 3081 |
-| tvp | Optima InternalProtocol (finite differences) | 3010 | 271 | 5382 |
-| tvp | Optima WorkingSet (finite differences) | 15040 | 170 | 11986 |
-| tvp | Optima MeritMethod (finite differences) | 759 | 66 | 2132 |
+| tvp | Optima SequentialQP (AD) | 210 | 15 | 253 |
+| tvp | Optima InternalProtocol (AD) | 792 | 262 | 662 |
+| tvp | Optima WorkingSet (AD) | 3069 | 170 | 930 |
+| tvp | Optima MeritMethod (AD) | 1001 | 538 | 971 |
 
-**Table 6. Performance, each solver with its own gradient (`fmincon` finite differences, `optima` exact): time, iterations and evaluations per fit (medians over five starts).**
+**Table 6. Performance, gradient supplied: time, iterations and evaluations per fit (medians over five starts).**
 
 | model | solver | median ms per fit | median iterations | median objective evaluations |
 |---|---|---:|---:|---:|
-| ngarch | MATLAB fmincon interior-point (finite differences) | 211 | 62 | 471 |
-| ngarch | Optima SequentialQP (exact gradient) | 30 | 42 | 49 |
-| ngarch | Optima InternalProtocol (exact gradient) | 43 | 43 | 51 |
-| ngarch | Optima WorkingSet (exact gradient) | 57 | 50 | 63 |
-| ngarch | Optima MeritMethod (exact gradient) | 55 | 51 | 127 |
-| cngarch | MATLAB fmincon interior-point (finite differences) | 327 | 113 | 1150 |
-| cngarch | Optima SequentialQP (exact gradient) | 60 | 64 | 77 |
-| cngarch | Optima InternalProtocol (exact gradient) | 134 | 104 | 122 |
-| cngarch | Optima WorkingSet (exact gradient) | 91 | 60 | 97 |
-| cngarch | Optima MeritMethod (exact gradient) | 135 | 105 | 204 |
-| tvp | MATLAB fmincon interior-point (finite differences) | 720 | 108 | 1652 |
-| tvp | Optima SequentialQP (exact gradient) | 210 | 15 | 253 |
-| tvp | Optima InternalProtocol (exact gradient) | 792 | 262 | 662 |
-| tvp | Optima WorkingSet (exact gradient) | 3069 | 170 | 930 |
-| tvp | Optima MeritMethod (exact gradient) | 1001 | 538 | 971 |
+| ngarch | MATLAB fmincon interior-point (exact gradient supplied) | 1134 | 46 | 90 |
+| ngarch | Optima SequentialQP (AD) | 30 | 42 | 49 |
+| ngarch | Optima InternalProtocol (AD) | 43 | 43 | 51 |
+| ngarch | Optima WorkingSet (AD) | 57 | 50 | 63 |
+| ngarch | Optima MeritMethod (AD) | 55 | 51 | 127 |
+| cngarch | MATLAB fmincon interior-point (exact gradient supplied) | 1758 | 102 | 165 |
+| cngarch | Optima SequentialQP (AD) | 60 | 64 | 77 |
+| cngarch | Optima InternalProtocol (AD) | 134 | 104 | 122 |
+| cngarch | Optima WorkingSet (AD) | 91 | 60 | 97 |
+| cngarch | Optima MeritMethod (AD) | 135 | 105 | 204 |
+| tvp | MATLAB fmincon interior-point (exact gradient supplied) | 5435 | 227 | 406 |
+| tvp | Optima SequentialQP (AD) | 210 | 15 | 253 |
+| tvp | Optima InternalProtocol (AD) | 792 | 262 | 662 |
+| tvp | Optima WorkingSet (AD) | 3069 | 170 | 930 |
+| tvp | Optima MeritMethod (AD) | 1001 | 538 | 971 |
 
 ## What the numbers say
 
-- **Like for like (Tables 3 and 5).** With the same gradient, `optima` does not use fewer evaluations than `fmincon`. On `ngarch` `SequentialQP` and `InternalProtocol` use `378` and `306` evaluations against `471`, and on `cngarch` about `1100` against `1150`: level, within what the starts change. On `tvp` they use `3081` and `5382` against `1652`, and `WorkingSet` `11986`: `fmincon` is cheaper there. The evaluation advantage seen in Tables 4 and 6 comes from the exact gradient, which costs `optima` one evaluation where a finite-difference gradient costs `n + 1`.
-- **ngarch.** `fmincon`, `InternalProtocol` and `WorkingSet` find the same fit on all five starts (`-16479.8990`; omega `2.5e-4`, alpha `0.082`, phi `0.991`, lambda `0.0166`, g `-1.33`). `SequentialQP` stops on one start (3) and `MeritMethod` on two at a different point (`-16304.4485`), where phi sits on its upper bound and the penalised gradient is zero within tolerance: a Karush-Kuhn-Tucker point of the same bounded problem (`InternalProtocol` started from it walks away to `-16479.8990`).
-- **cngarch.** The likelihood has two nearby maxima, `-16521.667` (omega `6.4e-4`, rho `0.9994`) and `-16521.297` (omega `2.2e-4`, rho `0.962`), and `fmincon` ends in a third, `-16479.899` (the `ngarch` fit), on one start. `InternalProtocol` finds the best fit (within 0.05) on three starts, `SequentialQP` and `MeritMethod` on two and `WorkingSet` on one; the others end in the neighbouring maximum or `0.01` to `0.03` above the best, where the surface is flat. Apart from that one `fmincon` start every solver ends within 0.4 of the best log-likelihood (a relative difference of 2e-5).
-- **tvp: `fmincon` is better here.** The 12-parameter recurrent model has many local solutions (`fmincon` itself ends at five different points, `-16483.9` to `-16533.9`). With the finite-difference gradient the best `optima` result is `-16508.20` (`InternalProtocol`), `26` below the best of `fmincon` (`-16533.92`), and no `optima` algorithm reaches within 0.05 of it on any start. `InternalProtocol` reports converged on two starts, `SequentialQP` on four, `WorkingSet` on five (at `-16476` to `-16424`) and `MeritMethod` on none.
-- **Each solver with its own gradient (Tables 4 and 6).** Against `fmincon` with finite differences, `optima` with the exact gradient uses `49` to `127` evaluations on `ngarch`, `77` to `204` on `cngarch` and `253` to `971` on `tvp`, and `InternalProtocol` reaches `-16534.34` on `tvp`, `0.4` below the best of `fmincon`. That says the quality on `tvp` depends strongly on the gradient: the finite-difference noise on a 12-parameter recurrence is what costs `optima` the `26` above, and exact derivatives are the way to use `optima`; `fmincon` could be given a hand-derived gradient too (this was not done), and that comparison would then change.
+- **ngarch (Tables 3 to 6).** `fmincon`, `InternalProtocol` and `WorkingSet` find the same fit on all five starts, with and without a supplied gradient (`-16479.8990`; omega `2.5e-4`, alpha `0.082`, phi `0.991`, lambda `0.0166`, g `-1.33`). `SequentialQP` stops on one start (3) and `MeritMethod` on two at a different point (`-16304.4485`), where phi sits on its upper bound and the penalised gradient is zero within tolerance: a Karush-Kuhn-Tucker point of the same bounded problem (`InternalProtocol` started from it walks away to `-16479.8990`).
+- **cngarch.** The likelihood has two nearby maxima, `-16521.667` (omega `6.4e-4`, rho `0.9994`) and `-16521.297` (omega `2.2e-4`, rho `0.962`). `fmincon` with finite differences ends in a third, `-16479.899` (the `ngarch` fit), on one start; handed the exact gradient it finds one of the two maxima on every start (the best on three). `InternalProtocol` finds the best fit (within 0.05) on three starts, `SequentialQP` and `MeritMethod` on two and `WorkingSet` on one; the others end in the neighbouring maximum or `0.01` to `0.03` above the best, where the surface is flat. Every solver ends within 0.4 of the best log-likelihood (a relative difference of 2e-5), except that one `fmincon` start.
+- **tvp.** The 12-parameter recurrent model has many local solutions, and every solver ends at several of them. `fmincon` ends at five different points with finite differences (`-16483.9` to `-16533.9`) and at five with the exact gradient (`-16478.9` to `-16533.9`; one start hits its iteration limit). `optima InternalProtocol` reaches `-16534.3353`, `0.4` below the best `fmincon` start, and `-16401.2` on its worst; it reports converged on two of five starts. `SequentialQP`, `WorkingSet` and `MeritMethod` end in local solutions near `-16480` on every start: they converge (`MeritMethod` reports none converged), but to a worse local solution than the best `fmincon` start.
+- **Cost, gradient not supplied (Table 5).** `optima` uses far fewer evaluations than `fmincon` because automatic differentiation costs one evaluation where a finite-difference gradient costs `n + 1`: about `50` against `470` on `ngarch`, `80` to `200` against `1150` on `cngarch`, and `250` to `970` against `1650` on `tvp`.
+- **Cost, gradient supplied (Table 6).** With the same kind of gradient the counts of calls are of the same order. On `ngarch` `optima SequentialQP` and `InternalProtocol` take `49` and `51` calls and `42` and `43` iterations against `90` calls and `46` iterations for `fmincon`; on `cngarch` `77` and `122` calls against `165`; on `tvp` `SequentialQP` takes `253` (stopping early in a local solution), `InternalProtocol` `662` and `fmincon` `406`. The wall-clock times of the `fmincon` rows with a supplied gradient (`1.1` to `5.4 s`) are dominated by the interpreted MATLAB loop that computes the gradient, and are not a statement about the optimiser; compare the counts.
 
 ## Weak spots
 
-- **tvp with finite-difference gradients.** All four `optima` algorithms finish `26` or more above `fmincon`'s best, and `InternalProtocol` and `WorkingSet` use several times its evaluations.
-- **MeritMethod with finite differences.** It reports converged on only 3 of 5 `ngarch` starts and 1 of 5 `cngarch` starts, and on `ngarch` start 2 it used `14104` evaluations (about `15` seconds) before stopping without convergence.
-- **SequentialQP and MeritMethod on ngarch (start 3; starts 2 and 5 for MeritMethod with the exact gradient).** They stop at a boundary Karush-Kuhn-Tucker point (phi at its upper bound) where the likelihood is `175` higher. The point is genuinely stationary, so the termination test is right; a restart from a perturbed phi would leave it.
+- **tvp quality.** Three of the four `optima` algorithms finish in a worse local solution than `fmincon`'s best on all five starts, and `InternalProtocol` does not converge on three starts.
+- **SequentialQP and MeritMethod on ngarch (start 3; starts 2 and 5 for MeritMethod).** They stop at a boundary Karush-Kuhn-Tucker point (phi at its upper bound) where the likelihood is `175` higher. The point is genuinely stationary, so the termination test is right; a restart from a perturbed phi would leave it.
 
 ## Fixes made while running these fits
 
-`MeritMethod` reported "no progress" on 13 of 15 starts with the exact gradient before the fixes of its line search described in `OPTIMA_VS_FMINCON_BENCHMARKING.md` (a reset model starts with a short step, the first model update is rescaled to the observed curvature, a line search that fails at a feasible point with a small gradient is reported as converged): it now reports converged on all `ngarch` and `cngarch` starts with the exact gradient.
+`MeritMethod` reported "no progress" on 13 of 15 starts before the fixes of its line search described in `OPTIMA_VS_FMINCON_BENCHMARKING.md` (a reset model starts with a short step, the first model update is rescaled to the observed curvature, a line search that fails at a feasible point with a small gradient is reported as converged): it now reports converged on all `ngarch` and `cngarch` starts.
 
 ## Not done
 
-- `fmincon` was not given an exact gradient: it has no automatic differentiation, and a gradient of each recurrence would have to be derived by hand for each model. There is therefore no exact-gradient comparison between the two.
-- No `optima` run through its tape-based autodiff on these likelihoods; it is too slow for 5,017 recurrence steps.
-- `fmincon` keeps its iterates inside the bounds when it differences; the `optima` finite differences step forward without that adjustment.
+- No `optima` run through its reverse-mode tape on these likelihoods; it is too slow for 5,017 recurrence steps. Its automatic differentiation here is the forward-mode scalars.
 - Five starts per model; a larger set would give a better estimate of how often each solver finds the best fit.

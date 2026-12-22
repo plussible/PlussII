@@ -1,6 +1,6 @@
 // Fits NGARCH, component NGARCH and the RNN-driven TVP NGARCH (Gaussian returns likelihood) with Optima,
 // on the scaled parameters, bounds and starts used by matlab_fit.m.
-// usage: optima_fit MODEL RETURNS.csv STARTS.csv ALGORITHM [fd]   (gradients: exact forward-mode, or forward finite differences with fd)
+// usage: optima_fit MODEL RETURNS.csv STARTS.csv ALGORITHM   (exact gradient from forward-mode scalars)
 #include <chrono>
 #include <cmath>
 #include <fstream>
@@ -89,8 +89,6 @@ int main(int argc, char** argv) {
   const auto y = read_returns(argv[2]);
   const auto starts = read_starts(argv[3]);
   const std::string alg = argv[4];
-  // fd: forward finite differences on the scaled parameters with step sqrt(eps) * max(|theta|, 1), as fmincon uses by default.
-  const bool fd = argc > 5 && std::string(argv[5]) == "fd";
     const size_t n = y.size();
   double mean = 0; for (double v : y) mean += v; mean /= n;
   double var = 0; for (double v : y) var += (v - mean) * (v - mean); var /= (n - 1);
@@ -112,19 +110,10 @@ int main(int argc, char** argv) {
       prob.objective.analytic = [&](const optim::ParameterPack<Series>& q) -> std::pair<Series, optim::ParameterPack<Series>> {
         std::vector<double> p(np), g(np, 0.0);
         for (size_t i = 0; i < np; ++i) p[i] = as_f64(q.at("p" + std::to_string(i + 1))) * scaler[i];
-        const auto value = [&](const std::vector<double>& pp, double* gg) {
-          return np == 5 ? nll_dual<5>(model, pp, y, var, gg) : np == 8 ? nll_dual<8>(model, pp, y, var, gg) : nll_dual<12>(model, pp, y, var, gg);
-        };
-        double f = value(p, g.data());
-        if (fd) {
-          std::vector<double> scratch(np);
-          for (size_t i = 0; i < np; ++i) {
-            const double th = p[i] / scaler[i];
-            const double h = std::sqrt(2.220446049250313e-16) * std::max(std::abs(th), 1.0);
-            auto pp = p; pp[i] += h * scaler[i];
-            g[i] = (value(pp, scratch.data()) - f) / h / scaler[i];
-          }
-        }
+        double f;
+        if (np == 5) f = nll_dual<5>(model, p, y, var, g.data());
+        else if (np == 8) f = nll_dual<8>(model, p, y, var, g.data());
+        else f = nll_dual<12>(model, p, y, var, g.data());
         for (size_t i = 0; i < np; ++i) g[i] *= scaler[i];
         if (!std::isfinite(f)) for (auto& v : g) v = std::nan("");
         return {pluss::make_series(f).to(f64), pack(g)};

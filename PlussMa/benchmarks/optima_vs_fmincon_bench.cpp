@@ -5,7 +5,7 @@
 // alpha + beta <= 0.999), sv_qml_<T> (stochastic volatility, quasi-likelihood by a Kalman filter of log r^2) and
 // sv_pf_<T> (the same model, bootstrap particle filter with common random numbers read from the dumped files).
 // The sv cases give both solvers the same forward finite-difference gradient (step sqrt(eps) * max(|x|, 1)), so only the
-// optimiser differs; hs and the plain garch11_<n> rows give Optima its automatic gradient and fmincon its default finite differences; the garch11_<n>_fd rows give both the same finite-difference gradient (the like-for-like rows).
+// optimiser differs; hs and the plain garch11_<n> rows give Optima its automatic gradient and fmincon its default finite differences.
 #include <pluss/ma.h>
 #include <pluss/subsp/math/optim_fwd.h>
 
@@ -279,26 +279,6 @@ int main(int argc, char **argv) {
         return nll;
       });
       solve_all("garch11_" + std::to_string(n) + "_fwd", pf, pk({{"omega", std::max(0.05 * v0, 1e-6)}, {"alpha", 0.15}, {"beta", 0.70}}), 3, 450);
-    }
-    {
-      // the same likelihood again, with the forward finite-difference gradient fmincon uses by default (step
-      // sqrt(eps) * max(|x|, 1)), so that the two solvers are given the same kind of gradient
-      auto pd = fd_problem([r](const std::vector<double> &x) {
-                            const double omega = x[0], alpha = x[1], beta = x[2];
-                            double var = omega / (1.0 - alpha - beta);
-                            if (!(var >= 1e-12 && var <= 1e12) || !std::isfinite(var)) var = 1e-12;
-                            double nll = 0.0;
-                            for (std::size_t t = 0; t < r.size(); ++t) {
-                              if (t > 0) var = omega + alpha * (r[t - 1] * r[t - 1]) + beta * var;
-                              const double vc = std::min(std::max(var, 1e-12), 1e12);
-                              nll += 0.5 * (std::log(vc) + (r[t] * r[t]) / vc);
-                            }
-                            return nll;
-                          },
-                          {"omega", "alpha", "beta"});
-      pd.bounds = p.bounds;
-      pd.linear = p.linear;
-      solve_all("garch11_" + std::to_string(n) + "_fd", pd, pk({{"omega", std::max(0.05 * v0, 1e-6)}, {"alpha", 0.15}, {"beta", 0.70}}), 3, 450);
     }
   }
 

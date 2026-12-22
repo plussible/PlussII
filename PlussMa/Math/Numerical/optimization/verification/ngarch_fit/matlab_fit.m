@@ -1,7 +1,8 @@
-function matlab_fit(datafile, outdir, nstarts)
+function matlab_fit(datafile, outdir, nstarts, supplied)
 % Fits NGARCH, component NGARCH and the RNN-driven TVP NGARCH (Gaussian returns likelihood) with fmincon
 % interior-point, on scaled parameters exactly as with_returns.m does, from starts shared with the Optima fit.
 if nargin < 3, nstarts = 5; end
+if nargin < 4, supplied = false; end   % true: fmincon is handed the exact gradient (nll_grad.m); false: it differences numerically
 T = readtable(datafile); if ismember("ret", T.Properties.VariableNames), y = T.ret; else, y = T.exret; end
 if ~exist(outdir,'dir'), mkdir(outdir); end
 models = {'ngarch','cngarch','tvp'};
@@ -10,14 +11,18 @@ for mi = 1:numel(models)
   S = make_starts(name, nstarts);
   writematrix(S, fullfile(outdir, ['starts_' name '.csv']));
   [lb, ub] = bounds_for(name);
-  fid = fopen(fullfile(outdir, ['matlab_' name '.txt']), 'w');
+  suffix = ''; if supplied, suffix = '_grad'; end
+  fid = fopen(fullfile(outdir, ['matlab_' name suffix '.txt']), 'w');
   for s = 1:size(S,1)
     p0 = S(s,:)';
     scaler = 10.^ceil(log10(abs(p0)));
     th0 = p0 ./ scaler;
     fun = @(th) guard(nll(name, th .* scaler, y));
+    if supplied
+      fun = @(th) value_and_gradient(name, th, scaler, y);
+    end
     opts = optimoptions('fmincon','Display','off','Algorithm','interior-point', ...
-        'MaxFunctionEvaluations',150000,'MaxIterations',1000);
+        'MaxFunctionEvaluations',150000,'MaxIterations',1000,'SpecifyObjectiveGradient',supplied);
     t0 = tic;
     try
       [thh, f, flag, out] = fmincon(fun, th0, [],[],[],[], lb./scaler, ub./scaler, [], opts);
@@ -29,6 +34,12 @@ for mi = 1:numel(models)
   end
   fclose(fid);
 end
+end
+
+function [f, g] = value_and_gradient(name, th, scaler, y)
+[f, g] = nll_grad(name, th .* scaler, y);
+g = (g(:) .* scaler);
+if ~isreal(f) || ~isfinite(f), f = NaN; g(:) = NaN; end
 end
 
 function f = guard(v)

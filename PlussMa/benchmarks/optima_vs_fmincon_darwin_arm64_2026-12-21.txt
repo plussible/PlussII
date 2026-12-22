@@ -1,117 +1,123 @@
 # raw output 2026-12-21: pluss optima rows (optima_vs_fmincon_bench run), MATLAB fmincon rows (optima_vs_fmincon.m), random QP counts, re-measured solver rows
 ## MATLAB R2025b Update 4 (25.2.0.3150157), Optimization Toolbox 25.2
 ## optima rows
-{"lib":"pluss optima SequentialQP","case":"hs_6","ms":3.28592,"objective":8.701361582e-12,"iterations":9,"evals":15,"ok":1,"viol":6.57e-10}
-{"lib":"pluss optima InternalProtocol","case":"hs_6","ms":18.67175,"objective":7.005028801e-21,"iterations":22,"evals":88,"ok":1,"viol":1.22e-14}
-{"lib":"pluss optima WorkingSet","case":"hs_6","ms":229.54587,"objective":2.737808313e-12,"iterations":37,"evals":1097,"ok":1,"viol":1.31e-08}
-{"lib":"pluss optima MeritMethod","case":"hs_6","ms":25.33246,"objective":6.825729942e-18,"iterations":69,"evals":88,"ok":1,"viol":1.05e-08}
-{"lib":"pluss optima SequentialQP","case":"hs_12","ms":3.56429,"objective":-30,"iterations":8,"evals":12,"ok":1,"viol":0}
-{"lib":"pluss optima InternalProtocol","case":"hs_12","ms":7.59404,"objective":-29.99999968,"iterations":10,"evals":17,"ok":1,"viol":0}
-{"lib":"pluss optima WorkingSet","case":"hs_12","ms":21.72400,"objective":-30.00000008,"iterations":13,"evals":55,"ok":1,"viol":1.5e-07}
-{"lib":"pluss optima MeritMethod","case":"hs_12","ms":12.65996,"objective":-29.99999996,"iterations":22,"evals":39,"ok":1,"viol":0}
-{"lib":"pluss optima SequentialQP","case":"hs_21","ms":1.63175,"objective":-99.96,"iterations":2,"evals":4,"ok":1,"viol":0}
-{"lib":"pluss optima InternalProtocol","case":"hs_21","ms":8.16292,"objective":-99.95999968,"iterations":10,"evals":14,"ok":1,"viol":0}
-{"lib":"pluss optima WorkingSet","case":"hs_21","ms":2.97250,"objective":-99.96,"iterations":1,"evals":3,"ok":1,"viol":0}
-{"lib":"pluss optima MeritMethod","case":"hs_21","ms":1.53687,"objective":-99.96,"iterations":2,"evals":3,"ok":1,"viol":0}
-{"lib":"pluss optima SequentialQP","case":"hs_26","ms":11.01254,"objective":3.829499338e-13,"iterations":27,"evals":33,"ok":1,"viol":8.76e-10}
-{"lib":"pluss optima InternalProtocol","case":"hs_26","ms":823.65496,"objective":1.247770069e-09,"iterations":613,"evals":1580,"ok":0,"viol":3.89e-07}
-{"lib":"pluss optima WorkingSet","case":"hs_26","ms":136.53012,"objective":1.207171972e-11,"iterations":33,"evals":182,"ok":1,"viol":8.16e-07}
-{"lib":"pluss optima MeritMethod","case":"hs_26","ms":88.46863,"objective":6.937745052e-15,"iterations":113,"evals":133,"ok":1,"viol":9.8e-09}
-{"lib":"pluss optima SequentialQP","case":"hs_35","ms":3.83096,"objective":0.1111111114,"iterations":6,"evals":7,"ok":1,"viol":0}
-{"lib":"pluss optima InternalProtocol","case":"hs_35","ms":7.26450,"objective":0.111111427,"iterations":7,"evals":10,"ok":1,"viol":0}
-{"lib":"pluss optima WorkingSet","case":"hs_35","ms":13.07413,"objective":0.1111111111,"iterations":5,"evals":7,"ok":1,"viol":0}
-{"lib":"pluss optima MeritMethod","case":"hs_35","ms":13.43929,"objective":0.111111035,"iterations":16,"evals":13,"ok":1,"viol":3.43e-07}
-{"lib":"pluss optima SequentialQP","case":"hs_71","ms":13.47317,"objective":17.01401729,"iterations":5,"evals":6,"ok":1,"viol":3.59e-11}
-{"lib":"pluss optima InternalProtocol","case":"hs_71","ms":21.65133,"objective":17.01401731,"iterations":9,"evals":13,"ok":1,"viol":5.29e-12}
-{"lib":"pluss optima WorkingSet","case":"hs_71","ms":5.72100,"objective":17.01401725,"iterations":4,"evals":6,"ok":1,"viol":8.24e-08}
-{"lib":"pluss optima MeritMethod","case":"hs_71","ms":69.85804,"objective":17.01401717,"iterations":50,"evals":79,"ok":1,"viol":6.79e-07}
-{"lib":"pluss optima SequentialQP","case":"garch11_40","ms":66.40475,"objective":13.76313729,"iterations":7,"evals":10,"ok":1,"viol":0}
-{"lib":"pluss optima InternalProtocol","case":"garch11_40","ms":90.86404,"objective":13.76316979,"iterations":13,"evals":16,"ok":1,"viol":0}
-{"lib":"pluss optima WorkingSet","case":"garch11_40","ms":141.33642,"objective":13.76313647,"iterations":7,"evals":9,"ok":1,"viol":0}
-{"lib":"pluss optima MeritMethod","case":"garch11_40","ms":124.47558,"objective":13.76313647,"iterations":17,"evals":16,"ok":1,"viol":0}
-{"lib":"pluss optima SequentialQP","case":"garch11_40_fwd","ms":3.41550,"objective":13.76313729,"iterations":7,"evals":10,"ok":1,"viol":0}
-{"lib":"pluss optima InternalProtocol","case":"garch11_40_fwd","ms":11.19408,"objective":13.76316979,"iterations":13,"evals":16,"ok":1,"viol":0}
-{"lib":"pluss optima WorkingSet","case":"garch11_40_fwd","ms":11.04237,"objective":13.76313647,"iterations":7,"evals":9,"ok":1,"viol":0}
-{"lib":"pluss optima MeritMethod","case":"garch11_40_fwd","ms":5.98575,"objective":13.76313647,"iterations":17,"evals":16,"ok":1,"viol":0}
-{"lib":"pluss optima SequentialQP","case":"garch11_40_fd","ms":3.35387,"objective":13.76313729,"iterations":7,"evals":10,"ok":1,"viol":0}
-{"lib":"pluss optima InternalProtocol","case":"garch11_40_fd","ms":23.87529,"objective":13.76316979,"iterations":13,"evals":16,"ok":1,"viol":0}
-{"lib":"pluss optima WorkingSet","case":"garch11_40_fd","ms":17.05104,"objective":13.76313647,"iterations":7,"evals":9,"ok":1,"viol":0}
-{"lib":"pluss optima MeritMethod","case":"garch11_40_fd","ms":7.23833,"objective":13.76313647,"iterations":17,"evals":16,"ok":1,"viol":0}
-{"lib":"pluss optima SequentialQP","case":"garch11_200","ms":1129.87863,"objective":67.82618543,"iterations":18,"evals":29,"ok":1,"viol":0}
-{"lib":"pluss optima InternalProtocol","case":"garch11_200","ms":1127.91408,"objective":67.82618556,"iterations":21,"evals":29,"ok":1,"viol":0}
-{"lib":"pluss optima WorkingSet","case":"garch11_200","ms":18819.31300,"objective":67.82618543,"iterations":80,"evals":337,"ok":1,"viol":0}
-{"lib":"pluss optima MeritMethod","case":"garch11_200","ms":1112.02767,"objective":67.82618543,"iterations":31,"evals":40,"ok":1,"viol":0}
-{"lib":"pluss optima SequentialQP","case":"garch11_200_fwd","ms":9.72296,"objective":67.82618543,"iterations":18,"evals":29,"ok":1,"viol":0}
-{"lib":"pluss optima InternalProtocol","case":"garch11_200_fwd","ms":21.78671,"objective":67.82618556,"iterations":21,"evals":29,"ok":1,"viol":0}
-{"lib":"pluss optima WorkingSet","case":"garch11_200_fwd","ms":184.63242,"objective":67.82618543,"iterations":80,"evals":337,"ok":1,"viol":0}
-{"lib":"pluss optima MeritMethod","case":"garch11_200_fwd","ms":21.61846,"objective":67.82618543,"iterations":31,"evals":40,"ok":1,"viol":0}
-{"lib":"pluss optima SequentialQP","case":"garch11_200_fd","ms":8.65788,"objective":67.82618543,"iterations":18,"evals":29,"ok":1,"viol":0}
-{"lib":"pluss optima InternalProtocol","case":"garch11_200_fd","ms":16.00133,"objective":67.82618556,"iterations":21,"evals":29,"ok":1,"viol":0}
-{"lib":"pluss optima WorkingSet","case":"garch11_200_fd","ms":195.07596,"objective":67.82618543,"iterations":80,"evals":337,"ok":1,"viol":0}
-{"lib":"pluss optima MeritMethod","case":"garch11_200_fd","ms":32.12933,"objective":67.82618543,"iterations":36,"evals":100,"ok":1,"viol":0}
-{"lib":"pluss optima SequentialQP","case":"garch11_800","ms":4931.22717,"objective":342.3006678,"iterations":28,"evals":37,"ok":1,"viol":0}
-{"lib":"pluss optima InternalProtocol","case":"garch11_800","ms":3391.28475,"objective":342.3006685,"iterations":27,"evals":37,"ok":1,"viol":0}
-{"lib":"pluss optima WorkingSet","case":"garch11_800","ms":6369.87712,"objective":342.3006706,"iterations":22,"evals":38,"ok":1,"viol":0}
-{"lib":"pluss optima MeritMethod","case":"garch11_800","ms":6450.95692,"objective":342.3006678,"iterations":37,"evals":79,"ok":1,"viol":0}
-{"lib":"pluss optima SequentialQP","case":"garch11_800_fwd","ms":13.36554,"objective":342.3006678,"iterations":28,"evals":37,"ok":1,"viol":0}
-{"lib":"pluss optima InternalProtocol","case":"garch11_800_fwd","ms":22.55475,"objective":342.3006685,"iterations":27,"evals":37,"ok":1,"viol":0}
-{"lib":"pluss optima WorkingSet","case":"garch11_800_fwd","ms":34.77087,"objective":342.3006706,"iterations":22,"evals":38,"ok":1,"viol":0}
-{"lib":"pluss optima MeritMethod","case":"garch11_800_fwd","ms":13.07954,"objective":342.3006678,"iterations":30,"evals":37,"ok":1,"viol":0}
-{"lib":"pluss optima SequentialQP","case":"garch11_800_fd","ms":11.12700,"objective":342.3006678,"iterations":28,"evals":37,"ok":1,"viol":0}
-{"lib":"pluss optima InternalProtocol","case":"garch11_800_fd","ms":19.39608,"objective":342.3006685,"iterations":27,"evals":37,"ok":1,"viol":0}
-{"lib":"pluss optima WorkingSet","case":"garch11_800_fd","ms":27.71471,"objective":342.3006706,"iterations":22,"evals":38,"ok":1,"viol":0}
-{"lib":"pluss optima MeritMethod","case":"garch11_800_fd","ms":30.31287,"objective":342.3006678,"iterations":38,"evals":115,"ok":1,"viol":0}
-{"lib":"pluss optima SequentialQP","case":"sv_qml_300_fwd","ms":5.59867,"objective":691.3439006,"iterations":15,"evals":18,"ok":1,"viol":0}
-{"lib":"pluss optima InternalProtocol","case":"sv_qml_300_fwd","ms":10.71604,"objective":691.3439006,"iterations":12,"evals":17,"ok":1,"viol":0}
-{"lib":"pluss optima WorkingSet","case":"sv_qml_300_fwd","ms":14.94225,"objective":691.3439006,"iterations":14,"evals":18,"ok":1,"viol":0}
-{"lib":"pluss optima MeritMethod","case":"sv_qml_300_fwd","ms":7.97279,"objective":691.3439006,"iterations":23,"evals":20,"ok":1,"viol":0}
-{"lib":"pluss optima SequentialQP","case":"sv_qml_300","ms":5.50983,"objective":691.3439006,"iterations":15,"evals":18,"ok":1,"viol":0}
-{"lib":"pluss optima InternalProtocol","case":"sv_qml_300","ms":9.22421,"objective":691.3439006,"iterations":12,"evals":17,"ok":1,"viol":0}
-{"lib":"pluss optima WorkingSet","case":"sv_qml_300","ms":15.30679,"objective":691.3439006,"iterations":14,"evals":18,"ok":1,"viol":0}
-{"lib":"pluss optima MeritMethod","case":"sv_qml_300","ms":55.92871,"objective":691.3439006,"iterations":47,"evals":245,"ok":1,"viol":0}
-{"lib":"pluss optima SequentialQP","case":"sv_pf_300","ms":637.68046,"objective":221.8938877,"iterations":17,"evals":85,"ok":1,"viol":0}
-{"lib":"pluss optima InternalProtocol","case":"sv_pf_300","ms":2167.95754,"objective":221.9478483,"iterations":19,"evals":343,"ok":0,"viol":0}
-{"lib":"pluss optima WorkingSet","case":"sv_pf_300","ms":3309.48054,"objective":221.6794515,"iterations":27,"evals":225,"ok":1,"viol":0}
-{"lib":"pluss optima MeritMethod","case":"sv_pf_300","ms":335.55025,"objective":226.3708021,"iterations":7,"evals":61,"ok":0,"viol":0}
-{"lib":"pluss optima SequentialQP","case":"sv_qml_1000_fwd","ms":6.34754,"objective":2315.876293,"iterations":17,"evals":21,"ok":1,"viol":0}
-{"lib":"pluss optima InternalProtocol","case":"sv_qml_1000_fwd","ms":12.95821,"objective":2315.876293,"iterations":19,"evals":23,"ok":1,"viol":0}
-{"lib":"pluss optima WorkingSet","case":"sv_qml_1000_fwd","ms":20.12304,"objective":2315.876293,"iterations":21,"evals":29,"ok":1,"viol":0}
-{"lib":"pluss optima MeritMethod","case":"sv_qml_1000_fwd","ms":9.30008,"objective":2315.876293,"iterations":26,"evals":28,"ok":1,"viol":0}
-{"lib":"pluss optima SequentialQP","case":"sv_qml_1000","ms":6.74754,"objective":2315.876293,"iterations":17,"evals":21,"ok":1,"viol":0}
-{"lib":"pluss optima InternalProtocol","case":"sv_qml_1000","ms":13.33638,"objective":2315.876293,"iterations":19,"evals":23,"ok":1,"viol":0}
-{"lib":"pluss optima WorkingSet","case":"sv_qml_1000","ms":21.00512,"objective":2315.876293,"iterations":21,"evals":29,"ok":1,"viol":0}
-{"lib":"pluss optima MeritMethod","case":"sv_qml_1000","ms":53.61458,"objective":2315.876293,"iterations":51,"evals":227,"ok":1,"viol":0}
-{"lib":"pluss optima SequentialQP","case":"sv_pf_1000","ms":4114.24867,"objective":973.7331194,"iterations":16,"evals":172,"ok":1,"viol":0}
-{"lib":"pluss optima InternalProtocol","case":"sv_pf_1000","ms":56808.91454,"objective":977.1691517,"iterations":25,"evals":509,"ok":0,"viol":0}
-{"lib":"pluss optima WorkingSet","case":"sv_pf_1000","ms":2529.85879,"objective":1016.174812,"iterations":2,"evals":42,"ok":1,"viol":0}
-{"lib":"pluss optima MeritMethod","case":"sv_pf_1000","ms":4692.59875,"objective":1062.91213,"iterations":23,"evals":211,"ok":0,"viol":0}
+{"lib":"pluss optima SequentialQP","case":"hs_6","ms":3.17350,"objective":8.701361582e-12,"iterations":9,"evals":15,"ok":1,"viol":6.57e-10}
+{"lib":"pluss optima InternalProtocol","case":"hs_6","ms":18.81162,"objective":7.005028801e-21,"iterations":22,"evals":88,"ok":1,"viol":1.22e-14}
+{"lib":"pluss optima WorkingSet","case":"hs_6","ms":338.81179,"objective":2.737808313e-12,"iterations":37,"evals":1097,"ok":1,"viol":1.31e-08}
+{"lib":"pluss optima MeritMethod","case":"hs_6","ms":57.61442,"objective":6.825729942e-18,"iterations":69,"evals":88,"ok":1,"viol":1.05e-08}
+{"lib":"pluss optima SequentialQP","case":"hs_12","ms":8.18838,"objective":-30,"iterations":8,"evals":12,"ok":1,"viol":0}
+{"lib":"pluss optima InternalProtocol","case":"hs_12","ms":10.41317,"objective":-29.99999968,"iterations":10,"evals":17,"ok":1,"viol":0}
+{"lib":"pluss optima WorkingSet","case":"hs_12","ms":29.81967,"objective":-30.00000008,"iterations":13,"evals":55,"ok":1,"viol":1.5e-07}
+{"lib":"pluss optima MeritMethod","case":"hs_12","ms":28.81038,"objective":-29.99999996,"iterations":22,"evals":39,"ok":1,"viol":0}
+{"lib":"pluss optima SequentialQP","case":"hs_21","ms":1.61679,"objective":-99.96,"iterations":2,"evals":4,"ok":1,"viol":0}
+{"lib":"pluss optima InternalProtocol","case":"hs_21","ms":8.00512,"objective":-99.95999968,"iterations":10,"evals":14,"ok":1,"viol":0}
+{"lib":"pluss optima WorkingSet","case":"hs_21","ms":2.85008,"objective":-99.96,"iterations":1,"evals":3,"ok":1,"viol":0}
+{"lib":"pluss optima MeritMethod","case":"hs_21","ms":1.25946,"objective":-99.96,"iterations":2,"evals":3,"ok":1,"viol":0}
+{"lib":"pluss optima SequentialQP","case":"hs_26","ms":10.49054,"objective":3.829499338e-13,"iterations":27,"evals":33,"ok":1,"viol":8.76e-10}
+{"lib":"pluss optima InternalProtocol","case":"hs_26","ms":982.56258,"objective":1.247770069e-09,"iterations":613,"evals":1580,"ok":0,"viol":3.89e-07}
+{"lib":"pluss optima WorkingSet","case":"hs_26","ms":123.40008,"objective":1.207171972e-11,"iterations":33,"evals":182,"ok":1,"viol":8.16e-07}
+{"lib":"pluss optima MeritMethod","case":"hs_26","ms":119.59067,"objective":6.937745052e-15,"iterations":113,"evals":133,"ok":1,"viol":9.8e-09}
+{"lib":"pluss optima SequentialQP","case":"hs_35","ms":3.86958,"objective":0.1111111114,"iterations":6,"evals":7,"ok":1,"viol":0}
+{"lib":"pluss optima InternalProtocol","case":"hs_35","ms":21.85979,"objective":0.111111427,"iterations":7,"evals":10,"ok":1,"viol":0}
+{"lib":"pluss optima WorkingSet","case":"hs_35","ms":18.57583,"objective":0.1111111111,"iterations":5,"evals":7,"ok":1,"viol":0}
+{"lib":"pluss optima MeritMethod","case":"hs_35","ms":22.77733,"objective":0.111111035,"iterations":16,"evals":13,"ok":1,"viol":3.43e-07}
+{"lib":"pluss optima SequentialQP","case":"hs_71","ms":12.69213,"objective":17.01401729,"iterations":5,"evals":6,"ok":1,"viol":3.59e-11}
+{"lib":"pluss optima InternalProtocol","case":"hs_71","ms":41.25212,"objective":17.01401731,"iterations":9,"evals":13,"ok":1,"viol":5.29e-12}
+{"lib":"pluss optima WorkingSet","case":"hs_71","ms":16.25554,"objective":17.01401725,"iterations":4,"evals":6,"ok":1,"viol":8.24e-08}
+{"lib":"pluss optima MeritMethod","case":"hs_71","ms":51.53850,"objective":17.01401717,"iterations":50,"evals":79,"ok":1,"viol":6.79e-07}
+{"lib":"pluss optima SequentialQP","case":"garch11_40","ms":114.72388,"objective":13.76313729,"iterations":7,"evals":10,"ok":1,"viol":0}
+{"lib":"pluss optima InternalProtocol","case":"garch11_40","ms":181.97317,"objective":13.76316979,"iterations":13,"evals":16,"ok":1,"viol":0}
+{"lib":"pluss optima WorkingSet","case":"garch11_40","ms":97.47617,"objective":13.76313647,"iterations":7,"evals":9,"ok":1,"viol":0}
+{"lib":"pluss optima MeritMethod","case":"garch11_40","ms":152.93250,"objective":13.76313647,"iterations":17,"evals":16,"ok":1,"viol":0}
+{"lib":"pluss optima SequentialQP","case":"garch11_40_fwd","ms":3.57804,"objective":13.76313729,"iterations":7,"evals":10,"ok":1,"viol":0}
+{"lib":"pluss optima InternalProtocol","case":"garch11_40_fwd","ms":22.31121,"objective":13.76316979,"iterations":13,"evals":16,"ok":1,"viol":0}
+{"lib":"pluss optima WorkingSet","case":"garch11_40_fwd","ms":15.50092,"objective":13.76313647,"iterations":7,"evals":9,"ok":1,"viol":0}
+{"lib":"pluss optima MeritMethod","case":"garch11_40_fwd","ms":8.94929,"objective":13.76313647,"iterations":17,"evals":16,"ok":1,"viol":0}
+{"lib":"pluss optima SequentialQP","case":"garch11_200","ms":1321.49908,"objective":67.82618543,"iterations":18,"evals":29,"ok":1,"viol":0}
+{"lib":"pluss optima InternalProtocol","case":"garch11_200","ms":1804.91125,"objective":67.82618556,"iterations":21,"evals":29,"ok":1,"viol":0}
+{"lib":"pluss optima WorkingSet","case":"garch11_200","ms":21765.64058,"objective":67.82618543,"iterations":80,"evals":337,"ok":1,"viol":0}
+{"lib":"pluss optima MeritMethod","case":"garch11_200","ms":793.66825,"objective":67.82618543,"iterations":31,"evals":40,"ok":1,"viol":0}
+{"lib":"pluss optima SequentialQP","case":"garch11_200_fwd","ms":8.04862,"objective":67.82618543,"iterations":18,"evals":29,"ok":1,"viol":0}
+{"lib":"pluss optima InternalProtocol","case":"garch11_200_fwd","ms":15.66458,"objective":67.82618556,"iterations":21,"evals":29,"ok":1,"viol":0}
+{"lib":"pluss optima WorkingSet","case":"garch11_200_fwd","ms":143.41750,"objective":67.82618543,"iterations":80,"evals":337,"ok":1,"viol":0}
+{"lib":"pluss optima MeritMethod","case":"garch11_200_fwd","ms":12.76879,"objective":67.82618543,"iterations":31,"evals":40,"ok":1,"viol":0}
+{"lib":"pluss optima SequentialQP","case":"garch11_800","ms":3519.74867,"objective":342.3006678,"iterations":28,"evals":37,"ok":1,"viol":0}
+{"lib":"pluss optima InternalProtocol","case":"garch11_800","ms":3484.28471,"objective":342.3006685,"iterations":27,"evals":37,"ok":1,"viol":0}
+{"lib":"pluss optima WorkingSet","case":"garch11_800","ms":7413.50487,"objective":342.3006706,"iterations":22,"evals":38,"ok":1,"viol":0}
+{"lib":"pluss optima MeritMethod","case":"garch11_800","ms":6832.42479,"objective":342.3006678,"iterations":37,"evals":79,"ok":1,"viol":0}
+{"lib":"pluss optima SequentialQP","case":"garch11_800_fwd","ms":10.74871,"objective":342.3006678,"iterations":28,"evals":37,"ok":1,"viol":0}
+{"lib":"pluss optima InternalProtocol","case":"garch11_800_fwd","ms":19.08425,"objective":342.3006685,"iterations":27,"evals":37,"ok":1,"viol":0}
+{"lib":"pluss optima WorkingSet","case":"garch11_800_fwd","ms":27.58304,"objective":342.3006706,"iterations":22,"evals":38,"ok":1,"viol":0}
+{"lib":"pluss optima MeritMethod","case":"garch11_800_fwd","ms":13.07217,"objective":342.3006678,"iterations":30,"evals":37,"ok":1,"viol":0}
+{"lib":"pluss optima SequentialQP","case":"sv_qml_300_fwd","ms":5.05612,"objective":691.3439006,"iterations":15,"evals":18,"ok":1,"viol":0}
+{"lib":"pluss optima InternalProtocol","case":"sv_qml_300_fwd","ms":8.57675,"objective":691.3439006,"iterations":12,"evals":17,"ok":1,"viol":0}
+{"lib":"pluss optima WorkingSet","case":"sv_qml_300_fwd","ms":13.91000,"objective":691.3439006,"iterations":14,"evals":18,"ok":1,"viol":0}
+{"lib":"pluss optima MeritMethod","case":"sv_qml_300_fwd","ms":7.32175,"objective":691.3439006,"iterations":23,"evals":20,"ok":1,"viol":0}
+{"lib":"pluss optima SequentialQP","case":"sv_qml_300","ms":4.75713,"objective":691.3439006,"iterations":15,"evals":18,"ok":1,"viol":0}
+{"lib":"pluss optima InternalProtocol","case":"sv_qml_300","ms":8.35313,"objective":691.3439006,"iterations":12,"evals":17,"ok":1,"viol":0}
+{"lib":"pluss optima WorkingSet","case":"sv_qml_300","ms":14.27979,"objective":691.3439006,"iterations":14,"evals":18,"ok":1,"viol":0}
+{"lib":"pluss optima MeritMethod","case":"sv_qml_300","ms":50.97254,"objective":691.3439006,"iterations":47,"evals":245,"ok":1,"viol":0}
+{"lib":"pluss optima SequentialQP","case":"sv_pf_300","ms":564.44471,"objective":221.8938877,"iterations":17,"evals":85,"ok":1,"viol":0}
+{"lib":"pluss optima InternalProtocol","case":"sv_pf_300","ms":2067.49087,"objective":221.9478483,"iterations":19,"evals":343,"ok":0,"viol":0}
+{"lib":"pluss optima WorkingSet","case":"sv_pf_300","ms":3241.91150,"objective":221.6794515,"iterations":27,"evals":225,"ok":1,"viol":0}
+{"lib":"pluss optima MeritMethod","case":"sv_pf_300","ms":337.84533,"objective":226.3708021,"iterations":7,"evals":61,"ok":0,"viol":0}
+{"lib":"pluss optima SequentialQP","case":"sv_qml_1000_fwd","ms":6.37467,"objective":2315.876293,"iterations":17,"evals":21,"ok":1,"viol":0}
+{"lib":"pluss optima InternalProtocol","case":"sv_qml_1000_fwd","ms":12.88208,"objective":2315.876293,"iterations":19,"evals":23,"ok":1,"viol":0}
+{"lib":"pluss optima WorkingSet","case":"sv_qml_1000_fwd","ms":21.05900,"objective":2315.876293,"iterations":21,"evals":29,"ok":1,"viol":0}
+{"lib":"pluss optima MeritMethod","case":"sv_qml_1000_fwd","ms":9.33629,"objective":2315.876293,"iterations":26,"evals":28,"ok":1,"viol":0}
+{"lib":"pluss optima SequentialQP","case":"sv_qml_1000","ms":6.88050,"objective":2315.876293,"iterations":17,"evals":21,"ok":1,"viol":0}
+{"lib":"pluss optima InternalProtocol","case":"sv_qml_1000","ms":12.94213,"objective":2315.876293,"iterations":19,"evals":23,"ok":1,"viol":0}
+{"lib":"pluss optima WorkingSet","case":"sv_qml_1000","ms":21.07187,"objective":2315.876293,"iterations":21,"evals":29,"ok":1,"viol":0}
+{"lib":"pluss optima MeritMethod","case":"sv_qml_1000","ms":53.96167,"objective":2315.876293,"iterations":51,"evals":227,"ok":1,"viol":0}
+{"lib":"pluss optima SequentialQP","case":"sv_pf_1000","ms":4197.05404,"objective":973.7331194,"iterations":16,"evals":172,"ok":1,"viol":0}
+{"lib":"pluss optima InternalProtocol","case":"sv_pf_1000","ms":12984.73879,"objective":977.1691517,"iterations":25,"evals":509,"ok":0,"viol":0}
+{"lib":"pluss optima WorkingSet","case":"sv_pf_1000","ms":2751.65808,"objective":1016.174812,"iterations":2,"evals":42,"ok":1,"viol":0}
+{"lib":"pluss optima MeritMethod","case":"sv_pf_1000","ms":4786.41500,"objective":1062.91213,"iterations":23,"evals":211,"ok":0,"viol":0}
 ## fmincon rows
-{"lib":"matlab fmincon interior-point","case":"hs_6","ms":321.12613,"objective":1.088915623e-17,"iterations":8,"evals":34,"ok":1,"viol":3.34e-09}
-{"lib":"matlab fmincon sqp","case":"hs_6","ms":13.00921,"objective":5.315869109e-17,"iterations":9,"evals":56,"ok":1,"viol":2.28e-11}
-{"lib":"matlab fmincon interior-point","case":"hs_12","ms":344.56600,"objective":-29.999998,"iterations":8,"evals":30,"ok":1,"viol":0}
-{"lib":"matlab fmincon sqp","case":"hs_12","ms":51.12679,"objective":-30,"iterations":8,"evals":29,"ok":1,"viol":1.07e-14}
-{"lib":"matlab fmincon interior-point","case":"hs_21","ms":229.38500,"objective":-99.95999998,"iterations":11,"evals":39,"ok":1,"viol":0}
-{"lib":"matlab fmincon sqp","case":"hs_21","ms":9.79496,"objective":-99.96,"iterations":2,"evals":10,"ok":1,"viol":0}
-{"lib":"matlab fmincon interior-point","case":"hs_26","ms":347.17179,"objective":1.541084036e-10,"iterations":20,"evals":137,"ok":1,"viol":3.92e-10}
-{"lib":"matlab fmincon sqp","case":"hs_26","ms":12.40821,"objective":8.484545625e-11,"iterations":26,"evals":124,"ok":1,"viol":4.69e-07}
-{"lib":"matlab fmincon interior-point","case":"hs_35","ms":101.74550,"objective":0.1111115111,"iterations":11,"evals":48,"ok":1,"viol":0}
-{"lib":"matlab fmincon sqp","case":"hs_35","ms":57.51742,"objective":0.1111111111,"iterations":7,"evals":32,"ok":1,"viol":0}
-{"lib":"matlab fmincon interior-point","case":"hs_71","ms":126.42271,"objective":17.01402129,"iterations":8,"evals":46,"ok":1,"viol":6.26e-11}
-{"lib":"matlab fmincon sqp","case":"hs_71","ms":11.21267,"objective":17.01401729,"iterations":5,"evals":30,"ok":1,"viol":3.42e-11}
-{"lib":"matlab fmincon interior-point","case":"garch11_40","ms":747.47808,"objective":13.76313775,"iterations":66,"evals":290,"ok":1,"viol":0}
-{"lib":"matlab fmincon sqp","case":"garch11_40","ms":11.80742,"objective":13.76313647,"iterations":6,"evals":46,"ok":1,"viol":0}
-{"lib":"matlab fmincon interior-point","case":"garch11_200","ms":173.99625,"objective":67.82618543,"iterations":43,"evals":237,"ok":1,"viol":0}
-{"lib":"matlab fmincon sqp","case":"garch11_200","ms":57.48946,"objective":67.82618543,"iterations":27,"evals":164,"ok":1,"viol":0}
-{"lib":"matlab fmincon interior-point","case":"garch11_800","ms":169.41562,"objective":342.3006678,"iterations":28,"evals":138,"ok":1,"viol":0}
-{"lib":"matlab fmincon sqp","case":"garch11_800","ms":6.49679,"objective":342.3006678,"iterations":19,"evals":136,"ok":1,"viol":0}
-{"lib":"matlab fmincon interior-point","case":"sv_qml_300","ms":168.33592,"objective":691.3439006,"iterations":18,"evals":98,"ok":1,"viol":0}
-{"lib":"matlab fmincon sqp","case":"sv_qml_300","ms":5.02192,"objective":692.0725312,"iterations":23,"evals":116,"ok":1,"viol":0}
-{"lib":"matlab fmincon interior-point","case":"sv_pf_300","ms":3725.77667,"objective":221.9567932,"iterations":19,"evals":193,"ok":1,"viol":0}
-{"lib":"matlab fmincon sqp","case":"sv_pf_300","ms":4371.53404,"objective":230.7848375,"iterations":16,"evals":190,"ok":1,"viol":0}
-{"lib":"matlab fmincon interior-point","case":"sv_qml_1000","ms":132.60588,"objective":2315.876293,"iterations":21,"evals":114,"ok":1,"viol":0}
-{"lib":"matlab fmincon sqp","case":"sv_qml_1000","ms":41.31600,"objective":2315.876293,"iterations":21,"evals":111,"ok":1,"viol":0}
-{"lib":"matlab fmincon interior-point","case":"sv_pf_1000","ms":6229.65508,"objective":974.0625492,"iterations":15,"evals":161,"ok":1,"viol":0}
-{"lib":"matlab fmincon sqp","case":"sv_pf_1000","ms":4299.95329,"objective":991.6104932,"iterations":15,"evals":208,"ok":1,"viol":0}
+{"lib":"matlab fmincon interior-point","case":"hs_6","ms":257.55871,"objective":1.088915623e-17,"iterations":8,"evals":34,"ok":1,"viol":3.34e-09}
+{"lib":"matlab fmincon sqp","case":"hs_6","ms":54.30221,"objective":5.315869109e-17,"iterations":9,"evals":56,"ok":1,"viol":2.28e-11}
+{"lib":"matlab fmincon interior-point","case":"hs_12","ms":198.54433,"objective":-29.999998,"iterations":8,"evals":30,"ok":1,"viol":0}
+{"lib":"matlab fmincon sqp","case":"hs_12","ms":27.39017,"objective":-30,"iterations":8,"evals":29,"ok":1,"viol":1.07e-14}
+{"lib":"matlab fmincon interior-point","case":"hs_21","ms":228.58879,"objective":-99.95999998,"iterations":11,"evals":39,"ok":1,"viol":0}
+{"lib":"matlab fmincon sqp","case":"hs_21","ms":34.10383,"objective":-99.96,"iterations":2,"evals":10,"ok":1,"viol":0}
+{"lib":"matlab fmincon interior-point","case":"hs_26","ms":290.98567,"objective":1.541084036e-10,"iterations":20,"evals":137,"ok":1,"viol":3.92e-10}
+{"lib":"matlab fmincon sqp","case":"hs_26","ms":10.44908,"objective":8.484545625e-11,"iterations":26,"evals":124,"ok":1,"viol":4.69e-07}
+{"lib":"matlab fmincon interior-point","case":"hs_35","ms":106.96408,"objective":0.1111115111,"iterations":11,"evals":48,"ok":1,"viol":0}
+{"lib":"matlab fmincon sqp","case":"hs_35","ms":9.15996,"objective":0.1111111111,"iterations":7,"evals":32,"ok":1,"viol":0}
+{"lib":"matlab fmincon interior-point","case":"hs_71","ms":248.39038,"objective":17.01402129,"iterations":8,"evals":46,"ok":1,"viol":6.26e-11}
+{"lib":"matlab fmincon sqp","case":"hs_71","ms":224.96858,"objective":17.01401729,"iterations":5,"evals":30,"ok":1,"viol":3.42e-11}
+{"lib":"matlab fmincon interior-point gradient supplied","case":"hs_6","ms":312.10117,"objective":1.722669586e-17,"iterations":8,"evals":16,"ok":1,"viol":3.34e-09}
+{"lib":"matlab fmincon sqp gradient supplied","case":"hs_6","ms":40.00342,"objective":2.546567516e-20,"iterations":9,"evals":45,"ok":1,"viol":2.31e-11}
+{"lib":"matlab fmincon interior-point gradient supplied","case":"hs_12","ms":438.72117,"objective":-29.999998,"iterations":8,"evals":12,"ok":1,"viol":0}
+{"lib":"matlab fmincon sqp gradient supplied","case":"hs_12","ms":165.97063,"objective":-30,"iterations":8,"evals":19,"ok":1,"viol":0}
+{"lib":"matlab fmincon interior-point gradient supplied","case":"hs_21","ms":554.54721,"objective":-99.95999998,"iterations":11,"evals":15,"ok":1,"viol":0}
+{"lib":"matlab fmincon sqp gradient supplied","case":"hs_21","ms":58.33537,"objective":-99.96,"iterations":2,"evals":6,"ok":1,"viol":0}
+{"lib":"matlab fmincon interior-point gradient supplied","case":"hs_26","ms":298.13146,"objective":1.673070752e-10,"iterations":20,"evals":74,"ok":1,"viol":3.55e-10}
+{"lib":"matlab fmincon sqp gradient supplied","case":"hs_26","ms":41.30925,"objective":1.971101933e-12,"iterations":28,"evals":73,"ok":1,"viol":6.57e-07}
+{"lib":"matlab fmincon interior-point gradient supplied","case":"hs_35","ms":188.40538,"objective":0.1111115111,"iterations":11,"evals":12,"ok":1,"viol":0}
+{"lib":"matlab fmincon sqp gradient supplied","case":"hs_35","ms":4.20975,"objective":0.1111111111,"iterations":7,"evals":15,"ok":1,"viol":0}
+{"lib":"matlab fmincon interior-point gradient supplied","case":"hs_71","ms":30.24996,"objective":17.01402129,"iterations":8,"evals":10,"ok":1,"viol":6.22e-11}
+{"lib":"matlab fmincon sqp gradient supplied","case":"hs_71","ms":15.40217,"objective":17.01401729,"iterations":5,"evals":11,"ok":1,"viol":3.53e-11}
+{"lib":"matlab fmincon interior-point","case":"garch11_40","ms":1099.29087,"objective":13.76313775,"iterations":66,"evals":290,"ok":1,"viol":0}
+{"lib":"matlab fmincon sqp","case":"garch11_40","ms":13.26821,"objective":13.76313647,"iterations":6,"evals":46,"ok":1,"viol":0}
+{"lib":"matlab fmincon interior-point gradient supplied","case":"garch11_40","ms":63.55229,"objective":13.76313807,"iterations":49,"evals":66,"ok":1,"viol":0}
+{"lib":"matlab fmincon sqp gradient supplied","case":"garch11_40","ms":3.93904,"objective":13.76313647,"iterations":6,"evals":31,"ok":1,"viol":0}
+{"lib":"matlab fmincon interior-point","case":"garch11_200","ms":83.22192,"objective":67.82618543,"iterations":43,"evals":237,"ok":1,"viol":0}
+{"lib":"matlab fmincon sqp","case":"garch11_200","ms":13.28246,"objective":67.82618543,"iterations":27,"evals":164,"ok":1,"viol":0}
+{"lib":"matlab fmincon interior-point gradient supplied","case":"garch11_200","ms":119.89554,"objective":67.82618543,"iterations":26,"evals":41,"ok":1,"viol":0}
+{"lib":"matlab fmincon sqp gradient supplied","case":"garch11_200","ms":22.79600,"objective":67.82618543,"iterations":27,"evals":110,"ok":1,"viol":0}
+{"lib":"matlab fmincon interior-point","case":"garch11_800","ms":246.60042,"objective":342.3006678,"iterations":28,"evals":138,"ok":1,"viol":0}
+{"lib":"matlab fmincon sqp","case":"garch11_800","ms":7.12196,"objective":342.3006678,"iterations":19,"evals":136,"ok":1,"viol":0}
+{"lib":"matlab fmincon interior-point gradient supplied","case":"garch11_800","ms":47.91667,"objective":342.3006678,"iterations":31,"evals":62,"ok":1,"viol":0}
+{"lib":"matlab fmincon sqp gradient supplied","case":"garch11_800","ms":15.36929,"objective":342.3006678,"iterations":19,"evals":95,"ok":1,"viol":0}
+{"lib":"matlab fmincon interior-point","case":"sv_qml_300","ms":360.16042,"objective":691.3439006,"iterations":18,"evals":98,"ok":1,"viol":0}
+{"lib":"matlab fmincon sqp","case":"sv_qml_300","ms":37.36858,"objective":692.0725312,"iterations":23,"evals":116,"ok":1,"viol":0}
+{"lib":"matlab fmincon interior-point","case":"sv_pf_300","ms":9904.98558,"objective":221.9567932,"iterations":19,"evals":193,"ok":1,"viol":0}
+{"lib":"matlab fmincon sqp","case":"sv_pf_300","ms":14075.80158,"objective":230.7848375,"iterations":16,"evals":190,"ok":1,"viol":0}
+{"lib":"matlab fmincon interior-point","case":"sv_qml_1000","ms":841.59608,"objective":2315.876293,"iterations":21,"evals":114,"ok":1,"viol":0}
+{"lib":"matlab fmincon sqp","case":"sv_qml_1000","ms":80.72392,"objective":2315.876293,"iterations":21,"evals":111,"ok":1,"viol":0}
+{"lib":"matlab fmincon interior-point","case":"sv_pf_1000","ms":50584.61292,"objective":974.0625492,"iterations":15,"evals":161,"ok":1,"viol":0}
+{"lib":"matlab fmincon sqp","case":"sv_pf_1000","ms":52379.93833,"objective":991.6104932,"iterations":15,"evals":208,"ok":1,"viol":0}
 ## random QP: ours (4 algorithms: fvalue exitflag violation) and matlab_results.txt (k fq eq fi ei it_i fs es it_s), 120 problems
 ours 0: -2.0096877177194044 1 0;-2.0096869332468845 1 0;-2.0096877177194044 1 0;-2.0096877183666457 1 0;
 ours 1: -4.5109530107223881 1 5.9374727356953372e-13;-4.5109523564785068 1 4.4408920985006262e-16;-4.5109530107223881 1 5.9374727356953372e-13;-4.5109531854836895 1 8.8175735202256078e-07;

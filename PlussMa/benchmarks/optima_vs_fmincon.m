@@ -1,7 +1,9 @@
 % MATLAB fmincon (interior-point and sqp) on the problems of optima_vs_fmincon_bench.cpp: same data files, starts, bounds and tolerances.
 %   matlab -batch "addpath('PlussMa/benchmarks'); optima_vs_fmincon('<dir with the dumped files>', '<output json lines file>')"
 % One JSON object per line: {"lib","case","ms","objective","iterations","evals","ok","viol"}; ms is the median of reps solves after one warm-up.
-% Gradients are fmincon's default forward finite differences (the sv cases use the same step as the C++ side); no analytic gradient is passed.
+% Two runs of the hs and GARCH cases: gradient not supplied (fmincon's default forward finite differences), and gradient supplied
+% (the exact gradient and constraint gradients, written out by hand below, passed with SpecifyObjectiveGradient/SpecifyConstraintGradient).
+% The sv cases are run with finite differences only.
 function optima_vs_fmincon(work, outfile)
   out = fopen(outfile, 'w');
   quiet = {'Display', 'off', 'MaxIterations', 1000, 'MaxFunctionEvaluations', 1e6};
@@ -23,6 +25,25 @@ function optima_vs_fmincon(work, outfile)
     end
   end
 
+  % ---- the same problems with the exact gradients supplied
+  G = {};
+  G{end+1} = {'hs_6',  @(x)deal((1-x(1))^2, [-2*(1-x(1)); 0]), @(x)deal([],10*(x(2)-x(1)^2),[],[-20*x(1); 10]), [],[], [-1.2 1]'};
+  G{end+1} = {'hs_12', @(x)deal(0.5*x(1)^2+x(2)^2-x(1)*x(2)-7*x(1)-7*x(2), [x(1)-x(2)-7; 2*x(2)-x(1)-7]), @(x)deal(4*x(1)^2+x(2)^2-25,[],[8*x(1); 2*x(2)],[]), [],[], [0 0]'};
+  G{end+1} = {'hs_21', @(x)deal(0.01*x(1)^2+x(2)^2-100, [0.02*x(1); 2*x(2)]), @(x)deal(10-10*x(1)+x(2),[],[-10; 1],[]), [2 -50]',[50 50]', [-1 -1]'};
+  G{end+1} = {'hs_26', @(x)deal((x(1)-x(2))^2+(x(2)-x(3))^4, [2*(x(1)-x(2)); -2*(x(1)-x(2))+4*(x(2)-x(3))^3; -4*(x(2)-x(3))^3]), @(x)deal([],x(1)*(1+x(2)^2)+x(3)^4-3,[],[1+x(2)^2; 2*x(1)*x(2); 4*x(3)^3]), [],[], [-2.6 2 2]'};
+  G{end+1} = {'hs_35', @(x)deal(9-8*x(1)-6*x(2)-4*x(3)+2*x(1)^2+2*x(2)^2+x(3)^2+2*x(1)*x(2)+2*x(1)*x(3), [-8+4*x(1)+2*x(2)+2*x(3); -6+4*x(2)+2*x(1); -4+2*x(3)+2*x(1)]), @(x)deal(x(1)+x(2)+2*x(3)-3,[],[1;1;2],[]), [0 0 0]',[], [0.5 0.5 0.5]'};
+  G{end+1} = {'hs_71', @(x)deal(x(1)*x(4)*(x(1)+x(2)+x(3))+x(3), [x(4)*(2*x(1)+x(2)+x(3)); x(1)*x(4); x(1)*x(4)+1; x(1)*(x(1)+x(2)+x(3))]), @(x)deal(25-x(1)*x(2)*x(3)*x(4), sum(x.^2)-40, [-x(2)*x(3)*x(4); -x(1)*x(3)*x(4); -x(1)*x(2)*x(4); -x(1)*x(2)*x(3)], 2*x), [1 1 1 1]',[5 5 5 5]', [1 5 5 1]'};
+  for k = 1:numel(G)
+    p = G{k};
+    fobj = @(x) take(p{2}, x, 2);
+    fnl = @(x) take(p{3}, x, 4);
+    for a = 1:2
+      o = optimoptions('fmincon', quiet{:}, 'Algorithm', algs{a}, 'SpecifyObjectiveGradient', true, 'SpecifyConstraintGradient', true);
+      nl = @(x) strip(fnl, x);
+      run_case(out, ['matlab fmincon ' algs{a} ' gradient supplied'], p{1}, @() fmincon(fobj, p{6}, [],[],[],[], p{4}, p{5}, fnl, o), nl, 3);
+    end
+  end
+
   % ---- GARCH(1,1)
   for n = [40 200 800]
     fn = sprintf('%s/garch_%d.f64', work, n);
@@ -32,6 +53,11 @@ function optima_vs_fmincon(work, outfile)
       o = optimoptions('fmincon', 'Display', 'off', 'Algorithm', algs{a}, 'MaxIterations', 450, 'MaxFunctionEvaluations', 1e6, ...
                        'OptimalityTolerance', 1e-6, 'ConstraintTolerance', 1e-8);
       run_case(out, ['matlab fmincon ' algs{a}], sprintf('garch11_%d', n), @() fmincon(@(p) garch_nll(p, r), x0, [0 1 1], 0.999, [], [], lb, ub, [], o), [], 3);
+    end
+    for a = 1:2
+      o = optimoptions('fmincon', 'Display', 'off', 'Algorithm', algs{a}, 'MaxIterations', 450, 'MaxFunctionEvaluations', 1e6, ...
+                       'OptimalityTolerance', 1e-6, 'ConstraintTolerance', 1e-8, 'SpecifyObjectiveGradient', true);
+      run_case(out, ['matlab fmincon ' algs{a} ' gradient supplied'], sprintf('garch11_%d', n), @() fmincon(@(p) garch_nll_grad(p, r), x0, [0 1 1], 0.999, [], [], lb, ub, [], o), [], 3);
     end
   end
 
@@ -69,6 +95,29 @@ function run_case(out, lib, cs, solve, nonl, reps)
     fv = NaN; ms = 0; it = 0; ev = 0; ok = false; viol = NaN;
   end
   fprintf(out, '{"lib":"%s","case":"%s","ms":%.5f,"objective":%.10g,"iterations":%d,"evals":%d,"ok":%d,"viol":%.3g}\n', lib, cs, ms, fv, it, ev, ok, viol);
+end
+
+function varargout = take(f, x, m)
+  % calls f with m outputs and returns as many as were asked for
+  out = cell(1, m); [out{:}] = f(x);
+  varargout = out(1:max(nargout, 1));
+end
+
+function [c, ceq] = strip(f, x)
+  [c, ceq] = f(x);
+end
+
+function [nll, g] = garch_nll_grad(p, r)
+  d = max(1 - p(2) - p(3), 1e-8);
+  v = p(1) / d;
+  if 1 - p(2) - p(3) > 1e-8, dv = [1/d; p(1)/d^2; p(1)/d^2]; else, dv = [1/d; 0; 0]; end
+  nll = 0; g = zeros(3, 1);
+  for t = 1:numel(r)
+    if t > 1, dv = [1; r(t-1)^2; 0] + p(3)*dv + [0; 0; v]; v = p(1) + p(2)*r(t-1)^2 + p(3)*v; end
+    vc = min(max(v, 1e-12), 1e12);
+    nll = nll + 0.5*(log(vc) + r(t)^2/vc);
+    if v >= 1e-12 && v <= 1e12, g = g + 0.5*(1/vc - r(t)^2/vc^2)*dv; end
+  end
 end
 
 function nll = garch_nll(p, r)
