@@ -76,6 +76,15 @@ const let f(const let& x, let... args) noexcept {
                         "out.writef(\"{:{}.{}f} {:>{}}\", v, width, prec, w, n + 1);",
                         "out.writelnf(\"{} and {}\", m[\"key\"], name.substr(0, 2));"})
     if (fs.find(fragment) == std::string::npos) { std::cerr << "missing " << fragment << '\n'; return 20; }
+  const auto nf = translate(R"test(void f() {
+  auto a = pluss::note::format("Hello, {name}! {{x}} {a + b} {xs[0]} {xs.size()} {std::sqrt(v)} {n > 1 ? 'many' : 'one'} {name}");
+  auto b = pluss::note::format("{x}", {{"x", 1}});
+  auto c = pluss::note::format("no names {{}}");
+})test", "notefmt.pls");
+  for (auto fragment : {"format(\"Hello, {name}! {{x}} {a + b} {xs[0]} {xs.size()} {std::sqrt(v)} {n > 1 ? 'many' : 'one'} {name}\", "
+                        "{{\"name\", name}, {\"a\", a}, {\"b\", b}, {\"xs\", xs}, {\"v\", v}, {\"n\", n}})",
+                        "format(\"{x}\", {{\"x\", 1}})", "format(\"no names {{}}\")"})
+    if (nf.find(fragment) == std::string::npos) { std::cerr << "missing " << fragment << '\n'; return 23; }
   try {
     translate("void f() { out.writef(\"{} and {name}\", 1); }", "mix.pls");
     return 21;
