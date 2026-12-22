@@ -1140,6 +1140,12 @@ sources = ["PlussMic/test/registry_parity_tests.cpp"]
 deps = ["PlussMic", "catch2"]
 pch = "none"
 
+[target.plussmic_archive_error_naming_tests]
+type = "test"
+sources = ["PlussMic/test/archive_error_naming_tests.cpp"]
+deps = ["PlussMic", "catch2"]
+pch = "none"
+
 [target.plussmic_catalog_error_naming_tests]
 type = "test"
 sources = ["PlussMic/test/catalog_error_naming_tests.cpp"]
