@@ -31,6 +31,7 @@ namespace delay = pluss::subsp::natsci::biology::population::delay;
 | [Smooth muscle curves](natsci/biology/biomechanics/millard.md) | Smooth muscle curves built from quintic Bezier pieces |
 | [Hill-type muscle](natsci/biology/biomechanics/muscle.md) | A Hill-type muscle-tendon unit in closed form: the active force-length, passive force-length, force-velocity and tendon force-length curves, activation dynamics, the isometric force of a unit held at a fixed length, and a Runge-Kutta simulation of activation and tendon force through time |
 | [Muscle-driven limbs](natsci/biology/biomechanics/musculoskeletal.md) | A muscle-driven limb |
+| [Soft tissue mechanics](natsci/biology/biomechanics/tissue.md) | Finite-strain mechanics of soft biological tissue |
 
 The reference is being expanded family by family; the user guide covers the rest of the natural sciences.
 
@@ -57,4 +58,5 @@ natsci/biology/biomechanics/locomotion
 natsci/biology/biomechanics/millard
 natsci/biology/biomechanics/muscle
 natsci/biology/biomechanics/musculoskeletal
+natsci/biology/biomechanics/tissue
 ```

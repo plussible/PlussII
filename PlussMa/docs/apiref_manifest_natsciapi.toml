@@ -1003,3 +1003,80 @@ kind = "function"
 family = "natsci/biology/biomechanics/musculoskeletal"
 page = "api/natsci/biology/biomechanics/musculoskeletal/simulate.md"
 summary = "Integrate the coupled motion of muscles and limb through time."
+
+[[family]]
+path = "natsci/biology/biomechanics/tissue"
+page = "api/natsci/biology/biomechanics/tissue.md"
+title = "Soft tissue mechanics"
+maxdepth = 2
+children = ["tissue/neo_hookean", "tissue/mooney_rivlin", "tissue/yeoh", "tissue/gent", "tissue/fung", "tissue/uniaxial_stress", "tissue/equibiaxial_stress", "tissue/simple_shear", "tissue/ogden_uniaxial", "tissue/artery_stresses"]
+
+[[symbol]]
+qualname = "tis::neo_hookean"
+kind = "function"
+family = "natsci/biology/biomechanics/tissue"
+page = "api/natsci/biology/biomechanics/tissue/neo_hookean.md"
+summary = "The neo-Hookean strain-energy model of an incompressible rubber-like tissue."
+
+[[symbol]]
+qualname = "tis::mooney_rivlin"
+kind = "function"
+family = "natsci/biology/biomechanics/tissue"
+page = "api/natsci/biology/biomechanics/tissue/mooney_rivlin.md"
+summary = "The Mooney-Rivlin strain-energy model with two invariants."
+
+[[symbol]]
+qualname = "tis::yeoh"
+kind = "function"
+family = "natsci/biology/biomechanics/tissue"
+page = "api/natsci/biology/biomechanics/tissue/yeoh.md"
+summary = "The Yeoh strain-energy model: a cubic in the first invariant."
+
+[[symbol]]
+qualname = "tis::gent"
+kind = "function"
+family = "natsci/biology/biomechanics/tissue"
+page = "api/natsci/biology/biomechanics/tissue/gent.md"
+summary = "The Gent strain-energy model with a limit on extensibility."
+
+[[symbol]]
+qualname = "tis::fung"
+kind = "function"
+family = "natsci/biology/biomechanics/tissue"
+page = "api/natsci/biology/biomechanics/tissue/fung.md"
+summary = "A Fung-type exponential strain-energy model of soft tissue."
+
+[[symbol]]
+qualname = "tis::uniaxial_stress"
+kind = "function"
+family = "natsci/biology/biomechanics/tissue"
+page = "api/natsci/biology/biomechanics/tissue/uniaxial_stress.md"
+summary = "The Cauchy stress of an incompressible isotropic material in uniaxial tension."
+
+[[symbol]]
+qualname = "tis::equibiaxial_stress"
+kind = "function"
+family = "natsci/biology/biomechanics/tissue"
+page = "api/natsci/biology/biomechanics/tissue/equibiaxial_stress.md"
+summary = "The Cauchy stress of an incompressible isotropic material stretched equally in two directions."
+
+[[symbol]]
+qualname = "tis::simple_shear"
+kind = "function"
+family = "natsci/biology/biomechanics/tissue"
+page = "api/natsci/biology/biomechanics/tissue/simple_shear.md"
+summary = "The shear and normal stress differences of an incompressible isotropic material in simple shear."
+
+[[symbol]]
+qualname = "tis::ogden_uniaxial"
+kind = "function"
+family = "natsci/biology/biomechanics/tissue"
+page = "api/natsci/biology/biomechanics/tissue/ogden_uniaxial.md"
+summary = "Uniaxial stress of an Ogden material from its principal-stretch terms."
+
+[[symbol]]
+qualname = "tis::artery_stresses"
+kind = "function"
+family = "natsci/biology/biomechanics/tissue"
+page = "api/natsci/biology/biomechanics/tissue/artery_stresses.md"
+summary = "The wall stresses of a fibre-reinforced artery under circumferential and axial stretch."
