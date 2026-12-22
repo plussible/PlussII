@@ -4,8 +4,10 @@ name: pluss builds PlussII
 # third-party libraries are the ready-made pack pluss downloads. The download it makes is then used as a user would.
 on:
   workflow_dispatch:
+  schedule:
+    - cron: "7 4 * * *"
   push:
-    branches: [preview, main]
+    branches: [preview]
     paths:
       - plussmap.toml
       - PlussTils/tools/pluss_cli/**

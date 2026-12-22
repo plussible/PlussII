@@ -1,10 +1,11 @@
 name: SDK Smoke
 
+# Not on every push to main: these are long multi-system builds, and a work-in-progress commit that breaks one
+# sent a failure e-mail for every push. They run once a night, and on demand.
 on:
-  push:
-    branches:
-      - main
-      - master
+  schedule:
+    - cron: "23 3 * * *"
+  workflow_dispatch:
   pull_request:
 
 concurrency:
