@@ -244,6 +244,15 @@ public:
     moving_violation_ = state.moving_violation;
   }
 
+  // Tells the optimizer the objective value at the point the next `step` starts from. A value that is not finite
+  // (a loss that is NaN where its gradient is finite, such as log of a negative number) is treated like a
+  // non-finite gradient: the step that led there is undone and the step scale shrunk. Optional; without it only
+  // gradients are checked.
+  void report_objective(double value) {
+    objective_reported_ = true;
+    reported_objective_ = value;
+  }
+
 private:
   struct GroupState {
     std::vector<std::size_t> indices{};
@@ -839,8 +848,10 @@ private:
     auto& params = mutable_parameters_();
 
     {
-      bool finite_gradients = true;
+      bool finite_gradients = !(objective_reported_ && !std::isfinite(reported_objective_));
+      objective_reported_ = false;
       for (const auto& g : gradients) {
+        if (!finite_gradients) break;
         if (g.defined() && !finite_series_(g)) { finite_gradients = false; break; }
       }
       if (!finite_gradients) {
@@ -944,6 +955,8 @@ private:
   std::vector<Series> upper_multipliers_{};
 
   std::int64_t step_{0};
+  bool objective_reported_{false};
+  double reported_objective_{0.0};
   std::vector<Series> previous_values_{};
   double recovery_scale_{1.0};
   std::int64_t recovery_streak_{0};

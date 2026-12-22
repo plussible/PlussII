@@ -1845,6 +1845,28 @@ bool run_nn_optimizer_checks(std::ostream* err = nullptr) {
     }
   }
 
+  {
+    // Same, for a loss that is NaN where its gradient is finite: 0.5 x^2 - log x has gradient 0 at x = -1.
+    const Config dcfg = Config{}.with_dtype(ScalarType::Float64).with_platform(pluss::pCPU);
+    Series x = pluss::make_series(std::vector<double>{2.0, 2.0}, {2}, dcfg);
+    pluss::nn::optim::MinimaxOptions mo{};
+    mo.learning_rate = 3.0;
+    pluss::nn::optim::Minimax opt({&x}, mo);
+    for (int k = 0; k < 800; ++k) {
+      auto t = pluss::subsp::math::diff::trace(x, true);
+      auto loss = (t.value().square() * 0.5 - t.value().log()).sum();
+      t.clear();
+      opt.report_objective(loss.item<double>());
+      loss.reverse();
+      opt.step();
+    }
+    const auto v = vec_f64(x);
+    if (!std::isfinite(v[0]) || std::abs(v[0] - 1.0) > 1e-3) {
+      if (err) *err << "Minimax must recover from a non-finite reported objective (got " << v[0] << ")\n";
+      return false;
+    }
+  }
+
   return true;
   } catch (const std::exception& ex) {
     if (err) {

@@ -80,7 +80,7 @@ void run_minimax(const Problem &p, double lr, std::int64_t iters) {
     nno::Minimax opt({&x}, mo, mc);
     for (std::int64_t k = 0; k < iters; ++k) {
       auto t = pluss::subsp::math::diff::trace(x, true);
-      auto loss = p.f(t.value()); t.clear(); loss.reverse(); opt.step();
+      auto loss = p.f(t.value()); t.clear(); opt.report_objective(loss.item<double>()); loss.reverse(); opt.step();
     }
     const auto xs = host(x);
     double viol = 0; if (p.simplex) { double s = 0, neg = 0; for (double v : xs) { s += v; neg = std::max(neg, -v); } viol = std::max(std::abs(s - 1.0), neg); }
