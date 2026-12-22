@@ -134,6 +134,15 @@ public:
   Nexus inject(const pluss::table::Atlas& atlas) const;
   Nexus& inject_(const pluss::table::Atlas& atlas);
 
+  // Read one named table without replacing it. A scalar or a column can be
+  // returned directly, without wrapping it in a single-row DataFrame.
+  template<class Fn>
+    requires std::invocable<Fn, const pluss::table::DataFrame&>
+  [[nodiscard]] auto evaluate(std::string_view key, Fn&& fn) const {
+    const auto source = frame(key);
+    return std::invoke(std::forward<Fn>(fn), source);
+  }
+
   Nexus apply(std::string_view key, const std::function<pluss::table::DataFrame(const pluss::table::DataFrame&)>& fn) const;
   Nexus& apply_(std::string_view key, const std::function<pluss::table::DataFrame(const pluss::table::DataFrame&)>& fn);
   Nexus apply_all(const std::function<pluss::table::DataFrame(const pluss::table::DataFrame&)>& fn) const;
