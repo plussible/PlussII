@@ -56,6 +56,32 @@ data=true
 - `operator!=` is documented sugar for `ne` — nothing is computed differently
   between the two spellings.
 
+Example 2. An absent value (`NaT`) equals nothing, itself included, so `ne` is `true` wherever `eq` is `false`.
+
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  auto a = pluss::duration::nanos({1'000'000'000LL, pluss::Duration::kNaT, pluss::Duration::kNaT});
+  auto b = pluss::duration::nanos({1'000'000'000LL, 5, pluss::Duration::kNaT});
+  std::cout << pluss::series::print(a.eq(b)) << "\n";
+  std::cout << pluss::series::print(a.ne(b)) << "\n";
+}
+```
+
+### Output
+
+```text
+Series(shape=[3], strides=[1], dtype=bool, platform=cpu, numel=3, contiguous=true)
+data=[true, false, false]
+Series(shape=[3], strides=[1], dtype=bool, platform=cpu, numel=3, contiguous=true)
+data=[false, true, true]
+```
+
+The first call is `eq` and the second `ne`; they are exact opposites at every position.
+
 ## See Also
 
 - [`eq`](eq.md): the comparison this negates.

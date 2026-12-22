@@ -131,3 +131,16 @@ TEST_CASE("Duration arithmetic rejects nanosecond overflow",
   REQUIRE_THROWS(lo - one);
   REQUIRE_THROWS(hi * 2);
 }
+
+TEST_CASE("Duration ne is true for an absent value and mod takes the divisor's sign",
+          "[codeh][duration][comparison]") {
+  constexpr auto nat = pluss::Duration::kNaT;
+  const auto a = pluss::duration::nanos({1, nat, nat});
+  const auto b = pluss::duration::nanos({1, 5, nat});
+  REQUIRE(a.eq(b).to(pluss::ScalarType::Int64).items<std::int64_t>() == std::vector<std::int64_t>{1, 0, 0});
+  REQUIRE(a.ne(b).to(pluss::ScalarType::Int64).items<std::int64_t>() == std::vector<std::int64_t>{0, 1, 1});
+
+  const auto values = pluss::duration::nanos({-4, -3, -1, 0, 1, 4, nat});
+  REQUIRE(values.mod(2).host() == std::vector<std::int64_t>{0, 1, 1, 0, 1, 0, nat});
+  REQUIRE(values.mod(-2).host() == std::vector<std::int64_t>{0, -1, -1, 0, -1, 0, nat});
+}

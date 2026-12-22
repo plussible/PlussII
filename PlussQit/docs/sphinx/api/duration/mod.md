@@ -54,7 +54,33 @@ Duration(shape=[6], dim=1, numel=6)
 not the bare integer `3` — passing `3` would compute "days mod 3
 nanoseconds," not "days mod 3 days."
 
+Example 2. A negative duration: the remainder takes the divisor's sign, so it is never negative for a positive divisor.
+
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  auto values = pluss::duration::days({-4, -3, -1, 0, 1, 4});
+  const auto two_days = 2LL * 86'400 * 1'000'000'000LL;
+  std::cout << pluss::duration::print(values.mod(two_days)) << "\n";
+}
+```
+
+### Output
+
+```text
+Duration(shape=[6], dim=1, numel=6)
+[ 0 days 00:00:00.000000000, 1 days 00:00:00.000000000, 1 days 00:00:00.000000000, 0 days 00:00:00.000000000, 1 days 00:00:00.000000000, 0 days 00:00:00.000000000 ]
+```
+
+`[-4, -3, -1, 0, 1, 4]` days each mod `2` days gives `0, 1, 1, 0, 1, 0` days.
+
 ## Notes
+
+- The remainder has the sign of the divisor `k`, so for a positive `k` it lies in
+  `[0, k)` and `x == k * floordiv(x, k) + mod(x, k)` holds for negative `x` too.
 
 - `mod`'s divisor is always raw nanoseconds, regardless of what unit you're
   conceptually thinking in — this is the one arithmetic method here that

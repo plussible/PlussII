@@ -57,7 +57,7 @@ pluss::codem::Series impl_cmp_duration(const Duration& a, const Duration& b, std
     const auto y = bv[bo];
     bool r = false;
     if (x == Duration::kNaT || y == Duration::kNaT) {
-      r = false;
+      r = (op == "ne");  // an absent value equals nothing, itself included, so it differs from everything
     } else if (op == "eq") r = (x == y);
     else if (op == "ne") r = (x != y);
     else if (op == "lt") r = (x < y);
@@ -230,7 +230,10 @@ Duration impl_mod_i64(const Duration& a, std::int64_t k) {
   check_duration_core_(a.nanos_);
   auto out = pluss::codem::factory::empty(a.nanos_.sizes(), pluss::codem::ScalarType::Int64);
   apply_unary_i64_scalar(a.nanos_, out, [k](std::int64_t x) -> std::int64_t {
-    return (x == Duration::kNaT) ? Duration::kNaT : (x % k);
+    if (x == Duration::kNaT) return Duration::kNaT;
+    // The remainder takes the sign of the divisor, so that x == k * floordiv(x, k) + mod(x, k).
+    const auto r = x % k;
+    return (r != 0 && ((r > 0) != (k > 0))) ? r + k : r;
   });
   return Duration(std::move(out));
 }
