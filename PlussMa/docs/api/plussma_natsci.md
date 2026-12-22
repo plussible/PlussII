@@ -43,6 +43,10 @@ namespace delay = pluss::subsp::natsci::biology::population::delay;
 | [The ideal gas](natsci/physics/thermo/ideal_gas.md) | The ideal gas: the pressure, volume, temperature and amount relations, the gas constant, heat capacities and the speed of sound of a calorically perfect gas, the first law of thermodynamics, and the heat, work and stored energy along constant-volume, constant-pressure, isothermal and adiabatic paths |
 | [Species thermodynamics](natsci/physics/thermo/species.md) | Thermodynamic properties of gas species from seven-coefficient polynomials: heat capacity, enthalpy, entropy and Gibbs energy, per mole or per kilogram, for many species and temperatures in one call |
 | [Orbits](natsci/physics/astro/orbits.md) | Two-body orbits: conversion between position and velocity and the classical orbital elements, the constants of the motion, the anomalies and Kepler's equation, exact propagation in time, and the transfer orbit between two positions (Lambert's problem) |
+| [Gravitating bodies](natsci/physics/mechanics/bodies.md) | Point masses attracting each other: the state of one or many systems of bodies, their centre of mass, momenta, energies and angular momentum, the gravitational acceleration, and the leapfrog step that follows the motion in time |
+| [Lagrangian and Hamiltonian mechanics](natsci/physics/mechanics/variational.md) | Mechanics from an energy function: the state of a system as coordinates with velocities or momenta, the equations of motion that follow from a Lagrangian or a Hamiltonian by automatic differentiation, and a symplectic step that follows the motion with the energy held close to its starting value |
+| [Quantum states and operators](natsci/physics/quantum/states.md) | States and operators of quantum systems: building kets, operators and sparse operators; norms, inner products and probabilities; observables and their expectation values; spectra and ground states; purity, entropy and fidelity; and the product and partial trace of composite systems |
+| [Quantum dynamics](natsci/physics/quantum/evolution.md) | Quantum dynamics: the evolution operator of a Hamiltonian, the Schrodinger equation for a state (constant, time-dependent and sparse Hamiltonians), noise channels from Kraus operators, and the Lindblad master equation for open systems |
 
 The reference is being expanded family by family; the user guide covers the rest of the natural sciences.
 
@@ -81,4 +85,8 @@ natsci/biology/systems/enzyme_fitting
 natsci/physics/thermo/ideal_gas
 natsci/physics/thermo/species
 natsci/physics/astro/orbits
+natsci/physics/mechanics/bodies
+natsci/physics/mechanics/variational
+natsci/physics/quantum/states
+natsci/physics/quantum/evolution
 ```

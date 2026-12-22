@@ -1682,3 +1682,346 @@ kind = "function"
 family = "natsci/physics/astro/orbits"
 page = "api/natsci/physics/astro/orbits/lambert.md"
 summary = "The two velocities of the orbit that joins two positions in a given time."
+
+[[family]]
+path = "natsci/physics/mechanics/bodies"
+page = "api/natsci/physics/mechanics/bodies.md"
+title = "Gravitating bodies"
+maxdepth = 2
+children = ["bodies/make", "bodies/momentum", "bodies/total_momentum", "bodies/total_mass", "bodies/center", "bodies/center_speed", "bodies/kinetic_energy", "bodies/total_kinetic", "bodies/gravity", "bodies/potential_energy", "bodies/total_energy", "bodies/angular_momentum", "bodies/shift_to_center", "bodies/leapfrog", "bodies/gravity_step"]
+
+[[symbol]]
+qualname = "mechanics::make"
+kind = "function"
+family = "natsci/physics/mechanics/bodies"
+page = "api/natsci/physics/mechanics/bodies/make.md"
+summary = "A system of point masses from masses, positions and velocities."
+
+[[symbol]]
+qualname = "mechanics::momentum"
+kind = "function"
+family = "natsci/physics/mechanics/bodies"
+page = "api/natsci/physics/mechanics/bodies/momentum.md"
+summary = "The momentum of every body."
+
+[[symbol]]
+qualname = "mechanics::total_momentum"
+kind = "function"
+family = "natsci/physics/mechanics/bodies"
+page = "api/natsci/physics/mechanics/bodies/total_momentum.md"
+summary = "The total momentum of each system."
+
+[[symbol]]
+qualname = "mechanics::total_mass"
+kind = "function"
+family = "natsci/physics/mechanics/bodies"
+page = "api/natsci/physics/mechanics/bodies/total_mass.md"
+summary = "The total mass of each system."
+
+[[symbol]]
+qualname = "mechanics::center"
+kind = "function"
+family = "natsci/physics/mechanics/bodies"
+page = "api/natsci/physics/mechanics/bodies/center.md"
+summary = "The centre of mass of each system."
+
+[[symbol]]
+qualname = "mechanics::center_speed"
+kind = "function"
+family = "natsci/physics/mechanics/bodies"
+page = "api/natsci/physics/mechanics/bodies/center_speed.md"
+summary = "The velocity of the centre of mass of each system."
+
+[[symbol]]
+qualname = "mechanics::kinetic_energy"
+kind = "function"
+family = "natsci/physics/mechanics/bodies"
+page = "api/natsci/physics/mechanics/bodies/kinetic_energy.md"
+summary = "The kinetic energy of every body."
+
+[[symbol]]
+qualname = "mechanics::total_kinetic"
+kind = "function"
+family = "natsci/physics/mechanics/bodies"
+page = "api/natsci/physics/mechanics/bodies/total_kinetic.md"
+summary = "The total kinetic energy of each system."
+
+[[symbol]]
+qualname = "mechanics::gravity"
+kind = "function"
+family = "natsci/physics/mechanics/bodies"
+page = "api/natsci/physics/mechanics/bodies/gravity.md"
+summary = "The gravitational acceleration of every body."
+
+[[symbol]]
+qualname = "mechanics::potential_energy"
+kind = "function"
+family = "natsci/physics/mechanics/bodies"
+page = "api/natsci/physics/mechanics/bodies/potential_energy.md"
+summary = "The gravitational potential energy of each system."
+
+[[symbol]]
+qualname = "mechanics::total_energy"
+kind = "function"
+family = "natsci/physics/mechanics/bodies"
+page = "api/natsci/physics/mechanics/bodies/total_energy.md"
+summary = "The total energy, kinetic plus potential, of each system."
+
+[[symbol]]
+qualname = "mechanics::angular_momentum"
+kind = "function"
+family = "natsci/physics/mechanics/bodies"
+page = "api/natsci/physics/mechanics/bodies/angular_momentum.md"
+summary = "The total angular momentum of each system about the origin."
+
+[[symbol]]
+qualname = "mechanics::shift_to_center"
+kind = "function"
+family = "natsci/physics/mechanics/bodies"
+page = "api/natsci/physics/mechanics/bodies/shift_to_center.md"
+summary = "The system seen from its centre of mass."
+
+[[symbol]]
+qualname = "mechanics::leapfrog"
+kind = "function"
+family = "natsci/physics/mechanics/bodies"
+page = "api/natsci/physics/mechanics/bodies/leapfrog.md"
+summary = "One kick-drift step of a system under any acceleration."
+
+[[symbol]]
+qualname = "mechanics::gravity_step"
+kind = "function"
+family = "natsci/physics/mechanics/bodies"
+page = "api/natsci/physics/mechanics/bodies/gravity_step.md"
+summary = "One leapfrog step of the system under its own gravity."
+
+[[family]]
+path = "natsci/physics/mechanics/variational"
+page = "api/natsci/physics/mechanics/variational.md"
+title = "Lagrangian and Hamiltonian mechanics"
+maxdepth = 2
+children = ["variational/make_tangent", "variational/make_phase", "variational/lagrange", "variational/hamiltonian", "variational/symplectic_step"]
+
+[[symbol]]
+qualname = "mechanics::make_tangent"
+kind = "function"
+family = "natsci/physics/mechanics/variational"
+page = "api/natsci/physics/mechanics/variational/make_tangent.md"
+summary = "A state described by generalized coordinates and their velocities."
+
+[[symbol]]
+qualname = "mechanics::make_phase"
+kind = "function"
+family = "natsci/physics/mechanics/variational"
+page = "api/natsci/physics/mechanics/variational/make_phase.md"
+summary = "A state described by generalized coordinates and their conjugate momenta."
+
+[[symbol]]
+qualname = "mechanics::lagrange"
+kind = "function"
+family = "natsci/physics/mechanics/variational"
+page = "api/natsci/physics/mechanics/variational/lagrange.md"
+summary = "The momentum, mass matrix and equations of motion that follow from a Lagrangian."
+
+[[symbol]]
+qualname = "mechanics::hamiltonian"
+kind = "function"
+family = "natsci/physics/mechanics/variational"
+page = "api/natsci/physics/mechanics/variational/hamiltonian.md"
+summary = "Hamilton's equations of motion for a Hamiltonian given as a function."
+
+[[symbol]]
+qualname = "mechanics::symplectic_step"
+kind = "function"
+family = "natsci/physics/mechanics/variational"
+page = "api/natsci/physics/mechanics/variational/symplectic_step.md"
+summary = "One leapfrog step of a Hamiltonian system, with the forces found automatically."
+
+[[family]]
+path = "natsci/physics/quantum/states"
+page = "api/natsci/physics/quantum/states.md"
+title = "Quantum states and operators"
+maxdepth = 2
+children = ["states/ket", "states/op", "states/sparse_op", "states/norm", "states/normalize", "states/inner", "states/prob", "states/dag", "states/trace", "states/is_herm", "states/density", "states/expect", "states/apply", "states/purity", "states/spectrum", "states/ground", "states/entropy", "states/fidelity", "states/root_fidelity", "states/tensor", "states/partial_trace"]
+
+[[symbol]]
+qualname = "quantum::ket"
+kind = "function"
+family = "natsci/physics/quantum/states"
+page = "api/natsci/physics/quantum/states/ket.md"
+summary = "A quantum state from its complex amplitudes."
+
+[[symbol]]
+qualname = "quantum::op"
+kind = "function"
+family = "natsci/physics/quantum/states"
+page = "api/natsci/physics/quantum/states/op.md"
+summary = "A quantum operator from its complex matrix."
+
+[[symbol]]
+qualname = "quantum::sparse_op"
+kind = "function"
+family = "natsci/physics/quantum/states"
+page = "api/natsci/physics/quantum/states/sparse_op.md"
+summary = "A large operator stored by its non-zero entries."
+
+[[symbol]]
+qualname = "quantum::norm"
+kind = "function"
+family = "natsci/physics/quantum/states"
+page = "api/natsci/physics/quantum/states/norm.md"
+summary = "The length of a state vector."
+
+[[symbol]]
+qualname = "quantum::normalize"
+kind = "function"
+family = "natsci/physics/quantum/states"
+page = "api/natsci/physics/quantum/states/normalize.md"
+summary = "A state scaled to norm one."
+
+[[symbol]]
+qualname = "quantum::inner"
+kind = "function"
+family = "natsci/physics/quantum/states"
+page = "api/natsci/physics/quantum/states/inner.md"
+summary = "The inner product of two states."
+
+[[symbol]]
+qualname = "quantum::prob"
+kind = "function"
+family = "natsci/physics/quantum/states"
+page = "api/natsci/physics/quantum/states/prob.md"
+summary = "The probability of each basis state."
+
+[[symbol]]
+qualname = "quantum::dag"
+kind = "function"
+family = "natsci/physics/quantum/states"
+page = "api/natsci/physics/quantum/states/dag.md"
+summary = "The conjugate transpose of an operator."
+
+[[symbol]]
+qualname = "quantum::trace"
+kind = "function"
+family = "natsci/physics/quantum/states"
+page = "api/natsci/physics/quantum/states/trace.md"
+summary = "The trace of an operator."
+
+[[symbol]]
+qualname = "quantum::is_herm"
+kind = "function"
+family = "natsci/physics/quantum/states"
+page = "api/natsci/physics/quantum/states/is_herm.md"
+summary = "Whether an operator equals its conjugate transpose."
+
+[[symbol]]
+qualname = "quantum::density"
+kind = "function"
+family = "natsci/physics/quantum/states"
+page = "api/natsci/physics/quantum/states/density.md"
+summary = "The density matrix of a pure state."
+
+[[symbol]]
+qualname = "quantum::expect"
+kind = "function"
+family = "natsci/physics/quantum/states"
+page = "api/natsci/physics/quantum/states/expect.md"
+summary = "The expectation value of an observable."
+
+[[symbol]]
+qualname = "quantum::apply"
+kind = "function"
+family = "natsci/physics/quantum/states"
+page = "api/natsci/physics/quantum/states/apply.md"
+summary = "A sparse operator or a channel applied to a state."
+
+[[symbol]]
+qualname = "quantum::purity"
+kind = "function"
+family = "natsci/physics/quantum/states"
+page = "api/natsci/physics/quantum/states/purity.md"
+summary = "How mixed a state is."
+
+[[symbol]]
+qualname = "quantum::spectrum"
+kind = "function"
+family = "natsci/physics/quantum/states"
+page = "api/natsci/physics/quantum/states/spectrum.md"
+summary = "The eigenvalues and eigenvectors of a Hermitian operator."
+
+[[symbol]]
+qualname = "quantum::ground"
+kind = "function"
+family = "natsci/physics/quantum/states"
+page = "api/natsci/physics/quantum/states/ground.md"
+summary = "The lowest-energy state of a Hamiltonian."
+
+[[symbol]]
+qualname = "quantum::entropy"
+kind = "function"
+family = "natsci/physics/quantum/states"
+page = "api/natsci/physics/quantum/states/entropy.md"
+summary = "The von Neumann entropy of a state."
+
+[[symbol]]
+qualname = "quantum::fidelity"
+kind = "function"
+family = "natsci/physics/quantum/states"
+page = "api/natsci/physics/quantum/states/fidelity.md"
+summary = "How close two states are, as a squared overlap."
+
+[[symbol]]
+qualname = "quantum::root_fidelity"
+kind = "function"
+family = "natsci/physics/quantum/states"
+page = "api/natsci/physics/quantum/states/root_fidelity.md"
+summary = "How close two states are, as an overlap amplitude."
+
+[[symbol]]
+qualname = "quantum::tensor"
+kind = "function"
+family = "natsci/physics/quantum/states"
+page = "api/natsci/physics/quantum/states/tensor.md"
+summary = "The joint state or operator of two systems."
+
+[[symbol]]
+qualname = "quantum::partial_trace"
+kind = "function"
+family = "natsci/physics/quantum/states"
+page = "api/natsci/physics/quantum/states/partial_trace.md"
+summary = "The state of a part of a composite system."
+
+[[family]]
+path = "natsci/physics/quantum/evolution"
+page = "api/natsci/physics/quantum/evolution.md"
+title = "Quantum dynamics"
+maxdepth = 2
+children = ["evolution/unitary", "evolution/schrod", "evolution/channel", "evolution/lindblad"]
+
+[[symbol]]
+qualname = "quantum::unitary"
+kind = "function"
+family = "natsci/physics/quantum/evolution"
+page = "api/natsci/physics/quantum/evolution/unitary.md"
+summary = "The evolution operator of a Hamiltonian for a time."
+
+[[symbol]]
+qualname = "quantum::schrod"
+kind = "function"
+family = "natsci/physics/quantum/evolution"
+page = "api/natsci/physics/quantum/evolution/schrod.md"
+summary = "A state evolved under the Schrodinger equation at a list of times."
+
+[[symbol]]
+qualname = "quantum::channel"
+kind = "function"
+family = "natsci/physics/quantum/evolution"
+page = "api/natsci/physics/quantum/evolution/channel.md"
+summary = "A noise channel from its Kraus operators."
+
+[[symbol]]
+qualname = "quantum::lindblad"
+kind = "function"
+family = "natsci/physics/quantum/evolution"
+page = "api/natsci/physics/quantum/evolution/lindblad.md"
+summary = "A density matrix evolved with noise acting continuously."
