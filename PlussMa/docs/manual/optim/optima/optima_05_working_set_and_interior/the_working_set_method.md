@@ -79,14 +79,15 @@ Output
 
 ```text
  iter        step  stationarity   violation  objective
-    1    1.00e+00      3.44e-02    0.00e+00     8.97300
-    1    1.00e+00      4.69e-07    0.00e+00     8.97300
+    1    1.00e+00      1.00e+00    0.00e+00    10.58750
+    2    1.00e+00      8.28e-02    0.00e+00     8.97300
+    2    1.00e+00      1.29e-07    0.00e+00     8.97300
 
 exit flag 1: working set satisfies optimality and feasibility tolerances
 x = [ 0.5000 1.1000 1.1000 1.1000 1.1000 1.1000 ]
 multipliers of the 6 inequality rows: 2.6960 10.7040 0.0000 0.0000 0.0000 0.0000
 ```
-The multipliers are the active set: rows 1 and 2 have positive multipliers (2.6960 and 10.7040) and rows 3 to 6 have zero. The answer sits on both active constraints, with the first variable at 0.5000 and the other five at 1.1000, where the constraint on their sum is tight. The last iteration appears twice, with stationarity 3.44e-02 and then 4.69e-07: the second line is the same point after the multipliers have been refreshed, and it is what satisfies the tolerance.
+The multipliers are the active set: rows 1 and 2 have positive multipliers (2.6960 and 10.7040) and rows 3 to 6 have zero. The answer sits on both active constraints, with the first variable at 0.5000 and the other five at 1.1000, where the constraint on their sum is tight. The last iteration appears twice, with stationarity 8.28e-02 and then 1.29e-07: the second line is the same point after the multipliers have been refreshed, and it is what satisfies the tolerance.
 
 ## Program 2: Does the active list pay off?
 
@@ -155,20 +156,20 @@ Output
 
 ```text
 extra   algorithm         flag  iters  evals  objective
-  0       SequentialQP      1     1      2      8.973002
-0       WorkingSet        1     1      2      8.973002
+  0       SequentialQP      1     2      3      8.973000
+0       WorkingSet        1     2      3      8.973000
 0       InternalProtocol  1     7      9      8.973001
 100     SequentialQP      1     2      3      8.973000
 100     WorkingSet        1     2      3      8.973000
 100     InternalProtocol  1     13     17     8.973000
 500     SequentialQP      1     2      3      8.973000
-500     WorkingSet        1     4      5      8.973000
+500     WorkingSet        1     2      3      8.973000
 500     InternalProtocol  1     15     21     8.973000
 2000    SequentialQP      1     2      3      8.973000
-2000    WorkingSet        1     4      5      8.973000
+2000    WorkingSet        1     2      3      8.973000
 2000    InternalProtocol  1     14     20     8.973000
 ```
-In this implementation the claim does not hold. All three methods find the same answer, and sequential QP needs the fewest iterations and evaluations at every size. The working-set method follows sequential QP's path in the same number of iterations at 0 and 100 extra rows (1 and 2) and in twice as many at 500 and 2000 (4 against 2),, because maintaining the list has a cost of its own. The interior method takes more iterations (7 at no extra rows against 1) but its count barely grows: 7, 13, 15 and 14 across the table, against 1, 2, 2 and 2 for sequential QP. Plan on the working-set method for what it returns, an explicit active set, not for a smaller iteration count.
+In this implementation the claim does not hold. All three methods find the same answer, and the working-set method does the same work as sequential QP at every size: 2 iterations and 3 evaluations at 0, 100, 500 and 2000 extra rows. Ignoring the inactive rows saves nothing here, because sequential QP's subproblem already handles them cheaply. The interior method takes more iterations (7 at no extra rows against 2) but its count barely grows: 7, 13, 15 and 14 across the table, against 2 at every size for sequential QP. Plan on the working-set method for what it returns, an explicit active set, not for a smaller iteration count.
 
 ## Program 3: The working-set options
 
@@ -249,24 +250,24 @@ Output
 
 ```text
 setting                                       flag  iters  evals  objective
-defaults                                      1     4      5      8.973000
-add_constraint_tolerance 0.000001             1     4      5      8.973000
-add_constraint_tolerance 0.100000             1     4      5      8.973000
-add_constraint_tolerance 1.000000             1     4      5      8.973000
-drop_multiplier_tolerance 0.000000            1     4      5      8.973000
-drop_multiplier_tolerance 0.000100            1     4      5      8.973000
-drop_multiplier_tolerance 0.100000            1     4      5      8.973000
-favor_working_set_updates false               1     6      6      8.973006
-max_working_set_violations 1                  1     4      5      8.973000
-max_working_set_violations 2                  1     4      5      8.973000
-max_working_set_violations 8                  1     4      5      8.973000
+defaults                                      1     2      3      8.973000
+add_constraint_tolerance 0.000001             1     2      3      8.973000
+add_constraint_tolerance 0.100000             1     2      3      8.973000
+add_constraint_tolerance 1.000000             1     2      3      8.973000
+drop_multiplier_tolerance 0.000000            1     2      3      8.973000
+drop_multiplier_tolerance 0.000100            1     2      3      8.973000
+drop_multiplier_tolerance 0.100000            1     2      3      8.973000
+favor_working_set_updates false               1     5      6      8.973006
+max_working_set_violations 1                  1     2      3      8.973000
+max_working_set_violations 2                  1     2      3      8.973000
+max_working_set_violations 8                  1     2      3      8.973000
 ```
-None of `add_constraint_tolerance`, `drop_multiplier_tolerance` or `max_working_set_violations` changed the run here: 4 iterations and 5 evaluations in every row. Only `favor_working_set_updates` mattered, and in the wrong direction: switching it off took 6 iterations. The defaults are sound for a well-posed problem. These options are for the degenerate cases, where a constraint hovers at its limit and is added and dropped repeatedly (a stall the method reports itself, and the `max_stalled_iterations` setting caps).
+None of `add_constraint_tolerance`, `drop_multiplier_tolerance` or `max_working_set_violations` changed the run here: 2 iterations and 3 evaluations in every row. Only `favor_working_set_updates` mattered, and in the wrong direction: switching it off took 5 iterations and 6 evaluations. The defaults are sound for a well-posed problem. These options are for the degenerate cases, where a constraint hovers at its limit and is added and dropped repeatedly (a stall the method reports itself, and the `max_stalled_iterations` setting caps).
 
 ## Decisions and pitfalls
 
 - **The multipliers are the active set.** Rows with a positive multiplier are active at the answer; zero means inactive. Read them to see which constraints shape the solution.
-- **Test the folklore on your problem.** Here the working-set method did not beat SQP as inactive rows were added; maintaining the active list has its own cost. Choose it for degenerate or highly structured problems, not because "most constraints are inactive".
+- **Test the folklore on your problem.** Here the working-set method did not beat SQP as inactive rows were added: the two did the same work. Choose it for degenerate or highly structured problems, not because "most constraints are inactive".
 - **Leave the working-set options at their defaults.** None of the tolerances changed the run; the options are for degenerate cases, and switching `favor_working_set_updates` off cost iterations.
 - **The last iteration may be reported twice.** The `done` snapshot repeats the final iterate with its refreshed stationarity; do not read it as an extra iteration.
 

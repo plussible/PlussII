@@ -94,8 +94,8 @@ int main() {
 Output
 
 ```text
-favor = true : iterations = 8
-favor = false : iterations = 9
+favor = true : iterations = 13
+favor = false : iterations = 8
 ```
 
 ### Example 2
@@ -128,7 +128,7 @@ int main() {
 Output
 
 ```text
-exit = MaxIterations , iterations = 2 , evaluations = 7
+exit = MaxIterations , iterations = 2 , evaluations = 6
 ```
 
 ### Example 3

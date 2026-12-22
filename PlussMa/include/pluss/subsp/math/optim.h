@@ -4900,6 +4900,12 @@ inline void maybe_update_best_feasible_(PenaltyMethodState& state,
   }
 }
 
+// A feasible point at which a descent direction has been shrunk until the step is shorter than this (relative to
+// 1 + |x|) without lowering the objective is a local minimum to within the resolution of the objective: a likelihood
+// with jumps (a resampled particle filter) has no smaller step that helps, and the solvers report it as converged
+// the way the sequential QP does.
+inline constexpr double kFeasibleStallStepLength = 1e-5;
+
 } // namespace detail
 
 inline ProblemEvaluation evaluate_problem(const ConstrainedProblem& problem,
@@ -6065,8 +6071,12 @@ inline PenaltyMethodState penalty_method_step(const ConstrainedProblem& problem,
     return next;
   }
   next.converged = true;
+  const double shortest_step_length = (step / options.backtracking) * detail::series_inf_norm_(direction);
   next.message = (violation <= options.constraint_tolerance && projected_norm <= std::max(1e-3, 1e-6 * (1.0 + std::abs(state.evaluation.value.item<double>()))))
                      ? "no direction of decrease beyond the attainable accuracy at a feasible point"
+                 : (violation <= options.constraint_tolerance &&
+                    shortest_step_length <= detail::kFeasibleStallStepLength * (1.0 + detail::series_inf_norm_(x)))
+                     ? "step below the step tolerance at a feasible point: local minimum possible"
                      : "line search failed to produce an acceptable step";
   return next;
 }
@@ -7199,11 +7209,15 @@ inline SequentialQPState sequential_qp_step(const ConstrainedProblem& problem,
     const std::vector<double> x1 = detail::series_to_doubles_(flatten_values(accepted_params));
     double move = 0.0;
     for (std::int64_t j = 0; j < n; ++j) move = std::max(move, std::abs(x1[static_cast<std::size_t>(j)] - x0[static_cast<std::size_t>(j)]));
-    // A vanishing step while the Lagrangian is still not stationary is a failure, not convergence.
+    // A vanishing step while the Lagrangian is still not stationary is a failure at an infeasible point; at a feasible
+    // point the objective cannot be lowered by any step the arithmetic resolves, which is a local minimum to within
+    // the resolution of the objective (a likelihood with jumps).
     if (move <= 1e-14 * (1.0 + x_inf)) {
       next.converged = true;
       next.message = (feasible && next.kkt_residual <= 1e-3 && -dir_deriv <= options.value_progress_tolerance * (1.0 + std::abs(state.evaluation.value.item<double>())))
                          ? "predicted objective improvement below tolerance at a feasible point"
+                     : feasible
+                         ? "step below the step tolerance at a feasible point: local minimum possible"
                          : "no progress: the step vanished before first-order optimality was reached";
       return next;
     }
@@ -9042,9 +9056,11 @@ inline InternalProtocolState internal_protocol_step(const ConstrainedProblem& pr
         const double directional = detail::series_dot_(obj_grad, direction);
         double fallback_step = std::min(std::max(max_step, 0.0), std::max(options.initial_step_size, 1e-6));
         bool fallback_accepted = false;
+        double shortest_step_length = std::numeric_limits<double>::infinity();
         for (std::int64_t ls = 0; ls < options.max_restoration_line_search_iterations; ++ls) {
           if (fallback_step * detail::series_inf_norm_(direction) <=
-              std::max(1e-12, options.step_tolerance)) break;
+              std::max(1e-12, options.step_tolerance)) { shortest_step_length = 0.0; break; }
+          shortest_step_length = fallback_step * detail::series_inf_norm_(direction);
           auto trial = unflatten_values(
               state.params.layout(),
               x_prev.add(direction.mul(fallback_step)));
@@ -9139,6 +9155,11 @@ inline InternalProtocolState internal_protocol_step(const ConstrainedProblem& pr
           }
         }
         if (fallback_accepted) {
+          return next;
+        }
+        if (shortest_step_length <= detail::kFeasibleStallStepLength * (1.0 + detail::series_inf_norm_(x_prev))) {
+          next.converged = true;
+          next.message = "step below the step tolerance at a feasible point: local minimum possible";
           return next;
         }
       }

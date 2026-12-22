@@ -82,11 +82,11 @@ Every table below is numbered and titled; the text refers to them by number. Acc
 | sv_qml_300 | SequentialQP | 691.3439006 | yes | sqp | 692.0725312 | yes | -0.73 |
 | sv_qml_300 | InternalProtocol | 691.3439006 | yes | interior-point | 691.3439006 | yes | 0 |
 | sv_pf_300 | SequentialQP | 222.4017844 | yes | sqp | 230.7848375 | yes | -8.4 |
-| sv_pf_300 | InternalProtocol | 221.7043012 | no | interior-point | 221.9567932 | yes | -0.25 |
+| sv_pf_300 | InternalProtocol | 221.7043012 | yes | interior-point | 221.9567932 | yes | -0.25 |
 | sv_qml_1000 | SequentialQP | 2315.876293 | yes | sqp | 2315.876293 | yes | 0 |
 | sv_qml_1000 | InternalProtocol | 2315.876293 | yes | interior-point | 2315.876293 | yes | 0 |
 | sv_pf_1000 | SequentialQP | 973.2144192 | yes | sqp | 991.6104932 | yes | -18 |
-| sv_pf_1000 | InternalProtocol | 972.8900482 | no | interior-point | 974.0625492 | yes | -1.2 |
+| sv_pf_1000 | InternalProtocol | 972.8900482 | yes | interior-point | 974.0625492 | yes | -1.2 |
 
 **Table 3. Accuracy, gradient supplied: `fmincon` handed the exact gradient and constraint gradients; the `optima` columns are the runs of Table 2 (their gradient is exact in both protocols).**
 
@@ -144,13 +144,13 @@ Every table below is numbered and titled; the text refers to them by number. Acc
 | sv_qml_300 | WorkingSet | 691.3439006 | yes | 0 |
 | sv_qml_300 | MeritMethod | 691.3439006 | yes | 0 |
 | sv_pf_300 | WorkingSet | 222.3127598 | yes | 0 |
-| sv_pf_300 | MeritMethod | 222.8626456 | no | 0 |
+| sv_pf_300 | MeritMethod | 222.8626456 | yes | 0 |
 | sv_qml_1000_fwd | WorkingSet | 2315.876293 | yes | 0 |
 | sv_qml_1000_fwd | MeritMethod | 2315.876293 | yes | 0 |
 | sv_qml_1000 | WorkingSet | 2315.876293 | yes | 0 |
 | sv_qml_1000 | MeritMethod | 2315.876293 | yes | 0 |
 | sv_pf_1000 | WorkingSet | 972.7522807 | yes | 0 |
-| sv_pf_1000 | MeritMethod | 973.2219618 | no | 0 |
+| sv_pf_1000 | MeritMethod | 973.2219618 | yes | 0 |
 
 ## Performance results
 
@@ -270,7 +270,7 @@ The one `MeritMethod` result (problem 18) is `-1.8716450` against `-1.8716781`, 
 **Accuracy (Tables 2, 3, 4 and 8).**
 - Hock-Schittkowski, GARCH and the smooth stochastic-volatility likelihood: every `optima` algorithm that reports convergence reaches the same objective as `fmincon` to 1e-6 relative or better, with and without a supplied gradient, with two small exceptions. `InternalProtocol` stops `3.2e-5` above the others on `garch11_40` (relative `2.4e-6`, the barrier floor), and on `hs_26` it stops at `2.3e-7` where `fmincon interior-point` reaches `1.5e-10`: the objective is quartic in two of the variables, so a gradient norm of `1e-5`, the gate of this algorithm, is reached while the objective is still `2e-7`; the other three algorithms reach `2.5e-10` or lower.
 - `sv_qml_300`: `SequentialQP` reaches `691.3439` like `InternalProtocol`, `WorkingSet` and `fmincon interior-point`; `fmincon sqp` stops at the local minimum `692.0725`.
-- `sv_pf_*` (the same particle filter and the same random numbers on both sides, gradient not supplied): `SequentialQP` against `fmincon sqp` reaches `222.4` against `230.8` (T = 300) and `973.2` against `991.6` (T = 1000), lower on both. `InternalProtocol` against `fmincon interior-point` reaches `221.7` against `222.0` and `972.9` against `974.1`, lower on both, but reports not converged on both (its message is that the line search could not produce an acceptable step after recovery). `WorkingSet` reaches `221.9` and `972.9`, converged. `MeritMethod` reaches `222.9` and `973.2` and reports not converged.
+- `sv_pf_*` (the same particle filter and the same random numbers on both sides, gradient not supplied): `SequentialQP` against `fmincon sqp` reaches `222.4` against `230.8` (T = 300) and `973.2` against `991.6` (T = 1000), lower on both. `InternalProtocol` against `fmincon interior-point` reaches `221.7` against `222.0` and `972.9` against `974.1`, lower on both, and converged on both (it stops where no step lowers the likelihood, see item 9 of the fixes). `WorkingSet` reaches `222.3` and `972.8`, and `MeritMethod` `222.9` and `973.2`, both converged.
 - Supplying the gradient to `fmincon` does not change which solutions it finds (Table 3 against Table 2: the same objectives to the printed precision on the GARCH rows and to 1e-6 relative on the Hock-Schittkowski rows).
 
 **Cost, with the load caveat (Tables 5, 6 and 7).**
@@ -280,7 +280,6 @@ The one `MeritMethod` result (problem 18) is `-1.8716450` against `-1.8716781`, 
 
 **Weak spots that remain (Tables 4 and 7).**
 - `optima WorkingSet` on the tape-differentiated particle filter, `sv_pf_1000`: 21 iterations and 183 evaluations, but `135 s` against `17 s` for `SequentialQP` (81 evaluations); the extra time per evaluation was not investigated (the machine was loaded, see Environment). The objective reached, `972.75`, is the lowest of the four algorithms.
-- `optima InternalProtocol` and `MeritMethod` report "not converged" on the particle-filter likelihood; they reach objectives at or below `fmincon`'s, but their line searches stop without an acceptable step on a likelihood with resampling jumps.
 - `optima InternalProtocol` on `hs_26`: converged flag set at `2.3e-7` (see above), looser than `fmincon`.
 
 ## Fixes made in this change
@@ -297,6 +296,8 @@ The one `MeritMethod` result (problem 18) is `-1.8716450` against `-1.8716781`, 
 7. The stochastic-volatility objectives are written as plain functions and differentiated by `optima` (the quasi-likelihood as a `Series` recursion, the particle filter as vector operations with the resampling indices read from the weights); the earlier rows that were handed finite differences by the benchmark program were removed.
 
 8. `WorkingSet` repeated restoration at a feasible point. On `garch11_200` the run reached the optimum (`67.82618543`) at iteration 17 and then spent 62 further iterations (315 evaluations) on "restoration steps" that did not move the point: the line search could not improve the objective by more than rounding, restoration was tried although nothing was violated, reported an unchanged point as progress and reset the stall counter, so the stall exit never fired and the run ended only at the iteration budget of 80. Restoration is now tried only when a constraint is violated; a feasible stall goes to the stall counter and the sequential-QP exit, as in `SequentialQP`. `garch11_200`: 80 iterations and 337 evaluations became 17 and 22; `sv_pf_1000`: 80 and 1283 became 21 and 183, with a lower objective (`972.75` against `972.86`); `sv_pf_300`: 13 and 159 became 9 and 65, with `222.31` against `221.93` (the particle-filter likelihood has resampling jumps, so the two are different local stops, both below `fmincon sqp`'s `230.8`). No other row of Tables 2 to 7 changed in a re-run of all cases. A regression test (a GARCH likelihood on six deterministic data sets; one of them took 80 iterations before the change) is in the optima robustness tests.
+
+9. A feasible point where no step lowers the objective was reported as a failed line search by three of the four algorithms. A likelihood with jumps (the resampled particle filter) has no step that helps near its minimum: the pathwise gradient is large and every step along it crosses a jump and raises the value. `SequentialQP` already ended there as "local minimum possible" (step below the step tolerance at a feasible point). `InternalProtocol` (after its steepest-descent rescue shrank the step by 25 halvings), `MeritMethod` (after the restart from steepest descent) and `SequentialQP` itself (when the accepted step vanished) now do the same, with one rule for all three: at a feasible point, a descent direction shrunk below a relative step of `1e-5` without lowering the objective is reported as converged, with the message "step below the step tolerance at a feasible point: local minimum possible". An infeasible point is still a failure. The four particle-filter rows of Tables 2 and 4 change only in their converged flag (`no` became `yes`); no other row of Tables 2 to 7 changed. A regression test runs a particle filter through all four algorithms; three of them failed before the change.
 
 ## Not found to be defects
 

@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstdint>
 #include <limits>
+#include <random>
 #include <vector>
 
 
@@ -159,6 +160,71 @@ TEST_CASE("Working set stops at a feasible optimum instead of repeating restorat
   INFO("seed " << seed);
   CHECK(result.exit_flag == OptimaExitFlag::Converged);
   CHECK(result.iteration < 40);
+  }
+}
+
+TEST_CASE("A likelihood with jumps ends as a local minimum, not as a failure, in every algorithm", "[optima][regression]") {
+  // A bootstrap particle filter for a stochastic-volatility model: the resampling picks particles by index, so the
+  // likelihood is piecewise continuous and, near its minimum, every step that follows the pathwise gradient crosses a
+  // jump and raises the value. At a feasible point that is a local minimum to within the resolution of the objective,
+  // and each algorithm reports it as converged instead of as a failed line search.
+  constexpr std::int64_t T = 150, N = 200;
+  constexpr double pi = 3.14159265358979323846;
+  std::mt19937_64 engine(20261221ULL);
+  const auto uniform = [&]() { return (static_cast<double>(engine() >> 11) + 0.5) / 9007199254740992.0; };
+  const auto normal = [&]() { return std::sqrt(-2.0 * std::log(uniform())) * std::cos(2.0 * pi * uniform()); };
+  std::vector<double> returns(static_cast<std::size_t>(T)), draws(static_cast<std::size_t>(T * N)), offsets(static_cast<std::size_t>(T));
+  double state = -1.0 + 0.25 / std::sqrt(1.0 - 0.95 * 0.95) * normal();
+  for (std::int64_t t = 0; t < T; ++t) {
+    state = -1.0 + 0.95 * (state + 1.0) + 0.25 * normal();
+    returns[static_cast<std::size_t>(t)] = std::exp(0.5 * state) * normal();
+  }
+  for (auto& v : draws) v = normal();
+  for (auto& v : offsets) v = uniform();
+  std::vector<Series> draw_rows;
+  for (std::int64_t t = 0; t < T; ++t) {
+    draw_rows.push_back(pluss::make_series(std::vector<double>(draws.begin() + t * N, draws.begin() + (t + 1) * N), {N}).to(ScalarType::Float64));
+  }
+  const Series draws0 = draw_rows.front();
+
+  for (const auto algorithm : {OptimaAlgorithm::SequentialQP, OptimaAlgorithm::InternalProtocol, OptimaAlgorithm::MeritMethod,
+                               OptimaAlgorithm::WorkingSet}) {
+    ConstrainedProblem problem;
+    problem.objective.autodiff = [&](const ParameterPack<Series>& p) -> Series {
+      const Series mu = p.at("mu"), phi = p.at("phi"), sigma = p.at("sigma");
+      Series h = mu + sigma / (1.0 - phi * phi).sqrt() * draws0;
+      Series loglik = pluss::series::make({0.0}).to(ScalarType::Float64);
+      for (std::int64_t t = 0; t < T; ++t) {
+        const double r = returns[static_cast<std::size_t>(t)];
+        h = mu + phi * (h - mu) + sigma * draw_rows[static_cast<std::size_t>(t)];
+        const Series w = (h * -0.5 - (h * -1.0).exp() * (0.5 * r * r)).exp() * (1.0 / std::sqrt(2.0 * pi));
+        loglik = loglik + (w.sum() / static_cast<double>(N)).clamp(1e-300, 1e300).log();
+        const auto weights = w.host<double>();
+        double total = 0.0;
+        for (double x : weights) total += x;
+        std::vector<std::int64_t> pick(static_cast<std::size_t>(N));
+        double cumulative = weights[0] / total;
+        std::int64_t j = 0;
+        for (std::int64_t i = 0; i < N; ++i) {
+          const double target = offsets[static_cast<std::size_t>(t)] / static_cast<double>(N) + static_cast<double>(i) / static_cast<double>(N);
+          while (target > cumulative && j < N - 1) { ++j; cumulative += weights[static_cast<std::size_t>(j)] / total; }
+          pick[static_cast<std::size_t>(i)] = j;
+        }
+        h = h.index_select(0, pluss::make_series(pick, {N}).to(ScalarType::Int64));
+      }
+      return (loglik * -1.0).sum();
+    };
+    problem.bounds.lower = ParameterPack<Series>({{"mu", scalar(-10.0)}, {"phi", scalar(-0.99)}, {"sigma", scalar(0.01)}});
+    problem.bounds.upper = ParameterPack<Series>({{"mu", scalar(10.0)}, {"phi", scalar(0.995)}, {"sigma", scalar(2.0)}});
+    OptimaOptions options;
+    options.algorithm = algorithm;
+    options.sequential_qp.max_iterations = 200;
+    options.internal_protocol.max_iterations = 200;
+    options.working_set.max_iterations = 200;
+    const auto result = optima(problem, ParameterPack<Series>({{"mu", scalar(0.0)}, {"phi", scalar(0.5)}, {"sigma", scalar(0.5)}}), options);
+    INFO("algorithm " << static_cast<int>(algorithm) << " message: " << result.message);
+    CHECK(result.exit_flag == OptimaExitFlag::Converged);
+    CHECK(result.evaluation.max_constraint_violation <= 1e-8);
   }
 }
 

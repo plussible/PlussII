@@ -149,11 +149,11 @@ Output
 ```text
 setting                                     flag  iters  evals  objective
 defaults                                    1     8      12     17.0140
-initial_barrier_parameter 1e-06             1     29     66     17.0140
-initial_barrier_parameter 0.0001            1     15     26     17.0140
+initial_barrier_parameter 1e-06             1     17     25     17.0140
+initial_barrier_parameter 0.0001            1     12     19     17.0140
 initial_barrier_parameter 0.01              1     8      12     17.0140
-initial_barrier_parameter 1                 1     18     43     17.0140
-initial_barrier_parameter 10                0     100    591    17.0439
+initial_barrier_parameter 1                 1     12     32     17.0140
+initial_barrier_parameter 10                1     11     20     17.0140
 barrier_decay 0.05                          1     8      12     17.0140
 barrier_decay 0.2                           1     8      12     17.0140
 barrier_decay 0.5                           1     8      12     17.0140
@@ -162,7 +162,7 @@ fraction_to_boundary 0.9                    1     10     14     17.0140
 fraction_to_boundary 0.99                   1     8      12     17.0140
 fraction_to_boundary 0.999                  1     8      12     17.0140
 ```
-The starting barrier parameter matters, and in both directions. The default 1e-2 needs 8 iterations. A much smaller start, 1e-6, needs 29 iterations and 66 evaluations: the method behaves like a nearly unpenalized Newton method and spends its steps being pushed back from the walls. A larger start, 1, needs 18 iterations, and 10 does not converge in 100 iterations (flag `0`, objective 17.0439). `barrier_decay` made no difference here, and `fraction_to_boundary` only mattered at 0.9, which costs 10 iterations against 8: a step that may use only 90% of the distance to the nearest wall is a shorter step. Leave all of these at their defaults unless a problem shows the symptoms in the table.
+The starting barrier parameter matters, and in both directions. The default 1e-2 needs 8 iterations, the fewest of the values tried. A much smaller start, 1e-6, needs 17 iterations and 25 evaluations: the method behaves like a nearly unpenalized Newton method and spends its steps being pushed back from the walls. A larger start wastes iterations in the other direction: 1 needs 12 iterations and 32 evaluations, and 10 needs 11 iterations; every start reaches 17.0140. `barrier_decay` made no difference here, and `fraction_to_boundary` only mattered at 0.9, which costs 10 iterations against 8: a step that may use only 90% of the distance to the nearest wall is a shorter step. Leave all of these at their defaults unless a problem shows the symptoms in the table.
 
 ## Program 6: What "interior" buys
 
@@ -211,9 +211,9 @@ Output
 ```text
 algorithm         flag  iters  smallest value of x     objective
 InternalProtocol  1     11     3.06e-02                0.660517
-SequentialQP      -6    3      5.40e-12                5.189051
+SequentialQP      -6    3      3.72e-12                5.263404
 ```
-The interior method converges in 11 iterations to 0.660517, and its smallest iterate is 3.06e-02: it never reaches the boundary. Sequential QP projects its steps onto the bounds and lands on `x = 0` to within rounding (5.40e-12), where the logarithm is huge. Its line search then fails (flag `-6`, objective 5.189051). If your objective is undefined outside the feasible region, this is the reason to use the interior method with `independent_nonlinear_slacks = false` for nonlinear inequalities as well (chapter 3, Program 2).
+The interior method converges in 11 iterations to 0.660517, and its smallest iterate is 3.06e-02: it never reaches the boundary. Sequential QP projects its steps onto the bounds and lands on `x = 0` to within rounding (3.72e-12), where the logarithm is huge. Its line search then fails (flag `-6`, objective 5.263404). If your objective is undefined outside the feasible region, this is the reason to use the interior method with `independent_nonlinear_slacks = false` for nonlinear inequalities as well (chapter 3, Program 2).
 
 ## Decisions and pitfalls
 

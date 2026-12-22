@@ -58,9 +58,9 @@
 {"lib":"pluss optima WorkingSet","case":"sv_qml_300","ms":2107.80262,"objective":691.3439006,"iterations":14,"evals":18,"ok":1,"viol":0}
 {"lib":"pluss optima MeritMethod","case":"sv_qml_300","ms":1242.73058,"objective":691.3439006,"iterations":23,"evals":20,"ok":1,"viol":0}
 {"lib":"pluss optima SequentialQP","case":"sv_pf_300","ms":3701.51229,"objective":222.4017844,"iterations":17,"evals":75,"ok":1,"viol":0}
-{"lib":"pluss optima InternalProtocol","case":"sv_pf_300","ms":9820.54258,"objective":221.7043012,"iterations":17,"evals":212,"ok":0,"viol":0}
+{"lib":"pluss optima InternalProtocol","case":"sv_pf_300","ms":10891.61979,"objective":221.7043012,"iterations":16,"evals":212,"ok":1,"viol":0}
 {"lib":"pluss optima WorkingSet","case":"sv_pf_300","ms":6756.78929,"objective":222.3127598,"iterations":9,"evals":65,"ok":1,"viol":0}
-{"lib":"pluss optima MeritMethod","case":"sv_pf_300","ms":7966.19358,"objective":222.8626456,"iterations":18,"evals":127,"ok":0,"viol":0}
+{"lib":"pluss optima MeritMethod","case":"sv_pf_300","ms":6480.91708,"objective":222.8626456,"iterations":18,"evals":127,"ok":1,"viol":0}
 {"lib":"pluss optima SequentialQP","case":"sv_qml_1000_fwd","ms":6.36992,"objective":2315.876293,"iterations":17,"evals":21,"ok":1,"viol":0}
 {"lib":"pluss optima InternalProtocol","case":"sv_qml_1000_fwd","ms":12.85938,"objective":2315.876293,"iterations":19,"evals":23,"ok":1,"viol":0}
 {"lib":"pluss optima WorkingSet","case":"sv_qml_1000_fwd","ms":27.47979,"objective":2315.876293,"iterations":21,"evals":29,"ok":1,"viol":0}
@@ -70,9 +70,9 @@
 {"lib":"pluss optima WorkingSet","case":"sv_qml_1000","ms":18727.19296,"objective":2315.876293,"iterations":21,"evals":29,"ok":1,"viol":0}
 {"lib":"pluss optima MeritMethod","case":"sv_qml_1000","ms":24675.69413,"objective":2315.876293,"iterations":27,"evals":70,"ok":1,"viol":0}
 {"lib":"pluss optima SequentialQP","case":"sv_pf_1000","ms":23310.66779,"objective":973.2144192,"iterations":8,"evals":81,"ok":1,"viol":0}
-{"lib":"pluss optima InternalProtocol","case":"sv_pf_1000","ms":56239.41325,"objective":972.8900482,"iterations":19,"evals":202,"ok":0,"viol":0}
+{"lib":"pluss optima InternalProtocol","case":"sv_pf_1000","ms":38277.74250,"objective":972.8900482,"iterations":18,"evals":202,"ok":1,"viol":0}
 {"lib":"pluss optima WorkingSet","case":"sv_pf_1000","ms":134609.77988,"objective":972.7522807,"iterations":21,"evals":183,"ok":1,"viol":0}
-{"lib":"pluss optima MeritMethod","case":"sv_pf_1000","ms":38004.15883,"objective":973.2219618,"iterations":24,"evals":165,"ok":0,"viol":0}
+{"lib":"pluss optima MeritMethod","case":"sv_pf_1000","ms":30672.47417,"objective":973.2219618,"iterations":24,"evals":165,"ok":1,"viol":0}
 ## fmincon rows
 {"lib":"matlab fmincon interior-point","case":"hs_6","ms":257.55871,"objective":1.088915623e-17,"iterations":8,"evals":34,"ok":1,"viol":3.34e-09}
 {"lib":"matlab fmincon sqp","case":"hs_6","ms":54.30221,"objective":5.315869109e-17,"iterations":9,"evals":56,"ok":1,"viol":2.28e-11}

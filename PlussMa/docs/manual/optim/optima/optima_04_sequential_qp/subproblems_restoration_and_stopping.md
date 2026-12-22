@@ -53,10 +53,10 @@ Output
 max_line_search_iterationsrestoration  flag  iters  evals  message
 1                         enabled      -6    3      21     line search failed to produce an acceptable SQP step dia
 1                         disabled     -6    2      6      line search failed to produce an acceptable SQP step dia
-3                         enabled      1     9      18     optimality and feasibility tolerances satisfied
-3                         disabled     1     9      18     optimality and feasibility tolerances satisfied
-20                        enabled      1     12     22     optimality and feasibility tolerances satisfied
-20                        disabled     1     12     22     optimality and feasibility tolerances satisfied
+3                         enabled      1     11     17     optimality and feasibility tolerances satisfied
+3                         disabled     1     11     17     optimality and feasibility tolerances satisfied
+20                        enabled      1     11     17     optimality and feasibility tolerances satisfied
+20                        disabled     1     11     17     optimality and feasibility tolerances satisfied
 ```
 With a budget of 3 or more trial steps the two settings are identical, so restoration never ran. With a budget of 1, restoration is entered, spends 21 evaluations against 6, and still ends in failure. Restoration is a safety net for a line search that has an adequate budget but meets a bad region; it cannot repair a line search that has been starved. If you see the failure message, raise `max_line_search_iterations` first.
 
@@ -125,9 +125,9 @@ Cholesky            4      17.014017     0
 PivotedDirect       4      17.014017     0
 Inverse             4      17.014017     0
 PseudoInverse       4      17.014017     0
-ConjugateGradient   4      17.014017     323
+ConjugateGradient   4      17.014017     316
 ```
-All six choices reach 17.014017 in 4 iterations. The conjugate-gradient row reports 323 Krylov iterations; every other row reports 0. For a problem with a handful of variables the factorization is the right choice and `Auto` picks it. Conjugate gradients pay off when the number of variables passes `iterative_dimension_threshold` (3000 by default), where forming and factoring the matrix costs more than a modest number of matrix-vector products. The solver keeps the interior iteration accurate by capping the inner relative tolerance at 1e-8, and if the reduced system stalls, whatever the solver, it re-solves the subproblem on the unreduced system with a pivoted factorization, so a solver choice cannot turn a solvable subproblem into a failure.
+All six choices reach 17.014017 in 4 iterations. The conjugate-gradient row reports 316 Krylov iterations; every other row reports 0. For a problem with a handful of variables the factorization is the right choice and `Auto` picks it. Conjugate gradients pay off when the number of variables passes `iterative_dimension_threshold` (3000 by default), where forming and factoring the matrix costs more than a modest number of matrix-vector products. The solver keeps the interior iteration accurate by capping the inner relative tolerance at 1e-8, and if the reduced system stalls, whatever the solver, it re-solves the subproblem on the unreduced system with a pivoted factorization, so a solver choice cannot turn a solvable subproblem into a failure.
 
 ## Program 7: Stopping tolerances
 
@@ -176,17 +176,17 @@ int main() {
 Output
 
 ```text
-tolerances 1e-03: 17.01371683, 3 iterations, "optimality and feasibility tolerances satisfied"
+tolerances 1e-03: 17.01371682, 3 iterations, "optimality and feasibility tolerances satisfied"
 tolerances 1e-06: 17.01401725, 4 iterations, "optimality and feasibility tolerances satisfied"
-tolerances 1e-09: 17.01401729, 5 iterations, "predicted objective improvement below tolerance at a feasible point"
+tolerances 1e-09: 17.01401729, 5 iterations, "optimality and feasibility tolerances satisfied"
 ```
-Tightening the optimality and constraint tolerances together from 1e-3 to 1e-9 moves the objective from 17.01371683 to 17.01401729 and the iteration count from 3 to 5. The tightest run stops on "predicted objective improvement below tolerance at a feasible point" rather than on the optimality test: at 1e-9 the remaining improvement is below what the objective can resolve, which is the sign to stop asking for more precision. Ask for the precision your decision needs, not more: the three runs agree to four decimals.
+Tightening the optimality and constraint tolerances together from 1e-3 to 1e-9 moves the objective from 17.01371682 to 17.01401729 and the iteration count from 3 to 5. All three runs stop on the optimality test, so each is as accurate as its tolerance asked; the last digits of the objective are what the extra iterations buy. Ask for the precision your decision needs, not more: the three runs agree to four decimals.
 
 ## Decisions and pitfalls
 
 - **Restoration is not a fix for a starved line search.** If you see the failure message after restoration, give the line search more trial steps before blaming the problem.
 - **Leave the subproblem solver on `Auto` below a few thousand variables.** Choices that give the same path (here, all six reach the same value in 4 iterations) differ only in cost.
-- **Tolerances trade accuracy for cost, with a floor.** Past a point the remaining improvement is below what the objective can resolve, and the run stops on a different test; do not chase digits the objective cannot supply.
+- **Tolerances trade accuracy for cost, with a floor.** Past a point the remaining improvement is below what the objective can resolve, and a run can end on a predicted-improvement test instead of the optimality test; do not chase digits the objective cannot supply.
 - **Tighten the optimality and constraint tolerances together.** Tightening one alone leaves the other limiting the answer.
 - **Check which stopping test fired.** The message tells you whether the run ended on optimality or on a predicted-improvement test.
 
