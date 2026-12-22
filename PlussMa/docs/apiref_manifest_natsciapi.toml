@@ -1192,3 +1192,45 @@ kind = "function"
 family = "natsci/biology/metabolism/constraint_based"
 page = "api/natsci/biology/metabolism/constraint_based/sample_fluxes.md"
 summary = "Uniform samples of the flux vectors a network allows."
+
+[[family]]
+path = "natsci/biology/metabolism/control"
+page = "api/natsci/biology/metabolism/control.md"
+title = "Metabolic control analysis"
+maxdepth = 2
+children = ["control/elasticities", "control/conservation_laws", "control/coefficients", "control/steady_state", "control/response"]
+
+[[symbol]]
+qualname = "ctl::elasticities"
+kind = "function"
+family = "natsci/biology/metabolism/control"
+page = "api/natsci/biology/metabolism/control/elasticities.md"
+summary = "The elasticities of the reaction rates to the metabolite concentrations."
+
+[[symbol]]
+qualname = "ctl::conservation_laws"
+kind = "function"
+family = "natsci/biology/metabolism/control"
+page = "api/natsci/biology/metabolism/control/conservation_laws.md"
+summary = "The conserved moieties of a reaction network."
+
+[[symbol]]
+qualname = "ctl::coefficients"
+kind = "function"
+family = "natsci/biology/metabolism/control"
+page = "api/natsci/biology/metabolism/control/coefficients.md"
+summary = "The control coefficients of concentrations and fluxes over the reaction rates."
+
+[[symbol]]
+qualname = "ctl::steady_state"
+kind = "function"
+family = "natsci/biology/metabolism/control"
+page = "api/natsci/biology/metabolism/control/steady_state.md"
+summary = "The steady-state concentrations of a network with any rate law."
+
+[[symbol]]
+qualname = "ctl::response"
+kind = "function"
+family = "natsci/biology/metabolism/control"
+page = "api/natsci/biology/metabolism/control/response.md"
+summary = "The response of the steady state to a change of parameters."

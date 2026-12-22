@@ -35,6 +35,7 @@ namespace delay = pluss::subsp::natsci::biology::population::delay;
 | [Ionization](natsci/biology/biophysics/ionization.md) | Acid-base ionization of molecules with many ionizable groups, batched over molecules and pH values: net charge, buffer capacity and isoelectric point from the pK values of the groups, and the group tables of protein sequences |
 | [Proton linkage](natsci/biology/biophysics/linkage.md) | Proton linkage: how the binding of protons to a molecule shifts the equilibrium between two forms of it |
 | [Constraint-based metabolism](natsci/biology/metabolism/constraint_based.md) | Constraint-based analysis of a metabolic network at steady state, `S v = 0` with flux bounds: the flux distribution that maximises an objective, the range of each flux among near-optimal solutions, the effect of removing each reaction, the elementary flux modes, and uniform samples of the feasible fluxes |
+| [Metabolic control analysis](natsci/biology/metabolism/control.md) | Metabolic control analysis of a network at steady state: elasticities of the rates, conservation laws, the steady state for any rate law, the control coefficients of concentrations and fluxes over the reaction rates, and the response of the steady state to parameters |
 
 The reference is being expanded family by family; the user guide covers the rest of the natural sciences.
 
@@ -65,4 +66,5 @@ natsci/biology/biomechanics/tissue
 natsci/biology/biophysics/ionization
 natsci/biology/biophysics/linkage
 natsci/biology/metabolism/constraint_based
+natsci/biology/metabolism/control
 ```
