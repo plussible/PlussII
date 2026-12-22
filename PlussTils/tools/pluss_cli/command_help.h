@@ -31,6 +31,7 @@ SOURCE FILES
   Each file you name is a program of its own and needs its own int main(). Files end in .cpp, .cc, .cxx or .pls.
   Experimental .pls files support typed let declarations and multiple returns.
   Bind multiple results with let x, y = compute(); and discard unused results with let _, y = compute();
+  In writef and writelnf, {name} and {expression:spec} read the value from your code: writef(\"{name} is {age:>3}\") passes name and age for you.
   Pluss translates them to C++20 in the build cache. A project can list .pls sources in plussmap.toml.
   Do not name the files that only implement a header: for every local header a program includes, the .cpp that
   implements it (beside the header, or at the same place under src/) is compiled and linked for you.

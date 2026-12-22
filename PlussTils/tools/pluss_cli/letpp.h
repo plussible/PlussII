@@ -453,6 +453,67 @@ class Translator {
 public:
   Translator(View source, std::string file) : src_(source), file_(std::move(file)) {}
 
+  // f-strings: out.writef("{name} is {age:>3}") becomes out.writef("{} is {:>3}", name, age). Each placeholder whose
+  // text before any format spec is not empty and not a number is an expression, taken from the literal as written, and
+  // is passed as the next argument; its spec stays in the placeholder. `{{` and `}}` are braces, a colon inside
+  // brackets or after `::` does not start the spec, and a literal that has only `{}` / `{N}` placeholders is left alone.
+  bool fstring(Index i, std::string& out) const {
+    const auto text = word(i);
+    if (i < 2 || text.size() < 2 || text.front() != '"' || word(i-1) != "(" ||
+        !among(word(i-2), {"writef", "writelnf"}))
+      return false;
+    const auto body = text.substr(1, text.size()-2);
+    std::string pattern, args;
+    bool named = false, positional = false;
+    for (Index k = 0; k < body.size();) {
+      if ((body[k] == '{' || body[k] == '}') && k+1 < body.size() && body[k+1] == body[k]) {
+        pattern += body.substr(k, 2);
+        k += 2;
+        continue;
+      }
+      if (body[k] != '{') { pattern += body[k++]; continue; }
+      Index e = k+1;
+      int depth = 0;
+      while (e < body.size() && (body[e] != '}' || depth > 0)) {
+        depth += body[e] == '{' ? 1 : body[e] == '}' ? -1 : 0;
+        ++e;
+      }
+      if (e >= body.size()) fail(i, "unclosed '{' in a format string");
+      const auto inner = body.substr(k+1, e-k-1);
+      Index colon = View::npos;
+      int nest = 0;
+      for (Index m = 0; m < inner.size(); ++m) {
+        const char c = inner[m];
+        if (c == '(' || c == '[' || c == '{') ++nest;
+        else if (c == ')' || c == ']' || c == '}') --nest;
+        else if (c == ':' && nest == 0) {
+          if (m+1 < inner.size() && inner[m+1] == ':') { ++m; continue; }
+          colon = m;
+          break;
+        }
+      }
+      auto expr = inner.substr(0, colon);
+      const auto spec = colon == View::npos ? View{} : inner.substr(colon);
+      while (!expr.empty() && std::isspace(static_cast<unsigned char>(expr.front()))) expr.remove_prefix(1);
+      while (!expr.empty() && std::isspace(static_cast<unsigned char>(expr.back()))) expr.remove_suffix(1);
+      if (expr.empty() || std::all_of(expr.begin(), expr.end(), [](unsigned char c) { return std::isdigit(c); })) {
+        positional = true;
+        pattern += "{" + std::string(inner) + "}";
+      } else {
+        if (expr.find('\\') != View::npos || expr.find('"') != View::npos)
+          fail(i, "a placeholder expression cannot contain a quote or a backslash");
+        named = true;
+        pattern += "{" + std::string(spec) + "}";
+        args += ", " + std::string(expr);
+      }
+      k = e+1;
+    }
+    if (!named) return false;
+    if (positional) fail(i, "a format string cannot mix {} or {N} placeholders with {expression} placeholders");
+    out = "\"" + pattern + "\"" + args;
+    return true;
+  }
+
   std::string translate(const std::function<std::string(View)>& resolve = {}) {
     lex();
     // Rewrite only quoted directives seen by the lexer, never strings or comments.
@@ -510,6 +571,8 @@ public:
           j = declaration.first;
           replacement = std::move(declaration.second);
         }
+      } else if (fstring(i, replacement)) {
+        j = i+1;
       } else {
         ++i;
         continue;

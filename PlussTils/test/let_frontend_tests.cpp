@@ -61,5 +61,20 @@ const let f(const let& x, let... args) noexcept {
   if (!translate(native, "native.pls").ends_with(native)) return 10;
   if (translate("let _,_,x = f();", "discard.pls").find("pls_discard_") == std::string::npos) return 11;
   if (chain.find("make_once()") == std::string::npos || chain.find("make_once()") != chain.rfind("make_once()")) return 5;
+  // f-strings in writef / writelnf
+  const auto fs = translate(R"test(void f() {
+  out.writef("My name is {name} and I am {age:>3} years old, {{ok}} {p.score:.2f} {std::max(a, b)}");
+  out.writelnf("{} of {}", 3, 10);
+  out.writef("{x}, {x}", opts);
+})test", "fstring.pls");
+  for (auto fragment : {"out.writef(\"My name is {} and I am {:>3} years old, {{ok}} {:.2f} {}\", name, age, p.score, std::max(a, b));",
+                        "out.writelnf(\"{} of {}\", 3, 10);", "out.writef(\"{}, {}\", x, x, opts);"})
+    if (fs.find(fragment) == std::string::npos) { std::cerr << "missing " << fragment << '\n'; return 20; }
+  try {
+    translate("void f() { out.writef(\"{} and {name}\", 1); }", "mix.pls");
+    return 21;
+  } catch (const std::runtime_error& error) {
+    if (!std::string_view(error.what()).starts_with("mix.pls:1:")) return 22;
+  }
   return 0;
 }
