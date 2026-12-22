@@ -243,6 +243,24 @@ int main() {
     expect(threw, "LBFGS invalid wolfe_c2 should throw", &failures);
   }
 
+  // --- Scenario: a step that leaves the objective's domain is undone and shortened, not the end of the run ---
+  {
+    // 0.5 x^2 - log x is NaN for x <= 0; from x = 2 the first Adam step of 3 lands at -1.
+    const Series start = pluss::make_series(std::vector<double>{2.0, 2.0}, {2}, cfg).reshape({2});
+    const auto barrier = [](const Series& x) -> Series { return (x.square() * 0.5 - x.log()).sum(); };
+    SeptimaSolveOptions o;
+    o.max_iterations = 2000;
+    o.step.optimizer = SeptimaOptimizer::Adam;
+    o.step.adam.learning_rate = 3.0;
+    const auto r = pluss::subsp::math::optim::septima(barrier, start, o);
+    expect(r.exit_flag == pluss::subsp::math::optim::SeptimaExitFlag::Converged, "non-finite step: recovered and converged", &failures);
+    expect(std::abs(as_f64_scalar(r.params[0].select(0, 0)) - 1.0) < 1e-5, "non-finite step: reaches the minimizer", &failures);
+    SeptimaSolveOptions off = o;
+    off.nonfinite_retries = 0;
+    const auto r0 = pluss::subsp::math::optim::septima(barrier, start, off);
+    expect(r0.exit_flag == pluss::subsp::math::optim::SeptimaExitFlag::NonFiniteEvaluation, "non-finite step: retries 0 stops as before", &failures);
+  }
+
   if (failures != 0) {
     std::cerr << "septima_optimizer_selection_test failed with " << failures << " failure(s)\n";
     return 1;

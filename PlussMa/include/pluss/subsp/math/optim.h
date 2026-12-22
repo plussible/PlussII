@@ -10162,6 +10162,10 @@ struct SeptimaSolveOptions {
   double step_tolerance{1e-10};
   double constraint_tolerance{1e-6};
   bool stop_on_nonfinite_objective{true};
+  // When a step lands where the objective or its gradient is not finite, the run goes back to the point it stepped
+  // from, halves the step scale (the Adam and L-BFGS learning rates) and tries again, up to this many times in a row;
+  // 0 turns the recovery off. The reduced scale stays for the rest of the run.
+  std::int64_t nonfinite_retries{8};
   std::function<bool(const SeptimaProgressSnapshot&)> progress_hook{};
 };
 
@@ -11320,6 +11324,27 @@ inline void septima_step_inplace_from_tape_(std::vector<Series>& params,
 
 namespace detail {
 
+inline std::vector<Series> septima_clone_all_(const std::vector<Series>& v) {
+  std::vector<Series> out;
+  out.reserve(v.size());
+  for (const auto& s : v) out.push_back(s.defined() ? s.clone() : s);
+  return out;
+}
+
+inline SeptimaState septima_clone_state_(const SeptimaState& st) {
+  SeptimaState c = st;
+  c.adam.m = septima_clone_all_(st.adam.m);
+  c.adam.v = septima_clone_all_(st.adam.v);
+  c.adam.max_v = septima_clone_all_(st.adam.max_v);
+  c.lbfgs_s_history = septima_clone_all_(st.lbfgs_s_history);
+  c.lbfgs_y_history = septima_clone_all_(st.lbfgs_y_history);
+  if (st.lbfgs_prev_grad_flat.defined()) c.lbfgs_prev_grad_flat = st.lbfgs_prev_grad_flat.clone();
+  if (st.lbfgs_prev_step_flat.defined()) c.lbfgs_prev_step_flat = st.lbfgs_prev_step_flat.clone();
+  c.lambda_equalities = septima_clone_all_(st.lambda_equalities);
+  c.lambda_inequalities = septima_clone_all_(st.lambda_inequalities);
+  return c;
+}
+
 inline SeptimaResult septima_trace_(const SeptimaObjectiveTraceFn& objective_trace,
                              std::vector<Series> initial_params,
                              const SeptimaSolveOptions& solve_options = {},
@@ -11340,6 +11365,11 @@ inline SeptimaResult septima_trace_(const SeptimaObjectiveTraceFn& objective_tra
 
   double prev_value = std::numeric_limits<double>::infinity();
   std::int64_t no_progress_count = 0;
+  SeptimaOptions step_options = solve_options.step;
+  std::vector<Series> last_good_params;
+  SeptimaState last_good_state;
+  bool have_last_good = false;
+  std::int64_t nonfinite_streak = 0;
 
   for (std::int64_t iter = 1; iter <= solve_options.max_iterations; ++iter) {
     // Same rationale as septima_augmented_value_grad_'s internal calls:
@@ -11368,7 +11398,17 @@ inline SeptimaResult septima_trace_(const SeptimaObjectiveTraceFn& objective_tra
     const bool grads_defined = std::all_of(grads.begin(), grads.end(), [](const Series& g) { return g.defined(); });
     const bool grads_finite = grads_defined && detail::septima_finite_(grads);
 
-    if (!std::isfinite(out.objective_value) || !grads_defined || !grads_finite) {
+    if ((!std::isfinite(out.objective_value) || (grads_defined && !grads_finite)) && have_last_good &&
+        nonfinite_streak < solve_options.nonfinite_retries) {
+      // The last step left the region where the objective is defined: go back, shorten the steps, try again.
+      out.params = detail::septima_clone_all_(last_good_params);
+      out.state = detail::septima_clone_state_(last_good_state);
+      step_options.adam.learning_rate *= 0.5;
+      step_options.lbfgs.learning_rate *= 0.5;
+      ++nonfinite_streak;
+      out.message = "recovered from a non-finite evaluation by shortening the step";
+      continue;
+    } else if (!std::isfinite(out.objective_value) || !grads_defined || !grads_finite) {
       out.iteration = iter;
       out.message = !grads_defined
                         ? "gradient disconnected from one or more inputs at this point"
@@ -11399,11 +11439,17 @@ inline SeptimaResult septima_trace_(const SeptimaObjectiveTraceFn& objective_tra
       }
     }
 
+    if (solve_options.nonfinite_retries > 0 && std::isfinite(out.objective_value) && grads_defined && grads_finite) {
+      last_good_params = detail::septima_clone_all_(out.params);
+      last_good_state = detail::septima_clone_state_(out.state);
+      have_last_good = true;
+      nonfinite_streak = 0;
+    }
     out.step_inf_norm = detail::septima_step_inplace_(
         out.params,
         grads_for_step,
         out.state,
-        solve_options.step,
+        step_options,
         constraints,
         &objective_trace,
         &out.function_evaluations);
