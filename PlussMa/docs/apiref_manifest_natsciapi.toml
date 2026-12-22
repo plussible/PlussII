@@ -702,3 +702,45 @@ kind = "function"
 family = "natsci/biology/population/parasitoid"
 page = "api/natsci/biology/population/parasitoid/synchrony.md"
 summary = "The spatial standard deviation of patch densities: zero when all patches agree."
+
+[[family]]
+path = "natsci/biology/population/vital_rates"
+page = "api/natsci/biology/population/vital_rates.md"
+title = "Vital rates to projection"
+maxdepth = 2
+children = ["vital_rates/fit", "vital_rates/kernel", "vital_rates/analyze", "vital_rates/resample", "vital_rates/bootstrap_lambda"]
+
+[[symbol]]
+qualname = "vr::fit"
+kind = "function"
+family = "natsci/biology/population/vital_rates"
+page = "api/natsci/biology/population/vital_rates/fit.md"
+summary = "Fit survival, growth, fecundity and recruit-size models to individual data."
+
+[[symbol]]
+qualname = "vr::kernel"
+kind = "function"
+family = "natsci/biology/population/vital_rates"
+page = "api/natsci/biology/population/vital_rates/kernel.md"
+summary = "The survival-growth and fecundity matrices of the fitted model on a mesh."
+
+[[symbol]]
+qualname = "vr::analyze"
+kind = "function"
+family = "natsci/biology/population/vital_rates"
+page = "api/natsci/biology/population/vital_rates/analyze.md"
+summary = "The growth rate and stable size density of the fitted model."
+
+[[symbol]]
+qualname = "vr::resample"
+kind = "function"
+family = "natsci/biology/population/vital_rates"
+page = "api/natsci/biology/population/vital_rates/resample.md"
+summary = "Draw the index matrix of a case-resampling bootstrap."
+
+[[symbol]]
+qualname = "vr::bootstrap_lambda"
+kind = "function"
+family = "natsci/biology/population/vital_rates"
+page = "api/natsci/biology/population/vital_rates/bootstrap_lambda.md"
+summary = "The sampling uncertainty of the growth rate by case-resampling bootstrap."
