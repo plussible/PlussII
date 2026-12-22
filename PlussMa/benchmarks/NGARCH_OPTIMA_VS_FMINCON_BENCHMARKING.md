@@ -140,7 +140,7 @@ Accuracy (what each solver reached) and performance (what it cost) are in separa
 
 ## Weak spots
 
-- **tvp quality.** Three of the four `optima` algorithms finish in a worse local solution than `fmincon`'s best on all five starts, and `InternalProtocol` does not converge on three starts.
+- **tvp quality.** Three of the four `optima` algorithms finish in a worse local solution than `fmincon`'s best on all five starts, and `InternalProtocol` does not converge on three starts. The comparison that matches the algorithm is `fmincon sqp` with the exact gradient on the same five starts: it ends at `-16514.0`, `-16486.7`, `-16429.7` and, on two starts, at `-15114.1`, a local solution far worse than any `optima` fit. So `optima SequentialQP` (best `-16479.9`, worst `-16369.9`) lies in the same range as `fmincon sqp`: a little behind at the best start, well ahead at the worst. The model has many local solutions and the one reached depends on the start for every solver, so this is a property of the problem and not a defect to fix in one algorithm.
 - **SequentialQP and MeritMethod on ngarch (start 3; starts 2 and 5 for MeritMethod).** They stop at a boundary Karush-Kuhn-Tucker point (phi at its upper bound) where the likelihood is `175` higher. The point is genuinely stationary, so the termination test is right; a restart from a perturbed phi would leave it.
 
 ## Fixes made while running these fits
