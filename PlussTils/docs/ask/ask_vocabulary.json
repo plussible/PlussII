@@ -1,0 +1,95 @@
+{
+ "version": 1,
+ "description": "How pluss ask reads a request before it matches it to a program: question frames that are dropped from the start, and other words for the same thing. Each synonym is a regular expression (matched without regard to case) and its replacement.",
+ "frames": [
+  "^(?:please )?(?:can|could|would) you (?:please )?",
+  "^(?:what(?:'s| is| are| would be| was| were)|tell me|give me|show me|let me know|i (?:want|need) to know|i would like to know) (?:the )?",
+  "^write (?:me )?(?:a |the )?(?:program|code|script|function)(?: that| which| to)? "
+ ],
+ "synonyms": [
+  [
+   "\\b(?:on|in|over|within|for x in|for x on) \\[\\s*([+-]?[0-9.]+)\\s*,\\s*([+-]?[0-9.]+)\\s*\\]",
+   "between $1 and $2"
+  ],
+  [
+   "\\b(?:moving|rolling|running) (?:average|mean)\\b",
+   "rolling mean"
+  ],
+  [
+   "\\b([0-9]+)[- ](?:day|row|period|step|point|observation|sample)s?(?: window)?(?: moving| rolling)? ?(?:rolling )?mean\\b",
+   "$1 row rolling mean"
+  ],
+  [
+   "\\b(?:rolling mean) (?:with a |over a |of window |using a )?(?:window|period)s? (?:of )?([0-9]+)\\b",
+   "rolling mean $1"
+  ],
+  [
+   "\\baverages?\\b",
+   "mean"
+  ],
+  [
+   "\\b(?:adds? up|adding up|summing|summing up)\\b",
+   "sum"
+  ],
+  [
+   "\\b(?:biggest|greatest|highest|maximum)\\b",
+   "largest"
+  ],
+  [
+   "\\b(?:lowest|minimum)\\b",
+   "smallest"
+  ],
+  [
+   "\\b(?:order|ordered|sorted|arrange|arranged) by\\b",
+   "sort by"
+  ],
+  [
+   "\\bfrom (?:the )?(?:largest|biggest) to (?:the )?(?:smallest|lowest)\\b",
+   "descending"
+  ],
+  [
+   "\\bfrom (?:the )?(?:smallest|lowest) to (?:the )?(?:largest|biggest)\\b",
+   "ascending"
+  ],
+  [
+   "\\b(?:write|writes) (?:it |them |the result |the rows )?(?:to|into)\\b",
+   "save to"
+  ],
+  [
+   "\\bstore (?:it |them |the result |the rows )?(?:in|as|to|into)\\b",
+   "save to"
+  ],
+  [
+   "\\bsave (?:it |them |the result |the rows )?(?:in|into)\\b",
+   "save to"
+  ],
+  [
+   "\\bkeep only\\b",
+   "keep"
+  ],
+  [
+   "\\bonly (?:the )?rows\\b",
+   "rows"
+  ],
+  [
+   "^(.*?)\\s+(?:in|from|of|within|inside)\\s+([A-Za-z0-9_./-]+\\.csv)$",
+   "from $2 $1"
+  ],
+  [
+   "^using ([A-Za-z0-9_./-]+\\.csv),? ",
+   "from $1 "
+  ],
+  [
+   "^with ([A-Za-z0-9_./-]+\\.csv),? ",
+   "from $1 "
+  ],
+  [
+   "\\bnatural log(?:arithm)?\\b",
+   "log"
+  ],
+  [
+   "\\b(?:until|up to|through) t(?: =|=| is) ?",
+   "up to t = "
+  ]
+ ]
+}

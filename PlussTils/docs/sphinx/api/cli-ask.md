@@ -104,6 +104,8 @@ parentheses and `sin cos tan exp log sqrt abs tanh` where it is an equation, or 
 documentation. The phrasings are listed in `PlussTils/docs/ask/series_patterns.json` and `PlussTils/docs/ask/dataframe_patterns.json`,
 and each call is checked against the bundled API reference before it is used.
 
+Before a request is matched, its opening question frame ("what is", "give me", "write a program that") is dropped and other words for the same thing are replaced ("average" for mean, "biggest" for largest, "order by" for sort, "per" for group by, "write them to" for save to, and a percentage such as `5%` is the fraction 0.05). Those lists are in `PlussTils/docs/ask/ask_vocabulary.json`.
+
 | Kind | Request | Calls it writes |
 |---|---|---|
 | `Series` | `sort [5, 3, 9, 1] in ascending order`, also `descending` | `sort` |

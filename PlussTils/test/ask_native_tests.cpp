@@ -172,6 +172,8 @@ int main() {
     const auto stepped = pluss_cli::ask::algorithm_program(root, "find with newton starting from x = 4, step size 0.25");
     okay &= require(stepped && stepped->find("int run_request(int argc, char** argv)") != std::string::npos &&
                     stepped->find("{\"stepper\", \"4\", \"0.25\", \"12\"}") != std::string::npos, "program from a contract with the question's numbers");
+    const auto percent = pluss_cli::ask::algorithm_program(root, "find with newton starting from x = 50%, step size 0.25");
+    okay &= require(percent && percent->find("\"0.5\", \"0.25\"") != std::string::npos, "a percentage in a question is a fraction");
     const auto defaulted = pluss_cli::ask::algorithm_program(root, "find with newton start 2");
     okay &= require(defaulted && defaulted->find("\"0.5\"") != std::string::npos, "an argument the question leaves out takes its default");
     okay &= require(!pluss_cli::ask::algorithm_program(root, "find with newton"), "an argument with no default must be given");
@@ -187,6 +189,7 @@ int main() {
   // Whole-sentence requests: the pattern files shipped in the repository, with an index that documents every call they name.
   {
     std::map<std::string, std::string> signatures;
+    fs::copy_file(fs::path(__FILE__).parent_path() / "../docs/ask/ask_vocabulary.json", docs / "ask_vocabulary.json", fs::copy_options::overwrite_existing);
     for (const char* name : {"series_patterns.json", "dataframe_patterns.json"}) {
       fs::copy_file(fs::path(__FILE__).parent_path() / "../docs/ask" / name, docs / name, fs::copy_options::overwrite_existing);
       const auto patterns = pluss_cli::ask::json_file(docs / name);
@@ -214,6 +217,11 @@ int main() {
     okay &= require(series("sort [5, 3, 9, 1] in ascending order", "input.sort(0, false)"), "sort ascending");
     okay &= require(series("Sort [5, 3, 9, 1] in descending order please.", "input.sort(0, true)"), "sort descending");
     okay &= require(series("dot product of [1, 2, 3] and [4, 5, 6]", "first.inner(second)"), "dot product of two lists");
+    okay &= require(series("what is the average of [3, 5, 10]?", "input.mean()") || series("what is the average of [3, 5, 10]?", ".mean()"), "other words for mean and a question frame");
+    okay &= require(series("how many values in [3, 9, 4, 1] are greater than 3", ".gt(3"), "count of values above a number");
+    okay &= require(series("sort [5, 3, 9, 1] from largest to smallest", "sort(0, true)"), "from largest to smallest");
+    okay &= require(frame("using sales.csv, compute the standard deviation of revenue", ".std()"), "a csv named first with another verb");
+    okay &= require(frame("from sales.csv, total revenue per city", ".by({\"city\"}).sum(\"revenue\")"), "per as group by");
     okay &= require(series("multiply [1, 2, 3] by 10", "make_series({10.0})"), "multiply by a number");
     okay &= require(series("reshape [1, 2, 3, 4, 5, 6] into 2 rows and 3 columns", "reshape({2, 3})"), "reshape keeps integers");
     okay &= require(series("write a program that finds the index of the largest value in [3, 8, 2, 6]", "input.argmax()"), "polite request");

@@ -51,6 +51,28 @@ inline bool accepts(const std::string& actual, const std::string& expected) {
   return actual == expected || (expected == "SeriesAny" && (actual == "Series1D" || actual == "SeriesScalar"));
 }
 
+// The words of a request, read before it is matched: question frames dropped from its start and other words for the same
+// thing, as listed in ask_vocabulary.json. A request is left as it is when the file is missing.
+inline std::string normalize_request(const fs::path& prefix, std::string question) {
+  const auto vocabulary = json_file(prefix / "share/pluss/docs/ask_vocabulary.json");
+  if (!vocabulary || !vocabulary->get("version") || vocabulary->get("version")->scalar != "1") return question;
+  while (!question.empty() && (question.back() == ' ' || question.back() == '.' || question.back() == '?' || question.back() == '!')) question.pop_back();
+  try {
+    if (const Json* frames = vocabulary->get("frames"))
+      for (const Json& frame : frames->array) {
+        const std::regex pattern(frame.text(), std::regex::icase);
+        std::smatch hit;
+        if (std::regex_search(question, hit, pattern) && hit.position() == 0 && hit.length() > 0) question.erase(0, hit.length());
+      }
+    if (const Json* synonyms = vocabulary->get("synonyms"))
+      for (const Json& pair : synonyms->array) {
+        if (pair.array.size() != 2) continue;
+        question = std::regex_replace(question, std::regex(pair.array[0].text(), std::regex::icase), pair.array[1].text());
+      }
+  } catch (const std::regex_error&) { return question; }
+  return question;
+}
+
 // A formula written in x (or y) as C++ over Series: numbers, the variable, + - * / ^, parentheses and a few functions. Anything
 // else is refused, so only text that is plainly a formula reaches the generated program.
 class FormulaText {
@@ -133,6 +155,69 @@ class FormulaText {
   int depth_ = 0;
   bool ok_ = true;
 };
+
+// Linear equations such as "3x + 2y = 7 and x - y = 1": the coefficient rows and the right-hand sides, with the unknowns in
+// alphabetical order. As many equations as unknowns, at most six.
+inline std::optional<std::pair<std::string, std::string>> linear_system(const std::string& text) {
+  std::vector<std::string> equations;
+  {
+    std::string current;
+    for (std::size_t i = 0; i <= text.size(); ++i) {
+      const bool end = i == text.size();
+      const bool split = !end && (text[i] == ',' || text[i] == ';');
+      const bool word = !end && text.compare(i, 5, " and ") == 0;
+      if (end || split || word) { if (!current.empty()) equations.push_back(current); current.clear(); if (word) i += 4; }
+      else current += text[i];
+    }
+  }
+  if (equations.empty() || equations.size() > 6) return std::nullopt;
+  std::set<char> unknowns;
+  struct Side { std::map<char, double> coefficient; double constant = 0.0; };
+  std::vector<std::pair<Side, Side>> parsed;
+  const auto side = [&](const std::string& part) -> std::optional<Side> {
+    Side out;
+    std::string t;
+    for (char c : part) if (c != ' ') t += c;
+    std::size_t at = 0;
+    if (t.empty()) return std::nullopt;
+    while (at < t.size()) {
+      double sign = 1.0;
+      if (t[at] == '+' || t[at] == '-') { sign = t[at] == '-' ? -1.0 : 1.0; ++at; }
+      const std::size_t first = at;
+      while (at < t.size() && (std::isdigit(static_cast<unsigned char>(t[at])) || t[at] == '.')) ++at;
+      const bool has_number = at > first;
+      double amount = 1.0;
+      if (has_number) { char* stop = nullptr; const std::string digits = t.substr(first, at - first); amount = std::strtod(digits.c_str(), &stop); if (*stop) return std::nullopt; }
+      if (at < t.size() && t[at] == '*') ++at;
+      if (at < t.size() && std::isalpha(static_cast<unsigned char>(t[at]))) {
+        out.coefficient[t[at]] += sign * amount; unknowns.insert(t[at]); ++at;
+      } else if (has_number) out.constant += sign * amount;
+      else return std::nullopt;
+    }
+    return out;
+  };
+  for (const auto& equation : equations) {
+    const auto equals = equation.find('=');
+    if (equals == std::string::npos || equation.find('=', equals + 1) != std::string::npos) return std::nullopt;
+    const auto left = side(equation.substr(0, equals)), right = side(equation.substr(equals + 1));
+    if (!left || !right) return std::nullopt;
+    parsed.emplace_back(*left, *right);
+  }
+  if (unknowns.size() != equations.size()) return std::nullopt;
+  std::string rows, rhs;
+  const auto show = [](double v) { std::ostringstream o; o << v; std::string t = o.str(); if (t.find_first_of(".eE") == std::string::npos) t += ".0"; return t; };
+  for (std::size_t r = 0; r < parsed.size(); ++r) {
+    std::string row;
+    for (char name : unknowns) {
+      const double left = parsed[r].first.coefficient.count(name) ? parsed[r].first.coefficient.at(name) : 0.0;
+      const double right = parsed[r].second.coefficient.count(name) ? parsed[r].second.coefficient.at(name) : 0.0;
+      row += (row.empty() ? "" : ", ") + show(left - right);
+    }
+    rows += (rows.empty() ? "" : ", ") + std::string("{") + row + "}";
+    rhs += (rhs.empty() ? "" : ", ") + show(parsed[r].second.constant - parsed[r].first.constant);
+  }
+  return std::make_pair(rows, rhs);
+}
 
 // Whole-sentence Series requests (sort, differences, dot product, solve a linear system, ...): series_patterns.json holds, for
 // each, the words it is recognised by and the lines it writes. A request that does not match one of them completely is left to
@@ -224,10 +309,10 @@ inline std::optional<Program> compose_series_pattern(const fs::path& prefix, con
     std::vector<char> kinds;
     std::string expression;
     for (std::size_t i = 0; i < match.size(); ++i) {
-      if (match[i] == '#' && i + 1 < match.size() && std::string("nie").find(match[i + 1]) != std::string::npos) {
+      if (match[i] == '#' && i + 1 < match.size() && std::string("nies").find(match[i + 1]) != std::string::npos) {
         const char kind = match[++i];
         kinds.push_back(kind);
-        expression += kind == 'n' ? "(" + num + ")" : kind == 'i' ? R"(([0-9]+))" : R"(([a-z0-9_+\-*/^(). ]+?))";
+        expression += kind == 'n' ? "(" + num + ")" : kind == 'i' ? R"(([0-9]+))" : kind == 's' ? R"((.+))" : R"(([a-z0-9_+\-*/^(). ]+?))";
       } else expression += match[i];
     }
     std::smatch found;
@@ -237,12 +322,16 @@ inline std::optional<Program> compose_series_pattern(const fs::path& prefix, con
     const auto count = [&](const char* word) { std::size_t n = 0; for (std::size_t at = 0; (at = match.find(word, at)) != std::string::npos; at += 2) ++n; return n; };
     if (!rule.get("lists") || rule.get("lists")->scalar != std::to_string(lists.size()) || matrices.size() != count("#m") || (!xs.empty()) != (count("#p") != 0)) continue;
     std::vector<std::string> numbers, formulas;
+    std::string right_hand;
     bool good = true;
     const std::string variable = value(rule, "variable").empty() ? "x" : value(rule, "variable");
     for (std::size_t k = 0; k < kinds.size() && good; ++k) {
       if (!found[k + 1].matched) continue;  // the other side of an alternative
       std::string got = found[k + 1].str();
-      if (kinds[k] == 'e') {
+      if (kinds[k] == 's') {
+        const auto system = linear_system(got);
+        if (!system) good = false; else { matrices.push_back(system->first); right_hand = system->second; }
+      } else if (kinds[k] == 'e') {
         while (!got.empty() && got.back() == ' ') got.pop_back();
         const auto code = FormulaText(got, variable).code();
         if (!code) good = false; else formulas.push_back(*code);
@@ -273,7 +362,7 @@ inline std::optional<Program> compose_series_pattern(const fs::path& prefix, con
       for (std::size_t i = 0; i < numbers.size(); ++i) swap_in(text_line, "{n" + std::to_string(i + 1) + "}", numbers[i]);
       for (std::size_t i = 0; i < formulas.size(); ++i) swap_in(text_line, "{e" + std::to_string(i + 1) + "}", formulas[i]);
       for (std::size_t i = 0; i < matrices.size(); ++i) swap_in(text_line, "{m" + std::to_string(i + 1) + "}", matrices[i]);
-      swap_in(text_line, "{px}", xs); swap_in(text_line, "{py}", ys);
+      swap_in(text_line, "{px}", xs); swap_in(text_line, "{py}", ys); swap_in(text_line, "{b1}", right_hand);
       code << "  " << text_line << "\n";
     }
     code << "}";
@@ -283,6 +372,7 @@ inline std::optional<Program> compose_series_pattern(const fs::path& prefix, con
 }
 
 inline std::optional<Program> compose_series(const fs::path& prefix, const SearchIndex& index, std::string question) {
+  question = normalize_request(prefix, question);
   if (auto program = compose_series_pattern(prefix, index, question)) return program;
   const auto knowledge = json_file(prefix / "share/pluss/docs/series_knowledge.json");
   const auto cases = json_file(prefix / "share/pluss/docs/series_cases.json");
@@ -345,7 +435,7 @@ inline std::optional<Program> compose_series(const fs::path& prefix, const Searc
   }
   if (hits.empty() || hits.size() > 8) return std::nullopt;
   static const std::unordered_set<std::string> allowed = {
-      "series", "values", "numbers", "number", "list", "vector", "array", "create", "make", "build", "write", "show", "print", "compute", "calculate", "find", "get", "give", "take", "apply", "program", "code", "cpp", "cxx", "from", "of", "the", "these", "them", "each", "every", "then", "after", "and", "also", "its", "their", "result", "results", "for", "me", "please", "using", "use", "in", "with", "a", "an", "to", "on"};
+      "what", "is", "are", "that", "how", "many", "would", "be", "do", "does", "series", "values", "numbers", "number", "list", "vector", "array", "create", "make", "build", "write", "show", "print", "compute", "calculate", "find", "get", "give", "take", "apply", "program", "code", "cpp", "cxx", "from", "of", "the", "these", "them", "each", "every", "then", "after", "and", "also", "its", "their", "result", "results", "for", "me", "please", "using", "use", "in", "with", "a", "an", "to", "on"};
   for (const auto& word : query_words(residual)) if (!allowed.count(word)) return std::nullopt;
   std::sort(hits.begin(), hits.end(), [](const Hit& a, const Hit& b) { return a.start < b.start; });
   for (const auto& hit : hits) if (!documented(index, *hit.rule)) return std::nullopt;
@@ -514,7 +604,8 @@ inline std::optional<Program> compose_dataframe_pattern(const fs::path& prefix, 
   return std::nullopt;
 }
 
-inline std::optional<Program> compose_dataframe(const fs::path& prefix, const SearchIndex& index, const std::string& question) {
+inline std::optional<Program> compose_dataframe(const fs::path& prefix, const SearchIndex& index, const std::string& asked) {
+  const std::string question = normalize_request(prefix, asked);
   if (auto program = compose_dataframe_pattern(prefix, index, question)) return program;
   const auto knowledge = json_file(prefix / "share/pluss/docs/dataframe_knowledge.json");
   if (!knowledge || !knowledge->get("version") || knowledge->get("version")->scalar != "1") return std::nullopt;

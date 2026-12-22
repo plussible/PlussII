@@ -481,6 +481,336 @@
    ]
   },
   {
+   "rule": "count_greater",
+   "match": "(?:how many (?:values|numbers|elements|items) (?:in|of) #l (?:are|is) (?:greater|larger|bigger|more|higher) than #n|(?:the )?(?:count|number) of (?:values|numbers|elements|items) (?:in|of) #l (?:that are |which are )?(?:greater|larger|bigger|more|higher) than #n|count (?:the )?(?:values|numbers|elements|items) (?:in|of) #l (?:that are |which are )?(?:greater|larger|bigger|more|higher) than #n)",
+   "lists": 1,
+   "lines": [
+    "const auto result = {list1}.gt({n1}).sum();",
+    "std::cout << result << '\\n';"
+   ],
+   "uses": [
+    {
+     "slug": "qit/api/series/gt",
+     "signature": "Series Series::gt(double rhs) const"
+    },
+    {
+     "slug": "qit/api/series/sum",
+     "signature": "Series Series::sum() const"
+    }
+   ]
+  },
+  {
+   "rule": "count_less",
+   "match": "(?:how many (?:values|numbers|elements|items) (?:in|of) #l (?:are|is) (?:less|smaller|lower|fewer) than #n|(?:the )?(?:count|number) of (?:values|numbers|elements|items) (?:in|of) #l (?:that are |which are )?(?:less|smaller|lower|fewer) than #n|count (?:the )?(?:values|numbers|elements|items) (?:in|of) #l (?:that are |which are )?(?:less|smaller|lower|fewer) than #n)",
+   "lists": 1,
+   "lines": [
+    "const auto result = {list1}.lt({n1}).sum();",
+    "std::cout << result << '\\n';"
+   ],
+   "uses": [
+    {
+     "slug": "qit/api/series/lt",
+     "signature": "Series Series::lt(double rhs) const"
+    },
+    {
+     "slug": "qit/api/series/sum",
+     "signature": "Series Series::sum() const"
+    }
+   ]
+  },
+  {
+   "rule": "rms",
+   "match": "(?:the )?(?:root mean square|rms) of #l",
+   "lists": 1,
+   "lines": [
+    "const auto result = {list1}.square().mean().sqrt();",
+    "std::cout << result << '\\n';"
+   ],
+   "uses": [
+    {
+     "slug": "qit/api/series/square",
+     "signature": "Series Series::square() const"
+    },
+    {
+     "slug": "qit/api/series/mean",
+     "signature": "Series Series::mean() const"
+    },
+    {
+     "slug": "qit/api/series/sqrt",
+     "signature": "Series Series::sqrt() const"
+    }
+   ]
+  },
+  {
+   "rule": "range",
+   "match": "(?:the )?range of #l",
+   "lists": 1,
+   "lines": [
+    "const auto result = {list1}.max().sub({list1}.min());",
+    "std::cout << result << '\\n';"
+   ],
+   "uses": [
+    {
+     "slug": "qit/api/series/max",
+     "signature": "Series Series::max() const"
+    },
+    {
+     "slug": "qit/api/series/min",
+     "signature": "Series Series::min() const"
+    },
+    {
+     "slug": "qit/api/series/sub",
+     "signature": "Series Series::sub(const Series& rhs) const"
+    }
+   ]
+  },
+  {
+   "rule": "first_values",
+   "match": "(?:the )?first #i (?:values|numbers|elements|items) (?:of|in) #l",
+   "lists": 1,
+   "lines": [
+    "const auto result = {list1}.slice(0, 0, {n1});",
+    "std::cout << result << '\\n';"
+   ],
+   "uses": [
+    {
+     "slug": "qit/api/series/slice",
+     "signature": "Series Series::slice(std::int64_t dim,"
+    }
+   ]
+  },
+  {
+   "rule": "round",
+   "match": "round #l(?: to the nearest (?:integer|whole number))?",
+   "lists": 1,
+   "lines": [
+    "const auto result = {list1}.round();",
+    "std::cout << result << '\\n';"
+   ],
+   "uses": [
+    {
+     "slug": "qit/api/series/round",
+     "signature": "Series Series::round() const"
+    }
+   ]
+  },
+  {
+   "rule": "rolling_series",
+   "match": "(?:the )?rolling mean of #l (?:with|using|over) (?:a )?(?:window|period)s? (?:of )?#i",
+   "lists": 1,
+   "lines": [
+    "const auto result = {list1}.stat.movmean({n1});",
+    "std::cout << result << '\\n';"
+   ],
+   "uses": [
+    {
+     "slug": "qit/api/series-stat/movmean",
+     "signature": "Series Series::StatAccessor::movmean(std::int64_t window) const"
+    }
+   ]
+  },
+  {
+   "rule": "stack",
+   "match": "(?:stack|pile) #l (?:and|on|with) #l",
+   "lists": 2,
+   "lines": [
+    "const auto result = {list1}.pile({{list2}});",
+    "std::cout << result << '\\n';"
+   ],
+   "uses": [
+    {
+     "slug": "qit/api/series/pile",
+     "signature": "Series Series::pile(pluss::RangeView<Series> others,"
+    }
+   ]
+  },
+  {
+   "rule": "inverse",
+   "match": "(?:the )?(?:matrix )?inverse of #m",
+   "lists": 0,
+   "lines": [
+    "const auto a = pluss::make_series({{m1}});",
+    "const auto result = a.linearalg.inverse();",
+    "std::cout << result << '\\n';"
+   ],
+   "uses": [
+    {
+     "slug": "qit/api/series-linearalg/inverse",
+     "signature": "Series Series::LinearAlgAccessor::inverse() const"
+    }
+   ]
+  },
+  {
+   "rule": "determinant",
+   "match": "(?:the )?determinant of #m",
+   "lists": 0,
+   "lines": [
+    "const auto a = pluss::make_series({{m1}});",
+    "const auto result = a.linearalg.det();",
+    "std::cout << result << '\\n';"
+   ],
+   "uses": [
+    {
+     "slug": "qit/api/series-linearalg/det",
+     "signature": "Series Series::LinearAlgAccessor::det() const"
+    }
+   ]
+  },
+  {
+   "rule": "bisection_equation",
+   "match": "(?:solve|find x (?:where|such that)|find where|where|solve for x in) #e = #e (?:between|on|in) #n and #n(?: (?:with|using|by) (?:the )?bisection(?: method)?)?",
+   "lists": 0,
+   "header": [
+    "#include <pluss/ma.h>",
+    "#include <iomanip>",
+    "#include <iostream>",
+    "",
+    "namespace roots = pluss::subsp::math::roots;",
+    "using pluss::Series;"
+   ],
+   "lines": [
+    "const auto f64 = pluss::ScalarType::Float64;",
+    "const auto lit = [&](double v) { return pluss::make_series({v}).to(f64); };",
+    "const roots::Fn f = [&](const Series& x) { return {e1} - {e2}; };",
+    "const auto result = roots::bisect(f, lit({n1}), lit({n2}));",
+    "std::cout << std::setprecision(12) << \"root = \" << result.root.squeeze().item<double>() << \"\\n\";",
+    "std::cout << \"residual = \" << result.residual.squeeze().item<double>() << \"\\n\";"
+   ],
+   "uses": [
+    {
+     "slug": "ma/api/optim/roots/bisect",
+     "signature": "roots::Result roots::bisect(const roots::Fn &f, pluss::Series lo, pluss::Series hi, const roots::Options &options = {});"
+    }
+   ]
+  },
+  {
+   "rule": "area_under",
+   "match": "(?:the )?area under #e (?:from|between) #n (?:to|and) #n",
+   "lists": 0,
+   "header": [
+    "#include <pluss/ma.h>",
+    "#include <iomanip>",
+    "#include <iostream>",
+    "",
+    "namespace integ = pluss::subsp::math::integ;",
+    "using pluss::Series;"
+   ],
+   "lines": [
+    "const auto f64 = pluss::ScalarType::Float64;",
+    "const auto lit = [&](double v) { return pluss::make_series({v}).to(f64); };",
+    "integ::IntegrandFn f = [&](const Series& x) { return {e1}; };",
+    "const auto result = integ::quadra(f, {n1}, {n2});",
+    "std::cout << std::setprecision(12) << \"integral = \" << result.value.item<double>() << \"\\n\";",
+    "std::cout << \"converged = \" << (result.converged ? \"yes\" : \"no\") << \"\\n\";"
+   ],
+   "uses": [
+    {
+     "slug": "ma/api/numerics/integ/quadra",
+     "signature": "integ::QuadraResult integ::quadra(const integ::IntegrandFn &fn, double a, double b, const integ::QuadraOptions &options = {});"
+    }
+   ]
+  },
+  {
+   "rule": "ode_simulate",
+   "match": "(?:solve|simulate|integrate) d?y/dt = #e,? (?:with |starting from |where )?y\\(0\\) = #n(?:,)? (?:up to|until|to|for) t = #n",
+   "lists": 0,
+   "header": [
+    "#include <pluss/ma.h>",
+    "#include <iomanip>",
+    "#include <iostream>",
+    "",
+    "namespace ode = pluss::subsp::math::ode;",
+    "using pluss::Series;"
+   ],
+   "lines": [
+    "const auto f64 = pluss::ScalarType::Float64;",
+    "const auto lit = [&](double v) { return pluss::make_series({v}).to(f64); };",
+    "const ode::OdeFn rhs = [&](double, const Series& y, const Series&) { return {e1}; };",
+    "ode::OdeOptions options;",
+    "options.steps = 400;",
+    "const auto result = ode::fluxa(rhs, lit({n1}), 0.0, {n2}, pluss::series::undefined(), options);",
+    "std::cout << std::setprecision(12) << \"y(\" << {n2} << \") = \" << result.y_final.squeeze().item<double>() << \"\\n\";"
+   ],
+   "uses": [
+    {
+     "slug": "ma/api/numerics/ode/fluxa",
+     "signature": "ode::OdeResult ode::fluxa(const ode::OdeFn &f, const pluss::Series &y0, double t0, double t1, const pluss::Series &theta = pluss::series::undefined(), const ode::OdeOptions &options = {});"
+    }
+   ],
+   "variable": "y"
+  },
+  {
+   "rule": "best_fit",
+   "match": "(?:the )?(?:best[- ]fit|least[- ]squares|regression) line (?:through|for|to|of)(?: the)?(?: points)? #p",
+   "lists": 0,
+   "header": [
+    "#include <pluss/ma.h>",
+    "#include <iomanip>",
+    "#include <iostream>",
+    "",
+    "namespace reg = pluss::subsp::stats::regression;",
+    "using pluss::Series;"
+   ],
+   "lines": [
+    "const auto f64 = pluss::ScalarType::Float64;",
+    "const auto xs = pluss::make_series({{px}}).to(f64);",
+    "const auto ys = pluss::make_series({{py}}).to(f64);",
+    "const auto fit = reg::ols_fit(ys, xs);",
+    "const auto values = fit.coefficients.items<double>();",
+    "for (std::size_t i = 0; i < values.size(); ++i) std::cout << fit.coefficient_names[i] << \" = \" << values[i] << \"\\n\";"
+   ],
+   "uses": [
+    {
+     "slug": "ma/api/regression/least_squares/ols_fit",
+     "signature": "regression::OLSFitResult regression::ols_fit(const Series &y, const Series &x, const regression::OLSOptions &options = {}, Config cfg = {});"
+    }
+   ]
+  },
+  {
+   "rule": "linear_regression",
+   "match": "(?:do |run )?(?:a )?linear regression (?:on|of|through|for)(?: the)?(?: points)? #p",
+   "lists": 0,
+   "header": [
+    "#include <pluss/ma.h>",
+    "#include <iomanip>",
+    "#include <iostream>",
+    "",
+    "namespace reg = pluss::subsp::stats::regression;",
+    "using pluss::Series;"
+   ],
+   "lines": [
+    "const auto f64 = pluss::ScalarType::Float64;",
+    "const auto xs = pluss::make_series({{px}}).to(f64);",
+    "const auto ys = pluss::make_series({{py}}).to(f64);",
+    "const auto fit = reg::ols_fit(ys, xs);",
+    "const auto values = fit.coefficients.items<double>();",
+    "for (std::size_t i = 0; i < values.size(); ++i) std::cout << fit.coefficient_names[i] << \" = \" << values[i] << \"\\n\";"
+   ],
+   "uses": [
+    {
+     "slug": "ma/api/regression/least_squares/ols_fit",
+     "signature": "regression::OLSFitResult regression::ols_fit(const Series &y, const Series &x, const regression::OLSOptions &options = {}, Config cfg = {});"
+    }
+   ]
+  },
+  {
+   "rule": "linear_equations",
+   "match": "solve #s",
+   "lists": 0,
+   "lines": [
+    "const auto a = pluss::make_series({{m1}});",
+    "const auto b = pluss::make_series({{b1}});",
+    "const auto result = a.linearalg.lu_solve(b);",
+    "std::cout << result << '\\n';"
+   ],
+   "uses": [
+    {
+     "slug": "qit/api/series-linearalg/lu_solve",
+     "signature": "Series Series::LinearAlgAccessor::lu_solve(const Series& b) const"
+    }
+   ]
+  },
+  {
    "rule": "european_call",
    "match": "price an? european call(?: option)? (?:with|using|by) black[- ]scholes,? spot #n,? strike #n,? (?:interest )?rate #n,? volatility #n,? maturity #n(?: years?)?",
    "lists": 0,

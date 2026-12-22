@@ -7,6 +7,7 @@
 #include <filesystem>
 #include <fstream>
 #include <cstdlib>
+#include <iomanip>
 #include <iterator>
 #include <map>
 #include <optional>
@@ -181,8 +182,16 @@ inline std::optional<std::string> algorithm_program(const fs::path& prefix, cons
     } else if (const Json* spoken = argument.get("words")) {
       for (const Json& word : spoken->array) {
         std::smatch hit;
-        const std::regex pattern("(?:^|[^a-z0-9_])" + word.text() + R"((?:\s+(?:of|is|at|=|:))?\s*=?\s*()" + number + ")");
-        if (std::regex_search(lowered, hit, pattern)) { found = hit[1].str(); break; }
+        const std::regex pattern("(?:^|[^a-z0-9_])" + word.text() + R"((?:\s+(?:of|is|at|=|:))?\s*=?\s*()" + number + R"()(\s*%)?)");
+        if (std::regex_search(lowered, hit, pattern)) {
+          found = hit[1].str();
+          if (hit[2].matched) {  // "5%" is 0.05
+            std::ostringstream fraction;
+            fraction << std::setprecision(15) << std::strtod(found.c_str(), nullptr) / 100.0;
+            found = fraction.str();
+          }
+          break;
+        }
       }
     }
     if (found.empty()) found = text_of(argument.get("default"));

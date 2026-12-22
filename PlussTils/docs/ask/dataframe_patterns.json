@@ -367,7 +367,7 @@
   },
   {
    "rule": "group_mean",
-   "match": "(?:from |in |using )?#f,? (?:and )?(?:then )?group(?:ed)? by #c and (?:average|take the mean of|get the mean of|compute the mean of|mean) #c",
+   "match": "(?:from |in |using )?#f,? (?:and )?(?:then )?group(?:ed)? by #c and (?:take the mean of|get the mean of|compute the mean of|mean) #c",
    "lines": [
     "auto data = DataFrame::load_csv({f1});",
     "auto grouped = data.group().by({{c1}}).mean({c2});",
@@ -394,7 +394,7 @@
   },
   {
    "rule": "group_max",
-   "match": "(?:from |in |using )?#f,? (?:and )?(?:then )?group(?:ed)? by #c and (?:take the maximum of|get the maximum of|maximum|max) #c",
+   "match": "(?:from |in |using )?#f,? (?:and )?(?:then )?group(?:ed)? by #c and (?:take the (?:maximum|largest) of|get the (?:maximum|largest) of|maximum|largest|max) #c",
    "lines": [
     "auto data = DataFrame::load_csv({f1});",
     "auto grouped = data.group().by({{c1}}).max({c2});",
@@ -421,7 +421,7 @@
   },
   {
    "rule": "group_min",
-   "match": "(?:from |in |using )?#f,? (?:and )?(?:then )?group(?:ed)? by #c and (?:take the minimum of|get the minimum of|minimum|min) #c",
+   "match": "(?:from |in |using )?#f,? (?:and )?(?:then )?group(?:ed)? by #c and (?:take the (?:minimum|smallest) of|get the (?:minimum|smallest) of|minimum|smallest|min) #c",
    "lines": [
     "auto data = DataFrame::load_csv({f1});",
     "auto grouped = data.group().by({{c1}}).min({c2});",
@@ -492,7 +492,7 @@
   },
   {
    "rule": "column_max",
-   "match": "(?:from |in |using )?#f,? (?:and )?(?:then )?(?:compute |calculate |find |get |print |show )?the (?:maximum|max|largest value) (?:of|in) the #c column",
+   "match": "(?:from |in |using )?#f,? (?:and )?(?:then )?(?:compute |calculate |find |get |print |show )?the (?:maximum|max|largest(?: value)?) (?:of|in) the #c column",
    "lines": [
     "auto data = DataFrame::load_csv({f1});",
     "std::cout << data.features({c1}).max() << '\\n';"
@@ -514,7 +514,7 @@
   },
   {
    "rule": "column_min",
-   "match": "(?:from |in |using )?#f,? (?:and )?(?:then )?(?:compute |calculate |find |get |print |show )?the (?:minimum|min|smallest value) (?:of|in) the #c column",
+   "match": "(?:from |in |using )?#f,? (?:and )?(?:then )?(?:compute |calculate |find |get |print |show )?the (?:minimum|min|smallest(?: value)?) (?:of|in) the #c column",
    "lines": [
     "auto data = DataFrame::load_csv({f1});",
     "std::cout << data.features({c1}).min() << '\\n';"
@@ -626,6 +626,565 @@
     {
      "slug": "mic/api/dataframe/dropnull",
      "signature": "DataFrame DataFrame::dropnull(pluss::RangeView<std::string_view> features = {}, bool all = false) const"
+    }
+   ]
+  },
+  {
+   "rule": "column_std",
+   "match": "(?:from |in |using )?#f,? (?:and )?(?:then )?(?:compute |calculate |find |get |print |show )?the (?:standard deviation|std) (?:of|in) (?:the )?#c(?: column)?",
+   "lines": [
+    "auto data = DataFrame::load_csv({f1});",
+    "std::cout << data.features({c1}).std() << '\\n';"
+   ],
+   "uses": [
+    {
+     "slug": "mic/api/dataframe/load_csv",
+     "signature": "static DataFrame load_csv(std::string_view filepath)"
+    },
+    {
+     "slug": "mic/api/dataframe/features",
+     "signature": "Shelf DataFrame::features(std::string_view name) const"
+    },
+    {
+     "slug": "mic/api/shelf/std",
+     "signature": "ShelfValue Shelf::std(bool unbiased = true) const"
+    }
+   ]
+  },
+  {
+   "rule": "column_var",
+   "match": "(?:from |in |using )?#f,? (?:and )?(?:then )?(?:compute |calculate |find |get |print |show )?the (?:variance|var) (?:of|in) (?:the )?#c(?: column)?",
+   "lines": [
+    "auto data = DataFrame::load_csv({f1});",
+    "std::cout << data.features({c1}).var() << '\\n';"
+   ],
+   "uses": [
+    {
+     "slug": "mic/api/dataframe/load_csv",
+     "signature": "static DataFrame load_csv(std::string_view filepath)"
+    },
+    {
+     "slug": "mic/api/dataframe/features",
+     "signature": "Shelf DataFrame::features(std::string_view name) const"
+    },
+    {
+     "slug": "mic/api/shelf/var",
+     "signature": "ShelfValue Shelf::var(bool unbiased = true) const"
+    }
+   ]
+  },
+  {
+   "rule": "column2_mean",
+   "match": "(?:from |in |using )?#f,? (?:and )?(?:then )?(?:compute |calculate |find |get |print |show )?(?:the )?(?:mean) (?:of |in )?(?:the )?#c(?: column)?",
+   "lines": [
+    "auto data = DataFrame::load_csv({f1});",
+    "std::cout << data.features({c1}).mean() << '\\n';"
+   ],
+   "uses": [
+    {
+     "slug": "mic/api/dataframe/load_csv",
+     "signature": "static DataFrame load_csv(std::string_view filepath)"
+    },
+    {
+     "slug": "mic/api/dataframe/features",
+     "signature": "Shelf DataFrame::features(std::string_view name) const"
+    },
+    {
+     "slug": "mic/api/shelf/mean",
+     "signature": "ShelfValue Shelf::mean() const"
+    }
+   ]
+  },
+  {
+   "rule": "column2_sum",
+   "match": "(?:from |in |using )?#f,? (?:and )?(?:then )?(?:compute |calculate |find |get |print |show )?(?:the )?(?:sum|total) (?:of |in )?(?:the )?#c(?: column)?",
+   "lines": [
+    "auto data = DataFrame::load_csv({f1});",
+    "std::cout << data.features({c1}).sum() << '\\n';"
+   ],
+   "uses": [
+    {
+     "slug": "mic/api/dataframe/load_csv",
+     "signature": "static DataFrame load_csv(std::string_view filepath)"
+    },
+    {
+     "slug": "mic/api/dataframe/features",
+     "signature": "Shelf DataFrame::features(std::string_view name) const"
+    },
+    {
+     "slug": "mic/api/shelf/sum",
+     "signature": "ShelfValue Shelf::sum() const"
+    }
+   ]
+  },
+  {
+   "rule": "column2_max",
+   "match": "(?:from |in |using )?#f,? (?:and )?(?:then )?(?:compute |calculate |find |get |print |show )?(?:the )?(?:maximum|max|largest(?: value)?) (?:of |in )?(?:the )?#c(?: column)?",
+   "lines": [
+    "auto data = DataFrame::load_csv({f1});",
+    "std::cout << data.features({c1}).max() << '\\n';"
+   ],
+   "uses": [
+    {
+     "slug": "mic/api/dataframe/load_csv",
+     "signature": "static DataFrame load_csv(std::string_view filepath)"
+    },
+    {
+     "slug": "mic/api/dataframe/features",
+     "signature": "Shelf DataFrame::features(std::string_view name) const"
+    },
+    {
+     "slug": "mic/api/shelf/max",
+     "signature": "ShelfValue Shelf::max() const"
+    }
+   ]
+  },
+  {
+   "rule": "column2_min",
+   "match": "(?:from |in |using )?#f,? (?:and )?(?:then )?(?:compute |calculate |find |get |print |show )?(?:the )?(?:minimum|min|smallest(?: value)?) (?:of |in )?(?:the )?#c(?: column)?",
+   "lines": [
+    "auto data = DataFrame::load_csv({f1});",
+    "std::cout << data.features({c1}).min() << '\\n';"
+   ],
+   "uses": [
+    {
+     "slug": "mic/api/dataframe/load_csv",
+     "signature": "static DataFrame load_csv(std::string_view filepath)"
+    },
+    {
+     "slug": "mic/api/dataframe/features",
+     "signature": "Shelf DataFrame::features(std::string_view name) const"
+    },
+    {
+     "slug": "mic/api/shelf/min",
+     "signature": "ShelfValue Shelf::min() const"
+    }
+   ]
+  },
+  {
+   "rule": "column2_median",
+   "match": "(?:from |in |using )?#f,? (?:and )?(?:then )?(?:compute |calculate |find |get |print |show )?(?:the )?median (?:of |in )?(?:the )?#c(?: column)?",
+   "lines": [
+    "auto data = DataFrame::load_csv({f1});",
+    "std::cout << data.features({c1}).median() << '\\n';"
+   ],
+   "uses": [
+    {
+     "slug": "mic/api/dataframe/load_csv",
+     "signature": "static DataFrame load_csv(std::string_view filepath)"
+    },
+    {
+     "slug": "mic/api/dataframe/features",
+     "signature": "Shelf DataFrame::features(std::string_view name) const"
+    },
+    {
+     "slug": "mic/api/shelf/median",
+     "signature": "ShelfValue Shelf::median() const"
+    }
+   ]
+  },
+  {
+   "rule": "per_sum",
+   "match": "(?:from |in |using )?#f,? (?:and )?(?:then )?(?:the )?(?:sum|total)(?: of)? #c (?:per|for each|by|for every|grouped by) #c",
+   "lines": [
+    "auto data = DataFrame::load_csv({f1});",
+    "auto grouped = data.group().by({{c2}}).sum({c1});",
+    "std::cout << grouped << '\\n';"
+   ],
+   "uses": [
+    {
+     "slug": "mic/api/dataframe/load_csv",
+     "signature": "static DataFrame load_csv(std::string_view filepath)"
+    },
+    {
+     "slug": "mic/api/dataframe/group",
+     "signature": "DataFrameGroupBuilder DataFrame::group() const"
+    },
+    {
+     "slug": "mic/api/dataframe-group/by",
+     "signature": "DataFrameGrouped DataFrameGroupBuilder::by(std::initializer_list<std::string_view> keys) const"
+    },
+    {
+     "slug": "mic/api/dataframe-group/sum",
+     "signature": "DataFrame DataFrameGrouped::sum(std::string_view feature) const"
+    }
+   ]
+  },
+  {
+   "rule": "per_mean",
+   "match": "(?:from |in |using )?#f,? (?:and )?(?:then )?(?:the )?mean(?: of)? #c (?:per|for each|by|for every|grouped by) #c",
+   "lines": [
+    "auto data = DataFrame::load_csv({f1});",
+    "auto grouped = data.group().by({{c2}}).mean({c1});",
+    "std::cout << grouped << '\\n';"
+   ],
+   "uses": [
+    {
+     "slug": "mic/api/dataframe/load_csv",
+     "signature": "static DataFrame load_csv(std::string_view filepath)"
+    },
+    {
+     "slug": "mic/api/dataframe/group",
+     "signature": "DataFrameGroupBuilder DataFrame::group() const"
+    },
+    {
+     "slug": "mic/api/dataframe-group/by",
+     "signature": "DataFrameGrouped DataFrameGroupBuilder::by(std::initializer_list<std::string_view> keys) const"
+    },
+    {
+     "slug": "mic/api/dataframe-group/mean",
+     "signature": "DataFrame DataFrameGrouped::mean(std::string_view feature) const"
+    }
+   ]
+  },
+  {
+   "rule": "per_max",
+   "match": "(?:from |in |using )?#f,? (?:and )?(?:then )?(?:the )?(?:largest|maximum|max)(?: of)? #c (?:per|for each|by|for every|grouped by) #c",
+   "lines": [
+    "auto data = DataFrame::load_csv({f1});",
+    "auto grouped = data.group().by({{c2}}).max({c1});",
+    "std::cout << grouped << '\\n';"
+   ],
+   "uses": [
+    {
+     "slug": "mic/api/dataframe/load_csv",
+     "signature": "static DataFrame load_csv(std::string_view filepath)"
+    },
+    {
+     "slug": "mic/api/dataframe/group",
+     "signature": "DataFrameGroupBuilder DataFrame::group() const"
+    },
+    {
+     "slug": "mic/api/dataframe-group/by",
+     "signature": "DataFrameGrouped DataFrameGroupBuilder::by(std::initializer_list<std::string_view> keys) const"
+    },
+    {
+     "slug": "mic/api/dataframe-group/max",
+     "signature": "DataFrame DataFrameGrouped::max(std::string_view feature) const"
+    }
+   ]
+  },
+  {
+   "rule": "per_min",
+   "match": "(?:from |in |using )?#f,? (?:and )?(?:then )?(?:the )?(?:smallest|minimum|min)(?: of)? #c (?:per|for each|by|for every|grouped by) #c",
+   "lines": [
+    "auto data = DataFrame::load_csv({f1});",
+    "auto grouped = data.group().by({{c2}}).min({c1});",
+    "std::cout << grouped << '\\n';"
+   ],
+   "uses": [
+    {
+     "slug": "mic/api/dataframe/load_csv",
+     "signature": "static DataFrame load_csv(std::string_view filepath)"
+    },
+    {
+     "slug": "mic/api/dataframe/group",
+     "signature": "DataFrameGroupBuilder DataFrame::group() const"
+    },
+    {
+     "slug": "mic/api/dataframe-group/by",
+     "signature": "DataFrameGrouped DataFrameGroupBuilder::by(std::initializer_list<std::string_view> keys) const"
+    },
+    {
+     "slug": "mic/api/dataframe-group/min",
+     "signature": "DataFrame DataFrameGrouped::min(std::string_view feature) const"
+    }
+   ]
+  },
+  {
+   "rule": "per_count",
+   "match": "(?:from |in |using )?#f,? (?:and )?(?:then )?(?:count|the count of|the number of)(?: the)?(?: orders| rows| records| entries| items)? (?:per|for each|by|for every) #c",
+   "lines": [
+    "auto data = DataFrame::load_csv({f1});",
+    "auto grouped = data.group().by({{c1}}).count();",
+    "std::cout << grouped << '\\n';"
+   ],
+   "uses": [
+    {
+     "slug": "mic/api/dataframe/load_csv",
+     "signature": "static DataFrame load_csv(std::string_view filepath)"
+    },
+    {
+     "slug": "mic/api/dataframe/group",
+     "signature": "DataFrameGroupBuilder DataFrame::group() const"
+    },
+    {
+     "slug": "mic/api/dataframe-group/by",
+     "signature": "DataFrameGrouped DataFrameGroupBuilder::by(std::initializer_list<std::string_view> keys) const"
+    },
+    {
+     "slug": "mic/api/dataframe-group/count",
+     "signature": "DataFrame DataFrameGrouped::count() const"
+    }
+   ]
+  },
+  {
+   "rule": "head_n",
+   "match": "(?:load|read|open) #f(?: and)? (?:show|print|display)(?: me)? (?:the )?first #i rows",
+   "lines": [
+    "auto data = DataFrame::load_csv({f1});",
+    "std::cout << data.head({n1}) << '\\n';"
+   ],
+   "uses": [
+    {
+     "slug": "mic/api/dataframe/load_csv",
+     "signature": "static DataFrame load_csv(std::string_view filepath)"
+    },
+    {
+     "slug": "mic/api/dataframe/head",
+     "signature": "DataFrameView DataFrame::head(std::int64_t n = 5, bool render = false)"
+    }
+   ]
+  },
+  {
+   "rule": "head",
+   "match": "(?:load|read|open) #f(?: and)? (?:show|print|display)(?: me)? (?:the )?first rows",
+   "lines": [
+    "auto data = DataFrame::load_csv({f1});",
+    "std::cout << data.head() << '\\n';"
+   ],
+   "uses": [
+    {
+     "slug": "mic/api/dataframe/load_csv",
+     "signature": "static DataFrame load_csv(std::string_view filepath)"
+    },
+    {
+     "slug": "mic/api/dataframe/head",
+     "signature": "DataFrameView DataFrame::head(std::int64_t n = 5, bool render = false)"
+    }
+   ]
+  },
+  {
+   "rule": "head_from",
+   "match": "(?:show|print|display)(?: me)? (?:the )?first #i rows (?:of|from) #f",
+   "lines": [
+    "auto data = DataFrame::load_csv({f1});",
+    "std::cout << data.head({n1}) << '\\n';"
+   ],
+   "uses": [
+    {
+     "slug": "mic/api/dataframe/load_csv",
+     "signature": "static DataFrame load_csv(std::string_view filepath)"
+    },
+    {
+     "slug": "mic/api/dataframe/head",
+     "signature": "DataFrameView DataFrame::head(std::int64_t n = 5, bool render = false)"
+    }
+   ]
+  },
+  {
+   "rule": "rename_save",
+   "match": "(?:from |in |using )?#f,? (?:and )?(?:then )?rename(?: the)?(?: column| feature)? #c to #c and save(?: them| it| the result| the rows)?(?: (?:to|as) #f)?",
+   "lines": [
+    "auto data = DataFrame::load_csv({f1});",
+    "auto renamed = data.rename({c1}, {c2});",
+    "renamed.save_csv({f2});",
+    "std::cout << renamed << '\\n';"
+   ],
+   "uses": [
+    {
+     "slug": "mic/api/dataframe/load_csv",
+     "signature": "static DataFrame load_csv(std::string_view filepath)"
+    },
+    {
+     "slug": "mic/api/dataframe/rename",
+     "signature": "DataFrame DataFrame::rename(std::string_view old_name, std::string new_name) const"
+    },
+    {
+     "slug": "mic/api/dataframe/save_csv",
+     "signature": "void DataFrame::save_csv(std::string_view filepath) const"
+    }
+   ],
+   "defaults": {
+    "f2": "renamed.csv"
+   }
+  },
+  {
+   "rule": "rename",
+   "match": "(?:from |in |using )?#f,? (?:and )?(?:then )?rename(?: the)?(?: column| feature)? #c to #c",
+   "lines": [
+    "auto data = DataFrame::load_csv({f1});",
+    "auto renamed = data.rename({c1}, {c2});",
+    "std::cout << renamed << '\\n';"
+   ],
+   "uses": [
+    {
+     "slug": "mic/api/dataframe/load_csv",
+     "signature": "static DataFrame load_csv(std::string_view filepath)"
+    },
+    {
+     "slug": "mic/api/dataframe/rename",
+     "signature": "DataFrame DataFrame::rename(std::string_view old_name, std::string new_name) const"
+    }
+   ]
+  },
+  {
+   "rule": "dedup_save",
+   "match": "(?:remove|drop|delete) (?:the )?duplicate(?:d)?(?: rows| records)? (?:from|in) #f and save(?: them| it| the result| the rows)?(?: (?:to|as) #f)?",
+   "lines": [
+    "auto data = DataFrame::load_csv({f1});",
+    "auto unique = data.drop_duplicates();",
+    "unique.save_csv({f2});",
+    "std::cout << unique << '\\n';"
+   ],
+   "uses": [
+    {
+     "slug": "mic/api/dataframe/load_csv",
+     "signature": "static DataFrame load_csv(std::string_view filepath)"
+    },
+    {
+     "slug": "mic/api/dataframe/drop_duplicates",
+     "signature": "DataFrame DataFrame::drop_duplicates(bool keep_first = true, bool keep_last = false) const"
+    },
+    {
+     "slug": "mic/api/dataframe/save_csv",
+     "signature": "void DataFrame::save_csv(std::string_view filepath) const"
+    }
+   ],
+   "defaults": {
+    "f2": "unique.csv"
+   }
+  },
+  {
+   "rule": "dedup",
+   "match": "(?:remove|drop|delete) (?:the )?duplicate(?:d)?(?: rows| records)? (?:from|in) #f",
+   "lines": [
+    "auto data = DataFrame::load_csv({f1});",
+    "auto unique = data.drop_duplicates();",
+    "std::cout << unique << '\\n';"
+   ],
+   "uses": [
+    {
+     "slug": "mic/api/dataframe/load_csv",
+     "signature": "static DataFrame load_csv(std::string_view filepath)"
+    },
+    {
+     "slug": "mic/api/dataframe/drop_duplicates",
+     "signature": "DataFrame DataFrame::drop_duplicates(bool keep_first = true, bool keep_last = false) const"
+    }
+   ]
+  },
+  {
+   "rule": "sortf_ascending_save",
+   "match": "(?:sort|order|arrange) #f by #c(?: ascending| increasing)? and save(?: them| it| the result| the rows)?(?: (?:to|as) #f)?",
+   "lines": [
+    "auto data = DataFrame::load_csv({f1});",
+    "auto sorted = data.sort(true).by({c1}).yield();",
+    "sorted.save_csv({f2});",
+    "std::cout << sorted << '\\n';"
+   ],
+   "uses": [
+    {
+     "slug": "mic/api/dataframe/load_csv",
+     "signature": "static DataFrame load_csv(std::string_view filepath)"
+    },
+    {
+     "slug": "mic/api/dataframe/sort",
+     "signature": "DataFrameSortBuilder DataFrame::sort(bool ascending = true, bool nulls_last = true) const"
+    },
+    {
+     "slug": "mic/api/dataframe-sort/by",
+     "signature": "DataFrameSortBuilder DataFrameSortBuilder::by(std::string_view feature) const"
+    },
+    {
+     "slug": "mic/api/dataframe-sort/yield",
+     "signature": "DataFrame DataFrameSortBuilder::yield() const"
+    },
+    {
+     "slug": "mic/api/dataframe/save_csv",
+     "signature": "void DataFrame::save_csv(std::string_view filepath) const"
+    }
+   ],
+   "defaults": {
+    "f2": "sorted.csv"
+   }
+  },
+  {
+   "rule": "sortf_ascending",
+   "match": "(?:sort|order|arrange) #f by #c(?: ascending| increasing)?",
+   "lines": [
+    "auto data = DataFrame::load_csv({f1});",
+    "auto sorted = data.sort(true).by({c1}).yield();",
+    "std::cout << sorted << '\\n';"
+   ],
+   "uses": [
+    {
+     "slug": "mic/api/dataframe/load_csv",
+     "signature": "static DataFrame load_csv(std::string_view filepath)"
+    },
+    {
+     "slug": "mic/api/dataframe/sort",
+     "signature": "DataFrameSortBuilder DataFrame::sort(bool ascending = true, bool nulls_last = true) const"
+    },
+    {
+     "slug": "mic/api/dataframe-sort/by",
+     "signature": "DataFrameSortBuilder DataFrameSortBuilder::by(std::string_view feature) const"
+    },
+    {
+     "slug": "mic/api/dataframe-sort/yield",
+     "signature": "DataFrame DataFrameSortBuilder::yield() const"
+    }
+   ]
+  },
+  {
+   "rule": "sortf_descending_save",
+   "match": "(?:sort|order|arrange) #f by #c (?:descending|decreasing) and save(?: them| it| the result| the rows)?(?: (?:to|as) #f)?",
+   "lines": [
+    "auto data = DataFrame::load_csv({f1});",
+    "auto sorted = data.sort(false).by({c1}).yield();",
+    "sorted.save_csv({f2});",
+    "std::cout << sorted << '\\n';"
+   ],
+   "uses": [
+    {
+     "slug": "mic/api/dataframe/load_csv",
+     "signature": "static DataFrame load_csv(std::string_view filepath)"
+    },
+    {
+     "slug": "mic/api/dataframe/sort",
+     "signature": "DataFrameSortBuilder DataFrame::sort(bool ascending = true, bool nulls_last = true) const"
+    },
+    {
+     "slug": "mic/api/dataframe-sort/by",
+     "signature": "DataFrameSortBuilder DataFrameSortBuilder::by(std::string_view feature) const"
+    },
+    {
+     "slug": "mic/api/dataframe-sort/yield",
+     "signature": "DataFrame DataFrameSortBuilder::yield() const"
+    },
+    {
+     "slug": "mic/api/dataframe/save_csv",
+     "signature": "void DataFrame::save_csv(std::string_view filepath) const"
+    }
+   ],
+   "defaults": {
+    "f2": "sorted.csv"
+   }
+  },
+  {
+   "rule": "sortf_descending",
+   "match": "(?:sort|order|arrange) #f by #c (?:descending|decreasing)",
+   "lines": [
+    "auto data = DataFrame::load_csv({f1});",
+    "auto sorted = data.sort(false).by({c1}).yield();",
+    "std::cout << sorted << '\\n';"
+   ],
+   "uses": [
+    {
+     "slug": "mic/api/dataframe/load_csv",
+     "signature": "static DataFrame load_csv(std::string_view filepath)"
+    },
+    {
+     "slug": "mic/api/dataframe/sort",
+     "signature": "DataFrameSortBuilder DataFrame::sort(bool ascending = true, bool nulls_last = true) const"
+    },
+    {
+     "slug": "mic/api/dataframe-sort/by",
+     "signature": "DataFrameSortBuilder DataFrameSortBuilder::by(std::string_view feature) const"
+    },
+    {
+     "slug": "mic/api/dataframe-sort/yield",
+     "signature": "DataFrame DataFrameSortBuilder::yield() const"
     }
    ]
   }
