@@ -74,6 +74,12 @@ def build_and_run(src: Path, assets_dir: Path) -> subprocess.CompletedProcess:
     # PLUSSMA_BUILD_DIR a build folder of its own.
     project = os.environ.get("PLUSSMA_PROJECT", str(ROOT))
     extra = ["--build-dir", os.environ["PLUSSMA_BUILD_DIR"]] if os.environ.get("PLUSSMA_BUILD_DIR") else []
+    # A natsci reference example is a registered target (plussmap.toml, group natsci_reference_examples): natsci_ref_<folder>_<file>.
+    parts = src.parts
+    if "natsci" in parts and "reference" in parts[parts.index("natsci"):] and src.suffix == ".cpp":
+        folder = src.parent.name
+        return subprocess.run([PLUSS, "run", project, *extra, "--target", f"natsci_ref_{folder}_{src.stem}"],
+                              capture_output=True, text=True, timeout=7200, env=env, cwd=project)
     return subprocess.run([PLUSS, "run", "--project", project, *extra, str(src)], capture_output=True, text=True, timeout=7200, env=env, cwd=project)
 
 
