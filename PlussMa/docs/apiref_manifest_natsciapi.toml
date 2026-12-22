@@ -1255,3 +1255,59 @@ kind = "function"
 family = "natsci/biology/metabolism/pathway_thermodynamics"
 page = "api/natsci/biology/metabolism/pathway_thermodynamics/thermodynamic_flux_balance.md"
 summary = "Flux balance with the second law enforced on every reaction."
+
+[[family]]
+path = "natsci/biology/spatial/reaction_diffusion"
+page = "api/natsci/biology/spatial/reaction_diffusion.md"
+title = "Reaction-diffusion"
+maxdepth = 2
+children = ["reaction_diffusion/box", "reaction_diffusion/laplacian", "reaction_diffusion/integrate"]
+
+[[symbol]]
+qualname = "sp::box"
+kind = "function"
+family = "natsci/biology/spatial/reaction_diffusion"
+page = "api/natsci/biology/spatial/reaction_diffusion/box.md"
+summary = "A rectangular grid of cells with one boundary condition on every side."
+
+[[symbol]]
+qualname = "sp::laplacian"
+kind = "function"
+family = "natsci/biology/spatial/reaction_diffusion"
+page = "api/natsci/biology/spatial/reaction_diffusion/laplacian.md"
+summary = "The second-order Laplacian of a field on a grid."
+
+[[symbol]]
+qualname = "sp::integrate"
+kind = "function"
+family = "natsci/biology/spatial/reaction_diffusion"
+page = "api/natsci/biology/spatial/reaction_diffusion/integrate.md"
+summary = "Step a reaction-diffusion system forward in time."
+
+[[family]]
+path = "natsci/biology/spatial/turing"
+page = "api/natsci/biology/spatial/turing.md"
+title = "Turing instability"
+maxdepth = 2
+children = ["turing/turing_conditions", "turing/growth_rate", "turing/unstable_modes"]
+
+[[symbol]]
+qualname = "tur::turing_conditions"
+kind = "function"
+family = "natsci/biology/spatial/turing"
+page = "api/natsci/biology/spatial/turing/turing_conditions.md"
+summary = "Whether diffusion destabilises a stable two-species steady state, and for which wavenumbers."
+
+[[symbol]]
+qualname = "tur::growth_rate"
+kind = "function"
+family = "natsci/biology/spatial/turing"
+page = "api/natsci/biology/spatial/turing/growth_rate.md"
+summary = "The growth rate of a perturbation of each wavenumber."
+
+[[symbol]]
+qualname = "tur::unstable_modes"
+kind = "function"
+family = "natsci/biology/spatial/turing"
+page = "api/natsci/biology/spatial/turing/unstable_modes.md"
+summary = "The number of growing modes of a reaction-diffusion system with any number of species."

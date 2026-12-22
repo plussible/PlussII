@@ -37,6 +37,8 @@ namespace delay = pluss::subsp::natsci::biology::population::delay;
 | [Constraint-based metabolism](natsci/biology/metabolism/constraint_based.md) | Constraint-based analysis of a metabolic network at steady state, `S v = 0` with flux bounds: the flux distribution that maximises an objective, the range of each flux among near-optimal solutions, the effect of removing each reaction, the elementary flux modes, and uniform samples of the feasible fluxes |
 | [Metabolic control analysis](natsci/biology/metabolism/control.md) | Metabolic control analysis of a network at steady state: elasticities of the rates, conservation laws, the steady state for any rate law, the control coefficients of concentrations and fluxes over the reaction rates, and the response of the steady state to parameters |
 | [Pathway thermodynamics](natsci/biology/metabolism/pathway_thermodynamics.md) | Thermodynamic limits on metabolic pathways |
+| [Reaction-diffusion](natsci/biology/spatial/reaction_diffusion.md) | Reaction-diffusion systems on one-, two- and three-dimensional grids of cell centres with periodic, no-flux or fixed-value boundaries: the grid, the Laplacian, and a Runge-Kutta integrator of `du/dt = D lap(u) + f(u)`, all batched over lanes and species |
+| [Turing instability](natsci/biology/spatial/turing.md) | Diffusion-driven (Turing) instability of a homogeneous steady state of a reaction-diffusion system: the conditions and the band of unstable wavenumbers for two species, the growth rate of each wavenumber, and the count of growing modes for any number of species |
 
 The reference is being expanded family by family; the user guide covers the rest of the natural sciences.
 
@@ -69,4 +71,6 @@ natsci/biology/biophysics/linkage
 natsci/biology/metabolism/constraint_based
 natsci/biology/metabolism/control
 natsci/biology/metabolism/pathway_thermodynamics
+natsci/biology/spatial/reaction_diffusion
+natsci/biology/spatial/turing
 ```
