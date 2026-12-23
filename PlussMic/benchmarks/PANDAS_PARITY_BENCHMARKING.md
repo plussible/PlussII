@@ -57,10 +57,10 @@ not compared yet, and 83 have no pandas counterpart (the full list, with the pan
 
 ## Summary
 
-Across 282 calls, 282 agree and 0 do not. The largest relative difference among calls that have values to compare is 2.2e-09 (`rolling_mean`).
-PlussMic was faster in 161 calls, up to two times slower in 36, and more than two times slower in 85. The widest gap is
-`any mixed` on a single column, at 820.6 times the pandas time, so it is the first call to examine.
-The slowest ten calls are `any mixed` (820.6 times), `all mixed` (748.6 times), `any false` (142.4 times), `filter` (127.2 times), `all true` (118.9 times), `mean keepnull` (33.2 times), `sum keepnull` (29.3 times), `quantile` (20.8 times), `csmin plain` (18.6 times), `csmax plain` (18.4 times).
+Across 331 calls, 331 agree and 0 do not. The largest relative difference among calls that have values to compare is 2.2e-09 (`rolling_mean`).
+PlussMic was faster in 203 calls, up to two times slower in 40, and more than two times slower in 88. The widest gap is
+`fmt plain` on a table, at 306755.2 times the pandas time, so it is the first call to examine.
+The slowest ten calls are `fmt plain` (306755.2 times), `any mixed` (820.6 times), `all mixed` (748.6 times), `any false` (142.4 times), `filter` (127.2 times), `all true` (118.9 times), `mean keepnull` (33.2 times), `sum keepnull` (29.3 times), `quantile` (20.8 times), `csmin plain` (18.6 times).
 
 ## Where the two libraries differ by design
 
@@ -707,10 +707,132 @@ the clock stops, so a result agrees only when every string is the same.
 | `normalize nfd` | table | 88.07 | 278.34 | 3.16 |
 | `encode base64` | table | 136.69 | 74.55 | 0.55 |
 
+## Dates and times
+
+The date calls run on the first 500,000 rows of a column of instants that start at 2020-09-13 12:26:40 UTC and advance by 2,113 seconds a row,
+so they cross about 33 years including leap days, month ends and daylight-saving changes, with one row in 40 missing. A second column is 36 hours
+later. A result that is a timestamp is compared as whole seconds since the epoch, and a text result through a checksum of each string. The pandas
+side converts time zones with Python's `zoneinfo` rules: pandas's default time zone handling stops its daylight-saving table at the year 2037, and
+this data runs past it. `span` in days is a count of whole days in PlussMic (the reference says so), so it is compared with the whole days of
+pandas's time difference.
+
+49 of the 49 calls in this family agree. Table 10 gives the accuracy of each call and Table 11 its time.
+
+**Table 10. Accuracy: dates and times, PlussMic against pandas**
+
+| Call | Object | Result length | Largest absolute difference | Largest relative difference | Result |
+| --- | --- | --- | --- | --- | --- |
+| `isnat plain` | single column | 500000 | 0 | 0 | agree |
+| `valid plain` | single column | 500000 | 0 | 0 | agree |
+| `year plain` | single column | 500000 | 0 | 0 | agree |
+| `month plain` | single column | 500000 | 0 | 0 | agree |
+| `day plain` | single column | 500000 | 0 | 0 | agree |
+| `hour plain` | single column | 500000 | 0 | 0 | agree |
+| `minute plain` | single column | 500000 | 0 | 0 | agree |
+| `second plain` | single column | 500000 | 0 | 0 | agree |
+| `weekday plain` | single column | 500000 | 0 | 0 | agree |
+| `yearday plain` | single column | 500000 | 0 | 0 | agree |
+| `quarter plain` | single column | 500000 | 0 | 0 | agree |
+| `week plain` | single column | 500000 | 0 | 0 | agree |
+| `weekend plain` | single column | 500000 | 0 | 0 | agree |
+| `month_start plain` | single column | 500000 | 0 | 0 | agree |
+| `month_end plain` | single column | 500000 | 0 | 0 | agree |
+| `leap plain` | single column | 500000 | 0 | 0 | agree |
+| `weekday_name plain` | single column | 500000 | 0 | 0 | agree |
+| `month_name plain` | single column | 500000 | 0 | 0 | agree |
+| `fmt plain` | single column | 500000 | 0 | 0 | agree |
+| `iso plain` | single column | 500000 | 0 | 0 | agree |
+| `epoch seconds` | single column | 500000 | 0 | 0 | agree |
+| `epoch millis` | single column | 500000 | 0 | 0 | agree |
+| `epoch days` | single column | 500000 | 0 | 0 | agree |
+| `span days` | single column | 500000 | 0 | 0 | agree |
+| `span seconds` | single column | 500000 | 0 | 0 | agree |
+| `floor hour` | single column | 500000 | 0 | 0 | agree |
+| `ceil hour` | single column | 500000 | 0 | 0 | agree |
+| `round hour` | single column | 500000 | 0 | 0 | agree |
+| `floor day` | single column | 500000 | 0 | 0 | agree |
+| `ceil day` | single column | 500000 | 0 | 0 | agree |
+| `round day` | single column | 500000 | 0 | 0 | agree |
+| `date plain` | single column | 500000 | 0 | 0 | agree |
+| `time plain` | single column | 500000 | 0 | 0 | agree |
+| `shift days` | single column | 500000 | 0 | 0 | agree |
+| `shift months` | single column | 500000 | 0 | 0 | agree |
+| `shift years` | single column | 500000 | 0 | 0 | agree |
+| `shift hours` | single column | 500000 | 0 | 0 | agree |
+| `period month` | single column | 500000 | 0 | 0 | agree |
+| `period year` | single column | 500000 | 0 | 0 | agree |
+| `tz hour` | single column | 500000 | 0 | 0 | agree |
+| `tz date` | single column | 500000 | 0 | 0 | agree |
+| `utc hour` | single column | 500000 | 0 | 0 | agree |
+| `year plain` | table | 500000 | 0 | 0 | agree |
+| `month plain` | table | 500000 | 0 | 0 | agree |
+| `weekday plain` | table | 500000 | 0 | 0 | agree |
+| `floor hour` | table | 500000 | 0 | 0 | agree |
+| `fmt plain` | table | 500000 | 0 | 0 | agree |
+| `shift days` | table | 500000 | 0 | 0 | agree |
+| `epoch seconds` | table | 500000 | 0 | 0 | agree |
+
+**Table 11. Performance: dates and times, 1,000,000 values**
+
+| Call | Object | pandas (ms) | PlussMic (ms) | PlussMic divided by pandas |
+| --- | --- | --- | --- | --- |
+| `isnat plain` | single column | 1.06 | 3.04 | 2.85 |
+| `valid plain` | single column | 0.89 | 2.16 | 2.42 |
+| `year plain` | single column | 11.02 | 7.20 | 0.65 |
+| `month plain` | single column | 7.41 | 6.53 | 0.88 |
+| `day plain` | single column | 7.90 | 3.50 | 0.44 |
+| `hour plain` | single column | 7.47 | 7.41 | 0.99 |
+| `minute plain` | single column | 7.96 | 4.90 | 0.62 |
+| `second plain` | single column | 9.45 | 4.83 | 0.51 |
+| `weekday plain` | single column | 11.00 | 6.83 | 0.62 |
+| `yearday plain` | single column | 9.74 | 5.38 | 0.55 |
+| `quarter plain` | single column | 8.12 | 7.31 | 0.90 |
+| `week plain` | single column | 19.61 | 11.18 | 0.57 |
+| `weekend plain` | single column | 12.73 | 8.68 | 0.68 |
+| `month_start plain` | single column | 9.93 | 8.38 | 0.84 |
+| `month_end plain` | single column | 9.21 | 10.41 | 1.13 |
+| `leap plain` | single column | 12.35 | 10.57 | 0.86 |
+| `weekday_name plain` | single column | 71.12 | 51.23 | 0.72 |
+| `month_name plain` | single column | 72.60 | 45.03 | 0.62 |
+| `fmt plain` | single column | 498.17 | 80.29 | 0.16 |
+| `iso plain` | single column | 1,789.89 | 223.36 | 0.12 |
+| `epoch seconds` | single column | 4.60 | 3.48 | 0.76 |
+| `epoch millis` | single column | 9.41 | 3.49 | 0.37 |
+| `epoch days` | single column | 4.04 | 2.90 | 0.72 |
+| `span days` | single column | 9.48 | 8.82 | 0.93 |
+| `span seconds` | single column | 5.36 | 10.38 | 1.93 |
+| `floor hour` | single column | 5.39 | 2.75 | 0.51 |
+| `ceil hour` | single column | 7.10 | 2.93 | 0.41 |
+| `round hour` | single column | 53.14 | 3.15 | 0.06 |
+| `floor day` | single column | 13.03 | 2.45 | 0.19 |
+| `ceil day` | single column | 6.29 | 2.66 | 0.42 |
+| `round day` | single column | 50.79 | 3.26 | 0.06 |
+| `date plain` | single column | 9.13 | 2.34 | 0.26 |
+| `time plain` | single column | 32.29 | 2.09 | 0.06 |
+| `shift days` | single column | 7.53 | 4.26 | 0.57 |
+| `shift months` | single column | 23.00 | 7.97 | 0.35 |
+| `shift years` | single column | 23.34 | 9.01 | 0.39 |
+| `shift hours` | single column | 7.02 | 0.71 | 0.10 |
+| `period month` | single column | 33.35 | 2.71 | 0.08 |
+| `period year` | single column | 29.84 | 3.37 | 0.11 |
+| `tz hour` | single column | 263.62 | 14.75 | 0.06 |
+| `tz date` | single column | 2,453.18 | 11.25 | 0.00 |
+| `utc hour` | single column | 9.39 | 7.67 | 0.82 |
+| `year plain` | table | 15.56 | 13.54 | 0.87 |
+| `month plain` | table | 15.88 | 19.30 | 1.22 |
+| `weekday plain` | table | 21.81 | 15.49 | 0.71 |
+| `floor hour` | table | 16.24 | 6.77 | 0.42 |
+| `fmt plain` | table | 0.00 | 115.04 | 306755.19 |
+| `shift days` | table | 8.80 | 8.90 | 1.01 |
+| `epoch seconds` | table | 8.86 | 6.34 | 0.72 |
+
 
 ## Differences found and fixed
 
-The comparison found two real differences in PlussMic, and both are fixed with a test.
+The comparison found three real differences in PlussMic, and all are fixed with a test.
+
+Missing timestamps. `tl().isnat()` showed a missing timestamp in the validity mask as missing, though the reference says its answer is never missing and
+`isnat` is the call that asks whether a row is missing. It now reads true for such a row, as it does for a row that holds NaT.
 
 Distinct values. `ndistinct`, `distinct`, `duplicated`, `repeated`, the distinct count of a table, `equals` and the group modes identified a
 floating-point value by its text with 12 significant digits, so two doubles that differ only after the twelfth digit counted as one value.
@@ -731,6 +853,7 @@ env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family core
 env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family elementwise --rows 1000000 --repeats 5
 env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family reductions --rows 1000000 --repeats 5
 env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family text --rows 1000000 --repeats 5
+env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family calendar --rows 1000000 --repeats 5
 python3 PlussMic/benchmarks/pandas_parity/report.py
 ```
 

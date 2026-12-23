@@ -206,5 +206,6 @@ int main(int argc, char** argv) {
   #include "family_elementwise.inc"
   #include "family_reductions.inc"
   #include "family_text.inc"
+  #include "family_calendar.inc"
   return 0;
 }

@@ -140,7 +140,7 @@ reason there is none. This file is written by `report.py`; the statuses come fro
 | Shelf | `rmod` | `s.rmod(x)` | compared, agrees | `rmod scalar` |
 | Shelf | `rmul` | `s.rmul(x)` | compared, agrees | `rmul scalar` |
 | Shelf | `ror` | `other | s` | compared, agrees | `ror shelf` |
-| Shelf | `round` | `s.round(d)` | compared, agrees | `round zero`, `round two`, `round negative` |
+| Shelf | `round` | `s.round(d)` | compared, agrees | `round zero`, `round two`, `round negative`, `round hour`, `round day` |
 | Shelf | `rpow` | `s.rpow(x)` | compared, agrees | `rpow scalar` |
 | Shelf | `rstrip` | `s.str.rstrip()` | compared, agrees | `rstrip plain`, `rstrip chars` |
 | Shelf | `rsub` | `s.rsub(x)` | compared, agrees | `rsub scalar` |
@@ -152,7 +152,7 @@ reason there is none. This file is written by `report.py`; the statuses come fro
 | Shelf | `se` | `s.sem()` | compared, agrees | `se mean` |
 | Shelf | `select` | `np.select(conditions, choices)` | not yet compared |  |
 | Shelf | `shape` | `s.shape` | not yet compared |  |
-| Shelf | `shift` | `s.shift(1)` | compared, agrees | `shift` |
+| Shelf | `shift` | `s.shift(1)` | compared, agrees | `shift`, `shift days`, `shift months`, `shift years`, `shift hours` |
 | Shelf | `shuffle` | random permutation, same reason as sample | no pandas equivalent |  |
 | Shelf | `size` | `s.size` | not yet compared |  |
 | Shelf | `skew` | `s.skew()` | compared, agrees | `skew plain` |
@@ -346,7 +346,7 @@ reason there is none. This file is written by `report.py`; the statuses come fro
 | DataFrame | `set` | `df[name] = values` | not yet compared |  |
 | DataFrame | `set_` | `df[name] = values` | not yet compared |  |
 | DataFrame | `shape` | `df.shape` | not yet compared |  |
-| DataFrame | `shift` | `df.shift(1)` | compared, agrees | `shift` |
+| DataFrame | `shift` | `df.shift(1)` | compared, agrees | `shift`, `shift days` |
 | DataFrame | `show` | prints the rendered table, the layout differs by design | no pandas equivalent |  |
 | DataFrame | `shownull` | shows the rows or columns that hold missing cells; pandas needs isna().any() and a selection | no pandas equivalent |  |
 | DataFrame | `shuffle` | random permutation, same reason as sample | no pandas equivalent |  |

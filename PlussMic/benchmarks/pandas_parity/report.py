@@ -37,10 +37,17 @@ FAMILY_TITLES = {
     "elementwise": "Element-wise arithmetic, comparison, logic and mathematics",
     "reductions": "Statistics, cumulative statistics, ranking, correlation",
     "text": "Text",
+    "calendar": "Dates and times",
 }
 
 # One paragraph of method for a family, written under its heading.
 FAMILY_NOTES = {
+    "calendar": """The date calls run on the first 500,000 rows of a column of instants that start at 2020-09-13 12:26:40 UTC and advance by 2,113 seconds a row,
+so they cross about 33 years including leap days, month ends and daylight-saving changes, with one row in 40 missing. A second column is 36 hours
+later. A result that is a timestamp is compared as whole seconds since the epoch, and a text result through a checksum of each string. The pandas
+side converts time zones with Python's `zoneinfo` rules: pandas's default time zone handling stops its daylight-saving table at the year 2037, and
+this data runs past it. `span` in days is a count of whole days in PlussMic (the reference says so), so it is compared with the whole days of
+pandas's time difference.""",
     "text": """The text calls run on the first 200,000 rows of a text column built the same way on both sides: three spellings of "item", a number and a
 suffix, with spaces around them, and one row in 50 missing. The `normalize` and `encode` calls run on a second column that mixes the composed and
 the decomposed spelling of "café". The `indicate` call runs on a third column of two tags from a list of six, separated by a bar.
@@ -262,7 +269,10 @@ The slowest ten calls are {slow_list(rows, 10)}.
 
 ## Differences found and fixed
 
-The comparison found two real differences in PlussMic, and both are fixed with a test.
+The comparison found three real differences in PlussMic, and all are fixed with a test.
+
+Missing timestamps. `tl().isnat()` showed a missing timestamp in the validity mask as missing, though the reference says its answer is never missing and
+`isnat` is the call that asks whether a row is missing. It now reads true for such a row, as it does for a row that holds NaT.
 
 Distinct values. `ndistinct`, `distinct`, `duplicated`, `repeated`, the distinct count of a table, `equals` and the group modes identified a
 floating-point value by its text with 12 significant digits, so two doubles that differ only after the twelfth digit counted as one value.
@@ -283,6 +293,7 @@ env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family core
 env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family elementwise --rows {meta['rows']} --repeats {meta['repeats']}
 env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family reductions --rows {meta['rows']} --repeats {meta['repeats']}
 env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family text --rows {meta['rows']} --repeats {meta['repeats']}
+env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family calendar --rows {meta['rows']} --repeats {meta['repeats']}
 python3 PlussMic/benchmarks/pandas_parity/report.py
 ```
 

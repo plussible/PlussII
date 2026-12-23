@@ -86,12 +86,73 @@ def pandas_ops(an, b, k, family="core"):
         ("frame", "rank"): lambda: frm(ab.rank()), ("frame", "drop_duplicates"): lambda: frm(df.drop_duplicates(subset=["k"])),
     }
     return {"core": lambda: core, "elementwise": lambda: elementwise_ops(an, b, k), "reductions": lambda: reduction_ops(an, b, k),
-            "text": lambda: text_ops(an, b, k)}[family]()
+            "text": lambda: text_ops(an, b, k), "calendar": lambda: calendar_ops(an, b, k)}[family]()
 
 
 class Lazy:
     def __init__(self, resolve):
         self.resolve = resolve
+
+
+def calendar_ops(an, b, k):
+    import zlib, zoneinfo
+    rows = min(len(an), 500000)
+    ns = (1600000000 + np.arange(rows, dtype=np.int64) * 2113) * 1000000000
+    stamp = pd.to_datetime(ns, unit="ns")
+    gone = (np.arange(rows) % 40) == 39
+    ev = pd.Series(stamp).mask(gone)
+    ev2 = pd.Series(stamp + pd.Timedelta(hours=36)).mask(gone)
+    ef = pd.DataFrame({"first": ev, "second": ev2})
+    nat = ev.isna()
+    num = lambda x: {"value": np.asarray(x, dtype=np.float64)}
+
+    def seconds(x):
+        x = pd.Series(x)
+        out = (x.astype("int64") // 1000000000).astype(np.float64) if x.dt.tz is None else (x.dt.tz_convert("UTC").astype("int64") // 1000000000).astype(np.float64)
+        return out.mask(x.isna()).to_numpy()
+
+    def code(x):
+        if x is None or (isinstance(x, float) and np.isnan(x)):
+            return np.nan
+        raw = str(x).encode("utf-8")
+        return float(zlib.crc32(raw)) + 4294967296.0 * (len(raw) % 4096)
+
+    text = lambda series: Lazy(lambda: {"value": np.array([code(x) for x in series], dtype=np.float64)})
+    flag = lambda series: num(series.astype("float64").mask(nat))
+    ops = {}
+    S = lambda name, fn: ops.__setitem__(("series", name), fn)
+    F = lambda name, fn: ops.__setitem__(("frame", name), fn)
+    S("isnat__plain", lambda: num(ev.isna())); S("valid__plain", lambda: num(ev.notna()))
+    S("year__plain", lambda: num(ev.dt.year)); S("month__plain", lambda: num(ev.dt.month)); S("day__plain", lambda: num(ev.dt.day))
+    S("hour__plain", lambda: num(ev.dt.hour)); S("minute__plain", lambda: num(ev.dt.minute)); S("second__plain", lambda: num(ev.dt.second))
+    S("weekday__plain", lambda: num(ev.dt.weekday)); S("yearday__plain", lambda: num(ev.dt.dayofyear)); S("quarter__plain", lambda: num(ev.dt.quarter))
+    S("week__plain", lambda: num(ev.dt.isocalendar().week.astype("float64")))
+    S("weekend__plain", lambda: flag(ev.dt.weekday >= 5)); S("month_start__plain", lambda: flag(ev.dt.is_month_start))
+    S("month_end__plain", lambda: flag(ev.dt.is_month_end)); S("leap__plain", lambda: flag(ev.dt.is_leap_year))
+    S("weekday_name__plain", lambda: text(ev.dt.day_name())); S("month_name__plain", lambda: text(ev.dt.month_name()))
+    S("fmt__plain", lambda: text(ev.dt.strftime("%Y-%m-%d %H:%M:%S")))
+    S("iso__plain", lambda: text(ev.dt.strftime("%Y-%m-%dT%H:%M:%S") + ".000000000+00:00"))
+    S("epoch__seconds", lambda: num(seconds(ev))); S("epoch__millis", lambda: num(seconds(ev) * 1000.0))
+    S("epoch__days", lambda: num(np.floor(seconds(ev) / 86400.0)))
+    S("span__days", lambda: num((ev2 - ev).dt.days.astype("float64"))); S("span__seconds", lambda: num((ev2 - ev).dt.total_seconds()))
+    for name, unit in [("hour", "h"), ("day", "D")]:
+        S("floor__" + name, (lambda unit=unit: num(seconds(ev.dt.floor(unit)))))
+        S("ceil__" + name, (lambda unit=unit: num(seconds(ev.dt.ceil(unit)))))
+        S("round__" + name, (lambda unit=unit: num(seconds(ev.dt.round(unit)))))
+    S("date__plain", lambda: num(seconds(ev.dt.normalize())))
+    S("time__plain", lambda: num((ev.dt.hour * 3600 + ev.dt.minute * 60 + ev.dt.second).astype("float64")))
+    S("shift__days", lambda: num(seconds(ev + pd.DateOffset(days=3)))); S("shift__months", lambda: num(seconds(ev + pd.DateOffset(months=2))))
+    S("shift__years", lambda: num(seconds(ev + pd.DateOffset(years=1)))); S("shift__hours", lambda: num(seconds(ev - pd.Timedelta(hours=5))))
+    S("period__month", lambda: num(seconds(ev.dt.to_period("M").dt.start_time))); S("period__year", lambda: num(seconds(ev.dt.to_period("Y").dt.start_time)))
+    S("tz__hour", lambda: num(ev.dt.tz_localize("UTC").dt.tz_convert(zoneinfo.ZoneInfo("America/New_York")).dt.hour))
+    S("tz__date", lambda: num(seconds(ev.dt.tz_localize("UTC").dt.tz_convert(zoneinfo.ZoneInfo("Asia/Kolkata")).dt.normalize())))
+    S("utc__hour", lambda: num(ev.dt.tz_localize("UTC").dt.tz_convert(zoneinfo.ZoneInfo("Europe/Paris")).dt.tz_convert("UTC").dt.hour))
+    F("year__plain", lambda: {c: ef[c].dt.year.to_numpy(dtype=np.float64) for c in ef}); F("month__plain", lambda: {c: ef[c].dt.month.to_numpy(dtype=np.float64) for c in ef})
+    F("weekday__plain", lambda: {c: ef[c].dt.weekday.to_numpy(dtype=np.float64) for c in ef})
+    F("floor__hour", lambda: {c: seconds(ef[c].dt.floor("h")) for c in ef})
+    F("fmt__plain", lambda: Lazy(lambda: {c: np.array([code(x) for x in ef[c].dt.strftime("%Y-%m-%d")], dtype=np.float64) for c in ef}))
+    F("shift__days", lambda: {c: seconds(ef[c] + pd.DateOffset(days=3)) for c in ef}); F("epoch__seconds", lambda: {c: seconds(ef[c]) for c in ef})
+    return ops
 
 
 def text_ops(an, b, k):
