@@ -2235,3 +2235,108 @@ kind = "function"
 family = "natsci/physics/fluids/rans"
 page = "api/natsci/physics/fluids/rans/advance.md"
 summary = "One time step of a flow with a Reynolds-averaged closure."
+
+[[family]]
+path = "natsci/physics/fluids/gas"
+page = "api/natsci/physics/fluids/gas.md"
+title = "Compressible gas dynamics"
+maxdepth = 2
+children = ["gas/make", "gas/velocity", "gas/pressure", "gas/sound", "gas/temperature", "gas/transport", "gas/stress", "gas/heat_flux", "gas/rate", "gas/limits", "gas/step_limit", "gas/step", "gas/evolve", "gas/evolve_to"]
+
+[[symbol]]
+qualname = "gas::make"
+kind = "function"
+family = "natsci/physics/fluids/gas"
+page = "api/natsci/physics/fluids/gas/make.md"
+summary = "A gas state from density, momentum density and energy density."
+
+[[symbol]]
+qualname = "gas::velocity"
+kind = "function"
+family = "natsci/physics/fluids/gas"
+page = "api/natsci/physics/fluids/gas/velocity.md"
+summary = "The velocity of the gas in every cell."
+
+[[symbol]]
+qualname = "gas::pressure"
+kind = "function"
+family = "natsci/physics/fluids/gas"
+page = "api/natsci/physics/fluids/gas/pressure.md"
+summary = "The pressure of the gas in every cell."
+
+[[symbol]]
+qualname = "gas::sound"
+kind = "function"
+family = "natsci/physics/fluids/gas"
+page = "api/natsci/physics/fluids/gas/sound.md"
+summary = "The speed of sound in every cell."
+
+[[symbol]]
+qualname = "gas::temperature"
+kind = "function"
+family = "natsci/physics/fluids/gas"
+page = "api/natsci/physics/fluids/gas/temperature.md"
+summary = "The temperature of the gas in every cell."
+
+[[symbol]]
+qualname = "gas::transport"
+kind = "function"
+family = "natsci/physics/fluids/gas"
+page = "api/natsci/physics/fluids/gas/transport.md"
+summary = "The viscosity and conductivity of a gas from Sutherland's law."
+
+[[symbol]]
+qualname = "gas::stress"
+kind = "function"
+family = "natsci/physics/fluids/gas"
+page = "api/natsci/physics/fluids/gas/stress.md"
+summary = "The viscous stress tensor of the gas."
+
+[[symbol]]
+qualname = "gas::heat_flux"
+kind = "function"
+family = "natsci/physics/fluids/gas"
+page = "api/natsci/physics/fluids/gas/heat_flux.md"
+summary = "The conductive heat flux of the gas."
+
+[[symbol]]
+qualname = "gas::rate"
+kind = "function"
+family = "natsci/physics/fluids/gas"
+page = "api/natsci/physics/fluids/gas/rate.md"
+summary = "The rate of change of the conserved fields."
+
+[[symbol]]
+qualname = "gas::limits"
+kind = "function"
+family = "natsci/physics/fluids/gas"
+page = "api/natsci/physics/fluids/gas/limits.md"
+summary = "The stability limits of a time step."
+
+[[symbol]]
+qualname = "gas::step_limit"
+kind = "function"
+family = "natsci/physics/fluids/gas"
+page = "api/natsci/physics/fluids/gas/step_limit.md"
+summary = "The largest stable time step."
+
+[[symbol]]
+qualname = "gas::step"
+kind = "function"
+family = "natsci/physics/fluids/gas"
+page = "api/natsci/physics/fluids/gas/step.md"
+summary = "One time step of the compressible equations."
+
+[[symbol]]
+qualname = "gas::evolve"
+kind = "function"
+family = "natsci/physics/fluids/gas"
+page = "api/natsci/physics/fluids/gas/evolve.md"
+summary = "A fixed number of time steps, with the whole trajectory."
+
+[[symbol]]
+qualname = "gas::evolve_to"
+kind = "function"
+family = "natsci/physics/fluids/gas"
+page = "api/natsci/physics/fluids/gas/evolve_to.md"
+summary = "Time steps up to a stop time, with the step chosen by the stability limit."
