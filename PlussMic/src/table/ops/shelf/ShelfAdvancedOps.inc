@@ -1140,6 +1140,56 @@ Shelf Shelf::growing(
       std::max<std::int64_t>(1, size()), statistic, window_options);
 }
 
+// Running sums of terms weighted by beta^(-position), evaluated block by block. Each block is short enough that
+// beta^(-offset) stays inside the double range, and the sums carried into the next block are rescaled to its
+// first position, so a long series never overflows. Ratios of the three sums are unchanged by the rescaling.
+struct DecaySums_ {
+  pluss::Series numerator;
+  pluss::Series denominator;
+  pluss::Series squares;
+};
+
+DecaySums_ decay_sums_(const pluss::Series& terms,
+                       const pluss::Series& valid_values,
+                       const pluss::Series& positions,
+                       double beta) {
+  const auto n = terms.numel();
+  if (n == 0) return {terms, valid_values, valid_values};
+  const double log_beta = std::log(beta);
+  const std::int64_t block = std::max<std::int64_t>(
+      1, static_cast<std::int64_t>(300.0 / -log_beta));
+  std::vector<pluss::Series> numerators, denominators, squares;
+  auto carried_numerator = valid_values.narrow_copy(0, 0, 1) * 0.0;
+  auto carried_denominator = carried_numerator;
+  auto carried_squares = carried_numerator;
+  auto base = positions.narrow_copy(0, 0, 1);
+  for (std::int64_t start = 0; start < n; start += block) {
+    const auto length = std::min<std::int64_t>(block, n - start);
+    const auto offset = positions.narrow_copy(0, start, length) - base;
+    const auto inverse = (offset * -log_beta).exp();
+    const auto valid_block = valid_values.narrow_copy(0, start, length);
+    const auto numerator =
+        (terms.narrow_copy(0, start, length) * inverse).cumsum(0) + carried_numerator;
+    const auto denominator = (valid_block * inverse).cumsum(0) + carried_denominator;
+    const auto square = (valid_block * inverse * inverse).cumsum(0) + carried_squares;
+    const auto scale = (offset.narrow_copy(0, length - 1, 1) * log_beta).exp();
+    carried_numerator = numerator.narrow_copy(0, length - 1, 1) * scale;
+    carried_denominator = denominator.narrow_copy(0, length - 1, 1) * scale;
+    carried_squares = square.narrow_copy(0, length - 1, 1) * scale * scale;
+    base = positions.narrow_copy(0, start + length - 1, 1);
+    numerators.push_back(numerator);
+    denominators.push_back(denominator);
+    squares.push_back(square);
+  }
+  const auto join = [](std::vector<pluss::Series>& parts) {
+    if (parts.size() == 1) return parts.front();
+    const auto first = parts.front();
+    parts.erase(parts.begin());
+    return first.unite(parts, 0);
+  };
+  return {join(numerators), join(denominators), join(squares)};
+}
+
 Shelf exponential_mean_shelf_(
     const Shelf& source,
     double alpha,
@@ -1175,14 +1225,10 @@ Shelf exponential_mean_shelf_(
   if (ignore_nulls) {
     positions = count - 1.0;
   }
-  const auto inverse_weight =
-      (positions * -std::log(beta)).exp();
-  const auto numerator =
-      (pluss::series::where(valid.logical_not(), 0.0, values) * inverse_weight).cumsum(0);
-  const auto denominator =
-      (valid.to(dtype) * inverse_weight).cumsum(0);
+  const auto sums = decay_sums_(
+      pluss::series::where(valid.logical_not(), 0.0, values), valid.to(dtype), positions, beta);
   return Shelf(
-      numerator / denominator,
+      sums.numerator / sums.denominator,
       count.ge(static_cast<double>(min_count)));
 }
 
@@ -1219,19 +1265,13 @@ Shelf exponential_variance_shelf_(
     if (ignore_nulls) {
       positions = count - 1.0;
     }
-    const auto inverse_weight =
-        (positions * -std::log(1.0 - alpha)).exp();
-    const auto denominator =
-        (valid.to(dtype) * inverse_weight).cumsum(0);
-    second =
-        (centered * centered * inverse_weight).cumsum(0) /
-        denominator;
+    const auto sums = decay_sums_(centered * centered, valid.to(dtype), positions, 1.0 - alpha);
+    const auto denominator = sums.denominator;
+    second = sums.numerator / denominator;
     if (bias_corrected) {
-      const auto denominator2 =
-          (valid.to(dtype) * inverse_weight * inverse_weight).cumsum(0);
       correction =
           (denominator * denominator) /
-          (denominator * denominator - denominator2);
+          (denominator * denominator - sums.squares);
     }
   } else {
     PLUSS_CHECK(

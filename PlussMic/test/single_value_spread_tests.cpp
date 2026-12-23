@@ -4,6 +4,7 @@
 // or fewer values than a min_count the caller asked for. These tests walk every path that computes a spread.
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <string>
@@ -166,4 +167,28 @@ TEST_CASE("Rolling feature blocks: the first window holds one value", "[spread][
   }
   options.min_periods = 2;
   CHECK(null_at(x.ts().rolling_block(windows, options).features("roll_var_w2"), 0));
+}
+
+// The adjusted exponential weights grow like (1 / (1 - alpha)) ^ position. Summed in one pass they overflow a double
+// after about 700 / -log(1 - alpha) rows, which left the mean infinite and then NaN. The running recursion
+// (sum = beta * sum + x, weight = beta * weight + 1) never grows, so it is the reference here.
+TEST_CASE("ewm over a long series stays finite and equals the running recursion", "[ewm][long]") {
+  constexpr std::int64_t n = 30000;
+  constexpr double alpha = 0.1;
+  std::vector<double> values(static_cast<std::size_t>(n));
+  for (std::int64_t i = 0; i < n; ++i) values[static_cast<std::size_t>(i)] = std::sin(static_cast<double>(i) * 0.01) * 10.0 + 3.0;
+  const Shelf source(pluss::make_series(values));
+
+  const auto mean = source.ts().ewm(alpha).as_series().to(pluss::codem::ScalarType::Float64).host<double>();
+  double numerator = 0.0, weight = 0.0, worst = 0.0;
+  for (std::int64_t i = 0; i < n; ++i) {
+    numerator = (1.0 - alpha) * numerator + values[static_cast<std::size_t>(i)];
+    weight = (1.0 - alpha) * weight + 1.0;
+    REQUIRE(std::isfinite(mean[static_cast<std::size_t>(i)]));
+    worst = std::max(worst, std::abs(mean[static_cast<std::size_t>(i)] - numerator / weight));
+  }
+  CHECK(worst < 1e-9);
+
+  const auto spread = source.ts().ewm(alpha, WindowStatistic::Std).as_series().to(pluss::codem::ScalarType::Float64).host<double>();
+  for (std::int64_t i = 1; i < n; ++i) CHECK(std::isfinite(spread[static_cast<std::size_t>(i)]));
 }
