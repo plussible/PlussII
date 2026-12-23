@@ -53,6 +53,14 @@ struct CellGroups {
 };
 // Nothing for a column of a kind with no such reading (complex numbers).
 std::optional<CellGroups> cell_groups_of(const Shelf& column);
+
+// The observed cells of a numeric column on the CPU as doubles, read where they are (a missing cell is left out). Nothing for another kind of
+// column, a non-contiguous one, or one that holds a NaN. With allow_float32 false, a Float32 column is not read either.
+std::optional<std::vector<double>> observed_doubles_of(const Shelf& column, bool allow_float32);
+
+// The rows of the n largest (or smallest) observed cells of a numeric column on the CPU, ordered as a stable sort would, then the missing cells
+// in their order if fewer than n are observed. Nothing for another kind of column or one that holds a NaN.
+std::optional<std::vector<std::int64_t>> top_rows_of(const Shelf& column, std::int64_t n, bool largest);
 const std::optional<pluss::Series>& validity_mask(const Shelf& shelf);
 Shelf with_mask(const Shelf& shelf, const pluss::Series& validity_mask);
 Shelf& with_mask_(Shelf& shelf, const pluss::Series& validity_mask);

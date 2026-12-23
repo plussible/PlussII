@@ -2464,6 +2464,13 @@ DataFrame DataFrame::top(std::string_view feature_name, std::int64_t n) const {
   if (n == 0) {
     return slice(0, 0);
   }
+  // One numeric column on the CPU: the n rows are selected from it directly, without ordering the whole table.
+  if (has_feature(feature_name)) {
+    const auto column = features(feature_name);
+    if (auto rows = detail::top_rows_of(column, std::min<std::int64_t>(n, ncases()), true)) {
+      return take(*rows);
+    }
+  }
   try {
     return arrange({ArrangeSpec{owned_name(feature_name), false, true}})
         .head(n, false);
@@ -2476,6 +2483,13 @@ DataFrame DataFrame::bottom(std::string_view feature_name, std::int64_t n) const
   PLUSS_CHECK(n >= 0, "DataFrame::bottom: n must be >= 0");
   if (n == 0) {
     return slice(0, 0);
+  }
+  // One numeric column on the CPU: the n rows are selected from it directly, without ordering the whole table.
+  if (has_feature(feature_name)) {
+    const auto column = features(feature_name);
+    if (auto rows = detail::top_rows_of(column, std::min<std::int64_t>(n, ncases()), false)) {
+      return take(*rows);
+    }
   }
   try {
     return arrange({ArrangeSpec{owned_name(feature_name), true, true}})

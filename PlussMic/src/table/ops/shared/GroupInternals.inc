@@ -379,20 +379,48 @@ Shelf group_ndistinct_tokens_(const GroupState_& state,
   using Token = std::decay_t<decltype(token_at(std::declval<std::int64_t>()))>;
 
   std::vector<std::int64_t> counts(static_cast<std::size_t>(state.ngroups), 0);
-  std::unordered_set<GroupDistinctKey_<Token>, GroupDistinctKeyHash_<Token>> seen;
-  seen.reserve(static_cast<std::size_t>(
-      std::max<std::int64_t>(16, static_cast<std::int64_t>(state.included_rows.size()))));
+  if constexpr (!std::is_integral_v<Token>) {
+    std::unordered_set<GroupDistinctKey_<Token>, GroupDistinctKeyHash_<Token>> seen;
+    seen.reserve(static_cast<std::size_t>(
+        std::max<std::int64_t>(16, static_cast<std::int64_t>(state.included_rows.size()))));
+    for (std::size_t i = 0; i < state.included_rows.size(); ++i) {
+      const auto row = state.included_rows[i];
+      if (value != nullptr && !detail::valid_at(*value, row)) {
+        continue;
+      }
+      const auto group_id = state.included_group_ids[i];
+      if (seen.insert(GroupDistinctKey_<Token>{.group_id = group_id, .token = token_at(row)}).second) {
+        ++counts[static_cast<std::size_t>(group_id)];
+      }
+    }
+    return reorder_group_shelf_(group_i64_shelf_(counts), state);
+  } else {
+  // Each value gets a code in a flat table; a (group, code) pair is one 64-bit key in a second table, and the first time a pair
+  // appears it adds one to the count of its group.
+  detail::KeyTable codes, pairs;
+  std::vector<std::int64_t> row_code(state.included_rows.size(), -1);
   for (std::size_t i = 0; i < state.included_rows.size(); ++i) {
     const auto row = state.included_rows[i];
     if (value != nullptr && !detail::valid_at(*value, row)) {
       continue;
     }
+    bool added = false;
+    row_code[i] = codes.find_or_add(static_cast<std::uint64_t>(token_at(row)), added);
+  }
+  const auto ncodes = static_cast<std::uint64_t>(std::max<std::size_t>(1, codes.size()));
+  for (std::size_t i = 0; i < state.included_rows.size(); ++i) {
+    if (row_code[i] < 0) {
+      continue;
+    }
     const auto group_id = state.included_group_ids[i];
-    if (seen.insert(GroupDistinctKey_<Token>{.group_id = group_id, .token = token_at(row)}).second) {
+    bool added = false;
+    pairs.find_or_add(static_cast<std::uint64_t>(group_id) * ncodes + static_cast<std::uint64_t>(row_code[i]), added);
+    if (added) {
       ++counts[static_cast<std::size_t>(group_id)];
     }
   }
   return reorder_group_shelf_(group_i64_shelf_(counts), state);
+  }
 }
 
 Shelf group_ndistinct_series_shelf_(const pluss::Series& series,
@@ -547,7 +575,8 @@ GroupFactorization_ factor_group_keys_(std::span<const Shelf> keys,
   bool bytes_equal_is_key_equal = true;
   for (const auto& key : keys) {
     // A missing key cell is only skipped (never grouped) when missing keys are dropped, and then the row is left out already.
-    bool plain = key.kind() == ShelfKind::Series && (!detail::has_mask(key) || options.dropnull) && key.as_series().dim() == 1;
+    // A missing key cell of a single key is kept as a group of its own below (with one key, no other key cell has to match it).
+    bool plain = key.kind() == ShelfKind::Series && (!detail::has_mask(key) || options.dropnull || keys.size() == 1) && key.as_series().dim() == 1;
     if (plain) {
       switch (key.as_series().scalar_type()) {
         case pluss::codem::ScalarType::Bool:
@@ -588,6 +617,15 @@ GroupFactorization_ factor_group_keys_(std::span<const Shelf> keys,
   // hashes, and no look-up of the first row of a group to compare with.
   std::vector<std::size_t> row_hashes;
   const bool single_plain_key = bytes_equal_is_key_equal && raw_keys.size() == 1;
+  // One key with missing cells that are kept: the rows with a key are grouped as above, then the missing cells join one group put
+  // where their first row falls among the groups.
+  const bool keep_null_key = single_plain_key && !options.dropnull && detail::has_mask(keys.front());
+  std::vector<bool> key_valid;
+  if (keep_null_key) {
+    key_valid = detail::validity_mask(keys.front())->host<bool>();
+    for (std::size_t row = 0; row < key_valid.size(); ++row) factor.included[row] = key_valid[row];
+    masked_out = true;
+  }
   if (single_plain_key) {
     const auto [data, width] = raw_keys.front();
     using KeyTable_ = detail::KeyTable;
@@ -660,6 +698,29 @@ GroupFactorization_ factor_group_keys_(std::span<const Shelf> keys,
       case 2: group_rows(reinterpret_cast<const std::uint16_t*>(data)); break;
       case 4: group_rows(reinterpret_cast<const std::uint32_t*>(data)); break;
       default: group_rows(reinterpret_cast<const std::uint64_t*>(data)); break;
+    }
+    if (keep_null_key) {
+      std::int64_t null_row = -1;
+      for (std::int64_t row = 0; row < nrows; ++row) {
+        if (!key_valid[static_cast<std::size_t>(row)]) {
+          null_row = row;
+          break;
+        }
+      }
+      factor.included.assign(static_cast<std::size_t>(nrows), true);
+      masked_out = false;
+      if (null_row >= 0) {
+        // Groups are numbered in the order of their first rows, so the group of the missing cells goes in before the first one that starts later.
+        const auto at = static_cast<std::int64_t>(std::lower_bound(factor.first_rows.begin(), factor.first_rows.end(), null_row) - factor.first_rows.begin());
+        factor.first_rows.insert(factor.first_rows.begin() + at, null_row);
+        auto* ids = factor.group_ids.data();
+        pluss::mic::for_row_pieces(nrows, pluss::mic::row_pieces(nrows, 1), [&](std::int64_t begin, std::int64_t end) {
+          for (std::int64_t row = begin; row < end; ++row) {
+            ids[row] = ids[row] < 0 ? at : (ids[row] >= at ? ids[row] + 1 : ids[row]);
+          }
+        });
+      }
+      factor.all_included = true;
     }
     // The rows kept and their groups, from the group of every row (-1 for a row left out).
     if (!masked_out) {
@@ -913,6 +974,11 @@ Shelf group_broadcast_shelf_(const Shelf& grouped, const GroupState_& state) {
     return detail::with_mask(
         grouped.take(std::span<const std::int64_t>{}),
         group_bool_mask_(std::vector<bool>(state.group_ids.size(), false)));
+  }
+
+  // Every row has a group and no group value is missing: the value of each row is taken straight by the group of its row.
+  if (state.included_rows.size() == state.group_ids.size() && !detail::has_mask(grouped)) {
+    return grouped.take(std::span<const std::int64_t>(state.broadcast_positions.data(), state.broadcast_positions.size()));
   }
 
   std::vector<std::int64_t> indices = state.broadcast_positions;

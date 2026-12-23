@@ -539,3 +539,176 @@ TEST_CASE("top, bottom, case of the extreme, and difference read the cells in pl
   CHECK(d2[3] == 12.0);
   CHECK(std::isnan(d2[4]));   // uses the missing cell
 }
+
+TEST_CASE("a missing key kept as a group of its own, distinct counts per group, and transform", "[group][nullkey][transform]") {
+  using pluss::table::DataFrame;
+  using pluss::table::Shelf;
+  // keys: 3, missing, 1, 3, missing, 2, 1 -> groups in order of first appearance: 3, missing, 1, 2
+  const std::vector<std::int64_t> key{3, 0, 1, 3, 0, 2, 1};
+  const std::vector<bool> key_ok{true, false, true, true, false, true, true};
+  const std::vector<double> value{10, 20, 30, 40, 50, 60, 70};
+  const std::vector<std::int64_t> label{5, 5, 6, 5, 7, 6, 7};
+  const DataFrame frame({{"k", Shelf(pluss::make_series(key), pluss::make_series(key_ok))},
+                         {"v", Shelf(pluss::make_series(value))},
+                         {"w", Shelf(pluss::make_series(label))}});
+  const auto kept = frame.group(DataFrame::GroupOptions{.dropnull = false}).by({"k"}).sum({"v"});
+  REQUIRE(kept.ncases() == 4);
+  const auto sums = kept.features("v_sum").as_series().host<double>();
+  CHECK(sums == std::vector<double>{50.0, 70.0, 100.0, 60.0});
+  const auto keys = kept.features("k");
+  CHECK(!pluss::table::detail::valid_at(keys, 1));
+  CHECK(pluss::table::detail::valid_at(keys, 0));
+  const auto dropped = frame.group().by({"k"}).sum({"v"});
+  CHECK(dropped.ncases() == 3);
+  // the missing group first, as it first appears at row 0
+  const std::vector<std::int64_t> key0{0, 4, 4, 0, 9};
+  const std::vector<bool> ok0{false, true, true, false, true};
+  const DataFrame lead({{"k", Shelf(pluss::make_series(key0), pluss::make_series(ok0))}, {"v", Shelf(pluss::make_series(std::vector<double>{1, 2, 3, 4, 5}))}});
+  const auto lead_sums = lead.group(DataFrame::GroupOptions{.dropnull = false}).by({"k"}).sum({"v"}).features("v_sum").as_series().host<double>();
+  CHECK(lead_sums == std::vector<double>{5.0, 5.0, 5.0});
+  // distinct values of w in each group (keys 3, 1, 2 only: missing keys dropped)
+  const auto nd = frame.group().by({"k"}).ndistinct({"w"}).features("w_ndistinct").as_series().host<std::int64_t>();
+  CHECK(nd == std::vector<std::int64_t>{1, 2, 1});  // keys 3, 1, 2
+  // transform: every row gets the sum of its group
+  const auto tr = frame.group(DataFrame::GroupOptions{.dropnull = false}).by({"k"}).transform({{.feature = "v", .op = DataFrame::GroupOp::Sum}});
+  CHECK(tr.features("v_sum").as_series().host<double>() == std::vector<double>{50.0, 70.0, 100.0, 50.0, 70.0, 60.0, 100.0});
+}
+
+TEST_CASE("Kendall tau by sorting gives the tau of the pair count", "[corr][kendall]") {
+  using pluss::table::Shelf;
+  using pluss::table::ShelfCorrMethod;
+  // a small set with ties in both columns, checked against the count over all pairs
+  const std::vector<double> a{1, 2, 2, 3, 5, 5, 5, 8, 9, 9, 4, 7};
+  const std::vector<double> b{3, 1, 1, 4, 4, 2, 6, 6, 7, 8, 5, 5};
+  std::int64_t c = 0, d = 0, tx = 0, ty = 0, txy = 0;
+  for (std::size_t i = 0; i < a.size(); ++i) {
+    for (std::size_t j = i + 1; j < a.size(); ++j) {
+      const double dx = a[i] - a[j], dy = b[i] - b[j];
+      if (dx == 0 && dy == 0) ++txy;
+      else if (dx == 0) ++tx;
+      else if (dy == 0) ++ty;
+      else if (dx * dy > 0) ++c;
+      else ++d;
+    }
+  }
+  const double n0 = static_cast<double>(c + d + tx + ty + txy);
+  const double expect = static_cast<double>(c - d) / std::sqrt((n0 - static_cast<double>(tx + txy)) * (n0 - static_cast<double>(ty + txy)));
+  const Shelf left(pluss::make_series(a)), right(pluss::make_series(b));
+  CHECK(left.corr(right, ShelfCorrMethod::KendallTau) == Catch::Approx(expect).epsilon(1e-12));
+  // many cells: perfect order, reversed order
+  std::vector<double> up(5000), down(5000);
+  for (int i = 0; i < 5000; ++i) { up[i] = i; down[i] = 5000 - i; }
+  const Shelf u(pluss::make_series(up)), dn(pluss::make_series(down));
+  CHECK(u.corr(u, ShelfCorrMethod::KendallTau) == Catch::Approx(1.0));
+  CHECK(u.corr(dn, ShelfCorrMethod::KendallTau) == Catch::Approx(-1.0));
+}
+
+TEST_CASE("forward and backward fill move cells in place, with and without a limit", "[fill][missing]") {
+  using pluss::table::Shelf;
+  const std::vector<double> v{1, 2, 3, 4, 5, 6, 7, 8};
+  const std::vector<bool> ok{false, true, false, false, false, true, false, false};
+  const Shelf s(pluss::make_series(v), pluss::make_series(ok));
+  const auto f = s.ffill();
+  CHECK(f.as_series().host<double>()[2] == 2.0);
+  CHECK(f.as_series().host<double>()[4] == 2.0);
+  CHECK(f.as_series().host<double>()[7] == 6.0);
+  CHECK(pluss::table::detail::valid_at(f, 1));
+  CHECK(!pluss::table::detail::valid_at(f, 0));  // nothing before it to take from
+  const auto f1 = s.ffill(1);
+  CHECK(pluss::table::detail::valid_at(f1, 2));
+  CHECK(!pluss::table::detail::valid_at(f1, 3));
+  CHECK(pluss::table::detail::valid_at(f1, 6));
+  CHECK(!pluss::table::detail::valid_at(f1, 7));
+  const auto b = s.bfill();
+  CHECK(b.as_series().host<double>()[0] == 2.0);
+  CHECK(b.as_series().host<double>()[4] == 6.0);
+  CHECK(!pluss::table::detail::valid_at(b, 7));  // nothing after it to take from
+  const auto b2 = s.bfill(2);
+  CHECK(!pluss::table::detail::valid_at(b2, 2));  // three cells before the next observed: only two are filled
+  CHECK(pluss::table::detail::valid_at(b2, 3));
+  CHECK(pluss::table::detail::valid_at(b2, 4));
+  CHECK(b2.as_series().host<double>()[3] == 6.0);
+}
+
+TEST_CASE("any and all of a table of flags scan each feature where it is", "[any][all]") {
+  using pluss::table::DataFrame;
+  using pluss::table::Shelf;
+  const DataFrame frame({{"p", Shelf(pluss::make_series(std::vector<bool>{true, true, true}))},
+                         {"q", Shelf(pluss::make_series(std::vector<bool>{false, false, false}))},
+                         {"r", Shelf(pluss::make_series(std::vector<bool>{true, false, true}), pluss::make_series(std::vector<bool>{true, true, false}))},
+                         {"s", Shelf(pluss::make_series(std::vector<bool>{false, false, true}), pluss::make_series(std::vector<bool>{true, true, false}))}});
+  const auto any = frame.any();
+  CHECK(any.as_series().host<bool>() == std::vector<bool>{true, false, true, false});
+  const auto all = frame.all();
+  CHECK(all.as_series().host<bool>() == std::vector<bool>{true, false, false, false});
+  // missing cells are skipped by default; kept they leave the answer missing
+  const auto strict = frame.any(false);
+  CHECK(pluss::table::detail::valid_at(strict, 0));
+  CHECK(!pluss::table::detail::valid_at(strict, 2));
+  CHECK(!pluss::table::detail::valid_at(frame.all(false), 3));
+}
+
+TEST_CASE("percentiles and describe select the order statistics they need", "[percentiles][describe]") {
+  using pluss::table::DataFrame;
+  using pluss::table::Shelf;
+  std::vector<double> v;
+  std::vector<bool> ok;
+  for (int i = 0; i < 1001; ++i) {
+    v.push_back(static_cast<double>((i * 37) % 1001));
+    ok.push_back(i % 10 != 3);
+  }
+  const Shelf s(pluss::make_series(v), pluss::make_series(ok));
+  std::vector<double> seen;
+  for (std::size_t i = 0; i < v.size(); ++i) if (ok[i]) seen.push_back(v[i]);
+  std::sort(seen.begin(), seen.end());
+  const auto at = [&](double p) {
+    const double pos = p * static_cast<double>(seen.size() - 1);
+    const auto lo = static_cast<std::size_t>(std::floor(pos));
+    const auto hi = static_cast<std::size_t>(std::ceil(pos));
+    return seen[lo] * (1.0 - (pos - std::floor(pos))) + seen[hi] * (pos - std::floor(pos));
+  };
+  const auto got = s.percentiles({0.0, 0.1, 0.25, 0.5, 0.9, 1.0}).as_series().host<double>();
+  const std::vector<double> points{0.0, 0.1, 0.25, 0.5, 0.9, 1.0};
+  for (std::size_t k = 0; k < points.size(); ++k) CHECK(got[k] == Catch::Approx(at(points[k])));
+  // many points: the whole column is ordered
+  std::vector<double> many;
+  for (int k = 0; k <= 40; ++k) many.push_back(k / 40.0);
+  const auto got_many = s.percentiles(pluss::msharp::RangeView::Double(std::span<const double>(many))).as_series().host<double>();
+  for (std::size_t k = 0; k < many.size(); ++k) CHECK(got_many[k] == Catch::Approx(at(many[k])));
+  const DataFrame frame({{"x", s}, {"y", Shelf(pluss::make_series(std::vector<std::int64_t>(1001, 7)))}});
+  const auto d = frame.describe();
+  const auto x = d.features("x").as_series().host<double>();
+  CHECK(x[0] == static_cast<double>(seen.size()));
+  CHECK(x[3] == seen.front());
+  CHECK(x[4] == Catch::Approx(at(0.25)));
+  CHECK(x[5] == Catch::Approx(at(0.5)));
+  CHECK(x[6] == Catch::Approx(at(0.75)));
+  CHECK(x[7] == seen.back());
+  double sum = 0.0;
+  for (const double value : seen) sum += value;
+  const double mean = sum / static_cast<double>(seen.size());
+  double spread = 0.0;
+  for (const double value : seen) spread += (value - mean) * (value - mean);
+  CHECK(x[1] == Catch::Approx(mean));
+  CHECK(x[2] == Catch::Approx(std::sqrt(spread / static_cast<double>(seen.size() - 1))));
+  const auto y = d.features("y").as_series().host<double>();
+  CHECK(y[0] == 1001.0);
+  CHECK(y[1] == 7.0);
+  CHECK(y[2] == 0.0);
+  CHECK(y[5] == 7.0);
+}
+
+TEST_CASE("top and bottom of a table pick the rows of the extreme cells", "[top][bottom][frame]") {
+  using pluss::table::DataFrame;
+  using pluss::table::Shelf;
+  const DataFrame frame({{"a", Shelf(pluss::make_series(std::vector<std::int64_t>{1, 2, 3, 4, 5, 6}))},
+                         {"b", Shelf(pluss::make_series(std::vector<double>{5.0, 9.0, 1.0, 9.0, 7.0, 3.0}))}});
+  const auto top = frame.top("b", 3);
+  CHECK(top.features("b").as_series().host<double>() == std::vector<double>{9.0, 9.0, 7.0});
+  CHECK(top.features("a").as_series().host<std::int64_t>() == std::vector<std::int64_t>{2, 4, 5});  // the tie keeps its order
+  const auto bottom = frame.bottom("b", 2);
+  CHECK(bottom.features("a").as_series().host<std::int64_t>() == std::vector<std::int64_t>{3, 6});
+  CHECK(frame.top("b", 100).ncases() == 6);
+  CHECK(frame.top("b", 0).ncases() == 0);
+  CHECK_THROWS_AS(frame.top("missing", 2), pluss::Error);
+}

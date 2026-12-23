@@ -338,50 +338,88 @@ std::vector<double> rank_average_ties_(const std::vector<double>& input, double 
   return out;
 }
 
+// Dense group of every value, values within eps of their neighbour in sorted order sharing a group (the rule rank_average_ties_ uses).
+std::vector<std::int64_t> tie_groups_(const std::vector<double>& input, double eps, std::vector<std::int64_t>& sizes) {
+  const auto n = input.size();
+  std::vector<std::size_t> order(n);
+  std::iota(order.begin(), order.end(), static_cast<std::size_t>(0));
+  std::sort(order.begin(), order.end(), [&](std::size_t a, std::size_t b) { return input[a] < input[b] || (input[a] == input[b] && a < b); });
+  std::vector<std::int64_t> group(n, 0);
+  sizes.clear();
+  for (std::size_t k = 0; k < n;) {
+    std::size_t stop = k + 1;
+    while (stop < n && std::abs(input[order[stop]] - input[order[k]]) <= eps) ++stop;
+    for (std::size_t m = k; m < stop; ++m) group[order[m]] = static_cast<std::int64_t>(sizes.size());
+    sizes.push_back(static_cast<std::int64_t>(stop - k));
+    k = stop;
+  }
+  return group;
+}
+
+// Pairs i < j with seq[i] > seq[j], by merge sort (the sequence is reordered).
+std::int64_t count_inversions_(std::vector<std::int64_t>& seq) {
+  const auto n = seq.size();
+  std::vector<std::int64_t> buffer(n);
+  std::int64_t inversions = 0;
+  for (std::size_t width = 1; width < n; width *= 2) {
+    for (std::size_t lo = 0; lo < n; lo += 2 * width) {
+      const auto mid = std::min(lo + width, n);
+      const auto hi = std::min(lo + 2 * width, n);
+      std::size_t a = lo, b = mid, out = lo;
+      while (a < mid && b < hi) {
+        if (seq[b] < seq[a]) {
+          inversions += static_cast<std::int64_t>(mid - a);
+          buffer[out++] = seq[b++];
+        } else {
+          buffer[out++] = seq[a++];
+        }
+      }
+      while (a < mid) buffer[out++] = seq[a++];
+      while (b < hi) buffer[out++] = seq[b++];
+    }
+    seq.swap(buffer);
+  }
+  return inversions;
+}
+
+// Kendall's tau-b in n log n (Knight's method): the values are put in groups of ties, the pairs are ordered by x then y, and the
+// discordant pairs are the inversions of y in that order; the concordant pairs follow from the counts of ties.
 double kendall_tau_b_from_vectors_(const std::vector<double>& x, const std::vector<double>& y, double eps = 1e-12) {
   const auto n = x.size();
   if (n < 2 || y.size() != n) {
     return std::numeric_limits<double>::quiet_NaN();
   }
+  std::vector<std::int64_t> x_sizes, y_sizes;
+  const auto xg = tie_groups_(x, eps, x_sizes);
+  const auto yg = tie_groups_(y, eps, y_sizes);
+  const auto pairs_of = [](std::int64_t t) { return t * (t - 1) / 2; };
+  std::int64_t n1 = 0, n2 = 0, n3 = 0;
+  for (const auto t : x_sizes) n1 += pairs_of(t);
+  for (const auto t : y_sizes) n2 += pairs_of(t);
+  const std::int64_t n0 = pairs_of(static_cast<std::int64_t>(n));
 
-  std::int64_t concordant = 0;
-  std::int64_t discordant = 0;
-  std::int64_t tie_x_only = 0;
-  std::int64_t tie_y_only = 0;
-  std::int64_t tie_xy = 0;
-
-  for (std::size_t i = 0; i < n; ++i) {
-    for (std::size_t j = i + 1; j < n; ++j) {
-      const double dx = x[i] - x[j];
-      const double dy = y[i] - y[j];
-      const bool tx = std::abs(dx) <= eps;
-      const bool ty = std::abs(dy) <= eps;
-      if (tx && ty) {
-        ++tie_xy;
-        continue;
-      }
-      if (tx) {
-        ++tie_x_only;
-        continue;
-      }
-      if (ty) {
-        ++tie_y_only;
-        continue;
-      }
-      const double prod = dx * dy;
-      if (prod > 0.0) {
-        ++concordant;
-      } else if (prod < 0.0) {
-        ++discordant;
-      }
+  std::vector<std::size_t> order(n);
+  std::iota(order.begin(), order.end(), static_cast<std::size_t>(0));
+  std::sort(order.begin(), order.end(), [&](std::size_t a, std::size_t b) {
+    return xg[a] != xg[b] ? xg[a] < xg[b] : yg[a] != yg[b] ? yg[a] < yg[b] : a < b;
+  });
+  std::vector<std::int64_t> seq(n);
+  std::int64_t run = 1;
+  for (std::size_t k = 0; k < n; ++k) {
+    seq[k] = yg[order[k]];
+    if (k > 0 && xg[order[k]] == xg[order[k - 1]] && yg[order[k]] == yg[order[k - 1]]) {
+      ++run;
+    } else {
+      n3 += pairs_of(run);
+      run = 1;
     }
   }
+  n3 += pairs_of(run);
+  const std::int64_t discordant = count_inversions_(seq);
+  const std::int64_t concordant = n0 - n1 - n2 + n3 - discordant;
 
-  const double n0 = static_cast<double>(concordant + discordant + tie_x_only + tie_y_only + tie_xy);
-  const double n1 = static_cast<double>(tie_x_only + tie_xy);
-  const double n2 = static_cast<double>(tie_y_only + tie_xy);
-  const double den_x = n0 - n1;
-  const double den_y = n0 - n2;
+  const double den_x = static_cast<double>(n0 - n1);
+  const double den_y = static_cast<double>(n0 - n2);
   if (den_x <= 0.0 || den_y <= 0.0) {
     return std::numeric_limits<double>::quiet_NaN();
   }
@@ -586,6 +624,10 @@ pluss::Series apply_math_series_scalar(
       case ShelfBinaryMathOp::Mod:
         return lhs.remainder(rhs);
       case ShelfBinaryMathOp::Pow:
+        // A floating column raised to a scalar: the scalar kernel, without building a column of the scalar first.
+        if (lhs.dtype().is_floating()) {
+          return lhs.pow(rhs);
+        }
         return apply_math_series_series(lhs, scalar_like_column(lhs, rhs), ShelfBinaryMathOp::Pow);
       default:
         PLUSS_FAIL("Shelf: unsupported numeric binary op");
@@ -1139,6 +1181,46 @@ std::optional<pluss::Series> merge_masks(
   return std::nullopt;
 }
 
+// Forward or backward fill of a contiguous CPU Series, by moving the bytes of a cell where they are: the flags are read in place, a run of missing
+// cells takes the nearest observed cell before (or after) it, at most `limit` cells deep (all of them when limit is -1).
+// Nothing for a Series that is not on the CPU or not contiguous.
+std::optional<Shelf> fill_series_in_place(const Shelf& t, const pluss::Series& non_missing, std::int64_t limit, bool forward) {
+  const auto series = t.as_series();
+  if (!series.is_cpu() || !series.is_contiguous() || series.dim() != 1 || !non_missing.is_cpu() || !non_missing.is_contiguous()) {
+    return std::nullopt;
+  }
+  const auto n = series.numel();
+  const auto width = static_cast<std::size_t>(series.dtype().itemsize);
+  const auto* flags = reinterpret_cast<const bool*>(non_missing.raw_data());
+  auto out = series.clone();
+  auto* data = reinterpret_cast<std::byte*>(out.raw_data());
+  auto valid = pluss::series::empty({n}, pluss::codem::ScalarType::Bool);
+  auto* now = reinterpret_cast<bool*>(valid.raw_data());
+  std::memcpy(now, flags, static_cast<std::size_t>(n));
+  bool all_valid = true;
+  std::int64_t run = 0;       // cells filled in the current stretch of missing cells
+  std::int64_t source = -1;   // the observed cell the stretch takes from
+  for (std::int64_t k = 0; k < n; ++k) {
+    const auto i = forward ? k : n - 1 - k;
+    if (flags[i]) {
+      source = i;
+      run = 0;
+      continue;
+    }
+    if (source >= 0 && (limit < 0 || run < limit)) {
+      std::memcpy(data + static_cast<std::size_t>(i) * width, data + static_cast<std::size_t>(source) * width, width);
+      now[i] = true;
+      ++run;
+    } else {
+      all_valid = false;
+    }
+  }
+  if (all_valid) {
+    return Shelf(out);
+  }
+  return Shelf(out, valid);
+}
+
 Shelf forward_fill_shelf(const Shelf& t, std::int64_t limit = -1) {
   PLUSS_CHECK(limit == -1 || limit >= 0, "Shelf::ffill: limit must be -1 or >= 0");
   const auto non_missing = shelf_non_missing_mask(t);
@@ -1147,6 +1229,11 @@ Shelf forward_fill_shelf(const Shelf& t, std::int64_t limit = -1) {
   }
   if (limit == 0) {
     return t;
+  }
+  if (t.kind() == ShelfKind::Series) {
+    if (auto fast = fill_series_in_place(t, non_missing.contiguous(), limit, true)) {
+      return *fast;
+    }
   }
   auto valid = non_missing.host<bool>();
   if (valid.empty()) {
@@ -1233,6 +1320,11 @@ Shelf backward_fill_shelf(const Shelf& t, std::int64_t limit = -1) {
   }
   if (limit == 0) {
     return t;
+  }
+  if (t.kind() == ShelfKind::Series) {
+    if (auto fast = fill_series_in_place(t, non_missing.contiguous(), limit, false)) {
+      return *fast;
+    }
   }
   auto valid = non_missing.host<bool>();
   if (valid.empty()) {

@@ -1478,6 +1478,59 @@ Shelf reduce_bool_(
     bool use_all,
     bool skipnull,
     std::string_view where) {
+  // Reducing over the cases of Bool columns on the CPU: each column is scanned where it is, stopping at the first cell that decides the
+  // answer, with no matrix of the columns packed first (columns side by side when there are enough cells to pay for it).
+  if (axis == 0) {
+    const auto indices = resolve_bool_reduce_indices_(src, features, where);
+    bool in_place = !indices.empty();
+    for (const auto idx : indices) {
+      const auto& col = src.columns_[idx];
+      if (col.kind() != ShelfKind::Series || col.as_series().scalar_type() != pluss::codem::ScalarType::Bool || !col.as_series().is_cpu() ||
+          !col.as_series().is_contiguous() || col.as_series().dim() != 1) {
+        in_place = false;
+        break;
+      }
+    }
+    if (in_place) {
+      const auto count = static_cast<std::int64_t>(indices.size());
+      auto values = pluss::series::empty({count}, pluss::codem::ScalarType::Bool);
+      auto all_valid = pluss::series::empty({count}, pluss::codem::ScalarType::Bool);
+      auto* out = reinterpret_cast<bool*>(values.raw_data());
+      auto* full = reinterpret_cast<bool*>(all_valid.raw_data());
+      const auto scan = [&](std::int64_t k) {
+        const auto& col = src.columns_[indices[static_cast<std::size_t>(k)]];
+        const auto* cells = reinterpret_cast<const bool*>(col.as_series().raw_data());
+        const auto n = col.as_series().numel();
+        pluss::Series hold = pluss::series::undefined();
+        const bool* ok = nullptr;
+        if (detail::has_mask(col)) {
+          hold = detail::validity_mask(col)->contiguous();
+          ok = reinterpret_cast<const bool*>(hold.raw_data());
+        }
+        bool answer = use_all;
+        for (std::int64_t i = 0; i < n; ++i) {
+          const bool seen = ok == nullptr || ok[i];
+          if (use_all ? (seen && !cells[i]) : (seen && cells[i])) {
+            answer = !use_all;
+            break;
+          }
+        }
+        out[k] = answer;
+        bool complete = true;
+        if (ok != nullptr) {
+          for (std::int64_t i = 0; i < n && complete; ++i) complete = ok[i];
+        }
+        full[k] = complete;
+      };
+      if (pluss::mic::fan_out_worth(count, count * src.nrows_, src.nrows_)) {
+        pluss::tils::parfor(count, scan);
+      } else {
+        for (std::int64_t k = 0; k < count; ++k) scan(k);
+      }
+      const auto valid = skipnull ? pluss::series::ones({count}, pluss::codem::ScalarType::Bool) : all_valid;
+      return with_reduce_labels_(Shelf(values, valid), src, reduce_names_(src, indices), axis);
+    }
+  }
   const auto matrix = bool_reduce_matrix_(src, features, where);
   const auto prepared =
       use_all ? matrix.values.logical_or(matrix.valid.logical_not())
@@ -3056,31 +3109,55 @@ DataFrameView DataFrame::describe(bool render) const {
   std::vector<std::pair<std::string, Shelf>> out_cols;
   out_cols.reserve(src.columns_.size());
 
+  // The numeric columns, each summarized on its own (side by side when there are enough cells to pay for it).
+  std::vector<std::size_t> picked;
   for (std::size_t i = 0; i < src.columns_.size(); ++i) {
     const auto& col = src.columns_[i];
-    if (col.kind() != ShelfKind::Series) {
-      continue;
+    if (col.kind() == ShelfKind::Series && is_numeric_series_type(col.as_series())) {
+      picked.push_back(i);
     }
-    const auto& s = col.as_series();
-    if (!is_numeric_series_type(s)) {
-      continue;
+  }
+  const std::array<double, 3> quartiles{0.25, 0.50, 0.75};
+  const auto nan = std::numeric_limits<double>::quiet_NaN();
+  // count, mean, std, min and the quartiles and max of the observed cells read where they are; nothing when a cell is NaN or the column is
+  // not on the CPU (the general route below answers those).
+  const auto summarize_in_place = [&](const Shelf& col) -> std::optional<std::vector<double>> {
+    auto observed = detail::observed_doubles_of(col, true);
+    if (!observed) return std::nullopt;
+    auto& v = *observed;
+    const auto n = static_cast<std::int64_t>(v.size());
+    std::vector<double> stats{static_cast<double>(n), nan, nan, nan, nan, nan, nan, nan};
+    if (n == 0) return stats;
+    double sum = 0.0, lo = v[0], hi = v[0];
+    for (const double x : v) {
+      sum += x;
+      lo = std::min(lo, x);
+      hi = std::max(hi, x);
     }
-
+    const double mean = sum / static_cast<double>(n);
+    stats[1] = mean;
+    if (n > 1) {
+      double spread = 0.0;
+      for (const double x : v) spread += (x - mean) * (x - mean);
+      stats[2] = std::sqrt(spread / static_cast<double>(n - 1));
+    }
+    const auto q = detail::order_statistics(v, std::span<const double>(quartiles));
+    stats[3] = lo;
+    stats[4] = q[0];
+    stats[5] = q[1];
+    stats[6] = q[2];
+    stats[7] = hi;
+    return stats;
+  };
+  const auto summarize = [&](const Shelf& col) {
+    if (auto fast = summarize_in_place(col)) return *fast;
     Shelf observed = col;
     if (col.has_mask()) {
       observed = col.filter(*col.validity_mask());
     }
     const auto observed_series = observed.as_series().to(pluss::codem::ScalarType::Float64);
     const auto observed_n = observed_series.numel();
-    const double count = static_cast<double>(observed_n);
-    double mean = std::numeric_limits<double>::quiet_NaN();
-    double stdv = std::numeric_limits<double>::quiet_NaN();
-    double minv = std::numeric_limits<double>::quiet_NaN();
-    double q25 = std::numeric_limits<double>::quiet_NaN();
-    double q50 = std::numeric_limits<double>::quiet_NaN();
-    double q75 = std::numeric_limits<double>::quiet_NaN();
-    double maxv = std::numeric_limits<double>::quiet_NaN();
-
+    double mean = nan, stdv = nan, minv = nan, q25 = nan, q50 = nan, q75 = nan, maxv = nan;
     if (observed_n > 0) {
       mean = observed_series.mean().item<double>();
       minv = observed_series.min().item<double>();
@@ -3092,9 +3169,19 @@ DataFrameView DataFrame::describe(bool render) const {
         stdv = observed_series.std(true).item<double>();
       }
     }
-
-    std::vector<double> stats{count, mean, stdv, minv, q25, q50, q75, maxv};
-    out_cols.emplace_back(src.names_[i], make_f64_shelf(stats));
+    return std::vector<double>{static_cast<double>(observed_n), mean, stdv, minv, q25, q50, q75, maxv};
+  };
+  std::vector<std::vector<double>> all_stats(picked.size());
+  const auto run_column = [&](std::int64_t k) { all_stats[static_cast<std::size_t>(k)] = summarize(src.columns_[picked[static_cast<std::size_t>(k)]]); };
+  bool on_cpu = true;  // a column that lives on a device keeps to the calling thread
+  for (const auto at : picked) on_cpu = on_cpu && src.columns_[at].as_series().platform() == pluss::codem::Platform::CPU;
+  if (on_cpu) {
+    pluss::mic::for_each_piece(static_cast<std::int64_t>(picked.size()), static_cast<std::int64_t>(picked.size()) * src.nrows_, src.nrows_, run_column);
+  } else {
+    for (std::size_t k = 0; k < picked.size(); ++k) run_column(static_cast<std::int64_t>(k));
+  }
+  for (std::size_t k = 0; k < picked.size(); ++k) {
+    out_cols.emplace_back(src.names_[picked[k]], make_f64_shelf(all_stats[k]));
   }
 
   PLUSS_CHECK(!out_cols.empty(), "DataFrame::describe: no numeric columns to describe");

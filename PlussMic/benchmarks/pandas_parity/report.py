@@ -164,6 +164,41 @@ SPEED_BEFORE = [  # (family, group, op, PlussMic ms, pandas ms) of the first run
     ("missing", "frame", "mask__plain", 524.9, 6.32), ("missing", "frame", "put__scalar", 543.9, 4.41),
     ("missing", "frame", "put__shelf", 544.0, 13.17), ("missing", "frame", "dropinvalid__any", 566.4, 7.96),
     ("missing", "frame", "slice__plain", 15.3, 0.026), ("missing", "series", "nnull__plain", 5.4, 0.51),
+    # later passes: the ratios of the run that came before them
+    ("core", "series", "diff", 15.62, 0.905),
+    ("reductions", "series", "csmax__plain", 16.21, 0.865),
+    ("reductions", "series", "csmin__plain", 15.66, 0.842),
+    ("core", "series", "nunique", 26.57, 3.604),
+    ("core", "series", "max", 10.26, 1.917),
+    ("core", "series", "min", 10.22, 1.959),
+    ("core", "series", "median", 30.01, 6.331),
+    ("missing", "frame", "dropnull__all", 18.26, 1.422),
+    ("missing", "series", "distinct__plain", 30.84, 5.438),
+    ("missing", "series", "freq__plain", 31.20, 4.600),
+    ("text", "series", "lower__plain", 56.81, 11.952),
+    ("text", "series", "upper__plain", 56.93, 16.509),
+    ("text", "series", "casefold__plain", 57.49, 11.904),
+    ("text", "series", "chars__tail", 87.61, 18.137),
+    ("text", "series", "chars__window", 88.73, 19.720),
+    ("text", "series", "count__literal", 203.68, 39.642),
+    ("text", "series", "matches__search", 190.22, 35.126),
+    ("missing", "series", "top__plain", 30.03, 7.362),
+    ("missing", "series", "bottom__plain", 29.84, 6.715),
+    ("missing", "frame", "isnan__plain", 6.78, 1.289),
+    ("reductions", "series", "corr__kendall", 20.64, 1.454),
+    ("group", "frame", "sum__keepnull", 103.28, 14.411),
+    ("group", "series", "transform__op", 39.63, 9.350),
+    ("group", "frame", "transform__specs", 75.44, 18.762),
+    ("missing", "series", "ffill__plain", 4.02, 1.275),
+    ("missing", "series", "bfill__plain", 3.90, 0.841),
+    ("reductions", "frame", "all__true", 8.80, 1.254),
+    ("reductions", "frame", "any__mixed", 7.46, 1.191),
+    ("reductions", "frame", "describe__plain", 174.91, 33.712),
+    ("reductions", "series", "describe__plain", 87.64, 20.735),
+    ("elementwise", "series", "pow__scalar", 12.65, 2.451),
+    ("elementwise", "frame", "pow__scalar", 22.57, 3.319),
+    ("missing", "frame", "top__plain", 65.80, 11.492),
+    ("missing", "frame", "bottom__plain", 66.31, 10.864),
 ]
 
 
@@ -281,6 +316,11 @@ the clock stops, and the pandas calls are timed the same way. Everything ran on 
 running: {meta['system']} {meta['machine']}, Python {meta['python']}, pandas {meta['pandas']}, numpy {meta['numpy']}. The numbers
 describe this machine and these inputs, and a different machine will give different times.
 
+The last column of each speed table, "PlussMic divided by pandas", is the PlussMic median time over the pandas median time for the same call. A value
+above 1 means PlussMic took longer than pandas (slower), and a value below 1 means it took less time (faster): 2.00 is twice as slow and 0.50 is twice
+as fast. The summary groups the calls as faster than pandas (below 1), within twice (1 to 2) and more than twice as slow (above 2). The "Ratio before"
+and "Ratio after" columns of the speed-fix table read the same way.
+
 A pair of results counts as agreeing when every value has a relative difference of at most 1e-8 against the pandas value
 (the difference divided by the larger of 1 and the pandas value's size), infinite values are infinite with the same sign, and the missing
 values sit in the same places. Group and join results are lined up by key before they are compared, because the two libraries may list the keys in a different order.
@@ -368,6 +408,14 @@ rows instead of ordering the whole column, `csmin` and `csmax` find the extreme 
 The text operations that map each cell on its own (`lower`, `upper`, `casefold`, `strip`, regex tests, counts, matches, `chars`) run in runs of rows side by side;
 `lower`, `upper` and `casefold` skip the Unicode tables for a cell of plain ASCII, `count` searches the cell where it is, and `chars` cuts each cell by byte
 positions instead of building a token for every character.
+
+A third pass took the calls that were still more than twice as slow. The groups of a single key with missing cells that are kept were found by the general row
+comparison; the rows with a key are now grouped as a plain key and the missing cells join one group put where their first row falls. `ndistinct` per group
+codes each value once and counts each (group, value) pair in a flat table instead of a hash set. A table `transform` runs its columns side by side and reads the
+group of each row straight when no value is missing. Kendall's tau compared every pair of cells; it now orders the cells and counts the inversions, so the number
+of steps grows as n log n instead of n squared. `percentiles` and `describe` find the order statistics the points need by selection instead of ordering the
+whole column, `top` and `bottom` of a table do the same on the key column, `ffill` and `bfill` of a column move the bytes of a cell where they are, `any` and `all`
+of a table of flags scan each feature until a cell decides the answer, and a floating column raised to a scalar uses the scalar kernel.
 
 Still more than eight times slower than pandas, with the cause found and no fix yet:
 

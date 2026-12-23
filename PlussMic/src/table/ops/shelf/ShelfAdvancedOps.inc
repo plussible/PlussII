@@ -666,6 +666,20 @@ Shelf Shelf::percentiles(
               "Shelf::percentiles: expected at least one point");
   PLUSS_CHECK(min_count >= 0,
               "Shelf::percentiles: min_count must be >= 0");
+  // A numeric column on the CPU: the observed cells are read where they are and only the order statistics the points need are selected.
+  if (as_series().platform() == pluss::codem::Platform::CPU && as_series().scalar_type() != pluss::codem::ScalarType::Float32) {
+    for (const auto point : points) {
+      PLUSS_CHECK(point >= 0.0 && point <= 1.0, "Shelf::percentiles: points must be in [0, 1]");
+    }
+    if (auto observed = detail::observed_doubles_of(*this, false); observed && !observed->empty()) {
+      const std::vector<double> at(points.begin(), points.end());
+      const auto count = static_cast<std::int64_t>(observed->size());
+      auto packed = pluss::make_series(detail::order_statistics(*observed, std::span<const double>(at.data(), at.size())));
+      const auto npoints = static_cast<std::int64_t>(points.size());
+      return Shelf(packed, count >= min_count ? pluss::series::ones({npoints}, pluss::codem::ScalarType::Bool)
+                                              : pluss::series::zeros({npoints}, pluss::codem::ScalarType::Bool));
+    }
+  }
   auto clean = dropnull().as_series();
   // quantile requires a floating dtype; integer/bool shelves interpolate in
   // the compute type (matching pandas, where integer percentiles are float).

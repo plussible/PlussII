@@ -232,11 +232,12 @@ DataFrame DataFrameGrouped::transform(pluss::msharp::RangeView::Of<DataFrame::Gr
   const auto& keyed = keyed_frame_cached_();
   const auto& state = state_cached_();
 
-  std::vector<std::pair<std::string, Shelf>> out_cols;
-  out_cols.reserve(specs.size());
   std::unordered_set<std::string> out_seen;
   out_seen.reserve(specs.size());
-
+  std::vector<std::string> out_names;
+  std::vector<std::optional<Shelf>> inputs;
+  out_names.reserve(specs.size());
+  inputs.reserve(specs.size());
   for (const auto& spec : specs) {
     const bool has_feature = !spec.feature.empty();
     PLUSS_CHECK(
@@ -247,29 +248,39 @@ DataFrame DataFrameGrouped::transform(pluss::msharp::RangeView::Of<DataFrame::Gr
         : group_value_output_name_(spec.feature, spec.op);
     PLUSS_CHECK(out_seen.insert(out_name).second,
                 "DataFrameGrouped::transform: duplicate output feature '" + out_name + "'");
+    out_names.push_back(out_name);
+    inputs.push_back(has_feature ? std::optional<Shelf>(keyed.features(spec.feature)) : std::nullopt);
+  }
 
-    std::optional<Shelf> value_storage = std::nullopt;
-    if (has_feature) {
-      value_storage = keyed.features(spec.feature);
+  // The columns do not depend on one another: with enough rows for the hand-off to pay (common/FanOut.h) they run side by side.
+  // Features that live on a device keep to the calling thread.
+  const auto nspecs = static_cast<std::int64_t>(specs.size());
+  bool host_only = true;
+  for (const auto& input : inputs) {
+    if (input && input->kind() == ShelfKind::Series && input->as_series().platform() != pluss::codem::Platform::CPU) {
+      host_only = false;
     }
+  }
+  std::vector<Shelf> results(specs.size());
+  const auto run = [&](std::int64_t i) {
+    const auto at = static_cast<std::size_t>(i);
+    const Shelf* value = inputs[at] ? &*inputs[at] : nullptr;
     if (state.ngroups == 0) {
-      if (!value_storage.has_value()) {
-        value_storage = Shelf(pluss::make_series(std::vector<std::int64_t>(keyed.ncases(), 0)));
-      }
-      out_cols.emplace_back(
-          out_name,
-          group_empty_transform_shelf_(*value_storage, spec.op, keyed.ncases()));
-      continue;
+      const Shelf empty_value = value != nullptr ? *value : Shelf(pluss::make_series(std::vector<std::int64_t>(keyed.ncases(), 0)));
+      results[at] = group_empty_transform_shelf_(empty_value, specs[at].op, keyed.ncases());
+      return;
     }
-    out_cols.emplace_back(
-        out_name,
-        group_broadcast_shelf_(
-            group_agg_shelf_(
-                state,
-                value_storage ? &*value_storage : nullptr,
-                spec.op,
-                "DataFrameGrouped::transform"),
-            state));
+    results[at] = group_broadcast_shelf_(group_agg_shelf_(state, value, specs[at].op, "DataFrameGrouped::transform"), state);
+  };
+  if (host_only && pluss::mic::fan_out_worth(nspecs, nspecs * frame_.ncases(), frame_.ncases())) {
+    pluss::tils::parfor(nspecs, run);
+  } else {
+    for (std::int64_t i = 0; i < nspecs; ++i) run(i);
+  }
+  std::vector<std::pair<std::string, Shelf>> out_cols;
+  out_cols.reserve(specs.size());
+  for (std::size_t i = 0; i < specs.size(); ++i) {
+    out_cols.emplace_back(out_names[i], std::move(results[i]));
   }
 
   return DataFrame(std::move(out_cols), keyed.labels().values()).title(frame_.title());
