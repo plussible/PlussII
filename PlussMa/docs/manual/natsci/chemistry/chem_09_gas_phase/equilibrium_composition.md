@@ -18,6 +18,7 @@ The equilibrium of an ideal-gas mixture at fixed temperature and pressure minimi
 
 One mole of {math}`\mathrm{X_2}`, that is two moles of the element X, is brought to equilibrium at {math}`1` atm at six temperatures, and then at {math}`1200` K at four pressures from {math}`0.01` to {math}`10` atm, each set as one call. The element total is printed to show conservation.
 
+<!-- example: natsci/guide/chem_09_gas_phase/equilibrium_composition_1.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -91,6 +92,7 @@ pressure (atm)       [0.0100, 0.1000, 1.0000, 10.0000]
 moles of X2          [0.0009, 0.0086, 0.0771, 0.3959]
 moles of X           [1.9983, 1.9828, 1.8459, 1.2083]
 ```
+<!-- /example -->
 
 The solver converges in `11` iterations for all lanes. At {math}`1000` K the mixture is `0.3903` mol of molecule and `1.2194` mol of atoms, already mostly dissociated for this toy; by {math}`1500` K it is `0.0083` and `1.9834`, and above {math}`2000` K it is atomic. Every lane conserves the element, `2.0000`. Pressure works against dissociation, since two moles are made from one: at {math}`1200` K the molecule is `0.0009` mol at {math}`0.01` atm and `0.3959` mol at {math}`10` atm, and the atoms fall from `1.9983` to `1.2083`.
 
@@ -98,6 +100,7 @@ The solver converges in `11` iterations for all lanes. At {math}`1000` K the mix
 
 The equilibrium constant in pressure units is {math}`K_p = (x_{\mathrm X}^2/x_{\mathrm{X_2}})(p/p^\circ)`. The program computes it from the mole numbers of the solver at {math}`3000` K and {math}`1` atm, and independently from {math}`\exp(-\Delta G^\circ/RT)` with the species free energies, and then solves the constant-volume problem for one mole in a {math}`0.5` m{math}`^3` vessel.
 
+<!-- example: natsci/guide/chem_09_gas_phase/equilibrium_composition_2.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -160,6 +163,7 @@ K_p from the solution   [36664.0266]
 K_p from exp(-dG/RT)    [36664.0266]
 TV problem: moles X2, X [0.0001, 1.9999], pressure (atm) [0.9847]
 ```
+<!-- /example -->
 
 Both routes give `36664.0266`, so the solver finds the state that the law demands. The constant-volume problem has the molecule at `0.0001` mol and the atoms at `1.9999` mol, with the pressure `0.9847` atm that follows from two moles of gas at {math}`3000` K in {math}`0.5` m{math}`^3`, {math}`nRT/V`.
 
@@ -167,6 +171,7 @@ Both routes give `36664.0266`, so the solver finds the state that the law demand
 
 The enthalpy of the equilibrium mixture at {math}`3000` K and {math}`1` atm is computed from the solution, and `hp` is asked to find the temperature that goes with that enthalpy and pressure. The same enthalpy is then used at ten atmospheres.
 
+<!-- example: natsci/guide/chem_09_gas_phase/equilibrium_composition_3.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -234,6 +239,7 @@ temperature (K)  [3000.0000]
 moles of X2, X   [0.0001, 1.9999]
 temperature at 10 atm (K) [3001.6136]
 ```
+<!-- /example -->
 
 The enthalpy of the mixture is `224483.0077` J, and `hp` returns `3000.0000` K from it in `10` iterations, with `0.0001` mol of molecule and `1.9999` mol of atoms, so the two problems are the same state seen from two sides. At ten times the pressure the same enthalpy gives `3001.6136` K: more recombination releases a little more heat into the fixed enthalpy and the mixture is slightly hotter.
 
@@ -248,6 +254,7 @@ The enthalpy of the mixture is `224483.0077` J, and `hp` returns `3000.0000` K f
 
 The solver reports what it cannot solve. The program gives it zero atoms, element totals of the wrong length, and an iteration limit of two.
 
+<!-- example: natsci/guide/chem_09_gas_phase/equilibrium_composition_4.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -319,6 +326,7 @@ two elements    : natsci: equilibrium: element totals need one entry per element
 2 iterations : converged no, moles X2, X [0.4011, 1.2379]
 default      : converged yes, moles X2, X [0.3903, 1.2194]
 ```
+<!-- /example -->
 
 A total of zero atoms is an error because no species can form, and a total with the wrong number of elements is an error too. An iteration limit that is too small is not an error: the call returns `converged no` with a state that is on its way, `0.4011` and `1.2379` mol where the converged answer is `0.3903` and `1.2194`, and the element total of that state is not exactly conserved. Test `converged` before reading the moles.
 

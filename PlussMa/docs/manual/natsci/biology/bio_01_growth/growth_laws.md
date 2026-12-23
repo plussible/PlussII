@@ -14,6 +14,7 @@ Every argument may be an array. The rate `r`, the capacity `k` and the time `t` 
 
 The program starts a population of `1.5` with `r = 0.7` and `k = 10`, takes its logistic size at time `2` in closed form, and integrates the rate with `dynamics::simulate` over 200 steps. It then prints the Gompertz size for the same starting point, and the logistic size for three growth rates in one call.
 
+<!-- example: natsci/guide/bio_01_growth/growth_laws_1.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -49,6 +50,7 @@ RK4 n(2)         = [4.1712]
 Gompertz n(2)    = [6.2636]
 three growth rates, one call: [1.7732, 4.1712, 5.6596]
 ```
+<!-- /example -->
 
 The closed form and the integration agree to the four digits printed, and Gompertz growth, which fills the space faster at the start, is further along at the same time. In the last line the slowest rate has barely left the starting size while the fastest has passed half the capacity.
 
@@ -57,6 +59,7 @@ The closed form and the integration agree to the four digits printed, and Gomper
 
 At small sizes the population has all the room it needs, so the logistic law is close to the exponential law {math}`n(t) = n_0 e^{rt}`. The program starts four copies of a population of {math}`0.5` with growth rate {math}`0.4` and capacity {math}`100`, evaluates both laws at four times in one call each, and prints the two rate functions at the starting size.
 
+<!-- example: natsci/guide/bio_01_growth/growth_laws_2.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -93,6 +96,7 @@ logistic growth     [0.5000, 0.7441, 1.6410, 5.2486]
 logistic rate at n0 [0.1990, 0.1990, 0.1990, 0.1990]
 exponential rate    [0.2000, 0.2000, 0.2000, 0.2000]
 ```
+<!-- /example -->
 
 At time `1` the two curves are `0.7459` and `0.7441`, and they separate slowly: by time `6` the exponential has reached `5.5116` and the logistic `5.2486`, because the logistic law has begun to feel the capacity. The rates show the same thing at the start: `0.2000` for exponential growth and `0.1990` for logistic growth, which is smaller by the factor {math}`1 - n/k = 0.995`.
 
@@ -100,6 +104,7 @@ At time `1` the two curves are `0.7459` and `0.7441`, and they separate slowly: 
 
 The laws are defined only for positive sizes and capacities, and the functions say so. The program passes a zero capacity and a negative starting size to `logistic`, and a zero size to the Gompertz rate, which contains {math}`\ln(k/n)`.
 
+<!-- example: natsci/guide/bio_01_growth/growth_laws_3.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -139,6 +144,7 @@ zero capacity:       natsci: logistic: carrying capacity must be finite and stri
 negative start:      natsci: logistic: n0 must be strictly positive
 Gompertz at n = 0:   natsci: gompertz: n must be strictly positive
 ```
+<!-- /example -->
 
 Each call raises a `pluss::Error` whose message names the function and the argument, and nothing is computed from a value the law cannot accept. The three messages are the ones printed above, and `e.message()` is the text a program can show to its user.
 
@@ -153,6 +159,7 @@ Each call raises a `pluss::Error` whose message names the function and the argum
 
 Two mistakes are easy to make: integrating a fast law with too few steps, and mixing time units between the rate and the time. The program integrates a logistic law with {math}`r = 3` at four step counts and compares the result with the closed form, then evaluates the same curve with `r` per day and per week.
 
+<!-- example: natsci/guide/bio_01_growth/growth_laws_4.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -190,6 +197,7 @@ closed form      = [9.8615]
 r = 0.1 per day, 14 days  = [4.1712]
 r = 0.1 per week, 2 weeks = [1.7732]
 ```
+<!-- /example -->
 
 A single step overshoots the capacity (`11.6835` against a limit of `10`) and two steps undershoot (`7.6117`); only from about `8` steps do the digits settle (`9.8600`, then `9.8615` at `200`). If a population can exceed its carrying capacity in your output, the step count is the first thing to check. The last two lines show the unit mistake: `r = 0.1` per day over `14` days and `r = 0.1` per week over `2` weeks are different problems, `4.1712` against `1.7732`; keep `r` and `t` in the same unit.
 

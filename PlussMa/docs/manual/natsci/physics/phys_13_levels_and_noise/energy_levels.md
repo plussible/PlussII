@@ -21,24 +21,26 @@ A Hamiltonian {math}`H` is a Hermitian matrix. Its eigenvalues {math}`E_k` are t
 
 The Heisenberg interaction {math}`H = X\otimes X + Y\otimes Y + Z\otimes Z` couples two spins. The program prints its levels, the ground state and the entropy of one spin of the ground state.
 
+<!-- example: natsci/guide/phys_13_levels_and_noise/energy_levels_1.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
 
 #include <cmath>
-#include <complex>
 #include <numbers>
 
 using namespace pluss::tils;
 namespace quantum = pluss::ma::natsci::physics::quantum;
-using Complex = std::complex<double>;
-static pluss::Series cx(const std::vector<Complex> &values, const std::vector<std::int64_t> &shape) { return pluss::make_series(values, shape).to(pluss::ScalarType::Complex128); }
+static pluss::Series cx(const std::vector<double> &re, const std::vector<double> &im, const std::vector<std::int64_t> &shape) {
+  const auto f64 = pluss::ScalarType::Float64;
+  return pluss::series::complex(pluss::make_series(re, shape).to(f64), pluss::make_series(im, shape).to(f64));
+}
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
-static quantum::Op pauli_x() { return quantum::op(cx({{0, 0}, {1, 0}, {1, 0}, {0, 0}}, {2, 2})); }
-static quantum::Op pauli_y() { return quantum::op(cx({{0, 0}, {0, -1}, {0, 1}, {0, 0}}, {2, 2})); }
-static quantum::Op pauli_z() { return quantum::op(cx({{1, 0}, {0, 0}, {0, 0}, {-1, 0}}, {2, 2})); }
-static quantum::Op identity2() { return quantum::op(cx({{1, 0}, {0, 0}, {0, 0}, {1, 0}}, {2, 2})); }
+static quantum::Op pauli_x() { return quantum::op(cx({0, 1, 1, 0}, {0, 0, 0, 0}, {2, 2})); }
+static quantum::Op pauli_y() { return quantum::op(cx({0, 0, 0, 0}, {0, -1, 1, 0}, {2, 2})); }
+static quantum::Op pauli_z() { return quantum::op(cx({1, 0, 0, -1}, {0, 0, 0, 0}, {2, 2})); }
+static quantum::Op identity2() { return quantum::op(cx({1, 0, 0, 1}, {0, 0, 0, 0}, {2, 2})); }
 static quantum::Op plus(const quantum::Op &a, const quantum::Op &b) { return quantum::op(a.value().add(b.value()), a.spaces()); }
 static quantum::Op times(double c, const quantum::Op &a) { return quantum::op(a.value().mul(c), a.spaces()); }
 
@@ -71,6 +73,7 @@ probabilities                               = [0.0000, 0.5000, 0.5000, 0.0000]
 entropy of one spin = [1.0000] bit, purity = [0.5000]
 H is Hermitian: yes
 ```
+<!-- /example -->
 
 The four levels are `-3`, `1`, `1` and `1`: one level far below a degenerate triple. The ground state has energy `-3.0000` and equal probabilities `0.5000` for the states `|01>` and `|10>` and none for `|00>` and `|11>`, with amplitudes of opposite signs, the singlet. Its reduced state is completely mixed: one spin of the pair has purity `0.5000` and an entropy of `1.0000` bit, so the two spins are as entangled as two spins can be. The program also confirms `is_herm`.
 
@@ -78,24 +81,26 @@ The four levels are `-3`, `1`, `1` and `1`: one level far below a degenerate tri
 
 A row of three spins with the interaction {math}`-Z\otimes Z` between neighbours and a field {math}`-h X` on each, {math}`H = -(Z_1 Z_2 + Z_2 Z_3) - h(X_1 + X_2 + X_3)`, is the simplest model of a magnet. The program finds the ground state for five field strengths and prints its energy, the gap to the first excited level and the mean of {math}`X` per spin.
 
+<!-- example: natsci/guide/phys_13_levels_and_noise/energy_levels_2.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
 
 #include <cmath>
-#include <complex>
 #include <numbers>
 
 using namespace pluss::tils;
 namespace quantum = pluss::ma::natsci::physics::quantum;
-using Complex = std::complex<double>;
-static pluss::Series cx(const std::vector<Complex> &values, const std::vector<std::int64_t> &shape) { return pluss::make_series(values, shape).to(pluss::ScalarType::Complex128); }
+static pluss::Series cx(const std::vector<double> &re, const std::vector<double> &im, const std::vector<std::int64_t> &shape) {
+  const auto f64 = pluss::ScalarType::Float64;
+  return pluss::series::complex(pluss::make_series(re, shape).to(f64), pluss::make_series(im, shape).to(f64));
+}
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
-static quantum::Op pauli_x() { return quantum::op(cx({{0, 0}, {1, 0}, {1, 0}, {0, 0}}, {2, 2})); }
-static quantum::Op pauli_y() { return quantum::op(cx({{0, 0}, {0, -1}, {0, 1}, {0, 0}}, {2, 2})); }
-static quantum::Op pauli_z() { return quantum::op(cx({{1, 0}, {0, 0}, {0, 0}, {-1, 0}}, {2, 2})); }
-static quantum::Op identity2() { return quantum::op(cx({{1, 0}, {0, 0}, {0, 0}, {1, 0}}, {2, 2})); }
+static quantum::Op pauli_x() { return quantum::op(cx({0, 1, 1, 0}, {0, 0, 0, 0}, {2, 2})); }
+static quantum::Op pauli_y() { return quantum::op(cx({0, 0, 0, 0}, {0, -1, 1, 0}, {2, 2})); }
+static quantum::Op pauli_z() { return quantum::op(cx({1, 0, 0, -1}, {0, 0, 0, 0}, {2, 2})); }
+static quantum::Op identity2() { return quantum::op(cx({1, 0, 0, 1}, {0, 0, 0, 0}, {2, 2})); }
 static quantum::Op plus(const quantum::Op &a, const quantum::Op &b) { return quantum::op(a.value().add(b.value()), a.spaces()); }
 static quantum::Op times(double c, const quantum::Op &a) { return quantum::op(a.value().mul(c), a.spaces()); }
 
@@ -128,6 +133,7 @@ field 1.0000: ground energy -3.4940, gap to the next level 0.8901, mean X per sp
 field 2.0000: ground energy -6.2498, gap to the next level 2.7267, mean X per spin 0.9585
 field 5.0000: ground energy -15.1000, gap to the next level 8.6384, mean X per spin 0.9933
 ```
+<!-- /example -->
 
 Without a field the ground level is doubled, the spins all up or all down, so the gap is `0.0000` and the ground ket, which `ground` picks arbitrarily, has a mean of {math}`X` equal to `0.0000`. As the field grows the ground energy falls, `-2.4032`, `-3.4940`, `-6.2498`, `-15.1000`, the gap opens, `0.1939` to `8.6384`, and the spins turn along the field: the mean {math}`X` per spin goes from `0.5528` at `h = 0.5` to `0.9933` at `h = 5`. The state moves smoothly from a magnet, where the spins agree with each other, to a paramagnet, where each follows the field.
 
@@ -135,24 +141,26 @@ Without a field the ground level is doubled, the spins all up or all down, so th
 
 A state in a single level is stationary, and a state made of two levels beats at the frequency of their gap. The program takes the ground state and the first excited state of the chain with {math}`h = 1`, evolves each alone and then their equal superposition, and prints the overlap with the starting state at a quarter, a half and a whole revival time {math}`2\pi/\text{gap}`.
 
+<!-- example: natsci/guide/phys_13_levels_and_noise/energy_levels_3.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
 
 #include <cmath>
-#include <complex>
 #include <numbers>
 
 using namespace pluss::tils;
 namespace quantum = pluss::ma::natsci::physics::quantum;
-using Complex = std::complex<double>;
-static pluss::Series cx(const std::vector<Complex> &values, const std::vector<std::int64_t> &shape) { return pluss::make_series(values, shape).to(pluss::ScalarType::Complex128); }
+static pluss::Series cx(const std::vector<double> &re, const std::vector<double> &im, const std::vector<std::int64_t> &shape) {
+  const auto f64 = pluss::ScalarType::Float64;
+  return pluss::series::complex(pluss::make_series(re, shape).to(f64), pluss::make_series(im, shape).to(f64));
+}
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
-static quantum::Op pauli_x() { return quantum::op(cx({{0, 0}, {1, 0}, {1, 0}, {0, 0}}, {2, 2})); }
-static quantum::Op pauli_y() { return quantum::op(cx({{0, 0}, {0, -1}, {0, 1}, {0, 0}}, {2, 2})); }
-static quantum::Op pauli_z() { return quantum::op(cx({{1, 0}, {0, 0}, {0, 0}, {-1, 0}}, {2, 2})); }
-static quantum::Op identity2() { return quantum::op(cx({{1, 0}, {0, 0}, {0, 0}, {1, 0}}, {2, 2})); }
+static quantum::Op pauli_x() { return quantum::op(cx({0, 1, 1, 0}, {0, 0, 0, 0}, {2, 2})); }
+static quantum::Op pauli_y() { return quantum::op(cx({0, 0, 0, 0}, {0, -1, 1, 0}, {2, 2})); }
+static quantum::Op pauli_z() { return quantum::op(cx({1, 0, 0, -1}, {0, 0, 0, 0}, {2, 2})); }
+static quantum::Op identity2() { return quantum::op(cx({1, 0, 0, 1}, {0, 0, 0, 0}, {2, 2})); }
 static quantum::Op plus(const quantum::Op &a, const quantum::Op &b) { return quantum::op(a.value().add(b.value()), a.spaces()); }
 static quantum::Op times(double c, const quantum::Op &a) { return quantum::op(a.value().mul(c), a.spaces()); }
 static quantum::Op chain(double field) {
@@ -192,6 +200,7 @@ t / revival time            = [0.0000, 0.2500, 0.5000, 1.0000]
 overlap with the start      = [1.0000, 0.5000, 0.0000, 1.0000]
 energy at every time        = [-3.0489, -3.0489, -3.0489, -3.0489] (the mean of -3.4940 and -2.6039 is -3.0489)
 ```
+<!-- /example -->
 
 The ground state stays in itself: its overlap with the starting state is `1.0000` at every time. The gap is `0.8901`, so the revival time is `7.0591`. The superposition has an overlap of `0.5000` after a quarter of the revival time, `0.0000` after half, when it has become the orthogonal combination, and `1.0000` after the whole revival time. Its energy is constant at `-3.0489`, the mean of the two levels `-3.4940` and `-2.6039`, because the probabilities of the levels do not change.
 
@@ -206,40 +215,42 @@ The ground state stays in itself: its overlap with the starting state is `1.0000
 
 Operators that are not Hermitian, an observable and a state that belong to different systems, and a degenerate ground level. The program tries each.
 
+<!-- example: natsci/guide/phys_13_levels_and_noise/energy_levels_4.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
 
 #include <cmath>
-#include <complex>
 #include <numbers>
 
 using namespace pluss::tils;
 namespace quantum = pluss::ma::natsci::physics::quantum;
-using Complex = std::complex<double>;
-static pluss::Series cx(const std::vector<Complex> &values, const std::vector<std::int64_t> &shape) { return pluss::make_series(values, shape).to(pluss::ScalarType::Complex128); }
+static pluss::Series cx(const std::vector<double> &re, const std::vector<double> &im, const std::vector<std::int64_t> &shape) {
+  const auto f64 = pluss::ScalarType::Float64;
+  return pluss::series::complex(pluss::make_series(re, shape).to(f64), pluss::make_series(im, shape).to(f64));
+}
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
-static quantum::Op pauli_x() { return quantum::op(cx({{0, 0}, {1, 0}, {1, 0}, {0, 0}}, {2, 2})); }
-static quantum::Op pauli_y() { return quantum::op(cx({{0, 0}, {0, -1}, {0, 1}, {0, 0}}, {2, 2})); }
-static quantum::Op pauli_z() { return quantum::op(cx({{1, 0}, {0, 0}, {0, 0}, {-1, 0}}, {2, 2})); }
-static quantum::Op identity2() { return quantum::op(cx({{1, 0}, {0, 0}, {0, 0}, {1, 0}}, {2, 2})); }
+static quantum::Op pauli_x() { return quantum::op(cx({0, 1, 1, 0}, {0, 0, 0, 0}, {2, 2})); }
+static quantum::Op pauli_y() { return quantum::op(cx({0, 0, 0, 0}, {0, -1, 1, 0}, {2, 2})); }
+static quantum::Op pauli_z() { return quantum::op(cx({1, 0, 0, -1}, {0, 0, 0, 0}, {2, 2})); }
+static quantum::Op identity2() { return quantum::op(cx({1, 0, 0, 1}, {0, 0, 0, 0}, {2, 2})); }
 static quantum::Op plus(const quantum::Op &a, const quantum::Op &b) { return quantum::op(a.value().add(b.value()), a.spaces()); }
 static quantum::Op times(double c, const quantum::Op &a) { return quantum::op(a.value().mul(c), a.spaces()); }
 int main() {
   OutputEngine out;
   out.print_defaults(PrintOptions{}.fixed(4).with_sep(""));
   // a Hamiltonian with a complex off-diagonal term that is not matched by its conjugate is not Hermitian
-  const auto skew = quantum::op(cx({{0, 0}, {1, 0}, {0, 0}, {0, 0}}, {2, 2}));
+  const auto skew = quantum::op(cx({0, 1, 0, 0}, {0, 0, 0, 0}, {2, 2}));
   out.writeln("is_herm: ", quantum::is_herm(skew).item<bool>() ? "yes" : "no");
   try { (void)quantum::spectrum(skew); } catch (const pluss::Error &e) { out.writeln("spectrum: ", e.message()); }
   try { (void)quantum::ground(skew); } catch (const pluss::Error &e) { out.writeln("ground: ", e.message()); }
   // an operator for one spin and a state of two spins: the sizes are given when the objects are built, and they must agree
-  const auto pair = quantum::ket(cx({{1, 0}, {0, 0}, {0, 0}, {0, 0}}, {4}), {2, 2});
+  const auto pair = quantum::ket(cx({1, 0, 0, 0}, {0, 0, 0, 0}, {4}), {2, 2});
   try { (void)quantum::expect(pauli_z(), pair); } catch (const pluss::Error &e) { out.writeln("Z on a pair: ", e.message()); }
   // the operator built for the pair: Z on the first spin, identity on the second
   const auto z_first = quantum::tensor(pauli_z(), identity2());
-  out.writeln("Z on the first spin of |00> = ", flat(quantum::expect(z_first, quantum::ket(cx({{1, 0}, {0, 0}, {0, 0}, {0, 0}}, {4}), {2, 2}))));
+  out.writeln("Z on the first spin of |00> = ", flat(quantum::expect(z_first, quantum::ket(cx({1, 0, 0, 0}, {0, 0, 0, 0}, {4}), {2, 2}))));
   // a degenerate ground level: any state in it is a ground state, and ground() returns just one of them
   const auto h = quantum::tensor(quantum::tensor(pauli_z(), pauli_z()), identity2());
   const auto g = quantum::ground(quantum::op(h.value().mul(-1.0), h.spaces()));
@@ -259,6 +270,7 @@ Z on the first spin of |00> = [1.0000]
 levels of -Z Z (x) 1: [-1.0000, -1.0000, -1.0000, -1.0000, 1.0000, 1.0000, 1.0000, 1.0000]
 probabilities of the ground state returned: [1.0000, 0.0000, 0.0000, 0.0000, 0.0000, 0.0000, 0.0000, 0.0000]
 ```
+<!-- /example -->
 
 `is_herm` reports `no` for the operator with a single off-diagonal entry, and both `spectrum` and `ground` refuse it, because it has no real levels. The observable {math}`Z` for one spin cannot act on a pair, and the message says that the spaces differ; the operator `tensor(Z, 1)` that acts on the first spin gives `1.0000` for the state `|00>`. For {math}`-Z\otimes Z\otimes 1` the lowest level appears `4` times in a list of `8`, `-1.0000`, and `ground` returns one of the four, here `|000>`: do not read a physical meaning into which one.
 

@@ -24,6 +24,7 @@ N^{*} = \frac{y\,D\,(S_0 - R^{*})}{m}.
 
 The program defines four species and prints the equilibrium of the community of species `1` and `2`, the growth rates of all four species in it, and the equilibria of the communities `{1}` and `{1,2,3}`.
 
+<!-- example: natsci/guide/bio_29_communities/assembly_1.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -62,6 +63,7 @@ equilibrium of {1}            [1.0000, 0.0000, 0.0000, 0.0000]
 equilibrium of {1,2,3}        [0.7554, 0.5161, 0.1909, 0.0000]
 growth rate of species 4 in {1,2,3} [-0.3583]
 ```
+<!-- /example -->
 
 In the community of species `1` and `2` the equilibrium is `(0.7727, 0.5682)` with zeros for the absent species, and the growth rates are `0.0000` for the residents (they are at equilibrium), `0.1614` for species `3` and `-0.3045` for species `4`: species `3` can invade this community, species `4` cannot. Adding species `3` moves the equilibrium to `(0.7554, 0.5161, 0.1909)`, and species `4` is still excluded, with growth rate `-0.3583`.
 
@@ -69,6 +71,7 @@ In the community of species `1` and `2` the equilibrium is `(0.7727, 0.5682)` wi
 
 The program lets the four species arrive one at a time. Each one joins if its growth rate when rare is positive, and the equilibrium of the residents is printed after every arrival.
 
+<!-- example: natsci/guide/bio_29_communities/assembly_2.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -109,6 +112,7 @@ species [3.0000] arrives, growth rate when rare [0.1614]  joins
 species [4.0000] arrives, growth rate when rare [-0.3583]  fails
    residents [1.0000, 1.0000, 1.0000, 0.0000] equilibrium [0.7554, 0.5161, 0.1909, 0.0000]
 ```
+<!-- /example -->
 
 Species `1` joins an empty community with its own growth rate `1.0000` and settles at `1.0000`. Species `2` (rate `0.5000` when rare) and species `3` (`0.1614`) join, each reducing the others, and species `4` fails (`-0.3583`), so the assembled community is `{1,2,3}` at `(0.7554, 0.5161, 0.1909)`. This is the same community as the interior equilibrium of the three-species model on the [competition page](../bio_02_interactions/competition.md); invasion is a way to find which species belong to it. The order of arrival can matter when the invasion rates change sign, so assembly is worth repeating in other orders.
 
@@ -116,6 +120,7 @@ Species `1` joins an empty community with its own growth rate `1.0000` and settl
 
 The program computes the break-even nutrient level of a consumer, checks that the uptake there equals the mortality, computes the equilibrium density, confirms both by integrating the chemostat for `200` time units, and then raises the supply.
 
+<!-- example: natsci/guide/bio_29_communities/assembly_3.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -158,6 +163,7 @@ supply [5.0000] N* [4.1429]
 supply [10.0000] N* [9.1429]
 supply [20.0000] N* [19.1429]
 ```
+<!-- /example -->
 
 The break-even level is $R^* = 0.8571$, where the uptake `0.3000` exactly equals the mortality. The equilibrium density is $N^* = 9.1429$, and the integrated chemostat ends at `(0.8571, 9.1429)`, the same two numbers. The consumer holds the nutrient at $R^*$ whatever the supply, and takes up the difference as population: supplies of `5`, `10` and `20` give `4.1429`, `9.1429` and `19.1429`, each `0.8571` less than the supply.
 
@@ -172,6 +178,7 @@ The break-even level is $R^* = 0.8571$, where the uptake `0.3000` exactly equals
 
 The density formula is only meaningful above the break-even level. The program gives two consumers of different yield the same supply, and then a supply below the break-even level.
 
+<!-- example: natsci/guide/bio_29_communities/assembly_4.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -204,6 +211,7 @@ break-even levels             [0.8571, 0.8571]
 N* for yields (1, 2)          [9.1429, 18.2857]
 supply 0.5 (below R* = 0.857) [-0.3571, -0.3571]
 ```
+<!-- /example -->
 
 The two consumers share `R* = 0.8571`, and the one with twice the yield reaches twice the density, `18.2857` against `9.1429`. A supply of `0.5` is below the break-even level, and the formula returns `-0.3571`: a negative density is not a population but a statement that the consumer cannot live on that supply, and you must treat it as zero.
 

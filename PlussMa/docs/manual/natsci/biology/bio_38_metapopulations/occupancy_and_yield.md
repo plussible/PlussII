@@ -18,6 +18,7 @@ with colonisation rate {math}`c` and extinction rate {math}`e`. `ecology::levins
 
 The program fixes the colonisation rate at `0.4`, simulates the fraction of occupied patches from `5%` for three extinction rates, and compares with the formula. It then repeats two cases with the rescue effect.
 
+<!-- example: natsci/guide/bio_38_metapopulations/occupancy_and_yield_1.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -60,6 +61,7 @@ extinction 0.5000: formula 1 - e/c = 0.0000, simulated 0.0000
 rescue effect, extinction 0.3000: p after 200 time units 1.0000
 rescue effect, extinction 0.5000: p after 200 time units 0.0000
 ```
+<!-- /example -->
 
 The simulation settles exactly at the formula {math}`1 - e/c`: `0.7500` for {math}`e = 0.1`, `0.2500` for {math}`e = 0.3` and `0.0000` for {math}`e = 0.5`, where extinction exceeds colonisation and the species cannot persist. With the rescue effect the net rate is {math}`(c - e)p(1-p)` and there is no intermediate level: for {math}`e = 0.3` the species spreads to every patch (`1.0000`) and for {math}`e = 0.5` it dies out (`0.0000`).
 
@@ -67,6 +69,7 @@ The simulation settles exactly at the formula {math}`1 - e/c`: `0.7500` for {mat
 
 Four patches on a line, three of them close together and the fourth far from the others, are connected by the matrix in the program. It prints the metapopulation capacity and follows the occupancy of all four patches for three extinction rates.
 
+<!-- example: natsci/guide/bio_38_metapopulations/occupancy_and_yield_2.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -104,6 +107,7 @@ extinction 0.6000: occupancy after 300 time units [0.4747, 0.5589, 0.4755, 0.038
 extinction 1.2000: occupancy after 300 time units [0.0260, 0.0335, 0.0260, 0.0011]
 extinction 2.0000: occupancy after 300 time units [0.0000, 0.0000, 0.0000, 0.0000]
 ```
+<!-- /example -->
 
 The capacity is `1.2363`. For {math}`e = 0.6` and {math}`e = 1.2`, both below it, the species persists, but the isolated patch is occupied much less (`0.0381` and `0.0011`) than the patches in the cluster (`0.4747`, `0.5589`, `0.4755` and `0.0260`, `0.0335`, `0.0260`); for {math}`e = 2.0` above the capacity everything is lost. A patch that is poorly connected is a poor place to live even when the metapopulation as a whole persists.
 
@@ -111,6 +115,7 @@ The capacity is `1.2363`. For {math}`e = 0.6` and {math}`e = 1.2`, both below it
 
 A logistic stock with {math}`r = 0.5`, {math}`K = 100` and catchability {math}`q = 0.01` is fished with five efforts. The program prints the equilibrium stock and the yield for each.
 
+<!-- example: natsci/guide/bio_38_metapopulations/occupancy_and_yield_3.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -150,6 +155,7 @@ effort 25.0000: stock 50.0000, yield 12.5000
 effort 40.0000: stock 20.0000, yield 8.0000
 effort 60.0000: stock -20.0000, yield -12.0000
 ```
+<!-- /example -->
 
 The yield rises with effort until it reaches the maximum sustainable yield {math}`rK/4 = 12.5` at the effort {math}`r/(2q) = 25`, where the stock has been halved to `50`. More effort gives less, because the stock falls faster than the effort rises: `8.0000` at effort `40` with a stock of `20`. At effort `60`, beyond {math}`r/q = 50`, the formulas return a negative stock and yield: that is the signal that no positive equilibrium exists and the stock is driven to zero.
 
@@ -163,6 +169,7 @@ The yield rises with effort until it reaches the maximum sustainable yield {math
 
 A fixed quota looks safe because it is below the maximum, but it can still empty the stock. The program computes the equilibria for four quotas and follows two stocks under a quota of `10`, one just above and one just below the unstable equilibrium.
 
+<!-- example: natsci/guide/bio_38_metapopulations/occupancy_and_yield_4.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -206,11 +213,13 @@ quota 15.0000: exists 0.0000, stable stock 50.0000, unstable stock 50.0000
 quota 10, start 30.0000: stock at times 5, 10, 14 = 34.1524, 42.9662, 52.7060
 quota 10, start 27.0000: stock at times 5, 10, 14 = 25.6244, 20.8460, 6.3465
 ```
+<!-- /example -->
 
 For quotas of `5` and `10` there are two equilibria, a stable one (`88.7298` and `72.3607`) and an unstable one (`11.2702` and `27.6393`). At the maximum `12.5` they merge at `50`, and for a quota of `15` there is none: `exists` is `0.0000` and the two numbers printed are placeholders that you must not use. A stock of `30` under the quota of `10` recovers (`34.1524`, `42.9662`, `52.7060` at times `5`, `10` and `14`), while one of `27`, just below the unstable equilibrium `27.6393`, collapses (`25.6244`, `20.8460`, `6.3465`). Fishing at the same rate as before can turn a recoverable stock into a lost one.
 
 The effort formula does not stop at zero. The program asks for the equilibrium at an effort beyond {math}`r/q`, and for a quota above the maximum.
 
+<!-- example: natsci/guide/bio_38_metapopulations/occupancy_and_yield_5.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -245,6 +254,7 @@ effort 40 (r/q = 50): stock 20.0000
 effort 80 (r/q = 50): stock -60.0000, yield -48.0000
 quota 20 > r K / 4: exists 0.0000, stable stock 50.0000, unstable stock 50.0000
 ```
+<!-- /example -->
 
 At effort `40` the stock is `20.0000`; at `80`, beyond {math}`r/q = 50`, the formula returns `-60.0000` and a yield of `-48.0000`, which are not populations but a signal that the stock is extinct. A quota of `20` exceeds {math}`rK/4 = 12.5`, and again `exists` is `0.0000`.
 

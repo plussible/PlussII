@@ -12,6 +12,7 @@ In a finite population some alleles are lost by chance even if neutral, and a ne
 
 The program compares the exact chain with the closed form for three relative fitnesses in a population of `50`, prints takeover chances and mean times from several starting numbers, and then simulates `200` neutral populations of `100` starting at `50%`.
 
+<!-- example: natsci/guide/bio_08_genetics/drift_1.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -59,6 +60,7 @@ r = 1.1: takeover chance from 1, 10, 25 mutants = [0.0917, 0.6197, 0.9155]
 r = 1.1: expected steps until one type is left, from 1, 10, 25 mutants = [296.7290, 1311.9583, 1260.4430]
 neutral drift from 50%: 94 of 200 populations ended with A fixed, after 1296 generations, all absorbed: yes
 ```
+<!-- /example -->
 
 A neutral mutant (`r = 1`) takes over with probability `1/50 = 0.02`; a mutant that is `10%` fitter with probability only `0.0917`, and one that is `50%` fitter with `0.3333`: even a large advantage is often lost to chance when the mutant is rare. The exact chain and the closed form agree to four digits. Starting from `25` mutants the takeover chance is `0.9155`. In the neutral simulation `94` of `200` populations ended with `A` fixed, about the expected half, and every one was absorbed in the end.
 
@@ -67,6 +69,7 @@ A neutral mutant (`r = 1`) takes over with probability `1/50 = 0.02`; a mutant t
 
 Drift acts faster in small populations. `genetics::simulate` runs every starting frequency as its own population, so the program starts `300` neutral populations at {math}`50\%` for each of three population sizes and reports when every one has lost an allele and how many ended with {math}`A`.
 
+<!-- example: natsci/guide/bio_08_genetics/drift_2.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -100,6 +103,7 @@ population 10: all 300 populations had lost an allele after 120 generations (yes
 population 50: all 300 populations had lost an allele after 592 generations (yes); A won in 147
 population 250: all 300 populations had lost an allele after 5000 generations (yes); A won in 141
 ```
+<!-- /example -->
 
 In a population of `10` all `300` replicates were absorbed within `120` generations, for `50` within `592` and for `250` only by generation `5000`: the time to lose an allele grows with the population size. In every case {math}`A` wins about half of the time (`143`, `147` and `141` of `300`) since the alleles are neutral and symmetric.
 
@@ -107,6 +111,7 @@ In a population of `10` all `300` replicates were absorbed within `120` generati
 
 A new advantage is not enough to guarantee success. The program starts {math}`A` at {math}`10\%` in `500` populations of `100` individuals with three selection strengths and counts how often it is fixed.
 
+<!-- example: natsci/guide/bio_08_genetics/drift_3.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -140,6 +145,7 @@ s = 0.0000: A fixed in 47 of 500 populations (0.0940)
 s = 0.0500: A fixed in 422 of 500 populations (0.8440)
 s = 0.2000: A fixed in 499 of 500 populations (0.9980)
 ```
+<!-- /example -->
 
 With no selection {math}`A` is fixed in `47` of `500` populations (`0.0940`), close to its starting frequency of `0.1`. With a {math}`5\%` advantage it is fixed in `422` (`0.8440`) and with a {math}`20\%` advantage in `499`. Even a strong advantage is occasionally lost, but the weaker the advantage the more the outcome is left to chance.
 
@@ -147,6 +153,7 @@ With no selection {math}`A` is fixed in `47` of `500` populations (`0.0940`), cl
 
 The exact Moran chain gives the takeover chance and the time to absorption for any population size. The program takes a lone mutant with a {math}`10\%` fitness advantage in populations of `10` to `80`, and compares both numbers with the neutral values.
 
+<!-- example: natsci/guide/bio_08_genetics/drift_4.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -180,6 +187,7 @@ N = 20: takeover chance 0.1068 (neutral 0.0500), steps to absorption 82.7453 (ne
 N = 40: takeover chance 0.0930 (neutral 0.0250), steps to absorption 218.6796 (neutral 170.1417)
 N = 80: takeover chance 0.0910 (neutral 0.0125), steps to absorption 553.8623 (neutral 396.2383)
 ```
+<!-- /example -->
 
 The takeover chance falls with the population size, from `0.1480` for `10` to `0.0910` for `80`, but it falls much more slowly than the neutral value `1/N`: the advantage matters more the larger the population, `7.3` times the neutral chance at `N = 80`. The steps to absorption grow quickly with {math}`N` (`30.58` to `553.86`) and are longer than the neutral ones for every size.
 
@@ -194,6 +202,7 @@ The takeover chance falls with the population size, from `0.1480` for `10` to `0
 
 A simulation that stops early leaves most populations between the extremes, and counting the fixed ones then undercounts. The program runs the page's `200` neutral populations with a limit of `50` and of `2000` generations.
 
+<!-- example: natsci/guide/bio_08_genetics/drift_5.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -225,6 +234,7 @@ Output
 limit 50 generations: fixed 2, lost 2, still polymorphic 196, absorbed: no
 limit 2000 generations: fixed 94, lost 106, still polymorphic 0, absorbed: yes
 ```
+<!-- /example -->
 
 After `50` generations only `4` of `200` have been absorbed (`2` fixed, `2` lost) and `196` are still polymorphic, with `absorbed: no`. After `2000` generations all are absorbed, `94` fixed and `106` lost. A fixation fraction is meaningful only when `absorbed` is `yes`.
 

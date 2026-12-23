@@ -12,6 +12,7 @@ Lengths are measured in units of the optimal fiber length and forces in units of
 
 The program evaluates the active and passive force-length curves at five fiber lengths, the force-velocity factor at five velocities and the tendon force at four tendon lengths.
 
+<!-- example: natsci/guide/bio_11_muscle/force_curves_1.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -51,6 +52,7 @@ force-velocity          [0.0000, 0.2340, 1.0000, 1.5884, 1.7943]
 tendon length           [1.0000, 1.0200, 1.0400, 1.0500]
 tendon force            [0.0000, 0.2156, 0.6635, 1.0447]
 ```
+<!-- /example -->
 
 The active force is `1.0000` at the optimal length and drops to `0.3021` at `0.6` and `0.3802` at `1.4`, while the passive force is `0.0182` at the optimum and rises to `0.2635` at `1.4`. The force-velocity factor is `0.0000` at the maximum shortening speed, `1.0000` when the fiber is still and `1.7943` at the fastest lengthening. The tendon is slack at `1.00`, carries `0.2156` of the maximum force at `1.02` and `1.0447` at a strain of `5%`.
 
@@ -58,6 +60,7 @@ The active force is `1.0000` at the optimal length and drops to `0.3021` at `0.6
 
 The curves are used backwards too. `force_velocity_inverse(multiplier)` gives the fiber velocity that produces a force multiplier, and `tendon_length_from_force(force)` the tendon length that carries a force. The program checks the round trip for both.
 
+<!-- example: natsci/guide/bio_11_muscle/force_curves_2.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -98,6 +101,7 @@ tendon force             [0.0000, 0.2500, 0.5000, 1.0000]
 tendon length            [1.0000, 1.0222, 1.0343, 1.0490]
 force from that length   [0.0000, 0.2500, 0.5000, 1.0000]
 ```
+<!-- /example -->
 
 A force multiplier of `0.0748` to `1.7268` corresponds to velocities from `-0.8` to `0.8`, and the inverse returns the original velocities to four digits. A tendon carrying `0.25` of the maximum force is only `2.2%` longer than its slack length (`1.0222`), and the force from that length is exactly the input.
 
@@ -105,6 +109,7 @@ A force multiplier of `0.0748` to `1.7268` corresponds to velocities from `-0.8`
 
 The shapes differ between muscles. `active_force_length(l, width_scale)` widens or narrows the active curve, and `passive_force_length(l, strain_at_one)` sets how stiff the passive tissue is, by the strain at which it carries the maximum isometric force.
 
+<!-- example: natsci/guide/bio_11_muscle/force_curves_3.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -140,6 +145,7 @@ passive, strain at unit 0.4000  [0.0003, 0.0025, 0.0183, 0.1353, 1.0000]
 passive, strain at unit 0.6000  [0.0012, 0.0047, 0.0182, 0.0694, 0.2635]
 passive, strain at unit 0.9000  [0.0026, 0.0070, 0.0178, 0.0441, 0.1079]
 ```
+<!-- /example -->
 
 A narrow active curve (`0.7`) gives `0.0305` at fiber length `0.6` and `0.1485` at `1.4`, a wide one (`1.4`) gives `0.7170` and `0.6121`. A stiff passive curve, with unit force at a strain of `0.4`, reaches `1.0000` at length `1.4`, while a compliant one, strain `0.9`, only `0.1079`.
 
@@ -147,6 +153,7 @@ A narrow active curve (`0.7`) gives `0.0305` at fiber length `0.6` and `0.1485` 
 
 Force is not produced the instant a neural excitation arrives. `activation_rate(activation, excitation, params)` is the rate of change of activation, which rises fast and falls more slowly. The program prints the rates for full and for zero excitation at three activation levels, and then steps a pulse of excitation with `1` ms Euler steps.
 
+<!-- example: natsci/guide/bio_11_muscle/force_curves_4.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -191,6 +198,7 @@ t = 100 ms: excitation 1.0000, activation 0.9744
 t = 150 ms: excitation 0.0000, activation 0.1262
 t = 200 ms: excitation 0.0000, activation 0.0045
 ```
+<!-- /example -->
 
 With full excitation activation rises at `40.9019` per second from `0.2` and more slowly as it approaches `1`; with none it falls at `-9.5267` to `-26.6721` per second. In the pulse, activation reaches `0.6009` after `20` ms and `0.9744` after `100` ms, and after the excitation stops it falls to `0.1262` in `50` ms and to `0.0045` after `100`.
 
@@ -204,6 +212,7 @@ With full excitation activation rises at `40.9019` per second from `0.2` and mor
 
 The curves expect normalised lengths and speeds. The program passes a fiber length in metres by mistake, and then speeds beyond the maximum shortening speed.
 
+<!-- example: natsci/guide/bio_11_muscle/force_curves_5.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -234,6 +243,7 @@ Output
 active force at 0.12 (metres by mistake) = [0.0045], at 1.2 (normalised) = [0.7937]
 force-velocity at -1, -1.5, -3 = [0.0000, 0.0000, 0.0000]
 ```
+<!-- /example -->
 
 A fiber of `0.12` m with an optimal length of `0.10` m is `1.2` optimal lengths. Typed as `0.12` it is read as a fiber far shorter than its optimum and the active force is almost zero (`0.0045`), while the correct `1.2` gives `0.7937`. Faster shortening than the maximum speed (`-1`) gives a force factor of exactly `0.0000`: the curve does not go negative, so a speed of `-1.5` or `-3` is not an error, but it carries no more information than `-1`.
 

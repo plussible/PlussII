@@ -18,6 +18,7 @@ with the three gating variables {math}`m`, {math}`h` and {math}`n` evolving at e
 
 The program lays the axon on a ring of `600` nodes `0.02` cm apart, depolarises the first twenty nodes (`0.4` cm) to `40` mV and reports where the largest voltage on the first half of the ring is at `1`, `2`, `3` and `4` ms, with the voltage there and the speed between rows.
 
+<!-- example: natsci/guide/bio_39_axons/impulse_conduction_1.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -80,6 +81,7 @@ time 3.000 ms: pulse peak at x = 2.420 cm, voltage there 102.938 mV
 time 4.000 ms: pulse peak at x = 3.660 cm, voltage there 102.966 mV
    speed since the last row = 12.400 m/s
 ```
+<!-- /example -->
 
 At `1` ms the peak is still at the stimulated end (`0.180` cm, `45.739` mV) while the impulse forms. By `2` ms it has reached its full height of about `103` mV and then travels with that height and a steady speed: `2.420` cm at `3` ms and `3.660` cm at `4` ms, `12.400` m/s in each of the last two intervals. A pulse that keeps its amplitude while it moves is what distinguishes an impulse from the passive spread of a signal.
 
@@ -87,6 +89,7 @@ At `1` ms the peak is still at the stimulated end (`0.180` cm, `45.739` mV) whil
 
 A larger fibre has more current-carrying cross-section for the same membrane area. The program times the impulse at `2` cm and at `4` cm from the stimulated end, for three radii differing by factors of two, and prints the speed.
 
+<!-- example: natsci/guide/bio_39_axons/impulse_conduction_2.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -155,6 +158,7 @@ radius 0.012 cm: crossing times 1.850 and 4.150 ms, speed 8.696 m/s, speed / sqr
 radius 0.024 cm: crossing times 1.500 and 3.100 ms, speed 12.500 m/s, speed / sqrt(radius) = 81.025
 radius 0.048 cm: crossing times 1.300 and 2.450 ms, speed 17.391 m/s, speed / sqrt(radius) = 79.713
 ```
+<!-- /example -->
 
 The speed rises with the radius, from `8.696` m/s at `0.0119` cm to `12.500` m/s at `0.0238` cm and `17.391` m/s at `0.0476` cm, and speed divided by {math}`\sqrt{a}` is nearly constant (`79.7`, `81.0`, `79.7`): the speed grows as the square root of the radius, because the diffusivity {math}`a/(2R_aC_m)` does. A fibre four times as wide conducts twice as fast, which is why large invertebrate axons are thick.
 
@@ -162,6 +166,7 @@ The speed rises with the radius, from `8.696` m/s at `0.0119` cm to `12.500` m/s
 
 Without active channels the signal cannot be regenerated. The program injects a steady current at the middle of a passive cable with {math}`\lambda = 0.1` cm and {math}`\tau = 2` ms and compares the steady voltage at four distances with {math}`e^{-x/\lambda}`.
 
+<!-- example: natsci/guide/bio_39_axons/impulse_conduction_3.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -223,6 +228,7 @@ distance 0.1000 cm (1.0000 lambda): relative voltage 0.3680, exp(-x/lambda) = 0.
 distance 0.2000 cm (2.0000 lambda): relative voltage 0.1354, exp(-x/lambda) = 0.1353
 distance 0.3000 cm (3.0000 lambda): relative voltage 0.0498, exp(-x/lambda) = 0.0498
 ```
+<!-- /example -->
 
 The voltage at the injection site is `4.9938`. At `0.5` length constants it is `0.6067` of that against {math}`e^{-0.5} = 0.6065`, at one it is `0.3680` against `0.3679`, at two `0.1354` against `0.1353`, and at three `0.0498` against `0.0498`. The signal decays by a factor {math}`e` for every length constant, so a passive fibre of a few length constants cannot carry a signal over a long distance, and this is why the active fibre above, which regenerates the impulse at every node, is needed.
 
@@ -236,6 +242,7 @@ The voltage at the injection site is `4.9938`. At `0.5` length constants it is `
 
 The explicit step must respect the diffusive limit, and the four variables sit on the second-to-last axis. The program asks for the largest stable step, runs the axon for `1` ms with a step inside it and with a step ten times larger, and passes a state laid out as {math}`[N, 4]`.
 
+<!-- example: natsci/guide/bio_39_axons/impulse_conduction_4.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -296,6 +303,7 @@ step 0.0005 ms: voltage at node 50 after 1 ms = 9.0544
 step 0.005 ms: error: natsci: simulate_axon: the step is too large for the diffusion along the fibre (see axon_max_stable_dt); use more steps
 layout [nodes, 4]: error: natsci: hodgkin_huxley_axon: state must be [..., 4, N]
 ```
+<!-- /example -->
 
 The largest stable step for this grid is `0.0008` ms (`axon_max_stable_dt`), and a step of `0.0005` ms runs and gives `9.0544` mV at node `50` after `1` ms. A step of `0.005` ms is refused with an error that names the limit, instead of silently overflowing into `nan`, and the layout {math}`[N, 4]` is refused with a message that names the shape the function needs. Take the step from `axon_max_stable_dt`, then halve it once to confirm that the result does not change.
 

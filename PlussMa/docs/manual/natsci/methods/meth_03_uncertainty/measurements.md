@@ -21,6 +21,7 @@ A `Measurement` holds a value {math}`x` and a standard uncertainty {math}`u(x) \
 
 The density of a metal block is its mass divided by its volume, {math}`\rho = m/(abc)`. The program builds the mass and the three edges, each read once with its own standard uncertainty, forms the volume with the product operator and the density with the quotient operator, and prints the intervals and relative uncertainties.
 
+<!-- example: natsci/guide/meth_03_uncertainty/measurements_1.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -61,6 +62,7 @@ edge a: 0.08000 m, interval [0.07980, 0.08020] m
 volume  = 100.00000 +- 0.92871 cm^3, relative 0.00929
 density = 4520.00000 +- 42.27437 kg/m^3, relative 0.00935
 ```
+<!-- /example -->
 
 The mass has a relative uncertainty of `0.00111` and the interval of the edge {math}`a` is [`0.07980`, `0.08020`] m. The volume is {math}`100 \pm 0.9287` cm³ (`0.00929` relative) and the density {math}`4520 \pm 42.27` kg/m³ (`0.00935` relative). The thinnest edge dominates: its relative uncertainty is `0.008` against `0.0025` and `0.004` for the others, and the mass contributes almost nothing. The dimension of the result, a mass over a length cubed, is tracked by the type.
 
@@ -68,6 +70,7 @@ The mass has a relative uncertainty of `0.00111` and the interval of the edge {m
 
 Measurements can hold a whole array. The program forms two batches of five lengths, each with its own uncertainty per reading, and prints the sum, the difference, the product and the relative uncertainties.
 
+<!-- example: natsci/guide/meth_03_uncertainty/measurements_2.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -105,6 +108,7 @@ a - b      = [0.5000, 1.5000, 2.5000, 3.5000, 4.5000] +- [0.1414, 0.2236, 0.2236
 a * b      = [0.5000, 1.0000, 1.5000, 2.0000, 2.5000] +- [0.1118, 0.4031, 0.3162, 0.8062, 0.5220] m^2
 relative   = [0.1000, 0.0500, 0.0667, 0.0500, 0.0600]
 ```
+<!-- /example -->
 
 The sum and the difference have the same uncertainties, `0.1414, 0.2236, 0.2236, 0.2828, 0.3162`, since variances add in both. The product is in m² with uncertainties `0.1118, 0.4031, 0.3162, 0.8062, 0.5220`, which depend on the sizes of the values as well as of the uncertainties. The relative uncertainties of the first batch are `0.1000, 0.0500, 0.0667, 0.0500, 0.0600`.
 
@@ -112,6 +116,7 @@ The sum and the difference have the same uncertainties, `0.1414, 0.2236, 0.2236,
 
 The values of a `Series` measurement stay on the autodiff tape. The program marks the raw readings, adds two measurements and asks for the derivative of the sum of the results with respect to the raw readings.
 
+<!-- example: natsci/guide/meth_03_uncertainty/measurements_3.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -146,6 +151,7 @@ Output
 sum = [4.00000, 6.00000] +- [0.50000, 0.50000]
 d(sum of values)/d(raw reading) = [1.00000, 1.00000]
 ```
+<!-- /example -->
 
 The sum is {math}`(4, 6) \pm (0.5, 0.5)` and the derivative of the summed values with respect to each raw reading is `1.00000`, as it must be for a sum. The measurement did not cut the chain: you can differentiate a result, or a fit that uses it, with respect to the original readings.
 
@@ -160,6 +166,7 @@ The sum is {math}`(4, 6) \pm (0.5, 0.5)` and the derivative of the summed values
 
 The operators assume independent errors, and the same measurement used twice is not independent of itself. The program computes {math}`x - x` and {math}`x\,x` for {math}`x = 5.0 \pm 0.2` m.
 
+<!-- example: natsci/guide/meth_03_uncertainty/measurements_4.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -190,11 +197,13 @@ Output
 x - x  = 0.0000 +- 0.2828 m   (the true value is exactly 0 +- 0)
 x * x  = 25.0000 +- 1.4142 m^2   (the correct x^2 has 2 x u = 2.0000)
 ```
+<!-- /example -->
 
 {math}`x - x` is exactly zero, yet the operator reports `0.0000 ± 0.2828`, as if the two copies were different readings. {math}`x\,x` is reported with an uncertainty of `1.4142` where the correct uncertainty of {math}`x^2` is {math}`2xu = 2.0000`. Write {math}`x^2` as a single operation on the value, with the derivative {math}`2x`, and treat repeated use of one reading with `CorrelatedMeasurement`.
 
 A measurement with a negative or non-finite uncertainty, a NaN value or mismatched shapes is rejected.
 
+<!-- example: natsci/guide/meth_03_uncertainty/measurements_5.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -243,6 +252,7 @@ NaN value:             natsci::common::Measurement: value and standard uncertain
 NaN uncertainty:       natsci::common::Measurement: value and standard uncertainty must be finite
 length mismatch:       natsci::common::Measurement: value and uncertainty shape mismatch
 ```
+<!-- /example -->
 
 A negative uncertainty is refused and so is a NaN in the value or the uncertainty: a NaN would otherwise pass through the arithmetic and come out as a NaN result without a message. Batches whose value and uncertainty differ in shape are refused with `shape mismatch`.
 

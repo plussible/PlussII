@@ -18,6 +18,7 @@ where $M(q)$ is the symmetric positive-definite mass matrix, $h$ collects the Co
 
 The program prints the mass matrix of the arm with the elbow at `0`, `90` and `150` degrees, then checks on a batch of six elbow angles that the matrix is symmetric and positive definite.
 
+<!-- example: natsci/guide/bio_28_limb_chains/motion_1.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -55,13 +56,14 @@ int main() {
 Output
 
 ```text
-elbow [0.0000] degrees   M = [0.3160, 0.0776, 0.0776, 0.0282]
+elbow [0.0000] degrees   M = [0.3159, 0.0776, 0.0776, 0.0281]
 elbow [90.0000] degrees   M = [0.2169, 0.0282, 0.0282, 0.0282]
-elbow [150.0000] degrees   M = [0.1312, -0.0147, -0.0147, 0.0282]
+elbow [150.0000] degrees   M = [0.1312, -0.0147, -0.0147, 0.0281]
 largest asymmetry over the batch 0.0000
-shoulder inertia M11 along the batch [0.3160, 0.3027, 0.2664, 0.2169, 0.1674, 0.1312]
+shoulder inertia M11 along the batch [0.3159, 0.3027, 0.2664, 0.2169, 0.1674, 0.1312]
 determinant along the batch          [0.0029, 0.0035, 0.0047, 0.0053, 0.0047, 0.0035]
 ```
+<!-- /example -->
 
 With the arm straight, shoulder inertia is `0.3160` and the coupling is `0.0776`; as the elbow folds, the forearm comes closer to the shoulder and the shoulder inertia falls to `0.2169` and then `0.1312`, while the coupling goes through `0.0282` and becomes negative (`-0.0147`) when the forearm folds back past the upper arm. The elbow's own inertia `0.0282` never changes, since it is the forearm's inertia about its own joint. Over the batch the matrix is exactly symmetric (largest asymmetry `0.0000`), and the determinant `0.0029` to `0.0053` is positive, so the matrix is positive definite for every angle.
 
@@ -69,6 +71,7 @@ With the arm straight, shoulder inertia is `0.3160` and the coupling is `0.0776`
 
 The program releases the arm from rest, horizontal, with no muscle torque, checks that the equation of motion balances, applies only the shoulder part of the holding torque, and finally turns accelerations into torques and back.
 
+<!-- example: natsci/guide/bio_28_limb_chains/motion_2.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -116,6 +119,7 @@ shoulder torque only: accelerations                          [43.8634, -178.4755
 torque needed for accelerations (2, -1)                       [9.1351, 1.7452]
 accelerations that torque produces                            [2.0000, -1.0000]
 ```
+<!-- /example -->
 
 Released from rest the shoulder accelerates downward at `-40.46` rad/s$^2$ and the elbow at `+54.13`, as the lighter forearm lags behind the falling upper arm. The check $M\ddot q + h = 0$ gives `0.0000` for both joints. If only the shoulder is supported, the unsupported elbow collapses at `-178.48` rad/s$^2$, and the reaction pushes the shoulder up at `43.86`. The last pair confirms that inverse and forward dynamics undo each other: the torques `(9.1351, 1.7452)` needed for accelerations `(2, -1)` return exactly `(2.0000, -1.0000)`.
 
@@ -123,6 +127,7 @@ Released from rest the shoulder accelerates downward at `-40.46` rad/s$^2$ and t
 
 The program prints the bias forces at one posture for three shoulder speeds, and divides the speed-dependent part by the speed squared.
 
+<!-- example: natsci/guide/bio_28_limb_chains/motion_3.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -164,6 +169,7 @@ shoulder speed [4.0000] rad/s   h = [7.7718, 1.4949]
 (h - h0) / speed^2 at [2.0000] [0.0000, 0.0429]
 (h - h0) / speed^2 at [4.0000] [0.0000, 0.0429]
 ```
+<!-- /example -->
 
 At zero speed the bias forces are the gravity torques, `(7.7718, 0.8090)`. As the shoulder turns, only the elbow torque changes, `0.9805` at `2` rad/s and `1.4949` at `4` rad/s: the forearm swings outward and the centrifugal force must be resisted. Dividing the change by the speed squared gives `0.0429` at both speeds, so the effect is exactly quadratic in the speed, and `0.0429` is $m_2 \ell_1 c_2 \sin q_2 = 1.5 (0.30)(0.11)\sin 60^\circ$.
 
@@ -171,6 +177,7 @@ At zero speed the bias forces are the gravity torques, `(7.7718, 0.8090)`. As th
 
 The program releases the arm from horizontal, with zero torque, and integrates it for one second in `200` steps, printing kinetic, potential and total energy at five times.
 
+<!-- example: natsci/guide/bio_28_limb_chains/motion_4.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -210,6 +217,7 @@ t = [0.500000] q [-2.518298, -0.176730]  kinetic [4.763044]  potential [-4.76304
 t = [0.750000] q [-3.118020, 0.141682]  kinetic [0.430298]  potential [-0.430298]  total [-0.000000]
 t = [1.000000] q [-1.749241, -0.608778]  kinetic [7.994238]  potential [-7.994237]  total [0.000001]
 ```
+<!-- /example -->
 
 The arm swings freely through large angles: the shoulder reaches `-3.12` rad at `0.75` s. Kinetic and potential energy trade places (kinetic `6.497039` while the potential energy is `-6.497039`), and their sum stays at zero to within $10^{-6}$ for the whole second. Energy conservation is a strong check on both the equations and the integration.
 
@@ -217,6 +225,7 @@ The arm swings freely through large angles: the shoulder reaches `-3.12` rad at 
 
 The program holds the arm at shoulder `20` degrees and elbow `60` degrees with a proportional-derivative law on top of the holding torque, $\tau = \tau_{hold} + k_p(q^* - q) - k_d\dot q$, starting with the elbow straight.
 
+<!-- example: natsci/guide/bio_28_limb_chains/motion_5.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -260,6 +269,7 @@ t = [1.0000]  joint angles (degrees) [20.0620, 60.0136]
 t = [2.0000]  joint angles (degrees) [19.9997, 59.9999]
 final error (degrees)    [0.0003, 0.0001]
 ```
+<!-- /example -->
 
 The elbow reaches `55.78` degrees in `0.1` s and settles at `60.01` degrees by `1` s; after `2` s the error is `0.0003` and `0.0001` degrees. The overshoot at `0.25` s (`23.68` degrees at the shoulder) is the reaction to the forearm's quick motion. The feedback law is just a Series function, so any torque law can be used.
 
@@ -274,6 +284,7 @@ The elbow reaches `55.78` degrees in `0.1` s and settles at `60.01` degrees by `
 
 RK4 with a step that is too large loses energy or gains it. The program repeats the passive swing with `4`, `10`, `50` and `200` steps and prints the drift of the total energy after one second.
 
+<!-- example: natsci/guide/bio_28_limb_chains/motion_6.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -313,6 +324,7 @@ steps [10.0000] energy drift after one second [0.5123]
 steps [50.0000] energy drift after one second [0.0001]
 steps [200.0000] energy drift after one second [0.0000]
 ```
+<!-- /example -->
 
 With `4` steps the total energy drifts by `-2.0869`, and with `10` by `0.5123`: the swing is completely wrong. With `50` steps the drift is `0.0001`, and with `200` it is below the printed precision. A passive swing is an easy test of a step size before you use it on a driven motion.
 

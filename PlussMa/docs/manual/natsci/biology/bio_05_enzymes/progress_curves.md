@@ -12,6 +12,7 @@ The full model is `E + S <-> C -> E + P`: enzyme and substrate form a complex th
 
 The program takes `10` for `k1`, `5` for `k_minus1` and `kcat`, `0.05` of enzyme and `2` of substrate, evaluates the closed form at five times and then integrates the full model to each of the same times, adding the free and the bound substrate.
 
+<!-- example: natsci/guide/bio_05_enzymes/progress_curves_1.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -53,6 +54,7 @@ time                                 [0.5000, 1.0000, 2.0000, 4.0000, 6.0000]
 closed-form substrate (Lambert W)    [1.9173, 1.8357, 1.6765, 1.3748, 1.0989]
 mass-action substrate (free + bound) [1.9231, 1.8419, 1.6833, 1.3830, 1.1083]
 ```
+<!-- /example -->
 
 The two rows agree within about `0.01` at every time: `1.9173` against `1.9231` at time `0.5`, and `1.0989` against `1.1083` at time `6`. The remaining difference is the time that the real complex needs to form, which the closed form ignores. The closed form was a single call for all five times; the integration was a separate run for each.
 
@@ -61,6 +63,7 @@ The two rows agree within about `0.01` at every time: `1.9173` against `1.9231` 
 
 The closed form takes arrays for the time and for the starting concentration, so a family of progress curves is one call per set. The program evaluates four starting concentrations at four times, and then three different starting concentrations at the same time in one call.
 
+<!-- example: natsci/guide/bio_05_enzymes/progress_curves_2.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -96,6 +99,7 @@ S0 = 5.0000: substrate left at t = 1, 2, 4, 8 is [4.7924, 4.5864, 4.1793, 3.3889
 S0 = 10.0000: substrate left at t = 1, 2, 4, 8 is [9.7730, 9.5464, 9.0949, 8.1986]
 S0 = 1, 3, 9 at t = 4 each: [0.5671, 2.2761, 8.1048]
 ```
+<!-- /example -->
 
 With {math}`V_{max} = 0.25` and {math}`K_m = 1`, a low starting concentration is used up quickly in proportion (`0.5` falls to `0.1009` by time `8`) while a high one is nearly saturated and falls almost linearly (`10` falls to `8.1986`, a loss of about `1.8`, close to {math}`V_{max} t = 2`). The last line shows the three starting concentrations `1`, `3` and `9` at time `4` giving `0.5671`, `2.2761` and `8.1048`.
 
@@ -103,6 +107,7 @@ With {math}`V_{max} = 0.25` and {math}`K_m = 1`, a low starting concentration is
 
 The closed form assumes the enzyme is much scarcer than the substrate. The program raises the enzyme concentration from `0.02` through `0.1` to `0.4` with a starting substrate of `2`, and compares the closed form with the mass-action model at time `4`.
 
+<!-- example: natsci/guide/bio_05_enzymes/progress_curves_3.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -136,6 +141,7 @@ enzyme 0.0200: substrate at t = 4: mass action (free + bound) = 1.7422, closed f
 enzyme 0.1000: substrate at t = 4: mass action (free + bound) = 0.8735, closed form = 0.8526
 enzyme 0.4000: substrate at t = 4: mass action (free + bound) = 0.0146, closed form = 0.0049
 ```
+<!-- /example -->
 
 With little enzyme (`0.02`) the two agree closely, `1.7422` and `1.7395`. As the enzyme grows, the closed form increasingly overestimates the speed: at `0.1` the mass-action substrate is `0.8735` against `0.8526`, and at `0.4`, an enzyme concentration that is a fifth of the substrate, it is `0.0146` against `0.0049`. The assumption behind the closed form is breaking down, and the full model should be used.
 
@@ -150,6 +156,7 @@ With little enzyme (`0.02`) the two agree closely, `1.7422` and `1.7395`. As the
 
 The Michaelis constant is not the dissociation constant of the complex. The program uses the page's rates to compute {math}`K_m = (k_{-1} + k_{cat})/k_1` and, wrongly, {math}`k_{-1}/k_1`, and evaluates the progress curve with each.
 
+<!-- example: natsci/guide/bio_05_enzymes/progress_curves_4.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -178,6 +185,7 @@ Output
 km = (k-1 + kcat)/k1 = 1.0000: [1.9173, 1.6765, 1.0989]
 km = k-1/k1 (wrong)  = 0.5000: [1.9005, 1.6088, 0.8995]
 ```
+<!-- /example -->
 
 With the right constant (`1.0000`) the substrate at times `0.5`, `2` and `6` is `1.9173`, `1.6765` and `1.0989`. With `0.5000` it is `1.9005`, `1.6088` and `0.8995`: the enzyme looks faster, and the error grows with time. The catalytic step belongs in {math}`K_m`.
 

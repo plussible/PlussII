@@ -12,6 +12,7 @@ An `age_structured::Grid` is a step and a number of nodes; `grid.ages()` returns
 
 Individuals die at a constant rate `0.5`, and breed only between ages `2` and `10` at rate `2.5`. The program prints `r0` and `r` from the schedules, then starts from an unrelated age distribution and, once a year (ten steps of `0.1`), reports the growth rate of the total population over that year.
 
+<!-- example: natsci/guide/bio_01_growth/age_structure_1.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -60,6 +61,7 @@ year 10: growth rate over the last year = 0.1715
 year 15: growth rate over the last year = 0.1717
 year 20: growth rate over the last year = 0.1717
 ```
+<!-- /example -->
 
 `r0` of `1.8529` means each individual leaves about 1.85 offspring over its life, so the population grows, and the schedule gives `r = 0.1717` per unit time. The simulated growth rate starts at `0.1630` while the starting age distribution is still unsettled, and by year 15 it matches the Euler-Lotka rate to four digits: whatever the starting ages, the population settles onto the growth rate that its schedules imply.
 
@@ -68,6 +70,7 @@ year 20: growth rate over the last year = 0.1717
 
 The survivorship {math}`l(a) = \exp(-\int_0^a \mu)` is the fraction of a cohort alive at age {math}`a`. `age_structured::survivorship(mu, grid)` computes it from the mortality at the grid ages with the trapezoid rule. The program uses a mortality that rises with age, {math}`\mu(a) = 0.05 + 0.002 a^2`, on a grid of {math}`41` ages with step {math}`0.5`, prints the survivorship at six ages, and integrates it to get the expected years lived before age {math}`20`.
 
+<!-- example: natsci/guide/bio_01_growth/age_structure_2.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -104,6 +107,7 @@ age 15.0000: survivorship = 0.0497
 age 20.0000: survivorship = 0.0018
 expected years lived up to age 20 = 7.7927
 ```
+<!-- /example -->
 
 Survivorship starts at `1.0000`, is `0.7162` at age `5` and `0.3111` at age `10`, and then falls quickly to `0.0497` at `15` and `0.0018` at `20`, the pattern of a population that ages. The area under the curve, `7.7927`, is the expected number of years lived up to age `20`.
 
@@ -111,6 +115,7 @@ Survivorship starts at `1.0000`, is `0.7162` at age `5` and `0.3111` at age `10`
 
 When the rates depend on the total population {math}`N`, the model is nonlinear and the population settles at a level set by the rates rather than growing without bound. Setting `density_dependent = true` makes the solver evaluate the rates with the current total. The program uses a constant mortality {math}`0.4` and fecundity {math}`3/(1 + N/5)` for ages of {math}`1` and above, and follows the total population for {math}`40` years.
 
+<!-- example: natsci/guide/bio_01_growth/age_structure_3.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -152,6 +157,7 @@ year 20: total population = 20.178
 year 30: total population = 20.554
 year 40: total population = 20.590
 ```
+<!-- /example -->
 
 The population starts at `1.999`, grows to `16.593` by year `10` and settles near `20.59`: births fall as the population grows until they balance the deaths. The total changes by under `0.05` between year `30` and year `40`, so the population has reached its equilibrium.
 
@@ -167,6 +173,7 @@ The population starts at `1.999`, grows to `16.593` by year `10` and settles nea
 
 A schedule that does not replace the parent, or a grid that stops before breeding starts, is accepted without complaint. The program computes `r0` and `r` for the page's fecundity of `2.5` and for `0.4`, and then for a grid that ends at age `1.4`.
 
+<!-- example: natsci/guide/bio_01_growth/age_structure_4.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -205,6 +212,7 @@ fecundity 2.5000: R0 = [1.8529], r = [0.1717]
 fecundity 0.4000: R0 = [0.2965], r = [-0.2832]
 grid ending at age 1.4: R0 = [0.0000]
 ```
+<!-- /example -->
 
 With fecundity `2.5` the population grows (`R0 = 1.8529`, `r = 0.1717`); with `0.4` each individual leaves only `0.2965` offspring and the intrinsic rate is `-0.2832`, a decline, not an error. The short grid gives `R0 = 0.0000`: no births are visible before the grid ends, so the population looks sterile. Print `r0` whenever a rate looks wrong.
 

@@ -21,6 +21,7 @@ with survival {math}`s`, growth {math}`G`, fecundity {math}`f` and offspring siz
 
 Survival rises with size as a logistic, growth is Gaussian about {math}`0.9z + 0.7`, and larger plants produce more seedlings that start small. The program discretises the kernel on `100` points and prints the growth rate and the stable size distribution's mean and variance.
 
+<!-- example: natsci/guide/bio_22_size/integral_projection_1.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -64,6 +65,7 @@ mean size of the stable population = [3.3806]
 variance of the stable sizes       = [8.8178]
 converged = yes
 ```
+<!-- /example -->
 
 The population is declining, {math}`\lambda = 0.9515`. Its stable size distribution has mean `3.3806` and variance `8.8178`, and the eigen-solver reports convergence.
 
@@ -71,6 +73,7 @@ The population is declining, {math}`\lambda = 0.9515`. Its stable size distribut
 
 Now split the kernel. The program prints the expected remaining life at five sizes, the net reproductive rate, and checks that the elasticities of {math}`\lambda` sum to one.
 
+<!-- example: natsci/guide/bio_22_size/integral_projection_2.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -118,6 +121,7 @@ net reproductive rate R0 = [0.3012]
 lambda = [0.9515]
 total elasticity (should be 1) = [1.0000]
 ```
+<!-- /example -->
 
 A plant of size `0.5` is expected to live `1.1133` more years and one of size `7.5` another `20.1283`; the lifetime offspring is `0.3012`, below one, which fits the decline. The elasticities sum to `1.0000` as they must.
 
@@ -125,6 +129,7 @@ A plant of size `0.5` is expected to live `1.1133` more years and one of size `7
 
 For Gaussian dispersal with standard deviation {math}`\sigma` the speed has the closed form {math}`\sigma\sqrt{2\ln R_0}`. The program computes the speed for {math}`R_0 = 1.5`, `3` and `10` with {math}`\sigma = 2` and prints the formula beside it.
 
+<!-- example: natsci/guide/bio_22_size/integral_projection_3.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -158,6 +163,7 @@ Output
 spreading speed (distance per generation) = [1.8010, 2.9646, 4.2919]
 closed form sd sqrt(2 ln R0)              = [1.8010, 2.9646, 4.2919]
 ```
+<!-- /example -->
 
 The numerical speeds `1.8010`, `2.9646` and `4.2919` per generation equal the closed form to the digits printed.
 
@@ -171,6 +177,7 @@ The numerical speeds `1.8010`, `2.9646` and `4.2919` per generation equal the cl
 
 A mesh needs distinct bounds and at least two points, a model whose mesh stops short loses plants, and a population with {math}`R_0 \le 1` has no spreading speed. The program tries each; for the loss it discretises a kernel in which every plant survives and grows to about {math}`0.9z + 1`, and prints the share of offspring that land on the mesh.
 
+<!-- example: natsci/guide/bio_22_size/integral_projection_4.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -216,6 +223,7 @@ mesh up to 4.0000: a plant of size 0.5 keeps 0.9643 of its offspring on the mesh
 mesh up to 10.0000: a plant of size 0.5 keeps 0.9693 of its offspring on the mesh, a plant of size 3 keeps 1.0000
 R0 = 0.5: natsci: ipm::spreading_speed: ln R0 must be positive (a population with R0 <= 1 does not spread)
 ```
+<!-- /example -->
 
 The first two are errors. The third shows the quiet one: on a mesh to `4`, only `0.6378` of a size-3 plant's offspring land on the mesh, the rest disappear, while on a mesh to `10` all of them do (`1.0000`); the small deficit at size `0.5` is mass that falls below size zero. The last is an error again: with {math}`R_0 = 0.5` the population does not invade, so no speed is returned.
 

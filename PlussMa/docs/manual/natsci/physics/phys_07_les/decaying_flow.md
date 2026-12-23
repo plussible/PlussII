@@ -18,6 +18,7 @@ which `les::sgs_dissipation(state, grid, closure)` returns. The energy budget of
 
 A Taylor-Green vortex of molecular viscosity 0.001 on a `32 x 32` grid is run for 50 steps of 0.01 twice, once with the plain solver and once with the Smagorinsky closure. The program adds up `les::sgs_dissipation` over the steps of the modelled run and compares it with the extra energy the modelled run lost.
 
+<!-- example: natsci/guide/phys_07_les/decaying_flow_1.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -92,6 +93,7 @@ the subgrid dissipation summed over the run:                  0.000784
 loss beyond the molecular part, and the subgrid dissipation:   0.000779 vs 0.000784
 mean eddy viscosity at the end 0.000898 against a molecular viscosity of 0.001
 ```
+<!-- /example -->
 
 With molecular viscosity alone the energy falls by `0.000498`, against the exact `0.000500`: the plain solver reproduces the decay law. With the closure it falls by `0.001276`. The difference, `0.000779`, is the energy the model removed, and the subgrid dissipation summed over the steps is `0.000784`: the two agree to better than one percent, which is the budget closing. The mean eddy viscosity at the end, `0.000898`, is nearly the size of the molecular viscosity `0.001`, so on this coarse grid the closure doubles the damping.
 
@@ -99,6 +101,7 @@ With molecular viscosity alone the energy falls by `0.000498`, against the exact
 
 The extra energy loss of a closure scales with {math}`C_s^2`. The program repeats the run of the first example for four constants and prints the energy lost and the loss beyond that of the first row.
 
+<!-- example: natsci/guide/phys_07_les/decaying_flow_2.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -166,6 +169,7 @@ constant   energy lost   extra over the first row
 0.170000      0.001276      0.000715
 0.250000      0.002182      0.001621
 ```
+<!-- /example -->
 
 The total loss rises from `0.000561` at `C_s = 0.05` to `0.002182` at `0.25`. The extra over the first row is `0.000204`, `0.000715` and `0.001621`, and the ratios track the differences of squares: the extra losses stand in the ratio {math}`1 : 3.5 : 7.9`, and the differences of squares {math}`(0.1^2 - 0.05^2) : (0.17^2 - 0.05^2) : (0.25^2 - 0.05^2)` stand in the ratio {math}`1 : 3.5 : 8.0`. The constant is a tuning knob with a quadratic effect, so a modest change in it matters.
 
@@ -173,6 +177,7 @@ The total loss rises from `0.000561` at `C_s = 0.05` to `0.002182` at `0.25`. Th
 
 The dynamic model finds {math}`C_s^2` from the flow. The program builds a deterministic flow from a stream function with modes up to wavenumber `kmax` in each direction, amplitudes falling as {math}`k^{-1.5}` and fixed phases, and prints the dynamic {math}`C_s^2` with and without the clip at zero, to compare with the fixed `0.17^2 = 0.0289`.
 
+<!-- example: natsci/guide/phys_07_les/decaying_flow_3.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -241,11 +246,12 @@ Output
 
 ```text
 a flow with modes up to wavenumber kmax: C_s^2 the dynamic model finds with and without the clip at zero, against the fixed 0.17^2 = 0.0289
-kmax 1: C_s^2 clipped 0.000e+00, unclipped -5.305e-18
+kmax 1: C_s^2 clipped 2.816e-18, unclipped 2.816e-18
 kmax 3: C_s^2 clipped 0.000e+00, unclipped -8.823e-07
 kmax 6: C_s^2 clipped 3.595e-04, unclipped 3.595e-04
 kmax 10: C_s^2 clipped 0.000e+00, unclipped -3.399e-03
 ```
+<!-- /example -->
 
 The dynamic coefficient is small and variable. For `kmax = 1` there is nothing to model and the unclipped value is round-off, `-5.3e-18`. For `kmax = 3` it is `-8.8e-07`, still essentially zero, and for `kmax = 6` it is `3.6e-04`, the same with and without the clip. For `kmax = 10` the clipped value is zero while the unclipped value is `-3.4e-03`. These are two-dimensional flows, in which energy tends to move to larger scales (backscatter), and the identity returns a negative {math}`C_s^2` where that happens; the clip at zero removes it, as the default `clip = true` does. In every case the coefficient is far below the fixed `0.0289`: a closure tuned for three-dimensional turbulence is much too dissipative for these flows, which the dynamic model finds without being told.
 
@@ -260,6 +266,7 @@ The dynamic coefficient is small and variable. For `kmax = 1` there is nothing t
 
 A closure needs an explicit time rule, and the constant is validated. The program tries the implicit-explicit rule with a closure, a constant below `-1`, and a zero constant.
 
+<!-- example: natsci/guide/phys_07_les/decaying_flow_4.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -325,6 +332,7 @@ Imex1 with a closure: natsci::fluids::les::advance: Imex1 needs scalar viscosity
 a negative constant: natsci::fluids::les: closure constant, width and test ratio must be finite (width >= 0, ratio > 1)
 a zero constant gives a largest eddy viscosity of 0.000000
 ```
+<!-- /example -->
 
 `Imex1` is refused with the message that it needs a scalar viscosity and an explicit rule is needed with a closure. A constant below `-1` is refused; any negative value from `-1` upwards means "use the model default". A constant of exactly zero is allowed and turns the model off: the largest eddy viscosity is `0.000000`.
 

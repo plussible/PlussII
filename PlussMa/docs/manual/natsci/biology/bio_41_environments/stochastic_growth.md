@@ -27,6 +27,7 @@ where {math}`S` is the sensitivity matrix of {math}`\bar A`. `demography::tuljap
 
 A two-stage population (juveniles, adults) has a good year and a bad year, equally likely and independent. The program compares the growth rate of the average matrix, the small-noise approximation and a simulation of `400` replicates of `2000` years.
 
+<!-- example: natsci/guide/bio_41_environments/stochastic_growth_1.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -74,6 +75,7 @@ small-noise ln lambda_s (Tuljapurkar)  = 0.1240
 simulated ln lambda_s                  = 0.1216 +- 0.0003 (400 replicates of 2000 years)
 growth rate of the good year alone     = 1.4787, bad year alone = 0.8359
 ```
+<!-- /example -->
 
 The average matrix would grow at {math}`\ln\lambda = 0.1601` per year, but the variance term {math}`\tau^2 = 0.0996` reduces this to `0.1240` by the approximation, and the simulation gives `0.1216 +- 0.0003`. The good year alone has {math}`\lambda = 1.4787` and the bad year alone {math}`0.8359`: the population grows in the long run, but more slowly than the average year suggests.
 
@@ -81,6 +83,7 @@ The average matrix would grow at {math}`\ln\lambda = 0.1601` per year, but the v
 
 The same two kinds of year, each half the time, can come independently or in runs. The program makes the next year the same kind as this one with probability `0.1` (they alternate), `0.5` (independent) and `0.9` (long runs).
 
+<!-- example: natsci/guide/bio_41_environments/stochastic_growth_2.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -123,6 +126,7 @@ probability the next year is the same kind = 0.1000: ln lambda_s = 0.1371 +- 0.0
 probability the next year is the same kind = 0.5000: ln lambda_s = 0.1216 +- 0.0003
 probability the next year is the same kind = 0.9000: ln lambda_s = 0.1090 +- 0.0009
 ```
+<!-- /example -->
 
 The growth rate falls as the years become more persistent: `0.1371` when good and bad years alternate, `0.1216` when they are independent and `0.1090` when they come in long runs. In a run of bad years the population shrinks for several years in a row and the good years cannot make up the loss, even though the average year is the same.
 
@@ -130,6 +134,7 @@ The growth rate falls as the years become more persistent: `0.1371` when good an
 
 A population starts with `10` juveniles and `10` adults. The program simulates `2000` populations for `50` years, and reports the probability that the total has fallen to `5` or fewer by each year and the spread of the sizes at the end.
 
+<!-- example: natsci/guide/bio_41_environments/stochastic_growth_3.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -178,6 +183,7 @@ year 40: probability of having fallen to 5 or fewer = 0.0110
 year 50: probability of having fallen to 5 or fewer = 0.0110
 total size in year 50: median 9470.0684, 10th percentile 604.3032, 90th percentile 150632.2572
 ```
+<!-- /example -->
 
 The probability of having fallen to five or fewer rises from `0.0000` to `0.0110` by year `30` and then stops rising: a population that has survived the early years is large enough to be safe. At year `50` the median size is `9470`, but the 10th percentile is `604` and the 90th is `150632`: the outcomes are spread over more than two orders of magnitude, which is the effect of multiplicative growth.
 
@@ -191,6 +197,7 @@ The probability of having fallen to five or fewer rises from `0.0000` to `0.0110
 
 The small-noise formula assumes the years differ little. The program makes the good and bad years differ more and more (the contrast `0.2`, `1.0`, `3.0` scales the difference between the two matrices) and compares the formula with a simulation each time.
 
+<!-- example: natsci/guide/bio_41_environments/stochastic_growth_4.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -235,6 +242,7 @@ year-to-year contrast 0.2000: small-noise 0.3356, simulated 0.3356 +- 0.0000
 year-to-year contrast 1.0000: small-noise 0.3135, simulated 0.3131 +- 0.0002
 year-to-year contrast 3.0000: small-noise 0.3123, simulated 0.2820 +- 0.0007
 ```
+<!-- /example -->
 
 For a contrast of `0.2` the formula and the simulation agree to four digits (`0.3356`). By `1.0` they differ by `0.0004`, and at `3.0` the formula gives `0.3123` while the simulation gives `0.2820`: when the years differ strongly the approximation overstates the growth rate by about ten per cent. Check it against `simulate_growth` before you rely on it.
 

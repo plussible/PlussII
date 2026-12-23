@@ -23,6 +23,7 @@ The code is in `pluss::ma::natsci::common::stability` (`stability::` below). `st
 
 At {math}`B = 3` the Jacobian of the Brusselator at its equilibrium is {math}`[[2, 1], [-3, -1]]`. The program builds its characteristic polynomial, the first column of the Routh array and the count of unstable eigenvalues, and checks that `unstable_modes` agrees.
 
+<!-- example: natsci/guide/meth_01_stability/linear_stability_1.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -56,6 +57,7 @@ first column of the Routh array        = [1.0000, -1.0000, 1.0000]
 eigenvalues with Re > 0                = [2.0000], marginal = [0.0000]
 unstable_modes(J) gives the same count = [2.0000]
 ```
+<!-- /example -->
 
 The polynomial is {math}`\lambda^2 - \lambda + 1` (coefficients `1, -1, 1`). Its first Routh column `1, -1, 1` changes sign twice, so both eigenvalues have a positive real part: `2` unstable modes, `marginal = 0`. This is a spiral that grows, and `unstable_modes(J)` returns the same count in one call.
 
@@ -63,6 +65,7 @@ The polynomial is {math}`\lambda^2 - \lambda + 1` (coefficients `1, -1, 1`). Its
 
 To see how the equilibrium changes with {math}`B`, the program evaluates `local_stability` of the Brusselator rate at the equilibrium {math}`(1, B)` for six values of {math}`B`. `local_stability` builds the Jacobian by central differences of the rate you pass, so you do not write the derivatives.
 
+<!-- example: natsci/guide/meth_01_stability/linear_stability_2.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -107,6 +110,7 @@ B = 2.1000   unstable eigenvalues = [2.0000]   marginal = [0.0000]
 B = 3.0000   unstable eigenvalues = [2.0000]   marginal = [0.0000]
 B = 5.0000   unstable eigenvalues = [2.0000]   marginal = [0.0000]
 ```
+<!-- /example -->
 
 The count is `0` for {math}`B = 0.5, 1.5` and `1.9` and `2` for {math}`B = 2.1, 3` and `5`. Both eigenvalues cross the imaginary axis together, between `1.9` and `2.1`: a Hopf point, where a steady state gives way to oscillations. Its exact place is {math}`B = 1 + A^2 = 2`; [the next page](continuation.md) finds it without a grid.
 
@@ -114,6 +118,7 @@ The count is `0` for {math}`B = 0.5, 1.5` and `1.9` and `2` for {math}`B = 2.1, 
 
 The program counts the unstable modes of three different cases: the centre of the predator-prey model, whose eigenvalues are {math}`\pm i`, the Lorenz system at the origin, and a batch of three Jacobians passed as one `[3, 2, 2]` array.
 
+<!-- example: natsci/guide/meth_01_stability/linear_stability_3.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -151,6 +156,7 @@ predator-prey centre:   unstable = [0.0000]  marginal = [1.0000]
 Lorenz origin, r = 28:  unstable = [1.0000]  marginal = [0.0000]
 sink, source, centre:   unstable = [0.0000, 2.0000, 0.0000]  marginal = [0.0000, 0.0000, 1.0000]
 ```
+<!-- /example -->
 
 The centre has `unstable = 0` and `marginal = 1`: its eigenvalues lie on the imaginary axis. The Lorenz origin at {math}`r = 28` has `1` unstable direction, a saddle. In the batch the sink, the source and the centre give `0, 2, 0` unstable modes and `0, 0, 1` marginal flags: three Jacobians, one call.
 
@@ -165,6 +171,7 @@ The centre has `unstable = 0` and `marginal = 1`: its eigenvalues lie on the ima
 
 The count describes the Jacobian at the state you pass, so it means something only at an equilibrium. The program asks the same question at the equilibrium of the Brusselator and at a point that is not one.
 
+<!-- example: natsci/guide/meth_01_stability/linear_stability_4.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -206,11 +213,13 @@ Output
 at the steady state (1, 3):   unstable = [2.0000]   rate there = [0.0000, 0.0000]
 at (0.2, 0.2):                unstable = [0.0000]   rate there = [0.2080, 0.5920]
 ```
+<!-- /example -->
 
 At the equilibrium {math}`(1, 3)` the rate is `0, 0` and the count is `2`. At {math}`(0.2, 0.2)` the rate is `0.2080, 0.5920`, the state is moving, and the count `0` describes the local geometry of a point that is not at rest. Check that the rate is near zero before reading the count as stability.
 
 `unstable = 0` is not the same as stable. The program compares the centre with a damped spiral.
 
+<!-- example: natsci/guide/meth_01_stability/linear_stability_5.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -244,11 +253,13 @@ centre:       unstable = [0.0000]  marginal = [1.0000]
 damped spiral: unstable = [0.0000]  marginal = [0.0000]
 unstable == 0 alone says the centre attracts: no (marginal has to be 0 as well)
 ```
+<!-- /example -->
 
 The centre and the damped spiral both report `unstable = 0`, but the centre has `marginal = 1` and the spiral `marginal = 0`. Only the second attracts: asking the first question alone, "is the unstable count zero?", answers `yes` for the centre, which does not attract.
 
 Matrices that are not Jacobians, or that contain a non-finite entry, are rejected with an error, never counted. The program passes a stoichiometry matrix, a Jacobian with a NaN and a polynomial whose leading coefficient is zero.
 
+<!-- example: natsci/guide/meth_01_stability/linear_stability_6.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -290,6 +301,7 @@ rectangular matrix:  natsci: stability: Jacobian must be a (batch of) square mat
 NaN entry:           natsci: stability: Jacobian must be finite
 zero leading term:   natsci: stability: leading coefficient must be non-zero
 ```
+<!-- /example -->
 
 Each message names the rule that failed. A NaN in a Jacobian usually means the rate function was evaluated outside its domain, for instance at a negative concentration under a logarithm; the error points there instead of reporting a stable equilibrium.
 

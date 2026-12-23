@@ -12,6 +12,7 @@ A supersaturated solution holds more dissolved solid than it can keep. It reliev
 
 The salt has interfacial energy `0.03` J/m² and molecular volume `3e-29` m³, at `298` K. The program prints the critical radius, the barrier in units of `kT` and the base-10 logarithm of the nucleation rate at four supersaturations, then the JMAK fraction at six times and the exponent recovered from it.
 
+<!-- example: natsci/guide/chem_03_crystallization/nucleation_and_growth_1.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -55,6 +56,7 @@ time                  [1.0000, 2.0000, 3.0000, 4.0000, 5.0000, 6.0000]
 fraction crystallised [0.0198, 0.1479, 0.4173, 0.7220, 0.9179, 0.9867]
 recovered exponent n = [3.0000], rate constant k = [0.0200]
 ```
+<!-- /example -->
 
 Raising the supersaturation from `1.5` to `8` shrinks the critical radius from `1.0790` nm to `0.2104` nm and the barrier from `35.5590` to `1.3520` kT, so the nucleation rate rises from `10^14.56` to `10^29.41` per unit volume and time: nucleation switches on sharply as the solution becomes more supersaturated. Once crystals form, the volume fraction follows the S-shaped JMAK curve (`0.0198` at time `1`, `0.4173` at `3`, `0.9867` at `6`), and fitting that curve returns the exponent `3.0000` and rate `0.0200` that generated it.
 
@@ -63,6 +65,7 @@ Raising the supersaturation from `1.5` to `8` shrinks the critical radius from `
 
 Temperature enters the nucleation barrier through {math}`kT`. The program evaluates the critical radius, the barrier and the rate at a fixed supersaturation of `3` for three temperatures.
 
+<!-- example: natsci/guide/chem_03_crystallization/nucleation_and_growth_2.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -97,6 +100,7 @@ critical radius (nm)    [0.4238, 0.3956, 0.3708]
 barrier / kT            [5.8390, 4.7474, 3.9117]
 log10 rate              [27.4641, 27.9382, 28.3012]
 ```
+<!-- /example -->
 
 A warmer solution has a smaller critical nucleus, `0.4238` nm at `280` K to `0.3708` nm at `320` K, and a smaller barrier measured in thermal energy, `5.8390` kT to `3.9117` kT, so the rate rises from {math}`10^{27.46}` to {math}`10^{28.30}` at the same supersaturation.
 
@@ -104,6 +108,7 @@ A warmer solution has a smaller critical nucleus, `0.4238` nm at `280` K to `0.3
 
 The Avrami exponent {math}`n` depends on the shape and on how the nuclei appear. The program evaluates the transformed fraction at five times for {math}`n = 1` to {math}`4` with the same rate constant, and recovers the exponent of an {math}`n = 2.5` curve with `avrami_fit`.
 
+<!-- example: natsci/guide/chem_03_crystallization/nucleation_and_growth_3.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -139,6 +144,7 @@ n = 3.0000, k = 0.05      [0.0488, 0.3297, 0.9592, 1.0000, 1.0000]
 n = 4.0000, k = 0.05      [0.0488, 0.5507, 1.0000, 1.0000, 1.0000]
 fit of an n = 2.5 curve: exponent [2.5000], rate [0.0500]
 ```
+<!-- /example -->
 
 With the same rate constant a larger exponent starts later and finishes faster: at time `4` the fractions are `0.1813`, `0.5507`, `0.9592` and `1.0000` for {math}`n = 1, 2, 3, 4`. Fitting the {math}`n = 2.5` curve returns the exponent `2.5000` and the rate `0.0500` that generated it.
 
@@ -154,6 +160,7 @@ With the same rate constant a larger exponent starts later and finishes faster: 
 
 The nucleation formulas assume a supersaturated solution, `S > 1`. The program evaluates them below, at and above saturation; the first two are refused.
 
+<!-- example: natsci/guide/chem_03_crystallization/nucleation_and_growth_4.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -187,11 +194,13 @@ S = 0.8000: natsci::crystallization::critical_radius: the supersaturation must b
 S = 1.0000: natsci::crystallization::critical_radius: the supersaturation must be greater than 1 (a solution at or below saturation has no critical nucleus)
 S = 1.2000: critical radius (nm) [2.3996], log10 nucleation rate [-46.3773]
 ```
+<!-- /example -->
 
 At `S = 0.8` and `S = 1` there is no critical nucleus, and the call says so instead of returning a negative or infinite radius. At `S = 1.2` the radius is `2.3996` nm and the rate a vanishing `10^-46`: just above saturation the rate changes by many orders of magnitude over a small range of `S`.
 
 `avrami_fit` takes the logarithm of the logarithm of the untransformed fraction, so a fraction of exactly 1 is outside its range. The program fits a clean curve and then a data set with two finished points.
 
+<!-- example: natsci/guide/chem_03_crystallization/nucleation_and_growth_5.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -229,6 +238,7 @@ fractions               [0.0488, 0.1813, 0.3624, 0.5507, 0.7135]
 exponent [2.0000], rate [0.0500]
 with two points at 1.0: natsci::crystallization::avrami_fit: every crystallized fraction must lie strictly between 0 and 1 (drop the points at 0 and at 1)
 ```
+<!-- /example -->
 
 The clean fit recovers the exponent `2.0000` and the rate `0.0500`. With two points at `1.0` the call is refused; drop the saturated (and the zero) points before fitting.
 

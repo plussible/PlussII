@@ -12,6 +12,7 @@ Column `j` of the projection matrix holds what a stage-`j` individual becomes in
 
 The program builds the matrix, prints its dominant eigen-quantities, the elasticities (row by row), the damping ratio and the lifetime quantities, then differentiates `lambda` with respect to the adult survival entry at `0.8`.
 
+<!-- example: natsci/guide/bio_03_demography/stage_matrices_1.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -67,6 +68,7 @@ net reproductive rate = [5.7143]
 expected lifetime (years, from each stage) = [3.0000, 5.0000, 5.0000]
 d lambda / d adult survival = [0.5161]
 ```
+<!-- /example -->
 
 The population grows by a factor `1.3574` a year with a stable mix of `58%` juveniles, `22%` subadults and `20%` adults. The reproductive values are `0.3640`, `1.2352` and `2.6121`, so an adult contributes about seven times as much to the future as a juvenile. The elasticities add to `1`, and the largest, `0.3041`, belongs to adult survival, with `0.2119` for each of the entries on the main life path. The damping ratio `1.7681` says that the deviation from the stable mix shrinks by about that factor each year. Each individual leaves `5.7143` offspring in its lifetime; the expected lifetime is `3`, `5` and `5` years from the three stages, and `lambda` rises by `0.5161` for each unit rise in adult survival.
 
@@ -75,6 +77,7 @@ The population grows by a factor `1.3574` a year with a stable mix of `58%` juve
 
 When the stages are age classes the projection matrix has a special form, the Leslie matrix, with fertilities along the first row and survival probabilities just below the diagonal. `structured::leslie(fertility, survival)` builds it, and `structured::project(matrix, n, steps)` advances a population vector by that many years. The program builds a four-class matrix, prints its growth rate, and projects `100` newborns for twelve years while printing the yearly growth ratio.
 
+<!-- example: natsci/guide/bio_03_demography/stage_matrices_2.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -120,6 +123,7 @@ year 4: total = 161.8800, growth over the year = 0.9811
 year 8: total = 510.6529, growth over the year = 1.3557
 year 12: total = 1341.8839, growth over the year = 1.2679
 ```
+<!-- /example -->
 
 The long-run growth rate is `1.2813`. The population does not reach it at once: the yearly growth ratio is `0.6000` in the first year, `0.9811` in the fourth, `1.3557` in the eighth and `1.2679` in the twelfth, overshooting and then approaching `1.2813` as the age distribution settles. The first year is low because the newborns have not yet reached the ages at which they breed.
 
@@ -127,6 +131,7 @@ The long-run growth rate is `1.2813`. The population does not reach it at once: 
 
 A population can grow, or shrink, much faster than {math}`\lambda` for a while before it settles. `demography::amplification(matrix, horizon)` returns the largest factor by which the population can exceed its long-run trajectory, the year at which that happens, and the factor after the first year. The program compares a matrix with a long delay before breeding, and a three-stage cycle in which breeding happens only at the last stage.
 
+<!-- example: natsci/guide/bio_03_demography/stage_matrices_3.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -166,6 +171,7 @@ lambda, matrix 2 = [2.1729]
 first-step amplification = [5.5225], largest within 10 years = [5.5225] at year [10.0000]
 damping ratio of matrix 2 = [1.0000]
 ```
+<!-- /example -->
 
 For the first matrix {math}`\lambda = 0.5477`, so the population is declining in the long run, yet in the first year a population vector can be `10.9545` times larger than the long-run curve would give. For the second, {math}`\lambda = 2.1729` and the amplification reaches `5.5225`. Its damping ratio is exactly `1.0000`: a pure three-stage cycle has no stable stage mix, so the population never settles onto one and the transient never dies out.
 
@@ -173,6 +179,7 @@ For the first matrix {math}`\lambda = 0.5477`, so the population is declining in
 
 `demography::lambda_gradient(matrix_fn, theta)` differentiates {math}`\lambda` with respect to the parameters that the matrix is built from, whatever shape the dependence takes. The program builds a two-stage matrix from a juvenile survival {math}`s_j` and an adult survival {math}`s_a`, and prints the sensitivities of {math}`\lambda` at one point, then at three adult survivals in a single batched call.
 
+<!-- example: natsci/guide/bio_03_demography/stage_matrices_4.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -214,6 +221,7 @@ lambda at (s_j = 0.4, s_a = 0.8) = [1.2718]
 d lambda / d s_j, d lambda / d s_a = [0.8603, 0.7294]
 batched gradients (s_j, s_a per row) = [0.9214, 0.6536, 0.8603, 0.7294, 0.8254, 0.7614]
 ```
+<!-- /example -->
 
 At {math}`s_j = 0.4`, {math}`s_a = 0.8` the growth rate is `1.2718` and its sensitivities are `0.8603` to juvenile survival and `0.7294` to adult survival: a unit of juvenile survival is worth slightly more than a unit of adult survival. In the batch the sensitivity to adult survival rises from `0.6536` at {math}`s_a = 0.5` to `0.7614` at {math}`0.95` while the sensitivity to juvenile survival falls from `0.9214` to `0.8254`, so the more adults survive, the more the population depends on them.
 
@@ -229,6 +237,7 @@ At {math}`s_j = 0.4`, {math}`s_a = 0.8` the growth rate is `1.2718` and its sens
 
 A projection matrix has a fixed orientation: column `j` is what a stage-`j` individual becomes. Writing it with the stages along the rows gives the transpose, which has the same growth rate but a different meaning. The program prints the dominant quantities of the page's matrix and of its transpose.
 
+<!-- example: natsci/guide/bio_03_demography/stage_matrices_5.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -258,6 +267,7 @@ Output
 lambda [1.3574], stable mix [0.5822, 0.2202, 0.1976], reproductive value [0.3640, 1.2352, 2.6121]
 lambda [1.3574], stable mix [0.0864, 0.2933, 0.6203], reproductive value [2.4518, 0.9275, 0.8320]
 ```
+<!-- /example -->
 
 Both have `lambda = 1.3574`, so a check on the growth rate alone passes. The stable mix, however, is `(0.5822, 0.2202, 0.1976)` for the matrix and `(0.0864, 0.2933, 0.6203)` for its transpose, and the reproductive values are swapped in the same way. If a stage mix looks upside down, check the orientation of the matrix.
 

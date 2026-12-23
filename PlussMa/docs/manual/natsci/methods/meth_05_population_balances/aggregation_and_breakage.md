@@ -20,6 +20,7 @@ Breakage is the mirror image. `build_breakage_operator(grid, beta, like)` takes 
 
 When particles are clusters of `k` identical monomers, the pivots are the integers and every merger of a `k`-cluster with a `j`-cluster lands exactly on the pivot `k + j`. For the constant kernel `K = 1` and a start of unit monomer concentration, the solution is known in closed form: `N_k(t) = (t/2)^(k-1) / (1 + t/2)^(k+1)`, and the total number of clusters is `1 / (1 + t/2)`. The program integrates to `t = 4` on 200 pivots and prints the first five sizes, the total number and the total mass.
 
+<!-- example: natsci/guide/meth_05_population_balances/aggregation_and_breakage_1.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -65,6 +66,7 @@ cluster size k : simulated  exact (t/2)^(k-1) / (1 + t/2)^(k+1)
 clusters in total: 0.33333   exact 1 / (1 + t/2) = 0.33333
 monomers in total: 1.00000   (start 1)
 ```
+<!-- /example -->
 
 The five simulated sizes agree with the closed form to the five printed digits, and the number of clusters is `0.33333 = 1 / (1 + 2)`. The mass, the sum of `k N_k`, stays at `1.00000`: every merger moves monomers between clusters and none disappear.
 
@@ -72,6 +74,7 @@ The five simulated sizes agree with the closed form to the five printed digits, 
 
 Real particle sizes span decades, and 200 integer pivots would be wasteful. The program repeats the problem on geometric grids with ratio 2, `sqrt 2` and `2^(1/4)` that reach `2^15`, and prints three moments: the number, the mass, and the second moment, which measures how wide the distribution is. For the constant kernel the second moment grows linearly, `1 + t`, so at `t = 4` it should be `5`.
 
+<!-- example: natsci/guide/meth_05_population_balances/aggregation_and_breakage_2.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -110,6 +113,7 @@ ratio 2.00000 (16 bins): clusters 0.33333, mass 1.00000, second moment 5.82235
 ratio 1.41421 (31 bins): clusters 0.33333, mass 1.00000, second moment 5.17311
 ratio 1.18921 (61 bins): clusters 0.33333, mass 1.00000, second moment 5.04262
 ```
+<!-- /example -->
 
 Number and mass come out exactly right on every grid, because that is what the assignment preserves. The second moment is where the grid matters: `5.82` with ratio 2, `5.17` with `sqrt 2` and `5.04` with `2^(1/4)`, against the exact `5`. A finer ratio costs more pivots (16, 31 and 61) and a four-times larger operator, but it buys accuracy in the moments that the conserved ones do not control.
 
@@ -117,6 +121,7 @@ Number and mass come out exactly right on every grid, because that is what the a
 
 For breakage, take particles of size `y` that split at a rate of one into two fragments with sizes uniform on `(0, y)`, so `beta(x, y) = 2 / y`. Each break turns one particle into two, so the particle count should grow like `e^t` while the mass stays fixed. The program starts one particle of size 1 on three geometric grids that reach down to sizes `1/16`, `1/256` and `1/4096`, advances to `t = 1`, and compares the count with `e = 2.718`.
 
+<!-- example: natsci/guide/meth_05_population_balances/aggregation_and_breakage_3.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -155,6 +160,7 @@ floor 1/16 (9 bins): particles 2.22532, mass 1.00000
 floor 1/256 (17 bins): particles 2.61101, mass 1.00000
 floor 1/4096 (25 bins): particles 2.69847, mass 1.00000
 ```
+<!-- /example -->
 
 The mass is `1.00000` on every grid, as the fragment assignment guarantees. The count depends on how far down the grid reaches: `2.23`, `2.61` and `2.70` as the floor drops from `1/16` to `1/4096`. Fragments smaller than the lowest pivot are folded into that pivot with their mass kept, so they are fewer in number than they should be; a grid that reaches further down loses fewer of them.
 
@@ -170,6 +176,7 @@ The mass is `1.00000` on every grid, as the fragment assignment guarantees. The 
 
 Aggregation and breakage work on counts per pivot, and the moments of counts are `pivot_moment`. Calling the density function `moment` on the same array treats each count as a density and multiplies by the bin width, which gives a different number on any grid whose bins are not one unit wide.
 
+<!-- example: natsci/guide/meth_05_population_balances/aggregation_and_breakage_4.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -200,6 +207,7 @@ Output
 pivot_moment(counts, 1) = 1.0000   <- the mass: one particle of size 1
 moment(counts, 1)       = 0.7500   <- reads the count as a density and multiplies by the bin width
 ```
+<!-- /example -->
 
 One particle of size 1 has mass `1`, and `pivot_moment` reports `1.0000`. `moment` reports `0.7500`, the bin width times the value, which is the mass of a density of height one in that bin. The two functions are not interchangeable: pick by what the array holds.
 

@@ -18,6 +18,7 @@ where {math}`f` is the local reaction. `spatial::box(cells, lengths, boundary)` 
 
 A unit amount of material is released in the middle of a line of length `10` and diffuses with {math}`D = 0.5`. The program compares walls that let nothing through with walls that absorb, printing the total amount and the standard deviation of the distribution at four times.
 
+<!-- example: natsci/guide/bio_40_reaction_diffusion/reaction_diffusion_1.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -75,6 +76,7 @@ absorbing walls:
   time 4.0000: amount 0.9751, spread 1.8558, free-space value sqrt(2 D t) = 2.0000
   time 16.0000: amount 0.5777, spread 2.1739
 ```
+<!-- /example -->
 
 With no-flux walls the total amount stays `1.0000` for ever and the distribution spreads like {math}`\sqrt{2Dt}` until the walls interfere (`1.0000` at time `1`, `1.9592` at time `4` against `2.0000`) and tends to the uniform distribution (`2.8109`, close to the uniform value {math}`L/\sqrt{12} = 2.8868`). With absorbing walls the material leaks out as soon as the distribution reaches them: `0.9751` is left at time `4` and `0.5777` at time `16`.
 
@@ -82,6 +84,7 @@ With no-flux walls the total amount stays `1.0000` for ever and the distribution
 
 A population with an Allee effect obeys {math}`u_t = D u_{xx} + r u(1-u)(u-a)`: the state {math}`u = 1` invades the empty state when the threshold {math}`a` is below one half, and retreats when it is above. The program starts the left half of a line of length `80` at {math}`u = 1` and measures how far the front (where {math}`u` falls through one half) moves in `10` time units, for four thresholds, against the exact speed {math}`\sqrt{rD/2}\,(1 - 2a)`.
 
+<!-- example: natsci/guide/bio_40_reaction_diffusion/reaction_diffusion_2.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -126,6 +129,7 @@ a = 0.3000: front moved from 40.0000 to 42.4000 to 45.2000, speed 0.2800, theory
 a = 0.5000: front moved from 40.0000 to 40.0000 to 40.0000, speed 0.0000, theory 0.0000
 a = 0.7000: front moved from 40.0000 to 37.6000 to 34.8000, speed -0.2800, theory -0.2828
 ```
+<!-- /example -->
 
 The front moves right for {math}`a = 0.1` and {math}`a = 0.3` (measured speeds `0.5600` and `0.2800` against `0.5657` and `0.2828`), stands still for {math}`a = 0.5` (`0.0000`) and retreats for {math}`a = 0.7` (`-0.2800` against `-0.2828`). The measured speed is within one per cent of the exact value, and its sign tells you which of the two states wins the habitat.
 
@@ -133,6 +137,7 @@ The front moves right for {math}`a = 0.1` and {math}`a = 0.3` (measured speeds `
 
 In the Brusselator two species react, {math}`\dot u = a - (b+1)u + u^2 v` and {math}`\dot v = bu - u^2 v`, and the second one diffuses ten times faster. The program starts from the uniform state {math}`(a, b/a)` with a ripple of amplitude `0.01` and follows it on a periodic line of length `40`.
 
+<!-- example: natsci/guide/bio_40_reaction_diffusion/reaction_diffusion_3.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -182,6 +187,7 @@ time 5.000: u ranges over [1.895, 2.110], peaks of u: 0
 time 50.000: u ranges over [1.021, 3.301], peaks of u: 7
 time 150.000: u ranges over [0.963, 3.463], peaks of u: 7
 ```
+<!-- /example -->
 
 At time `5` the ripple is still small (`u` between `1.895` and `2.110`). By time `50` it has grown into a pattern with seven peaks of height `3.301` and troughs of `1.021`, and at time `150` it has hardly changed (`0.963` to `3.463`): the uniform state is unstable and the system settles into a stationary pattern, with the wavelength set by the diffusion coefficients and the reaction.
 
@@ -195,6 +201,7 @@ At time `5` the ripple is still small (`u` between `1.895` and `2.110`). By time
 
 The step has to be small enough for the diffusion and the state needs a species axis. The program asks for a step above the limit, repeats the run with enough steps, and passes a state without a species axis.
 
+<!-- example: natsci/guide/bio_40_reaction_diffusion/reaction_diffusion_4.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -238,6 +245,7 @@ error: natsci: spatial::integrate: the step is too large for the diffusion (RK4 
 with 400 steps: amount 1.000
 error: natsci: spatial::rate: the state needs a species axis in front of the spatial axes, shape [species, cells...]
 ```
+<!-- /example -->
 
 The stability limit for {math}`D = 10` on this grid is `0.002`, and a step of `0.1` is refused with an error that says why. With `400` steps the run is accepted and the amount stays `1.0000`. A one-dimensional Series `[cells]` is rejected, because the first axis is read as the species axis: write `[1, cells]` for one species.
 

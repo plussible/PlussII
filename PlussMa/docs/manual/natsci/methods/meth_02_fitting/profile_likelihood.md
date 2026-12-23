@@ -20,6 +20,7 @@ and the confidence set at level {math}`1-\alpha` is {math}`\{\theta_i : \chi^2_{
 
 The program profiles {math}`K_m` over seven values from `1.5` to `4` and prints the re-fitted {math}`V_{\max}`, the sum of squares and the excess {math}`(S - S_{\min})/\sigma^2` at each.
 
+<!-- example: natsci/guide/meth_02_fitting/profile_likelihood_1.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -66,6 +67,7 @@ re-fitted Vmax     [1.6213, 1.7473, 1.8598, 1.9125, 1.9633, 2.0603, 2.1525]
 sum of squares     [0.0750, 0.0220, 0.0031, 0.0012, 0.0027, 0.0131, 0.0298]
 (SSE - SSE_min) / sigma^2  [249.4745, 70.2029, 6.3166, 0.0000, 5.2836, 40.3138, 96.5400]
 ```
+<!-- /example -->
 
 The excess is `0.0000` at the best value {math}`K_m = 2.75` and grows on both sides: `5.2836` at `3.0` but `6.3166` at `2.5`, and `249.4745` at `1.5` against `96.5400` at `4`. The curve is steeper below the optimum than above it, an asymmetry that a symmetric interval cannot express. The re-fitted {math}`V_{\max}` rises with {math}`K_m` (`1.6213` to `2.1525`): the two estimates are positively correlated.
 
@@ -73,6 +75,7 @@ The excess is `0.0000` at the best value {math}`K_m = 2.75` and grows on both si
 
 The program profiles {math}`K_m` on a fine grid of `41` points and reads the pointwise interval (`dof = 1`) and the simultaneous interval (`dof = 2`), and compares them with the interval from the Jacobian.
 
+<!-- example: natsci/guide/meth_02_fitting/profile_likelihood_2.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -123,6 +126,7 @@ Km, profile interval (pointwise)   = [2.5537, 2.9588]
 Km, profile interval (simultaneous) = [2.5095, 3.0155]
 Km, Wald interval from the Jacobian = [2.4606, 3.0388]
 ```
+<!-- /example -->
 
 The thresholds are `3.8415` for one degree of freedom and `5.9915` for two. The pointwise profile interval is [`2.5537`, `2.9588`]; the simultaneous one is wider, [`2.5095`, `3.0155`]. The interval from the Jacobian, [`2.4606`, `3.0388`], is wider and exactly symmetric about the estimate (`0.2891` on each side). The profile interval is narrower and lopsided: its lower end is `0.196` below the estimate and its upper end `0.209` above, as the steeper rise below the optimum suggested.
 
@@ -130,6 +134,7 @@ The thresholds are `3.8415` for one degree of freedom and `5.9915` for two. The 
 
 The program fits only the three lowest substrate concentrations, where the curve has not bent yet, takes the stated measurement error {math}`\sigma = 0.05` and profiles {math}`V_{\max}` from `1` to `31`.
 
+<!-- example: natsci/guide/meth_02_fitting/profile_likelihood_3.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -186,6 +191,7 @@ Vmax grid 1 .. 31, profile interval = [1.1890, 6.9898]
 for comparison, the Wald interval for Vmax from all six readings = [1.8434, 1.9815]
 excess chi2 at Vmax = 10, 20, 31    = [4.5999] [5.5359] [5.8809]
 ```
+<!-- /example -->
 
 The low-end fit gives {math}`(V_{\max}, K_m) = (1.8266, 2.5731)`, close to the full fit, but the profile interval for {math}`V_{\max}` is [`1.1890`, `6.9898`], against [`1.8434`, `1.9815`] from all six readings. The excess grows from `4.5999` at `10` to only `5.8809` at `31`: a large {math}`V_{\max}` can be compensated by a large {math}`K_m`, since at low concentration only the ratio {math}`V_{\max}/K_m` is measured.
 
@@ -200,6 +206,7 @@ The low-end fit gives {math}`(V_{\max}, K_m) = (1.8266, 2.5731)`, close to the f
 
 The interval is read off the grid, so the grid decides how good it is. The program computes the same interval from a fine grid, from seven points half a unit apart and from a grid that stops at the best value on one side.
 
+<!-- example: natsci/guide/meth_02_fitting/profile_likelihood_4.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -250,11 +257,13 @@ Output
 7 grid points, steps 0.5:    [2.5814, 2.9144]
 grid from 2.7 to 3.5:        [nan, 2.9564]
 ```
+<!-- /example -->
 
 The fine grid gives [`2.5537`, `2.9588`]; the coarse grid gives [`2.5814`, `2.9144`], too narrow by a few hundredths because the profile is curved between its points; the third grid never crosses the threshold on the left, and the lower end is `nan`. A `nan` end means "not found on this grid", not "unbounded". Extend the grid before reading it as open.
 
 {math}`\sigma^2` is the variance of one reading, not the sum of squares. The program uses both.
 
+<!-- example: natsci/guide/meth_02_fitting/profile_likelihood_5.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -301,11 +310,13 @@ Output
 sigma^2 = SSE / (n - p): [2.5599, 2.9564]
 sigma^2 = SSE:           [2.3734, 3.1897]   (a four times larger sigma^2 hides the curvature)
 ```
+<!-- /example -->
 
 With {math}`\sigma^2 = S_{\min}/(n-p)` the interval is [`2.5599`, `2.9564`]; with the whole sum of squares, a value four times larger, it is [`2.3734`, `3.1897`]. The wrong variance makes the data look noisier and the parameter less certain than it is.
 
 A profile of an index that does not exist, of a grid that is not a vector, and a critical value with zero degrees of freedom are all rejected.
 
+<!-- example: natsci/guide/meth_02_fitting/profile_likelihood_6.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -356,6 +367,7 @@ index 2 of 2 parameters:  natsci: profile_likelihood: start must be a parameter 
 grid as a matrix:         natsci: profile_likelihood: grid must be a non-empty vector
 zero degrees of freedom:  natsci: chi2_quantile: need 0 < q < 1 and dof > 0
 ```
+<!-- /example -->
 
 Each message names the argument at fault. A profile needs at least two parameters because the others are what is re-fitted.
 

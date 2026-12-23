@@ -22,6 +22,7 @@ The code is in `pluss::ma::natsci::biology::biophysics::linkage` (`linkage::` be
 
 Phosphate has three protonation steps. The program lists the fraction of each form at six pH values, with the cumulative constants {math}`\log_{10}\beta = 12.35,\ 19.55,\ 21.70`, and the mean number of bound protons.
 
+<!-- example: natsci/guide/bio_42_ph_linkage/ph_dependent_binding_1.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -61,6 +62,7 @@ H3PO4                     [0.9339, 0.5000, 0.0044, 0.0000, 0.0000, 0.0000]
 mean protons bound         [2.9339, 2.5000, 2.0025, 1.5000, 1.0152, 0.5000]
 sum of fractions           [1.0000, 1.0000, 1.0000, 1.0000, 1.0000, 1.0000]
 ```
+<!-- /example -->
 
 At {math}`\mathrm{pH} = 7.2`, equal to the second {math}`\mathrm{p}K`, the two forms {math}`\mathrm{HPO_4^{2-}}` and {math}`\mathrm{H_2PO_4^-}` are present half and half (`0.5000` each) and the mean number of protons is `1.5000`. At {math}`\mathrm{pH} = 4.5`, between the first and second {math}`\mathrm{p}K`, `0.9936` of the molecules are {math}`\mathrm{H_2PO_4^-}`, and at {math}`\mathrm{pH} = 9` `0.9840` are {math}`\mathrm{HPO_4^{2-}}`. The fractions sum to one at every pH.
 
@@ -68,6 +70,7 @@ At {math}`\mathrm{pH} = 7.2`, equal to the second {math}`\mathrm{p}K`, the two f
 
 A protein has `12` acidic groups (pKa `4.0`), `4` histidines (`6.5`) and `8` lysines (`10.5`). The program computes its mean number of bound protons from pH `3` to `11`, and checks the linkage relation by differentiating the partition function.
 
+<!-- example: natsci/guide/bio_42_ph_linkage/ph_dependent_binding_2.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -107,6 +110,7 @@ protons bound       [22.9078, 12.9683, 10.0370, 8.4457, 7.7675, 1.9222]
 ln partition fn.    [199.1673, 116.3975, 76.4940, 57.5895, 27.8928, 2.1983]
 -d log10 Z / d pH   [22.9078, 12.9683, 10.0370, 8.4457, 7.7675, 1.9222]
 ```
+<!-- /example -->
 
 The protein holds `22.9078` protons at pH `3`, `10.0370` at pH `6.5` and only `1.9222` at pH `11`. The last row, minus the slope of {math}`\log_{10}Z` against pH, equals the proton count to four digits at every pH: the same numbers from two directions.
 
@@ -114,6 +118,7 @@ The protein holds `22.9078` protons at pH `3`, `10.0370` at pH `6.5` and only `1
 
 A receptor has one titratable group with pKa `7.0` in the free state and `8.0` when the ligand is bound, so binding favours the protonated form. The program computes the apparent binding constant over a range of pH, the complex that forms at one micromolar of each, and the enthalpy a calorimeter would report in three buffers when `0.6` protons are taken up and the intrinsic enthalpy is `-40` kJ/mol.
 
+<!-- example: natsci/guide/bio_42_ph_linkage/ph_dependent_binding_3.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -158,6 +163,7 @@ observed enthalpy in phosphate: -36.9400 kJ/mol (0.6 protons taken up)
 observed enthalpy in HEPES: -27.4000 kJ/mol (0.6 protons taken up)
 observed enthalpy in Tris: -11.5000 kJ/mol (0.6 protons taken up)
 ```
+<!-- /example -->
 
 At low pH, where both states are protonated, binding is tight ({math}`\log_{10}K = 7.9961` at pH `5`); at high pH, where neither is, it is the reference `7.0039`. In between the constant falls by one unit as the proton is lost, and the complex falls from `0.9045` to `0.7309` micromolar. The measured enthalpy depends on the buffer: `-36.94` kJ/mol in phosphate, `-27.40` in HEPES and `-11.50` in Tris, because the proton goes into the buffer and the buffer's own ionisation enthalpy is added.
 
@@ -171,6 +177,7 @@ At low pH, where both states are protonated, binding is tight ({math}`\log_{10}K
 
 The constants are cumulative: {math}`\log_{10}\beta_k` for binding {math}`k` protons, not the {math}`\mathrm{p}K` of each step. The program feeds the stepwise values of phosphate in place of the cumulative ones.
 
+<!-- example: natsci/guide/bio_42_ph_linkage/ph_dependent_binding_4.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -206,6 +213,7 @@ stepwise values entered by mistake        : mean protons [1.0000, 1.0000, 0.5000
 fractions at pH 7.2, right: [0.0000, 0.5000, 0.5000, 0.0000]
 fractions at pH 7.2, wrong: [0.0000, 1.0000, 0.0000, 0.0000]
 ```
+<!-- /example -->
 
 With the correct cumulative constants the mean number of protons at pH `2.15`, `7.2` and `12.35` is `2.5000`, `1.5000` and `0.5000`. With the stepwise values `12.35, 7.20, 2.15` entered instead, it is `1.0000`, `1.0000` and `0.5000`, and at pH `7.2` the population is all {math}`\mathrm{HPO_4^{2-}}` (`1.0000`) instead of half and half. The call cannot know which kind of constant you meant, so check one pH where you know the answer.
 

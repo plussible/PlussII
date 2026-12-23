@@ -22,6 +22,7 @@ For a two-state protein the free energy of unfolding varies linearly with the de
 
 where {math}`d_{50}` is the midpoint and {math}`m` the {math}`m`-value. `protein_folding::unfolding_free_energy(x, m, d50)` and `protein_folding::two_state_fraction_unfolded(x, m, d50, rt)` evaluate them, with `rt` in kcal/mol from `protein_(0.0019872 * T)`. The program uses {math}`m = 2` kcal/mol/M and {math}`d_{50} = 3` M at {math}`25\,^\circ`C.
 
+<!-- example: natsci/guide/bio_17_folding/unfolding_curves_1.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -55,6 +56,7 @@ denaturant (M)           [0.0000, 1.0000, 2.0000, 3.0000, 4.0000, 5.0000, 6.0000
 free energy of unfolding (kcal/mol) [6.0000, 4.0000, 2.0000, 0.0000, -2.0000, -4.0000, -6.0000]
 fraction unfolded        [0.0000, 0.0012, 0.0331, 0.5000, 0.9669, 0.9988, 1.0000]
 ```
+<!-- /example -->
 
 The free energy of unfolding falls from `6.0000` kcal/mol with no denaturant to zero at the midpoint, `3` M, where half the protein is unfolded (`0.5000`). The transition takes place over about two molar: `0.0331` unfolded at `2` M and `0.9669` at `4` M.
 
@@ -62,6 +64,7 @@ The free energy of unfolding falls from `6.0000` kcal/mol with no denaturant to 
 
 What is measured is a signal, a weighted sum of the native and unfolded baselines, `protein_folding::two_state_signal(x, alpha_n, beta_n, alpha_u, beta_u, m, d50, rt)`, whose baselines are linear in the denaturant. The sharpness of the transition is set by the {math}`m`-value: a larger one means a steeper change. The program prints a signal with a native baseline {math}`10 - 0.5x` and an unfolded baseline {math}`2 + 0.1x`, and the fraction unfolded for three {math}`m`-values.
 
+<!-- example: natsci/guide/bio_17_folding/unfolding_curves_2.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -96,6 +99,7 @@ m = 1.0000: fraction unfolded [0.0063, 0.0331, 0.1561, 0.5000, 0.8439, 0.9669, 0
 m = 2.0000: fraction unfolded [0.0000, 0.0012, 0.0331, 0.5000, 0.9669, 0.9988, 1.0000]
 m = 4.0000: fraction unfolded [0.0000, 0.0000, 0.0012, 0.5000, 0.9988, 1.0000, 1.0000]
 ```
+<!-- /example -->
 
 The signal moves from `9.9997` for the native protein to `2.6002` for the unfolded one, with `5.4000` at the midpoint. A larger {math}`m`-value makes the transition sharper: at `2` M the fraction unfolded is `0.1561` for {math}`m = 1`, `0.0331` for {math}`m = 2` and `0.0012` for {math}`m = 4`.
 
@@ -109,6 +113,7 @@ A protein is also unfolded by heat, and, because the unfolded chain has a larger
 
 `protein_folding::thermal_gibbs(T, params)`, with `protein_folding::Thermal` holding `dh_m`, `tm` and `dcp`, evaluates it, and `thermal_enthalpy` gives the enthalpy. The program uses {math}`\Delta H_m = 100` kcal/mol, {math}`T_m = 340` K and {math}`\Delta C_p = 1.5` kcal/mol/K.
 
+<!-- example: natsci/guide/bio_17_folding/unfolding_curves_3.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -148,6 +153,7 @@ enthalpy of unfolding (kcal/mol)   [-20.000, 10.000, 40.000, 70.000, 100.000, 13
 free energy of unfolding (kcal/mol) [8.152, 9.193, 8.088, 4.982, 0.000, -6.748]
 maximum stability 9.193 kcal/mol at 279.500 K
 ```
+<!-- /example -->
 
 The enthalpy of unfolding rises from `-20.000` kcal/mol at `260` K to `100.000` at the melting temperature `340` K, and the free energy of unfolding falls to zero there and to `-6.748` at `360` K: the protein melts. It is also less stable on the cold side of the maximum, `8.152` at `260` K against `9.193` at `279.500` K, where the stability is greatest.
 
@@ -161,6 +167,7 @@ The enthalpy of unfolding rises from `-20.000` kcal/mol at `260` K to `100.000` 
 
 Temperatures are in kelvin, the {math}`m`-value must be positive for the transition to run the right way, and the thermal curve needs a positive temperature. The program breaks each.
 
+<!-- example: natsci/guide/bio_17_folding/unfolding_curves_4.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -201,6 +208,7 @@ fraction unfolded at 0, 3, 6 M with m = -2: [1.0000, 0.5000, 0.0000]
 dG at 0 K: natsci: thermal: temperatures and the melting temperature must be positive (kelvin)
 signal at the midpoint without baselines (native 1, unfolded 0): [0.5000]
 ```
+<!-- /example -->
 
 A temperature of `25` instead of `298.15` gives {math}`RT = 0.0497` instead of `0.5925` kcal/mol, which makes every transition about twelve times too sharp. A negative {math}`m`-value turns the curve upside down: `1.0000` unfolded at `0` M and `0.0000` at `6` M. A temperature of zero is rejected by `thermal_gibbs`. A signal needs its baselines: with a native baseline of `1` and an unfolded one of `0` the signal at the midpoint is just the fraction, `0.5000`.
 

@@ -12,6 +12,7 @@ A `genetics::Fitness` gives the relative fitness of the genotypes `AA`, `Aa` and
 
 Allele `A` is favoured with `s = 0.1`. The program starts three populations at `1%`, `5%` and `20%`, steps them together for 100 generations and prints the frequencies at three generations, then the mean fitness, the genotype shares at `30%` and the equilibrium of a population in which the heterozygote is fittest.
 
+<!-- example: natsci/guide/bio_08_genetics/selection_1.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -53,6 +54,7 @@ mean fitness at 50% A = [1.1000]
 genotype shares at 30% A (AA, Aa, aa) = [0.0900, 0.4200, 0.4900]
 polymorphic equilibrium frequency of A = [0.7500]
 ```
+<!-- /example -->
 
 A rare favoured allele spreads slowly at first and then quickly: from `1%` it is at `9.79%` after 25 generations and at `52.56%` after 50, and by generation 100 all three populations are above `98%`. At `50%` the mean fitness is `1.1000`, midway between the homozygotes. At `30%` the genotype shares are `0.09`, `0.42` and `0.49`. When the heterozygote is fittest, selection against both homozygotes stops at an interior point, here `0.75`, so the allele is neither lost nor fixed.
 
@@ -61,6 +63,7 @@ A rare favoured allele spreads slowly at first and then quickly: from `1%` it is
 
 How an advantage is expressed matters as much as its size. A `genetics::Fitness` holds the fitness of each genotype, `aa`, `ab` and `bb` for {math}`AA`, {math}`Aa` and {math}`aa`, and any of them may be set separately. The program gives allele {math}`A` the same top fitness of {math}`1.1` in three ways, additive, dominant (both {math}`AA` and {math}`Aa` benefit) and recessive (only {math}`AA` benefits), and follows the frequency from {math}`0.1`.
 
+<!-- example: natsci/guide/bio_08_genetics/selection_2.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -105,6 +108,7 @@ additive          [0.5313, 0.9129, 0.9988, 1.0000]
 A dominant        [0.4040, 0.6625, 0.8474, 0.9056]
 A recessive       [0.1281, 0.1752, 0.4557, 0.9691]
 ```
+<!-- /example -->
 
 The additive advantage reaches `0.5313` after `25` generations and fixation by `150`. The dominant advantage acts at once on the heterozygotes, so it is fast at first (`0.4040`) but slows as {math}`A` becomes common, because the remaining {math}`aa` individuals are few (`0.9056` at generation `150`). The recessive advantage is invisible while {math}`A` is rare, since few {math}`AA` exist: it moves only to `0.1281` in `25` generations, then accelerates to `0.9691` by generation `150`.
 
@@ -112,6 +116,7 @@ The additive advantage reaches `0.5313` after `25` generations and fixation by `
 
 Selection removes a harmful allele, and mutation makes it again, so the frequency settles where the two balance. `expected_next(p, w, mu, nu)` includes forward and back mutation at rates `mu` and `nu`. The program lets {math}`aa` have fitness {math}`0.5` and mutation {math}`A \to a` occur at {math}`10^{-3}`, and follows the frequency of the harmful allele from zero.
 
+<!-- example: natsci/guide/bio_08_genetics/selection_3.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -148,6 +153,7 @@ generation 200: frequency of the harmful allele = 0.04471
 generation 600: frequency of the harmful allele = 0.04472
 balance predicted by sqrt(mu / s) = 0.04472
 ```
+<!-- /example -->
 
 The harmful allele climbs from zero, `0.00982` at generation `10` and `0.03590` at `50`, and levels off at `0.04472`, which is {math}`\sqrt{\mu/s} = \sqrt{10^{-3}/0.5}` to the digits printed.
 
@@ -155,6 +161,7 @@ The harmful allele climbs from zero, `0.00982` at generation `10` and `0.03590` 
 
 When the heterozygote is the fittest, both alleles are kept. The program runs three environments with different selection against each homozygote in one batch, started from a rare and from a common allele, and compares the end point with the equilibrium {math}`t/(s + t)` and prints the mean fitness there.
 
+<!-- example: natsci/guide/bio_08_genetics/selection_4.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -191,6 +198,7 @@ from a rare start after 300 generations   = [0.7500, 0.5000, 0.2500]
 from a common start after 300 generations = [0.7500, 0.5000, 0.2500]
 mean fitness at the equilibrium = [0.9250, 0.9000, 0.9250]
 ```
+<!-- /example -->
 
 From both starting points all three environments end at the predicted `0.7500`, `0.5000` and `0.2500`. The mean fitness at the equilibrium, `0.9250`, `0.9000` and `0.9250`, is below `1`, which is the cost of keeping the less fit homozygotes in the population.
 
@@ -206,6 +214,7 @@ From both starting points all three environments end at the predicted `0.7500`, 
 
 Two conventions cause most errors: the order of the arguments of `heterozygote_advantage_equilibrium(s, t)`, which are the losses of `AA` and `aa`, and the fact that the frequency is that of `A`. The program swaps the arguments, and then steps a favoured allele from `1%` and from `99%`.
 
+<!-- example: natsci/guide/bio_08_genetics/selection_5.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -237,6 +246,7 @@ AA 0.9, Aa 1.0, aa 0.7 (s = 0.1, t = 0.3): [0.7500]
 arguments swapped:                          [0.2500]
 after 20 generations from 1% and 99%: [0.0633, 0.9982]
 ```
+<!-- /example -->
 
 For fitnesses `0.9`, `1.0` and `0.7` the equilibrium is `0.7500`; with the arguments swapped it is `0.2500`, the frequency of the other allele. In the second line the favoured allele from `1%` has reached only `0.0633` after `20` generations while from `99%` it is at `0.9982`: where you start matters as much as the advantage.
 

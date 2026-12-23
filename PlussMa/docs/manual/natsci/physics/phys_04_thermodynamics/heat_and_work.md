@@ -18,6 +18,7 @@ At constant volume the gas does no work, so {math}`Q = \Delta U = m c_v \Delta T
 
 The program heats {math}`1` kg of air from {math}`300` K to {math}`400` K both ways and checks the balance with the helpers.
 
+<!-- example: natsci/guide/phys_04_thermodynamics/heat_and_work_1.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -60,6 +61,7 @@ delta_e(heat, work) = 71761.87 J
 heat_in(stored, work) = 100466.62 J
 work_out(heat, stored) = 28704.75 J
 ```
+<!-- /example -->
 
 At constant volume {math}`1` kg of air heated from {math}`300` K to {math}`400` K takes in `71761.87` J, all of it stored. At constant pressure it takes in `100466.62` J, of which `28704.75` J leaves as work, and the stored change is still `71761.87` J: the helpers return all three numbers consistently.
 
@@ -82,6 +84,7 @@ If no heat flows, the gas cools as it does work, and the temperature and volume 
 
 `thermo::iso_t(amount, T, V1, V2)` and `thermo::iso_s(mass, cv, gamma, T1, V1, V2)` return these paths. For a path that follows an arbitrary pressure law, `thermo::pv_work(pressure_fn, V1, V2)` integrates {math}`W = \int p\,\mathrm{d}V` numerically. The function receives the volume and returns a pressure; the program uses it for the isothermal pressure {math}`p = nRT/V` and compares the result with the closed form.
 
+<!-- example: natsci/guide/phys_04_thermodynamics/heat_and_work_2.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -129,6 +132,7 @@ adiabatic:  final T = 172.30 K, work out = 2654.29 J, heat in = 0.00 J, change i
 area under p(V) by quadrature = 3457.89 J, converged = yes
 closed form n R T ln(V2/V1)   = 3457.89 J
 ```
+<!-- /example -->
 
 In the isothermal expansion from {math}`10` to {math}`40` litres one mole does `3457.89` J of work and absorbs the same amount of heat with no change in {math}`U`; the quadrature of {math}`p\,\mathrm{d}V` gives `3457.89` J and reports that it converged, matching {math}`nRT\ln 4`. The adiabatic path does `2654.29` J of work at the expense of its own energy, cooling from `300` K to `172.30` K.
 
@@ -136,6 +140,7 @@ In the isothermal expansion from {math}`10` to {math}`40` litres one mole does `
 
 The adiabatic relation explains why a compressed gas is hot: the work done on it has nowhere to go but into stored energy. The program compresses {math}`1` kg of air from {math}`300` K by four compression ratios and prints the final temperature and the work done on the gas; with a negative sign convention, `iso_s` reports the work *out*, so the work done *on* the gas is its negative.
 
+<!-- example: natsci/guide/phys_04_thermodynamics/heat_and_work_3.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -169,6 +174,7 @@ compression ratio 4.00: final T = 522.33 K, work done on the gas = 159.55 kJ
 compression ratio 8.00: final T = 689.22 K, work done on the gas = 279.31 kJ
 compression ratio 16.00: final T = 909.43 K, work done on the gas = 437.34 kJ
 ```
+<!-- /example -->
 
 Compressing air adiabatically by ratios of `2`, `4`, `8` and `16` heats it to `395.85`, `522.33`, `689.22` and `909.43` K, and costs `68.79`, `159.55`, `279.31` and `437.34` kJ: the relation {math}`T_2 = T_1 r^{0.4}` is why a diesel engine can ignite fuel by compression alone.
 
@@ -182,6 +188,7 @@ Compressing air adiabatically by ratios of `2`, `4`, `8` and `16` heats it to `3
 
 `iso_p` takes the heat capacity at constant pressure first, then the one at constant volume. The program calls it in both orders, and also compresses the gas adiabatically to show the sign of the work.
 
+<!-- example: natsci/guide/phys_04_thermodynamics/heat_and_work_4.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -221,6 +228,7 @@ iso_p(mass, cp, cv, ...): heat 100466.62 J, work out 28704.75 J
 swapped: natsci::thermo::heat_ratio: cp - cv must be finite and positive
 compression: work out = -159548.41 J (negative: the surroundings did work on the gas)
 ```
+<!-- /example -->
 
 In the right order the gas takes in `100466.62` J and does `28704.75` J of work. Swapped, the call is refused because `cp - cv` is no longer positive. The compression returns `-159548.41` J of work: the sign convention is work done *by* the gas, so a negative value is work done on it.
 

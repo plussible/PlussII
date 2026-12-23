@@ -21,6 +21,7 @@ The code is in `pluss::ma::natsci::biology::population::count_pva` (`pva::` belo
 
 The program fits twenty-five annual counts of a bird population and prints the three parameters and the current abundance.
 
+<!-- example: natsci/guide/bio_23_census/fitting_counts_1.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -59,6 +60,7 @@ observation-error variance    eta2   = 0.0000
 log likelihood = 22.0800, converged = yes
 estimated current abundance: exp(5.4806) = 240.0000
 ```
+<!-- /example -->
 
 The fit finds a small positive drift, `0.0076` per year, a process variance of `0.0093` and no observation error (`0.0000`), so the filtered abundance is exactly the last count, `240.0000`.
 
@@ -66,6 +68,7 @@ The fit finds a small positive drift, `0.0076` per year, a process variance of `
 
 The program asks for four thresholds at horizons of `10`, `25`, `50` and `100` years, and for the ultimate risk.
 
+<!-- example: natsci/guide/bio_23_census/fitting_counts_2.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -101,6 +104,7 @@ threshold 200.0000: risk by 10, 25, 50, 100 years = [0.4684, 0.5959, 0.6606, 0.7
 threshold 230.0000: risk by 10, 25, 50, 100 years = [0.8559, 0.8932, 0.9111, 0.9224], ultimate risk 0.9328
 threshold 260.0000: risk by 10, 25, 50, 100 years = [1.0000, 1.0000, 1.0000, 1.0000], ultimate risk 1.0000
 ```
+<!-- /example -->
 
 For the threshold `150` the risk is `0.0822` within `10` years and `0.3879` within `100`, with an ultimate risk of `0.4640`. The threshold `200` is only `20%` below the current count, so its risk is already `0.4684` in `10` years; `230` gives `0.8559`, and `260`, above the current count, gives `1.0000`.
 
@@ -108,6 +112,7 @@ For the threshold `150` the risk is `0.0822` within `10` years and `0.3879` with
 
 The drift is the hardest parameter to estimate from a short series. The program evaluates the log likelihood at five drifts with the other parameters held at their estimates, and prints the smoothed abundance at both ends of the series.
 
+<!-- example: natsci/guide/bio_23_census/fitting_counts_3.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -154,6 +159,7 @@ mu = 0.040: log likelihood 20.725 (best 22.080)
 smoothed abundance, first five after the first census: [198.000, 215.000, 213.000, 209.000, 191.000]
 smoothed abundance, last five: [218.000, 230.000, 234.000, 254.000, 240.000]
 ```
+<!-- /example -->
 
 The log likelihood changes by under `1.4` between drifts of `-0.020` and `0.040` (`21.097` and `20.725` against `22.080` at the best fit), so the data cannot tell a slow decline from a slow growth, and the risks above rest on a drift they hardly determine. With no observation error the smoothed abundance equals the counts.
 
@@ -167,6 +173,7 @@ The log likelihood changes by under `1.4` between drifts of `-0.020` and `0.040`
 
 The fit needs at least four positive counts, and it expects counts rather than logs. The program tries too few counts, a zero count and the logarithms of the counts, and then compares a ten-year fit with the full one.
 
+<!-- example: natsci/guide/bio_23_census/fitting_counts_4.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -210,6 +217,7 @@ estimated current abundance from log counts:    5.4806, converged = yes
 ten counts: drift 0.0354, ultimate risk of falling below 100 0.0000
 25 counts:  drift 0.0076, ultimate risk of falling below 100 0.2392
 ```
+<!-- /example -->
 
 The first two are rejected with the rule. The third is the quiet one: given logarithms, the fit converges and reports a current abundance of `5.4806`, the logarithm of the real `240`. The last lines show how much a short series can mislead: with ten counts the drift looks like `0.0354` and the ultimate risk of falling below `100` is `0.0000`, while the full series gives a drift of `0.0076` and a risk of `0.2392`.
 

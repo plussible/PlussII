@@ -12,6 +12,7 @@ A periodic grid is made with `spatial::make_periodic_grid(shape, spacing)`, and 
 
 The Taylor-Green vortex, `u = -cos x sin y e^{-2 nu t}`, `v = sin x cos y e^{-2 nu t}`, is an exact solution of the two-dimensional equations. The program starts it with viscosity `0.1`, runs to time `0.4` on grids of 8, 16 and 32 cells per side, and compares the velocity with the exact one and the kinetic energy with `exp(-4 nu t)`.
 
+<!-- example: natsci/guide/phys_02_fluids/taylor_green_vortex_1.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -92,6 +93,7 @@ Output
     the error shrank by a factor of 3.871622 on the finer grid
 exact energy ratio exp(-4 nu t) = 0.852144
 ```
+<!-- /example -->
 
 The largest velocity error falls from `0.003181` to `0.000909` to `0.000235` as the grid is refined, a factor of `3.50` and then `3.87` for each doubling: close to four, the factor expected from second-order accuracy in space. The kinetic energy ratio approaches the exact `0.852144` as the grid is refined (`0.859038`, `0.853889`, `0.852581`).
 
@@ -100,6 +102,7 @@ The largest velocity error falls from `0.003181` to `0.000909` to `0.000235` as 
 
 Viscosity damps the vortex, and the kinetic energy decays as {math}`e^{-4\nu t}`. The program runs the vortex on a `16 x 16` grid with three viscosities and compares the energy ratio at time `0.4` with the exact law.
 
+<!-- example: natsci/guide/phys_02_fluids/taylor_green_vortex_2.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -170,6 +173,7 @@ viscosity 0.02000: energy ratio at t = 0.4 is 0.96890, exact exp(-4 nu t) = 0.96
 viscosity 0.10000: energy ratio at t = 0.4 is 0.85389, exact exp(-4 nu t) = 0.85214, largest velocity error 0.00091
 viscosity 0.50000: energy ratio at t = 0.4 is 0.45395, exact exp(-4 nu t) = 0.44933, largest velocity error 0.00331
 ```
+<!-- /example -->
 
 At a viscosity of `0.02` the energy has fallen to `0.96890` (exact `0.96851`); at `0.1` to `0.85389` (`0.85214`); and at `0.5` to `0.45395` (`0.44933`). The computed decay agrees with the law in each case, and the error grows with the viscosity because the field then changes faster in time.
 
@@ -177,6 +181,7 @@ At a viscosity of `0.02` the energy has fallen to `0.96890` (exact `0.96851`); a
 
 The step rule sets the accuracy in time. `StepOptions::rule` selects Euler, a second-order or a third-order Runge-Kutta rule. To measure the time stepping alone the program compares each rule, at three step counts, with a very accurate run on the same `32 x 32` grid, so that the error of the grid does not enter.
 
+<!-- example: natsci/guide/phys_02_fluids/taylor_green_vortex_3.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -250,6 +255,7 @@ Euler: error with 10, 20, 40 steps = [0.0002922678, 0.0001457557, 0.0000727837],
 Rk2  : error with 10, 20, 40 steps = [0.0000007775, 0.0000001938, 0.0000000484], ratios 4.0119831102, 4.0059823931
 Rk3  : error with 10, 20, 40 steps = [0.0000000016, 0.0000000002, 0.0000000000], ratios 8.0278287590, 8.0305528501
 ```
+<!-- /example -->
 
 Halving the step halves the error of the Euler rule (the ratios are `2.005` and `2.003`), quarters it for the second-order rule (`4.012`, `4.006`) and divides it by eight for the third-order rule (`8.028`, `8.031`): the observed orders are one, two and three.
 
@@ -266,6 +272,7 @@ Halving the step halves the error of the Euler rule (the ratios are `2.005` and 
 
 The step guard refuses a step beyond the convective or viscous stability limit. The program advances a vortex to time 4 in four steps of size 1, with the guard on, then without it with fewer and fewer steps, and with 400 small steps for comparison.
 
+<!-- example: natsci/guide/phys_02_fluids/taylor_green_vortex_4.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -346,6 +353,7 @@ guard off, 2 steps of size 2.0000: largest speed 0.4449
 guard off, 1 steps of size 4.0000: largest speed 0.4318
 400 steps, guard on: largest speed 0.4462
 ```
+<!-- /example -->
 
 With the guard on, the first step stops with the message shown. Without it the program runs on and the largest speed drifts from the converged `0.4462` to `0.4460`, `0.4449` and `0.4318` as the step grows from 1 to 4. For this smooth vortex the damage looks small, but the guard cannot know that: a rougher flow would not be so forgiving. Reduce the step rather than turn the guard off.
 

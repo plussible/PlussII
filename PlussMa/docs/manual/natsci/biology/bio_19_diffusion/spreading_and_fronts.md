@@ -18,6 +18,7 @@ which `diffusion::heat_kernel(r2, D, t, dims)` evaluates at squared distances `r
 
 Start with the Gaussian. The program prints the concentration at four distances for two times, in one, two and three dimensions, with {math}`D = 1`.
 
+<!-- example: natsci/guide/bio_19_diffusion/spreading_and_fronts_1.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -57,6 +58,7 @@ time 2.00000: distance^2 [0.00000, 1.00000, 4.00000, 9.00000]
     2 dimension(s): [0.03979, 0.03511, 0.02413, 0.01292]
     3 dimension(s): [0.00794, 0.00700, 0.00481, 0.00258]
 ```
+<!-- /example -->
 
 The puff gets lower and wider. In one dimension the concentration at the release point falls from `0.39894` at time `0.5` to `0.19947` at time `2.0`, as {math}`t^{-1/2}`; in three dimensions it falls from `0.06349` to `0.00794`, as {math}`t^{-3/2}`. More dimensions give the molecules more room, so the puff thins faster.
 
@@ -64,6 +66,7 @@ The puff gets lower and wider. In one dimension the concentration at the release
 
 Next, the front speed. The program prints the minimum speed and the speed of the exact solution for six pairs of {math}`D` and {math}`r`, and the exact front at three times.
 
+<!-- example: natsci/guide/bio_19_diffusion/spreading_and_fronts_2.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -106,6 +109,7 @@ front at t = 0.0000        [0.9671, 0.2500, 0.0132, 0.0003, 0.0000, 0.0000, 0.00
 front at t = 5.0000        [0.9995, 0.9697, 0.7981, 0.2715, 0.0153, 0.0003, 0.0000]
 front at t = 10.0000        [1.0000, 0.9995, 0.9963, 0.9721, 0.8120, 0.2938, 0.0004]
 ```
+<!-- /example -->
 
 The minimum speed is `2.0000` for {math}`D = r = 1` and grows with both parameters, to `4.0000` for {math}`D = 4`, {math}`r = 1`; the exact front is a little faster, `2.0412`. The exact front keeps its shape while it moves: the density at `x = 0` is `0.2500` at time `0`, and the same shape reappears at `x = 10` at time `5` (`0.2715`) and at `x = 20` at time `10` (`0.2938`), ten length units per five time units, a speed of about `2`.
 
@@ -113,6 +117,7 @@ The minimum speed is `2.0000` for {math}`D = r = 1` and grows with both paramete
 
 Now let the equation produce the front itself. The program starts a step of density one on the left of a line of length `100` with `400` cells and records where the density crosses one half.
 
+<!-- example: natsci/guide/bio_19_diffusion/spreading_and_fronts_3.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -161,6 +166,7 @@ t = 30.000: front at 62.660, speed over the last 10 time units 1.941
 t = 40.000: front at 82.278, speed over the last 10 time units 1.962
 predicted speed 2 sqrt(D r) = 2.000
 ```
+<!-- /example -->
 
 The front moves at `1.451` over the first `10` time units, then `1.886`, `1.941` and `1.962`, approaching the predicted `2.000` from below. That slow approach is the known behaviour of a front started from a step: the speed converges only like {math}`1/t`.
 
@@ -174,6 +180,7 @@ The front moves at `1.451` over the first `10` time units, then `1.886`, `1.941`
 
 The functions refuse inputs that have no physical meaning. A puff needs a positive time and a positive diffusion coefficient, a growth rate must be positive, and an integration step must be small enough for the grid.
 
+<!-- example: natsci/guide/bio_19_diffusion/spreading_and_fronts_4.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -220,6 +227,7 @@ largest stable step for D = 1: 0.0200 (RK4 tolerates about 1.39 times that)
 5 steps over 5 time units: natsci: spatial::integrate: the step is too large for the diffusion (RK4 is unstable above about 1.39 times max_stable_dt); use more steps
 500 steps over 5 time units: largest density 0.0256
 ```
+<!-- /example -->
 
 The first three are errors that name the rule. The fourth is the common slip with the stepper: `5` steps over `5` time units is far above `max_stable_dt` (`0.0200`), so it is refused rather than returning numbers that have blown up; `500` steps is stable and the bump spreads out to a largest density of `0.0256`.
 

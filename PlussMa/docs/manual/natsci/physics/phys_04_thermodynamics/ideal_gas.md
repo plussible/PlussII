@@ -21,6 +21,7 @@ The state of {math}`n` moles of gas is fixed by two of the three variables press
 
 The first program fixes one mole at {math}`0\,^\circ\mathrm{C}` and {math}`100` kPa, finds the volume, and then recovers each of the other three quantities from the rest to show that the relations close.
 
+<!-- example: natsci/guide/phys_04_thermodynamics/ideal_gas_1.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -54,6 +55,7 @@ pressure from n, T, V (kPa)    = 100.0000
 temperature from p, V, n (K)   = 273.1500
 amount from p, V, T (mol)      = 1.0000
 ```
+<!-- /example -->
 
 For one mole at {math}`0\,^\circ\mathrm{C}` and {math}`100` kPa the volume is `22.7110` litres, and each of the other relations returns the input it was built from: `100.0000` kPa, `273.1500` K and `1.0000` mol.
 
@@ -70,6 +72,7 @@ On a mass basis the gas constant is {math}`R_s = R / M` for a molar mass {math}`
 
 `thermo::gas_const(molar_mass)`, `thermo::cv(gas_constant, gamma)`, `thermo::cp(gas_constant, gamma)` and `thermo::heat_ratio(cp, cv)` give these, `thermo::density(pressure, temperature, gas_constant)` is {math}`\rho = p / (R_s T)`, `thermo::sound_speed(gamma, gas_constant, temperature)` is {math}`a`, and `thermo::energy(cv, T)` and `thermo::enthalpy(cp, T)` are {math}`c_v T` and {math}`c_p T` per kilogram. `thermo::kappa(p)` and `thermo::beta(T)` are the ideal-gas compressibility {math}`1/p` and expansion coefficient {math}`1/T`. The program evaluates all of them for air at sea-level pressure and {math}`15\,^\circ\mathrm{C}`, entered in Celsius.
 
+<!-- example: natsci/guide/phys_04_thermodynamics/ideal_gas_2.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -116,6 +119,7 @@ enthalpy (cp T)          = 289.4946 kJ/kg
 isothermal compressibility 1/p = 9.8692 1/MPa
 expansion coefficient 1/T      = 0.0035 1/K
 ```
+<!-- /example -->
 
 For air the specific gas constant is `287.0475` J/(kg K), so with {math}`\gamma = 1.4` the heat capacities are {math}`c_v =` `717.6187` and {math}`c_p =` `1004.6662` J/(kg K), whose ratio returns `1.4000`. At sea level and {math}`15\,^\circ\mathrm{C}` the density is `1.2250` kg/m³ and the speed of sound `340.2908` m/s. The internal energy is `206.7818` kJ/kg and the enthalpy `289.4946` kJ/kg; the difference is {math}`R_s T`, the work of pushing the atmosphere aside. The compressibility is `9.8692` per MPa.
 
@@ -123,6 +127,7 @@ For air the specific gas constant is `287.0475` J/(kg K), so with {math}`\gamma 
 
 The functions check their inputs before computing and raise an error that names the function and the argument. The program shows the three kinds of check: a volume that is not positive, a temperature at or below absolute zero, and a heat ratio that is not above one, which would make {math}`c_v` negative or infinite.
 
+<!-- example: natsci/guide/phys_04_thermodynamics/ideal_gas_3.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -167,6 +172,7 @@ zero volume:         natsci::thermo::pressure: volume must be finite and positiv
 negative kelvin:     natsci::thermo::pressure: temperature must be finite and positive
 heat ratio of one:   natsci::thermo::cv: heat ratio must be finite and greater than one
 ```
+<!-- /example -->
 
 The three error lines read exactly as printed, each naming the function and the argument that failed.
 
@@ -180,6 +186,7 @@ The three error lines read exactly as printed, each naming the function and the 
 
 A temperature point carries its scale. The program computes the volume of one mole at 101.325 kPa for 25 degrees Celsius, and for the bare number 25 entered as if it were kelvin.
 
+<!-- example: natsci/guide/phys_04_thermodynamics/ideal_gas_4.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -207,6 +214,7 @@ Output
 25 degrees Celsius: temperature 298.1500 K, volume 24.4654 litres
 25 read as kelvin : temperature 25.0000 K, volume 2.0514 litres
 ```
+<!-- /example -->
 
 Room temperature is `298.1500` K and gives `24.4654` litres. Building the point with `from_si(25.0)` means 25 K, and the volume is `2.0514` litres, a gas nearly liquid. Both calls are valid, so use `from` with the scale for anything not in kelvin.
 

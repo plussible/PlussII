@@ -12,6 +12,7 @@ A protein's charge depends on the acidity of the solution, because each acidic a
 
 The first peptide is rich in lysine and arginine, which are basic; the second in aspartate and glutamate, which are acidic; the third is mixed. The program prints their isoelectric points, their net charge at three pH values and the buffer capacity at pH `7`.
 
+<!-- example: natsci/guide/bio_10_proteins/charge_and_ph_1.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -45,6 +46,7 @@ net charge at pH 7.000  [5.843, -6.229, -1.201]
 net charge at pH 12.000  [0.040, -7.990, -2.990]
 buffer capacity at pH 7  [0.614, 0.451, 0.387]
 ```
+<!-- /example -->
 
 The basic peptide is positive until a very high pH, with an isoelectric point of `12.032`; the acidic peptide is neutral already at `3.294`; the mixed peptide falls in between at `4.370`. At pH `7` the three charges are `5.843`, `-6.229` and `-1.201`, with the sign pattern the sequences suggest, and at pH `2` every peptide is positive (`7.972`, `0.935`, `1.960`) because all the acidic groups have taken up a proton.
 
@@ -52,6 +54,7 @@ The basic peptide is positive until a very high pH, with an isoelectric point of
 
 The net charge as a function of pH is the titration curve of the peptide, and its zero crossing is the isoelectric point. The program evaluates the charge of a peptide with acidic, basic and neutral residues at seven pH values and prints its isoelectric point.
 
+<!-- example: natsci/guide/bio_10_proteins/charge_and_ph_2.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -88,6 +91,7 @@ pH            [1.000, 3.000, 5.000, 7.000, 9.000, 11.000, 13.000]
 net charge    [3.996, 3.663, 1.257, -0.162, -1.741, -4.717, -4.997]
 isoelectric point = [6.741]
 ```
+<!-- /example -->
 
 The charge falls steadily from `3.996` at pH `1` to `-4.997` at pH `13`, crossing zero between pH `5` and `7`; the isoelectric point is `6.741`. The curve is steepest where the pH passes the pKa of one of its groups, which is where the charge of that group changes.
 
@@ -95,6 +99,7 @@ The charge falls steadily from `3.996` at pH `1` to `-4.997` at pH `13`, crossin
 
 Buffer capacity, the amount of acid or base absorbed per unit change of pH, is largest near the pKa of a group. The program compares peptides of six histidines, six aspartates and six lysines over seven pH values.
 
+<!-- example: natsci/guide/bio_10_proteins/charge_and_ph_3.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -129,6 +134,7 @@ pH 9.000: buffer capacity (His6, Asp6, Lys6) = [0.082, 0.069, 1.210]
 pH 10.500: buffer capacity (His6, Asp6, Lys6) = [0.003, 0.002, 2.524]
 pH 12.000: buffer capacity (His6, Asp6, Lys6) = [0.000, 0.000, 0.136]
 ```
+<!-- /example -->
 
 Each peptide buffers best near its own side-chain pKa: the histidine peptide at pH `6.0` (`3.529`), the aspartate peptide at `4.5` (`3.247`) and the lysine peptide at `10.5` (`2.524`). Away from these pH values the capacity falls by one or two orders of magnitude, `0.003` for the histidine peptide at pH `10.5`.
 
@@ -142,6 +148,7 @@ Each peptide buffers best near its own side-chain pKa: the histidine peptide at 
 
 The group table is built from the sequence, so the sequence must be a clean string of the twenty one-letter codes. The program tries an unknown letter, a space and an empty string, shows that lower case is read as upper case, and confirms that the isoelectric point really is where the charge vanishes.
 
+<!-- example: natsci/guide/bio_10_proteins/charge_and_ph_4.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -184,6 +191,7 @@ a sequence with a space: natsci: protein_groups: sequences use the twenty one-le
 an empty sequence: natsci: protein_groups: empty sequence
 net charge at the isoelectric points: [0.000, 0.000]
 ```
+<!-- /example -->
 
 Lower case gives the same `12.032` as upper case. The `X`, the space and the empty string are all rejected with an error that names the rule, rather than being counted as uncharged residues and quietly moving the isoelectric point. At the isoelectric points of the two peptides the net charge is `0.000`.
 

@@ -12,6 +12,7 @@ A `metabolism::Network` holds the stoichiometric matrix `S`, with a row per meta
 
 Metabolite `A` is taken up (at most `10`) and reaches `B` either directly (at most `6`) or through `C` (at most `8`); `B` becomes biomass. The program prints the optimum and its fluxes, the lowest and highest value of each flux among the optimal solutions, and the biomass left when each reaction is removed.
 
+<!-- example: natsci/guide/bio_04_metabolism/flux_balance_1.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -60,6 +61,7 @@ highest flux of each reaction at the optimum = [10.0000, 6.0000, 8.0000, 8.0000,
 biomass as each reaction is knocked out      = [0.0000, 8.0000, 6.0000, 6.0000, 0.0000]
 fraction of the wild-type biomass            = [0.0000, 0.8000, 0.6000, 0.6000, 0.0000]
 ```
+<!-- /example -->
 
 The best biomass flux is `10`, the uptake limit, shared as `6` on the direct step and `4` through `C`. That split is not unique: the variability shows the direct step can carry anything from `2` to `6` and the route through `C` from `4` to `8`, while uptake and biomass are pinned at `10`. The knockouts show what each reaction is worth: removing the direct step leaves `8` (`0.8` of the optimum, carried entirely by the bypass), removing either step of the bypass leaves `6`, and removing uptake or biomass stops growth. Both routes are useful but neither is essential.
 
@@ -68,6 +70,7 @@ The best biomass flux is `10`, the uptake limit, shared as `6` on the direct ste
 
 A whole family of constraint changes can be solved at once. `metabolism::sweep_flux(net, objective, index, values)` solves the problem once for each value, with the bounds of reaction `index` replaced by that value, and returns the objective and a solver status for each. The program sweeps the uptake of the network above over seven values.
 
+<!-- example: natsci/guide/bio_04_metabolism/flux_balance_2.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -105,6 +108,7 @@ uptake limit      [0.0000, 4.0000, 8.0000, 12.0000, 14.0000, 16.0000, 20.0000]
 best biomass      [0.0000, 4.0000, 8.0000, 12.0000, 14.0000, 0.0000, 0.0000]
 solver status     [0.0000, 0.0000, 0.0000, 0.0000, 0.0000, 1.0000, 1.0000]   (0 = optimal, anything else = no solution)
 ```
+<!-- /example -->
 
 The best biomass rises one for one with the uptake, `4`, `8`, `12` and `14` for uptakes of `4`, `8`, `12` and `14`. The sweep replaces the bound of the reaction, so it can exceed the original limit of `10`. Above `14` the status is `1` and no solution exists: the two routes from `A` to `B` can carry at most `6 + 8 = 14`, and with the uptake fixed at `16` or `20` the metabolites cannot be balanced.
 
@@ -112,6 +116,7 @@ The best biomass rises one for one with the uptake, `4`, `8`, `12` and `14` for 
 
 The solution also records the dual of the problem. `shadow_price` gives, for each metabolite, how much the optimum changes per unit change in the steady-state balance of that metabolite. The program prints it, and then loosens, one at a time, the limit of the direct step and the limit of the uptake, to find out which of them is the bottleneck.
 
+<!-- example: natsci/guide/bio_04_metabolism/flux_balance_3.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -154,6 +159,7 @@ shadow prices of A, B, C        = [-1.0000, -1.0000, -1.0000]
 best biomass with A -> B up to 7 = [10.0000]
 best biomass with uptake up to 12 = [12.0000]
 ```
+<!-- /example -->
 
 The optimum is `10`, and the shadow prices of the three metabolites are all `-1.0000`, which says that each unit of material is worth one unit of biomass because every unit that enters ends up in the single biomass reaction. Raising the limit of the direct step from `6` to `7` changes nothing (`10.0000`), since the bypass can carry the difference; raising the uptake limit from `10` to `12` raises the optimum to `12.0000`. The uptake is the bottleneck.
 
@@ -161,6 +167,7 @@ The optimum is `10`, and the shadow prices of the three metabolites are all `-1.
 
 A cell need not run at its optimum, and `flux_variability(net, objective, fraction)` takes the fraction of the optimal objective that the solutions must still reach. The program calls it at `100%`, `90%` and `50%` of the optimum.
 
+<!-- example: natsci/guide/bio_04_metabolism/flux_balance_4.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -196,6 +203,7 @@ at 100.0000% of the optimum: lowest = [10.0000, 2.0000, 4.0000, 4.0000, 10.0000]
 at 90.0000% of the optimum: lowest = [9.0000, 1.0000, 3.0000, 3.0000, 9.0000], highest = [10.0000, 6.0000, 8.0000, 8.0000, 10.0000]
 at 50.0000% of the optimum: lowest = [5.0000, 0.0000, 0.0000, 0.0000, 5.0000], highest = [10.0000, 6.0000, 8.0000, 8.0000, 10.0000]
 ```
+<!-- /example -->
 
 At the full optimum the direct step must carry between `2` and `6`. If the cell may drop to `90%` of the best biomass, the range widens to `1` to `6` and the uptake may fall to `9`; at `50%` the ranges include zero for all three internal reactions, `0` to `6` for the direct step and `0` to `8` for the bypass, because half of the biomass can be made by either route alone.
 
@@ -211,6 +219,7 @@ At the full optimum the direct step must carry between `2` and `6`. If the cell 
 
 A column of the stoichiometry matrix is signed: positive where the reaction makes a metabolite, negative where it uses it. A sign error does not raise anything; it changes the problem. The program writes the uptake of the page's network once as a source of `A` and once as a sink.
 
+<!-- example: natsci/guide/bio_04_metabolism/flux_balance_5.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -243,6 +252,7 @@ Output
 uptake coefficient 1.0000: biomass [10.0000], fluxes [10.0000, 6.0000, 4.0000, 4.0000, 10.0000]
 uptake coefficient -1.0000: biomass [0.0000], fluxes [0.0000, 0.0000, 0.0000, 0.0000, 0.0000]
 ```
+<!-- /example -->
 
 With the correct sign the best biomass is `10.0000`, with the fluxes of the page. With the sign reversed the uptake would have to consume `A`, which no reaction supplies, so the only steady state is the empty one: biomass `0.0000` and every flux zero. A network that grows nothing at all usually has a wrongly signed or missing reaction, not a biological reason.
 

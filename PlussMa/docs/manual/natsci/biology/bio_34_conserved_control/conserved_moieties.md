@@ -18,6 +18,7 @@ where $E = \partial v/\partial x$ holds the elasticities, and `control::coeffici
 
 The program finds the conservation laws of the pair, checks that they annihilate the stoichiometry, finds the free directions, and counts the laws of an open chain for comparison.
 
+<!-- example: natsci/guide/bio_34_conserved_control/conserved_moieties_1.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -70,6 +71,7 @@ free directions (one column) [0.7071, 0.7071]
 Gamma times free directions  [0.0000]
 laws of the open chain      [0.0000]
 ```
+<!-- /example -->
 
 There is `1` conservation law, $\Gamma = (0.7071, 0.7071)$ up to a sign, which is the total $A + B$ divided by $\sqrt 2$, and $\Gamma N = 0$ in all three columns. The one free direction has entries of size `0.7071`, the direction $(1, -1)/\sqrt 2$ in which A can grow only by B shrinking, and $\Gamma B = 0$. The open chain $S \to X_1\to X_2\to P$ has no conservation law at all, `0` rows.
 
@@ -77,6 +79,7 @@ There is `1` conservation law, $\Gamma = (0.7071, 0.7071)$ up to a sign, which i
 
 The program sets $k_1 = 3$, $k_2 = k_3 = 1$, a total $A + B = 10$ (in units of $\Gamma$, the total is $10/\sqrt2$), and finds the steady state and its fluxes.
 
+<!-- example: natsci/guide/bio_34_conserved_control/conserved_moieties_2.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -121,6 +124,7 @@ steady state (A, B) [6.0000, 4.0000]  converged yes
 sum A + B           [10.0000]
 fluxes (v1, v2, v3) [12.0000, 6.0000, 6.0000]
 ```
+<!-- /example -->
 
 The steady state is $(A, B) = (6, 4)$, converged, with $A + B = 10$ as required. The fluxes are $(12, 6, 6)$: the charging flux $k_1 B = 12$ equals the two discharging fluxes $6 + 6$, as the steady state demands.
 
@@ -128,6 +132,7 @@ The steady state is $(A, B) = (6, 4)$, converged, with $A + B = 10$ as required.
 
 The program computes the elasticities and the control coefficients with the conservation matrix, scales them, and prints the control of the first flux, the control of A, the scaled elasticities and the two defects.
 
+<!-- example: natsci/guide/bio_34_conserved_control/conserved_moieties_3.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -183,6 +188,7 @@ scaled elasticities (reactions x species) [0.0000, 1.0000, 1.0000, 0.0000, 1.000
 summation defect  [0.0000]
 connectivity defect [0.0000]
 ```
+<!-- /example -->
 
 The first flux is controlled `0.4` by the charging step and `0.3` by each discharging step, which add to `1` as the summation theorem requires. The concentration of A responds `+0.4` to the charging step and `-0.2` to each discharging step, adding to `0`. The scaled elasticities $(0, 1; 1, 0; 1, 0)$ say that the charging rate depends only on B and the two discharging rates only on A, each with a power law of order one. The summation and the connectivity defects are `0.0000`.
 
@@ -190,6 +196,7 @@ The first flux is controlled `0.4` by the charging step and `0.3` by each discha
 
 The program computes $\partial v/\partial p$ for the parameters $(k_1, k_2, k_3)$, multiplies by the concentration control to get the response of A and B to each parameter, and checks the first number by changing $k_1$ and solving again.
 
+<!-- example: natsci/guide/bio_34_conserved_control/conserved_moieties_4.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -248,6 +255,7 @@ dv/dp (rows: reactions, columns: k1, k2, k3) [4.0000, 0.0000, 0.0000, 0.0000, 6.
 d(A, B) / d(k1, k2, k3) (rows A and B) [0.8000, -1.2000, -1.2000, -0.8000, 1.2000, 1.2000]
 finite-difference dA/dk1 [0.8000]
 ```
+<!-- /example -->
 
 The derivative matrix is diagonal, `(4, 6, 6)`: $\partial v_1/\partial k_1 = B = 4$ and $\partial v_2/\partial k_2 = \partial v_3/\partial k_3 = A = 6$. The responses of A are `0.8`, `-1.2`, `-1.2`, and those of B are the same with the opposite sign, since $A + B$ is constant. The finite-difference check, a small change of $k_1$ and a new steady state, gives $\partial A/\partial k_1 = 0.8000$.
 
@@ -262,6 +270,7 @@ The derivative matrix is diagonal, `(4, 6, 6)`: $\partial v_1/\partial k_1 = B =
 
 Forgetting the conservation law, a starting guess with a zero concentration, and elasticities of the wrong shape are all refused. The program tries each.
 
+<!-- example: natsci/guide/bio_34_conserved_control/conserved_moieties_5.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -322,6 +331,7 @@ without Gamma: natsci: control::coefficients: the network has moiety conservatio
 zero concentration in the guess: natsci: control::steady_state: initial guess must be strictly positive
 elasticities of the wrong shape: natsci: control::coefficients: N must be [S, R] and E [..., R, S]
 ```
+<!-- /example -->
 
 Without $\Gamma$ the matrix $N E$ is singular for this network, and the call is refused with a message that names the missing conservation laws and the function that finds them. A zero in the guess is refused because the steady-state iteration needs strictly positive concentrations, and a shape error names the shapes that were expected.
 

@@ -13,6 +13,7 @@ A hyperelastic solid is defined by a strain-energy function {math}`W` of the def
 
 A hyperelastic solid has a strain-energy function of the invariants of the deformation. `tissue::neo_hookean(mu)` has {math}`W = \tfrac{\mu}{2}(I_1 - 3)` and `tissue::mooney_rivlin(c10, c01)` adds a second term. Stretching by a factor {math}`\lambda` in one direction gives the Cauchy stress {math}`\sigma = \mu(\lambda^2 - 1/\lambda)` for the neo-Hookean solid, which `tissue::uniaxial_stress(model, lambda)` evaluates; `tissue::equibiaxial_stress` pulls in two directions at once. The program compares a neo-Hookean solid of modulus {math}`1` with a Mooney-Rivlin solid of the same initial modulus.
 
+<!-- example: natsci/guide/bio_18_tissue/stress_and_stretch_1.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -47,6 +48,7 @@ neo-Hookean, uniaxial        [0.0000, 0.6067, 1.5833, 3.5000, 5.8500, 8.6667]
 Mooney-Rivlin, uniaxial      [0.0000, 0.5662, 1.3722, 2.8000, 4.4460, 6.3556]
 neo-Hookean, equibiaxial     [0.0000, 0.9577, 2.0525, 3.9375, 6.2244, 8.9877]
 ```
+<!-- /example -->
 
 For a stretch of `2` the neo-Hookean solid carries a stress of `3.5000` in uniaxial and `3.9375` in equibiaxial tension, in units of its modulus. The Mooney-Rivlin solid has the same stiffness at small strain but is softer at large stretch (`2.8000` at a stretch of `2`).
 
@@ -54,6 +56,7 @@ For a stretch of `2` the neo-Hookean solid carries a stress of `3.5000` in uniax
 
 Arteries and skin stiffen sharply as they are stretched. The exponential Fung model `tissue::fung(c, b)` has {math}`W = \tfrac{c}{2b}(e^{b(I_1 - 3)} - 1)` and the Gent model `tissue::gent(mu, Jm)` limits the extension of the molecular chains. `tissue::initial_shear_modulus(model, like)` gives the stiffness at small strain. The program prints the moduli of a Fung and a Gent model and their stresses at stretches from `1.0` to `1.4`.
 
+<!-- example: natsci/guide/bio_18_tissue/stress_and_stretch_2.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -90,6 +93,7 @@ stretch             [1.0000, 1.1000, 1.2000, 1.3000, 1.4000]
 Fung                [0.0000, 0.8661, 2.5853, 7.2142, 21.7335]
 Gent                [0.0000, 0.3052, 0.6408, 1.0395, 1.5461]
 ```
+<!-- /example -->
 
 The Fung model of soft tissue stiffens sharply: its stress rises by a factor of twenty-five between stretches of `1.1` and `1.4`, from `0.8661` to `21.7335`, against `1.5461` for the Gent solid. Their small-strain moduli are `2.5000` and `1.0000`.
 
@@ -97,6 +101,7 @@ The Fung model of soft tissue stiffens sharply: its stress rises by a factor of 
 
 In simple shear by an amount {math}`\gamma` a neo-Hookean solid has a shear stress {math}`\mu\gamma` and also a normal stress difference {math}`\mu\gamma^2`, the Poynting effect, which `tissue::simple_shear(model, gamma)` returns. The Ogden model `tissue::ogden_uniaxial(lambda, mu, alpha)` fits a wide range of materials with a few terms. The program prints the shear and the normal stresses, and a three-term Ogden fit.
 
+<!-- example: natsci/guide/bio_18_tissue/stress_and_stretch_3.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -137,6 +142,7 @@ normal stress difference     [0.0100, 0.0625, 0.2500, 1.0000, 4.0000]
 Ogden uniaxial at stretch 1.2, 1.5, 2   [0.8094, 2.4192, 9.3363]
 Ogden small-strain shear modulus        [1.2900]
 ```
+<!-- /example -->
 
 In simple shear the shear stress equals the amount of shear for the neo-Hookean solid (`0.1000` to `2.0000`), and the normal stress difference is its square (`0.0100` to `4.0000`): the Poynting effect, which grows faster than the shear. The three-term Ogden fit gives `0.8094`, `2.4192` and `9.3363` at stretches `1.2`, `1.5` and `2`, with a small-strain shear modulus of `1.2900`.
 
@@ -150,6 +156,7 @@ In simple shear the shear stress equals the amount of shear for the neo-Hookean 
 
 A stretch is a ratio of lengths and must be positive, the Gent model has a maximum stretch, and a uniaxial test is not a biaxial one. The program tries each.
 
+<!-- example: natsci/guide/bio_18_tissue/stress_and_stretch_4.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -191,6 +198,7 @@ Gent stress at stretch 1.5: [2.2353]
 Gent stress at stretch 2.5: natsci: gent: the deformation exceeds the limiting extensibility (I1 - 3 must not exceed Jm)
 stretch 2: uniaxial, equibiaxial = [3.5000, 3.9375]
 ```
+<!-- /example -->
 
 A stretch of `1.2` is a twenty percent extension; typing `0.2` (the strain) is a compression to a fifth of the length and gives `-4.9600`, and `20` (the percentage) gives `399.9500`. A stretch of zero or less is rejected. The Gent solid with a limit of `2` has stress `2.2353` at `1.5`, but at `2.5` the chains cannot extend that far and `gent` reports it. For the same stretch of `2` the uniaxial and equibiaxial stresses differ (`3.5000` and `3.9375`).
 

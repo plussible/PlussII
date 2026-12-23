@@ -24,6 +24,7 @@ with the heat capacities {math}`c_v = \sum_k Y_k (R/M_k)(c_{p,k}/R - 1)` and {ma
 
 A mixture of `2` mol of hydrogen, `1` mol of oxygen and `7` mol of argon, converted to mass fractions, at `400`, `800` and `1600` K and `1` atm. The program prints the mean molar mass, the density, the pressure recovered from it, the heat capacities, `gamma` and the speed of sound.
 
+<!-- example: natsci/guide/chem_09_gas_phase/mixture_properties_1.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -124,6 +125,7 @@ cp (J/kg/K)               [741.8252, 755.4625, 784.7803]
 gamma                     [1.5505, 1.5352, 1.5051]
 sound speed (m/s)         [404.1657, 568.7576, 796.4216]
 ```
+<!-- /example -->
 
 The mean molar mass is `0.0316` kg/mol. The density is `0.9618` kg/m³ at `400` K and half of that for each doubling of the temperature, and the pressure recovered from the density is exactly `101325` Pa. The heat capacities rise with temperature (`cv` from `478` to `521`) and `gamma` falls from `1.55` to `1.51`, the usual trend as more internal motions come alive; the sound speed climbs from `404` to `796` m/s.
 
@@ -131,6 +133,7 @@ The mean molar mass is `0.0316` kg/mol. The density is `0.9618` kg/m³ at `400` 
 
 The stoichiometric mixture at `1200` K and `1` atm in a rigid vessel is burnt in the reactor. The program computes the internal energy per kilogram at the start, converts the burnt concentrations to mass fractions, and recovers the temperature that goes with that same energy and the new composition.
 
+<!-- example: natsci/guide/chem_09_gas_phase/mixture_properties_2.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -233,6 +236,7 @@ reactor temperature (K)         [2951.2463]
 temperature from e0 and burnt Y [2951.2463]
 pressure before / after (Pa)    [101325.0010, 233563.9556]
 ```
+<!-- /example -->
 
 The mixture has a density of `0.3206` kg/m³ and an energy of `363709` J/kg. After the burn it contains `8.4%` water and `1.2%` hydroxyl by mass. The temperature recovered from the unchanged energy and the burnt composition, `2951.2463` K, is the reactor's own result to every digit shown. The mass in a rigid vessel is fixed, so the pressure follows the temperature and the mole count: from `101325` to `233564` Pa.
 
@@ -240,6 +244,7 @@ The mixture has a density of `0.3206` kg/m³ and an energy of `363709` J/kg. Aft
 
 Five mixtures of hydrogen and argon at `500` K with the hydrogen mole fraction from `0` to `1`, converted to mass fractions inside the program and run as the lanes of one batch.
 
+<!-- example: natsci/guide/chem_09_gas_phase/mixture_properties_3.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -334,6 +339,7 @@ gamma               [1.6667, 1.5695, 1.4971, 1.4410, 1.3962]
 sound speed (m/s)   [416.4550, 462.7768, 544.6120, 721.7533, 1696.8267]
 density at 1 atm    [0.9737, 0.7426, 0.5114, 0.2803, 0.0491]
 ```
+<!-- /example -->
 
 The mean molar mass falls from `0.0399` (argon) to `0.0020` kg/mol (hydrogen). Argon has `gamma = 1.6667`, the monatomic value `5/3`, and hydrogen at this temperature `1.3962`. The speed of sound grows from `416` to `1697` m/s as the light gas takes over, while the density at one atmosphere falls from `0.974` to `0.049` kg/m³.
 
@@ -348,6 +354,7 @@ The mean molar mass falls from `0.0399` (argon) to `0.0020` kg/mol (hydrogen). A
 
 The inputs are validated: mass fractions must be non-negative and sum to one in every lane, the lanes must match in shape, the temperature must lie in the data range and the dtype must be that of the mechanism. A set of mole fractions that happens to sum to one is accepted, and describes a different gas.
 
+<!-- example: natsci/guide/chem_09_gas_phase/mixture_properties_4.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -446,6 +453,7 @@ temperature below the data:        natsci::thermo: temperature must be inside th
 one temperature, two mixtures:     natsci::chemistry::ideal_gas: temperature shape must match every non-species mass-fraction axis
 float32 against a float64 model:   natsci::chemistry::ideal_gas: mass fractions must match the model floating dtype and platform
 ```
+<!-- /example -->
 
 Percentages are refused because they sum to `100`, a temperature of `250` K is outside the data, a single temperature against two mixtures has the wrong shape and a single-precision input against a double-precision model has the wrong dtype. The mole fractions `0.2, 0.1, 0.7` are read as mass fractions without complaint and give a mean molar mass of `0.0083` kg/mol instead of `0.0316`.
 

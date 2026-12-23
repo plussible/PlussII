@@ -43,6 +43,7 @@ To read a characteristic time from a trajectory, `max_slope_time(times, T_path)`
 
 In the small system, a vessel at {math}`2000` K and {math}`1` atm is filled with pure molecule. The program follows the concentrations of both species at four times from {math}`1` microsecond to {math}`1` ms, and checks the element total.
 
+<!-- example: natsci/guide/chem_09_gas_phase/reactors_1.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -107,6 +108,7 @@ c(X)  (mol/m^3)      [0.0000, 2.6435, 11.1197, 12.1686, 12.1686]
 temperature (K)      [2000.0000, 2000.0000, 2000.0000, 2000.0000, 2000.0000]
 element X per m^3 at start and end [12.1866][12.1866]
 ```
+<!-- /example -->
 
 The molecule falls from `6.0933` mol/m{math}`^3` at the start to `4.7716` after one microsecond, `0.5334` after ten and `0.0090` after a hundred, with the atoms rising to `12.1686`. Nothing changes between a hundred microseconds and a millisecond: this is equilibrium, and indeed {math}`c_{\mathrm X}^2/c_{\mathrm{X_2}} = 12.1686^2/0.0090 = 1.65\times10^{4}` mol/m{math}`^3` is the equilibrium constant, {math}`10^{4.2164}`, of the first page. The temperature stays at `2000.0000` K by construction, and the element total, `12.1866` mol/m{math}`^3`, is the same at the end as at the start.
 
@@ -114,6 +116,7 @@ The molecule falls from `6.0933` mol/m{math}`^3` at the start to `4.7716` after 
 
 Oxygen diluted to `20%` in argon at `3400` K and `1` atm, in a closed adiabatic vessel. The program converts the pressure to concentrations, builds the state, follows it over six times from `10 µs` to `0.1` s and prints the temperature and the concentrations of `O2` and `O`.
 
+<!-- example: natsci/guide/chem_09_gas_phase/reactors_2.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -189,6 +192,7 @@ temperature (K) [3.4000e+03, 3.3967e+03, 3.3691e+03, 3.2052e+03, 2.9210e+03, 2.8
 [O2] (mol/m^3)  [7.1686e-01, 7.1646e-01, 7.1310e-01, 6.9331e-01, 6.5935e-01, 6.5486e-01]
 [O]  (mol/m^3)  [0.0000e+00, 8.0442e-04, 7.5079e-03, 4.7092e-02, 1.1501e-01, 1.2400e-01]
 ```
+<!-- /example -->
 
 The total concentration is `3.584` mol/m³ and the starting pressure `1.0132e5` Pa. Atoms appear at once (`8.0e-4` mol/m³ after `10 µs`), the temperature falls from `3400` to `3205` K after a millisecond and levels off at `2883` K, and the concentrations stop changing: `0.124` mol/m³ of atoms has formed and `0.655` mol/m³ of `O2` is left.
 
@@ -196,6 +200,7 @@ The total concentration is `3.584` mol/m³ and the starting pressure `1.0132e5` 
 
 The same run, now checking the conserved quantities at five times and the balance at the end: the internal energy density, the atoms of each element, the pressure, and whether `[O2] = K_c [O]²` holds for the final temperature.
 
+<!-- example: natsci/guide/chem_09_gas_phase/reactors_3.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -278,6 +283,7 @@ final temperature   2.88303e+03
 [O2]                6.54858e-01
 K_c [O]^2           6.54858e-01
 ```
+<!-- /example -->
 
 The internal energy density is `1.65465e5` J/m³ at every time and the atoms are `1.43372` (oxygen) and `2.86743` (argon) mol/m³ at every time, to the six digits shown. The pressure falls from `1.01325e5` to `8.74e4` Pa, since the gas cools by more than it gains in moles. At the end `[O2] = 0.654858` and `K_c [O]² = 0.654858`: the vessel has relaxed to exactly the equilibrium the thermodynamics predicts.
 
@@ -285,6 +291,7 @@ The internal energy density is `1.65465e5` J/m³ at every time and the atoms are
 
 The same gas allowed to relax for one second in an adiabatic vessel, and in an isothermal one in which the temperature is held at `3400` K.
 
+<!-- example: natsci/guide/chem_09_gas_phase/reactors_4.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -355,6 +362,7 @@ Output
 adiabatic  T = 2883.0329 K   [O] = 0.1240 mol/m^3   p = 87404.8218 Pa
 isothermal T = 3400.0000 K   [O] = 0.4933 mol/m^3   p = 108297.5483 Pa
 ```
+<!-- /example -->
 
 The adiabatic vessel ends at `2883.0` K with `0.1240` mol/m³ of atoms and a pressure of `87405` Pa. The isothermal vessel stays at `3400` K, dissociates `4` times as much (`0.4933` mol/m³) and ends at a higher pressure, `108298` Pa, because it has more molecules and keeps its temperature.
 
@@ -362,6 +370,7 @@ The adiabatic vessel ends at `2883.0` K with `0.1240` mol/m³ of atoms and a pre
 
 Three isothermal vessels at {math}`1400`, {math}`1700` and {math}`2000` K, each filled with pure molecule at {math}`1` atm, are three lanes of one trajectory. The program prints the fraction of the initial reactant that is still there at four times.
 
+<!-- example: natsci/guide/chem_09_gas_phase/reactors_5.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -425,6 +434,7 @@ fraction of X2 left at 10, 100, 1000, 10000 microseconds, vessel at 1400 K [0.83
 1700 K [0.4296, 0.0056, 0.0054, 0.0054]
 2000 K [0.0875, 0.0015, 0.0015, 0.0015]
 ```
+<!-- /example -->
 
 The trajectory has shape `5 x 3 x 3`: five times, three vessels, and the temperature plus two concentrations. The hotter vessels react faster, as the Arrhenius law demands: after ten microseconds `0.8305` of the molecule is left at {math}`1400` K, `0.4296` at {math}`1700` K and `0.0875` at {math}`2000` K. Each vessel then settles at its own equilibrium, `0.0311`, `0.0054` and `0.0015`, with the lower temperature leaving more molecule.
 
@@ -432,6 +442,7 @@ The trajectory has shape `5 x 3 x 3`: five times, three vessels, and the tempera
 
 The same adiabatic run to `10 ms` with default tolerances, with very tight and with loose ones, and with a budget of only `5` steps. The program prints the counters of the result.
 
+<!-- example: natsci/guide/chem_09_gas_phase/reactors_6.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -508,8 +519,9 @@ Output
 defaults       converged = yes  steps = 99  rejected = 0  rhs evaluations = 1089  Jacobians = 99  [O] = 1.15014e-01
 tight (1e-9)   converged = yes  steps = 933  rejected = 0  rhs evaluations = 10263  Jacobians = 933  [O] = 1.15013e-01
 loose (1e-3)   converged = yes  steps = 17  rejected = 0  rhs evaluations = 187  Jacobians = 17  [O] = 1.15084e-01
-5 steps only   converged = no  steps = 5  rejected = 0  rhs evaluations = 64  Jacobians = 6  [O] = 1.68365e-03
+5 steps only   converged = no  steps = 5  rejected = 0  rhs evaluations = 64  Jacobians = 6  [O] = 1.68366e-03
 ```
+<!-- /example -->
 
 The default run takes `99` steps and no step is rejected; tight tolerances take `933` steps and loose ones `17`, and all three agree on the number of atoms to `4` digits or better (`0.115014`, `0.115013` and `0.115084`). With `5` steps allowed the integrator stops early, reports `converged = no`, and its state (`1.68e-3` mol/m³ of atoms) is far from the answer: always check `converged`.
 
@@ -525,6 +537,7 @@ The default run takes `99` steps and no step is rejected; tight tolerances take 
 
 The starting state is checked: its width has to match the number of species, the concentrations cannot be negative, and the temperature has to be inside the thermodynamic data. A concentration in the wrong unit is legal and is not caught.
 
+<!-- example: natsci/guide/chem_09_gas_phase/reactors_7.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -606,11 +619,13 @@ starting at 4000 K:       natsci::thermo: temperature must be inside the common 
 per-cm^3 concentrations: pressure 1.0132e-01 Pa, [O] after 1 ms = 8.1098e-14
 two sampled points:       natsci: reactor: need a sampled temperature path
 ```
+<!-- /example -->
 
 Two concentrations for three species and a temperature of `4000` K are refused with a message that names the width or the range; a sampled path of two points cannot give an ignition delay. The same gas written per cubic centimetre instead of per cubic metre has a pressure of `0.10` Pa and, after a millisecond, only `8e-14` mol/m³ of atoms: it looks inert because the rates scale with the concentrations.
 
 The integrator can also run out of steps, and the time found from a coarse trajectory is only as good as the grid. The program restricts the step budget to five, and then locates the time of steepest cooling on a coarse and on a fine grid.
 
+<!-- example: natsci/guide/chem_09_gas_phase/reactors_8.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -677,6 +692,7 @@ default budget : converged yes, reached time (microseconds) [10000.0000]
 steepest cooling, coarse grid (microseconds) [500.0000]
 steepest cooling, fine grid (microseconds)   [0.1000]
 ```
+<!-- /example -->
 
 With five steps allowed the integration stops after `0.0017` microseconds and reports `converged no`; with the default budget it reaches the whole `10000` microseconds. The steepest cooling is located at `500.0000` microseconds on a grid of three points, which is the middle of the first interval, and at `0.1000` microseconds on a grid that resolves the first microsecond: the answer of `max_slope_time` is the midpoint of the interval of steepest change, so it cannot be better than the grid spacing.
 

@@ -12,6 +12,7 @@ The allowed fluxes form the polytope $\{v : Sv = 0,\ l\le v\le u\}$. Hit-and-run
 
 The program takes four chains of `500` samples with a thinning of `10`, and prints the shape of the result, the Chebyshev centre and radius, and the mean, smallest and largest sampled flux of every reaction, and checks that every sample is a steady state.
 
+<!-- example: natsci/guide/bio_32_flux_space/flux_sampling_1.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -65,6 +66,7 @@ smallest sampled flux         [0.2473, 0.0038, 0.0004, 0.0004, 0.2473]
 largest sampled flux          [9.9927, 5.9903, 7.9945, 7.9945, 9.9927]
 largest |S v| over all samples [0.0000]
 ```
+<!-- /example -->
 
 The samples have shape `[4, 500, 5]`. The Chebyshev centre `(7, 3, 4, 4, 7)` is the start and its radius is `3.0000`. No reaction is held fixed and no bound was truncated. The mean of the uptake is `6.2316`, so the sampler spends most of its time at moderate to high uptake, and the sampled fluxes cover the ranges `0.25` to `9.99` for uptake and `0.0038` to `5.99` for $A\to B$, essentially the full allowed ranges `[0, 10]` and `[0, 6]`. Every sample is a steady state: the largest entry of $S v$ over the `2000` samples is `0.0000`.
 
@@ -72,6 +74,7 @@ The samples have shape `[4, 500, 5]`. The Chebyshev centre `(7, 3, 4, 4, 7)` is 
 
 The program pins the uptake and the biomass at `10`, the optimum, by setting their lower bounds, and samples the alternatives that remain.
 
+<!-- example: natsci/guide/bio_32_flux_space/flux_sampling_2.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -121,6 +124,7 @@ largest fluxes       [10.0000, 5.9991, 7.9957, 7.9957, 10.0000]
 reactions held fixed [2.0000]
 variability range of A->B [2.0000, 6.0000]
 ```
+<!-- /example -->
 
 The uptake and the biomass are held at `10` exactly and reported as fixed (`2` fixed reactions). The detour fluxes vary freely between the bounds that flux variability gives, `2` to `6` for $A\to B$ and `4` to `8` for the other two, and the sampled minima `2.0043` and maximum `5.9991` for $A\to B$ agree. The means `3.9666` and `6.0334` show the sampler centred in the range, `4` and `6`, and the two always sum to the uptake `10`.
 
@@ -128,6 +132,7 @@ The uptake and the biomass are held at `10` exactly and reported as fixed (`2` f
 
 The program asks for samples of a network whose bounds cannot be met and for zero chains.
 
+<!-- example: natsci/guide/bio_32_flux_space/flux_sampling_3.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -174,6 +179,7 @@ Output
 infeasible network: natsci: flux_variability: the reference optimum was not found
 zero chains: natsci: sample_fluxes: bounds must be [r]; chains, samples, thinning positive
 ```
+<!-- /example -->
 
 An infeasible network is refused, because the sampler first finds the range of each flux and there is none. A request for zero chains is refused. Both messages name the function.
 
@@ -188,6 +194,7 @@ An infeasible network is refused, because the sampler first finds the range of e
 
 A reaction with no upper bound enlarges the polytope, and the sampler has to cut it off. The program gives $C\to B$ an infinite upper bound and samples it, and compares with the bound of `8`.
 
+<!-- example: natsci/guide/bio_32_flux_space/flux_sampling_4.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -234,6 +241,7 @@ mean flux of C -> B        [3.7256]
 largest sampled flux of C -> B [9.8003]
 with the bound 8: mean     [3.4822]
 ```
+<!-- /example -->
 
 The sampler reports `1` truncated bound: it replaced the infinite side by the cap of `1000`. Here the uptake limit of `10` bounds the flux anyway, but the polytope is larger than with the bound of `8` (the largest sampled flux is `9.8003`, above `8`), and the mean flux of the reaction rises from `3.4822` to `3.7256`. Read `truncated_bounds` after every sampling run: a non-zero count means the samples depend on a cap you chose by default, and in a large network the effect can be dominant. Give every reaction a physiological bound.
 

@@ -12,6 +12,7 @@ A real muscle is in series with a tendon, and the length of the whole muscle-ten
 
 The muscle can produce `1000` N, with fibers of optimal length `0.10` m and a tendon of slack length `0.20` m. The program holds the whole unit at seven lengths from `0.28` to `0.34` m and solves for the force at activations `0.2`, `0.5` and `1.0`, and prints the fiber and tendon lengths at full activation.
 
+<!-- example: natsci/guide/bio_11_muscle/isometric_force_1.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -55,6 +56,7 @@ force (N), activation 1.000  [723.833, 850.978, 950.765, 1018.549, 986.461, 848.
 fiber length / optimal, full activation [0.716, 0.809, 0.904, 1.001, 1.103, 1.209, 1.318]
 tendon length (m), full activation      [0.208, 0.209, 0.210, 0.210, 0.210, 0.209, 0.208]
 ```
+<!-- /example -->
 
 At full activation the force rises from `723.833` N at `0.28` m to a peak of `1018.549` N at `0.31` m, where the fibers are at their optimal length (`1.001`), and falls again to `695.160` N at `0.34` m. A lower activation scales the curve down: `0.5` gives about half the force at the peak (`521.939` N). At the lowest activation and the longest length, passive tissue adds force (`285.353` N at `0.34` m, more than at `0.33` m). The tendon is stiff: its length stays between `0.208` and `0.210` m, so nearly all of the change in length goes to the fibers.
 
@@ -62,6 +64,7 @@ At full activation the force rises from `723.833` N at `0.28` m to a peak of `10
 
 In a pennated muscle the fibers are at an angle to the tendon, so only part of their force acts along it, and the fibers are longer than the muscle for a given length. `Params::pennation_at_optimal` sets the angle at the optimal fiber length. The program compares `0`, `20` and `40` degrees at five lengths.
 
+<!-- example: natsci/guide/bio_11_muscle/isometric_force_2.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -98,6 +101,7 @@ pennation 0.00 deg: force (N) [458.54, 850.98, 1018.55, 848.79, 646.62]
 pennation 20.00 deg: force (N) [623.26, 851.26, 960.04, 738.97, 656.88]
 pennation 40.00 deg: force (N) [652.83, 800.58, 726.33, 572.58, 809.24]
 ```
+<!-- /example -->
 
 At the peak length `0.31` m the parallel-fibered muscle (`0` degrees) produces `1018.55` N, the `20` degree muscle `960.04` N and the `40` degree muscle `726.33` N. A larger angle lowers the peak and changes the shape of the curve: at `40` degrees it is no longer a single hump, and the force rises again at `0.35` m (`809.24` N).
 
@@ -105,6 +109,7 @@ At the peak length `0.31` m the parallel-fibered muscle (`0` degrees) produces `
 
 At a fixed total length, a longer tendon leaves shorter fibers. `Params::tendon_slack_length` may be an array, so three muscles that differ only in this length are one call. The program prints the force and the fiber and tendon lengths at a total length of `0.32` m.
 
+<!-- example: natsci/guide/bio_11_muscle/isometric_force_3.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -142,6 +147,7 @@ force (N)                 [1244.377, 986.461, 409.703]
 fiber length / optimal    [1.619, 1.103, 0.624]
 tendon length (m)         [0.158, 0.210, 0.258]
 ```
+<!-- /example -->
 
 With a short tendon (`0.15` m) the fibers are stretched to `1.619` times their optimal length and the force is `1244.377` N, mostly passive; with the standard `0.20` m the fibers are at `1.103` and the force `986.461` N; with a long tendon (`0.25` m) the fibers are short, `0.624`, and the force is only `409.703` N.
 
@@ -155,6 +161,7 @@ With a short tendon (`0.15` m) the fibers are stretched to `1.619` times their o
 
 Activation is a fraction between zero and one and the length is the whole unit in metres. The program passes an activation as a percentage, and a length in centimetres.
 
+<!-- example: natsci/guide/bio_11_muscle/isometric_force_4.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -190,6 +197,7 @@ activation 50: natsci: isometric_equilibrium: activation must lie between 0 and 
 activation 0.5: [521.939] N
 force at 0.31 m and at 31 (cm by mistake): [1018.549, 5000.000] N
 ```
+<!-- /example -->
 
 An activation of `50` is rejected; `0.5` gives about half the peak force, `521.939` N. A length of `31` instead of `0.31` is not rejected, but the result, `5000.000` N, is just the upper bound of the search (five times the maximum force) and means the length is far outside the range where the tendon and fibers can balance; check units when a force comes out at exactly that number.
 

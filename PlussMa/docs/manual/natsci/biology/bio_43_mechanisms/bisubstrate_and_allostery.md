@@ -22,6 +22,7 @@ given by `enzymes::mwc_active_probability(c, m, K_A, K_I, beta_eps)`, and the ve
 
 The program computes the slope of {math}`1/v` against {math}`1/A` between {math}`A = 1` and {math}`A = 2` at three levels of the second substrate {math}`B`, for an ordered, a random and a ping-pong mechanism.
 
+<!-- example: natsci/guide/bio_43_mechanisms/bisubstrate_and_allostery_1.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -61,6 +62,7 @@ B = 1.0000: slope of 1/v against 1/A: ordered 0.6000, random 0.4000, ping-pong 0
 B = 4.0000: slope of 1/v against 1/A: ordered 0.1500, random 0.1750, ping-pong 0.1500
 B = 16.0000: slope of 1/v against 1/A: ordered 0.0375, random 0.1188, ping-pong 0.1500
 ```
+<!-- /example -->
 
 For the ordered mechanism the slope is `0.6000`, `0.1500` and `0.0375`: it falls in proportion to {math}`1/B`, so the lines of the double-reciprocal plot meet. For the random mechanism it also depends on {math}`B` (`0.4000`, `0.1750`, `0.1188`), while for ping-pong it is `0.1500` at every {math}`B`: parallel lines. A set of parallel lines in the measured data points to ping-pong.
 
@@ -68,6 +70,7 @@ For the ordered mechanism the slope is `0.6000`, `0.1500` and `0.0375`: it falls
 
 The program writes the Michaelis-Menten mechanism as two enzyme states and three steps and solves it for six substrate concentrations in one call, comparing the turnover with {math}`k_{cat}S/(K_m + S)`.
 
+<!-- example: natsci/guide/bio_43_mechanisms/bisubstrate_and_allostery_2.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -106,6 +109,7 @@ fraction of enzyme as ES [0.1176, 0.2500, 0.5000, 0.7692, 0.9302, 0.9852]
 turnover per enzyme     [0.0588, 0.1250, 0.2500, 0.3846, 0.4651, 0.4926]
 kcat S / (Km + S)       [0.0588, 0.1250, 0.2500, 0.3846, 0.4651, 0.4926]   with Km = (k-1 + kcat) / k1 = 0.1500
 ```
+<!-- /example -->
 
 The fraction of the enzyme in the complex rises from `0.1176` to `0.9852` as the substrate rises, and is exactly `0.5000` at {math}`S = K_m = 0.15`. The turnover per enzyme, from the steps alone, is `0.0588`, `0.1250`, `0.2500`, `0.3846`, `0.4651` and `0.4926`, identical to the closed form with {math}`K_m = (k_{-1} + k_{cat})/k_1`, which the engine did not use.
 
@@ -113,6 +117,7 @@ The fraction of the enzyme in the complex rises from `0.1176` to `0.9852` as the
 
 A second molecule of substrate can bind the complex and make a form that cannot turn over. The program adds two steps to the mechanism and finds the turnover from `0.05` to `20`.
 
+<!-- example: natsci/guide/bio_43_mechanisms/bisubstrate_and_allostery_3.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -151,6 +156,7 @@ fraction as ES2  [0.0476, 0.1379, 0.3038, 0.4444, 0.6061, 0.7767, 0.8815, 0.9510
 the rate peaks near 0.1936 and falls at higher substrate (substrate inhibition)
 closed form sqrt(Km Ksi) = 0.1936 for the optimum with Km = 0.15 and Ksi = koff/kon = 0.25
 ```
+<!-- /example -->
 
 The turnover rises to `0.1961` at {math}`S = 0.1936 = \sqrt{K_m K_{si}}`, the optimum of {math}`v = k_{cat}S/(K_m + S + S^2/K_{si})`, and then falls: it is `0.0971` at `1` and `0.0062` at `20`, where `0.9876` of the enzyme is in the dead-end form. The engine reproduces substrate inhibition without any rate law being written.
 
@@ -158,6 +164,7 @@ The turnover rises to `0.1961` at {math}`S = 0.1936 = \sqrt{K_m K_{si}}`, the op
 
 A tetramer has an active form with {math}`K_A = 0.5` and an inactive form with {math}`K_I = 20`, and the inactive form is favoured by {math}`2\,kT` with no substrate. The program prints the active fraction and the velocity from `0.01` to `100`, and the summary numbers.
 
+<!-- example: natsci/guide/bio_43_mechanisms/bisubstrate_and_allostery_4.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -196,6 +203,7 @@ active fraction[0.1276, 0.2157, 0.4552, 0.9002, 0.9946, 0.9998, 1.0000]
 velocity (Vmax = 1) [0.0025, 0.0360, 0.1707, 0.6001, 0.8526, 0.9522, 0.9950]
 leakiness 0.1192, maximum 1.0000, EC50 0.3924, effective Hill coefficient 1.8824
 ```
+<!-- /example -->
 
 The velocity rises from `0.0025` to `0.9950` in an S-shaped curve: only `0.0360` at `0.1`, `0.6001` at `1.0`, `0.9522` at `10`. The leakiness is `0.1192` (the active fraction with no substrate), the half-maximal concentration is `0.3924` and the effective Hill coefficient `1.8824`, well above the `1` of a non-cooperative enzyme.
 
@@ -203,6 +211,7 @@ The velocity rises from `0.0025` to `0.9950` in an S-shaped curve: only `0.0360`
 
 The program varies the number of sites at fixed constants, and then the preference of the inactive form at four sites.
 
+<!-- example: natsci/guide/bio_43_mechanisms/bisubstrate_and_allostery_5.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -242,6 +251,7 @@ m = 4, beta eps = -1.0000: EC50 0.2460, Hill coefficient 1.6120, leakiness 0.268
 m = 4, beta eps = -3.0000: EC50 0.6174, Hill coefficient 2.1895, leakiness 0.0474
 m = 4, beta eps = -6.0000: EC50 1.9637, Hill coefficient 2.8380, leakiness 0.0025
 ```
+<!-- /example -->
 
 With one site the Hill coefficient is `1.0000` however the other constants are chosen; it rises with the number of sites (`1.4344`, `1.8824`, `2.1681` for `2`, `4`, `8`) and with the preference for the inactive form (`1.6120`, `2.1895`, `2.8380` for {math}`\beta\varepsilon` of `-1`, `-3`, `-6`). A stronger preference makes the enzyme less leaky (`0.2689`, `0.0474`, `0.0025`) and moves the half-maximal concentration up.
 
@@ -255,6 +265,7 @@ With one site the Hill coefficient is `1.0000` however the other constants are c
 
 Two ways to get a wrong rate without being told. The ping-pong law takes its combined {math}`V_{max} = E_t k_1 k_2/(k_1 + k_2)`, not the faster of the two rate constants, and a step may name a concentration that the vector does not have.
 
+<!-- example: natsci/guide/bio_43_mechanisms/bisubstrate_and_allostery_6.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -293,6 +304,7 @@ velocity with that Vmax      = 1.0000
 velocity with Vmax = Et kcat1 = 3.0000  (too large by the factor 3.0000)
 error: natsci: enzymes::rate_matrix: a step uses a species index beyond the concentration vector
 ```
+<!-- /example -->
 
 With {math}`k_1 = 6` and {math}`k_2 = 3` the maximum rate is `2.0000`, and the velocity at {math}`A = B = 2` with unit constants is `1.0000`. Using {math}`E_t k_1` for {math}`V_{max}` gives `3.0000`, three times too large, and nothing complains because the number is a perfectly good rate. A step that refers to concentration `1` when only the substrate is given is rejected with an error that names the problem.
 

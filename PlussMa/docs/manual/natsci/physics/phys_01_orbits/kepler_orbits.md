@@ -12,6 +12,7 @@ Quantities carry their unit: `common::SeriesQuantity<common::Length>::from_si(x)
 
 The satellite starts `7000` km from the centre of the Earth with a velocity of `7.5` km/s sideways and `1` km/s along the axis. The program prints the elements, the period and the extremes of the orbit, and then advances the satellite by a quarter, a half and a whole period.
 
+<!-- example: natsci/guide/phys_01_orbits/kepler_orbits_1.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -71,6 +72,7 @@ energy (MJ/kg)        = [-28.3179]
 1.0000 of a period: distance (km) = [7000.0000], energy (MJ/kg) = [-28.3179]
 distance from the start after one period (m) = [0.0000]
 ```
+<!-- /example -->
 
 The orbit is nearly circular: eccentricity `0.0054`, with the distance between `7000` km at the start (the closest point) and `7075.9081` km half a period later. The period is `97.9331` minutes, the inclination `7.59` degrees, and the energy is `-28.3179` MJ/kg at every instant, as it must be. After a whole period the satellite is back within `0.0000` m of where it began.
 
@@ -79,6 +81,7 @@ The orbit is nearly circular: eccentricity `0.0054`, with the distance between `
 
 A tracking station reports a position and velocity, and the orbit is wanted. `astro::to_elem(state, mu)` converts to the classical elements, and `astro::from_elem` converts back; the two are exact inverses. The program takes a state vector from a standard textbook example of a highly eccentric orbit, prints all six elements and the closest and farthest distances, and rebuilds the position from the elements.
 
+<!-- example: natsci/guide/phys_01_orbits/kepler_orbits_2.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -126,6 +129,7 @@ true anomaly (deg)   = [92.3352]
 position error after the round trip (m) = [0.0000]
 closest and farthest distance (km) = [6038.5617] and [66216.1135]
 ```
+<!-- /example -->
 
 The orbit has a semi-major axis of `36127.3376` km, an eccentricity of `0.8329` and an inclination of `87.8691` degrees, so it is almost polar and very elongated: the closest distance from the centre of the Earth is `6038.5617` km and the farthest `66216.1135` km. Rebuilding the position from the elements agrees with the original to `0.0000` m at the digits printed.
 
@@ -133,6 +137,7 @@ The orbit has a semi-major axis of `36127.3376` km, an eccentricity of `0.8329` 
 
 Kepler's second law says that a satellite moves fastest where it is closest. The program launches a satellite from `6578` km at `10.2` km/s, advances it by an eighth of a period at a time with the exact solution, and prints its distance and speed.
 
+<!-- example: natsci/guide/phys_01_orbits/kepler_orbits_3.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -177,6 +182,7 @@ t = 6/8 of a period: distance 32565.695 km, speed 2.707 km/s
 t = 7/8 of a period: distance 22070.324 km, speed 4.355 km/s
 t = 8/8 of a period: distance 6578.000 km, speed 10.200 km/s
 ```
+<!-- /example -->
 
 The period is `9.794` hours. The distance grows from `6578.000` km to `39900.634` km at half a period, and the speed falls from `10.200` to `1.682` km/s; the second half of the orbit mirrors the first, with the same distances and speeds at one eighth and seven eighths, and the satellite is back at `6578.000` km and `10.200` km/s after a whole period.
 
@@ -184,6 +190,7 @@ The period is `9.794` hours. The distance grows from `6578.000` km to `39900.634
 
 The sign of the specific energy decides whether an orbit is closed. The program launches three satellites from the same point at `1.0`, `1.2` and `1.5` times the circular speed, in one batch, and prints the energy, the eccentricity and whether each orbit is bound.
 
+<!-- example: natsci/guide/phys_01_orbits/kepler_orbits_4.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -223,6 +230,7 @@ specific energy (MJ/kg)         = [-28.4715, -15.9440, 7.1179]
 eccentricity                    = [0.0000, 0.4400, 1.2500]
 bound orbit? (energy below zero) = [1.0000, 1.0000, 0.0000]
 ```
+<!-- /example -->
 
 The first is circular (eccentricity `0.0000`, energy `-28.4715` MJ/kg), the second an ellipse (eccentricity `0.4400`, energy `-15.9440`), and the third has positive energy `7.1179` and eccentricity `1.2500`: it is a hyperbola, and the satellite escapes. Only the first two have a period.
 
@@ -239,6 +247,7 @@ The first is circular (eccentricity `0.0000`, energy `-28.4715` MJ/kg), the seco
 
 A quantity built with `from_si` is already in metres. The program describes the same orbit twice: with 7000 km and 7.5 km/s converted to metres, and with the numbers 7000 and 7.5 typed in as if the unit were kilometres.
 
+<!-- example: natsci/guide/phys_01_orbits/kepler_orbits_5.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -271,11 +280,13 @@ Output
 in metres and m/s     : semi-major axis (km) = [6915.8433], eccentricity = [0.0122], period (min) = [95.3954]
 km typed as metres    : semi-major axis (km) = [3.5000], eccentricity = [1.0000], period (min) = [0.0011]
 ```
+<!-- /example -->
 
 The correct orbit has a semi-major axis of `6915.8433` km and a period of `95.3954` minutes. With the unconverted numbers the satellite is 7 km from the centre of the Earth, the eccentricity is `1.0000` and the period is `0.0011` minutes. The library does not know what you meant, so convert first.
 
 A period belongs to a bound orbit. The program raises the speed at 7000 km from 1.2 to 1.5 times the circular speed, and asks for the period each time.
 
+<!-- example: natsci/guide/phys_01_orbits/kepler_orbits_6.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -318,6 +329,7 @@ speed 1.4000 x circular: energy (MJ/kg) = [-1.1389], eccentricity = [0.9600]
 speed 1.5000 x circular: energy (MJ/kg) = [7.1179], eccentricity = [1.2500]
     natsci::astro::period: every orbit must be elliptic
 ```
+<!-- /example -->
 
 At 1.4 times the circular speed the orbit is still bound, with an eccentricity of `0.9600` and a period of `12142.7430` minutes, about 8.4 days. At 1.5 times the energy is positive, the eccentricity is `1.2500`, and `period` raises the error shown rather than returning a number.
 

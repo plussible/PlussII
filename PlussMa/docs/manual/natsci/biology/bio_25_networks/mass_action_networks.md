@@ -21,6 +21,7 @@ A network has one row for each reaction and one column for each species. The sto
 
 The program builds the five reactions of the enzyme network, evaluates the fluxes and the rates of change at one state, and then evaluates the substrate rate at three substrate levels in a single call.
 
+<!-- example: natsci/guide/bio_25_networks/mass_action_networks_1.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -65,6 +66,7 @@ reaction fluxes v = [5.0000, 0.0000, 0.0000, 2.0000, 0.0000]
 rates of change dx/dt = [-5.0000, -3.0000, 5.0000, 0.0000]
 dS/dt for substrate 0.1, 0.5, 2 = [1.0000, -3.0000, -18.0000]
 ```
+<!-- /example -->
 
 There are `4` species and `5` reactions. With an empty complex and no product only two reactions run: binding, with flux `10 x 1 x 0.5 = 5.0000`, and the substrate supply, `2.0000`. The rates of change follow from the stoichiometry: the enzyme and the substrate lose `5` to binding, the substrate gains `2` from the supply (net `-3.0000`) and the complex gains `5.0000`. The three substrate levels give `1.0000`, `-3.0000` and `-18.0000`: a batch of states is one call.
 
@@ -72,6 +74,7 @@ There are `4` species and `5` reactions. With an empty complex and no product on
 
 The enzyme is neither made nor destroyed, so {math}`E + C = 1`. The program passes this law and finds the steady state from a positive guess, checks that the flux through the enzyme equals the supply, and then solves three different supply rates at once.
 
+<!-- example: natsci/guide/bio_25_networks/mass_action_networks_2.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -124,6 +127,7 @@ flux through the enzyme (kcat C) = 2.0000, product removal (k5 P) = 2.0000, subs
 substrate supply                       [0.5000, 2.0000, 4.0000]
 steady substrate level, three supplies [0.1111, 0.6667, 4.0000]
 ```
+<!-- /example -->
 
 The network settles at {math}`E = 0.6`, {math}`S = 0.6667`, {math}`C = 0.4` and {math}`P = 2.0` in `3` iterations, with the largest remaining rate `0.0000`. At the steady state everything balances: the enzyme processes `5 x 0.4 = 2.0000` per unit time, the product is removed at `2.0000` and the supply is `2`. The three supplies give substrate levels `0.1111`, `0.6667` and `4.0000`, which follow the Michaelis-Menten law {math}`S = K_m v/(V_{max} - v)` with {math}`K_m = 1` and {math}`V_{max} = 5` and grow without bound as the supply approaches the capacity of the enzyme.
 
@@ -131,6 +135,7 @@ The network settles at {math}`E = 0.6`, {math}`S = 0.6667`, {math}`C = 0.4` and 
 
 The steady state is where the system ends, not how it gets there. The program integrates the rates from an empty cell and prints the state at four times, and prints the Jacobian of the rates at the steady state.
 
+<!-- example: natsci/guide/bio_25_networks/mass_action_networks_3.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -175,6 +180,7 @@ time 8.0000: (E, S, C, P) = [0.6000, 0.6667, 0.4000, 1.9984]
 time 30.0000: (E, S, C, P) = [0.6000, 0.6667, 0.4000, 2.0000]
 Jacobian at the steady state (4 x 4) = [-6.6667, -6.0000, 10.0000, 0.0000, -6.6667, -6.0000, 5.0000, 0.0000, 6.6667, 6.0000, -10.0000, 0.0000, 0.0000, 0.0000, 5.0000, -1.0000]
 ```
+<!-- /example -->
 
 From an empty cell the enzyme is quickly taken up by the substrate (the complex rises to `0.2577` by time `0.5`), the product accumulates (`1.4744` at time `2.0`), and by time `30` the state is the steady state `(0.6000, 0.6667, 0.4000, 2.0000)` found directly. The last row of the Jacobian, `0.0000, 0.0000, 5.0000, -1.0000`, reads off the product balance: it is made from the complex at rate `5` and lost at rate `1`.
 
@@ -188,6 +194,7 @@ From an empty cell the enzyme is quickly taken up by the substrate (the complex 
 
 A malformed network, a starting guess with a zero concentration, or a supply that no steady state can match are the usual stopping points. The program tries all three.
 
+<!-- example: natsci/guide/bio_25_networks/mass_action_networks_4.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -237,6 +244,7 @@ orders with a missing row:  natsci: network: stoichiometry and orders must be [R
 a zero concentration in the starting guess:  natsci: steady_state: initial guess must be strictly positive
 supply 8, capacity 5: converged =  no
 ```
+<!-- /example -->
 
 The first two are rejected with an error that names the function and the rule. The third is not an error: with a supply of `8` and an enzyme that can process at most `5`, the substrate piles up for ever and no steady state exists, so the solver stops with `converged = no`. Always test `converged` before using `state`.
 

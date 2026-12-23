@@ -24,6 +24,7 @@ with the area-specific resistance {math}`r` and the limiting current density {ma
 
 The program evaluates the current density for a symmetric electrode ({math}`\alpha_a = \alpha_c = 0.5`, {math}`i_0 = 10` A/m{math}`^2`) at seven overpotentials, repeats the sweep for an asymmetric one ({math}`0.7` and {math}`0.3`), and then fixes {math}`\eta = 0.05` V and varies {math}`i_0` over six decades with one call.
 
+<!-- example: natsci/guide/chem_05_electrochemistry/electrode_kinetics_1.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -60,6 +61,7 @@ current density       [-489.9696, -68.5841, -3.9168, 0.0000, 3.9168, 68.5841, 48
 asymmetric (0.7/0.3)  [-103.2831, -31.4886, -3.6235, 0.0000, 4.2339, 149.3803, 2324.3903]
 i0 = 0.001, 1, 1000   [0.0023, 2.2681, 2268.0546]
 ```
+<!-- /example -->
 
 The symmetric curve is odd in the overpotential: {math}`\pm3.9168` A/m{math}`^2` at {math}`\pm10` mV, which is within one percent of the linear estimate {math}`i_0 F\eta/(RT)`, and {math}`\pm489.9696` at {math}`\pm0.2` V, where it has become exponential. The asymmetric curve favours one direction, `2324.3903` A/m{math}`^2` at {math}`+0.2` V but only `-103.2831` at {math}`-0.2` V, because the larger coefficient makes the anodic exponential steeper. The current is proportional to the exchange current: `0.0023`, `2.2681` and `2268.0546` for {math}`i_0 = 10^{-3}`, {math}`1` and {math}`10^{3}`.
 
@@ -67,6 +69,7 @@ The symmetric curve is odd in the overpotential: {math}`\pm3.9168` A/m{math}`^2`
 
 On a semi-logarithmic plot the high-overpotential branch is a straight line. The program prints the slope for three transfer coefficients, then recovers it from two currents computed at {math}`0.30` and {math}`0.35` V, and finally varies the temperature.
 
+<!-- example: natsci/guide/chem_05_electrochemistry/electrode_kinetics_2.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -103,6 +106,7 @@ currents at 0.30 and 0.35 V   [0.3432, 0.9081]
 measured slope (mV/decade)    [118.3178]
 slope at 280, 300, 340 K (mV) [111.1160, 119.0529, 134.9266]
 ```
+<!-- /example -->
 
 The slope is `197.1978`, `118.3187` and `84.5134` mV per decade for {math}`\alpha = 0.3`, {math}`0.5` and {math}`0.7`: a smaller coefficient makes the electrode harder to push. Two currents `0.3432` and `0.9081` A/m{math}`^2`, fifty millivolts apart, give a measured slope `118.3178` mV/decade, within `0.001` mV of the formula; the difference is the tiny reverse exponential that the Tafel line ignores. The slope rises from `111.1160` to `134.9266` mV between 280 and 340 K, in proportion to {math}`T`.
 
@@ -110,6 +114,7 @@ The slope is `197.1978`, `118.3187` and `84.5134` mV per decade for {math}`\alph
 
 `overpotential` inverts the Butler-Volmer relation. The program asks for the overpotential that drives currents from {math}`10^{-3}` to {math}`10^{4}` A/m{math}`^2` at {math}`333.15` K, checks the answer by evaluating the current again, and then heats an electrode with an exchange current of {math}`1` A/m{math}`^2` at {math}`25` C and an activation energy of {math}`50` kJ/mol.
 
+<!-- example: natsci/guide/chem_05_electrochemistry/electrode_kinetics_3.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -148,6 +153,7 @@ round trip current  [0.0010, 0.1000, 1.0000, 10.0000, 100.0000, 1000.0000, 10000
 exchange current at 25/45/65 C  [1.0000, 3.5535, 10.8688]
 overpotential for 100 A/m^2 (V) [0.2366, 0.1831, 0.1300]
 ```
+<!-- /example -->
 
 Small currents need almost no overpotential (`0.0000` V at {math}`10^{-3}` A/m{math}`^2`, `0.0139` V at {math}`1`), and from {math}`10^{2}` upward each decade costs `0.1202` V, the Tafel slope for {math}`\alpha_a = 0.55`. The round trip reproduces every current. Heating raises the exchange current to `3.5535` and `10.8688` A/m{math}`^2` at 45 and 65 C, and the overpotential for {math}`100` A/m{math}`^2` falls from `0.2366` to `0.1831` to `0.1300` V: a hotter electrode wastes less voltage on activation.
 
@@ -155,6 +161,7 @@ Small currents need almost no overpotential (`0.0000` V at {math}`10^{-3}` A/m{m
 
 A cell with reversible voltage {math}`1.18` V, {math}`i_0 = 1` A/m{math}`^2`, {math}`\alpha = 0.5`, area resistance {math}`5\times10^{-5}\ \Omega\,\mathrm{m}^2` and limiting current {math}`1.2\times10^{4}` A/m{math}`^2` is evaluated at six currents, with the power density {math}`iV`.
 
+<!-- example: natsci/guide/chem_05_electrochemistry/electrode_kinetics_4.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -185,6 +192,7 @@ current (A/m^2)  [1.0000, 100.0000, 1000.0000, 5000.0000, 10000.0000, 11500.0000
 voltage (V)      [1.1523, 0.9105, 0.7321, 0.4332, 0.1254, 0.0225]
 power (W/m^2)    [1.1523, 91.0458, 732.1264, 2166.1445, 1254.4771, 259.0218]
 ```
+<!-- /example -->
 
 The voltage is `1.1523` V at {math}`1` A/m{math}`^2`, already below the reversible voltage because of activation, then falls steeply, almost straight, between {math}`10^2` and {math}`5\times10^3` A/m{math}`^2` where the ohmic loss dominates, and collapses to `0.0225` V at {math}`1.15\times10^{4}`, close to the limiting current, where the logarithmic term diverges. The power density therefore has a maximum, `2166.1445` W/m{math}`^2` at {math}`5000` A/m{math}`^2`, before it falls to `259.0218`: the operating point of a cell is a compromise between current and voltage.
 
@@ -199,6 +207,7 @@ The voltage is `1.1523` V at {math}`1` A/m{math}`^2`, already below the reversib
 
 The program drives the cell to the limiting current, compares the symmetric curve with an asymmetric one at {math}`\pm0.1` V, and compares the current at two small overpotentials.
 
+<!-- example: natsci/guide/chem_05_electrochemistry/electrode_kinetics_5.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -238,6 +247,7 @@ symmetric  +0.1 / -0.1 V : [6.8584, -6.8584]
 asymmetric +0.1 / -0.1 V : [22.0459, -2.1336]
 ratio of currents at 0.005 and 0.010 V : [2.0095]
 ```
+<!-- /example -->
 
 A current at or above the limiting current is an error with a message that names the function. The symmetric curve satisfies {math}`i(-\eta) = -i(\eta)` (`6.8584` and `-6.8584`), but the asymmetric one gives `22.0459` and `-2.1336`, so a single positive-branch measurement tells you nothing about the cathodic side unless {math}`\alpha_a = \alpha_c`. Finally, the currents at {math}`5` and {math}`10` mV are in the ratio `2.0095`, nearly {math}`2`: at small overpotential the relation is linear and there is no Tafel behaviour to measure.
 

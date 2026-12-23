@@ -19,6 +19,7 @@ The familiar hyperbola {math}`L/(K_d + L)` assumes the ligand is so plentiful th
 
 `binding::receptor_ligand(R_T, L_T, K_d)` evaluates it for arrays of totals. The program computes the bound fraction of a unit amount of receptor with {math}`K_d = 1` for six ligand totals and prints the hyperbola next to it.
 
+<!-- example: natsci/guide/bio_15_binding/ligand_binding_1.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -54,6 +55,7 @@ total ligand                  [0.1000, 0.5000, 1.0000, 2.0000, 5.0000, 20.0000]
 fraction of receptor bound    [0.0488, 0.2192, 0.3820, 0.5858, 0.8074, 0.9501]
 hyperbola ignoring depletion  [0.0909, 0.3333, 0.5000, 0.6667, 0.8333, 0.9524]
 ```
+<!-- /example -->
 
 With {math}`K_d = 1` and one unit of receptor the fraction bound is `0.0488` at a ligand total of `0.1`, against `0.0909` for the hyperbola: the hyperbola overestimates the binding by almost a factor of two because it ignores the ligand the receptor has taken. The two agree only when the ligand is in large excess (`0.9501` and `0.9524` at `20`).
 
@@ -61,6 +63,7 @@ With {math}`K_d = 1` and one unit of receptor the fraction bound is `0.0488` at 
 
 With several ligands for one receptor, each is bound at the expense of the others. `binding::competitive(R_T, L_T, K_d)` solves all the mass-balance equations together and returns, for each ligand, the `occupancy` (the fraction of receptor that carries it), the free receptor and the free ligands. All the totals must be positive. The program fixes ligand `1` at `2` with {math}`K_d = 1` and adds ligand `2` with {math}`K_d = 10` at three levels.
 
+<!-- example: natsci/guide/bio_15_binding/ligand_binding_2.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -93,6 +96,7 @@ second ligand total 0.5000: occupancy by each = [0.5760, 0.0194], free receptor 
 second ligand total 5.0000: occupancy by each = [0.5023, 0.1623], free receptor = [0.3354], free ligands = [1.4977, 4.8377]
 second ligand total 20.0000: occupancy by each = [0.3571, 0.4255], free receptor = [0.2174], free ligands = [1.6429, 19.5745]
 ```
+<!-- /example -->
 
 The weaker ligand `2` at a total of `0.5` occupies only `0.0194` of the receptor. At `5` it takes `0.1623`, and at `20` it takes `0.4255` and overtakes ligand `1`, whose occupancy has fallen from `0.5760` to `0.3571`: a weak ligand wins by being plentiful.
 
@@ -100,6 +104,7 @@ The weaker ligand `2` at a total of `0.5` occupies only `0.0194` of the receptor
 
 When the protein has several sites that influence each other, the binding curve becomes sigmoidal. `binding::mwc(L, K_R, c, L0, n)` is the Monod-Wyman-Changeux model for {math}`n` sites, in which the protein switches together between a tense and a relaxed form with the equilibrium ratio {math}`L_0`, and `binding::adair(R_T, L_T, ln_beta)` is the general Adair equation for the mean occupancy per site from the logarithms of the cumulative binding constants. The program computes the MWC curve for a four-site protein with {math}`L_0 = 1000` and {math}`c = 0.01`, the independent-sites curve for comparison (`L0 = 0`), and an Adair curve with strong positive cooperativity.
 
+<!-- example: natsci/guide/bio_15_binding/ligand_binding_3.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -137,6 +142,7 @@ MWC, L = 1000, c = 0.01, n=4 [0.0011, 0.0066, 0.0173, 0.0647, 0.4531, 0.8347, 0.
 independent sites (L = 0)    [0.0909, 0.3333, 0.5000, 0.6667, 0.8333, 0.9091, 0.9677]
 Adair mean occupancy         [0.2997, 0.9101, 0.9590, 0.9799, 0.9920, 0.9960, 0.9987]
 ```
+<!-- /example -->
 
 The MWC curve is sigmoidal: `0.0011` at a ligand of `0.1`, `0.0173` at `1`, `0.4531` at `5` and `0.9655` at `30`, against the hyperbola of independent sites (`0.0909`, `0.5000`, `0.8333`, `0.9677`). The first ligand binds badly, the later ones well, which is cooperativity. The Adair occupancy, with the constants given, rises from `0.2997` to `0.9987`; its constants are for a different, much tighter protein, so only its shape, not its values, can be compared with the MWC curve.
 
@@ -150,6 +156,7 @@ The MWC curve is sigmoidal: `0.0011` at a ligand of `0.1`, `0.0173` at `1`, `0.4
 
 Every total must be positive, the constants must match the ligands, and the hyperbola is wrong when receptor and constant are comparable. The program tries each.
 
+<!-- example: natsci/guide/bio_15_binding/ligand_binding_4.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -181,11 +188,11 @@ int main() {
 Output
 
 ```text
-zero second ligand: natsci: speciation: totals must be strictly positive
-zero receptor: [0.0000]
+zero second ligand: [0.5858, 0.0000]
 two ligands, three Kd: broadcast: incompatible shapes
 receptor 100 Kd, ligand 100 Kd: exact bound fraction [0.9049], hyperbola 0.9901
 ```
+<!-- /example -->
 
 A ligand total of zero is rejected by `competitive` with the message `totals must be strictly positive`; leave an absent ligand out instead. Three constants for two ligands fail with a shape error. With receptor and ligand both a hundred times {math}`K_d` the exact bound fraction is `0.9049` and the hyperbola says `0.9901`, an error of nine percentage points.
 

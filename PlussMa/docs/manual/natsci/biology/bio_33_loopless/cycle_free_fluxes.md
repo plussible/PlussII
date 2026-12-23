@@ -12,6 +12,7 @@ A reaction is a *boundary* reaction when it touches exactly one metabolite (an u
 
 The program marks the boundary reactions of the looped network, solves for the maximum biomass, and then asks for the range of every flux at the optimum.
 
+<!-- example: natsci/guide/bio_33_loopless/cycle_free_fluxes_1.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -65,6 +66,7 @@ optimal biomass [10.0000]
 lowest flux of each reaction  [10.0000, 10.0000, 0.0000, 0.0000, 10.0000]
 highest flux of each reaction [10.0000, 1000.0000, 990.0000, 990.0000, 10.0000]
 ```
+<!-- /example -->
 
 The boundary reactions are the uptake and the biomass (`1` in the first and last entry). The maximum biomass is `10`. At that optimum the three cycle reactions can take any value from `0` up to `990` or `1000`: the flux from A to B ranges from `10` to `1000`, and the other two from `0` to `990`, because a loop adds flux around the cycle at no cost. The ranges are the bounds of the problem, not information about the network.
 
@@ -72,6 +74,7 @@ The boundary reactions are the uptake and the biomass (`1` in the first and last
 
 The program makes a flux vector in which `7` units circulate round the cycle while `10` units go from uptake to biomass, cleans it, and then cleans a batch of three vectors in one call.
 
+<!-- example: natsci/guide/bio_33_loopless/cycle_free_fluxes_2.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -129,6 +132,7 @@ after removing the loop     [10.0000, 10.0000, 0.0000, 0.0000, 10.0000]
 three vectors, cycle flux before [7.0000, 2.0000, 0.0000]
 three vectors, cycle flux after  [0.0000, 0.0000, 0.0000]
 ```
+<!-- /example -->
 
 The input is a steady state (all entries of $S v$ are `0.0000`). After cleaning, the cycle reactions carry `0`, `(10, 10, 0, 0, 10)`: the `10` units go straight from uptake to biomass and the boundary fluxes are untouched. In the batch of three vectors the cycle flux `7`, `2`, `0` all becomes `0`; a vector without a loop passes through unchanged.
 
@@ -136,6 +140,7 @@ The input is a steady state (all entries of $S v$ are `0.0000`). After cleaning,
 
 The program computes the ordinary and the loopless flux ranges at the optimum and at `90%` of it.
 
+<!-- example: natsci/guide/bio_33_loopless/cycle_free_fluxes_3.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -195,6 +200,7 @@ optimum                  [10.0000]
 loopless, 90% of optimum, lowest  [9.0000, 9.0000, 0.0000, 0.0000, 9.0000]
 loopless, 90% of optimum, highest [10.0000, 10.0000, 0.0000, 0.0000, 10.0000]
 ```
+<!-- /example -->
 
 The ordinary range of the cycle reactions is `0` to `990` or `1000`, while the loopless range is the single point `(10, 10, 0, 0, 10)`: the cell has no use for the cycle. At `90%` of the optimum the boundary fluxes may fall to `9` and the loopless ranges remain narrow, `9` to `10` for the uptake path and `0` for the loop reactions, because a fraction of the objective does not create a cycle.
 
@@ -202,6 +208,7 @@ The ordinary range of the cycle reactions is `0` to `990` or `1000`, while the l
 
 The program computes the exact loopless range of the reactions `1`, `2` and `4` from the loop-law mixed-integer problem and prints the fast method's result beside it.
 
+<!-- example: natsci/guide/bio_33_loopless/cycle_free_fluxes_4.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -254,6 +261,7 @@ reaction [2.0000] loopless range [0.0000, 0.0000]
 reaction [4.0000] loopless range [10.0000, 10.0000]
 loopless_flux_variability for reactions 1, 2, 4 [10.0000, 10.0000, 0.0000, 0.0000, 10.0000, 10.0000]
 ```
+<!-- /example -->
 
 The exact ranges `(10, 10)`, `(0, 0)` and `(10, 10)` for reactions `1`, `2` and `4` match what the fast method gives, with the zero end reported as `0.0000`. The exact method solves a mixed-integer problem per reaction end, which is why the fast method is the one to use for a whole network.
 
@@ -268,6 +276,7 @@ The exact ranges `(10, 10)`, `(0, 0)` and `(10, 10)` for reactions `1`, `2` and 
 
 On a network that has no cycle, loopless analysis changes nothing, and an infeasible request is refused. The program shows both.
 
+<!-- example: natsci/guide/bio_33_loopless/cycle_free_fluxes_5.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -329,6 +338,7 @@ ordinary highest [10.0000, 6.0000, 8.0000, 8.0000, 10.0000]
 loopless highest [10.0000, 6.0000, 8.0000, 8.0000, 10.0000]
 infeasible biomass floor: natsci: loopless_flux_variability: reference optimum not found
 ```
+<!-- /example -->
 
 The ordinary and loopless ranges of the bypass network are identical in every entry, so it is safe to use the loopless call as a default. When the biomass is required to be at least `20` but the uptake allows `10`, the reference optimum cannot be found and the call is refused with a message that says so.
 

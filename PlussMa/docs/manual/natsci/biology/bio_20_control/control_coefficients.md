@@ -18,6 +18,7 @@ C^S = -(N\epsilon)^{-1}N\ ,\qquad C^J = I + \epsilon\,C^S
 
 The pathway uses the rate constants {math}`k_1 = 2`, {math}`r_1 = 1`, {math}`k_2 = 3`, {math}`r_2 = 1` and {math}`k_3 = 1`. The program finds the steady state and prints the elasticities and both sets of coefficients.
 
+<!-- example: natsci/guide/bio_20_control/control_coefficients_1.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -70,6 +71,7 @@ elasticities (3 x 2)          = [-1.0000, 0.0000, 3.0000, -1.0000, 0.0000, 1.000
 flux control C^J (row = flux, column = step) = [0.6000, 0.2000, 0.2000, 0.6000, 0.2000, 0.2000, 0.6000, 0.2000, 0.2000]
 concentration control C^S (row = X1, X2)     = [0.4000, -0.2000, -0.2000, 0.6000, 0.2000, -0.8000]
 ```
+<!-- /example -->
 
 The pathway settles at {math}`X_1 = 0.8`, {math}`X_2 = 1.2` with a flux of `1.2000` in every step. The elasticities are {math}`(-1, 0)`, {math}`(3, -1)` and {math}`(0, 1)` for the three steps, and the flux control coefficients are `0.6000`, `0.2000` and `0.2000`: the first step, which supplies the pathway, has three times as much control as each of the others.
 
@@ -77,6 +79,7 @@ The pathway settles at {math}`X_1 = 0.8`, {math}`X_2 = 1.2` with a flux of `1.20
 
 Control is not a property of an enzyme alone. The program makes the second enzyme slower and slower, {math}`k_2 = 30`, `3`, `0.3` and `0.03`, and prints the flux and the control each step has over it.
 
+<!-- example: natsci/guide/bio_20_control/control_coefficients_2.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -123,6 +126,7 @@ k2 = 3.0000: the flux J = 1.2000, control of J by steps 1, 2, 3 = [0.6000, 0.200
 k2 = 0.3000: the flux J = 0.2609, control of J by steps 1, 2, 3 = [0.1304, 0.4348, 0.4348]
 k2 = 0.0300: the flux J = 0.0296, control of J by steps 1, 2, 3 = [0.0148, 0.4926, 0.4926]
 ```
+<!-- /example -->
 
 The first step's control falls from `0.9375` at {math}`k_2 = 30` to `0.6000`, `0.1304` and `0.0148`, while the second and third steps come to share it (`0.4926` each at {math}`k_2 = 0.03`) as the flux falls from `1.8750` to `0.0296`. Whichever step is slowest holds the control.
 
@@ -130,6 +134,7 @@ The first step's control falls from `0.9375` at {math}`k_2 = 30` to `0.6000`, `0
 
 The scaled coefficients must add to one. The program prints them and their sum, then raises every rate constant together by one percent, which must raise the flux by exactly one percent.
 
+<!-- example: natsci/guide/bio_20_control/control_coefficients_3.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -181,6 +186,7 @@ scaled flux control coefficients of the flux J = [0.60000, 0.20000, 0.20000]
 sum of them (the summation theorem says 1)      = [1.00000]
 relative flux change for a 1% rise of every rate constant = 0.01000
 ```
+<!-- /example -->
 
 The scaled coefficients `0.60000`, `0.20000` and `0.20000` add to `1.00000`, and the flux rises by `0.01000` when every rate constant rises by one percent: the theorem holds to the printed digits.
 
@@ -194,6 +200,7 @@ The scaled coefficients `0.60000`, `0.20000` and `0.20000` add to `1.00000`, and
 
 Control coefficients are tied to the stoichiometry they came from, and to the state where they were evaluated. The program feeds `coefficients` a stoichiometry with the wrong number of reactions, and reuses the coefficients of one state at another.
 
+<!-- example: natsci/guide/bio_20_control/control_coefficients_4.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -243,6 +250,7 @@ stoichiometry with one reaction: natsci: control::coefficients: N must be [S, R]
 control of J by step 2 computed at k2 = 3, used at k2 = 0.3: 0.2000
 control of J by step 2 recomputed at k2 = 0.3:               0.4348
 ```
+<!-- /example -->
 
 The first is rejected with the shapes it expects. The second runs without complaint and is wrong: step 2 has `0.2000` of the control at {math}`k_2 = 3`, but `0.4348` once {math}`k_2 = 0.3`, so recompute the coefficients whenever the parameters change.
 

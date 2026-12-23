@@ -51,6 +51,7 @@ The iteration is accelerated by DIIS, which combines the last few Fock matrices 
 
 Two hydrogen atoms `1.4` bohr apart, each carrying one `1s` function, so that `n = 2`. The program supplies the standard integrals for this minimal basis, runs `rhf` for two electrons and prints the energies, the orbital energies and the two orbitals.
 
+<!-- example: natsci/guide/chem_10_hartree_fock/restricted_closed_shell_1.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -97,6 +98,7 @@ orbital energies        [-0.5782, 0.6705]
 bonding orbital C[:,0]  [-0.5489, -0.5489]
 antibonding C[:,1]      [-1.2114, 1.2114]
 ```
+<!-- /example -->
 
 The total energy is `-1.1168` hartree, the textbook value for this basis, and the bonding orbital has the lower energy `-0.5782` while the antibonding one sits at `+0.6705`. The bonding orbital has equal coefficients on the two atoms and the antibonding one has opposite signs, as symmetry requires (the overall sign of an orbital is arbitrary). The calculation converged in one iteration: for two identical atoms the core Hamiltonian already has the right symmetry, so its orbitals are the answer.
 
@@ -104,6 +106,7 @@ The total energy is `-1.1168` hartree, the textbook value for this basis, and th
 
 A model with two different basis functions, as in a diatomic of two different atoms: the core energies differ, so the iteration has real work to do. The program prints the convergence and the energies, then checks the density and the orbitals against the conditions they must satisfy.
 
+<!-- example: natsci/guide/chem_10_hartree_fock/restricted_closed_shell_2.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -153,6 +156,7 @@ electrons tr(PS) 2.00000000
 |PSP - 2P| max   0.00000000
 C^T S C          [1.00000000, 0.00000000, 0.00000000, 1.00000000]
 ```
+<!-- /example -->
 
 It converges in `10` iterations, nine of them with DIIS, to `-1.18034319` hartree with a gradient of zero to eight places. The checks hold to the digits shown: the density counts `2.00000000` electrons through {math}`\mathrm{tr}(PS)`, it satisfies {math}`PSP = 2P` (the largest deviation prints as zero), and the orbitals are orthonormal in the overlap metric, {math}`C^T S C` equal to the identity.
 
@@ -160,6 +164,7 @@ It converges in `10` iterations, nine of them with DIIS, to `-1.18034319` hartre
 
 The same lopsided model under five different regimes: the default, DIIS switched off, damping with DIIS off, a restart from the converged density, and an iteration budget of three.
 
+<!-- example: natsci/guide/chem_10_hartree_fock/restricted_closed_shell_3.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -216,6 +221,7 @@ damping 0.5, no DIIS   converged = yes  iterations = 50  DIIS steps = 0  E = -1.
 restart from density   converged = yes  iterations = 1  DIIS steps = 0  E = -1.18034319
 3 iterations allowed   converged = no  iterations = 3  DIIS steps = 2  E = -1.18034319
 ```
+<!-- /example -->
 
 All regimes that converge reach the same energy, `-1.18034319`. DIIS cuts the work from `19` iterations to `10`; damping with a half-weighted old density takes `50`; a restart from the converged density needs only `1`. With `3` iterations allowed the program reports `converged = no` and the energy it has reached, which is already close, rather than pretending to have finished.
 
@@ -223,6 +229,7 @@ All regimes that converge reach the same energy, `-1.18034319`. DIIS cuts the wo
 
 The lopsided two-orbital model of the previous sections can be solved for many geometries at once. Changing the nuclear repulsion changes the energy by a constant, and moving the nuclei changes the one-electron matrix. The program solves three nuclear energies on one lane axis, and three different one-electron matrices (the given one, and shifted up and down) on another. Each lane is a separate SCF problem.
 
+<!-- example: natsci/guide/chem_10_hartree_fock/restricted_closed_shell_4.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -278,6 +285,7 @@ converged      [1.000000, 1.000000, 1.000000]
 energies for three cores [-1.180343, -1.044836, -1.330321]
 lowest orbital energies  [-0.685309, -0.628367, -0.751688]
 ```
+<!-- /example -->
 
 With the integrals fixed, the total energy is the same electronic energy plus the nuclear energy: `-1.380343`, `-1.180343` and `-0.680343` for nuclear energies `0.5`, `0.7` and `1.2`, all converged. Three one-electron matrices give three independent solutions, `-1.180343`, `-1.044836` and `-1.330321`, and three lowest orbital energies, `-0.685309`, `-0.628367` and `-0.751688`: the lanes do not interact, and each has its own DIIS history.
 
@@ -285,6 +293,7 @@ With the integrals fixed, the total energy is the same electronic energy plus th
 
 A one-orbital problem with two electrons has the closed form {math}`E = 2h + (pp|pp) + E_\mathrm{nuc}` when {math}`S = 1`. The program marks the four inputs as tracked, solves, and asks for the derivative of the energy with respect to each by reverse differentiation through the whole SCF iteration.
 
+<!-- example: natsci/guide/chem_10_hartree_fock/restricted_closed_shell_5.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -340,6 +349,7 @@ dE/d(pp|pp)    [1.000000]
 dE/dE_nuc      [1.000000]
 dE/dS          [1.100000]
 ```
+<!-- /example -->
 
 The energy is `-1.300000`, which is {math}`2(-1.25) + 0.7 + 0.5`. The derivatives are `2.000000` with respect to {math}`h` (two electrons feel it), `1.000000` for the two-electron integral and for the nuclear repulsion, as the closed form says, and `1.100000` for the overlap, which enters through the normalisation of the orbital: {math}`-2h/S^2 - 2(pp|pp)/S^3 = 2.5 - 1.4`. The same call gives the force on a nucleus once the integrals are functions of its position.
 
@@ -356,6 +366,7 @@ The energy is `-1.300000`, which is {math}`2(-1.25) + 0.7 + 0.5`. The derivative
 
 The inputs are checked before the iteration starts: the electron count has to be positive, even and fit in the basis; the matrices have to be symmetric; the overlap has to be positive definite above `overlap_cutoff`; and the repulsion tensor has to match the basis size.
 
+<!-- example: natsci/guide/chem_10_hartree_fock/restricted_closed_shell_6.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -407,6 +418,7 @@ asymmetric core:       natsci::chemistry::quantum::hf: overlap and core must be 
 duplicate orbitals:    natsci::chemistry::quantum::hf: overlap must be positive definite above overlap_cutoff
 eri of rank three:     natsci::chemistry::quantum::hf: overlap/core need two matrix axes and eri needs four AO axes
 ```
+<!-- /example -->
 
 Each mistake is refused with a message: three electrons, six electrons in a two-function basis, an asymmetric core Hamiltonian, two identical basis functions (a singular overlap) and a repulsion tensor of the wrong rank.
 

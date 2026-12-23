@@ -21,6 +21,7 @@ Choose a set of {math}`m` components, the free species out of which everything e
 
 The components are {math}`\mathrm{H^+}` and {math}`\mathrm{CO_3^{2-}}`, the complexes {math}`\mathrm{OH^-}`, {math}`\mathrm{HCO_3^-}` and {math}`\mathrm{H_2CO_3}` with {math}`\log_{10}K = -14`, {math}`10.33` and {math}`10.33 + 6.35`. A solution of {math}`0.010` mol/L carbonate to which {math}`0.005` mol/L of strong acid has been added is solved, and its pH is printed.
 
+<!-- example: natsci/guide/chem_06_speciation/complexation_equilibria_1.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -61,6 +62,7 @@ OH-, HCO3-, H2CO3 (mol/L) [0.000198, 0.005196, 0.000001]
 pH = [10.295806]
 largest relative residual [0.000000], iterations 37
 ```
+<!-- /example -->
 
 Half of the carbonate has been protonated: `0.005196` mol/L of bicarbonate against `0.004803` of free carbonate, with `0.000198` of hydroxide and only `0.000001` of carbonic acid. The pH is `10.295806`, a little below {math}`\mathrm{p}K_2 = 10.33` as the buffer equation {math}`\mathrm{pH} = \mathrm{p}K_2 + \log([\mathrm{CO_3^{2-}}]/[\mathrm{HCO_3^-}])` says for a ratio slightly under one. The balances close: the carbonate species add to `0.010000` and the residual is `0.000000`. The solver needed `37` iterations, because the starting point is the total and the step is capped.
 
@@ -68,6 +70,7 @@ Half of the carbonate has been protonated: `0.005196` mol/L of bicarbonate again
 
 Seven additions of acid to the same carbonate solution are the seven lanes of one `solve`. The totals are a {math}`[7,2]` matrix, and the pH, bicarbonate and carbonic acid of the whole titration come back together.
 
+<!-- example: natsci/guide/chem_06_speciation/complexation_equilibria_2.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -110,6 +113,7 @@ HCO3- (mol/L)      [0.0019, 0.0043, 0.0095, 0.0098, 0.0095, 0.0050, 0.0010]
 H2CO3 (mol/L)      [0.0000, 0.0000, 0.0000, 0.0001, 0.0005, 0.0050, 0.0090]
 largest residual   [0.0000]
 ```
+<!-- /example -->
 
 The titration shows the two buffers and the two equivalence regions of a diprotic base. The pH falls from `10.9577` through `10.4551` near the first buffer, to `9.0585` just before the first equivalence at {math}`0.010` mol/L of acid, where it is `8.3353`, the average of the two {math}`\mathrm{p}K` values (`8.34`). It is `6.3499` at {math}`0.015`, the second buffer point, {math}`\mathrm{p}K_1 = 6.35`, and `5.3977` near the end, where carbonic acid, `0.0090` mol/L, has become the main species. All seven residuals are below `0.00005`.
 
@@ -117,6 +121,7 @@ The titration shows the two buffers and the two equivalence regions of a diproti
 
 Copper and ammonia form four successive complexes, {math}`\mathrm{Cu(NH_3)}_n^{2+}` with {math}`\log_{10}\beta = 4.04`, {math}`7.47`, {math}`10.27` and {math}`11.75`. The components are {math}`\mathrm{Cu^{2+}}` and {math}`\mathrm{NH_3}`, the stoichiometry is {math}`[1,1,1,1]` for copper and {math}`[1,2,3,4]` for ammonia. Copper is held at {math}`0.001` mol/L, total ammonia runs through six values from {math}`0.002` to {math}`0.1` mol/L, and the fraction of copper in each complex is printed.
 
+<!-- example: natsci/guide/chem_06_speciation/complexation_equilibria_3.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -166,6 +171,7 @@ fraction as Cu(NH3)2 [0.4273, 0.3565, 0.1556, 0.0591, 0.0140, 0.0042]
 fraction as Cu(NH3)3 [0.1138, 0.5469, 0.6897, 0.6240, 0.4104, 0.2549]
 fraction as Cu(NH3)4 [0.0015, 0.0402, 0.1463, 0.3156, 0.5755, 0.7409]
 ```
+<!-- /example -->
 
 Free copper falls by six orders of magnitude, from {math}`10^{-4.09}` to {math}`10^{-10.81}` mol/L, as ammonia is added, because it is almost entirely bound. The complexes appear in order: with only `0.002` mol/L of ammonia the mono and di complexes hold `0.3762` and `0.4273` of the copper, at `0.01` the tri complex leads with `0.6897`, and at `0.1` the tetra complex holds `0.7409`. The free ammonia `0.0963` is close to the total `0.1000` once the copper is saturated, which is the regime in which each fraction depends only on the free ligand.
 
@@ -180,6 +186,7 @@ Free copper falls by six orders of magnitude, from {math}`10^{-4.09}` to {math}`
 
 The solver is sound for the cases it can solve and says so when it cannot. The program solves a pure carbonate and an excess of base, which have zero and negative proton totals, then gives a metal a negative total, gives a constant vector that is too short, and limits the iterations to five.
 
+<!-- example: natsci/guide/chem_06_speciation/complexation_equilibria_4.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -234,6 +241,7 @@ short ln_k         : natsci: speciation: ln_k must have one entry per complex
 5 iterations : converged no, residual [87668075136.522964], pH [2.301030]
 default      : converged yes, residual [0.000000], pH [10.295806]
 ```
+<!-- /example -->
 
 A pure carbonate has no proton excess, and that is a legitimate state: it converges to a pH of `11.133285`, and an excess of base to `11.649108`. A negative total for a component that is a true amount, here a metal, has no solution, and the answer is `converged no`, not an invented number. A short constant vector is an error. With only five iterations the solver returns `pH 2.301030`, the first capped step from the starting guess, with `converged no` and a residual of about {math}`9\times10^{10}` relative to the totals: not an answer. The converged run gives `10.295806` with a residual `0.000000`. Always test `converged` before reading `free` and `complexes`.
 

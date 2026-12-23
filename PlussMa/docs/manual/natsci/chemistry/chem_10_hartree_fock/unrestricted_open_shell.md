@@ -23,6 +23,7 @@ The result is not forced to be a pure spin state, so the program reports the exp
 
 The hydrogen molecule at `1.4` bohr, with the integrals of the previous page. The program runs three electron configurations, one alpha and one beta electron, two alpha electrons, and one alpha electron, and prints the energy and spin of each next to the restricted energy.
 
+<!-- example: natsci/guide/chem_10_hartree_fock/unrestricted_open_shell_1.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -71,6 +72,7 @@ triplet  (2 alpha, 0 beta) E = -0.53164   <S^2> = 2.00000   converged = yes
 cation   (1 alpha, 0 beta) E = -0.53853   <S^2> = 0.75000   converged = yes
 restricted reference E = -1.11675
 ```
+<!-- /example -->
 
 One alpha and one beta electron reproduce the restricted energy `-1.11675` with {math}`\langle S^2\rangle = 0`. Two alpha electrons are forced into different orbitals, the bonding and the antibonding one, and give `-0.53164` hartree, `0.585` hartree above the singlet, with {math}`\langle S^2\rangle = 2`, the triplet value {math}`S(S+1)` with `S = 1`. A single electron gives `-0.53853` and the doublet value `0.75`.
 
@@ -78,6 +80,7 @@ One alpha and one beta electron reproduce the restricted energy `-1.11675` with 
 
 By symmetry the two orbitals of the molecule are the bonding and the antibonding combination of the two basis functions. The program builds them by hand, evaluates the one-electron, Coulomb and exchange integrals with an explicit sum over the repulsion tensor, and compares with `uhf`.
 
+<!-- example: natsci/guide/chem_10_hartree_fock/unrestricted_open_shell_2.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -131,6 +134,7 @@ triplet from uhf           E = -0.53164
 cation from the orbital    E = -0.53853
 cation from uhf            E = -0.53853
 ```
+<!-- /example -->
 
 The triplet energy {math}`E_{nuc} + h_{gg} + h_{uu} + J_{gu} - K_{gu}` equals the `uhf` result, `-0.53164`, to every digit shown, and the cation energy {math}`E_{nuc} + h_{gg}` equals the one-electron result `-0.53853`: with one electron there is no repulsion to approximate, so Hartree-Fock is exact there.
 
@@ -138,6 +142,7 @@ The triplet energy {math}`E_{nuc} + h_{gg} + h_{uu} + J_{gu} - K_{gu}` equals th
 
 Asking the core Hamiltonian and the nuclear repulsion to record their influence turns the energy into a function that can be differentiated back to them. The program runs the singlet, reads the slopes and compares them with the density.
 
+<!-- example: natsci/guide/chem_10_hartree_fock/unrestricted_open_shell_3.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -185,6 +190,7 @@ dE / d(core)       [0.60266, 0.60266, 0.60266, 0.60266]
 total density      [0.60266, 0.60266, 0.60266, 0.60266]
 dE / d(nuclear)    1.00000
 ```
+<!-- /example -->
 
 The slope of the energy with respect to the core Hamiltonian is the total density matrix, `0.60266` in every element, as the Hellmann-Feynman theorem says: the energy changes with `h` only through the explicit term, because the orbitals are stationary. The slope with respect to the nuclear repulsion energy is `1.00000`, its coefficient in the energy. These derivatives are the starting point for forces and response properties.
 
@@ -192,6 +198,7 @@ The slope of the energy with respect to the core Hamiltonian is the total densit
 
 The singlet and the triplet of the same integrals differ in the spin of the electrons and nothing else, and the gap between them is a quantity worth computing on its own. The program prints the triplet-singlet difference, repeats it for three nuclear repulsions in one call, and then scales every electron-repulsion integral by `0.8` to see which part of the integrals the gap depends on.
 
+<!-- example: natsci/guide/chem_10_hartree_fock/unrestricted_open_shell_4.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -249,6 +256,7 @@ triplet energy      [-0.74593, -0.53164, -0.04593]
 triplet - singlet   [0.58511, 0.58511, 0.58511]
 gap with 0.8 x eri  0.62355
 ```
+<!-- /example -->
 
 The triplet lies `0.58511` hartree above the singlet, the value found above, and the three lanes with nuclear repulsions `0.50000`, `0.71429` and `1.20000` all show the same gap, `0.58511`: the nuclear repulsion is a constant added to both energies, so it cancels in the difference even though each energy shifts by it (the singlet goes from `-1.33104` to `-0.63104`). The electron repulsion does not cancel: with every repulsion integral scaled by `0.8` the gap becomes `0.62355`, so the gap carries the information about the electrons.
 
@@ -264,6 +272,7 @@ The triplet lies `0.58511` hartree above the singlet, the value found above, and
 
 The electron counts are per spin, and a restart density has to be symmetric. `uhf(integrals, 2, 1)` is a three-electron anion, not the neutral molecule, and it runs without complaint; zero electrons, more electrons of one spin than the basis has orbitals, a DIIS space of one and a lopsided guess are each refused with a message.
 
+<!-- example: natsci/guide/chem_10_hartree_fock/unrestricted_open_shell_5.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -325,6 +334,7 @@ diis_space = 1:         natsci::chemistry::quantum::hf: DIIS start/space/rcond o
 asymmetric restart:     natsci::chemistry::quantum::hf: alpha initial density must be symmetric
 uhf(ints, 2, 0):        E = -0.53164  <S^2> = 2.00000
 ```
+<!-- /example -->
 
 `uhf(ints, 2, 1)` returns an energy of `-0.44626` and a doublet, a legal calculation of the wrong molecule. Zero electrons, three alpha electrons in two orbitals, a DIIS space of one and an asymmetric restart density are each refused with a message; `uhf(ints, 2, 0)` is the triplet of two alpha electrons, as in the first example. Write `uhf(ints, 1, 1)` when you mean the singlet.
 

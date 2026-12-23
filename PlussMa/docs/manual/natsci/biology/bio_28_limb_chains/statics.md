@@ -18,6 +18,7 @@ A `chain::Chain` is an open chain of $n$ rigid links, fixed at a joint at the or
 
 The program places the arm with the shoulder at `30` degrees above horizontal and the elbow bent a further `45` degrees, and prints where the joints and the centres of mass lie, and checks the forearm against its known length and direction.
 
+<!-- example: natsci/guide/bio_28_limb_chains/statics_1.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -63,6 +64,7 @@ centre of mass y              [0.0650, 0.2563]
 forearm length from the joints [0.2500]
 forearm direction (degrees)    [75.0000]
 ```
+<!-- /example -->
 
 The elbow is at $(0.2598, 0.1500) = 0.30\,(\cos 30^\circ, \sin 30^\circ)$ and the hand at $(0.3245, 0.3915)$. The distance from elbow to hand is `0.2500`, the length of the forearm, and its direction is `75` degrees, the sum of the two relative angles, as it should be. The centre of mass of the upper arm at $x = 0.1126$ is $0.13\cos 30^\circ$.
 
@@ -70,6 +72,7 @@ The elbow is at $(0.2598, 0.1500) = 0.30\,(\cos 30^\circ, \sin 30^\circ)$ and th
 
 The program gives `q` a leading axis, seven shoulder angles from `0` to `90` degrees with the elbow fixed at `60`, and reads the hand position and the reach of the arm for all of them at once.
 
+<!-- example: natsci/guide/bio_28_limb_chains/statics_2.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -109,6 +112,7 @@ hand x                     [0.4250, 0.3545, 0.2598, 0.1474, 0.0250, -0.0991, -0.
 hand y                     [0.2165, 0.3191, 0.4000, 0.4536, 0.4763, 0.4666, 0.4250]
 reach                      [0.4770, 0.4770, 0.4770, 0.4770, 0.4770, 0.4770, 0.4770]
 ```
+<!-- /example -->
 
 The hand rises and swings back as the shoulder lifts: from $(0.4250, 0.2165)$ at `0` degrees to $(-0.2165, 0.4250)$ at `90`. The reach, the distance from shoulder to hand, is `0.4770` in every posture, because a fixed elbow angle fixes the shape of the arm and the shoulder only rotates it. A check like that is a good test of any posture table.
 
@@ -116,6 +120,7 @@ The hand rises and swings back as the shoulder lifts: from $(0.4250, 0.2165)$ at
 
 The program asks for the torques that hold the arm still in three postures, and checks the horizontal one by hand: the weight of each link times the horizontal distance of its centre of mass from the joint.
 
+<!-- example: natsci/guide/bio_28_limb_chains/statics_3.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -156,6 +161,7 @@ hanging straight down  tau (shoulder, elbow) = [0.0000, 0.0000]
 horizontal, forearm up tau (shoulder, elbow) = [6.9627, 0.0000]
 by hand (shoulder, elbow)  = [8.5808, 1.6181]
 ```
+<!-- /example -->
 
 Held straight out, the arm needs `8.5808` N m at the shoulder and `1.6181` N m at the elbow. By hand, the elbow carries the forearm's weight at its centre of mass, $1.5\,g\,(0.11) = 1.6181$, and the shoulder carries both links, $2.0\,g\,(0.13) + 1.5\,g\,(0.30 + 0.11) = 8.5808$. Hanging straight down, gravity acts along the arm and the torques are `0.0000`. With the forearm raised vertically the elbow torque vanishes (the forearm's weight now acts through the elbow) and the shoulder needs `6.9627` N m for the whole arm's weight at the shoulder's lever arms.
 
@@ -163,6 +169,7 @@ Held straight out, the arm needs `8.5808` N m at the shoulder and `1.6181` N m a
 
 The program holds the arm out horizontally with a `2` kg weight in the hand, a downward force $(0, -2g)$ at the end of the last link, with and without the weight, and compares the extra torque with the product of the weight and its lever arm.
 
+<!-- example: natsci/guide/bio_28_limb_chains/statics_4.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -206,6 +213,7 @@ extra torque                                    [10.7873, 4.9033]
 end_point_torques of the load alone             [-10.7873, -4.9033]
 by hand (shoulder, elbow)                       [10.7873, 4.9033]
 ```
+<!-- /example -->
 
 The weight, `19.61` N, adds `10.7873` N m at the shoulder and `4.9033` N m at the elbow, and by hand these are the weight times its horizontal distances from the joints, `0.55` m and `0.25` m. `end_point_torques` returns the torques the load itself puts on the joints, $-10.7873$ and $-4.9033$: the load turns the arm clockwise, and the actuators must supply the same amount counter-clockwise.
 
@@ -220,6 +228,7 @@ The weight, `19.61` N, adds `10.7873` N m at the shoulder and `4.9033` N m at th
 
 Malformed limbs are rejected when you build them or use them. The program tries a negative mass, lengths of the wrong size, and three joint angles for a two-link arm.
 
+<!-- example: natsci/guide/bio_28_limb_chains/statics_5.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -265,6 +274,7 @@ negative mass: natsci: chain::make: positive masses and lengths, non-negative in
 lengths of the wrong size: natsci: chain::make: mass, length, com and inertia must be 1-D of equal length
 three joint angles for a two-link arm: natsci: chain: q, qdot, qddot must have one entry per joint
 ```
+<!-- /example -->
 
 Each message names the function and the rule. A mass or length must be positive, the four parameter lists must have one entry for every link, and the state must have one entry for every joint.
 

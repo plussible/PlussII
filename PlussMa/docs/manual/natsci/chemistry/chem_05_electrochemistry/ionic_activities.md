@@ -24,6 +24,7 @@ and `mean_activity_davies(I, z_plus, z_minus)` returns the geometric mean {math}
 
 The program computes {math}`I` for {math}`0.01` mol/kg NaCl and for {math}`0.01` mol/kg CaCl{math}`_2` (which has {math}`0.01` of {math}`\mathrm{Ca^{2+}}` and {math}`0.02` of {math}`\mathrm{Cl^-}`), then three mixtures of NaCl and Na{math}`_2`SO{math}`_4` with species Na{math}`^+`, Cl{math}`^-` and SO{math}`_4^{2-}` on a leading axis.
 
+<!-- example: natsci/guide/chem_05_electrochemistry/ionic_activities_1.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -53,6 +54,7 @@ I(NaCl 0.01 m)  [0.0100]
 I(CaCl2 0.01 m) [0.0300]
 I for three mixtures [0.1000, 0.1500, 0.2500]
 ```
+<!-- /example -->
 
 The NaCl solution has `0.0100`, because each ion has charge of magnitude one. The doubly charged calcium makes CaCl{math}`_2` three times larger, `0.0300`, since {math}`\tfrac12(0.01\cdot4 + 0.02\cdot1) = 0.03`. For the mixtures the sulphate counts four times its molality: `0.1000`, `0.1500` and `0.2500`.
 
@@ -60,6 +62,7 @@ The NaCl solution has `0.0100`, because each ion has charge of magnitude one. Th
 
 The program evaluates {math}`\gamma` for a monovalent ion by the limiting law and by the Davies equation over four decades of ionic strength, and then for a divalent ion with the Davies equation.
 
+<!-- example: natsci/guide/chem_05_electrochemistry/ionic_activities_2.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -91,6 +94,7 @@ gamma+ limiting (z = 1)     [0.9883, 0.9636, 0.8894, 0.6903, 0.4365]
 gamma+ Davies   (z = 1)     [0.9885, 0.9650, 0.9021, 0.7816, 0.7336]
 gamma Davies    (z = 2)     [0.9548, 0.8673, 0.6622, 0.3731, 0.2897]
 ```
+<!-- /example -->
 
 At {math}`I = 10^{-4}` both laws agree, `0.9883` and `0.9885`. They part company as the solution gets stronger: at {math}`I = 0.1` the limiting law has fallen to `0.6903` and the Davies equation to `0.7816`, which is the value that measurements give for NaCl. A divalent ion is much more affected, `0.3731` at the same strength, because {math}`\log\gamma` scales with {math}`z^2`.
 
@@ -98,6 +102,7 @@ At {math}`I = 10^{-4}` both laws agree, `0.9883` and `0.9885`. They part company
 
 The mean activity coefficient is evaluated for a 1:1 and a 2:1 salt at four strengths. The program then computes the potential of a one-electron silver couple, {math}`E^\circ = 0.80` V, at {math}`0.001` and {math}`0.1` mol/kg, first with concentrations in the Nernst quotient and then with activities.
 
+<!-- example: natsci/guide/chem_05_electrochemistry/ionic_activities_3.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -134,6 +139,7 @@ ionic strength     [0.0100, 0.0500, 0.1000, 0.3000]
 potential (V), ideal    [0.6225, 0.7408]
 potential (V), activity [0.6216, 0.7345]
 ```
+<!-- /example -->
 
 The 1:1 salt has {math}`\gamma_\pm` from `0.9021` at {math}`0.01` to `0.7339` at {math}`0.3`, and the 2:1 salt, with {math}`z_+z_- = 2`, falls much faster, to `0.2901`. In the cell the correction is `0.0009` V at {math}`0.001` mol/kg (`0.6225` against `0.6216`) and `0.0063` V at {math}`0.1` mol/kg (`0.7408` against `0.7345`): small, but larger than the precision of a good voltmeter once the solution is no longer dilute.
 
@@ -148,6 +154,7 @@ The 1:1 salt has {math}`\gamma_\pm` from `0.9021` at {math}`0.01` to `0.7339` at
 
 The ionic strength needs one charge per species, and the Davies equation is only a fit for a limited range of strengths. The program shows the error from a missing charge and then runs the activity coefficient into ionic strengths up to {math}`4` mol/kg.
 
+<!-- example: natsci/guide/chem_05_electrochemistry/ionic_activities_4.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -183,6 +190,7 @@ ionic strength           [0.5000, 1.0000, 2.0000, 4.0000]
 gamma limiting law       [0.4365, 0.3097, 0.1906, 0.0959]
 gamma Davies             [0.7336, 0.7910, 1.0168, 1.8686]
 ```
+<!-- /example -->
 
 The wrong number of charges is rejected. Above about {math}`1` mol/kg the Davies equation turns up, `1.0168` at {math}`I = 2` and `1.8686` at {math}`4`, as its {math}`-0.3\,I` term takes over: this is the shape of real activity coefficients of some salts, but the equation has no basis for it, and a result above one should be treated as outside the range of the model. The limiting law keeps falling, `0.0959` at {math}`I = 4`, and is further from reality still.
 

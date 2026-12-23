@@ -18,6 +18,7 @@ with {math}`\alpha` and {math}`\beta` angles that depend on {math}`a`, {math}`s`
 
 The program takes two points around the Earth about an hour apart, solves for the velocities, and checks the answer by flying the departure state for the flight time with the Kepler propagator of Physics 1.
 
+<!-- example: natsci/guide/phys_10_transfers/lambert_transfers_1.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -63,6 +64,7 @@ iterations = 3, residual = [0.0000], converged = yes
 distance from the requested end point (m) = [0.0000]
 arrival velocity mismatch (m/s)           = [0.0000]
 ```
+<!-- /example -->
 
 The spacecraft must leave with `(-5.9925, 1.9254, 3.2456)` km/s and arrives with `(-3.3125, -4.1966, -0.3853)` km/s. The solver needed `3` iterations. Flying the departure state for the hour puts the spacecraft within `0.0000` m of the requested point, and the velocity it arrives with differs from the reported arrival velocity by `0.0000` m/s: the answer is a real orbit, not only a solution of an equation.
 
@@ -70,6 +72,7 @@ The spacecraft must leave with `(-5.9925, 1.9254, 3.2456)` km/s and arrives with
 
 A spacecraft on a circular orbit of radius `7000` km must reach a point at radius `20000` km, `120` degrees ahead in the same plane. The program solves the problem for five flight times at once, by repeating the same endpoints and giving five different times, and prints the speed required and the velocity change from the circular orbit.
 
+<!-- example: natsci/guide/phys_10_transfers/lambert_transfers_2.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -124,6 +127,7 @@ velocity change (km/s)  = [5.1384, 2.4348, 2.7002, 4.3179, 5.9325]
 converged               = [1.0000, 1.0000, 1.0000, 1.0000, 1.0000]
 circular speed at 7000 km (km/s) = 7.5461
 ```
+<!-- /example -->
 
 The five transfers all converge. A transfer in `40` minutes needs `12.0787` km/s, a velocity change of `5.1384` km/s from the `7.5461` km/s circular speed; the faster the transfer the more it costs. The cheapest of the five is the `60`-minute transfer, with a velocity change of `2.4348` km/s. Longer flights cost more again (`2.7002`, `4.3179` and `5.9325` km/s for `90`, `150` and `300` minutes), because a slow transfer has to leave on a path that wanders far from the target before it returns, and that takes a larger burn than a transfer of moderate length. The flight time is a design choice, and the cost has a minimum.
 
@@ -131,6 +135,7 @@ The five transfers all converge. A transfer in `40` minutes needs `12.0787` km/s
 
 In units where {math}`\mu = 1` a circular orbit of radius one has speed one. The program makes a quarter turn counter-clockwise, then the three-quarter turn clockwise to the same point, and then a transfer to a point above the plane, where a reference normal has to say which way round to go.
 
+<!-- example: natsci/guide/phys_10_transfers/lambert_transfers_3.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -180,6 +185,7 @@ retrograde, 3pi/2: depart = [0.0000, -1.0000, 0.0000], arrive = [1.0000, -0.0000
 angular momentum, z component: prograde 1.0000, retrograde -1.0000
 out of the plane: depart = [-0.0000, 0.0000, 1.0000], arrive = [-1.0000, 0.0000, 0.0000]
 ```
+<!-- /example -->
 
 The counter-clockwise quarter turn leaves at `(0, 1, 0)` and arrives at `(-1, 0, 0)`, the circular orbit's velocity at both ends. The clockwise transfer to the same point takes three quarters of a turn, leaves at `(0, -1, 0)` and has angular momentum `-1.0000` where the first has `1.0000`. For the point out of the plane, the normal `(0, -1, 0)` fixes the sense and the answer is a quarter turn that leaves along `z` and arrives along `-x`. The `-0.0000` entries are zeros of rounding noise.
 
@@ -194,6 +200,7 @@ The counter-clockwise quarter turn leaves at `(0, 1, 0)` and arrives at `(-1, 0,
 
 Four inputs that Lambert's problem cannot answer, and a solver that is given too few steps. The program tries each.
 
+<!-- example: natsci/guide/phys_10_transfers/lambert_transfers_4.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -246,6 +253,7 @@ normal in the plane: natsci::astro::lambert: reference normal must distinguish t
 one iteration: natsci::astro::lambert: transfer-time solve did not converge
 strict = false: converged = no, iterations used = 1
 ```
+<!-- /example -->
 
 Two points on opposite sides of the primary (a transfer of exactly `180` degrees) do not define a plane, so the solver refuses them rather than choosing one; give a transfer a little off `180` degrees or supply the plane some other way. A flight time of zero and a reference normal that lies in the plane of the two points, which cannot say which way round, are also refused. Too few iterations raise an error; with `strict = false` the call returns with `converged = no` after `1` iteration. Do not use that result as a transfer.
 

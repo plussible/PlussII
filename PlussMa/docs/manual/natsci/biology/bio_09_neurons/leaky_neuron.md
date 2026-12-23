@@ -12,6 +12,7 @@ The voltage obeys `tau dV/dt = -(V - rest) + R I`: it relaxes to the rest voltag
 
 The neuron has `tau = 10` ms, rest `-65` mV, resistance `10` megohm, threshold `-50` mV and reset `-65` mV, so it needs `1.5` nA to fire. The program computes the exact intervals for currents of `1.0`, `1.6`, `2.0` and `3.0` nA, then simulates all four for `200` ms.
 
+<!-- example: natsci/guide/bio_09_neurons/leaky_neuron_1.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -53,6 +54,7 @@ exact interspike interval (ms) [inf, 27.7259, 13.8629, 6.9315]
 spikes in 200 ms               [0.0000, 7.0000, 14.0000, 28.0000]
 first three spike times (ms), 2.0 nA neuron: [13.8630, 27.7259, 41.5889]
 ```
+<!-- /example -->
 
 At `1.0` nA the drive is `-55` mV, below the threshold, and the interval is infinite, so the neuron stays silent. The other three fire with intervals of `27.7259`, `13.8629` and `6.9315` ms. The simulation agrees: `0`, `7`, `14` and `28` spikes in `200` ms, and the first spike times of the `2.0` nA neuron, `13.8630`, `27.7259` and `41.5889` ms, sit on multiples of the exact interval to the digits printed.
 
@@ -61,6 +63,7 @@ At `1.0` nA the drive is `-55` mV, below the threshold, and the interval is infi
 
 The firing rate is the inverse of the interval, so the exact interval gives the whole curve of firing rate against input current. The program evaluates seven currents, printing the interval, the rate in spikes per second and the drive voltage {math}`E_L + RI` that the membrane relaxes toward.
 
+<!-- example: natsci/guide/bio_09_neurons/leaky_neuron_2.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -96,6 +99,7 @@ interval (ms)      [inf, inf, 27.726, 13.863, 6.931, 3.567, 1.625]
 rate (spikes/s)    [0.000, 0.000, 36.067, 72.135, 144.270, 280.367, 615.313]
 drive voltage (mV) [-51.000, -50.000, -49.000, -45.000, -35.000, -15.000, 35.000]
 ```
+<!-- /example -->
 
 Below `1.5` nA the drive voltage is below the `-50` mV threshold and the interval is infinite; at `1.6` nA the neuron fires every `27.726` ms (`36.067` spikes per second), and the rate grows with the current, `144.270` at `3` nA, `280.367` at `5` and `615.313` at `10`. After the steep onset the curve is close to linear: `56` to `62` spikes per second for each nanoampere between `5` and `10` nA.
 
@@ -103,6 +107,7 @@ Below `1.5` nA the drive voltage is below the `-50` mV threshold and the interva
 
 A neuron with a smaller membrane time constant charges faster. The program takes three time constants in one batch, all driven with `2` nA, and compares the exact interval with the simulated spike count in `100` ms.
 
+<!-- example: natsci/guide/bio_09_neurons/leaky_neuron_3.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -139,6 +144,7 @@ exact interval (ms)      [6.931, 13.863, 27.726]
 spikes in 100 ms         [14.000, 7.000, 3.000]
 exact count (100 / interval) [14.427, 7.213, 3.607]
 ```
+<!-- /example -->
 
 The intervals scale with the time constant, `6.931`, `13.863` and `27.726` ms for `5`, `10` and `20` ms, and the simulated counts are `14`, `7` and `3`, the integer parts of the exact `14.427`, `7.213` and `3.607`.
 
@@ -146,6 +152,7 @@ The intervals scale with the time constant, `6.931`, `13.863` and `27.726` ms fo
 
 A drive exactly at threshold never reaches it, and the interval is reported as infinity instead of an error; an invalid simulation setting is an error. The program prints the intervals for currents just at and above `1.5` nA, and passes a zero time step to the simulator.
 
+<!-- example: natsci/guide/bio_09_neurons/leaky_neuron_4.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -181,6 +188,7 @@ Output
 zero time step:  natsci: spiking: dt and t_end must be positive
 interval at 1.0, 1.5, 1.51 nA = [inf, inf, 50.173]
 ```
+<!-- /example -->
 
 At `1.0` and at exactly `1.5` nA the interval is `inf`; at `1.51` nA it is `50.173` ms, which shows how steeply the interval falls just above the threshold. A time step of zero raises a `pluss::Error` that states the requirement.
 
@@ -195,6 +203,7 @@ At `1.0` and at exactly `1.5` nA the interval is `inf`; at `1.51` nA it is `50.1
 
 The simulation advances in steps of `dt`, and a step comparable to the membrane time constant misses spikes. The program counts the spikes of the page's `2` nA neuron in `200` ms with four step sizes.
 
+<!-- example: natsci/guide/bio_09_neurons/leaky_neuron_5.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -231,6 +240,7 @@ dt = 10.0000: spikes in 200 ms = [13.0000]
 dt = 20.0000: spikes in 200 ms = [9.0000]
 exact count = 200 / 13.8629 = 14.4270
 ```
+<!-- /example -->
 
 With `dt = 0.05` and `2` ms the count is `14`, in agreement with the exact `200/13.8629 = 14.4270` rounded down; with `10` ms (the time constant itself) it is `13`, and with `20` ms only `9`. If a spike count does not match the exact interval, shrink `dt` first.
 

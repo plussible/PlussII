@@ -19,6 +19,7 @@ E = \frac{RT}{zF}\ln\frac{[\mathrm{out}]}{[\mathrm{in}]}
 
 `membrane::nernst(outside, inside, valence, rt_over_f)` evaluates it, with `rt_over_f` the thermal voltage, {math}`26.7` mV at body temperature, and the concentrations as arrays. The program uses typical concentrations of a mammalian cell in mM for sodium, potassium, chloride and calcium.
 
+<!-- example: natsci/guide/bio_16_membranes/ion_voltages_1.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -51,6 +52,7 @@ Output
 ```text
 equilibrium voltages (mV) for Na, K, Cl, Ca = [66.53, -94.93, -64.02, 132.21]
 ```
+<!-- /example -->
 
 Potassium is in balance at `-94.93` mV, sodium at `66.53` mV, chloride at `-64.02` mV and calcium at `132.21` mV, the largest because calcium is concentrated outside by a factor of twenty thousand.
 
@@ -58,6 +60,7 @@ Potassium is in balance at `-94.93` mV, sodium at `66.53` mV, chloride at `-64.0
 
 A membrane that is permeable to several ions rests at a voltage between their balance voltages, weighted by permeability, the Goldman-Hodgkin-Katz voltage. `membrane::ghk_voltage(permeability, outside, inside, sign, rt_over_f)` takes arrays over the ions, with `sign` {math}`+1` for cations and {math}`-1` for anions. The program leaks potassium, sodium and chloride, and raises the sodium permeability relative to potassium.
 
+<!-- example: natsci/guide/bio_16_membranes/ion_voltages_2.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -93,6 +96,7 @@ Na permeability 0.05 relative to K: resting voltage = -66.50 mV
 Na permeability 0.50 relative to K: resting voltage = -23.53 mV
 Na permeability 5.00 relative to K: resting voltage = 28.79 mV
 ```
+<!-- /example -->
 
 A membrane that leaks mostly potassium rests near its voltage, `-78.70` mV when sodium is a hundredth as permeable. As the sodium permeability rises the resting voltage climbs to `-66.50`, `-23.53` and finally `28.79` mV when sodium is five times as permeable as potassium.
 
@@ -100,6 +104,7 @@ A membrane that leaks mostly potassium rests near its voltage, `-78.70` mV when 
 
 The Hodgkin-Huxley model describes the sodium and potassium channels of the squid axon by three gates {math}`m`, {math}`h` and {math}`n` that open and close with the voltage. `membrane::hodgkin_huxley_rate(s, i_ext, params)` is the right-hand side of the state `(V, m, h, n)`, with the voltage measured from rest in mV, the time in ms and the injected current in {math}`\mu`A/cm{math}`^2`; `membrane::hodgkin_huxley_rest(like)` is the resting state. The program gives the membrane a one-millisecond pulse of three current strengths and follows it for {math}`20` ms.
 
+<!-- example: natsci/guide/bio_16_membranes/ion_voltages_3.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -141,6 +146,7 @@ pulse of 2.00 uA/cm^2 for 1 ms: peak voltage 1.64 mV at 1.00 ms, voltage after 2
 pulse of 6.00 uA/cm^2 for 1 ms: peak voltage 5.11 mV at 1.00 ms, voltage after 20 ms 0.10 mV
 pulse of 10.00 uA/cm^2 for 1 ms: peak voltage 104.02 mV at 2.50 ms, voltage after 20 ms 0.31 mV
 ```
+<!-- /example -->
 
 The membrane responds to a short pulse in an all-or-nothing way. Pulses of `2` and `6` {math}`\mu`A/cm{math}`^2` leave only a small bump (`1.64` and `5.11` mV, at the end of the pulse), while `10` triggers a full action potential with a peak of `104.02` mV at `2.50` ms; after `20` ms the voltage is back within `0.31` mV of rest.
 
@@ -154,6 +160,7 @@ The membrane responds to a short pulse in an all-or-nothing way. Pulses of `2` a
 
 Concentrations must be positive, the valence carries the sign, the voltages are in millivolts and the Hodgkin-Huxley state has four numbers. The program breaks each.
 
+<!-- example: natsci/guide/bio_16_membranes/ion_voltages_4.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -191,6 +198,7 @@ chloride with valence -1 and +1: [-64.02, 64.02]
 potassium with RT/F = 26.7 and 0.0267: [-94.93, -0.09]
 two numbers: natsci: hodgkin_huxley: state must have 4 species on its last axis
 ```
+<!-- /example -->
 
 A zero concentration is rejected because the logarithm of zero is not a voltage. A valence of `+1` for chloride gives `64.02` mV instead of `-64.02`: the valence, not the concentrations, decides the sign. A thermal voltage of `0.0267` (volts) with concentrations in the same call gives `-0.09` mV instead of `-94.93`, a thousand times too small. A state of two numbers is rejected: the model needs `(V, m, h, n)`.
 

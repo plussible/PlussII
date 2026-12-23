@@ -21,6 +21,7 @@ A state is made with `mechanics::make_tangent(coordinate, velocity)`, and `mecha
 
 The first program uses a bead on a wire with {math}`L = (1 + q^2)v^2/2 - q^2/2`, whose effective mass {math}`1 + q^2` grows with position; the acceleration is {math}`a = -q(1 + v^2)/(1 + q^2)`.
 
+<!-- example: natsci/guide/phys_05_mechanics/lagrange_equations_1.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -65,6 +66,7 @@ momentum p = dL/dv      = [1.0000, 2.0000, 5.0000]
 mass d2L/dv2 = 1 + q^2  = [1.0000, 2.0000, 5.0000]
 acceleration (Euler-Lagrange) = [0.0000, -1.0000, -0.8000]
 ```
+<!-- /example -->
 
 The momentum equals the mass times the velocity, `1.0000`, `2.0000` and `5.0000` at {math}`q = 0, 1, 2` for unit speed, which is the mass {math}`1 + q^2`; the accelerations `0.0000`, `-1.0000` and `-0.8000` are the formula {math}`-q(1 + v^2)/(1 + q^2)` evaluated at those points.
 
@@ -72,6 +74,7 @@ The momentum equals the mass times the velocity, `1.0000`, `2.0000` and `5.0000`
 
 For the pendulum {math}`L = v^2/2 + \cos q` the momentum is the velocity and the acceleration is {math}`-\sin q`. The program evaluates four angles with the same speed and prints the acceleration next to the analytic value.
 
+<!-- example: natsci/guide/phys_05_mechanics/lagrange_equations_2.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -117,6 +120,7 @@ momentum p = dL/dv      = [0.70000, 0.70000, 0.70000, 0.70000]
 acceleration            = [-0.19867, -0.84147, -0.90930, -0.14112]
 analytic -sin q         = [-0.19867, -0.84147, -0.90930, -0.14112]
 ```
+<!-- /example -->
 
 The accelerations `-0.19867`, `-0.84147`, `-0.90930` and `-0.14112` match {math}`-\sin q` and the momentum stays at the velocity `0.70000`.
 
@@ -124,6 +128,7 @@ The accelerations `-0.19867`, `-0.84147`, `-0.90930` and `-0.14112` match {math}
 
 With two coordinates the mass is a {math}`2 \times 2` matrix and every quantity gains an axis. The program uses a particle in a plane held by a spring with stiffness {math}`1` along {math}`x` and {math}`4` along {math}`y`, for two states, and prints each result as a flat list in state order.
 
+<!-- example: natsci/guide/phys_05_mechanics/lagrange_equations_3.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -168,6 +173,7 @@ momenta (px, py per state)  = [0.0000, 1.0000, 1.0000, 1.0000]
 mass matrices (2x2 per state) = [1.0000, 0.0000, 0.0000, 1.0000, 1.0000, 0.0000, 0.0000, 1.0000]
 accelerations (ax, ay)      = [-1.0000, -2.0000, -2.0000, 4.0000]
 ```
+<!-- /example -->
 
 The mass matrices are the identity for both states, the accelerations {math}`(-x, -4y)` are `(-1.0000, -2.0000)` and `(-2.0000, 4.0000)`, and the Lagrangians are `-0.5000` and `-3.0000`.
 
@@ -181,6 +187,7 @@ The mass matrices are the identity for both states, the accelerations {math}`(-x
 
 The second slot of a tangent state is the velocity `dq/dt`, not the momentum. The program evaluates the bead at `q = 2` with unit speed, then feeds the resulting momentum back in as the velocity.
 
+<!-- example: natsci/guide/phys_05_mechanics/lagrange_equations_4.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -221,6 +228,7 @@ Output
 velocity 1: momentum [5.0000], acceleration [-0.8000]
 momentum 5.0000 used as the velocity: acceleration [-10.4000]
 ```
+<!-- /example -->
 
 At `q = 2` the momentum of the unit-speed bead is `5.0000` (the mass is 5) and the acceleration `-0.8000`. Using that momentum as the velocity gives `-10.4000`, thirteen times larger. When the mass depends on position, momentum and velocity are no longer the same number.
 

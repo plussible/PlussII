@@ -20,6 +20,7 @@ u_{\mathrm{ghost}} = 2 g - u_0 \quad (\text{value } g), \qquad u_{\mathrm{ghost}
 
 The program lays five cells of width `0.25` over a box and fills them with the straight line `u = 2 x` at the cell centres. It sets value rules `u = 0` at the low wall and `u = 2.5` at the high wall, which match the line, and prints the ghost cells and the derivative; then it sets flux rules `-2` at the low wall and `+2` at the high wall, the outward derivatives of the same line, and prints those ghosts and the second derivative.
 
+<!-- example: natsci/guide/meth_07_grids_and_operators/boxes_and_boundaries_1.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -78,6 +79,7 @@ value rules u = 0 and u = 2.5: ghost cells -0.250 and 2.750  (2 * wall value - n
 flux rules -2 (low wall) and +2 (high wall), the derivative along the outward normal: ghost cells -0.250 and 2.750  (nearest cell + flux * cell width)
    second derivative with these rules, largest value: 0.000
 ```
+<!-- /example -->
 
 The line has cell values `0.25 ... 2.25`. The value rules give ghosts `-0.25` and `2.75`, the line continued past each wall, and the derivative is exactly `2` in every cell. The flux rules give the same ghosts by a different route (`0.25 - 2 * 0.25` and `2.25 + 2 * 0.25`), and the second derivative of a straight line is exactly zero.
 
@@ -85,6 +87,7 @@ The line has cell values `0.25 ... 2.25`. The value rules give ghosts `-0.25` an
 
 To solve `u'' = f` on `(0, 1)` with `u = 0` at both walls, take `f = -pi^2 sin(pi x)`, whose solution is `sin(pi x)`. The program solves it on 16, 32 and 64 cells with the value rules and reports the largest error and the iterations.
 
+<!-- example: natsci/guide/meth_07_grids_and_operators/boxes_and_boundaries_2.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -137,6 +140,7 @@ Output
 32 cells: error 8.03e-04, iterations 8   error ratio 3.991310
 64 cells: error 2.01e-04, iterations 8   error ratio 3.997830
 ```
+<!-- /example -->
 
 The error is `3.2e-03`, `8.0e-04` and `2.0e-04`: the ratio is almost exactly four each time, second order again, and the solver needs 8 iterations on every grid. A boundary-value problem therefore costs the same few iterations as the periodic ones, and the walls cost no accuracy.
 
@@ -144,6 +148,7 @@ The error is `3.2e-03`, `8.0e-04` and `2.0e-04`: the ratio is almost exactly fou
 
 When every wall is a flux rule the solution is determined only up to a constant, and the source must be compatible: with no flow through any wall, a net source has nowhere to go. The program solves `u'' = -pi^2 cos(pi x)` with zero flux at both walls (the source has zero total), checks `all_flux()`, and compares the solution with `cos(pi x)` after removing both means.
 
+<!-- example: natsci/guide/meth_07_grids_and_operators/boxes_and_boundaries_3.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -193,10 +198,11 @@ Output
 
 ```text
 every wall is a flux rule: all_flux() = yes
-mean of the returned solution: 1.14e-16 (the constant is fixed to zero mean)
+mean of the returned solution: 1.73e-18 (the constant is fixed to zero mean)
 error against cos(pi x) - mean(cos(pi x)): 2.01e-04
-relative residual 4.32e-13 after 8 iterations
+relative residual 4.40e-13 after 8 iterations
 ```
+<!-- /example -->
 
 `all_flux()` is `yes`, so the solver removes the constant and returns a zero-mean solution (`1e-16`). The error against `cos(pi x)` with its mean removed is `2.0e-04`, the same second-order error as with value rules, and the solve converges in 8 iterations.
 
@@ -204,6 +210,7 @@ relative residual 4.32e-13 after 8 iterations
 
 Walls can differ along each axis. The program solves `laplacian(u) = -2 pi^2 sin(pi x) cos(pi y)` on the unit square with `u = 0` on the two `x` walls and zero flux on the two `y` walls, whose solution is `sin(pi x) cos(pi y)`, on 16 to 128 cells per side. For each grid it also solves an irregular source with the default method and with plain conjugate gradients, to compare iteration counts.
 
+<!-- example: natsci/guide/meth_07_grids_and_operators/boxes_and_boundaries_4.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -272,6 +279,7 @@ Output
 64 x 64: error 2.01e-04 | irregular source: Auto 8 iterations, plain conjugate gradient 288
 128 x 128: error 5.02e-05 | irregular source: Auto 8 iterations, plain conjugate gradient 576
 ```
+<!-- /example -->
 
 The error falls by four with every doubling, from `3.2e-03` to `5.0e-05`. For the irregular source, plain conjugate gradients need 72, 112, 144, 288 and 576 iterations as the grid grows, while the default method switches to multigrid from 32 cells per side and needs 8 from then on. On the smallest grids the default and plain conjugate gradients are the same method, which is why they match.
 
@@ -287,6 +295,7 @@ The error falls by four with every doubling, from `3.2e-03` to `5.0e-05`. For th
 
 The sign convention of a flux rule is the one thing to get right: the slope is taken along the **outward** normal, so at a low wall it is minus the ordinary derivative. The program gives the line `u = 2 x` the flux `+2` at both walls, which is wrong at the low wall, and then the correct `-2` and `+2`.
 
+<!-- example: natsci/guide/meth_07_grids_and_operators/boxes_and_boundaries_5.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -330,11 +339,13 @@ Output
 low-wall flux +2: second derivative at the first cell 16.000  (a straight line should give 0)
 low-wall flux -2: second derivative at the first cell 0.000
 ```
+<!-- /example -->
 
 With `+2` at the low wall the ghost cell is built on the wrong side and the second derivative in the first cell is `16`, where a straight line must give zero. With `-2` it is `0`. No error is raised, because both are legal rules; check a flux rule by applying it to a field whose derivative you know.
 
 The solver validates what it can: a net source in a sealed box, a rule missing for a wall or on an axis the grid does not have, and the options that belong to periodic grids only.
 
+<!-- example: natsci/guide/meth_07_grids_and_operators/boxes_and_boundaries_6.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -396,6 +407,7 @@ a wall on axis 1 of a 1-D grid:  natsci::spatial::make_bounds: face axis is out 
 Fft on a box:  natsci::spatial::solve_poisson: the Fft method is defined for periodic grids only
 wide stencil on a box:  natsci::spatial::solve_poisson: the wide stencil is defined for periodic grids only
 ```
+<!-- /example -->
 
 Each message names the cause. The sealed-box message is the physical one: with every wall a flux rule, a net source has nowhere to go, so the problem has no solution. The Fourier method and the wide stencil exist only for periodic grids.
 

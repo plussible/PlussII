@@ -20,6 +20,7 @@ The code is in `pluss::ma::natsci::common::estimation` (`estimation::` below). `
 
 The program fits the six rates, starting from {math}`(V_{\max}, K_m) = (1, 1)`, and prints the estimates, the sum of squares, the six residuals and the iteration count.
 
+<!-- example: natsci/guide/meth_02_fitting/nonlinear_fits_1.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -61,6 +62,7 @@ sum of squares    = [0.0012]
 residuals         = [0.0258, -0.0220, -0.0001, 0.0022, 0.0041, -0.0029]
 iterations        = [4.0000], converged = yes
 ```
+<!-- /example -->
 
 The estimates are {math}`V_{\max} = 1.9125` and {math}`K_m = 2.7497`, with a sum of squares of `0.0012`. The residuals are all below `0.03` and change sign (`0.0258, -0.0220, -0.0001, 0.0022, 0.0041, -0.0029`), with the largest at the lowest concentration. The fit took `4` iterations and `converged = yes`.
 
@@ -68,6 +70,7 @@ The estimates are {math}`V_{\max} = 1.9125` and {math}`K_m = 2.7497`, with a sum
 
 The program turns the fit into 95 % and 99 % intervals, and prints the {math}`t` quantile used for four degrees of freedom (six readings, two parameters).
 
+<!-- example: natsci/guide/meth_02_fitting/nonlinear_fits_2.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -117,6 +120,7 @@ lower 99 %  = [1.7979, 2.2704]
 upper 99 %  = [2.0270, 3.2290]
 t quantile (0.975, 4 dof) = 2.7764
 ```
+<!-- /example -->
 
 The standard errors are `0.0249` for {math}`V_{\max}` and `0.1041` for {math}`K_m`, so the 95 % intervals are [`1.8434`, `1.9815`] and [`2.4606`, `3.0388`]. The 99 % intervals are wider ([`1.7979`, `2.0270`] and [`2.2704`, `3.2290`]) because the critical value grows, from `2.7764` at the 95 % level.
 
@@ -124,6 +128,7 @@ The standard errors are `0.0249` for {math}`V_{\max}` and `0.1041` for {math}`K_
 
 The program starts three fits from very different points, one row each of `beta0`, and then fits two data sets in one call by giving `y` a leading axis.
 
+<!-- example: natsci/guide/meth_02_fitting/nonlinear_fits_3.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -173,6 +178,7 @@ iterations per lane      = [4.0000, 8.0000, 10.0000]
 converged per lane       = [1.0000, 1.0000, 1.0000]
 two data sets, beta      = [1.9125, 2.7497, 1.9242, 2.7966]
 ```
+<!-- /example -->
 
 All three starting points reach the same minimum, {math}`(1.9125, 2.7497)`, with the same sum of squares `0.0012`, after `4`, `8` and `10` iterations, and all three report `converged = 1`. The second data set (the same readings rounded to two decimals) gives its own estimates, `(1.9242, 2.7966)`, in the same call: the lanes do not interact.
 
@@ -187,6 +193,7 @@ All three starting points reach the same minimum, {math}`(1.9125, 2.7497)`, with
 
 A fit that ran out of iterations is returned like any other. The program starts far from the answer with a cap of `3` iterations, then with the default cap.
 
+<!-- example: natsci/guide/meth_02_fitting/nonlinear_fits_4.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -228,11 +235,13 @@ Output
 beta after 3 iterations = [7.3726, 38.5738]  converged = no
 beta with the default cap = [1.9125, 2.7497]  converged = yes  iterations = [14.0000]
 ```
+<!-- /example -->
 
 After `3` iterations the estimates are `(7.3726, 38.5738)` and `converged = no`; with the default cap the same start reaches `(1.9125, 2.7497)` in `14` iterations and `converged = yes`. The numbers from the first run look plausible and are wrong. Test `converged` before using `beta`.
 
 Two parameters that appear only as a product cannot be separated by any data. The program fits {math}`v = (ab)\,S/(3 + S)` and asks for the intervals.
 
+<!-- example: natsci/guide/meth_02_fitting/nonlinear_fits_5.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -280,11 +289,13 @@ Output
 (a, b) = [1.4012, 1.4012], a b = 1.9633
 intervals refused: natsci: estimation: J^T J is singular at the solution (some parameter combination is not identifiable); inspect the profile likelihood
 ```
+<!-- /example -->
 
 The fit succeeds and returns {math}`a = b = 1.4012`, with the product {math}`ab = 1.9633` determined; only the product is. The intervals are refused because {math}`J^{\top}J` is singular, with a message that names the cause. A parameter pair that is not identifiable is a property of the model; [the profile page](profile_likelihood.md) and [the sensitivity page](sensitivities.md) show how to see it before fitting.
 
 Data and starting values that are not what the fit expects are rejected. The program passes a NaN reading, a starting vector without a lane axis and a two-point fit of two parameters.
 
+<!-- example: natsci/guide/meth_02_fitting/nonlinear_fits_6.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -335,6 +346,7 @@ NaN in the data:         natsci: estimation: data must be finite
 beta0 as a plain vector:  natsci: estimation: beta0 must be [lanes, parameters]
 two points, two parameters:  natsci: estimation: need more observations than parameters
 ```
+<!-- /example -->
 
 A NaN reading is refused (`data must be finite`) instead of being fitted, a starting vector must be `[lanes, parameters]`, and intervals need more observations than parameters. The two-point example fits exactly and has no degrees of freedom left, so it has no residual to estimate an error from.
 

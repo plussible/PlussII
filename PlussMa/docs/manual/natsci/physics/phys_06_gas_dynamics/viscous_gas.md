@@ -27,6 +27,7 @@ and the conductivity from the Prandtl number, {math}`k = \mu c_p / \mathrm{Pr}`.
 
 A shear wave in a periodic unit square, `v = 0.01 sin(2 pi x)` in a gas of density 1 and pressure 1, on a `32 x 4` grid. The program prints the acoustic limit, the diffusive limit and the step that is allowed, for four values of the shear viscosity.
 
+<!-- example: natsci/guide/phys_06_gas_dynamics/viscous_gas_1.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -81,6 +82,7 @@ shear viscosity   acoustic limit   diffusive limit   allowed step
   0.01000          0.01055          0.03606          0.01055
   0.05000          0.01055          0.00721          0.00721
 ```
+<!-- /example -->
 
 Without viscosity there is no diffusive limit (it is infinite) and the acoustic step `0.01055` rules. As the viscosity rises the diffusive limit falls in inverse proportion, `0.18029`, `0.03606`, `0.00721`, and at `0.05` it falls below the acoustic one, so the allowed step drops to `0.00721`. A very viscous gas on a fine grid is limited by diffusion, not by sound waves.
 
@@ -88,6 +90,7 @@ Without viscosity there is no diffusive limit (it is infinite) and the acoustic 
 
 A shear wave of wavenumber {math}`k = 2\pi` in a uniform gas decays as {math}`e^{-\mu k^2 t/\rho}`; this is an exact solution of the linearised equations and a clean test of the viscous terms. The program runs the wave with shear viscosity 0.01 to `t = 0.5` and projects the final cross-stream momentum on the initial wave.
 
+<!-- example: natsci/guide/phys_06_gas_dynamics/viscous_gas_2.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -140,6 +143,7 @@ Output
 ```text
 after t = 0.50000: the wave has fallen to 0.82294 of its first height; exact exp(-mu k^2 t) = 0.82087 in 53 steps
 ```
+<!-- /example -->
 
 The wave has fallen to `0.82294` of its first height; the exact factor {math}`e^{-0.01 \cdot 4\pi^2 \cdot 0.5} = 0.82087`. The difference of a quarter of a percent is the numerical error of a `32`-cell grid and the second-order scheme. The run took 53 steps, which you can compare with the stable step of `0.01055`: `0.5 / 0.01055 = 47` steps at the full limit, and `0.5 / (0.9 * 0.01055) = 53` at the safety factor of `0.9` that `evolve_to` applies.
 
@@ -147,6 +151,7 @@ The wave has fallen to `0.82294` of its first height; the exact factor {math}`e^
 
 With `gas::transport` the viscosity and conductivity are fields that follow the local temperature. The program builds a uniform flow of air at four temperatures and 101325 Pa, asks for the Sutherland transport, and compares the viscosity with the formula typed out by hand. Then it builds a shear flow {math}`u = 20 \sin 2\pi y` m/s at 300 K and takes the stress tensor of it with `gas::stress`.
 
+<!-- example: natsci/guide/phys_06_gas_dynamics/viscous_gas_3.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -219,6 +224,7 @@ stress tensor has shape [2, 2, 16, 16]
 largest shear stress 2.2171e-03 Pa; the exact peak mu * 20 * 2 pi = 2.3196e-03 Pa
 what a central difference on this grid gives at the cell nearest the peak: 2.2171e-03 Pa
 ```
+<!-- /example -->
 
 The library viscosity matches the formula to all printed digits at every temperature, `1.5991e-05` at 250 K rising to `3.6236e-05` at 800 K: a gas gets thicker as it gets hotter, the opposite of a liquid. The conductivity follows the viscosity through the Prandtl number, `2.6121e-02` W/(m K) at 300 K. The stress tensor has shape `[2, 2, 16, 16]` (two components by two components by the grid), and its largest entry `2.2171e-03` Pa is smaller than the exact peak {math}`\mu \cdot 20 \cdot 2\pi = 2.3196\text{e-}03` Pa by the amount a central difference on 16 cells gives, `mu * 20 * cos(k y) sin(k h)/h`, which the last line of the output evaluates: `2.2171e-03` Pa, the same number.
 
@@ -233,6 +239,7 @@ The library viscosity matches the formula to all printed digits at every tempera
 
 The step is checked against the diffusive limit as well as the acoustic one, and the transport coefficients are validated. A viscosity of `0.05` makes the diffusive limit the tighter one, and a negative viscosity is not a gas.
 
+<!-- example: natsci/guide/phys_06_gas_dynamics/viscous_gas_4.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -293,6 +300,7 @@ the allowed step with a viscosity of 0.05 is 0.00721 s
 a step of 0.009 s: natsci::fluids::gas::step: width exceeds the acoustic or diffusion stability limit
 a negative viscosity: natsci::fluids::gas::step: transport coefficients must be finite and non-negative
 ```
+<!-- /example -->
 
 The allowed step with a viscosity of `0.05` is `0.00721` s, so a step of `0.009` s, which would have been fine without viscosity (the acoustic limit is `0.01055` s), is refused with a message that names both limits. A negative viscosity is refused when the options are checked, with the message that the coefficients must be finite and non-negative. In both cases the call fails before any time stepping, so no partly advanced state is left behind.
 

@@ -24,6 +24,7 @@ with Levenberg-Marquardt iterations. The data go in a `ProgressData` with three 
 
 The program generates four progress curves, starting at `0.4`, `1`, `2.5` and `6`, each measured at ten times, asks for the automatic starting guess, fits, and prints the estimates with their errors and intervals.
 
+<!-- example: natsci/guide/bio_27_enzyme_fitting/integrated_fits_1.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -79,6 +80,7 @@ standard errors           [0.0038, 0.0180]
 converged, iterations     [1.0000][4.0000]
 sum of squares            [0.0034]
 ```
+<!-- /example -->
 
 The automatic guess `(1.0813, 2.5000)` is rough but good enough: Levenberg-Marquardt converges (`converged = 1`) in `4` iterations to `V_max = 0.8987` and `K_m = 1.3989`, within one standard error or two of the truth `(0.9, 1.4)`. The standard errors `0.0038` and `0.0180` give 95% intervals `[0.8910, 0.9063]` and `[1.3625, 1.4353]`, and both contain the generating values. The sum of squares `0.0034` over `40` measurements corresponds to a residual standard deviation of about `0.0095`, close to the noise that was added.
 
@@ -86,6 +88,7 @@ The automatic guess `(1.0813, 2.5000)` is rough but good enough: Levenberg-Marqu
 
 A guess with several rows is several fits, run together. The program starts from five very different guesses, reads the fitted constants, the number of iterations, and the residuals of the first fit curve by curve.
 
+<!-- example: natsci/guide/bio_27_enzyme_fitting/integrated_fits_2.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -141,6 +144,7 @@ iterations                   [6.0000, 5.0000, 5.0000, 7.0000, 9.0000]
 rms residual per curve       [0.0096, 0.0079, 0.0093, 0.0102]
 largest residual (any curve) 0.0205
 ```
+<!-- /example -->
 
 All five starts reach the same optimum, `V_max = 0.8987` and `K_m = 1.3989`, in `5` to `9` iterations. The surface that the fit minimises has one basin here, so the answer does not depend on the guess; if five starts had disagreed you would have found several local optima instead. The residual of every curve has a root mean square of about `0.009` to `0.010`, which is the size of the noise, and no curve is fitted worse than another; a curve whose residual is much larger than the rest would point at a measurement problem or a wrong model.
 
@@ -148,6 +152,7 @@ All five starts reach the same optimum, `V_max = 0.8987` and `K_m = 1.3989`, in 
 
 The program uses the fit to predict a curve that was never measured, starting at `10` (higher than any measured curve), and repeats the prediction at the two extreme corners of the confidence box to see how far the prediction can move.
 
+<!-- example: natsci/guide/bio_27_enzyme_fitting/integrated_fits_3.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -201,6 +206,7 @@ prediction, Vmax low, Km high  [8.4583, 6.2252, 2.8777]
 prediction, Vmax high, Km low  [8.4215, 6.1343, 2.7139]
 generating law (0.9, 1.4)      [8.4378, 6.1749, 2.7881]
 ```
+<!-- /example -->
 
 At the best fit the substrate falls from `10` to `8.4399`, `6.1800` and `2.7961` at times `2`, `5` and `10`, within `0.01` of what the generating law gives (`8.4378`, `6.1749`, `2.7881`). The two corners, a slow enzyme (low $V_{max}$, high $K_m$) and a fast one, bracket the prediction between `2.7139` and `2.8777` at time `10`. Even the extreme corners differ from the best fit by less than `0.09`, so the uncertainty of the constants moves the prediction of an unmeasured curve by only about `0.08` at the end of the experiment. The corners are deliberately extreme combinations of the two constants, so the real spread is smaller still.
 
@@ -215,6 +221,7 @@ At the best fit the substrate falls from `10` to `8.4399`, `6.1800` and `2.7961`
 
 A single curve is cheaper to measure, but it carries much less information about the two constants. The program fits the same data twice, once with all four curves and once with only the curve that starts at `6`.
 
+<!-- example: natsci/guide/bio_27_enzyme_fitting/integrated_fits_4.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -268,11 +275,13 @@ one curve:       (Vmax, Km)  [0.9056, 1.4388]
                  standard errors [0.0077, 0.0420]
 ratio of the Km standard errors [2.3381]
 ```
+<!-- /example -->
 
 The estimates from the single curve are close (`0.9056` and `1.4388`), but their standard errors are about twice as large: the $K_m$ error grows from `0.0180` to `0.0420`, a ratio of `2.34`. A curve at one concentration sees only part of the rate law, so the two constants trade off against each other along it.
 
 Malformed inputs are rejected before any fitting starts. The program tries two observations for two parameters, a guess of the wrong width and a table whose number of curves does not match the list of starting concentrations.
 
+<!-- example: natsci/guide/bio_27_enzyme_fitting/integrated_fits_5.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -328,6 +337,7 @@ two observations, two parameters: natsci: estimation: need more observations tha
 guess of the wrong width: natsci: fit_product_inhibition: the starting guess must be [fits, 3]
 three starting levels, two curves: natsci: fit_integrated: substrate must be [curves, times] with one row per starting concentration and one column per time
 ```
+<!-- /example -->
 
 Each message names the function and the rule that was broken. Two measurements cannot give an interval for two parameters, because no degrees of freedom remain; the guess for `fit_product_inhibition` must have three columns; and `substrate` must have one row for every entry of `initial` and one column for every time.
 

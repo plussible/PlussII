@@ -12,6 +12,7 @@ An infection moves through a population as people pass from susceptible to infec
 
 The population starts with `99%` susceptible and `1%` infective, with `beta = 0.5` and `gamma = 0.2` per day. The program prints the closed-form final size and peak, integrates the model to four days, and then runs `beta = 0.3`, `0.5` and `0.8` as one batch.
 
+<!-- example: natsci/guide/bio_06_epidemics/sir_model_1.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -65,6 +66,7 @@ day 40.0000: (S, I, R) = [0.1125, 0.0177, 0.8697]
 day 200.0000: (S, I, R) = [0.1059, 0.0000, 0.8941]
 recovered fraction at day 300 for beta = 0.3, 0.5, 0.8: [0.5936, 0.8941, 0.9804]
 ```
+<!-- /example -->
 
 The contact number is `2.5`, so the epidemic takes off; the closed forms say the infective fraction peaks at `0.2375` and that `0.1059` of the population is never infected. The integration agrees: at day `20` the infective fraction is `0.2097` and falling after its peak, and by day `200` the susceptible fraction has settled at `0.1059`. The last line shows that the contact rate matters sharply: at `beta = 0.3` (`sigma = 1.5`) `59%` of the population is eventually infected, at `0.5` `89%`, and at `0.8` `98%`.
 
@@ -73,6 +75,7 @@ The contact number is `2.5`, so the epidemic takes off; the closed forms say the
 
 Many infections have a latent period in which a person is infected but not yet infectious. The SEIR model adds a compartment for them: `epidemiology::seir_rate(x, beta, sigma, gamma, mu)` advances the state `(S, E, I, R)`, where {math}`1/\sigma` is the average latent period, and `seir_r0` is the basic reproduction number {math}`R_0 = \beta\sigma/((\sigma + \mu)(\gamma + \mu))`. The program uses {math}`\beta = 0.6`, {math}`\sigma = 0.25` and {math}`\gamma = 0.2` per day with no births or deaths.
 
+<!-- example: natsci/guide/bio_06_epidemics/sir_model_2.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -106,6 +109,7 @@ day 40.0000: (S, E, I, R) = [0.1198, 0.0603, 0.1160, 0.7039]
 day 60.0000: (S, E, I, R) = [0.0632, 0.0047, 0.0149, 0.9172]
 day 150.0000: (S, E, I, R) = [0.0588, 0.0000, 0.0000, 0.9412]
 ```
+<!-- /example -->
 
 {math}`R_0 = 3.0000`. The infection is spread over about two months (the infective fraction is still `0.1160` at day `40`), and by day `150` it has run its course with `0.0588` still susceptible, which is the same final size as the SIR model gives for a contact number of `3` in the table below: the latent period changes the timing but not the final size.
 
@@ -113,6 +117,7 @@ day 150.0000: (S, E, I, R) = [0.0588, 0.0000, 0.0000, 0.9412]
 
 The final size and the peak have closed forms in the contact number, so a whole range of epidemics is one call. The program evaluates five contact numbers from `1.2` to `5`, with `99%` susceptible and `1%` infective at the start.
 
+<!-- example: natsci/guide/bio_06_epidemics/sir_model_3.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -146,6 +151,7 @@ susceptible at the end  [0.6522, 0.4064, 0.1998, 0.0588, 0.0069]
 fraction ever infected  [0.3478, 0.5936, 0.8002, 0.9412, 0.9931]
 peak infective fraction [0.0231, 0.0697, 0.1585, 0.3038, 0.4801]
 ```
+<!-- /example -->
 
 Just above the threshold of `1`, at `1.2`, an epidemic reaches `34.78%` of the population, peaks at only `2.31%` infective and leaves `65.22%` susceptible. At `3` it reaches `94.12%` with a peak of `30.38%`, and at `5` nearly everyone is infected (`99.31%`). The final size depends steeply on the contact number only near the threshold.
 
@@ -153,6 +159,7 @@ Just above the threshold of `1`, at `1.2`, an epidemic reaches `34.78%` of the p
 
 If recovery gives no immunity the infection can stay in the population indefinitely. `sis_rate(x, beta, gamma)` advances the state `(S, I)`, with recovered people returning to the susceptible class. The program runs three contact rates for `400` days and compares the infected fraction with the prediction {math}`1 - \gamma/\beta`.
 
+<!-- example: natsci/guide/bio_06_epidemics/sir_model_4.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -185,6 +192,7 @@ beta = 0.1500: infected fraction after 400 days = 0.0000, predicted 0.0000
 beta = 0.4000: infected fraction after 400 days = 0.5000, predicted 0.5000
 beta = 0.8000: infected fraction after 400 days = 0.7500, predicted 0.7500
 ```
+<!-- /example -->
 
 With {math}`\beta = 0.15`, below {math}`\gamma = 0.2`, the infection dies out (`0.0000`); with {math}`\beta = 0.4` it settles at an infected fraction of `0.5000` and with {math}`\beta = 0.8` at `0.7500`, exactly {math}`1 - \gamma/\beta`.
 
@@ -192,6 +200,7 @@ With {math}`\beta = 0.15`, below {math}`\gamma = 0.2`, the infection dies out (`
 
 The final-size formula needs a positive contact number, and each model needs a state with the right number of compartments. The program passes a contact number of zero, and a two-compartment state to the three-compartment model.
 
+<!-- example: natsci/guide/bio_06_epidemics/sir_model_5.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -226,6 +235,7 @@ Output
 zero contact number:  natsci: final_size: contact number must be strictly positive
 two compartments given to the three-compartment model:  natsci: sir: state must have 3 species on its last axis
 ```
+<!-- /example -->
 
 Both raise a `pluss::Error` that names the function and states the requirement.
 
@@ -241,6 +251,7 @@ Both raise a `pluss::Error` that names the function and states the requirement.
 
 `gamma` is a rate, not a duration. If a person is infective for `5` days, the rate is `0.2` per day, not `5`. The program computes the contact number and the final size for `gamma = 0.2` and for `gamma = 5`, and then the peak for a contact number below one.
 
+<!-- example: natsci/guide/bio_06_epidemics/sir_model_6.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -274,6 +285,7 @@ gamma = 0.2000: contact number 2.5000, susceptible left [0.1059]
 gamma = 5.0000: contact number 0.1000, susceptible left [0.9889]
 sigma = 0.8, peak infective [0.0415]
 ```
+<!-- /example -->
 
 With `gamma = 0.2` the contact number is `2.5000` and `0.1059` of the population is never infected; with `gamma = 5` it is `0.1000` and the epidemic barely starts (`0.9889` left). Below the threshold (`sigma = 0.8`) the formula still returns a peak, `0.0415`, which is only the starting infection decaying: it is not a prediction of an outbreak.
 

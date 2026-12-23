@@ -24,6 +24,7 @@ is large when the extra constant earns its place. The data below are generated w
 
 The program generates four inhibited curves, takes the automatic three-constant guess, fits, and prints the estimates, the standard errors and the intervals.
 
+<!-- example: natsci/guide/bio_27_enzyme_fitting/product_inhibition_1.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -86,6 +87,7 @@ standard errors               [0.0119, 0.0450, 0.0151]
 converged                     [1.0000]
 sum of squares                [0.0033]
 ```
+<!-- /example -->
 
 The fit converges to $(V_{max}, K_m, K_p) = (1.1003, 1.7809, 0.5865)$, within `0.03` of the truth `(1.1, 1.8, 0.6)`. The intervals `[1.0763, 1.1243]`, `[1.6897, 1.8721]` and `[0.5559, 0.6171]` all contain the generating values, so the model has recovered its own constants. The sum of squares `0.0033` is again the size of the noise.
 
@@ -93,6 +95,7 @@ The fit converges to $(V_{max}, K_m, K_p) = (1.1003, 1.7809, 0.5865)$, within `0
 
 The program fits the same inhibited data with the plain two-constant law and with the three-constant model, and compares the sums of squares and the F statistic.
 
+<!-- example: natsci/guide/bio_27_enzyme_fitting/product_inhibition_2.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -156,6 +159,7 @@ ratio                         [346.5197]
 F statistic (1, n - 3)        [12784.2272]
 rms residual, two vs three    [0.1678, 0.0090]
 ```
+<!-- /example -->
 
 The plain law fits badly, with `V_max = 0.6882` and `K_m = 2.3538` and a root mean square residual of `0.1678`, about seventeen times the noise; the three-constant model brings it to `0.0090`. The sums of squares differ by a factor of `346.52` and the F statistic is `12784`, far beyond any critical value for one extra parameter with `37` degrees of freedom. The extra constant is clearly needed; and notice that ignoring the inhibition did not only add error, it also changed the estimates of the other two constants.
 
@@ -163,6 +167,7 @@ The plain law fits badly, with `V_max = 0.6882` and `K_m = 2.3538` and a root me
 
 The strongest test of a model is an experiment it has not seen. The program fits the four curves, then generates a fifth curve at starting concentration `4` with fresh noise and compares it with the prediction made from the fit alone.
 
+<!-- example: natsci/guide/bio_27_enzyme_fitting/product_inhibition_3.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -233,6 +238,7 @@ predicted by the fit   [3.6569, 3.3717, 3.1273, 2.9138, 2.5547, 2.2616, 2.0161, 
 rms prediction error   [0.0105]
 size of the noise      [0.0100]
 ```
+<!-- /example -->
 
 The ten measured values follow the prediction to within the noise: the root mean square difference is `0.0105` against a noise standard deviation of `0.01`. A model that predicts a new curve to the size of the measurement noise has captured the system, and no part of the new curve was used in the fit.
 
@@ -247,6 +253,7 @@ The ten measured values follow the prediction to within the noise: the root mean
 
 If the data have no product inhibition, $K_p$ has nothing to measure. The program fits the three-constant model to the plain curves of the previous page.
 
+<!-- example: natsci/guide/bio_27_enzyme_fitting/product_inhibition_4.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -290,16 +297,18 @@ Output
 
 ```text
 fitted (Vmax, Km, Kp)    [0.8995, 1.3915, 252.6111]
-standard errors          [0.0039, 0.0191, 230.8012]
+standard errors          [0.0039, 0.0191, 230.8011]
 95% interval, lower      [0.8917, 1.3527, -215.0364]
 95% interval, upper      [0.9073, 1.4302, 720.2587]
 converged                [1.0000]
 ```
+<!-- /example -->
 
 The fit reports `converged = 1` and good estimates for $V_{max}$ and $K_m$ (`0.8995`, `1.3915`), but $K_p = 252.6$ with a standard error of `230.8`, and a 95% interval from `-215` to `720`. The interval includes zero and negative values: the data say only that $K_p$ is large, not what it is. Read a huge standard error on one constant as 'this constant is not identified', and drop the term.
 
 A poor starting guess can send the optimiser away from the valley. The program fits the same inhibited data from three starting guesses, one reasonable, one very far off and one with a zero constant.
 
+<!-- example: natsci/guide/bio_27_enzyme_fitting/product_inhibition_5.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -357,6 +366,7 @@ guess [1.0000, 2.0000, 1.0000] -> [1.1003, 1.7809] (Vmax, Km) converged [1.0000]
 guess [5.0000, 0.2000, 20.0000] -> [86.4093, 745.5110] (Vmax, Km) converged [0.0000] sum of squares [2.6195] standard errors [nan, nan, nan]
 guess [1.0000, 2.0000, 0.0000] -> natsci: fit_product_inhibition: every starting value must be non-zero and finite (a zero constant makes the rate law undefined)
 ```
+<!-- /example -->
 
 The reasonable guess finds the right fit, with sum of squares `0.0033`. The far-off guess ends with a sum of squares of `2.6195`, about eight hundred times larger, and a Michaelis constant of `745`: the optimiser has run off along a flat direction where the rate law is almost a straight line and the inhibition constant grows without bound. The library reports this honestly: `converged` is `0.0000` and the standard errors are `nan`, because a constant that grows without limit has no interval. A zero constant makes the rate law undefined and is rejected at once with a message that says so. Treat `converged = 0` as a failed fit and start again from a better guess; do not use its estimates.
 

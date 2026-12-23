@@ -23,6 +23,7 @@ both accurate to second order in `h`. `gradient` stacks the derivatives into a v
 
 The simplest check of any difference operator is to apply it to a function whose derivative you know. The program differentiates `sin x` on a one-dimensional grid of 16, 32 and 64 cells over one period, and prints the largest error of `partial` (the first derivative, `cos x`) and `second_partial` (the second derivative, `-sin x`), with the ratio of each error to that on the grid with half as many cells.
 
+<!-- example: natsci/guide/meth_07_grids_and_operators/periodic_operators_1.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -71,6 +72,7 @@ Output
 64 cells: first-derivative error 1.60e-03, second-derivative error 8.02e-04
           error ratios against the coarser grid: 3.98e+00 and 3.98e+00
 ```
+<!-- /example -->
 
 Doubling the number of cells divides both errors by almost exactly four (`3.92`, then `3.98`), which is second-order accuracy: the error is proportional to `h^2`. The first derivative is `2.5e-02` on 16 cells and `1.6e-03` on 64.
 
@@ -78,6 +80,7 @@ Doubling the number of cells divides both errors by almost exactly four (`3.92`,
 
 In two dimensions the operators combine, and the identities of vector calculus become checks on the code. The program takes `f = sin x cos y` on a 32-by-32 grid and computes its gradient, which has shape `[2, 32, 32]`, then checks the Laplacian two ways (the compact stencil and the divergence of the gradient), the curl of a gradient, and the divergence and curl of the rotation field `(sin y, -cos x)`.
 
+<!-- example: natsci/guide/meth_07_grids_and_operators/periodic_operators_2.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -131,6 +134,7 @@ curl of the gradient (should be zero): 6.11e-16
 divergence of (sin y, -cos x): 0.00e+00
 curl of (sin y, -cos x), error against sin x - cos y: 1.28e-02
 ```
+<!-- /example -->
 
 The gradient components are each within `6.4e-03` of the exact ones, and the compact Laplacian is within `6.4e-03` of `-2 f`. The divergence of the gradient equals the **wide** Laplacian (both show `2.53e-02`), a stencil with spacing `2h` and so a larger error on the same grid; the compact one is the better approximation. The curl of a gradient is zero to rounding, `6e-16`, and the rotation field has exactly zero divergence.
 
@@ -138,6 +142,7 @@ The gradient components are each within `6.4e-03` of the exact ones, and the com
 
 A transport term `u . grad f` is the rate at which a velocity field carries a quantity along. The program moves `f = sin x sin y` in the uniform wind `(2, 1)`, differentiates a pressure field and asserts at compile time that the result is a pressure per length, composes the one-sided differences into the Laplacian, and differentiates a batch of two fields in one call.
 
+<!-- example: natsci/guide/meth_07_grids_and_operators/periodic_operators_3.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -195,6 +200,7 @@ d p / d x (a pressure per length), largest value: 9.96e+01   (exact 100)
 back_diff(fwd_diff(f)) against second_partial(f): 1.24e-14
 batch of two fields: derivative shape 2 x 64 x 64, largest value of the tripled field / largest of the first = 3.00e+00
 ```
+<!-- /example -->
 
 `advect` agrees with the exact `2 cos x sin y + sin x cos y` to `3.2e-03`. The pressure gradient reaches `99.6` against the exact `100`, and its type is `Pressure / Length`, so the dimension travels with the value. `back_diff(fwd_diff(f))` equals `second_partial(f)` to `1.2e-14`, rounding, confirming the identity. The batch of two fields comes back with shape `2 x 64 x 64` and the tripled field has a derivative three times as large: batch axes pass straight through.
 
@@ -210,6 +216,7 @@ batch of two fields: derivative shape 2 x 64 x 64, largest value of the tripled 
 
 Grid and field shapes must agree, and the grid is validated when you build it: at least three cells per axis, positive finite spacing, one spacing per axis. Operators check that the trailing axes of the field match the grid and that the axis you name exists.
 
+<!-- example: natsci/guide/meth_07_grids_and_operators/periodic_operators_4.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -243,11 +250,13 @@ field 8 x 6 on an 8 x 8 grid:  natsci::spatial::laplacian: trailing spatial shap
 axis 2 of a 2-D grid:  natsci::spatial::partial: spatial axis is out of range
 divergence of a scalar field:  natsci::spatial::divergence: vector field has no component axis
 ```
+<!-- /example -->
 
 Every message begins with the operator, so a failure deep in a solver still tells you where to look. The field of shape `8 x 6` against an `8 x 8` grid is the typical case: the field was made for a different grid.
 
 A vector field puts its component axis **before** the grid axes. The program builds `(1, 2)` as a `[2, 4, 4]` array and takes its divergence, then repeats with the components stored last, and with three components on a two-dimensional grid.
 
+<!-- example: natsci/guide/meth_07_grids_and_operators/periodic_operators_5.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -282,11 +291,13 @@ divergence of a constant field: shape 2-D, largest value 0.0000
 components last: natsci::spatial::divergence: component count must equal grid rank
 three components, two axes: natsci::spatial::divergence: component count must equal grid rank
 ```
+<!-- /example -->
 
 The constant field has zero divergence, as it should. Components stored last, `[x, y, component]`, and a component count that differs from the grid rank are both rejected with the same message, because in both cases the axis the operator reads as the component axis has the wrong size.
 
 The centred first difference and the wide Laplacian skip a cell, so they cannot see a pattern that alternates sign from one cell to the next. The program applies each operator to a checkerboard on an 8-by-8 grid.
 
+<!-- example: natsci/guide/meth_07_grids_and_operators/periodic_operators_6.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -320,6 +331,7 @@ largest |d/dx| with the forward difference:            4.0000
 largest |laplacian| (compact):                         32.0000
 largest |laplacian| (wide):                            0.0000
 ```
+<!-- /example -->
 
 The centred derivative and the wide Laplacian both return `0`: they treat the checkerboard as constant. The forward difference sees it (`4.0000`) and so does the compact Laplacian (`32.0000`). A solver that uses only the centred operators therefore can neither detect nor remove a checkerboard.
 

@@ -12,6 +12,7 @@ After a dose, a drug moves between the blood and the tissues and is cleared from
 
 Drug leaves the blood for the tissue at `0.4` per hour, returns at `0.2` per hour, and is eliminated from the blood at `0.3` per hour. The program doses `100` into the blood and prints the amounts at six times and the total exposure, then the macro rates, the half-life of the slow phase, the trough of a twice-daily regimen, and the central amount after an oral dose.
 
+<!-- example: natsci/guide/bio_07_pharmacokinetics/compartment_models_1.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -63,6 +64,7 @@ terminal half-life (h) = [9.5596]
 trough with a 100 dose every 12 h = [12.1777, 38.1918]
 oral dose, central amount at 1, 2, 4, 8 h = [64.7110, 62.3781, 37.3394, 11.3390]
 ```
+<!-- /example -->
 
 The blood amount falls steeply at first, `100` to `52.04` in an hour, while the tissue fills to a maximum near `4` hours (`37.71`) and then drains slowly: that is the two-phase decay of the fast rate `0.8275` and the slow rate `0.0725`, which gives a terminal half-life of `9.56` hours. The total exposure is `333.33` in the blood and `666.67` in the tissue. A dose of `100` every `12` hours settles to troughs of `12.18` in the blood and `38.19` in the tissue. For an oral dose the central amount rises from nothing, is `64.71` at one hour and `62.38` at two, and decays afterwards: absorption and elimination compete.
 
@@ -71,6 +73,7 @@ The blood amount falls steeply at first, `100` to `52.04` in an hour, while the 
 
 A drip adds drug at a constant rate. `pharmacokinetics::infusion_response(k, x0, u, times)` returns the amounts at each time under a constant input `u`, again exactly. The program delivers `10` units per hour into the blood of the two-compartment model, starting empty, and compares the long-run amounts with the plateau that solves {math}`K x + u = 0`.
 
+<!-- example: natsci/guide/bio_07_pharmacokinetics/compartment_models_2.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -106,6 +109,7 @@ blood   [0.000, 11.269, 18.190, 23.577, 29.246, 33.207]
 tissue  [0.000, 4.685, 19.419, 36.058, 53.844, 66.272]
 long-run amounts (blood, tissue) = [33.333, 66.667]
 ```
+<!-- /example -->
 
 The blood amount rises from `0` to `11.269` after two hours and `29.246` after a day, and approaches `33.207` after three days; the tissue, which fills more slowly, passes `53.844` after a day and `66.272` after three days. They are heading to the plateau `33.333` and `66.667`, found directly from the rate matrix.
 
@@ -113,6 +117,7 @@ The blood amount rises from `0` to `11.269` after two hours and `29.246` after a
 
 For a dose taken by mouth the drug first has to be absorbed. `bateman(t, dose, ka, ke)` is the amount in the blood for first-order absorption at rate `ka` and elimination at rate `ke`, and `half_life(rate)` converts a rate to a half-life. The program compares three absorption rates, plus the special case `ka = ke`, which has a formula of its own.
 
+<!-- example: natsci/guide/bio_07_pharmacokinetics/compartment_models_3.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -148,6 +153,7 @@ ka = 6.000   [85.360, 77.720, 57.769, 42.797, 31.705, 17.400, 5.241, 0.866]
 ka = ke = 0.3 [12.911, 22.225, 32.929, 36.591, 36.143, 29.754, 14.936, 3.950]
 elimination half-life for ke = 0.3 (hours) = [2.310]
 ```
+<!-- /example -->
 
 A slow absorption (`ka = 0.5`) gives a low, late peak, `45.860` at three hours; `ka = 1.5` peaks near one hour at about `64.7`; a fast one (`ka = 6`) is already at `85.360` after half an hour and then decays. The case `ka = ke` is handled without a division by zero and peaks at `36.591` after three hours. The elimination half-life for `ke = 0.3` is `2.310` hours.
 
@@ -155,6 +161,7 @@ A slow absorption (`ka = 0.5`) gives a low, late peak, `45.860` at three hours; 
 
 `steady_state_trough(k, dose, tau)` gives the lowest amount just before a dose once the pattern has settled, for any interval {math}`\tau`. The program tries doses of `100` every `6`, `12` and `24` hours, and also prints the total exposure of one dose.
 
+<!-- example: natsci/guide/bio_07_pharmacokinetics/compartment_models_4.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -187,6 +194,7 @@ dose every 12.000 h: trough (blood, tissue) = [12.178, 38.192]
 dose every 24.000 h: trough (blood, tissue) = [3.594, 11.276]
 total exposure of one dose (blood, tissue) = [333.333, 666.667]
 ```
+<!-- /example -->
 
 Shortening the interval raises the trough sharply: in the blood it is `3.594` for a daily dose, `12.178` for a twelve-hourly dose and `31.567` for one every six hours, and the tissue is higher in each case (`11.276`, `38.192`, `96.834`). The total exposure of a single dose, `333.333` in the blood and `666.667` in the tissue, does not depend on the interval.
 
@@ -202,6 +210,7 @@ Shortening the interval raises the trough sharply: in the blood it is `3.594` fo
 
 In the transfer matrix entry `(i, j)` is the rate of moving from compartment `i` to compartment `j`. Transposing it sends the drug the other way. The program doses `100` into the blood and prints the amounts for the page's matrix and its transpose.
 
+<!-- example: natsci/guide/bio_07_pharmacokinetics/compartment_models_5.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -232,6 +241,7 @@ Output
 blood [52.0381, 15.6704, 7.0780], tissue [26.1152, 37.7079, 22.1918], exposure [333.3333, 666.6667]
 blood [63.1790, 24.6109, 5.8647], tissue [12.9286, 16.3313, 4.9322], exposure [333.3333, 166.6667]
 ```
+<!-- /example -->
 
 With the page's matrix the tissue fills to `37.7079` by hour `4` and the exposure in the tissue is `666.6667`. Transposed, the tissue reaches only `16.3313` at hour `4` and its exposure is `166.6667`, while the blood exposure is the same `333.3333` in both. A tissue that fills too slowly or too little is the symptom of a transposed matrix.
 

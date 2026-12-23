@@ -12,20 +12,20 @@ A state is a `quantum::Ket` of complex amplitudes, made with `quantum::ket(ampli
 
 The program starts the atom in its lower level with `omega = 2`, evolves it to six times and prints the probability of the upper level next to the exact value, and the norm of the state.
 
+<!-- example: natsci/guide/phys_03_quantum/driven_two_level_atom_1.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
 
 #include <cmath>
-#include <complex>
 #include <numbers>
 
 using namespace pluss::tils;
 namespace quantum = pluss::ma::natsci::physics::quantum;
-using Complex = std::complex<double>;
 
-static pluss::Series cx(const std::vector<Complex> &values, const std::vector<std::int64_t> &shape) {
-  return pluss::make_series(values, shape).to(pluss::ScalarType::Complex128);
+static pluss::Series cx(const std::vector<double> &re, const std::vector<double> &im, const std::vector<std::int64_t> &shape) {
+  const auto f64 = pluss::ScalarType::Float64;
+  return pluss::series::complex(pluss::make_series(re, shape).to(f64), pluss::make_series(im, shape).to(f64));
 }
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
@@ -34,9 +34,9 @@ int main() {
   OutputEngine out;
   out.print_defaults(PrintOptions{}.fixed(4).with_sep(""));
   // a two-level atom, starting in its lower level |0>, driven by a field: H = (omega / 2) sigma_x with omega = 2
-  const auto lower = quantum::ket(cx({{1.0, 0.0}, {0.0, 0.0}}, {2}));
-  const auto sigma_x = quantum::op(cx({{0.0, 0.0}, {1.0, 0.0}, {1.0, 0.0}, {0.0, 0.0}}, {2, 2}));
-  const auto sigma_z = quantum::op(cx({{1.0, 0.0}, {0.0, 0.0}, {0.0, 0.0}, {-1.0, 0.0}}, {2, 2}));
+  const auto lower = quantum::ket(cx({1.0, 0.0}, {0.0, 0.0}, {2}));
+  const auto sigma_x = quantum::op(cx({0.0, 1.0, 1.0, 0.0}, {0.0, 0.0, 0.0, 0.0}, {2, 2}));
+  const auto sigma_z = quantum::op(cx({1.0, 0.0, 0.0, -1.0}, {0.0, 0.0, 0.0, 0.0}, {2, 2}));
   const double omega = 2.0;
   const auto hamiltonian = quantum::op(sigma_x.value().mul(omega / 2.0));
 
@@ -60,6 +60,7 @@ probability of the upper level [0.0000, 0.2298, 0.7081, 0.9950, 1.0000, 0.0000]
 exact sin^2(omega t / 2)       [0.0000, 0.2298, 0.7081, 0.9950, 1.0000, 0.0000]
 norm of the state              [1.0000, 1.0000, 1.0000, 1.0000, 1.0000, 1.0000]
 ```
+<!-- /example -->
 
 The computed probability and the exact `sin^2(omega t / 2)` agree to the four digits printed at every time: `0.2298` at time `0.5`, `0.7081` at `1.0`, and `1.0000` at `pi / 2`, where the atom has been completely transferred to the upper level. At time `pi` it has returned to the lower level (`0.0000`). The norm stays at `1.0000` throughout.
 
@@ -68,20 +69,20 @@ The computed probability and the exact `sin^2(omega t / 2)` agree to the four di
 
 If the drive frequency does not match the atom, {math}`H = (\delta/2)\sigma_z + (\omega/2)\sigma_x` with detuning {math}`\delta`, the atom is never completely excited: the peak probability is {math}`\omega^2/(\omega^2 + \delta^2)` and the oscillation is faster. The program evolves the atom for four detunings with {math}`\omega = 2` and prints the largest probability reached in a run to time `8`.
 
+<!-- example: natsci/guide/phys_03_quantum/driven_two_level_atom_2.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
 
 #include <cmath>
-#include <complex>
 #include <numbers>
 
 using namespace pluss::tils;
 namespace quantum = pluss::ma::natsci::physics::quantum;
-using Complex = std::complex<double>;
 
-static pluss::Series cx(const std::vector<Complex> &values, const std::vector<std::int64_t> &shape) {
-  return pluss::make_series(values, shape).to(pluss::ScalarType::Complex128);
+static pluss::Series cx(const std::vector<double> &re, const std::vector<double> &im, const std::vector<std::int64_t> &shape) {
+  const auto f64 = pluss::ScalarType::Float64;
+  return pluss::series::complex(pluss::make_series(re, shape).to(f64), pluss::make_series(im, shape).to(f64));
 }
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
@@ -90,9 +91,9 @@ int main() {
   OutputEngine out;
   out.print_defaults(PrintOptions{}.fixed(4).with_sep(""));
   // an off-resonance drive: H = (delta / 2) sigma_z + (omega / 2) sigma_x. The atom never gets fully excited: the peak probability is omega^2 / (omega^2 + delta^2)
-  const auto lower = quantum::ket(cx({{1.0, 0.0}, {0.0, 0.0}}, {2}));
-  const auto sx = cx({{0.0, 0.0}, {1.0, 0.0}, {1.0, 0.0}, {0.0, 0.0}}, {2, 2});
-  const auto sz = cx({{1.0, 0.0}, {0.0, 0.0}, {0.0, 0.0}, {-1.0, 0.0}}, {2, 2});
+  const auto lower = quantum::ket(cx({1.0, 0.0}, {0.0, 0.0}, {2}));
+  const auto sx = cx({0.0, 1.0, 1.0, 0.0}, {0.0, 0.0, 0.0, 0.0}, {2, 2});
+  const auto sz = cx({1.0, 0.0, 0.0, -1.0}, {0.0, 0.0, 0.0, 0.0}, {2, 2});
   const double omega = 2.0;
   std::vector<double> t; for (int k = 0; k <= 400; ++k) t.push_back(0.02 * k);
   for (double delta : {0.0, 1.0, 2.0, 4.0}) {
@@ -111,6 +112,7 @@ detuning 1.0000: peak probability of the upper level = 0.8000, predicted 0.8000
 detuning 2.0000: peak probability of the upper level = 0.5000, predicted 0.5000
 detuning 4.0000: peak probability of the upper level = 0.2000, predicted 0.2000
 ```
+<!-- /example -->
 
 The peak probability is `1.0000` on resonance, `0.8000` at a detuning of `1`, `0.5000` at `2` and `0.2000` at `4`, each equal to the predicted {math}`\omega^2/(\omega^2 + \delta^2)` to the digits printed.
 
@@ -118,20 +120,20 @@ The peak probability is `1.0000` on resonance, `0.8000` at a detuning of `1`, `0
 
 A state of several atoms is described by giving the dimensions of its parts, `quantum::ket(amplitudes, {2, 2})`, and `quantum::partial_trace(rho, {0})` discards all but the first atom. For an entangled pair each atom alone is a mixture, although the pair is in a definite state. `purity` is `1` for a definite state and `entropy` counts the missing information in bits. The program takes the Bell state {math}`(|00\rangle + |11\rangle)/\sqrt2` and, for comparison, the product state {math}`|00\rangle`.
 
+<!-- example: natsci/guide/phys_03_quantum/driven_two_level_atom_3.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
 
 #include <cmath>
-#include <complex>
 #include <numbers>
 
 using namespace pluss::tils;
 namespace quantum = pluss::ma::natsci::physics::quantum;
-using Complex = std::complex<double>;
 
-static pluss::Series cx(const std::vector<Complex> &values, const std::vector<std::int64_t> &shape) {
-  return pluss::make_series(values, shape).to(pluss::ScalarType::Complex128);
+static pluss::Series cx(const std::vector<double> &re, const std::vector<double> &im, const std::vector<std::int64_t> &shape) {
+  const auto f64 = pluss::ScalarType::Float64;
+  return pluss::series::complex(pluss::make_series(re, shape).to(f64), pluss::make_series(im, shape).to(f64));
 }
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
@@ -142,14 +144,14 @@ int main() {
   // two atoms in the entangled state (|00> + |11>) / sqrt 2: each alone is a completely mixed state
   const double r = 1.0 / std::sqrt(2.0);
   // the second argument says the four amplitudes describe two two-level systems, so that one of them can be traced out
-  const auto bell = quantum::ket(cx({{r, 0.0}, {0.0, 0.0}, {0.0, 0.0}, {r, 0.0}}, {4}), {2, 2});
+  const auto bell = quantum::ket(cx({r, 0.0, 0.0, r}, {0.0, 0.0, 0.0, 0.0}, {4}), {2, 2});
   const auto pair = quantum::density(bell);
   out.writeln("purity of the pair                = ", flat(quantum::purity(pair)));
   const auto first = quantum::partial_trace(pair, {0});
   out.writeln("purity of one atom                = ", flat(quantum::purity(first)));
   out.writeln("entropy of one atom (bits)        = ", flat(quantum::entropy(first)));
   // a product state has no entanglement
-  const auto zero = quantum::ket(cx({{1.0, 0.0}, {0.0, 0.0}}, {2}));
+  const auto zero = quantum::ket(cx({1.0, 0.0}, {0.0, 0.0}, {2}));
   const auto product = quantum::density(quantum::tensor(zero, zero));
   out.writeln("entropy of one atom of |00>       = ", flat(quantum::entropy(quantum::partial_trace(product, {0}))));
   // the overlap between the entangled pair and the product state
@@ -166,6 +168,7 @@ entropy of one atom (bits)        = [1.0000]
 entropy of one atom of |00>       = [0.0000]
 fidelity of the pair with |00>    = [0.5000]
 ```
+<!-- /example -->
 
 The pair is in a pure state (purity `1.0000`), but one atom of it has purity `0.5000` and an entropy of `1.0000` bit: it is completely mixed, which is the signature of entanglement. In the product state one atom has zero entropy, and the fidelity of the entangled pair with {math}`|00\rangle` is `0.5000`.
 
@@ -181,18 +184,18 @@ The pair is in a pure state (purity `1.0000`), but one atom of it has purity `0.
 
 A Hamiltonian has to be Hermitian. The program evolves the same atom with a symmetric and with an unsymmetric two-level Hamiltonian.
 
+<!-- example: natsci/guide/phys_03_quantum/driven_two_level_atom_4.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
 
 #include <cmath>
-#include <complex>
 
 using namespace pluss::tils;
 namespace quantum = pluss::ma::natsci::physics::quantum;
-using Complex = std::complex<double>;
-static pluss::Series cx(const std::vector<Complex> &values, const std::vector<std::int64_t> &shape) {
-  return pluss::make_series(values, shape).to(pluss::ScalarType::Complex128);
+static pluss::Series cx(const std::vector<double> &re, const std::vector<double> &im, const std::vector<std::int64_t> &shape) {
+  const auto f64 = pluss::ScalarType::Float64;
+  return pluss::series::complex(pluss::make_series(re, shape).to(f64), pluss::make_series(im, shape).to(f64));
 }
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
@@ -201,10 +204,10 @@ int main() {
   OutputEngine out;
   out.print_defaults(PrintOptions{}.fixed(4).with_sep(""));
   // a Hamiltonian must equal its own conjugate transpose. Here the two off-diagonal entries differ (1 and 0.5), so the evolution does not conserve probability
-  const auto lower = quantum::ket(cx({{1.0, 0.0}, {0.0, 0.0}}, {2}));
+  const auto lower = quantum::ket(cx({1.0, 0.0}, {0.0, 0.0}, {2}));
   const auto times = vec({0.0, 1.0, 2.0, 3.0});
-  const auto good = quantum::op(cx({{0.0, 0.0}, {1.0, 0.0}, {1.0, 0.0}, {0.0, 0.0}}, {2, 2}));
-  const auto bad = quantum::op(cx({{0.0, 0.0}, {1.0, 0.0}, {0.5, 0.0}, {0.0, 0.0}}, {2, 2}));
+  const auto good = quantum::op(cx({0.0, 1.0, 1.0, 0.0}, {0.0, 0.0, 0.0, 0.0}, {2, 2}));
+  const auto bad = quantum::op(cx({0.0, 1.0, 0.5, 0.0}, {0.0, 0.0, 0.0, 0.0}, {2, 2}));
   out.writeln("norm, Hermitian Hamiltonian     ", flat(quantum::norm(quantum::schrod(good, lower, times))));
   try {
     out.writeln("norm, non-Hermitian Hamiltonian ", flat(quantum::norm(quantum::schrod(bad, lower, times))));
@@ -220,23 +223,24 @@ Output
 norm, Hermitian Hamiltonian     [1.0000, 1.0000, 1.0000, 1.0000]
 non-Hermitian Hamiltonian: natsci::common::quantum::schrod: expected a Hermitian operator
 ```
+<!-- /example -->
 
 The Hermitian Hamiltonian keeps the norm at `1.0000` at every time. The unsymmetric one is refused with `expected a Hermitian operator`, which stops it from silently losing or gaining probability.
 
 A ket of four amplitudes can be one four-level system or two two-level atoms. The program keeps subsystem 0 of the density with and without the sizes, and then asks for subsystem 1 of the single system.
 
+<!-- example: natsci/guide/phys_03_quantum/driven_two_level_atom_5.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
 
 #include <cmath>
-#include <complex>
 
 using namespace pluss::tils;
 namespace quantum = pluss::ma::natsci::physics::quantum;
-using Complex = std::complex<double>;
-static pluss::Series cx(const std::vector<Complex> &values, const std::vector<std::int64_t> &shape) {
-  return pluss::make_series(values, shape).to(pluss::ScalarType::Complex128);
+static pluss::Series cx(const std::vector<double> &re, const std::vector<double> &im, const std::vector<std::int64_t> &shape) {
+  const auto f64 = pluss::ScalarType::Float64;
+  return pluss::series::complex(pluss::make_series(re, shape).to(f64), pluss::make_series(im, shape).to(f64));
 }
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
@@ -246,7 +250,7 @@ int main() {
   out.print_defaults(PrintOptions{}.fixed(4).with_sep(""));
   // a ket of four amplitudes is one four-level system unless you say it is two two-level atoms. partial_trace keeps the subsystems you name, so keeping subsystem 0 of a single system keeps all of it
   const double r = 1.0 / std::sqrt(2.0);
-  const auto amplitudes = cx({{r, 0.0}, {0.0, 0.0}, {0.0, 0.0}, {r, 0.0}}, {4});
+  const auto amplitudes = cx({r, 0.0, 0.0, r}, {0.0, 0.0, 0.0, 0.0}, {4});
   const auto one_system = quantum::density(quantum::ket(amplitudes));
   out.writeln("no subsystem sizes: purity of what is kept ", flat(quantum::purity(quantum::partial_trace(one_system, {0}))));
   const auto two_atoms = quantum::density(quantum::ket(amplitudes, {2, 2}));
@@ -266,6 +270,7 @@ no subsystem sizes: purity of what is kept [1.0000]
 sizes {2, 2}: purity of atom 0 [0.5000]
 asking for atom 1 of the single system: natsci::common::quantum::partial_trace: kept subsystem index is out of range
 ```
+<!-- /example -->
 
 Without `{2, 2}` the state is a single system, so keeping subsystem 0 keeps all of it and the purity is `1.0000`; asking for subsystem 1 is refused as out of range. With the sizes the reduced state of one atom has purity `0.5000`, the signature of entanglement. State the subsystem sizes when you build the ket.
 

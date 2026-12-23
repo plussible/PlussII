@@ -23,6 +23,7 @@ The result carries `y` and `t` (where the run stopped), `steps`, `rejected`, `rh
 
 Robertson's problem is the standard stiff chemistry example. A turns slowly into B at rate `0.04`; B reacts with itself at the very fast rate `3e7` to make C; and B and C make A and C at the fast rate `1e4`. The three species always sum to one. The program integrates from `(1, 0, 0)` to `t = 40` with the default tolerances, prints the state, checks the mass balance, and reports how much work was done.
 
+<!-- example: natsci/guide/meth_06_stiff_systems/stiff_integration_1.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -62,6 +63,7 @@ mass balance y1 + y2 + y3 - 1 = 0.0000000000
 converged: yes, accepted steps 582, rejected steps 2
 rate evaluations 5242, Jacobian evaluations 582
 ```
+<!-- /example -->
 
 The state at `t = 40` is `(0.715827, 9.18553e-06, 0.284164)`, matching the published values. B is tiny because it is produced as fast as it is consumed. The sum of the three species is one to ten digits. The run took 582 steps and 5242 rate evaluations, with 2 rejected steps; an explicit method has to keep its step tied to the fastest rates, which are of order `1e4` per unit time.
 
@@ -69,6 +71,7 @@ The state at `t = 40` is `(0.715827, 9.18553e-06, 0.284164)`, matching the publi
 
 Finite-difference Jacobians cost `n` extra calls to `f` per step. When you can write the Jacobian down, pass it as the last argument. The program integrates the van der Pol oscillator with `mu = 100`, a strongly damped oscillation whose Jacobian is `[[0, 1], [-2 mu y1 y2 - 1, mu (1 - y1^2)]]`, to `t = 200`, a little more than one relaxation cycle, once with each choice.
 
+<!-- example: natsci/guide/meth_06_stiff_systems/stiff_integration_2.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -113,6 +116,7 @@ finite-difference Jacobian: y(200) = [1.718605, -0.008797], 5475 steps, 38333 ra
 analytic Jacobian:         y(200) = [1.718605, -0.008797], 5475 steps, 16433 rate evaluations, 5475 Jacobians
 largest difference between the two answers: 0.000000
 ```
+<!-- /example -->
 
 The two runs take the same 5475 steps and reach the same state, `(1.718605, -0.008797)`, to six digits. The difference is the cost: 38333 rate evaluations with finite differences against 16433 with the analytic Jacobian. Both do 5475 Jacobian evaluations, since one is needed per step either way; the analytic one just costs less per evaluation.
 
@@ -120,6 +124,7 @@ The two runs take the same 5475 steps and reach the same state, `(1.718605, -0.0
 
 To follow a system across many decades of time, ask for the state at chosen times with `integrate_at`; the step size carries over from one interval to the next, so you do not pay again for the warm-up. The program asks for Robertson's problem at `0, 0.4, 4, 40, 400` and `4000`, which are the times at which the published values are usually quoted.
 
+<!-- example: natsci/guide/meth_06_stiff_systems/stiff_integration_3.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -158,6 +163,7 @@ Output
 4.0000e+02   4.5052e-01   3.2229e-06   5.4948e-01
 4.0000e+03   1.8320e-01   8.9423e-07   8.1680e-01
 ```
+<!-- /example -->
 
 The table follows the slow decay of A, `1 -> 0.985 -> 0.906 -> 0.716 -> 0.451 -> 0.183`, while B stays near `1e-5` throughout. Each row is a factor of ten later than the one before it, and the step size carries over between rows.
 
@@ -165,6 +171,7 @@ The table follows the slow decay of A, `1 -> 0.985 -> 0.906 -> 0.716 -> 0.451 ->
 
 `rtol` and `atol` control the error of each step, and the number of steps grows quickly as they tighten. The program computes a reference solution with `rtol = 1e-11`, then runs Robertson's problem to `t = 40` with `rtol` of `1e-3`, `1e-6` and `1e-9` (and `atol` four orders below), and prints the steps taken and the largest error against the reference.
 
+<!-- example: natsci/guide/meth_06_stiff_systems/stiff_integration_4.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -208,6 +215,7 @@ rtol 1.00e-03: 35 steps (2 rejected), largest error 7.11e-06
 rtol 1.00e-06: 582 steps (2 rejected), largest error 2.28e-08
 rtol 1.00e-09: 12376 steps (3 rejected), largest error 2.76e-11
 ```
+<!-- /example -->
 
 Going from `1e-3` to `1e-6` costs 35 to 582 steps and takes the error from `7.1e-06` to `2.3e-08`; going to `1e-9` costs 12376 steps for an error of `2.8e-11`. The method is second order, so each extra three digits cost roughly 17 to 21 times as many steps. Use a loose tolerance for exploration and tighten it for results you will report.
 
@@ -223,6 +231,7 @@ Going from `1e-3` to `1e-6` costs 35 to 582 steps and takes the error from `7.1e
 
 The rate function receives only the state, never the time, so a forcing that depends on time must be turned into part of the state. The program integrates `y' = -y + sin t` by adding a clock variable `t` with `t' = 1`.
 
+<!-- example: natsci/guide/meth_06_stiff_systems/stiff_integration_5.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -262,11 +271,13 @@ Output
 y(10) = 0.147556, exact 0.147548
 the clock variable ends at 10.000000
 ```
+<!-- /example -->
 
 The augmented system gives `y(10) = 0.147556` against the exact `0.147548`, and the clock ends at exactly `10`. A rate function that tried to read time from outside the call would see a single frozen value.
 
 `converged` is `false` when the step budget is spent, and the returned state is the last accepted one, not the state at `t1`. The program gives Robertson's problem a budget of 100 steps for a run to `t = 4000`.
 
+<!-- example: natsci/guide/meth_06_stiff_systems/stiff_integration_6.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -303,11 +314,13 @@ Output
 integrate: converged no, stopped at t = 0.0175 after 98 steps
 integrate_at: natsci: stiff: step budget exhausted or step size underflow
 ```
+<!-- /example -->
 
 The run stops at `t = 0.0175` after 98 steps with `converged no`: the first steps of a stiff problem are tiny while the fast transient settles. `integrate_at` turns the same condition into an error, because it cannot return a state at a time it did not reach. Raise `max_steps`, loosen `rtol`, or check the rate function for a runaway.
 
 Invalid arguments are rejected before any work is done: a backwards interval, a non-positive tolerance, a NaN in the starting state, and fewer than two output times.
 
+<!-- example: natsci/guide/meth_06_stiff_systems/stiff_integration_7.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -347,6 +360,7 @@ NaN start:  natsci: stiff: initial state must be finite
 one output time:  natsci: stiff: need at least two output times
 decreasing times:  natsci: stiff: need finite t0 <= t1
 ```
+<!-- /example -->
 
 Each message names the argument. A decreasing list of output times is reported as a bad interval, because `integrate_at` hands each consecutive pair to `integrate`.
 

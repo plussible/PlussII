@@ -12,6 +12,7 @@ If a monomer has three reactive arms instead of two, the chains branch and at so
 
 The program mixes a three-armed monomer (`f = 3`) with a two-armed one (`g = 2`), first in equal amounts and then with `20%` too few `A` groups, and follows the sol and gel fractions through six conversions.
 
+<!-- example: natsci/guide/chem_02_polymers/gelation_1.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -50,6 +51,7 @@ conversion of A groups   [0.5000, 0.7000, 0.7500, 0.8000, 0.9000, 1.0000]
 weight fraction soluble  [1.0000, 1.0000, 0.4853, 0.1944, 0.0186, 0.0000]
 weight fraction in gel   [0.0000, 0.0000, 0.5147, 0.8056, 0.9814, 1.0000]
 ```
+<!-- /example -->
 
 With equal amounts, the gel point is at a conversion of `0.7071`, which is `1/sqrt(2)`; with `r = 0.8` it moves to `0.7906`, because with fewer `A` groups the reaction must go further before a network can span the sample. At conversions `0.5` and `0.7`, below the gel point, the whole sample is sol. The gel then appears abruptly: at conversion `0.75` already `0.5147` of the sample is gel, `0.8056` at `0.8`, and by full conversion nothing is left in solution.
 
@@ -58,6 +60,7 @@ With equal amounts, the gel point is at a conversion of `0.7071`, which is `1/sq
 
 For a second-order reaction the conversion grows with time, {math}`p = kc_0t/(1 + kc_0t)`, and the degree of polymerization is {math}`1/(1-p)`. `step_growth::conversion_second_order(t, k, c0)` evaluates it, and `conversion_imbalanced(t, k, ca0, r)` handles an excess of one group, with {math}`r < 1` the ratio of the deficient to the plentiful group. The program evaluates both at four times with {math}`k = 0.01` and {math}`c_0 = 1`.
 
+<!-- example: natsci/guide/chem_02_polymers/gelation_2.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -92,6 +95,7 @@ conversion p = k c0 t/(1+k c0 t) [0.0099, 0.0909, 0.5000, 0.9091]
 degree of polymerization 1/(1-p) [1.0100, 1.1000, 2.0000, 11.0000]
 conversion with imbalance r = 0.9 [0.0099, 0.0913, 0.5126, 0.9450]
 ```
+<!-- /example -->
 
 Conversion is slow, `0.0909` at time `10` and `0.5000` at `100`, and the chains stay short, `2.0000` at half conversion and only `11.0000` at conversion `0.9091`: high molar mass needs very high conversion. With a `10%` imbalance the conversion at the same times is `0.0099`, `0.0913`, `0.5126` and `0.9450`, a little higher than the balanced values at the later times.
 
@@ -99,6 +103,7 @@ Conversion is slow, `0.0909` at time `10` and `0.5000` at `100`, and the chains 
 
 For a monomer with {math}`f` reactive groups the average size grows without limit as the gel point is approached. `afb_critical_conversion(f, ...)` gives the gel point, and `afb_number_average(p, f)` and `afb_weight_average(p, f)` the average sizes before it. The program evaluates them at `50%`, `80%` and `95%` of the gel point for three functionalities.
 
+<!-- example: natsci/guide/chem_02_polymers/gelation_3.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -143,6 +148,7 @@ functionality 6.0000: gel point at p = 0.2000
     number-average size      [2.0000, 5.0000, 20.0000]
     weight-average size      [3.8000, 21.8000, 327.8000]
 ```
+<!-- /example -->
 
 A larger functionality gels sooner, at conversions `0.5000`, `0.3333` and `0.2000` for {math}`f = 3, 4, 6`. Measured as a fraction of the gel point the number-average size is the same for all, `2.0000`, `5.0000` and `20.0000`, but the weight average diverges much faster, to `219.5` for {math}`f = 3` and `327.8` for {math}`f = 6` at `95%` of the gel point: a few very large branched molecules dominate the mass just before gelation.
 
@@ -158,6 +164,7 @@ A larger functionality gels sooner, at conversions `0.5000`, `0.3333` and `0.200
 
 The average-size formulas for branched monomers hold only up to the gel point. The program evaluates the weight-average size for a three-functional monomer on both sides of it.
 
+<!-- example: natsci/guide/chem_02_polymers/gelation_4.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -189,6 +196,7 @@ gel point 0.5000
 conversion            [0.4500, 0.4950, 0.5050, 0.6000]
 weight-average size   [59.5000, 5099.5000, 4899.5000, 7.0000]
 ```
+<!-- /example -->
 
 The gel point is `0.5000`. The weight-average size grows from `59.5000` at 90 percent of it to `5099.5000` at 99 percent. Just past the gel point and further it returns `4899.5000` and `7.0000`, numbers with no meaning for a sample that now holds an infinite network. Past the gel point, ask `sol_gel` for the soluble fraction instead.
 

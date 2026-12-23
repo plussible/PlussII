@@ -12,6 +12,7 @@ Gas molecules stick to a solid surface until its sites are filled. How much stic
 
 The program evaluates the Langmuir, dissociative Langmuir and Freundlich isotherms at four pressures, two competing gases, and fits a BET isotherm that was generated with a monolayer of `2` mol/kg and `c = 100`; nitrogen covers `0.162` nm² per molecule.
 
+<!-- example: natsci/guide/chem_01_surfaces/adsorption_isotherms_1.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -57,6 +58,7 @@ two gases at pressure 1, K = 1 and 3: coverage of each = [0.2000, 0.6000]
 BET fit: monolayer (mol/kg) = [2.0000], C = [100.0000], R^2 = [1.0000]
 specific surface area (m^2/kg) for N2 at 0.162 nm^2 = [195117.3606]
 ```
+<!-- /example -->
 
 The Langmuir coverage is `0.0909` at a pressure of `0.1`, half at `1` and `0.9901` at `100`. The dissociating molecule covers the surface faster at low pressure (`0.2403` at `0.1`) and slower at high pressure (`0.9091` at `100`), the signature that distinguishes the two. The Freundlich law does not saturate and passes `1` at a pressure of `1`. Two gases at the same pressure share the sites in proportion to their binding constants: the gas with `K = 3` covers `0.6000` and the one with `K = 1` covers `0.2000`, leaving `0.2000` empty. The BET fit recovers the monolayer `2.0000` mol/kg and `c = 100.0000` with `R^2 = 1.0000` and gives a surface of `195117.3606` m² per kilogram, about 195 m² per gram.
 
@@ -65,6 +67,7 @@ The Langmuir coverage is `0.0909` at a pressure of `0.1`, half at `1` and `0.990
 
 Molecules that stick to a surface can react there. When both reactants are adsorbed side by side, `surface::langmuir_hinshelwood_rate(pA, pB, kA, kB, k)` is the rate {math}`k\,\theta_A\theta_B`, which is zero if either coverage is zero; when one reactant comes from the gas phase and meets an adsorbed one, `surface::eley_rideal_rate(pA, pB, kA, k)` is {math}`k\,\theta_A p_B`. The program raises the pressure of gas B over four decades with gas A held at pressure `1`.
 
+<!-- example: natsci/guide/chem_01_surfaces/adsorption_isotherms_2.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -96,6 +99,7 @@ pressure of B                         [0.0100, 0.1000, 1.0000, 10.0000, 100.0000
 Langmuir-Hinshelwood rate             [0.0025, 0.0227, 0.1111, 0.0694, 0.0096]
 Eley-Rideal rate                      [0.0050, 0.0500, 0.5000, 5.0000, 50.0000]
 ```
+<!-- /example -->
 
 The Eley-Rideal rate keeps rising with the pressure of B, `5.0000` at `10` and `50.0000` at `100`, because B needs no surface site. The Langmuir-Hinshelwood rate rises to a maximum of `0.1111` at a pressure of `1`, where both gases cover half the sites in the best proportion, and then falls (`0.0096` at `100`) since B crowds out A: more of one reactant can slow the reaction.
 
@@ -103,6 +107,7 @@ The Eley-Rideal rate keeps rising with the pressure of B, `5.0000` at `10` and `
 
 At a fixed coverage the pressure needed grows with the temperature, because the molecules leave the surface more easily when it is warm. `surface::langmuir_pressure(theta, T, k0, heat)` gives the pressure at which the coverage is `theta` for a heat of adsorption `heat`. `surface::sips(p, qm, K, n)` is a hybrid isotherm for a surface with sites of different strengths. The program prints the pressure for half coverage with a heat of adsorption of `30` kJ/mol at three temperatures, and the Sips curve at three pressures.
 
+<!-- example: natsci/guide/chem_01_surfaces/adsorption_isotherms_3.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -136,6 +141,7 @@ temperature (K)                      [250.0000, 300.0000, 350.0000]
 pressure for half coverage           [0.5395, 5.9791, 33.3298]
 Sips (qm = 2, K = 1, n = 2)           [0.4805, 1.0000, 1.5195]
 ```
+<!-- /example -->
 
 To half-cover the surface needs a pressure of `0.5395` at `250` K, `5.9791` at `300` K and `33.3298` at `350` K, in the pressure units of the binding constant `k0`: a rise by a factor of about sixty over a hundred degrees. The Sips isotherm with {math}`q_m = 2`, {math}`K = 1` and {math}`n = 2` gives `1.0000`, half the capacity, at a pressure of `1`, and `0.4805` and `1.5195` a decade below and above it.
 
@@ -152,6 +158,7 @@ To half-cover the surface needs a pressure of `0.5395` at `250` K, `5.9791` at `
 
 The BET model describes a gas that builds layers. If you apply `bet_fit` to a plateau-shaped (Langmuir) isotherm, it returns numbers, but they are not a surface area. The program fits the same Langmuir data over a narrow and a wide range of relative pressure.
 
+<!-- example: natsci/guide/chem_01_surfaces/adsorption_isotherms_4.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -183,11 +190,13 @@ Output
 range 0.05 to 0.30: monolayer [1.3248], C [-86.9154], R^2 [0.9921]
 range 0.05 to 0.90: monolayer [0.2772], C [-4.9153], R^2 [0.7295]
 ```
+<!-- /example -->
 
 The fit constant `c` is an energy ratio and must be positive. Here it is `-86.9154` and `-4.9153`, and the quality of the fit falls from `0.9921` to `0.7295` as the range widens. A negative `c` or a poor `r_squared` is the signal that BET does not describe your data; use `langmuir` for it instead of reading a surface area from the monolayer.
 
 The binding constant `k` and the pressure must be in reciprocal units. The program evaluates one gas at 1 bar with `K = 2` per bar, once in consistent units and twice with the pressure in pascal.
 
+<!-- example: natsci/guide/chem_01_surfaces/adsorption_isotherms_5.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -222,6 +231,7 @@ pressure in Pa,  K per bar     [1.0000]
 pressure in Pa,  K per pascal  [0.6667]
 negative pressure: natsci::surface::langmuir: the pressure must not be negative
 ```
+<!-- /example -->
 
 In bar the coverage is `0.6667`. With the pressure in pascal but `k` still per bar, the product `k p` is `200000` and the coverage comes out `1.0000`, a full surface: the call cannot know your units, so no error is possible. Converting `k` to per pascal (`2.0e-5`) restores `0.6667`. A pressure below zero, which cannot be a unit slip, is refused with the message shown.
 

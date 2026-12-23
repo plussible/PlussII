@@ -24,6 +24,7 @@ with the host death and recovery rates $b$ and $\gamma$ and the vector death rat
 
 The program defines a disease with four infectious stages (the last not infectious), computes $R_0$ from the split, and reconstructs it by hand from the stage formula.
 
+<!-- example: natsci/guide/bio_30_reproduction_numbers/structured_models_1.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -63,6 +64,7 @@ first row of F V^-1       [1.8000, 1.0000, 0.5000, 0.0000]
 reproduction number       [1.8000]
 by hand                   [1.8000]
 ```
+<!-- /example -->
 
 The split has `4` infected compartments. The first row of the next-generation matrix, `(1.8, 1.0, 0.5, 0)`, gives the expected number of cases caused by a person who starts in stage 1, 2, 3 or 4: `1.8`, `1.0`, `0.5` and none, because infectiousness fades along the course of the disease and the last stage is not infectious. New infections always start in stage 1, so $R_0$ is the first entry, `1.8`. The hand calculation $0.5/0.5 + (0.4/0.5)(0.3/0.45) + (0.4/0.5)(0.3/0.45)(0.2/0.4)$, the three stage contributions $1 + 0.5333 + 0.2667$, gives the same `1.8000`.
 
@@ -70,6 +72,7 @@ The split has `4` infected compartments. The first row of the next-generation ma
 
 The program computes the threshold of each strain by hand and from the model, then introduces both strains at a tiny level and follows the epidemic to `t = 1000`.
 
+<!-- example: natsci/guide/bio_30_reproduction_numbers/structured_models_2.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -108,6 +111,7 @@ t = [50.0000]  (I1, I2, S) [0.0044, 0.4952, 0.5003]
 t = [200.0000]  (I1, I2, S) [0.0000, 0.5000, 0.5000]
 t = [1000.0000]  (I1, I2, S) [0.0000, 0.5000, 0.5000]
 ```
+<!-- /example -->
 
 The strains have $R_0^{(j)} = 1.8$ and $2.0$ and the model's threshold is the larger, `2.0000`. Both strains spread at first, but the second has the higher threshold, and by `t = 200` the first has vanished (`0.0000`) while the second holds `0.5000` of the population with a susceptible fraction `0.5000` $= 1/R_0$. Competitive exclusion: the strain that drives the susceptibles lowest wins.
 
@@ -115,6 +119,7 @@ The strains have $R_0^{(j)} = 1.8$ and $2.0$ and the model's threshold is the la
 
 The program computes $R_0$ of the vector-host model from its split and from the closed form, introduces a few infected hosts, and follows the infection; then it weakens the biting rates to see the infection die out.
 
+<!-- example: natsci/guide/bio_30_reproduction_numbers/structured_models_3.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -160,6 +165,7 @@ t = [60.0000]  (I, V, S, M) [0.5455, 0.4500, 0.4545, 0.5500]
 t = [200.0000]  (I, V, S, M) [0.5455, 0.4500, 0.4545, 0.5500]
 R0 with weaker biting      [0.5000]
 ```
+<!-- /example -->
 
 The numerical and closed-form thresholds agree at `2.0000`. From one percent infected hosts the infection climbs to `0.4955` of hosts by time `20` and settles at an endemic state, `(0.5455, 0.4500, 0.4545, 0.5500)`, by time `60` that stays the same to time `200`. If the biting rates are cut to a quarter, $R_0$ falls to `0.5000` (it scales with the square root of the product of the two rates), and the infection cannot be sustained.
 
@@ -174,6 +180,7 @@ The numerical and closed-form thresholds agree at `2.0000`. From one percent inf
 
 The staged model needs one infectivity and one progression rate for every stage but the last, and a death rate for every stage. The program gives it the wrong lengths and then a single stage.
 
+<!-- example: natsci/guide/bio_30_reproduction_numbers/structured_models_4.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -213,6 +220,7 @@ wrong rate lengths: natsci: staged: beta/nu need m-1 entries and d needs m
 one stage: natsci: staged: need at least two infectious stages
 R0 with three stages [1.5333]
 ```
+<!-- /example -->
 
 The first is refused with the required lengths, `m-1` entries for the infectivity and progression and `m` for the death rates; the second because a staged model needs at least two stages. With the right lengths the model returns $R_0 = 1.5333$ for three stages, as the hand formula gives: $0.5/0.5 + (0.4/0.5)(0.3/0.45) = 1 + 0.5333$.
 

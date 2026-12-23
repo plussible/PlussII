@@ -21,6 +21,7 @@ Light of intensity {math}`I_0` that crosses a path {math}`\ell` of a solution wi
 
 The absorptivity is {math}`1.2\times10^{4}` L mol{math}`^{-1}` cm{math}`^{-1}` and the cell is {math}`1` cm. Five concentrations from {math}`2\ \mu`M to {math}`50\ \mu`M are five lanes with one species each. The program prints the absorbance and transmittance, then the absorbance in a {math}`2` cm cell.
 
+<!-- example: natsci/guide/chem_07_spectroscopy/absorption_1.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -56,6 +57,7 @@ absorbance             [0.024000, 0.060000, 0.120000, 0.240000, 0.600000]
 transmittance          [0.946237, 0.870964, 0.758578, 0.575440, 0.251189]
 absorbance, 2 cm cell  [0.048000, 0.120000, 0.240000, 0.480000, 1.200000]
 ```
+<!-- /example -->
 
 The absorbance is linear in concentration: `0.024000` at {math}`2\ \mu`M and `0.600000` at {math}`50\ \mu`M, a factor of {math}`25` for a factor of {math}`25`. The transmittance is not linear: it falls from `0.946237` to `0.251189`, a loss of three quarters of the light. Doubling the path doubles every absorbance, `0.048000` to `1.200000`.
 
@@ -63,6 +65,7 @@ The absorbance is linear in concentration: `0.024000` at {math}`2\ \mu`M and `0.
 
 Two absorbers X and Y have absorptivities at three wavelengths, one row for each wavelength. A mixture of {math}`3\times10^{-5}` mol/L of X and {math}`1\times10^{-5}` mol/L of Y in a {math}`1` cm cell is measured. The program computes the three absorbances and then solves the {math}`2\times2` system from the {math}`400` and {math}`600` nm readings to recover the concentrations.
 
+<!-- example: natsci/guide/chem_07_spectroscopy/absorption_2.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -102,6 +105,7 @@ Output
 absorbance at 400, 500, 600 nm  [0.320000, 0.200000, 0.165000]
 recovered concentrations (mol/L) [0.000030, 0.000010]
 ```
+<!-- /example -->
 
 The mixture absorbs `0.320000`, `0.200000` and `0.165000` at the three wavelengths, the sums of the two contributions (at {math}`400` nm, {math}`0.30 + 0.02`). Two readings are enough to recover `0.000030` and `0.000010` mol/L exactly. With measurement noise a third wavelength would be used in a least-squares fit, and the wavelengths should be chosen where the two absorbers differ most, here {math}`400` nm for X and {math}`600` nm for Y.
 
@@ -115,6 +119,7 @@ The mixture absorbs `0.320000`, `0.200000` and `0.165000` at the three wavelengt
 
 The species axis of the absorptivity and of the concentration must agree. The program passes one absorptivity against two concentrations, writes a single species correctly, and computes the absorbance of a strongly absorbing sample.
 
+<!-- example: natsci/guide/chem_07_spectroscopy/absorption_3.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -152,6 +157,7 @@ mismatched species axes: natsci: absorbance: absorptivity and concentration need
 one species, one absorptivity: [0.3000]
 absorbance [12.0000] transmittance [0.0000]
 ```
+<!-- /example -->
 
 One absorptivity against two concentrations is an error that says what is wrong: the two species axes disagree, and the function does not guess that you meant the same absorptivity for both. A single species with an explicit trailing axis of size one is fine, `0.3000`. The last line shows a sample at {math}`1` mmol/L with absorbance `12.0000`: the law holds, but only {math}`10^{-12}` of the light arrives, which no instrument can read, and in practice such a sample is diluted.
 

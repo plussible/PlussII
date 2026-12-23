@@ -44,6 +44,7 @@ You describe the mechanism with `pluss::ma::natsci::chemistry::thermo::SpeciesDa
 
 A small system that you can check by hand is used here and on the next two pages: a diatomic {math}`\mathrm{X_2}` that dissociates into two atoms {math}`\mathrm{X}`, {math}`\mathrm{X_2} \rightleftharpoons 2\mathrm{X}`. Its thermodynamic data have constant heat capacities, {math}`c_p/R = 3.5` for {math}`\mathrm{X_2}` and {math}`2.5` for {math}`\mathrm{X}`, and the atom is {math}`\Delta H/R = 12000` K (about {math}`100` kJ/mol) above the molecule. The program builds the mechanism, prints its size and stoichiometry, evaluates {math}`K_c` at four temperatures, and then evaluates the forward and reverse rates of progress and the net production rates at {math}`2000` K and {math}`1` atm for a mixture that is {math}`90\%` molecule by mole. The forward rate constant is {math}`k = 10^{8}e^{-E_a/RT}` s{math}`^{-1}` with {math}`E_a = 100` kJ/mol.
 
+<!-- example: natsci/guide/chem_09_gas_phase/mechanisms_1.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -109,6 +110,7 @@ log10 Kc (mol/m^3)       [1.4601, 3.2853, 4.2164, 5.1730]
 forward / reverse rate of progress (mol/m^3/s) [1340954.1698] / [5.5164]
 net production of X2, X (mol/m^3/s)            [-1340948.6534, 2681897.3068]
 ```
+<!-- /example -->
 
 The model has `2` species, `1` reaction and `1` element, and the stoichiometry row is {math}`(-1, +2)`: one molecule lost, two atoms made. The equilibrium constant grows from {math}`10^{1.46}` to {math}`10^{5.17}` mol/m{math}`^3` between {math}`1000` and {math}`3000` K, as it must for a dissociation that absorbs heat. At the chosen state the forward rate of progress is `1340954.1698` mol/(m{math}`^3` s) and the reverse rate only `5.5164`, because there is little atom to recombine. The net production is {math}`-q` for the molecule, `-1340948.6534`, and {math}`+2q` for the atom, `2681897.3068`: the atom is made twice as fast as the molecule is lost.
 
@@ -116,6 +118,7 @@ The model has `2` species, `1` reaction and `1` element, and the stoichiometry r
 
 The temperature has shape {math}`[4, 3]` and the concentrations {math}`[4, 3, 2]`: four temperatures against three compositions. The net production of atoms is evaluated on the whole grid, with the equilibrium constant at {math}`1500` K for reference.
 
+<!-- example: natsci/guide/chem_09_gas_phase/mechanisms_2.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -183,6 +186,7 @@ net production of X (mol/m^3/s), rows 1000..2500 K, columns x(X2) = 0.9, 0.5, 0.
 [1465303.6158, 814051.0497, 162789.9553]
 Kc at 1500 K (mol/m^3) [1928.8942]
 ```
+<!-- /example -->
 
 The result has shape {math}`4\times3\times2`, one production rate for every species at every state. The rate of making atoms rises by a factor of about `1400` from `1075.8288` at {math}`1000` K to `1465303.6158` at {math}`2500` K for the same composition, and falls as the molecule is used up, from `59296.4457` at {math}`x_{\mathrm{X_2}} = 0.9` to `6560.8647` at {math}`0.1` at {math}`1500` K. All values are positive: these states are far below the equilibrium ratio {math}`c_{\mathrm X}^2/c_{\mathrm{X_2}} = K_c = 1928.8942` mol/m{math}`^3`, so the net reaction is always dissociation.
 
@@ -190,6 +194,7 @@ The result has shape {math}`4\times3\times2`, one production rate for every spec
 
 Real thermodynamic data come next. The program defines three species, `O2`, `O` and `Ar`, with their seven-coefficient polynomials, and one reaction, the recombination {math}`\mathrm{O}+\mathrm{O}+M\to\mathrm{O_2}+M` with argon as a weaker third body than the others. At `3000` K with `[O2] = 4`, `[O] = 8` and `[Ar] = 20` mol/m³, the program prints the two rates of progress, the net production of each species, the change of each element, the same production computed from thermodynamic data evaluated once, and the state at which the reaction balances.
 
+<!-- example: natsci/guide/chem_09_gas_phase/mechanisms_3.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -264,6 +269,7 @@ with shared thermo            [7.2978e+04, -1.4596e+05, 0.0000e+00]
 at equilibrium [O2] = Kc [O]^2 = 1.2308e+03
 net production at that state   [-1.3970e-09, 2.7940e-09, 0.0000e+00]
 ```
+<!-- /example -->
 
 The forward reaction runs at `7.32e4` mol/m³/s and the reverse at `2.38e2`, so `O2` is produced at `7.30e4` and `O` consumed at `1.46e5`, twice as fast, as the stoichiometry says; argon is untouched. The element rates are zero, since atoms are conserved. Passing the thermodynamic data in gives the same numbers, which is what a reactor does at every step to avoid evaluating them twice. At {math}`[\mathrm{O_2}] = K_c[\mathrm{O}]^2 = 1230.8` mol/m³ the net production vanishes up to rounding (`1e-9` against `1e5`).
 
@@ -271,6 +277,7 @@ The forward reaction runs at `7.32e4` mol/m³/s and the reverse at `2.38e2`, so 
 
 The same reaction with `[Ar] = 30` mol/m³, written in centimetre-mole-second units and again in SI units, and with argon counting as an inert bath.
 
+<!-- example: natsci/guide/chem_09_gas_phase/mechanisms_4.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -335,6 +342,7 @@ k_f  cgs units   [1.6740e+03]
 k_f  SI units    [1.6740e+03]
 k_f  argon inert [1.8000e+02]
 ```
+<!-- /example -->
 
 The third-body concentration is `1 + 2 + 0.83 x 30 = 27.9` mol/m³. The rate constant `1.2e17` cm⁶/mol²/s and the same number in SI, `1.2e5` m⁶/mol²/s, give the same `1674` per second. With the efficiency of argon set to zero the rate falls to `180`, the ratio `3/27.9` of the third-body concentrations.
 
@@ -342,6 +350,7 @@ The third-body concentration is `1 + 2 + 0.83 x 30 = 27.9` mol/m³. The rate con
 
 A falloff version of the recombination with a high-pressure limit, a low-pressure limit and Troe parameters, at `1000` K and five argon concentrations from `0.01` to `10⁶` mol/m³. The program prints the effective rate constant with the Lindemann form and with the Troe form, and the high-pressure limit.
 
+<!-- example: natsci/guide/chem_09_gas_phase/mechanisms_5.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -412,6 +421,7 @@ Lindemann k (m^3/mol/s) [1.4398e+00, 1.1881e+02, 5.4546e+03, 9.9174e+03, 9.9992e
 Troe k      (m^3/mol/s) [1.1377e+00, 7.2497e+01, 1.6768e+03, 7.5254e+03, 9.5207e+03]
 high-pressure limit     1.0000e+04
 ```
+<!-- /example -->
 
 At low density the rate constant grows in proportion to the bath concentration (`1.44` to `118.8` for a hundredfold increase, from the Lindemann form), then saturates at the high-pressure limit `1.0000e4` m³/mol/s (`5.45e3` at `100`, `9.9992e3` at `10⁶`). The Troe broadening lowers the curve everywhere, by about a third in the middle (`1.68e3` against `5.45e3` at `100`) and by `5%` at the highest density, where it has not quite reached the limit.
 
@@ -419,6 +429,7 @@ At low density the rate constant grows in proportion to the bath concentration (
 
 The recombination marked irreversible shows a zero reverse rate. The program then lists the species, elements, the stoichiometry matrix (reactions by species), the composition matrix (species by elements) and the molar masses.
 
+<!-- example: natsci/guide/chem_09_gas_phase/mechanisms_6.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -494,6 +505,7 @@ stoichiometry [reaction x species]  [1, -2, 0]
 composition   [species x element]   [2, 0, 1, 0, 0, 1]
 has molar masses: yes   molar masses (kg/mol) [3.1998e-02, 1.5999e-02, 3.9950e-02]
 ```
+<!-- /example -->
 
 The forward progress rate is the same `8.19e4` in both versions, and the reverse is `2.66e2` for the reversible reaction and exactly `0` for the irreversible one. The names are `O2 O Ar` in the order given (`O` has index `1`); the stoichiometry row `[1, -2, 0]` says that one `O2` is made and two `O` are consumed; the composition matrix has `O2 = 2 O`, `O = 1 O` and `Ar = 1 Ar`.
 
@@ -509,6 +521,7 @@ The forward progress rate is the same `8.19e4` in both versions, and the reverse
 
 The mechanism is checked when it is built and the thermodynamics when it is evaluated: unknown species names, non-positive pre-exponential factors and temperatures outside the data are refused. A rate constant in the wrong units is not refused, because the number is legal.
 
+<!-- example: natsci/guide/chem_09_gas_phase/mechanisms_7.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -584,6 +597,7 @@ negative A:             natsci: kinetics: pre-exponential must be positive (reac
 5000 K:                 natsci::thermo: temperature must be inside the common NASA validity range [300.000000, 3500.000000] K
 100 K:                  natsci::thermo: temperature must be inside the common NASA validity range [300.000000, 3500.000000] K
 ```
+<!-- /example -->
 
 The same `1.2e17` gives `1.98e3` per second with the right units and `1.98e15` when the default SI units are assumed, a factor of `10^12` that nothing can detect for you. An unknown product, a negative pre-exponential factor and temperatures of `5000` and `100` K, outside the `300`-`3500` K range of the data, are refused with a message.
 

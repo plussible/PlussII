@@ -18,6 +18,7 @@ Filtering the momentum equation at a width {math}`\Delta` leaves a subgrid stres
 
 The Taylor-Green vortex {math}`u = (-\cos x \sin y,\ \sin x \cos y)` has the strain components {math}`S_{11} = -S_{22} = \sin x \sin y` and {math}`S_{12} = 0`, so {math}`|S| = 2 |\sin x \sin y|` and the Smagorinsky viscosity is {math}`(C_s\Delta)^2 \cdot 2|\sin x \sin y|` with {math}`\Delta` the cell size. The program evaluates the closure on a `16 x 16` grid and compares it with this formula.
 
+<!-- example: natsci/guide/phys_07_les/eddy_viscosity_1.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -73,6 +74,7 @@ largest eddy viscosity 0.008356 m^2/s; from the formula (Cs Delta)^2 |S| = 0.008
 largest difference between the two fields 0.000219
 eddy viscosity where the strain is largest (cell 4, 4): 0.008356; next to the point where it vanishes (cell 0, 0): 0.000331
 ```
+<!-- /example -->
 
 The largest eddy viscosity from the library is `0.008356` against `0.008574` from the formula, and the fields differ by at most `0.000219`: the library takes the strain from central differences on the grid, which under-read the gradient of a wave a few cells wide by a factor {math}`\sin(kh)/(kh)`. The viscosity follows the strain: `0.008356` in the cell where the strain is largest and only `0.000331` in a cell next to the point where it vanishes.
 
@@ -80,6 +82,7 @@ The largest eddy viscosity from the library is `0.008356` against `0.008574` fro
 
 Here is what separates the closures. The program applies each to two flows on a `32 x 32` grid: a pure shear {math}`u = \sin y`, and the Taylor-Green vortex, and prints the largest eddy viscosity in each case.
 
+<!-- example: natsci/guide/phys_07_les/eddy_viscosity_2.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -140,6 +143,7 @@ Smagorinsky:  1.102e-03   2.193e-03
 WALE:  0.000e+00   2.751e-03
 dynamic Smagorinsky:  0.000e+00   1.047e-19
 ```
+<!-- /example -->
 
 On the pure shear the Smagorinsky model gives `1.102e-03`, which is {math}`(0.17 \cdot 0.196)^2 \cdot 1`: it sees strain and adds viscosity, although the flow is laminar. The WALE model gives exactly zero, because a pure shear has no rotation-strain interaction that its numerator picks up. On the vortex WALE gives `2.751e-03` and Smagorinsky `2.193e-03`; the dynamic model gives `1.047e-19`, round-off. A flow of a single smooth mode has no small-scale content: the Germano identity finds nothing to model, and the dynamic model switches itself off, which is the behaviour you want from a closure in a flow that is already resolved.
 
@@ -147,6 +151,7 @@ On the pure shear the Smagorinsky model gives `1.102e-03`, which is {math}`(0.17
 
 The eddy viscosity is a product of the square of the constant and the square of the width. The program doubles each in turn and prints the maximum viscosity of the vortex, then switches to the WALE model with its own default constant.
 
+<!-- example: natsci/guide/phys_07_les/eddy_viscosity_3.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -205,6 +210,7 @@ constant doubled:                            0.033422  (ratio 4.000000)
 filter width doubled:                        0.033422  (ratio 4.000000)
 WALE with its default constant 0.325:        0.010475
 ```
+<!-- /example -->
 
 Doubling the constant multiplies the largest viscosity by exactly `4.000000`, and so does doubling the filter width. The two are interchangeable in the Smagorinsky model, which is why a constant is only meaningful together with a stated filter width. The default width is the cell size; setting `closure.width` to a larger multiple of the cell size means the model represents a larger part of the flow. The WALE viscosity with its default `0.325` is `0.010475` here, about 1.25 times the Smagorinsky value, because its default constant is larger.
 
@@ -219,6 +225,7 @@ Doubling the constant multiplies the largest viscosity by exactly `4.000000`, an
 
 Smagorinsky adds viscosity to a laminar flow. The flow {math}`u = \sin y` decays at the pure viscous rate, so any extra loss is the closure's. The program runs it for `t = 0.5` with a molecular viscosity of `0.001` and the Smagorinsky and WALE closures.
 
+<!-- example: natsci/guide/phys_07_les/eddy_viscosity_4.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -280,6 +287,7 @@ exact decay of the laminar flow: 0.249750 after t = 0.5, from 0.250000
 Smagorinsky: kinetic energy after t = 0.5 is 0.249522
 WALE       : kinetic energy after t = 0.5 is 0.249753
 ```
+<!-- /example -->
 
 The exact molecular decay brings the kinetic energy from `0.25` to `0.249750`. With the WALE closure the energy after `t = 0.5` is `0.249753`, the exact value to within the discretisation error; with Smagorinsky it is `0.249522`: the model drained almost twice as much energy as the molecular viscosity does, from a flow in which there is no turbulence to model. For a flow that may be laminar over part of the domain, choose WALE or the dynamic model.
 

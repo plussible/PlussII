@@ -24,6 +24,7 @@ Because the delay is read from a sampled path it is only as fine as the time gri
 
 Two moles of hydrogen, one of oxygen and seven of argon at `1200` K and `1` atm, seeded with a trace of `H` atoms. The program samples `121` times from `0.1 µs` to `10 ms` on a logarithmic grid, prints the temperature at six of them and the ignition delay.
 
+<!-- example: natsci/guide/chem_09_gas_phase/hydrogen_ignition_1.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -114,6 +115,7 @@ time (s)        [1.0000e-07, 4.6416e-06, 3.1623e-05, 2.1544e-04, 1.4678e-03, 1.0
 temperature (K) [1.2000e+03, 1.2000e+03, 1.2001e+03, 2.8056e+03, 2.9512e+03, 2.9512e+03]
 ignition delay  [6.5013e-05]
 ```
+<!-- /example -->
 
 The temperature stays at `1200.0` K for the first `30 µs`, has jumped to `2806` K by `215 µs` and ends at `2951` K. The steepest rise lies at `6.5e-5` s, the ignition delay on this grid.
 
@@ -121,6 +123,7 @@ The temperature stays at `1200.0` K for the first `30 µs`, has jumped to `2806`
 
 The same mixture started at `1000`, `1100`, `1200`, `1300` and `1400` K as five lanes of one batch, with `241` times from `0.1 µs` to `1` s. The program prints the delay, the final temperature and the temperature rise of every lane.
 
+<!-- example: natsci/guide/chem_09_gas_phase/hydrogen_ignition_2.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -217,6 +220,7 @@ ignition delay (s)  [1.788e-04, 9.769e-05, 6.105e-05, 4.080e-05, 2.916e-05]
 final T (K)         [2.921e+03, 2.936e+03, 2.951e+03, 2.966e+03, 2.980e+03]
 temperature rise (K)[1.921e+03, 1.836e+03, 1.751e+03, 1.666e+03, 1.580e+03]
 ```
+<!-- /example -->
 
 The delay falls from `1.79e-4` s at `1000` K to `2.92e-5` s at `1400` K, a factor of `6`. A fit of {math}`\ln\tau` against {math}`1/T` between the two ends gives an apparent activation temperature of `6.3e3` K, about `53` kJ/mol, below the `71` kJ/mol barrier of the branching step {math}`\mathrm{H}+\mathrm{O_2}`, because several steps contribute. The final temperature rises with the starting temperature (`2921` to `2980` K) but the rise falls from `1921` to `1580` K: the hotter gas ends in a state with more of its energy in dissociated products.
 
@@ -224,6 +228,7 @@ The delay falls from `1.79e-4` s at `1000` K to `2.92e-5` s at `1400` K, a facto
 
 The `1200` K case again, now looking at the radical concentrations on a uniform grid from `0` to `30 µs`.
 
+<!-- example: natsci/guide/chem_09_gas_phase/hydrogen_ignition_3.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -319,6 +324,7 @@ time (s)        [0.0000e+00, 5.0000e-06, 1.0000e-05, 1.5000e-05, 2.0000e-05, 2.5
 T (K)           [1.2000e+03, 1.2000e+03, 1.2000e+03, 1.2000e+03, 1.2000e+03, 1.2000e+03, 1.2000e+03]
 growth rate of [OH] (1/s) 2.7670e+05
 ```
+<!-- /example -->
 
 Every `5 µs` each radical concentration grows by the same factor of `4` (`[H]` from `3.2e-7` to `1.3e-6` to `5.1e-6` mol/m³), a straight line on a logarithmic scale, which is the signature of the chain reaction. The growth rate of `[OH]` is `2.77e5` per second, {math}`\ln 4/5\,\mu s`. Over the same `30 µs` the temperature stays at `1200` K: the pool must become large before the heat release is felt, which is why the delay looks sudden.
 
@@ -333,6 +339,7 @@ Every `5 µs` each radical concentration grows by the same factor of `4` (`[H]` 
 
 The delay is only as good as the time grid and the window. A coarse grid gives a coarse number, a window that ends before the ignition still returns a number, and the starting radical pool matters.
 
+<!-- example: natsci/guide/chem_09_gas_phase/hydrogen_ignition_4.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -435,6 +442,7 @@ window ends at 18 us:  'delay' = 1.690e-05 s, temperature rise only 1.567e-03 K
 seed 1e-8:   delay = 6.220e-05 s
 no seed:     delay = 1.172e-04 s
 ```
+<!-- /example -->
 
 The same mixture gives `8.2e-5`, `6.7e-5` and `6.2e-5` s with `20`, `80` and `320` grid points, so the first two digits need a fine grid. A window that ends at `18 µs` returns `1.7e-5` s although the gas warmed by only `0.0016` K, so check that the temperature rose before you trust the value. Without the `H` seed the delay is `1.17e-4` s instead of `6.2e-5` s.
 

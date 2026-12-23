@@ -29,6 +29,7 @@ W = \tfrac{\gamma + 1}{4} U + \sqrt{\left(\tfrac{\gamma + 1}{4} U\right)^2 + c_1
 
 so it moves away from the wall at {math}`s = W - U`; mass and momentum balance then give the density {math}`\rho_2 = \rho_1 (s + U)/s` and the pressure {math}`p_2 = p_1 + \rho_1 U (s + U)` behind it. The program runs 400 cells to `t = 0.3` with a dimensionless gas (gas constant 1, so that {math}`T = p/\rho`) and compares with these formulas.
 
+<!-- example: natsci/guide/phys_06_gas_dynamics/walls_inlets_outlets_1.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -107,6 +108,7 @@ after 0.3000 the gas next to the wall (cells 0 and 50) and far from it (cell 380
 exact shock speed 0.9266, exact position 0.2780, computed position (density crosses 1.5) 0.2787
 exact density behind the shock 2.0792, exact pressure behind it 2.9266
 ```
+<!-- /example -->
 
 The shock sits at `0.2787` against the exact `0.2780` (the position is read as the first cell where the density falls below 1.5, so it is good to a cell, `0.0025`). The plateau at cell 50 has density `2.0789` and pressure `2.9265` against the exact `2.0792` and `2.9266`, the gas is at rest, and the temperature `1.4077` agrees with {math}`p/\rho`. The far gas is untouched: density, speed -1 and pressure 1. Cell 0 shows the one blemish of a numerical wall: its density `1.9548` is lower than the plateau's `2.0789` while the pressure agrees, the familiar wall-heating error, a small entropy defect confined to the first cell.
 
@@ -114,6 +116,7 @@ The shock sits at `0.2787` against the exact `0.2780` (the position is read as t
 
 Run the shock tube of the previous page to `t = 0.4`, by which time the shock has reached the right end, once with a closed right end and once with a plain `gas::outlet`, which lets the gas leave as if the tube continued. The program prints the density near the right end for both.
 
+<!-- example: natsci/guide/phys_06_gas_dynamics/walls_inlets_outlets_2.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -174,6 +177,7 @@ Output
  0.9525        0.5095                    0.2644
  0.9975        0.4958                    0.2612
 ```
+<!-- /example -->
 
 Up to `x = 0.8525` the two profiles are identical, because nothing has reached the end yet. After that the closed end has reflected the shock: the density behind the reflected shock is `0.5112`, `0.5095` and `0.4958`, higher than anything in the single-pass solution. With the outlet the shock leaves without a trace, and the cells next to the end hold the density of the gas behind the contact, `0.2693`, `0.2644` and `0.2612`, which is the plateau value `0.2655` of the exact solution. An outlet with no pressure given extrapolates the interior and is the right choice when the end should be invisible.
 
@@ -181,6 +185,7 @@ Up to `x = 0.8525` the two profiles are identical, because nothing has reached t
 
 A subsonic inlet specified by total temperature 1.0 and total pressure 1.2 feeds a duct whose outlet is held at pressure 1.0. Starting from gas at rest, the flow settles to a uniform state that isentropic relations give exactly: {math}`p/p_0 = (1 + \tfrac{\gamma - 1}{2} M^2)^{-\gamma/(\gamma - 1)}` fixes the Mach number from the pressure ratio, and {math}`T = T_0/(1 + \tfrac{\gamma-1}{2} M^2)` fixes the rest. The program runs to `t = 12`, about twenty flow-through times, and compares the mid-duct state with the theory.
 
+<!-- example: natsci/guide/phys_06_gas_dynamics/walls_inlets_outlets_3.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -240,6 +245,7 @@ Output
 mid-duct state at t = 12 after 4919 steps:   density 1.0545, speed 0.5934, pressure 1.0014, temperature 0.9496
 isentropic theory:                          density 1.0535, speed 0.5961, pressure 1.0000, temperature 0.9492  (Mach 0.5171)
 ```
+<!-- /example -->
 
 The Mach number the pressure ratio demands is `0.5171`. The mid-duct values after 4919 steps are density `1.0545`, speed `0.5934`, pressure `1.0014` and temperature `0.9496`, against the isentropic `1.0535`, `0.5961`, `1.0000` and `0.9492`: agreement to a fraction of a percent, with the small remaining difference a slow acoustic transient. Nothing in the setup fixes the speed or the density: the inlet imposes the total conditions, the outlet imposes the pressure, and the flow finds the speed that satisfies both.
 
@@ -254,6 +260,7 @@ The Mach number the pressure ratio demands is `0.5171`. The mid-duct values afte
 
 A pressure outlet will not accept gas flowing back in, and `bounds` needs a rule for every face. The program shows an outlet with leaving and with entering gas, and a box with only one face given a rule.
 
+<!-- example: natsci/guide/phys_06_gas_dynamics/walls_inlets_outlets_4.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -312,6 +319,7 @@ speed 0.1000: accepted
 speed -0.1000: natsci::fluids::gas::boundary: pressure outlet encountered backflow; use a characteristic far field or prescribed state
 one face only: natsci::fluids::gas::bounds: expected exactly one rule per face
 ```
+<!-- /example -->
 
 The stream leaving at speed `0.1` is accepted; the same stream entering at speed `-0.1` is refused with a message that names the remedy: use a characteristic far field or a prescribed state. Leaving out a face is an error rather than an open end, because `bounds` expects exactly one rule per face. A tiny reversal of a few units in the last place, which rounding can produce in gas at rest, is not counted as backflow.
 

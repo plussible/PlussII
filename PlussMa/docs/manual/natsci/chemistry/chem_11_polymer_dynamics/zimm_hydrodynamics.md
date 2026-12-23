@@ -32,6 +32,7 @@ The functions are `pluss::ma::natsci::chemistry::polymer_dynamics::zimm_hydrodyn
 
 The program prints the coupling matrix of a four-bead chain at {math}`h^* = 0.2`, and the four smallest nonzero eigenvalues of a `50`-bead chain at {math}`h^* = 0`, `0.15` and `0.25` next to the Rouse eigenvalues.
 
+<!-- example: natsci/guide/chem_11_polymer_dynamics/zimm_hydrodynamics_1.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -67,6 +68,7 @@ h* = 0.15000   lambda_1..4 [0.00838, 0.02772, 0.05453, 0.08798]
 h* = 0.25000   lambda_1..4 [0.01126, 0.03554, 0.06710, 0.10456]
 Rouse            lambda_1..4 [0.00395, 0.01577, 0.03543, 0.06283]
 ```
+<!-- /example -->
 
 The off-diagonal entries are {math}`\sqrt{2}h^*/\sqrt{|n-m|}`: `0.28284` for neighbours, `0.20000` for beads two apart and `0.16330` for three apart, so the coupling falls off slowly with distance along the chain. With {math}`h^* = 0` the eigenvalues are the Rouse eigenvalues, `0.00395, 0.01577, ...`, and each increase of the interaction raises them: the slowest mode has `0.00838` at `0.15` and `0.01126` at `0.25`, which means shorter relaxation times.
 
@@ -74,6 +76,7 @@ The off-diagonal entries are {math}`\sqrt{2}h^*/\sqrt{|n-m|}`: `0.28284` for nei
 
 The slowest relaxation time in units of {math}`\zeta b^2/(3k_BT)`, for chains of `25` to `200` beads, for the Rouse model and for the Zimm model at {math}`h^* = 0.25`, and the exponent with which each grows between `200` and `400` beads.
 
+<!-- example: natsci/guide/chem_11_polymer_dynamics/zimm_hydrodynamics_2.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -114,6 +117,7 @@ N = 100   tau_1 Rouse = 1013.2952   Zimm = 251.0249   ratio = 4.0366
 N = 200   tau_1 Rouse = 4052.9307   Zimm = 709.4288   ratio = 5.7129
 exponent of tau_1 between N = 200 and 400:  Rouse 2.0000   Zimm 1.4987
 ```
+<!-- /example -->
 
 The Rouse time is `63.4` for `25` beads and quadruples with every doubling; the Zimm time is `31.4`, and the ratio between the two grows from `2.02` to `5.71` as the chain lengthens, because a longer coil shields its interior from the solvent more effectively. The fitted exponents are `2.0000` for Rouse and `1.4987` for Zimm, the {math}`3/2` that the theory predicts.
 
@@ -121,6 +125,7 @@ The Rouse time is `63.4` for `25` beads and quadruples with every doubling; the 
 
 A polymer in water at `298` K: bond length `0.5` nm, solvent viscosity {math}`8.9\times10^{-4}` Pa s and a bead of radius `0.125` nm, so that the bead friction is {math}`6\pi\eta_s a`. The program derives the interaction parameter from these numbers, then prints the diffusion coefficient of chains of `20`, `80` and `320` beads with and without hydrodynamic interaction, and the hydrodynamic radius {math}`k_BT/(6\pi\eta_s D)`.
 
+<!-- example: natsci/guide/chem_11_polymer_dynamics/zimm_hydrodynamics_3.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -160,6 +165,7 @@ N = 20   D Rouse = 9.8092e-11   D Zimm = 4.0391e-10   R_h (nm) = 6.0713e-01
 N = 80   D Rouse = 2.4523e-11   D Zimm = 2.0190e-10   R_h (nm) = 1.2146e+00
 N = 320   D Rouse = 6.1307e-12   D Zimm = 1.0099e-10   R_h (nm) = 2.4283e+00
 ```
+<!-- /example -->
 
 The numbers give {math}`h^* = 0.244`, close to the typical `0.25`. With the interaction, the diffusion coefficient falls by a factor of `2` for every fourfold increase of the chain length (`4.04e-10`, `2.02e-10`, `1.01e-10` m²/s), the {math}`N^{-1/2}` law, while the Rouse chain falls by a factor of `4`. At `320` beads the Rouse value is `16` times too small. The hydrodynamic radius doubles from `0.61` to `1.21` to `2.43` nm for each fourfold increase in length, which is how a coil's size grows with the square root of its length.
 
@@ -173,6 +179,7 @@ The numbers give {math}`h^* = 0.244`, close to the typical `0.25`. With the inte
 
 The interaction parameter is checked: it has to be non-negative, and small enough for the coupling matrix to remain positive definite. The friction, bond length and thermal energy have to be positive.
 
+<!-- example: natsci/guide/chem_11_polymer_dynamics/zimm_hydrodynamics_4.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -203,6 +210,7 @@ h* = 1.0000  natsci::chemistry::polymer_dynamics: the preaveraged hydrodynamic i
 negative h*: natsci: zimm: the hydrodynamic-interaction parameter h* must be finite and non-negative
 zero friction: natsci: zimm: friction must be finite and strictly positive
 ```
+<!-- /example -->
 
 `h* = 0.5` is accepted for a chain of `30` beads, `1.0` is refused with a message that says the interaction is not positive definite and which `h*` and bead count were asked for, a negative `h*` and a zero friction are refused by name.
 

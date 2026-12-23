@@ -18,6 +18,7 @@ is computed by `maps::lyapunov(f, df, x0, burn, steps)`. It is negative on a sta
 
 The Ricker map {math}`x_{t+1} = x_t e^{r(1 - x_t)}` models a population limited by crowding. The program starts five populations with different growth rates at the same density, discards `2000` iterates and detects the period of the next `64`.
 
+<!-- example: natsci/guide/bio_36_maps/cycles_and_chaos_1.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -51,6 +52,7 @@ growth rates r        = [1.5000, 2.2000, 2.5500, 2.8000, 3.0000]
 detected period       = [1.0000, 2.0000, 4.0000, 0.0000, 0.0000]  (0 means no period up to 16)
 last iterate          = [1.0000, 1.5029, 1.8301, 1.1023, 2.0117]
 ```
+<!-- /example -->
 
 At {math}`r = 1.5` the density settles at the carrying capacity `1.0000` (period `1`); at `2.2` it alternates between two values (period `2`); at `2.55` it cycles through four. At `2.8` and `3.0` no period up to `16` is found, and the last iterates, `1.1023` and `2.0117`, are simply points of an orbit that does not repeat: the long-run behaviour is chaotic or has a period too long to see.
 
@@ -58,6 +60,7 @@ At {math}`r = 1.5` the density settles at the carrying capacity `1.0000` (period
 
 The Lyapunov exponent turns that impression into a number. The program computes it for the same five growth rates from `20000` iterates and compares with the Beverton-Holt map, whose density dependence is monotone.
 
+<!-- example: natsci/guide/bio_36_maps/cycles_and_chaos_2.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -94,6 +97,7 @@ growth rates r   = [1.5000, 2.2000, 2.5500, 2.8000, 3.0000]
 Lyapunov exponent = [-0.6931, -0.7669, -0.1052, 0.2342, 0.3904]
 Beverton-Holt (R0 = 8) exponent = [-2.0794]
 ```
+<!-- /example -->
 
 At {math}`r = 1.5` the exponent is {math}`\ln|1 - r| = \ln 0.5 = -0.6931` exactly, the derivative at the fixed point. It is negative for the cycles at `2.2` and `2.55` (`-0.7669`, `-0.1052`) and positive, `0.2342` and `0.3904`, at `2.8` and `3.0`: nearby densities separate and the dynamics is chaotic. The Beverton-Holt map with {math}`R_0 = 8` has exponent {math}`-\ln 8 = -2.0794` and cannot be anything else, because it never overshoots the carrying capacity.
 
@@ -101,6 +105,7 @@ At {math}`r = 1.5` the exponent is {math}`\ln|1 - r| = \ln 0.5 = -0.6931` exactl
 
 Iterating only finds stable cycles. The program solves for the fixed point and the 2-cycle of the Ricker map at {math}`r = 2.3` by Newton's method, reads off their multipliers, and finds the growth rates at which the logistic map {math}`r x(1 - x)` has superstable cycles of period `1`, `2` and `4`.
 
+<!-- example: natsci/guide/bio_36_maps/cycles_and_chaos_3.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -142,6 +147,7 @@ superstable growth rate of period 1: 2.000000
 superstable growth rate of period 2: 3.236068
 superstable growth rate of period 4: 3.498562
 ```
+<!-- /example -->
 
 The fixed point is {math}`x = 1` with multiplier {math}`1 - r = -1.3000`: its modulus exceeds one, so it is unstable and the population cannot rest there. The 2-cycle through `0.407845` has multiplier `-0.164925` and attracts. The superstable growth rates are `2.000000`, `3.236068` (that is {math}`1 + \sqrt5`) and `3.498562`, each the centre of a window in which the cycle contracts fastest.
 
@@ -155,6 +161,7 @@ The fixed point is {math}`x = 1` with multiplier {math}`1 - r = -1.3000`: its mo
 
 Period detection reads a settled orbit. The program asks for the period at {math}`r = 2.55` (true period `4`) with too short a burn-in, with a tolerance tighter than the orbit has converged to, and with a sample no longer than `max_period`.
 
+<!-- example: natsci/guide/bio_36_maps/cycles_and_chaos_4.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -190,6 +197,7 @@ burn 5, keep 64    : period 0.0000  (still in the transient)
 tolerance 1e-12    : period 4.0000
 error: natsci: maps::detect_period: the sample must be longer than max_period
 ```
+<!-- /example -->
 
 With a burn-in of `5` the orbit is still in its transient and no period is found (`0`). With a burn-in of `2000` the answer is `4` for both `1e-6` and `1e-12`. A sample of `8` points cannot show a period of up to `16`, and the call is rejected with an error. Always discard enough iterates and check that the answer does not change when you discard more.
 

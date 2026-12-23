@@ -12,6 +12,7 @@ Each law is a function of the substrate concentration, returning the rate at eve
 
 The program evaluates each law with `vmax = 10` and `km = 1` at substrate concentrations from `0.1` to `20`, with an inhibitor at `2` for the three inhibition laws.
 
+<!-- example: natsci/guide/bio_05_enzymes/rate_laws_1.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -51,6 +52,7 @@ mixed (Ki = 1, Ki' = 4)     [0.3175, 1.3333, 2.2222, 4.7619, 6.0606]
 substrate inhibition        [0.9083, 3.2787, 4.7619, 5.8824, 3.2787]
 Hill activation, n = 3      [0.0100, 1.1111, 5.0000, 9.9206, 9.9988]
 ```
+<!-- /example -->
 
 The plain law reaches `9.5238` at the highest concentration, near `vmax`. The competitive inhibitor lowers every rate but the high-substrate end is still approaching `10` (`8.6957`), while the uncompetitive inhibitor caps the rate at `vmax/(1 + I/Ki') = 3.3333`, which the column of `3.2787` at `20` is approaching. Mixed inhibition falls between them. Substrate inhibition is highest at the sampled concentration `5` (`5.8824`) and falls to `3.2787` at `20`, and the Hill law with `n = 3` is almost silent at `0.1` (`0.0100`) and almost saturated at `5` (`9.9206`).
 
@@ -59,6 +61,7 @@ The plain law reaches `9.5238` at the highest concentration, near `vmax`. The co
 
 The coefficients as well as the substrate may be arrays, so a collection of different enzymes is one call. For a reversible reaction `enzymes::reversible_michaelis_menten(s, p, vf, ks, vr, kp)` gives {math}`v = (V_f S/K_s - V_r P/K_p)/(1 + S/K_s + P/K_p)`, which changes sign when product has accumulated past equilibrium. For an inhibitor that binds so tightly that it removes a significant part of the enzyme, `enzymes::morrison(E, I, Ki)` returns the fraction of the activity left. The program evaluates all three.
 
+<!-- example: natsci/guide/bio_05_enzymes/rate_laws_2.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -96,6 +99,7 @@ product concentration                  [0.0000, 5.0000, 20.0000, 50.0000]
 reversible Michaelis-Menten rate        [7.1429, 4.2105, 0.5882, -1.5625]
 fractional activity left (E = 1, I = 0.5, 1, 2, Ki = 0.1) = [0.5742, 0.2702, 0.0844]
 ```
+<!-- /example -->
 
 Three enzymes with different {math}`V_{max}` and {math}`K_m` at the same substrate give `6.6667`, `6.6667` and `4.0000`, one call each. The reversible rate falls from `7.1429` with no product to `0.5882` at a product concentration of `20` and becomes negative, `-1.5625`, at `50`: the reaction runs backwards past the equilibrium at a product concentration of `25`. With `0.5`, `1` and `2` units of a tight-binding inhibitor with {math}`K_i = 0.1` the enzyme keeps `0.5742`, `0.2702` and `0.0844` of its activity.
 
@@ -103,6 +107,7 @@ Three enzymes with different {math}`V_{max}` and {math}`K_m` at the same substra
 
 The Hill coefficient {math}`n` sets how sharply the response turns on. `hill_activation(l, vmax, K, n)` and `hill_repression(l, vmax, K, n)` are mirror images, equal to half of {math}`V_{max}` at {math}`l = K` for every {math}`n`. The program prints both for {math}`n = 1, 2, 4` at five ligand levels, and uses `michaelis_constant(k_minus, kcat, k_plus)` to get {math}`K_m` from the elementary rates.
 
+<!-- example: natsci/guide/bio_05_enzymes/rate_laws_3.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -142,6 +147,7 @@ activation, n = 4.0000  [0.0039, 0.0588, 0.5000, 0.9412, 0.9961]
 repression, n = 4.0000  [0.9961, 0.9412, 0.5000, 0.0588, 0.0039]
 Km from k1 = 10, k-1 = 5, kcat = 5 = [1.0000]
 ```
+<!-- /example -->
 
 At the half-saturation point the response is `0.5000` whatever {math}`n` is. Away from it, a larger {math}`n` makes the change sharper: from ligand `0.5` to `2.0` activation goes from `0.3333` to `0.6667` for {math}`n = 1`, from `0.2000` to `0.8000` for {math}`n = 2` and from `0.0588` to `0.9412` for {math}`n = 4`. Repression is the mirror image. The constant {math}`K_m = (k_{-1} + k_{cat})/k_1 = 1.0000` for the rates given.
 
@@ -149,6 +155,7 @@ At the half-saturation point the response is `0.5000` whatever {math}`n` is. Awa
 
 The constants of the rate laws must be positive. The program passes a zero {math}`K_m` to the Michaelis-Menten law, a negative inhibition constant, and a Hill coefficient of zero.
 
+<!-- example: natsci/guide/bio_05_enzymes/rate_laws_4.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -188,6 +195,7 @@ zero Km:         natsci: michaelis_menten: Km must be finite and strictly positi
 negative Ki:     natsci: competitive_inhibition: Ki must be finite and strictly positive
 Hill n of zero:  natsci: hill: n must be finite and strictly positive
 ```
+<!-- /example -->
 
 Each call raises a `pluss::Error` whose message names the function and the constant that was not acceptable.
 
@@ -203,6 +211,7 @@ Each call raises a `pluss::Error` whose message names the function and the const
 
 A rate law fitted on a narrow range can look the same as another. The program samples the Michaelis-Menten law and the substrate-inhibition law at substrate levels from `1` to `300`.
 
+<!-- example: natsci/guide/bio_05_enzymes/rate_laws_5.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -233,6 +242,7 @@ substrate            [1.0000, 3.0000, 10.0000, 30.0000, 100.0000, 300.0000]
 Michaelis-Menten     [5.0000, 7.5000, 9.0909, 9.6774, 9.9010, 9.9668]
 substrate inhibition [4.8780, 6.7416, 6.2500, 3.9474, 1.6639, 0.6249]
 ```
+<!-- /example -->
 
 At `1` and `3` the two laws are close (`5.0000` and `4.8780`, `7.5000` and `6.7416`), and a measurement over that range could not tell them apart. At `100` the plain law is at `9.9010` and the inhibited one has fallen to `1.6639`, and at `300` it is `0.6249`. Look at the high-substrate end before concluding that an enzyme saturates.
 

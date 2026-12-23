@@ -18,6 +18,7 @@ and $\rho$ is the spectral radius. Entry $K_{ij}$ is the expected number of new 
 
 The program computes $R_0$ of the treatment model from its split, compares it with the closed form $\beta_1\nu/\bigl((d+\nu+r_1)(d+r_2) - \nu(1-q)r_2\bigr)$, then switches treatment off and compares again with $\beta_1\nu/(d(d+\nu))$.
 
+<!-- example: natsci/guide/bio_30_reproduction_numbers/next_generation_1.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -63,6 +64,7 @@ R0 without treatment               [25.7143]
 closed form                        [25.7143]
 largest rate at the disease-free state [0.0000]
 ```
+<!-- /example -->
 
 The numerical $R_0$ is `2.3873` and the closed form agrees to the digits printed. Without treatment $R_0$ is `25.7143` and again equals the closed form: treatment cuts the reproduction number by a factor of more than ten. The last line shows that the disease-free state is an equilibrium of the full model: every rate there is `0.0000`.
 
@@ -70,6 +72,7 @@ The numerical $R_0$ is `2.3873` and the closed form agrees to the digits printed
 
 The program prints the next-generation matrix itself, with its rows for the exposed and infectious compartments, and computes its dominant eigenvalue from the two-by-two formula.
 
+<!-- example: natsci/guide/bio_30_reproduction_numbers/next_generation_2.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -107,6 +110,7 @@ next-generation matrix (E, I rows) [2.3873, 4.3767, 0.0000, 0.0000]
 dominant eigenvalue from the 2x2 formula [2.3873]
 reproduction_number                   [2.3873]
 ```
+<!-- /example -->
 
 All the new infections appear as exposed people, so the second row of $K$ is zero, and $K = \begin{pmatrix} 2.3873 & 4.3767 \\ 0 & 0\end{pmatrix}$. One newly exposed person causes `2.3873` new exposed people through their own infectious period, and one infectious person causes `4.3767` (the exposed compartment of their infectees, reached with no latency). The dominant eigenvalue from the formula is `2.3873`, the same number that `reproduction_number` returns.
 
@@ -114,6 +118,7 @@ All the new infections appear as exposed people, so the second row of $K$ is zer
 
 Parameters can carry a leading axis. The program gives `beta1` four values and, separately, the treatment rate `r2` five values, with one disease-free state for each setting, and reads $R_0$ for all of them in one call each.
 
+<!-- example: natsci/guide/bio_30_reproduction_numbers/next_generation_3.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -155,6 +160,7 @@ R0                       [0.7958, 1.5915, 2.3873, 3.1830]
 treatment rate r2        [0.0000, 0.2000, 0.5000, 1.0000, 2.0000]
 R0                       [16.3636, 3.7657, 1.7476, 0.9231, 0.4749]
 ```
+<!-- /example -->
 
 $R_0$ is proportional to the infection rate: `0.7958`, `1.5915`, `2.3873`, `3.1830` for $\beta_1 = 0.5, 1, 1.5, 2$, so the threshold $R_0 = 1$ lies at $\beta_1 \approx 0.63$. It falls steeply with the treatment rate of infectious people: from `16.3636` with no treatment of infectious people through `3.7657` and `1.7476` to `0.9231` at $r_2 = 1$, so that treating infectious people at about one per time unit brings the epidemic under the threshold, and `0.4749` at $r_2 = 2$.
 
@@ -169,6 +175,7 @@ $R_0$ is proportional to the infection rate: `0.7958`, `1.5915`, `2.3873`, `3.18
 
 The split is checked for consistency before the matrix is trusted. The program gives a split whose new infections fall as the infected grow, one whose number of infected compartments exceeds the state, and finally a state that is not disease free.
 
+<!-- example: natsci/guide/bio_30_reproduction_numbers/next_generation_4.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -223,6 +230,7 @@ too many infected compartments: natsci: epidemiology: m exceeds compartments
 R0 at the disease-free state  [2.3873]
 state with infection present: natsci: epidemiology: F must be non-negative at the DFE
 ```
+<!-- /example -->
 
 The first is refused because $F$ must be non-negative: new infections cannot be a decreasing function of the infected, and a minus sign in a hand-written split is the usual cause. The second is refused because the state has fewer compartments than the split claims. At the proper disease-free state $R_0 = 2.3873$; at a state with infection present the matrix is refused: the construction is only valid at the disease-free equilibrium.
 

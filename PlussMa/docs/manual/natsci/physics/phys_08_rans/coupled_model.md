@@ -20,6 +20,7 @@ and advances the momentum equation with the total viscosity {math}`\nu + \nu_t` 
 
 The program advances a Taylor-Green vortex with the Spalart-Allmaras model for 60 steps of 0.01. The wall distance is set to 1 everywhere, far from any wall, and the molecular viscosity is 0.001. It prints the mean {math}`\tilde\nu/\nu` and the kinetic energy every 20 steps.
 
+<!-- example: natsci/guide/phys_08_rans/coupled_model_1.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -86,6 +87,7 @@ Output
    40      3.132628        0.249528
    60      3.204526        0.249282
 ```
+<!-- /example -->
 
 The model variable starts at the free-stream value `3.0` times the molecular viscosity and grows as the strain produces it: `3.064`, `3.133`, `3.205` after 20, 40 and 60 steps. The kinetic energy falls from `0.250000` to `0.249282` over the run, a loss that is larger than molecular viscosity alone would give (`0.25 (1 - e^{-0.0024}) = 0.0006`, against `0.000718` observed) because the eddy viscosity, about `0.2` times the molecular one at `chi = 3`, is added to it.
 
@@ -93,6 +95,7 @@ The model variable starts at the free-stream value `3.0` times the molecular vis
 
 With `closure.model` set to `KOmegaSST`, the transport holds {math}`k` and {math}`\omega` instead, and {math}`\tilde\nu` is left undefined. The program runs the same vortex for 60 steps and prints the means of {math}`k` and {math}`\omega`.
 
+<!-- example: natsci/guide/phys_08_rans/coupled_model_2.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -160,6 +163,7 @@ after 60 steps: mean k 0.020756, mean omega 6.867474
 k stays positive: smallest k 0.019372; omega smallest 6.683736
 the model variable the other family would carry (nu~) is left undefined
 ```
+<!-- /example -->
 
 The starting values are `k = 0.03` and `omega = 10`, chosen by `initial_transport` so that {math}`\nu_t = k/\omega = 0.003`, three times the molecular viscosity. Over 60 steps both decay, to `0.020756` and `6.867474`: the destruction terms, {math}`\beta^* k\omega` and {math}`\beta\omega^2`, win over the production of a weakly strained vortex. Their ratio stays near `0.0030`, so the eddy viscosity changes little. Both stay positive (smallest `0.019372` and `6.683736`): the update is written so that the destruction is implicit and cannot drive a variable negative. The last line confirms that `nu_tilde` is left undefined.
 
@@ -167,6 +171,7 @@ The starting values are `k = 0.03` and `omega = 10`, chosen by `initial_transpor
 
 The starting level of the model variable decides how turbulent the fluid is. The program starts the Spalart-Allmaras model at four free-stream values, from half the molecular viscosity to thirty times it, runs 40 steps and prints the energy lost.
 
+<!-- example: natsci/guide/phys_08_rans/coupled_model_3.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -237,6 +242,7 @@ free stream nu~/nu    mean nu~/nu at the start    after 40 steps    kinetic ener
    10.000000              10.000000                 10.433693        0.003346
    30.000000              30.000000                 30.940705        0.011763
 ```
+<!-- /example -->
 
 The Spalart-Allmaras eddy viscosity is {math}`\nu_t = \tilde\nu f_{v1}`, and {math}`f_{v1}` is small unless {math}`\tilde\nu` is several times the molecular viscosity: it is `0.07` at {math}`\chi = 3`, `0.74` at `10` and `0.99` at `30`. The energy losses show it. At `0.5` and `3.0` the loss, `0.000380` and `0.000472`, is close to what the molecular viscosity alone gives over `t = 0.4`, `0.25 (1 - e^{-0.0016}) = 0.0004`. At `10` the flow is damped by about `8.4` times the molecular viscosity and loses `0.003346`, and at `30` by about `31` times and loses `0.011763`. The mean {math}`\tilde\nu/\nu` itself changes by only a few percent in each run, so the starting value is the main choice.
 
@@ -251,6 +257,7 @@ The Spalart-Allmaras eddy viscosity is {math}`\nu_t = \tilde\nu f_{v1}`, and {ma
 
 The transport must belong to the closure, and the time rule must be explicit. The program tries the implicit-explicit rule, then hands a Spalart-Allmaras transport to the SST closure.
 
+<!-- example: natsci/guide/phys_08_rans/coupled_model_4.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -324,6 +331,7 @@ Output
 Imex1: natsci::fluids::rans::advance: Imex1 needs scalar viscosity; use an explicit rule with a closure
 SA transport with the SST closure: natsci::fluids::rans::advance: the k-omega SST closure needs a transport that carries k and omega (make it with rans::initial_transport using the same closure)
 ```
+<!-- /example -->
 
 `Imex1` is refused with the message that it needs a scalar viscosity. The mismatched transport is refused with a message that says the SST closure needs a transport carrying {math}`k` and {math}`\omega`, and that you make one with `rans::initial_transport` using the same closure.
 

@@ -12,6 +12,7 @@ With several species the question is which ones coexist. In the generalised Lotk
 
 The program solves the community, evaluates the rate and the stability there, then repeats the solve for a community in which species `3` competes much harder with the others, and last asks whether species `3` can invade the community of species `1` and `2`.
 
+<!-- example: natsci/guide/bio_02_interactions/competition_1.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -61,6 +62,7 @@ harsh equilibrium          = [1.0550, 1.4150, -3.1050]
 all positive (1 = yes)    = [0.0000]
 invasion growth rates      = [0.0000, 0.0000, 0.1614]
 ```
+<!-- /example -->
 
 The interior equilibrium has densities `0.7554`, `0.5161` and `0.1909` with zero rate, and its community matrix has spectral abscissa `-0.1506`, so it is feasible and stable. With heavy competition on species `3` the same solve returns `-3.1050` for that species and the feasibility flag is `0`: no coexistence equilibrium exists. In the last line the residents have growth rate `0.0000` (they are at equilibrium) and species `3` has `0.1614` while rare, so it can invade.
 
@@ -69,6 +71,7 @@ The interior equilibrium has densities `0.7554`, `0.5161` and `0.1909` with zero
 
 For two species competing for the same resource, the outcome depends on whether each species limits the other more than itself. `competitive_rate(n, r, K, alpha)` is the rate of the competitive Lotka-Volterra model {math}`r_i n_i(1 - \sum_j \alpha_{ij} n_j / K_i)`. The program starts the species at {math}`10` and {math}`12` with {math}`K = 100` and runs three interaction matrices to time {math}`60`.
 
+<!-- example: natsci/guide/bio_02_interactions/competition_2.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -105,6 +108,7 @@ weak competition  (alpha = 0.5): [66.6667, 66.6667]
 strong competition (alpha = 1.5): [0.0000, 100.0000]
 species 1 dominant (a12 = 0.4, a21 = 1.6): [100.0000, 0.0000]
 ```
+<!-- /example -->
 
 Weak competition (`0.5`) lets both species persist at `66.6667` each, which is {math}`K/(1 + \alpha)`. With strong competition (`1.5`) the species with the small head start wins and the other is excluded (`0.0000`, `100.0000`); the same happens when one species is much more harmful to the other than the other is to it, here species `1` excludes species `2`.
 
@@ -112,6 +116,7 @@ Weak competition (`0.5`) lets both species persist at `66.6667` each, which is {
 
 When species compete for a single nutrient, the one that can live on the least of it wins: its break-even level {math}`R^* = m K_s / (\mu_{max} - m)` is the lowest. `community::r_star(mu_max, half, loss)` computes it for all species at once and `community::chemostat_rate` is the rate function of the nutrient and the populations in a chemostat. The program computes {math}`R^*` for three microbes and follows the chemostat for {math}`200` days.
 
+<!-- example: natsci/guide/bio_02_interactions/competition_3.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -151,6 +156,7 @@ day 10.0000  (nutrient, populations) = [0.5499, 1.8148, 1.8425, 5.8675]
 day 50.0000  (nutrient, populations) = [0.4004, 0.0124, 0.0025, 9.5846]
 day 200.0000  (nutrient, populations) = [0.4000, 0.0000, 0.0000, 9.6000]
 ```
+<!-- /example -->
 
 The three break-even levels are `0.8571`, `1.0909` and `0.4000`, so the third microbe is the best competitor. In the chemostat all three grow at first (day `10`), the nutrient is drawn down to `0.4004` by day `50`, and by day `200` only the third microbe is left (`9.6000`) with the nutrient at exactly its {math}`R^* = 0.4000`.
 
@@ -158,6 +164,7 @@ The three break-even levels are `0.8571`, `1.0909` and `0.4000`, so the third mi
 
 The interior equilibrium of the generalised Lotka-Volterra model has a density for every species only for some interaction strengths. The program raises the competition between species `1` and `2` through five values and prints the equilibrium and whether all densities are positive.
 
+<!-- example: natsci/guide/bio_02_interactions/competition_4.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -195,6 +202,7 @@ competition 0.8000: equilibrium = [1.0537, -0.1879, 0.4832], feasible = no
 competition 1.0000: equilibrium = [-6.3333, 7.7333, -2.0000], feasible = no
 competition 1.2000: equilibrium = [-0.1507, 0.9315, 0.1644], feasible = no
 ```
+<!-- /example -->
 
 The equilibrium is feasible at competition `0.2` and `0.5`; from `0.8` one density is negative (`-0.1879` for species `2`), so no coexistence point exists and at least one species is lost. The test is only the sign of the solution, and the loss of feasibility is abrupt.
 
@@ -210,6 +218,7 @@ The equilibrium is feasible at competition `0.2` and `0.5`; from `0.8` one densi
 
 In the generalised model the interaction matrix holds signed effects, so competition is negative. Entering the strengths as positive numbers builds a mutualistic community instead, and nothing in the call objects. The program solves the page's community with the negative matrix and with the same numbers made positive.
 
+<!-- example: natsci/guide/bio_02_interactions/competition_5.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -242,6 +251,7 @@ Output
 equilibrium [0.7554, 0.5161, 0.1909], feasible [1.0000], spectral abscissa [-0.1506]
 equilibrium [-0.7554, -0.5161, -0.1909], feasible [0.0000], spectral abscissa [-0.1506]
 ```
+<!-- /example -->
 
 The correct matrix gives the feasible, stable community `(0.7554, 0.5161, 0.1909)`. The positive matrix gives the same numbers with the opposite sign, so `is_feasible` reports `0`. The spectral abscissa is the same `-0.1506` in both, so a stability check alone would not have caught the mistake. If every density comes out negative, check the sign of `A` first.
 

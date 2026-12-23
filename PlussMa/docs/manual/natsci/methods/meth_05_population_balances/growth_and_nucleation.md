@@ -23,6 +23,7 @@ Two details decide how you call it. The growth rate is given **at the bin edges*
 
 With a constant growth rate every particle grows by the same amount, so a profile is carried to the right without changing shape: `n(L, t) = n0(L - G t)`. The program starts a Gaussian centred at size 3, grows it at `G = 1` for two time units, and compares with the exact profile centred at 5 on grids of 100, 200 and 400 bins. It also reads the total number, which is the zeroth moment, before and after.
 
+<!-- example: natsci/guide/meth_05_population_balances/growth_and_nucleation_1.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -71,6 +72,7 @@ Output
 400 bins: L2 error = 0.003057   (previous / this = 3.340350)
         number: 1.253314 (start 1.253314)
 ```
+<!-- /example -->
 
 Each doubling of the bin count cuts the error by a factor of about three, which is the second-order accuracy of the reconstruction (the factor tends to four on a smooth profile; a Gaussian this narrow is still being resolved on the coarsest grid). The total number `1.253314` is the same to every printed digit before and after, because the scheme moves particles between bins through edge fluxes and never creates one.
 
@@ -78,6 +80,7 @@ Each doubling of the bin count cuts the error by a factor of about three, which 
 
 Now crystals are born at size zero at the rate `B0 = 2` per unit time, grow at `G = 1`, and leave at the top of the range `L = 10`. The program starts from an empty vessel and reports the number of crystals, their total length (the first moment) and the density at `L = 5` at three times. Before anything leaves, the totals are known exactly: `B0 t` crystals and `B0 G t^2 / 2` of length.
 
+<!-- example: natsci/guide/meth_05_population_balances/growth_and_nucleation_2.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -117,6 +120,7 @@ t = 15.0000: crystals 20.0000, total length 100.0000, density at L = 5: 2.0000
 before outflow: B0 t = 6.0000 crystals and B0 G t^2 / 2 = 9.0000 total length at t = 3
 steady state: density B0 / G = 2.0000 and 20.0000 crystals in the range
 ```
+<!-- /example -->
 
 At `t = 3` the vessel holds `6` crystals and `9.01` of length, in agreement with `B0 t = 6` and `B0 G t^2 / 2 = 9`; the density at `L = 5` is still zero because the first crystal has only reached size 3. By `t = 15` every crystal born more than 10 time units ago has left, the density is `B0 / G = 2` everywhere, and the vessel holds `20` crystals with `100` total length: the steady state, reached by the same call that started the transient.
 
@@ -124,6 +128,7 @@ At `t = 3` the vessel holds `6` crystals and `9.01` of length, in agreement with
 
 The leading axis of the density and of the growth rates is a lane. The program stacks three crystallizers with growth rates `0.5`, `1` and `2` into a single `[3, 200]` density and a `[3, 201]` growth array, advances them together, and computes each lane's mean size as the first moment divided by the zeroth. With a constant rate the mean size is `3 + G t`.
 
+<!-- example: natsci/guide/meth_05_population_balances/growth_and_nucleation_3.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -163,6 +168,7 @@ G = 0.5000: mean size 4.9992 (3 + G t = 5.0000), crystals 1.2533
 G = 1.0000: mean size 6.9981 (3 + G t = 7.0000), crystals 1.2533
 G = 2.0000: mean size 10.9961 (3 + G t = 11.0000), crystals 1.2533
 ```
+<!-- /example -->
 
 The three lanes finish with mean sizes `4.9992`, `6.9981` and `10.9961`, within `0.004` of `3 + G t = 5`, `7` and `11`, and every lane still holds `1.2533` crystals. A parameter sweep is therefore one call with a longer leading axis, not a loop over calls.
 
@@ -178,6 +184,7 @@ The three lanes finish with mean sizes `4.9992`, `6.9981` and `10.9961`, within 
 
 `growth_rhs` expects the growth rate at the `B + 1` bin edges. Passing one value per bin centre, a negative nucleation rate, a reversed size range or a NaN in the starting density each stop with an error that says what to change.
 
+<!-- example: natsci/guide/meth_05_population_balances/growth_and_nucleation_4.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -221,11 +228,13 @@ negative nucleation:  natsci: growth_rhs: nucleation_flux must be finite and non
 reversed grid:  natsci: population_balance: need hi > lo and at least two bins
 NaN density:  natsci: ssprk3: the solution became non-finite (a NaN or infinite start, or a step too large for the growth rate)
 ```
+<!-- /example -->
 
 The first message is the one you will meet most often: the grid has `bins` cells and `bins + 1` edges, and the growth array follows the edges. The NaN is reported when the run ends, by `ssprk3`, because checking inside every right-hand side would cost a read of the device on each call.
 
 An explicit time step must respect the Courant condition. The program advances the same profile over two time units with 4, 20 and 200 steps and prints the Courant number and the range of the density.
 
+<!-- example: natsci/guide/meth_05_population_balances/growth_and_nucleation_5.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -262,6 +271,7 @@ Output
 20 steps: Courant number 1.0000, density range [-0.0000, 0.9426]
 200 steps: Courant number 0.1000, density range [0.0000, 0.9459]
 ```
+<!-- /example -->
 
 With 4 steps the Courant number is `5` and the density swings between `-478187` and `640382`: the scheme has blown up without producing a NaN, so no error is raised. At 20 steps the number is `1` and the density stays between zero and `0.94`; at 200 steps it is a comfortable `0.1`. A negative density, or a maximum far above the initial one, is the sign to raise `steps`.
 

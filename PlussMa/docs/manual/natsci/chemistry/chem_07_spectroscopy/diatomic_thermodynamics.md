@@ -22,6 +22,7 @@ A diatomic molecule is described by the harmonic frequency {math}`\omega_e`, its
 
 The constants of CO are {math}`\omega_e = 2169.8`, {math}`\omega_e x_e = 13.29`, {math}`B_e = 1.9313` and {math}`\alpha_e = 0.0175` cm{math}`^{-1}`. The program prints the rotational and vibrational partition functions and heat capacities at four temperatures.
 
+<!-- example: natsci/guide/chem_07_spectroscopy/diatomic_thermodynamics_1.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -61,6 +62,7 @@ rotational cv / R             [1.0000, 1.0000, 1.0000, 1.0000]
 vibrational partition function [1.0000, 1.0000, 1.0481, 1.2741]
 vibrational cv / R             [0.0000, 0.0036, 0.4809, 0.8370]
 ```
+<!-- /example -->
 
 The rotational partition function grows linearly with temperature, `36.4869`, `108.7891`, `361.8507` and `723.3677` at {math}`100`, {math}`300`, {math}`1000` and {math}`2000` K, as {math}`q \approx k_BT/(hcB)` predicts for a rotor with many levels populated, and the rotational heat capacity has already reached its classical value `1.0000` {math}`R` at {math}`100` K. The vibrational partition function is still `1.0000` at {math}`300` K: only the ground state is occupied, so the vibrational heat capacity is `0.0036` {math}`R`. It rises to `0.4809` at {math}`1000` K and `0.8370` at {math}`2000` K as the mode is excited.
 
@@ -68,6 +70,7 @@ The rotational partition function grows linearly with temperature, `36.4869`, `1
 
 Nitrogen has {math}`\omega_e = 2358.6`, {math}`\omega_e x_e = 14.3`, {math}`B_e = 1.998`, {math}`\alpha_e = 0.0173` and symmetry number {math}`2`. The program prints {math}`c_p/R` for both gases over five temperatures, and the ratio of their rotational partition functions.
 
+<!-- example: natsci/guide/chem_07_spectroscopy/diatomic_thermodynamics_2.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -105,6 +108,7 @@ cp/R of CO       [3.5001, 3.5000, 3.5036, 3.9809, 4.3370]
 cp/R of N2       [3.5001, 3.5000, 3.5018, 3.9244, 4.3072]
 q_rot(CO) / q_rot(N2) at 300, 1000 K  [2.0693, 2.0694]
 ```
+<!-- /example -->
 
 Both gases have {math}`c_p/R = 3.5` at {math}`50` and {math}`100` K: three translational and two rotational degrees of freedom plus the work term. At {math}`1000` K vibration has added `0.4809` for CO (`3.9809`) and slightly less for N{math}`_2` (`3.9244`), because N{math}`_2` has the stiffer bond and a higher vibrational frequency. The ratio of the rotational partition functions, `2.0693`, is almost the symmetry number {math}`2`, the small excess being the different rotational constants: the factor {math}`\sigma` is what makes N{math}`_2` rotate half as many distinct states as the heteronuclear CO.
 
@@ -118,6 +122,7 @@ Both gases have {math}`c_p/R = 3.5` at {math}`50` and {math}`100` K: three trans
 
 The symmetry number is the high-temperature treatment of nuclear-spin statistics. The program evaluates the rotational partition function and heat capacity of N{math}`_2` at very low temperatures, and the vibrational partition function of a very anharmonic oscillator.
 
+<!-- example: natsci/guide/chem_07_spectroscopy/diatomic_thermodynamics_3.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -156,6 +161,7 @@ rotational cv / R       [1.0757, 1.0132, 1.0023, 1.0005, 1.0000]
 rotational q            [0.5862, 1.0617, 1.9237, 3.6654, 17.6365]
 soft oscillator, vibrational q at 100, 300, 1000 K  [1.6373, 3.3805, 4.9806]
 ```
+<!-- /example -->
 
 At {math}`2` K the rotational partition function of N{math}`_2` is `0.5862`, below one, which no partition function of a real system can be: the ground state has weight {math}`1/\sigma = 0.5`, and the heat capacity, `1.0757` {math}`R`, is above the classical value. The treatment is right only when many rotational levels are populated, `1.0000` from about {math}`100` K; at low temperature the symmetry of the nuclear wave function has to be handled level by level (ortho and para forms). The oscillator ladder is cut where {math}`G(v)` turns over, so a very anharmonic oscillator has finitely many levels and a bounded partition function, `4.9806` at {math}`1000` K; that is a model of dissociation, not a calculation of it.
 

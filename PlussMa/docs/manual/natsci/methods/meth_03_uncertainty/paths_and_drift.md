@@ -20,6 +20,7 @@ The scale is a physical quantity of the same dimension that you pass: a unit-dep
 
 The program integrates the oscillator for two time units, packs the position and the speed with the times into a path, and reads the coordinate and both fields back.
 
+<!-- example: natsci/guide/meth_03_uncertainty/paths_and_drift_1.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -72,6 +73,7 @@ position [1.00000, 0.87758, 0.54030, 0.07074, -0.41615, -0.80114, -0.98999, -0.9
 speed    [0.00000, -0.95885, -1.68294, -1.99499, -1.81859, -1.19694, -0.28224, 0.70157, 1.51360]
 fields: 2, flat state shape: [18]
 ```
+<!-- /example -->
 
 The path has `9` samples, ordered. The position starts at `1.00000` and the speed at `0.00000`, and the position crosses zero near {math}`t = 0.75` (`0.07074`) with the speed at its extreme there (`-1.99499`). The state holds `2` fields of `9` samples each, `18` numbers in all.
 
@@ -79,6 +81,7 @@ The path has `9` samples, ordered. The position starts at `1.00000` and the spee
 
 The program integrates for ten time units twice: with `50` steps of the integrator between records, and with only `2`. It reports the largest absolute and scaled drift of the energy against the scale `2`, the initial energy.
 
+<!-- example: natsci/guide/meth_03_uncertainty/paths_and_drift_2.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -131,6 +134,7 @@ Output
 50 RK4 steps per 0.25 s sample:  largest absolute drift = 0.000000000, largest scaled drift = 0.000000000
 2 RK4 steps per 0.25 s sample:  largest absolute drift = 0.000538225, largest scaled drift = 0.000269112
 ```
+<!-- /example -->
 
 With `50` steps per record the drift is below `1e-9` and prints as `0.000000000`. With `2` steps it is `0.000538225` absolute and `0.000269112` scaled: about `0.03` percent of the initial energy, which is the price of the coarse step. The scaled drift is dimensionless, so it can be compared across systems and units.
 
@@ -138,6 +142,7 @@ With `50` steps per record the drift is below `1e-9` and prints as `0.000000000`
 
 The scaled drift of every record of the coarse run says when the invariant is lost. The program prints it at six of the recorded times.
 
+<!-- example: natsci/guide/meth_03_uncertainty/paths_and_drift_3.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -192,6 +197,7 @@ t = 6.000000   scaled drift = 0.000161
 t = 8.000000   scaled drift = 0.000215
 t = 10.000000   scaled drift = 0.000269
 ```
+<!-- /example -->
 
 The scaled drift grows steadily, `0.000054` at {math}`t = 2`, `0.000161` at `6` and `0.000269` at `10`: a numerical damping of the oscillation, `0.000027` per time unit. A drift that grows in proportion to time is a systematic error of the method; a drift that oscillates around zero would point to a noisy step size.
 
@@ -206,6 +212,7 @@ The scaled drift grows steadily, `0.000054` at {math}`t = 2`, `0.000161` at `6` 
 
 A coordinate that runs backwards, repeats or has a different number of samples than the states is not a path. The program tries all three.
 
+<!-- example: natsci/guide/meth_03_uncertainty/paths_and_drift_4.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -266,11 +273,13 @@ out-of-order time:   natsci::common::Trajectory: coordinate must be strictly inc
 repeated time:       natsci::common::Trajectory: coordinate must be strictly increasing
 two times, three states:  natsci::common::Trajectory: state shape does not begin with coordinate shape
 ```
+<!-- /example -->
 
 The first two are refused with `coordinate must be strictly increasing`: out-of-order and repeated times are equally wrong, since many recorded steps do not move forward. The third is refused because the state does not begin with the shape of the coordinate.
 
 The scaled drift is only as meaningful as the scale. The program computes it with the initial energy as the scale and with a scale a thousand times smaller.
 
+<!-- example: natsci/guide/meth_03_uncertainty/paths_and_drift_5.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -329,11 +338,13 @@ scale = 2.000000:  largest scaled drift = 0.000269
 scale = 0.002000:  largest scaled drift = 0.269112
 zero scale: natsci::common::drift: scale must be finite and positive
 ```
+<!-- /example -->
 
 With the scale `2.000000` the largest scaled drift is `0.000269`; with `0.002000` it is `0.269112`, the same run reported as if it had lost a quarter of its energy. A zero scale is refused. Choose the scale by the size of the invariant, not by the size of the tolerance you hope to meet.
 
 Reference and current values must have the same shape, dtype and platform.
 
+<!-- example: natsci/guide/meth_03_uncertainty/paths_and_drift_6.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -389,6 +400,7 @@ Output
 different lengths:  natsci::common::drift: shape mismatch
 Float64 against Float32:  natsci::common::drift: dtype mismatch
 ```
+<!-- /example -->
 
 A reference of three samples against a current history of two is refused, and so is a Float64 reference against Float32 values: the comparison is exact, and a silent conversion would hide a loss of precision in the very thing you are measuring.
 

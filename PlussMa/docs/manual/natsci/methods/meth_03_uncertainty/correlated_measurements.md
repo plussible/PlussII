@@ -18,6 +18,7 @@ y = A x,\qquad C_y = A\,C\,A^{\top}
 
 The initial slope of the Michaelis-Menten curve is {math}`g = V_{\max}/K_m`, with gradient {math}`(1/K_m,\ -V_{\max}/K_m^2)`. The program builds the covariance of the estimates from the fit, maps it with the gradient, and compares with the result of ignoring the correlation.
 
+<!-- example: natsci/guide/meth_03_uncertainty/correlated_measurements_1.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -75,6 +76,7 @@ initial slope Vmax / Km       = 0.69551
 its standard uncertainty     = 0.01905
 treating them as independent = 0.02784
 ```
+<!-- /example -->
 
 The estimates have the covariance `[0.00062, 0.00224; 0.00224, 0.01084]` and a correlation of `0.86539`: an error that raises {math}`V_{\max}` raises {math}`K_m` with it. The slope is `0.69551`, with a standard uncertainty of `0.01905`. Treating the two estimates as independent gives `0.02784`, almost one and a half times too large, because the ratio of two estimates that rise together hardly changes.
 
@@ -82,6 +84,7 @@ The estimates have the covariance `[0.00062, 0.00224; 0.00224, 0.01084]` and a c
 
 Two lengths are read off the same ruler and share part of the error: {math}`a = 20` mm and {math}`b = 50` mm, with variances `1` and `4` mm² and covariance `0.5` mm². The program forms their sum, their difference and both together.
 
+<!-- example: natsci/guide/meth_03_uncertainty/correlated_measurements_2.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -116,6 +119,7 @@ a + b = [0.0700] m, variance [6.0000] mm^2  (independent: 5)
 a - b = [-0.0300] m, variance [4.0000] mm^2  (independent: 5)
 (sum, difference) covariance = [6.0000, -3.0000, -3.0000, 4.0000] mm^2
 ```
+<!-- /example -->
 
 The sum is `0.0700` m with variance `6.0000` mm², above the `5` that independent errors would give, since a shared error adds up. The difference is `-0.0300` m with variance `4.0000` mm², below `5`, since the shared part cancels. Mapped together, the covariance of the pair (sum, difference) is `[6, -3; -3, 4]` mm²: the two results are themselves correlated.
 
@@ -123,6 +127,7 @@ The sum is `0.0700` m with variance `6.0000` mm², above the `5` that independen
 
 The program holds three stations at once, values `[3, 2]` with a covariance matrix of shape `[3, 2, 2]` for each, checks them for positive definiteness and maps them to the mean of the two readings.
 
+<!-- example: natsci/guide/meth_03_uncertainty/correlated_measurements_3.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -156,6 +161,7 @@ station means          = [1.5000, 3.5000, 5.5000]  shape [3, 1]
 variance of each mean  = [1.5000, 1.2500, 0.2500]  shape [3, 1, 1]
 check level kept       = positive semidefinite
 ```
+<!-- /example -->
 
 The means are `1.5000, 3.5000, 5.5000`, of shape `[3, 1]`, and the variances of the means `1.5000, 1.2500, 0.2500`, of shape `[3, 1, 1]`: one covariance per station. The mapped result is checked at the semidefinite level, not at the level the inputs were built with, since a map can produce a singular covariance from a regular one.
 
@@ -170,6 +176,7 @@ The means are `1.5000, 3.5000, 5.5000`, of shape `[3, 1]`, and the variances of 
 
 A matrix is only a covariance if it is symmetric and positive semidefinite. The program tries a correlation of `1.5`, an asymmetric matrix and a singular matrix under the strict check.
 
+<!-- example: natsci/guide/meth_03_uncertainty/correlated_measurements_4.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -214,11 +221,13 @@ asymmetric:        natsci::common::CorrelatedMeasurement: covariance must be sym
 singular, strict:  natsci::common::CorrelatedMeasurement: covariance must be positive definite
 singular, default check accepts the perfectly correlated pair.
 ```
+<!-- /example -->
 
 Each is refused with a message about the property it lacks: the first is not positive semidefinite, the second not symmetric, and the third not positive definite. The singular matrix of a perfectly correlated pair is accepted by the default check.
 
 The diagonal holds variances, not standard deviations. The program builds the same pair twice, with the variance `0.09` and with the standard uncertainty `0.3` on the diagonal.
 
+<!-- example: natsci/guide/meth_03_uncertainty/correlated_measurements_5.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -250,11 +259,13 @@ Output
 mean of the pair, standard uncertainty with 0.09 on the diagonal: 0.2121 m
 with 0.3 on the diagonal (std. dev. typed as variance):          0.3873 m
 ```
+<!-- /example -->
 
 The mean of the pair has a standard uncertainty of `0.2121` m for the correct covariance and `0.3873` m for the wrong one, almost twice as large. Nothing in the numbers shows the mistake; square the standard uncertainties yourself.
 
 `map` applies the linear map to the values as well. The program maps the estimates with the gradient of {math}`g = V_{\max}K_m`.
 
+<!-- example: natsci/guide/meth_03_uncertainty/correlated_measurements_6.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -290,11 +301,13 @@ g(x) = Vmax Km                  = 5.2588
 value returned by map(gradient) = [10.5176]   (that is A x = 2 g here, not g)
 variance from map(gradient)     = [0.0679]   (this part is what the delta method needs)
 ```
+<!-- /example -->
 
 The value returned by the map is `10.5176`, which is {math}`2g`, since {math}`A x` here is {math}`K_m V_{\max} + V_{\max}K_m`; the quantity is {math}`g = 5.2588`. Take the value from {math}`g(x)` itself and only the covariance, `0.0679`, from the map.
 
 A matrix with the wrong number of columns, a non-finite value and a covariance of the wrong size are rejected.
 
+<!-- example: natsci/guide/meth_03_uncertainty/correlated_measurements_7.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -336,6 +349,7 @@ matrix with three columns:  natsci::common::CorrelatedMeasurement::map: matrix i
 NaN value:                  natsci::common::CorrelatedMeasurement: values must be finite
 3 x 3 covariance, 2 values:  natsci::common::CorrelatedMeasurement: covariance width mismatch
 ```
+<!-- /example -->
 
 Each error names the shape rule. A NaN value is refused in the constructor rather than passed into the map.
 

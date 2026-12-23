@@ -21,6 +21,7 @@ and, for a hyperbola ({math}`e > 1`), by {math}`M = e\sinh H - H`. Getting {math
 
 The program takes an orbit with eccentricity `0.5` and five points along it, from the closest point to the farthest, and prints the mean anomaly of each. It repeats the conversion for a nearly circular orbit, then solves Kepler's equation to come back to the true anomaly.
 
+<!-- example: natsci/guide/phys_09_kepler_equation/solving_kepler_equation_1.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -65,6 +66,7 @@ eccentric anomaly (deg) = [0.0000, 26.8990, 60.0000, 108.6857, 180.0000]
 true anomaly again (deg) = [0.0000, 45.0000, 90.0000, 135.0000, 180.0000]
 Newton steps = 8, all converged = yes
 ```
+<!-- /example -->
 
 On the eccentric orbit the mean anomaly lags far behind the true anomaly: at a true anomaly of `90` degrees the mean anomaly is only `35.1902`, because the body covers the first half of its angle in a small part of the period. On the nearly circular orbit ({math}`e = 0.01`) the two angles differ by about a degree, `88.8541` against `90`. Solving Kepler's equation from the mean anomalies gives the eccentric anomalies `26.8990`, `60.0000`, `108.6857`, and `to_true` returns the original `45`, `90` and `135` degrees. The solver took `8` Newton steps and every element converged.
 
@@ -72,6 +74,7 @@ On the eccentric orbit the mean anomaly lags far behind the true anomaly: at a t
 
 Newton's method for Kepler's equation is easy for a circle and harder as the orbit flattens. The program solves for a mean anomaly of `0.1` radians on five orbits, from a circle to {math}`e = 0.999`, prints the residual of the equation, and counts the steps with the default tolerance and with a looser one. It ends by adding one full turn to the mean anomaly.
 
+<!-- example: natsci/guide/phys_09_kepler_equation/solving_kepler_equation_2.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -118,6 +121,7 @@ converged          = [1.000000, 1.000000, 1.000000, 1.000000, 1.000000]
 steps with tolerance 1e-13 / 1e-4 = 8 / 4
 eccentric anomaly after one extra turn (e = 0.5) = [6.481880] (compare [0.198695])
 ```
+<!-- /example -->
 
 The eccentric anomaly is the mean anomaly itself for the circle (`0.100000`) and shrinks toward `0.85` radians as the orbit becomes a line, where the body lingers near the closest point. All five residuals print as zero and all five elements are flagged converged. The default tolerance needed `8` steps for the whole array and the looser `1e-4` needed `4`. A mean anomaly one turn larger gives an eccentric anomaly exactly one turn larger, `6.481880` against `0.198695` plus {math}`2\pi`: the number of whole revolutions is kept.
 
@@ -125,6 +129,7 @@ The eccentric anomaly is the mean anomaly itself for the circle (`0.100000`) and
 
 The program builds an orbit with a `26000` km axis and eccentricity `0.7` that starts at its closest point, prints its period, checks that the mean rate times the period is one turn, and advances the elements to six fractions of a period.
 
+<!-- example: natsci/guide/phys_09_kepler_equation/solving_kepler_equation_3.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -172,6 +177,7 @@ period (h) = 11.5896, mean rate x period / (2 pi) = 1.0000
 0.7500 of a period: true anomaly (deg) = [205.4598], eccentric anomaly (deg) = [236.5399]
 0.9500 of a period: true anomaly (deg) = [267.1661], eccentric anomaly (deg) = [312.3673]
 ```
+<!-- /example -->
 
 The period is `11.5896` hours, and `mean_rate x period / (2 pi)` is `1.0000`, one turn. The motion is fast at first and slow later: after only `5` per cent of the period the true anomaly has already reached `92.8339` degrees, after `25` per cent `154.5402`, and half a period brings it to `180.0000`, the farthest point. The second half mirrors the first: `205.4598` at three quarters, as `154.5402` is the mirror image of it about `180`.
 
@@ -186,6 +192,7 @@ The period is `11.5896` hours, and `mean_rate x period / (2 pi)` is `1.0000`, on
 
 The program tries the inputs that do not fit: a period of a hyperbola, a parabola, a negative eccentricity, arrays of different sizes, and a solver that is given too few steps. It spells the namespace out in full to show where each function lives.
 
+<!-- example: natsci/guide/phys_09_kepler_equation/solving_kepler_equation_4.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -236,6 +243,7 @@ shapes: natsci::astro::to_mean: anomaly shape must match the other element field
 one step: natsci::astro::solve_mean: Kepler solve did not converge
 with strict = false: converged = no, residual [0.0167]
 ```
+<!-- /example -->
 
 The hyperbolic branch of Kepler's equation works (`H = 1.8995` radians for {math}`e = 1.5` and {math}`M = 3`), but asking for the period of a hyperbola, an eccentricity of `1`, a negative eccentricity and mismatched array sizes are all rejected with a message that names the function. A solver that cannot converge in the steps it is allowed stops with an error. With `strict = false` it returns instead, with `converged = no` and the residual `0.0167` that remains: always test `converged` when you turn strictness off.
 

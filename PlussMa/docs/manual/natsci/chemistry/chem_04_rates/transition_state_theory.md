@@ -12,6 +12,7 @@ A reaction proceeds at a rate set by the height of the free-energy barrier betwe
 
 The barrier is `80` kJ/mol at four temperatures from `280` to `340` K. The program prints the rate constants, recovers the activation parameters from them, and evaluates the Wigner and Eckart corrections for an imaginary frequency of `1500` cm^-1 with barriers of `40` and `20` kJ/mol.
 
+<!-- example: natsci/guide/chem_04_rates/transition_state_theory_1.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -56,6 +57,7 @@ activation entropy (J/mol/K) = [0.0000]
 Wigner correction at those temperatures = [3.4754, 3.1563, 2.8952, 2.6788]
 Eckart correction (barriers 40 and 20 kJ/mol) = [11.1325, 8.2344, 6.4305, 5.2380]
 ```
+<!-- /example -->
 
 A barrier of `80` kJ/mol gives a rate constant of `0.0070` per second at `280` K that grows to `3.6311` per second at `340` K, a factor of about five hundred for a twenty percent rise in temperature. The fit returns the activation enthalpy `80.0000` kJ/mol and an entropy of `0.0000`, which is what the rates were built from. Tunnelling raises the rate most at low temperature: the Wigner factor falls from `3.4754` at `280` K to `2.6788` at `340` K, and the Eckart factor, which is larger for these barriers, from `11.1325` to `5.2380`.
 
@@ -64,6 +66,7 @@ A barrier of `80` kJ/mol gives a rate constant of `0.0070` per second at `280` K
 
 Collision theory builds the rate from the frequency of collisions with enough energy. `rate_theory::collision_rate(sigma, mu, Ea, T, steric)` takes the collision cross-section, the reduced mass, the activation energy and the temperature, and returns the rate constant in {math}`\mathrm{m^3\,mol^{-1}\,s^{-1}}`. The steric factor, `1` by default, accounts for the orientation of the colliding molecules. The program uses an activation energy of `50` kJ/mol at four temperatures, with and without a steric factor of `0.1`.
 
+<!-- example: natsci/guide/chem_04_rates/transition_state_theory_2.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -94,6 +97,7 @@ temperature (K)                  [300.0000, 400.0000, 500.0000, 700.0000]
 rate constant (m^3/mol/s)        [0.2813, 48.7629, 1102.5161, 40535.7413]
 with steric factor 0.1           [0.0281, 4.8763, 110.2516, 4053.5741]
 ```
+<!-- /example -->
 
 The rate constant rises from `0.2813` at `300` K to `40535.7413` at `700` K, an increase of five orders of magnitude, dominated by the Arrhenius factor {math}`e^{-E_a/RT}`. The steric factor scales every value by exactly `0.1` (`0.0281` to `4053.5741`).
 
@@ -101,6 +105,7 @@ The rate constant rises from `0.2813` at `300` K to `40535.7413` at `700` K, an 
 
 The Eyring plot of {math}`\ln(k/T)` against {math}`1/T` is a straight line whose slope gives the enthalpy and whose intercept gives the entropy of activation. `rate_theory::eyring_fit(T, k)` fits it and returns the standard errors too. The program builds rate constants from {math}`\Delta H^\ddagger = 70` kJ/mol and {math}`\Delta S^\ddagger = -40` J/(mol K) at five temperatures and fits them, then applies a transmission coefficient of `0.5`.
 
+<!-- example: natsci/guide/chem_04_rates/transition_state_theory_3.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -139,6 +144,7 @@ activation entropy (J/mol/K)     = [-40.0000]
 standard errors                  = [0.0000] and [0.0000]
 with kappa = 0.5                 [0.0061, 0.0165, 0.0422, 0.1017, 0.2329]
 ```
+<!-- /example -->
 
 The fit returns `70.0000` kJ/mol and `-40.0000` J/(mol K) with zero standard errors, since the data are exact; with measured data the errors would show how well the line is determined. A transmission coefficient `kappa = 0.5` halves every rate constant (`0.0121` becomes `0.0061`).
 
@@ -154,6 +160,7 @@ The fit returns `70.0000` kJ/mol and `-40.0000` J/(mol K) with zero standard err
 
 The barrier goes in joules per mole. The program evaluates the same reaction at 300 K with the barrier as `80000` and as `80`, the number a kilojoule table would give.
 
+<!-- example: natsci/guide/chem_04_rates/transition_state_theory_4.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -181,11 +188,13 @@ Output
 80000 J/mol     [0.0736]
 80 (kJ typed)   [6053681147976.1719]
 ```
+<!-- /example -->
 
 `80000` J/mol gives a rate constant of `0.0736` per second; `80` is read as 80 J/mol and gives `6.05e12` per second, essentially the rate of a barrierless step. Convert the barrier before you call.
 
 An Eyring plot needs a spread of temperatures. The program analyses the same reaction, with one percent of scatter in the measured constants, over a 40 K and a 4 K window.
 
+<!-- example: natsci/guide/chem_04_rates/transition_state_theory_5.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -221,6 +230,7 @@ Output
 window 290.0000 to 330.0000 K: enthalpy [69.9897] +/- [0.3182] kJ/mol, entropy [-40.0170] +/- [1.0297] J/mol/K
 window 298.0000 to 302.0000 K: enthalpy [69.9900] +/- [2.9932] kJ/mol, entropy [-40.0170] +/- [9.9775] J/mol/K
 ```
+<!-- /example -->
 
 Both windows return the same activation enthalpy (`69.9897` and `69.9900` kJ/mol) and entropy, but the standard errors grow from `0.3182` kJ/mol and `1.0297` J/mol/K to `2.9932` and `9.9775`, about ten times larger. The narrow window cannot separate the enthalpy from the entropy of activation.
 

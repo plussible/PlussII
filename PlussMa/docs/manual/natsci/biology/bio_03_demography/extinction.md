@@ -12,6 +12,7 @@ A birth-death chain gives each population size `n` a birth rate and a death rate
 
 The first part of the program bounds a population at `20` animals with births at `0.6` per animal and deaths at `0.5` and prints the expected time to extinction and the quasi-stationary state. The second part removes the bound and prints the extinction probability for one and for five founders, and by three times for five founders.
 
+<!-- example: natsci/guide/bio_03_demography/extinction_1.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -58,6 +59,7 @@ probability of 1, 10, 20 animals in the quasi-stationary state: [0.0151, 0.0369,
 ultimate extinction, birth 0.6 death 0.5, from 1 and from 5 = [0.8333, 0.4019]
 extinct by t = 5, 20, 100: [0.1281, 0.3533, 0.4019]
 ```
+<!-- /example -->
 
 Births exceed deaths, yet a single founder in a population limited to `20` animals goes extinct after `29.9588` time units on average, while a population of `20` lasts `143.7757`. Before extinction the population lingers in a quasi-stationary state in which the chance of going extinct is `0.0075` per unit time. Without the bound, a single founder leaves no descendants with probability `0.8333` (`0.5/0.6`) and five founders with probability `0.4019`; the extinction by time `100` for five founders is `0.4019`, matching the limit, and most of it has happened by time `20` (`0.3533`).
 
@@ -66,6 +68,7 @@ Births exceed deaths, yet a single founder in a population limited to `20` anima
 
 Extinction of a line of descent is the discrete case of the same question: each individual leaves a random number of offspring. `birth_death::offspring_mean`, `extinction_by_generation(p, generations)` and `ultimate_extinction(p)` take the probabilities `p[k]` of leaving {math}`k` offspring, and the last returns the smallest fixed point of the generating function, the probability of eventual extinction. The program uses the probabilities `0.2`, `0.3`, `0.3`, `0.2` for {math}`0` to {math}`3` offspring and then a distribution with mean below one.
 
+<!-- example: natsci/guide/bio_03_demography/extinction_2.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -100,6 +103,7 @@ probability of ultimate extinction = [0.3508]
 extinct by generation 0 to 8      = [0.0000, 0.2000, 0.2736, 0.3086, 0.3270, 0.3372, 0.3429, 0.3462, 0.3481]
 mean 0.8: ultimate extinction     = [1.0000]
 ```
+<!-- /example -->
 
 Each individual leaves `1.5` offspring on average, so the line can survive, but it still dies out with probability `0.3508`. The probability of extinction by each generation climbs `0.2000`, `0.2736`, `0.3086`, ... and settles at that limit. When the mean offspring number is below one (`0.8` here) extinction is certain (`1.0000`).
 
@@ -107,6 +111,7 @@ Each individual leaves `1.5` offspring on average, so the line can survive, but 
 
 For a large population with random year-to-year growth the log abundance behaves like a random walk with drift {math}`\mu` and variance {math}`\sigma^2`, and the chance of falling to a threshold within a time {math}`t` has a closed form, `quasi_extinction_cdf(mu, sigma2, x_d, t)`, where {math}`x_d = \ln(N_0/N_c)` is the distance to the threshold. `ultimate_quasi_extinction` gives the limit as {math}`t \to \infty`. The program takes a population of `500` with a threshold of `50`, {math}`\sigma^2 = 0.04` and three growth rates, and prints the risk at four horizons.
 
+<!-- example: natsci/guide/bio_03_demography/extinction_3.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -141,6 +146,7 @@ mu = 0.0000: risk by 10, 25, 50, 100 years = [0.0003, 0.0213, 0.1035, 0.2496], u
 mu = 0.0200: risk by 10, 25, 50, 100 years = [0.0001, 0.0061, 0.0276, 0.0597], ultimate = [0.1000]
 mu = -0.0200: risk by 10, 25, 50, 100 years = [0.0008, 0.0611, 0.2762, 0.5971], ultimate = [1.0000]
 ```
+<!-- /example -->
 
 With no drift the risk is `0.0003` in `10` years but `0.2496` in `100`, and it ends at certainty (`1.0000`). With a growth of `0.02` per year it stays small, `0.0597` after `100` years, and the ultimate risk is only `0.1000`. With a decline of `0.02` the same horizons give `0.0008`, `0.0611`, `0.2762` and `0.5971`, and extinction is certain. The risk depends on the horizon much more than on the first few years suggest.
 
@@ -148,6 +154,7 @@ With no drift the risk is `0.0003` in `10` years but `0.2496` in `100`, and it e
 
 The drift and variance are estimated from a sequence of censuses by `birth_death::dennis_estimate(counts, times)`, a regression of the log ratios of successive counts. The program fits ten yearly counts that grow noisily from `200` to `281` and then asks for the risk of falling below `100`.
 
+<!-- example: natsci/guide/bio_03_demography/extinction_4.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -183,6 +190,7 @@ drift mu          = [0.0378] (standard error [0.0346])
 variance sigma^2  = [0.0108]
 risk of falling below 100 in 20 and 50 years = [0.0003, 0.0007]
 ```
+<!-- /example -->
 
 The estimated drift is `0.0378` per year with a standard error of `0.0346`, which is almost as large as the estimate itself, and the variance is `0.0108`. The resulting risk of falling below `100` is `0.0003` within `20` years and `0.0007` within `50`. The risks treat the drift as if it were exactly known; since its standard error is nearly as large as the estimate, the true risk is far less certain than these small numbers suggest.
 
@@ -198,6 +206,7 @@ The estimated drift is `0.0378` per year with a standard error of `0.0346`, whic
 
 Two things are easy to misread. In the chain, size `0` is absorbing, so a birth rate entered for an empty population is not used. And the risk formula needs a positive horizon. The program changes the size-zero birth rate from `0` to `0.05` and then asks for the risk over a negative horizon.
 
+<!-- example: natsci/guide/bio_03_demography/extinction_5.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -238,6 +247,7 @@ birth rate at size 0 = 0.0000: 20 values, from 1 animal 29.9588, from 20 animals
 birth rate at size 0 = 0.0500: 20 values, from 1 animal 29.9588, from 20 animals 143.7757
 negative horizon: natsci: quasi_extinction_cdf: t must be strictly positive
 ```
+<!-- /example -->
 
 The expected extinction times are the same in both runs (`29.9588` from one animal, `143.7757` from twenty), because an empty population stays empty; immigration cannot be modelled by a birth rate at size zero. The vector has `20` values, for sizes `1` to `20`, so size `n` is at index `n - 1`. The negative horizon is rejected with a `pluss::Error` that names the argument.
 

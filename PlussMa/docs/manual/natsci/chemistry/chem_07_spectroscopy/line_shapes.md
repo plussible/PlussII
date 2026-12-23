@@ -28,6 +28,7 @@ All arguments are Series of the same shape, so a spectrum is evaluated over a gr
 
 The Gaussian with {math}`\sigma = 1`, the Lorentzian with {math}`\gamma = 1` and the Voigt profile with both are evaluated on a grid from {math}`-3` to {math}`3`, all centred on zero.
 
+<!-- example: natsci/guide/chem_07_spectroscopy/line_shapes_1.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -63,6 +64,7 @@ Gaussian  (sigma = 1)   [0.0044, 0.0540, 0.2420, 0.3989, 0.2420, 0.0540, 0.0044]
 Lorentzian (gamma = 1)  [0.0318, 0.0637, 0.1592, 0.3183, 0.1592, 0.0637, 0.0318]
 Voigt (sigma = gamma = 1)[0.0434, 0.0907, 0.1658, 0.2087, 0.1658, 0.0907, 0.0434]
 ```
+<!-- /example -->
 
 The Gaussian has the highest peak, `0.3989`, and falls fastest: `0.0044` at three standard deviations. The Lorentzian peaks lower, `0.3183`, but has fat tails, `0.0318` at the same distance, seven times the Gaussian value. The Voigt profile lies between: `0.2087` at the centre, because the convolution spreads the weight, and `0.0434` at three, close to the Lorentzian tail.
 
@@ -70,6 +72,7 @@ The Gaussian has the highest peak, `0.3989`, and falls fastest: `0.0044` at thre
 
 A fine grid from {math}`-40` to {math}`40` checks that each profile integrates to one. The program then computes the approximate full width of the Voigt profile for a Gaussian of full width {math}`2.3548` (a unit {math}`\sigma`) and five Lorentzian widths, and the Doppler width of a {math}`6000` cm{math}`^{-1}` line of a {math}`28` g/mol gas at three temperatures.
 
+<!-- example: natsci/guide/chem_07_spectroscopy/line_shapes_2.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -114,6 +117,7 @@ Lorentzian FWHM        [0.0000, 0.5000, 1.0000, 2.0000, 5.0000]
 approximate Voigt FWHM [2.3548, 2.6336, 2.9350, 3.6013, 5.9836]
 Doppler sigma (cm^-1)  [0.0034, 0.0060, 0.0109]
 ```
+<!-- /example -->
 
 The Gaussian area is `1.0000`. The Lorentzian and Voigt areas are `0.9841`, not one: the grid stops at {math}`\pm40` and the tails beyond it hold {math}`2\gamma/(\pi\cdot40) = 1.6\%` of the weight, so the shortfall is the grid and not the function. With no Lorentzian width the full width is the Gaussian `2.3548`; at a Lorentzian width of `5` it is `5.9836`, close to the Lorentzian width alone. The Doppler width grows as {math}`\sqrt T`: `0.0034`, `0.0060` and `0.0109` cm{math}`^{-1}` at {math}`100`, {math}`300` and {math}`1000` K, a factor {math}`\sqrt{10}` between the first and the last.
 
@@ -128,6 +132,7 @@ The Gaussian area is `1.0000`. The Lorentzian and Voigt areas are `0.9841`, not 
 
 The Voigt profile needs a strictly positive Gaussian width and a non-negative Lorentzian one, and the area of a Lorentzian line cannot be found from a finite window. The program tries the two bad widths and integrates the Lorentzian over three windows.
 
+<!-- example: natsci/guide/chem_07_spectroscopy/line_shapes_3.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -176,6 +181,7 @@ window +-10 half-widths: area [0.9369]
 window +-100 half-widths: area [0.9936]
 window +-1000 half-widths: area [0.9994]
 ```
+<!-- /example -->
 
 The two bad widths are rejected with a message that names the function. The area is the quiet trap: a window of {math}`\pm10` half-widths holds only `0.9369` of the line, {math}`\pm100` holds `0.9936`, {math}`\pm1000` holds `0.9994`; the missing tail is {math}`2/(\pi\,\mathrm{window})` and falls only as one over the window. To normalise a fitted Lorentzian or Voigt line, use the analytic area of one, or a window of hundreds of widths.
 

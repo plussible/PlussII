@@ -24,6 +24,7 @@ The code is in `pluss::ma::natsci::common::continuation` (`continuation::` below
 
 The Brusselator again, now with {math}`B` as the continuation parameter. The program starts at the equilibrium {math}`(1, 0.5)` for {math}`B = 0.5`, follows the branch up to {math}`B = 4` and prints the special points with the unstable count at the two ends.
 
+<!-- example: natsci/guide/meth_01_stability/continuation_1.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -68,6 +69,7 @@ B at the first and last point: [0.50000] [4.24093]
 unstable eigenvalues there:    [0.00000] [2.00000]
 hopf at B = 2.00000, u = [1.00000, 2.00000], frequency omega = 1.00000
 ```
+<!-- /example -->
 
 The branch has `15` points and stops at the parameter window. The unstable count goes from `0` at {math}`B = 0.5` to `2` at the end, and one Hopf point is reported at {math}`B = 2.00000`, {math}`u = (1, 2)`, with frequency {math}`\omega = 1.00000`. These are the exact values, {math}`B = 1 + A^2` and {math}`\omega = A` with {math}`A = 1`, found without a grid. The last point lies beyond `4` because the final step crosses the window.
 
@@ -75,6 +77,7 @@ The branch has `15` points and stops at the parameter window. The unstable count
 
 A population with logistic growth and a saturating loss, as in a spruce-budworm outbreak, {math}`u' = 0.56\,u(1 - u/K) - u^2/(1 + u^2)`, followed in the carrying capacity {math}`K`. The program prints the folds and the states at five points along the branch, with their unstable counts.
 
+<!-- example: natsci/guide/meth_01_stability/continuation_2.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -124,6 +127,7 @@ K = 7.4466  u = [1.7978]  unstable = 1.0000
 K = 8.9766  u = [6.6037]  unstable = 0.0000
 K = 20.1664  u = [18.1929]  unstable = 0.0000
 ```
+<!-- /example -->
 
 The branch has `202` points and two folds, at {math}`K = 9.9344` and {math}`K = 6.4457`. Between them the branch is S-shaped and there are three equilibria for one {math}`K`: the middle piece, with `unstable = 1`, is the threshold, and the outer pieces (`0` unstable, at {math}`K = 2.0497` and above {math}`K = 8.9766`) are the low and high states. A population that has risen to the high state at {math}`K = 9` does not fall back until {math}`K` drops below `6.4457`. A grid on {math}`K` would have found one solution or three but not the turns.
 
@@ -131,6 +135,7 @@ The branch has `202` points and two folds, at {math}`K = 9.9344` and {math}`K = 
 
 A toggle switch is two genes that repress each other: {math}`x' = a/(1+y^2) - x`, {math}`y' = a/(1+x^2) - y`, with the expression rate {math}`a` as the parameter. The program follows the symmetric state {math}`x = y` from small {math}`a` and asks for the directions of the branches at the branch point it finds.
 
+<!-- example: natsci/guide/meth_01_stability/continuation_3.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -179,6 +184,7 @@ directions found: 2
   direction (dx, dy, da) = [-0.7071, 0.7071, 0.0000]
   direction (dx, dy, da) = [0.7035, 0.7035, 0.1005]
 ```
+<!-- /example -->
 
 The symmetric branch has `0` unstable modes at {math}`a = 0.1` and `1` at the end of the run: it loses stability on the way, at the first special point, a branch point at {math}`a = 2.0000`, {math}`u = (1, 1)`. `branch_directions` returns `2` directions in {math}`(dx, dy, da)`: `(0.7035, 0.7035, 0.1005)` continues along the symmetric line, and `(-0.7071, 0.7071, 0.0000)` leaves it at constant {math}`a`, with {math}`x` and {math}`y` moving in opposite directions.
 
@@ -186,6 +192,7 @@ The symmetric branch has `0` unstable modes at {math}`a = 0.1` and `1` at the en
 
 The program starts a little way from the branch point along the new direction, and along its opposite, and follows both with `continue_branch`, passing the direction as the starting tangent.
 
+<!-- example: natsci/guide/meth_01_stability/continuation_4.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -239,6 +246,7 @@ start direction (dx, dy) = [-0.7071, 0.7071]: 118 points, stopped: p_min/p_max r
 start direction (dx, dy) = [0.7071, -0.7071]: 118 points, stopped: p_min/p_max reached
   at the end a = [6.0542], (x, y) = [5.8843, 0.1699], unstable = [0.0000]
 ```
+<!-- /example -->
 
 The two branches are mirror images: at {math}`a = 6.0542` one has {math}`(x, y) = (0.1699, 5.8843)` and the other {math}`(5.8843, 0.1699)`. Gene {math}`y` wins in one and gene {math}`x` in the other, and both have `0` unstable modes: the symmetric state became unstable at {math}`a = 2` and the cell chooses one of two stable states. This is the bistable switch of [Biology 14: Gene Circuits](../../biology/bio_14_gene_circuits.md) found from the equations.
 
@@ -253,6 +261,7 @@ The two branches are mirror images: at {math}`a = 6.0542` one has {math}`(x, y) 
 
 A run that ends because of the point budget, not the end of the branch, still returns a branch, and it is shorter than it looks. The program follows the budworm branch with `max_points` of `60` and of `2000`.
 
+<!-- example: natsci/guide/meth_01_stability/continuation_5.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -294,11 +303,13 @@ Output
 max_points = 60:   60 points, stopped: max_points, special points found: 1
 max_points = 2000: 202 points, stopped: p_min/p_max reached, special points found: 2
 ```
+<!-- /example -->
 
 With `60` points the run stops with `stopped: max_points` and has found `1` special point of the `2` that exist. With `2000` it stops at the parameter window, with `202` points and both folds. Always read `branch.stopped` before concluding that a bifurcation is absent.
 
 The unstable counts and the Hopf test read the residual as the right-hand side of {math}`u' = G(u, p)`. The program writes the Brusselator residual twice, as "production minus consumption" and as the opposite.
 
+<!-- example: natsci/guide/meth_01_stability/continuation_6.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -340,11 +351,13 @@ Output
 production - consumption:  unstable at B = 0.5: [0.00000], at the end: [2.00000], Hopf points found: 1
 consumption - production:  unstable at B = 0.5: [2.00000], at the end: [0.00000], Hopf points found: 1
 ```
+<!-- /example -->
 
 Both runs find the same Hopf point, since the equilibria are the same, but the unstable count is `0` at {math}`B = 0.5` and `2` at the end for the first, and `2` and `0` for the second: every eigenvalue changed sign, so the labels are reversed. Write the residual in the direction of time.
 
 A start that is not a point on a branch, a start that is not a vector, or a start outside the window.
 
+<!-- example: natsci/guide/meth_01_stability/continuation_7.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -395,6 +408,7 @@ NaN start:         natsci: continuation: the starting point does not converge to
 scalar start:      natsci: continuation: u0 must be a vector [n]
 start outside the window:  2  points, stopped:  p_min/p_max reached
 ```
+<!-- /example -->
 
 A NaN start does not converge onto a branch and is rejected, and a scalar start is rejected with the shape that is expected. A start outside the window is not an error: the branch has `2` points and `stopped: p_min/p_max reached`, which is easy to mistake for a result.
 

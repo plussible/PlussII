@@ -24,6 +24,7 @@ In the library, `thermodynamics::proton_binding_polynomial(ph, pka)` gives $P$, 
 
 The program computes $P$ for an acid with $\mathrm{p}K = 6.5$ and for a two-step acid at five values of pH, and the fraction of the acid that is fully protonated.
 
+<!-- example: natsci/guide/bio_35_thermodynamics/transformed_energies_1.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -60,6 +61,7 @@ P (pKa 6.5) [1.0100, 1.1000, 2.0000, 11.0000, 101.0000]
 P (pKa 2.2, 7.2) [200.9243, 2036.0730, 23934.6949, 597634.4021, 41805980.3703]
 fraction protonated, pKa 6.5 [0.9901, 0.9091, 0.5000, 0.0909, 0.0099]
 ```
+<!-- /example -->
 
 For the single acid $P = 1 + 10^{\mathrm{pH} - 6.5}$ is `1.01` at pH `4.5` and `2.0` at $\mathrm{pH} = \mathrm{p}K$, where the acid is half protonated (`0.5000`), and `101` at pH `8.5`. The fraction protonated, $1/P$, falls from `0.9901` to `0.0099`. For the two-step acid $P$ is the three-term sum, and grows by factors of `10` to `100` per pH unit once both steps are active.
 
@@ -67,6 +69,7 @@ For the single acid $P = 1 + 10^{\mathrm{pH} - 6.5}$ is `1.01` at pH `4.5` and `
 
 The program computes the transformed formation energy of an acid with a formation energy of $-500$ kJ/mol over six pH values, compares it with the same species held at fixed protonation, and prints $-RT\ln P$.
 
+<!-- example: natsci/guide/bio_35_thermodynamics/transformed_energies_2.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -109,6 +112,7 @@ same, fixed protonation, kJ/mol       [-471.4600, -465.7519, -462.8979, -460.043
 difference group - fixed, kJ/mol      [-0.0772, -0.6811, -1.7183, -3.5351, -8.6392, -14.2779]
 -RT ln P, kJ/mol (the same thing)     [-0.0772, -0.6811, -1.7183, -3.5351, -8.6392, -14.2779]
 ```
+<!-- /example -->
 
 At $298.15$ K, $RT = 2.4790$ kJ/mol. A species that cannot change protonation has a transformed energy that rises by $RT\ln 10 = 5.71$ kJ/mol for each pH unit, a straight line, from `-471.46` at pH `5` to `-448.63` at pH `9`. The group, which can shed its proton, rises less steeply and flattens at high pH (`-462.98` and `-462.91` at pH `8` and `9`), because above the $\mathrm{p}K$ the deprotonated form takes over and has no proton term. The difference group minus fixed is exactly $-RT\ln P$, as the last line shows: `-0.0772` at pH `5` and `-14.2779` at pH `9`.
 
@@ -116,6 +120,7 @@ At $298.15$ K, $RT = 2.4790$ kJ/mol. A species that cannot change protonation ha
 
 The program takes an isomerisation $A\to B$ of two acids with different $\mathrm{p}K$ values (`6.5` and `8.0`), computes $\Delta_r G'^{\circ}$ and the equilibrium constant over five pH values, and then the actual reaction energy at a concentration ratio $[B]/[A] = 0.01$.
 
+<!-- example: natsci/guide/bio_35_thermodynamics/transformed_energies_3.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -157,6 +162,7 @@ transformed Delta_r G'o, kJ/mol [2.0747, 2.6565, 5.2989, 8.9209, 10.3336]
 apparent equilibrium constant   [0.4330, 0.3425, 0.1179, 0.0274, 0.0155]
 Delta_r G' at Q = 0.01, kJ/mol  [-9.3413, -8.7595, -6.1171, -2.4951, -1.0824]
 ```
+<!-- /example -->
 
 The standard energy of the reaction rises from `2.07` kJ/mol at pH `5` to `10.33` kJ/mol at pH `9`, and the equilibrium constant falls from `0.4330` to `0.0155`: as the pH rises, the acid A (the one with the lower $\mathrm{p}K$) loses its proton first and is stabilised, which favours the reactant. At a ratio $Q = 0.01$ the reaction energy $\Delta_r G' = \Delta_r G'^{\circ} + RT\ln Q$ is `-9.34` at pH `5` and `-1.08` at pH `9`, so the reaction is downhill for this ratio at every pH shown.
 
@@ -164,6 +170,7 @@ The standard energy of the reaction rises from `2.07` kJ/mol at pH `5` to `10.33
 
 The program evaluates the Debye-Hückel activity coefficient for charges `1`, `2` and `3`, the correction term over five ionic strengths, its temperature dependence and the formation energy of the magnesium ion.
 
+<!-- example: natsci/guide/bio_35_thermodynamics/transformed_energies_4.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -208,6 +215,7 @@ T = [298.1500] K   DH(0.1 M) [612.0788]
 T = [318.1500] K   DH(0.1 M) [676.7498]
 Delta_f G(Mg2+), kJ/mol at 278.15, 298.15, 318.15 K [-456.0848, -455.3000, -454.5152]
 ```
+<!-- /example -->
 
 At $I = 0.1$ M, $\ln\gamma$ is `-0.2469`, `-0.9876` and `-2.2221` for charges `1`, `2`, `3`: it grows with the square of the charge, so highly charged species are stabilised most. The correction term rises with ionic strength but more slowly as it grows, `480` J/mol at `0.05` M and `967` J/mol at `0.5` M, because of the $1 + B\sqrt I$ in the denominator. It rises with temperature, `553`, `612`, `677` J/mol at `278`, `298` and `318` K, and the energy of formation of $\mathrm{Mg}^{2+}$ rises from `-456.08` to `-454.52` kJ/mol over the same range.
 
@@ -215,6 +223,7 @@ At $I = 0.1$ M, $\ln\gamma$ is `-0.2469`, `-0.9876` and `-2.2221` for charges `1
 
 The program describes a metabolite as two microspecies, a neutral form with one proton and a charged form with none that lies `5` $RT$ higher, and computes the group energy at three values of pH, the major form alone and the Legendre term of the charged form.
 
+<!-- example: natsci/guide/bio_35_thermodynamics/transformed_energies_5.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -258,6 +267,7 @@ group energy relative to the major form, kJ/mol [11.7825, 11.7827, 11.7827]
 major microspecies alone, kJ/mol               [34.8601, 40.5681, 46.2762]
 Legendre term of the charged species, kJ/mol   [-0.6121, -0.6121, -0.6121]
 ```
+<!-- /example -->
 
 The group energy is `11.78` kJ/mol at every pH shown, while the major microspecies alone would be `34.86`, `40.57` and `46.28` kJ/mol: at these pH values the charged form, which has no proton term, is the species that holds the group energy, and the group energy is the (pH-independent) energy of the charged form, $5RT$ plus its Legendre term `-0.6121`. The group energy is always lower than that of any one of its microspecies.
 
@@ -272,6 +282,7 @@ The group energy is `11.78` kJ/mol at every pH shown, while the major microspeci
 
 Two inputs are easy to get wrong without any error: a temperature in degrees Celsius and the number of hydrogens. The program uses both wrongly, and then passes an empty group.
 
+<!-- example: natsci/guide/bio_35_thermodynamics/transformed_energies_6.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -319,6 +330,7 @@ n = 1, one pKa, kJ/mol [-463.5791]
 n = 2, one pKa, kJ/mol [-423.6230]
 empty group: natsci: thermodynamics: a group needs at least one microspecies
 ```
+<!-- /example -->
 
 A temperature of `25` taken as kelvin gives `-496.95` kJ/mol instead of `-463.58`: an error of over `33` kJ/mol that nothing detects, because `25` K is a valid temperature. The number of hydrogens $n$ counts every hydrogen of the fully protonated form, not only the acidic ones: the same single $\mathrm{p}K$ with $n = 2$ gives `-423.62`, a different quantity. An empty group is refused with a message that says a group needs at least one microspecies.
 

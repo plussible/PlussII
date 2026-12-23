@@ -22,6 +22,7 @@ In the genetic toggle switch two genes repress each other. With expression level
 
 `gene_networks::toggle_switch_rate(s, a1, a2, beta, gamma)` is the right-hand side for the state `(u, v)`, with all the coefficients allowed to be arrays. With strong enough repression the circuit has two stable states, one gene on and the other off, and remembers which one it was pushed into. The program starts five cells at different expression levels with {math}`a_1 = a_2 = 5` and {math}`\beta = \gamma = 2` and runs them together to time `60`.
 
+<!-- example: natsci/guide/bio_14_gene_circuits/gene_regulation_1.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -55,6 +56,7 @@ Output
 start (u, v) per row = [0.1000, 3.0000, 2.0000, 2.0000, 3.0000, 0.1000, 1.0000, 1.1000, 1.1000, 1.0000]
 end   (u, v) per row = [0.2087, 4.7913, 1.5160, 1.5160, 4.7913, 0.2087, 0.2087, 4.7913, 4.7913, 0.2087]
 ```
+<!-- /example -->
 
 In the toggle switch the cells that start with {math}`u` low and {math}`v` high end at `(0.2087, 4.7913)`, and those that start the opposite way end at `(4.7913, 0.2087)`: two stable states, each reached from the side the cell started on. The nearly balanced cells `(1.0, 1.1)` and `(1.1, 1.0)` are pushed to the state of the gene that has the small lead. The cell started exactly on the diagonal, `(2.0, 2.0)`, stays there at `(1.5160, 1.5160)` by symmetry, an unstable state that any asymmetry would break.
 
@@ -62,6 +64,7 @@ In the toggle switch the cells that start with {math}`u` low and {math}`v` high 
 
 In the repressilator each gene represses the next in a ring of three. `gene_networks::repressilator_rate(s, alpha, alpha0, beta, n)` is the rate for the state of three mRNAs followed by three proteins, with the maximum transcription `alpha`, the leak `alpha0`, the ratio of protein to mRNA decay `beta` and the Hill coefficient `n`. Because the repression goes round a ring with an odd number of inhibitions, the circuit has no stable steady state and oscillates. The program lets the circuit settle for `100` time units, then records the first protein for `60` more and finds its peaks.
 
+<!-- example: natsci/guide/bio_14_gene_circuits/gene_regulation_2.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -106,6 +109,7 @@ protein 1 oscillates between 1.250 and 59.212
 times of its peaks: [1.900, 10.500, 19.200, 27.900, 36.600, 45.300, 54.000]
 period = 8.683
 ```
+<!-- /example -->
 
 The first protein oscillates between `1.250` and `59.212`, with peaks at `1.900`, `10.500`, `19.200` and on, a period of `8.683` time units. There is no stable steady state: the ring of three inhibitions keeps chasing itself.
 
@@ -113,6 +117,7 @@ The first protein oscillates between `1.250` and `59.212`, with peaks at `1.900`
 
 The Goodwin oscillator is a single gene that represses itself through two further steps, {math}`\dot x = a/(1 + z^n) - bx`, {math}`\dot y = cx - by`, {math}`\dot z = cy - bz`, `gene_networks::goodwin_rate(s, a, b, c, n)`. The steady state loses stability only when the Hill coefficient {math}`n` is large enough. The program settles three circuits and prints the range of the last protein over `300` further time units.
 
+<!-- example: natsci/guide/bio_14_gene_circuits/gene_regulation_3.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -150,6 +155,7 @@ Hill coefficient 4.0000: the repressor settles to the range [1.5330, 1.5330]
 Hill coefficient 8.0000: the repressor settles to the range [1.2558, 1.2908]
 Hill coefficient 12.0000: the repressor settles to the range [0.9979, 1.5856]
 ```
+<!-- /example -->
 
 At a Hill coefficient of `4` the repressor settles to the single value `1.5330`: no oscillation. At `8` it swings only between `1.2558` and `1.2908`, and at `12` between `0.9979` and `1.5856`. The oscillation appears, and grows, as the repression gets steeper.
 
@@ -163,6 +169,7 @@ At a Hill coefficient of `4` the repressor settles to the single value `1.5330`:
 
 A circuit's state has a fixed length, a symmetric start can sit on an unstable state, and a coarse step count changes the answer. The program tries all three.
 
+<!-- example: natsci/guide/bio_14_gene_circuits/gene_regulation_4.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -203,6 +210,7 @@ start (2, 2.000001):     [0.2087, 4.7913]
 Goodwin, n = 12, 300 steps:   [2.7187, 1.3999, 1.0542]
 Goodwin, n = 12, 12000 steps: [2.6968, 1.3618, 1.0442]
 ```
+<!-- /example -->
 
 Three numbers for the repressilator are rejected: it needs six, three mRNAs and three proteins. The toggle switch started at `(2, 2)` stays on the unstable diagonal at `(1.5160, 1.5160)`, but at `(2, 2.000001)` it falls to `(0.2087, 4.7913)`, so use a slightly asymmetric start when you want to see where a real cell would go. For the steep Goodwin loop `300` steps and `12000` steps give `(2.7187, 1.3999, 1.0542)` and `(2.6968, 1.3618, 1.0442)` at time `600`, so refine the step count until the answer stops changing before you trust a phase.
 

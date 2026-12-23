@@ -18,6 +18,7 @@ The pathway is feasible exactly when the optimum $B$ is positive. `pathway_therm
 
 The program takes a three-step pathway $A\to B\to C\to D$ with standard energies `-5`, `+10` and `-20` kJ/mol, concentrations confined to the range from $10^{-6}$ to $10^{-2}$ M, and computes the MDF, the driving forces, the concentrations that achieve it and the shadow prices.
 
+<!-- example: natsci/guide/bio_35_thermodynamics/pathway_feasibility_1.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -59,6 +60,7 @@ driving force of each step    [8.9160, 8.9160, 20.0000]
 log10 of the concentrations (M) at the optimum [-2.0000, -2.6861, -6.0000, -6.0000]
 shadow prices (bottleneck weights) [0.5000, 0.5000, 0.0000]
 ```
+<!-- /example -->
 
 The pathway is feasible, with an MDF of `8.916` kJ/mol, although its middle step is uphill by `10` kJ/mol at standard conditions: concentrations make up for it. The first two steps both sit at the minimum `8.916` and the last has `20.000`, more than it needs. The optimal concentrations put A at $10^{-2}$ M (the maximum) and D at $10^{-6}$ M (the minimum), with B at $10^{-2.69}$ M. The shadow prices `0.5, 0.5, 0` name the first two steps as the bottleneck, and the third step plays no role.
 
@@ -66,6 +68,7 @@ The pathway is feasible, with an MDF of `8.916` kJ/mol, although its middle step
 
 The program raises the standard energy of the middle step from `0` to `40` kJ/mol and prints the MDF and the shadow prices at each value.
 
+<!-- example: natsci/guide/bio_35_thermodynamics/pathway_feasibility_2.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -105,6 +108,7 @@ middle step [20.0000] kJ/mol   MDF [2.8320]   shadow prices [0.0000, 1.0000, 0.0
 middle step [30.0000] kJ/mol   MDF [-7.1680]   shadow prices [0.0000, 1.0000, 0.0000]
 middle step [40.0000] kJ/mol   MDF [-17.1680]   shadow prices [0.0000, 1.0000, 0.0000]
 ```
+<!-- /example -->
 
 The MDF falls from `13.916` to `-17.168` kJ/mol as the middle step becomes harder, linearly in the end: `2.832` at `20`, then `-7.168` at `30`. It changes sign between `20` and `30`, which is where the pathway becomes infeasible. The shadow prices show who limits: when the middle step is at `0` or `10`, the first two steps share the bottleneck (`0.5, 0.5, 0`), and from `20` upward the middle step alone (`0, 1, 0`).
 
@@ -112,6 +116,7 @@ The MDF falls from `13.916` to `-17.168` kJ/mol as the middle step becomes harde
 
 The program fixes $[A]/[D]$ at `1000`, `1` and `0.001`, the way a cell holds a ratio such as ATP/ADP, and prints the MDF and the driving forces.
 
+<!-- example: natsci/guide/bio_35_thermodynamics/pathway_feasibility_3.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -154,6 +159,7 @@ Output
 [A]/[D] fixed at [0.0010]   MDF [-0.7080]  driving forces [-0.7080, -0.7080, -0.7080]
 with no ratio the MDF is [8.9160]
 ```
+<!-- /example -->
 
 With no constraint the MDF is `8.916`. Fixing $[A]/[D] = 1000$, which the optimum nearly has anyway, costs nothing: `8.916`. A ratio of `1` leaves `5.000` kJ/mol, and every step then has exactly `5.000`: the total driving force is fixed by the ratio, $15$ kJ/mol here (the standard energies add to $-15$ and $RT\ln 1 = 0$), and the optimum shares it equally among the three steps. A ratio of `0.001` gives `-0.708`: the total becomes $-15 + RT\ln 1000 = +2.1$ kJ/mol, uphill, so the pathway cannot run when the substrate is held a thousand times lower than the product.
 
@@ -168,6 +174,7 @@ With no constraint the MDF is `8.916`. Fixing $[A]/[D] = 1000$, which the optimu
 
 An infeasible pathway is not an error: the MDF is negative. A mismatch between the number of concentration bounds and the number of compounds is refused. The program tries both.
 
+<!-- example: natsci/guide/bio_35_thermodynamics/pathway_feasibility_4.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -212,11 +219,13 @@ MDF [-57.1460]  feasible no
 driving forces [-57.1460, -57.1460]
 two bounds for three compounds: natsci: mdf: one concentration bound per compound
 ```
+<!-- /example -->
 
 A pathway of two steps, each uphill by `60` kJ/mol, with concentrations confined to a factor of ten, has an MDF of `-57.146`: infeasible, and the driving forces are both `-57.146`. Only a bound list of the wrong length is refused. Test the sign of `mdf` before you use the concentrations. 
 
 A network whose conversion is thermodynamically forced backwards cannot carry the flux. The program solves the thermodynamic flux balance of an uptake, a conversion and a biomass step for four standard energies of the conversion.
 
+<!-- example: natsci/guide/bio_35_thermodynamics/pathway_feasibility_5.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -259,6 +268,7 @@ Delta G0 = [10.0000] kJ/mol  biomass [10.0000]  Delta G of the conversion [-0.00
 Delta G0 = [30.0000] kJ/mol  biomass [0.0000]  Delta G of the conversion [7.1680]  direction [0.0000]
 Delta G0 = [50.0000] kJ/mol  biomass [0.0000]  Delta G of the conversion [27.1680]  direction [0.0000]
 ```
+<!-- /example -->
 
 With $\Delta G^{\circ} = -10$ and $+10$ kJ/mol the network makes `10` units of biomass, and the conversion runs forward; at $+10$ the optimiser needs only the sign of $\Delta G$ and reports a driving force just below zero, `-0.0000`, within the margin of $10^{-6}$ kJ/mol. At $+30$ and $+50$ kJ/mol, $\Delta G$ would be `+7.17` or `+27.17` kJ/mol in the best case, the conversion cannot run forward, and the biomass is `0.0000`: the second law removes a flux that ordinary flux balance would allow.
 

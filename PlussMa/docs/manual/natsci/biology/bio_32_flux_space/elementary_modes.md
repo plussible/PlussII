@@ -12,6 +12,7 @@ A flux vector $v$ is at steady state when $S v = 0$ with irreversible reactions 
 
 The program lists the elementary modes of the bypass network and checks that each is a steady state.
 
+<!-- example: natsci/guide/bio_32_flux_space/elementary_modes_1.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -55,6 +56,7 @@ mode [1.0000] (uptake, A->B, A->C, C->B, biomass) [1.0000, 1.0000, 0.0000, 0.000
 mode [2.0000] (uptake, A->B, A->C, C->B, biomass) [1.0000, 0.0000, 1.0000, 1.0000, 1.0000]
 largest |S v| over the modes [0.0000]
 ```
+<!-- /example -->
 
 The network has two modes. In the first, uptake goes directly through $A\to B$ to biomass, `(1, 1, 0, 0, 1)`; in the second it goes through $A\to C\to B$, `(1, 0, 1, 1, 1)`. These are the two pathways. Every flux the network can carry is a non-negative combination of them, with their weights fixed by the bounds, and the largest entry of $S v$ over the two modes is `0.0000`.
 
@@ -62,6 +64,7 @@ The network has two modes. In the first, uptake goes directly through $A\to B$ t
 
 The program defines a small network with a reversible conversion $A\leftrightarrow B$, two uptake reactions and two exports, and lists its modes.
 
+<!-- example: natsci/guide/bio_32_flux_space/elementary_modes_2.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -111,6 +114,7 @@ mode [3.0000] [1.0000, 1.0000, 1.0000, 0.0000, 0.0000]
 mode [4.0000] [0.0000, -1.0000, 0.0000, 1.0000, 1.0000]
 for comparison, the bypass network has [2.0000] modes
 ```
+<!-- /example -->
 
 There are four modes. A can be exported without ever being converted, `(1, 0, 0, 1, 0)`; A can be converted and B exported, `(1, 1, 1, 0, 0)`; B taken up can be exported directly, `(0, 0, 1, 0, 1)`; and B taken up can be converted into A and exported, `(0, -1, 0, 1, 1)`, where the negative entry means the reversible step runs from B to A. The reversible reaction appears once, with the sign of the direction in which it is used.
 
@@ -118,6 +122,7 @@ There are four modes. A can be exported without ever being converted, `(1, 0, 0,
 
 The program counts the modes of the bypass network and the length of each, then adds a second enzyme for $A\to B$ as a sixth reaction and lists the modes again.
 
+<!-- example: natsci/guide/bio_32_flux_space/elementary_modes_3.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -169,6 +174,7 @@ with a second A -> B enzyme: modes [3.0000]
    mode [2.0000] [1.0000, 0.0000, 0.0000, 0.0000, 1.0000, 1.0000]
    mode [3.0000] [1.0000, 0.0000, 1.0000, 1.0000, 1.0000, 0.0000]
 ```
+<!-- /example -->
 
 The bypass network has two modes, one using `3` reactions and one using `4`: the pathway through C is longer. A second enzyme for $A\to B$ adds exactly one mode, `(1, 0, 0, 0, 1, 1)`, in which it replaces the first enzyme, so there are now `3` modes. Counting modes measures the redundancy of a network: each parallel route adds a way to make biomass.
 
@@ -183,6 +189,7 @@ The bypass network has two modes, one using `3` reactions and one using `4`: the
 
 A mode is a pathway, not a flux you can observe. The program shows that two pathways can run at once with any weights, and that the weights are limited by the bounds.
 
+<!-- example: natsci/guide/bio_32_flux_space/elementary_modes_4.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -232,6 +239,7 @@ within the bounds       [1.0000]
 steady state (S v)      [0.0000, 0.0000, 0.0000]
 within the bounds       [0.0000]
 ```
+<!-- /example -->
 
 The flux vector `(10, 4, 6, 6, 10)` is the sum of `4` times the first mode and `6` times the second, and it respects the bounds of the network, but the combination with weights `(7, 3)` would need `7` units through the direct route, whose upper bound is `6`. The modes say which pathways exist; the bounds say how much each can carry.
 

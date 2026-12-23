@@ -18,6 +18,7 @@ The code is in `pluss::ma::natsci::biology::population::delay` (`delay::` below)
 
 The program runs four delays for `120` time units from a constant history of `0.5` and prints the range of the density over the last third of the run.
 
+<!-- example: natsci/guide/bio_21_delays/delayed_growth_1.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -59,6 +60,7 @@ delay 1.2000: density over the last third of the run ranges over [1.0000, 1.0000
 delay 2.0000: density over the last third of the run ranges over [0.0685, 2.9018]
 delay 3.0000: density over the last third of the run ranges over [0.0000, 7.5817]
 ```
+<!-- /example -->
 
 The critical delay for {math}`r = 1` is `1.5708`. With delays of `0.5` and `1.2` the density settles at the steady state `1.0000`; with `2.0` it oscillates between `0.0685` and `2.9018`, and with `3.0` between nearly zero and `7.5817`, a swing that brings the population close to extinction.
 
@@ -66,6 +68,7 @@ The critical delay for {math}`r = 1` is `1.5708`. With delays of `0.5` and `1.2`
 
 The roots give the threshold without simulating. The program evaluates the rightmost root for six delays with {math}`a = 0` and {math}`b = 1`.
 
+<!-- example: natsci/guide/bio_21_delays/delayed_growth_2.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -102,6 +105,7 @@ real part of the root    [-1.5880, -0.3181, -0.0219, 0.0082, 0.0864, 0.1557]
 imaginary part (angular frequency) [1.5402, 1.3372, 1.0331, 0.9869, 0.8368, 0.6072]
 period of the oscillation (2 pi / frequency) [4.0794, 4.6986, 6.0819, 6.3663, 7.5082, 10.3470]
 ```
+<!-- /example -->
 
 The real part is negative, `-1.5880`, `-0.3181` and `-0.0219`, for delays of `0.5`, `1.0` and `1.5`, and positive, `0.0082`, `0.0864` and `0.1557`, for `1.6`, `2.0` and `3.0`: it changes sign at {math}`\pi/2 = 1.5708`, as the simulation showed. The period {math}`2\pi/\text{im}` lengthens from `4.0794` to `10.3470` as the delay grows.
 
@@ -109,6 +113,7 @@ The real part is negative, `-1.5880`, `-0.3181` and `-0.0219`, for delays of `0.
 
 Production that falls at high density gives {math}`\dot n = -\delta n + P\,n(t - \tau)e^{-n(t-\tau)/N_0}`. `delay::nicholson_rate` is the right-hand side and `delay::nicholson_equilibrium(delta, P, N0)` is the steady state {math}`N_0\ln(P/\delta)`. The program runs delays `1`, `3` and `6` with {math}`\delta = 0.2`, {math}`P = 8`, {math}`N_0 = 1`.
 
+<!-- example: natsci/guide/bio_21_delays/delayed_growth_3.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -149,6 +154,7 @@ delay 1.0000: population ranges over [3.6889, 3.6889]
 delay 3.0000: population ranges over [3.6888, 3.6889]
 delay 6.0000: population ranges over [1.7802, 7.9915]
 ```
+<!-- /example -->
 
 The population is steady at `3.6889`, the value {math}`N_0\ln(P/\delta)`, for delays of `1` and `3`, and oscillates between `1.7802` and `7.9915` for a delay of `6`.
 
@@ -162,6 +168,7 @@ The population is steady at `3.6889`, the value {math}`N_0\ln(P/\delta)`, for de
 
 The integrator needs a positive delay and a positive number of steps per delay, and the model has a steady state at zero density that a zero history never leaves.
 
+<!-- example: natsci/guide/bio_21_delays/delayed_growth_4.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -200,6 +207,7 @@ negative delay: natsci: delay::integrate: need tau > 0, t_end >= 0 and at least 
 no steps per delay: natsci: delay::integrate: need tau > 0, t_end >= 0 and at least two steps per delay
 history 0: density at the end = 0.0000 (extinction is a steady state)
 ```
+<!-- /example -->
 
 A zero, negative or too-coarse setting is rejected with the three rules in one message. The zero history is not an error, but the population stays at zero for ever: growth proportional to density cannot create individuals, so start from a positive history.
 

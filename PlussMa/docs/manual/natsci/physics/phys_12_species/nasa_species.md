@@ -28,6 +28,7 @@ You describe a species with a `thermo::SpeciesData`: a name, the atoms it is mad
 
 The program defines nitrogen, oxygen and water vapour from their published coefficients and prints, for `300`, `1000` and `2000` K, each species' heat capacity, enthalpy, entropy and Gibbs energy. It ends by checking {math}`g = h - Ts`.
 
+<!-- example: natsci/guide/phys_12_species/nasa_species_1.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -103,6 +104,7 @@ T = 2000.000 K
   g (kJ/mol)   = [-447.839, -478.335, -698.619]
 g - (h - T s) for water at 2000 K = 0.000
 ```
+<!-- /example -->
 
 The model has `3` species valid from `300` K to `5000` K. At `300` K the heat capacities are `29.075`, `29.388` and `33.596` J/mol/K, close to the ideal-gas values for two-atom and three-atom molecules. By `2000` K they have grown to `35.988`, `37.796` and `51.752`: water, with its many vibrations, gains the most. The enthalpies are measured from the elements, so nitrogen and oxygen are about zero at `300` K (`0.055` and `0.054` kJ/mol) and water vapour is `-241.762` kJ/mol, the heat released by forming it. The Gibbs energy identity holds to `0.000` for water at `2000` K.
 
@@ -110,6 +112,7 @@ The model has `3` species valid from `300` K to `5000` K. At `300` K the heat ca
 
 The program passes the molar masses to get properties per kilogram at four temperatures, and then mixes nitrogen and oxygen in the molar proportions {math}`79\,\%` and {math}`21\,\%` to get the heat ratio {math}`\gamma = c_p/(c_p - R)` of air and the speed of sound {math}`\sqrt{\gamma R_s T}`.
 
+<!-- example: natsci/guide/phys_12_species/nasa_species_2.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -185,6 +188,7 @@ cp of H2O (J/kg/K)    = [1864.8864, 2150.0095, 2625.0686, 3042.1684]
 heat ratio of air     = [1.3992, 1.3527, 1.3095, 1.2886]
 speed of sound (m/s)  = [347.8752, 558.5522, 752.5250, 963.7283]
 ```
+<!-- /example -->
 
 Per kilogram the heat capacity of nitrogen rises from `1037.9134` J/kg/K at `300` K to `1308.1495` at `2500` K, and that of water vapour, a lighter molecule, is the largest in every column. For air the heat ratio is `1.3992` at `300` K, the familiar `1.4`, but only `1.2886` at `2500` K; a constant `1.4` would be wrong by `8` per cent. The speed of sound is `347.8752` m/s at `300` K, `558.5522` at `800` K and `963.7283` at `2500` K.
 
@@ -192,6 +196,7 @@ Per kilogram the heat capacity of nitrogen rises from `1037.9134` J/kg/K at `300
 
 The program evaluates water just below and just above the `1000` K midpoint, where the two polynomials meet, passes a `[2, 3]` field of temperatures, and compares the model's Gibbs energy with {math}`h/RT - s/R` for nitrogen.
 
+<!-- example: natsci/guide/phys_12_species/nasa_species_3.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -252,6 +257,7 @@ shape of cp/R for a [2, 3] temperature field = [2, 3, 3]
 g/RT from the model for N2 at 400 K: -23.1708, from h/RT - s/R: -23.1708
 cp of water vapour (J/mol/K) at 300, 600, 1200, 2400 K = [33.5965, 36.3207, 43.8772, 54.2941]
 ```
+<!-- /example -->
 
 The two polynomials agree at the midpoint: {math}`c_p/R` is `4.9666` on both sides, and {math}`h/RT` differs by `0.0001` in the fourth decimal, which is the rounding of the published coefficients. A temperature field of shape `[2, 3]` gives `[2, 3, 3]`: the species axis is appended at the end. The model's {math}`g/RT` for nitrogen at `400` K, `-23.1708`, equals {math}`h/RT - s/R`. The heat capacity of water vapour climbs from `33.5965` J/mol/K at `300` K to `54.2941` at `2400` K.
 
@@ -266,6 +272,7 @@ The two polynomials agree at the midpoint: {math}`c_p/R` is `4.9666` on both sid
 
 The usual slips, all tried in one program with the namespace spelled out: a temperature beyond the fit, a temperature typed in the wrong scale, a precision that differs between model and data, a repeated species name, and a molar mass in the wrong unit.
 
+<!-- example: natsci/guide/phys_12_species/nasa_species_4.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -332,6 +339,7 @@ dtype: natsci::thermo: temperature dtype must match the model dtype
 duplicate: natsci::thermo: species names must be unique: N2
 cp of N2 per mass with the molar mass in g/mol (J/kg/K): 1.0379 instead of 1037.9134
 ```
+<!-- /example -->
 
 A temperature of `6000` K, above the fitted range, is evaluated without complaint (`36.9692` J/mol/K for nitrogen), and only `check` refuses it, with the valid range in the message; a non-positive temperature is refused by `check` too. A value of `25` that was meant as degrees Celsius but is typed in kelvin is accepted by `props` as a very cold gas: build temperatures with `TemperaturePoint<>::from(25.0, celsius)`. A temperature of the wrong precision, or a species listed twice, is refused with a clear message. A molar mass in g/mol instead of kg/mol gives `1.0379` J/kg/K instead of `1037.9134`: nothing can refuse it, because both are positive numbers.
 

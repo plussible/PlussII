@@ -18,6 +18,7 @@ where {math}`\varepsilon` is an optional softening length that keeps a close pas
 
 The figure-eight orbit is a famous solution of the three-body problem: three equal masses that chase each other along a single curve shaped like an eight. In units where {math}`G = 1` and every mass is one, the program builds it from its initial positions and velocities, prints every conserved quantity and the acceleration of each body.
 
+<!-- example: natsci/guide/phys_11_nbody/gravitating_bodies_1.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -76,6 +77,7 @@ acceleration (one row per body):
   [1.21251, -0.30386, 0.00000]
   [0.00000, 0.00000, 0.00000]
 ```
+<!-- /example -->
 
 The system has `3` bodies in `3` axes and a total mass of `3.00000`. Momentum and the centre of mass are zero, and so is the angular momentum, as for the figure-eight. The kinetic energy is `1.21286`, the potential energy `-2.50000` and the total energy `-1.28714`, which is negative: the system is bound. The accelerations of the first two bodies are equal and opposite, `(-1.21251, 0.30386, 0)` and `(1.21251, -0.30386, 0)`, and the third, at the centre, feels no net pull, as the symmetry demands.
 
@@ -83,6 +85,7 @@ The system has `3` bodies in `3` axes and a total mass of `3.00000`. Momentum an
 
 The orbit repeats with a period of `6.32591398`. The program steps it for exactly one period with `200`, `800` and `3200` steps and prints where the first body ends, against where it began, and the largest departure of the energy from its starting value.
 
+<!-- example: natsci/guide/phys_11_nbody/gravitating_bodies_2.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -132,6 +135,7 @@ Output
 800 steps: body 1 after one period = [0.969923, -0.243223] (started at 0.970004, -0.243088), largest energy error = 0.000004
 3200 steps: body 1 after one period = [0.969999, -0.243096] (started at 0.970004, -0.243088), largest energy error = 0.000000
 ```
+<!-- /example -->
 
 With `200` steps the first body ends about `0.0025` from where it began, and the energy strays by `0.000064` at most. Quadrupling the number of steps cuts both errors by a factor of `16`: the energy error falls to `0.000004` and the end point is `0.0002` away, at `0.969923, -0.243223`. At `3200` steps the body is back at `0.969999, -0.243096` and the energy error is below the six digits printed. This is the second-order accuracy of the leapfrog step: a step four times shorter has an error sixteen times smaller, and the energy error oscillates instead of drifting.
 
@@ -139,6 +143,7 @@ With `200` steps the first body ends about `0.0025` from where it began, and the
 
 Three Sun-Earth systems are advanced at once, in kilograms, metres and seconds. In each the Earth starts `1` au from the Sun and moves sideways at `0.8`, `1.0` and `1.5` times its circular speed. The program shifts to the centre-of-mass frame, steps `100` days with one-hour steps and prints the energy of each system and the separation of the bodies at the end.
 
+<!-- example: natsci/guide/phys_11_nbody/gravitating_bodies_3.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -190,6 +195,7 @@ energy per system (J)      = [-3.6047, -2.6514, 0.6588] x 1e33
 separation after 100 days (au) = [0.5197, 0.9993, 2.0540]
 energy per system now (J)  = [-3.6047, -2.6514, 0.6588] x 1e33
 ```
+<!-- /example -->
 
 The energies, `-3.6047`, `-2.6514` and `0.6588` times {math}`10^{33}` J, are negative for the two slower launches (bound orbits) and positive for the fast one, which is above escape speed. After `100` days the slow Earth has fallen to `0.5197` au, the circular one stays at `0.9993` au, and the fast one has flown out to `2.0540` au. The energy of every system is unchanged to the digits printed, after `2400` steps.
 
@@ -197,6 +203,7 @@ The energies, `-3.6047`, `-2.6514` and `0.6588` times {math}`10^{33}` J, are neg
 
 `leapfrog` takes any function that returns an acceleration. The program holds a unit mass with a spring, {math}`a = -\omega^2 x` with {math}`\omega = 2`, releases it from rest at {math}`x = 1` and steps it to a quarter of a period, {math}`\pi/4 \approx 0.785`, where it should be at the centre moving at speed {math}`\omega`.
 
+<!-- example: natsci/guide/phys_11_nbody/gravitating_bodies_4.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -246,6 +253,7 @@ position after 0.785 = [0.000796, 0.000000, 0.000000]
 velocity after 0.785 = [-2.000000, 0.000000, 0.000000]
 energy: start 2.000000, now 2.000002
 ```
+<!-- /example -->
 
 After `0.785` the position is `0.000796` and the velocity `-2.000000`, the particle at the centre moving at speed two, as the exact solution says. The energy, kinetic plus {math}`\tfrac12\omega^2 x^2`, is `2.000000` at the start and `2.000002` at the end.
 
@@ -260,6 +268,7 @@ After `0.785` the position is `0.000796` and the velocity `-2.000000`, the parti
 
 Bad systems are rejected when you build them, and a bad step when you take it. The program also shows what a step that is too long does to a pair of bodies in a bound orbit, in units where {math}`G = 1` and the pair has total energy `-0.91`. It spells the namespace out in full.
 
+<!-- example: natsci/guide/phys_11_nbody/gravitating_bodies_5.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -324,6 +333,7 @@ step 0.0010: energy changed from -0.9100 to -0.9100
 step 0.0500: energy changed from -0.9100 to 3.9868
 step 0.2500: energy changed from -0.9100 to 7.9457
 ```
+<!-- /example -->
 
 A negative mass and a system with no mass at all are refused by `make`, angular momentum needs `3` axes, a step of zero is refused and so is a negative softening. The step size is the mistake that raises no error: the pair started with an energy of `-0.9100` and with a step of `0.001` it ends there. With `0.05` its energy has risen to `3.9868`, which is positive, so the bodies have been thrown apart, and with `0.25` to `7.9457`. A bound orbit that comes apart is a sign of a step that is too long near the closest approach. Always print the energy of a run once.
 

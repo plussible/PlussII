@@ -21,6 +21,7 @@ where {math}`\Omega^{(2,2)*}` is the reduced collision integral, which `omega22(
 
 The program builds a model for nitrogen, oxygen, argon, helium and hydrogen from their Lennard-Jones data, with {math}`c_p/R = 3.5` for the linear molecules and {math}`2.5` for the atoms, and evaluates the properties at {math}`300` K. It then repeats the evaluation at {math}`300`, {math}`600` and {math}`1200` K on a leading axis.
 
+<!-- example: natsci/guide/chem_08_transport/pure_gases_1.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -68,6 +69,7 @@ conductivity (mW / m / K)    [26.354, 26.319, 18.062, 154.689, 188.504]
 N2 viscosity at 300, 600, 1200 K (micro Pa s) [18.081, 29.619, 46.739]
 Ar viscosity at 300, 600, 1200 K (micro Pa s) [23.142, 39.222, 62.707]
 ```
+<!-- /example -->
 
 The viscosities, `18.081`, `20.650`, `23.142`, `19.858` and `9.006` micro Pa s, are the measured values for the five gases to within about one percent. Helium and hydrogen conduct heat several times better than the heavier gases, `154.689` and `188.504` mW/(m K) against `26.354` for nitrogen, because their light molecules move fast. At higher temperature the viscosity of a gas rises: nitrogen from `18.081` to `29.619` to `46.739`, argon from `23.142` to `62.707`, the opposite of a liquid.
 
@@ -75,6 +77,7 @@ The viscosities, `18.081`, `20.650`, `23.142`, `19.858` and `9.006` micro Pa s, 
 
 The reduced collision integrals are evaluated at six reduced temperatures. The program then computes the viscosity of argon from {math}`200` to {math}`1600` K and the local exponent {math}`n` in {math}`\eta \propto T^n` between neighbouring temperatures.
 
+<!-- example: natsci/guide/chem_08_transport/pure_gases_2.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -123,6 +126,7 @@ omega(1,1)*          [2.0675, 1.4405, 1.0754, 0.8431, 0.7419, 0.5758]
 argon viscosity at 200, 400, 800, 1600 K (micro Pa s) [16.2138, 29.1068, 47.8780, 75.6524]
 local exponent between neighbours                      [0.8441, 0.7180, 0.6600]
 ```
+<!-- /example -->
 
 Both integrals fall steadily as the reduced temperature rises, {math}`\Omega^{(2,2)*}` from `2.2836` at {math}`T^* = 0.5` to `0.6492` at {math}`50`, because fast molecules feel the attractive well less. The viscosity grows faster than {math}`\sqrt T`, which hard spheres would give, because the integral is falling: the exponent is `0.8441` between {math}`200` and {math}`400` K, `0.7180` and then `0.6600` between {math}`800` and {math}`1600` K, tending towards {math}`0.5` as the temperature climbs.
 
@@ -130,6 +134,7 @@ Both integrals fall steadily as the reduced temperature rises, {math}`\Omega^{(2
 
 For an atom, kinetic theory gives the conductivity from the viscosity alone, {math}`\lambda = \tfrac{15}{4}(R/M)\,\eta`. The program compares that estimate with the model's conductivity for all five gases, then gives nitrogen two more units of heat capacity.
 
+<!-- example: natsci/guide/chem_08_transport/pure_gases_3.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -178,6 +183,7 @@ monatomic estimate          [20.124, 20.122, 18.062, 154.689, 139.291]
 ratio                       [1.310, 1.308, 1.000, 1.000, 1.353]
 N2 conductivity with cp/R = 3.5 and 4.5 (mW / m / K) [26.354, 33.398]
 ```
+<!-- /example -->
 
 The ratio is exactly `1.000` for argon and helium, so the model reproduces the atomic result. For the molecules it is higher, `1.310` and `1.308` for nitrogen and oxygen and `1.353` for hydrogen: their internal degrees of freedom carry heat in addition to the translational energy. Raising {math}`c_p/R` of nitrogen from `3.5` to `4.5` takes its conductivity from `26.354` to `33.398` mW/(m K): the internal heat capacity enters directly, which is why a vibrating gas at high temperature conducts better.
 
@@ -192,6 +198,7 @@ The ratio is exactly `1.000` for argon and helium, so the model reproduces the a
 
 The model is for non-polar gases. The program tries to add water, which has a dipole moment, and then a species with a zero diameter.
 
+<!-- example: natsci/guide/chem_08_transport/pure_gases_4.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -239,6 +246,7 @@ Output
 polar species : natsci: transport: polar species (H2O) are not supported
 bad data      : natsci: transport: invalid Lennard-Jones data for N2
 ```
+<!-- /example -->
 
 Both are rejected, and each message names the species. A polar molecule cannot be described by the Lennard-Jones collision integrals used here, which is a limit of the method and not an oversight: leave polar species out of the model, or accept that mixtures containing them have to be treated by another method. A diameter or a well depth of zero is not a physical potential and is refused in the same way.
 

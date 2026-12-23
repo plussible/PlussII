@@ -24,6 +24,7 @@ D_{k,m} = \frac{1 - x_k}{\sum_{j\ne k} x_j/D_{kj}}
 
 The program prints the nitrogen and the helium rows of the diffusion matrix at {math}`300` K and {math}`1` atm in cm{math}`^2`/s, the symmetry of the matrix, the temperature dependence of the nitrogen-oxygen pair and its dependence on pressure.
 
+<!-- example: natsci/guide/chem_08_transport/mixtures_and_diffusion_1.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -72,6 +73,7 @@ D(N2, O2) = D(O2, N2): [0.2087, 0.2087]
 D(N2, O2) at 300, 600, 1200 K (cm^2/s): [0.2087, 0.6910, 2.2079]
 D(N2, O2) at 1, 10, 100 atm, 300 K (cm^2/s): [0.2087, 0.0209, 0.0021]
 ```
+<!-- /example -->
 
 Nitrogen diffuses through oxygen at `0.2087` cm{math}`^2`/s and through argon at `0.1993`, and the light gases diffuse much faster, `0.7186` through helium. The matrix is symmetric, `0.2087` both ways. The coefficient grows with temperature, `0.2087`, `0.6910` and `2.2079` at {math}`300`, {math}`600` and {math}`1200` K, a growth like {math}`T^{1.7}`, and falls as one over the pressure, `0.2087`, `0.0209` and `0.0021` at {math}`1`, {math}`10` and {math}`100` atm.
 
@@ -79,6 +81,7 @@ Nitrogen diffuses through oxygen at `0.2087` cm{math}`^2`/s and through argon at
 
 Air is taken as {math}`78\%` nitrogen, {math}`21\%` oxygen and {math}`1\%` argon by mole. The program computes its viscosity and conductivity, then sweeps a hydrogen-nitrogen mixture over five compositions as five lanes of one call.
 
+<!-- example: natsci/guide/chem_08_transport/mixtures_and_diffusion_2.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -129,6 +132,7 @@ x(H2)                        [0.100, 0.300, 0.500, 0.700, 0.900]
 viscosity (micro Pa s)       [18.040, 17.826, 17.276, 15.965, 12.630]
 conductivity (mW / m / K)    [35.702, 55.260, 76.836, 103.049, 144.495]
 ```
+<!-- /example -->
 
 Air has a viscosity of `18.682` micro Pa s and a conductivity of `26.245` mW/(m K), the measured values to the third figure. The hydrogen-nitrogen sweep shows two different behaviours: the viscosity falls, from `18.040` to `12.630` micro Pa s, and the conductivity rises from `35.702` to `144.495`. Hydrogen is a light gas that moves fast, so it carries heat well, but it has a low viscosity, and neither property is a mole-fraction average of the pure values.
 
@@ -136,6 +140,7 @@ Air has a viscosity of `18.682` micro Pa s and a conductivity of `26.245` mW/(m 
 
 A mixture of nitrogen and oxygen with a little hydrogen, at {math}`1` atm and {math}`300` K, is evaluated at three hydrogen levels as three lanes. The program prints the diffusion coefficient of hydrogen and of nitrogen through the mixture, for the mole-based rule and for the mass-weighted form.
 
+<!-- example: natsci/guide/chem_08_transport/mixtures_and_diffusion_3.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -183,6 +188,7 @@ N2 in the mixture (cm^2/s)                           [0.2087, 0.2137, 0.2330]
 H2, chemkin-weighted form (cm^2/s)                   [0.7870, 0.7945, 0.8259]
 N2, chemkin-weighted form (cm^2/s)                   [0.2286, 0.2291, 0.2314]
 ```
+<!-- /example -->
 
 Hydrogen diffuses through the nitrogen-oxygen mixture at `0.7870` cm{math}`^2`/s, almost independently of how much hydrogen there is (`0.7871`, `0.7874`): it is dominated by collisions with the others. Nitrogen diffuses faster as hydrogen is added, `0.2087` to `0.2330`, because the lighter partner replaces the oxygen. The mass-weighted form gives different numbers for nitrogen, `0.2286` to `0.2314`, since it weights the other species by their mass; for hydrogen the two rules agree at the lowest hydrogen level, `0.7870`, and drift apart as it is added, `0.7874` against `0.8259`, so a calculation has to say which rule it uses.
 
@@ -197,6 +203,7 @@ Hydrogen diffuses through the nitrogen-oxygen mixture at `0.7870` cm{math}`^2`/s
 
 Two mistakes do not raise an error: feeding mass fractions where mole fractions are wanted, and using the stored diffusion coefficient as if it were at atmospheric pressure. The program does both.
 
+<!-- example: natsci/guide/chem_08_transport/mixtures_and_diffusion_4.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -242,6 +249,7 @@ viscosity with the right fractions : [16.717]
 viscosity with mass used as mole   : [18.040]
 D(N2, O2) stored (m^2/s)           : [2.114]
 ```
+<!-- /example -->
 
 A mixture of nitrogen with {math}`10\%` hydrogen by mass is {math}`60.7\%` hydrogen by mole, `0.607`, not `0.1`. Computing the viscosity from the right fractions gives `16.717` micro Pa s, from the mass fractions `18.040`, a {math}`7\%` error with no warning. The stored diffusion coefficient of nitrogen and oxygen is `2.114` m{math}`^2`/s, which is the value at {math}`1` Pa: at one atmosphere it is `2.087e-5`, a factor of {math}`10^5` smaller.
 

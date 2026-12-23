@@ -21,6 +21,7 @@ A state is made with `mechanics::make_phase(coordinate, momentum)` from two quan
 
 The first program uses a unit mass on a spring, {math}`H = (q^2 + p^2)/2`, for two states.
 
+<!-- example: natsci/guide/phys_05_mechanics/hamiltons_equations_1.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -65,6 +66,7 @@ energy H                  = [0.6250, 6.5000]
 dq/dt = dH/dp             = [0.5000, -2.0000]
 dp/dt = -dH/dq            = [-1.0000, -3.0000]
 ```
+<!-- /example -->
 
 For the spring the energies are `0.6250` and `6.5000`, and the flow reproduces the equations: {math}`\mathrm{d}q/\mathrm{d}t` equals the momentum (`0.5000`, `-2.0000`) and {math}`\mathrm{d}p/\mathrm{d}t` equals minus the position (`-1.0000`, `-3.0000`).
 
@@ -72,6 +74,7 @@ For the spring the energies are `0.6250` and `6.5000`, and the flow reproduces t
 
 For the pendulum {math}`H = p^2/2 + (1 - \cos q)` the second equation is {math}`\mathrm{d}p/\mathrm{d}t = -\sin q`. The program evaluates the flow at four angles, with the momentum at zero, and prints it next to the analytic value.
 
+<!-- example: natsci/guide/phys_05_mechanics/hamiltons_equations_2.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -115,6 +118,7 @@ angle q                    = [0.20000, 1.00000, 2.00000, 3.00000]
 dp/dt from the Hamiltonian = [-0.19867, -0.84147, -0.90930, -0.14112]
 analytic -sin q            = [-0.19867, -0.84147, -0.90930, -0.14112]
 ```
+<!-- /example -->
 
 The derivative found automatically is `-0.19867`, `-0.84147`, `-0.90930` and `-0.14112` at the four angles, identical to {math}`-\sin q` to the five digits printed.
 
@@ -122,6 +126,7 @@ The derivative found automatically is `-0.19867`, `-0.84147`, `-0.90930` and `-0
 
 A state whose momentum does not have the shape of its coordinate is rejected when it is built, and an energy callback that returns the wrong number of values is rejected when it is evaluated. Both messages name the function and the shape rule.
 
+<!-- example: natsci/guide/phys_05_mechanics/hamiltons_equations_3.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -166,6 +171,7 @@ Output
 mismatched shapes:  natsci::mechanics::make_phase: momentum shape must match coordinate shape
 wrong energy layout:  natsci::mechanics::hamiltonian: callback output must be scalar or have the state batch shape
 ```
+<!-- /example -->
 
 The two error lines are the messages raised: a momentum shape that must match the coordinate shape, and a callback output that must be a scalar or have the state's batch shape.
 
@@ -179,6 +185,7 @@ The two error lines are the messages raised: a momentum shape that must match th
 
 The relation `dq/dt = p` holds only for a unit mass. The program takes a free particle of mass 2 with momentum 1, and the same energy written without the mass.
 
+<!-- example: natsci/guide/phys_05_mechanics/hamiltons_equations_4.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -219,6 +226,7 @@ Output
 momentum p = [1.0000], dq/dt = [0.5000], energy = [0.2500]
 H = p^2 / 2 (forgot the mass): dq/dt = [1.0000]
 ```
+<!-- /example -->
 
 With the mass in the Hamiltonian, `H = p^2 / (2 m)`, the velocity is `0.5000` and the energy `0.2500`. If you leave the mass out, `H = p^2 / 2`, the velocity is `1.0000`: the program quietly solves a different particle. Put every constant that appears in the energy into the callback.
 

@@ -21,6 +21,7 @@ With attacks spread at random, {math}`f = e^{-aP}`, which is `parasitoid::nichol
 
 The program computes the coexistence point for {math}`\lambda = 2`, {math}`a = 0.05`, {math}`c = 1`, the spectral radius of its Jacobian, and follows a population started `1%` above it for `60` generations.
 
+<!-- example: natsci/guide/bio_37_parasitoids/nicholson_bailey_1.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -65,6 +66,7 @@ generation 40: hosts 0.0144, parasitoids 0.0000
 generation 50: hosts 14.7600, parasitoids 0.0000
 generation 60: hosts 15114.2522, parasitoids 0.0000
 ```
+<!-- /example -->
 
 The point is `27.7259` hosts and `13.8629` parasitoids, and the spectral radius is `1.1774 > 1`. A one per cent disturbance therefore grows, with oscillations of increasing amplitude: after `30` generations the hosts have fallen to `10.8698`, after `40` they are at `0.0144` and the parasitoids are extinct, and with no parasitoid left the hosts grow by a factor of {math}`\lambda = 2` each generation (`14.7600` at generation `50`, `15114.2522` at `60`).
 
@@ -72,6 +74,7 @@ The point is `27.7259` hosts and `13.8629` parasitoids, and the spectral radius 
 
 Attacks are rarely spread evenly over hosts. The program computes the equilibrium and its stability for six values of the clumping parameter {math}`k`, from nearly random (`100`) to strongly clumped (`0.2`).
 
+<!-- example: natsci/guide/bio_37_parasitoids/nicholson_bailey_2.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -108,6 +111,7 @@ k = 0.8000: equilibrium [44.1093, 22.0546], spectral radius 0.9630  stable
 k = 0.5000: equilibrium [60.0000, 30.0000], spectral radius 0.8660  stable
 k = 0.2000: equilibrium [248.0000, 124.0000], spectral radius 0.6225  stable
 ```
+<!-- /example -->
 
 Large {math}`k` reproduces the random-search model (radius `1.1754` at {math}`k = 100`). The radius falls as attacks get more clumped and crosses one at {math}`k = 1`: it is `1.0262` at {math}`k = 1.2` (unstable) and `0.9630` at {math}`k = 0.8` (stable), and `0.6225` at {math}`k = 0.2`. Clumping also raises the equilibrium, from `27.8222` hosts to `248.0000`, because hosts in a heavily attacked clump cost the parasitoids little, so many other hosts escape.
 
@@ -115,6 +119,7 @@ Large {math}`k` reproduces the random-search model (radius `1.1754` at {math}`k 
 
 Dispersal can also change the dynamics of a population in space. The program runs eight patches on a ring, each with a chaotic Ricker map, for `600` generations at weak and at strong dispersal.
 
+<!-- example: natsci/guide/bio_37_parasitoids/nicholson_bailey_3.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -147,6 +152,7 @@ Output
 dispersal 0.0200: spread across patches 0.4607, patch densities [0.1721, 0.6914, 0.4775, 1.3818, 0.5219, 0.1870, 1.4495, 0.4620]
 dispersal 0.5000: spread across patches 0.1328, patch densities [0.2812, 0.4393, 0.4477, 0.2955, 0.1551, 0.1028, 0.1012, 0.1477]
 ```
+<!-- /example -->
 
 With a dispersal fraction of `0.02` the patches stay different: the standard deviation across patches is `0.4607` and their densities range from `0.1721` to `1.4495`. With `0.5` the patches are pulled together and the spread falls to `0.1328`, so dispersal synchronises neighbouring populations, which makes them go extinct together more easily.
 
@@ -160,6 +166,7 @@ With a dispersal fraction of `0.02` the patches stay different: the standard dev
 
 The state is (hosts, parasitoids), in that order, on the last axis. The program enters the equilibrium once correctly and once with the two numbers swapped, then tries a state with three components.
 
+<!-- example: natsci/guide/bio_37_parasitoids/nicholson_bailey_4.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -197,6 +204,7 @@ equilibrium (hosts, parasitoids) = [27.7259, 13.8629]; one step later [27.7259, 
 same numbers entered as (parasitoids, hosts); one step later [6.9315, 10.3972]
 error: natsci: parasitoid::nicholson_bailey: state (hosts, parasitoids) must have 2 species on its last axis
 ```
+<!-- /example -->
 
 At the equilibrium one step returns the same pair, `[27.7259, 13.8629]`. The swapped pair is a valid state, so nothing complains, and one step gives `[6.9315, 10.3972]`, a different population. A state that does not have two components is rejected with an error. Keep the order the same everywhere you build states.
 

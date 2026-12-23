@@ -21,6 +21,7 @@ The code is in `pluss::ma::natsci::biology::biophysics::nucleic_acids` (`nucleic
 
 The program evaluates five sequences, from an all-AT chain to an all-GC chain and a longer one, at {math}`250` nM of each strand and {math}`50` mM sodium.
 
+<!-- example: natsci/guide/bio_24_nucleic/duplex_melting_1.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -58,6 +59,7 @@ GCGCGCGCGCGC: length 12, GC fraction 1.00, enthalpy -111.60 kcal/mol, melting te
 ATGCGTACGTTAGC: length 14, GC fraction 0.50, enthalpy -109.10 kcal/mol, melting temperature 44.82 C
 ATGCGTACGTTAGCATGCGTACGT: length 24, GC fraction 0.50, enthalpy -194.50 kcal/mol, melting temperature 62.00 C
 ```
+<!-- /example -->
 
 The melting temperature rises steeply with the fraction of G and C, from `8.88` {math}`^\circ`C for the all-AT strand to `40.54` for a half-GC strand and `63.19` for the all-GC strand of the same length, and with length, from `44.82` for `14` bases to `62.00` for `24`.
 
@@ -65,6 +67,7 @@ The melting temperature rises steeply with the fraction of G and C, from `8.88` 
 
 Salt screens the repulsion between the backbones and a higher strand concentration pushes the equilibrium towards the duplex. The program melts one sequence at four sodium concentrations and three strand concentrations.
 
+<!-- example: natsci/guide/bio_24_nucleic/duplex_melting_2.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -103,6 +106,7 @@ strands at 10.00 nM each: melting temperature 39.00 C
 strands at 250.00 nM each: melting temperature 44.82 C
 strands at 10000.00 nM each: melting temperature 51.76 C
 ```
+<!-- /example -->
 
 Sodium raises the temperature from `37.84` {math}`^\circ`C at `10` mM to `58.68` at `1000` mM, and a higher strand concentration raises it too, from `39.00` at `10` nM to `51.76` at `10000` nM.
 
@@ -110,6 +114,7 @@ Sodium raises the temperature from `37.84` {math}`^\circ`C at `10` mM to `58.68`
 
 The program computes the curve of a `14`-base duplex at {math}`1\,\mu`M of each strand in `50` mM sodium, from `30` to `70` {math}`^\circ`C.
 
+<!-- example: natsci/guide/bio_24_nucleic/duplex_melting_3.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -149,6 +154,7 @@ Output
 temperature (C)     [30.000, 35.000, 40.000, 45.000, 50.000, 55.000, 60.000, 65.000, 70.000]
 fraction in duplex  [0.995, 0.978, 0.911, 0.691, 0.269, 0.035, 0.003, 0.000, 0.000]
 ```
+<!-- /example -->
 
 The transition is sharp: `0.995` of the strands are paired at `30` {math}`^\circ`C and `0.911` at `40`; the fraction falls to `0.269` at `50` and has almost entirely gone (`0.003`) by `60`, with the midpoint near `47` {math}`^\circ`C, above the `44.82` {math}`^\circ`C of the lower strand concentration.
 
@@ -162,6 +168,7 @@ The transition is sharp: `0.995` of the strands are paired at `30` {math}`^\circ
 
 Sequences with a letter that is not a base, a single base, and an unknown table name are errors, but a quantity in the wrong unit is not: it is simply a different experiment. The program tries all of them.
 
+<!-- example: natsci/guide/bio_24_nucleic/duplex_melting_4.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -204,6 +211,7 @@ the molar value 2.5e-7 given as nM:  10.7487 C
 sodium 50 mM:                       44.8193 C
 sodium 0.05 (molar given as mM):     16.8850 C
 ```
+<!-- /example -->
 
 The first three are rejected with the offending letter or name. The last four lines are the silent ones: the molar value `2.5e-7` entered as nM melts at `10.7487` {math}`^\circ`C instead of `44.8193`, and `0.05` entered as mM sodium gives `16.8850` instead of `44.8193`.
 

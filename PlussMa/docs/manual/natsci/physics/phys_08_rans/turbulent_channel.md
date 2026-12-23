@@ -29,6 +29,7 @@ in the logarithmic layer ({math}`y^+ \gtrsim 30`), with {math}`y^+ = y\,\mathrm{
 
 The program solves the channel with the default options and prints the velocity and the eddy viscosity, in units of the molecular viscosity, at six distances from the wall, next to the law of the wall.
 
+<!-- example: natsci/guide/phys_08_rans/turbulent_channel_1.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -81,6 +82,7 @@ residual of the velocity change per iteration 9.99e-11
 800.000   21.896   93.758   21.504
 velocity at the centreline (U+) 22.110
 ```
+<!-- /example -->
 
 The run converged in 2201 iterations to a velocity change of `9.99e-11` per iteration. In the viscous sublayer the velocity is the wall law, `1.997` at `y+ = 2` and `4.940` at `y+ = 5`, with an eddy viscosity of only `0.001` and `0.048` times the molecular one. In the logarithmic layer the computed `16.436` at `y+ = 100` agrees with the log law `16.432`, and `19.358` at `y+ = 300` with `19.112`. The eddy viscosity rises to `34.6` times the molecular one at `y+ = 100` and `93.8` at `y+ = 800`, where a mixing-length estimate {math}`\kappa y^+ (1 - y)` gives `36.9` at `y+ = 100`. The velocity at the centreline is `22.110`, above the log law because the wake adds to it.
 
@@ -88,6 +90,7 @@ The run converged in 2201 iterations to a velocity change of `9.99e-11` per iter
 
 The two models are calibrated for the same flows and should agree on a flat-plate-like profile. The program runs both at `Re_tau = 1000` and prints the velocity and eddy viscosity at five heights, and what each model transports.
 
+<!-- example: natsci/guide/phys_08_rans/turbulent_channel_2.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -138,6 +141,7 @@ centreline U+: SA 22.110, SST 21.742
 iterations: SA 2201, SST 3115; the SST run also carries k and omega, SA carries nu~:
   SA has nu~: yes, k: no; SST has nu~: no, k: yes, omega: yes
 ```
+<!-- /example -->
 
 In the logarithmic layer they agree: `16.436` and `16.438` at `y+ = 100`, `19.358` and `19.475` at `y+ = 300`. They differ near the wall, where the eddy viscosity at `y+ = 5` is `0.048` for Spalart-Allmaras and `0.111` for SST, and the velocity at `y+ = 30` is `13.406` against `12.719`, a spread of about 5%, which is typical of how two models disagree in the buffer layer. The centreline values are `22.110` and `21.742`. SST needs more iterations (`3115` against `2201`) because it solves for two variables. The last two lines show that each result carries only the variables of its own model.
 
@@ -145,6 +149,7 @@ In the logarithmic layer they agree: `16.436` and `16.438` at `y+ = 100`, `19.35
 
 Whatever the model, the total stress must equal {math}`1 - y`. The program prints the computed total stress {math}`(\nu + \nu_t) \mathrm{d}U/\mathrm{d}y` at five heights next to it, the largest departure over the lower 150 cells, and the share of the stress that the model carries at four heights above the wall.
 
+<!-- example: natsci/guide/phys_08_rans/turbulent_channel_3.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -202,6 +207,7 @@ share of the stress carried by the model at y+ = 5, 30, 100, 500:
   y+ = 100.0000: 0.9719
   y+ = 500.0000: 0.9891
 ```
+<!-- /example -->
 
 The computed stress `0.9975`, `0.9831`, `0.9080`, `0.6327` and `0.1771` matches {math}`1 - y` (`0.9976`, `0.9825`, `0.9079`, `0.6326`, `0.1771`) to a few parts in a thousand, and the largest departure over the lower 150 cells is `0.0017`. This is a check you can make on any channel run: it holds for any model, so a departure is a discretisation or convergence error, not a modelling one. The last four lines show where the model matters: at `y+ = 5` the eddy viscosity carries `4.5%` of the stress, at `y+ = 30` `90.7%`, and from `y+ = 100` outwards nearly all of it, `97%` and `99%`. The viscous sublayer is the only part of the channel in which the molecular viscosity counts.
 
@@ -216,6 +222,7 @@ The computed stress `0.9975`, `0.9831`, `0.9080`, `0.6327` and `0.1771` matches 
 
 A run that is cut short does not fail; it reports that it has not converged. The program runs the same channel for 100 iterations, then tries a mesh that is too coarse and a Reynolds number of 0.5.
 
+<!-- example: natsci/guide/phys_08_rans/turbulent_channel_4.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -272,6 +279,7 @@ Output
 8 cells: natsci::fluids::rans::solve_channel: needs cells >= 16, Re_tau > 1 and positive step limits
 Re_tau = 0.5: natsci::fluids::rans::solve_channel: needs cells >= 16, Re_tau > 1 and positive step limits
 ```
+<!-- /example -->
 
 After 100 iterations `converged` is `no`, and the velocity is still changing by `3.43e-06` per iteration. The centreline velocity `22.119` is close to the converged `22.110`, but you cannot tell that without the converged run: the flag exists so that you don't have to guess. A mesh with fewer than 16 cells, or a friction Reynolds number of 1 or less, is refused with one message that names the limits: at least 16 cells, `Re_tau > 1` and positive step limits.
 

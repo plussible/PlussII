@@ -12,6 +12,7 @@ A polymer sample is a mixture of chains of different lengths, so one number cann
 
 The sample holds `400`, `300`, `200` and `100` chains of lengths `100`, `200`, `400` and `800` monomer units of molar mass `104` g/mol. The program prints the averages, the Carothers lengths at three conversions, and the copolymer composition for `r1 = 0.5` and `r2 = 2` across five feeds.
 
+<!-- example: natsci/guide/chem_02_polymers/chain_statistics_1.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -57,6 +58,7 @@ Carothers degree of polymerization 1/(1-p) = [2.0000, 10.0000, 100.0000]
 monomer 1 in the feed          [0.1000, 0.3000, 0.5000, 0.7000, 0.9000]
 monomer 1 in the copolymer     [0.0526, 0.1765, 0.3333, 0.5385, 0.8182]
 ```
+<!-- /example -->
 
 The number-average molar mass is `27040` and the weight-average `44800`, so the dispersity is `1.6568`: a few long chains carry much of the mass. The Carothers relation shows how demanding step-growth is: conversion `0.5` gives chains of only `2` units, `0.9` gives `10` and `0.99` gives `100`. In the copolymer, monomer `1` is under-represented relative to the feed at every composition, `0.1765` in the polymer from a feed of `0.3`, because chains ending in monomer `2` strongly prefer to add another monomer `2`.
 
@@ -65,6 +67,7 @@ The number-average molar mass is `27040` and the weight-average `44800`, so the 
 
 A chain in solution is a random coil. For a freely jointed chain of {math}`N` bonds of length {math}`b` the mean square end-to-end distance is {math}`Nb^2`, `polymers::fjc_mean_square_end_to_end(N, b)`. A stiffer chain, the worm-like chain of contour length {math}`L` and persistence length {math}`\ell_p`, `polymers::wlc_mean_square_end_to_end(L, lp)`, is straight on scales below {math}`\ell_p` and coiled beyond it. The program evaluates both.
 
+<!-- example: natsci/guide/chem_02_polymers/chain_statistics_2.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -98,6 +101,7 @@ freely jointed chain, <R^2> (nm^2)    [0.2250, 2.2500, 22.5000, 225.0000]
 contour length (nm)                   [10.0000, 50.0000, 100.0000, 1000.0000]
 worm-like chain, persistence 50 nm    [93.6538, 1839.3972, 5676.6764, 95000.0000]
 ```
+<!-- /example -->
 
 The freely jointed chain grows in proportion to the number of bonds, `0.2250` nm² for `10` bonds to `225.0000` for `10000`. The worm-like chain behaves like a rod when it is shorter than the persistence length, `93.6538` nm² for a contour of `10` nm (close to `10² = 100`), and like a coil when it is much longer, `95000` nm² for `1000` nm, which is nearly {math}`2L\ell_p = 100000`.
 
@@ -105,6 +109,7 @@ The freely jointed chain grows in proportion to the number of bonds, `0.2250` nm
 
 Chains made by an ideal step-growth reaction follow the Flory distribution: at conversion {math}`p` the number fraction of chains of length {math}`x` is {math}`(1-p)p^{x-1}` and the weight fraction {math}`x(1-p)^2p^{x-1}`. `flory_number_fraction(x, p)` and `flory_weight_fraction(x, p)` evaluate them. The program prints both at three conversions.
 
+<!-- example: natsci/guide/chem_02_polymers/chain_statistics_3.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -141,6 +146,7 @@ weight fraction at p = 0.80000     [0.04000, 0.06400, 0.08192, 0.05369, 0.01153,
 number fraction at p = 0.95000     [0.05000, 0.04750, 0.04073, 0.03151, 0.01887, 0.00405]
 weight fraction at p = 0.95000     [0.00250, 0.00475, 0.01018, 0.01576, 0.01887, 0.01012]
 ```
+<!-- /example -->
 
 At conversion `0.5` almost all chains are short, with half of them monomers (`0.50000`) and a quarter dimers. At `0.95` the number fraction falls slowly with the length, `0.03151` for `10`-mers, and the weight fraction peaks at a chain length of about `20` (`0.01887`): most of the mass is in long chains although most of the molecules are short.
 
@@ -157,6 +163,7 @@ At conversion `0.5` almost all chains are short, with half of them monomers (`0.
 
 The degree of polymerization is a function of the conversion as a *fraction*, and it diverges as `p` approaches 1. The program evaluates it at four conversions near 1, at exactly 1, and at `95` typed as a percentage; the last two are refused.
 
+<!-- example: natsci/guide/chem_02_polymers/chain_statistics_4.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -190,11 +197,13 @@ p = 0.9, 0.99, 0.999, 0.9999    [10.0000, 100.0000, 1000.0000, 10000.0000]
 p = 1.0000: natsci::polymers::carothers_degree_of_polymerization: the degree of polymerization is unbounded at this conversion (1 + r - 2 r p must stay positive)
 p = 95.0000: natsci::polymers::carothers_degree_of_polymerization: the conversion must be a fraction between 0 and 1 (95 percent is 0.95)
 ```
+<!-- /example -->
 
 Each extra `9` in the conversion multiplies the chain length by ten: `10`, `100`, `1000`, `10000`. At exactly `1` the chain would be infinitely long, so the call raises an error rather than returning an infinite number. The percentage `95` is refused with a message that says to pass `0.95`.
 
 `molecular_weights` wants the number of chains of each length. A sample described by mass has to be converted first. The program describes 9 g of chains of length 100 and 1 g of chains of length 1000, with and without that conversion.
 
+<!-- example: natsci/guide/chem_02_polymers/chain_statistics_5.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -226,6 +235,7 @@ Output
 counts = mass / length : Mn [11.4286], Mw [19.7600], dispersity [1.7290]
 masses passed as counts: Mn [19.7600], Mw [59.6632], dispersity [3.0194]
 ```
+<!-- /example -->
 
 Counting properly (`mass / length`) gives `mn = 11.4286` and a dispersity of `1.7290`. Passing the masses as if they were counts overweights the long chains: the dispersity jumps to `3.0194`.
 

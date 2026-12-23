@@ -22,6 +22,7 @@ When the Hamiltonian separates into {math}`H = T(p) + V(q)` the leapfrog rule ad
 
 The program follows a pendulum released from {math}`q = 2.5` at rest for {math}`20` time units with two step sizes and compares the energy error with that of the forward-Euler update, which is written out in the program from the flow.
 
+<!-- example: natsci/guide/phys_05_mechanics/symplectic_integration_1.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -88,6 +89,7 @@ step 0.10000, after time 20: leapfrog energy error = 0.00015, Euler energy error
 step 0.05000, after time 20: leapfrog energy error = 0.00004, Euler energy error = 0.44437
 after +0.5 then -0.5: q = 2.50000, p = 0.00000
 ```
+<!-- /example -->
 
 The starting energy is `1.80114`. With the step {math}`0.1` the leapfrog energy error after time {math}`20` is `0.00015` and the Euler error `0.83907`; with {math}`0.05` they are `0.00004` and `0.44437`. Halving the step cuts the leapfrog error by a factor of about four, as a second-order rule should, while the Euler error only halves and is four orders of magnitude larger: forward Euler pumps energy into the pendulum, the leapfrog rule does not.
 
@@ -95,6 +97,7 @@ The starting energy is `1.80114`. With the step {math}`0.1` the leapfrog energy 
 
 Because a state may hold any number of independent pendulums, one call advances all of them. The program releases three pendulums from rest at three angles and steps them for {math}`200` steps of {math}`0.05`, then prints their angles, momenta and energies.
 
+<!-- example: natsci/guide/phys_05_mechanics/symplectic_integration_2.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -146,6 +149,7 @@ after time 10:  angle    = [-0.45691, -1.05477, 2.46858]
 energy at the start      = [0.12242, 0.92926, 1.80114]
 energy at time 10        = [0.12241, 0.92915, 1.80115]
 ```
+<!-- /example -->
 
 The three pendulums advanced together keep their energies, `0.12242`, `0.92926` and `1.80114` to `0.12241`, `0.92915` and `1.80115` at time {math}`10`.
 
@@ -153,6 +157,7 @@ The three pendulums advanced together keep their energies, `0.12242`, `0.92926` 
 
 The leapfrog rule is time-reversible: a step of {math}`-h` undoes a step of {math}`+h` exactly, apart from rounding. The program runs {math}`100` steps forward, then {math}`100` steps with the sign of the step reversed, and prints the state at the start, after the forward run and after the return.
 
+<!-- example: natsci/guide/phys_05_mechanics/symplectic_integration_3.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -199,6 +204,7 @@ after 100 steps forward:  q = -0.595696, p = 1.010122
 after 100 steps backward: q = 1.200000, p = 0.300000
 started at:               q = 1.200000, p = 0.300000
 ```
+<!-- /example -->
 
 After the forward run the state is {math}`q = -0.595696`, {math}`p = 1.010122` and after the backward run it is {math}`q = 1.200000`, {math}`p = 0.300000`, the same as at the start to six digits.
 
@@ -212,6 +218,7 @@ After the forward run the state is {math}`q = -0.595696`, {math}`p = 1.010122` a
 
 The leapfrog rule keeps the energy bounded only for steps below the stability limit, which for a small swing is 2 time units. The program follows a small-swing pendulum for 200 steps of four sizes.
 
+<!-- example: natsci/guide/phys_05_mechanics/symplectic_integration_4.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -263,6 +270,7 @@ step 1.0000: largest energy error in 200 steps = 0.0111, final angle = 0.2101
 step 1.9000: largest energy error in 200 steps = 0.0400, final angle = -0.0409
 step 2.1000: largest energy error in 200 steps = 0.4595, final angle = 0.6855
 ```
+<!-- /example -->
 
 With steps of `0.1`, `1.0` and `1.9` the largest energy error is `0.0001`, `0.0111` and `0.0400`. At `2.1`, past the limit, it is `0.4595`, ten times the pendulum's whole energy. Leapfrog does not warn you, so pick the step from the period of the motion.
 

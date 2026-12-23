@@ -24,6 +24,7 @@ All arguments may carry batch axes: a Series of quotients, of temperatures or of
 
 A one-electron couple with {math}`E^\circ = 0.77` V is evaluated at four reaction quotients, each ten times the one before. The program then repeats the sweep for a two-electron couple with {math}`E^\circ = 0.34` V and finally changes the temperature at fixed {math}`Q = 10`.
 
+<!-- example: natsci/guide/chem_05_electrochemistry/cell_potentials_1.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -61,6 +62,7 @@ potential (V)      [0.8883, 0.8292, 0.7700, 0.7108]
 two-electron (V)   [0.3992, 0.3696, 0.3400, 0.3104]
 potential at Q = 10 (mV), 5/25/45 C  [-55.1909, -59.1593, -63.1278]
 ```
+<!-- /example -->
 
 At {math}`Q = 1` the potential equals the standard potential, `0.7700` V. Each factor of ten in {math}`Q` moves it by about `0.059` V for the one-electron couple (`0.8883`, `0.8292`, `0.7700`, `0.7108`) and by half as much, about `0.0296` V, for the two-electron couple. A larger quotient means more product and a lower potential. The temperature changes the slope, not the intercept: the shift for {math}`Q = 10` is `-55.1909` mV at 5 C, `-59.1593` mV at 25 C and `-63.1278` mV at 45 C, proportional to {math}`T`.
 
@@ -68,6 +70,7 @@ At {math}`Q = 1` the potential equals the standard potential, `0.7700` V. Each f
 
 The concentrations are typical of a mammalian cell at {math}`310` K: potassium `5` mM outside and `140` mM inside, sodium `145` and `12`, chloride `110` and `10`, and calcium `2` and `0.0001` mM. The valence of chloride is {math}`-1` and that of calcium {math}`+2`. A last line holds a ten-fold ratio fixed and varies the temperature.
 
+<!-- example: natsci/guide/chem_05_electrochemistry/cell_potentials_2.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -103,6 +106,7 @@ Cl- (mV)  [-64.0567]
 Ca2+ (mV) [132.2796]
 ten-fold K+ ratio (mV)  [54.1988, 58.1672, 61.5106, 65.4791]
 ```
+<!-- /example -->
 
 Potassium is held `-89.0156` mV below the outside, sodium `66.5660` mV above, chloride `-64.0567` mV, and calcium, with its enormous ratio of twenty thousand, `132.2796` mV even though {math}`z = 2` halves the effect. The sign says which way the ion would flow if the membrane let it through, and a cell at rest sits close to the potassium value because that is the channel that is open. For a fixed ten-fold ratio the potential grows linearly with temperature, from `54.1988` mV at 273 K to `65.4791` mV at 330 K.
 
@@ -110,6 +114,7 @@ Potassium is held `-89.0156` mV below the outside, sodium `66.5660` mV above, ch
 
 Three reactions with two electrons each, with {math}`\Delta G^\circ` of {math}`-212.3`, {math}`-237.1` and {math}`-150.0` kJ/mol, are converted to standard potentials in one call. A cell with {math}`E^\circ = 1.10` V is then run over eight decades of {math}`Q`, and the equilibrium constant that its standard potential implies is printed.
 
+<!-- example: natsci/guide/chem_05_electrochemistry/cell_potentials_3.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -146,6 +151,7 @@ Q                       [0.0001, 0.0100, 1.0000, 100.0000, 10000.0000]
 cell potential (V)      [1.2183, 1.1592, 1.1000, 1.0408, 0.9817]
 log10 K for E0 = 1.10 V = [37.1877]
 ```
+<!-- /example -->
 
 The potentials are `1.1002`, `1.2287` and `0.7773` V, simply {math}`-\Delta G/(2F)`. The cell potential falls from `1.2183` V at {math}`Q = 10^{-4}` to `0.9817` V at {math}`Q = 10^{4}`, by about `0.059` V per two decades as the two-electron slope requires, and it passes through {math}`E^\circ` at {math}`Q = 1`. The cell would reach {math}`E = 0` only when {math}`Q` equals the equilibrium constant, {math}`\log_{10}K = 37.1877`: a {math}`1.10` V cell is about as far from equilibrium as a reaction can be.
 
@@ -160,6 +166,7 @@ The potentials are `1.1002`, `1.2287` and `0.7773` V, simply {math}`-\Delta G/(2
 
 The function checks what can be checked: the quotient must be positive and the electron number non-zero. What it cannot check is whether {math}`n` matches the way {math}`Q` was written. The program shows both errors and then evaluates the same {math}`Q = 10` with the wrong electron number.
 
+<!-- example: natsci/guide/chem_05_electrochemistry/cell_potentials_4.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -200,6 +207,7 @@ zero electrons: natsci: nernst: electron number must be non-zero
 n = 2 (mV): [-29.5797]
 n = 1 (mV): [-59.1593]
 ```
+<!-- /example -->
 
 A quotient of zero or an electron number of zero is rejected with a message that names the function. The last two lines are the silent mistake: `-29.5797` mV for {math}`n = 2` and `-59.1593` mV for {math}`n = 1` for the same quotient. Nothing throws, and the voltage is wrong by a factor of two, so derive {math}`n` from the balanced half-reactions rather than guessing it.
 

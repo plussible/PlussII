@@ -12,6 +12,7 @@ A gene-protein-reaction (GPR) rule is a logical formula in the gene names: `g1 a
 
 The program builds the rules, prints the genes in the order they were found, and shows which of the five reactions are active in the wild type and with `g3`, `g4` or `g5` deleted.
 
+<!-- example: natsci/guide/bio_31_gene_knockouts/gene_rules_1.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -67,6 +68,7 @@ activity with g4 deleted (the complex fails)       [1.0000, 1.0000, 0.0000, 1.00
 activity with g5 deleted (the isozyme is covered)  [1.0000, 1.0000, 1.0000, 1.0000, 1.0000]
 reaction mask for g3 deleted (1 = forced to zero)  [0.0000, 0.0000, 1.0000, 0.0000, 0.0000]
 ```
+<!-- /example -->
 
 The five genes are found in the order `g1` to `g5`. In the wild type all five reactions are active. Deleting `g3` stops the complex `g3 and g4` (reaction 2), but reaction 3, `g3 or g5`, survives on `g5`. Deleting `g4` does the same to the complex, since a missing subunit is as bad as a missing enzyme. Deleting `g5` alone changes nothing: `g3` covers the isozyme. The mask is the complement of the activity: with `g3` deleted only reaction 2 is forced to zero.
 
@@ -74,6 +76,7 @@ The five genes are found in the order `g1` to `g5`. In the wild type all five re
 
 The program solves all five single-gene deletions at once, then two chosen pairs, and prints the biomass and its ratio to the wild type for each.
 
+<!-- example: natsci/guide/bio_31_gene_knockouts/gene_rules_2.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -124,6 +127,7 @@ delete g5   biomass [10.0000]  fraction [1.0000]
 delete g2 and g3 together, biomass [0.0000]  fraction [0.0000]
 delete g3 and g5 together, biomass [6.0000]  fraction [0.6000]
 ```
+<!-- /example -->
 
 Deleting `g1` removes the uptake and biomass is `0`. Deleting `g2` loses the direct route but the detour through C still carries `8`, a ratio of `0.8`. Deleting `g3` or `g4` loses the detour and the direct route carries `6`, a ratio of `0.6`, and deleting `g5` changes nothing (`1.0`). Deleting both bypass routes, `g2` and `g3` together, leaves nothing (`0`): neither deletion is lethal alone, and the pair is, a synthetic lethal pair. Deleting `g3` and `g5` together costs no more than `g3` alone, `6`.
 
@@ -131,6 +135,7 @@ Deleting `g1` removes the uptake and biomass is `0`. Deleting `g2` loses the dir
 
 The program writes five different rules with the operators in different spellings, uses three genes, and prints which reactions are active for all eight combinations of the genes being present or absent.
 
+<!-- example: natsci/guide/bio_31_gene_knockouts/gene_rules_3.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -182,6 +187,7 @@ a,b,c present = [1.0000, 0.0000, 1.0000]  active reactions [0.0000, 1.0000, 1.00
 a,b,c present = [0.0000, 1.0000, 1.0000]  active reactions [0.0000, 0.0000, 1.0000, 1.0000, 1.0000]
 a,b,c present = [1.0000, 1.0000, 1.0000]  active reactions [1.0000, 1.0000, 1.0000, 1.0000, 1.0000]
 ```
+<!-- /example -->
 
 The rules `a & b`, `a && (b || c)`, `a AND b OR c`, `(a or b) and c` and `a | b and c` are all accepted. Reading the table: with only `a` present just rule 5, `a | b and c`, holds, which is `a or (b and c)` and shows that `and` binds tighter than `or`; with `a` and `b` present the rule `a AND b OR c` is true, with only `c` it is true as well, which is the `or c` part; and with all three present every reaction is active.
 
@@ -196,6 +202,7 @@ The rules `a & b`, `a && (b || c)`, `a AND b OR c`, `(a or b) and c` and `a | b 
 
 Rules that cannot be parsed, rules that do not cover every reaction and tables of the wrong width are refused. The program tries each.
 
+<!-- example: natsci/guide/bio_31_gene_knockouts/gene_rules_4.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -255,6 +262,7 @@ two genes with no operator: metabolism: trailing text in gene rule 'g1 g2'
 rules for two of five reactions: natsci: gene_knockouts: rules must cover every reaction
 three genes given for five: natsci: GeneRules::active: present must be [K, genes]
 ```
+<!-- /example -->
 
 An incomplete rule such as `g1 and` and two genes with no operator are both refused, with the rule quoted. A list of rules for two of five reactions is refused because the rules must cover every reaction, with an empty string for a reaction that needs no gene, and a table with three columns for five genes is refused because it must be `[K, genes]`.
 

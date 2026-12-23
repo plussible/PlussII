@@ -20,6 +20,7 @@ You build a state with `gas::make(density, momentum, energy, grid)`, where the m
 
 The program fills a tube of unit length with 200 cells. The left half holds gas at density 1 and pressure 1, the right half gas at density 0.125 and pressure 0.1, both at rest. It runs to time 0.2 with an HLLC flux, minmod reconstruction and a third-order time rule, and prints the state at a few points together with the total mass.
 
+<!-- example: natsci/guide/phys_06_gas_dynamics/shock_tube_1.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -91,6 +92,7 @@ mass at the start 0.5625, mass at t = 0.2 0.5625
  0.8525  0.1911  0.5172  0.1886
  0.9525  0.1250  0.0000  0.1000
 ```
+<!-- /example -->
 
 The profile has the structure the theory predicts. At `x = 0.3025` the rarefaction fan is still passing (density `0.8671`, between the undisturbed `1` and the plateau); at `x = 0.5025` and `x = 0.5525` the gas sits on the plateau between the fan and the contact, at density about `0.426`, speed `0.93` and pressure `0.303`. At `x = 0.7525` the contact has been passed, so the pressure and speed are the same (`0.3031`, `0.9275`) but the density has dropped to `0.2655`: pressure and velocity are continuous across a contact, density is not. At `x = 0.8525` the shock is passing, and at `x = 0.9525` the gas has not yet been reached. The mass `0.5625` is unchanged, as the closed ends and the conservative form require.
 
@@ -98,6 +100,7 @@ The profile has the structure the theory predicts. At `x = 0.3025` the rarefacti
 
 To say how good a scheme is you need the exact answer. The program below contains an exact Sod solver: it finds the pressure {math}`p_*` between the waves from {math}`f_L(p_*) + f_R(p_*) = 0`, where {math}`f_K` is the jump relation for a shock if {math}`p_* > p_K` and the relation for a rarefaction otherwise, and then reads off the wave positions. It then runs six combinations of flux and reconstruction on 200 cells and prints the mean absolute density error, summed over the cells.
 
+<!-- example: natsci/guide/phys_06_gas_dynamics/shock_tube_2.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -194,6 +197,7 @@ HLLC, van Leer: L1 density error 0.00346, smallest density 0.12500
 HLLC, WENO5: L1 density error 0.00262, smallest density 0.12500
 Roe, MC: L1 density error 0.00304, smallest density 0.12500
 ```
+<!-- /example -->
 
 The errors rank the schemes. Piecewise-constant values with the Rusanov flux smear every wave over many cells and give `0.01825`; adding a limited slope (`minmod`) cuts that by a factor of three to `0.00566`. Replacing the Rusanov flux by HLLC, which resolves the contact wave that Rusanov averages away, gives `0.00455`; a sharper limiter (`van Leer`) gives `0.00346`, the fifth-order `Weno5` gives `0.00262`, and the Roe flux with the MC limiter reaches `0.00304`. The smallest density stays at the initial `0.12500` in every case: none of the schemes produced an undershoot, because `step` falls back to a robust flux in any cell where the high-order update would leave the admissible states.
 
@@ -201,6 +205,7 @@ The errors rank the schemes. Piecewise-constant values with the Rusanov flux sme
 
 The error of a method that is second order for smooth flow is not second order for a shock. The program runs the HLLC scheme with minmod reconstruction on 100, 200, 400 and 800 cells and prints the error and the factor by which each refinement reduces it.
 
+<!-- example: natsci/guide/phys_06_gas_dynamics/shock_tube_3.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -292,6 +297,7 @@ refining the grid with HLLC and minmod
 400 cells: L1 error 0.00254  (1.78897 times smaller than on the coarser grid)
 800 cells: L1 error 0.00145  (1.75756 times smaller than on the coarser grid)
 ```
+<!-- /example -->
 
 Doubling the number of cells reduces the error by a factor of `1.86`, then `1.79`, then `1.76`: less than the factor of four a smooth second-order method would give, and close to the factor of two of a first-order one. The error is dominated by the discontinuities: a shock or a contact occupies a fixed number of cells whatever the grid, so its width shrinks only in proportion to the cell size and its contribution to the L1 error falls only linearly. The same behaviour is why a shock-capturing scheme is judged by how few cells a discontinuity occupies, not by its formal order.
 
@@ -306,6 +312,7 @@ Doubling the number of cells reduces the error by a factor of `1.86`, then `1.79
 
 The grid is made from the width of one cell, not the length of the domain. Passing the tube length gives a grid of 200 metre-wide cells, a domain 200 metres long with the wave speed in metres per second, and the run needs one huge step. The program shows the step limit under both readings and the number of steps the run takes.
 
+<!-- example: natsci/guide/phys_06_gas_dynamics/shock_tube_4.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -356,11 +363,13 @@ step limit with the cell width given:                 0.0019 s
 steps needed to reach t = 0.2: 1
 steps needed to reach t = 0.2: 215
 ```
+<!-- /example -->
 
 With the tube length given as the spacing the stable step is `0.3803` s and the run takes a single step to reach `t = 0.2`, so the result is a smeared, meaningless profile that nothing reports as an error. With the cell width the stable step is `0.0019` s and the run takes 215 steps. When a run finishes in a handful of steps, check the step limit with `gas::step_limit(state, grid)` first.
 
 A fixed step is checked against the stability limit and refused when it is too wide. `gas::step` also reports the limit it used.
 
+<!-- example: natsci/guide/phys_06_gas_dynamics/shock_tube_5.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -412,6 +421,7 @@ the stable step for this gas is 0.0019 s
 a step of 0.01 s: natsci::fluids::gas::step: width exceeds the acoustic CFL limit
 a step of half the limit succeeds; the limit it reports is 0.0019 s, in 2 flux evaluations
 ```
+<!-- /example -->
 
 The step of `0.01` s is five times the stable `0.0019` s and is refused with the message that the acoustic limit is exceeded; a step of half the limit goes through, costing two flux evaluations for the second-order time rule, and the result reports the limit `0.0019` s. `evolve_to` never trips this check, because it picks its own steps.
 

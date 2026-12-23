@@ -33,6 +33,7 @@ The functions are in `pluss::ma::natsci::chemistry::polymer_dynamics`: `rouse_ma
 
 The program builds the connectivity matrix of an eight-bead chain, prints two of its rows, and compares the eigenvalues from the closed form with the spectrum of the matrix itself.
 
+<!-- example: natsci/guide/chem_11_polymer_dynamics/rouse_chains_1.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -67,6 +68,7 @@ connectivity row 3 [0.000000, 0.000000, -1.000000, 2.000000, -1.000000, 0.000000
 eigenvalues        [0.000000, 0.152241, 0.585786, 1.234633, 2.000000, 2.765367, 3.414214, 3.847759]
 numeric spectrum   [-0.000000, 0.152241, 0.585786, 1.234633, 2.000000, 2.765367, 3.414214, 3.847759]
 ```
+<!-- /example -->
 
 Row `0` carries `1` on the chain end and `-1` for its single neighbour; row `3` is an interior bead with `2` on the diagonal and `-1` on both sides. The first eigenvalue is zero, the translation of the whole chain (the numerical spectrum prints it as a rounding-sized `-0.000000`), and the rest rise from `0.152241` to `3.847759`; the closed form and the numerical spectrum agree to all six digits shown.
 
@@ -74,6 +76,7 @@ Row `0` carries `1` on the chain end and `-1` for its single neighbour; row `3` 
 
 A chain of `50` beads with a bead friction of {math}`10^{-12}` kg/s, a bond length of `1` nm and the thermal energy at `298` K. The program prints the first four relaxation times next to the long-chain formula, then the diffusion coefficient and the viscosity of one chain per unit volume divided by `kT`.
 
+<!-- example: natsci/guide/chem_11_polymer_dynamics/rouse_chains_2.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -115,6 +118,7 @@ long-chain formula (s)   [2.0524e-08, 5.1309e-09, 2.2804e-09, 1.2827e-09]
 D (m^2/s)                [8.2280e-11]
 eta / (c kT)  (s)        [1.6873e-08]
 ```
+<!-- /example -->
 
 The slowest mode relaxes in `20.5` ns and the next ones in `5.14`, `2.29` and `1.29` ns: they fall as `1/p^2`, and the long-chain formula reproduces them to better than `0.1%`. The chain diffuses at {math}`8.228\times10^{-11}` m²/s, exactly {math}`k_B T/(N\zeta)`. The viscosity per unit `c kT` is {math}`1.6873\times10^{-8}` s, which is the long-chain value {math}`\zeta N^2 b^2/(36 k_B T) = 1.6880\times10^{-8}` s times the exact factor {math}`(N^2-1)/N^2`.
 
@@ -122,6 +126,7 @@ The slowest mode relaxes in `20.5` ns and the next ones in `5.14`, `2.29` and `1
 
 A melt of {math}`10^{24}` chains per cubic metre, each of `50` beads: the program prints the modulus at five times, and then, for chains of `20`, `40` and `80` beads, the products {math}`D N \zeta / k_B T` and {math}`\eta/(c\zeta b^2 N^2)`, which the theory says are constants.
 
+<!-- example: natsci/guide/chem_11_polymer_dynamics/rouse_chains_3.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -165,6 +170,7 @@ N = 20   D N / (kT/zeta) = 1.0000   eta / (c zeta b^2 N^2) = 0.0277
 N = 40   D N / (kT/zeta) = 1.0000   eta / (c zeta b^2 N^2) = 0.0278
 N = 80   D N / (kT/zeta) = 1.0000   eta / (c zeta b^2 N^2) = 0.0278
 ```
+<!-- /example -->
 
 The modulus starts near {math}`c k_B T (N-1) \approx 2\times10^5` Pa and falls through `3.6e4` Pa at `0.1` ns, `1.6e3` Pa at `10` ns and `0.24` Pa at `100` ns: every mode has to relax, and the slowest one, at `20.5` ns, sets the final decay. Across chain lengths the first product is `1.0000` for every length, so {math}`D \propto 1/N`, and the second settles at `0.0277`, `0.0278`, `0.0278`, which is {math}`1/36`: the viscosity grows as {math}`N^2`.
 
@@ -179,6 +185,7 @@ The modulus starts near {math}`c k_B T (N-1) \approx 2\times10^5` Pa and falls t
 
 The functions check their inputs. A chain needs two beads, and the friction, bond length and thermal energy must be positive numbers; they are refused with a message instead of silently producing infinite times.
 
+<!-- example: natsci/guide/chem_11_polymer_dynamics/rouse_chains_4.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -212,11 +219,13 @@ negative kT: natsci: rouse: thermal energy must be finite and strictly positive
 zero bond length: natsci: rouse: bond length must be finite and strictly positive
 negative friction (D): natsci: rouse: friction must be strictly positive
 ```
+<!-- /example -->
 
 Every mistake is reported by name: one bead, a zero friction, a negative thermal energy, a zero bond length, a negative friction in the diffusion call.
 
 A chain of `N` beads has `N - 1` relaxing modes, because the zeroth mode is the translation of the whole chain, so the modulus at `t = 0` is {math}`c k_B T (N-1)`, not {math}`c k_B T N`. Counting beads and bonds the wrong way round shifts every result by one mode.
 
+<!-- example: natsci/guide/chem_11_polymer_dynamics/rouse_chains_5.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -249,6 +258,7 @@ number of relaxation times  49
 G(0) / (c kT)               [49.00]
 G(0) / (c kT), 49 beads     [48.00]
 ```
+<!-- /example -->
 
 `50` beads give `49` relaxation times and `G(0) / (c kT) = 49`; describing the same chain by `49` beads gives `48`. Decide whether your `N` counts beads or bonds before you read the modulus.
 

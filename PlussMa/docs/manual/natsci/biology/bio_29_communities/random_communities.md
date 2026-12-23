@@ -18,6 +18,7 @@ so that with $\tau = 0$ the community is stable when $\sigma\sqrt{SC} < d$: the 
 
 The program draws one community of four species, prints it row by row, checks the diagonal, and shows that the seed controls the draw.
 
+<!-- example: natsci/guide/bio_29_communities/random_communities_1.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -58,6 +59,7 @@ diagonal            [-1.0000, -1.0000, -1.0000, -1.0000]
 same seed, largest difference       [0.0000]
 other seed, largest difference      [1.1433]
 ```
+<!-- /example -->
 
 The result has shape `[1, 4, 4]`: one community of four species. The diagonal is `-1.0000` in all four places, the self-regulation $-d$, and the off-diagonal entries are the random interaction strengths, positive for a species that helps another and negative for one that harms it. Drawing again with the same seed reproduces the community exactly (difference `0.0000`), and with another seed changes entries by as much as `1.1433`.
 
@@ -65,6 +67,7 @@ The result has shape `[1, 4, 4]`: one community of four species. The diagonal is
 
 The program draws `400` communities of `60` fully connected species at five interaction strengths, measures the spectral abscissa of all of them in one call, and prints the prediction, the average edge and the fraction of stable communities.
 
+<!-- example: natsci/guide/bio_29_communities/random_communities_2.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -104,6 +107,7 @@ sigma sqrt(S C) = [1.0070]  predicted edge [0.0070]  mean edge [-0.0532]  stable
 sigma sqrt(S C) = [1.2394]  predicted edge [0.2394]  mean edge [0.1653]  stable fraction [0.0475]
 sigma sqrt(S C) = [1.9365]  predicted edge [0.9365]  mean edge [0.8207]  stable fraction [0.0000]
 ```
+<!-- /example -->
 
 The measured edge follows the formula: it climbs from `-0.6359` to `0.8207` as $\sigma\sqrt{SC}$ rises from `0.39` to `1.94`, always a little below the prediction, `-0.6127` to `0.9365`. The fraction of stable communities falls from `1.0000` through `0.7675` and `0.0475` to `0.0000`; it drops sharply around $\sigma\sqrt{SC} = d = 1$, May's threshold, and at `1.0070`, where the prediction is just barely unstable (`0.0070`), still `77%` of the finite communities are stable.
 
@@ -111,6 +115,7 @@ The measured edge follows the formula: it climbs from `-0.6359` to `0.8207` as $
 
 The program holds the interaction strength at $\sigma\sqrt{SC} = 0.8\,d$ and changes only the pair correlation $\tau$, from `-0.9` through `-2/pi`, `0` and `2/pi` to `0.9`.
 
+<!-- example: natsci/guide/bio_29_communities/random_communities_3.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -148,6 +153,7 @@ tau = [0.0000]  predicted edge [-0.2000]  mean edge [-0.2542]  stable fraction [
 tau = [0.6366]  predicted edge [0.3093]  mean edge [0.2233]  stable fraction [0.0000]
 tau = [0.9000]  predicted edge [0.5200]  mean edge [0.4270]  stable fraction [0.0000]
 ```
+<!-- /example -->
 
 At the same strength the kind of interaction decides the fate of the community. For $\tau = -0.9$ and $\tau = -2/\pi = -0.6366$ (predator-prey) the edge is far below zero, `-0.9109` and `-0.7143`, and all communities are stable. Random interactions ($\tau = 0$) have edge `-0.2542` and are stable too. Competition or mutualism ($\tau = 2/\pi$ and `0.9`) pushes the edge to `0.2233` and `0.4270` and not one community in `400` is stable. Exploitative interactions stabilise a community and symmetric ones destabilise it.
 
@@ -162,6 +168,7 @@ At the same strength the kind of interaction decides the fate of the community. 
 
 Invalid arguments are rejected with a message that names the parameter. The program asks for one species and for a connectance above one, and then compares the formula with simulations for `5`, `20` and `80` species at the same relative strength.
 
+<!-- example: natsci/guide/bio_29_communities/random_communities_4.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -207,6 +214,7 @@ S = [5.0000]  predicted [-0.2000]  mean [-0.5698]  spread [0.2045]
 S = [20.0000]  predicted [-0.2000]  mean [-0.3091]  spread [0.1159]
 S = [80.0000]  predicted [-0.2000]  mean [-0.2328]  spread [0.0560]
 ```
+<!-- /example -->
 
 Each rejection names its parameter. The formula is for many species. At the same $\sigma\sqrt{S}=0.8$ it predicts an edge of `-0.2000` whatever $S$ is, but `5` species give an average edge of `-0.5698`, `20` give `-0.3091` and `80` give `-0.2328`. The spread among communities, `0.2045`, `0.1159`, `0.0560`, shrinks as the community grows, so a large community is predictable and a small one is a matter of chance. Do not apply the formula to a handful of species.
 

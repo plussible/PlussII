@@ -18,6 +18,7 @@ until it reaches a singular strategy {math}`x^*` with {math}`g(x^*) = 0`. Whethe
 
 The program fixes {math}`\sigma_k = 1` and {math}`\sigma_a = 1.5`, evaluates the selection gradient at five residents, and runs the search for the singular strategy from two starting traits.
 
+<!-- example: natsci/guide/bio_26_adaptation/singular_strategies_1.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -62,6 +63,7 @@ selection gradient          [1.50000, 0.50000, 0.00000, -0.50000, -1.50000]
 singular strategy from x = 1.0  [0.00000]
 distance of the singular strategy from x = -2.0 to 0 = 0.00000
 ```
+<!-- /example -->
 
 The gradient is `1.50000`, `0.50000`, `0.00000`, `-0.50000` and `-1.50000` at the residents `-1.5`, `-0.5`, `0`, `0.5` and `1.5`: it equals {math}`-x/\sigma_k^2`, so selection always pushes the trait toward the resource optimum at {math}`0` from either side. The search finds the singular strategy `0.00000` from both starting points.
 
@@ -69,6 +71,7 @@ The gradient is `1.50000`, `0.50000`, `0.00000`, `-0.50000` and `-1.50000` at th
 
 The singular strategy is at {math}`0` for every competition width. The program classifies it for five values of {math}`\sigma_a`, with {math}`\sigma_k = 1`.
 
+<!-- example: natsci/guide/bio_26_adaptation/singular_strategies_2.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -114,6 +117,7 @@ competition width 1.0000: convergence stable yes, evolutionarily stable no, bran
 competition width 1.2000: convergence stable yes, evolutionarily stable yes, branching point no, end point of evolution yes
 competition width 2.0000: convergence stable yes, evolutionarily stable yes, branching point no, end point of evolution yes
 ```
+<!-- /example -->
 
 The classification depends on whether competition is broader or narrower than the resource. For narrow competition (`0.5` and `0.8`) the point attracts the trait but can be invaded: it is a branching point, where the population splits into two types. For broad competition (`1.2` and `2.0`) it is both attracting and uninvadable, the end of evolution. At {math}`\sigma_a = 1`, equal to {math}`\sigma_k`, the curvature vanishes and the classification is the borderline case.
 
@@ -121,6 +125,7 @@ The classification depends on whether competition is broader or narrower than th
 
 The program prints the curvature in the mutant trait {math}`f_{yy}` and the mixed derivative {math}`f_{xy}` for three competition widths, with their sum.
 
+<!-- example: natsci/guide/bio_26_adaptation/singular_strategies_3.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -164,6 +169,7 @@ sa      f_yy (curvature in the mutant)   f_xy (mixed)    f_xy + f_yy
 1.0000   0.0000   -1.0000   -1.0000
 1.5000   -0.5556   -0.4444   -1.0000
 ```
+<!-- /example -->
 
 The sum {math}`f_{xy} + f_{yy}` is `-1.0000` for all three, so the singular strategy always attracts. The sign of {math}`f_{yy}` decides the rest: `3.0000` for {math}`\sigma_a = 0.5` (a mutant can invade, branching), `0.0000` at {math}`\sigma_a = 1`, and `-0.5556` for {math}`\sigma_a = 1.5` (uninvadable).
 
@@ -177,6 +183,7 @@ The sum {math}`f_{xy} + f_{yy}` is `-1.0000` for all three, so the singular stra
 
 A simulated walk along the gradient cannot tell the two kinds of endpoint apart. The program walks from {math}`x = 1.5` for an end point ({math}`\sigma_a = 1.5`) and for a branching point ({math}`\sigma_a = 0.5`).
 
+<!-- example: natsci/guide/bio_26_adaptation/singular_strategies_4.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -222,6 +229,7 @@ Output
 competition width 1.5000: distance of the trait from x = 0 after 10, 30, 60 steps = [0.0015, 0.0000, 0.0000]
 competition width 0.5000: distance of the trait from x = 0 after 10, 30, 60 steps = [0.0015, 0.0000, 0.0000]
 ```
+<!-- /example -->
 
 Both walks arrive at {math}`x = 0` at the same speed (`0.0015` after `10` steps, `0.0000` after `30`). A population that looked only at the gradient would conclude, wrongly for {math}`\sigma_a = 0.5`, that evolution stops there; in the branching case it is the invasion of the nearby mutants, which `classify` tests and the walk does not, that splits the population in two.
 

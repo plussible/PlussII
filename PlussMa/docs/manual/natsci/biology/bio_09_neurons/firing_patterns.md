@@ -12,6 +12,7 @@ The state is the membrane voltage `v` and a recovery variable `u`. When `v` reac
 
 The four lanes use the usual parameter sets for a regular-spiking, a chattering, a low-threshold-spiking and a fast-spiking neuron, all driven by a constant current of `10` for `500` ms. The program prints the spike counts and the first six spike times of each.
 
+<!-- example: natsci/guide/bio_09_neurons/firing_patterns_1.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -60,6 +61,7 @@ chattering: first spike times (ms) [3.1198, 4.5057, 6.0190, 7.7078, 9.6326, 11.9
 low-threshold spiking: first spike times (ms) [2.4602, 5.3212, 8.7757, 13.2016, 19.4326, 29.1932]
 fast spiking: first spike times (ms) [3.1438, 7.4226, 13.2748, 20.2761, 27.5720, 34.9045]
 ```
+<!-- /example -->
 
 The same input gives four different behaviours. The regular-spiking neuron settles to about one spike per `45` ms after an initial delay (`26.21`, `71.03`, `115.83`, ...). The chattering neuron fires in a quick burst (spikes at `3.12`, `4.51`, `6.02`, `7.71`, `9.63`, ...) with gaps widening inside the burst; the low-threshold and fast-spiking neurons begin with short intervals that lengthen, and by the end of `500` ms the counts are `12`, `47`, `41` and `69` spikes.
 
@@ -68,6 +70,7 @@ The same input gives four different behaviours. The regular-spiking neuron settl
 
 The parameters and the input current of the Izhikevich model may be arrays, so a whole input-output curve is one simulation. The program drives a regular-spiking neuron with five currents for `500` ms and prints the spike counts and the time of the first spike for each, with `-1` meaning that no spike occurred.
 
+<!-- example: natsci/guide/bio_09_neurons/firing_patterns_2.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -103,6 +106,7 @@ input current      [2.00, 4.00, 6.00, 10.00, 20.00]
 spikes in 500 ms   [0.00, 4.00, 7.00, 12.00, 24.00]
 first spike (ms)   [-1.00, 12.23, 5.38, 3.12, 1.80]
 ```
+<!-- /example -->
 
 A current of `2` produces no spikes, `4` produces `4`, and the counts grow with the current to `24` for a current of `20`; the first spike comes earlier as the current rises, `12.23` ms, `5.38` ms, `3.12` ms and `1.80` ms.
 
@@ -110,6 +114,7 @@ A current of `2` produces no spikes, `4` produces `4`, and the counts grow with 
 
 The FitzHugh-Nagumo model reduces a spiking neuron to two variables. As the input current rises the resting state loses stability and an oscillation appears, and then at a larger current it recovers. `fitzhugh_nagumo_hopf_currents` returns the two currents at which this happens. The program simulates four currents and prints the range of the voltage after the transient has passed.
 
+<!-- example: natsci/guide/bio_09_neurons/firing_patterns_3.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -149,6 +154,7 @@ current 0.5000: voltage range over the next 100 time units = [-1.9692, 1.8468]
 current 1.0000: voltage range over the next 100 time units = [-1.9017, 1.9397]
 current 2.0000: voltage range over the next 100 time units = [1.3341, 1.3341]
 ```
+<!-- /example -->
 
 The two Hopf currents are `0.3313` and `1.4187`. At a current of `0` the voltage is steady at `-1.1994` (range of zero width); at `0.5` and `1.0`, between the two currents, it oscillates between about `-1.9` and `1.9`; at `2.0`, above the second current, it settles again at `1.3341`.
 
@@ -164,6 +170,7 @@ The two Hopf currents are `0.3313` and `1.4187`. At a current of `0` the voltage
 
 Unused spike slots hold `-1`, so averaging a whole row mixes real spike times with the filler. The program simulates a regular-spiking neuron for `100` ms with `20` slots and averages the times two ways.
 
+<!-- example: natsci/guide/bio_09_neurons/firing_patterns_4.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -205,6 +212,7 @@ Output
 ```text
 spikes 3, slots 20, mean of all slots 4.1678, mean of the real spikes 33.4518
 ```
+<!-- /example -->
 
 The neuron fires `3` times. The mean over all `20` slots is `4.1678`, which is meaningless, because `17` of the slots are `-1`; the mean over the `3` real spikes is `33.4518` ms. Use the count to slice the row.
 

@@ -20,6 +20,7 @@ where `r_1` and `r_2` are uniform random numbers. One pass of the event loop fir
 
 The simplest open system has one species `X` that arrives at rate `k` and dies at rate `g x`. Its propensities are `k` and `g x`, and its stoichiometry is `(+1, -1)`. The stationary distribution is Poisson with mean `k/g`, so you can check the ensemble against two numbers: a mean of `10` and a variance equal to the mean. The program runs 2000 replicates from an empty start to `t = 20`, and sets `options.seed` so the run can be repeated.
 
+<!-- example: natsci/guide/meth_04_stochastic_kinetics/gillespie_ensembles_1.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -58,6 +59,7 @@ mean copies at t = 20: 10.069 (stationary value k/g = 10.000)
 variance / mean: 1.009 (Poisson: 1)
 mean events per replicate: 189.941
 ```
+<!-- /example -->
 
 The mean of `10.069` is within sampling error of `k/g = 10`, and the variance-to-mean ratio of `1.009` is the Poisson value of one. A deterministic rate equation would give the mean alone; the spread is information only the ensemble carries. Each replicate fired about 190 events, which matches a total rate near `k + g x = 10` over twenty time units.
 
@@ -65,6 +67,7 @@ The mean of `10.069` is within sampling error of `k/g = 10`, and the variance-to
 
 A branching-process argument says that one infected person in a large susceptible population starts a major outbreak only with probability `1 - gamma/beta`, because the first few infections can recover before passing it on. The program tracks `S`, `I` and `R` in a population of 200 with `beta = 1` and `gamma = 0.5`, so `R0 = 2`. It gives the infection propensity `beta S I / N` and the recovery propensity `gamma I` as the two columns, and it counts a run as a major outbreak when at least 20 people recover. It then compares the fraction of such runs with `1 - gamma/beta` and their mean final size with `N z`, where `z` solves the final-size equation `z = 1 - exp(-R0 z)`.
 
+<!-- example: natsci/guide/meth_04_stochastic_kinetics/gillespie_ensembles_2.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -115,6 +118,7 @@ fraction of runs with a large outbreak: 0.486 (branching theory: 1 - gamma/beta 
 mean final size of a large outbreak: 156.425 (deterministic N z = 159.362)
 runs that fizzled out with fewer than 20 recovered: 2057
 ```
+<!-- /example -->
 
 Of 4000 runs, `0.486` became large outbreaks, close to the predicted `0.500`, and the other `2057` fizzled out. The large outbreaks reached about `156` recovered against the deterministic `159`; the small gap is the finite-population correction. A single deterministic run would give you one number, `159`, and would hide that half the epidemics never take off.
 
@@ -122,6 +126,7 @@ Of 4000 runs, `0.486` became large outbreaks, close to the predicted `0.500`, an
 
 Every random draw in `gillespie` comes from `base + 2 event + 1` and `base + 2 event + 2`, where `base` is `options.seed`. With a fixed seed two calls give identical ensembles; with the default seed of zero the base is taken from the global stream, so each call differs. The program runs a pure-death system, where each of 20 copies dies at rate one, so the survivors at `t = 1` have mean `20/e`. It runs the same seed twice, then a neighbouring seed, and finally asks for `t_end = 0` to show that no event fires.
 
+<!-- example: natsci/guide/meth_04_stochastic_kinetics/gillespie_ensembles_3.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -166,6 +171,7 @@ survivors at t = 1 (seed 99): mean 7.318, exact 20 / e = 7.358
 survivors at t = 1 (seed 100): mean 7.342
 events fired when t_end = 0: 0.000
 ```
+<!-- /example -->
 
 The two calls with seed `99` agree exactly and the call with seed `100` does not, so `seed` is the only thing that decides the draws. Both ensembles have a mean near `7.36 = 20/e`, so the seed changes the sample, not the law. At `t_end = 0` the loop ends before the first event, so nothing fires.
 
@@ -181,6 +187,7 @@ The two calls with seed `99` agree exactly and the call with seed `100` does not
 
 The three shapes must agree: the state is `[B, S]`, `nu` is `[R, S]`, and the propensity is `[B, R]`. When one of them is wrong, `gillespie` stops with an error that says which. The program feeds it a propensity with one column, a stoichiometry written species-by-reaction, and a single state row.
 
+<!-- example: natsci/guide/meth_04_stochastic_kinetics/gillespie_ensembles_4.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -212,11 +219,13 @@ propensity [B]:  natsci: gillespie: propensity must return [replicates, reaction
 stoichiometry [S, R]:  natsci: gillespie: stoichiometry must be [reactions, species]
 rank-1 state:  natsci: gillespie: state must be [replicates, species]
 ```
+<!-- /example -->
 
 Each mistake is named in the message. A propensity of shape `[B]` is the easiest to produce, because selecting one species column looks natural; the rate of each reaction needs its own column. The stoichiometry is the other common slip: write it as one row per reaction.
 
 A propensity is a rate, so it must be finite and non-negative in every replicate. A death rate typed with the wrong sign, a rate that divides by a count that can reach zero, or a negative starting count each produce an error rather than a wrong ensemble.
 
+<!-- example: natsci/guide/meth_04_stochastic_kinetics/gillespie_ensembles_5.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -247,11 +256,13 @@ negative rate:  natsci: gillespie: propensities must be finite and non-negative
 infinite rate:  natsci: gillespie: propensities must be finite and non-negative
 negative count:  natsci: gillespie: initial state must be non-negative
 ```
+<!-- /example -->
 
 The sign error and the division by zero are caught while the loop runs, and the negative count is caught before it starts. A rate such as `1/x` needs a guard that returns zero when `x` is zero; replacing `x` with `max(x, 1)` in the denominator is often what the model means.
 
 `completed` tells you whether every replicate reached `t_end`. With a small `max_events` the loop stops early and the returned state is the state after that many events, which is not the state at `t_end`. The program runs the same immigration-death model to `t = 50` with a budget of 8 events and with a budget of one million.
 
+<!-- example: natsci/guide/meth_04_stochastic_kinetics/gillespie_ensembles_6.cpp -->
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
@@ -281,6 +292,7 @@ Output
 max_events = 8: completed no, most events in one run 8.00, mean copies 8.50
 max_events = 1000000: completed yes, most events in one run 517.00, mean copies 9.25
 ```
+<!-- /example -->
 
 With a budget of 8 the run reports `completed no`, and the mean of `8.50` is the state after eight events, not the stationary value. With the large budget it reports `completed yes` and the busiest replicate used 517 events. Always check `completed` before you use the state.
 
