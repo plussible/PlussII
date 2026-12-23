@@ -54,23 +54,22 @@ Cases:
 
 | Case | Reference | Reference (ms) | pluss (ms) | Ratio (reference / pluss) |
 |---|---|---|---|---|
-| JMAK transformed fraction, 1e6 times | numpy closed form | 11.78 | 3.65 | 3.23 |
-| Avrami fit, 1e4 curves of 20 points | numpy line fit over the rows | 3.44 | 2.62 | 1.31 |
-| Eyring rate constant, 1e6 states | numpy closed form | 6.14 | 2.86 | 2.15 |
-| Eyring fit, 200 rate constants | numpy.polyfit | 0.04 | 0.44 | 0.08 |
-| Flory-Huggins binodal, 1e4 symmetric mixtures | scipy.optimize.brentq, one mixture at a time | 126.34 | 103.89 | 1.22 |
-| Langmuir coverage, 1e6 pressures | numpy closed form | 1.85 | 4.37 | 0.42 |
-| BET loading, 1e6 relative pressures | numpy closed form | 4.13 | 2.22 | 1.86 |
-| BET fit, 1e4 isotherms of 8 points | numpy line fit over the rows | 0.96 | 1.14 | 0.85 |
+| JMAK transformed fraction, 1e6 times | numpy closed form | 11.96 | 3.60 | 3.32 |
+| Avrami fit, 1e4 curves of 20 points | numpy line fit over the rows | 3.77 | 2.46 | 1.53 |
+| Eyring rate constant, 1e6 states | numpy closed form | 6.06 | 2.89 | 2.10 |
+| Eyring fit, 200 rate constants | numpy.polyfit | 0.04 | 0.46 | 0.08 |
+| Flory-Huggins binodal, 1e4 symmetric mixtures | scipy.optimize.brentq, one mixture at a time | 123.13 | 93.71 | 1.31 |
+| Langmuir coverage, 1e6 pressures | numpy closed form | 1.82 | 1.21 | 1.50 |
+| BET loading, 1e6 relative pressures | numpy closed form | 8.78 | 2.37 | 3.70 |
+| BET fit, 1e4 isotherms of 8 points | numpy line fit over the rows | 0.92 | 1.15 | 0.80 |
 
 Table 1 shows agreement to rounding for every closed form and every least-squares fit (1e-16 to 1e-14). The symmetric binodal agrees with `brentq` to 5e-13. For mixtures of unequal chains the scipy solver, started at the pluss compositions, moves them by 7e-16 at most, so the answers are roots of the two equations to rounding. (A check of the residual of the equations directly is misleading in one corner: when a chain of 19 units meets a chain of 1 unit at chi near three times the critical value, the rich phase is pure to within 2e-8 and the logarithm of the remaining fraction loses its digits; the compositions themselves are still exact to rounding.)
 
 Where pluss is slower than the reference, plainly:
 
-- **Langmuir coverage** (0.44 of numpy). Three elementwise operations over 1e6 numbers, 4.4 ms against 1.9 ms; the same pattern as the ideal-gas pressure of the physics report. We have not profiled the cause.
 - **Eyring fit of 200 rate constants** (0.08 of numpy.polyfit). The problem is two numbers from 200 points: 0.04 ms for numpy, 0.44 ms for pluss, which is the per-operation cost of Series on tiny arrays; the pluss call also returns the standard errors of both parameters.
-- **BET fit of 1e4 isotherms** (0.77) is within the factor of two that counts as a tie.
+- **BET fit of 1e4 isotherms** (0.80) is within the factor of two that counts as a tie.
 
-Faster than the reference: the JMAK fraction (3.2), the Flory-Huggins binodal of 1e4 symmetric mixtures (1.2; 0.5 before the batch was cut into blocks of 2048 mixtures that run side by side on the cores, with the same values), the Eyring rate constant (2.2), the BET loading (1.9), the Avrami fit (1.2) and, for 2000 mixtures of unequal chains, 64 ms for the whole batch (no timing is given for the scipy reference, which was started at the answer and so would not measure a solve).
+Faster than the reference: the JMAK fraction (3.3), the Langmuir coverage (1.5; 0.44 before the finiteness and sign checks of the inputs read the smallest and largest value instead of building masks), the Flory-Huggins binodal of 1e4 symmetric mixtures (1.2; 0.5 before the batch was cut into blocks of 2048 mixtures that run side by side on the cores, with the same values), the Eyring rate constant (2.1), the BET loading (3.7), the Avrami fit (1.5) and, for 2000 mixtures of unequal chains, 64 ms for the whole batch (no timing is given for the scipy reference, which was started at the answer and so would not measure a solve).
 
 Raw data: [`natsci_chemistry_results.txt`](../../PlussMa/benchmarks/natsci_chemistry_results.txt).

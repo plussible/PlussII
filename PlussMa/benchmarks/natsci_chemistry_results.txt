@@ -20,11 +20,11 @@
 
 | Case | Reference | Reference (ms) | pluss (ms) | Ratio (reference / pluss) |
 |---|---|---|---|---|
-| JMAK transformed fraction, 1e6 times | numpy closed form | 11.78 | 3.65 | 3.23 |
-| Avrami fit, 1e4 curves of 20 points | numpy line fit over the rows | 3.44 | 2.62 | 1.31 |
-| Eyring rate constant, 1e6 states | numpy closed form | 6.14 | 2.86 | 2.15 |
-| Eyring fit, 200 rate constants | numpy.polyfit | 0.04 | 0.44 | 0.08 |
-| Flory-Huggins binodal, 1e4 symmetric mixtures | scipy.optimize.brentq, one mixture at a time | 126.34 | 103.89 | 1.22 |
-| Langmuir coverage, 1e6 pressures | numpy closed form | 1.85 | 4.37 | 0.42 |
-| BET loading, 1e6 relative pressures | numpy closed form | 4.13 | 2.22 | 1.86 |
-| BET fit, 1e4 isotherms of 8 points | numpy line fit over the rows | 0.96 | 1.14 | 0.85 |
+| JMAK transformed fraction, 1e6 times | numpy closed form | 11.96 | 3.60 | 3.32 |
+| Avrami fit, 1e4 curves of 20 points | numpy line fit over the rows | 3.77 | 2.46 | 1.53 |
+| Eyring rate constant, 1e6 states | numpy closed form | 6.06 | 2.89 | 2.10 |
+| Eyring fit, 200 rate constants | numpy.polyfit | 0.04 | 0.46 | 0.08 |
+| Flory-Huggins binodal, 1e4 symmetric mixtures | scipy.optimize.brentq, one mixture at a time | 123.13 | 93.71 | 1.31 |
+| Langmuir coverage, 1e6 pressures | numpy closed form | 1.82 | 1.21 | 1.50 |
+| BET loading, 1e6 relative pressures | numpy closed form | 8.78 | 2.37 | 3.70 |
+| BET fit, 1e4 isotherms of 8 points | numpy line fit over the rows | 0.92 | 1.15 | 0.80 |
