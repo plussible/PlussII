@@ -18,6 +18,8 @@ Constrained and unconstrained optimization, linear and mixed-integer programming
 
 **No derivative, or one you cannot trust.** [`dfo`](optim/dfo.md) minimises with objective values only: the front door `solve_dfo` / `DFO` chooses a method from the problem, or you name a Nelder-Mead simplex, pattern search, differential evolution, a particle swarm or a mesh-adaptive search. Pattern search and the mesh-adaptive methods take bounds and nonlinear constraints, and the black-box form handles failed evaluations, several objectives, a cache and a surrogate. Use it when the objective is non-smooth, noisy, a simulation, or has local minima that a gradient method would settle in.
 
+**Several minima, or a guess for a start.** [`scan`](optim/scan.md) runs any of these solvers from a grid, a sampled box or a list of starting points, in parallel, and reports the best fit, every distinct local minimum and how often each was reached.
+
 ## The chapters
 
 - [optima](optim/optima.md)
@@ -27,6 +29,7 @@ Constrained and unconstrained optimization, linear and mixed-integer programming
 - [dfo](optim/dfo.md)
 - [roots](optim/roots.md)
 - [qp](optim/qp.md)
+- [scan](optim/scan.md)
 
 ```{toctree}
 :maxdepth: 3
@@ -39,4 +42,5 @@ optim/milp
 optim/dfo
 optim/roots
 optim/qp
+optim/scan
 ```

@@ -17,6 +17,13 @@ maxdepth = 2
 children = ["roots/Derivatives", "roots/Options", "roots/Result", "roots/bisect", "roots/householder", "roots/illinois", "roots/newton", "roots/secant"]
 
 [[family]]
+path = "optim/scan"
+page = "api/optim/scan.md"
+title = "Scanning from many starting points"
+maxdepth = 2
+children = ["scan/ScanOptions", "scan/ScanOutcome", "scan/ScanResult", "scan/ScanRun", "scan/ScanSolution", "scan/grid_starts", "scan/outcome", "scan/sample_starts", "scan/scan"]
+
+[[family]]
 path = "optim/qp"
 page = "api/optim/qp.md"
 title = "Quadratic programming"
@@ -1449,4 +1456,76 @@ family = "optim/dfo"
 page = "api/optim/dfo/DfoBuilder.md"
 summary = "A chainable description of a derivative-free problem and its options, solved with `solve()`."
 methods = ["options", "problem", "solve", "with_auto_policy", "with_blackbox", "with_bounds", "with_check_every", "with_constraints", "with_constraints_values", "with_de_config", "with_de_prmm_config", "with_display_iter", "with_initial", "with_mads_config", "with_max_evaluations", "with_max_iterations", "with_max_total_evaluations", "with_nelder_mead_config", "with_objective", "with_options", "with_problem", "with_promote_cpu_to_float64", "with_pso_config", "with_pso_dv_config", "with_seed", "with_solver", "with_tolerance"]
+
+[[symbol]]
+qualname = "optim::scan"
+kind = "function"
+family = "optim/scan"
+page = "api/optim/scan/scan.md"
+summary = "Runs a solver from every starting point in parallel and reports the best fit, every distinct local solution and what each start did."
+overloads = 1
+
+[[symbol]]
+qualname = "optim::grid_starts"
+kind = "function"
+family = "optim/scan"
+page = "api/optim/scan/grid_starts.md"
+summary = "Builds the starting points of a grid: every combination of the values listed for each parameter."
+overloads = 1
+
+[[symbol]]
+qualname = "optim::sample_starts"
+kind = "function"
+family = "optim/scan"
+page = "api/optim/scan/sample_starts.md"
+summary = "Builds starting points spread evenly over a box between lower and upper bounds, the same for the same seed."
+overloads = 1
+
+[[symbol]]
+qualname = "optim::outcome"
+kind = "function"
+family = "optim/scan"
+page = "api/optim/scan/outcome.md"
+summary = "Turns the result of an `optima` run into the `ScanOutcome` that `scan` gathers."
+overloads = 1
+
+[[symbol]]
+qualname = "optim::ScanOptions"
+kind = "options"
+family = "optim/scan"
+page = "api/optim/scan/ScanOptions.md"
+summary = "How a scan merges solutions and runs: merge tolerance, parallel or in order, number of threads, whether unconverged runs count."
+fields = ["merge_tolerance", "parallel", "workers", "keep_unconverged"]
+
+[[symbol]]
+qualname = "optim::ScanOutcome"
+kind = "options"
+family = "optim/scan"
+page = "api/optim/scan/ScanOutcome.md"
+summary = "What one solver run reports to a scan: its final point, objective, convergence flag, counts and message."
+fields = ["point", "value", "converged", "iterations", "evaluations", "violation", "message"]
+
+[[symbol]]
+qualname = "optim::ScanRun"
+kind = "options"
+family = "optim/scan"
+page = "api/optim/scan/ScanRun.md"
+summary = "One run of a scan: the starting point, its outcome, and whether the solver raised an error."
+fields = ["start", "outcome", "failed"]
+
+[[symbol]]
+qualname = "optim::ScanSolution"
+kind = "options"
+family = "optim/scan"
+page = "api/optim/scan/ScanSolution.md"
+summary = "A distinct local solution found by a scan, with how many runs ended there."
+fields = ["point", "value", "reached", "first"]
+
+[[symbol]]
+qualname = "optim::ScanResult"
+kind = "class"
+family = "optim/scan"
+page = "api/optim/scan/ScanResult.md"
+summary = "What a scan returns: every run, the distinct solutions with the best first, and counts of converged and failed runs."
+methods = ["best", "converged", "failed", "runs", "solutions"]
 

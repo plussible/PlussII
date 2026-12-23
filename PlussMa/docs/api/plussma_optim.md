@@ -30,6 +30,7 @@ Not sure which solver fits your problem? The {guide}`optimization guide <optim>`
 | [Constrained optimization (Optima)](optim/optima.md) | Nonlinear programs: problem builders, four algorithms, options, results, reports |
 | [First-order and quasi-Newton optimization (Septima)](optim/septima.md) | Adam, L-BFGS and L-SR1: options, constraints, results, standalone Adam steps |
 | [Derivative-free search](optim/dfo.md) | The `DFO` front door and builder, Nelder-Mead, pattern search, differential evolution, swarms, mesh-adaptive search |
+| [Scanning from many starting points](optim/scan.md) | Run any solver from a grid, a sampled box or a list of starts: the best fit, every distinct local solution and what each start did |
 
 ## Conventions
 
@@ -49,4 +50,5 @@ optim/milp
 optim/optima
 optim/septima
 optim/dfo
+optim/scan
 ```

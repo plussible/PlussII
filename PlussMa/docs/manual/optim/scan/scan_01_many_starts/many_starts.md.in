@@ -1,0 +1,58 @@
+# Many starting points
+
+[Back to Scanning from Many Starting Points](../scan_01_many_starts.md)
+
+The task: find every local minimum of an objective that a solver can reach, and tell which is the best, without choosing the starting point by hand.
+
+## How it works
+
+`scan` takes a solver, a list of starting points and options. It calls the solver once per start, on the worker threads, and stores each answer at the position of its start, so the result does not depend on how many threads ran. Each run is a record: where it started and a `ScanOutcome` (final point, objective, convergence flag, counts, message). Converged runs that ended at the same place, within `merge_tolerance`, are one solution; the solutions are listed lowest objective first and each carries how many runs reached it. A solver that raises a `pluss::Error` on some start is recorded as failed and the scan goes on.
+
+The five programs below go from a first scan to a model fit and end with the ways a scan can mislead.
+
+## Program 1: A first scan
+
+@@example Numerical/optimization/guide/scan/601_first_scan.cpp@@
+
+The function has four minima, all with objective zero. Sixteen starts on a 4 by 4 grid converge, and the scan lists the four distinct minima with how many starts ended at each: three, four, four and five, which add up to sixteen. The wide basins are the ones many starts fall into. `first` is the index of the first run that reached the solution, so `runs()[first].start` is a start that leads there.
+
+## Program 2: Sampled starts
+
+@@example Numerical/optimization/guide/scan/602_sampled_starts.cpp@@
+
+A grid needs as many starts as the product of the value counts, which grows quickly with the number of parameters. `sample_starts` takes any count over a box and spreads them evenly, so each parameter's range is covered however few starts there are. The table reads as coverage: two starts found two minima, four found three, and from eight starts on all four are found. With a fixed seed the numbers are the same on every run. A count that finds nothing new when it is doubled is a reasonable place to stop.
+
+## Program 3: Choosing the solver
+
+@@example Numerical/optimization/guide/scan/603_choosing_the_solver.cpp@@
+
+The solver is a function you write, so the same starts can drive each algorithm. All four converge from every start and find the same four minima; they differ in the work. `SequentialQP` takes the fewest iterations and evaluations here, `MeritMethod` the most iterations. A scan is a direct way to compare algorithms on a problem of your own before committing to one.
+
+## Program 4: Fitting a model
+
+@@example Numerical/optimization/guide/scan/604_mixture_fit.cpp@@
+
+Two equally weighted bell curves with a common width are fitted to 120 observations by maximum likelihood. The nine starts end at three solutions. Two have the best likelihood and are the same fit with the two means swapped: the model does not distinguish "first" from "second", so every good fit has a mirror image and each is reached by three starts. The third is the point where both means coincide, found by the starts that began with equal means; the objective there is much higher, so it is a stationary point and not a fit. Only the lowest objective is the answer, and `best()` returns it.
+
+## Decisions
+
+- **Grid or sample.** Use a grid when each parameter has a few meaningful values to try. Use `sample_starts` when there are many parameters, when parameters are vectors, or when you only know ranges.
+- **How many starts.** Raise the count until the number of distinct solutions stops growing, as in Program 2.
+- **Which solver.** Any: the scan does not depend on it. Compare algorithms on your starts as in Program 3.
+- **Parallel or in order.** Leave `parallel` on. Turn it off to debug a solver, or set `workers` to leave cores for other work; the answer is the same.
+
+## Pitfalls
+
+@@example Numerical/optimization/guide/scan/605_pitfalls.cpp@@
+
+1. **A merge tolerance that is too large fuses real minima.** At `1e-4` the four minima are four solutions; at `10` they collapse into one. Two solutions are the same only when the objectives and every parameter agree within the tolerance, so a tolerance larger than the spacing of your minima hides them.
+2. **A failing start is not an empty one.** The guarded solver raises an error for the starts with a negative first parameter: eight runs are failed, eight converge, and two solutions remain. Read `failed()` next to `converged()`; a low count of solutions may mean many failed starts and not few minima.
+3. **Unconverged runs are not solutions.** With two iterations allowed, no run converges and `solutions()` is empty, so `best()` would raise an error. Setting `keep_unconverged` lists the sixteen points where the runs stopped, which shows where they got to, not where the minima are.
+
+## Where next
+
+- [`scan`](../../../../api/optim/scan/scan.md), [`ScanOptions`](../../../../api/optim/scan/ScanOptions.md): the call and its options.
+- [`grid_starts`](../../../../api/optim/scan/grid_starts.md), [`sample_starts`](../../../../api/optim/scan/sample_starts.md): the starts.
+- [`ScanResult`](../../../../api/optim/scan/ScanResult.md), [`ScanSolution`](../../../../api/optim/scan/ScanSolution.md), [`ScanRun`](../../../../api/optim/scan/ScanRun.md), [`ScanOutcome`](../../../../api/optim/scan/ScanOutcome.md): reading the result.
+- [`outcome`](../../../../api/optim/scan/outcome.md): the record of an `optima` run.
+- [Constrained optimization (Optima)](../../optima.md): the solver used here.

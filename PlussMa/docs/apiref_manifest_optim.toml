@@ -276,6 +276,20 @@ maxdepth = 2
 children = ["roots/roots_01_solving_equations"]
 
 [[family]]
+path = "optim/scan/scan_01_many_starts"
+page = "manual/optim/scan/scan_01_many_starts.md"
+title = "Scanning from Many Starting Points"
+maxdepth = 2
+children = ["scan_01_many_starts/many_starts"]
+
+[[family]]
+path = "optim/scan"
+page = "manual/optim/scan.md"
+title = "scan"
+maxdepth = 2
+children = ["scan/scan_01_many_starts"]
+
+[[family]]
 path = "optim/qp/qp_01_quadratic_programs"
 page = "manual/optim/qp/qp_01_quadratic_programs.md"
 title = "Quadratic Programming"
@@ -652,3 +666,10 @@ kind = "page"
 family = "optim/qp/qp_01_quadratic_programs"
 page = "manual/optim/qp/qp_01_quadratic_programs/quadratic_programs.md"
 summary = "Quadratic programs"
+
+[[symbol]]
+qualname = "optim::scan_01_many_starts::Many starting points"
+kind = "page"
+family = "optim/scan/scan_01_many_starts"
+page = "manual/optim/scan/scan_01_many_starts/many_starts.md"
+summary = "Many starting points"
