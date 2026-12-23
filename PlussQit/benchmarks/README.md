@@ -8,3 +8,4 @@
 - [Time zones in Timeline](TIMEZONE_DATABASE.md): the IANA database behind `Timeline` zones, with the readings the old four-zone engine got wrong.
 
 Other benchmark sources are [`bench_ops.cpp`](bench_ops.cpp) and [`bench_torch_parity.cpp`](bench_torch_parity.cpp). Add measured reports here as `*_BENCHMARKING.md`, with commands, revision, environment, repetitions, and raw results. The presence of a benchmark source alone is not a measured performance claim.
+- [Series gradient tape](SERIES_TAPE_BENCHMARKING.md): cost per recorded operation on one thread and taped work under `parfor`, with gradients checked bit for bit (2026-12-22).

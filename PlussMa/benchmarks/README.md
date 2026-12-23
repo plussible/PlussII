@@ -6,6 +6,7 @@
 - [DFO against MATLAB global solvers](DFO_VS_GLOBAL_BENCHMARKING.md): Nelder-Mead, pattern search, differential evolution and particle swarm against `fminsearch`, `patternsearch`, `ga` and `particleswarm` on six bounded test functions at 20000 evaluations (2026-12-21). Programs: [`dfo_vs_global_bench.cpp`](dfo_vs_global_bench.cpp), [`dfo_vs_global.m`](dfo_vs_global.m).
 - [Septima against Minimax and MATLAB](SEPTIMA_BENCHMARKING.md): Rosenbrock to 1000 variables, constrained least squares on the simplex, and a step into a region where the objective is NaN (2026-12-21). Programs: [`septima_vs_minimax_bench.cpp`](septima_vs_minimax_bench.cpp), [`septima_vs_fmincon.m`](septima_vs_fmincon.m).
 - [Optima against MATLAB fmincon](OPTIMA_VS_FMINCON_BENCHMARKING.md): Hock-Schittkowski programs, 120 random quadratic programs, GARCH(1,1) and stochastic-volatility likelihoods (Kalman and particle filter), with the objective reached beside time and iterations (2026-12-21). Programs: [`optima_vs_fmincon_bench.cpp`](optima_vs_fmincon_bench.cpp), [`optima_vs_fmincon.m`](optima_vs_fmincon.m).
+- [Scanning from many starting points](OPTIM_SCAN_BENCHMARKING.md): `optim::scan` serial against parallel on a taped likelihood, and a run-by-run check that both give the same numbers (2026-12-22).
 - [Optimizer benchmarking and findings](OPTIMIZER_BENCHMARKING.md)
 - [Optima clone parity](OPTIMA_CLONE_PARITY_BENCHMARKING.md)
 - [Optima structured clone parity](OPTIMA_STRUCTURED_CLONE_PARITY_BENCHMARKING.md)
