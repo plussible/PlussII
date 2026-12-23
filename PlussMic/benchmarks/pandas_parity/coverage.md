@@ -1,0 +1,708 @@
+# Method coverage of the pandas comparison
+
+Every public `Shelf` and `DataFrame` method (and the methods of their accessors) with the pandas call it is compared with, or the
+reason there is none. This file is written by `report.py`; the statuses come from `results.json`.
+
+| Family | Method | pandas call | Status | Calls that cover it |
+| --- | --- | --- | --- | --- |
+| Shelf | `abs` | `s.abs()` | compared, agrees | `abs`, `abs plain` |
+| Shelf | `add` | `s.add(x)` | compared, agrees | `add`, `add scalar`, `add shelf` |
+| Shelf | `align` | `s.align(other)` | not yet compared |  |
+| Shelf | `all` | `s.all()` | not yet compared |  |
+| Shelf | `any` | `s.any()` | not yet compared |  |
+| Shelf | `append` | `pd.concat([s, other])` | not yet compared |  |
+| Shelf | `arrange` | `s.sort_values()` | compared, agrees | `sort` |
+| Shelf | `as_duration` | exposes the stored payload, no counterpart | no pandas equivalent |  |
+| Shelf | `as_note` | exposes the stored payload, no counterpart | no pandas equivalent |  |
+| Shelf | `as_series` | exposes the stored payload, no counterpart | no pandas equivalent |  |
+| Shelf | `as_timeline` | exposes the stored payload, no counterpart | no pandas equivalent |  |
+| Shelf | `astype` | `s.astype(t)` | not yet compared |  |
+| Shelf | `between` | `s.between(a, b)` | compared, agrees | `between open`, `between closed` |
+| Shelf | `bfill` | `s.bfill()` | not yet compared |  |
+| Shelf | `bottom` | `s.nsmallest(n)` | not yet compared |  |
+| Shelf | `bounded` | window with per-row bounds given by a function; pandas has no equivalent | no pandas equivalent |  |
+| Shelf | `bucketize` | `pd.cut(s, bins)` | not yet compared |  |
+| Shelf | `casefold` | `s.str.casefold()` | not yet compared |  |
+| Shelf | `cast` | entry to the cast accessor, compared under its own methods | no pandas equivalent |  |
+| Shelf | `chars` | `s.str.slice(a, b, c)` | not yet compared |  |
+| Shelf | `clip` | `s.clip(lo, hi)` | compared, agrees | `clip`, `clip plain` |
+| Shelf | `compare` | `s.ne(x)` | compared, agrees | `compare scalar` |
+| Shelf | `corr` | `s.corr()` | compared, agrees | `corr` |
+| Shelf | `corr_with` | `s.corrwith(other)` | not yet compared |  |
+| Shelf | `count` | `s.count()` | not yet compared |  |
+| Shelf | `covar` | `s.cov()` | not yet compared |  |
+| Shelf | `csmax` | `s.idxmax()` | not yet compared |  |
+| Shelf | `csmin` | `s.idxmin()` | not yet compared |  |
+| Shelf | `cummax` | `s.cummax()` | not yet compared |  |
+| Shelf | `cummin` | `s.cummin()` | not yet compared |  |
+| Shelf | `cumprod` | `s.cumprod()` | not yet compared |  |
+| Shelf | `cumsum` | `s.cumsum()` | compared, agrees | `cumsum` |
+| Shelf | `defined` | whether the handle owns data; pandas objects always do | no pandas equivalent |  |
+| Shelf | `describe` | `s.describe()` | not yet compared |  |
+| Shelf | `distinct` | `s.drop_duplicates()` | not yet compared |  |
+| Shelf | `div` | `s.div(x)` | compared, agrees | `div scalar`, `div shelf` |
+| Shelf | `dropinf` | `rows kept where ~np.isinf(s)` | not yet compared |  |
+| Shelf | `dropinvalid` | `rows kept where neither missing nor infinite` | not yet compared |  |
+| Shelf | `dropnan` | `rows kept where ~np.isnan(s)` | not yet compared |  |
+| Shelf | `dropneginf` | `rows kept where ~np.isneginf(s)` | not yet compared |  |
+| Shelf | `dropnull` | `s.dropna()` | compared, agrees | `dropna` |
+| Shelf | `dropposinf` | `rows kept where ~np.isposinf(s)` | not yet compared |  |
+| Shelf | `dtype` | `s.dtype` | not yet compared |  |
+| Shelf | `duplicated` | `s.duplicated()` | not yet compared |  |
+| Shelf | `encode` | base64 and hex text encodings; pandas str.encode gives bytes, not the same text | no pandas equivalent |  |
+| Shelf | `ends` | `s.str.endswith(x)` | not yet compared |  |
+| Shelf | `eq` | `s.eq(x)` | compared, agrees | `eq scalar`, `eq shelf`, `eq missing` |
+| Shelf | `exp` | `np.exp(s)` | compared, agrees | `exp plain` |
+| Shelf | `extract` | `s.str.extract(p)` | not yet compared |  |
+| Shelf | `ffill` | `s.ffill()` | not yet compared |  |
+| Shelf | `fillinf` | `s.where(~np.isinf(s), v)` | not yet compared |  |
+| Shelf | `fillinvalid` | `s.where(~(s.isna() | np.isinf(s)), v)` | not yet compared |  |
+| Shelf | `fillnan` | `s.where(~np.isnan(s), v)` | not yet compared |  |
+| Shelf | `fillneginf` | `s.where(~np.isneginf(s), v)` | not yet compared |  |
+| Shelf | `fillnull` | `s.fillna(0.0)` | compared, agrees | `fillna` |
+| Shelf | `fillnull_` | `s.fillna(0.0) assigned back, the in-place form` | not yet compared |  |
+| Shelf | `fillposinf` | `s.where(~np.isposinf(s), v)` | not yet compared |  |
+| Shelf | `filter` | `s[mask]` | compared, agrees | `filter` |
+| Shelf | `floordiv` | `s.floordiv(x)` | compared, agrees | `floordiv scalar`, `floordiv shelf` |
+| Shelf | `flow` | applies a user function once to the whole object; pandas pipe is the same idea but there is no value to compare | no pandas equivalent |  |
+| Shelf | `fold` | applies a user function once to the whole object, like flow | no pandas equivalent |  |
+| Shelf | `framerize` | `s.to_frame()` | not yet compared |  |
+| Shelf | `freq` | `s.value_counts()` | not yet compared |  |
+| Shelf | `fullmatch` | `s.str.fullmatch(p)` | not yet compared |  |
+| Shelf | `ge` | `s.ge(x)` | compared, agrees | `ge scalar`, `ge shelf` |
+| Shelf | `group` | entry to the group accessor, compared under its own methods | no pandas equivalent |  |
+| Shelf | `gt` | `s.gt(x)` | compared, agrees | `gt scalar`, `gt shelf` |
+| Shelf | `has` | `s.isin([v])` | not yet compared |  |
+| Shelf | `head` | `s.head(n)` | not yet compared |  |
+| Shelf | `indicate` | `s.str.get_dummies(sep)` | not yet compared |  |
+| Shelf | `info` | prints a summary to a stream, the layout differs by design | no pandas equivalent |  |
+| Shelf | `info_string` | the summary as text, the layout differs by design | no pandas equivalent |  |
+| Shelf | `interp` | `s.interpolate()` | not yet compared |  |
+| Shelf | `invalid` | `s.isna() | np.isinf(s)` | not yet compared |  |
+| Shelf | `isfinite` | `np.isfinite(s)` | not yet compared |  |
+| Shelf | `isinf` | `np.isinf(s)` | not yet compared |  |
+| Shelf | `isnan` | `np.isnan(s)` | not yet compared |  |
+| Shelf | `isneginf` | `np.isneginf(s)` | not yet compared |  |
+| Shelf | `isnull` | `s.isna()` | not yet compared |  |
+| Shelf | `isposinf` | `np.isposinf(s)` | not yet compared |  |
+| Shelf | `kind` | the stored payload kind; pandas has dtypes | no pandas equivalent |  |
+| Shelf | `kindelize` | conversion to another PlussMic type | no pandas equivalent |  |
+| Shelf | `kurtosis` | `s.kurt()` | not yet compared |  |
+| Shelf | `label` | entry to the label accessor, compared under its own methods | no pandas equivalent |  |
+| Shelf | `land` | `s & other` | compared, agrees | `land shelf` |
+| Shelf | `le` | `s.le(x)` | compared, agrees | `le scalar`, `le shelf` |
+| Shelf | `length` | `s.str.len()` | not yet compared |  |
+| Shelf | `log` | `np.log(s)` | compared, agrees | `log plain` |
+| Shelf | `lor` | `s | other` | compared, agrees | `lor shelf` |
+| Shelf | `lower` | `s.str.lower()` | not yet compared |  |
+| Shelf | `lstrip` | `s.str.lstrip()` | not yet compared |  |
+| Shelf | `lt` | `s.lt(x)` | compared, agrees | `lt scalar`, `lt shelf`, `lt missing` |
+| Shelf | `lxor` | `s ^ other` | compared, agrees | `lxor shelf` |
+| Shelf | `map` | `s.map(fn)` | not yet compared |  |
+| Shelf | `matches` | `s.str.match(p)` | not yet compared |  |
+| Shelf | `matmul` | `s.dot(other)` | not yet compared |  |
+| Shelf | `max` | `s.max()` | compared, agrees | `max` |
+| Shelf | `mean` | `s.mean()` | compared, agrees | `mean` |
+| Shelf | `median` | `s.median()` | compared, agrees | `median` |
+| Shelf | `min` | `s.min()` | compared, agrees | `min` |
+| Shelf | `mod` | `s.mod(x)` | compared, agrees | `mod scalar`, `mod shelf` |
+| Shelf | `mode` | `s.mode()` | not yet compared |  |
+| Shelf | `mul` | `s.mul(x)` | compared, agrees | `mul_scalar`, `mul scalar`, `mul shelf` |
+| Shelf | `name` | `s.name` | not yet compared |  |
+| Shelf | `named` | whether a name is attached; pandas keeps None for no name | no pandas equivalent |  |
+| Shelf | `ncases` | `len(s)` | not yet compared |  |
+| Shelf | `ndistinct` | `s.nunique()` | compared, agrees | `nunique` |
+| Shelf | `ne` | `s.ne(x)` | compared, agrees | `ne scalar`, `ne shelf`, `ne missing` |
+| Shelf | `nnan` | `np.isnan(s).sum()` | not yet compared |  |
+| Shelf | `nneginf` | `np.isneginf(s).sum()` | not yet compared |  |
+| Shelf | `nnull` | `s.isna().sum()` | not yet compared |  |
+| Shelf | `normalize` | `s.str.normalize("NFC")` | not yet compared |  |
+| Shelf | `notinf` | `~np.isinf(s)` | not yet compared |  |
+| Shelf | `notnan` | `~np.isnan(s)` | not yet compared |  |
+| Shelf | `notnull` | `s.notna()` | not yet compared |  |
+| Shelf | `nposinf` | `np.isposinf(s).sum()` | not yet compared |  |
+| Shelf | `nt` | entry to the text accessor, compared under its own methods | no pandas equivalent |  |
+| Shelf | `pad` | `s.str.pad(w)` | not yet compared |  |
+| Shelf | `partition` | `s.str.partition(sep)` | not yet compared |  |
+| Shelf | `percentiles` | `s.quantile([0.25, 0.5, 0.75])` | compared, agrees | `quantile` |
+| Shelf | `plot` | drawing, not a value | no pandas equivalent |  |
+| Shelf | `pow` | `s.pow(x)` | compared, agrees | `pow scalar`, `pow shelf` |
+| Shelf | `prod` | `s.prod()` | not yet compared |  |
+| Shelf | `ptype` | the payload family name; pandas has dtype | no pandas equivalent |  |
+| Shelf | `put` | `s.mask(m, value)` | not yet compared |  |
+| Shelf | `radd` | `s.radd(x)` | compared, agrees | `radd scalar` |
+| Shelf | `rand` | `other & s` | compared, agrees | `rand shelf` |
+| Shelf | `rank` | `s.rank()` | compared, agrees | `rank` |
+| Shelf | `rdiv` | `s.rdiv(x)` | compared, agrees | `rdiv scalar` |
+| Shelf | `repeated` | `s.duplicated(keep=False)` | not yet compared |  |
+| Shelf | `replace` | `s.replace(a, b)` | not yet compared |  |
+| Shelf | `rfloordiv` | `s.rfloordiv(x)` | compared, agrees | `rfloordiv scalar` |
+| Shelf | `rmod` | `s.rmod(x)` | compared, agrees | `rmod scalar` |
+| Shelf | `rmul` | `s.rmul(x)` | compared, agrees | `rmul scalar` |
+| Shelf | `ror` | `other | s` | compared, agrees | `ror shelf` |
+| Shelf | `round` | `s.round(d)` | compared, agrees | `round zero`, `round two`, `round negative` |
+| Shelf | `rpow` | `s.rpow(x)` | compared, agrees | `rpow scalar` |
+| Shelf | `rstrip` | `s.str.rstrip()` | not yet compared |  |
+| Shelf | `rsub` | `s.rsub(x)` | compared, agrees | `rsub scalar` |
+| Shelf | `rtruediv` | `s.rtruediv(x)` | compared, agrees | `rtruediv scalar` |
+| Shelf | `rxor` | `other ^ s` | compared, agrees | `rxor shelf` |
+| Shelf | `sample` | random draw; two generators give different draws, so values are not comparable (the count and membership are checked in the tests) | no pandas equivalent |  |
+| Shelf | `scan` | the engine behind cumsum, cumprod, cummax and cummin, which are compared one by one | no pandas equivalent |  |
+| Shelf | `scribbelize` | conversion to another PlussMic type | no pandas equivalent |  |
+| Shelf | `se` | `s.sem()` | not yet compared |  |
+| Shelf | `select` | `np.select(conditions, choices)` | not yet compared |  |
+| Shelf | `shape` | `s.shape` | not yet compared |  |
+| Shelf | `shift` | `s.shift(1)` | compared, agrees | `shift` |
+| Shelf | `shuffle` | random permutation, same reason as sample | no pandas equivalent |  |
+| Shelf | `size` | `s.size` | not yet compared |  |
+| Shelf | `skew` | `s.skew()` | not yet compared |  |
+| Shelf | `slice` | `s.iloc[a:b]` | not yet compared |  |
+| Shelf | `sort` | entry to the sort accessor, compared under its own methods | no pandas equivalent |  |
+| Shelf | `split` | `s.str.split(sep, expand=True)` | not yet compared |  |
+| Shelf | `starts` | `s.str.startswith(x)` | not yet compared |  |
+| Shelf | `std` | `s.std()` | compared, agrees | `std` |
+| Shelf | `strip` | `s.str.strip()` | not yet compared |  |
+| Shelf | `sub` | `s.sub(x)` | compared, agrees | `sub scalar`, `sub shelf` |
+| Shelf | `sum` | `s.sum()` | compared, agrees | `sum` |
+| Shelf | `tail` | `s.tail(n)` | not yet compared |  |
+| Shelf | `take` | `s.take(idx)` | not yet compared |  |
+| Shelf | `titlecase` | `s.str.title()` | not yet compared |  |
+| Shelf | `tl` | entry to the calendar accessor, compared under its own methods | no pandas equivalent |  |
+| Shelf | `to_string` | `s.to_string()` | not yet compared |  |
+| Shelf | `top` | `s.nlargest(n)` | not yet compared |  |
+| Shelf | `transform` | `s.transform(fn)` | not yet compared |  |
+| Shelf | `truediv` | `s.truediv(x)` | compared, agrees | `truediv scalar`, `truediv shelf` |
+| Shelf | `ts` | entry to the time-series accessor, compared under its own methods | no pandas equivalent |  |
+| Shelf | `unname` | `s.rename(None)` | not yet compared |  |
+| Shelf | `upper` | `s.str.upper()` | not yet compared |  |
+| Shelf | `value` | wraps the shelf as a scalar holder; no counterpart | no pandas equivalent |  |
+| Shelf | `var` | `s.var()` | compared, agrees | `var` |
+| Shelf | `view` | `s.iloc[a:b]` | not yet compared |  |
+| Shelf | `weigh` | `s.rolling(n).apply(weighted mean)` | not yet compared |  |
+| Shelf | `window` | `s.rolling(n).agg(op)` | not yet compared |  |
+| DataFrame | `abs` | `df.abs()` | compared, agrees | `abs plain` |
+| DataFrame | `add` | `df.add(x)` | compared, agrees | `add scalar`, `add frame` |
+| DataFrame | `aggregate` | `df.agg(spec)` | not yet compared |  |
+| DataFrame | `align` | `df.align(other)` | not yet compared |  |
+| DataFrame | `all` | `df.all()` | not yet compared |  |
+| DataFrame | `any` | `df.any()` | not yet compared |  |
+| DataFrame | `arrange` | `df.sort_values(by)` | not yet compared |  |
+| DataFrame | `assign` | `df.assign(...)` | not yet compared |  |
+| DataFrame | `astype` | `df.astype(t)` | not yet compared |  |
+| DataFrame | `bfill` | `df.bfill()` | not yet compared |  |
+| DataFrame | `bottom` | `df.nsmallest(n)` | not yet compared |  |
+| DataFrame | `bucketize` | `pd.cut(df, bins)` | not yet compared |  |
+| DataFrame | `case_study` | entry to the case accessor, compared under its own methods | no pandas equivalent |  |
+| DataFrame | `cast` | entry to the cast accessor, compared under its own methods | no pandas equivalent |  |
+| DataFrame | `clip` | `df.clip(lo, hi)` | compared, agrees | `clip plain` |
+| DataFrame | `combine` | `df.combine_first(other)` | not yet compared |  |
+| DataFrame | `compare` | `df.ne(x)` | compared, agrees | `compare scalar` |
+| DataFrame | `conform` | `df.reindex(columns=other.columns)` | not yet compared |  |
+| DataFrame | `contingency` | `pd.crosstab(a, b)` | not yet compared |  |
+| DataFrame | `copy` | `df.copy()` | not yet compared |  |
+| DataFrame | `corr` | `df.corr()` | compared, agrees | `corr` |
+| DataFrame | `corr_with` | `df.corrwith(other)` | not yet compared |  |
+| DataFrame | `count` | `df.count()` | not yet compared |  |
+| DataFrame | `count_kinds` | counts missing, NaN and infinite cells per column; pandas has isna().sum() for missing only | no pandas equivalent |  |
+| DataFrame | `covar` | `df.cov()` | not yet compared |  |
+| DataFrame | `csmax` | `df.idxmax()` | not yet compared |  |
+| DataFrame | `csmin` | `df.idxmin()` | not yet compared |  |
+| DataFrame | `cummax` | `df.cummax()` | not yet compared |  |
+| DataFrame | `cummin` | `df.cummin()` | not yet compared |  |
+| DataFrame | `cumprod` | `df.cumprod()` | not yet compared |  |
+| DataFrame | `cumsum` | `df.cumsum()` | compared, agrees | `cumsum` |
+| DataFrame | `defined` | whether the handle owns data; pandas objects always do | no pandas equivalent |  |
+| DataFrame | `describe` | `df.describe()` | not yet compared |  |
+| DataFrame | `div` | `df.div(x)` | compared, agrees | `div scalar`, `div frame` |
+| DataFrame | `drop` | `df.drop(columns=names)` | not yet compared |  |
+| DataFrame | `drop_duplicates` | `df.drop_duplicates()` | compared, agrees | `drop_duplicates` |
+| DataFrame | `dropinf` | `rows kept where ~np.isinf(df)` | not yet compared |  |
+| DataFrame | `dropinvalid` | `rows kept where neither missing nor infinite` | not yet compared |  |
+| DataFrame | `dropnan` | `rows kept where ~np.isnan(df)` | not yet compared |  |
+| DataFrame | `dropneginf` | `rows kept where ~np.isneginf(df)` | not yet compared |  |
+| DataFrame | `dropnull` | `df.dropna()` | compared, agrees | `dropna` |
+| DataFrame | `dropposinf` | `rows kept where ~np.isposinf(df)` | not yet compared |  |
+| DataFrame | `dtypes` | `df.dtypes` | not yet compared |  |
+| DataFrame | `duplicated` | `df.duplicated()` | not yet compared |  |
+| DataFrame | `encode` | `pd.get_dummies(df[col])` | not yet compared |  |
+| DataFrame | `eq` | `df.eq(x)` | compared, agrees | `eq scalar` |
+| DataFrame | `equals` | `df.equals(other)` | not yet compared |  |
+| DataFrame | `exp` | `np.exp(df)` | compared, agrees | `exp plain` |
+| DataFrame | `extend` | `pd.concat([df, other])` | not yet compared |  |
+| DataFrame | `factor` | `pd.factorize(df[col])` | not yet compared |  |
+| DataFrame | `feataxis` | entry to the feature-name accessor, compared under its own methods | no pandas equivalent |  |
+| DataFrame | `features` | `df.columns` | not yet compared |  |
+| DataFrame | `ffill` | `df.ffill()` | not yet compared |  |
+| DataFrame | `fillinf` | `df.where(~np.isinf(df), v)` | not yet compared |  |
+| DataFrame | `fillinvalid` | `df.where(~(df.isna() | np.isinf(df)), v)` | not yet compared |  |
+| DataFrame | `fillnan` | `df.where(~np.isnan(df), v)` | not yet compared |  |
+| DataFrame | `fillneginf` | `df.where(~np.isneginf(df), v)` | not yet compared |  |
+| DataFrame | `fillnull` | `df.fillna(0.0)` | compared, agrees | `fillna` |
+| DataFrame | `fillnull_` | `df.fillna(0.0) assigned back, the in-place form` | not yet compared |  |
+| DataFrame | `fillposinf` | `df.where(~np.isposinf(df), v)` | not yet compared |  |
+| DataFrame | `filter` | `df[mask]` | compared, agrees | `filter` |
+| DataFrame | `floordiv` | `df.floordiv(x)` | compared, agrees | `floordiv scalar` |
+| DataFrame | `flow` | applies a user function once to the whole object; pandas pipe is the same idea but there is no value to compare | no pandas equivalent |  |
+| DataFrame | `fold` | applies a user function once to the whole object, like flow | no pandas equivalent |  |
+| DataFrame | `freq` | `df.value_counts()` | not yet compared |  |
+| DataFrame | `ge` | `df.ge(x)` | compared, agrees | `ge scalar` |
+| DataFrame | `get` | `df.get(col)` | not yet compared |  |
+| DataFrame | `group` | entry to the group accessor, compared under its own methods | no pandas equivalent | `group_sum` |
+| DataFrame | `gt` | `df.gt(x)` | compared, agrees | `gt scalar`, `gt nonstrict` |
+| DataFrame | `has` | `df.isin([v])` | not yet compared |  |
+| DataFrame | `head` | `df.head(n)` | not yet compared |  |
+| DataFrame | `height` | `len(df)` | not yet compared |  |
+| DataFrame | `info` | prints a summary to a stream, the layout differs by design | no pandas equivalent |  |
+| DataFrame | `info_string` | the summary as text, the layout differs by design | no pandas equivalent |  |
+| DataFrame | `insert` | `df.insert(i, name, values)` | not yet compared |  |
+| DataFrame | `interp` | `df.interpolate()` | not yet compared |  |
+| DataFrame | `invalid` | `df.isna() | np.isinf(df)` | not yet compared |  |
+| DataFrame | `isinf` | `np.isinf(df)` | not yet compared |  |
+| DataFrame | `isnan` | `np.isnan(df)` | not yet compared |  |
+| DataFrame | `isneginf` | `np.isneginf(df)` | not yet compared |  |
+| DataFrame | `isnull` | `df.isna()` | not yet compared |  |
+| DataFrame | `isposinf` | `np.isposinf(df)` | not yet compared |  |
+| DataFrame | `join` | `df.join(other, rsuffix="_right")` | not yet compared |  |
+| DataFrame | `kindelize` | conversion to another PlussMic type | no pandas equivalent |  |
+| DataFrame | `kurtosis` | `df.kurt()` | not yet compared |  |
+| DataFrame | `labels` | entry to the label accessor, compared under its own methods | no pandas equivalent |  |
+| DataFrame | `land` | `df & other` | compared, agrees | `land frame` |
+| DataFrame | `le` | `df.le(x)` | compared, agrees | `le scalar` |
+| DataFrame | `length` | `df.size` | not yet compared |  |
+| DataFrame | `lengthen` | `df.melt(id_vars=ids)` | not yet compared |  |
+| DataFrame | `load` | `pd.read_csv(path)` | not yet compared |  |
+| DataFrame | `load_csv` | `pd.read_csv(path)` | not yet compared |  |
+| DataFrame | `load_excel` | `pd.read_excel(path)` | not yet compared |  |
+| DataFrame | `load_json` | `pd.read_json(path)` | not yet compared |  |
+| DataFrame | `load_parquet` | `pd.read_parquet(path)` | not yet compared |  |
+| DataFrame | `load_txt` | `pd.read_csv(path, sep=...)` | not yet compared |  |
+| DataFrame | `log` | `np.log(df)` | compared, agrees | `log plain` |
+| DataFrame | `lor` | `df | other` | compared, agrees | `lor frame` |
+| DataFrame | `lt` | `df.lt(x)` | compared, agrees | `lt scalar`, `lt nonstrict` |
+| DataFrame | `lxor` | `df ^ other` | compared, agrees | `lxor frame` |
+| DataFrame | `map` | `df.map(fn)` | not yet compared |  |
+| DataFrame | `mask` | `df.mask(m)` | not yet compared |  |
+| DataFrame | `match` | `df.align(other)` | not yet compared |  |
+| DataFrame | `matmul` | `df.dot(other)` | not yet compared |  |
+| DataFrame | `matrix` | `df.to_numpy()` | not yet compared |  |
+| DataFrame | `max` | `df.max()` | not yet compared |  |
+| DataFrame | `mean` | `df.mean()` | compared, agrees | `mean` |
+| DataFrame | `median` | `df.median()` | not yet compared |  |
+| DataFrame | `min` | `df.min()` | not yet compared |  |
+| DataFrame | `mod` | `df.mod(x)` | compared, agrees | `mod scalar` |
+| DataFrame | `mode` | `df.mode()` | not yet compared |  |
+| DataFrame | `mul` | `df.mul(x)` | compared, agrees | `mul scalar`, `mul frame` |
+| DataFrame | `ncases` | `len(df)` | not yet compared |  |
+| DataFrame | `ndistinct` | `df.nunique()` | not yet compared |  |
+| DataFrame | `ne` | `df.ne(x)` | compared, agrees | `ne scalar` |
+| DataFrame | `nfeatures` | `df.shape[1]` | not yet compared |  |
+| DataFrame | `notinf` | `~np.isinf(df)` | not yet compared |  |
+| DataFrame | `notnan` | `~np.isnan(df)` | not yet compared |  |
+| DataFrame | `notnull` | `df.notna()` | not yet compared |  |
+| DataFrame | `nt` | entry to the text accessor, compared under its own methods | no pandas equivalent |  |
+| DataFrame | `observe` | `df.iloc[row]` | not yet compared |  |
+| DataFrame | `percentiles` | `df.quantile([0.25, 0.5, 0.75])` | not yet compared |  |
+| DataFrame | `pivot` | `df.pivot(index=a, columns=b, values=v)` | not yet compared |  |
+| DataFrame | `pivot_table` | `df.pivot_table(index=a, columns=b, values=v, aggfunc=f)` | not yet compared |  |
+| DataFrame | `place` | moves a column next to another column; pandas has insert and reindex but no single call | no pandas equivalent |  |
+| DataFrame | `plot` | drawing, not a value | no pandas equivalent |  |
+| DataFrame | `plot3d` | drawing, not a value | no pandas equivalent |  |
+| DataFrame | `pow` | `df.pow(x)` | compared, agrees | `pow scalar` |
+| DataFrame | `prod` | `df.prod()` | not yet compared |  |
+| DataFrame | `ptypes` | payload family per column; pandas has dtypes | no pandas equivalent |  |
+| DataFrame | `put` | `df.mask(m, value)` | not yet compared |  |
+| DataFrame | `put_` | `df.loc[mask, col] = value` | not yet compared |  |
+| DataFrame | `query` | `df.query(expr)` | not yet compared |  |
+| DataFrame | `radd` | `df.radd(x)` | compared, agrees | `radd scalar` |
+| DataFrame | `rand` | `other & df` | compared, agrees | `rand frame` |
+| DataFrame | `rank` | `df.rank()` | compared, agrees | `rank` |
+| DataFrame | `rdiv` | `df.rdiv(x)` | compared, agrees | `rdiv scalar` |
+| DataFrame | `rename` | `df.rename(...)` | not yet compared |  |
+| DataFrame | `rename_` | `df.rename(...) assigned back, the in-place form` | not yet compared |  |
+| DataFrame | `reorder` | `df.reindex(columns=names)` | not yet compared |  |
+| DataFrame | `repeated` | `df.duplicated(keep=False)` | not yet compared |  |
+| DataFrame | `replace` | `df.replace(a, b)` | not yet compared |  |
+| DataFrame | `reshuffle` | random permutation, same reason as sample | no pandas equivalent |  |
+| DataFrame | `rfloordiv` | `df.rfloordiv(x)` | compared, agrees | `rfloordiv scalar` |
+| DataFrame | `rmod` | `df.rmod(x)` | compared, agrees | `rmod scalar` |
+| DataFrame | `rmul` | `df.rmul(x)` | compared, agrees | `rmul scalar` |
+| DataFrame | `ror` | `other | df` | compared, agrees | `ror frame` |
+| DataFrame | `round` | `df.round(d)` | compared, agrees | `round zero`, `round two` |
+| DataFrame | `rpow` | `df.rpow(x)` | compared, agrees | `rpow scalar` |
+| DataFrame | `rsub` | `df.rsub(x)` | compared, agrees | `rsub scalar` |
+| DataFrame | `rtruediv` | `df.rtruediv(x)` | compared, agrees | `rtruediv scalar` |
+| DataFrame | `rxor` | `other ^ df` | compared, agrees | `rxor frame` |
+| DataFrame | `sample` | random draw; two generators give different draws, so values are not comparable (the count and membership are checked in the tests) | no pandas equivalent |  |
+| DataFrame | `save_as` | `df.to_csv(path)` | not yet compared |  |
+| DataFrame | `save_csv` | `df.to_csv(path)` | not yet compared |  |
+| DataFrame | `save_excel` | `df.to_excel(path)` | not yet compared |  |
+| DataFrame | `save_json` | `df.to_json(path)` | not yet compared |  |
+| DataFrame | `save_parquet` | `df.to_parquet(path)` | not yet compared |  |
+| DataFrame | `save_txt` | `df.to_csv(path, sep=...)` | not yet compared |  |
+| DataFrame | `scan` | the engine behind cumsum, cumprod, cummax and cummin, which are compared one by one | no pandas equivalent |  |
+| DataFrame | `scribbelize` | conversion to another PlussMic type | no pandas equivalent |  |
+| DataFrame | `se` | `df.sem()` | not yet compared |  |
+| DataFrame | `select` | `np.select(conditions, choices)` | not yet compared |  |
+| DataFrame | `set` | `df[name] = values` | not yet compared |  |
+| DataFrame | `set_` | `df[name] = values` | not yet compared |  |
+| DataFrame | `shape` | `df.shape` | not yet compared |  |
+| DataFrame | `shift` | `df.shift(1)` | compared, agrees | `shift` |
+| DataFrame | `show` | prints the rendered table, the layout differs by design | no pandas equivalent |  |
+| DataFrame | `shownull` | shows the rows or columns that hold missing cells; pandas needs isna().any() and a selection | no pandas equivalent |  |
+| DataFrame | `shuffle` | random permutation, same reason as sample | no pandas equivalent |  |
+| DataFrame | `skew` | `df.skew()` | not yet compared |  |
+| DataFrame | `slice` | `df.iloc[a:b]` | not yet compared |  |
+| DataFrame | `sort` | entry to the sort accessor, compared under its own methods | no pandas equivalent | `sort` |
+| DataFrame | `split` | random train and test split; the draw differs between generators | no pandas equivalent |  |
+| DataFrame | `sql` | runs SQL on the frame; pandas needs a separate SQL engine | no pandas equivalent |  |
+| DataFrame | `stack` | `df.stack()` | not yet compared |  |
+| DataFrame | `std` | `df.std()` | compared, agrees | `std` |
+| DataFrame | `sub` | `df.sub(x)` | compared, agrees | `sub scalar`, `sub frame` |
+| DataFrame | `sum` | `df.sum()` | compared, agrees | `sum` |
+| DataFrame | `tail` | `df.tail(n)` | not yet compared |  |
+| DataFrame | `take` | `df.take(idx)` | not yet compared |  |
+| DataFrame | `tally` | `df.value_counts()` | not yet compared |  |
+| DataFrame | `title` | a display title; pandas has none | no pandas equivalent |  |
+| DataFrame | `title_` | a display title; pandas has none | no pandas equivalent |  |
+| DataFrame | `tl` | entry to the calendar accessor, compared under its own methods | no pandas equivalent |  |
+| DataFrame | `to_string` | `df.to_string()` | not yet compared |  |
+| DataFrame | `top` | `df.nlargest(n)` | not yet compared |  |
+| DataFrame | `transform` | `df.transform(fn)` | not yet compared |  |
+| DataFrame | `transpose` | `df.T` | not yet compared |  |
+| DataFrame | `truediv` | `df.truediv(x)` | compared, agrees | `truediv scalar` |
+| DataFrame | `ts` | entry to the time-series accessor, compared under its own methods | no pandas equivalent |  |
+| DataFrame | `unify` | `df.merge(other, left_on=a, right_on=b, how=h)` | compared, agrees | `merge` |
+| DataFrame | `unsqueeze` | wraps the frame in an Atlas, a PlussMic type | no pandas equivalent |  |
+| DataFrame | `unstack` | `df.unstack(level)` | not yet compared |  |
+| DataFrame | `update` | `df.update(other)` | not yet compared |  |
+| DataFrame | `var` | `df.var()` | not yet compared |  |
+| DataFrame | `view` | `df.iloc[a:b]` | not yet compared |  |
+| DataFrame | `where` | `df[mask]` | not yet compared |  |
+| DataFrame | `width` | `df.shape[1]` | not yet compared |  |
+| DataFrame | `zoom` | `df.iloc[r0:r1, c0:c1]` | not yet compared |  |
+| Shelf text | `casefold` | `s.str.casefold()` | not yet compared |  |
+| Shelf text | `chars` | `s.str.slice(a, b, c)` | not yet compared |  |
+| Shelf text | `count` | `s.str.count(p)` | not yet compared |  |
+| Shelf text | `encode` | base64 and hex text encodings; pandas str.encode gives bytes, not the same text | no pandas equivalent |  |
+| Shelf text | `ends` | `s.str.endswith(x)` | not yet compared |  |
+| Shelf text | `extract` | `s.str.extract(p)` | not yet compared |  |
+| Shelf text | `findall` | `s.str.findall(p)` | not yet compared |  |
+| Shelf text | `fullmatch` | `s.str.fullmatch(p)` | not yet compared |  |
+| Shelf text | `has` | `s.str.contains(p)` | not yet compared |  |
+| Shelf text | `indicate` | `s.str.get_dummies(sep)` | not yet compared |  |
+| Shelf text | `length` | `s.str.len()` | not yet compared |  |
+| Shelf text | `lower` | `s.str.lower()` | not yet compared |  |
+| Shelf text | `lstrip` | `s.str.lstrip()` | not yet compared |  |
+| Shelf text | `matches` | `s.str.match(p)` | not yet compared |  |
+| Shelf text | `normalize` | `s.str.normalize(form)` | not yet compared |  |
+| Shelf text | `pad` | `s.str.pad(w)` | not yet compared |  |
+| Shelf text | `partition` | `s.str.partition(sep)` | not yet compared |  |
+| Shelf text | `replace` | `s.str.replace(a, b)` | not yet compared |  |
+| Shelf text | `rstrip` | `s.str.rstrip()` | not yet compared |  |
+| Shelf text | `split` | `s.str.split(sep, expand=True)` | not yet compared |  |
+| Shelf text | `starts` | `s.str.startswith(x)` | not yet compared |  |
+| Shelf text | `strip` | `s.str.strip()` | not yet compared |  |
+| Shelf text | `titlecase` | `s.str.title()` | not yet compared |  |
+| Shelf text | `upper` | `s.str.upper()` | not yet compared |  |
+| DataFrame text | `casefold` | `df.str.casefold()` | not yet compared |  |
+| DataFrame text | `chars` | `df.str.slice(a, b, c)` | not yet compared |  |
+| DataFrame text | `count` | `df.str.count(p)` | not yet compared |  |
+| DataFrame text | `encode` | base64 and hex text encodings; pandas str.encode gives bytes, not the same text | no pandas equivalent |  |
+| DataFrame text | `ends` | `df.str.endswith(x)` | not yet compared |  |
+| DataFrame text | `extract` | `df.str.extract(p)` | not yet compared |  |
+| DataFrame text | `findall` | `df.str.findall(p)` | not yet compared |  |
+| DataFrame text | `fullmatch` | `df.str.fullmatch(p)` | not yet compared |  |
+| DataFrame text | `has` | `df.str.contains(p)` | not yet compared |  |
+| DataFrame text | `indicate` | `df.str.get_dummies(sep)` | not yet compared |  |
+| DataFrame text | `length` | `df.str.len()` | not yet compared |  |
+| DataFrame text | `lower` | `df.str.lower()` | not yet compared |  |
+| DataFrame text | `lstrip` | `df.str.lstrip()` | not yet compared |  |
+| DataFrame text | `matches` | `df.str.match(p)` | not yet compared |  |
+| DataFrame text | `normalize` | `df.str.normalize(form)` | not yet compared |  |
+| DataFrame text | `pad` | `df.str.pad(w)` | not yet compared |  |
+| DataFrame text | `partition` | `df.str.partition(sep)` | not yet compared |  |
+| DataFrame text | `replace` | `df.str.replace(a, b)` | not yet compared |  |
+| DataFrame text | `rstrip` | `df.str.rstrip()` | not yet compared |  |
+| DataFrame text | `split` | `df.str.split(sep, expand=True)` | not yet compared |  |
+| DataFrame text | `starts` | `df.str.startswith(x)` | not yet compared |  |
+| DataFrame text | `strip` | `df.str.strip()` | not yet compared |  |
+| DataFrame text | `titlecase` | `df.str.title()` | not yet compared |  |
+| DataFrame text | `upper` | `df.str.upper()` | not yet compared |  |
+| Shelf calendar | `ceil` | `s.dt.ceil(f)` | not yet compared |  |
+| Shelf calendar | `date` | `s.dt.normalize()` | not yet compared |  |
+| Shelf calendar | `day` | `s.dt.day` | not yet compared |  |
+| Shelf calendar | `epoch` | `s.astype("int64")` | not yet compared |  |
+| Shelf calendar | `floor` | `s.dt.floor(f)` | not yet compared |  |
+| Shelf calendar | `fmt` | `s.dt.strftime(f)` | not yet compared |  |
+| Shelf calendar | `hour` | `s.dt.hour` | not yet compared |  |
+| Shelf calendar | `isnat` | `s.isna()` | not yet compared |  |
+| Shelf calendar | `iso` | `s.dt.isocalendar()` | not yet compared |  |
+| Shelf calendar | `leap` | `s.dt.is_leap_year` | not yet compared |  |
+| Shelf calendar | `localize` | `s.dt.tz_localize(z)` | not yet compared |  |
+| Shelf calendar | `minute` | `s.dt.minute` | not yet compared |  |
+| Shelf calendar | `month` | `s.dt.month` | not yet compared |  |
+| Shelf calendar | `month_end` | `s.dt.is_month_end` | not yet compared |  |
+| Shelf calendar | `month_name` | `s.dt.month_name()` | not yet compared |  |
+| Shelf calendar | `month_start` | `s.dt.is_month_start` | not yet compared |  |
+| Shelf calendar | `period` | `s.dt.to_period(f)` | not yet compared |  |
+| Shelf calendar | `quarter` | `s.dt.quarter` | not yet compared |  |
+| Shelf calendar | `round` | `s.dt.round(f)` | not yet compared |  |
+| Shelf calendar | `second` | `s.dt.second` | not yet compared |  |
+| Shelf calendar | `shift` | `o + pd.Timedelta(d)` | not yet compared |  |
+| Shelf calendar | `span` | `s.max() - s.min()` | not yet compared |  |
+| Shelf calendar | `time` | `s.dt.time` | not yet compared |  |
+| Shelf calendar | `tz` | `s.dt.tz_convert(z)` | not yet compared |  |
+| Shelf calendar | `utc` | `s.dt.tz_convert("UTC")` | not yet compared |  |
+| Shelf calendar | `valid` | `s.notna()` | not yet compared |  |
+| Shelf calendar | `week` | `s.dt.isocalendar().week` | not yet compared |  |
+| Shelf calendar | `weekday` | `s.dt.weekday` | not yet compared |  |
+| Shelf calendar | `weekday_name` | `s.dt.day_name()` | not yet compared |  |
+| Shelf calendar | `weekend` | `s.dt.weekday >= 5` | not yet compared |  |
+| Shelf calendar | `year` | `s.dt.year` | not yet compared |  |
+| Shelf calendar | `yearday` | `s.dt.dayofyear` | not yet compared |  |
+| DataFrame calendar | `ceil` | `df.dt.ceil(f)` | not yet compared |  |
+| DataFrame calendar | `date` | `df.dt.normalize()` | not yet compared |  |
+| DataFrame calendar | `day` | `df.dt.day` | not yet compared |  |
+| DataFrame calendar | `epoch` | `df.astype("int64")` | not yet compared |  |
+| DataFrame calendar | `floor` | `df.dt.floor(f)` | not yet compared |  |
+| DataFrame calendar | `fmt` | `df.dt.strftime(f)` | not yet compared |  |
+| DataFrame calendar | `hour` | `df.dt.hour` | not yet compared |  |
+| DataFrame calendar | `isnat` | `df.isna()` | not yet compared |  |
+| DataFrame calendar | `iso` | `df.dt.isocalendar()` | not yet compared |  |
+| DataFrame calendar | `leap` | `df.dt.is_leap_year` | not yet compared |  |
+| DataFrame calendar | `localize` | `df.dt.tz_localize(z)` | not yet compared |  |
+| DataFrame calendar | `minute` | `df.dt.minute` | not yet compared |  |
+| DataFrame calendar | `month` | `df.dt.month` | not yet compared |  |
+| DataFrame calendar | `month_end` | `df.dt.is_month_end` | not yet compared |  |
+| DataFrame calendar | `month_name` | `df.dt.month_name()` | not yet compared |  |
+| DataFrame calendar | `month_start` | `df.dt.is_month_start` | not yet compared |  |
+| DataFrame calendar | `period` | `df.dt.to_period(f)` | not yet compared |  |
+| DataFrame calendar | `quarter` | `df.dt.quarter` | not yet compared |  |
+| DataFrame calendar | `round` | `df.dt.round(f)` | not yet compared |  |
+| DataFrame calendar | `second` | `df.dt.second` | not yet compared |  |
+| DataFrame calendar | `shift` | `o + pd.Timedelta(d)` | not yet compared |  |
+| DataFrame calendar | `span` | `df.max() - df.min()` | not yet compared |  |
+| DataFrame calendar | `time` | `df.dt.time` | not yet compared |  |
+| DataFrame calendar | `tz` | `df.dt.tz_convert(z)` | not yet compared |  |
+| DataFrame calendar | `utc` | `df.dt.tz_convert("UTC")` | not yet compared |  |
+| DataFrame calendar | `valid` | `df.notna()` | not yet compared |  |
+| DataFrame calendar | `week` | `df.dt.isocalendar().week` | not yet compared |  |
+| DataFrame calendar | `weekday` | `df.dt.weekday` | not yet compared |  |
+| DataFrame calendar | `weekday_name` | `df.dt.day_name()` | not yet compared |  |
+| DataFrame calendar | `weekend` | `df.dt.weekday >= 5` | not yet compared |  |
+| DataFrame calendar | `year` | `df.dt.year` | not yet compared |  |
+| DataFrame calendar | `yearday` | `df.dt.dayofyear` | not yet compared |  |
+| Shelf time series | `add` | `s1.add(o2)` | not yet compared |  |
+| Shelf time series | `align_to` | `s.reindex(target, method=m)` | not yet compared |  |
+| Shelf time series | `calendar` | builds year, month, day, hour and weekday columns from the axis in one call; pandas gives each with .dt | no pandas equivalent |  |
+| Shelf time series | `diff` | `s.diff()` | compared, agrees | `diff` |
+| Shelf time series | `div` | `s1.div(o2)` | not yet compared |  |
+| Shelf time series | `eq` | `s1.eq(o2)` | not yet compared |  |
+| Shelf time series | `ewm` | `s.ewm(alpha=a).mean()` | compared, agrees | `ewm_mean` |
+| Shelf time series | `expanding` | `s.expanding().mean()` | not yet compared |  |
+| Shelf time series | `fill_gaps` | `s.asfreq(f).ffill()` | not yet compared |  |
+| Shelf time series | `ge` | `s1.ge(o2)` | not yet compared |  |
+| Shelf time series | `grouped` | time-series operations inside groups; pandas does this with groupby plus rolling | no pandas equivalent |  |
+| Shelf time series | `gt` | `s1.gt(o2)` | not yet compared |  |
+| Shelf time series | `lag` | `s.shift(k)` | not yet compared |  |
+| Shelf time series | `lag_block` | several lags as columns in one call; pandas needs shift in a loop | no pandas equivalent |  |
+| Shelf time series | `le` | `s1.le(o2)` | not yet compared |  |
+| Shelf time series | `lead` | `s.shift(-k)` | not yet compared |  |
+| Shelf time series | `log_returns` | `np.log(o).diff()` | not yet compared |  |
+| Shelf time series | `lt` | `s1.lt(o2)` | not yet compared |  |
+| Shelf time series | `mul` | `s1.mul(o2)` | not yet compared |  |
+| Shelf time series | `ne` | `s1.ne(o2)` | not yet compared |  |
+| Shelf time series | `resample` | `s.resample(f).agg(op)` | not yet compared |  |
+| Shelf time series | `returns` | `s.pct_change()` | not yet compared |  |
+| Shelf time series | `rolling` | `s.rolling(n).mean()` | compared, agrees | `rolling_mean` |
+| Shelf time series | `rolling_block` | several windows and statistics as columns in one call; pandas needs rolling in a loop | no pandas equivalent |  |
+| Shelf time series | `sort` | `s.sort_index()` | not yet compared |  |
+| Shelf time series | `sub` | `s1.sub(o2)` | not yet compared |  |
+| Shelf time series | `timed` | runs a function on the series with its axis attached; no counterpart | no pandas equivalent |  |
+| Shelf time series | `zscore_rolling` | `(o - s.rolling(n).mean()) / s.rolling(n).std()` | not yet compared |  |
+| DataFrame time series | `add` | `df1.add(o2)` | not yet compared |  |
+| DataFrame time series | `align_to` | `df.reindex(target, method=m)` | not yet compared |  |
+| DataFrame time series | `asfreq` | `df.asfreq(f)` | not yet compared |  |
+| DataFrame time series | `bounded` | window with per-row bounds given by a function; pandas has no equivalent | no pandas equivalent |  |
+| DataFrame time series | `calendar` | builds year, month, day, hour and weekday columns from the axis in one call; pandas gives each with .dt | no pandas equivalent |  |
+| DataFrame time series | `diff` | `df.diff()` | not yet compared |  |
+| DataFrame time series | `div` | `df1.div(o2)` | not yet compared |  |
+| DataFrame time series | `eq` | `df1.eq(o2)` | not yet compared |  |
+| DataFrame time series | `ewm` | `df.ewm(alpha=a).mean()` | not yet compared |  |
+| DataFrame time series | `expanding` | `df.expanding().mean()` | not yet compared |  |
+| DataFrame time series | `fill_gaps` | `df.asfreq(f).ffill()` | not yet compared |  |
+| DataFrame time series | `ge` | `df1.ge(o2)` | not yet compared |  |
+| DataFrame time series | `grouped` | time-series operations inside groups; pandas does this with groupby plus rolling | no pandas equivalent |  |
+| DataFrame time series | `gt` | `df1.gt(o2)` | not yet compared |  |
+| DataFrame time series | `insert_gaps` | `df.asfreq(f)` | not yet compared |  |
+| DataFrame time series | `lag` | `df.shift(k)` | not yet compared |  |
+| DataFrame time series | `lag_block` | several lags as columns in one call; pandas needs shift in a loop | no pandas equivalent |  |
+| DataFrame time series | `le` | `df1.le(o2)` | not yet compared |  |
+| DataFrame time series | `lead` | `df.shift(-k)` | not yet compared |  |
+| DataFrame time series | `log_returns` | `np.log(o).diff()` | not yet compared |  |
+| DataFrame time series | `lt` | `df1.lt(o2)` | not yet compared |  |
+| DataFrame time series | `mul` | `df1.mul(o2)` | not yet compared |  |
+| DataFrame time series | `ne` | `df1.ne(o2)` | not yet compared |  |
+| DataFrame time series | `resample` | `df.resample(f).agg(op)` | not yet compared |  |
+| DataFrame time series | `returns` | `df.pct_change()` | not yet compared |  |
+| DataFrame time series | `rolling` | `df.rolling(n).mean()` | not yet compared |  |
+| DataFrame time series | `rolling_block` | several windows and statistics as columns in one call; pandas needs rolling in a loop | no pandas equivalent |  |
+| DataFrame time series | `sort` | `df.sort_index()` | not yet compared |  |
+| DataFrame time series | `sub` | `df1.sub(o2)` | not yet compared |  |
+| DataFrame time series | `timed` | runs a function on the series with its axis attached; no counterpart | no pandas equivalent |  |
+| DataFrame time series | `weigh` | `df.rolling(n).apply(weighted mean)` | not yet compared |  |
+| DataFrame time series | `window` | `df.rolling(n).agg(op)` | not yet compared |  |
+| DataFrame time series | `zscore_rolling` | `(o - df.rolling(n).mean()) / df.rolling(n).std()` | not yet compared |  |
+| DataFrame resample | `asfreq` | `df.resample(f).asfreq()` | not yet compared |  |
+| DataFrame resample | `bfill` | `df.resample(f).bfill()` | not yet compared |  |
+| DataFrame resample | `count` | `df.resample(f).count()` | not yet compared |  |
+| DataFrame resample | `ffill` | `df.resample(f).ffill()` | not yet compared |  |
+| DataFrame resample | `first` | `df.resample(f).first()` | not yet compared |  |
+| DataFrame resample | `last` | `df.resample(f).last()` | not yet compared |  |
+| DataFrame resample | `max` | `df.resample(f).max()` | not yet compared |  |
+| DataFrame resample | `mean` | `df.resample(f).mean()` | not yet compared |  |
+| DataFrame resample | `min` | `df.resample(f).min()` | not yet compared |  |
+| DataFrame resample | `nearest` | `df.resample(f).nearest()` | not yet compared |  |
+| DataFrame resample | `sum` | `df.resample(f).sum()` | not yet compared |  |
+| DataFrame window | `count` | `df.rolling(w).count()` | not yet compared |  |
+| DataFrame window | `max` | `df.rolling(w).max()` | not yet compared |  |
+| DataFrame window | `mean` | `df.rolling(w).mean()` | not yet compared |  |
+| DataFrame window | `min` | `df.rolling(w).min()` | not yet compared |  |
+| DataFrame window | `sum` | `df.rolling(w).sum()` | not yet compared |  |
+| Shelf group | `agg` | `s.groupby(k).agg(spec)` | not yet compared |  |
+| Shelf group | `by` | `s.groupby(k)` | not yet compared |  |
+| Shelf group | `count` | `s.groupby(k).count()` | not yet compared |  |
+| Shelf group | `filter` | `s.groupby(k).filter(fn)` | not yet compared |  |
+| Shelf group | `max` | `s.groupby(k).max()` | not yet compared |  |
+| Shelf group | `mean` | `s.groupby(k).mean()` | not yet compared |  |
+| Shelf group | `median` | `s.groupby(k).median()` | not yet compared |  |
+| Shelf group | `min` | `s.groupby(k).min()` | not yet compared |  |
+| Shelf group | `mode` | `s.groupby(k).agg(lambda x: x.mode())` | not yet compared |  |
+| Shelf group | `ndistinct` | `s.groupby(k).nunique()` | not yet compared |  |
+| Shelf group | `std` | `s.groupby(k).std()` | not yet compared |  |
+| Shelf group | `sum` | `s.groupby(k).sum()` | not yet compared |  |
+| Shelf group | `transform` | `s.groupby(k).transform(fn)` | not yet compared |  |
+| Shelf group | `var` | `s.groupby(k).var()` | not yet compared |  |
+| DataFrame group | `agg` | `df.groupby(k).agg(spec)` | not yet compared |  |
+| DataFrame group | `by` | `df.groupby(k)` | compared, agrees | `group_sum` |
+| DataFrame group | `count` | `df.groupby(k).count()` | compared, agrees | `group_count` |
+| DataFrame group | `filter` | `df.groupby(k).filter(fn)` | not yet compared |  |
+| DataFrame group | `max` | `df.groupby(k).max()` | not yet compared |  |
+| DataFrame group | `mean` | `df.groupby(k).mean()` | compared, agrees | `group_mean` |
+| DataFrame group | `median` | `df.groupby(k).median()` | not yet compared |  |
+| DataFrame group | `min` | `df.groupby(k).min()` | not yet compared |  |
+| DataFrame group | `mode` | `df.groupby(k).agg(lambda x: x.mode())` | not yet compared |  |
+| DataFrame group | `mode_ties` | `df.groupby(k).agg(lambda x: x.mode())` | not yet compared |  |
+| DataFrame group | `ndistinct` | `df.groupby(k).nunique()` | not yet compared |  |
+| DataFrame group | `std` | `df.groupby(k).std()` | not yet compared |  |
+| DataFrame group | `sum` | `df.groupby(k).sum()` | compared, agrees | `group_sum` |
+| DataFrame group | `transform` | `df.groupby(k).transform(fn)` | not yet compared |  |
+| DataFrame group | `var` | `df.groupby(k).var()` | not yet compared |  |
+| DataFrame group | `yield` | returns the grouped result as a frame; pandas returns it from each aggregation | no pandas equivalent |  |
+| Shelf sort | `asc` | `s.sort_values(ascending=True)` | not yet compared |  |
+| Shelf sort | `desc` | `s.sort_values(ascending=False)` | not yet compared |  |
+| Shelf sort | `done` | ends the sort plan and returns the result; pandas sorts in one call | no pandas equivalent |  |
+| DataFrame sort | `asc` | `df.sort_values(ascending=True)` | not yet compared |  |
+| DataFrame sort | `by` | `df.sort_values(by)` | compared, agrees | `sort` |
+| DataFrame sort | `desc` | `df.sort_values(ascending=False)` | not yet compared |  |
+| DataFrame sort | `head` | `df.sort_values(by).head(n)` | not yet compared |  |
+| DataFrame sort | `nulls_first` | `df.sort_values(na_position="first")` | not yet compared |  |
+| DataFrame sort | `nulls_last` | `df.sort_values(na_position="last")` | not yet compared |  |
+| DataFrame sort | `order` | `df.sort_values(by, ascending=list)` | not yet compared |  |
+| DataFrame sort | `tail` | `df.sort_values(by).tail(n)` | not yet compared |  |
+| DataFrame sort | `then` | `df.sort_values([a, b])` | not yet compared |  |
+| DataFrame sort | `within` | `df.groupby(k).apply(sort)` | not yet compared |  |
+| DataFrame sort | `yield` | ends the sort plan and returns the result; pandas sorts in one call | no pandas equivalent | `sort` |
+| Shelf labels | `align` | `s.align(other)` | not yet compared |  |
+| Shelf labels | `diff` | `s.index.difference(other)` | not yet compared |  |
+| Shelf labels | `distinct` | `s.index.unique()` | not yet compared |  |
+| Shelf labels | `duplicated` | `s.index.duplicated()` | not yet compared |  |
+| Shelf labels | `fillnull` | `s.index.fillna(v)` | not yet compared |  |
+| Shelf labels | `find` | `s.index.get_loc(label)` | not yet compared |  |
+| Shelf labels | `freq` | `s.index.value_counts()` | not yet compared |  |
+| Shelf labels | `has` | `s.index.isin(labels)` | not yet compared |  |
+| Shelf labels | `intersect` | `s.index.intersection(other)` | not yet compared |  |
+| Shelf labels | `isnull` | `s.index.isna()` | not yet compared |  |
+| Shelf labels | `map` | `s.index.map(fn)` | not yet compared |  |
+| Shelf labels | `monotonic` | `s.index.is_monotonic_increasing` | not yet compared |  |
+| Shelf labels | `notnull` | `s.index.notna()` | not yet compared |  |
+| Shelf labels | `pos` | `s.index.get_indexer(labels)` | not yet compared |  |
+| Shelf labels | `range` | the labels between two bounds; pandas selects with .loc[a:b] | no pandas equivalent |  |
+| Shelf labels | `repeated` | `s.index.duplicated(keep=False)` | not yet compared |  |
+| Shelf labels | `reset` | `s.reset_index(drop=True)` | not yet compared |  |
+| Shelf labels | `set` | `s.set_axis(labels)` | not yet compared |  |
+| Shelf labels | `slice` | `s.loc[a:b]` | not yet compared |  |
+| Shelf labels | `sort` | `s.sort_index()` | not yet compared |  |
+| Shelf labels | `symdiff` | `s.index.symmetric_difference(other)` | not yet compared |  |
+| Shelf labels | `take` | `s.take(idx)` | not yet compared |  |
+| Shelf labels | `unite` | `s.index.union(other)` | not yet compared |  |
+| Shelf labels | `values` | `s.index.values` | not yet compared |  |
+| DataFrame labels | `align` | `df.align(other)` | not yet compared |  |
+| DataFrame labels | `codes` | `df.index.factorize()[0]` | not yet compared |  |
+| DataFrame labels | `depth` | `df.index.nlevels` | not yet compared |  |
+| DataFrame labels | `diff` | `df.index.difference(other)` | not yet compared |  |
+| DataFrame labels | `distinct` | `df.index.unique()` | not yet compared |  |
+| DataFrame labels | `drop` | `df.drop(labels)` | not yet compared |  |
+| DataFrame labels | `duplicated` | `df.index.duplicated()` | not yet compared |  |
+| DataFrame labels | `fillnull` | `df.index.fillna(v)` | not yet compared |  |
+| DataFrame labels | `find` | `df.index.get_loc(label)` | not yet compared |  |
+| DataFrame labels | `freq` | `df.index.value_counts()` | not yet compared |  |
+| DataFrame labels | `has` | `df.index.isin(labels)` | not yet compared |  |
+| DataFrame labels | `intersect` | `df.index.intersection(other)` | not yet compared |  |
+| DataFrame labels | `isnull` | `df.index.isna()` | not yet compared |  |
+| DataFrame labels | `levels` | `df.index.levels` | not yet compared |  |
+| DataFrame labels | `map` | `df.index.map(fn)` | not yet compared |  |
+| DataFrame labels | `monotonic` | `df.index.is_monotonic_increasing` | not yet compared |  |
+| DataFrame labels | `names` | `df.index.names` | not yet compared |  |
+| DataFrame labels | `notnull` | `df.index.notna()` | not yet compared |  |
+| DataFrame labels | `order` | `df.index.argsort()` | not yet compared |  |
+| DataFrame labels | `part` | `df.index.get_level_values(i)` | not yet compared |  |
+| DataFrame labels | `pos` | `df.index.get_indexer(labels)` | not yet compared |  |
+| DataFrame labels | `rename` | `df.rename(index=map)` | not yet compared |  |
+| DataFrame labels | `repeated` | `df.index.duplicated(keep=False)` | not yet compared |  |
+| DataFrame labels | `reset` | `df.reset_index(drop=True)` | not yet compared |  |
+| DataFrame labels | `set` | `df.set_axis(labels)` | not yet compared |  |
+| DataFrame labels | `slice` | `df.loc[a:b]` | not yet compared |  |
+| DataFrame labels | `sort` | `df.sort_index()` | not yet compared |  |
+| DataFrame labels | `swap` | `df.swaplevel()` | not yet compared |  |
+| DataFrame labels | `symdiff` | `df.index.symmetric_difference(other)` | not yet compared |  |
+| DataFrame labels | `take` | `df.take(idx)` | not yet compared |  |
+| DataFrame labels | `unite` | `df.index.union(other)` | not yet compared |  |
+| DataFrame labels | `values` | `df.index.values` | not yet compared |  |
+| Shelf cast | `duration` | `pd.to_timedelta(o)` | not yet compared |  |
+| Shelf cast | `note` | `s.astype(str)` | not yet compared |  |
+| Shelf cast | `series` | `pd.to_numeric(o)` | not yet compared |  |
+| Shelf cast | `timeline` | `pd.to_datetime(o)` | not yet compared |  |
+| DataFrame cast | `duration` | `pd.to_timedelta(o)` | not yet compared |  |
+| DataFrame cast | `note` | `df.astype(str)` | not yet compared |  |
+| DataFrame cast | `series` | `pd.to_numeric(o)` | not yet compared |  |
+| DataFrame cast | `timeline` | `pd.to_datetime(o)` | not yet compared |  |
+| DataFrame contingency | `condition` | restricts the table to cells that meet a condition; pandas selects on the crosstab result | no pandas equivalent |  |
+| DataFrame contingency | `dims` | `ct.index.names + ct.columns.names` | not yet compared |  |
+| DataFrame contingency | `facet` | splits a table by one dimension into slices; pandas selects with .xs | no pandas equivalent |  |
+| DataFrame contingency | `freq` | `pd.crosstab(a, b)` | not yet compared |  |
+| DataFrame contingency | `marginalize` | `pd.crosstab(a, b, margins=True)` | not yet compared |  |
+| DataFrame contingency | `ndim` | `ct.ndim` | not yet compared |  |
+| DataFrame contingency | `shape` | `ct.shape` | not yet compared |  |
+| DataFrame contingency | `share` | `pd.crosstab(a, b, normalize=True)` | not yet compared |  |
+| DataFrame contingency | `slice` | `ct.loc[...]` | not yet compared |  |
+| DataFrame contingency | `to_array` | `ct.to_numpy()` | not yet compared |  |
+| DataFrame contingency | `to_frame` | `ct.reset_index()` | not yet compared |  |
+| DataFrame column selection | `duration` | `df.select_dtypes("timedelta")` | not yet compared |  |
+| DataFrame column selection | `like` | `df.filter(like=text)` | not yet compared |  |
+| DataFrame column selection | `match` | `df.filter(regex=pattern)` | not yet compared |  |
+| DataFrame column selection | `note` | `df.select_dtypes("object")` | not yet compared |  |
+| DataFrame column selection | `prefix` | `df.filter(regex="^prefix")` | not yet compared |  |
+| DataFrame column selection | `series` | `df.select_dtypes("number")` | not yet compared |  |
+| DataFrame column selection | `suffix` | `df.filter(regex="suffix$")` | not yet compared |  |
+| DataFrame column selection | `timeline` | `df.select_dtypes("datetime")` | not yet compared |  |
+| DataFrame case selection | `at` | `df.at[label, col]` | not yet compared |  |
+| DataFrame case selection | `labels` | `df.index` | not yet compared |  |
+| DataFrame case selection | `pick` | `df.loc[labels]` | not yet compared |  |
+| DataFrame case selection | `slice` | `df.iloc[a:b]` | not yet compared |  |
+| DataFrame case selection | `span` | the first and last case label; pandas takes index[0] and index[-1] | no pandas equivalent |  |
+| DataFrame case selection | `take` | `df.take(idx)` | not yet compared |  |
+| DataFrame case selection | `where` | `df.where(mask)` | not yet compared |  |
+| DataFrame SQL | `execute` | runs a SQL statement on the frame; pandas has no SQL of its own | no pandas equivalent |  |
+| DataFrame SQL | `prepare` | prepares a SQL statement with parameters; pandas has no SQL of its own | no pandas equivalent |  |
+| DataFrame prepared SQL | `execute` | runs a SQL statement on the frame; pandas has no SQL of its own | no pandas equivalent |  |

@@ -48,7 +48,7 @@ def timed(fn, repeats):
     return res, ts[len(ts) // 2]
 
 
-def pandas_ops(an, b, k):
+def pandas_ops(an, b, k, family="core"):
     s, sb = pd.Series(an), pd.Series(b)
     df = pd.DataFrame({"a": an, "b": b, "k": k})
     right = pd.DataFrame({"k": np.arange(1000, dtype=np.int64), "v": np.arange(1000) * 0.5})
@@ -56,7 +56,7 @@ def pandas_ops(an, b, k):
     one = lambda x: {"value": np.atleast_1d(np.asarray(x, dtype=np.float64))}
     ser = lambda x: {"value": np.asarray(x, dtype=np.float64)}
     frm = lambda d: {c: d[c].to_numpy(dtype=np.float64) for c in d.columns}
-    return {
+    core = {
         ("series", "sum"): lambda: one(s.sum()), ("series", "mean"): lambda: one(s.mean()),
         ("series", "std"): lambda: one(s.std()), ("series", "var"): lambda: one(s.var()),
         ("series", "min"): lambda: one(s.min()), ("series", "max"): lambda: one(s.max()),
@@ -85,12 +85,68 @@ def pandas_ops(an, b, k):
         ("frame", "cumsum"): lambda: frm(ab.cumsum()), ("frame", "shift"): lambda: frm(ab.shift(1)),
         ("frame", "rank"): lambda: frm(ab.rank()), ("frame", "drop_duplicates"): lambda: frm(df.drop_duplicates(subset=["k"])),
     }
+    return {"core": core, "elementwise": None}[family] if family != "elementwise" else elementwise_ops(an, b, k)
+
+
+def elementwise_ops(an, b, k):
+    s, sb = pd.Series(an), pd.Series(b)
+    ab = pd.DataFrame({"a": an, "b": b})
+    ser = lambda x: {"value": np.asarray(x, dtype=np.float64)}
+    frm = lambda d: {c: d[c].to_numpy(dtype=np.float64) for c in d.columns}
+    m1, m2 = sb > 0.0, sb < 20.0
+    f1, f2 = ab > 0.0, ab < 20.0
+    ops = {}
+    x = 2.5
+    for name in ["add", "sub", "mul", "div", "truediv", "floordiv", "mod"]:
+        ops[("series", name + "__scalar")] = (lambda name=name: ser(getattr(s, name)(x)))
+        ops[("frame", name + "__scalar")] = (lambda name=name: frm(getattr(ab, name)(x)))
+    ops[("series", "pow__scalar")] = lambda: ser(s.pow(2.0)); ops[("frame", "pow__scalar")] = lambda: frm(ab.pow(2.0))
+    for name in ["radd", "rsub", "rmul", "rdiv", "rtruediv", "rfloordiv", "rmod"]:
+        ops[("series", name + "__scalar")] = (lambda name=name: ser(getattr(s, name)(x)))
+        ops[("frame", name + "__scalar")] = (lambda name=name: frm(getattr(ab, name)(x)))
+    ops[("series", "rpow__scalar")] = lambda: ser(s.rpow(1.01)); ops[("frame", "rpow__scalar")] = lambda: frm(ab.rpow(1.01))
+    for name in ["add", "sub", "mul", "div", "truediv", "floordiv", "mod"]:
+        ops[("series", name + "__shelf")] = (lambda name=name: ser(getattr(s, name)(sb)))
+    ops[("series", "pow__shelf")] = lambda: ser(sb.abs().pow(s.abs() / 100.0))
+    for name in ["add", "sub", "mul", "div"]:
+        ops[("frame", name + "__frame")] = (lambda name=name: frm(getattr(ab, name)(ab)))
+    for name, op in [("eq", 3.0), ("ne", 3.0), ("lt", 10.0), ("le", 10.0), ("gt", 10.0), ("ge", 10.0)]:
+        ops[("series", name + "__scalar")] = (lambda name=name, op=op: ser(getattr(sb, name)(op)))
+        ops[("frame", name + "__scalar")] = (lambda name=name, op=op: frm(getattr(ab, name)(op)))
+    ops[("series", "compare__scalar")] = lambda: ser(sb.ne(10.0)); ops[("frame", "compare__scalar")] = lambda: frm(ab.ne(10.0))
+    ops[("frame", "lt__nonstrict")] = lambda: frm(ab.le(10.0)); ops[("frame", "gt__nonstrict")] = lambda: frm(ab.ge(10.0))
+    ops[("series", "lt__shelf")] = lambda: ser(sb.lt(sb + 1.0)); ops[("series", "ge__shelf")] = lambda: ser(sb.ge(sb + 1.0))
+    ops[("series", "eq__shelf")] = lambda: ser(sb.eq(sb)); ops[("series", "ne__shelf")] = lambda: ser(sb.ne(sb))
+    ops[("series", "le__shelf")] = lambda: ser(sb.le(sb)); ops[("series", "gt__shelf")] = lambda: ser(sb.gt(sb))
+    ops[("series", "lt__missing")] = lambda: ser(s.lt(10.0)); ops[("series", "eq__missing")] = lambda: ser(s.eq(s))
+    ops[("series", "ne__missing")] = lambda: ser(s.ne(s))
+    for name, py in [("land", lambda p, q: p & q), ("lor", lambda p, q: p | q), ("lxor", lambda p, q: p ^ q),
+                     ("rand", lambda p, q: q & p), ("ror", lambda p, q: q | p), ("rxor", lambda p, q: q ^ p)]:
+        ops[("series", name + "__shelf")] = (lambda py=py: ser(py(m1, m2)))
+        ops[("frame", name + "__frame")] = (lambda py=py: frm(py(f1, f2)))
+    ops[("series", "abs__plain")] = lambda: ser(s.abs()); ops[("frame", "abs__plain")] = lambda: frm(ab.abs())
+    ops[("series", "exp__plain")] = lambda: ser(np.exp(s)); ops[("frame", "exp__plain")] = lambda: frm(np.exp(ab))
+    ops[("series", "log__plain")] = lambda: ser(np.log(s)); ops[("frame", "log__plain")] = lambda: frm(np.log(ab))
+    ops[("series", "clip__plain")] = lambda: ser(s.clip(-50.0, 50.0)); ops[("frame", "clip__plain")] = lambda: frm(ab.clip(-50.0, 50.0))
+    ops[("series", "round__zero")] = lambda: ser(s.round(0)); ops[("frame", "round__zero")] = lambda: frm(ab.round(0))
+    ops[("series", "round__two")] = lambda: ser(s.round(2)); ops[("frame", "round__two")] = lambda: frm(ab.round(2))
+    ops[("series", "round__negative")] = lambda: ser(s.round(-1))
+    ops[("series", "between__open")] = lambda: ser(sb.between(-10.0, 10.0, inclusive="neither"))
+    ops[("series", "between__closed")] = lambda: ser(sb.between(-10.0, 10.0, inclusive="both"))
+    return ops
 
 
 SORT_ROWS = {"group_sum", "group_mean", "group_count", "merge"}
 
 
-def compare(op, mine, theirs):
+# Calls whose result is missing where an input cell is missing (by design, see the comparison pages), while pandas
+# answers false there. For these the non-missing cells are compared, and the missing cells must be exactly the input's.
+MISSING_PROPAGATES = {("frame", n) for n in ["eq__scalar", "ne__scalar", "lt__scalar", "le__scalar", "gt__scalar", "ge__scalar",
+                      "compare__scalar", "lt__nonstrict", "gt__nonstrict", "land__frame", "lor__frame", "lxor__frame",
+                      "rand__frame", "ror__frame", "rxor__frame"]} | {("series", n) for n in ["lt__missing", "eq__missing", "ne__missing"]}
+
+
+def compare(op, mine, theirs, input_null=None):
     """Returns (status, max_abs, max_rel, note)."""
     if mine is None:
         return "no result", None, None, "the PlussMic call raised an error"
@@ -125,6 +181,13 @@ def compare(op, mine, theirs):
         if len(x) != len(y):
             return "length differs", None, None, f"{cm}: {len(x)} vs {len(y)}"
         nx, ny = np.isnan(x), np.isnan(y)
+        if input_null is not None and len(x) == len(input_null) and cm == "a" or (input_null is not None and op.endswith("__missing")):
+            if (nx != input_null).any():
+                return "missing differs", None, None, f"{cm}: the result is missing in {int((nx != input_null).sum())} cells that are not missing in the input"
+            ny = input_null.copy()
+            y = np.where(input_null, np.nan, y)
+        same_inf = np.isinf(x) & np.isinf(y) & (np.sign(x) == np.sign(y))
+        x = np.where(same_inf, 0.0, x); y = np.where(same_inf, 0.0, y)
         if (nx != ny).any():
             return "missing differs", None, None, f"{cm}: {int((nx != ny).sum())} entries"
         m = ~nx
@@ -136,6 +199,7 @@ def compare(op, mine, theirs):
 
 def main():
     ap = argparse.ArgumentParser()
+    ap.add_argument("--family", default="core", help="core or elementwise")
     ap.add_argument("--rows", type=int, default=1000000)
     ap.add_argument("--repeats", type=int, default=5)
     ap.add_argument("--build-dir", default=os.path.join(tempfile.gettempdir(), "pandas_parity_build"))
@@ -148,13 +212,15 @@ def main():
     os.makedirs(folder, exist_ok=True)
     an, b, k = make_inputs(folder, args.rows)
     env = dict(os.environ); env.pop("PLUSS_DEPS", None)
-    pluss = os.path.join(ROOT, "tool", "pluss")
+    pluss = os.environ.get("PLUSS_TOOL") or os.path.join(args.project, "tool", "pluss")
     build = subprocess.run([pluss, "build", args.target, "--build-dir", args.build_dir], cwd=args.project, env=env,
                            capture_output=True, text=True)
     if build.returncode != 0:
         sys.stderr.write((build.stdout + build.stderr)[-3000:])
         sys.exit("the PlussMic benchmark did not build")
-    sub = subprocess.run([os.path.join(args.build_dir, "bin", args.target), folder, str(args.rows), str(args.repeats)],
+    timing_path = os.path.join(folder, "pluss_timings.csv")
+    if os.path.exists(timing_path): os.remove(timing_path)
+    sub = subprocess.run([os.path.join(args.build_dir, "bin", args.target), folder, str(args.rows), str(args.repeats), args.family],
                          capture_output=True, text=True)
     sys.stdout.write(sub.stdout[-3000:]); sys.stderr.write(sub.stderr[-3000:])
     if sub.returncode != 0:
@@ -165,18 +231,26 @@ def main():
             g, op, v = line.strip().split(",")
             ptimes[(g, op)] = None if v == "error" else float(v)
     rows = []
-    for (g, op), fn in pandas_ops(an, b, k).items():
+    for (g, op), fn in pandas_ops(an, b, k, args.family).items():
         theirs, t_pd = timed(fn, args.repeats)
         mine = read_pluss(folder, g, op) if ptimes.get((g, op)) is not None else None
-        status, mabs, mrel, note = compare(op, mine, theirs)
-        rows.append({"group": g, "op": op, "pandas_ms": t_pd, "pluss_ms": ptimes.get((g, op)), "status": status,
+        status, mabs, mrel, note = compare(op, mine, theirs, np.isnan(an) if (g, op) in MISSING_PROPAGATES else None)
+        if status == "match" and (g, op) in MISSING_PROPAGATES:
+            status, note = "match (missing by design)", "missing where the input is missing; pandas answers false there"
+        rows.append({"family": args.family, "group": g, "op": op, "pandas_ms": t_pd, "pluss_ms": ptimes.get((g, op)), "status": status,
                      "max_abs": mabs, "max_rel": mrel, "note": note,
                      "length": int(len(next(iter(theirs.values()))))})
     meta = {"rows": args.rows, "repeats": args.repeats, "pandas": pd.__version__, "numpy": np.__version__,
             "python": platform.python_version(), "machine": platform.machine(), "system": platform.system(),
             "processor": platform.processor()}
+    previous = []
+    if os.path.exists(args.out):
+        with open(args.out) as f:
+            previous = [r for r in json.load(f)["rows"] if r.get("family", "core") != args.family]
+    for r in previous:
+        r.setdefault("family", "core")
     with open(args.out, "w") as f:
-        json.dump({"meta": meta, "rows": rows}, f, indent=1)
+        json.dump({"meta": meta, "rows": previous + rows}, f, indent=1)
     print("wrote", args.out)
 
 

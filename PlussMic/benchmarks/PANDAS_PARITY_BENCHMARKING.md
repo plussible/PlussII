@@ -7,150 +7,385 @@ calls on the same data. It asks two questions of each call: does it return the s
 
 Both libraries read the same 1,000,000 values from binary files written once by a script, so nothing differs in the input.
 `a` is a column of doubles in which one value in 31 is missing, `b` is a column of doubles without missing values, and `k` is an
-integer key with 1,000 distinct values. The frame calls work on the three columns together, or on `a` and `b` where the table says so.
+integer key with 1,000 distinct values. The table calls work on the columns together, or on `a` and `b` where the table says so.
 
-Each call ran once to warm up and its result was kept for the comparison. It then ran 11 more times, and the table shows
+Each call ran once to warm up and its result was kept for the comparison. It then ran 5 more times, and the table shows
 the median of those times. Only the call itself is timed: turning a result into host numbers for the comparison happens after
-the clock stops, and the pandas calls are timed the same way. Everything ran in one process on one machine with nothing else
+the clock stops, and the pandas calls are timed the same way. Everything ran on one machine with nothing else
 running: Darwin arm64, Python 3.12.9, pandas 2.2.3, numpy 2.4.3. The numbers
 describe this machine and these inputs, and a different machine will give different times.
 
 A pair of results counts as agreeing when every value has a relative difference of at most 1e-8 against the pandas value
-(the difference divided by the larger of 1 and the pandas value's size) and the missing values sit in the same places. Group and
-join results are lined up by key before they are compared, because the two libraries may list the keys in a different order.
+(the difference divided by the larger of 1 and the pandas value's size), infinite values are infinite with the same sign, and the missing
+values sit in the same places. Group and join results are lined up by key before they are compared, because the two libraries may list the keys in a different order.
 
-## Accuracy
+## Coverage
 
-40 of the 40 calls agree. Table 1 lists the single-column calls and Table 2 the table calls.
-The largest relative difference in the whole run is 2.2e-09, in `rolling_mean`
-(single column), still well inside the limit of 1e-8.
+Table 1 counts the public methods of `Shelf`, `DataFrame` and their accessors that this comparison covers. 106 of the
+701 methods are compared and agree, 0 are compared and differ, 512 have a pandas counterpart and are
+not compared yet, and 83 have no pandas counterpart (the full list, with the pandas call or the reason for each method, is in
+[`pandas_parity/coverage.md`](pandas_parity/coverage.md)).
 
-**Table 1. Accuracy: single-column calls, PlussMic `Shelf` against pandas `Series`**
+**Table 1. Accuracy: how many methods of each family are compared with pandas**
 
-| Operation | What it computes | pandas | PlussMic | Result length | Largest absolute difference | Largest relative difference | Result |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| `sum` | sum of the values, nulls skipped | `s.sum()` | `a.sum()` | 1 | 3.0e-08 | 6.4e-16 | agree |
-| `mean` | mean | `s.mean()` | `a.mean()` | 1 | 2.8e-14 | 5.9e-16 | agree |
-| `std` | sample standard deviation | `s.std()` | `a.std()` | 1 | 4.3e-14 | 5.6e-16 | agree |
-| `var` | sample variance | `s.var()` | `a.var()` | 1 | 6.4e-12 | 1.1e-15 | agree |
-| `min` | smallest value | `s.min()` | `a.min()` | 1 | 0 | 0 | agree |
-| `max` | largest value | `s.max()` | `a.max()` | 1 | 0 | 0 | agree |
-| `median` | median | `s.median()` | `a.median()` | 1 | 0 | 0 | agree |
-| `nunique` | number of distinct values | `k.nunique()` | `k.ndistinct()` | 1 | 0 | 0 | agree |
-| `corr` | correlation of two series | `s.corr(sb)` | `a.corr(b)` | 1 | 1.2e-17 | 1.2e-17 | agree |
-| `cumsum` | running sum | `s.cumsum()` | `a.cumsum()` | 1000000 | 0 | 0 | agree |
-| `shift` | move values down one place | `s.shift(1)` | `a.shift(1)` | 1000000 | 0 | 0 | agree |
-| `diff` | difference to the previous value | `s.diff()` | `a.ts().diff()` | 1000000 | 0 | 0 | agree |
-| `abs` | absolute value | `s.abs()` | `a.abs()` | 1000000 | 0 | 0 | agree |
-| `add` | add two series | `s + sb` | `a.add(b)` | 1000000 | 0 | 0 | agree |
-| `mul_scalar` | multiply by 2.5 | `s * 2.5` | `a.mul(2.5)` | 1000000 | 0 | 0 | agree |
-| `clip` | limit values to [-50, 50] | `s.clip(-50, 50)` | `a.clip(-50, 50)` | 1000000 | 0 | 0 | agree |
-| `fillna` | replace missing values with 0 | `s.fillna(0.0)` | `a.fillnull(0.0)` | 1000000 | 0 | 0 | agree |
-| `dropna` | drop missing values | `s.dropna()` | `a.dropnull()` | 967742 | 0 | 0 | agree |
-| `filter` | keep values where `b > 0` | `sb[sb > 0]` | `b.filter(b.gt(0.0))` | 538727 | 0 | 0 | agree |
-| `sort` | sort ascending, missing last | `s.sort_values()` | `a.arrange()` | 1000000 | 0 | 0 | agree |
-| `rank` | rank, ties share the average | `s.rank()` | `a.rank()` | 1000000 | 0 | 0 | agree |
-| `quantile` | quartiles | `s.quantile([.25, .5, .75])` | `a.percentiles({0.25, 0.5, 0.75})` | 3 | 1.4e-14 | 1.3e-16 | agree |
-| `rolling_mean` | mean of the last 10 values | `s.rolling(10, min_periods=1).mean()` | `a.ts().rolling(10)` | 1000000 | 2.7e-09 | 2.2e-09 | agree |
-| `ewm_mean` | exponentially weighted mean, alpha 0.1 | `s.ewm(alpha=0.1).mean()` | `a.ts().ewm(0.1)` | 1000000 | 6.0e-13 | 5.0e-13 | agree |
+| Family | Methods | Compared, agree | Compared, differ | Not yet compared | No pandas equivalent |
+| --- | --- | --- | --- | --- | --- |
+| Shelf | 175 | 52 | 0 | 95 | 28 |
+| DataFrame | 200 | 46 | 0 | 122 | 32 |
+| Shelf text | 24 | 0 | 0 | 23 | 1 |
+| DataFrame text | 24 | 0 | 0 | 23 | 1 |
+| Shelf calendar | 32 | 0 | 0 | 32 | 0 |
+| DataFrame calendar | 32 | 0 | 0 | 32 | 0 |
+| Shelf time series | 28 | 3 | 0 | 20 | 5 |
+| DataFrame time series | 33 | 0 | 0 | 27 | 6 |
+| DataFrame resample | 11 | 0 | 0 | 11 | 0 |
+| DataFrame window | 5 | 0 | 0 | 5 | 0 |
+| Shelf group | 14 | 0 | 0 | 14 | 0 |
+| DataFrame group | 16 | 4 | 0 | 11 | 1 |
+| Shelf sort | 3 | 0 | 0 | 2 | 1 |
+| DataFrame sort | 11 | 1 | 0 | 9 | 1 |
+| Shelf labels | 24 | 0 | 0 | 23 | 1 |
+| DataFrame labels | 32 | 0 | 0 | 32 | 0 |
+| Shelf cast | 4 | 0 | 0 | 4 | 0 |
+| DataFrame cast | 4 | 0 | 0 | 4 | 0 |
+| DataFrame contingency | 11 | 0 | 0 | 9 | 2 |
+| DataFrame column selection | 8 | 0 | 0 | 8 | 0 |
+| DataFrame case selection | 7 | 0 | 0 | 6 | 1 |
+| DataFrame SQL | 2 | 0 | 0 | 0 | 2 |
+| DataFrame prepared SQL | 1 | 0 | 0 | 0 | 1 |
+| **All** | **701** | **106** | **0** | **512** | **83** |
 
-**Table 2. Accuracy: table calls, PlussMic `DataFrame` against pandas `DataFrame`**
+## Summary
 
-| Operation | What it computes | pandas | PlussMic | Result length | Largest absolute difference | Largest relative difference | Result |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| `sum` | column sums | `ab.sum()` | `ab.sum()` | 1 | 9.3e-08 | 1.5e-14 | agree |
-| `mean` | column means | `ab.mean()` | `ab.mean()` | 1 | 9.3e-14 | 1.5e-14 | agree |
-| `std` | column standard deviations | `ab.std()` | `ab.std()` | 1 | 1.3e-12 | 3.8e-14 | agree |
-| `corr` | correlation matrix | `ab.corr()` | `ab.corr()` | 2 | 5.9e-17 | 5.9e-17 | agree |
-| `group_sum` | sum per key, 1,000 keys | `df.groupby('k').sum()` | `df.group().by({"k"}).sum()` | 1000 | 0 | 0 | agree |
-| `group_mean` | mean per key | `df.groupby('k').mean()` | `df.group().by({"k"}).mean()` | 1000 | 0 | 0 | agree |
-| `group_count` | count per key | `df.groupby('k').count()` | `df.group().by({"k"}).count()` | 1000 | 0 | 0 | agree |
-| `sort` | sort the frame by `b` | `df.sort_values('b')` | `df.sort().by("b").yield()` | 1000000 | 0 | 0 | agree |
-| `filter` | keep rows where `b > 0` | `df[df['b'] > 0]` | `df.filter(df.features("b") > 0.0)` | 538727 | 0 | 0 | agree |
-| `merge` | left join to a 1,000-row table on `k` | `df.merge(right, on='k', how='left')` | `df.unify("k", right, "k", "left")` | 1000000 | 0 | 0 | agree |
-| `dropna` | drop rows with a missing value | `df.dropna()` | `df.dropnull()` | 967742 | 0 | 0 | agree |
-| `fillna` | replace missing values with 0 | `df.fillna(0.0)` | `df.fillnull(0.0)` | 1000000 | 0 | 0 | agree |
-| `cumsum` | running sums of two columns | `ab.cumsum()` | `ab.cumsum()` | 1000000 | 0 | 0 | agree |
-| `shift` | move two columns down one place | `ab.shift(1)` | `ab.shift(1)` | 1000000 | 0 | 0 | agree |
-| `rank` | rank two columns | `ab.rank()` | `ab.rank()` | 1000000 | 0 | 0 | agree |
-| `drop_duplicates` | keep the first row of each key | `df.drop_duplicates(subset=['k'])` | `df.drop_duplicates({"k"})` | 1000 | 0 | 0 | agree |
+Across 136 calls, 136 agree and 0 do not. The largest relative difference among calls that have values to compare is 2.2e-09 (`rolling_mean`).
+PlussMic was faster in 95 calls, up to two times slower in 16, and more than two times slower in 25. The widest gap is
+`filter` on a table, at 127.2 times the pandas time, so it is the first call to examine.
+The slowest ten calls are `filter` (127.2 times), `quantile` (20.8 times), `shift` (16.7 times), `diff` (16.0 times), `shift` (15.3 times), `drop_duplicates` (14.1 times), `sum` (12.2 times), `ewm_mean` (9.3 times), `group_mean` (8.7 times), `group_sum` (7.1 times).
 
-An earlier run of the same comparison found a real difference in `ewm_mean`. PlussMic computed the adjusted exponential mean from
+## Where the two libraries differ by design
+
+18 calls are counted as agreeing with a stated difference. A comparison, a logical operation or a similar call on a cell that is
+missing returns a missing cell in PlussMic, and returns false in pandas (true for not-equal). The comparison pages of the
+reference describe this: a missing value is never equal or unequal to anything, including another missing value. For these calls
+the cells that are not missing are compared with the 1e-8 rule, and the missing cells of the result must be exactly the missing cells
+of the input. The calls are: `eq scalar` (table), `ne scalar` (table), `lt scalar` (table), `le scalar` (table), `gt scalar` (table), `ge scalar` (table), `compare scalar` (table), `lt nonstrict` (table), `gt nonstrict` (table), `lt missing` (single column), `eq missing` (single column), `ne missing` (single column), `land frame` (table), `lor frame` (table), `lxor frame` (table), `rand frame` (table), `ror frame` (table), `rxor frame` (table).
+
+## Everyday calls
+
+40 of the 40 calls in this family agree. Table 2 gives the accuracy of each call and Table 3 its time.
+
+**Table 2. Accuracy: everyday calls, PlussMic against pandas**
+
+| Call | Object | Result length | Largest absolute difference | Largest relative difference | Result |
+| --- | --- | --- | --- | --- | --- |
+| `sum` | single column | 1 | 3.0e-08 | 6.4e-16 | agree |
+| `mean` | single column | 1 | 2.8e-14 | 5.9e-16 | agree |
+| `std` | single column | 1 | 4.3e-14 | 5.6e-16 | agree |
+| `var` | single column | 1 | 6.4e-12 | 1.1e-15 | agree |
+| `min` | single column | 1 | 0 | 0 | agree |
+| `max` | single column | 1 | 0 | 0 | agree |
+| `median` | single column | 1 | 0 | 0 | agree |
+| `nunique` | single column | 1 | 0 | 0 | agree |
+| `corr` | single column | 1 | 1.2e-17 | 1.2e-17 | agree |
+| `cumsum` | single column | 1000000 | 0 | 0 | agree |
+| `shift` | single column | 1000000 | 0 | 0 | agree |
+| `diff` | single column | 1000000 | 0 | 0 | agree |
+| `abs` | single column | 1000000 | 0 | 0 | agree |
+| `add` | single column | 1000000 | 0 | 0 | agree |
+| `mul_scalar` | single column | 1000000 | 0 | 0 | agree |
+| `clip` | single column | 1000000 | 0 | 0 | agree |
+| `fillna` | single column | 1000000 | 0 | 0 | agree |
+| `dropna` | single column | 967742 | 0 | 0 | agree |
+| `filter` | single column | 538727 | 0 | 0 | agree |
+| `sort` | single column | 1000000 | 0 | 0 | agree |
+| `rank` | single column | 1000000 | 0 | 0 | agree |
+| `quantile` | single column | 3 | 1.4e-14 | 1.3e-16 | agree |
+| `rolling_mean` | single column | 1000000 | 2.7e-09 | 2.2e-09 | agree |
+| `ewm_mean` | single column | 1000000 | 6.0e-13 | 5.0e-13 | agree |
+| `sum` | table | 1 | 9.3e-08 | 1.5e-14 | agree |
+| `mean` | table | 1 | 9.3e-14 | 1.5e-14 | agree |
+| `std` | table | 1 | 1.3e-12 | 3.8e-14 | agree |
+| `corr` | table | 2 | 5.9e-17 | 5.9e-17 | agree |
+| `group_sum` | table | 1000 | 0 | 0 | agree |
+| `group_mean` | table | 1000 | 0 | 0 | agree |
+| `group_count` | table | 1000 | 0 | 0 | agree |
+| `sort` | table | 1000000 | 0 | 0 | agree |
+| `filter` | table | 538727 | 0 | 0 | agree |
+| `merge` | table | 1000000 | 0 | 0 | agree |
+| `dropna` | table | 967742 | 0 | 0 | agree |
+| `fillna` | table | 1000000 | 0 | 0 | agree |
+| `cumsum` | table | 1000000 | 0 | 0 | agree |
+| `shift` | table | 1000000 | 0 | 0 | agree |
+| `rank` | table | 1000000 | 0 | 0 | agree |
+| `drop_duplicates` | table | 1000 | 0 | 0 | agree |
+
+**Table 3. Performance: everyday calls, 1,000,000 values**
+
+| Call | Object | pandas (ms) | PlussMic (ms) | PlussMic divided by pandas |
+| --- | --- | --- | --- | --- |
+| `sum` | single column | 1.83 | 2.64 | 1.44 |
+| `mean` | single column | 2.06 | 2.67 | 1.30 |
+| `std` | single column | 5.59 | 3.54 | 0.63 |
+| `var` | single column | 4.11 | 3.21 | 0.78 |
+| `min` | single column | 2.02 | 11.60 | 5.74 |
+| `max` | single column | 2.11 | 11.77 | 5.58 |
+| `median` | single column | 6.94 | 37.28 | 5.37 |
+| `nunique` | single column | 3.83 | 23.10 | 6.03 |
+| `corr` | single column | 9.60 | 9.53 | 0.99 |
+| `cumsum` | single column | 6.11 | 2.30 | 0.38 |
+| `shift` | single column | 0.85 | 13.03 | 15.29 |
+| `diff` | single column | 1.05 | 16.69 | 15.97 |
+| `abs` | single column | 0.88 | 0.11 | 0.12 |
+| `add` | single column | 0.99 | 0.41 | 0.42 |
+| `mul_scalar` | single column | 1.04 | 0.15 | 0.15 |
+| `clip` | single column | 6.22 | 0.84 | 0.14 |
+| `fillna` | single column | 2.40 | 1.40 | 0.58 |
+| `dropna` | single column | 3.46 | 9.92 | 2.87 |
+| `filter` | single column | 2.58 | 6.32 | 2.45 |
+| `sort` | single column | 122.57 | 50.81 | 0.41 |
+| `rank` | single column | 123.79 | 176.93 | 1.43 |
+| `quantile` | single column | 9.16 | 190.64 | 20.81 |
+| `rolling_mean` | single column | 15.27 | 32.50 | 2.13 |
+| `ewm_mean` | single column | 7.63 | 70.75 | 9.27 |
+| `sum` | table | 2.57 | 31.35 | 12.18 |
+| `mean` | table | 4.66 | 30.53 | 6.55 |
+| `std` | table | 11.01 | 47.70 | 4.33 |
+| `corr` | table | 9.26 | 53.12 | 5.74 |
+| `group_sum` | table | 15.14 | 107.93 | 7.13 |
+| `group_mean` | table | 14.12 | 122.62 | 8.68 |
+| `group_count` | table | 14.05 | 75.23 | 5.35 |
+| `sort` | table | 163.89 | 154.80 | 0.94 |
+| `filter` | table | 6.67 | 848.00 | 127.20 |
+| `merge` | table | 57.62 | 235.48 | 4.09 |
+| `dropna` | table | 12.61 | 66.31 | 5.26 |
+| `fillna` | table | 5.66 | 7.61 | 1.34 |
+| `cumsum` | table | 39.97 | 9.52 | 0.24 |
+| `shift` | table | 2.16 | 36.02 | 16.68 |
+| `rank` | table | 432.01 | 463.72 | 1.07 |
+| `drop_duplicates` | table | 4.88 | 68.61 | 14.06 |
+
+## Element-wise arithmetic, comparison, logic and mathematics
+
+96 of the 96 calls in this family agree. Table 4 gives the accuracy of each call and Table 5 its time.
+
+**Table 4. Accuracy: element-wise arithmetic, comparison, logic and mathematics, PlussMic against pandas**
+
+| Call | Object | Result length | Largest absolute difference | Largest relative difference | Result |
+| --- | --- | --- | --- | --- | --- |
+| `add scalar` | single column | 1000000 | 0 | 0 | agree |
+| `add scalar` | table | 1000000 | 0 | 0 | agree |
+| `sub scalar` | single column | 1000000 | 0 | 0 | agree |
+| `sub scalar` | table | 1000000 | 0 | 0 | agree |
+| `mul scalar` | single column | 1000000 | 0 | 0 | agree |
+| `mul scalar` | table | 1000000 | 0 | 0 | agree |
+| `div scalar` | single column | 1000000 | 0 | 0 | agree |
+| `div scalar` | table | 1000000 | 0 | 0 | agree |
+| `truediv scalar` | single column | 1000000 | 0 | 0 | agree |
+| `truediv scalar` | table | 1000000 | 0 | 0 | agree |
+| `floordiv scalar` | single column | 1000000 | 0 | 0 | agree |
+| `floordiv scalar` | table | 1000000 | 0 | 0 | agree |
+| `mod scalar` | single column | 1000000 | 0 | 0 | agree |
+| `mod scalar` | table | 1000000 | 0 | 0 | agree |
+| `pow scalar` | single column | 1000000 | 7.3e-12 | 2.2e-16 | agree |
+| `pow scalar` | table | 1000000 | 7.3e-12 | 2.2e-16 | agree |
+| `radd scalar` | single column | 1000000 | 0 | 0 | agree |
+| `radd scalar` | table | 1000000 | 0 | 0 | agree |
+| `rsub scalar` | single column | 1000000 | 0 | 0 | agree |
+| `rsub scalar` | table | 1000000 | 0 | 0 | agree |
+| `rmul scalar` | single column | 1000000 | 0 | 0 | agree |
+| `rmul scalar` | table | 1000000 | 0 | 0 | agree |
+| `rdiv scalar` | single column | 1000000 | 0 | 0 | agree |
+| `rdiv scalar` | table | 1000000 | 0 | 0 | agree |
+| `rtruediv scalar` | single column | 1000000 | 0 | 0 | agree |
+| `rtruediv scalar` | table | 1000000 | 0 | 0 | agree |
+| `rfloordiv scalar` | single column | 1000000 | 0 | 0 | agree |
+| `rfloordiv scalar` | table | 1000000 | 0 | 0 | agree |
+| `rmod scalar` | single column | 1000000 | 0 | 0 | agree |
+| `rmod scalar` | table | 1000000 | 0 | 0 | agree |
+| `rpow scalar` | single column | 1000000 | 0 | 0 | agree |
+| `rpow scalar` | table | 1000000 | 0 | 0 | agree |
+| `add shelf` | single column | 1000000 | 0 | 0 | agree |
+| `sub shelf` | single column | 1000000 | 0 | 0 | agree |
+| `mul shelf` | single column | 1000000 | 0 | 0 | agree |
+| `div shelf` | single column | 1000000 | 0 | 0 | agree |
+| `truediv shelf` | single column | 1000000 | 0 | 0 | agree |
+| `floordiv shelf` | single column | 1000000 | 0 | 0 | agree |
+| `mod shelf` | single column | 1000000 | 0 | 0 | agree |
+| `pow shelf` | single column | 1000000 | 0 | 0 | agree |
+| `add frame` | table | 1000000 | 0 | 0 | agree |
+| `sub frame` | table | 1000000 | 0 | 0 | agree |
+| `mul frame` | table | 1000000 | 0 | 0 | agree |
+| `div frame` | table | 1000000 | 0 | 0 | agree |
+| `eq scalar` | single column | 1000000 | 0 | 0 | agree |
+| `eq scalar` | table | 1000000 | 0 | 0 | agree; missing cells stay missing |
+| `ne scalar` | single column | 1000000 | 0 | 0 | agree |
+| `ne scalar` | table | 1000000 | 0 | 0 | agree; missing cells stay missing |
+| `lt scalar` | single column | 1000000 | 0 | 0 | agree |
+| `lt scalar` | table | 1000000 | 0 | 0 | agree; missing cells stay missing |
+| `le scalar` | single column | 1000000 | 0 | 0 | agree |
+| `le scalar` | table | 1000000 | 0 | 0 | agree; missing cells stay missing |
+| `gt scalar` | single column | 1000000 | 0 | 0 | agree |
+| `gt scalar` | table | 1000000 | 0 | 0 | agree; missing cells stay missing |
+| `ge scalar` | single column | 1000000 | 0 | 0 | agree |
+| `ge scalar` | table | 1000000 | 0 | 0 | agree; missing cells stay missing |
+| `compare scalar` | single column | 1000000 | 0 | 0 | agree |
+| `compare scalar` | table | 1000000 | 0 | 0 | agree; missing cells stay missing |
+| `lt nonstrict` | table | 1000000 | 0 | 0 | agree; missing cells stay missing |
+| `gt nonstrict` | table | 1000000 | 0 | 0 | agree; missing cells stay missing |
+| `lt shelf` | single column | 1000000 | 0 | 0 | agree |
+| `ge shelf` | single column | 1000000 | 0 | 0 | agree |
+| `eq shelf` | single column | 1000000 | 0 | 0 | agree |
+| `ne shelf` | single column | 1000000 | 0 | 0 | agree |
+| `le shelf` | single column | 1000000 | 0 | 0 | agree |
+| `gt shelf` | single column | 1000000 | 0 | 0 | agree |
+| `lt missing` | single column | 1000000 | 0 | 0 | agree; missing cells stay missing |
+| `eq missing` | single column | 1000000 | 0 | 0 | agree; missing cells stay missing |
+| `ne missing` | single column | 1000000 | 0 | 0 | agree; missing cells stay missing |
+| `land shelf` | single column | 1000000 | 0 | 0 | agree |
+| `land frame` | table | 1000000 | 0 | 0 | agree; missing cells stay missing |
+| `lor shelf` | single column | 1000000 | 0 | 0 | agree |
+| `lor frame` | table | 1000000 | 0 | 0 | agree; missing cells stay missing |
+| `lxor shelf` | single column | 1000000 | 0 | 0 | agree |
+| `lxor frame` | table | 1000000 | 0 | 0 | agree; missing cells stay missing |
+| `rand shelf` | single column | 1000000 | 0 | 0 | agree |
+| `rand frame` | table | 1000000 | 0 | 0 | agree; missing cells stay missing |
+| `ror shelf` | single column | 1000000 | 0 | 0 | agree |
+| `ror frame` | table | 1000000 | 0 | 0 | agree; missing cells stay missing |
+| `rxor shelf` | single column | 1000000 | 0 | 0 | agree |
+| `rxor frame` | table | 1000000 | 0 | 0 | agree; missing cells stay missing |
+| `abs plain` | single column | 1000000 | 0 | 0 | agree |
+| `abs plain` | table | 1000000 | 0 | 0 | agree |
+| `exp plain` | single column | 1000000 | 1.7e+69 | 2.2e-16 | agree |
+| `exp plain` | table | 1000000 | 1.7e+69 | 2.2e-16 | agree |
+| `log plain` | single column | 1000000 | 1.8e-15 | 2.8e-16 | agree |
+| `log plain` | table | 1000000 | 1.8e-15 | 2.8e-16 | agree |
+| `clip plain` | single column | 1000000 | 0 | 0 | agree |
+| `clip plain` | table | 1000000 | 0 | 0 | agree |
+| `round zero` | single column | 1000000 | 0 | 0 | agree |
+| `round zero` | table | 1000000 | 0 | 0 | agree |
+| `round two` | single column | 1000000 | 0 | 0 | agree |
+| `round two` | table | 1000000 | 0 | 0 | agree |
+| `round negative` | single column | 1000000 | 0 | 0 | agree |
+| `between open` | single column | 1000000 | 0 | 0 | agree |
+| `between closed` | single column | 1000000 | 0 | 0 | agree |
+
+**Table 5. Performance: element-wise arithmetic, comparison, logic and mathematics, 1,000,000 values**
+
+| Call | Object | pandas (ms) | PlussMic (ms) | PlussMic divided by pandas |
+| --- | --- | --- | --- | --- |
+| `add scalar` | single column | 1.82 | 0.48 | 0.27 |
+| `add scalar` | table | 0.62 | 0.37 | 0.59 |
+| `sub scalar` | single column | 2.04 | 0.23 | 0.11 |
+| `sub scalar` | table | 0.64 | 0.31 | 0.48 |
+| `mul scalar` | single column | 1.23 | 0.25 | 0.20 |
+| `mul scalar` | table | 0.59 | 0.35 | 0.60 |
+| `div scalar` | single column | 1.54 | 0.16 | 0.10 |
+| `div scalar` | table | 0.73 | 0.37 | 0.51 |
+| `truediv scalar` | single column | 0.93 | 0.16 | 0.17 |
+| `truediv scalar` | table | 0.65 | 0.35 | 0.53 |
+| `floordiv scalar` | single column | 11.71 | 0.87 | 0.07 |
+| `floordiv scalar` | table | 21.60 | 1.57 | 0.07 |
+| `mod scalar` | single column | 11.96 | 2.99 | 0.25 |
+| `mod scalar` | table | 21.49 | 5.96 | 0.28 |
+| `pow scalar` | single column | 3.03 | 11.47 | 3.79 |
+| `pow scalar` | table | 3.43 | 23.29 | 6.79 |
+| `radd scalar` | single column | 1.10 | 0.47 | 0.43 |
+| `radd scalar` | table | 0.70 | 0.91 | 1.30 |
+| `rsub scalar` | single column | 1.10 | 0.48 | 0.43 |
+| `rsub scalar` | table | 0.71 | 0.87 | 1.22 |
+| `rmul scalar` | single column | 0.87 | 0.52 | 0.61 |
+| `rmul scalar` | table | 0.66 | 0.88 | 1.35 |
+| `rdiv scalar` | single column | 1.06 | 0.54 | 0.51 |
+| `rdiv scalar` | table | 0.66 | 0.99 | 1.51 |
+| `rtruediv scalar` | single column | 1.00 | 0.47 | 0.47 |
+| `rtruediv scalar` | table | 0.65 | 1.00 | 1.53 |
+| `rfloordiv scalar` | single column | 10.21 | 0.89 | 0.09 |
+| `rfloordiv scalar` | table | 17.36 | 1.86 | 0.11 |
+| `rmod scalar` | single column | 5.87 | 1.19 | 0.20 |
+| `rmod scalar` | table | 7.78 | 2.32 | 0.30 |
+| `rpow scalar` | single column | 9.17 | 11.61 | 1.27 |
+| `rpow scalar` | table | 16.64 | 23.47 | 1.41 |
+| `add shelf` | single column | 1.04 | 0.41 | 0.39 |
+| `sub shelf` | single column | 1.45 | 0.45 | 0.31 |
+| `mul shelf` | single column | 1.89 | 0.42 | 0.22 |
+| `div shelf` | single column | 1.92 | 0.41 | 0.21 |
+| `truediv shelf` | single column | 1.15 | 0.35 | 0.30 |
+| `floordiv shelf` | single column | 10.46 | 0.63 | 0.06 |
+| `mod shelf` | single column | 10.50 | 2.41 | 0.23 |
+| `pow shelf` | single column | 11.75 | 11.56 | 0.98 |
+| `add frame` | table | 0.73 | 1.17 | 1.60 |
+| `sub frame` | table | 0.66 | 1.21 | 1.84 |
+| `mul frame` | table | 0.64 | 1.16 | 1.83 |
+| `div frame` | table | 0.65 | 1.18 | 1.80 |
+| `eq scalar` | single column | 1.68 | 0.64 | 0.38 |
+| `eq scalar` | table | 5.21 | 1.31 | 0.25 |
+| `ne scalar` | single column | 2.09 | 0.64 | 0.31 |
+| `ne scalar` | table | 3.87 | 1.28 | 0.33 |
+| `lt scalar` | single column | 1.80 | 0.63 | 0.35 |
+| `lt scalar` | table | 4.55 | 1.41 | 0.31 |
+| `le scalar` | single column | 1.46 | 0.63 | 0.43 |
+| `le scalar` | table | 3.22 | 1.23 | 0.38 |
+| `gt scalar` | single column | 1.50 | 0.63 | 0.42 |
+| `gt scalar` | table | 3.63 | 1.27 | 0.35 |
+| `ge scalar` | single column | 1.74 | 0.62 | 0.36 |
+| `ge scalar` | table | 4.88 | 1.31 | 0.27 |
+| `compare scalar` | single column | 1.63 | 0.72 | 0.44 |
+| `compare scalar` | table | 4.64 | 1.20 | 0.26 |
+| `lt nonstrict` | table | 5.91 | 1.32 | 0.22 |
+| `gt nonstrict` | table | 9.10 | 1.29 | 0.14 |
+| `lt shelf` | single column | 2.93 | 0.45 | 0.15 |
+| `ge shelf` | single column | 2.71 | 0.46 | 0.17 |
+| `eq shelf` | single column | 2.04 | 0.17 | 0.08 |
+| `ne shelf` | single column | 1.31 | 0.17 | 0.13 |
+| `le shelf` | single column | 1.29 | 0.17 | 0.13 |
+| `gt shelf` | single column | 1.45 | 0.20 | 0.14 |
+| `lt missing` | single column | 1.50 | 0.64 | 0.43 |
+| `eq missing` | single column | 1.48 | 0.79 | 0.54 |
+| `ne missing` | single column | 1.38 | 0.82 | 0.59 |
+| `land shelf` | single column | 1.36 | 0.63 | 0.46 |
+| `land frame` | table | 2.95 | 1.77 | 0.60 |
+| `lor shelf` | single column | 1.34 | 0.63 | 0.47 |
+| `lor frame` | table | 3.10 | 1.96 | 0.63 |
+| `lxor shelf` | single column | 1.44 | 0.65 | 0.45 |
+| `lxor frame` | table | 2.76 | 1.91 | 0.69 |
+| `rand shelf` | single column | 1.48 | 0.64 | 0.43 |
+| `rand frame` | table | 3.72 | 1.91 | 0.51 |
+| `ror shelf` | single column | 2.36 | 0.64 | 0.27 |
+| `ror frame` | table | 4.09 | 1.93 | 0.47 |
+| `rxor shelf` | single column | 1.37 | 0.65 | 0.47 |
+| `rxor frame` | table | 3.33 | 2.00 | 0.60 |
+| `abs plain` | single column | 1.01 | 0.15 | 0.15 |
+| `abs plain` | table | 1.90 | 0.34 | 0.18 |
+| `exp plain` | single column | 3.54 | 1.53 | 0.43 |
+| `exp plain` | table | 6.78 | 2.99 | 0.44 |
+| `log plain` | single column | 3.88 | 1.49 | 0.38 |
+| `log plain` | table | 8.14 | 2.99 | 0.37 |
+| `clip plain` | single column | 7.00 | 0.90 | 0.13 |
+| `clip plain` | table | 15.42 | 1.74 | 0.11 |
+| `round zero` | single column | 2.57 | 0.21 | 0.08 |
+| `round zero` | table | 7.25 | 0.52 | 0.07 |
+| `round two` | single column | 1.35 | 0.61 | 0.45 |
+| `round two` | table | 3.10 | 1.25 | 0.40 |
+| `round negative` | single column | 1.72 | 0.62 | 0.36 |
+| `between open` | single column | 2.88 | 1.92 | 0.67 |
+| `between closed` | single column | 2.62 | 1.98 | 0.76 |
+
+
+An earlier run of the same comparison found a real difference in the adjusted exponential mean. PlussMic computed it from
 weights that grow like one over (1 minus alpha) to the power of the row number. With alpha 0.1 those weights pass the largest
 double after about 6,700 rows, so every later value came out infinite and then missing, while pandas returned numbers. PlussMic now
 adds the weights up in blocks short enough to stay inside the double range and carries the running sums from one block to the next,
 for the mean and for the variance and standard deviation that use the same weights. A test over 30,000 values checks the mean
-against the running recursion. The rows in Table 1 are from the run after that change.
-
-## Speed
-
-Table 3 and Table 4 give the median time of each call. A ratio below 1 means PlussMic was faster. Across the
-40 calls, PlussMic was faster in 12, up to two times slower in 5, and more than two times slower
-in 23.
-
-**Table 3. Performance: single-column calls, 1,000,000 values**
-
-| Operation | pandas (ms) | PlussMic (ms) | PlussMic divided by pandas |
-| --- | --- | --- | --- |
-| `sum` | 1.83 | 2.64 | 1.44 |
-| `mean` | 2.06 | 2.67 | 1.30 |
-| `std` | 5.59 | 3.54 | 0.63 |
-| `var` | 4.11 | 3.21 | 0.78 |
-| `min` | 2.02 | 11.60 | 5.74 |
-| `max` | 2.11 | 11.77 | 5.58 |
-| `median` | 6.94 | 37.28 | 5.37 |
-| `nunique` | 3.83 | 23.10 | 6.03 |
-| `corr` | 9.60 | 9.53 | 0.99 |
-| `cumsum` | 6.11 | 2.30 | 0.38 |
-| `shift` | 0.85 | 13.03 | 15.29 |
-| `diff` | 1.05 | 16.69 | 15.97 |
-| `abs` | 0.88 | 0.11 | 0.12 |
-| `add` | 0.99 | 0.41 | 0.42 |
-| `mul_scalar` | 1.04 | 0.15 | 0.15 |
-| `clip` | 6.22 | 0.84 | 0.14 |
-| `fillna` | 2.40 | 1.40 | 0.58 |
-| `dropna` | 3.46 | 9.92 | 2.87 |
-| `filter` | 2.58 | 6.32 | 2.45 |
-| `sort` | 122.57 | 50.81 | 0.41 |
-| `rank` | 123.79 | 176.93 | 1.43 |
-| `quantile` | 9.16 | 190.64 | 20.81 |
-| `rolling_mean` | 15.27 | 32.50 | 2.13 |
-| `ewm_mean` | 7.63 | 70.75 | 9.27 |
-
-**Table 4. Performance: table calls, 1,000,000 rows**
-
-| Operation | pandas (ms) | PlussMic (ms) | PlussMic divided by pandas |
-| --- | --- | --- | --- |
-| `sum` | 2.57 | 31.35 | 12.18 |
-| `mean` | 4.66 | 30.53 | 6.55 |
-| `std` | 11.01 | 47.70 | 4.33 |
-| `corr` | 9.26 | 53.12 | 5.74 |
-| `group_sum` | 15.14 | 107.93 | 7.13 |
-| `group_mean` | 14.12 | 122.62 | 8.68 |
-| `group_count` | 14.05 | 75.23 | 5.35 |
-| `sort` | 163.89 | 154.80 | 0.94 |
-| `filter` | 6.67 | 848.00 | 127.20 |
-| `merge` | 57.62 | 235.48 | 4.09 |
-| `dropna` | 12.61 | 66.31 | 5.26 |
-| `fillna` | 5.66 | 7.61 | 1.34 |
-| `cumsum` | 39.97 | 9.52 | 0.24 |
-| `shift` | 2.16 | 36.02 | 16.68 |
-| `rank` | 432.01 | 463.72 | 1.07 |
-| `drop_duplicates` | 4.88 | 68.61 | 14.06 |
-
-For single columns, PlussMic is ahead of pandas on `abs` (8.3 times faster), `clip` (7.4 times faster), `mul_scalar` (6.9 times faster), `cumsum` (2.7 times faster). The widest gaps in the other direction are `quantile` (20.8 times), `diff` (16.0 times), `shift` (15.3 times), `ewm_mean` (9.3 times).
-For tables, PlussMic is ahead on `cumsum` (4.2 times faster), `sort` (1.1 times faster), and the widest gaps are `filter` (127.2 times), `shift` (16.7 times), `drop_duplicates` (14.1 times), `sum` (12.2 times).
-
-The widest gap in the whole run is `filter` on a table, at 127.2 times
-the pandas time, so it is the first call to examine. The results of every call agree, so the gaps are about time and not about values.
+against the running recursion. The rows in this report are from the run after that change.
 
 ## Reproduce
 
 ```bash
-env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --rows 1000000 --repeats 11
+env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family core --rows 1000000 --repeats 5
+env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family elementwise --rows 1000000 --repeats 5
 python3 PlussMic/benchmarks/pandas_parity/report.py
 ```
 
-`run.py` writes the inputs, builds and runs `bench.cpp` with `pluss`, times the pandas calls, compares the results and writes
-`results.json`. `report.py` turns that file into this page. The raw numbers of the run in this report are in
-[`pandas_parity/results.json`](pandas_parity/results.json).
+`run.py` writes the inputs, builds and runs `bench.cpp` with `pluss`, times the pandas calls, compares the results and adds them to
+`results.json`; each `--family` replaces only its own rows. `report.py` turns that file into this page and into `coverage.md`. The raw
+numbers of the run in this report are in [`pandas_parity/results.json`](pandas_parity/results.json).

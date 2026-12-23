@@ -20,6 +20,8 @@ using Columns = std::vector<std::pair<std::string, std::vector<double>>>;
 static std::string folder;
 static std::int64_t repeats = 5;
 static std::ofstream timings;
+static std::string only = "all";  // run one family, or all
+static bool want(const char* family) { return only == "all" || only == family; }
 
 template <typename T>
 static std::vector<T> read_bin(const std::string& name, std::int64_t n) {
@@ -92,12 +94,15 @@ static void run_with(const std::string& group, const std::string& op, Make make,
 
 static Columns scalar(double v) { return {{"value", {v}}}; }
 static Columns vec(const Shelf& s) { return {{"value", to_vec(s)}}; }
+#define SOP(name, expr) run_with("series", name, [&] { return expr; }, vec)
+#define FOP(name, expr) run_with("frame", name, [&] { return expr; }, frame_cols)
 
 int main(int argc, char** argv) {
   folder = argv[1];
   const std::int64_t n = std::stoll(argv[2]);
   repeats = std::stoll(argv[3]);
-  timings.open(folder + "/pluss_timings.csv");
+  if (argc > 4) only = argv[4];
+  timings.open(folder + "/pluss_timings.csv", std::ios::app);
 
   const auto a_vals = read_bin<double>("a.bin", n);
   const auto b_vals = read_bin<double>("b.bin", n);
@@ -110,6 +115,14 @@ int main(int argc, char** argv) {
   const Shelf b(pluss::make_series(b_vals));
   const Shelf k(pluss::make_series(k_vals));
 
+  const DataFrame df({{"a", a}, {"b", b}, {"k", k}});
+  std::vector<std::int64_t> rk(1000);
+  std::vector<double> rv(1000);
+  for (std::int64_t i = 0; i < 1000; ++i) { rk[static_cast<std::size_t>(i)] = i; rv[static_cast<std::size_t>(i)] = static_cast<double>(i) * 0.5; }
+  const DataFrame right({{"k", Shelf(pluss::make_series(rk))}, {"v", Shelf(pluss::make_series(rv))}});
+  const DataFrame ab = df.features({"a", "b"});
+
+  if (want("core")) {
   // ---- Series
   run_with("series", "sum", [&] { return a.sum().to_dbl(); }, scalar);
   run_with("series", "mean", [&] { return a.mean().to_dbl(); }, scalar);
@@ -137,13 +150,6 @@ int main(int argc, char** argv) {
   run_with("series", "ewm_mean", [&] { return a.ts().ewm(0.1); }, vec);
 
   // ---- DataFrame
-  const DataFrame df({{"a", a}, {"b", b}, {"k", k}});
-  std::vector<std::int64_t> rk(1000);
-  std::vector<double> rv(1000);
-  for (std::int64_t i = 0; i < 1000; ++i) { rk[static_cast<std::size_t>(i)] = i; rv[static_cast<std::size_t>(i)] = static_cast<double>(i) * 0.5; }
-  const DataFrame right({{"k", Shelf(pluss::make_series(rk))}, {"v", Shelf(pluss::make_series(rv))}});
-  const DataFrame ab = df.features({"a", "b"});
-
   run_with("frame", "sum", [&] { return ab.sum(); }, per_feature);
   run_with("frame", "mean", [&] { return ab.mean(); }, per_feature);
   run_with("frame", "std", [&] { return ab.std(); }, per_feature);
@@ -160,5 +166,7 @@ int main(int argc, char** argv) {
   run_with("frame", "shift", [&] { return ab.shift(1); }, frame_cols);
   run_with("frame", "rank", [&] { return ab.rank(); }, frame_cols);
   run_with("frame", "drop_duplicates", [&] { return df.drop_duplicates(std::vector<std::string_view>{"k"}); }, frame_cols);
+  }
+  #include "family_elementwise.inc"
   return 0;
 }

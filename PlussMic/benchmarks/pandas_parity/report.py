@@ -13,49 +13,36 @@ ROOT = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
 sys.path.insert(0, os.path.join(ROOT, "PlussAI", "tools", "parity"))
 from tables import number_tables  # noqa: E402
 
-# (what the operation is, pandas call, PlussMic call), in the order the report lists them.
-CALLS = {
-    ("series", "sum"): ("sum of the values, nulls skipped", "`s.sum()`", "`a.sum()`"),
-    ("series", "mean"): ("mean", "`s.mean()`", "`a.mean()`"),
-    ("series", "std"): ("sample standard deviation", "`s.std()`", "`a.std()`"),
-    ("series", "var"): ("sample variance", "`s.var()`", "`a.var()`"),
-    ("series", "min"): ("smallest value", "`s.min()`", "`a.min()`"),
-    ("series", "max"): ("largest value", "`s.max()`", "`a.max()`"),
-    ("series", "median"): ("median", "`s.median()`", "`a.median()`"),
-    ("series", "nunique"): ("number of distinct values", "`k.nunique()`", "`k.ndistinct()`"),
-    ("series", "corr"): ("correlation of two series", "`s.corr(sb)`", "`a.corr(b)`"),
-    ("series", "cumsum"): ("running sum", "`s.cumsum()`", "`a.cumsum()`"),
-    ("series", "shift"): ("move values down one place", "`s.shift(1)`", "`a.shift(1)`"),
-    ("series", "diff"): ("difference to the previous value", "`s.diff()`", "`a.ts().diff()`"),
-    ("series", "abs"): ("absolute value", "`s.abs()`", "`a.abs()`"),
-    ("series", "add"): ("add two series", "`s + sb`", "`a.add(b)`"),
-    ("series", "mul_scalar"): ("multiply by 2.5", "`s * 2.5`", "`a.mul(2.5)`"),
-    ("series", "clip"): ("limit values to [-50, 50]", "`s.clip(-50, 50)`", "`a.clip(-50, 50)`"),
-    ("series", "fillna"): ("replace missing values with 0", "`s.fillna(0.0)`", "`a.fillnull(0.0)`"),
-    ("series", "dropna"): ("drop missing values", "`s.dropna()`", "`a.dropnull()`"),
-    ("series", "filter"): ("keep values where `b > 0`", "`sb[sb > 0]`", "`b.filter(b.gt(0.0))`"),
-    ("series", "sort"): ("sort ascending, missing last", "`s.sort_values()`", "`a.arrange()`"),
-    ("series", "rank"): ("rank, ties share the average", "`s.rank()`", "`a.rank()`"),
-    ("series", "quantile"): ("quartiles", "`s.quantile([.25, .5, .75])`", "`a.percentiles({0.25, 0.5, 0.75})`"),
-    ("series", "rolling_mean"): ("mean of the last 10 values", "`s.rolling(10, min_periods=1).mean()`", "`a.ts().rolling(10)`"),
-    ("series", "ewm_mean"): ("exponentially weighted mean, alpha 0.1", "`s.ewm(alpha=0.1).mean()`", "`a.ts().ewm(0.1)`"),
-    ("frame", "sum"): ("column sums", "`ab.sum()`", "`ab.sum()`"),
-    ("frame", "mean"): ("column means", "`ab.mean()`", "`ab.mean()`"),
-    ("frame", "std"): ("column standard deviations", "`ab.std()`", "`ab.std()`"),
-    ("frame", "corr"): ("correlation matrix", "`ab.corr()`", "`ab.corr()`"),
-    ("frame", "group_sum"): ("sum per key, 1,000 keys", "`df.groupby('k').sum()`", "`df.group().by({\"k\"}).sum()`"),
-    ("frame", "group_mean"): ("mean per key", "`df.groupby('k').mean()`", "`df.group().by({\"k\"}).mean()`"),
-    ("frame", "group_count"): ("count per key", "`df.groupby('k').count()`", "`df.group().by({\"k\"}).count()`"),
-    ("frame", "sort"): ("sort the frame by `b`", "`df.sort_values('b')`", "`df.sort().by(\"b\").yield()`"),
-    ("frame", "filter"): ("keep rows where `b > 0`", "`df[df['b'] > 0]`", "`df.filter(df.features(\"b\") > 0.0)`"),
-    ("frame", "merge"): ("left join to a 1,000-row table on `k`", "`df.merge(right, on='k', how='left')`", "`df.unify(\"k\", right, \"k\", \"left\")`"),
-    ("frame", "dropna"): ("drop rows with a missing value", "`df.dropna()`", "`df.dropnull()`"),
-    ("frame", "fillna"): ("replace missing values with 0", "`df.fillna(0.0)`", "`df.fillnull(0.0)`"),
-    ("frame", "cumsum"): ("running sums of two columns", "`ab.cumsum()`", "`ab.cumsum()`"),
-    ("frame", "shift"): ("move two columns down one place", "`ab.shift(1)`", "`ab.shift(1)`"),
-    ("frame", "rank"): ("rank two columns", "`ab.rank()`", "`ab.rank()`"),
-    ("frame", "drop_duplicates"): ("keep the first row of each key", "`df.drop_duplicates(subset=['k'])`", "`df.drop_duplicates({\"k\"})`"),
+CORE_METHODS = {
+    ("series", "sum"): ["shelf/sum"], ("series", "mean"): ["shelf/mean"], ("series", "std"): ["shelf/std"],
+    ("series", "var"): ["shelf/var"], ("series", "min"): ["shelf/min"], ("series", "max"): ["shelf/max"],
+    ("series", "median"): ["shelf/median"], ("series", "nunique"): ["shelf/ndistinct"], ("series", "corr"): ["shelf/corr"],
+    ("series", "cumsum"): ["shelf/cumsum"], ("series", "shift"): ["shelf/shift"], ("series", "diff"): ["shelf-ts/diff"],
+    ("series", "abs"): ["shelf/abs"], ("series", "add"): ["shelf/add"], ("series", "mul_scalar"): ["shelf/mul"],
+    ("series", "clip"): ["shelf/clip"], ("series", "fillna"): ["shelf/fillnull"], ("series", "dropna"): ["shelf/dropnull"],
+    ("series", "filter"): ["shelf/filter"], ("series", "sort"): ["shelf/arrange"], ("series", "rank"): ["shelf/rank"],
+    ("series", "quantile"): ["shelf/percentiles"], ("series", "rolling_mean"): ["shelf-ts/rolling"],
+    ("series", "ewm_mean"): ["shelf-ts/ewm"],
+    ("frame", "sum"): ["dataframe/sum"], ("frame", "mean"): ["dataframe/mean"], ("frame", "std"): ["dataframe/std"],
+    ("frame", "corr"): ["dataframe/corr"], ("frame", "group_sum"): ["dataframe-group/by", "dataframe-group/sum", "dataframe/group"],
+    ("frame", "group_mean"): ["dataframe-group/mean"], ("frame", "group_count"): ["dataframe-group/count"],
+    ("frame", "sort"): ["dataframe/sort", "dataframe-sort/by", "dataframe-sort/yield"], ("frame", "filter"): ["dataframe/filter"],
+    ("frame", "merge"): ["dataframe/unify"], ("frame", "dropna"): ["dataframe/dropnull"], ("frame", "fillna"): ["dataframe/fillnull"],
+    ("frame", "cumsum"): ["dataframe/cumsum"], ("frame", "shift"): ["dataframe/shift"], ("frame", "rank"): ["dataframe/rank"],
+    ("frame", "drop_duplicates"): ["dataframe/drop_duplicates"],
 }
+
+FAMILY_TITLES = {
+    "core": "Everyday calls",
+    "elementwise": "Element-wise arithmetic, comparison, logic and mathematics",
+}
+
+
+def methods_of(r):
+    if r.get("family", "core") == "core":
+        return CORE_METHODS[(r["group"], r["op"])]
+    base = r["op"].split("__")[0]
+    return [("shelf/" if r["group"] == "series" else "dataframe/") + base]
 
 
 def sci(x):
@@ -80,14 +67,60 @@ def table(rows, head, line):
     return "\n".join(out)
 
 
+def name_of(r):
+    return f"`{r['op'].replace('__', ' ')}`" if "__" in r["op"] else f"`{r['op']}`"
+
+
 def slow_list(rows, n):
     worst = sorted((r for r in rows if ratio(r)), key=ratio, reverse=True)[:n]
-    return ", ".join(f"`{r['op']}` ({ratio(r):.1f} times)" for r in worst)
+    return ", ".join(f"{name_of(r)} ({ratio(r):.1f} times)" for r in worst)
 
 
 def fast_list(rows, n):
     best = sorted((r for r in rows if ratio(r) and ratio(r) < 1.0), key=ratio)[:n]
-    return ", ".join(f"`{r['op']}` ({1 / ratio(r):.1f} times faster)" for r in best)
+    return ", ".join(f"{name_of(r)} ({1 / ratio(r):.1f} times faster)" for r in best)
+
+
+def is_ok(r):
+    return r["status"].startswith("match")
+
+
+def coverage(rows):
+    """Returns (list of per-method records, per-family summary)."""
+    import coverage as cov
+    by_method = {}
+    for r in rows:
+        for m in methods_of(r):
+            by_method.setdefault(m, []).append(r)
+    records, summary = [], {}
+    for family, directory, label, method, call, reason in cov.table():
+        key = f"{directory}/{method}"
+        got = by_method.get(key, [])
+        if call is None:
+            status = "no pandas equivalent"
+        elif not got:
+            status = "not yet compared"
+        elif all(is_ok(r) for r in got):
+            status = "compared, agrees"
+        else:
+            status = "compared, differs"
+        records.append((family, directory, label, method, call, reason, status, got))
+        row = summary.setdefault(family, {"methods": 0, "agrees": 0, "differs": 0, "pending": 0, "none": 0})
+        row["methods"] += 1
+        row[{"compared, agrees": "agrees", "compared, differs": "differs", "not yet compared": "pending",
+             "no pandas equivalent": "none"}[status]] += 1
+    return records, summary
+
+
+def write_coverage(records, path):
+    lines = ["# Method coverage of the pandas comparison", "",
+             "Every public `Shelf` and `DataFrame` method (and the methods of their accessors) with the pandas call it is compared with, or the",
+             "reason there is none. This file is written by `report.py`; the statuses come from `results.json`.", "",
+             "| Family | Method | pandas call | Status | Calls that cover it |", "| --- | --- | --- | --- | --- |"]
+    for family, directory, label, method, call, reason, status, got in records:
+        used = ", ".join(f"`{r['op'].replace('__', ' ')}`" for r in got) if got else ""
+        lines.append(f"| {family} | `{method}` | {('`' + call + '`') if call else reason} | {status} | {used} |")
+    open(path, "w").write("\n".join(lines) + "\n")
 
 
 def main():
@@ -97,26 +130,73 @@ def main():
     args = ap.parse_args()
     data = json.load(open(args.results))
     meta, rows = data["meta"], data["rows"]
-    series = [r for r in rows if r["group"] == "series"]
-    frame = [r for r in rows if r["group"] == "frame"]
-    matched = sum(r["status"] == "match" for r in rows)
+    for r in rows:
+        r.setdefault("family", "core")
+    matched = sum(is_ok(r) for r in rows)
+    by_design = [r for r in rows if r["status"] == "match (missing by design)"]
+    differing = [r for r in rows if not is_ok(r)]
     worst = max((r for r in rows if r["max_rel"] is not None), key=lambda r: r["max_rel"])
     top = max((r for r in rows if ratio(r)), key=ratio)
     faster = [r for r in rows if ratio(r) and ratio(r) < 1.0]
     close = [r for r in rows if ratio(r) and 1.0 <= ratio(r) <= 2.0]
     slower = [r for r in rows if ratio(r) and ratio(r) > 2.0]
+    records, summary = coverage(rows)
+    write_coverage(records, os.path.join(HERE, "coverage.md"))
+    total = {k: sum(v[k] for v in summary.values()) for k in ["methods", "agrees", "differs", "pending", "none"]}
+
+    def summary_line(f):
+        v = summary[f]
+        return [f, str(v["methods"]), str(v["agrees"]), str(v["differs"]), str(v["pending"]), str(v["none"])]
+
+    cov_rows = list(summary)
+    cov_table = table(cov_rows, ["Family", "Methods", "Compared, agree", "Compared, differ", "Not yet compared", "No pandas equivalent"], summary_line)
+    cov_table += f"\n| **All** | **{total['methods']}** | **{total['agrees']}** | **{total['differs']}** | **{total['pending']}** | **{total['none']}** |"
 
     def acc(r):
-        what, theirs, mine = CALLS[(r["group"], r["op"])]
-        return [f"`{r['op']}`", what, theirs, mine, str(r["length"]), sci(r["max_abs"]), sci(r["max_rel"]),
-                "agree" if r["status"] == "match" else r["status"]]
+        base = r["op"].split("__")[0]
+        variant = r["op"].split("__")[1] if "__" in r["op"] else ""
+        what = {"series": "single column", "frame": "table"}[r["group"]]
+        return [name_of(r), what, str(r["length"]), sci(r["max_abs"]), sci(r["max_rel"]),
+                "agree" if r["status"] == "match" else ("agree; missing cells stay missing" if r["status"] == "match (missing by design)" else r["status"])]
 
     def perf(r):
-        return [f"`{r['op']}`", ms(r["pandas_ms"]), ms(r["pluss_ms"]), fmt_ratio(ratio(r))]
+        return [name_of(r), "single column" if r["group"] == "series" else "table", ms(r["pandas_ms"]), ms(r["pluss_ms"]), fmt_ratio(ratio(r))]
 
-    acc_head = ["Operation", "What it computes", "pandas", "PlussMic", "Result length", "Largest absolute difference",
-                "Largest relative difference", "Result"]
-    perf_head = ["Operation", "pandas (ms)", "PlussMic (ms)", "PlussMic divided by pandas"]
+    acc_head = ["Call", "Object", "Result length", "Largest absolute difference", "Largest relative difference", "Result"]
+    perf_head = ["Call", "Object", "pandas (ms)", "PlussMic (ms)", "PlussMic divided by pandas"]
+
+    families = []
+    for f in FAMILY_TITLES:
+        frows = [r for r in rows if r["family"] == f]
+        if frows:
+            families.append((f, frows))
+    sections = []
+    for f, frows in families:
+        fm = sum(is_ok(r) for r in frows)
+        body = f"""## {FAMILY_TITLES[f]}
+
+{fm} of the {len(frows)} calls in this family agree. @@REF[acc_{f}] gives the accuracy of each call and @@REF[perf_{f}] its time.
+
+@@TABLE[acc_{f}] Accuracy: {FAMILY_TITLES[f].lower()}, PlussMic against pandas
+
+{table(frows, acc_head, acc)}
+
+@@TABLE[perf_{f}] Performance: {FAMILY_TITLES[f].lower()}, {meta['rows']:,} values
+
+{table(frows, perf_head, perf)}
+"""
+        sections.append(body)
+
+    design_text = ""
+    if by_design:
+        design_text = f"""## Where the two libraries differ by design
+
+{len(by_design)} calls are counted as agreeing with a stated difference. A comparison, a logical operation or a similar call on a cell that is
+missing returns a missing cell in PlussMic, and returns false in pandas (true for not-equal). The comparison pages of the
+reference describe this: a missing value is never equal or unequal to anything, including another missing value. For these calls
+the cells that are not missing are compared with the 1e-8 rule, and the missing cells of the result must be exactly the missing cells
+of the input. The calls are: {", ".join(f"{name_of(r)} ({'table' if r['group'] == 'frame' else 'single column'})" for r in by_design)}.
+"""
 
     text = f"""# PlussMic and pandas: accuracy and speed
 
@@ -127,69 +207,57 @@ calls on the same data. It asks two questions of each call: does it return the s
 
 Both libraries read the same {meta['rows']:,} values from binary files written once by a script, so nothing differs in the input.
 `a` is a column of doubles in which one value in 31 is missing, `b` is a column of doubles without missing values, and `k` is an
-integer key with 1,000 distinct values. The frame calls work on the three columns together, or on `a` and `b` where the table says so.
+integer key with 1,000 distinct values. The table calls work on the columns together, or on `a` and `b` where the table says so.
 
 Each call ran once to warm up and its result was kept for the comparison. It then ran {meta['repeats']} more times, and the table shows
 the median of those times. Only the call itself is timed: turning a result into host numbers for the comparison happens after
-the clock stops, and the pandas calls are timed the same way. Everything ran in one process on one machine with nothing else
+the clock stops, and the pandas calls are timed the same way. Everything ran on one machine with nothing else
 running: {meta['system']} {meta['machine']}, Python {meta['python']}, pandas {meta['pandas']}, numpy {meta['numpy']}. The numbers
 describe this machine and these inputs, and a different machine will give different times.
 
 A pair of results counts as agreeing when every value has a relative difference of at most 1e-8 against the pandas value
-(the difference divided by the larger of 1 and the pandas value's size) and the missing values sit in the same places. Group and
-join results are lined up by key before they are compared, because the two libraries may list the keys in a different order.
+(the difference divided by the larger of 1 and the pandas value's size), infinite values are infinite with the same sign, and the missing
+values sit in the same places. Group and join results are lined up by key before they are compared, because the two libraries may list the keys in a different order.
 
-## Accuracy
+## Coverage
 
-{matched} of the {len(rows)} calls agree. @@REF[acc_series] lists the single-column calls and @@REF[acc_frame] the table calls.
-The largest relative difference in the whole run is {sci(worst['max_rel'])}, in `{worst['op']}`
-({'single column' if worst['group'] == 'series' else 'table'}), still well inside the limit of 1e-8.
+@@REF[coverage] counts the public methods of `Shelf`, `DataFrame` and their accessors that this comparison covers. {total['agrees']} of the
+{total['methods']} methods are compared and agree, {total['differs']} are compared and differ, {total['pending']} have a pandas counterpart and are
+not compared yet, and {total['none']} have no pandas counterpart (the full list, with the pandas call or the reason for each method, is in
+[`pandas_parity/coverage.md`](pandas_parity/coverage.md)).
 
-@@TABLE[acc_series] Accuracy: single-column calls, PlussMic `Shelf` against pandas `Series`
+@@TABLE[coverage] Accuracy: how many methods of each family are compared with pandas
 
-{table(series, acc_head, acc)}
+{cov_table}
 
-@@TABLE[acc_frame] Accuracy: table calls, PlussMic `DataFrame` against pandas `DataFrame`
+## Summary
 
-{table(frame, acc_head, acc)}
+Across {len(rows)} calls, {matched} agree and {len(differing)} do not. The largest relative difference among calls that have values to compare is {sci(worst['max_rel'])} (`{worst['op'].replace('__', ' ')}`).
+PlussMic was faster in {len(faster)} calls, up to two times slower in {len(close)}, and more than two times slower in {len(slower)}. The widest gap is
+{name_of(top)} on a {'single column' if top['group'] == 'series' else 'table'}, at {ratio(top):.1f} times the pandas time, so it is the first call to examine.
+The slowest ten calls are {slow_list(rows, 10)}.
 
-An earlier run of the same comparison found a real difference in `ewm_mean`. PlussMic computed the adjusted exponential mean from
+{design_text}
+{chr(10).join(sections)}
+
+An earlier run of the same comparison found a real difference in the adjusted exponential mean. PlussMic computed it from
 weights that grow like one over (1 minus alpha) to the power of the row number. With alpha 0.1 those weights pass the largest
 double after about 6,700 rows, so every later value came out infinite and then missing, while pandas returned numbers. PlussMic now
 adds the weights up in blocks short enough to stay inside the double range and carries the running sums from one block to the next,
 for the mean and for the variance and standard deviation that use the same weights. A test over 30,000 values checks the mean
-against the running recursion. The rows in @@REF[acc_series] are from the run after that change.
-
-## Speed
-
-@@REF[perf_series] and @@REF[perf_frame] give the median time of each call. A ratio below 1 means PlussMic was faster. Across the
-{len(rows)} calls, PlussMic was faster in {len(faster)}, up to two times slower in {len(close)}, and more than two times slower
-in {len(slower)}.
-
-@@TABLE[perf_series] Performance: single-column calls, {meta['rows']:,} values
-
-{table(series, perf_head, perf)}
-
-@@TABLE[perf_frame] Performance: table calls, {meta['rows']:,} rows
-
-{table(frame, perf_head, perf)}
-
-For single columns, PlussMic is ahead of pandas on {fast_list(series, 4)}. The widest gaps in the other direction are {slow_list(series, 4)}.
-For tables, PlussMic is ahead on {fast_list(frame, 3)}, and the widest gaps are {slow_list(frame, 4)}.
-
-The widest gap in the whole run is `{top['op']}` on a {'single column' if top['group'] == 'series' else 'table'}, at {ratio(top):.1f} times
-the pandas time, so it is the first call to examine. The results of every call agree, so the gaps are about time and not about values.
+against the running recursion. The rows in this report are from the run after that change.
 
 ## Reproduce
 
 ```bash
-env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --rows {meta['rows']} --repeats {meta['repeats']}
+env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family core --rows {meta['rows']} --repeats {meta['repeats']}
+env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family elementwise --rows {meta['rows']} --repeats {meta['repeats']}
 python3 PlussMic/benchmarks/pandas_parity/report.py
 ```
 
-`run.py` writes the inputs, builds and runs `bench.cpp` with `pluss`, times the pandas calls, compares the results and writes
-`results.json`. `report.py` turns that file into this page. The raw numbers of the run in this report are in
-[`pandas_parity/results.json`](pandas_parity/results.json).
+`run.py` writes the inputs, builds and runs `bench.cpp` with `pluss`, times the pandas calls, compares the results and adds them to
+`results.json`; each `--family` replaces only its own rows. `report.py` turns that file into this page and into `coverage.md`. The raw
+numbers of the run in this report are in [`pandas_parity/results.json`](pandas_parity/results.json).
 """
     with open(args.out, "w") as f:
         f.write(number_tables(text))
