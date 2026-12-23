@@ -15,6 +15,15 @@ Shelf ShelfTimelineAccessor::floor(std::string_view unit) const
 Rounds every row of the bound shelf *down* to the nearest `unit` boundary, in
 local wall time — same length, still `Timeline`-kind.
 
+- Flooring happens in **local wall time** (per the shelf's current timezone),
+  then maps back — so `floor("D")` aligns to local midnight, not necessarily
+  UTC midnight, if the timezone isn't `"UTC"`.
+- `unit` cannot be empty, and only accepts the fixed clock units listed above —
+  see [`period()`](period.md) for month/year truncation instead.
+- `.tl()` requires the bound shelf to already be `Timeline`-kind —
+  the accessor's constructor throws otherwise.
+- A `NaT` row stays `NaT` (displays as `"NULL"`) regardless of `unit`.
+
 ## Parameters
 
 **unit** (`std::string_view`)
@@ -29,87 +38,143 @@ empty. Coarser units (weeks, months) aren't supported.
     A new `Timeline`-kind shelf, same length as the bound shelf,
     floored to `unit`.
 
-## Examples
+## Errors
 
-Example 1. Floor every row to the nearest hour.
+Raises `pluss::Error` when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Floor every row to the nearest hour.
+
+<!-- example: table/reference/shelf_timeline/floor_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto events = Shelf(pluss::make_timeline({
-    "2024-06-01T09:47:12Z",
-    "2024-06-01T14:05:00Z",
-}));
-auto out = events.tl().floor("H");
-std::cout << out;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto events = Shelf(pluss::make_timeline({
+      "2024-06-01T09:47:12Z",
+      "2024-06-01T14:05:00Z",
+  }));
+  auto out = events.tl().floor("H");
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  2024-06-01 09:00:00
 1  2024-06-01 14:00:00
-
 ptype: Timeline
 ```
+<!-- /example -->
 
-Example 2. Floor to the nearest day *after* relabeling the display timezone —
-`"D"` aligns to **local** midnight, not UTC midnight.
+### Example 2
 
+Floor to the nearest day *after* relabeling the display timezone — `"D"` aligns to **local** midnight, not UTC midnight.
+
+<!-- example: table/reference/shelf_timeline/floor_2.cpp -->
 ```cpp
-auto ts = Shelf(pluss::make_timeline({"2024-01-15T03:00:00Z"}));
-auto local = ts.tl().tz("America/New_York");
-std::cout << local;
+#include <pluss/pluss.h>
 
-auto out2 = local.tl().floor("D");
-std::cout << out2;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto ts = Shelf(pluss::make_timeline({"2024-01-15T03:00:00Z"}));
+  auto local = ts.tl().tz("America/New_York");
+  std::cout << local; std::cout << "\n";
+
+  auto out2 = local.tl().floor("D");
+  std::cout << out2; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (before)
+Output
 
 ```text
 0  2024-01-14 22:00:00
 ptype: Timeline
-```
 
-### Output (after)
-
-```text
 0  2024-01-14
 ptype: Timeline
 ```
+<!-- /example -->
 
-`2024-01-15T03:00:00Z` is `2024-01-14 22:00:00` in `America/New_York` (UTC-5 in
-January); floored in that local wall time, it lands on `2024-01-14`'s midnight
-— a full UTC day *earlier* than the UTC calendar date would suggest.
+### Example 3
 
-Example 3. An unsupported unit throws.
+An unsupported unit throws.
 
+<!-- example: table/reference/shelf_timeline/floor_3.cpp -->
 ```cpp
-try {
-  auto bad = events.tl().floor("week");
-} catch (const pluss::Error& e) {
-  std::string msg(e.message());
-  std::cout << msg.substr(0, msg.find('\n')) << "\n";
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto events = Shelf(pluss::make_timeline({
+      "2024-06-01T09:47:12Z",
+      "2024-06-01T14:05:00Z",
+  }));
+  try {
+    auto bad = events.tl().floor("week");
+  } catch (const pluss::Error& e) {
+    std::string msg(e.message());
+    std::cout << msg.substr(0, msg.find('\n')) << "\n";
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
 Timeline: unsupported unit (expected S/min/H/D)
 ```
+<!-- /example -->
 
-## Notes
+### Example 4
 
-- Flooring happens in **local wall time** (per the shelf's current timezone),
-  then maps back — so `floor("D")` aligns to local midnight, not necessarily
-  UTC midnight, if the timezone isn't `"UTC"`.
-- `unit` cannot be empty, and only accepts the fixed clock units listed above —
-  see [`period()`](period.md) for month/year truncation instead.
-- `.tl()` requires the bound shelf to already be `Timeline`-kind —
-  the accessor's constructor throws otherwise.
-- A `NaT` row stays `NaT` (displays as `"NULL"`) regardless of `unit`.
+An error: a shelf without a value cannot be used.
+
+<!-- example: table/reference/shelf_timeline/floor_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto events = Shelf(pluss::make_timeline({
+      "2024-06-01T09:47:12Z",
+      "2024-06-01T14:05:00Z",
+  }));
+  Shelf bad;
+  try {
+    auto out = bad.tl().floor("H");
+  } catch (const pluss::Error& e) {
+    std::cout << "floor: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+floor: Shelf::tl: Shelf is undefined. It has no value: it was declared without one, or its value was moved to another variable. Give it a value before passing it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -128,3 +193,4 @@ Timeline: unsupported unit (expected S/min/H/D)
     <span class="title">fmt</span>
   </a>
 </div>
+

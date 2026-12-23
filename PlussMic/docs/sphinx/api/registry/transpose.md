@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: d6a35aeab606 -->
 
 # Registry::transpose
 

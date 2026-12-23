@@ -37,6 +37,13 @@ table is pivoted, the z-grid still has to be numeric so it can be rendered in 3D
 [`surface()`](surface.md)'s important callout for the full explanation.
 ```
 
+- Every construction detail is shared with [`surface()`](surface.md) — only the final
+  trace shape differs (mesh edges vs. a filled surface).
+- The pivot step supports the broader grouped op set now too; the remaining practical
+  constraint is still numeric convertibility of the rendered z-grid.
+- Returns a `pluss::pl::Studio` — see [`line()`](line.md)'s important callout for how to
+  view or save the result.
+
 ## Parameters
 
 **x_feature** (`std::string_view`)
@@ -74,84 +81,208 @@ for mesh edges) is available via `options.trace.preset`.
     A figure with one 3D pane containing a single wireframe-mesh trace over the aggregated
     grid.
 
-## Examples
+## Errors
 
-Example 1. Default `op` (`Mean`): the same numeric grid `surface()`'s Example 1 draws,
-rendered as edges instead of a filled mesh.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Default `op` (`Mean`): the same numeric grid `surface()`'s Example 1 draws, rendered as edges instead of a filled mesh.
+
+<!-- example: table/reference/dataframe_plot3d/wireframe_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto readings = DataFrame({
-    {"depth_m", Shelf(pluss::make_series({10.0, 10.0, 20.0, 20.0, 30.0, 30.0}))},
-    {"hour",    Shelf(pluss::make_series({0.0, 12.0, 0.0, 12.0, 0.0, 12.0}))},
-    {"temp_c",  Shelf(pluss::make_series({18.0, 20.0, 15.0, 16.5, 12.0, 12.5}))},
-});
+#include <iostream>
 
-auto chart = readings.plot3d().wireframe("hour", "depth_m", "temp_c");
-chart.save_svg("temp_wireframe.svg");
+int main() {
+  using namespace pluss::table;
+
+  auto readings = DataFrame({
+      {"depth_m", Shelf(pluss::make_series({10.0, 10.0, 20.0, 20.0, 30.0, 30.0}))},
+      {"hour",    Shelf(pluss::make_series({0.0, 12.0, 0.0, 12.0, 0.0, 12.0}))},
+      {"temp_c",  Shelf(pluss::make_series({18.0, 20.0, 15.0, 16.5, 12.0, 12.5}))},
+  });
+
+  auto chart = readings.plot3d().wireframe("hour", "depth_m", "temp_c");
+  chart.save_svg("temp_wireframe.svg");
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
 ```
 
-![Output of Example 1](img/wireframe-1.svg)
+Output
 
-Example 2. A different aggregation (`Min`).
+```text
+panes: 1
+```
+<!-- /example -->
 
+### Example 2
+
+A different aggregation (`Min`).
+
+<!-- example: table/reference/dataframe_plot3d/wireframe_2.cpp -->
 ```cpp
-auto chart = readings.plot3d().wireframe("hour", "depth_m", "temp_c", DataFrame::GroupOp::Min);
-chart.show();
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto readings = DataFrame({
+      {"depth_m", Shelf(pluss::make_series({10.0, 10.0, 20.0, 20.0, 30.0, 30.0}))},
+      {"hour",    Shelf(pluss::make_series({0.0, 12.0, 0.0, 12.0, 0.0, 12.0}))},
+      {"temp_c",  Shelf(pluss::make_series({18.0, 20.0, 15.0, 16.5, 12.0, 12.5}))},
+  });
+  auto chart = readings.plot3d().wireframe("hour", "depth_m", "temp_c", DataFrame::GroupOp::Min);
+
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
 ```
 
-![Output of Example 2](img/wireframe-2.svg)
+Output
 
-Example 3. The `Wireframe` trace preset, tuned for mesh-edge rendering.
+```text
+panes: 1
+```
+<!-- /example -->
 
+### Example 3
+
+The `Wireframe` trace preset, tuned for mesh-edge rendering.
+
+<!-- example: table/reference/dataframe_plot3d/wireframe_3.cpp -->
 ```cpp
-Wireframe3DPlotOptions options;
-options.trace.preset = pluss::pl::flash::TracePreset3D::Wireframe;
+#include <pluss/pluss.h>
 
-auto chart = readings.plot3d().wireframe("hour", "depth_m", "temp_c", DataFrame::GroupOp::Mean, options);
-chart.save_pdf("temp_wireframe_styled.pdf");
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto readings = DataFrame({
+      {"depth_m", Shelf(pluss::make_series({10.0, 10.0, 20.0, 20.0, 30.0, 30.0}))},
+      {"hour",    Shelf(pluss::make_series({0.0, 12.0, 0.0, 12.0, 0.0, 12.0}))},
+      {"temp_c",  Shelf(pluss::make_series({18.0, 20.0, 15.0, 16.5, 12.0, 12.5}))},
+  });
+  Wireframe3DPlotOptions options;
+  options.trace.preset = pluss::pl::flash::TracePreset3D::Wireframe;
+
+  auto chart = readings.plot3d().wireframe("hour", "depth_m", "temp_c", DataFrame::GroupOp::Mean, options);
+  chart.save_pdf("temp_wireframe_styled.pdf");
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
 ```
 
-![Output of Example 3](img/wireframe-3.svg)
+Output
 
-Example 4. A categorical `x_feature`, falling back to positional x-coordinates exactly
-like [`surface()`](surface.md)'s Example 3.
+```text
+panes: 1
+```
+<!-- /example -->
 
+### Example 4
+
+A categorical `x_feature`, falling back to positional x-coordinates exactly like [`surface()`](surface.md)'s Example 3.
+
+<!-- example: table/reference/dataframe_plot3d/wireframe_4.cpp -->
 ```cpp
-auto tagged = DataFrame({
-    {"site",   Shelf(pluss::make_note({"north", "north", "south", "south"}))},
-    {"depth_m", Shelf(pluss::make_series({10.0, 20.0, 10.0, 20.0}))},
-    {"temp_c",  Shelf(pluss::make_series({18.0, 15.0, 19.0, 16.0}))},
-});
+#include <pluss/pluss.h>
 
-auto chart = tagged.plot3d().wireframe("site", "depth_m", "temp_c");
-chart.show();
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto tagged = DataFrame({
+      {"site",   Shelf(pluss::make_note({"north", "north", "south", "south"}))},
+      {"depth_m", Shelf(pluss::make_series({10.0, 20.0, 10.0, 20.0}))},
+      {"temp_c",  Shelf(pluss::make_series({18.0, 15.0, 19.0, 16.0}))},
+  });
+
+  auto chart = tagged.plot3d().wireframe("site", "depth_m", "temp_c");
+
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
 ```
 
-![Output of Example 4](img/wireframe-4.svg)
+Output
 
-Example 5. `Var` is now supported, producing a sample-variance mesh.
+```text
+panes: 1
+```
+<!-- /example -->
 
+### Example 5
+
+`Var` is now supported, producing a sample-variance mesh.
+
+<!-- example: table/reference/dataframe_plot3d/wireframe_5.cpp -->
 ```cpp
-auto repeated = DataFrame({
-    {"depth_m", Shelf(pluss::make_series({10.0, 10.0, 10.0, 10.0, 20.0, 20.0, 20.0, 20.0}))},
-    {"hour",    Shelf(pluss::make_series({0.0, 0.0, 12.0, 12.0, 0.0, 0.0, 12.0, 12.0}))},
-    {"temp_c",  Shelf(pluss::make_series({18.0, 20.0, 15.0, 19.0, 14.0, 15.0, 11.0, 13.0}))},
-});
+#include <pluss/pluss.h>
 
-auto chart = repeated.plot3d().wireframe("hour", "depth_m", "temp_c", DataFrame::GroupOp::Var);
-chart.show();
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto repeated = DataFrame({
+      {"depth_m", Shelf(pluss::make_series({10.0, 10.0, 10.0, 10.0, 20.0, 20.0, 20.0, 20.0}))},
+      {"hour",    Shelf(pluss::make_series({0.0, 0.0, 12.0, 12.0, 0.0, 0.0, 12.0, 12.0}))},
+      {"temp_c",  Shelf(pluss::make_series({18.0, 20.0, 15.0, 19.0, 14.0, 15.0, 11.0, 13.0}))},
+  });
+
+  auto chart = repeated.plot3d().wireframe("hour", "depth_m", "temp_c", DataFrame::GroupOp::Var);
+
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- Every construction detail is shared with [`surface()`](surface.md) — only the final
-  trace shape differs (mesh edges vs. a filled surface).
-- The pivot step supports the broader grouped op set now too; the remaining practical
-  constraint is still numeric convertibility of the rendered z-grid.
-- Returns a `pluss::pl::Studio` — see [`line()`](line.md)'s important callout for how to
-  view or save the result.
+```text
+panes: 1
+```
+<!-- /example -->
+
+### Example 6
+
+An error: a frame without a value cannot be used.
+
+<!-- example: table/reference/dataframe_plot3d/wireframe_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto readings = DataFrame({
+      {"depth_m", Shelf(pluss::make_series({10.0, 10.0, 20.0, 20.0, 30.0, 30.0}))},
+      {"hour",    Shelf(pluss::make_series({0.0, 12.0, 0.0, 12.0, 0.0, 12.0}))},
+      {"temp_c",  Shelf(pluss::make_series({18.0, 20.0, 15.0, 16.5, 12.0, 12.5}))},
+  });
+  DataFrame bad;
+  try {
+    auto chart = bad.plot3d().wireframe("hour", "depth_m", "temp_c");
+  } catch (const pluss::Error& e) {
+    std::cout << "wireframe: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+wireframe: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -166,3 +297,4 @@ chart.show();
     <span class="title">surface</span>
   </a>
 </div>
+

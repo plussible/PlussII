@@ -67,6 +67,16 @@ the same zero-fill behavior documented for [`heatmap()`](../dataframe-plot/heatm
 grouped mode, not the `NaN`-gap behavior of [`parallel()`](../dataframe-plot/parallel.md).
 ```
 
+- Numeric aggregations (everything but `Count`/`Ndistinct`) require `z_feature` to already be
+  a numeric `Series`.
+- `Mode` follows `pivot_table()`'s broader semantics, but only makes sense here when the
+  resulting mode values still convert numerically for plotting.
+- x/y grid coordinates are parsed-as-number-or-positional-fallback — see the note above.
+- Rows with an invalid `x_feature`/`y_feature` are dropped; missing `(x, y)` cells fill to
+  `0`, not `NaN`.
+- Returns a `pluss::pl::Studio` — see [`line()`](line.md)'s important callout for how to
+  view or save the result.
+
 ## Parameters
 
 **x_feature** (`std::string_view`)
@@ -102,112 +112,239 @@ fields of its own beyond these two.
     A figure with one 3D pane containing a single continuous surface-mesh trace over the
     aggregated grid.
 
-## Examples
+## Errors
 
-Example 1. Default `op` (`Mean`): a numeric x/y grid, aggregated by mean.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Default `op` (`Mean`): a numeric x/y grid, aggregated by mean.
+
+<!-- example: table/reference/dataframe_plot3d/surface_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto readings = DataFrame({
-    {"depth_m", Shelf(pluss::make_series({10.0, 10.0, 20.0, 20.0, 30.0, 30.0}))},
-    {"hour",    Shelf(pluss::make_series({0.0, 12.0, 0.0, 12.0, 0.0, 12.0}))},
-    {"temp_c",  Shelf(pluss::make_series({18.0, 20.0, 15.0, 16.5, 12.0, 12.5}))},
-});
+#include <iostream>
 
-auto chart = readings.plot3d().surface("hour", "depth_m", "temp_c");
-chart.save_svg("temp_surface.svg");
+int main() {
+  using namespace pluss::table;
+
+  auto readings = DataFrame({
+      {"depth_m", Shelf(pluss::make_series({10.0, 10.0, 20.0, 20.0, 30.0, 30.0}))},
+      {"hour",    Shelf(pluss::make_series({0.0, 12.0, 0.0, 12.0, 0.0, 12.0}))},
+      {"temp_c",  Shelf(pluss::make_series({18.0, 20.0, 15.0, 16.5, 12.0, 12.5}))},
+  });
+
+  auto chart = readings.plot3d().surface("hour", "depth_m", "temp_c");
+  chart.save_svg("temp_surface.svg");
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
 ```
 
-`hour`'s two distinct values (`0.0`, `12.0`) become x-columns; `depth_m`'s three distinct
-values (`10.0`, `20.0`, `30.0`) become y-rows; each cell is the mean `temp_c` for that
-hour/depth combination — here, each combination happens to have exactly one matching row,
-so the "mean" is just that row's own value.
+Output
 
-![Output of Example 1](img/surface-1.svg)
+```text
+panes: 1
+```
+<!-- /example -->
 
-Example 2. A different aggregation (`Max`).
+### Example 2
 
+A different aggregation (`Max`).
+
+<!-- example: table/reference/dataframe_plot3d/surface_2.cpp -->
 ```cpp
-auto chart = readings.plot3d().surface("hour", "depth_m", "temp_c", DataFrame::GroupOp::Max);
-chart.show();
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto readings = DataFrame({
+      {"depth_m", Shelf(pluss::make_series({10.0, 10.0, 20.0, 20.0, 30.0, 30.0}))},
+      {"hour",    Shelf(pluss::make_series({0.0, 12.0, 0.0, 12.0, 0.0, 12.0}))},
+      {"temp_c",  Shelf(pluss::make_series({18.0, 20.0, 15.0, 16.5, 12.0, 12.5}))},
+  });
+  auto chart = readings.plot3d().surface("hour", "depth_m", "temp_c", DataFrame::GroupOp::Max);
+
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
 ```
 
-![Output of Example 2](img/surface-2.svg)
+Output
 
-Example 3. A categorical `x_feature`: falls back to evenly spaced positional x-coordinates
-instead of parsed numeric values.
+```text
+panes: 1
+```
+<!-- /example -->
 
+### Example 3
+
+A categorical `x_feature`: falls back to evenly spaced positional x-coordinates instead of parsed numeric values.
+
+<!-- example: table/reference/dataframe_plot3d/surface_3.cpp -->
 ```cpp
-auto tagged = DataFrame({
-    {"site",   Shelf(pluss::make_note({"north", "north", "south", "south"}))},
-    {"depth_m", Shelf(pluss::make_series({10.0, 20.0, 10.0, 20.0}))},
-    {"temp_c",  Shelf(pluss::make_series({18.0, 15.0, 19.0, 16.0}))},
-});
+#include <pluss/pluss.h>
 
-auto chart = tagged.plot3d().surface("site", "depth_m", "temp_c");
-chart.save_pdf("site_surface.pdf");
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto tagged = DataFrame({
+      {"site",   Shelf(pluss::make_note({"north", "north", "south", "south"}))},
+      {"depth_m", Shelf(pluss::make_series({10.0, 20.0, 10.0, 20.0}))},
+      {"temp_c",  Shelf(pluss::make_series({18.0, 15.0, 19.0, 16.0}))},
+  });
+
+  auto chart = tagged.plot3d().surface("site", "depth_m", "temp_c");
+  chart.save_pdf("site_surface.pdf");
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
 ```
 
-`site`'s two values (`"north"`, `"south"`) don't parse as numbers, so the x-axis places
-them at positions `0.0` and `1.0` instead of any meaningful numeric spacing.
+Output
 
-![Output of Example 3](img/surface-3.svg)
+```text
+panes: 1
+```
+<!-- /example -->
 
-Example 4. Missing `(x, y)` combinations fill to zero.
+### Example 4
 
+Missing `(x, y)` combinations fill to zero.
+
+<!-- example: table/reference/dataframe_plot3d/surface_4.cpp -->
 ```cpp
-auto sparse = DataFrame({
-    {"x", Shelf(pluss::make_series({1.0, 2.0}))},
-    {"y", Shelf(pluss::make_series({1.0, 2.0}))},
-    {"z", Shelf(pluss::make_series({5.0, 8.0}))},
-});
+#include <pluss/pluss.h>
 
-auto chart = sparse.plot3d().surface("x", "y", "z");
-chart.show();
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto sparse = DataFrame({
+      {"x", Shelf(pluss::make_series({1.0, 2.0}))},
+      {"y", Shelf(pluss::make_series({1.0, 2.0}))},
+      {"z", Shelf(pluss::make_series({5.0, 8.0}))},
+  });
+
+  auto chart = sparse.plot3d().surface("x", "y", "z");
+
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
 ```
 
-The pivot grid is 2×2 (`x` values `1.0`/`2.0`, `y` values `1.0`/`2.0`), but only the
-`(1.0, 1.0)` and `(2.0, 2.0)` cells have matching rows; the other two cells (`(1.0, 2.0)`
-and `(2.0, 1.0)`) have no matching data and render at height `0`, not as gaps.
+Output
 
-![Output of Example 4](img/surface-4.svg)
+```text
+panes: 1
+```
+<!-- /example -->
 
-Example 5. `Std` is now supported, producing a sample-standard-deviation grid.
+### Example 5
 
+`Std` is now supported, producing a sample-standard-deviation grid.
+
+<!-- example: table/reference/dataframe_plot3d/surface_5.cpp -->
 ```cpp
-auto repeated = DataFrame({
-    {"depth_m", Shelf(pluss::make_series({10.0, 10.0, 10.0, 10.0, 20.0, 20.0, 20.0, 20.0}))},
-    {"hour",    Shelf(pluss::make_series({0.0, 0.0, 12.0, 12.0, 0.0, 0.0, 12.0, 12.0}))},
-    {"temp_c",  Shelf(pluss::make_series({18.0, 20.0, 15.0, 19.0, 14.0, 15.0, 11.0, 13.0}))},
-});
+#include <pluss/pluss.h>
 
-auto chart = repeated.plot3d().surface("hour", "depth_m", "temp_c", DataFrame::GroupOp::Std);
-chart.show();
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto repeated = DataFrame({
+      {"depth_m", Shelf(pluss::make_series({10.0, 10.0, 10.0, 10.0, 20.0, 20.0, 20.0, 20.0}))},
+      {"hour",    Shelf(pluss::make_series({0.0, 0.0, 12.0, 12.0, 0.0, 0.0, 12.0, 12.0}))},
+      {"temp_c",  Shelf(pluss::make_series({18.0, 20.0, 15.0, 19.0, 14.0, 15.0, 11.0, 13.0}))},
+  });
+
+  auto chart = repeated.plot3d().surface("hour", "depth_m", "temp_c", DataFrame::GroupOp::Std);
+
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
 ```
 
-Example 6. A `Plot3DSceneOptions` scene preset applied to the surface.
+Output
 
+```text
+panes: 1
+```
+<!-- /example -->
+
+### Example 6
+
+A `Plot3DSceneOptions` scene preset applied to the surface.
+
+<!-- example: table/reference/dataframe_plot3d/surface_6.cpp -->
 ```cpp
-Surface3DPlotOptions options;
-options.scene.preset = pluss::pl::flash::ScenePreset3D::Topology;
+#include <pluss/pluss.h>
 
-auto chart = readings.plot3d().surface("hour", "depth_m", "temp_c", DataFrame::GroupOp::Mean, options);
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto readings = DataFrame({
+      {"depth_m", Shelf(pluss::make_series({10.0, 10.0, 20.0, 20.0, 30.0, 30.0}))},
+      {"hour",    Shelf(pluss::make_series({0.0, 12.0, 0.0, 12.0, 0.0, 12.0}))},
+      {"temp_c",  Shelf(pluss::make_series({18.0, 20.0, 15.0, 16.5, 12.0, 12.5}))},
+  });
+  Surface3DPlotOptions options;
+  options.scene.preset = pluss::pl::flash::ScenePreset3D::Topology;
+
+  auto chart = readings.plot3d().surface("hour", "depth_m", "temp_c", DataFrame::GroupOp::Mean, options);
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
 ```
 
-![Output of Example 6](img/surface-6.svg)
+Output
 
-## Notes
+```text
+panes: 1
+```
+<!-- /example -->
 
-- Numeric aggregations (everything but `Count`/`Ndistinct`) require `z_feature` to already be
-  a numeric `Series`.
-- `Mode` follows `pivot_table()`'s broader semantics, but only makes sense here when the
-  resulting mode values still convert numerically for plotting.
-- x/y grid coordinates are parsed-as-number-or-positional-fallback — see the note above.
-- Rows with an invalid `x_feature`/`y_feature` are dropped; missing `(x, y)` cells fill to
-  `0`, not `NaN`.
-- Returns a `pluss::pl::Studio` — see [`line()`](line.md)'s important callout for how to
-  view or save the result.
+### Example 7
+
+An error: a frame without a value cannot be used.
+
+<!-- example: table/reference/dataframe_plot3d/surface_7.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto readings = DataFrame({
+      {"depth_m", Shelf(pluss::make_series({10.0, 10.0, 20.0, 20.0, 30.0, 30.0}))},
+      {"hour",    Shelf(pluss::make_series({0.0, 12.0, 0.0, 12.0, 0.0, 12.0}))},
+      {"temp_c",  Shelf(pluss::make_series({18.0, 20.0, 15.0, 16.5, 12.0, 12.5}))},
+  });
+  DataFrame bad;
+  try {
+    auto chart = bad.plot3d().surface("hour", "depth_m", "temp_c");
+  } catch (const pluss::Error& e) {
+    std::cout << "surface: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+surface: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -228,3 +365,4 @@ auto chart = readings.plot3d().surface("hour", "depth_m", "temp_c", DataFrame::G
     <span class="title">wireframe</span>
   </a>
 </div>
+

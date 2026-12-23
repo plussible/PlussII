@@ -18,6 +18,13 @@ unchanged; only the companion case-label sequence shown alongside them (and
 used by [`sort()`](sort.md), [`slice()`](slice.md), [`pos()`](pos.md), and
 similar) is replaced.
 
+- The shelf's own values and kind are never touched — only the case-label
+  companion sequence changes.
+- Identical to calling `Shelf::caselbl(labels)` directly.
+- Unlike `DataFrameLabelAccessor::set`, there is no feature-promotion overload
+  here — a bare `Shelf` has no named features to promote, so this is the
+  only form.
+
 ## Parameters
 
 **labels** (`const Shelf&`)
@@ -30,20 +37,34 @@ The replacement case labels. Must be the same length as the bound shelf.
     A new shelf, holding the same values as `*this`, with `labels` as its
     case labels.
 
-## Examples
+## Errors
 
-Example 1. Attach text labels to a numeric shelf.
+Raises `pluss::Error` when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Attach text labels to a numeric shelf.
+
+<!-- example: table/reference/shelf_label/set_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto sales = Shelf(pluss::make_series({100.0, 200.0, 150.0, 90.0}));
-auto tagged = sales.label().set(
-    Shelf(pluss::make_note({"east", "west", "east", "north"})));
-std::cout << tagged;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto sales = Shelf(pluss::make_series({100.0, 200.0, 150.0, 90.0}));
+  auto tagged = sales.label().set(
+      Shelf(pluss::make_note({"east", "west", "east", "north"})));
+  std::cout << tagged; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
  east  100
@@ -52,18 +73,71 @@ std::cout << tagged;
 north  90
 ptype: Series
 ```
+<!-- /example -->
 
-The values are exactly `sales`'s own — only the leftmost display column (the
-case labels) changed.
+### Example 2
 
-## Notes
+An error: a shelf without a value cannot be used.
 
-- The shelf's own values and kind are never touched — only the case-label
-  companion sequence changes.
-- Identical to calling `Shelf::caselbl(labels)` directly.
-- Unlike `DataFrameLabelAccessor::set`, there is no feature-promotion overload
-  here — a bare `Shelf` has no named features to promote, so this is the
-  only form.
+<!-- example: table/reference/shelf_label/set_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto sales = Shelf(pluss::make_series({100.0, 200.0, 150.0, 90.0}));
+  Shelf bad;
+  try {
+    auto tagged = bad.label().set(
+        Shelf(pluss::make_note({"east", "west", "east", "north"})));
+  } catch (const pluss::Error& e) {
+    std::cout << "set: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+set: Shelf: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
+
+### Example 3
+
+The same call on the entries in the opposite order.
+
+<!-- example: table/reference/shelf_label/set_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto sales = Shelf(pluss::make_series({90.0, 150.0, 200.0, 100.0}));
+  auto tagged = sales.label().set(
+      Shelf(pluss::make_note({"north", "east", "west", "east"})));
+  std::cout << tagged; std::cout << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+north  90
+ east  150
+ west  200
+ east  100
+ptype: Series
+```
+<!-- /example -->
 
 ## See Also
 
@@ -84,3 +158,4 @@ case labels) changed.
     <span class="title">slice</span>
   </a>
 </div>
+

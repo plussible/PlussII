@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 6afd9d904a8a -->
 
 # Stream::any
 

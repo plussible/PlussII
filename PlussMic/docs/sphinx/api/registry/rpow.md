@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: ad3e951ad85a -->
 
 # Registry::rpow
 

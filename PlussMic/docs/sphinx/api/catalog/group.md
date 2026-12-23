@@ -1,5 +1,5 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 14d0032da3e0 -->
+<!-- pluss-signature-hash: e1d87d2fd7e1 -->
 
 # Catalog::group
 
@@ -8,9 +8,9 @@
 ## Signature
 
 ```cpp
-pluss::kindle::CatalogGroupBuilder pluss::kindle::Catalog::group() const
-pluss::kindle::CatalogGroupBuilder pluss::kindle::Catalog::group(const pluss::table::DataFrame::GroupOptions& options) const
-pluss::kindle::CatalogGroupBuilder pluss::kindle::Catalog::group(const pluss::table::DataFrame::GroupOptions& options, const pluss::mic::Policy::Ragged& policy) const
+CatalogGroupBuilder pluss::kindle::Catalog::group() const
+CatalogGroupBuilder pluss::kindle::Catalog::group(const pluss::table::DataFrame::GroupOptions& options) const
+CatalogGroupBuilder pluss::kindle::Catalog::group(const pluss::table::DataFrame::GroupOptions& options, const pluss::kindle::RaggedPolicy& policy) const
 ```
 
 ## What It Does

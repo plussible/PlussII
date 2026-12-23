@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: e54af7afcdcc -->
 
 # SlotCastAccessor::duration
 

@@ -5,7 +5,7 @@
 
 [Back to DataFrameTsAccessor API Reference](../../dataframe_ts_accessor_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 DataFrameTsResampler DataFrameTsAccessor::resample(std::string_view freq, std::int64_t step = 1) const
@@ -34,6 +34,23 @@ back as `NULL` (for `Mean`/`Min`/`Max`/`First`/`Last`) or `0` (for `Sum`/`Count`
   `.bfill()`/`.nearest()` to reindex instead of aggregate.
 - **With an `op`** (returns `DataFrame` directly): equivalent to calling the
   matching method on the chainable form in one step.
+
+- Every bucket in the contiguous grid from the data's minimum to maximum tick
+  appears in the result, even ones with zero observations — `resample()` never
+  silently skips empty periods (that's exactly what makes it useful for finding
+  gaps, alongside [`insert_gaps()`](insert_gaps.md)).
+- `Sum`/`Count` on an empty bucket produce `0`; `Mean`/`Min`/`Max`/`First`/`Last`
+  produce `NULL`.
+- Bucket boundaries default to `closed = Left`, `label = Left`, `origin =
+  StartDay` — the first bucket starts at midnight (in the axis's own time zone) on
+  the day of the earliest observation, and each period is `[start, start + freq)`.
+- `DataFrame::ts()`/`ts(options)` auto-bind only the numeric `Series` columns on
+  the calling frame; a named `Timeline` column meant for `time_feature` is simply
+  skipped rather than rejected, so a frame can carry both value features and a
+  named time-axis column at once (Example 3).
+- The `time_feature` overloads consume that column purely as an alignment key —
+  it does not appear in the output, which instead takes the resample bucket
+  labels as its new case labels.
 
 ## Parameters
 
@@ -68,25 +85,39 @@ labels or `TsOptions.axis`.
 `DataFrame`
     (`op`-taking overloads) The aggregated result directly, one row per bucket.
 
-## Examples
+## Errors
 
-Example 1. Daily buckets, aggregated directly with an explicit `op`.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Daily buckets, aggregated directly with an explicit `op`.
+
+<!-- example: table/reference/dataframe_ts/resample_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto readings = DataFrame(
-    {{"value", Shelf(pluss::make_series({10.0, 20.0, 30.0, 5.0}))}},
-    Shelf(pluss::make_timeline({
-        "2024-01-01T08:00:00Z", "2024-01-01T20:00:00Z",
-        "2024-01-03T10:00:00Z", "2024-01-03T15:00:00Z"})));
-std::cout << readings;
+#include <iostream>
 
-auto summed = readings.ts().resample("D", pluss::subsp::stats::ts::ResampleOp::Sum);
-std::cout << summed;
+int main() {
+  using namespace pluss::table;
+
+  auto readings = DataFrame(
+      {{"value", Shelf(pluss::make_series({10.0, 20.0, 30.0, 5.0}))}},
+      Shelf(pluss::make_timeline({
+          "2024-01-01T08:00:00Z", "2024-01-01T20:00:00Z",
+          "2024-01-03T10:00:00Z", "2024-01-03T15:00:00Z"})));
+  std::cout << readings; std::cout << "\n";
+
+  auto summed = readings.ts().resample("D", pluss::subsp::stats::ts::ResampleOp::Sum);
+  std::cout << summed; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (before)
+Output
 
 ```text
 ===========================
@@ -98,11 +129,6 @@ std::cout << summed;
 2024-01-03 15:00:00 | 5    
 ---------------------------
 [4 cs x 1 feat]
-```
-
-### Output (sum)
-
-```text
 ==================
            | value
 ------------------
@@ -112,19 +138,32 @@ std::cout << summed;
 ------------------
 [3 cs x 1 feat]
 ```
+<!-- /example -->
 
-`2024-01-01`'s bucket sums its two observations (`10 + 20 = 30`); `2024-01-02` has
-no observations at all, but still appears in the regular daily grid with a sum of
-`0`; `2024-01-03` sums `30 + 5 = 35`.
+### Example 2
 
-Example 2. The equivalent chainable form, plus `.mean()` on the same buckets.
+The equivalent chainable form, plus `.mean()` on the same buckets.
 
+<!-- example: table/reference/dataframe_ts/resample_2.cpp -->
 ```cpp
-auto mean = readings.ts().resample("D").mean();
-std::cout << mean;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto readings = DataFrame(
+      {{"value", Shelf(pluss::make_series({10.0, 20.0, 30.0, 5.0}))}},
+      Shelf(pluss::make_timeline({
+          "2024-01-01T08:00:00Z", "2024-01-01T20:00:00Z",
+          "2024-01-03T10:00:00Z", "2024-01-03T15:00:00Z"})));
+  auto mean = readings.ts().resample("D").mean();
+  std::cout << mean; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ==================
@@ -136,28 +175,35 @@ std::cout << mean;
 ------------------
 [3 cs x 1 feat]
 ```
+<!-- /example -->
 
-`.resample("D")` alone returns a `DataFrameTsResampler` with no aggregation
-performed yet; `.mean()` triggers it. Unlike `Sum`, an empty bucket's `Mean` is
-`NULL` (there's no meaningful average of zero observations), not `0`.
+### Example 3
 
-Example 3. The `time_feature` overload, sourcing the time axis from a named
-column instead of case labels.
+The `time_feature` overload, sourcing the time axis from a named column instead of case labels.
 
+<!-- example: table/reference/dataframe_ts/resample_3.cpp -->
 ```cpp
-auto readings_named = DataFrame(
-    {{"reading_time", Shelf(pluss::make_timeline({
-          "2024-01-01T08:00:00Z", "2024-01-01T20:00:00Z",
-          "2024-01-03T10:00:00Z", "2024-01-03T15:00:00Z"}))},
-     {"value", Shelf(pluss::make_series({10.0, 20.0, 30.0, 5.0}))}});
-std::cout << readings_named;
+#include <pluss/pluss.h>
 
-auto summed_named = readings_named.ts().resample(
-    "reading_time", "D", pluss::subsp::stats::ts::ResampleOp::Sum);
-std::cout << summed_named;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto readings_named = DataFrame(
+      {{"reading_time", Shelf(pluss::make_timeline({
+            "2024-01-01T08:00:00Z", "2024-01-01T20:00:00Z",
+            "2024-01-03T10:00:00Z", "2024-01-03T15:00:00Z"}))},
+       {"value", Shelf(pluss::make_series({10.0, 20.0, 30.0, 5.0}))}});
+  std::cout << readings_named; std::cout << "\n";
+
+  auto summed_named = readings_named.ts().resample(
+      "reading_time", "D", pluss::subsp::stats::ts::ResampleOp::Sum);
+  std::cout << summed_named; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (before)
+Output
 
 ```text
 =================================
@@ -169,11 +215,6 @@ std::cout << summed_named;
 3    | 2024-01-03 15:00:00  5    
 ---------------------------------
 [4 cs x 2 feat]
-```
-
-### Output (after)
-
-```text
 ==================
            | value
 ------------------
@@ -183,32 +224,85 @@ std::cout << summed_named;
 ------------------
 [3 cs x 1 feat]
 ```
+<!-- /example -->
 
-`.ts()` auto-binds only the numeric `value` feature — `reading_time` is left
-alone on the underlying frame so `resample("reading_time", ...)` can still find
-it by name. The result replaces the original integer case labels with the
-bucket labels, and drops `reading_time` itself from the output columns (it only
-ever served as the alignment axis); the bucketed values are identical to
-Example 1.
+### Example 4
 
-## Notes
+The options form with an aggregation: `ResampleOptions` sets the bucket width to 12 hours (`freq = "H"`, `step = 12`) and the sum is taken per bucket.
 
-- Every bucket in the contiguous grid from the data's minimum to maximum tick
-  appears in the result, even ones with zero observations — `resample()` never
-  silently skips empty periods (that's exactly what makes it useful for finding
-  gaps, alongside [`insert_gaps()`](insert_gaps.md)).
-- `Sum`/`Count` on an empty bucket produce `0`; `Mean`/`Min`/`Max`/`First`/`Last`
-  produce `NULL`.
-- Bucket boundaries default to `closed = Left`, `label = Left`, `origin =
-  StartDay` — the first bucket starts at midnight (in the axis's own time zone) on
-  the day of the earliest observation, and each period is `[start, start + freq)`.
-- `DataFrame::ts()`/`ts(options)` auto-bind only the numeric `Series` columns on
-  the calling frame; a named `Timeline` column meant for `time_feature` is simply
-  skipped rather than rejected, so a frame can carry both value features and a
-  named time-axis column at once (Example 3).
-- The `time_feature` overloads consume that column purely as an alignment key —
-  it does not appear in the output, which instead takes the resample bucket
-  labels as its new case labels.
+<!-- example: table/reference/dataframe_ts/resample_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto readings = DataFrame(
+      {{"value", Shelf(pluss::make_series({10.0, 20.0, 30.0, 5.0}))}},
+      Shelf(pluss::make_timeline({
+          "2024-01-01T08:00:00Z", "2024-01-01T20:00:00Z",
+          "2024-01-03T10:00:00Z", "2024-01-03T15:00:00Z"})));
+  pluss::Timeline::ResampleOptions options;
+  options.freq = "H";
+  options.step = 12;
+  auto summed = readings.ts().resample(options, pluss::subsp::stats::ts::ResampleOp::Sum);
+  std::cout << summed; std::cout << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+===========================
+                    | value
+---------------------------
+2024-01-01 00:00:00 | 10   
+2024-01-01 12:00:00 | 20   
+2024-01-02 00:00:00 | 0    
+2024-01-02 12:00:00 | 0    
+2024-01-03 00:00:00 | 30   
+2024-01-03 12:00:00 | 5    
+---------------------------
+[6 cs x 1 feat]
+```
+<!-- /example -->
+
+### Example 5
+
+An error: a frame without a value cannot be used.
+
+<!-- example: table/reference/dataframe_ts/resample_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto readings = DataFrame(
+      {{"value", Shelf(pluss::make_series({10.0, 20.0, 30.0, 5.0}))}},
+      Shelf(pluss::make_timeline({
+          "2024-01-01T08:00:00Z", "2024-01-01T20:00:00Z",
+          "2024-01-03T10:00:00Z", "2024-01-03T15:00:00Z"})));
+  DataFrame bad;
+  try {
+    auto summed = bad.ts().resample("D", pluss::subsp::stats::ts::ResampleOp::Sum);
+  } catch (const pluss::Error& e) {
+    std::cout << "resample: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+resample: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -228,3 +322,4 @@ Example 1.
     <span class="title">returns</span>
   </a>
 </div>
+

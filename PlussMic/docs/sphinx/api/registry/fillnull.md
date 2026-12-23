@@ -1,5 +1,5 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 58f03f51f754 -->
+<!-- pluss-signature-hash: 5f45f1d4caf5 -->
 
 # Registry::fillnull
 
@@ -9,10 +9,11 @@
 
 ```cpp
 pluss::scribble::Registry pluss::scribble::Registry::fillnull(double value) const
-pluss::scribble::Registry pluss::scribble::Registry::fillnull(T value) const
-pluss::scribble::Registry pluss::scribble::Registry::fillnull(const pluss::mic::FillValue& value) const  value.dispatch([&](const auto& v)  fillnull(v); }); } pluss::scribble::Registry fillnull(std::string_view value) const
-pluss::scribble::Registry pluss::scribble::Registry::fillnull(const char* value) const  fillnull(std::string_view{value != nullptr ? value : ""})
-} pluss::scribble::Registry pluss::scribble::Registry::fillnull(const pluss::Timeline& value) const
+template <std::integral T> pluss::scribble::Registry pluss::scribble::Registry::fillnull(T value) const
+pluss::scribble::Registry pluss::scribble::Registry::fillnull(const pluss::mic::FillValue& value) const
+pluss::scribble::Registry pluss::scribble::Registry::fillnull(std::string_view value) const
+pluss::scribble::Registry pluss::scribble::Registry::fillnull(const char* value) const
+pluss::scribble::Registry pluss::scribble::Registry::fillnull(const pluss::Timeline& value) const
 pluss::scribble::Registry pluss::scribble::Registry::fillnull(const pluss::Duration& value) const
 ```
 

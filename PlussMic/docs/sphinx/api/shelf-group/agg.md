@@ -4,7 +4,7 @@
 
 [Back to ShelfGrouped API Reference](../../shelf_group_accessor_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 DataFrame ShelfGrouped::agg(std::initializer_list<ShelfGroupSpec> specs) const
@@ -25,6 +25,9 @@ The behavior of each aggregate on `NULL` values, small groups and ties is descri
 [`count`](count.md), [`ndistinct`](ndistinct.md), [`sum`](sum.md), [`mean`](mean.md), [`median`](median.md),
 [`min`](min.md), [`max`](max.md), [`std`](std.md), [`var`](var.md), [`mode`](mode.md).
 
+- `agg` collapses each group to one row. Use [`transform`](transform.md) to keep one row per input row.
+- The single-aggregate methods such as [`sum`](sum.md) are shorthand for a one-spec `agg`.
+
 ## Parameters
 
 **specs** (`std::initializer_list<ShelfGroupSpec>` or `pluss::RangeView<ShelfGroupSpec>`)
@@ -39,23 +42,32 @@ The aggregates to compute, in output order.
 
 ## Errors
 
-Every aggregate except `Count` and `Ndistinct` requires a numeric value shelf. A text value shelf is refused with
-`group: numeric aggregation requires a numeric Series shelf`.
+Raises `pluss::Error` when the shelf was declared without a value, or its value was moved to another variable.
 
-## Examples
+## Practical Examples
 
-Example 1. Two aggregates in one pass.
+### Example 1
 
+Two aggregates in one pass.
+
+<!-- example: table/reference/shelf_group/agg_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto sales = Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}));
-auto region = Shelf(pluss::make_note({"east", "west", "east", "west", "east"}));
+#include <iostream>
 
-std::cout << sales.group().by(region).agg({ShelfGroupSpec{"total", GroupOp::Sum}, ShelfGroupSpec{"avg", GroupOp::Mean}});
+int main() {
+  using namespace pluss::table;
+
+  auto sales = Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}));
+  auto region = Shelf(pluss::make_note({"east", "west", "east", "west", "east"}));
+
+  std::cout << sales.group().by(region).agg({ShelfGroupSpec{"total", GroupOp::Sum}, ShelfGroupSpec{"avg", GroupOp::Mean}});
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ========================
@@ -66,19 +78,30 @@ std::cout << sales.group().by(region).agg({ShelfGroupSpec{"total", GroupOp::Sum}
 ------------------------
 [2 cs x 3 feat]
 ```
+<!-- /example -->
 
-Example 2. One aggregate, named.
+### Example 2
 
+One aggregate, named.
+
+<!-- example: table/reference/shelf_group/agg_2.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto sales = Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}));
-auto region = Shelf(pluss::make_note({"east", "west", "east", "west", "east"}));
+#include <iostream>
 
-std::cout << sales.group().by(region).agg({ShelfGroupSpec{"biggest", GroupOp::Max}});
+int main() {
+  using namespace pluss::table;
+
+  auto sales = Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}));
+  auto region = Shelf(pluss::make_note({"east", "west", "east", "west", "east"}));
+
+  std::cout << sales.group().by(region).agg({ShelfGroupSpec{"biggest", GroupOp::Max}});
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ====================
@@ -89,32 +112,71 @@ std::cout << sales.group().by(region).agg({ShelfGroupSpec{"biggest", GroupOp::Ma
 --------------------
 [2 cs x 2 feat]
 ```
+<!-- /example -->
 
-Example 3. Numeric aggregates need a numeric value shelf.
+### Example 3
 
+Numeric aggregates need a numeric value shelf.
+
+<!-- example: table/reference/shelf_group/agg_3.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto words = Shelf(pluss::make_note({"p", "q", "r"}));
-auto key = Shelf(pluss::make_note({"a", "a", "b"}));
+#include <iostream>
 
-try {
-  auto out = words.group().by(key).agg({ShelfGroupSpec{"total", GroupOp::Sum}});
-} catch (const pluss::Error& e) {
-  std::cout << e.message() << "\n";
+int main() {
+  using namespace pluss::table;
+
+  auto words = Shelf(pluss::make_note({"p", "q", "r"}));
+  auto key = Shelf(pluss::make_note({"a", "a", "b"}));
+
+  try {
+    auto out = words.group().by(key).agg({ShelfGroupSpec{"total", GroupOp::Sum}});
+  } catch (const pluss::Error& e) {
+    std::cout << e.message() << "\n";
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
 group: numeric aggregation requires a numeric Series shelf
 ```
+<!-- /example -->
 
-## Notes
+### Example 4
 
-- `agg` collapses each group to one row. Use [`transform`](transform.md) to keep one row per input row.
-- The single-aggregate methods such as [`sum`](sum.md) are shorthand for a one-spec `agg`.
+An error: a shelf without a value cannot be used.
+
+<!-- example: table/reference/shelf_group/agg_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto sales = Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}));
+  auto region = Shelf(pluss::make_note({"east", "west", "east", "west", "east"}));
+  Shelf bad;
+  try {
+    std::cout << bad.group().by(region).agg({ShelfGroupSpec{"total", GroupOp::Sum}, ShelfGroupSpec{"avg", GroupOp::Mean}});
+  } catch (const pluss::Error& e) {
+    std::cout << "agg: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+agg: Shelf::group: source shelf is undefined. It has no value: it was declared without one, or its value was moved to another variable. Give it a value before passing it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -127,3 +189,4 @@ group: numeric aggregation requires a numeric Series shelf
     <span class="title">by</span>
   </a>
 </div>
+

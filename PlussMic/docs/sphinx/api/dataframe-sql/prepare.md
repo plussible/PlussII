@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 0944890c982a -->
 
 # DataFrameSqlAccessor::prepare
 
@@ -19,6 +20,8 @@ you can run again and again with different bindings.
 Preparation does not check the statement. A misspelt column or table is reported by the first
 [`execute`](../dataframe-sql-prepared/execute.md), not by `prepare`.
 
+- Only the bound values change between executions. The statement text is fixed.
+
 ## Parameters
 
 **statement** (`std::string_view`)
@@ -31,26 +34,40 @@ column or table name is bound later.
 `DataFrameSqlPrepared`
     A reusable statement. Each `execute(...)` builds a fresh in-memory workspace and returns a new `DataFrame`.
 
-## Examples
+## Errors
 
-Example 1. Prepare once, run with two different values.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Prepare once, run with two different values.
+
+<!-- example: table/reference/dataframe_sql/prepare_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto orders = DataFrame({
-    {"id",    Shelf(pluss::make_series({1, 2, 3}))},
-    {"sales", Shelf(pluss::make_series({100.0, 120.0, 90.0}))},
-    {"city",  Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
-});
+#include <iostream>
 
-auto stmt = orders.sql().prepare("SELECT id, sales FROM df WHERE sales > {min_sales}");
+int main() {
+  using namespace pluss::table;
 
-std::cout << stmt.execute({{"min_sales", 95.0}});
-std::cout << stmt.execute({{"min_sales", 110.0}});
+  auto orders = DataFrame({
+      {"id",    Shelf(pluss::make_series({1, 2, 3}))},
+      {"sales", Shelf(pluss::make_series({100.0, 120.0, 90.0}))},
+      {"city",  Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
+  });
+
+  auto stmt = orders.sql().prepare("SELECT id, sales FROM df WHERE sales > {min_sales}");
+
+  std::cout << stmt.execute({{"min_sales", 95.0}});
+  std::cout << stmt.execute({{"min_sales", 110.0}});
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ==================
@@ -66,30 +83,79 @@ std::cout << stmt.execute({{"min_sales", 110.0}});
 ------------------
 [1 cs x 2 feat]
 ```
+<!-- /example -->
 
-Example 2. Preparation does not validate the statement.
+### Example 2
 
+Preparation does not validate the statement.
+
+<!-- example: table/reference/dataframe_sql/prepare_2.cpp -->
 ```cpp
-auto stmt = orders.sql().prepare("SELECT nope FROM df WHERE sales > {m}");
-std::cout << "prepared\n";
+#include <pluss/pluss.h>
 
-try {
-  auto out = stmt.execute({{"m", 1.0}});
-} catch (const pluss::Error& e) {
-  std::cout << e.message() << "\n";
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto orders = DataFrame({
+      {"id",    Shelf(pluss::make_series({1, 2, 3}))},
+      {"sales", Shelf(pluss::make_series({100.0, 120.0, 90.0}))},
+      {"city",  Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
+  });
+  auto stmt = orders.sql().prepare("SELECT nope FROM df WHERE sales > {m}");
+  std::cout << "prepared\n";
+
+  try {
+    auto out = stmt.execute({{"m", 1.0}});
+  } catch (const pluss::Error& e) {
+    std::cout << e.message() << "\n";
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
 prepared
 DataFrame::sql().execute: the statement could not be prepared: no such column: nope
 ```
+<!-- /example -->
 
-## Notes
+### Example 3
 
-- Only the bound values change between executions. The statement text is fixed.
+An error: a frame without a value cannot be used.
+
+<!-- example: table/reference/dataframe_sql/prepare_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto orders = DataFrame({
+      {"id",    Shelf(pluss::make_series({1, 2, 3}))},
+      {"sales", Shelf(pluss::make_series({100.0, 120.0, 90.0}))},
+      {"city",  Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
+  });
+  DataFrame bad;
+  try {
+    auto stmt = bad.sql().prepare("SELECT id, sales FROM df WHERE sales > {min_sales}");
+  } catch (const pluss::Error& e) {
+    std::cout << "prepare: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+prepare: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -102,3 +168,4 @@ DataFrame::sql().execute: the statement could not be prepared: no such column: n
     <span class="title">execute</span>
   </a>
 </div>
+

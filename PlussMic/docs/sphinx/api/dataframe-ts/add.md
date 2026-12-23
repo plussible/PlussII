@@ -19,6 +19,14 @@ must have a same-named feature; that feature's values are aligned onto this
 accessor's axis (producing `NULL` wherever no match is found), then added
 elementwise to the bound feature's own values.
 
+- The result's case labels are always this accessor's own axis — `other`'s rows
+  that don't get matched (under `Exact`) or contribute (under
+  `Backward`/`Forward`/`Nearest`) never introduce new rows.
+- Every bound feature must have a same-named counterpart on `other`, or the call
+  throws.
+- `Exact` and `Backward` are shown fully worked above; `Forward`/`Nearest` follow
+  the exact same asof-style matching documented on [`align_to()`](align_to.md).
+
 ## Parameters
 
 **other** (`const DataFrame&`)
@@ -45,28 +53,43 @@ How `other`'s rows are matched onto this accessor's time axis:
     A new frame, same shape and case labels as this accessor's bound features, with
     each feature replaced by its sum with `other`'s aligned values.
 
-## Examples
+## Errors
 
-Example 1. Add two frames whose time axes don't fully overlap, using the default
-`Exact` alignment.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Add two frames whose time axes don't fully overlap, using the default `Exact` alignment.
+
+<!-- example: table/reference/dataframe_ts/add_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto left = DataFrame(
-    {{"sales", Shelf(pluss::make_series({100.0, 120.0, 90.0}))}},
-    Shelf(pluss::make_timeline({
-        "2024-01-01T00:00:00Z", "2024-01-02T00:00:00Z", "2024-01-05T00:00:00Z"})));
-std::cout << left;
+#include <iostream>
 
-auto right = DataFrame(
-    {{"sales", Shelf(pluss::make_series({10.0, 5.0, 3.0}))}},
-    Shelf(pluss::make_timeline({
-        "2024-01-01T00:00:00Z", "2024-01-02T00:00:00Z", "2024-01-03T00:00:00Z"})));
-std::cout << right;
+int main() {
+  using namespace pluss::table;
+
+  auto left = DataFrame(
+      {{"sales", Shelf(pluss::make_series({100.0, 120.0, 90.0}))}},
+      Shelf(pluss::make_timeline({
+          "2024-01-01T00:00:00Z", "2024-01-02T00:00:00Z", "2024-01-05T00:00:00Z"})));
+  std::cout << left; std::cout << "\n";
+
+  auto right = DataFrame(
+      {{"sales", Shelf(pluss::make_series({10.0, 5.0, 3.0}))}},
+      Shelf(pluss::make_timeline({
+          "2024-01-01T00:00:00Z", "2024-01-02T00:00:00Z", "2024-01-03T00:00:00Z"})));
+  std::cout << right; std::cout << "\n";
+  auto out = left.ts().add(right);
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ==================
@@ -76,7 +99,8 @@ std::cout << right;
 2024-01-02 | 120  
 2024-01-05 | 90   
 ------------------
-[3 cs x 1 feat]==================
+[3 cs x 1 feat]
+==================
            | sales
 ------------------
 2024-01-01 | 10   
@@ -84,16 +108,6 @@ std::cout << right;
 2024-01-03 | 3    
 ------------------
 [3 cs x 1 feat]
-```
-
-```cpp
-auto out = left.ts().add(right);
-std::cout << out;
-```
-
-### Output
-
-```text
 ==================
            | sales
 ------------------
@@ -103,22 +117,35 @@ std::cout << out;
 ------------------
 [3 cs x 1 feat]
 ```
+<!-- /example -->
 
-`2024-01-01` and `2024-01-02` exist on both sides, so they add normally
-(`100 + 10 = 110`, `120 + 5 = 125`). `2024-01-05` has no exact match on `right`
-(which only reaches `2024-01-03`), so with the default `Exact` mode it's `NULL` —
-`right`'s own `2024-01-03` value is simply never considered, since `Exact`
-performs no time-proximity matching at all.
+### Example 2
 
-Example 2. The same two frames, using `Backward` instead of `Exact` — `2024-01-05`
-now picks up `right`'s most recent prior value instead of `NULL`.
+The same two frames, using `Backward` instead of `Exact` — `2024-01-05` now picks up `right`'s most recent prior value instead of `NULL`.
 
+<!-- example: table/reference/dataframe_ts/add_2.cpp -->
 ```cpp
-auto out_backward = left.ts().add(right, TsAlignMode::Backward);
-std::cout << out_backward;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto left = DataFrame(
+      {{"sales", Shelf(pluss::make_series({100.0, 120.0, 90.0}))}},
+      Shelf(pluss::make_timeline({
+          "2024-01-01T00:00:00Z", "2024-01-02T00:00:00Z", "2024-01-05T00:00:00Z"})));
+  auto right = DataFrame(
+      {{"sales", Shelf(pluss::make_series({10.0, 5.0, 3.0}))}},
+      Shelf(pluss::make_timeline({
+          "2024-01-01T00:00:00Z", "2024-01-02T00:00:00Z", "2024-01-03T00:00:00Z"})));
+  auto out_backward = left.ts().add(right, TsAlignMode::Backward);
+  std::cout << out_backward; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ==================
@@ -130,48 +157,86 @@ std::cout << out_backward;
 ------------------
 [3 cs x 1 feat]
 ```
+<!-- /example -->
 
-`2024-01-01` and `2024-01-02` add exactly as before. `2024-01-05` has no exact
-match on `right`, but `Backward` carries forward `right`'s most recent prior
-value, `2024-01-03`'s `3` — so `90 + 3 = 93` instead of `NULL`.
+### Example 3
 
-Example 3. `other` is missing a same-named feature, to see the call throw.
+`other` is missing a same-named feature, to see the call throw.
 
+<!-- example: table/reference/dataframe_ts/add_3.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto other_missing = DataFrame(
-    {{"units", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}},
-    Shelf(pluss::make_timeline({
-        "2024-01-01T00:00:00Z", "2024-01-02T00:00:00Z", "2024-01-03T00:00:00Z"})));
+#include <iostream>
 
-try {
-  auto out = left.ts().add(other_missing);
-} catch (const pluss::Error& e) {
-  std::string msg(e.message());
-  std::cout << msg.substr(0, msg.find('\n')) << "\n";
+int main() {
+  using namespace pluss::table;
+  auto left = DataFrame(
+      {{"sales", Shelf(pluss::make_series({100.0, 120.0, 90.0}))}},
+      Shelf(pluss::make_timeline({
+          "2024-01-01T00:00:00Z", "2024-01-02T00:00:00Z", "2024-01-05T00:00:00Z"})));
+  using namespace pluss::table;
+
+  auto other_missing = DataFrame(
+      {{"units", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}},
+      Shelf(pluss::make_timeline({
+          "2024-01-01T00:00:00Z", "2024-01-02T00:00:00Z", "2024-01-03T00:00:00Z"})));
+
+  try {
+    auto out = left.ts().add(other_missing);
+  } catch (const pluss::Error& e) {
+    std::string msg(e.message());
+    std::cout << msg.substr(0, msg.find('\n')) << "\n";
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
 DataFrameTsAccessor::binary: right frame is missing feature 'sales'
 ```
+<!-- /example -->
 
-`left` has a bound `"sales"` feature, but `other_missing` only has `"units"` —
-there's nothing on the right-hand side to align and add, so it throws rather
-than treating the missing feature as all-`NULL`.
+### Example 4
 
-## Notes
+An error: a frame without a value cannot be used.
 
-- The result's case labels are always this accessor's own axis — `other`'s rows
-  that don't get matched (under `Exact`) or contribute (under
-  `Backward`/`Forward`/`Nearest`) never introduce new rows.
-- Every bound feature must have a same-named counterpart on `other`, or the call
-  throws.
-- `Exact` and `Backward` are shown fully worked above; `Forward`/`Nearest` follow
-  the exact same asof-style matching documented on [`align_to()`](align_to.md).
+<!-- example: table/reference/dataframe_ts/add_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto left = DataFrame(
+      {{"sales", Shelf(pluss::make_series({100.0, 120.0, 90.0}))}},
+      Shelf(pluss::make_timeline({
+          "2024-01-01T00:00:00Z", "2024-01-02T00:00:00Z", "2024-01-05T00:00:00Z"})));
+
+  auto right = DataFrame(
+      {{"sales", Shelf(pluss::make_series({10.0, 5.0, 3.0}))}},
+      Shelf(pluss::make_timeline({
+          "2024-01-01T00:00:00Z", "2024-01-02T00:00:00Z", "2024-01-03T00:00:00Z"})));
+  DataFrame bad;
+  try {
+    auto out = bad.ts().add(right);
+  } catch (const pluss::Error& e) {
+    std::cout << "add: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+add: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -187,3 +252,4 @@ than treating the missing feature as all-`NULL`.
     <span class="title">align_to</span>
   </a>
 </div>
+

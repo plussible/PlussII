@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: c71d4fd66854 -->
 
 # Registry::view
 

@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 86df22b2b423 -->
 
 # Registry::min
 

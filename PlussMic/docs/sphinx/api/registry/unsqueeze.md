@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 53f107d19f31 -->
 
 # Registry::unsqueeze
 

@@ -5,7 +5,7 @@
 
 [Back to ShelfPlotAccessor API Reference](../../shelf_plot_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 pluss::pl::Studio ShelfPlotAccessor::bar() const
@@ -20,6 +20,13 @@ Draws one bar per row for the bound shelf's values, against an optional companio
 shelf — the single-series specialization of
 [`DataFramePlotAccessor::bar`](../../api/dataframe-plot/bar.md). Same shape and naming
 rules as [`line()`](line.md).
+
+- Shares every mechanic described on [`line()`](line.md)'s page.
+- `ci_enabled = true` behaves identically to
+  [`DataFramePlotAccessor::bar`](../../api/dataframe-plot/bar.md)'s — see that page for
+  the full aggregation rule.
+- Returns a `pluss::pl::Studio` — see [`line()`](line.md) for how to view or save the
+  result.
 
 ## Parameters
 
@@ -41,65 +48,139 @@ as [`line()`](line.md).
 `pluss::pl::Studio`
     A figure with one pane containing a single bar trace of the bound shelf's values.
 
-## Examples
+## Errors
 
-Example 1. No companion shelf: falls back to a plain case index.
+Raises `pluss::Error` when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+No companion shelf: falls back to a plain case index.
+
+<!-- example: table/reference/shelf_plot/bar_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto amount = Shelf(pluss::make_series({320.0, 180.0, 240.0}));
-amount = amount.name("amount");
+#include <iostream>
 
-auto chart = amount.plot().bar();
-chart.show();
+int main() {
+  using namespace pluss::table;
+
+  auto amount = Shelf(pluss::make_series({320.0, 180.0, 240.0}));
+  amount = amount.name("amount");
+
+  auto chart = amount.plot().bar();
+
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
 ```
 
-![Output of Example 1](img/bar-1.svg)
+Output
 
-Example 2. An explicit companion shelf as the category axis.
+```text
+panes: 1
+```
+<!-- /example -->
 
+### Example 2
+
+An explicit companion shelf as the category axis.
+
+<!-- example: table/reference/shelf_plot/bar_2.cpp -->
 ```cpp
-auto city = Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}));
-city = city.name("city");
+#include <pluss/pluss.h>
 
-auto chart = amount.plot().bar(city);
-chart.show();
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto amount = Shelf(pluss::make_series({320.0, 180.0, 240.0}));
+  auto city = Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}));
+  city = city.name("city");
+
+  auto chart = amount.plot().bar(city);
+
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
 ```
 
-![Output of Example 2](img/bar-2.svg)
+Output
 
-Example 3. `ci_enabled = true` — rows sharing the same `x` value aggregate into a mean bar
-with a confidence-interval whisker.
+```text
+panes: 1
+```
+<!-- /example -->
 
+### Example 3
+
+`ci_enabled = true` — rows sharing the same `x` value aggregate into a mean bar with a confidence-interval whisker.
+
+<!-- example: table/reference/shelf_plot/bar_3.cpp -->
 ```cpp
-auto repeated_amount = Shelf(pluss::make_series({300.0, 320.0, 340.0, 175.0, 185.0}));
-repeated_amount = repeated_amount.name("amount");
+#include <pluss/pluss.h>
 
-auto repeated_city = Shelf(pluss::make_note({"Accra", "Accra", "Accra", "Tema", "Tema"}));
-repeated_city = repeated_city.name("city");
+#include <iostream>
 
-BarPlotOptions options;
-options.ci_enabled = true;
-options.ci_level = 0.90;
+int main() {
+  using namespace pluss::table;
+  auto repeated_amount = Shelf(pluss::make_series({300.0, 320.0, 340.0, 175.0, 185.0}));
+  repeated_amount = repeated_amount.name("amount");
 
-auto chart = repeated_amount.plot().bar(repeated_city, options);
-chart.show();
+  auto repeated_city = Shelf(pluss::make_note({"Accra", "Accra", "Accra", "Tema", "Tema"}));
+  repeated_city = repeated_city.name("city");
+
+  BarPlotOptions options;
+  options.ci_enabled = true;
+  options.ci_level = 0.90;
+
+  auto chart = repeated_amount.plot().bar(repeated_city, options);
+
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
 ```
 
-`"Accra"`'s three rows aggregate into one bar at the mean of `300, 320, 340 = 320`, with a
-90% confidence-interval whisker.
+Output
 
-![Output of Example 3](img/bar-3.svg)
+```text
+panes: 1
+```
+<!-- /example -->
 
-## Notes
+### Example 4
 
-- Shares every mechanic described on [`line()`](line.md)'s page.
-- `ci_enabled = true` behaves identically to
-  [`DataFramePlotAccessor::bar`](../../api/dataframe-plot/bar.md)'s — see that page for
-  the full aggregation rule.
-- Returns a `pluss::pl::Studio` — see [`line()`](line.md) for how to view or save the
-  result.
+An error: a shelf without a value cannot be used.
+
+<!-- example: table/reference/shelf_plot/bar_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto amount = Shelf(pluss::make_series({320.0, 180.0, 240.0}));
+  amount = amount.name("amount");
+  Shelf bad;
+  try {
+    auto chart = bad.plot().bar();
+  } catch (const pluss::Error& e) {
+    std::cout << "bar: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+bar: Shelf: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -118,3 +199,4 @@ chart.show();
     <span class="title">bootstrap</span>
   </a>
 </div>
+

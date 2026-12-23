@@ -1,5 +1,5 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 6da4be40f525 -->
+<!-- pluss-signature-hash: b7c992a0e4e5 -->
 
 # Registry::dropposinf
 
@@ -8,8 +8,8 @@
 ## Signature
 
 ```cpp
-} pluss::scribble::Registry pluss::scribble::Registry::dropposinf(pluss::msharp::RangeView::Of<std::string_view> fields = {}, bool all = false) const
-pluss::scribble::Registry pluss::scribble::Registry::dropposinf(const NameRange& fields, bool all = false) const  pluss::detail::with_name_span(fields, [&](auto names)  dropposinf(pluss::msharp::RangeView::Of<std::string_view>(names), all); })
+pluss::scribble::Registry pluss::scribble::Registry::dropposinf(pluss::msharp::RangeView::Of<std::string_view> fields = {}, bool all = false) const
+template <typename NameRange> pluss::scribble::Registry pluss::scribble::Registry::dropposinf(const NameRange& fields, bool all = false) const
 ```
 
 ## What It Does

@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 59f3cf0b0cad -->
 
 # Catalog::cumsum
 

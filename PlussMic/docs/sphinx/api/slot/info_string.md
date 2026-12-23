@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: b1a2aeba4233 -->
 
 # Slot::info_string
 

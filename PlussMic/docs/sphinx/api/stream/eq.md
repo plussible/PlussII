@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 65183f5c7f92 -->
 
 # Stream::eq
 

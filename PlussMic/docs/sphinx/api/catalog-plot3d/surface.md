@@ -1,5 +1,5 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 4343341d59d1 -->
+<!-- pluss-signature-hash: f1db5b610344 -->
 
 # CatalogPlot3DAccessor::surface
 
@@ -8,8 +8,8 @@
 ## Signature
 
 ```cpp
-pluss::pl::Studio pluss::kindle::CatalogPlot3DAccessor::surface(std::string_view x_key, std::string_view y_key, std::string_view z_key, pluss::table::GroupOp op = pluss::table::GroupOp::Mean, const pluss::table::Surface3DPlotOptions& options = {}) const
-pluss::pl::Studio pluss::kindle::CatalogPlot3DAccessor::surface(std::string_view x_key, std::string_view y_key, std::string_view z_key, pluss::table::GroupOp op, const pluss::kindle::CatalogSurface3DPlotOptions& options) const
+pluss::pl::Studio pluss::kindle::CatalogPlot3DAccessor::surface(std::string_view x_key, std::string_view y_key, std::string_view z_key, pluss::table::DataFrame::GroupOp op = pluss::table::DataFrame::GroupOp::Mean, const pluss::table::Surface3DPlotOptions& options = {}) const
+pluss::pl::Studio pluss::kindle::CatalogPlot3DAccessor::surface(std::string_view x_key, std::string_view y_key, std::string_view z_key, pluss::table::DataFrame::GroupOp op, const CatalogSurface3DPlotOptions& options) const
 ```
 
 ## What It Does

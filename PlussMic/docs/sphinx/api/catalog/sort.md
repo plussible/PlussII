@@ -1,5 +1,5 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 5b1056818d63 -->
+<!-- pluss-signature-hash: 548a0ec31706 -->
 
 # Catalog::sort
 
@@ -12,11 +12,11 @@ pluss::kindle::Catalog pluss::kindle::Catalog::sort(std::string_view by_field, b
 pluss::kindle::Catalog pluss::kindle::Catalog::sort(const char* by_field, bool ascending = true) const
 pluss::kindle::CatalogSortBuilder pluss::kindle::Catalog::sort() const
 pluss::kindle::CatalogSortBuilder pluss::kindle::Catalog::sort(bool ascending, bool nulls_last = true) const
-pluss::kindle::CatalogSortBuilder pluss::kindle::Catalog::sort(const pluss::mic::Policy::Ragged& policy, bool ascending = true, bool nulls_last = true) const
+pluss::kindle::CatalogSortBuilder pluss::kindle::Catalog::sort(const pluss::kindle::RaggedPolicy& policy, bool ascending = true, bool nulls_last = true) const
 pluss::kindle::Catalog pluss::kindle::Catalog::sort(std::span<const std::string_view> fields, const std::vector<bool>& ascending = {}) const
 pluss::kindle::Catalog pluss::kindle::Catalog::sort(std::initializer_list<std::string_view> fields, const std::vector<bool>& ascending = {}) const
 pluss::kindle::Catalog pluss::kindle::Catalog::sort(const std::vector<std::string>& fields, const std::vector<bool>& ascending = {}) const
-pluss::kindle::Catalog pluss::kindle::Catalog::sort(const NameRange& fields, const std::vector<bool>& ascending = {}) const  pluss::detail::with_name_span(fields, [&](auto names)  sort(names, ascending); })
+template <typename NameRange> pluss::kindle::Catalog pluss::kindle::Catalog::sort(const NameRange& fields, const std::vector<bool>& ascending = {}) const
 ```
 
 ## What It Does

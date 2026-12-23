@@ -20,6 +20,13 @@ an ordinary [`Shelf::le`](../shelf/le.md). See [`add()`](add.md) for the
 shared alignment mechanics and [`eq()`](eq.md) for how a missing aligned
 position behaves.
 
+- `left_axis` must be the same length as the bound shelf, and `right_axis`
+  must be the same length as `other`, or it throws a length-mismatch error
+  naming whichever side is wrong.
+- The alignment step is identical to [`align_to()`](align_to.md).
+- An unmatched position's comparison is `NULL`, not `false` — see
+  [`eq()`](eq.md)'s Notes for the shared reasoning.
+
 ## Parameters
 
 **other** (`const Shelf&`)
@@ -46,70 +53,119 @@ The alignment strategy — same meaning as [`align_to()`](align_to.md)'s
     A new `Bool`-typed shelf, same length as the bound shelf, holding
     `bound <= aligned(other)` at each position.
 
-## Examples
+## Errors
 
-Example 1. Two shelves on different daily axes, compared after exact
-alignment.
+Raises `pluss::Error` when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Two shelves on different daily axes, compared after exact alignment.
+
+<!-- example: table/reference/shelf_ts/le_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto left_axis = Shelf(pluss::make_timeline(
-    {"2024-01-01T00:00:00Z", "2024-01-02T00:00:00Z", "2024-01-03T00:00:00Z"}));
-auto left = Shelf(pluss::make_series({10.0, 20.0, 30.0}));
+#include <iostream>
 
-auto right_axis = Shelf(pluss::make_timeline(
-    {"2024-01-02T00:00:00Z", "2024-01-04T00:00:00Z"}));
-auto right = Shelf(pluss::make_series({15.0, 200.0}));
+int main() {
+  using namespace pluss::table;
 
-auto out = left.ts().le(right, left_axis, right_axis);
-std::cout << out;
+  auto left_axis = Shelf(pluss::make_timeline(
+      {"2024-01-01T00:00:00Z", "2024-01-02T00:00:00Z", "2024-01-03T00:00:00Z"}));
+  auto left = Shelf(pluss::make_series({10.0, 20.0, 30.0}));
+
+  auto right_axis = Shelf(pluss::make_timeline(
+      {"2024-01-02T00:00:00Z", "2024-01-04T00:00:00Z"}));
+  auto right = Shelf(pluss::make_series({15.0, 200.0}));
+
+  auto out = left.ts().le(right, left_axis, right_axis);
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  NULL
 1  false
 2  NULL
-
 ptype: Series
 ```
+<!-- /example -->
 
-Only `2024-01-02` has an exact tick match on both sides (`20 <= 15` is
-`false`); the other positions have no matching `right_axis` tick under
-`Exact`, so the comparison itself is `NULL`.
+### Example 2
 
-Example 2. The same shelves, aligned with `Backward` — `other`'s most recent
-known value carries forward, giving `2024-01-03` a real comparison instead of
-`NULL`.
+The same shelves, aligned with `Backward` — `other`'s most recent known value carries forward, giving `2024-01-03` a real comparison instead of `NULL`.
 
+<!-- example: table/reference/shelf_ts/le_2.cpp -->
 ```cpp
-auto out2 = left.ts().le(right, left_axis, right_axis, TsAlignMode::Backward);
-std::cout << out2;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto left_axis = Shelf(pluss::make_timeline(
+      {"2024-01-01T00:00:00Z", "2024-01-02T00:00:00Z", "2024-01-03T00:00:00Z"}));
+  auto left = Shelf(pluss::make_series({10.0, 20.0, 30.0}));
+  auto right_axis = Shelf(pluss::make_timeline(
+      {"2024-01-02T00:00:00Z", "2024-01-04T00:00:00Z"}));
+  auto right = Shelf(pluss::make_series({15.0, 200.0}));
+  auto out2 = left.ts().le(right, left_axis, right_axis, TsAlignMode::Backward);
+  std::cout << out2; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  NULL
 1  false
 2  false
-
 ptype: Series
 ```
+<!-- /example -->
 
-`2024-01-03` now compares against `right`'s most recent value at or before it
-(`2024-01-02`'s `15`): `30 <= 15` is `false`.
+### Example 3
 
-## Notes
+An error: a shelf without a value cannot be used.
 
-- `left_axis` must be the same length as the bound shelf, and `right_axis`
-  must be the same length as `other`, or it throws a length-mismatch error
-  naming whichever side is wrong.
-- The alignment step is identical to [`align_to()`](align_to.md).
-- An unmatched position's comparison is `NULL`, not `false` — see
-  [`eq()`](eq.md)'s Notes for the shared reasoning.
+<!-- example: table/reference/shelf_ts/le_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto left_axis = Shelf(pluss::make_timeline(
+      {"2024-01-01T00:00:00Z", "2024-01-02T00:00:00Z", "2024-01-03T00:00:00Z"}));
+  auto left = Shelf(pluss::make_series({10.0, 20.0, 30.0}));
+
+  auto right_axis = Shelf(pluss::make_timeline(
+      {"2024-01-02T00:00:00Z", "2024-01-04T00:00:00Z"}));
+  auto right = Shelf(pluss::make_series({15.0, 200.0}));
+  Shelf bad;
+  try {
+    auto out = bad.ts().le(right, left_axis, right_axis);
+  } catch (const pluss::Error& e) {
+    std::cout << "le: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+le: TimeSeriesAccessor::le: source Shelf is undefined. It has no value: it was declared without one, or its value was moved to another variable. Give it a value before passing it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -128,3 +184,4 @@ ptype: Series
     <span class="title">lead</span>
   </a>
 </div>
+

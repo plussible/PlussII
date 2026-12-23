@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 99e05af264ed -->
 
 # Registry::mod
 

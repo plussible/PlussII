@@ -17,6 +17,11 @@ Selects every feature whose **name** contains `needle` as a substring —
 matching against feature names, not their values. Case labels and row order
 are preserved unchanged.
 
+- Matches feature **names**, never cell values.
+- A `needle` that matches nothing returns a frame with zero features but the
+  same case labels and row count — it doesn't throw.
+- Use [`match()`](match.md) instead for full regular-expression matching.
+
 ## Parameters
 
 **needle** (`std::string_view`)
@@ -34,24 +39,38 @@ comparing.
     A new frame with only the matching features; same case labels and rows as
     the source.
 
-## Examples
+## Errors
 
-Example 1. Select every feature whose name contains `"units"`.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Select every feature whose name contains `"units"`.
+
+<!-- example: table/reference/dataframe_feataxis/like_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto orders = DataFrame(
-    {{"sales_units", Shelf(pluss::make_series({100.0, 120.0, 90.0}))},
-     {"sales_price", Shelf(pluss::make_series({1.5, 2.0, 1.8}))},
-     {"city",        Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}});
-std::cout << orders;
+#include <iostream>
 
-auto out = orders.feataxis().like("units");
-std::cout << out;
+int main() {
+  using namespace pluss::table;
+
+  auto orders = DataFrame(
+      {{"sales_units", Shelf(pluss::make_series({100.0, 120.0, 90.0}))},
+       {"sales_price", Shelf(pluss::make_series({1.5, 2.0, 1.8}))},
+       {"city",        Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}});
+  std::cout << orders; std::cout << "\n";
+
+  auto out = orders.feataxis().like("units");
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (before)
+Output
 
 ```text
 =======================================
@@ -62,9 +81,41 @@ std::cout << out;
 2    | 90           1.8          Kumasi
 ---------------------------------------
 [3 cs x 3 feat]
+==================
+     | sales_units
+------------------
+0    | 100        
+1    | 120        
+2    | 90         
+------------------
+[3 cs x 1 feat]
+```
+<!-- /example -->
+
+### Example 2
+
+Pass `case_sensitive = false` to match regardless of case.
+
+<!-- example: table/reference/dataframe_feataxis/like_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto orders = DataFrame(
+      {{"sales_units", Shelf(pluss::make_series({100.0, 120.0, 90.0}))},
+       {"sales_price", Shelf(pluss::make_series({1.5, 2.0, 1.8}))}});
+
+  auto out = orders.feataxis().like("UNITS", false);
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (after)
+Output
 
 ```text
 ==================
@@ -76,56 +127,32 @@ std::cout << out;
 ------------------
 [3 cs x 1 feat]
 ```
+<!-- /example -->
 
-Only `"sales_units"` contains `"units"` as a substring; `"sales_price"` and
-`"city"` don't, so they're dropped.
+### Example 3
 
-Example 2. Pass `case_sensitive = false` to match regardless of case.
+A `needle` that matches no feature name returns a zero-feature frame instead of throwing.
 
+<!-- example: table/reference/dataframe_feataxis/like_3.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto orders = DataFrame(
-    {{"sales_units", Shelf(pluss::make_series({100.0, 120.0, 90.0}))},
-     {"sales_price", Shelf(pluss::make_series({1.5, 2.0, 1.8}))}});
+#include <iostream>
 
-auto out = orders.feataxis().like("UNITS", false);
-std::cout << out;
+int main() {
+  using namespace pluss::table;
+
+  auto orders = DataFrame(
+      {{"sales_units", Shelf(pluss::make_series({100.0, 120.0, 90.0}))},
+       {"sales_price", Shelf(pluss::make_series({1.5, 2.0, 1.8}))}});
+
+  auto out = orders.feataxis().like("quantity");
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
-
-```text
-==================
-     | sales_units
-------------------
-0    | 100        
-1    | 120        
-2    | 90         
-------------------
-[3 cs x 1 feat]
-```
-
-`"UNITS"` doesn't literally appear in `"sales_units"`, but with
-`case_sensitive = false` both sides are lowercased before comparing, so it
-still matches. Calling `.like("UNITS")` with the default `case_sensitive =
-true` on this same frame would match nothing.
-
-Example 3. A `needle` that matches no feature name returns a zero-feature
-frame instead of throwing.
-
-```cpp
-using namespace pluss::table;
-
-auto orders = DataFrame(
-    {{"sales_units", Shelf(pluss::make_series({100.0, 120.0, 90.0}))},
-     {"sales_price", Shelf(pluss::make_series({1.5, 2.0, 1.8}))}});
-
-auto out = orders.feataxis().like("quantity");
-std::cout << out;
-```
-
-### Output
+Output
 
 ```text
 ====
@@ -137,17 +164,41 @@ std::cout << out;
 ----
 [3 cs x 0 feat]
 ```
+<!-- /example -->
 
-No feature name contains `"quantity"`, so the result keeps all three case
-labels but has zero features — `.like()` never throws just because nothing
-matched.
+### Example 4
 
-## Notes
+An error: a frame without a value cannot be used.
 
-- Matches feature **names**, never cell values.
-- A `needle` that matches nothing returns a frame with zero features but the
-  same case labels and row count — it doesn't throw.
-- Use [`match()`](match.md) instead for full regular-expression matching.
+<!-- example: table/reference/dataframe_feataxis/like_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto orders = DataFrame(
+      {{"sales_units", Shelf(pluss::make_series({100.0, 120.0, 90.0}))},
+       {"sales_price", Shelf(pluss::make_series({1.5, 2.0, 1.8}))},
+       {"city",        Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}});
+  DataFrame bad;
+  try {
+    auto out = bad.feataxis().like("units");
+  } catch (const pluss::Error& e) {
+    std::cout << "like: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+like: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -162,3 +213,4 @@ matched.
     <span class="title">match</span>
   </a>
 </div>
+

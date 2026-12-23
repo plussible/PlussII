@@ -1,5 +1,5 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 8eac181df0b2 -->
+<!-- pluss-signature-hash: 930e262c5a21 -->
 
 # Registry::dropinvalid
 
@@ -8,8 +8,8 @@
 ## Signature
 
 ```cpp
-} pluss::scribble::Registry pluss::scribble::Registry::dropinvalid(pluss::msharp::RangeView::Of<std::string_view> fields = {}, bool all = false) const
-pluss::scribble::Registry pluss::scribble::Registry::dropinvalid(const NameRange& fields, bool all = false) const  pluss::detail::with_name_span(fields, [&](auto names)  dropinvalid(pluss::msharp::RangeView::Of<std::string_view>(names), all); })
+pluss::scribble::Registry pluss::scribble::Registry::dropinvalid(pluss::msharp::RangeView::Of<std::string_view> fields = {}, bool all = false) const
+template <typename NameRange> pluss::scribble::Registry pluss::scribble::Registry::dropinvalid(const NameRange& fields, bool all = false) const
 ```
 
 ## What It Does

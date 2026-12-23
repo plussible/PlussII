@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 43933ae2c086 -->
 
 # Registry::eq
 

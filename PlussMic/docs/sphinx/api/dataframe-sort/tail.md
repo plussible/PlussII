@@ -22,6 +22,11 @@ calling `tail()` is what actually executes the plan. See [`by()`](by.md)'s
 own edge-case example.
 ```
 
+- See the important callout above.
+- `n` must be non-negative.
+- `tail(n)` reflects the planned ordering; it is not equivalent to the
+  unsorted frame's own trailing rows.
+
 ## Parameters
 
 **n** (`std::int64_t`)
@@ -33,24 +38,37 @@ How many bottom-ranked rows to return. Must be non-negative.
 `DataFrame`
     The last `n` rows under the planned ordering.
 
-## Examples
+## Errors
 
-Example 1. The two lowest-ranked rows under a `"sales"`-descending plan —
-i.e. the two smallest `sales` values.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+The two lowest-ranked rows under a `"sales"`-descending plan — i.e. the two smallest `sales` values.
+
+<!-- example: table/reference/dataframe_sort/tail_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto df = DataFrame({
-    {"city",  Shelf(pluss::make_note({"Tema", "Accra", "Accra", "Tema"}))},
-    {"sales", Shelf(pluss::make_series({120.0, 100.0, 90.0, 200.0}))},
-});
+#include <iostream>
 
-auto bot2 = df.sort().by("sales").desc().tail(2);
-std::cout << bot2;
+int main() {
+  using namespace pluss::table;
+
+  auto df = DataFrame({
+      {"city",  Shelf(pluss::make_note({"Tema", "Accra", "Accra", "Tema"}))},
+      {"sales", Shelf(pluss::make_series({120.0, 100.0, 90.0, 200.0}))},
+  });
+
+  auto bot2 = df.sort().by("sales").desc().tail(2);
+  std::cout << bot2; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ===================
@@ -61,16 +79,78 @@ std::cout << bot2;
 -------------------
 [2 cs x 2 feat]
 ```
+<!-- /example -->
 
-`tail(2)` here uses the *descending* plan, so it returns the last two rows
-under that ordering — the two smallest `sales` values, not the two largest.
+### Example 2
 
-## Notes
+An error: a frame without a value cannot be used.
 
-- See the important callout above.
-- `n` must be non-negative.
-- `tail(n)` reflects the planned ordering; it is not equivalent to the
-  unsorted frame's own trailing rows.
+<!-- example: table/reference/dataframe_sort/tail_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto df = DataFrame({
+      {"city",  Shelf(pluss::make_note({"Tema", "Accra", "Accra", "Tema"}))},
+      {"sales", Shelf(pluss::make_series({120.0, 100.0, 90.0, 200.0}))},
+  });
+  DataFrame bad;
+  try {
+    auto bot2 = bad.sort().by("sales").desc().tail(2);
+  } catch (const pluss::Error& e) {
+    std::cout << "tail: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+tail: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
+
+### Example 3
+
+The same call on the entries in the opposite order.
+
+<!-- example: table/reference/dataframe_sort/tail_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto df = DataFrame({
+      {"city",  Shelf(pluss::make_note({"Tema", "Accra", "Accra", "Tema"}))},
+      {"sales", Shelf(pluss::make_series({200.0, 90.0, 100.0, 120.0}))},
+  });
+
+  auto bot2 = df.sort().by("sales").desc().tail(2);
+  std::cout << bot2; std::cout << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+===================
+     | city   sales
+-------------------
+2    | Accra  100  
+1    | Accra  90   
+-------------------
+[2 cs x 2 feat]
+```
+<!-- /example -->
 
 ## See Also
 
@@ -90,3 +170,4 @@ under that ordering — the two smallest `sales` values, not the two largest.
     <span class="title">then</span>
   </a>
 </div>
+

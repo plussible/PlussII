@@ -43,6 +43,14 @@ feature with fewer than three rows throws `"flash::acfplot requires at least thr
 even though `ActPlotOptions` itself has no explicit minimum-row-count field.
 ```
 
+- `feature` must resolve to exactly one numeric feature — see the shared-diagnostics note
+  above.
+- Lag `0` is never shown; spikes start at lag `1`.
+- `max_lag` is clamped to `[1, n - 1]`, never throwing for an over-large request.
+- A feature with fewer than three rows throws before any spike is drawn.
+- Returns a `pluss::pl::Studio` — see [`line()`](line.md)'s important callout for how to
+  view or save the result.
+
 ## Parameters
 
 **feature** (`std::string_view`)
@@ -77,109 +85,230 @@ stroke width of each spike.
     A figure with one pane containing one autocorrelation spike per lag (`1..max_lag`), a
     zero reference line, and (when enabled) two confidence-band reference lines.
 
-## Examples
+## Errors
 
-Example 1. Default options: a periodic-looking sequence, autocorrelated out to lag 40 (or
-fewer, if the data is shorter).
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Default options: a periodic-looking sequence, autocorrelated out to lag 40 (or fewer, if the data is shorter).
+
+<!-- example: table/reference/dataframe_plot/act_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-std::vector<double> wave;
-for (int i = 0; i < 60; ++i) {
-  wave.push_back(std::sin(static_cast<double>(i) * 0.5) + 0.1 * (i % 3));
-}
+#include <iostream>
 
-auto series = DataFrame({
-    {"signal", Shelf(pluss::make_series(wave))},
-});
+int main() {
+  using namespace pluss::table;
 
-auto chart = series.plot().act("signal");
-chart.show();
-```
+  std::vector<double> wave;
+  for (int i = 0; i < 60; ++i) {
+    wave.push_back(std::sin(static_cast<double>(i) * 0.5) + 0.1 * (i % 3));
+  }
 
-Since `wave` has 60 rows, `max_lag = 40` (the default) fits within the `[1, 59]` clamp range
-unchanged; expect strong spikes near lags that are multiples of the wave's period.
+  auto series = DataFrame({
+      {"signal", Shelf(pluss::make_series(wave))},
+  });
 
-![Output of Example 1](img/act-1.svg)
+  auto chart = series.plot().act("signal");
 
-Example 2. A shorter feature: `max_lag` is silently clamped rather than throwing.
-
-```cpp
-auto small = DataFrame({
-    {"reading", Shelf(pluss::make_series({4.0, 5.0, 4.5, 6.0, 5.5, 7.0, 6.5}))},
-});
-
-auto chart = small.plot().act("reading");
-chart.show();
-```
-
-`reading` has 7 rows, so `max_lag` is clamped to `6` (`n - 1`) even though the requested
-default is `40`; spikes are drawn only for lags `1..6`.
-
-![Output of Example 2](img/act-2.svg)
-
-Example 3. An explicit `ActPlotOptions`, narrowing `max_lag`, using a stricter
-`confidence_level`, and thickening the spikes.
-
-```cpp
-ActPlotOptions options;
-options.max_lag = 12;
-options.confidence_level = 0.99;
-options.trace_width = 2.0F;
-
-auto chart = series.plot().act("signal", options);
-chart.show();
-```
-
-The confidence band widens (using `z = 2.575829` for `0.99` instead of the default `0.95`'s
-`1.959964`), making it harder for a spike to appear "significant."
-
-![Output of Example 3](img/act-3.svg)
-
-Example 4. Disabling the confidence band entirely.
-
-```cpp
-ActPlotOptions bare_options;
-bare_options.show_confidence_band = false;
-
-auto chart = series.plot().act("signal", bare_options);
-```
-
-Only the raw spikes and the zero reference line are drawn — no `±CI` lines.
-
-![Output of Example 4](img/act-4.svg)
-
-Example 5. A non-numeric feature throws.
-
-```cpp
-auto tagged = DataFrame({
-    {"signal", Shelf(pluss::make_series({1.0, 2.0, 1.5, 2.5}))},
-    {"label",  Shelf(pluss::make_note({"a", "b", "c", "d"}))},
-});
-
-try {
-  auto bad = tagged.plot().act("label");
-} catch (const pluss::Error& e) {
-  std::cout << e.message();
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
 }
 ```
 
-### Output
+Output
+
+```text
+panes: 1
+```
+<!-- /example -->
+
+### Example 2
+
+A shorter feature: `max_lag` is silently clamped rather than throwing.
+
+<!-- example: table/reference/dataframe_plot/act_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto small = DataFrame({
+      {"reading", Shelf(pluss::make_series({4.0, 5.0, 4.5, 6.0, 5.5, 7.0, 6.5}))},
+  });
+
+  auto chart = small.plot().act("reading");
+
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+panes: 1
+```
+<!-- /example -->
+
+### Example 3
+
+An explicit `ActPlotOptions`, narrowing `max_lag`, using a stricter `confidence_level`, and thickening the spikes.
+
+<!-- example: table/reference/dataframe_plot/act_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <cmath>
+#include <iostream>
+#include <vector>
+
+int main() {
+  using namespace pluss::table;
+
+  std::vector<double> wave;
+  for (int i = 0; i < 60; ++i) {
+    wave.push_back(std::sin(static_cast<double>(i) * 0.5) + 0.1 * (i % 3));
+  }
+
+  auto series = DataFrame({
+      {"signal", Shelf(pluss::make_series(wave))},
+  });
+  ActPlotOptions options;
+  options.max_lag = 12;
+  options.confidence_level = 0.99;
+  options.trace_width = 2.0F;
+
+  auto chart = series.plot().act("signal", options);
+
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+panes: 1
+```
+<!-- /example -->
+
+### Example 4
+
+Disabling the confidence band entirely.
+
+<!-- example: table/reference/dataframe_plot/act_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <cmath>
+#include <iostream>
+#include <vector>
+
+int main() {
+  using namespace pluss::table;
+
+  std::vector<double> wave;
+  for (int i = 0; i < 60; ++i) {
+    wave.push_back(std::sin(static_cast<double>(i) * 0.5) + 0.1 * (i % 3));
+  }
+
+  auto series = DataFrame({
+      {"signal", Shelf(pluss::make_series(wave))},
+  });
+  ActPlotOptions bare_options;
+  bare_options.show_confidence_band = false;
+
+  auto chart = series.plot().act("signal", bare_options);
+
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+panes: 1
+```
+<!-- /example -->
+
+### Example 5
+
+A non-numeric feature throws.
+
+<!-- example: table/reference/dataframe_plot/act_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto tagged = DataFrame({
+      {"signal", Shelf(pluss::make_series({1.0, 2.0, 1.5, 2.5}))},
+      {"label",  Shelf(pluss::make_note({"a", "b", "c", "d"}))},
+  });
+
+  try {
+    auto bad = tagged.plot().act("label");
+  } catch (const pluss::Error& e) {
+    std::cout << e.message();
+  }
+  return 0;
+}
+```
+
+Output
 
 ```text
 DataFrame::plot().act: feature 'label' is not a numeric Series
 ```
+<!-- /example -->
 
-## Notes
+### Example 6
 
-- `feature` must resolve to exactly one numeric feature — see the shared-diagnostics note
-  above.
-- Lag `0` is never shown; spikes start at lag `1`.
-- `max_lag` is clamped to `[1, n - 1]`, never throwing for an over-large request.
-- A feature with fewer than three rows throws before any spike is drawn.
-- Returns a `pluss::pl::Studio` — see [`line()`](line.md)'s important callout for how to
-  view or save the result.
+An error: a frame without a value cannot be used.
+
+<!-- example: table/reference/dataframe_plot/act_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  std::vector<double> wave;
+  for (int i = 0; i < 60; ++i) {
+    wave.push_back(std::sin(static_cast<double>(i) * 0.5) + 0.1 * (i % 3));
+  }
+
+  auto series = DataFrame({
+      {"signal", Shelf(pluss::make_series(wave))},
+  });
+  DataFrame bad;
+  try {
+    auto chart = bad.plot().act("signal");
+  } catch (const pluss::Error& e) {
+    std::cout << "act: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+act: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -196,3 +325,4 @@ DataFrame::plot().act: feature 'label' is not a numeric Series
     <span class="title">andrews_curves</span>
   </a>
 </div>
+

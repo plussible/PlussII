@@ -5,7 +5,7 @@
 
 [Back to DataFrameNoteAccessor API Reference](../../dataframe_note_accessor_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 DataFrame DataFrameNoteAccessor::replace(std::string_view from,
@@ -52,6 +52,19 @@ when no options are needed.
 
 `options.prefix` is not used by `replace()`.
 
+- `replace(from, to)` and `replace(from, to, {})` are the exact same
+  operation — see the note above.
+- An empty `from` under literal mode is a no-op (returns the cell
+  unchanged); this check happens before any matching is attempted.
+- Matches never overlap: after a replacement, scanning resumes
+  immediately past the inserted `to` text.
+- `case_sensitive = false` affects matching only — the replacement text is
+  always inserted exactly as given, never case-adjusted to match what was
+  found.
+- Regex mode supports `$1`, `$2`, ... backreferences in `to`.
+- `options.prefix` has no effect on `replace()`.
+- A null cell on input stays null on output.
+
 ## Parameters
 
 **from** (`std::string_view`)
@@ -75,25 +88,39 @@ above.
     A new frame with every selected feature's text transformed by the
     replacement.
 
-## Examples
+## Errors
 
-Example 1. The default: literal, case-sensitive, unlimited replacement.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+The default: literal, case-sensitive, unlimited replacement.
+
+<!-- example: table/reference/dataframe_note/replace_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto notes = DataFrame({
-    {"text", Shelf(pluss::make_note(
-        {"cat and cat", "Cat there", "no match", "x"}),
-        pluss::make_series(std::vector<bool>{true, true, true, false}))},
-});
-std::cout << notes;
+#include <iostream>
 
-auto out1 = notes.nt().replace("cat", "dog");
-std::cout << out1;
+int main() {
+  using namespace pluss::table;
+
+  auto notes = DataFrame({
+      {"text", Shelf(pluss::make_note(
+          {"cat and cat", "Cat there", "no match", "x"}),
+          pluss::make_series(std::vector<bool>{true, true, true, false}))},
+  });
+  std::cout << notes; std::cout << "\n";
+
+  auto out1 = notes.nt().replace("cat", "dog");
+  std::cout << out1; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (before)
+Output
 
 ```text
 ==================
@@ -104,20 +131,7 @@ std::cout << out1;
 2    | no match   
 3    | NULL       
 ------------------
-[4 cs x 1 feat]==================
-     | text       
-------------------
-0    | dog and dog
-1    | Cat there  
-2    | no match   
-3    | NULL       
-------------------
 [4 cs x 1 feat]
-```
-
-### Output
-
-```text
 ==================
      | text       
 ------------------
@@ -128,20 +142,32 @@ std::cout << out1;
 ------------------
 [4 cs x 1 feat]
 ```
+<!-- /example -->
 
-Both occurrences of `"cat"` in row 0 are replaced. Row 1's `"Cat"` (capital
-C) doesn't match the lowercase, case-sensitive `"cat"` needle, so it's left
-untouched. Row 3 is invalid and stays `NULL`.
+### Example 2
 
-Example 2. `case_sensitive = false`: matching ignores case, but the
-replacement text is still inserted literally as given.
+`case_sensitive = false`: matching ignores case, but the replacement text is still inserted literally as given.
 
+<!-- example: table/reference/dataframe_note/replace_2.cpp -->
 ```cpp
-auto out2 = notes.nt().replace("cat", "dog", {.case_sensitive = false});
-std::cout << out2;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto notes = DataFrame({
+      {"text", Shelf(pluss::make_note(
+          {"cat and cat", "Cat there", "no match", "x"}),
+          pluss::make_series(std::vector<bool>{true, true, true, false}))},
+  });
+  auto out2 = notes.nt().replace("cat", "dog", {.case_sensitive = false});
+  std::cout << out2; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ==================
@@ -154,30 +180,34 @@ std::cout << out2;
 ------------------
 [4 cs x 1 feat]
 ```
+<!-- /example -->
 
-Now row 1's `"Cat"` matches too (case-insensitively) and is replaced with
-the literal lowercase `"dog"` — the original capitalization of the matched
-text (`"Cat"`) is discarded, not preserved or transferred to the
-replacement.
+### Example 3
 
-Example 3. `limit` caps replacements per cell, and matches never overlap —
-notice the second cell's *second* replacement lands on what was originally
-its *third* `a`, not its second, because the first replacement's `X`
-already consumed one match.
+`limit` caps replacements per cell, and matches never overlap — notice the second cell's *second* replacement lands on what was originally its *third* `a`, not its second, because the first replacement's `X` already consumed one match.
 
+<!-- example: table/reference/dataframe_note/replace_3.cpp -->
 ```cpp
-auto words = DataFrame({
-    {"word", Shelf(pluss::make_note(
-        {"banana", "aardvark", "xyz", "x"}),
-        pluss::make_series(std::vector<bool>{true, true, true, false}))},
-});
-std::cout << words;
+#include <pluss/pluss.h>
 
-auto out3 = words.nt().replace("a", "X", {.limit = 2});
-std::cout << out3;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto words = DataFrame({
+      {"word", Shelf(pluss::make_note(
+          {"banana", "aardvark", "xyz", "x"}),
+          pluss::make_series(std::vector<bool>{true, true, true, false}))},
+  });
+  std::cout << words; std::cout << "\n";
+
+  auto out3 = words.nt().replace("a", "X", {.limit = 2});
+  std::cout << out3; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (before)
+Output
 
 ```text
 ===============
@@ -188,20 +218,7 @@ std::cout << out3;
 2    | xyz     
 3    | NULL    
 ---------------
-[4 cs x 1 feat]===============
-     | word    
----------------
-0    | bXnXna  
-1    | XXrdvark
-2    | xyz     
-3    | NULL    
----------------
 [4 cs x 1 feat]
-```
-
-### Output
-
-```text
 ===============
      | word    
 ---------------
@@ -212,31 +229,35 @@ std::cout << out3;
 ---------------
 [4 cs x 1 feat]
 ```
+<!-- /example -->
 
-`"banana"` has three `a`s, but only the first two are replaced (`limit =
-2`), leaving the trailing `"na"` untouched: `"bXnXna"`. `"aardvark"` has
-two `a`s *adjacent* to each other at the start — both get replaced
-(`"XXrdvark"`), reaching the limit before the third `a` (inside
-`"vark"`) is ever considered. `"xyz"` has no `a` at all, so it's
-unchanged.
+### Example 4
 
-Example 4. Regex mode with backreferences: swap the two sides of an `@`
-using capture groups.
+Regex mode with backreferences: swap the two sides of an `@` using capture groups.
 
+<!-- example: table/reference/dataframe_note/replace_4.cpp -->
 ```cpp
-auto emails = DataFrame({
-    {"email", Shelf(pluss::make_note(
-        {"alice@example", "bob@test", "invalid", "x"}),
-        pluss::make_series(std::vector<bool>{true, true, true, false}))},
-});
-std::cout << emails;
+#include <pluss/pluss.h>
 
-auto out4 = emails.nt().replace(
-    R"((\w+)@(\w+))", "$2#$1", {.regex = true});
-std::cout << out4;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto emails = DataFrame({
+      {"email", Shelf(pluss::make_note(
+          {"alice@example", "bob@test", "invalid", "x"}),
+          pluss::make_series(std::vector<bool>{true, true, true, false}))},
+  });
+  std::cout << emails; std::cout << "\n";
+
+  auto out4 = emails.nt().replace(
+      R"((\w+)@(\w+))", "$2#$1", {.regex = true});
+  std::cout << out4; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (before)
+Output
 
 ```text
 ====================
@@ -247,20 +268,7 @@ std::cout << out4;
 2    | invalid      
 3    | NULL         
 --------------------
-[4 cs x 1 feat]====================
-     | email        
---------------------
-0    | example#alice
-1    | test#bob     
-2    | invalid      
-3    | NULL         
---------------------
 [4 cs x 1 feat]
-```
-
-### Output
-
-```text
 ====================
      | email        
 --------------------
@@ -271,27 +279,42 @@ std::cout << out4;
 --------------------
 [4 cs x 1 feat]
 ```
+<!-- /example -->
 
-`(\w+)@(\w+)` captures the text before and after `@`; `"$2#$1"` swaps them
-around a `#`. Row 2 (`"invalid"`) has no `@` at all, so the pattern doesn't
-match and the text is returned unchanged — `regex_replace` leaves
-non-matching text exactly as it was, it never errors on a cell with zero
-matches.
+### Example 5
 
-## Notes
+An error: a frame without a value cannot be used.
 
-- `replace(from, to)` and `replace(from, to, {})` are the exact same
-  operation — see the note above.
-- An empty `from` under literal mode is a no-op (returns the cell
-  unchanged); this check happens before any matching is attempted.
-- Matches never overlap: after a replacement, scanning resumes
-  immediately past the inserted `to` text.
-- `case_sensitive = false` affects matching only — the replacement text is
-  always inserted exactly as given, never case-adjusted to match what was
-  found.
-- Regex mode supports `$1`, `$2`, ... backreferences in `to`.
-- `options.prefix` has no effect on `replace()`.
-- A null cell on input stays null on output.
+<!-- example: table/reference/dataframe_note/replace_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto notes = DataFrame({
+      {"text", Shelf(pluss::make_note(
+          {"cat and cat", "Cat there", "no match", "x"}),
+          pluss::make_series(std::vector<bool>{true, true, true, false}))},
+  });
+  DataFrame bad;
+  try {
+    auto out1 = bad.nt().replace("cat", "dog");
+  } catch (const pluss::Error& e) {
+    std::cout << "replace: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+replace: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -313,3 +336,4 @@ matches.
     <span class="title">rstrip</span>
   </a>
 </div>
+

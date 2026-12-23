@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: e0aa03f65177 -->
 
 # Registry::cache_stats
 

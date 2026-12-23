@@ -1,3 +1,4 @@
+<!-- pluss-hand-authored -->
 # Shelf API Reference
 
 This page documents the full public `Shelf` surface with direct typed-column examples.
@@ -21,6 +22,9 @@ The sidebar lists methods alphabetically. You can also use the search box to jum
 - `tl()` -> [`tl`](shelf_timeline_accessor_api_reference.md)
 - `ts()` -> [`ts`](shelf_ts_accessor_api_reference.md)
 - `plot()` -> [`plot`](shelf_plot_api_reference.md)
+- `cast()` -> [`cast`](shelf_cast_accessor_api_reference.md)
+- `group()` -> [`group`](shelf_group_accessor_api_reference.md)
+- `sort()` -> [`sort`](shelf_sort_accessor_api_reference.md)
 
 ```{toctree}
 :hidden:
@@ -31,6 +35,9 @@ shelf_note_accessor_api_reference
 shelf_timeline_accessor_api_reference
 shelf_ts_accessor_api_reference
 shelf_plot_api_reference
+shelf_cast_accessor_api_reference
+shelf_group_accessor_api_reference
+shelf_sort_accessor_api_reference
 api/shelf/abs
 api/shelf/add
 api/shelf/align

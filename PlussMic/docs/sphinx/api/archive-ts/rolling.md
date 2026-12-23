@@ -1,5 +1,5 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: dddfbda3444d -->
+<!-- pluss-signature-hash: b61949275765 -->
 
 # ArchiveTimeSeriesAccessor::rolling
 
@@ -20,7 +20,7 @@ Computes a statistic over a trailing window that ends at each record, in every c
 
 | Parameter | Meaning |
 |---|---|
-| `window` | The window size in records (positive), or the window span as duration text such as `"2D"`. |
+| `window`, `duration` | The window size in records (positive, `window`), or the window span as duration text such as `"2D"` (`duration`). |
 | `statistic` | A `pluss::table::WindowStatistic`: `Sum`, `Mean` (default), `Minimum`, `Maximum`, `Var`, `Std`, `Sem`, `Skew` or `Kurtosis`. |
 | `options` | A `WindowOptions` (count form) or `StatisticOptions` (duration form); fields below. |
 | `closure` | For the duration form: which ends of the span count, `Right` (default), `Left`, `Both` or `Neither`. |

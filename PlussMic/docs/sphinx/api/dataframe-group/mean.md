@@ -23,6 +23,14 @@ spec for every remaining value feature.
 When you pass one or more feature names, `mean(...)` only aggregates those selected
 value features instead of every remaining non-key value feature.
 
+- The convenience terminal is best when all remaining value features should take the
+  same grouped operation.
+- Passing `mean({"amount"})` or `mean("amount")` is the targeted form when you only
+  want a subset of the value side.
+- If you need one mean and one count in the same output, use [`agg()`](agg.md)
+  instead.
+- A group where the value feature is entirely null means to null, not `0`.
+
 ## Parameters
 
 **feature** / **features** (`std::string_view` / `initializer_list<string_view>` /
@@ -37,27 +45,37 @@ remaining non-key value feature on the current frame.
     One row per group. The group key column(s) come first, followed by one
     `{feature}_mean` column per non-key value feature.
 
-## Examples
+## Practical Examples
 
-Example 1. Mean of both remaining value features per city.
+### Example 1
 
+Mean of both remaining value features per city.
+
+<!-- example: table/reference/dataframe_group/mean_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto sales = DataFrame({
-    {"city", Shelf(pluss::make_note({"Accra", "Accra", "Tema", "Tema"}))},
-    {"amount", Shelf(pluss::make_series({100.0, 80.0, 50.0, 40.0}))},
-    {"units", Shelf(pluss::make_series({2.0, 1.0, 3.0, 1.0}))},
-});
+#include <iostream>
 
-auto out = sales.features({"city", "amount", "units"})
-               .group()
-               .by({"city"})
-               .mean();
-std::cout << out;
+int main() {
+  using namespace pluss::table;
+
+  auto sales = DataFrame({
+      {"city", Shelf(pluss::make_note({"Accra", "Accra", "Tema", "Tema"}))},
+      {"amount", Shelf(pluss::make_series({100.0, 80.0, 50.0, 40.0}))},
+      {"units", Shelf(pluss::make_series({2.0, 1.0, 3.0, 1.0}))},
+  });
+
+  auto out = sales.features({"city", "amount", "units"})
+                 .group()
+                 .by({"city"})
+                 .mean();
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 =====================================
@@ -68,21 +86,34 @@ std::cout << out;
 -------------------------------------
 [2 cs x 3 feat]
 ```
+<!-- /example -->
 
-`"Accra"`'s `amount_mean` is `(100 + 80) / 2 = 90`; its `units_mean` is
-`(2 + 1) / 2 = 1.5`, printed with the fractional part since it is not a whole number.
-`"Tema"` averages to `45` and `2` respectively.
+### Example 2
 
-Example 2. Average only one selected value feature.
+Average only one selected value feature.
 
+<!-- example: table/reference/dataframe_group/mean_2.cpp -->
 ```cpp
-auto out2 = sales.group()
-                .by({"city"})
-                .mean({"amount"});
-std::cout << out2;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto sales = DataFrame({
+      {"city", Shelf(pluss::make_note({"Accra", "Accra", "Tema", "Tema"}))},
+      {"amount", Shelf(pluss::make_series({100.0, 80.0, 50.0, 40.0}))},
+      {"units", Shelf(pluss::make_series({2.0, 1.0, 3.0, 1.0}))},
+  });
+  auto out2 = sales.group()
+                  .by({"city"})
+                  .mean({"amount"});
+  std::cout << out2; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 =========================
@@ -93,16 +124,48 @@ std::cout << out2;
 -------------------------
 [2 cs x 2 feat]
 ```
+<!-- /example -->
 
-## Notes
+### Example 3
 
-- The convenience terminal is best when all remaining value features should take the
-  same grouped operation.
-- Passing `mean({"amount"})` or `mean("amount")` is the targeted form when you only
-  want a subset of the value side.
-- If you need one mean and one count in the same output, use [`agg()`](agg.md)
-  instead.
-- A group where the value feature is entirely null means to null, not `0`.
+The same call on the entries in the opposite order.
+
+<!-- example: table/reference/dataframe_group/mean_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto sales = DataFrame({
+      {"city", Shelf(pluss::make_note({"Tema", "Tema", "Accra", "Accra"}))},
+      {"amount", Shelf(pluss::make_series({40.0, 50.0, 80.0, 100.0}))},
+      {"units", Shelf(pluss::make_series({1.0, 3.0, 1.0, 2.0}))},
+  });
+
+  auto out = sales.features({"city", "amount", "units"})
+                 .group()
+                 .by({"city"})
+                 .mean();
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+=====================================
+     | city   amount_mean  units_mean
+-------------------------------------
+0    | Tema   45           2         
+1    | Accra  90           1.5       
+-------------------------------------
+[2 cs x 3 feat]
+```
+<!-- /example -->
 
 ## See Also
 
@@ -119,3 +182,4 @@ std::cout << out2;
     <span class="title">median</span>
   </a>
 </div>
+

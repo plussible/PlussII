@@ -20,30 +20,54 @@ tick takes the value of the most recent source observation at or before it (the
 standard "forward-fill" reindex). A tick with no eligible prior observation
 produces `NULL`.
 
+- `ffill()` is a thin wrapper over
+  [`DataFrameTsAccessor::align_to`](../dataframe-ts/align_to.md) with
+  `TsAlignMode::Backward` — see that page for the full asof-matching contract.
+- A grid tick earlier than every source observation has no prior value to carry
+  forward and produces `NULL`.
+
+## Parameters
+
+`None`
+
 ## Returns
 
 `DataFrame`
     One row per tick in the regular grid, each carrying forward the last known
     value at or before that tick.
 
-## Examples
+## Errors
 
-Example 1. Forward-fill a 3-point series onto its own daily grid.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Forward-fill a 3-point series onto its own daily grid.
+
+<!-- example: table/reference/dataframe_ts_resample/ffill_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto readings = DataFrame(
-    {{"value", Shelf(pluss::make_series({100.0, 102.0, 110.0}))}},
-    Shelf(pluss::make_timeline({
-        "2024-01-01T00:00:00Z", "2024-01-02T00:00:00Z", "2024-01-05T00:00:00Z"})));
-std::cout << readings;
+#include <iostream>
 
-auto out = readings.ts().resample("D").ffill();
-std::cout << out;
+int main() {
+  using namespace pluss::table;
+
+  auto readings = DataFrame(
+      {{"value", Shelf(pluss::make_series({100.0, 102.0, 110.0}))}},
+      Shelf(pluss::make_timeline({
+          "2024-01-01T00:00:00Z", "2024-01-02T00:00:00Z", "2024-01-05T00:00:00Z"})));
+  std::cout << readings; std::cout << "\n";
+
+  auto out = readings.ts().resample("D").ffill();
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (before)
+Output
 
 ```text
 ==================
@@ -54,11 +78,6 @@ std::cout << out;
 2024-01-05 | 110  
 ------------------
 [3 cs x 1 feat]
-```
-
-### Output (after)
-
-```text
 ==================
            | value
 ------------------
@@ -70,18 +89,42 @@ std::cout << out;
 ------------------
 [5 cs x 1 feat]
 ```
+<!-- /example -->
 
-`2024-01-03` and `2024-01-04` both carry forward `102` (the value observed on
-`2024-01-02`, the most recent tick at or before each of them); `2024-01-05`
-has its own exact observation, `110`.
+### Example 2
 
-## Notes
+An error: a frame without a value cannot be used.
 
-- `ffill()` is a thin wrapper over
-  [`DataFrameTsAccessor::align_to`](../dataframe-ts/align_to.md) with
-  `TsAlignMode::Backward` — see that page for the full asof-matching contract.
-- A grid tick earlier than every source observation has no prior value to carry
-  forward and produces `NULL`.
+<!-- example: table/reference/dataframe_ts_resample/ffill_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto readings = DataFrame(
+      {{"value", Shelf(pluss::make_series({100.0, 102.0, 110.0}))}},
+      Shelf(pluss::make_timeline({
+          "2024-01-01T00:00:00Z", "2024-01-02T00:00:00Z", "2024-01-05T00:00:00Z"})));
+  DataFrame bad;
+  try {
+    auto out = bad.ts().resample("D").ffill();
+  } catch (const pluss::Error& e) {
+    std::cout << "ffill: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+ffill: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
+
 
 ## See Also
 
@@ -101,3 +144,4 @@ has its own exact observation, `110`.
     <span class="title">first</span>
   </a>
 </div>
+

@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 4d5b83f0f0f2 -->
 
 # Registry::max
 

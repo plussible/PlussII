@@ -1,5 +1,5 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 786fbfdb7fb6 -->
+<!-- pluss-signature-hash: 7c0f193d2239 -->
 
 # Axel::dropinf
 
@@ -20,7 +20,7 @@ Removes, from every registry, the states where any track holds an infinity of ei
 
 | Parameter | Meaning |
 |---|---|
-| `tracks` | The tracks to look at, a braced list, a vector or any range of names; empty (default) means every track. |
+| `fields` | The tracks to look at, a braced list, a vector or any range of names; empty (default) means every track. |
 | `all` | False (default) removes a state when any track looked at holds the value; true removes it only when all of them do. |
 
 ## Returns

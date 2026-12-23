@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 4c8e099a6f37 -->
 
 # Shelf::log
 

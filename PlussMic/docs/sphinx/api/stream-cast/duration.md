@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 4c65466ddc4b -->
 
 # StreamCastAccessor::duration
 

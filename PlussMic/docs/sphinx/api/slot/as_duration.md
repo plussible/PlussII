@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 7b586c4ae23f -->
 
 # Slot::as_duration
 

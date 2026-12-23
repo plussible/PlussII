@@ -5,7 +5,7 @@
 
 [Back to DataFrameTsAccessor API Reference](../../dataframe_ts_accessor_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 DataFrame DataFrameTsAccessor::insert_gaps(std::string_view freq, std::int64_t step = 1) const
@@ -21,6 +21,21 @@ wrapper over [`align_to()`](align_to.md). Any tick in the grid that has no exact
 match in the source data comes back `NULL`; unlike [`asfreq()`](asfreq.md), no
 aggregation and no gap-filling happen here — this method only ever inserts
 missing rows, it never combines or fills them.
+
+- `insert_gaps(freq, step)` is exactly
+  `align_to(bins.labels, TsAlignMode::Exact)`, where `bins` comes from the same
+  `resample_bins`-style bucketing [`resample()`](resample.md) uses — see that
+  method for the full frequency-string grammar.
+- No aggregation happens here even if a bucket somehow contained more than one
+  source tick at the exact same instant — use [`resample()`](resample.md) if
+  values need combining.
+- `DataFrame::ts()`/`ts(options)` auto-bind only the numeric `Series` columns on
+  the calling frame; a named `Timeline`/`TimeIndex` column meant for
+  `time_feature` is simply skipped rather than rejected, so a frame can carry
+  both value features and a named time-axis column at once (Example 2).
+- The `time_feature` overload consumes that column purely as an alignment key —
+  it does not appear in the output, which instead takes the regular grid as its
+  new case labels.
 
 ## Parameters
 
@@ -44,24 +59,38 @@ labels or `TsOptions.axis`.
     A new frame with one row per tick of the regular grid, `NULL` wherever the
     source data had no exact match.
 
-## Examples
+## Errors
 
-Example 1. Insert a missing calendar day as an explicit `NULL` row.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Insert a missing calendar day as an explicit `NULL` row.
+
+<!-- example: table/reference/dataframe_ts/insert_gaps_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto readings = DataFrame(
-    {{"value", Shelf(pluss::make_series({100.0, 102.0, 110.0}))}},
-    Shelf(pluss::make_timeline({
-        "2024-01-01T00:00:00Z", "2024-01-02T00:00:00Z", "2024-01-04T00:00:00Z"})));
-std::cout << readings;
+#include <iostream>
 
-auto out = readings.ts().insert_gaps("D");
-std::cout << out;
+int main() {
+  using namespace pluss::table;
+
+  auto readings = DataFrame(
+      {{"value", Shelf(pluss::make_series({100.0, 102.0, 110.0}))}},
+      Shelf(pluss::make_timeline({
+          "2024-01-01T00:00:00Z", "2024-01-02T00:00:00Z", "2024-01-04T00:00:00Z"})));
+  std::cout << readings; std::cout << "\n";
+
+  auto out = readings.ts().insert_gaps("D");
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (before)
+Output
 
 ```text
 ==================
@@ -72,11 +101,6 @@ std::cout << out;
 2024-01-04 | 110  
 ------------------
 [3 cs x 1 feat]
-```
-
-### Output (after)
-
-```text
 ==================
            | value
 ------------------
@@ -87,26 +111,33 @@ std::cout << out;
 ------------------
 [4 cs x 1 feat]
 ```
+<!-- /example -->
 
-`2024-01-03` never appeared in the source data, but it falls inside the
-contiguous daily grid spanning `2024-01-01` through `2024-01-04`, so it's inserted
-as an explicit `NULL` row rather than simply being absent.
+### Example 2
 
-Example 2. The `time_feature` overload, sourcing the time axis from a named
-column instead of case labels.
+The `time_feature` overload, sourcing the time axis from a named column instead of case labels.
 
+<!-- example: table/reference/dataframe_ts/insert_gaps_2.cpp -->
 ```cpp
-auto readings_named = DataFrame(
-    {{"reading_time", Shelf(pluss::make_timeline({
-          "2024-01-01T00:00:00Z", "2024-01-02T00:00:00Z", "2024-01-04T00:00:00Z"}))},
-     {"value", Shelf(pluss::make_series({100.0, 102.0, 110.0}))}});
-std::cout << readings_named;
+#include <pluss/pluss.h>
 
-auto out2 = readings_named.ts().insert_gaps("reading_time", "D");
-std::cout << out2;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto readings_named = DataFrame(
+      {{"reading_time", Shelf(pluss::make_timeline({
+            "2024-01-01T00:00:00Z", "2024-01-02T00:00:00Z", "2024-01-04T00:00:00Z"}))},
+       {"value", Shelf(pluss::make_series({100.0, 102.0, 110.0}))}});
+  std::cout << readings_named; std::cout << "\n";
+
+  auto out2 = readings_named.ts().insert_gaps("reading_time", "D");
+  std::cout << out2; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (before)
+Output
 
 ```text
 ==========================
@@ -117,11 +148,6 @@ std::cout << out2;
 2    | 2024-01-04    110  
 --------------------------
 [3 cs x 2 feat]
-```
-
-### Output (after)
-
-```text
 ==================
            | value
 ------------------
@@ -132,29 +158,41 @@ std::cout << out2;
 ------------------
 [4 cs x 1 feat]
 ```
+<!-- /example -->
 
-`.ts()` auto-binds only the numeric `value` feature — `reading_time` is left
-alone on the underlying frame so `insert_gaps("reading_time", "D")` can still
-find it by name. The result is identical to Example 1: `reading_time` itself
-drops out of the output columns, replaced by the regular grid as the new case
-labels.
+### Example 3
 
-## Notes
+An error: a frame without a value cannot be used.
 
-- `insert_gaps(freq, step)` is exactly
-  `align_to(bins.labels, TsAlignMode::Exact)`, where `bins` comes from the same
-  `resample_bins`-style bucketing [`resample()`](resample.md) uses — see that
-  method for the full frequency-string grammar.
-- No aggregation happens here even if a bucket somehow contained more than one
-  source tick at the exact same instant — use [`resample()`](resample.md) if
-  values need combining.
-- `DataFrame::ts()`/`ts(options)` auto-bind only the numeric `Series` columns on
-  the calling frame; a named `Timeline`/`TimeIndex` column meant for
-  `time_feature` is simply skipped rather than rejected, so a frame can carry
-  both value features and a named time-axis column at once (Example 2).
-- The `time_feature` overload consumes that column purely as an alignment key —
-  it does not appear in the output, which instead takes the regular grid as its
-  new case labels.
+<!-- example: table/reference/dataframe_ts/insert_gaps_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto readings = DataFrame(
+      {{"value", Shelf(pluss::make_series({100.0, 102.0, 110.0}))}},
+      Shelf(pluss::make_timeline({
+          "2024-01-01T00:00:00Z", "2024-01-02T00:00:00Z", "2024-01-04T00:00:00Z"})));
+  DataFrame bad;
+  try {
+    auto out = bad.ts().insert_gaps("D");
+  } catch (const pluss::Error& e) {
+    std::cout << "insert_gaps: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+insert_gaps: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -176,3 +214,4 @@ labels.
     <span class="title">lag</span>
   </a>
 </div>
+

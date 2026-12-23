@@ -18,6 +18,9 @@ Sorting works for numeric, text and time shelves. `NULL` values are placed last 
 was called with `nulls_last = false`. The sort is applied to values, so the result is a new shelf and the original is
 unchanged.
 
+- `asc()` overrides the direction given to `sort`, so `values.sort(false).asc()` is ascending.
+- To order values by a separate time axis, use [`TimeSeriesAccessor::sort`](../shelf-ts/sort.md).
+
 ## Parameters
 
 `None` (the direction and the `NULL` placement were given to `Shelf::sort`).
@@ -27,19 +30,33 @@ unchanged.
 `Shelf`
     A new shelf with the same length and kind, ordered as described.
 
-## Examples
+## Errors
 
-Example 1. Ascending.
+Raises `pluss::Error` when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Ascending.
+
+<!-- example: table/reference/shelf_sort/asc_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto values = Shelf(pluss::make_series({30.0, 10.0, 20.0}));
+#include <iostream>
 
-std::cout << values.sort().asc();
+int main() {
+  using namespace pluss::table;
+
+  auto values = Shelf(pluss::make_series({30.0, 10.0, 20.0}));
+
+  std::cout << values.sort().asc();
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  10
@@ -47,18 +64,29 @@ std::cout << values.sort().asc();
 2  30
 ptype: Series
 ```
+<!-- /example -->
 
-Example 2. Ascending, with `NULL` values last (the default).
+### Example 2
 
+Ascending, with `NULL` values last (the default).
+
+<!-- example: table/reference/shelf_sort/asc_2.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto values = Shelf(pluss::make_series({30.0, 10.0, 20.0, 15.0}), pluss::make_series({true, true, false, true}));
+#include <iostream>
 
-std::cout << values.sort(true, true).asc();
+int main() {
+  using namespace pluss::table;
+
+  auto values = Shelf(pluss::make_series({30.0, 10.0, 20.0, 15.0}), pluss::make_series({true, true, false, true}));
+
+  std::cout << values.sort(true, true).asc();
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  10
@@ -67,18 +95,29 @@ std::cout << values.sort(true, true).asc();
 3  NULL
 ptype: Series
 ```
+<!-- /example -->
 
-Example 3. Ascending, with `NULL` values first.
+### Example 3
 
+Ascending, with `NULL` values first.
+
+<!-- example: table/reference/shelf_sort/asc_3.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto values = Shelf(pluss::make_series({30.0, 10.0, 20.0, 15.0}), pluss::make_series({true, true, false, true}));
+#include <iostream>
 
-std::cout << values.sort(true, false).asc();
+int main() {
+  using namespace pluss::table;
+
+  auto values = Shelf(pluss::make_series({30.0, 10.0, 20.0, 15.0}), pluss::make_series({true, true, false, true}));
+
+  std::cout << values.sort(true, false).asc();
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  NULL
@@ -87,11 +126,38 @@ std::cout << values.sort(true, false).asc();
 3  30
 ptype: Series
 ```
+<!-- /example -->
 
-## Notes
+### Example 4
 
-- `asc()` overrides the direction given to `sort`, so `values.sort(false).asc()` is ascending.
-- To order values by a separate time axis, use [`TimeSeriesAccessor::sort`](../shelf-ts/sort.md).
+An error: a shelf without a value cannot be used.
+
+<!-- example: table/reference/shelf_sort/asc_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto values = Shelf(pluss::make_series({30.0, 10.0, 20.0}));
+  Shelf bad;
+  try {
+    std::cout << bad.sort().asc();
+  } catch (const pluss::Error& e) {
+    std::cout << "asc: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+asc: Shelf: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -103,3 +169,4 @@ ptype: Series
     <span class="title">desc</span>
   </a>
 </div>
+

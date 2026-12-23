@@ -5,7 +5,7 @@
 
 [Back to ShelfPlotAccessor API Reference](../../shelf_plot_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 pluss::pl::Studio ShelfPlotAccessor::step() const
@@ -22,6 +22,12 @@ delegated to [`DataFramePlotAccessor::step`](../../api/dataframe-plot/step.md) �
 trace is drawn as a step function (horizontal-then-vertical jumps between points) instead
 of straight line segments. See [`line()`](line.md) for the full naming and row-label
 inheritance rules shared by every method on this accessor.
+
+- Shares every mechanic described on [`line()`](line.md)'s page except the step-vs-line
+  trace shape.
+- A companion `x` shelf must match the bound shelf's size, or the call throws.
+- Returns a `pluss::pl::Studio` — see [`line()`](line.md) for how to view or save the
+  result.
 
 ## Parameters
 
@@ -43,57 +49,135 @@ unconditionally before it could ever apply, same as [`line()`](line.md).
 `pluss::pl::Studio`
     A figure with one pane containing a single step trace of the bound shelf's values.
 
-## Examples
+## Errors
 
-Example 1. No companion shelf: falls back to a plain case index.
+Raises `pluss::Error` when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+No companion shelf: falls back to a plain case index.
+
+<!-- example: table/reference/shelf_plot/step_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto price = Shelf(pluss::make_series({9.99, 19.99, 39.99, 79.99}));
-price = price.name("price");
+#include <iostream>
 
-auto chart = price.plot().step();
-chart.show();
+int main() {
+  using namespace pluss::table;
+
+  auto price = Shelf(pluss::make_series({9.99, 19.99, 39.99, 79.99}));
+  price = price.name("price");
+
+  auto chart = price.plot().step();
+
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
 ```
 
-![Output of Example 1](img/step-1.svg)
+Output
 
-Example 2. An explicit companion shelf as the x-axis.
+```text
+panes: 1
+```
+<!-- /example -->
 
+### Example 2
+
+An explicit companion shelf as the x-axis.
+
+<!-- example: table/reference/shelf_plot/step_2.cpp -->
 ```cpp
-auto tier = Shelf(pluss::make_note({"Bronze", "Silver", "Gold", "Platinum"}));
-tier = tier.name("tier");
+#include <pluss/pluss.h>
 
-auto chart = price.plot().step(tier);
-chart.show();
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto price = Shelf(pluss::make_series({9.99, 19.99, 39.99, 79.99}));
+  auto tier = Shelf(pluss::make_note({"Bronze", "Silver", "Gold", "Platinum"}));
+  tier = tier.name("tier");
+
+  auto chart = price.plot().step(tier);
+
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
 ```
 
-`price` is drawn as a step function against `tier`'s categorical positions — visually
-emphasizing that the price is constant within a tier and jumps at tier boundaries.
+Output
 
-![Output of Example 2](img/step-2.svg)
+```text
+panes: 1
+```
+<!-- /example -->
 
-Example 3. An explicit `StepPlotOptions`.
+### Example 3
 
+An explicit `StepPlotOptions`.
+
+<!-- example: table/reference/shelf_plot/step_3.cpp -->
 ```cpp
-StepPlotOptions options;
-options.alpha = 0.8;
-options.line_width = 2.0;
+#include <pluss/pluss.h>
 
-auto chart = price.plot().step(tier, options);
-chart.show();
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto price = Shelf(pluss::make_series({9.99, 19.99, 39.99, 79.99}));
+  auto tier = Shelf(pluss::make_note({"Bronze", "Silver", "Gold", "Platinum"}));
+  StepPlotOptions options;
+  options.alpha = 0.8;
+  options.line_width = 2.0;
+
+  auto chart = price.plot().step(tier, options);
+
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
 ```
 
-![Output of Example 3](img/step-3.svg)
+Output
 
-## Notes
+```text
+panes: 1
+```
+<!-- /example -->
 
-- Shares every mechanic described on [`line()`](line.md)'s page except the step-vs-line
-  trace shape.
-- A companion `x` shelf must match the bound shelf's size, or the call throws.
-- Returns a `pluss::pl::Studio` — see [`line()`](line.md) for how to view or save the
-  result.
+### Example 4
+
+An error: a shelf without a value cannot be used.
+
+<!-- example: table/reference/shelf_plot/step_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto price = Shelf(pluss::make_series({9.99, 19.99, 39.99, 79.99}));
+  price = price.name("price");
+  Shelf bad;
+  try {
+    auto chart = bad.plot().step();
+  } catch (const pluss::Error& e) {
+    std::cout << "step: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+step: Shelf: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -112,3 +196,4 @@ chart.show();
     <span class="title">violin</span>
   </a>
 </div>
+

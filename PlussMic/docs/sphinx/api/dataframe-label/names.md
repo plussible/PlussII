@@ -5,12 +5,13 @@
 
 [Back to DataFrameLabelAccessor API Reference](../../dataframe_label_accessor_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 std::vector<std::string> DataFrameLabelAccessor::names() const
 DataFrame DataFrameLabelAccessor::names(pluss::RangeView<std::string_view> names) const
 DataFrame DataFrameLabelAccessor::names(std::initializer_list<std::string_view> names) const
+template <typename NameRange> DataFrame DataFrameLabelAccessor::names(const NameRange& names_) const
 ```
 
 ## What It Does
@@ -21,6 +22,11 @@ order — empty if the frame isn't structured. The `names`-taking overloads
 existing level, positionally, and the result is exactly
 [`rename()`](rename.md) applied with `{old_name, new_name}` pairs built from
 that positional pairing.
+
+- The renaming overloads require **exactly** one name per existing level — you
+  can't rename a subset; use [`rename()`](rename.md) for that.
+- On an unstructured frame, `names()` (no arguments) returns an empty vector,
+  and the renaming overloads have nothing to operate on.
 
 ## Parameters
 
@@ -38,26 +44,42 @@ current level count exactly.
 `DataFrame`
     (`names`-taking overloads) A new frame with every level renamed.
 
-## Examples
+## Practical Examples
 
-Example 1. List level names, then rename all of them at once.
+### Example 1
 
+List level names, then rename all of them at once.
+
+<!-- example: table/reference/dataframe_label/names_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto readings = DataFrame(
-    {{"region", Shelf(pluss::make_note({"east", "east", "west", "west"}))},
-     {"city",   Shelf(pluss::make_note({"Boston", "NYC", "LA", "SF"}))},
-     {"sales",  Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0}))}});
-auto grouped = readings.labels().set({"region", "city"}, true, "/");
-std::cout << grouped;
+#include <iostream>
 
-for (const auto& name : grouped.labels().names()) {
-  std::cout << name << " ";
+int main() {
+  using namespace pluss::table;
+
+  auto readings = DataFrame(
+      {{"region", Shelf(pluss::make_note({"east", "east", "west", "west"}))},
+       {"city",   Shelf(pluss::make_note({"Boston", "NYC", "LA", "SF"}))},
+       {"sales",  Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0}))}});
+  auto grouped = readings.labels().set({"region", "city"}, true, "/");
+  std::cout << grouped; std::cout << "\n";
+
+  for (const auto& name : grouped.labels().names()) {
+    std::cout << name << " ";
+  }
+  auto renamed = grouped.labels().names({"area", "town"});
+  std::cout << renamed; std::cout << "\n";
+
+  for (const auto& name : renamed.labels().names()) {
+    std::cout << name << " ";
+  }
+  return 0;
 }
 ```
 
-### Output (grouped)
+Output
 
 ```text
 ===================
@@ -69,27 +91,7 @@ west/LA     | 30
 west/SF     | 40   
 -------------------
 [4 cs x 1 feat]
-```
-
-### Output (level names, before renaming)
-
-```text
-region city 
-```
-
-```cpp
-auto renamed = grouped.labels().names({"area", "town"});
-std::cout << renamed;
-
-for (const auto& name : renamed.labels().names()) {
-  std::cout << name << " ";
-}
-```
-
-### Output (renamed)
-
-```text
-===================
+region city ===================
             | sales
 -------------------
 east/Boston | 10   
@@ -98,48 +100,101 @@ west/LA     | 30
 west/SF     | 40   
 -------------------
 [4 cs x 1 feat]
-```
-
-### Output (level names, after renaming)
-
-```text
 area town 
 ```
+<!-- /example -->
 
-The printed table is identical before and after renaming — every value and
-the displayed composite case label (`"east/Boston"`, and so on) is unchanged.
-Only the level *names* returned by `names()` (and used by
-[`part(name)`](part.md)) change, from `{"region", "city"}` to `{"area",
-"town"}`.
+### Example 2
 
-Example 2. Pass fewer names than existing levels, to see the renaming
-overload throw.
+Pass fewer names than existing levels, to see the renaming overload throw.
 
+<!-- example: table/reference/dataframe_label/names_2.cpp -->
 ```cpp
-try {
-  auto out = grouped.labels().names({"area"});
-} catch (const pluss::Error& e) {
-  std::string msg(e.message());
-  std::cout << msg.substr(0, msg.find('\n')) << "\n";
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto readings = DataFrame(
+      {{"region", Shelf(pluss::make_note({"east", "east", "west", "west"}))},
+       {"city",   Shelf(pluss::make_note({"Boston", "NYC", "LA", "SF"}))},
+       {"sales",  Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0}))}});
+  auto grouped = readings.labels().set({"region", "city"}, true, "/");
+  try {
+    auto out = grouped.labels().names({"area"});
+  } catch (const pluss::Error& e) {
+    std::string msg(e.message());
+    std::cout << msg.substr(0, msg.find('\n')) << "\n";
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
 DataFrame::labels().names: expected one name per current label level
 ```
+<!-- /example -->
 
-`grouped` has 2 levels; the renaming overload requires exactly one new name
-per existing level, positionally, so a list of just one name throws instead
-of leaving `"city"` renamed to something arbitrary.
+### Example 3
 
-## Notes
+The same call on the entries in the opposite order.
 
-- The renaming overloads require **exactly** one name per existing level — you
-  can't rename a subset; use [`rename()`](rename.md) for that.
-- On an unstructured frame, `names()` (no arguments) returns an empty vector,
-  and the renaming overloads have nothing to operate on.
+<!-- example: table/reference/dataframe_label/names_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto readings = DataFrame(
+      {{"region", Shelf(pluss::make_note({"west", "west", "east", "east"}))},
+       {"city",   Shelf(pluss::make_note({"SF", "LA", "NYC", "Boston"}))},
+       {"sales",  Shelf(pluss::make_series({40.0, 30.0, 20.0, 10.0}))}});
+  auto grouped = readings.labels().set({"region", "city"}, true, "/");
+  std::cout << grouped; std::cout << "\n";
+
+  for (const auto& name : grouped.labels().names()) {
+    std::cout << name << " ";
+  }
+  auto renamed = grouped.labels().names({"area", "town"});
+  std::cout << renamed; std::cout << "\n";
+
+  for (const auto& name : renamed.labels().names()) {
+    std::cout << name << " ";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+===================
+            | sales
+-------------------
+west/SF     | 40   
+west/LA     | 30   
+east/NYC    | 20   
+east/Boston | 10   
+-------------------
+[4 cs x 1 feat]
+region city ===================
+            | sales
+-------------------
+west/SF     | 40   
+west/LA     | 30   
+east/NYC    | 20   
+east/Boston | 10   
+-------------------
+[4 cs x 1 feat]
+area town 
+```
+<!-- /example -->
 
 ## See Also
 
@@ -158,3 +213,4 @@ of leaving `"city"` renamed to something arbitrary.
     <span class="title">notnull</span>
   </a>
 </div>
+

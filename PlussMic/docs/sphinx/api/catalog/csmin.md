@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 5972a75dc5d7 -->
 
 # Catalog::csmin
 

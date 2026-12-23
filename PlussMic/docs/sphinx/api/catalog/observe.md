@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: f14c09805f4f -->
 
 # Catalog::observe
 

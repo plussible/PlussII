@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: df7cf9eb4b95 -->
 
 # Catalog::fold
 

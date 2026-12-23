@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: a231e0541418 -->
 
 # Registry::isabsent
 

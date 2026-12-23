@@ -27,6 +27,16 @@ for every position whose window still contains it. See
 example of this exact effect.
 ```
 
+- See the important callout above: this method's rolling statistics poison an
+  entire window on a single missing value, rather than skipping it the way
+  [`rolling()`](rolling.md) does.
+- `std`/`var` here always use a population convention (divide by count, not
+  count `- 1`).
+- Column names are fixed (`"roll_" + statistic + "_w" + window`) and column
+  order follows `windows`, then the fixed statistic order mean/std/min/max/
+  sum/var — there's no way to rename or reorder them from this method
+  directly.
+
 ## Parameters
 
 **windows** (`pluss::RangeView<std::int64_t>`)
@@ -57,25 +67,39 @@ Which statistics to include, and the shared `min_periods`:
     order given), then by statistic in the fixed order mean, std, min, max,
     sum, var.
 
-## Examples
+## Errors
 
-Example 1. The default statistics (`mean`, `std`) across two window sizes.
+Raises `pluss::Error` when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+The default statistics (`mean`, `std`) across two window sizes.
+
+<!-- example: table/reference/shelf_ts/rolling_block_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto values = Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}));
-auto out = values.ts().rolling_block({2, 3});
-std::cout << out;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto values = Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}));
+  auto out = values.ts().rolling_block({2, 3});
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ===========================================================
      | roll_mean_w2  roll_std_w2  roll_mean_w3  roll_std_w3
 -----------------------------------------------------------
-0    | 10            NaN          10            NaN       
+0    | 10            NaN          10            NaN        
 1    | 15            7.071067812  15            7.071067812
 2    | 25            7.071067812  20            10         
 3    | 35            7.071067812  30            10         
@@ -83,25 +107,33 @@ std::cout << out;
 -----------------------------------------------------------
 [5 cs x 4 feat]
 ```
+<!-- /example -->
 
-`roll_std_w2`/`roll_std_w3` use a **population** convention (divide by count,
-not count `- 1`), same as [`zscore_rolling()`](zscore_rolling.md) — there's no
-`ddof` to change that here.
+### Example 2
 
-Example 2. Toggle which statistics are included — `min`, `max`, `sum`, and
-`var` instead of the defaults.
+Toggle which statistics are included — `min`, `max`, `sum`, and `var` instead of the defaults.
 
+<!-- example: table/reference/shelf_ts/rolling_block_2.cpp -->
 ```cpp
-auto out2 = values.ts().rolling_block(
-    {3},
-    TsRollingBlockOptions{
-        .include_mean = false, .include_std = false,
-        .include_min = true, .include_max = true,
-        .include_sum = true, .include_var = true});
-std::cout << out2;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto values = Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}));
+  auto out2 = values.ts().rolling_block(
+      {3},
+      TsRollingBlockOptions{
+          .include_mean = false, .include_std = false,
+          .include_min = true, .include_max = true,
+          .include_sum = true, .include_var = true});
+  std::cout << out2; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 =========================================================
@@ -115,34 +147,67 @@ std::cout << out2;
 ---------------------------------------------------------
 [5 cs x 4 feat]
 ```
+<!-- /example -->
 
-Example 3. An empty `windows` throws.
+### Example 3
 
+An empty `windows` throws.
+
+<!-- example: table/reference/shelf_ts/rolling_block_3.cpp -->
 ```cpp
-try {
-  auto bad = values.ts().rolling_block({});
-} catch (const pluss::Error& e) {
-  std::cout << e.message();
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto values = Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}));
+  try {
+    auto bad = values.ts().rolling_block({});
+  } catch (const pluss::Error& e) {
+    std::cout << e.message();
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
 TimeSeriesAccessor::rolling_block: expected at least one window
 ```
+<!-- /example -->
 
-## Notes
+### Example 4
 
-- See the important callout above: this method's rolling statistics poison an
-  entire window on a single missing value, rather than skipping it the way
-  [`rolling()`](rolling.md) does.
-- `std`/`var` here always use a population convention (divide by count, not
-  count `- 1`).
-- Column names are fixed (`"roll_" + statistic + "_w" + window`) and column
-  order follows `windows`, then the fixed statistic order mean/std/min/max/
-  sum/var — there's no way to rename or reorder them from this method
-  directly.
+An error: a shelf without a value cannot be used.
+
+<!-- example: table/reference/shelf_ts/rolling_block_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto values = Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}));
+  Shelf bad;
+  try {
+    auto out = bad.ts().rolling_block({2, 3});
+  } catch (const pluss::Error& e) {
+    std::cout << "rolling_block: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+rolling_block: TimeSeriesAccessor::rolling_block: source Shelf is undefined. It has no value: it was declared without one, or its value was moved to another variable. Give it a value before passing it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -164,3 +229,4 @@ TimeSeriesAccessor::rolling_block: expected at least one window
     <span class="title">sub</span>
   </a>
 </div>
+

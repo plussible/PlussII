@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 046b29657833 -->
 
 # Registry::mul
 

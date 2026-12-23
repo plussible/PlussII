@@ -1,5 +1,5 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 8b83aa278c3b -->
+<!-- pluss-signature-hash: 72d0c1f82a89 -->
 
 # Registry::fillnan
 
@@ -8,7 +8,7 @@
 ## Signature
 
 ```cpp
-} pluss::scribble::Registry pluss::scribble::Registry::fillnan(const pluss::mic::FillValue& value) const
+pluss::scribble::Registry pluss::scribble::Registry::fillnan(const pluss::mic::FillValue& value) const
 ```
 
 ## What It Does

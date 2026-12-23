@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 3e1e940ecac7 -->
 
 # Catalog::shift
 

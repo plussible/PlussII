@@ -17,6 +17,11 @@ Shifts every bound feature `periods` rows backward: `out[i] = x[i + periods]` wh
 that index is in bounds, `NULL` otherwise. A negative `periods` delegates to
 [`lag()`](lag.md) with the sign flipped.
 
+- `lead(periods)` with a negative `periods` is exactly `lag(-periods)` — the two
+  methods share one implementation, differing only in shift direction.
+- The result keeps the accessor's original case labels; nothing is dropped or
+  re-indexed.
+
 ## Parameters
 
 **periods** (`std::int64_t`, default `1`)
@@ -30,23 +35,33 @@ The number of rows to shift backward. Negative values behave as
     A new frame, same shape and case labels as the accessor's bound features, with
     each feature led by `periods` rows.
 
-## Examples
+## Practical Examples
 
-Example 1. Lead a numeric feature by one row.
+### Example 1
 
+Lead a numeric feature by one row.
+
+<!-- example: table/reference/dataframe_ts/lead_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto readings = DataFrame({
-    {"sensor_id", Shelf(pluss::make_series({1, 2, 3, 4}))},
-    {"load",      Shelf(pluss::make_series({10.0, 20.0, 15.0, 30.0}))},
-});
+#include <iostream>
 
-auto out = readings.features({"load"}).ts().lead(1);
-std::cout << out;
+int main() {
+  using namespace pluss::table;
+
+  auto readings = DataFrame({
+      {"sensor_id", Shelf(pluss::make_series({1, 2, 3, 4}))},
+      {"load",      Shelf(pluss::make_series({10.0, 20.0, 15.0, 30.0}))},
+  });
+
+  auto out = readings.features({"load"}).ts().lead(1);
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ===========
@@ -59,17 +74,85 @@ std::cout << out;
 -----------
 [4 cs x 1 feat]
 ```
+<!-- /example -->
 
-Each case now shows the next case's `load` value: case `0` shows case `1`'s `20`,
-case `1` shows case `2`'s `15`, and so on. Case `3` has no successor, so it's
-`NULL` — the `NULL` lands at the opposite end from [`lag()`](lag.md).
+### Example 2
 
-## Notes
+The same call on the entries in the opposite order.
 
-- `lead(periods)` with a negative `periods` is exactly `lag(-periods)` — the two
-  methods share one implementation, differing only in shift direction.
-- The result keeps the accessor's original case labels; nothing is dropped or
-  re-indexed.
+<!-- example: table/reference/dataframe_ts/lead_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto readings = DataFrame({
+      {"sensor_id", Shelf(pluss::make_series({4, 3, 2, 1}))},
+      {"load",      Shelf(pluss::make_series({30.0, 15.0, 20.0, 10.0}))},
+  });
+
+  auto out = readings.features({"load"}).ts().lead(1);
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+===========
+     | load
+-----------
+0    | 15  
+1    | 20  
+2    | 10  
+3    | NULL
+-----------
+[4 cs x 1 feat]
+```
+<!-- /example -->
+
+### Example 3
+
+The same call with the first entry moved to the end.
+
+<!-- example: table/reference/dataframe_ts/lead_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto readings = DataFrame({
+      {"sensor_id", Shelf(pluss::make_series({2, 3, 4, 1}))},
+      {"load",      Shelf(pluss::make_series({20.0, 15.0, 30.0, 10.0}))},
+  });
+
+  auto out = readings.features({"load"}).ts().lead(1);
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+===========
+     | load
+-----------
+0    | 15  
+1    | 30  
+2    | 10  
+3    | NULL
+-----------
+[4 cs x 1 feat]
+```
+<!-- /example -->
 
 ## See Also
 
@@ -87,3 +170,4 @@ case `1` shows case `2`'s `15`, and so on. Case `3` has no successor, so it's
     <span class="title">log_returns</span>
   </a>
 </div>
+

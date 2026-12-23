@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: cda71aa1de2a -->
 
 # Catalog::ror
 

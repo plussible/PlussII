@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 0d1038a3e82c -->
 
 # Catalog::assign
 

@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: d913b53300d9 -->
 
 # Slot::as_note
 

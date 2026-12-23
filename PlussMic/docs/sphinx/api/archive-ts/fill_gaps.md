@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: de283f7d92b9 -->
 
 # ArchiveTimeSeriesAccessor::fill_gaps
 

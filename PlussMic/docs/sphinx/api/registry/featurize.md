@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 427fecd7ff1c -->
 
 # Registry::featurize
 

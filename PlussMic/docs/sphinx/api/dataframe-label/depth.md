@@ -21,67 +21,6 @@ checks longer and longer level prefixes — level 0 alone, then levels 0–1
 together, then 0–2, and so on — stopping at the first prefix that isn't
 jointly sorted.
 
-## Returns
-
-`std::int64_t`
-    The number of leading levels that are jointly sorted ascending; `0` if even
-    the first level isn't sorted (or the frame is unstructured and not sorted).
-
-## Examples
-
-Example 1. A 2-level frame where both levels are sorted, once nested
-correctly — full depth.
-
-```cpp
-using namespace pluss::table;
-
-auto readings = DataFrame(
-    {{"region", Shelf(pluss::make_note({"east", "east", "west", "west"}))},
-     {"city",   Shelf(pluss::make_note({"Boston", "NYC", "LA", "SF"}))},
-     {"sales",  Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0}))}});
-auto grouped = readings.labels().set({"region", "city"}, true, "/");
-
-auto out = grouped.labels().depth();
-std::cout << out;
-```
-
-### Output
-
-```text
-2
-```
-
-`region` alone is sorted (`"east"` then `"west"`); and within each `region`
-group, `city` is also sorted (`"Boston"` < `"NYC"`; `"LA"` < `"SF"`) — both
-levels jointly sorted, so `depth()` is `2`, the maximum possible for a 2-level
-frame.
-
-Example 2. The same region grouping, but with `city` out of order inside the
-first group — depth drops to `1`.
-
-```cpp
-auto readings2 = DataFrame(
-    {{"region", Shelf(pluss::make_note({"east", "east", "west", "west"}))},
-     {"city",   Shelf(pluss::make_note({"NYC", "Boston", "LA", "SF"}))},
-     {"sales",  Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0}))}});
-auto grouped2 = readings2.labels().set({"region", "city"}, true, "/");
-
-auto out2 = grouped2.labels().depth();
-std::cout << out2;
-```
-
-### Output
-
-```text
-1
-```
-
-`region` alone is still sorted, so the 1-level prefix passes. But within the
-first `region` group, `"NYC"` comes before `"Boston"` — jointly, `(region,
-city)` is not sorted — so `depth()` stops at `1` rather than reaching `2`.
-
-## Notes
-
 - `depth()` checks the levels **in their current order** (as returned by
   [`names()`](names.md)); [`order()`](order.md) or [`swap()`](swap.md) can
   change which prefixes are checked, and therefore the result.
@@ -89,6 +28,113 @@ city)` is not sorted — so `depth()` stops at `1` rather than reaching `2`.
   change this.
 - For an unstructured frame, `depth()` is equivalent to
   `monotonic(true, false, true) ? 1 : 0`.
+
+## Parameters
+
+`None`
+
+## Returns
+
+`std::int64_t`
+    The number of leading levels that are jointly sorted ascending; `0` if even
+    the first level isn't sorted (or the frame is unstructured and not sorted).
+
+## Practical Examples
+
+### Example 1
+
+A 2-level frame where both levels are sorted, once nested correctly — full depth.
+
+<!-- example: table/reference/dataframe_label/depth_1.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto readings = DataFrame(
+      {{"region", Shelf(pluss::make_note({"east", "east", "west", "west"}))},
+       {"city",   Shelf(pluss::make_note({"Boston", "NYC", "LA", "SF"}))},
+       {"sales",  Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0}))}});
+  auto grouped = readings.labels().set({"region", "city"}, true, "/");
+
+  auto out = grouped.labels().depth();
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+2
+```
+<!-- /example -->
+
+### Example 2
+
+The same region grouping, but with `city` out of order inside the first group — depth drops to `1`.
+
+<!-- example: table/reference/dataframe_label/depth_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto readings2 = DataFrame(
+      {{"region", Shelf(pluss::make_note({"east", "east", "west", "west"}))},
+       {"city",   Shelf(pluss::make_note({"NYC", "Boston", "LA", "SF"}))},
+       {"sales",  Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0}))}});
+  auto grouped2 = readings2.labels().set({"region", "city"}, true, "/");
+
+  auto out2 = grouped2.labels().depth();
+  std::cout << out2; std::cout << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+1
+```
+<!-- /example -->
+
+### Example 3
+
+The same call on the entries in the opposite order.
+
+<!-- example: table/reference/dataframe_label/depth_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto readings = DataFrame(
+      {{"region", Shelf(pluss::make_note({"west", "west", "east", "east"}))},
+       {"city",   Shelf(pluss::make_note({"SF", "LA", "NYC", "Boston"}))},
+       {"sales",  Shelf(pluss::make_series({40.0, 30.0, 20.0, 10.0}))}});
+  auto grouped = readings.labels().set({"region", "city"}, true, "/");
+
+  auto out = grouped.labels().depth();
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+0
+```
+<!-- /example -->
 
 ## See Also
 
@@ -107,3 +153,4 @@ city)` is not sorted — so `depth()` stops at `1` rather than reaching `2`.
     <span class="title">diff</span>
   </a>
 </div>
+

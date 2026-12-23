@@ -17,6 +17,19 @@ Replaces every selected `Timeline` feature with a custom text
 representation built from `pattern`, as a `Note` `Series` — same feature
 name, same row order.
 
+- `pattern` cannot be empty — an empty pattern throws.
+- `%f` always emits all 9 nanosecond digits, zero-padded — there's no way to
+  ask for fewer digits (e.g. milliseconds only) directly; slice the resulting
+  text with [`note()`](../../dataframe_note_accessor_api_reference) accessor methods if you need
+  fewer digits.
+- `%z` always renders as a signed `HH:MM` offset (e.g. `"+00:00"`), never the
+  bare `"Z"` suffix some ISO-8601 tooling uses for UTC.
+- `DataFrame::tl()` requires **every** feature on the calling frame to already
+  be `Timeline`-kind — narrow with
+  [`features()`](../dataframe/features.md) first if needed.
+- A `NaT` row (or one already null on the underlying `Shelf`) displays as
+  `"NULL"`, regardless of `pattern`.
+
 ## Parameters
 
 **pattern** (`std::string_view`)
@@ -34,27 +47,41 @@ sequence, or any character outside a `%` token, is copied through literally.
     A new frame with each selected time feature replaced by a `Note` Series
     holding each row's text rendered per `pattern`.
 
-## Examples
+## Errors
 
-Example 1. Format every row of a `Timeline` feature with a custom pattern.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Format every row of a `Timeline` feature with a custom pattern.
+
+<!-- example: table/reference/dataframe_timeline/fmt_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto events = DataFrame(
-    {{"ts", Shelf(pluss::make_timeline({
-          "2024-01-31T09:15:30Z",
-          "2024-02-29T23:45:00Z",
-          "2024-07-06T14:00:00Z",
-          "2023-03-01T00:00:00Z",
-      }))}});
-std::cout << events;
+#include <iostream>
 
-auto out = events.tl().fmt("%d %b %Y");
-std::cout << out;
+int main() {
+  using namespace pluss::table;
+
+  auto events = DataFrame(
+      {{"ts", Shelf(pluss::make_timeline({
+            "2024-01-31T09:15:30Z",
+            "2024-02-29T23:45:00Z",
+            "2024-07-06T14:00:00Z",
+            "2023-03-01T00:00:00Z",
+        }))}});
+  std::cout << events; std::cout << "\n";
+
+  auto out = events.tl().fmt("%d %b %Y");
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (before)
+Output
 
 ```text
 ==========================
@@ -66,11 +93,6 @@ std::cout << out;
 3    | 2023-03-01 00:00:00
 --------------------------
 [4 cs x 1 feat]
-```
-
-### Output (after)
-
-```text
 ==================
      | ts         
 ------------------
@@ -81,25 +103,32 @@ std::cout << out;
 ------------------
 [4 cs x 1 feat]
 ```
+<!-- /example -->
 
-The `"ts"` column keeps its name but is now `Note`-kind, holding each row
-rendered as `"DD Mon YYYY"`.
+### Example 2
 
-Example 2. Combine `%f` and `%z` to reproduce [`iso()`](iso.md)'s pattern by
-hand, confirming both tokens' documented behavior.
+Combine `%f` and `%z` to reproduce [`iso()`](iso.md)'s pattern by hand, confirming both tokens' documented behavior.
 
+<!-- example: table/reference/dataframe_timeline/fmt_2.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto events = DataFrame(
-    {{"ts", Shelf(pluss::make_timeline({"2024-01-31T09:15:30.123456789Z"}))}});
-std::cout << events;
+#include <iostream>
 
-auto out = events.tl().fmt("%Y-%m-%dT%H:%M:%S.%f%z");
-std::cout << out;
+int main() {
+  using namespace pluss::table;
+
+  auto events = DataFrame(
+      {{"ts", Shelf(pluss::make_timeline({"2024-01-31T09:15:30.123456789Z"}))}});
+  std::cout << events; std::cout << "\n";
+
+  auto out = events.tl().fmt("%Y-%m-%dT%H:%M:%S.%f%z");
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (before)
+Output
 
 ```text
 =============================
@@ -108,11 +137,6 @@ std::cout << out;
 0    | 2024-01-31 09:15:30.1~
 -----------------------------
 [1 cs x 1 feat]
-```
-
-### Output (after)
-
-```text
 =============================
      | ts                    
 -----------------------------
@@ -120,51 +144,77 @@ std::cout << out;
 -----------------------------
 [1 cs x 1 feat]
 ```
+<!-- /example -->
 
-The full (unclipped) rendered text is
-`"2024-01-31T09:15:30.123456789+00:00"` — `%f` emits all 9 nanosecond digits
-(`123456789`, not a truncated `123`), and `%z` renders the UTC offset as the
-signed `"+00:00"`, never a bare `"Z"`.
+### Example 3
 
-Example 3. Pass an empty pattern to see the call throw.
+Pass an empty pattern to see the call throw.
 
+<!-- example: table/reference/dataframe_timeline/fmt_3.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto events = DataFrame(
-    {{"ts", Shelf(pluss::make_timeline({"2024-01-31T09:15:30Z"}))}});
+#include <iostream>
 
-try {
-  auto out = events.tl().fmt("");
-} catch (const pluss::Error& e) {
-  std::string msg(e.message());
-  std::cout << msg.substr(0, msg.find('\n')) << "\n";
+int main() {
+  using namespace pluss::table;
+
+  auto events = DataFrame(
+      {{"ts", Shelf(pluss::make_timeline({"2024-01-31T09:15:30Z"}))}});
+
+  try {
+    auto out = events.tl().fmt("");
+  } catch (const pluss::Error& e) {
+    std::string msg(e.message());
+    std::cout << msg.substr(0, msg.find('\n')) << "\n";
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
 Shelf::tl().fmt: pattern cannot be empty
 ```
+<!-- /example -->
 
-An empty `pattern` has no tokens to render anything with, so it's rejected
-outright rather than silently producing an empty string for every row.
+### Example 4
 
-## Notes
+An error: a frame without a value cannot be used.
 
-- `pattern` cannot be empty — an empty pattern throws.
-- `%f` always emits all 9 nanosecond digits, zero-padded — there's no way to
-  ask for fewer digits (e.g. milliseconds only) directly; slice the resulting
-  text with [`note()`](../../dataframe_note_accessor_api_reference) accessor methods if you need
-  fewer digits.
-- `%z` always renders as a signed `HH:MM` offset (e.g. `"+00:00"`), never the
-  bare `"Z"` suffix some ISO-8601 tooling uses for UTC.
-- `DataFrame::tl()` requires **every** feature on the calling frame to already
-  be `Timeline`-kind — narrow with
-  [`features()`](../dataframe/features.md) first if needed.
-- A `NaT` row (or one already null on the underlying `Shelf`) displays as
-  `"NULL"`, regardless of `pattern`.
+<!-- example: table/reference/dataframe_timeline/fmt_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto events = DataFrame(
+      {{"ts", Shelf(pluss::make_timeline({
+            "2024-01-31T09:15:30Z",
+            "2024-02-29T23:45:00Z",
+            "2024-07-06T14:00:00Z",
+            "2023-03-01T00:00:00Z",
+        }))}});
+  DataFrame bad;
+  try {
+    auto out = bad.tl().fmt("%d %b %Y");
+  } catch (const pluss::Error& e) {
+    std::cout << "fmt: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+fmt: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -184,3 +234,4 @@ outright rather than silently producing an empty string for every row.
     <span class="title">hour</span>
   </a>
 </div>
+

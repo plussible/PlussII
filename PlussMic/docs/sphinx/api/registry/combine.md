@@ -1,5 +1,5 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: c55dd7929cac -->
+<!-- pluss-signature-hash: bf79b3159d7a -->
 
 # Registry::combine
 

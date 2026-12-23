@@ -5,7 +5,7 @@
 
 [Back to DataFramePlotAccessor API Reference](../../dataframe_plot_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 pluss::pl::Studio DataFramePlotAccessor::area_stacked() const
@@ -60,13 +60,12 @@ look matters, raise `alpha` toward `1.0` in `AreaStackedPlotOptions` so each lat
 fill more fully occludes the ones beneath it.
 ```
 
-## Which features are drawn
-
-x comes first, then y, as on [`line()`](line.md). With no y-feature named, the y-features come from a feature
-selection: `features` in `AreaStackedPlotOptions` (`all_features`, `include_features`, `exclude_features`), else the
-accessor-level selection in `DataFramePlotOptions`, else every numeric feature, all on one axes. Names in the
-call win over both. The rules, the directive error messages and compiled examples are on
-[`line()`](line.md).
+- No single-feature overload exists — only `RangeView`/`initializer_list` forms.
+- At least one y-feature is required.
+- Each layer's fill reaches down to a flat `0` baseline, not the previous layer's top — see
+  the note above for the practical implication on overlapping-fill color.
+- Returns a `pluss::pl::Studio` — see [`line()`](line.md)'s important callout for how to
+  view or save the result.
 
 ## Parameters
 
@@ -101,89 +100,211 @@ default opacity keeps the underlying grid and boundary lines visible through the
     one's top edge representing the running cumulative total up to and including that
     feature.
 
-## Examples
+## Errors
 
-Example 1. A two-feature stack with an explicit x-axis — `total`'s implied height at any
-point is `sales + returns_cost` combined.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+A two-feature stack with an explicit x-axis — `total`'s implied height at any point is `sales + returns_cost` combined.
+
+<!-- example: table/reference/dataframe_plot/area_stacked_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto breakdown = DataFrame({
-    {"month",        Shelf(pluss::make_note({"Jan", "Feb", "Mar", "Apr"}))},
-    {"sales",        Shelf(pluss::make_series({100.0, 120.0, 90.0, 150.0}))},
-    {"returns_cost", Shelf(pluss::make_series({8.0, 5.0, 12.0, 6.0}))},
-});
+#include <iostream>
 
-auto chart = breakdown.plot().area_stacked("month", {"sales", "returns_cost"});
-chart.show();
+int main() {
+  using namespace pluss::table;
+
+  auto breakdown = DataFrame({
+      {"month",        Shelf(pluss::make_note({"Jan", "Feb", "Mar", "Apr"}))},
+      {"sales",        Shelf(pluss::make_series({100.0, 120.0, 90.0, 150.0}))},
+      {"returns_cost", Shelf(pluss::make_series({8.0, 5.0, 12.0, 6.0}))},
+  });
+
+  auto chart = breakdown.plot().area_stacked("month", {"sales", "returns_cost"});
+
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
 ```
 
-`sales` forms the bottom band (0 up to its own value at each month); `returns_cost` is
-drawn stacked on top of it, its own cumulative top reaching `sales + returns_cost` at each
-month.
+Output
 
-![Output of Example 1](img/area_stacked-1.svg)
+```text
+panes: 1
+```
+<!-- /example -->
 
-Example 2. Three features stacked, via a reusable `RangeView` built at runtime.
+### Example 2
 
+Three features stacked, via a reusable `RangeView` built at runtime.
+
+<!-- example: table/reference/dataframe_plot/area_stacked_2.cpp -->
 ```cpp
-auto breakdown3 = DataFrame({
-    {"month",   Shelf(pluss::make_note({"Jan", "Feb", "Mar"}))},
-    {"product", Shelf(pluss::make_series({60.0, 70.0, 55.0}))},
-    {"support", Shelf(pluss::make_series({20.0, 18.0, 22.0}))},
-    {"other",   Shelf(pluss::make_series({5.0, 6.0, 4.0}))},
-});
+#include <pluss/pluss.h>
 
-std::vector<std::string_view> parts{"product", "support", "other"};
-auto chart = breakdown3.plot().area_stacked("month", parts);
-chart.show();
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto breakdown3 = DataFrame({
+      {"month",   Shelf(pluss::make_note({"Jan", "Feb", "Mar"}))},
+      {"product", Shelf(pluss::make_series({60.0, 70.0, 55.0}))},
+      {"support", Shelf(pluss::make_series({20.0, 18.0, 22.0}))},
+      {"other",   Shelf(pluss::make_series({5.0, 6.0, 4.0}))},
+  });
+
+  std::vector<std::string_view> parts{"product", "support", "other"};
+  auto chart = breakdown3.plot().area_stacked("month", parts);
+
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
 ```
 
-The topmost trace's edge (`other`'s cumulative top) traces `product + support + other` at
-each month — the total, decomposed into three accumulating bands beneath it.
+Output
 
-![Output of Example 2](img/area_stacked-2.svg)
+```text
+panes: 1
+```
+<!-- /example -->
 
-Example 3. No `x_feature`: falls back to the frame's own row labels, exactly like every
-other chart method on this accessor — see [`line()`](line.md)'s Example 3.
+### Example 3
 
+No `x_feature`: falls back to the frame's own row labels, exactly like every other chart method on this accessor — see [`line()`](line.md)'s Example 3.
+
+<!-- example: table/reference/dataframe_plot/area_stacked_3.cpp -->
 ```cpp
-auto chart = breakdown.plot().area_stacked({"sales", "returns_cost"});
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto breakdown = DataFrame({
+      {"month",        Shelf(pluss::make_note({"Jan", "Feb", "Mar", "Apr"}))},
+      {"sales",        Shelf(pluss::make_series({100.0, 120.0, 90.0, 150.0}))},
+      {"returns_cost", Shelf(pluss::make_series({8.0, 5.0, 12.0, 6.0}))},
+  });
+  auto chart = breakdown.plot().area_stacked({"sales", "returns_cost"});
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
 ```
 
-![Output of Example 3](img/area_stacked-3.svg)
+Output
 
-Example 4. An explicit `AreaStackedPlotOptions`, raising opacity for a more solid-looking
-stack (accepting more blending obscurity for earlier layers, per the note above).
+```text
+panes: 1
+```
+<!-- /example -->
 
+### Example 4
+
+An explicit `AreaStackedPlotOptions`, raising opacity for a more solid-looking stack (accepting more blending obscurity for earlier layers, per the note above).
+
+<!-- example: table/reference/dataframe_plot/area_stacked_4.cpp -->
 ```cpp
-AreaStackedPlotOptions stacked_options;
-stacked_options.alpha = 0.95;
-stacked_options.line_width = 1.5;
+#include <pluss/pluss.h>
 
-auto chart = breakdown.plot().area_stacked("month", {"sales", "returns_cost"}, stacked_options);
-chart.show();
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto breakdown = DataFrame({
+      {"month",        Shelf(pluss::make_note({"Jan", "Feb", "Mar", "Apr"}))},
+      {"sales",        Shelf(pluss::make_series({100.0, 120.0, 90.0, 150.0}))},
+      {"returns_cost", Shelf(pluss::make_series({8.0, 5.0, 12.0, 6.0}))},
+  });
+  AreaStackedPlotOptions stacked_options;
+  stacked_options.alpha = 0.95;
+  stacked_options.line_width = 1.5;
+
+  auto chart = breakdown.plot().area_stacked("month", {"sales", "returns_cost"}, stacked_options);
+
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
 ```
 
-![Output of Example 4](img/area_stacked-4.svg)
+Output
 
-Example 5. The `initializer_list` overload with an explicit options object.
+```text
+panes: 1
+```
+<!-- /example -->
 
+### Example 5
+
+The `initializer_list` overload with an explicit options object.
+
+<!-- example: table/reference/dataframe_plot/area_stacked_5.cpp -->
 ```cpp
-auto chart = breakdown.plot().area_stacked("month", {"sales", "returns_cost"}, stacked_options);
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  AreaStackedPlotOptions stacked_options;
+  stacked_options.alpha = 0.95;
+  stacked_options.line_width = 1.5;
+  auto breakdown = DataFrame({
+      {"month",        Shelf(pluss::make_note({"Jan", "Feb", "Mar", "Apr"}))},
+      {"sales",        Shelf(pluss::make_series({100.0, 120.0, 90.0, 150.0}))},
+      {"returns_cost", Shelf(pluss::make_series({8.0, 5.0, 12.0, 6.0}))},
+  });
+  auto chart = breakdown.plot().area_stacked("month", {"sales", "returns_cost"}, stacked_options);
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
 ```
 
-![Output of Example 5](img/area_stacked-5.svg)
+Output
 
-## Notes
+```text
+panes: 1
+```
+<!-- /example -->
 
-- No single-feature overload exists — only `RangeView`/`initializer_list` forms.
-- At least one y-feature is required.
-- Each layer's fill reaches down to a flat `0` baseline, not the previous layer's top — see
-  the note above for the practical implication on overlapping-fill color.
-- Returns a `pluss::pl::Studio` — see [`line()`](line.md)'s important callout for how to
-  view or save the result.
+### Example 6
+
+An error: a frame without a value cannot be used.
+
+<!-- example: table/reference/dataframe_plot/area_stacked_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto breakdown = DataFrame({
+      {"month",        Shelf(pluss::make_note({"Jan", "Feb", "Mar", "Apr"}))},
+      {"sales",        Shelf(pluss::make_series({100.0, 120.0, 90.0, 150.0}))},
+      {"returns_cost", Shelf(pluss::make_series({8.0, 5.0, 12.0, 6.0}))},
+  });
+  DataFrame bad;
+  try {
+    auto chart = bad.plot().area_stacked("month", {"sales", "returns_cost"});
+  } catch (const pluss::Error& e) {
+    std::cout << "area_stacked: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+area_stacked: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -203,3 +324,4 @@ auto chart = breakdown.plot().area_stacked("month", {"sales", "returns_cost"}, s
     <span class="title">auto_plot</span>
   </a>
 </div>
+

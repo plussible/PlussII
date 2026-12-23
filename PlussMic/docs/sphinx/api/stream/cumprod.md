@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: e022345df4f4 -->
 
 # Stream::cumprod
 

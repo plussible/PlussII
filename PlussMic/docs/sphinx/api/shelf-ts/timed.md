@@ -33,6 +33,23 @@ included:
 
 Only `Sum`, `Mean`, `Var`, and `Std` are supported.
 
+- With `closure = Right` (the default) or `Both`, a position's own tick is
+  always part of its own window. With `Left` or `Neither`, it never is — the
+  window only looks strictly before the current position.
+- `axis` must be non-missing and sorted ascending, or it throws
+  `"Shelf::timed: axis cannot contain null values"` /
+  `"Shelf::timed: axis must be monotonic"` respectively.
+- `axis` must be `Timeline`, `TimeIndex`, or an `Int64` nanoseconds `Series`, or
+  it throws `"Shelf::timed: axis must be Timeline, TimeIndex, or Int64
+  nanoseconds"`.
+- `duration_nanos` must be `> 0`, or it throws
+  `"Shelf::timed: duration_nanos must be > 0"`.
+- Only `Sum`, `Mean`, `Var`, and `Std` are supported (unlike the fixed-window
+  [`rolling()`](rolling.md), which also supports `Minimum`/`Maximum`/`Sem`/
+  `Skew`/`Kurtosis`).
+- A pre-existing missing entry in the bound shelf (not the axis) is skipped
+  within any window that contains it, the same as [`rolling()`](rolling.md).
+
 ## Parameters
 
 **axis** (`const Shelf&`)
@@ -64,24 +81,36 @@ Which end(s) of each duration window are inclusive.
     A new shelf, same length as the bound source, holding the duration-window
     statistic at each position.
 
-## Examples
+## Errors
 
-Example 1. An irregular tick axis — the window naturally covers a different
-number of positions at each row, since it's a genuine span of time rather than a
-fixed count.
+Raises `pluss::Error` when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+An irregular tick axis — the window naturally covers a different number of positions at each row, since it's a genuine span of time rather than a fixed count.
+
+<!-- example: table/reference/shelf_ts/timed_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-// Ticks at 0s, 1s, 2s, 4s, 7s (as whole-second nanosecond ticks).
-auto axis = Shelf(pluss::make_series(std::vector<std::int64_t>{0, 1'000'000'000, 2'000'000'000, 4'000'000'000, 7'000'000'000}));
-auto readings = Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}));
+#include <iostream>
 
-auto out = readings.ts().timed(axis, 3'000'000'000, TimeWindowStatistic::Mean);
-std::cout << out;
+int main() {
+  using namespace pluss::table;
+
+  // Ticks at 0s, 1s, 2s, 4s, 7s (as whole-second nanosecond ticks).
+  auto axis = Shelf(pluss::make_series(std::vector<std::int64_t>{0, 1'000'000'000, 2'000'000'000, 4'000'000'000, 7'000'000'000}));
+  auto readings = Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}));
+
+  auto out = readings.ts().timed(axis, 3'000'000'000, TimeWindowStatistic::Mean);
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  10
@@ -89,28 +118,32 @@ std::cout << out;
 2  20
 3  35
 4  50
-
 ptype: Series
 ```
+<!-- /example -->
 
-With a 3-second window and the default right-closed boundary, position `2`
-(tick `2s`) looks back to everything within `3s` — that's ticks `0s`, `1s`, and
-`2s` itself, so its window is `(10, 20, 30)` → mean `20`. Position `3` (tick
-`4s`) only reaches back to tick `1s` (`4s - 3s = 1s`, and `1s` is excluded since
-it's exactly at the boundary under right-closure) — its window is
-`(30, 40)` → mean `35`. Position `4` (tick `7s`) only reaches back to tick `4s`
-(exactly at the boundary, excluded) — its window is just `(50)` → mean `50`.
+### Example 2
 
-Example 2. `closure = Left` excludes each position's own tick from its own
-window — the window only looks strictly before the current position.
+`closure = Left` excludes each position's own tick from its own window — the window only looks strictly before the current position.
 
+<!-- example: table/reference/shelf_ts/timed_2.cpp -->
 ```cpp
-auto out2 = readings.ts().timed(
-    axis, 3'000'000'000, TimeWindowStatistic::Mean, {}, WindowClosure::Left);
-std::cout << out2;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto axis = Shelf(pluss::make_series(std::vector<std::int64_t>{0, 1'000'000'000, 2'000'000'000, 4'000'000'000, 7'000'000'000}));
+  auto readings = Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}));
+  auto out2 = readings.ts().timed(
+      axis, 3'000'000'000, TimeWindowStatistic::Mean, {}, WindowClosure::Left);
+  std::cout << out2; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  NULL
@@ -118,51 +151,72 @@ std::cout << out2;
 2  15
 3  25
 4  40
-
 ptype: Series
 ```
+<!-- /example -->
 
-Position `0` has nothing before it at all, so its window is empty and the result
-is `NULL` (below the default `min_count = 1`). Position `1`'s window is just tick
-`0s` (`10`). Position `3`'s window is ticks `1s` and `2s` (`20, 30` → `25`) —
-tick `4s` itself (the current position) is excluded this time, unlike Example 1.
+### Example 3
 
-Example 3. A non-monotonic axis throws.
+A non-monotonic axis throws.
 
+<!-- example: table/reference/shelf_ts/timed_3.cpp -->
 ```cpp
-auto bad_axis = Shelf(pluss::make_series(std::vector<std::int64_t>{0, 2'000'000'000, 1'000'000'000}));
-auto values = Shelf(pluss::make_series({10.0, 20.0, 30.0}));
-try {
-  auto bad = values.ts().timed(bad_axis, 1'000'000'000);
-} catch (const pluss::Error& e) {
-  std::cout << e.message();
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto bad_axis = Shelf(pluss::make_series(std::vector<std::int64_t>{0, 2'000'000'000, 1'000'000'000}));
+  auto values = Shelf(pluss::make_series({10.0, 20.0, 30.0}));
+  try {
+    auto bad = values.ts().timed(bad_axis, 1'000'000'000);
+  } catch (const pluss::Error& e) {
+    std::cout << e.message();
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
 Shelf::timed: axis must be monotonic
 ```
+<!-- /example -->
 
-## Notes
+### Example 4
 
-- With `closure = Right` (the default) or `Both`, a position's own tick is
-  always part of its own window. With `Left` or `Neither`, it never is — the
-  window only looks strictly before the current position.
-- `axis` must be non-missing and sorted ascending, or it throws
-  `"Shelf::timed: axis cannot contain null values"` /
-  `"Shelf::timed: axis must be monotonic"` respectively.
-- `axis` must be `Timeline`, `TimeIndex`, or an `Int64` nanoseconds `Series`, or
-  it throws `"Shelf::timed: axis must be Timeline, TimeIndex, or Int64
-  nanoseconds"`.
-- `duration_nanos` must be `> 0`, or it throws
-  `"Shelf::timed: duration_nanos must be > 0"`.
-- Only `Sum`, `Mean`, `Var`, and `Std` are supported (unlike the fixed-window
-  [`rolling()`](rolling.md), which also supports `Minimum`/`Maximum`/`Sem`/
-  `Skew`/`Kurtosis`).
-- A pre-existing missing entry in the bound shelf (not the axis) is skipped
-  within any window that contains it, the same as [`rolling()`](rolling.md).
+An error: a shelf without a value cannot be used.
+
+<!-- example: table/reference/shelf_ts/timed_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  // Ticks at 0s, 1s, 2s, 4s, 7s (as whole-second nanosecond ticks).
+  auto axis = Shelf(pluss::make_series(std::vector<std::int64_t>{0, 1'000'000'000, 2'000'000'000, 4'000'000'000, 7'000'000'000}));
+  auto readings = Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}));
+  Shelf bad;
+  try {
+    auto out = bad.ts().timed(axis, 3'000'000'000, TimeWindowStatistic::Mean);
+  } catch (const pluss::Error& e) {
+    std::cout << "timed: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+timed: TimeSeriesAccessor::timed: source Shelf is undefined. It has no value: it was declared without one, or its value was moved to another variable. Give it a value before passing it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -182,3 +236,4 @@ Shelf::timed: axis must be monotonic
     <span class="title">zscore_rolling</span>
   </a>
 </div>
+

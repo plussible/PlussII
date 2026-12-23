@@ -1,10 +1,11 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 8d0c61e51a76 -->
 
 # DataFrameSqlPrepared::execute
 
 [Back to DataFrameSqlPrepared API Reference](../../dataframe_sql_prepared_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 DataFrame DataFrameSqlPrepared::execute() const
@@ -37,25 +38,35 @@ Names for `{@name}` placeholders, such as a column to select.
 `DataFrame`
     The rows the statement produced.
 
-## Examples
+## Practical Examples
 
-Example 1. Bind a value.
+### Example 1
 
+Bind a value.
+
+<!-- example: table/reference/dataframe_sql_prepared/execute_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto orders = DataFrame({
-    {"id",    Shelf(pluss::make_series({1, 2, 3}))},
-    {"sales", Shelf(pluss::make_series({100.0, 120.0, 90.0}))},
-    {"city",  Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
-});
+#include <iostream>
 
-auto stmt = orders.sql().prepare("SELECT id FROM df WHERE sales > {m}");
+int main() {
+  using namespace pluss::table;
 
-std::cout << stmt.execute({{"m", 110.0}});
+  auto orders = DataFrame({
+      {"id",    Shelf(pluss::make_series({1, 2, 3}))},
+      {"sales", Shelf(pluss::make_series({100.0, 120.0, 90.0}))},
+      {"city",  Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
+  });
+
+  auto stmt = orders.sql().prepare("SELECT id FROM df WHERE sales > {m}");
+
+  std::cout << stmt.execute({{"m", 110.0}});
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ===========
@@ -65,16 +76,33 @@ std::cout << stmt.execute({{"m", 110.0}});
 -----------
 [1 cs x 1 feat]
 ```
+<!-- /example -->
 
-Example 2. Bind a column name as well as a value.
+### Example 2
 
+Bind a column name as well as a value.
+
+<!-- example: table/reference/dataframe_sql_prepared/execute_2.cpp -->
 ```cpp
-auto by_column = orders.sql().prepare("SELECT {@col} FROM df WHERE sales > {m}");
+#include <pluss/pluss.h>
 
-std::cout << by_column.execute({{"m", 95.0}}, {{"col", "city"}});
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto orders = DataFrame({
+      {"id",    Shelf(pluss::make_series({1, 2, 3}))},
+      {"sales", Shelf(pluss::make_series({100.0, 120.0, 90.0}))},
+      {"city",  Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
+  });
+  auto by_column = orders.sql().prepare("SELECT {@col} FROM df WHERE sales > {m}");
+
+  std::cout << by_column.execute({{"m", 95.0}}, {{"col", "city"}});
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ============
@@ -85,20 +113,37 @@ std::cout << by_column.execute({{"m", 95.0}}, {{"col", "city"}});
 ------------
 [2 cs x 1 feat]
 ```
+<!-- /example -->
 
-Example 3. Defaults from the options, overridden per call.
+### Example 3
 
+Defaults from the options, overridden per call.
+
+<!-- example: table/reference/dataframe_sql_prepared/execute_3.cpp -->
 ```cpp
-DataFrame::SqlOptions options;
-options.params["m"] = 95.0;
+#include <pluss/pluss.h>
 
-auto stmt = orders.sql(options).prepare("SELECT id FROM df WHERE sales > {m}");
+#include <iostream>
 
-std::cout << stmt.execute();
-std::cout << stmt.execute({{"m", 110.0}});
+int main() {
+  using namespace pluss::table;
+  auto orders = DataFrame({
+      {"id",    Shelf(pluss::make_series({1, 2, 3}))},
+      {"sales", Shelf(pluss::make_series({100.0, 120.0, 90.0}))},
+      {"city",  Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
+  });
+  DataFrame::SqlOptions options;
+  options.params["m"] = 95.0;
+
+  auto stmt = orders.sql(options).prepare("SELECT id FROM df WHERE sales > {m}");
+
+  std::cout << stmt.execute();
+  std::cout << stmt.execute({{"m", 110.0}});
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ===========
@@ -114,25 +159,45 @@ std::cout << stmt.execute({{"m", 110.0}});
 -----------
 [1 cs x 1 feat]
 ```
+<!-- /example -->
 
-Example 4. A placeholder with no value throws.
+### Example 4
 
+A placeholder with no value throws.
+
+<!-- example: table/reference/dataframe_sql_prepared/execute_4.cpp -->
 ```cpp
-auto stmt = orders.sql().prepare("SELECT id FROM df WHERE sales > {m}");
+#include <pluss/pluss.h>
 
-try {
-  auto out = stmt.execute();
-} catch (const pluss::Error& e) {
-  std::cout << e.message() << "\n";
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto orders = DataFrame({
+      {"id",    Shelf(pluss::make_series({1, 2, 3}))},
+      {"sales", Shelf(pluss::make_series({100.0, 120.0, 90.0}))},
+      {"city",  Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
+  });
+  auto stmt = orders.sql().prepare("SELECT id FROM df WHERE sales > {m}");
+
+  try {
+    auto out = stmt.execute();
+  } catch (const pluss::Error& e) {
+    std::cout << e.message() << "\n";
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
 DataFrame::sql().execute: SQL params missing key 'm'
 ```
+<!-- /example -->
 
 ## See Also
 
 - [`DataFrameSqlAccessor::prepare`](../dataframe-sql/prepare.md): create a prepared statement.
+
+

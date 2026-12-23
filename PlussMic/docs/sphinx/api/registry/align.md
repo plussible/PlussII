@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: e07249f948c8 -->
 
 # Registry::align
 

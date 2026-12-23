@@ -58,6 +58,18 @@ requires the whole cell to match).
 ASCII-folds both the needle and the haystack before comparing; for regex
 search it compiles the pattern with the `std::regex::icase` flag.
 
+- Default `TextOptions{}` means literal, case-sensitive — unlike
+  [`count()`](count.md) and [`findall()`](findall.md), whose single-argument
+  overloads default to regex mode. See the warning above.
+- `regex = true` uses *contains* semantics (`regex_search`, matches
+  anywhere in the cell) — for a whole-cell match use
+  [`fullmatch()`](fullmatch.md), and for a start-anchored pattern use
+  [`matches()`](matches.md).
+- An invalid pattern under `options.regex = true` throws at the point
+  `has()` is called (regex compilation is validated eagerly).
+- Changes the feature's payload kind from `Note` to `Series` (`Bool`).
+- A null cell on input stays null on output.
+
 ## Parameters
 
 **needle** (`std::string_view`)
@@ -79,25 +91,39 @@ regex mode).
     A new frame with every selected feature replaced by a `Bool` Series:
     `true` where the cell contains a match, `false` where it doesn't.
 
-## Examples
+## Errors
 
-Example 1. Default call: literal, case-sensitive substring search.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Default call: literal, case-sensitive substring search.
+
+<!-- example: table/reference/dataframe_note/has_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto logs = DataFrame({
-    {"logs", Shelf(pluss::make_note(
-        {"ERROR: disk full", "warning: low memory", "INFO: restart ok", "x"}),
-        pluss::make_series(std::vector<bool>{true, true, true, false}))},
-});
-std::cout << logs;
+#include <iostream>
 
-auto out1 = logs.nt().has("ERROR");
-std::cout << out1;
+int main() {
+  using namespace pluss::table;
+
+  auto logs = DataFrame({
+      {"logs", Shelf(pluss::make_note(
+          {"ERROR: disk full", "warning: low memory", "INFO: restart ok", "x"}),
+          pluss::make_series(std::vector<bool>{true, true, true, false}))},
+  });
+  std::cout << logs; std::cout << "\n";
+
+  auto out1 = logs.nt().has("ERROR");
+  std::cout << out1; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (before)
+Output
 
 ```text
 ==========================
@@ -109,11 +135,6 @@ std::cout << out1;
 3    | NULL               
 --------------------------
 [4 cs x 1 feat]
-```
-
-### Output (after)
-
-```text
 ============
      | logs 
 ------------
@@ -124,24 +145,82 @@ std::cout << out1;
 ------------
 [4 cs x 1 feat]
 ```
+<!-- /example -->
 
-Only row 0 contains the exact literal text `"ERROR"`. Row 3 was constructed
-invalid and stays `NULL` regardless of what text happens to sit underneath
-it.
+### Example 2
 
-Example 2. The `case_sensitive` toggle: the same needle in lowercase misses
-under the case-sensitive default, then matches once `case_sensitive` is set
-to `false`.
+The `case_sensitive` toggle: the same needle in lowercase misses under the case-sensitive default, then matches once `case_sensitive` is set to `false`.
 
+<!-- example: table/reference/dataframe_note/has_2.cpp -->
 ```cpp
-auto out2 = logs.nt().has("error");
-std::cout << out2;
+#include <pluss/pluss.h>
 
-auto out3 = logs.nt().has("error", {.case_sensitive = false});
-std::cout << out3;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto logs = DataFrame({
+      {"logs", Shelf(pluss::make_note(
+          {"ERROR: disk full", "warning: low memory", "INFO: restart ok", "x"}),
+          pluss::make_series(std::vector<bool>{true, true, true, false}))},
+  });
+  auto out2 = logs.nt().has("error");
+  std::cout << out2; std::cout << "\n";
+
+  auto out3 = logs.nt().has("error", {.case_sensitive = false});
+  std::cout << out3; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (default, case-sensitive)
+Output
+
+```text
+============
+     | logs 
+------------
+0    | false
+1    | false
+2    | false
+3    | NULL 
+------------
+[4 cs x 1 feat]
+============
+     | logs 
+------------
+0    | true 
+1    | false
+2    | false
+3    | NULL 
+------------
+[4 cs x 1 feat]
+```
+<!-- /example -->
+
+### Example 3
+
+Regex mode: search by pattern instead of literal text.
+
+<!-- example: table/reference/dataframe_note/has_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto logs = DataFrame({
+      {"logs", Shelf(pluss::make_note(
+          {"ERROR: disk full", "warning: low memory", "INFO: restart ok", "x"}),
+          pluss::make_series(std::vector<bool>{true, true, true, false}))},
+  });
+  auto out4 = logs.nt().has(R"(\d+)", {.regex = true});
+  std::cout << out4; std::cout << "\n";
+  return 0;
+}
+```
+
+Output
 
 ```text
 ============
@@ -154,8 +233,32 @@ std::cout << out3;
 ------------
 [4 cs x 1 feat]
 ```
+<!-- /example -->
 
-### Output (`case_sensitive = false`)
+### Example 4
+
+Regex mode combined with `case_sensitive = false`: both fields of `TextOptions` at once.
+
+<!-- example: table/reference/dataframe_note/has_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto logs = DataFrame({
+      {"logs", Shelf(pluss::make_note(
+          {"ERROR: disk full", "warning: low memory", "INFO: restart ok", "x"}),
+          pluss::make_series(std::vector<bool>{true, true, true, false}))},
+  });
+  auto out5 = logs.nt().has(R"(err\w*)", {.regex = true, .case_sensitive = false});
+  std::cout << out5; std::cout << "\n";
+  return 0;
+}
+```
+
+Output
 
 ```text
 ============
@@ -168,78 +271,42 @@ std::cout << out3;
 ------------
 [4 cs x 1 feat]
 ```
+<!-- /example -->
 
-`"error"` (lowercase) doesn't literally occur in `"ERROR: disk full"`, so
-the case-sensitive default reports `false` everywhere. Setting
-`case_sensitive = false` folds both sides to a common case before
-comparing, so row 0 now matches.
+### Example 5
 
-Example 3. Regex mode: search by pattern instead of literal text.
+An error: a frame without a value cannot be used.
 
+<!-- example: table/reference/dataframe_note/has_5.cpp -->
 ```cpp
-auto out4 = logs.nt().has(R"(\d+)", {.regex = true});
-std::cout << out4;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto logs = DataFrame({
+      {"logs", Shelf(pluss::make_note(
+          {"ERROR: disk full", "warning: low memory", "INFO: restart ok", "x"}),
+          pluss::make_series(std::vector<bool>{true, true, true, false}))},
+  });
+  DataFrame bad;
+  try {
+    auto out1 = bad.nt().has("ERROR");
+  } catch (const pluss::Error& e) {
+    std::cout << "has: " << e.message() << "\n";
+  }
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-============
-     | logs 
-------------
-0    | false
-1    | false
-2    | false
-3    | NULL 
-------------
-[4 cs x 1 feat]
+has: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
 ```
-
-None of the sample rows contain a digit, so every valid row is `false` here
-— included to show the call shape. With a row like `"ERROR 42: disk full"`
-added to the data, that row's result would be `true`: `\d+` matches one or
-more digit characters anywhere in the cell, exactly the "contains a match"
-semantics `regex_search` provides.
-
-Example 4. Regex mode combined with `case_sensitive = false`: both fields of
-`TextOptions` at once.
-
-```cpp
-auto out5 = logs.nt().has(R"(err\w*)", {.regex = true, .case_sensitive = false});
-std::cout << out5;
-```
-
-### Output
-
-```text
-============
-     | logs 
-------------
-0    | true 
-1    | false
-2    | false
-3    | NULL 
-------------
-[4 cs x 1 feat]
-```
-
-`err\w*` (case-insensitively) matches the `"ERROR"` at the start of row 0's
-text — the pattern is compiled with `std::regex::icase` before searching,
-so the all-caps `"ERROR"` matches a lowercase-looking pattern.
-
-## Notes
-
-- Default `TextOptions{}` means literal, case-sensitive — unlike
-  [`count()`](count.md) and [`findall()`](findall.md), whose single-argument
-  overloads default to regex mode. See the warning above.
-- `regex = true` uses *contains* semantics (`regex_search`, matches
-  anywhere in the cell) — for a whole-cell match use
-  [`fullmatch()`](fullmatch.md), and for a start-anchored pattern use
-  [`matches()`](matches.md).
-- An invalid pattern under `options.regex = true` throws at the point
-  `has()` is called (regex compilation is validated eagerly).
-- Changes the feature's payload kind from `Note` to `Series` (`Bool`).
-- A null cell on input stays null on output.
+<!-- /example -->
 
 ## See Also
 
@@ -263,3 +330,4 @@ so the all-caps `"ERROR"` matches a lowercase-looking pattern.
     <span class="title">indicate</span>
   </a>
 </div>
+

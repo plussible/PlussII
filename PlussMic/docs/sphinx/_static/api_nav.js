@@ -250,6 +250,23 @@ window.PLUSS_API_NAV = {
       "violin"
     ]
   },
+  "DataFrameSqlAccessor": {
+    "title": "sql",
+    "slug": "dataframe-sql",
+    "landing": "dataframe_sql_accessor_api_reference.html",
+    "methods": [
+      "execute",
+      "prepare"
+    ]
+  },
+  "DataFrameSqlPrepared": {
+    "title": "prepare",
+    "slug": "dataframe-sql-prepared",
+    "landing": "dataframe_sql_prepared_api_reference.html",
+    "methods": [
+      "execute"
+    ]
+  },
   "DataFrameNoteAccessor": {
     "title": "nt",
     "slug": "dataframe-note",
@@ -1361,7 +1378,6 @@ window.PLUSS_API_NAV = {
       "sub",
       "sum",
       "tabelize",
-      "tabelize_fill_",
       "tail",
       "take",
       "tally",
@@ -1398,6 +1414,7 @@ window.PLUSS_API_NAV = {
       "cast",
       "catalog",
       "catalogs",
+      "count_kinds",
       "defined",
       "depth",
       "distinct",
@@ -1411,6 +1428,7 @@ window.PLUSS_API_NAV = {
       "dropposinf",
       "empty",
       "ffill",
+      "fillabsent",
       "fillinf",
       "fillinvalid",
       "fillnan",
@@ -1422,6 +1440,7 @@ window.PLUSS_API_NAV = {
       "has",
       "head",
       "invalid",
+      "isabsent",
       "isinf",
       "isnan",
       "isneginf",
@@ -1680,7 +1699,9 @@ window.PLUSS_API_NAV = {
       "cumprod",
       "cumsum",
       "defined",
+      "derive",
       "describe",
+      "display",
       "distinct",
       "div",
       "drop",
@@ -1704,7 +1725,6 @@ window.PLUSS_API_NAV = {
       "featurize",
       "ffill",
       "fieldaxis",
-      "fields",
       "fillabsent",
       "fillinf",
       "fillinvalid",
@@ -1861,6 +1881,7 @@ window.PLUSS_API_NAV = {
       "to_json",
       "to_string",
       "top",
+      "tracks",
       "transform",
       "transpose",
       "truediv",
@@ -1886,6 +1907,7 @@ window.PLUSS_API_NAV = {
       "bfill",
       "cast",
       "concat_depth",
+      "count_kinds",
       "defined",
       "depth",
       "distinct",
@@ -1900,7 +1922,7 @@ window.PLUSS_API_NAV = {
       "empty",
       "ffill",
       "fieldaxis",
-      "fields",
+      "fillabsent",
       "fillinf",
       "fillinvalid",
       "fillnan",
@@ -1912,6 +1934,7 @@ window.PLUSS_API_NAV = {
       "has",
       "head",
       "invalid",
+      "isabsent",
       "isinf",
       "isnan",
       "isneginf",
@@ -1956,6 +1979,7 @@ window.PLUSS_API_NAV = {
       "tl",
       "to_json",
       "to_string",
+      "tracks",
       "unique",
       "var_depth"
     ]
@@ -2367,6 +2391,14 @@ window.PLUSS_API_NAV = {
       "series",
       "suffix",
       "timeline"
+    ]
+  },
+  "CatalogGroupBuilder": {
+    "title": "group",
+    "slug": "catalog-group",
+    "landing": "catalog_group_accessor_api_reference.html",
+    "methods": [
+      "by"
     ]
   },
   "StreamCastAccessor": {

@@ -1,5 +1,5 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 6f622ff8b41f -->
+<!-- pluss-signature-hash: 17da92bebdd9 -->
 
 # Axel::dropnull
 
@@ -21,7 +21,7 @@ Removes, from every registry, the states where any track holds a missing value, 
 
 | Parameter | Meaning |
 |---|---|
-| `tracks` | The tracks to look at, a braced list, a vector or any range of names; empty (default) means every track. |
+| `fields` | The tracks to look at, a braced list, a vector or any range of names; empty (default) means every track. |
 | `all` | False (default) removes a state when any track looked at holds the value; true removes it only when all of them do. |
 | `options` | A `DataFrame::DropOptions`: `features` (the tracks), `all`, `axis` and `threshold` (the number of present values a state needs; default off). |
 

@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: bd286dc1ef2e -->
 
 # Slot::stamp
 

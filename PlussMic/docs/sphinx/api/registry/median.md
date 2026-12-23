@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: d11cbdcee5be -->
 
 # Registry::median
 

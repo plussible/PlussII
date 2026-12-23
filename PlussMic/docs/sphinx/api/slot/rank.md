@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: ea55bec930bf -->
 
 # Slot::rank
 

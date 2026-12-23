@@ -1,0 +1,17 @@
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto midterm = Shelf(pluss::make_series({71.0, 82.0, 93.0, 65.0, 88.0}));
+  midterm = midterm.name("midterm");
+  Shelf bad;
+  try {
+    auto chart = bad.plot().box();
+  } catch (const pluss::Error& e) {
+    std::cout << "box: " << e.message() << "\n";
+  }
+  return 0;
+}

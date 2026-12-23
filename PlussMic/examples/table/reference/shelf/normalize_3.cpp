@@ -4,12 +4,12 @@
 
 int main() {
   using namespace pluss::table;
-  auto accented = Shelf(pluss::make_note({"caf\xC3\xA9"}));  // "café"
-
+  auto words = Shelf(pluss::make_note(std::vector<std::string>{"\xEF\xAC\x81ne", "caf\xC3\xA9"}));
   try {
-    auto out3 = accented.normalize();
+    auto folded = words.normalize(UnicodeForm::NFKC);
+    std::cout << folded << "\n";
   } catch (const pluss::Error& e) {
-    std::cout << e.message();
+    std::cout << e.message() << "\n";
   }
   return 0;
 }

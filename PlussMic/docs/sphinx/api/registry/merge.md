@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: d562f61aefcd -->
 
 # Registry::merge
 

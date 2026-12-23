@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: a351618232bc -->
 
 # Shelf::cumsum
 

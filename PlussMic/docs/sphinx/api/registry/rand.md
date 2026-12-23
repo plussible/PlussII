@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: fefa40cfe4d4 -->
 
 # Registry::rand
 

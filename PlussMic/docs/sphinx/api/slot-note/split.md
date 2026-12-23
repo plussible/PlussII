@@ -1,151 +1,244 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 270ec9410ddf -->
+<!-- pluss-signature-hash: cae749be54f9 -->
 
 # SlotNoteAccessor::split
 
 [Back to SlotNoteAccessor API Reference](../../slot_note_accessor_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
-pluss::table::DataFrame SlotNoteAccessor::split(std::string_view delimiter,
-                                                std::int64_t limit = -1,
-                                                std::string prefix = "part") const
-
-pluss::table::DataFrame SlotNoteAccessor::split(std::string_view pattern,
-                                                const pluss::table::TextOptions& options) const
+pluss::scribble::Registry pluss::scribble::SlotNoteAccessor::split(std::string_view delimiter, std::int64_t limit = -1, std::string prefix = "part") const
+pluss::scribble::Registry pluss::scribble::SlotNoteAccessor::split(std::string_view pattern, const pluss::table::TextOptions& options) const
 ```
 
 ## What It Does
 
-Splits every value in the bound slot on a delimiter, expanding the
-result into one output feature per split position. Two overloads with
-different delimiter semantics:
-
-- **`split(delimiter, limit, prefix)`**: always a literal substring
-  split (never regex).
-- **`split(pattern, options)`**: `pattern` is literal or regex depending
-  on `options.regex`; `options.limit` caps the split count,
-  `options.prefix` names the features.
-
-Both overloads produce ragged results — a value with fewer pieces than
-the widest one is `NULL` in the extra features.
+Cuts the text of each slot at a delimiter, or at a pattern, and returns the pieces as new keys in a catalog: the first piece of every text under the first key, the second under the next, and so on. Use `partition` for a cut at the first separator only.
 
 ## Parameters
 
-**delimiter** / **pattern** (`std::string_view`)
-
-The literal delimiter (first overload) or literal/regex pattern
-(second overload). Must not be empty.
-
-**limit** (`std::int64_t`, first overload, default `-1`)
-
-Maximum number of splits to perform; `-1` means unlimited.
-
-**prefix** (`std::string`, first overload, default `"part"`)
-
-Base name for the output features: `<prefix>_0`, `<prefix>_1`, ...
-
-**options** (`pluss::table::TextOptions`, second overload)
-
-`options.regex` (default `false`), `options.limit` (default `-1`),
-`options.prefix` (default `"part"`).
+| Parameter | Meaning |
+|---|---|
+| `delimiter` | The text to cut at. |
+| `limit` | The most cuts for each text; the rest of the text stays in the last piece. `-1` (default) cuts at every delimiter. |
+| `prefix` | The start of the new key names; an underscore and the index of the piece follow. Default `part`, giving `part_0`, `part_1`, .... |
+| `pattern`, `options` | A pattern to cut at, with a `TextOptions`: `regex` reads the pattern as a regular expression (default false, plain text), `case_sensitive` (default true), `limit` and `prefix` as above. |
 
 ## Returns
 
-`pluss::table::DataFrame`
-    A new frame with one `<prefix>_0`, `<prefix>_1`, ... feature per
-    split position.
+A `Registry`
 
-## Examples
+## Errors
 
-Example 1. A plain literal split, no limit.
+Raises `pluss::Error` when the slot holds anything other than text, and when the slot was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Cuts every text at each delimiter.
+
+<!-- example: scribble/reference/slot_note/split_1.cpp -->
 ```cpp
-auto slot = pluss::scribble::Slot({pluss::make_note("a/b/c"), pluss::make_note("x/y"), pluss::make_note("solo")});
-auto out = slot.nt().split("/");
-std::cout << out;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Slot(pluss::make_note({"a-b-c", "d-e", "f"}));
+  std::cout << data.nt().split("-") << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-=============================
-     | part_0  part_1  part_2
------------------------------
-0    | a       b       c     
-1    | x       y       NULL  
-2    | solo    NULL    NULL  
------------------------------
-[3 cs x 3 feat]
+========================================================================================================================
+scribble::Registry  tracks=3
+states=3
+------------------------------------------------------------------------------------------------------------------------
+track  | ptype | states | preview
+------------------------------------------------------------------------------------------------------------------------
+part_0 | Note  | 3      | [a, d, f]
+part_1 | Note  | 3      | [b, e, NULL]
+part_2 | Note  | 3      | [c, NULL, NULL]
+========================================================================================================================
 ```
+<!-- /example -->
 
-Example 2. `limit` caps the number of splits — the remainder stays
-joined in the last feature.
+### Example 2
 
+Limits the number of cuts; the rest of the text stays in the last piece.
+
+<!-- example: scribble/reference/slot_note/split_2.cpp -->
 ```cpp
-auto slot = pluss::scribble::Slot({pluss::make_note("a/b/c"), pluss::make_note("x/y"), pluss::make_note("solo")});
-auto out = slot.nt().split("/", 1);
-std::cout << out;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Slot(pluss::make_note({"a-b-c", "d-e", "f"}));
+  std::cout << data.nt().split("-", 1) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-=====================
-     | part_0  part_1
----------------------
-0    | a       b/c   
-1    | x       y     
-2    | solo    NULL  
----------------------
-[3 cs x 2 feat]
+========================================================================================================================
+scribble::Registry  tracks=2
+states=3
+------------------------------------------------------------------------------------------------------------------------
+track  | ptype | states | preview
+------------------------------------------------------------------------------------------------------------------------
+part_0 | Note  | 3      | [a, d, f]
+part_1 | Note  | 3      | [b-c, e, NULL]
+========================================================================================================================
 ```
+<!-- /example -->
 
-Example 3. The second overload: a regex pattern with a custom feature
-prefix.
+### Example 3
 
+Names the new keys with another prefix.
+
+<!-- example: scribble/reference/slot_note/split_3.cpp -->
 ```cpp
-auto slot = pluss::scribble::Slot({pluss::make_note("a, b,c"), pluss::make_note("x , y"), pluss::make_note("single")});
-auto out = slot.nt().split(R"(\s*,\s*)", {.regex = true, .prefix = "field"});
-std::cout << out;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Slot(pluss::make_note({"a-b-c", "d-e", "f"}));
+  std::cout << data.nt().split("-", -1, "piece") << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-================================
-     | field_0  field_1  field_2
---------------------------------
-0    | a        b        c      
-1    | x        y        NULL   
-2    | single   NULL     NULL   
---------------------------------
-[3 cs x 3 feat]
+========================================================================================================================
+scribble::Registry  tracks=3
+states=3
+------------------------------------------------------------------------------------------------------------------------
+track   | ptype | states | preview
+------------------------------------------------------------------------------------------------------------------------
+piece_0 | Note  | 3      | [a, d, f]
+piece_1 | Note  | 3      | [b, e, NULL]
+piece_2 | Note  | 3      | [c, NULL, NULL]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 4
+
+Cuts at a pattern: `regex` reads the first argument as a regular expression and `prefix` names the keys.
+
+<!-- example: scribble/reference/slot_note/split_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Slot(pluss::make_note({"a-b;c", "d;e", "f"}));
+  std::cout << data.nt().split("[-;]", {.regex = true, .prefix = "p"}) << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- An empty delimiter/pattern throws.
-- `limit` caps the *number of splits*, not the *number of output
-  features* directly.
-- `options.case_sensitive` has no effect on `split()`.
-- Requires the slot to be `Note`-kind — a non-`Note` slot throws.
+```text
+========================================================================================================================
+scribble::Registry  tracks=3
+states=3
+------------------------------------------------------------------------------------------------------------------------
+track | ptype | states | preview
+------------------------------------------------------------------------------------------------------------------------
+p_0   | Note  | 3      | [a, d, f]
+p_1   | Note  | 3      | [b, e, NULL]
+p_2   | Note  | 3      | [c, NULL, NULL]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 5
+
+Cuts at a pattern without regard to case.
+
+<!-- example: scribble/reference/slot_note/split_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Slot(pluss::make_note({"aXbxc", "dXe"}));
+  std::cout << data.nt().split("x", {.regex = true, .case_sensitive = false}) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+scribble::Registry  tracks=3
+states=2
+------------------------------------------------------------------------------------------------------------------------
+track  | ptype | states | preview
+------------------------------------------------------------------------------------------------------------------------
+part_0 | Note  | 2      | [a, d]
+part_1 | Note  | 2      | [b, e]
+part_2 | Note  | 2      | [c, NULL]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 6
+
+A slot that mixes text and numbers cannot be expanded, so the call raises.
+
+<!-- example: scribble/reference/slot_note/split_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Slot::mix({"a-b", 1.0});
+  try {
+    std::cout << data.nt().split("-") << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "split: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+split: Slot::nt: slot kind must be Note
+```
+<!-- /example -->
 
 ## See Also
 
-- [`SlotNoteAccessor::partition`](partition.md): a related but simpler
-  split — always exactly 3 features, first-occurrence-only.
-- [`Slot::nt`](../slot/nt.md): the entry point this accessor is reached
-  from.
-
-<div class="pluss-inline-prev-next">
-  <a class="prev-link" href="rstrip.html">
-    <span class="label">Previous</span>
-    <span class="title">rstrip</span>
-  </a>
-  <a class="next-link" href="starts.html">
-    <span class="label">Next</span>
-    <span class="title">starts</span>
-  </a>
-</div>
+- [`SlotNoteAccessor`](../../slot_note_accessor_api_reference)

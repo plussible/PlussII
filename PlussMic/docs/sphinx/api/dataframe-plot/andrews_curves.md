@@ -28,6 +28,12 @@ Shares its feature-selection rule (empty `features` infers every numeric feature
 with [`parallel()`](parallel.md) — see that page for the full explanation; this page only
 covers what's specific to `andrews_curves()`.
 
+- Shares its feature-selection, class-coloring, and NaN-handling rules with
+  [`parallel()`](parallel.md) — see that page for the full explanation.
+- `points` controls curve smoothness; `max_curves` caps how many rows are drawn.
+- Returns a `pluss::pl::Studio` — see [`line()`](line.md)'s important callout for how to
+  view or save the result.
+
 ## Parameters
 
 **features** (`pluss::RangeView<std::string_view>`, default `{}`)
@@ -66,74 +72,183 @@ curves are drawn — analogous to [`parallel()`](parallel.md)'s `max_points`. Th
     A figure with one pane containing one curve per row (or capped at `max_curves`), colored
     by class when `class_feature` is given.
 
-## Examples
+## Errors
 
-Example 1. No explicit features, no class: every numeric feature in the frame.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+No explicit features, no class: every numeric feature in the frame.
+
+<!-- example: table/reference/dataframe_plot/andrews_curves_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto flowers = DataFrame({
-    {"sepal_length", Shelf(pluss::make_series({5.1, 6.7, 5.8, 6.3}))},
-    {"sepal_width",  Shelf(pluss::make_series({3.5, 3.0, 2.7, 3.3}))},
-    {"petal_length", Shelf(pluss::make_series({1.4, 5.2, 5.1, 6.0}))},
-    {"species",      Shelf(pluss::make_note({"setosa", "virginica", "virginica", "virginica"}))},
-});
+#include <iostream>
 
-auto chart = flowers.plot().andrews_curves();
-chart.show();
+int main() {
+  using namespace pluss::table;
+
+  auto flowers = DataFrame({
+      {"sepal_length", Shelf(pluss::make_series({5.1, 6.7, 5.8, 6.3}))},
+      {"sepal_width",  Shelf(pluss::make_series({3.5, 3.0, 2.7, 3.3}))},
+      {"petal_length", Shelf(pluss::make_series({1.4, 5.2, 5.1, 6.0}))},
+      {"species",      Shelf(pluss::make_note({"setosa", "virginica", "virginica", "virginica"}))},
+  });
+
+  auto chart = flowers.plot().andrews_curves();
+
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
 ```
 
-![Output of Example 1](img/andrews_curves-1.svg)
+Output
 
-Example 2. An explicit feature subset, colored by class.
+```text
+panes: 1
+```
+<!-- /example -->
 
+### Example 2
+
+An explicit feature subset, colored by class.
+
+<!-- example: table/reference/dataframe_plot/andrews_curves_2.cpp -->
 ```cpp
-auto chart = flowers.plot().andrews_curves(
-    {"sepal_length", "sepal_width", "petal_length"}, "species");
-chart.show();
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto flowers = DataFrame({
+      {"sepal_length", Shelf(pluss::make_series({5.1, 6.7, 5.8, 6.3}))},
+      {"sepal_width",  Shelf(pluss::make_series({3.5, 3.0, 2.7, 3.3}))},
+      {"petal_length", Shelf(pluss::make_series({1.4, 5.2, 5.1, 6.0}))},
+      {"species",      Shelf(pluss::make_note({"setosa", "virginica", "virginica", "virginica"}))},
+  });
+  auto chart = flowers.plot().andrews_curves(
+      {"sepal_length", "sepal_width", "petal_length"}, "species");
+
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
 ```
 
-![Output of Example 2](img/andrews_curves-2.svg)
+Output
 
-Example 3. An explicit `AndrewsCurvesPlotOptions`, with a finer curve resolution and a cap
-on how many rows are drawn.
+```text
+panes: 1
+```
+<!-- /example -->
 
+### Example 3
+
+An explicit `AndrewsCurvesPlotOptions`, with a finer curve resolution and a cap on how many rows are drawn.
+
+<!-- example: table/reference/dataframe_plot/andrews_curves_3.cpp -->
 ```cpp
-AndrewsCurvesPlotOptions options;
-options.points = 400;
-options.max_curves = 100;
-options.alpha = 0.5;
+#include <pluss/pluss.h>
 
-auto chart = flowers.plot().andrews_curves(
-    {"sepal_length", "sepal_width", "petal_length"}, "species", options);
-chart.show();
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto flowers = DataFrame({
+      {"sepal_length", Shelf(pluss::make_series({5.1, 6.7, 5.8, 6.3}))},
+      {"sepal_width",  Shelf(pluss::make_series({3.5, 3.0, 2.7, 3.3}))},
+      {"petal_length", Shelf(pluss::make_series({1.4, 5.2, 5.1, 6.0}))},
+      {"species",      Shelf(pluss::make_note({"setosa", "virginica", "virginica", "virginica"}))},
+  });
+  AndrewsCurvesPlotOptions options;
+  options.points = 400;
+  options.max_curves = 100;
+  options.alpha = 0.5;
+
+  auto chart = flowers.plot().andrews_curves(
+      {"sepal_length", "sepal_width", "petal_length"}, "species", options);
+
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
 ```
 
-![Output of Example 3](img/andrews_curves-3.svg)
+Output
 
-Example 4. `class_feature` accepts a numeric feature too, exactly like
-[`parallel()`](parallel.md)'s Example 4.
+```text
+panes: 1
+```
+<!-- /example -->
 
+### Example 4
+
+`class_feature` accepts a numeric feature too, exactly like [`parallel()`](parallel.md)'s Example 4.
+
+<!-- example: table/reference/dataframe_plot/andrews_curves_4.cpp -->
 ```cpp
-auto numeric_class = DataFrame({
-    {"x1",   Shelf(pluss::make_series({1.0, 2.0, 3.0, 4.0}))},
-    {"x2",   Shelf(pluss::make_series({4.0, 3.0, 2.0, 1.0}))},
-    {"code", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))},
-});
+#include <pluss/pluss.h>
 
-auto chart = numeric_class.plot().andrews_curves({"x1", "x2"}, "code");
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto numeric_class = DataFrame({
+      {"x1",   Shelf(pluss::make_series({1.0, 2.0, 3.0, 4.0}))},
+      {"x2",   Shelf(pluss::make_series({4.0, 3.0, 2.0, 1.0}))},
+      {"code", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))},
+  });
+
+  auto chart = numeric_class.plot().andrews_curves({"x1", "x2"}, "code");
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
 ```
 
-![Output of Example 4](img/andrews_curves-4.svg)
+Output
 
-## Notes
+```text
+panes: 1
+```
+<!-- /example -->
 
-- Shares its feature-selection, class-coloring, and NaN-handling rules with
-  [`parallel()`](parallel.md) — see that page for the full explanation.
-- `points` controls curve smoothness; `max_curves` caps how many rows are drawn.
-- Returns a `pluss::pl::Studio` — see [`line()`](line.md)'s important callout for how to
-  view or save the result.
+### Example 5
+
+An error: a frame without a value cannot be used.
+
+<!-- example: table/reference/dataframe_plot/andrews_curves_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto flowers = DataFrame({
+      {"sepal_length", Shelf(pluss::make_series({5.1, 6.7, 5.8, 6.3}))},
+      {"sepal_width",  Shelf(pluss::make_series({3.5, 3.0, 2.7, 3.3}))},
+      {"petal_length", Shelf(pluss::make_series({1.4, 5.2, 5.1, 6.0}))},
+      {"species",      Shelf(pluss::make_note({"setosa", "virginica", "virginica", "virginica"}))},
+  });
+  DataFrame bad;
+  try {
+    auto chart = bad.plot().andrews_curves();
+  } catch (const pluss::Error& e) {
+    std::cout << "andrews_curves: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+andrews_curves: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -152,3 +267,4 @@ auto chart = numeric_class.plot().andrews_curves({"x1", "x2"}, "code");
     <span class="title">area</span>
   </a>
 </div>
+

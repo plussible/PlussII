@@ -5,7 +5,7 @@
 
 [Back to ShelfPlotAccessor API Reference](../../shelf_plot_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 pluss::pl::Studio ShelfPlotAccessor::auto_plot() const
@@ -33,6 +33,15 @@ ever passed through, even when one exists conceptually.
 The two-argument overload's `AutoPlotOptions` is the same currently-empty value
 documented on the 2D accessor's page; it has no effect on routing or rendering today.
 
+- Only two routing rules exist — see the important callout above; contrast the much larger
+  decision tree on
+  [`DataFramePlotAccessor::auto_plot`](../../api/dataframe-plot/auto_plot.md).
+- Every branch delegates to another zero-argument method on this same accessor —
+  `auto_plot()` performs no rendering of its own.
+- `AutoPlotOptions` is currently empty and has no effect.
+- Returns a `pluss::pl::Studio` — see [`line()`](line.md) for how to view or save the
+  result.
+
 ## Parameters
 
 **options** (`AutoPlotOptions`)
@@ -45,49 +54,101 @@ Currently empty; reserved for future routing controls.
     Whatever the routed-to method returns — either [`bar()`](bar.md)'s or
     [`line()`](line.md)'s figure shape, depending on which rule fired.
 
-## Examples
+## Errors
 
-Example 1. Explicit row labels, few rows: routes to `bar()`.
+Raises `pluss::Error` when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Explicit row labels, few rows: routes to `bar()`.
+
+<!-- example: table/reference/shelf_plot/auto_plot_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto revenue = Shelf(pluss::make_series({100.0, 120.0, 90.0, 150.0}))
-                   .label().set(Shelf(pluss::make_note({"Jan", "Feb", "Mar", "Apr"})));
+#include <iostream>
 
-auto chart = revenue.plot().auto_plot();
-chart.show();
+int main() {
+  using namespace pluss::table;
+
+  auto revenue = Shelf(pluss::make_series({100.0, 120.0, 90.0, 150.0}))
+                     .label().set(Shelf(pluss::make_note({"Jan", "Feb", "Mar", "Apr"})));
+
+  auto chart = revenue.plot().auto_plot();
+
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
 ```
 
-`revenue` has explicit (Note-kind) row labels and only 4 rows (`≤ 16`), so this is
-equivalent to `revenue.plot().bar()`.
+Output
 
-![Output of Example 1](img/auto_plot-1.svg)
+```text
+panes: 1
+```
+<!-- /example -->
 
-Example 2. No explicit row labels: routes to `line()`.
+### Example 2
 
+No explicit row labels: routes to `line()`.
+
+<!-- example: table/reference/shelf_plot/auto_plot_2.cpp -->
 ```cpp
-auto temperature = Shelf(pluss::make_series({18.0, 19.5, 21.0, 20.5, 22.0}));
+#include <pluss/pluss.h>
 
-auto chart = temperature.plot().auto_plot();
-chart.show();
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto temperature = Shelf(pluss::make_series({18.0, 19.5, 21.0, 20.5, 22.0}));
+
+  auto chart = temperature.plot().auto_plot();
+
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
 ```
 
-`temperature` has no explicit row labels, so this is equivalent to
-`temperature.plot().line()`, regardless of row count.
+Output
 
-![Output of Example 2](img/auto_plot-2.svg)
+```text
+panes: 1
+```
+<!-- /example -->
 
-## Notes
+### Example 3
 
-- Only two routing rules exist — see the important callout above; contrast the much larger
-  decision tree on
-  [`DataFramePlotAccessor::auto_plot`](../../api/dataframe-plot/auto_plot.md).
-- Every branch delegates to another zero-argument method on this same accessor —
-  `auto_plot()` performs no rendering of its own.
-- `AutoPlotOptions` is currently empty and has no effect.
-- Returns a `pluss::pl::Studio` — see [`line()`](line.md) for how to view or save the
-  result.
+An error: a shelf without a value cannot be used.
+
+<!-- example: table/reference/shelf_plot/auto_plot_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto revenue = Shelf(pluss::make_series({100.0, 120.0, 90.0, 150.0}))
+                     .label().set(Shelf(pluss::make_note({"Jan", "Feb", "Mar", "Apr"})));
+  Shelf bad;
+  try {
+    auto chart = bad.plot().auto_plot();
+  } catch (const pluss::Error& e) {
+    std::cout << "auto_plot: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+auto_plot: Shelf: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -108,3 +169,4 @@ chart.show();
     <span class="title">bar</span>
   </a>
 </div>
+

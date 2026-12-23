@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: a0a7b382808a -->
 
 # CatalogKeyAxisAccessor::duration
 

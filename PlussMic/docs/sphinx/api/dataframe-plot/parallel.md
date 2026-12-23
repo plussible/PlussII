@@ -33,6 +33,16 @@ simply has a gap or break at that feature's axis rather than the row being omitt
 figure altogether.
 ```
 
+- Empty (default) `features` infers every numeric feature — see [`box()`](box.md)'s
+  important callout for the exact rule.
+- Masked/invalid cells become `NaN` gaps in a row's line rather than dropping the row
+  entirely — see the important callout above.
+- `class_feature` accepts any feature kind (cast to text internally), unlike
+  [`scatter()`](scatter.md)'s stricter `hue_feature`.
+- `labels`, if set explicitly, must match the resolved feature count.
+- Returns a `pluss::pl::Studio` — see [`line()`](line.md)'s important callout for how to
+  view or save the result.
+
 ## Parameters
 
 **features** (`pluss::RangeView<std::string_view>`, default `{}`)
@@ -76,92 +86,181 @@ caps how many rows are drawn (for large frames, a subsample rather than every ro
     A figure with one pane containing the parallel-coordinates trace(s) — one combined
     trace, or one per class when `class_feature` is given.
 
-## Examples
+## Errors
 
-Example 1. No explicit features, no class: every numeric feature in the frame, one plain
-trace per row.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+No explicit features, no class: every numeric feature in the frame, one plain trace per row.
+
+<!-- example: table/reference/dataframe_plot/parallel_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto flowers = DataFrame({
-    {"sepal_length", Shelf(pluss::make_series({5.1, 6.7, 5.8, 6.3}))},
-    {"sepal_width",  Shelf(pluss::make_series({3.5, 3.0, 2.7, 3.3}))},
-    {"petal_length", Shelf(pluss::make_series({1.4, 5.2, 5.1, 6.0}))},
-    {"species",      Shelf(pluss::make_note({"setosa", "virginica", "virginica", "virginica"}))},
-});
+#include <iostream>
 
-auto chart = flowers.plot().parallel();
-chart.show();
+int main() {
+  using namespace pluss::table;
+
+  auto flowers = DataFrame({
+      {"sepal_length", Shelf(pluss::make_series({5.1, 6.7, 5.8, 6.3}))},
+      {"sepal_width",  Shelf(pluss::make_series({3.5, 3.0, 2.7, 3.3}))},
+      {"petal_length", Shelf(pluss::make_series({1.4, 5.2, 5.1, 6.0}))},
+      {"species",      Shelf(pluss::make_note({"setosa", "virginica", "virginica", "virginica"}))},
+  });
+
+  auto chart = flowers.plot().parallel();
+
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
 ```
 
-`parallel()` with no arguments uses `sepal_length`, `sepal_width`, and `petal_length` (the
-three `Series`-kind features) as axes; `species` (Note-kind) is excluded from the axes
-since it isn't numeric.
+Output
 
-![Output of Example 1](img/parallel-1.svg)
+```text
+panes: 1
+```
+<!-- /example -->
 
-Example 2. An explicit feature subset, colored by a class feature.
+### Example 2
 
+An explicit feature subset, colored by a class feature.
+
+<!-- example: table/reference/dataframe_plot/parallel_2.cpp -->
 ```cpp
-auto chart = flowers.plot().parallel({"sepal_length", "sepal_width", "petal_length"}, "species");
-chart.show();
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto flowers = DataFrame({
+      {"sepal_length", Shelf(pluss::make_series({5.1, 6.7, 5.8, 6.3}))},
+      {"sepal_width",  Shelf(pluss::make_series({3.5, 3.0, 2.7, 3.3}))},
+      {"petal_length", Shelf(pluss::make_series({1.4, 5.2, 5.1, 6.0}))},
+      {"species",      Shelf(pluss::make_note({"setosa", "virginica", "virginica", "virginica"}))},
+  });
+  auto chart = flowers.plot().parallel({"sepal_length", "sepal_width", "petal_length"}, "species");
+
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
 ```
 
-Each row's line is colored/grouped by its `species` value; a legend labeled with each
-distinct species appears (since `show_legend` defaults to `true`).
+Output
 
-![Output of Example 2](img/parallel-2.svg)
+```text
+panes: 1
+```
+<!-- /example -->
 
-Example 3. An explicit `ParallelPlotOptions`, with custom axis labels and reduced
-transparency for a small dataset where overplotting isn't a concern.
+### Example 3
 
+An explicit `ParallelPlotOptions`, with custom axis labels and reduced transparency for a small dataset where overplotting isn't a concern.
+
+<!-- example: table/reference/dataframe_plot/parallel_3.cpp -->
 ```cpp
-ParallelPlotOptions options;
-options.labels = {"Sepal L.", "Sepal W.", "Petal L."};
-options.alpha = 0.7;
-options.normalize = false;
+#include <pluss/pluss.h>
 
-auto chart = flowers.plot().parallel({"sepal_length", "sepal_width", "petal_length"}, "species", options);
-chart.show();
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto flowers = DataFrame({
+      {"sepal_length", Shelf(pluss::make_series({5.1, 6.7, 5.8, 6.3}))},
+      {"sepal_width",  Shelf(pluss::make_series({3.5, 3.0, 2.7, 3.3}))},
+      {"petal_length", Shelf(pluss::make_series({1.4, 5.2, 5.1, 6.0}))},
+      {"species",      Shelf(pluss::make_note({"setosa", "virginica", "virginica", "virginica"}))},
+  });
+  ParallelPlotOptions options;
+  options.labels = {"Sepal L.", "Sepal W.", "Petal L."};
+  options.alpha = 0.7;
+  options.normalize = false;
+
+  auto chart = flowers.plot().parallel({"sepal_length", "sepal_width", "petal_length"}, "species", options);
+
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
 ```
 
-`normalize = false` plots each axis on its own raw numeric scale instead of a normalized
-`0..1`-style range — meaningful here since `sepal_length`/`sepal_width`/`petal_length` are
-all already in centimeters and comparable.
+Output
 
-![Output of Example 3](img/parallel-3.svg)
+```text
+panes: 1
+```
+<!-- /example -->
 
-Example 4. `class_feature` accepts a numeric feature too — unlike `scatter()`'s
-`hue_feature`, there's no type restriction here.
+### Example 4
 
+`class_feature` accepts a numeric feature too — unlike `scatter()`'s `hue_feature`, there's no type restriction here.
+
+<!-- example: table/reference/dataframe_plot/parallel_4.cpp -->
 ```cpp
-auto numeric_class = DataFrame({
-    {"x1",   Shelf(pluss::make_series({1.0, 2.0, 3.0, 4.0}))},
-    {"x2",   Shelf(pluss::make_series({4.0, 3.0, 2.0, 1.0}))},
-    {"code", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))},
-});
+#include <pluss/pluss.h>
 
-auto chart = numeric_class.plot().parallel({"x1", "x2"}, "code");
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto numeric_class = DataFrame({
+      {"x1",   Shelf(pluss::make_series({1.0, 2.0, 3.0, 4.0}))},
+      {"x2",   Shelf(pluss::make_series({4.0, 3.0, 2.0, 1.0}))},
+      {"code", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))},
+  });
+
+  auto chart = numeric_class.plot().parallel({"x1", "x2"}, "code");
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
 ```
 
-`code` is a plain numeric `Series`, but `parallel()` still accepts it as `class_feature` —
-its values are cast to text first (`"1"`, `"2"`), so rows with `code == 1.0` and `code ==
-2.0` become two distinctly colored classes.
+Output
 
-![Output of Example 4](img/parallel-4.svg)
+```text
+panes: 1
+```
+<!-- /example -->
 
-## Notes
+### Example 5
 
-- Empty (default) `features` infers every numeric feature — see [`box()`](box.md)'s
-  important callout for the exact rule.
-- Masked/invalid cells become `NaN` gaps in a row's line rather than dropping the row
-  entirely — see the important callout above.
-- `class_feature` accepts any feature kind (cast to text internally), unlike
-  [`scatter()`](scatter.md)'s stricter `hue_feature`.
-- `labels`, if set explicitly, must match the resolved feature count.
-- Returns a `pluss::pl::Studio` — see [`line()`](line.md)'s important callout for how to
-  view or save the result.
+An error: a frame without a value cannot be used.
+
+<!-- example: table/reference/dataframe_plot/parallel_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto flowers = DataFrame({
+      {"sepal_length", Shelf(pluss::make_series({5.1, 6.7, 5.8, 6.3}))},
+      {"sepal_width",  Shelf(pluss::make_series({3.5, 3.0, 2.7, 3.3}))},
+      {"petal_length", Shelf(pluss::make_series({1.4, 5.2, 5.1, 6.0}))},
+      {"species",      Shelf(pluss::make_note({"setosa", "virginica", "virginica", "virginica"}))},
+  });
+  DataFrame bad;
+  try {
+    auto chart = bad.plot().parallel();
+  } catch (const pluss::Error& e) {
+    std::cout << "parallel: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+parallel: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -181,3 +280,4 @@ its values are cast to text first (`"1"`, `"2"`), so rows with `code == 1.0` and
     <span class="title">pie</span>
   </a>
 </div>
+

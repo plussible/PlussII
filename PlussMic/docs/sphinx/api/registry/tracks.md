@@ -1,5 +1,5 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: e5c01407d3d4 -->
+<!-- pluss-signature-hash: 20939427e3dc -->
 
 # Registry::tracks
 
@@ -12,7 +12,7 @@ const std::vector<std::string>& pluss::scribble::Registry::tracks() const
 pluss::scribble::Slot pluss::scribble::Registry::tracks(std::string_view key) const
 pluss::scribble::Registry pluss::scribble::Registry::tracks(std::span<const std::string_view> keys) const
 pluss::scribble::Registry pluss::scribble::Registry::tracks(std::initializer_list<std::string_view> keys) const
-pluss::scribble::Registry pluss::scribble::Registry::tracks(const NameRange& keys) const
+template <typename NameRange> pluss::scribble::Registry pluss::scribble::Registry::tracks(const NameRange& keys) const
 ```
 
 ## What It Does
@@ -23,8 +23,8 @@ Reads the tracks: the list of names, one slot by name, or a registry of some of 
 
 | Parameter | Meaning |
 |---|---|
-| `field` | The name of the slot to read. |
-| `names` | The tracks to keep, in the order wanted; the result has them in that order. |
+| `key` | The name of the slot to read. |
+| `keys` | The tracks to keep, in the order wanted; the result has them in that order. |
 
 ## Returns
 

@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 060c6c22759e -->
 
 # Registry::split
 

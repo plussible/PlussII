@@ -5,7 +5,7 @@
 
 [Back to ContingencyTable API Reference](../../dataframe_contingency_accessor_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 DataFrame ContingencyTable::to_frame() const
@@ -35,6 +35,16 @@ Renders one explicit 2D `DataFrame` view from the retained contingency object.
 This page is the most important rendering page on the surface because it is the point
 where the retained N-dimensional object becomes an ordinary `DataFrame`.
 
+- The row side and explicit column side cannot reuse the same dimension.
+- Duplicate row dimensions are rejected.
+- Duplicate column dimensions are rejected.
+- Any retained dimensions left unassigned are appended to the column side in retained
+  dimension order.
+- `totals` changes the render only; it does not add a synthetic retained dimension to
+  the `ContingencyTable`.
+- If the current table is in `share()` or `condition(...)` space, the implicit scalar
+  value column is named `share`; otherwise it is named `freq`.
+
 ## Parameters
 
 **row_dims**
@@ -59,31 +69,37 @@ Render-time options:
 `DataFrame`
     One 2D projection of the retained contingency object.
 
-## When To Use It
+## Errors
 
-Use `to_frame(...)` when you want one explicit tabular projection, either because:
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
-- the retained object is already 2D
-- flattening the leftover dimensions into columns is acceptable
-- you want a conventional crosstab-style `DataFrame` result
+## Practical Examples
 
-## Examples
+### Example 1
 
-Example 1. Default 2D render from a two-way table.
+Default 2D render from a two-way table.
 
+<!-- example: table/reference/dataframe_contingency/to_frame_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto df = DataFrame({
-    {"city", Shelf(pluss::make_note({"A", "A", "B", "B", "B"}))},
-    {"channel", Shelf(pluss::make_note({"Cash", "Card", "Cash", "Cash", "Card"}))},
-    {"weekend", Shelf(pluss::make_note({"no", "no", "no", "yes", "yes"}))},
-});
+#include <iostream>
 
-std::cout << df.contingency("city", "channel").to_frame();
+int main() {
+  using namespace pluss::table;
+
+  auto df = DataFrame({
+      {"city", Shelf(pluss::make_note({"A", "A", "B", "B", "B"}))},
+      {"channel", Shelf(pluss::make_note({"Cash", "Card", "Cash", "Cash", "Card"}))},
+      {"weekend", Shelf(pluss::make_note({"no", "no", "no", "yes", "yes"}))},
+  });
+
+  std::cout << df.contingency("city", "channel").to_frame();
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 =======================
@@ -94,21 +110,33 @@ std::cout << df.contingency("city", "channel").to_frame();
 -----------------------
 [2 cs x 3 feat]
 ```
+<!-- /example -->
 
-Example 2. Explicitly project a 3D retained table to 2D.
+### Example 2
 
+Explicitly project a 3D retained table to 2D.
+
+<!-- example: table/reference/dataframe_contingency/to_frame_2.cpp -->
 ```cpp
-auto df = DataFrame({
-    {"city", Shelf(pluss::make_note({"A", "A", "B", "B", "B"}))},
-    {"channel", Shelf(pluss::make_note({"Cash", "Card", "Cash", "Cash", "Card"}))},
-    {"weekend", Shelf(pluss::make_note({"no", "no", "no", "yes", "yes"}))},
-});
+#include <pluss/pluss.h>
 
-std::cout << df.contingency({"city", "channel", "weekend"})
-                 .to_frame({"city"}, {"channel"});
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto df = DataFrame({
+      {"city", Shelf(pluss::make_note({"A", "A", "B", "B", "B"}))},
+      {"channel", Shelf(pluss::make_note({"Cash", "Card", "Cash", "Cash", "Card"}))},
+      {"weekend", Shelf(pluss::make_note({"no", "no", "no", "yes", "yes"}))},
+  });
+
+  std::cout << df.contingency({"city", "channel", "weekend"})
+                   .to_frame({"city"}, {"channel"});
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ===========================================================================================================
@@ -119,17 +147,34 @@ std::cout << df.contingency({"city", "channel", "weekend"})
 -----------------------------------------------------------------------------------------------------------
 [2 cs x 5 feat]
 ```
+<!-- /example -->
 
-Example 3. Add totals at render time without changing the retained object.
+### Example 3
 
+Add totals at render time without changing the retained object.
+
+<!-- example: table/reference/dataframe_contingency/to_frame_3.cpp -->
 ```cpp
-DataFrame::ContingencyOptions options;
-options.totals = true;
+#include <pluss/pluss.h>
 
-std::cout << df.contingency("city", "channel").to_frame(options);
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto df = DataFrame({
+      {"city", Shelf(pluss::make_note({"A", "A", "B", "B", "B"}))},
+      {"channel", Shelf(pluss::make_note({"Cash", "Card", "Cash", "Cash", "Card"}))},
+      {"weekend", Shelf(pluss::make_note({"no", "no", "no", "yes", "yes"}))},
+  });
+  DataFrame::ContingencyOptions options;
+  options.totals = true;
+
+  std::cout << df.contingency("city", "channel").to_frame(options);
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ===============================
@@ -141,18 +186,34 @@ std::cout << df.contingency("city", "channel").to_frame(options);
 -------------------------------
 [3 cs x 4 feat]
 ```
+<!-- /example -->
 
-Example 4. Render a one-dimensional retained table against an implicit scalar
-value column.
+### Example 4
 
+Render a one-dimensional retained table against an implicit scalar value column.
+
+<!-- example: table/reference/dataframe_contingency/to_frame_4.cpp -->
 ```cpp
-auto out = df.contingency({"city", "channel", "weekend"})
-             .marginalize({"channel", "weekend"})
-             .to_frame({"city"}, {});
-std::cout << out;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto df = DataFrame({
+      {"city", Shelf(pluss::make_note({"A", "A", "B", "B", "B"}))},
+      {"channel", Shelf(pluss::make_note({"Cash", "Card", "Cash", "Cash", "Card"}))},
+      {"weekend", Shelf(pluss::make_note({"no", "no", "no", "yes", "yes"}))},
+  });
+  auto out = df.contingency({"city", "channel", "weekend"})
+               .marginalize({"channel", "weekend"})
+               .to_frame({"city"}, {});
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 =================
@@ -163,15 +224,45 @@ std::cout << out;
 -----------------
 [2 cs x 2 feat]
 ```
+<!-- /example -->
 
-## Notes
+### Example 5
 
-- The row side and explicit column side cannot reuse the same dimension.
-- Duplicate row dimensions are rejected.
-- Duplicate column dimensions are rejected.
-- Any retained dimensions left unassigned are appended to the column side in retained
-  dimension order.
-- `totals` changes the render only; it does not add a synthetic retained dimension to
-  the `ContingencyTable`.
-- If the current table is in `share()` or `condition(...)` space, the implicit scalar
-  value column is named `share`; otherwise it is named `freq`.
+An error: a frame without a value cannot be used.
+
+<!-- example: table/reference/dataframe_contingency/to_frame_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto df = DataFrame({
+      {"city", Shelf(pluss::make_note({"A", "A", "B", "B", "B"}))},
+      {"channel", Shelf(pluss::make_note({"Cash", "Card", "Cash", "Cash", "Card"}))},
+      {"weekend", Shelf(pluss::make_note({"no", "no", "no", "yes", "yes"}))},
+  });
+  DataFrame bad;
+  try {
+    std::cout << bad.contingency("city", "channel").to_frame();
+  } catch (const pluss::Error& e) {
+    std::cout << "to_frame: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+to_frame: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
+
+## See Also
+
+
+
+

@@ -24,6 +24,13 @@ Same as the 2D accessor: a shelf with fewer than two rows throws
 `"flash::bootstrapplot requires at least two points"`.
 ```
 
+- The bound shelf is always the single bootstrapped feature — there is no feature-name
+  argument the way the 2D accessor's `bootstrap()` has.
+- `samples` is floored to `8`; `bins` is floored to `4`.
+- `seed` makes the resampling fully deterministic and reproducible across runs.
+- Returns a `pluss::pl::Studio` — see [`line()`](line.md) for how to view or save the
+  result.
+
 ## Parameters
 
 **options** (`BootstrapPlotOptions`)
@@ -38,45 +45,105 @@ The identical options documented on
     A figure with one pane containing a histogram of the resampled statistic and a vertical
     reference line at the statistic computed on the full, original data.
 
-## Examples
+## Errors
 
-Example 1. Default options: bootstrap the mean, 300 resamples.
+Raises `pluss::Error` when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Default options: bootstrap the mean, 300 resamples.
+
+<!-- example: table/reference/shelf_plot/bootstrap_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto score = Shelf(pluss::make_series({71.0, 85.0, 90.0, 63.0, 78.0, 82.0, 95.0, 68.0}));
-score = score.name("score");
+#include <iostream>
 
-auto chart = score.plot().bootstrap();
-chart.show();
+int main() {
+  using namespace pluss::table;
+
+  auto score = Shelf(pluss::make_series({71.0, 85.0, 90.0, 63.0, 78.0, 82.0, 95.0, 68.0}));
+  score = score.name("score");
+
+  auto chart = score.plot().bootstrap();
+
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
 ```
 
-![Output of Example 1](img/bootstrap-1.svg)
+Output
 
-Example 2. Bootstrapping the standard deviation, with more resamples and a fixed seed for
-reproducibility.
+```text
+panes: 1
+```
+<!-- /example -->
 
+### Example 2
+
+Bootstrapping the standard deviation, with more resamples and a fixed seed for reproducibility.
+
+<!-- example: table/reference/shelf_plot/bootstrap_2.cpp -->
 ```cpp
-BootstrapPlotOptions options;
-options.statistic = BootstrapStatistic::Std;
-options.samples = 2000;
-options.seed = 42;
+#include <pluss/pluss.h>
 
-auto chart = score.plot().bootstrap(options);
-chart.show();
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto score = Shelf(pluss::make_series({71.0, 85.0, 90.0, 63.0, 78.0, 82.0, 95.0, 68.0}));
+  BootstrapPlotOptions options;
+  options.statistic = BootstrapStatistic::Std;
+  options.samples = 2000;
+  options.seed = 42;
+
+  auto chart = score.plot().bootstrap(options);
+
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
 ```
 
-![Output of Example 2](img/bootstrap-2.svg)
+Output
 
-## Notes
+```text
+panes: 1
+```
+<!-- /example -->
 
-- The bound shelf is always the single bootstrapped feature — there is no feature-name
-  argument the way the 2D accessor's `bootstrap()` has.
-- `samples` is floored to `8`; `bins` is floored to `4`.
-- `seed` makes the resampling fully deterministic and reproducible across runs.
-- Returns a `pluss::pl::Studio` — see [`line()`](line.md) for how to view or save the
-  result.
+### Example 3
+
+An error: a shelf without a value cannot be used.
+
+<!-- example: table/reference/shelf_plot/bootstrap_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto score = Shelf(pluss::make_series({71.0, 85.0, 90.0, 63.0, 78.0, 82.0, 95.0, 68.0}));
+  score = score.name("score");
+  Shelf bad;
+  try {
+    auto chart = bad.plot().bootstrap();
+  } catch (const pluss::Error& e) {
+    std::cout << "bootstrap: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+bootstrap: Shelf: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -95,3 +162,4 @@ chart.show();
     <span class="title">box</span>
   </a>
 </div>
+

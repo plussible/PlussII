@@ -5,7 +5,7 @@
 
 [Back to DataFrameGroupBuilder API Reference](../../dataframe_group_accessor_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 DataFrame DataFrameGrouped::std() const
@@ -26,6 +26,12 @@ with none gives `NULL`.
 When you pass one or more feature names, `std(...)` only aggregates those selected
 value features instead of every remaining non-key value feature.
 
+- This is the grouped dispersion companion to [`mean()`](mean.md).
+- A group with one observed value is `NaN` in the result; a group with none is
+  `NULL`.
+- Use it only on value features where standard deviation is meaningful (numeric,
+  additive quantities).
+
 ## Parameters
 
 **feature** / **features** (`std::string_view` / `initializer_list<string_view>` /
@@ -40,27 +46,37 @@ every remaining non-key value feature on the current frame.
     One row per group. The group key column(s) come first, followed by one
     `{feature}_std` column per non-key value feature.
 
-## Examples
+## Practical Examples
 
-Example 1. One region with three observations, one with a single observation.
+### Example 1
 
+One region with three observations, one with a single observation.
+
+<!-- example: table/reference/dataframe_group/std_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto loans = DataFrame({
-    {"region", Shelf(pluss::make_note({"North", "North", "North", "South"}))},
-    {"amount", Shelf(pluss::make_series({10.0, 20.0, 30.0, 50.0}))},
-});
-std::cout << loans;
+#include <iostream>
 
-auto out = loans.features({"region", "amount"})
-               .group()
-               .by({"region"})
-               .std();
-std::cout << out;
+int main() {
+  using namespace pluss::table;
+
+  auto loans = DataFrame({
+      {"region", Shelf(pluss::make_note({"North", "North", "North", "South"}))},
+      {"amount", Shelf(pluss::make_series({10.0, 20.0, 30.0, 50.0}))},
+  });
+  std::cout << loans; std::cout << "\n";
+
+  auto out = loans.features({"region", "amount"})
+                 .group()
+                 .by({"region"})
+                 .std();
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (loans)
+Output
 
 ```text
 =====================
@@ -72,11 +88,6 @@ std::cout << out;
 3    | South   50    
 ---------------------
 [4 cs x 2 feat]
-```
-
-### Output (out)
-
-```text
 =========================
      | region  amount_std
 -------------------------
@@ -85,43 +96,94 @@ std::cout << out;
 -------------------------
 [2 cs x 2 feat]
 ```
+<!-- /example -->
 
-`"North"` has three values (`10, 20, 30`), mean `20`; the sample standard deviation
-(`n - 1 = 2` in the denominator) works out to `10`. `"South"` has only one value, so
-there is no sample spread (0 divided by 1 - 1) — `amount_std` is `NaN`, not `0`.
+### Example 2
 
-Example 2. Standard deviation only for one selected feature.
+Standard deviation only for one selected feature.
 
+<!-- example: table/reference/dataframe_group/std_2.cpp -->
 ```cpp
-auto wide = DataFrame({
-    {"region", Shelf(pluss::make_note({"North", "North", "North", "South"}))},
-    {"amount", Shelf(pluss::make_series({10.0, 20.0, 30.0, 50.0}))},
-    {"units", Shelf(pluss::make_series({1.0, 3.0, 5.0, 7.0}))},
-});
+#include <pluss/pluss.h>
 
-auto out2 = wide.group().by({"region"}).std({"units"});
-std::cout << out2;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto wide = DataFrame({
+      {"region", Shelf(pluss::make_note({"North", "North", "North", "South"}))},
+      {"amount", Shelf(pluss::make_series({10.0, 20.0, 30.0, 50.0}))},
+      {"units", Shelf(pluss::make_series({1.0, 3.0, 5.0, 7.0}))},
+  });
+
+  auto out2 = wide.group().by({"region"}).std({"units"});
+  std::cout << out2; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (out2)
+Output
 
 ```text
 ========================
      | region  units_std
 ------------------------
-0    | North   2
-1    | South   NaN 
+0    | North   2        
+1    | South   NaN      
 ------------------------
 [2 cs x 2 feat]
 ```
+<!-- /example -->
 
-## Notes
+### Example 3
 
-- This is the grouped dispersion companion to [`mean()`](mean.md).
-- A group with one observed value is `NaN` in the result; a group with none is
-  `NULL`.
-- Use it only on value features where standard deviation is meaningful (numeric,
-  additive quantities).
+The same call on the entries in the opposite order.
+
+<!-- example: table/reference/dataframe_group/std_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto loans = DataFrame({
+      {"region", Shelf(pluss::make_note({"South", "North", "North", "North"}))},
+      {"amount", Shelf(pluss::make_series({50.0, 30.0, 20.0, 10.0}))},
+  });
+  std::cout << loans; std::cout << "\n";
+
+  auto out = loans.features({"region", "amount"})
+                 .group()
+                 .by({"region"})
+                 .std();
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+=====================
+     | region  amount
+---------------------
+0    | South   50    
+1    | North   30    
+2    | North   20    
+3    | North   10    
+---------------------
+[4 cs x 2 feat]
+=========================
+     | region  amount_std
+-------------------------
+0    | South   NaN       
+1    | North   10        
+-------------------------
+[2 cs x 2 feat]
+```
+<!-- /example -->
 
 ## See Also
 
@@ -138,3 +200,4 @@ std::cout << out2;
     <span class="title">var</span>
   </a>
 </div>
+

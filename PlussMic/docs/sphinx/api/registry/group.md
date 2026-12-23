@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: cb16b63cce1b -->
 
 # Registry::group
 

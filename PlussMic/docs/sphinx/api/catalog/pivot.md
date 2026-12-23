@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 29ec0e4be441 -->
 
 # Catalog::pivot
 

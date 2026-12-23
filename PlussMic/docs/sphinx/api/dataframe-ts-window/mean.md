@@ -20,6 +20,11 @@ window [`sum()`](sum.md) uses, with `Mean` in place of `Sum`. See
 [`sum()`](sum.md) for the full setup requirements (`TsOptions.group`, window
 closure, anchoring).
 
+- See [`sum()`](sum.md) for the full window, closure, and anchoring rules — they
+  apply identically here.
+- A group whose window ends up with zero observations produces `NULL` rather
+  than a divide-by-zero error.
+
 ## Parameters
 
 **value_feature** (`std::string_view`, default empty)
@@ -33,27 +38,36 @@ bound on the accessor.
     One row per distinct group, with a group-key column (or columns) and a
     `"mean_" + value_feature` column.
 
-## Examples
+## Practical Examples
 
-Example 1. Average each sensor's readings over the trailing 2 days ending at that
-sensor's own last reading — the same dataset as [`sum()`](sum.md).
+### Example 1
 
+Average each sensor's readings over the trailing 2 days ending at that sensor's own last reading — the same dataset as [`sum()`](sum.md).
+
+<!-- example: table/reference/dataframe_ts_window/mean_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto readings = DataFrame(
-    {{"sensor_id", Shelf(pluss::make_note({"A", "A", "A", "B", "B", "B"}))},
-     {"value",     Shelf(pluss::make_series({10.0, 20.0, 15.0, 5.0, 8.0, 12.0}))}},
-    Shelf(pluss::make_timeline({
-        "2024-01-01T00:00:00Z", "2024-01-03T00:00:00Z", "2024-01-04T00:00:00Z",
-        "2024-01-02T00:00:00Z", "2024-01-05T00:00:00Z", "2024-01-06T00:00:00Z"})));
+#include <iostream>
 
-auto groups = readings.features("sensor_id");
-auto out = readings.features({"value"}).ts({.group = groups}).window("2d").mean();
-std::cout << out;
+int main() {
+  using namespace pluss::table;
+
+  auto readings = DataFrame(
+      {{"sensor_id", Shelf(pluss::make_note({"A", "A", "A", "B", "B", "B"}))},
+       {"value",     Shelf(pluss::make_series({10.0, 20.0, 15.0, 5.0, 8.0, 12.0}))}},
+      Shelf(pluss::make_timeline({
+          "2024-01-01T00:00:00Z", "2024-01-03T00:00:00Z", "2024-01-04T00:00:00Z",
+          "2024-01-02T00:00:00Z", "2024-01-05T00:00:00Z", "2024-01-06T00:00:00Z"})));
+
+  auto groups = readings.features("sensor_id");
+  auto out = readings.features({"value"}).ts({.group = groups}).window("2d").mean();
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ============================
@@ -64,32 +78,38 @@ std::cout << out;
 ----------------------------
 [2 cs x 2 feat]
 ```
+<!-- /example -->
 
-Sensor `A`'s trailing window holds `(20, 15)`, averaging to `17.5`; sensor `B`'s
-holds `(8, 12)`, averaging to `10` — matching [`sum()`](sum.md)'s `35`/`20` divided
-by 2 observations each.
+### Example 2
 
-Example 2. Pass `value_feature` explicitly when more than one feature is bound
-on the accessor.
+Pass `value_feature` explicitly when more than one feature is bound on the accessor.
 
+<!-- example: table/reference/dataframe_ts_window/mean_2.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto readings = DataFrame(
-    {{"sensor_id", Shelf(pluss::make_note({"A", "A", "B", "B"}))},
-     {"temp",      Shelf(pluss::make_series({10.0, 20.0, 5.0, 8.0}))},
-     {"humidity",  Shelf(pluss::make_series({40.0, 42.0, 55.0, 50.0}))}},
-    Shelf(pluss::make_timeline({
-        "2024-01-01T00:00:00Z", "2024-01-02T00:00:00Z",
-        "2024-01-01T00:00:00Z", "2024-01-02T00:00:00Z"})));
-std::cout << readings;
+#include <iostream>
 
-auto groups = readings.features("sensor_id");
-auto out = readings.features({"temp", "humidity"}).ts({.group = groups}).window("2d").mean("humidity");
-std::cout << out;
+int main() {
+  using namespace pluss::table;
+
+  auto readings = DataFrame(
+      {{"sensor_id", Shelf(pluss::make_note({"A", "A", "B", "B"}))},
+       {"temp",      Shelf(pluss::make_series({10.0, 20.0, 5.0, 8.0}))},
+       {"humidity",  Shelf(pluss::make_series({40.0, 42.0, 55.0, 50.0}))}},
+      Shelf(pluss::make_timeline({
+          "2024-01-01T00:00:00Z", "2024-01-02T00:00:00Z",
+          "2024-01-01T00:00:00Z", "2024-01-02T00:00:00Z"})));
+  std::cout << readings; std::cout << "\n";
+
+  auto groups = readings.features("sensor_id");
+  auto out = readings.features({"temp", "humidity"}).ts({.group = groups}).window("2d").mean("humidity");
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (before)
+Output
 
 ```text
 ======================================
@@ -101,11 +121,6 @@ std::cout << out;
 2024-01-02 | B          8     50      
 --------------------------------------
 [4 cs x 3 feat]
-```
-
-### Output (after)
-
-```text
 ===============================
      | sensor_id  mean_humidity
 -------------------------------
@@ -114,17 +129,45 @@ std::cout << out;
 -------------------------------
 [2 cs x 2 feat]
 ```
+<!-- /example -->
 
-With two features bound (`temp` and `humidity`), `value_feature` can no longer
-be inferred — naming `"humidity"` explicitly picks it out and leaves `temp`
-untouched by the aggregate.
+### Example 3
 
-## Notes
+The same call on the entries in the opposite order.
 
-- See [`sum()`](sum.md) for the full window, closure, and anchoring rules — they
-  apply identically here.
-- A group whose window ends up with zero observations produces `NULL` rather
-  than a divide-by-zero error.
+<!-- example: table/reference/dataframe_ts_window/mean_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto readings = DataFrame(
+      {{"sensor_id", Shelf(pluss::make_note({"B", "B", "B", "A", "A", "A"}))},
+       {"value",     Shelf(pluss::make_series({12.0, 8.0, 5.0, 15.0, 20.0, 10.0}))}},
+      Shelf(pluss::make_timeline({"2024-01-06T00:00:00Z", "2024-01-05T00:00:00Z", "2024-01-02T00:00:00Z", "2024-01-04T00:00:00Z", "2024-01-03T00:00:00Z", "2024-01-01T00:00:00Z"})));
+
+  auto groups = readings.features("sensor_id");
+  auto out = readings.features({"value"}).ts({.group = groups}).window("2d").mean();
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+============================
+     | sensor_id  mean_value
+----------------------------
+0    | B          10        
+1    | A          17.5      
+----------------------------
+[2 cs x 2 feat]
+```
+<!-- /example -->
 
 ## See Also
 
@@ -144,3 +187,4 @@ untouched by the aggregate.
     <span class="title">min</span>
   </a>
 </div>
+

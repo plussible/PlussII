@@ -20,6 +20,14 @@ shelf length (`max(1, size())`) and `centered = false`, `closure = Right` — th
 same trailing-window engine, just wide enough that every position's window
 always starts at position `0`.
 
+- Equivalent to [`rolling(max(1, size), statistic, options)`](rolling.md) with
+  `centered = false` and `closure = Right` — the same trailing-window engine,
+  just wide enough to always start at position `0`.
+- `Var`/`Std` additionally require the observation count to exceed `ddof`
+  (default `1`), independent of `min_count`.
+- A pre-existing missing entry in the source shelf is skipped within every
+  window that would otherwise contain it — see Example 4.
+
 ## Parameters
 
 **statistic** (`WindowStatistic`, default `Mean`)
@@ -39,113 +47,166 @@ output to be non-`NULL`.
     A new shelf, same length as the bound source, holding the expanding
     statistic at each position.
 
-## Examples
+## Errors
 
-Example 1. A growing mean — every position's output is the mean of everything
-seen so far.
+Raises `pluss::Error` when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+A growing mean — every position's output is the mean of everything seen so far.
+
+<!-- example: table/reference/shelf_ts/expanding_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto values = Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0}));
-auto out = values.ts().expanding();
-std::cout << out;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto values = Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0}));
+  auto out = values.ts().expanding();
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  10
 1  15
 2  20
 3  25
-
 ptype: Series
 ```
+<!-- /example -->
 
-Position `2`'s window is everything from position `0` through `2`:
-`mean(10, 20, 30) = 20`.
+### Example 2
 
-Example 2. A growing sample variance — position `0` is `NaN` since a single
-observation with the default `ddof = 1` is 0 divided by 0.
+A growing sample variance — position `0` is `NaN` since a single observation with the default `ddof = 1` is 0 divided by 0.
 
+<!-- example: table/reference/shelf_ts/expanding_2.cpp -->
 ```cpp
-auto out2 = values.ts().expanding(WindowStatistic::Var);
-std::cout << out2;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto values = Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0}));
+  auto out2 = values.ts().expanding(WindowStatistic::Var);
+  std::cout << out2; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  NaN
 1  50
 2  100
 3  166.6666667
-
 ptype: Series
 ```
+<!-- /example -->
 
-Position `1`'s variance is over `(10, 20)`: `50`. Position `2` is over
-`(10, 20, 30)`: `100`. Position `3` is over all four values: `166.667`.
+### Example 3
 
-Example 3. `min_count` can require more observations before a position counts as
-valid, independent of `ddof`.
+`min_count` can require more observations before a position counts as valid, independent of `ddof`.
 
+<!-- example: table/reference/shelf_ts/expanding_3.cpp -->
 ```cpp
-auto out3 = values.ts().expanding(WindowStatistic::Mean, StatisticOptions{.min_count = 3});
-std::cout << out3;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto values = Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0}));
+  auto out3 = values.ts().expanding(WindowStatistic::Mean, StatisticOptions{.min_count = 3});
+  std::cout << out3; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  NULL
 1  NULL
 2  20
 3  25
-
 ptype: Series
 ```
+<!-- /example -->
 
-Positions `0` and `1` — which have only `1` and `2` observations, respectively —
-are `NULL` since `min_count = 3` now requires at least three.
+### Example 4
 
-Example 4. A pre-existing missing entry is skipped, not treated as a real
-observation.
+A pre-existing missing entry is skipped, not treated as a real observation.
 
+<!-- example: table/reference/shelf_ts/expanding_4.cpp -->
 ```cpp
-auto with_gap = Shelf(
-    pluss::make_series({10.0, 20.0, 30.0, 40.0}),
-    pluss::make_series(std::vector<bool>{true, false, true, true})
-);
-auto out4 = with_gap.ts().expanding();
-std::cout << out4;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto with_gap = Shelf(
+      pluss::make_series({10.0, 20.0, 30.0, 40.0}),
+      pluss::make_series(std::vector<bool>{true, false, true, true})
+  );
+  auto out4 = with_gap.ts().expanding();
+  std::cout << out4; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  10
 1  10
 2  20
 3  26.66666667
-
 ptype: Series
 ```
+<!-- /example -->
 
-Position `1` (the masked-missing `20.0`) doesn't participate — the mean stays
-`10`. Position `2` is `mean(10, 30) = 20`, excluding the missing entry.
-Position `3` is `mean(10, 30, 40) = 26.667`.
+### Example 5
 
-## Notes
+An error: a shelf without a value cannot be used.
 
-- Equivalent to [`rolling(max(1, size), statistic, options)`](rolling.md) with
-  `centered = false` and `closure = Right` — the same trailing-window engine,
-  just wide enough to always start at position `0`.
-- `Var`/`Std` additionally require the observation count to exceed `ddof`
-  (default `1`), independent of `min_count`.
-- A pre-existing missing entry in the source shelf is skipped within every
-  window that would otherwise contain it — see Example 4.
+<!-- example: table/reference/shelf_ts/expanding_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto values = Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0}));
+  Shelf bad;
+  try {
+    auto out = bad.ts().expanding();
+  } catch (const pluss::Error& e) {
+    std::cout << "expanding: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+expanding: TimeSeriesAccessor::expanding: source Shelf is undefined. It has no value: it was declared without one, or its value was moved to another variable. Give it a value before passing it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -168,3 +229,4 @@ Position `3` is `mean(10, 30, 40) = 26.667`.
     <span class="title">fill_gaps</span>
   </a>
 </div>
+

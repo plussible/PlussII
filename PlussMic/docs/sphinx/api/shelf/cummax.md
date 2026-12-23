@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 2154f5610531 -->
 
 # Shelf::cummax
 

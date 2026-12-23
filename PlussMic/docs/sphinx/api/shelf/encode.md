@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: a5fa3ad710d3 -->
 
 # Shelf::encode
 

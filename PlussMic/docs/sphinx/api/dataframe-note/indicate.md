@@ -55,6 +55,17 @@ See Example 2 — this is the same category of surprise documented on
 [`split()`](split.md)'s single-delimiter overload.
 ```
 
+- Requires the accessor to be built from exactly **one** feature.
+- Output columns are sorted alphabetically by token text, not by
+  first-appearance order.
+- No validity mask is attached to the result at all — invalid input rows
+  show `false` everywhere, not `NULL`. See the danger box above.
+- The level set is collected from every row's raw text regardless of
+  validity, so an invalid row can introduce an all-false phantom column.
+  See the warning above and Example 2.
+- An empty `delimiter` throws `"Shelf::indicate: delimiter cannot be
+  empty"`.
+
 ## Parameters
 
 **delimiter** (`std::string_view`, default `"|"`)
@@ -76,26 +87,35 @@ itself (e.g. a `"red"` token produces a column literally named `red`).
     distinct non-empty token seen in the column, sorted alphabetically by
     token text, named `<prefix><level>`.
 
-## Examples
+## Practical Examples
 
-Example 1. The default `"|"` delimiter, and the all-false-for-invalid-rows
-behavior from the danger box above.
+### Example 1
 
+The default `"|"` delimiter, and the all-false-for-invalid-rows behavior from the danger box above.
+
+<!-- example: table/reference/dataframe_note/indicate_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto tagged = DataFrame({
-    {"tags", Shelf(pluss::make_note(
-        {"red|blue", "blue|green", "red", "x"}),
-        pluss::make_series(std::vector<bool>{true, true, true, false}))},
-});
-std::cout << tagged;
+#include <iostream>
 
-auto out1 = tagged.features({"tags"}).nt().indicate();
-std::cout << out1;
+int main() {
+  using namespace pluss::table;
+
+  auto tagged = DataFrame({
+      {"tags", Shelf(pluss::make_note(
+          {"red|blue", "blue|green", "red", "x"}),
+          pluss::make_series(std::vector<bool>{true, true, true, false}))},
+  });
+  std::cout << tagged; std::cout << "\n";
+
+  auto out1 = tagged.features({"tags"}).nt().indicate();
+  std::cout << out1; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (before)
+Output
 
 ```text
 =================
@@ -107,11 +127,6 @@ std::cout << out1;
 3    | NULL      
 -----------------
 [4 cs x 1 feat]
-```
-
-### Output
-
-```text
 =================================
      | blue   green  red    x    
 ---------------------------------
@@ -122,30 +137,34 @@ std::cout << out1;
 ---------------------------------
 [4 cs x 4 feat]
 ```
+<!-- /example -->
 
-Three distinct tokens appear across the valid rows — `"blue"`, `"green"`,
-`"red"` — in alphabetical column order (not the order they first appear in
-the data). Row 3 was invalid on input; notice it shows `false` in every
-column, not `NULL` — indistinguishable, from this table alone, from a
-valid row that simply matched none of the levels.
+### Example 2
 
-Example 2. A custom delimiter and prefix, and the phantom-column effect
-from the warning above: row 3's hidden invalid text introduces a level no
-valid row ever uses.
+A custom delimiter and prefix, and the phantom-column effect from the warning above: row 3's hidden invalid text introduces a level no valid row ever uses.
 
+<!-- example: table/reference/dataframe_note/indicate_2.cpp -->
 ```cpp
-auto langs = DataFrame({
-    {"langs", Shelf(pluss::make_note(
-        {"pear, plum", "pear, fig", "just-one-word", "mars"}),
-        pluss::make_series(std::vector<bool>{true, true, true, false}))},
-});
-std::cout << langs;
+#include <pluss/pluss.h>
 
-auto out2 = langs.features({"langs"}).nt().indicate(", ", "know_");
-std::cout << out2;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto langs = DataFrame({
+      {"langs", Shelf(pluss::make_note(
+          {"pear, plum", "pear, fig", "just-one-word", "mars"}),
+          pluss::make_series(std::vector<bool>{true, true, true, false}))},
+  });
+  std::cout << langs; std::cout << "\n";
+
+  auto out2 = langs.features({"langs"}).nt().indicate(", ", "know_");
+  std::cout << out2; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (before — row 3 is invalid, its underlying text is invisible here)
+Output
 
 ```text
 ====================
@@ -157,11 +176,6 @@ std::cout << out2;
 3    | NULL         
 --------------------
 [4 cs x 1 feat]
-```
-
-### Output
-
-```text
 ====================================================================
      | know_fig  know_just-one-word  know_mars  know_pear  know_plum
 --------------------------------------------------------------------
@@ -172,44 +186,40 @@ std::cout << out2;
 --------------------------------------------------------------------
 [4 cs x 5 feat]
 ```
+<!-- /example -->
 
-Row 3's hidden text is `"mars"` — a level none of the three valid rows
-ever mention. It still produces a `know_mars` column, one that reads
-`false` for every single row in the table: no valid row can match it (they
-never say `"mars"`), and row 3 itself is skipped when indicators are
-computed (since it's invalid), so the column simply exists as inert
-padding. Without looking at the raw construction data, there would be no
-way to know `know_mars` came from an invisible invalid cell rather than
-from a genuinely rare but real tag.
+### Example 3
 
-Example 3. An empty delimiter throws immediately.
+An empty delimiter throws immediately.
 
+<!-- example: table/reference/dataframe_note/indicate_3.cpp -->
 ```cpp
-try {
-  auto bad = tagged.features({"tags"}).nt().indicate("");
-} catch (const pluss::Error& e) {
-  std::cout << e.message();
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto tagged = DataFrame({
+      {"tags", Shelf(pluss::make_note(
+          {"red|blue", "blue|green", "red", "x"}),
+          pluss::make_series(std::vector<bool>{true, true, true, false}))},
+  });
+  try {
+    auto bad = tagged.features({"tags"}).nt().indicate("");
+  } catch (const pluss::Error& e) {
+    std::cout << e.message();
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
 Shelf::indicate: delimiter cannot be empty
 ```
-
-## Notes
-
-- Requires the accessor to be built from exactly **one** feature.
-- Output columns are sorted alphabetically by token text, not by
-  first-appearance order.
-- No validity mask is attached to the result at all — invalid input rows
-  show `false` everywhere, not `NULL`. See the danger box above.
-- The level set is collected from every row's raw text regardless of
-  validity, so an invalid row can introduce an all-false phantom column.
-  See the warning above and Example 2.
-- An empty `delimiter` throws `"Shelf::indicate: delimiter cannot be
-  empty"`.
+<!-- /example -->
 
 ## See Also
 
@@ -230,3 +240,4 @@ Shelf::indicate: delimiter cannot be empty
     <span class="title">length</span>
   </a>
 </div>
+

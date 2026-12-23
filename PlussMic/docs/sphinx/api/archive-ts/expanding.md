@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 52dbd7a809b8 -->
 
 # ArchiveTimeSeriesAccessor::expanding
 

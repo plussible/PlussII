@@ -17,6 +17,17 @@ Replaces every selected `Timeline` feature with each row rounded
 *down* to the nearest `unit` boundary, in local wall time — same feature
 name, still `Timeline`-kind, same row order.
 
+- Flooring happens in **local wall time** (per the `Timeline`'s current
+  timezone), then maps back — so `floor("D")` aligns to local midnight, not
+  necessarily UTC midnight, if the timezone isn't `"UTC"`.
+- `unit` cannot be empty, and only accepts the fixed clock units listed above
+  — there's no `"W"` (week) or calendar-month unit here; see
+  [`period()`](period.md) for month/year truncation instead.
+- `DataFrame::tl()` requires **every** feature on the calling frame to already
+  be `Timeline`-kind — narrow with
+  [`features()`](../dataframe/features.md) first if needed.
+- A `NaT` row stays `NaT` (displays as `"NULL"`) regardless of `unit`.
+
 ## Parameters
 
 **unit** (`std::string_view`)
@@ -30,25 +41,39 @@ empty. Sub-day units coarser than these (weeks, months) aren't supported.
 `DataFrame`
     A new frame with each selected time feature floored to `unit`.
 
-## Examples
+## Errors
 
-Example 1. Floor every row of a `Timeline` feature to the nearest hour.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Floor every row of a `Timeline` feature to the nearest hour.
+
+<!-- example: table/reference/dataframe_timeline/floor_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto events = DataFrame(
-    {{"ts", Shelf(pluss::make_timeline({
-          "2024-06-01T09:47:12Z",
-          "2024-06-01T14:05:00Z",
-      }))}});
-std::cout << events;
+#include <iostream>
 
-auto out = events.tl().floor("H");
-std::cout << out;
+int main() {
+  using namespace pluss::table;
+
+  auto events = DataFrame(
+      {{"ts", Shelf(pluss::make_timeline({
+            "2024-06-01T09:47:12Z",
+            "2024-06-01T14:05:00Z",
+        }))}});
+  std::cout << events; std::cout << "\n";
+
+  auto out = events.tl().floor("H");
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (before)
+Output
 
 ```text
 ==========================
@@ -58,11 +83,6 @@ std::cout << out;
 1    | 2024-06-01 14:05:00
 --------------------------
 [2 cs x 1 feat]
-```
-
-### Output (after)
-
-```text
 ==========================
      | ts                 
 --------------------------
@@ -71,25 +91,32 @@ std::cout << out;
 --------------------------
 [2 cs x 1 feat]
 ```
+<!-- /example -->
 
-Both rows drop to the start of their hour — `09:47:12` -> `09:00:00`,
-`14:05:00` -> `14:00:00`.
+### Example 2
 
-Example 2. Floor a sub-second timestamp to the nearest whole second with
-`"S"`.
+Floor a sub-second timestamp to the nearest whole second with `"S"`.
 
+<!-- example: table/reference/dataframe_timeline/floor_2.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto events = DataFrame(
-    {{"ts", Shelf(pluss::make_timeline({"2024-06-01T14:05:00.750000000Z"}))}});
-std::cout << events;
+#include <iostream>
 
-auto out = events.tl().floor("S");
-std::cout << out;
+int main() {
+  using namespace pluss::table;
+
+  auto events = DataFrame(
+      {{"ts", Shelf(pluss::make_timeline({"2024-06-01T14:05:00.750000000Z"}))}});
+  std::cout << events; std::cout << "\n";
+
+  auto out = events.tl().floor("S");
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (before)
+Output
 
 ```text
 =============================
@@ -98,11 +125,6 @@ std::cout << out;
 0    | 2024-06-01 14:05:00.7~
 -----------------------------
 [1 cs x 1 feat]
-```
-
-### Output (after)
-
-```text
 ==========================
      | ts                 
 --------------------------
@@ -110,24 +132,32 @@ std::cout << out;
 --------------------------
 [1 cs x 1 feat]
 ```
+<!-- /example -->
 
-`.750000000` seconds worth of sub-second precision is dropped entirely — `"S"`
-only keeps whole seconds.
+### Example 3
 
-Example 3. Floor to the nearest minute with `"min"`.
+Floor to the nearest minute with `"min"`.
 
+<!-- example: table/reference/dataframe_timeline/floor_3.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto events = DataFrame(
-    {{"ts", Shelf(pluss::make_timeline({"2024-06-01T14:05:47Z"}))}});
-std::cout << events;
+#include <iostream>
 
-auto out = events.tl().floor("min");
-std::cout << out;
+int main() {
+  using namespace pluss::table;
+
+  auto events = DataFrame(
+      {{"ts", Shelf(pluss::make_timeline({"2024-06-01T14:05:47Z"}))}});
+  std::cout << events; std::cout << "\n";
+
+  auto out = events.tl().floor("min");
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (before)
+Output
 
 ```text
 ==========================
@@ -136,11 +166,6 @@ std::cout << out;
 0    | 2024-06-01 14:05:47
 --------------------------
 [1 cs x 1 feat]
-```
-
-### Output (after)
-
-```text
 ==========================
      | ts                 
 --------------------------
@@ -148,28 +173,35 @@ std::cout << out;
 --------------------------
 [1 cs x 1 feat]
 ```
+<!-- /example -->
 
-`14:05:47` drops its `:47` seconds, landing on the start of the `14:05`
-minute.
+### Example 4
 
-Example 4. Floor to the nearest day with `"D"`, collapsing both rows to bare
-dates.
+Floor to the nearest day with `"D"`, collapsing both rows to bare dates.
 
+<!-- example: table/reference/dataframe_timeline/floor_4.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto events = DataFrame(
-    {{"ts", Shelf(pluss::make_timeline({
-          "2024-06-01T14:05:00Z",
-          "2024-06-02T23:59:59Z",
-      }))}});
-std::cout << events;
+#include <iostream>
 
-auto out = events.tl().floor("D");
-std::cout << out;
+int main() {
+  using namespace pluss::table;
+
+  auto events = DataFrame(
+      {{"ts", Shelf(pluss::make_timeline({
+            "2024-06-01T14:05:00Z",
+            "2024-06-02T23:59:59Z",
+        }))}});
+  std::cout << events; std::cout << "\n";
+
+  auto out = events.tl().floor("D");
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (before)
+Output
 
 ```text
 ==========================
@@ -179,11 +211,6 @@ std::cout << out;
 1    | 2024-06-02 23:59:59
 --------------------------
 [2 cs x 1 feat]
-```
-
-### Output (after)
-
-```text
 =================
      | ts        
 -----------------
@@ -192,28 +219,34 @@ std::cout << out;
 -----------------
 [2 cs x 1 feat]
 ```
+<!-- /example -->
 
-Both rows land on midnight of their own calendar day; since the whole result
-column is now all-midnight, it renders as bare dates instead of full
-timestamps.
+### Example 5
 
-Example 5. Floor to the nearest day *after* relabeling the display timezone,
-to see that `"D"` aligns to **local** midnight, not UTC midnight.
+Floor to the nearest day *after* relabeling the display timezone, to see that `"D"` aligns to **local** midnight, not UTC midnight.
 
+<!-- example: table/reference/dataframe_timeline/floor_5.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto events = DataFrame(
-    {{"ts", Shelf(pluss::make_timeline({"2024-01-15T03:00:00Z"}))}});
+#include <iostream>
 
-auto local = events.tl().tz("America/New_York");
-std::cout << local;
+int main() {
+  using namespace pluss::table;
 
-auto out = local.tl().floor("D");
-std::cout << out;
+  auto events = DataFrame(
+      {{"ts", Shelf(pluss::make_timeline({"2024-01-15T03:00:00Z"}))}});
+
+  auto local = events.tl().tz("America/New_York");
+  std::cout << local; std::cout << "\n";
+
+  auto out = local.tl().floor("D");
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (before)
+Output
 
 ```text
 ==========================
@@ -222,11 +255,6 @@ std::cout << out;
 0    | 2024-01-14 22:00:00
 --------------------------
 [1 cs x 1 feat]
-```
-
-### Output (after)
-
-```text
 =================
      | ts        
 -----------------
@@ -234,50 +262,75 @@ std::cout << out;
 -----------------
 [1 cs x 1 feat]
 ```
+<!-- /example -->
 
-`2024-01-15T03:00:00Z` is `2024-01-14 22:00:00` in `America/New_York` (UTC-5
-in January). Floored in that local wall time, it lands on `2024-01-14`'s
-midnight — a full UTC day *earlier* than the UTC calendar date would suggest.
-Had `floor("D")` worked in UTC instead, this row would have landed on
-`2024-01-15`.
+### Example 6
 
-Example 6. Pass an unsupported unit to see the call throw.
+Pass an unsupported unit to see the call throw.
 
+<!-- example: table/reference/dataframe_timeline/floor_6.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto events = DataFrame(
-    {{"ts", Shelf(pluss::make_timeline({"2024-06-01T14:05:00Z"}))}});
+#include <iostream>
 
-try {
-  auto out = events.tl().floor("week");
-} catch (const pluss::Error& e) {
-  std::string msg(e.message());
-  std::cout << msg.substr(0, msg.find('\n')) << "\n";
+int main() {
+  using namespace pluss::table;
+
+  auto events = DataFrame(
+      {{"ts", Shelf(pluss::make_timeline({"2024-06-01T14:05:00Z"}))}});
+
+  try {
+    auto out = events.tl().floor("week");
+  } catch (const pluss::Error& e) {
+    std::string msg(e.message());
+    std::cout << msg.substr(0, msg.find('\n')) << "\n";
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
 Timeline: unsupported unit (expected S/min/H/D)
 ```
+<!-- /example -->
 
-`"week"` isn't one of the four accepted units, so the call throws instead of
-guessing at a coarser boundary.
+### Example 7
 
-## Notes
+An error: a frame without a value cannot be used.
 
-- Flooring happens in **local wall time** (per the `Timeline`'s current
-  timezone), then maps back — so `floor("D")` aligns to local midnight, not
-  necessarily UTC midnight, if the timezone isn't `"UTC"`.
-- `unit` cannot be empty, and only accepts the fixed clock units listed above
-  — there's no `"W"` (week) or calendar-month unit here; see
-  [`period()`](period.md) for month/year truncation instead.
-- `DataFrame::tl()` requires **every** feature on the calling frame to already
-  be `Timeline`-kind — narrow with
-  [`features()`](../dataframe/features.md) first if needed.
-- A `NaT` row stays `NaT` (displays as `"NULL"`) regardless of `unit`.
+<!-- example: table/reference/dataframe_timeline/floor_7.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto events = DataFrame(
+      {{"ts", Shelf(pluss::make_timeline({
+            "2024-06-01T09:47:12Z",
+            "2024-06-01T14:05:00Z",
+        }))}});
+  DataFrame bad;
+  try {
+    auto out = bad.tl().floor("H");
+  } catch (const pluss::Error& e) {
+    std::cout << "floor: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+floor: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -297,3 +350,4 @@ guessing at a coarser boundary.
     <span class="title">fmt</span>
   </a>
 </div>
+

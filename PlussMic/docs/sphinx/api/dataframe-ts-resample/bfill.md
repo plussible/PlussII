@@ -21,30 +21,54 @@ standard "backward-fill" reindex, so named because values flow backward in
 time to fill earlier gaps). A tick with no eligible later observation produces
 `NULL`.
 
+- `bfill()` is a thin wrapper over
+  [`DataFrameTsAccessor::align_to`](../dataframe-ts/align_to.md) with
+  `TsAlignMode::Forward` — see that page for the full asof-matching contract.
+- A grid tick later than every source observation has no later value to borrow
+  and produces `NULL`.
+
+## Parameters
+
+`None`
+
 ## Returns
 
 `DataFrame`
     One row per tick in the regular grid, each carrying back the next known
     value at or after that tick.
 
-## Examples
+## Errors
 
-Example 1. Backward-fill a 3-point series onto its own daily grid.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Backward-fill a 3-point series onto its own daily grid.
+
+<!-- example: table/reference/dataframe_ts_resample/bfill_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto readings = DataFrame(
-    {{"value", Shelf(pluss::make_series({100.0, 102.0, 110.0}))}},
-    Shelf(pluss::make_timeline({
-        "2024-01-01T00:00:00Z", "2024-01-02T00:00:00Z", "2024-01-05T00:00:00Z"})));
-std::cout << readings;
+#include <iostream>
 
-auto out = readings.ts().resample("D").bfill();
-std::cout << out;
+int main() {
+  using namespace pluss::table;
+
+  auto readings = DataFrame(
+      {{"value", Shelf(pluss::make_series({100.0, 102.0, 110.0}))}},
+      Shelf(pluss::make_timeline({
+          "2024-01-01T00:00:00Z", "2024-01-02T00:00:00Z", "2024-01-05T00:00:00Z"})));
+  std::cout << readings; std::cout << "\n";
+
+  auto out = readings.ts().resample("D").bfill();
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (before)
+Output
 
 ```text
 ==================
@@ -55,11 +79,6 @@ std::cout << out;
 2024-01-05 | 110  
 ------------------
 [3 cs x 1 feat]
-```
-
-### Output (after)
-
-```text
 ==================
            | value
 ------------------
@@ -71,18 +90,42 @@ std::cout << out;
 ------------------
 [5 cs x 1 feat]
 ```
+<!-- /example -->
 
-`2024-01-03` and `2024-01-04` both take `110` (the value observed on
-`2024-01-05`, the next tick at or after each of them); `2024-01-01` and
-`2024-01-02` have their own exact observations, `100` and `102`.
+### Example 2
 
-## Notes
+An error: a frame without a value cannot be used.
 
-- `bfill()` is a thin wrapper over
-  [`DataFrameTsAccessor::align_to`](../dataframe-ts/align_to.md) with
-  `TsAlignMode::Forward` — see that page for the full asof-matching contract.
-- A grid tick later than every source observation has no later value to borrow
-  and produces `NULL`.
+<!-- example: table/reference/dataframe_ts_resample/bfill_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto readings = DataFrame(
+      {{"value", Shelf(pluss::make_series({100.0, 102.0, 110.0}))}},
+      Shelf(pluss::make_timeline({
+          "2024-01-01T00:00:00Z", "2024-01-02T00:00:00Z", "2024-01-05T00:00:00Z"})));
+  DataFrame bad;
+  try {
+    auto out = bad.ts().resample("D").bfill();
+  } catch (const pluss::Error& e) {
+    std::cout << "bfill: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+bfill: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
+
 
 ## See Also
 
@@ -102,3 +145,4 @@ std::cout << out;
     <span class="title">count</span>
   </a>
 </div>
+

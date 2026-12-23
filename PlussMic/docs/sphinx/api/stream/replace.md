@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 543b391724b8 -->
 
 # Stream::replace
 

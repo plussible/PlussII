@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 6970b0c36bd5 -->
 
 # Stream::csmin
 

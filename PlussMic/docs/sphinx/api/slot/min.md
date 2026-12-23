@@ -1,5 +1,5 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 7cad1b711f5e -->
+<!-- pluss-signature-hash: 643b1b0a6340 -->
 
 # Slot::min
 
@@ -9,7 +9,7 @@
 
 ```cpp
 pluss::scribble::SlotValue pluss::scribble::Slot::min() const
-pluss::scribble::SlotValue pluss::scribble::Slot::min(const pluss::scribble::Policy::Kinds& kinds) const
+pluss::scribble::SlotValue pluss::scribble::Slot::min(const Policy::Kinds& kinds) const
 ```
 
 ## What It Does

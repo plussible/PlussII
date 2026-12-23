@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: b1d1057e9523 -->
 
 # Registry::place
 

@@ -5,7 +5,7 @@
 
 [Back to DataFrameTsAccessor API Reference](../../dataframe_ts_accessor_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 DataFrame DataFrameTsAccessor::asfreq(const pluss::Timeline::ResampleOptions& options, pluss::subsp::stats::ts::GapFillMode fill_mode = pluss::subsp::stats::ts::GapFillMode::Forward, std::optional<double> constant = std::nullopt, pluss::subsp::stats::ts::ResampleOp op = pluss::subsp::stats::ts::ResampleOp::Last) const
@@ -23,6 +23,17 @@ source observation, then immediately runs [`fill_gaps()`](fill_gaps.md) with
 [`resample()`](resample.md) already produces one row per bucket in the regular
 grid — including empty ones, which come back `NULL` — the only thing `asfreq()`
 adds on top is filling those `NULL`s in a single call.
+
+- `asfreq()` is exactly `resample(freq/options, op)` followed by
+  `fill_gaps(fill_mode, constant)` on every bound feature — see
+  [`resample()`](resample.md) for the underlying bucketing rules.
+- The default `op = Last` differs from [`resample()`](resample.md)'s own default
+  behavior of requiring an explicit `op` — `asfreq()` picks `Last` to match the
+  common "most recent observation stands for the period" convention.
+- `fill_mode = GapFillMode::Zero`/`Constant` fill **every** empty bucket
+  unconditionally; `Forward`/`Backward` only fill gaps that have a qualifying
+  neighbor in that direction — see [`fill_gaps()`](fill_gaps.md) for the full
+  behavior.
 
 ## Parameters
 
@@ -60,25 +71,39 @@ case labels or `TsOptions.axis`.
     A new frame with one row per bucket in the regular grid, gaps filled according
     to `fill_mode`.
 
-## Examples
+## Errors
 
-Example 1. Resample to a daily grid with `Last`, forward-filling the empty day.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Resample to a daily grid with `Last`, forward-filling the empty day.
+
+<!-- example: table/reference/dataframe_ts/asfreq_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto readings = DataFrame(
-    {{"value", Shelf(pluss::make_series({10.0, 20.0, 30.0, 5.0}))}},
-    Shelf(pluss::make_timeline({
-        "2024-01-01T08:00:00Z", "2024-01-01T20:00:00Z",
-        "2024-01-03T10:00:00Z", "2024-01-03T15:00:00Z"})));
-std::cout << readings;
+#include <iostream>
 
-auto out = readings.ts().asfreq("D");
-std::cout << out;
+int main() {
+  using namespace pluss::table;
+
+  auto readings = DataFrame(
+      {{"value", Shelf(pluss::make_series({10.0, 20.0, 30.0, 5.0}))}},
+      Shelf(pluss::make_timeline({
+          "2024-01-01T08:00:00Z", "2024-01-01T20:00:00Z",
+          "2024-01-03T10:00:00Z", "2024-01-03T15:00:00Z"})));
+  std::cout << readings; std::cout << "\n";
+
+  auto out = readings.ts().asfreq("D");
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (before)
+Output
 
 ```text
 ===========================
@@ -90,11 +115,6 @@ std::cout << out;
 2024-01-03 15:00:00 | 5    
 ---------------------------
 [4 cs x 1 feat]
-```
-
-### Output (after)
-
-```text
 ==================
            | value
 ------------------
@@ -104,26 +124,36 @@ std::cout << out;
 ------------------
 [3 cs x 1 feat]
 ```
+<!-- /example -->
 
-`2024-01-01`'s bucket has two observations (`10`, `20`); with the default
-`op = Last`, it keeps `20`. `2024-01-02` has no observations at all — an empty
-bucket — so [`resample()`](resample.md) alone would leave it `NULL`; the default
-`fill_mode = Forward` immediately carries `2024-01-01`'s `20` into it. `2024-01-03`
-also has two observations (`30`, `5`); `Last` keeps `5`.
+### Example 2
 
-Example 2. Pass an explicit non-default `op`, to combine multi-observation
-buckets differently.
+Pass an explicit non-default `op`, to combine multi-observation buckets differently.
 
+<!-- example: table/reference/dataframe_ts/asfreq_2.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto out2 = readings.ts().asfreq(
-    "D", 1, pluss::subsp::stats::ts::GapFillMode::Forward, std::nullopt,
-    pluss::subsp::stats::ts::ResampleOp::Sum);
-std::cout << out2;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto readings = DataFrame(
+      {{"value", Shelf(pluss::make_series({10.0, 20.0, 30.0, 5.0}))}},
+      Shelf(pluss::make_timeline({
+          "2024-01-01T08:00:00Z", "2024-01-01T20:00:00Z",
+          "2024-01-03T10:00:00Z", "2024-01-03T15:00:00Z"})));
+  using namespace pluss::table;
+
+  auto out2 = readings.ts().asfreq(
+      "D", 1, pluss::subsp::stats::ts::GapFillMode::Forward, std::nullopt,
+      pluss::subsp::stats::ts::ResampleOp::Sum);
+  std::cout << out2; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ==================
@@ -135,24 +165,42 @@ std::cout << out2;
 ------------------
 [3 cs x 1 feat]
 ```
+<!-- /example -->
 
-With `op = Sum` instead of the default `Last`, `2024-01-01`'s bucket becomes
-`10 + 20 = 30` and `2024-01-03`'s becomes `30 + 5 = 35`. `2024-01-02` still has
-no observations of its own, so the default `fill_mode = Forward` carries the
-now-summed `30` into it, exactly as before.
+### Example 3
 
-## Notes
+An error: a frame without a value cannot be used.
 
-- `asfreq()` is exactly `resample(freq/options, op)` followed by
-  `fill_gaps(fill_mode, constant)` on every bound feature — see
-  [`resample()`](resample.md) for the underlying bucketing rules.
-- The default `op = Last` differs from [`resample()`](resample.md)'s own default
-  behavior of requiring an explicit `op` — `asfreq()` picks `Last` to match the
-  common "most recent observation stands for the period" convention.
-- `fill_mode = GapFillMode::Zero`/`Constant` fill **every** empty bucket
-  unconditionally; `Forward`/`Backward` only fill gaps that have a qualifying
-  neighbor in that direction — see [`fill_gaps()`](fill_gaps.md) for the full
-  behavior.
+<!-- example: table/reference/dataframe_ts/asfreq_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto readings = DataFrame(
+      {{"value", Shelf(pluss::make_series({10.0, 20.0, 30.0, 5.0}))}},
+      Shelf(pluss::make_timeline({
+          "2024-01-01T08:00:00Z", "2024-01-01T20:00:00Z",
+          "2024-01-03T10:00:00Z", "2024-01-03T15:00:00Z"})));
+  DataFrame bad;
+  try {
+    auto out = bad.ts().asfreq("D");
+  } catch (const pluss::Error& e) {
+    std::cout << "asfreq: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+asfreq: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -174,3 +222,4 @@ now-summed `30` into it, exactly as before.
     <span class="title">bounded</span>
   </a>
 </div>
+

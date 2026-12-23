@@ -37,6 +37,16 @@ Like every method on this accessor, `casefold()` applies to **every feature
 the accessor was built with** in one call — see [`strip()`](strip.md) for
 the shared mechanic and how null cells pass through unaffected.
 
+- Applies to every feature the accessor was built with, in one call — see
+  [`strip()`](strip.md)'s Notes for the mechanics shared by every method on
+  this accessor.
+- A null cell on input stays null on output.
+- Reach for `casefold()`, not `lower()`, whenever the goal is a
+  case-insensitive *comparison* — even though the two currently produce
+  identical output on ASCII text in every build, `casefold()` states the
+  intent explicitly and is the one that picks up full Unicode folding
+  automatically if this build's Unicode backend changes.
+
 ## Parameters
 
 `None`
@@ -46,23 +56,37 @@ the shared mechanic and how null cells pass through unaffected.
 `DataFrame`
     A new frame with every selected feature's text case-folded.
 
-## Examples
+## Errors
 
-Example 1. Case-fold a mixed-case text feature.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Case-fold a mixed-case text feature.
+
+<!-- example: table/reference/dataframe_note/casefold_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto roles_a = DataFrame({
-    {"role", Shelf(pluss::make_note({"MEMBER", "Guest", "Admin"}))},
-});
-std::cout << roles_a;
+#include <iostream>
 
-auto folded = roles_a.nt().casefold();
-std::cout << folded;
+int main() {
+  using namespace pluss::table;
+
+  auto roles_a = DataFrame({
+      {"role", Shelf(pluss::make_note({"MEMBER", "Guest", "Admin"}))},
+  });
+  std::cout << roles_a; std::cout << "\n";
+
+  auto folded = roles_a.nt().casefold();
+  std::cout << folded; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (before)
+Output
 
 ```text
 =============
@@ -73,11 +97,6 @@ std::cout << folded;
 2    | Admin 
 -------------
 [3 cs x 1 feat]
-```
-
-### Output (after)
-
-```text
 =============
      | role  
 -------------
@@ -87,26 +106,37 @@ std::cout << folded;
 -------------
 [3 cs x 1 feat]
 ```
+<!-- /example -->
 
-On this plain-ASCII input, the result is identical to what
-`roles_a.nt().lower()` would produce.
+### Example 2
 
-Example 2. The actual motivating use case: normalize two differently-cased
-frames before comparing them, instead of comparing the raw text directly.
+The actual motivating use case: normalize two differently-cased frames before comparing them, instead of comparing the raw text directly.
 
+<!-- example: table/reference/dataframe_note/casefold_2.cpp -->
 ```cpp
-auto roles_b = DataFrame({
-    {"role", Shelf(pluss::make_note({"member", "GUEST", "admin"}))},
-});
+#include <pluss/pluss.h>
 
-auto raw_eq = roles_a.eq(roles_b);
-std::cout << raw_eq;
+#include <iostream>
 
-auto folded_eq = roles_a.nt().casefold().eq(roles_b.nt().casefold());
-std::cout << folded_eq;
+int main() {
+  using namespace pluss::table;
+  auto roles_a = DataFrame({
+      {"role", Shelf(pluss::make_note({"MEMBER", "Guest", "Admin"}))},
+  });
+  auto roles_b = DataFrame({
+      {"role", Shelf(pluss::make_note({"member", "GUEST", "admin"}))},
+  });
+
+  auto raw_eq = roles_a.eq(roles_b);
+  std::cout << raw_eq; std::cout << "\n";
+
+  auto folded_eq = roles_a.nt().casefold().eq(roles_b.nt().casefold());
+  std::cout << folded_eq; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (raw eq)
+Output
 
 ```text
 ============
@@ -117,11 +147,6 @@ std::cout << folded_eq;
 2    | false
 ------------
 [3 cs x 1 feat]
-```
-
-### Output (casefolded eq)
-
-```text
 ===========
      | role
 -----------
@@ -131,24 +156,40 @@ std::cout << folded_eq;
 -----------
 [3 cs x 1 feat]
 ```
+<!-- /example -->
 
-`roles_a` and `roles_b` hold the same three role names, just typed with
-different casing conventions (`"MEMBER"` vs. `"member"`, and so on) — a
-direct `eq()` on the raw text reports every row as different. Case-folding
-both sides first makes the comparison casing-insensitive, correctly reporting
-all three rows as equal.
+### Example 3
 
-## Notes
+An error: a frame without a value cannot be used.
 
-- Applies to every feature the accessor was built with, in one call — see
-  [`strip()`](strip.md)'s Notes for the mechanics shared by every method on
-  this accessor.
-- A null cell on input stays null on output.
-- Reach for `casefold()`, not `lower()`, whenever the goal is a
-  case-insensitive *comparison* — even though the two currently produce
-  identical output on ASCII text in every build, `casefold()` states the
-  intent explicitly and is the one that picks up full Unicode folding
-  automatically if this build's Unicode backend changes.
+<!-- example: table/reference/dataframe_note/casefold_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto roles_a = DataFrame({
+      {"role", Shelf(pluss::make_note({"MEMBER", "Guest", "Admin"}))},
+  });
+  DataFrame bad;
+  try {
+    auto folded = bad.nt().casefold();
+  } catch (const pluss::Error& e) {
+    std::cout << "casefold: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+casefold: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -165,3 +206,4 @@ all three rows as equal.
     <span class="title">chars</span>
   </a>
 </div>
+

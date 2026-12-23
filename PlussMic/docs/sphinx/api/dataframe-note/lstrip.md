@@ -5,7 +5,7 @@
 
 [Back to DataFrameNoteAccessor API Reference](../../dataframe_note_accessor_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 DataFrame DataFrameNoteAccessor::lstrip() const
@@ -34,6 +34,12 @@ through [`DataFrame::nt()`](../dataframe/nt.md) or by constructing
 [`strip()`](strip.md); see that page for the full explanation and worked
 examples of both.
 
+- Applies to every feature the accessor was built with, in one call — see
+  [`strip()`](strip.md)'s Notes for the full explanation shared by every
+  method on this accessor.
+- A null cell on input stays null on output.
+- For the mirror-image right-edge trim, see [`rstrip()`](rstrip.md).
+
 ## Parameters
 
 **chars** (`std::string_view`, `chars`-overload only)
@@ -46,25 +52,38 @@ The set of characters to strip from each cell's left edge only.
     A new frame with every selected feature's text left-trimmed; the trailing
     end of every cell is preserved byte-for-byte.
 
-## Examples
+## Errors
 
-Example 1. Default overload: trim leading whitespace only, leaving trailing
-whitespace in place.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Default overload: trim leading whitespace only, leaving trailing whitespace in place.
+
+<!-- example: table/reference/dataframe_note/lstrip_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto catalog = DataFrame({
-    {"sku", Shelf(
-        pluss::make_note({"SKU-1001  ", "SKU-1002", "SKU-1003   ", "SKU-1004"}),
-        pluss::make_series(std::vector<bool>{true, true, true, false}))},
-}, Shelf(pluss::make_note({"p1", "p2", "p3", "p4"})));
+#include <iostream>
 
-auto out = catalog.nt().lstrip();
-std::cout << out;
+int main() {
+  using namespace pluss::table;
+
+  auto catalog = DataFrame({
+      {"sku", Shelf(
+          pluss::make_note({"SKU-1001  ", "SKU-1002", "SKU-1003   ", "SKU-1004"}),
+          pluss::make_series(std::vector<bool>{true, true, true, false}))},
+  }, Shelf(pluss::make_note({"p1", "p2", "p3", "p4"})));
+
+  auto out = catalog.nt().lstrip();
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ==================
@@ -77,27 +96,31 @@ p4   | NULL
 ------------------
 [4 cs x 1 feat]
 ```
+<!-- /example -->
 
-None of `catalog`'s values had *leading* whitespace to begin with — the
-trailing spaces on `p1` and `p3` are visibly still present in the rendered
-column width, unlike [`strip()`'s Example 1](strip.md), which would have
-removed them. `p4` stays `NULL`, exactly as it does for every accessor
-method.
+### Example 2
 
-Example 2. `chars` overload: strip a character set from the left edge only,
-using the same bracket data [`strip()`'s Example 2](strip.md) uses, to make
-the one-sided difference obvious.
+`chars` overload: strip a character set from the left edge only, using the same bracket data [`strip()`'s Example 2](strip.md) uses, to make the one-sided difference obvious.
 
+<!-- example: table/reference/dataframe_note/lstrip_2.cpp -->
 ```cpp
-auto codes = DataFrame({
-    {"code", Shelf(pluss::make_note({"[[[SKU-1001]]]", "((SKU-1002))", "SKU-1003"}))},
-});
+#include <pluss/pluss.h>
 
-auto out2 = codes.nt().lstrip("[(");
-std::cout << out2;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto codes = DataFrame({
+      {"code", Shelf(pluss::make_note({"[[[SKU-1001]]]", "((SKU-1002))", "SKU-1003"}))},
+  });
+
+  auto out2 = codes.nt().lstrip("[(");
+  std::cout << out2; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ==================
@@ -109,19 +132,42 @@ std::cout << out2;
 ------------------
 [3 cs x 1 feat]
 ```
+<!-- /example -->
 
-Compare this directly to `strip("[]()")`'s result of `"SKU-1001"` for the same
-row: `lstrip("[(")` only ever removes characters from the left, so the
-trailing `]]]` and `))` survive completely intact — only the leading `[[[`
-and `((` are gone.
+### Example 3
 
-## Notes
+An error: a frame without a value cannot be used.
 
-- Applies to every feature the accessor was built with, in one call — see
-  [`strip()`](strip.md)'s Notes for the full explanation shared by every
-  method on this accessor.
-- A null cell on input stays null on output.
-- For the mirror-image right-edge trim, see [`rstrip()`](rstrip.md).
+<!-- example: table/reference/dataframe_note/lstrip_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto catalog = DataFrame({
+      {"sku", Shelf(
+          pluss::make_note({"SKU-1001  ", "SKU-1002", "SKU-1003   ", "SKU-1004"}),
+          pluss::make_series(std::vector<bool>{true, true, true, false}))},
+  }, Shelf(pluss::make_note({"p1", "p2", "p3", "p4"})));
+  DataFrame bad;
+  try {
+    auto out = bad.nt().lstrip();
+  } catch (const pluss::Error& e) {
+    std::cout << "lstrip: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+lstrip: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -141,3 +187,4 @@ and `((` are gone.
     <span class="title">matches</span>
   </a>
 </div>
+

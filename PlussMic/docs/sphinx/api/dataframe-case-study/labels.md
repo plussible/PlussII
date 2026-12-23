@@ -5,7 +5,7 @@
 
 [Back to DataFrameCaseStudyAccessor API Reference](../../dataframe_case_study_accessor_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 DataFrame DataFrameCaseStudyAccessor::labels(std::string_view value) const
@@ -40,6 +40,16 @@ The range overloads avoid an intermediate owning vector, while the `Shelf` overl
 is useful when the requested keys are already a PlussMic value. An empty multi-key
 request is valid and returns a zero-case frame with the original feature schema.
 
+- A single `value` matches in source order; a multi-key `values` request follows the
+  order of `values`, never source order — reorder a frame by case label by listing the
+  labels in the desired order.
+- A label requested more than once, or a label with duplicates in the source frame,
+  expands fully every time; `labels()` never deduplicates.
+- An unknown key fails the entire call; no partial result is returned, for either the
+  single-value or multi-key overloads.
+- Numeric overloads compare against the case axis's own public rendering, so `20` and
+  `20.0` reach the same row on an `Int64` axis.
+
 ## Parameters
 
 **value** (`std::string_view` / `std::int64_t` / any other integral type / `double`)
@@ -65,21 +75,30 @@ borrow their argument — it must remain alive for the duration of the call.
     order. Feature order, dtypes, title, and case labels are preserved. An empty
     `values` returns a valid zero-case frame with the original feature schema.
 
-## Examples
+## Practical Examples
 
-Example 1. A single string label selects every matching case, in source order;
-duplicate labels in the source frame return every match.
+### Example 1
 
+A single string label selects every matching case, in source order; duplicate labels in the source frame return every match.
+
+<!-- example: table/reference/dataframe_case_study/labels_1.cpp -->
 ```cpp
-using namespace pluss::table;
-auto frame = DataFrame({{"v", Shelf(pluss::make_series({3, 5, 8, 13}))}})
-    .labels().set(Shelf(pluss::make_note({"A", "B", "B", "D"})));
+#include <pluss/pluss.h>
 
-auto duplicates = frame.case_study().labels("B");
-std::cout << duplicates;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto frame = DataFrame({{"v", Shelf(pluss::make_series({3, 5, 8, 13}))}})
+      .labels().set(Shelf(pluss::make_note({"A", "B", "B", "D"})));
+
+  auto duplicates = frame.case_study().labels("B");
+  std::cout << duplicates; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ===========
@@ -90,18 +109,29 @@ B    | 8
 -----------
 [2 cs x 1 feat]
 ```
+<!-- /example -->
 
-Example 2. A numeric case axis accepts a single `std::int64_t` key directly, without
-first converting it to a string.
+### Example 2
 
+A numeric case axis accepts a single `std::int64_t` key directly, without first converting it to a string.
+
+<!-- example: table/reference/dataframe_case_study/labels_2.cpp -->
 ```cpp
-auto numbered = DataFrame({{"v", Shelf(pluss::make_series({4, 9, 16}))}})
-    .labels().set(Shelf(pluss::make_series({10, 20, 30})));
-auto by_int = numbered.case_study().labels(20);
-std::cout << by_int;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto numbered = DataFrame({{"v", Shelf(pluss::make_series({4, 9, 16}))}})
+      .labels().set(Shelf(pluss::make_series({10, 20, 30})));
+  auto by_int = numbered.case_study().labels(20);
+  std::cout << by_int; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ===========
@@ -111,17 +141,30 @@ std::cout << by_int;
 -----------
 [1 cs x 1 feat]
 ```
+<!-- /example -->
 
-Example 3. Any other integral type, such as `int32_t`, reaches the same lookup through
-the templated overload, which forwards to the `std::int64_t` form.
+### Example 3
 
+Any other integral type, such as `int32_t`, reaches the same lookup through the templated overload, which forwards to the `std::int64_t` form.
+
+<!-- example: table/reference/dataframe_case_study/labels_3.cpp -->
 ```cpp
-std::int32_t key = 30;
-auto by_int32 = numbered.case_study().labels(key);
-std::cout << by_int32;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto numbered = DataFrame({{"v", Shelf(pluss::make_series({4, 9, 16}))}})
+      .labels().set(Shelf(pluss::make_series({10, 20, 30})));
+  std::int32_t key = 30;
+  auto by_int32 = numbered.case_study().labels(key);
+  std::cout << by_int32; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ===========
@@ -131,18 +174,29 @@ std::cout << by_int32;
 -----------
 [1 cs x 1 feat]
 ```
+<!-- /example -->
 
-Example 4. Floating-point labels use the same concise, twelve-significant-digit
-rendering as the case axis itself.
+### Example 4
 
+Floating-point labels use the same concise, twelve-significant-digit rendering as the case axis itself.
+
+<!-- example: table/reference/dataframe_case_study/labels_4.cpp -->
 ```cpp
-auto decimal = DataFrame({{"v", Shelf(pluss::make_series({2, 4, 8}))}})
-    .labels().set(Shelf(pluss::make_series({0.5, 1.25, 2.5})));
-auto by_double = decimal.case_study().labels(1.25);
-std::cout << by_double;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto decimal = DataFrame({{"v", Shelf(pluss::make_series({2, 4, 8}))}})
+      .labels().set(Shelf(pluss::make_series({0.5, 1.25, 2.5})));
+  auto by_double = decimal.case_study().labels(1.25);
+  std::cout << by_double; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ===========
@@ -152,32 +206,59 @@ std::cout << by_double;
 -----------
 [1 cs x 1 feat]
 ```
+<!-- /example -->
 
-Example 5. An absent label is an error, not an empty result — true for the single-value
-overloads just as it is for the multi-key form shown later.
+### Example 5
 
+An absent label is an error, not an empty result — true for the single-value overloads just as it is for the multi-key form shown later.
+
+<!-- example: table/reference/dataframe_case_study/labels_5.cpp -->
 ```cpp
-try {
-  (void)frame.case_study().labels("missing");
-} catch (const pluss::Error& e) {
-  std::cout << e.message();
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto frame = DataFrame({{"v", Shelf(pluss::make_series({3, 5, 8, 13}))}})
+      .labels().set(Shelf(pluss::make_note({"A", "B", "B", "D"})));
+  try {
+    (void)frame.case_study().labels("missing");
+  } catch (const pluss::Error& e) {
+    std::cout << e.message();
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
 DataFrame::case_study: case label not found 'missing'
 ```
+<!-- /example -->
 
-Example 6. The result follows requested order, not source order.
+### Example 6
 
+The result follows requested order, not source order.
+
+<!-- example: table/reference/dataframe_case_study/labels_6.cpp -->
 ```cpp
-auto reordered = frame.case_study().labels({"D", "A"});
-std::cout << reordered;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto frame = DataFrame({{"v", Shelf(pluss::make_series({3, 5, 8, 13}))}})
+      .labels().set(Shelf(pluss::make_note({"A", "B", "B", "D"})));
+  auto reordered = frame.case_study().labels({"D", "A"});
+  std::cout << reordered; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ===========
@@ -188,16 +269,29 @@ A    | 3
 -----------
 [2 cs x 1 feat]
 ```
+<!-- /example -->
 
-Example 7. A duplicate label in the source frame, requested once, still expands to
-every matching row; requesting a label twice duplicates its matches again.
+### Example 7
 
+A duplicate label in the source frame, requested once, still expands to every matching row; requesting a label twice duplicates its matches again.
+
+<!-- example: table/reference/dataframe_case_study/labels_7.cpp -->
 ```cpp
-auto expanded = frame.case_study().labels({"B", "A", "B"});
-std::cout << expanded;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto frame = DataFrame({{"v", Shelf(pluss::make_series({3, 5, 8, 13}))}})
+      .labels().set(Shelf(pluss::make_note({"A", "B", "B", "D"})));
+  auto expanded = frame.case_study().labels({"B", "A", "B"});
+  std::cout << expanded; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ===========
@@ -211,17 +305,30 @@ B    | 8
 -----------
 [5 cs x 1 feat]
 ```
+<!-- /example -->
 
-Example 8. The `Shelf` overload is useful when the requested keys are already a
-PlussMic value, such as the output of another table operation.
+### Example 8
 
+The `Shelf` overload is useful when the requested keys are already a PlussMic value, such as the output of another table operation.
+
+<!-- example: table/reference/dataframe_case_study/labels_8.cpp -->
 ```cpp
-Shelf keys(pluss::make_note({"A", "D"}));
-auto from_shelf = frame.case_study().labels(keys).features({"v"});
-std::cout << from_shelf;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto frame = DataFrame({{"v", Shelf(pluss::make_series({3, 5, 8, 13}))}})
+      .labels().set(Shelf(pluss::make_note({"A", "B", "B", "D"})));
+  Shelf keys(pluss::make_note({"A", "D"}));
+  auto from_shelf = frame.case_study().labels(keys).features({"v"});
+  std::cout << from_shelf; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ===========
@@ -232,19 +339,31 @@ D    | 13
 -----------
 [2 cs x 1 feat]
 ```
+<!-- /example -->
 
-Example 9. The borrowed-range overload is useful for a dynamically assembled request.
-The range must remain alive for the duration of the call; the result does not borrow
-it afterward.
+### Example 9
 
+The borrowed-range overload is useful for a dynamically assembled request. The range must remain alive for the duration of the call; the result does not borrow it afterward.
+
+<!-- example: table/reference/dataframe_case_study/labels_9.cpp -->
 ```cpp
-std::vector<std::string_view> wanted{"D", "B"};
-auto from_range = frame.case_study().labels(
-    wanted);
-std::cout << from_range;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto frame = DataFrame({{"v", Shelf(pluss::make_series({3, 5, 8, 13}))}})
+      .labels().set(Shelf(pluss::make_note({"A", "B", "B", "D"})));
+  std::vector<std::string_view> wanted{"D", "B"};
+  auto from_range = frame.case_study().labels(
+      wanted);
+  std::cout << from_range; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ===========
@@ -256,17 +375,29 @@ B    | 8
 -----------
 [3 cs x 1 feat]
 ```
+<!-- /example -->
 
-Example 10. Integer label requests use the matching initializer-list overload.
+### Example 10
 
+Integer label requests use the matching initializer-list overload.
+
+<!-- example: table/reference/dataframe_case_study/labels_10.cpp -->
 ```cpp
-auto scaled = DataFrame({{"v", Shelf(pluss::make_series({10, 20, 30}))}})
-    .labels().set(Shelf(pluss::make_series({100, 200, 300})));
-auto numeric = scaled.case_study().labels({300, 100});
-std::cout << numeric;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto scaled = DataFrame({{"v", Shelf(pluss::make_series({10, 20, 30}))}})
+      .labels().set(Shelf(pluss::make_series({100, 200, 300})));
+  auto numeric = scaled.case_study().labels({300, 100});
+  std::cout << numeric; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ===========
@@ -277,17 +408,31 @@ std::cout << numeric;
 -----------
 [2 cs x 1 feat]
 ```
+<!-- /example -->
 
-Example 11. Integer label requests also have a borrowed-range form.
+### Example 11
 
+Integer label requests also have a borrowed-range form.
+
+<!-- example: table/reference/dataframe_case_study/labels_11.cpp -->
 ```cpp
-std::vector<std::int64_t> numeric_keys{200, 100};
-auto numeric_from_range = scaled.case_study().labels(
-    numeric_keys);
-std::cout << numeric_from_range;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto scaled = DataFrame({{"v", Shelf(pluss::make_series({10, 20, 30}))}})
+      .labels().set(Shelf(pluss::make_series({100, 200, 300})));
+  std::vector<std::int64_t> numeric_keys{200, 100};
+  auto numeric_from_range = scaled.case_study().labels(
+      numeric_keys);
+  std::cout << numeric_from_range; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ===========
@@ -298,49 +443,64 @@ std::cout << numeric_from_range;
 -----------
 [2 cs x 1 feat]
 ```
+<!-- /example -->
 
-Example 12. An empty multi-key request is valid and returns a zero-case frame with the
-original feature schema.
+### Example 12
 
+An empty multi-key request is valid and returns a zero-case frame with the original feature schema.
+
+<!-- example: table/reference/dataframe_case_study/labels_12.cpp -->
 ```cpp
-auto empty = frame.case_study().labels({});
-std::cout << "shape=" << empty.ncases() << "x" << empty.nfeatures() << "\n";
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto frame = DataFrame({{"v", Shelf(pluss::make_series({3, 5, 8, 13}))}})
+      .labels().set(Shelf(pluss::make_note({"A", "B", "B", "D"})));
+  auto empty = frame.case_study().labels(std::initializer_list<std::string_view>{});
+  std::cout << "shape=" << empty.ncases() << "x" << empty.nfeatures() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 shape=0x1
 ```
+<!-- /example -->
 
-Example 13. Every requested label must exist in the multi-key form too; an unknown key
-fails the whole request rather than silently dropping it.
+### Example 13
 
+Every requested label must exist in the multi-key form too; an unknown key fails the whole request rather than silently dropping it.
+
+<!-- example: table/reference/dataframe_case_study/labels_13.cpp -->
 ```cpp
-try {
-  (void)frame.case_study().labels({"A", "missing"});
-} catch (const pluss::Error& e) {
-  std::cout << e.message();
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto frame = DataFrame({{"v", Shelf(pluss::make_series({3, 5, 8, 13}))}})
+      .labels().set(Shelf(pluss::make_note({"A", "B", "B", "D"})));
+  try {
+    (void)frame.case_study().labels({"A", "missing"});
+  } catch (const pluss::Error& e) {
+    std::cout << e.message();
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
 DataFrame::case_study: case label not found 'missing'
 ```
-
-## Notes
-
-- A single `value` matches in source order; a multi-key `values` request follows the
-  order of `values`, never source order — reorder a frame by case label by listing the
-  labels in the desired order.
-- A label requested more than once, or a label with duplicates in the source frame,
-  expands fully every time; `labels()` never deduplicates.
-- An unknown key fails the entire call; no partial result is returned, for either the
-  single-value or multi-key overloads.
-- Numeric overloads compare against the case axis's own public rendering, so `20` and
-  `20.0` reach the same row on an `Int64` axis.
+<!-- /example -->
 
 ## See Also
 
@@ -355,3 +515,4 @@ DataFrame::case_study: case label not found 'missing'
   <a class="prev-link" href="at.html"><span class="label">Previous</span><span class="title">at</span></a>
   <a class="next-link" href="pick.html"><span class="label">Next</span><span class="title">pick</span></a>
 </div>
+

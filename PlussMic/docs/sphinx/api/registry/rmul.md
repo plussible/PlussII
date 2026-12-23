@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 0b72b0cc9bc7 -->
 
 # Registry::rmul
 

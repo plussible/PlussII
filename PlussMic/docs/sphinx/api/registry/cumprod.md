@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: ce440b2614b3 -->
 
 # Registry::cumprod
 

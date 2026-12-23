@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 949e57bd1db1 -->
 
 # Registry::lor
 

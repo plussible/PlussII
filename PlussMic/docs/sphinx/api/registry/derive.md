@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 6cad6a3ed621 -->
 
 # Registry::derive
 
@@ -7,6 +8,7 @@
 ## Signature
 
 ```cpp
+pluss::scribble::Registry pluss::scribble::Registry::derive(std::string_view lhs, std::string_view rhs, std::string_view op, std::string_view out_track = {}, const pluss::mic::Policy::Ragged& policy = pluss::mic::Policy::Ragged::defaults(pluss::mic::Policy::Operation::Elementwise)) const
 ```
 
 ## What It Does

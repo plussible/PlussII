@@ -5,7 +5,7 @@
 
 [Back to DataFramePlotAccessor API Reference](../../dataframe_plot_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 pluss::pl::Studio DataFramePlotAccessor::auto_plot(
@@ -64,6 +64,16 @@ Given the resolved feature names (`names`) and whether `features` was passed non
    options.
 ```
 
+- Every branch delegates to another method on this same accessor — `auto_plot()` performs
+  no rendering of its own.
+- Rule 2 (hue scatter) only fires when `features` is left at its empty default; an explicit
+  two-feature request skips straight past it.
+- `AutoPlotOptions` is currently empty and has no effect.
+- Empty (default) `features` infers every numeric feature — see [`box()`](box.md)'s
+  important callout for the exact rule.
+- Returns a `pluss::pl::Studio` — see [`line()`](line.md)'s important callout for how to
+  view or save the result.
+
 ## Parameters
 
 **features** (`pluss::RangeView<std::string_view>`, default `{}`)
@@ -84,214 +94,370 @@ Currently empty; reserved for future routing controls.
     Whatever the routed-to method returns — the figure shape (pane count, trace kind, axis
     labels) depends entirely on which rule fired.
 
-## Examples
+## Errors
 
-Example 1. One numeric feature, labeled (Note-kind) row axis, few rows: routes to `bar()`.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+One numeric feature, labeled (Note-kind) row axis, few rows: routes to `bar()`.
+
+<!-- example: table/reference/dataframe_plot/auto_plot_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto monthly = DataFrame({
-    {"revenue", Shelf(pluss::make_series({100.0, 120.0, 90.0, 150.0}))},
-}, Shelf(pluss::make_note({"Jan", "Feb", "Mar", "Apr"})));
+#include <iostream>
 
-auto chart = monthly.plot().auto_plot();
-chart.show();
-```
+int main() {
+  using namespace pluss::table;
 
-Row labels are Note-kind and there are only 4 rows (`≤ 16`), so this is equivalent to
-`monthly.plot().bar("revenue")`.
+  auto monthly = DataFrame({
+      {"revenue", Shelf(pluss::make_series({100.0, 120.0, 90.0, 150.0}))},
+  }, Shelf(pluss::make_note({"Jan", "Feb", "Mar", "Apr"})));
 
-![Output of Example 1](img/auto_plot-1.svg)
+  auto chart = monthly.plot().auto_plot();
 
-Example 2. One numeric feature, default (numeric) row axis: routes to `line()`.
-
-```cpp
-auto trend = DataFrame({
-    {"temperature", Shelf(pluss::make_series({18.0, 19.5, 21.0, 20.5, 22.0}))},
-});
-
-auto chart = trend.plot().auto_plot();
-chart.show();
-```
-
-No row labels were provided, so `trend`'s row axis defaults to a plain numeric case index
-(not labeled-kind) — this is equivalent to `trend.plot().line("temperature")`.
-
-![Output of Example 2](img/auto_plot-2.svg)
-
-Example 3. Two numeric features (default/empty `features`), with a hue-capable feature
-elsewhere in the frame: routes to `scatter()` with that feature as hue.
-
-```cpp
-auto flowers = DataFrame({
-    {"sepal_length", Shelf(pluss::make_series({5.1, 6.7, 5.8, 6.3}))},
-    {"petal_length", Shelf(pluss::make_series({1.4, 5.2, 5.1, 6.0}))},
-    {"species",      Shelf(pluss::make_note({"setosa", "virginica", "virginica", "virginica"}))},
-});
-
-auto chart = flowers.plot().auto_plot();
-chart.save_pdf("flowers_auto.pdf");
-```
-
-`species` is the only Note/Timeline/TimeIndex-kind feature in the frame, and `features` was
-left at its default empty value, so this is equivalent to
-`flowers.plot().scatter("sepal_length", "petal_length", "species")`.
-
-![Output of Example 3](img/auto_plot-3.svg)
-
-Example 4. The same two numeric features, but requested explicitly: the hue-scatter rule is
-skipped even though `species` still exists.
-
-```cpp
-auto chart = flowers.plot().auto_plot({"sepal_length", "petal_length"});
-```
-
-Because `features` was passed non-empty this time, rule 2 never fires — routing falls
-through to rule 3 (labeled row axis check) or beyond, exactly as if `species` didn't exist
-for hue-selection purposes. (`flowers` has no explicit row labels here, so its row axis is
-the default numeric index, and this particular example actually falls all the way through
-to rule 5's scatter-matrix fallback.)
-
-![Output of Example 4](img/auto_plot-4.svg)
-
-Example 5. Two non-negative features, labeled row axis, few rows: routes to `bar_stacked()`.
-
-```cpp
-auto budget = DataFrame({
-    {"engineering", Shelf(pluss::make_series({40.0, 45.0, 42.0}))},
-    {"sales",       Shelf(pluss::make_series({20.0, 22.0, 25.0}))},
-}, Shelf(pluss::make_note({"Q1", "Q2", "Q3"})));
-
-auto chart = budget.plot().auto_plot();
-chart.show();
-```
-
-Both features are all-nonnegative, the row axis is labeled, and there are only 3 rows
-(`≤ 12`) — equivalent to `budget.plot().bar_stacked({"engineering", "sales"})`.
-
-![Output of Example 5](img/auto_plot-5.svg)
-
-Example 6. The same shape but with more than 12 rows: routes to `area_stacked()` instead.
-
-```cpp
-std::vector<double> eng(20, 40.0), sales(20, 20.0);
-auto wide_budget = DataFrame({
-    {"engineering", Shelf(pluss::make_series(eng))},
-    {"sales",       Shelf(pluss::make_series(sales))},
-}, Shelf(pluss::make_note(std::vector<std::string>(20, "Q"))));
-
-auto chart = wide_budget.plot().auto_plot();
-```
-
-Still all-nonnegative and labeled, but now 20 rows (`> 12`) — equivalent to
-`wide_budget.plot().area_stacked({"engineering", "sales"})`.
-
-![Output of Example 6](img/auto_plot-6.svg)
-
-Example 7. Three numeric features, no labeled axis, more than 24 rows: routes to a
-multi-feature `line()`.
-
-```cpp
-std::vector<double> a, b, c;
-for (int i = 0; i < 30; ++i) {
-  a.push_back(static_cast<double>(i));
-  b.push_back(static_cast<double>(i) * 1.5);
-  c.push_back(static_cast<double>(i) * -0.5);
-}
-
-auto series = DataFrame({
-    {"a", Shelf(pluss::make_series(a))},
-    {"b", Shelf(pluss::make_series(b))},
-    {"c", Shelf(pluss::make_series(c))},
-});
-
-auto chart = series.plot().auto_plot();
-chart.show();
-```
-
-No row labels (default numeric index) but 30 rows (`> 24`) makes `prefer_index_plot()` true
-regardless; 3 features fits within rule 4's `≤ 4` cap — equivalent to
-`series.plot().line({"a", "b", "c"})`.
-
-![Output of Example 7](img/auto_plot-7.svg)
-
-Example 8. Five numeric features, few rows, no other rule matching first: routes to a
-scatter-matrix.
-
-```cpp
-auto metrics = DataFrame({
-    {"m1", Shelf(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0}))},
-    {"m2", Shelf(pluss::make_series({5.0, 4.0, 3.0, 2.0, 1.0}))},
-    {"m3", Shelf(pluss::make_series({2.0, 2.0, 3.0, 3.0, 4.0}))},
-    {"m4", Shelf(pluss::make_series({-1.0, 0.0, 1.0, 0.0, -1.0}))},
-    {"m5", Shelf(pluss::make_series({10.0, 12.0, 9.0, 14.0, 11.0}))},
-});
-
-auto chart = metrics.plot().auto_plot();
-chart.show();
-```
-
-5 features (at rule 5's `≤ 5` boundary) and 5 rows (well within `≤ 256`) — equivalent to
-`metrics.plot().scatter_matrix({"m1", "m2", "m3", "m4", "m5"})`. (`m4` contains negative
-values, which would have disqualified rules 3 and 4 anyway even at a smaller feature count.)
-
-![Output of Example 8](img/auto_plot-8.svg)
-
-Example 9. More than five numeric features: routes to a correlation heatmap.
-
-```cpp
-auto wide_metrics = DataFrame({
-    {"m1", Shelf(pluss::make_series({1.0, 2.0, 3.0}))},
-    {"m2", Shelf(pluss::make_series({3.0, 2.0, 1.0}))},
-    {"m3", Shelf(pluss::make_series({2.0, 3.0, 1.0}))},
-    {"m4", Shelf(pluss::make_series({1.0, 1.0, 2.0}))},
-    {"m5", Shelf(pluss::make_series({4.0, 3.0, 2.0}))},
-    {"m6", Shelf(pluss::make_series({0.0, 1.0, 0.0}))},
-});
-
-auto chart = wide_metrics.plot().auto_plot();
-chart.save_pdf("wide_metrics_auto.pdf");
-```
-
-6 features exceeds rule 5's `≤ 5` cap, so routing falls all the way to the final rule —
-equivalent to `wide_metrics.plot().corr_heatmap({"m1", ..., "m6"})`.
-
-![Output of Example 9](img/auto_plot-9.svg)
-
-Example 10. A non-numeric feature name in an explicit request throws, same as
-[`box()`](box.md).
-
-```cpp
-auto tagged = DataFrame({
-    {"revenue", Shelf(pluss::make_series({100.0, 120.0, 90.0}))},
-    {"region",  Shelf(pluss::make_note({"East", "West", "East"}))},
-});
-
-try {
-  auto bad = tagged.plot().auto_plot({"revenue", "region"});
-} catch (const pluss::Error& e) {
-  std::cout << e.message();
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
 }
 ```
 
-### Output
+Output
+
+```text
+panes: 1
+```
+<!-- /example -->
+
+### Example 2
+
+One numeric feature, default (numeric) row axis: routes to `line()`.
+
+<!-- example: table/reference/dataframe_plot/auto_plot_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto trend = DataFrame({
+      {"temperature", Shelf(pluss::make_series({18.0, 19.5, 21.0, 20.5, 22.0}))},
+  });
+
+  auto chart = trend.plot().auto_plot();
+
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+panes: 1
+```
+<!-- /example -->
+
+### Example 3
+
+Two numeric features (default/empty `features`), with a hue-capable feature elsewhere in the frame: routes to `scatter()` with that feature as hue.
+
+<!-- example: table/reference/dataframe_plot/auto_plot_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto flowers = DataFrame({
+      {"sepal_length", Shelf(pluss::make_series({5.1, 6.7, 5.8, 6.3}))},
+      {"petal_length", Shelf(pluss::make_series({1.4, 5.2, 5.1, 6.0}))},
+      {"species",      Shelf(pluss::make_note({"setosa", "virginica", "virginica", "virginica"}))},
+  });
+
+  auto chart = flowers.plot().auto_plot();
+  chart.save_pdf("flowers_auto.pdf");
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+panes: 1
+```
+<!-- /example -->
+
+### Example 4
+
+The same two numeric features, but requested explicitly: the hue-scatter rule is skipped even though `species` still exists.
+
+<!-- example: table/reference/dataframe_plot/auto_plot_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto flowers = DataFrame({
+      {"sepal_length", Shelf(pluss::make_series({5.1, 6.7, 5.8, 6.3}))},
+      {"petal_length", Shelf(pluss::make_series({1.4, 5.2, 5.1, 6.0}))},
+      {"species",      Shelf(pluss::make_note({"setosa", "virginica", "virginica", "virginica"}))},
+  });
+  auto chart = flowers.plot().auto_plot({"sepal_length", "petal_length"});
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+panes: 4
+```
+<!-- /example -->
+
+### Example 5
+
+Two non-negative features, labeled row axis, few rows: routes to `bar_stacked()`.
+
+<!-- example: table/reference/dataframe_plot/auto_plot_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto budget = DataFrame({
+      {"engineering", Shelf(pluss::make_series({40.0, 45.0, 42.0}))},
+      {"sales",       Shelf(pluss::make_series({20.0, 22.0, 25.0}))},
+  }, Shelf(pluss::make_note({"Q1", "Q2", "Q3"})));
+
+  auto chart = budget.plot().auto_plot();
+
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+panes: 1
+```
+<!-- /example -->
+
+### Example 6
+
+The same shape but with more than 12 rows: routes to `area_stacked()` instead.
+
+<!-- example: table/reference/dataframe_plot/auto_plot_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  std::vector<double> eng(20, 40.0), sales(20, 20.0);
+  auto wide_budget = DataFrame({
+      {"engineering", Shelf(pluss::make_series(eng))},
+      {"sales",       Shelf(pluss::make_series(sales))},
+  }, Shelf(pluss::make_note(std::vector<std::string>(20, "Q"))));
+
+  auto chart = wide_budget.plot().auto_plot();
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+panes: 1
+```
+<!-- /example -->
+
+### Example 7
+
+Three numeric features, no labeled axis, more than 24 rows: routes to a multi-feature `line()`.
+
+<!-- example: table/reference/dataframe_plot/auto_plot_7.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  std::vector<double> a, b, c;
+  for (int i = 0; i < 30; ++i) {
+    a.push_back(static_cast<double>(i));
+    b.push_back(static_cast<double>(i) * 1.5);
+    c.push_back(static_cast<double>(i) * -0.5);
+  }
+
+  auto series = DataFrame({
+      {"a", Shelf(pluss::make_series(a))},
+      {"b", Shelf(pluss::make_series(b))},
+      {"c", Shelf(pluss::make_series(c))},
+  });
+
+  auto chart = series.plot().auto_plot();
+
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+panes: 1
+```
+<!-- /example -->
+
+### Example 8
+
+Five numeric features, few rows, no other rule matching first: routes to a scatter-matrix.
+
+<!-- example: table/reference/dataframe_plot/auto_plot_8.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto metrics = DataFrame({
+      {"m1", Shelf(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0}))},
+      {"m2", Shelf(pluss::make_series({5.0, 4.0, 3.0, 2.0, 1.0}))},
+      {"m3", Shelf(pluss::make_series({2.0, 2.0, 3.0, 3.0, 4.0}))},
+      {"m4", Shelf(pluss::make_series({-1.0, 0.0, 1.0, 0.0, -1.0}))},
+      {"m5", Shelf(pluss::make_series({10.0, 12.0, 9.0, 14.0, 11.0}))},
+  });
+
+  auto chart = metrics.plot().auto_plot();
+
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+panes: 25
+```
+<!-- /example -->
+
+### Example 9
+
+More than five numeric features: routes to a correlation heatmap.
+
+<!-- example: table/reference/dataframe_plot/auto_plot_9.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto wide_metrics = DataFrame({
+      {"m1", Shelf(pluss::make_series({1.0, 2.0, 3.0}))},
+      {"m2", Shelf(pluss::make_series({3.0, 2.0, 1.0}))},
+      {"m3", Shelf(pluss::make_series({2.0, 3.0, 1.0}))},
+      {"m4", Shelf(pluss::make_series({1.0, 1.0, 2.0}))},
+      {"m5", Shelf(pluss::make_series({4.0, 3.0, 2.0}))},
+      {"m6", Shelf(pluss::make_series({0.0, 1.0, 0.0}))},
+  });
+
+  auto chart = wide_metrics.plot().auto_plot();
+  chart.save_pdf("wide_metrics_auto.pdf");
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+panes: 1
+```
+<!-- /example -->
+
+### Example 10
+
+A non-numeric feature name in an explicit request throws, same as [`box()`](box.md).
+
+<!-- example: table/reference/dataframe_plot/auto_plot_10.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto tagged = DataFrame({
+      {"revenue", Shelf(pluss::make_series({100.0, 120.0, 90.0}))},
+      {"region",  Shelf(pluss::make_note({"East", "West", "East"}))},
+  });
+
+  try {
+    auto bad = tagged.plot().auto_plot({"revenue", "region"});
+  } catch (const pluss::Error& e) {
+    std::cout << e.message();
+  }
+  return 0;
+}
+```
+
+Output
 
 ```text
 DataFrame::plot().auto_plot: feature 'region' is not a numeric Series
 ```
+<!-- /example -->
 
-## Notes
+### Example 11
 
-- Every branch delegates to another method on this same accessor — `auto_plot()` performs
-  no rendering of its own.
-- Rule 2 (hue scatter) only fires when `features` is left at its empty default; an explicit
-  two-feature request skips straight past it.
-- `AutoPlotOptions` is currently empty and has no effect.
-- Empty (default) `features` infers every numeric feature — see [`box()`](box.md)'s
-  important callout for the exact rule.
-- Returns a `pluss::pl::Studio` — see [`line()`](line.md)'s important callout for how to
-  view or save the result.
+An error: a frame without a value cannot be used.
+
+<!-- example: table/reference/dataframe_plot/auto_plot_11.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto monthly = DataFrame({
+      {"revenue", Shelf(pluss::make_series({100.0, 120.0, 90.0, 150.0}))},
+  }, Shelf(pluss::make_note({"Jan", "Feb", "Mar", "Apr"})));
+  DataFrame bad;
+  try {
+    auto chart = bad.plot().auto_plot();
+  } catch (const pluss::Error& e) {
+    std::cout << "auto_plot: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+auto_plot: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -311,3 +477,4 @@ DataFrame::plot().auto_plot: feature 'region' is not a numeric Series
     <span class="title">bar</span>
   </a>
 </div>
+

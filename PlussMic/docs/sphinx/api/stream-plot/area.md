@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 8b4fd40c6df6 -->
 
 # StreamPlotAccessor::area
 

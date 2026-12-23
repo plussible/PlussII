@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: a3d50e9ea625 -->
 
 # Slot::mul
 

@@ -4,7 +4,7 @@
 
 [Back to ShelfLabelAccessor API Reference](../../shelf_label_accessor_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 bool ShelfLabelAccessor::has() const
@@ -24,6 +24,13 @@ Two unrelated questions share this name:
   its case label equal to *any* of `values`? The result keeps the same case
   labels as `*this`, `display_name` `"has"`.
 
+- The no-argument overload is purely structural — it says nothing about
+  whether any particular label value is present.
+- `has(values)` tests the case labels, not the shelf's own data — for a
+  membership test over the data itself, use `Shelf::has()` directly.
+- Identical to calling `Shelf::has_caselbl()` (no-argument overload)
+  directly.
+
 ## Parameters
 
 **values** (`const Shelf&`, one overload)
@@ -40,39 +47,64 @@ against all of them.
     (`values`-taking overload) A `Bool` shelf, one entry per row, with the
     same case labels as `*this`.
 
-## Examples
+## Errors
 
-Example 1. Check structural state before and after attaching labels.
+Raises `pluss::Error` when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Check structural state before and after attaching labels.
+
+<!-- example: table/reference/shelf_label/has_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto sales = Shelf(pluss::make_series({100.0, 200.0, 150.0, 90.0}));
-std::cout << sales.label().has();
+#include <iostream>
 
-auto tagged = sales.label().set(
-    Shelf(pluss::make_note({"east", "west", "east", "north"})));
-std::cout << tagged.label().has();
+int main() {
+  using namespace pluss::table;
+
+  auto sales = Shelf(pluss::make_series({100.0, 200.0, 150.0, 90.0}));
+  std::cout << sales.label().has();
+
+  auto tagged = sales.label().set(
+      Shelf(pluss::make_note({"east", "west", "east", "north"})));
+  std::cout << tagged.label().has();
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 01
 ```
+<!-- /example -->
 
-`sales` still sits at the default integer range — no case labels attached
-yet. `tagged` had `set()` called on it, so `has()` becomes `true`.
+### Example 2
 
-Example 2. Elementwise membership against several values, testing the case
-labels rather than `tagged`'s own numeric data.
+Elementwise membership against several values, testing the case labels rather than `tagged`'s own numeric data.
 
+<!-- example: table/reference/shelf_label/has_2.cpp -->
 ```cpp
-auto in_set = tagged.label().has(Shelf(pluss::make_note({"west", "north"})));
-std::cout << in_set;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto sales = Shelf(pluss::make_series({100.0, 200.0, 150.0, 90.0}));
+  auto tagged = sales.label().set(
+      Shelf(pluss::make_note({"east", "west", "east", "north"})));
+  auto in_set = tagged.label().has(Shelf(pluss::make_note({"west", "north"})));
+  std::cout << in_set; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
  east  false
@@ -81,19 +113,38 @@ std::cout << in_set;
 north  true
 Name: has, ptype: Series
 ```
+<!-- /example -->
 
-Rows whose case label is `"west"` or `"north"` flag `true` — the check runs
-against the labels shown on the left, not against `tagged`'s own `sales`
-values.
+### Example 3
 
-## Notes
+An error: a shelf without a value cannot be used.
 
-- The no-argument overload is purely structural — it says nothing about
-  whether any particular label value is present.
-- `has(values)` tests the case labels, not the shelf's own data — for a
-  membership test over the data itself, use `Shelf::has()` directly.
-- Identical to calling `Shelf::has_caselbl()` (no-argument overload)
-  directly.
+<!-- example: table/reference/shelf_label/has_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto sales = Shelf(pluss::make_series({100.0, 200.0, 150.0, 90.0}));
+  Shelf bad;
+  try {
+    std::cout << bad.label().has();
+  } catch (const pluss::Error& e) {
+    std::cout << "has: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+has: Shelf: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -113,3 +164,4 @@ values.
     <span class="title">intersect</span>
   </a>
 </div>
+

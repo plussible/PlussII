@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 804c37a331bf -->
 
 # Registry::radd
 

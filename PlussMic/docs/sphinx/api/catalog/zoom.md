@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 8ac8f9c59bde -->
 
 # Catalog::zoom
 

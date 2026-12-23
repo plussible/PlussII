@@ -19,6 +19,13 @@ time axis. That axis is either an explicit `TsOptions.axis` (if supplied when
 labels, which must already be `Timeline`/`TimeIndex` kind (this method throws
 otherwise). The result carries the same time axis, now sorted, as its case labels.
 
+- With no explicit `TsOptions.axis`, this method requires the frame's own case
+  labels to already be `Timeline`/`TimeIndex` — it throws if they're a plain
+  numeric or `Note` index instead.
+- This is distinct from [`DataFrame::labels().sort()`](../dataframe/labels.md),
+  which sorts by whatever kind the case labels happen to be; `ts().sort()` is
+  specifically the time-axis-aware entry point within the `ts()` accessor.
+
 ## Parameters
 
 **ascending** (`bool`, default `true`)
@@ -36,184 +43,229 @@ defined position.
     A new frame containing the accessor's bound features, reordered into
     chronological order along the time axis, with that axis as its case labels.
 
-## Examples
+## Errors
 
-Example 1. Sort a frame whose case labels are an out-of-order `Timeline`.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Sort a frame whose case labels are an out-of-order `Timeline`.
+
+<!-- example: table/reference/dataframe_ts/sort_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto readings = DataFrame(
-    {{"value", Shelf(pluss::make_series({30.0, 10.0, 20.0}))}},
-    Shelf(pluss::make_timeline({
-        "2024-01-03T00:00:00Z",
-        "2024-01-01T00:00:00Z",
-        "2024-01-02T00:00:00Z",
-    })));
-std::cout << readings;
-```
+#include <iostream>
 
-### Output (before)
+int main() {
+  using namespace pluss::table;
 
-```text
-==================
-           | value
-------------------
-2024-01-03 | 30   
-2024-01-01 | 10   
-2024-01-02 | 20   
-------------------
-[3 cs x 1 feat]
-```
-
-```cpp
-auto out = readings.ts().sort();
-std::cout << out;
-```
-
-### Output (after)
-
-```text
-==================
-           | value
-------------------
-2024-01-01 | 10   
-2024-01-02 | 20   
-2024-01-03 | 30   
-------------------
-[3 cs x 1 feat]
-```
-
-`readings`'s case labels are already a `Timeline`, so `readings.ts()` (with no
-explicit `TsOptions.axis`) can use them directly as the time axis. `sort()`
-reorders the rows chronologically — `2024-01-01`, then `2024-01-02`, then
-`2024-01-03` — carrying each row's `value` along with it.
-
-Example 2. Pass `ascending = false` to sort the same frame in reverse
-chronological order.
-
-```cpp
-auto descending = readings.ts().sort(false);
-std::cout << descending;
-```
-
-### Output
-
-```text
-==================
-           | value
-------------------
-2024-01-03 | 30   
-2024-01-02 | 20   
-2024-01-01 | 10   
-------------------
-[3 cs x 1 feat]
-```
-
-The same three rows, now ordered latest-to-earliest — `2024-01-03`, then
-`2024-01-02`, then `2024-01-01` — the mirror image of Example 1's ascending
-result.
-
-Example 3. Pass `nulls_last = false` to change where an undefined (`NaT`)
-axis position sorts.
-
-```cpp
-auto with_nat = DataFrame(
-    {{"value", Shelf(pluss::make_series({99.0, 20.0, 10.0}))}},
-    Shelf(pluss::make_timeline({
-        "",
-        "2024-01-02T00:00:00Z",
-        "2024-01-01T00:00:00Z",
-    })));
-std::cout << with_nat;
-
-auto nat_last = with_nat.ts().sort();
-std::cout << nat_last;
-
-auto nat_first = with_nat.ts().sort(true, false);
-std::cout << nat_first;
-```
-
-### Output (with_nat)
-
-```text
-==============================
-                       | value
-------------------------------
-NaT                    | 99   
-2024-01-02 00:00:00.0~ | 20   
-2024-01-01 00:00:00.0~ | 10   
-------------------------------
-[3 cs x 1 feat]
-```
-
-### Output (nulls_last = true, the default)
-
-```text
-==============================
-                       | value
-------------------------------
-NaT                    | 99   
-2024-01-01 00:00:00.0~ | 10   
-2024-01-02 00:00:00.0~ | 20   
-------------------------------
-[3 cs x 1 feat]
-```
-
-### Output (nulls_last = false)
-
-```text
-==============================
-                       | value
-------------------------------
-NaT                    | 99   
-2024-01-01 00:00:00.0~ | 10   
-2024-01-02 00:00:00.0~ | 20   
-------------------------------
-[3 cs x 1 feat]
-```
-
-The empty-string constructor produces a `NaT` axis position, displayed as
-`NULL`. With the default `nulls_last = true`, it sorts after every real
-timestamp; with `nulls_last = false`, it sorts before them instead — the same
-convention [`DataFrameLabelAccessor::monotonic`](../dataframe-label/monotonic.md)
-and [`sort`](../dataframe-label/sort.md) use.
-
-Example 4. Call `sort()` on a frame whose case labels are a plain numeric
-index, with no explicit `TsOptions.axis`, to see it throw.
-
-```cpp
-using namespace pluss::table;
-
-auto untimed = DataFrame(
-    {{"value", Shelf(pluss::make_series({30.0, 10.0, 20.0}))}});
-
-try {
-  auto out = untimed.ts().sort();
-} catch (const pluss::Error& e) {
-  std::string msg(e.message());
-  std::cout << msg.substr(0, msg.find('\n')) << "\n";
+  auto readings = DataFrame(
+      {{"value", Shelf(pluss::make_series({30.0, 10.0, 20.0}))}},
+      Shelf(pluss::make_timeline({
+          "2024-01-03T00:00:00Z",
+          "2024-01-01T00:00:00Z",
+          "2024-01-02T00:00:00Z",
+      })));
+  std::cout << readings; std::cout << "\n";
+  auto out = readings.ts().sort();
+  std::cout << out; std::cout << "\n";
+  return 0;
 }
 ```
 
-### Output
+Output
+
+```text
+==================
+           | value
+------------------
+2024-01-03 | 30   
+2024-01-01 | 10   
+2024-01-02 | 20   
+------------------
+[3 cs x 1 feat]
+==================
+           | value
+------------------
+2024-01-01 | 10   
+2024-01-02 | 20   
+2024-01-03 | 30   
+------------------
+[3 cs x 1 feat]
+```
+<!-- /example -->
+
+### Example 2
+
+Pass `ascending = false` to sort the same frame in reverse chronological order.
+
+<!-- example: table/reference/dataframe_ts/sort_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto readings = DataFrame(
+      {{"value", Shelf(pluss::make_series({30.0, 10.0, 20.0}))}},
+      Shelf(pluss::make_timeline({
+          "2024-01-03T00:00:00Z",
+          "2024-01-01T00:00:00Z",
+          "2024-01-02T00:00:00Z",
+      })));
+  auto descending = readings.ts().sort(false);
+  std::cout << descending; std::cout << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+==================
+           | value
+------------------
+2024-01-03 | 30   
+2024-01-02 | 20   
+2024-01-01 | 10   
+------------------
+[3 cs x 1 feat]
+```
+<!-- /example -->
+
+### Example 3
+
+Pass `nulls_last = false` to change where an undefined (`NaT`) axis position sorts.
+
+<!-- example: table/reference/dataframe_ts/sort_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto with_nat = DataFrame(
+      {{"value", Shelf(pluss::make_series({99.0, 20.0, 10.0}))}},
+      Shelf(pluss::make_timeline({
+          "",
+          "2024-01-02T00:00:00Z",
+          "2024-01-01T00:00:00Z",
+      })));
+  std::cout << with_nat; std::cout << "\n";
+
+  auto nat_last = with_nat.ts().sort();
+  std::cout << nat_last; std::cout << "\n";
+
+  auto nat_first = with_nat.ts().sort(true, false);
+  std::cout << nat_first; std::cout << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+==============================
+                       | value
+------------------------------
+NaT                    | 99   
+2024-01-02 00:00:00.0~ | 20   
+2024-01-01 00:00:00.0~ | 10   
+------------------------------
+[3 cs x 1 feat]
+==============================
+                       | value
+------------------------------
+NaT                    | 99   
+2024-01-01 00:00:00.0~ | 10   
+2024-01-02 00:00:00.0~ | 20   
+------------------------------
+[3 cs x 1 feat]
+==============================
+                       | value
+------------------------------
+NaT                    | 99   
+2024-01-01 00:00:00.0~ | 10   
+2024-01-02 00:00:00.0~ | 20   
+------------------------------
+[3 cs x 1 feat]
+```
+<!-- /example -->
+
+### Example 4
+
+Call `sort()` on a frame whose case labels are a plain numeric index, with no explicit `TsOptions.axis`, to see it throw.
+
+<!-- example: table/reference/dataframe_ts/sort_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto untimed = DataFrame(
+      {{"value", Shelf(pluss::make_series({30.0, 10.0, 20.0}))}});
+
+  try {
+    auto out = untimed.ts().sort();
+  } catch (const pluss::Error& e) {
+    std::string msg(e.message());
+    std::cout << msg.substr(0, msg.find('\n')) << "\n";
+  }
+  return 0;
+}
+```
+
+Output
 
 ```text
 DataFrameTsAccessor::sort: cases must be Timeline. Use df.labels().set("date") first
 ```
+<!-- /example -->
 
-`untimed`'s case labels are the default integer index — no `Timeline`/
-`TimeIndex`, and no explicit `TsOptions.axis` to fall back on — so there's no
-time axis to sort by.
+### Example 5
 
-## Notes
+An error: a frame without a value cannot be used.
 
-- With no explicit `TsOptions.axis`, this method requires the frame's own case
-  labels to already be `Timeline`/`TimeIndex` — it throws if they're a plain
-  numeric or `Note` index instead.
-- This is distinct from [`DataFrame::labels().sort()`](../dataframe/labels.md),
-  which sorts by whatever kind the case labels happen to be; `ts().sort()` is
-  specifically the time-axis-aware entry point within the `ts()` accessor.
+<!-- example: table/reference/dataframe_ts/sort_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto readings = DataFrame(
+      {{"value", Shelf(pluss::make_series({30.0, 10.0, 20.0}))}},
+      Shelf(pluss::make_timeline({
+          "2024-01-03T00:00:00Z",
+          "2024-01-01T00:00:00Z",
+          "2024-01-02T00:00:00Z",
+      })));
+  DataFrame bad;
+  try {
+    auto out = bad.ts().sort();
+  } catch (const pluss::Error& e) {
+    std::cout << "sort: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+sort: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -233,3 +285,4 @@ time axis to sort by.
     <span class="title">sub</span>
   </a>
 </div>
+

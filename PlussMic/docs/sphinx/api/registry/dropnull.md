@@ -1,5 +1,5 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 0ae71ee86720 -->
+<!-- pluss-signature-hash: 5453e4c8dd48 -->
 
 # Registry::dropnull
 
@@ -9,8 +9,8 @@
 
 ```cpp
 pluss::scribble::Registry pluss::scribble::Registry::dropnull(pluss::msharp::RangeView::Of<std::string_view> fields = {}, bool all = false) const
-pluss::scribble::Registry pluss::scribble::Registry::dropnull(const NameRange& fields, bool all = false) const  pluss::detail::with_name_span(fields, [&](auto names)  dropnull(pluss::msharp::RangeView::Of<std::string_view>(names), all); })
-} pluss::scribble::Registry pluss::scribble::Registry::dropnull(const pluss::table::DataFrame::DropOptions& options) const
+template <typename NameRange> pluss::scribble::Registry pluss::scribble::Registry::dropnull(const NameRange& fields, bool all = false) const
+pluss::scribble::Registry pluss::scribble::Registry::dropnull(const pluss::table::DataFrame::DropOptions& options) const
 ```
 
 ## What It Does

@@ -17,6 +17,11 @@ Treats the case labels and `other` as two sets of values, and returns the
 labels present in **both** — deduplicated, in the case labels' own
 first-occurrence order.
 
+- Symmetric in *content* but not in *order*: `a.intersect(b)` and
+  `b.intersect(a)` (thought of as sets) contain the same values, ordered by
+  whichever side's first-occurrence order you called it from.
+- Duplicates on either side are collapsed; the result never repeats a value.
+
 ## Parameters
 
 **other** (`const Shelf&`)
@@ -29,41 +34,109 @@ The values to intersect with.
     The distinct case-label values also found in `other`, in first-occurrence
     order, `display_name` `"intersect"`.
 
-## Examples
+## Practical Examples
 
-Example 1. Intersect case labels with a repeat against a target set.
+### Example 1
 
+Intersect case labels with a repeat against a target set.
+
+<!-- example: table/reference/dataframe_label/intersect_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto orders = DataFrame(
-    {{"region", Shelf(pluss::make_note({"east", "west", "east", "north"}))},
-     {"sales",  Shelf(pluss::make_series({100.0, 200.0, 150.0, 90.0}))}});
-auto labeled = orders.labels().set("region");
+#include <iostream>
 
-auto other = Shelf(pluss::make_note({"west", "south", "north"}));
-auto out = labeled.labels().intersect(other);
-std::cout << out;
+int main() {
+  using namespace pluss::table;
+
+  auto orders = DataFrame(
+      {{"region", Shelf(pluss::make_note({"east", "west", "east", "north"}))},
+       {"sales",  Shelf(pluss::make_series({100.0, 200.0, 150.0, 90.0}))}});
+  auto labeled = orders.labels().set("region");
+
+  auto other = Shelf(pluss::make_note({"west", "south", "north"}));
+  auto out = labeled.labels().intersect(other);
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  west
 1  north
 Name: intersect, ptype: Note
 ```
+<!-- /example -->
 
-`"east"` doesn't appear in `other`, so it's excluded even though it's the case
-labels' most frequent value; `"west"` and `"north"` are shared, in the order
-they first appear on the left side.
+### Example 2
 
-## Notes
+The same call on the entries in the opposite order.
 
-- Symmetric in *content* but not in *order*: `a.intersect(b)` and
-  `b.intersect(a)` (thought of as sets) contain the same values, ordered by
-  whichever side's first-occurrence order you called it from.
-- Duplicates on either side are collapsed; the result never repeats a value.
+<!-- example: table/reference/dataframe_label/intersect_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto orders = DataFrame(
+      {{"region", Shelf(pluss::make_note({"north", "east", "west", "east"}))},
+       {"sales",  Shelf(pluss::make_series({90.0, 150.0, 200.0, 100.0}))}});
+  auto labeled = orders.labels().set("region");
+
+  auto other = Shelf(pluss::make_note({"north", "south", "west"}));
+  auto out = labeled.labels().intersect(other);
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+0  north
+1  west
+Name: intersect, ptype: Note
+```
+<!-- /example -->
+
+### Example 3
+
+The same call with the first entry moved to the end.
+
+<!-- example: table/reference/dataframe_label/intersect_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto orders = DataFrame(
+      {{"region", Shelf(pluss::make_note({"west", "east", "north", "east"}))},
+       {"sales",  Shelf(pluss::make_series({200.0, 150.0, 90.0, 100.0}))}});
+  auto labeled = orders.labels().set("region");
+
+  auto other = Shelf(pluss::make_note({"south", "north", "west"}));
+  auto out = labeled.labels().intersect(other);
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+0  west
+1  north
+Name: intersect, ptype: Note
+```
+<!-- /example -->
 
 ## See Also
 
@@ -82,3 +155,4 @@ they first appear on the left side.
     <span class="title">isnull</span>
   </a>
 </div>
+

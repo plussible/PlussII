@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 93d986b5c5eb -->
 
 # Slot::count
 

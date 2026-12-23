@@ -19,6 +19,15 @@ Extracts one or more regex capture groups from the bound shelf into a new
 `Note`-kind, and `pattern` must contain at least one capture group (`(...)`), or the
 call throws.
 
+- `ShelfNoteAccessor::extract()` is a one-line forward to
+  [`Shelf::extract()`](../shelf/extract.md) — identical behavior and throws.
+- Auto-generated names are `match_0`, `match_1`, ... — not `group_0`/`group_1`.
+- `names`'s length must exactly equal the number of capture groups, or the call
+  throws.
+- A non-matching row stays in the output with `NULL` in every capture-group column,
+  rather than being dropped.
+- A non-`Note` bound shelf throws `"Shelf::extract: expected Note payload"`.
+
 ## Parameters
 
 **pattern** (`std::string_view`)
@@ -38,19 +47,33 @@ exactly match the number of capture groups.
     A new frame with one `Note`-kind feature per capture group. Rows where the
     pattern doesn't match stay present, with `NULL` in every capture-group column.
 
-## Examples
+## Errors
 
-Example 1. Extract two capture groups with explicit output feature names.
+Raises `pluss::Error` when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Extract two capture groups with explicit output feature names.
+
+<!-- example: table/reference/shelf_note/extract_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto parts = Shelf(pluss::make_note({"A-100", "B-205", "C", "D-400"}));
-auto out = parts.nt().extract("([A-Z])-([0-9]+)", {"code", "id"});
-std::cout << out;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto parts = Shelf(pluss::make_note({"A-100", "B-205", "C", "D-400"}));
+  auto out = parts.nt().extract("([A-Z])-([0-9]+)", {"code", "id"});
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 =================
@@ -63,20 +86,28 @@ std::cout << out;
 -----------------
 [4 cs x 2 feat]
 ```
+<!-- /example -->
 
-Row `2` (`"C"`) doesn't match the pattern at all, so both capture-group columns are
-`NULL` for that row — the row itself still appears in the output rather than being
-dropped.
+### Example 2
 
-Example 2. Without `names`, capture groups get auto-generated column names
-`match_0`, `match_1`, ...
+Without `names`, capture groups get auto-generated column names `match_0`, `match_1`, ...
 
+<!-- example: table/reference/shelf_note/extract_2.cpp -->
 ```cpp
-auto out2 = parts.nt().extract("([A-Z])-([0-9]+)");
-std::cout << out2;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto parts = Shelf(pluss::make_note({"A-100", "B-205", "C", "D-400"}));
+  auto out2 = parts.nt().extract("([A-Z])-([0-9]+)");
+  std::cout << out2; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 =======================
@@ -89,34 +120,68 @@ std::cout << out2;
 -----------------------
 [4 cs x 2 feat]
 ```
+<!-- /example -->
 
-Example 3. A pattern with no capture group throws.
+### Example 3
 
+A pattern with no capture group throws.
+
+<!-- example: table/reference/shelf_note/extract_3.cpp -->
 ```cpp
-try {
-  auto bad = parts.nt().extract("[A-Z]-[0-9]+");
-} catch (const pluss::Error& e) {
-  std::string msg(e.message());
-  std::cout << msg.substr(0, msg.find('\n')) << "\n";
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto parts = Shelf(pluss::make_note({"A-100", "B-205", "C", "D-400"}));
+  try {
+    auto bad = parts.nt().extract("[A-Z]-[0-9]+");
+  } catch (const pluss::Error& e) {
+    std::string msg(e.message());
+    std::cout << msg.substr(0, msg.find('\n')) << "\n";
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
 Shelf::extract: pattern needs a capture group
 ```
+<!-- /example -->
 
-## Notes
+### Example 4
 
-- `ShelfNoteAccessor::extract()` is a one-line forward to
-  [`Shelf::extract()`](../shelf/extract.md) — identical behavior and throws.
-- Auto-generated names are `match_0`, `match_1`, ... — not `group_0`/`group_1`.
-- `names`'s length must exactly equal the number of capture groups, or the call
-  throws.
-- A non-matching row stays in the output with `NULL` in every capture-group column,
-  rather than being dropped.
-- A non-`Note` bound shelf throws `"Shelf::extract: expected Note payload"`.
+An error: a shelf without a value cannot be used.
+
+<!-- example: table/reference/shelf_note/extract_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto parts = Shelf(pluss::make_note({"A-100", "B-205", "C", "D-400"}));
+  Shelf bad;
+  try {
+    auto out = bad.nt().extract("([A-Z])-([0-9]+)", {"code", "id"});
+  } catch (const pluss::Error& e) {
+    std::cout << "extract: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+extract: Shelf: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -137,3 +202,4 @@ Shelf::extract: pattern needs a capture group
     <span class="title">findall</span>
   </a>
 </div>
+

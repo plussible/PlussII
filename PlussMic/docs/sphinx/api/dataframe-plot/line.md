@@ -5,7 +5,7 @@
 
 [Back to DataFramePlotAccessor API Reference](../../dataframe_plot_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 pluss::pl::Studio DataFramePlotAccessor::line() const
@@ -113,6 +113,14 @@ either; an unknown feature name, a non-numeric feature in `include_features`, or
 `include_features` is an error. Each throws a `pluss::Error` that names what was wrong and what to do
 (see Example 12). A time feature on the y-axis shows dates as its tick labels, not raw numbers.
 
+- Returns a `pluss::pl::Studio`, never a `DataFrame` and never printed text — see the
+  important callout above for how to actually view or save the result.
+- With no y-feature named, the feature selection decides (see "Which features are drawn"); a frame with no numeric feature throws.
+- A legend is shown automatically once more than one y-feature is requested.
+- The x-axis resolves in three steps — explicit argument, then `options.default_x_feature`,
+  then the frame's own row labels titled `"case"` — see "Choosing the x-axis" above.
+- `y_limit_method` only affects how the y-axis auto-fits; it does not change the data drawn.
+
 ## Parameters
 
 **y_feature** (`std::string_view`)
@@ -163,216 +171,463 @@ the data's min/max, `Tight` fits exactly to the data range with no margin, and
 `pluss::pl::Studio`
     A figure with one pane containing one line trace per requested y-feature.
 
-## Examples
+## Errors
 
-Example 1. Explicit x-feature: the most common and clearest form.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Explicit x-feature: the most common and clearest form.
+
+<!-- example: table/reference/dataframe_plot/line_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto sales = DataFrame({
-    {"month",  Shelf(pluss::make_note({"Jan", "Feb", "Mar", "Apr"}))},
-    {"amount", Shelf(pluss::make_series({100.0, 120.0, 90.0, 150.0}))},
-    {"cost",   Shelf(pluss::make_series({60.0, 80.0, 55.0, 95.0}))},
-});
+#include <iostream>
 
-auto chart = sales.plot().line("month", "amount");
-chart.show();
+int main() {
+  using namespace pluss::table;
+
+  auto sales = DataFrame({
+      {"month",  Shelf(pluss::make_note({"Jan", "Feb", "Mar", "Apr"}))},
+      {"amount", Shelf(pluss::make_series({100.0, 120.0, 90.0, 150.0}))},
+      {"cost",   Shelf(pluss::make_series({60.0, 80.0, 55.0, 95.0}))},
+  });
+
+  auto chart = sales.plot().line("month", "amount");
+
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
 ```
 
-`sales.plot()` enters the accessor with no shared options; `.line("month", "amount")` draws
-`amount` on the y-axis against the text feature `month` on the x-axis (rendered as four
-evenly spaced categorical positions labeled `"Jan"`..`"Apr"`), producing a single unlabeled
-(no-legend, since there's only one y-feature) line trace. `chart.show()` is what actually
-opens the figure — nothing above it renders anything on its own.
+Output
 
-![Output of Example 1](img/line-1.svg)
+```text
+panes: 1
+```
+<!-- /example -->
 
-Example 2. A shared `default_x_feature` set once on the accessor, used implicitly by
-multiple chart calls.
+### Example 2
 
+A shared `default_x_feature` set once on the accessor, used implicitly by multiple chart calls.
+
+<!-- example: table/reference/dataframe_plot/line_2.cpp -->
 ```cpp
-DataFramePlotOptions options;
-options.default_x_feature = "month";
+#include <pluss/pluss.h>
 
-auto plot = sales.plot(options);
-auto chart1 = plot.line("amount");         // x defaults to "month"
-auto chart2 = plot.line("cost");           // also defaults to "month"
-auto chart3 = plot.line("cost", "amount"); // explicit x_feature="cost" overrides the default
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto sales = DataFrame({
+      {"month",  Shelf(pluss::make_note({"Jan", "Feb", "Mar", "Apr"}))},
+      {"amount", Shelf(pluss::make_series({100.0, 120.0, 90.0, 150.0}))},
+      {"cost",   Shelf(pluss::make_series({60.0, 80.0, 55.0, 95.0}))},
+  });
+  DataFramePlotOptions options;
+  options.default_x_feature = "month";
+
+  auto plot = sales.plot(options);
+  auto chart1 = plot.line("amount");         // x defaults to "month"
+  auto chart2 = plot.line("cost");           // also defaults to "month"
+  auto chart3 = plot.line("cost", "amount"); // explicit x_feature="cost" overrides the default
+  std::cout << "panes: " << chart3.panes().size() << "\n";
+  return 0;
+}
 ```
 
-`chart1` and `chart2` both use `"month"` as their x-axis without repeating it. `chart3`
-demonstrates that an explicit `x_feature` argument (here, `"cost"`) always wins over
-`options.default_x_feature`, even when both are present in the same call.
+Output
 
-`chart1` (`amount` vs. `month`):
+```text
+panes: 1
+```
+<!-- /example -->
 
-![Output of Example 2, chart1](img/line-2-a.svg)
+### Example 3
 
-`chart2` (`cost` vs. `month`):
+No x-feature at all — falls back to the frame's own row labels.
 
-![Output of Example 2, chart2](img/line-2-b.svg)
-
-`chart3` (`amount` vs. explicit `cost`, overriding the default):
-
-![Output of Example 2, chart3](img/line-2-c.svg)
-
-Example 3. No x-feature at all — falls back to the frame's own row labels.
-
+<!-- example: table/reference/dataframe_plot/line_3.cpp -->
 ```cpp
-auto untitled = DataFrame({
-    {"amount", Shelf(pluss::make_series({100.0, 120.0, 90.0, 150.0}))},
-}, Shelf(pluss::make_note({"Q1", "Q2", "Q3", "Q4"})));
+#include <pluss/pluss.h>
 
-auto chart = untitled.plot().line("amount");
-chart.show();
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto untitled = DataFrame({
+      {"amount", Shelf(pluss::make_series({100.0, 120.0, 90.0, 150.0}))},
+  }, Shelf(pluss::make_note({"Q1", "Q2", "Q3", "Q4"})));
+
+  auto chart = untitled.plot().line("amount");
+
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
 ```
 
-`untitled` was built with explicit row labels (`"Q1"`..`"Q4"`) and no `month`-style feature
-at all. `line("amount")` with no `x_feature` and no `default_x_feature` set falls back to
-those row labels: the x-axis renders `"Q1"`..`"Q4"` as categorical positions, and the axis
-title becomes `"case"` (not `"amount"` and not the row-label feature's own name — literally
-the string `"case"`).
+Output
 
-![Output of Example 3](img/line-3.svg)
+```text
+panes: 1
+```
+<!-- /example -->
 
-Example 4. Multiple y-features overlaid on one pane, drawn from a brace-init list.
+### Example 4
 
+Multiple y-features overlaid on one pane, drawn from a brace-init list.
+
+<!-- example: table/reference/dataframe_plot/line_4.cpp -->
 ```cpp
-auto chart = sales.plot().line("month", {"amount", "cost"});
-chart.show();
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto sales = DataFrame({
+      {"month",  Shelf(pluss::make_note({"Jan", "Feb", "Mar", "Apr"}))},
+      {"amount", Shelf(pluss::make_series({100.0, 120.0, 90.0, 150.0}))},
+      {"cost",   Shelf(pluss::make_series({60.0, 80.0, 55.0, 95.0}))},
+  });
+  auto chart = sales.plot().line("month", {"amount", "cost"});
+
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
 ```
 
-Two line traces share the same `month` x-axis and the same pane; a legend appears
-automatically (labeled `"amount"` and `"cost"`) because more than one y-feature was
-requested. `chart.show()` opens the figure directly instead of writing a file — useful
-during interactive exploration.
+Output
 
-![Output of Example 4](img/line-4.svg)
+```text
+panes: 1
+```
+<!-- /example -->
 
-Example 5. The same multi-feature call using a reusable `RangeView` instead of a brace-init
-list — useful when the feature list is built at runtime rather than known at the call site.
+### Example 5
 
+The same multi-feature call using a reusable `RangeView` instead of a brace-init list — useful when the feature list is built at runtime rather than known at the call site.
+
+<!-- example: table/reference/dataframe_plot/line_5.cpp -->
 ```cpp
-std::vector<std::string_view> y_names{"amount", "cost"};
-auto chart = sales.plot().line("month", y_names);
-chart.save_pdf("monthly_lines.pdf");
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto sales = DataFrame({
+      {"month",  Shelf(pluss::make_note({"Jan", "Feb", "Mar", "Apr"}))},
+      {"amount", Shelf(pluss::make_series({100.0, 120.0, 90.0, 150.0}))},
+      {"cost",   Shelf(pluss::make_series({60.0, 80.0, 55.0, 95.0}))},
+  });
+  std::vector<std::string_view> y_names{"amount", "cost"};
+  auto chart = sales.plot().line("month", y_names);
+  chart.save_pdf("monthly_lines.pdf");
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
 ```
 
-Behaves identically to Example 4 — the `RangeView` overload and the `initializer_list`
-overload are the same underlying call, just accepting the y-feature list in different forms.
+Output
 
-![Output of Example 5](img/line-5.svg)
+```text
+panes: 1
+```
+<!-- /example -->
 
-Example 6. An explicit `LinePlotOptions`, tuning opacity, stroke width, and y-axis fit.
+### Example 6
 
+An explicit `LinePlotOptions`, tuning opacity, stroke width, and y-axis fit.
+
+<!-- example: table/reference/dataframe_plot/line_6.cpp -->
 ```cpp
-LinePlotOptions line_options;
-line_options.alpha = 0.85;
-line_options.line_width = 2.5;
-line_options.y_limit_method = pluss::pl::LimitMethod::Tight;
+#include <pluss/pluss.h>
 
-auto chart = sales.plot().line("month", "amount", line_options);
-chart.show();
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto sales = DataFrame({
+      {"month",  Shelf(pluss::make_note({"Jan", "Feb", "Mar", "Apr"}))},
+      {"amount", Shelf(pluss::make_series({100.0, 120.0, 90.0, 150.0}))},
+      {"cost",   Shelf(pluss::make_series({60.0, 80.0, 55.0, 95.0}))},
+  });
+  LinePlotOptions line_options;
+  line_options.alpha = 0.85;
+  line_options.line_width = 2.5;
+  line_options.y_limit_method = pluss::pl::LimitMethod::Tight;
+
+  auto chart = sales.plot().line("month", "amount", line_options);
+
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
 ```
 
-The line is drawn slightly translucent (`alpha = 0.85`), thicker (`line_width = 2.5`), and
-the y-axis is fit tightly to the data's actual min/max instead of the default padded
-margin.
+Output
 
-![Output of Example 6](img/line-6.svg)
+```text
+panes: 1
+```
+<!-- /example -->
 
-Example 7. Multiple y-features with an explicit options object — the three-argument
-overload works the same way for the list-based forms as it does for the single-feature form.
+### Example 7
 
+Multiple y-features with an explicit options object — the three-argument overload works the same way for the list-based forms as it does for the single-feature form.
+
+<!-- example: table/reference/dataframe_plot/line_7.cpp -->
 ```cpp
-auto chart = sales.plot().line("month", {"amount", "cost"}, line_options);
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  LinePlotOptions line_options;
+  line_options.alpha = 0.85;
+  line_options.line_width = 2.5;
+  line_options.y_limit_method = pluss::pl::LimitMethod::Tight;
+  auto sales = DataFrame({
+      {"month",  Shelf(pluss::make_note({"Jan", "Feb", "Mar", "Apr"}))},
+      {"amount", Shelf(pluss::make_series({100.0, 120.0, 90.0, 150.0}))},
+      {"cost",   Shelf(pluss::make_series({60.0, 80.0, 55.0, 95.0}))},
+  });
+  auto chart = sales.plot().line("month", {"amount", "cost"}, line_options);
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
 ```
 
-![Output of Example 7](img/line-7.svg)
+Output
 
-Example 8. No features named: every numeric feature is drawn on one axes, against the row labels.
+```text
+panes: 1
+```
+<!-- /example -->
 
+### Example 8
+
+No features named: every numeric feature is drawn on one axes, against the row labels.
+
+<!-- example: table/reference/dataframe_plot/line_8.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto traffic = DataFrame({
-    {"web",    Shelf(pluss::make_series({120.0, 135.0, 128.0, 160.0, 171.0}))},
-    {"mobile", Shelf(pluss::make_series({80.0, 95.0, 110.0, 130.0, 150.0}))},
-    {"email",  Shelf(pluss::make_series({40.0, 38.0, 45.0, 41.0, 50.0}))},
-});
+#include <iostream>
 
-auto chart = traffic.plot().line();
-chart.show();
+int main() {
+  using namespace pluss::table;
+
+  auto traffic = DataFrame({
+      {"web",    Shelf(pluss::make_series({120.0, 135.0, 128.0, 160.0, 171.0}))},
+      {"mobile", Shelf(pluss::make_series({80.0, 95.0, 110.0, 130.0, 150.0}))},
+      {"email",  Shelf(pluss::make_series({40.0, 38.0, 45.0, 41.0, 50.0}))},
+  });
+
+  auto chart = traffic.plot().line();
+
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
 ```
 
-Three numeric features give three lines and a legend.
+Output
 
-![Output of Example 8](img/line-8.svg)
+```text
+panes: 1
+```
+<!-- /example -->
 
-Example 9. `all_features` states the same thing explicitly.
+### Example 9
 
+`all_features` states the same thing explicitly.
+
+<!-- example: table/reference/dataframe_plot/line_9.cpp -->
 ```cpp
-auto chart = traffic.plot().line({.features = {.all_features = true}});
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto traffic = DataFrame({
+      {"web",    Shelf(pluss::make_series({120.0, 135.0, 128.0, 160.0, 171.0}))},
+      {"mobile", Shelf(pluss::make_series({80.0, 95.0, 110.0, 130.0, 150.0}))},
+      {"email",  Shelf(pluss::make_series({40.0, 38.0, 45.0, 41.0, 50.0}))},
+  });
+  auto chart = traffic.plot().line({.features = {.all_features = true}});
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
 ```
 
-![Output of Example 9](img/line-9.svg)
+Output
 
-Example 10. `include_features` draws exactly the listed features.
+```text
+panes: 1
+```
+<!-- /example -->
 
+### Example 10
+
+`include_features` draws exactly the listed features.
+
+<!-- example: table/reference/dataframe_plot/line_10.cpp -->
 ```cpp
-auto chart = traffic.plot().line({.features = {.include_features = {"web", "email"}}});
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto traffic = DataFrame({
+      {"web",    Shelf(pluss::make_series({120.0, 135.0, 128.0, 160.0, 171.0}))},
+      {"mobile", Shelf(pluss::make_series({80.0, 95.0, 110.0, 130.0, 150.0}))},
+      {"email",  Shelf(pluss::make_series({40.0, 38.0, 45.0, 41.0, 50.0}))},
+  });
+  auto chart = traffic.plot().line({.features = {.include_features = {"web", "email"}}});
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
 ```
 
-![Output of Example 10](img/line-10.svg)
+Output
 
-Example 11. `exclude_features` draws every numeric feature except the listed ones.
+```text
+panes: 1
+```
+<!-- /example -->
 
+### Example 11
+
+`exclude_features` draws every numeric feature except the listed ones.
+
+<!-- example: table/reference/dataframe_plot/line_11.cpp -->
 ```cpp
-auto chart = traffic.plot().line({.features = {.exclude_features = {"mobile"}}});
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto traffic = DataFrame({
+      {"web",    Shelf(pluss::make_series({120.0, 135.0, 128.0, 160.0, 171.0}))},
+      {"mobile", Shelf(pluss::make_series({80.0, 95.0, 110.0, 130.0, 150.0}))},
+      {"email",  Shelf(pluss::make_series({40.0, 38.0, 45.0, 41.0, 50.0}))},
+  });
+  auto chart = traffic.plot().line({.features = {.exclude_features = {"mobile"}}});
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
 ```
 
-![Output of Example 11](img/line-11.svg)
+Output
 
-Example 12. A selection with an explicit x-feature: the x-feature is never also drawn as a line, and a
-time feature named as x labels the axis with dates.
+```text
+panes: 1
+```
+<!-- /example -->
 
+### Example 12
+
+A selection with an explicit x-feature: the x-feature is never also drawn as a line, and a time feature named as x labels the axis with dates.
+
+<!-- example: table/reference/dataframe_plot/line_12.cpp -->
 ```cpp
-auto daily = DataFrame({
-    {"date",   Shelf(pluss::make_timeline({"2024-01-01T00:00:00Z", "2024-02-01T00:00:00Z",
-                                           "2024-03-01T00:00:00Z", "2024-04-01T00:00:00Z"}))},
-    {"amount", Shelf(pluss::make_series({100.0, 120.0, 90.0, 150.0}))},
-    {"cost",   Shelf(pluss::make_series({60.0, 80.0, 55.0, 95.0}))},
-});
+#include <pluss/pluss.h>
 
-auto chart = daily.plot().line("date", {.features = {.all_features = true}});
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto daily = DataFrame({
+      {"date",   Shelf(pluss::make_timeline({"2024-01-01T00:00:00Z", "2024-02-01T00:00:00Z",
+                                             "2024-03-01T00:00:00Z", "2024-04-01T00:00:00Z"}))},
+      {"amount", Shelf(pluss::make_series({100.0, 120.0, 90.0, 150.0}))},
+      {"cost",   Shelf(pluss::make_series({60.0, 80.0, 55.0, 95.0}))},
+  });
+
+  auto chart = daily.plot().line("date", {.features = {.all_features = true}});
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
 ```
 
-![Output of Example 12](img/line-12.svg)
+Output
 
-Example 13. Naming a time feature as y shows dates on the y-axis.
+```text
+panes: 1
+```
+<!-- /example -->
 
+### Example 13
+
+Naming a time feature as y shows dates on the y-axis.
+
+<!-- example: table/reference/dataframe_plot/line_13.cpp -->
 ```cpp
-auto chart = daily.plot().line("amount", "date");
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto daily = DataFrame({
+      {"date",   Shelf(pluss::make_timeline({"2024-01-01T00:00:00Z", "2024-02-01T00:00:00Z",
+                                             "2024-03-01T00:00:00Z", "2024-04-01T00:00:00Z"}))},
+      {"amount", Shelf(pluss::make_series({100.0, 120.0, 90.0, 150.0}))},
+      {"cost",   Shelf(pluss::make_series({60.0, 80.0, 55.0, 95.0}))},
+  });
+  auto chart = daily.plot().line("amount", "date");
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
 ```
 
-![Output of Example 13](img/line-13.svg)
+Output
 
-Example 14. Misuse throws a `pluss::Error` that says what was combined, why it is invalid and what to do.
-
-```cpp
-auto attempt = [](auto&& draw) {
-  try { draw(); } catch (const pluss::Error& e) { std::cout << e.message() << "\n\n"; }
-};
-
-attempt([&] { traffic.plot().line({.features = {.all_features = true, .exclude_features = {"mobile"}}}); });
-attempt([&] { traffic.plot().line({.features = {.include_features = {"web"}, .exclude_features = {"email"}}}); });
-attempt([&] { traffic.plot().line({.features = {.include_features = {"wbe"}}}); });
-attempt([&] { traffic.plot().line("web", {.features = {.include_features = {"web", "email"}}}); });
-
-auto names = DataFrame({{"city", Shelf(pluss::make_note({"Accra", "Kumasi"}))}});
-attempt([&] { names.plot().line(); });
+```text
+panes: 1
 ```
+<!-- /example -->
+
+### Example 14
+
+Misuse throws a `pluss::Error` that says what was combined, why it is invalid and what to do.
+
+<!-- example: table/reference/dataframe_plot/line_14.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto traffic = DataFrame({
+      {"web",    Shelf(pluss::make_series({120.0, 135.0, 128.0, 160.0, 171.0}))},
+      {"mobile", Shelf(pluss::make_series({80.0, 95.0, 110.0, 130.0, 150.0}))},
+      {"email",  Shelf(pluss::make_series({40.0, 38.0, 45.0, 41.0, 50.0}))},
+  });
+  auto attempt = [](auto&& draw) {
+    try { draw(); } catch (const pluss::Error& e) { std::cout << e.message() << "\n\n"; }
+  };
+
+  attempt([&] { traffic.plot().line({.features = {.all_features = true, .exclude_features = {"mobile"}}}); });
+  attempt([&] { traffic.plot().line({.features = {.include_features = {"web"}, .exclude_features = {"email"}}}); });
+  attempt([&] { traffic.plot().line({.features = {.include_features = {"wbe"}}}); });
+  attempt([&] { traffic.plot().line("web", {.features = {.include_features = {"web", "email"}}}); });
+
+  auto names = DataFrame({{"city", Shelf(pluss::make_note({"Accra", "Kumasi"}))}});
+  attempt([&] { names.plot().line(); });
+  return 0;
+}
+```
+
+Output
 
 ```text
 DataFrame::plot().line: all_features and exclude_features cannot be combined: all_features already means every numeric feature. To drop some features set exclude_features instead (and leave all_features false), or to plot everything remove exclude_features.
@@ -385,16 +640,42 @@ DataFrame::plot().line: include_features lists 'web', which is also the x featur
 
 DataFrame::plot().line: the frame has no numeric feature to draw (features = [city]). Add a numeric feature, or convert one of these features to numbers first.
 ```
+<!-- /example -->
 
-## Notes
+### Example 15
 
-- Returns a `pluss::pl::Studio`, never a `DataFrame` and never printed text — see the
-  important callout above for how to actually view or save the result.
-- With no y-feature named, the feature selection decides (see "Which features are drawn"); a frame with no numeric feature throws.
-- A legend is shown automatically once more than one y-feature is requested.
-- The x-axis resolves in three steps — explicit argument, then `options.default_x_feature`,
-  then the frame's own row labels titled `"case"` — see "Choosing the x-axis" above.
-- `y_limit_method` only affects how the y-axis auto-fits; it does not change the data drawn.
+An error: a frame without a value cannot be used.
+
+<!-- example: table/reference/dataframe_plot/line_15.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto sales = DataFrame({
+      {"month",  Shelf(pluss::make_note({"Jan", "Feb", "Mar", "Apr"}))},
+      {"amount", Shelf(pluss::make_series({100.0, 120.0, 90.0, 150.0}))},
+      {"cost",   Shelf(pluss::make_series({60.0, 80.0, 55.0, 95.0}))},
+  });
+  DataFrame bad;
+  try {
+    auto chart = bad.plot().line("month", "amount");
+  } catch (const pluss::Error& e) {
+    std::cout << "line: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+line: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -416,3 +697,4 @@ DataFrame::plot().line: the frame has no numeric feature to draw (features = [ci
     <span class="title">parallel</span>
   </a>
 </div>
+

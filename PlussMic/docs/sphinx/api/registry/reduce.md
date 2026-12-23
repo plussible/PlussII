@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 39f903a90f9a -->
 
 # Registry::reduce
 

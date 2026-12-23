@@ -5,7 +5,7 @@
 
 [Back to DataFrameLabelAccessor API Reference](../../dataframe_label_accessor_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 bool DataFrameLabelAccessor::has() const
@@ -29,6 +29,11 @@ Two unrelated questions share this name:
   overloads), or match *any* of `values` (the `Shelf` overload, an "is one
   of" test)?
 
+- The no-argument overload is purely structural — it says nothing about
+  whether any particular value is present.
+- `has(values)` is an elementwise "is one of" test across the whole `values`
+  collection, not a single membership question about the frame as a whole.
+
 ## Parameters
 
 **value** (`double` / `std::string_view` / `const char*`)
@@ -49,45 +54,70 @@ them.
     (Value-taking overloads) A boolean shelf, one entry per row, displayed
     against the case labels, `display_name` `"has"`.
 
-## Examples
+## Errors
 
-Example 1. Check structure before and after promoting a feature to case
-labels.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Check structure before and after promoting a feature to case labels.
+
+<!-- example: table/reference/dataframe_label/has_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto orders = DataFrame(
-    {{"region", Shelf(pluss::make_note({"east", "west", "east", "north"}))},
-     {"sales",  Shelf(pluss::make_series({100.0, 200.0, 150.0, 90.0}))}});
+#include <iostream>
 
-std::cout << orders.labels().has();
+int main() {
+  using namespace pluss::table;
 
-auto labeled = orders.labels().set("region");
-std::cout << labeled.labels().has();
+  auto orders = DataFrame(
+      {{"region", Shelf(pluss::make_note({"east", "west", "east", "north"}))},
+       {"sales",  Shelf(pluss::make_series({100.0, 200.0, 150.0, 90.0}))}});
+
+  std::cout << orders.labels().has();
+
+  auto labeled = orders.labels().set("region");
+  std::cout << labeled.labels().has();
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 01
 ```
+<!-- /example -->
 
-`orders` still has the default integer case index — no structure yet.
-`labeled` was built by promoting `"region"` via `set()`, which always creates a
-one-level `case_axis_`, so `has()` becomes `true`.
+### Example 2
 
-Example 2. Elementwise membership against a single value, and against several.
+Elementwise membership against a single value, and against several.
 
+<!-- example: table/reference/dataframe_label/has_2.cpp -->
 ```cpp
-auto eq_east = labeled.labels().has("east");
-std::cout << eq_east;
+#include <pluss/pluss.h>
 
-auto in_set = labeled.labels().has(Shelf(pluss::make_note({"west", "north"})));
-std::cout << in_set;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto orders = DataFrame(
+      {{"region", Shelf(pluss::make_note({"east", "west", "east", "north"}))},
+       {"sales",  Shelf(pluss::make_series({100.0, 200.0, 150.0, 90.0}))}});
+  auto labeled = orders.labels().set("region");
+  auto eq_east = labeled.labels().has("east");
+  std::cout << eq_east; std::cout << "\n";
+
+  auto in_set = labeled.labels().has(Shelf(pluss::make_note({"west", "north"})));
+  std::cout << in_set; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (has("east"))
+Output
 
 ```text
  east  true
@@ -95,34 +125,40 @@ std::cout << in_set;
  east  true
 north  false
 Name: has, ptype: Series
-```
 
-### Output (has([west, north]))
-
-```text
  east  false
  west  true
  east  false
 north  true
 Name: has, ptype: Series
 ```
+<!-- /example -->
 
-Example 3. Elementwise membership on a numeric (`Series`) case-label axis,
-using the `double` overload.
+### Example 3
 
+Elementwise membership on a numeric (`Series`) case-label axis, using the `double` overload.
+
+<!-- example: table/reference/dataframe_label/has_3.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto readings = DataFrame(
-    {{"sales", Shelf(pluss::make_series({100.0, 200.0, 150.0, 90.0}))}},
-    Shelf(pluss::make_series({10.0, 20.0, 10.0, 30.0})));
-std::cout << readings;
+#include <iostream>
 
-auto eq_ten = readings.labels().has(10.0);
-std::cout << eq_ten;
+int main() {
+  using namespace pluss::table;
+
+  auto readings = DataFrame(
+      {{"sales", Shelf(pluss::make_series({100.0, 200.0, 150.0, 90.0}))}},
+      Shelf(pluss::make_series({10.0, 20.0, 10.0, 30.0})));
+  std::cout << readings; std::cout << "\n";
+
+  auto eq_ten = readings.labels().has(10.0);
+  std::cout << eq_ten; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (readings)
+Output
 
 ```text
 ============
@@ -134,27 +170,46 @@ std::cout << eq_ten;
 30   | 90   
 ------------
 [4 cs x 1 feat]
-```
-
-### Output (has(10.0))
-
-```text
 10  true
 20  false
 10  true
 30  false
 Name: has, ptype: Series
 ```
+<!-- /example -->
 
-Same mechanics as `has("east")` in Example 2, just matched by numeric equality
-instead of string equality.
+### Example 4
 
-## Notes
+An error: a frame without a value cannot be used.
 
-- The no-argument overload is purely structural — it says nothing about
-  whether any particular value is present.
-- `has(values)` is an elementwise "is one of" test across the whole `values`
-  collection, not a single membership question about the frame as a whole.
+<!-- example: table/reference/dataframe_label/has_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto orders = DataFrame(
+      {{"region", Shelf(pluss::make_note({"east", "west", "east", "north"}))},
+       {"sales",  Shelf(pluss::make_series({100.0, 200.0, 150.0, 90.0}))}});
+  DataFrame bad;
+  try {
+    std::cout << bad.labels().has();
+  } catch (const pluss::Error& e) {
+    std::cout << "has: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+has: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -174,3 +229,4 @@ instead of string equality.
     <span class="title">intersect</span>
   </a>
 </div>
+

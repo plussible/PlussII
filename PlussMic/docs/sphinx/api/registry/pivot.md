@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: db3283b6fcf0 -->
 
 # Registry::pivot
 

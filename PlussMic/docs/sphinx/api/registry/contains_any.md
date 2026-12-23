@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: a822256c5876 -->
 
 # Registry::contains_any
 

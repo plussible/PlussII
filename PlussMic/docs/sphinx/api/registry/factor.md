@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: fb1425e109f3 -->
 
 # Registry::factor
 

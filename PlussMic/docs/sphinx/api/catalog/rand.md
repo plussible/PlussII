@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 30540e23b517 -->
 
 # Catalog::rand
 

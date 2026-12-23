@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 742e0f94e27a -->
 
 # Shelf::as_duration
 

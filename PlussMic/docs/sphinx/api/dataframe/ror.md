@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 6b8971e61a13 -->
 
 # DataFrame::ror
 

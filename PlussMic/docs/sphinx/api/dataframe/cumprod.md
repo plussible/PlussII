@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: add5a0f92893 -->
 
 # DataFrame::cumprod
 

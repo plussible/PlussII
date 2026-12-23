@@ -5,7 +5,7 @@
 
 [Back to DataFrameNoteAccessor API Reference](../../dataframe_note_accessor_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 DataFrame DataFrameNoteAccessor::split(std::string_view delimiter,
@@ -59,6 +59,15 @@ rows that are actually valid. See Example 4 for a side-by-side
 demonstration with identical data under both overloads.
 ```
 
+- Requires the accessor to be built from exactly **one** feature.
+- An empty delimiter/pattern throws `"Shelf::split: delimiter cannot be
+  empty"`.
+- `limit` caps the *number of splits*, not the *number of output columns*
+  directly — the capped remainder stays joined in the last piece (Example 2).
+- The two overloads compute the output width differently for invalid
+  rows — see the warning above and Example 4.
+- `options.case_sensitive` has no effect on `split()`.
+
 ## Parameters
 
 **delimiter** / **pattern** (`std::string_view`)
@@ -91,26 +100,35 @@ Base name for the output columns: `<prefix>_0`, `<prefix>_1`, ...
     every other feature and the original row labels. Rows with fewer
     pieces are `NULL` in the extra columns.
 
-## Examples
+## Practical Examples
 
-Example 1. A plain literal split with no limit — the default `"part"`
-prefix, and a row with no delimiter at all.
+### Example 1
 
+A plain literal split with no limit — the default `"part"` prefix, and a row with no delimiter at all.
+
+<!-- example: table/reference/dataframe_note/split_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto paths = DataFrame({
-    {"path", Shelf(pluss::make_note(
-        {"a/b/c", "x/y", "solo", "z"}),
-        pluss::make_series(std::vector<bool>{true, true, true, false}))},
-});
-std::cout << paths;
+#include <iostream>
 
-auto out1 = paths.features({"path"}).nt().split("/");
-std::cout << out1;
+int main() {
+  using namespace pluss::table;
+
+  auto paths = DataFrame({
+      {"path", Shelf(pluss::make_note(
+          {"a/b/c", "x/y", "solo", "z"}),
+          pluss::make_series(std::vector<bool>{true, true, true, false}))},
+  });
+  std::cout << paths; std::cout << "\n";
+
+  auto out1 = paths.features({"path"}).nt().split("/");
+  std::cout << out1; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (before)
+Output
 
 ```text
 ============
@@ -122,11 +140,6 @@ std::cout << out1;
 3    | NULL 
 ------------
 [4 cs x 1 feat]
-```
-
-### Output
-
-```text
 =============================
      | part_0  part_1  part_2
 -----------------------------
@@ -137,20 +150,32 @@ std::cout << out1;
 -----------------------------
 [4 cs x 3 feat]
 ```
+<!-- /example -->
 
-Row 0's three-way split drives the output to three columns; row 1's
-two-piece split leaves `part_2` `NULL`; row 2 has no `/` at all, so its
-entire original text lands in `part_0` and the rest is `NULL`.
+### Example 2
 
-Example 2. `limit` caps the number of splits — the remainder after the
-limit is reached stays joined together in the last column, not dropped.
+`limit` caps the number of splits — the remainder after the limit is reached stays joined together in the last column, not dropped.
 
+<!-- example: table/reference/dataframe_note/split_2.cpp -->
 ```cpp
-auto out2 = paths.features({"path"}).nt().split("/", 1);
-std::cout << out2;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto paths = DataFrame({
+      {"path", Shelf(pluss::make_note(
+          {"a/b/c", "x/y", "solo", "z"}),
+          pluss::make_series(std::vector<bool>{true, true, true, false}))},
+  });
+  auto out2 = paths.features({"path"}).nt().split("/", 1);
+  std::cout << out2; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 =====================
@@ -163,28 +188,35 @@ std::cout << out2;
 ---------------------
 [4 cs x 2 feat]
 ```
+<!-- /example -->
 
-With `limit = 1`, row 0's `"a/b/c"` splits only once, into `"a"` and the
-still-joined `"b/c"` — not three separate pieces. Row 1 (`"x/y"`) only had
-one delimiter anyway, so it's unaffected by the cap.
+### Example 3
 
-Example 3. The second overload: a regex pattern (splitting on a comma with
-optional surrounding whitespace) and a custom column prefix.
+The second overload: a regex pattern (splitting on a comma with optional surrounding whitespace) and a custom column prefix.
 
+<!-- example: table/reference/dataframe_note/split_3.cpp -->
 ```cpp
-auto rows = DataFrame({
-    {"csv", Shelf(pluss::make_note(
-        {"a, b,c", "x , y", "single", "z"}),
-        pluss::make_series(std::vector<bool>{true, true, true, false}))},
-});
-std::cout << rows;
+#include <pluss/pluss.h>
 
-auto out3 = rows.features({"csv"}).nt().split(
-    R"(\s*,\s*)", {.regex = true, .prefix = "field"});
-std::cout << out3;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto rows = DataFrame({
+      {"csv", Shelf(pluss::make_note(
+          {"a, b,c", "x , y", "single", "z"}),
+          pluss::make_series(std::vector<bool>{true, true, true, false}))},
+  });
+  std::cout << rows; std::cout << "\n";
+
+  auto out3 = rows.features({"csv"}).nt().split(
+      R"(\s*,\s*)", {.regex = true, .prefix = "field"});
+  std::cout << out3; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (before)
+Output
 
 ```text
 =============
@@ -196,11 +228,6 @@ std::cout << out3;
 3    | NULL  
 -------------
 [4 cs x 1 feat]
-```
-
-### Output
-
-```text
 ================================
      | field_0  field_1  field_2
 --------------------------------
@@ -211,32 +238,36 @@ std::cout << out3;
 --------------------------------
 [4 cs x 3 feat]
 ```
+<!-- /example -->
 
-The regex `\s*,\s*` treats the comma plus any surrounding spaces as a
-single delimiter, so `"x , y"` splits cleanly into `"x"` and `"y"` (no
-leftover spaces). The `options.prefix = "field"` renames the output columns
-from `part_N` to `field_N`.
+### Example 4
 
-Example 4. The overload difference from the warning above, made concrete:
-identical data, but the single-delimiter overload's column count is
-inflated by an invalid row's underlying text, while the `(pattern,
-options)` overload ignores that row entirely.
+The overload difference from the warning above, made concrete: identical data, but the single-delimiter overload's column count is inflated by an invalid row's underlying text, while the `(pattern, options)` overload ignores that row entirely.
 
+<!-- example: table/reference/dataframe_note/split_4.cpp -->
 ```cpp
-auto mixed = DataFrame({
-    {"path", Shelf(pluss::make_note({"a/b", "x", "1/2/3/4"}),
-        pluss::make_series(std::vector<bool>{true, true, false}))},
-});
-std::cout << mixed;
+#include <pluss/pluss.h>
 
-auto via_overload1 = mixed.features({"path"}).nt().split("/");
-std::cout << via_overload1;
+#include <iostream>
 
-auto via_overload2 = mixed.features({"path"}).nt().split("/", TextOptions{});
-std::cout << via_overload2;
+int main() {
+  using namespace pluss::table;
+  auto mixed = DataFrame({
+      {"path", Shelf(pluss::make_note({"a/b", "x", "1/2/3/4"}),
+          pluss::make_series(std::vector<bool>{true, true, false}))},
+  });
+  std::cout << mixed; std::cout << "\n";
+
+  auto via_overload1 = mixed.features({"path"}).nt().split("/");
+  std::cout << via_overload1; std::cout << "\n";
+
+  auto via_overload2 = mixed.features({"path"}).nt().split("/", TextOptions{});
+  std::cout << via_overload2; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (before — row 2 is invalid, its underlying text is invisible here)
+Output
 
 ```text
 ===========
@@ -247,11 +278,6 @@ std::cout << via_overload2;
 2    | NULL
 -----------
 [3 cs x 1 feat]
-```
-
-### Output (`split("/")`, first overload)
-
-```text
 =====================================
      | part_0  part_1  part_2  part_3
 -------------------------------------
@@ -260,11 +286,6 @@ std::cout << via_overload2;
 2    | NULL    NULL    NULL    NULL  
 -------------------------------------
 [3 cs x 4 feat]
-```
-
-### Output (`split("/", TextOptions{})`, second overload)
-
-```text
 =====================
      | part_0  part_1
 ---------------------
@@ -274,24 +295,7 @@ std::cout << via_overload2;
 ---------------------
 [3 cs x 2 feat]
 ```
-
-Row 2 was constructed invalid with the underlying text `"1/2/3/4"` — four
-pieces' worth of delimiters, even though the cell displays as `NULL` and
-was never meant to contribute real data. The first overload's column count
-(4) is driven by that invisible text; the second overload's column count
-(2) is driven only by the two genuinely valid rows, exactly what a reader
-would expect from looking at the printed `path` column alone.
-
-## Notes
-
-- Requires the accessor to be built from exactly **one** feature.
-- An empty delimiter/pattern throws `"Shelf::split: delimiter cannot be
-  empty"`.
-- `limit` caps the *number of splits*, not the *number of output columns*
-  directly — the capped remainder stays joined in the last piece (Example 2).
-- The two overloads compute the output width differently for invalid
-  rows — see the warning above and Example 4.
-- `options.case_sensitive` has no effect on `split()`.
+<!-- /example -->
 
 ## See Also
 
@@ -313,3 +317,4 @@ would expect from looking at the printed `path` column alone.
     <span class="title">starts</span>
   </a>
 </div>
+

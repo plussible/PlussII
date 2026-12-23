@@ -1,5 +1,5 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: fde1e2db1e7f -->
+<!-- pluss-signature-hash: 21b9939b2b68 -->
 
 # Slot::max
 
@@ -9,7 +9,7 @@
 
 ```cpp
 pluss::scribble::SlotValue pluss::scribble::Slot::max() const
-pluss::scribble::SlotValue pluss::scribble::Slot::max(const pluss::scribble::Policy::Kinds& kinds) const
+pluss::scribble::SlotValue pluss::scribble::Slot::max(const Policy::Kinds& kinds) const
 ```
 
 ## What It Does

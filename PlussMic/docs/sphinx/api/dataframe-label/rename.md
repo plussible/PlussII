@@ -5,7 +5,7 @@
 
 [Back to DataFrameLabelAccessor API Reference](../../dataframe_label_accessor_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 DataFrame DataFrameLabelAccessor::rename(pluss::RangeView<DataFrame::LabelRename> renames) const
@@ -21,6 +21,10 @@ values, row order, and the displayed composite label text are all unaffected —
 only the level *names* returned by [`names()`](names.md) (and usable with
 [`part(name)`](part.md)) change.
 
+- Every `from` must name an existing level; every `to` must be unique across
+  the whole rename set (you can't collapse two levels into the same name).
+- Throws if the frame isn't structured — there are no levels to rename.
+
 ## Parameters
 
 **renames** (`pluss::RangeView<DataFrame::LabelRename>` /
@@ -34,27 +38,42 @@ no two renames may target the same `to`.
 `DataFrame`
     A new frame with the named levels renamed; values and row order unchanged.
 
-## Examples
+## Practical Examples
 
-Example 1. Rename one level of a 2-level structured frame, leaving the other
-untouched.
+### Example 1
 
+Rename one level of a 2-level structured frame, leaving the other untouched.
+
+<!-- example: table/reference/dataframe_label/rename_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto readings = DataFrame(
-    {{"region", Shelf(pluss::make_note({"east", "east", "west", "west"}))},
-     {"city",   Shelf(pluss::make_note({"Boston", "NYC", "LA", "SF"}))},
-     {"sales",  Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0}))}});
-auto grouped = readings.labels().set({"region", "city"}, true, "/");
-std::cout << grouped;
+#include <iostream>
 
-for (const auto& name : grouped.labels().names()) {
-  std::cout << name << " ";
+int main() {
+  using namespace pluss::table;
+
+  auto readings = DataFrame(
+      {{"region", Shelf(pluss::make_note({"east", "east", "west", "west"}))},
+       {"city",   Shelf(pluss::make_note({"Boston", "NYC", "LA", "SF"}))},
+       {"sales",  Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0}))}});
+  auto grouped = readings.labels().set({"region", "city"}, true, "/");
+  std::cout << grouped; std::cout << "\n";
+
+  for (const auto& name : grouped.labels().names()) {
+    std::cout << name << " ";
+  }
+  auto renamed = grouped.labels().rename({{"region", "area"}});
+  std::cout << renamed; std::cout << "\n";
+
+  for (const auto& name : renamed.labels().names()) {
+    std::cout << name << " ";
+  }
+  return 0;
 }
 ```
 
-### Output (grouped)
+Output
 
 ```text
 ===================
@@ -66,27 +85,7 @@ west/LA     | 30
 west/SF     | 40   
 -------------------
 [4 cs x 1 feat]
-```
-
-### Output (level names, before renaming)
-
-```text
-region city 
-```
-
-```cpp
-auto renamed = grouped.labels().rename({{"region", "area"}});
-std::cout << renamed;
-
-for (const auto& name : renamed.labels().names()) {
-  std::cout << name << " ";
-}
-```
-
-### Output (renamed)
-
-```text
-===================
+region city ===================
             | sales
 -------------------
 east/Boston | 10   
@@ -95,92 +94,109 @@ west/LA     | 30
 west/SF     | 40   
 -------------------
 [4 cs x 1 feat]
-```
-
-### Output (level names, after renaming)
-
-```text
 area city 
 ```
+<!-- /example -->
 
-Only `"region"` was renamed to `"area"`; `"city"` is left exactly as it was.
-`renamed.labels().part("area")` now reads what used to be `part("region")`;
-the printed table is identical before and after — `rename()` only affects
-level metadata, never the values or their join.
+### Example 2
 
-Example 2. Rename both levels at once, with two `{from, to}` pairs in a single
-call.
+Rename both levels at once, with two `{from, to}` pairs in a single call.
 
+<!-- example: table/reference/dataframe_label/rename_2.cpp -->
 ```cpp
-auto renamed_both = grouped.labels().rename({{"region", "area"}, {"city", "town"}});
+#include <pluss/pluss.h>
 
-for (const auto& name : renamed_both.labels().names()) {
-  std::cout << name << " ";
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto readings = DataFrame(
+      {{"region", Shelf(pluss::make_note({"east", "east", "west", "west"}))},
+       {"city",   Shelf(pluss::make_note({"Boston", "NYC", "LA", "SF"}))},
+       {"sales",  Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0}))}});
+  auto grouped = readings.labels().set({"region", "city"}, true, "/");
+  auto renamed_both = grouped.labels().rename({{"region", "area"}, {"city", "town"}});
+
+  for (const auto& name : renamed_both.labels().names()) {
+    std::cout << name << " ";
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
 area town 
 ```
+<!-- /example -->
 
-A single `rename()` call isn't limited to one pair — listing `{"region",
-"area"}` and `{"city", "town"}` together renames both levels in one step,
-same as chaining two single-pair calls would.
+### Example 3
 
-Example 3. Call `rename()` on an unstructured frame, to see it throw.
+Call `rename()` on an unstructured frame, to see it throw.
 
+<!-- example: table/reference/dataframe_label/rename_3.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto orders = DataFrame(
-    {{"sales", Shelf(pluss::make_series({100.0, 200.0, 150.0, 90.0}))}});
+#include <iostream>
 
-try {
-  auto out = orders.labels().rename({{"region", "area"}});
-} catch (const pluss::Error& e) {
-  std::string msg(e.message());
-  std::cout << msg.substr(0, msg.find('\n')) << "\n";
+int main() {
+  using namespace pluss::table;
+
+  auto orders = DataFrame(
+      {{"sales", Shelf(pluss::make_series({100.0, 200.0, 150.0, 90.0}))}});
+
+  try {
+    auto out = orders.labels().rename({{"region", "area"}});
+  } catch (const pluss::Error& e) {
+    std::string msg(e.message());
+    std::cout << msg.substr(0, msg.find('\n')) << "\n";
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
 DataFrame::rename_caselbls: current DataFrame has no case levels
 ```
+<!-- /example -->
 
-`orders` was never promoted to structured case labels via `set()`, so there's
-no `"region"` level to rename.
+### Example 4
 
-Example 4. Rename two different levels to the same target name, to see a
-different throw.
+Rename two different levels to the same target name, to see a different throw.
 
+<!-- example: table/reference/dataframe_label/rename_4.cpp -->
 ```cpp
-try {
-  auto out = grouped.labels().rename({{"region", "area"}, {"city", "area"}});
-} catch (const pluss::Error& e) {
-  std::string msg(e.message());
-  std::cout << msg.substr(0, msg.find('\n')) << "\n";
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto readings = DataFrame(
+      {{"region", Shelf(pluss::make_note({"east", "east", "west", "west"}))},
+       {"city",   Shelf(pluss::make_note({"Boston", "NYC", "LA", "SF"}))},
+       {"sales",  Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0}))}});
+  auto grouped = readings.labels().set({"region", "city"}, true, "/");
+  try {
+    auto out = grouped.labels().rename({{"region", "area"}, {"city", "area"}});
+  } catch (const pluss::Error& e) {
+    std::string msg(e.message());
+    std::cout << msg.substr(0, msg.find('\n')) << "\n";
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
 DataFrame::rename_caselbls: duplicate target case label 'area'
 ```
-
-Both `"region"` and `"city"` are valid, existing levels, but renaming them
-both to `"area"` would collapse two distinct levels into one name — that's
-rejected rather than silently allowed.
-
-## Notes
-
-- Every `from` must name an existing level; every `to` must be unique across
-  the whole rename set (you can't collapse two levels into the same name).
-- Throws if the frame isn't structured — there are no levels to rename.
+<!-- /example -->
 
 ## See Also
 
@@ -200,3 +216,4 @@ rejected rather than silently allowed.
     <span class="title">repeated</span>
   </a>
 </div>
+

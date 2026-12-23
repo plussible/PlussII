@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 839b687ea2b4 -->
 
 # Catalog::scan
 

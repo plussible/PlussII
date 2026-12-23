@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: e8c179d5f323 -->
 
 # Stream::catify
 

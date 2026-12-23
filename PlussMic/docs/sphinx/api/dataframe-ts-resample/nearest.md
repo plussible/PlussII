@@ -20,30 +20,55 @@ tick takes the value of whichever source observation is closest to it in time
 (ties break toward the earlier candidate). A tick with no source observations
 at all produces `NULL`.
 
+- `nearest()` is a thin wrapper over
+  [`DataFrameTsAccessor::align_to`](../dataframe-ts/align_to.md) with
+  `TsAlignMode::Nearest` — see that page for the full asof-matching contract.
+- Compare with [`ffill()`](ffill.md) (always the prior observation) and
+  [`bfill()`](bfill.md) (always the next observation) — `nearest()` picks
+  whichever of the two is closer, independently for every grid tick.
+
+## Parameters
+
+`None`
+
 ## Returns
 
 `DataFrame`
     One row per tick in the regular grid, each taking the closest source
     observation's value.
 
-## Examples
+## Errors
 
-Example 1. Nearest-fill a 3-point series onto its own daily grid.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Nearest-fill a 3-point series onto its own daily grid.
+
+<!-- example: table/reference/dataframe_ts_resample/nearest_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto readings = DataFrame(
-    {{"value", Shelf(pluss::make_series({100.0, 102.0, 110.0}))}},
-    Shelf(pluss::make_timeline({
-        "2024-01-01T00:00:00Z", "2024-01-02T00:00:00Z", "2024-01-05T00:00:00Z"})));
-std::cout << readings;
+#include <iostream>
 
-auto out = readings.ts().resample("D").nearest();
-std::cout << out;
+int main() {
+  using namespace pluss::table;
+
+  auto readings = DataFrame(
+      {{"value", Shelf(pluss::make_series({100.0, 102.0, 110.0}))}},
+      Shelf(pluss::make_timeline({
+          "2024-01-01T00:00:00Z", "2024-01-02T00:00:00Z", "2024-01-05T00:00:00Z"})));
+  std::cout << readings; std::cout << "\n";
+
+  auto out = readings.ts().resample("D").nearest();
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (before)
+Output
 
 ```text
 ==================
@@ -54,11 +79,6 @@ std::cout << out;
 2024-01-05 | 110  
 ------------------
 [3 cs x 1 feat]
-```
-
-### Output (after)
-
-```text
 ==================
            | value
 ------------------
@@ -70,19 +90,42 @@ std::cout << out;
 ------------------
 [5 cs x 1 feat]
 ```
+<!-- /example -->
 
-`2024-01-03` is 1 day from `2024-01-02` (`102`) and 2 days from `2024-01-05`
-(`110`), so it takes `102`; `2024-01-04` is 2 days from `2024-01-02` and 1 day
-from `2024-01-05`, so it takes `110`.
+### Example 2
 
-## Notes
+An error: a frame without a value cannot be used.
 
-- `nearest()` is a thin wrapper over
-  [`DataFrameTsAccessor::align_to`](../dataframe-ts/align_to.md) with
-  `TsAlignMode::Nearest` — see that page for the full asof-matching contract.
-- Compare with [`ffill()`](ffill.md) (always the prior observation) and
-  [`bfill()`](bfill.md) (always the next observation) — `nearest()` picks
-  whichever of the two is closer, independently for every grid tick.
+<!-- example: table/reference/dataframe_ts_resample/nearest_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto readings = DataFrame(
+      {{"value", Shelf(pluss::make_series({100.0, 102.0, 110.0}))}},
+      Shelf(pluss::make_timeline({
+          "2024-01-01T00:00:00Z", "2024-01-02T00:00:00Z", "2024-01-05T00:00:00Z"})));
+  DataFrame bad;
+  try {
+    auto out = bad.ts().resample("D").nearest();
+  } catch (const pluss::Error& e) {
+    std::cout << "nearest: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+nearest: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
+
 
 ## See Also
 
@@ -102,3 +145,4 @@ from `2024-01-05`, so it takes `110`.
     <span class="title">sum</span>
   </a>
 </div>
+

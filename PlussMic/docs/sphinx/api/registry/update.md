@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 6b67652cc3b4 -->
 
 # Registry::update
 

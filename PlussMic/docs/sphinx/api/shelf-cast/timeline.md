@@ -21,6 +21,10 @@ Converts the bound shelf to a `Timeline`-kind shelf, that is, to points in time:
 
 A `Duration` shelf is refused, because elapsed time is not a timestamp.
 
+- A numeric `Series` is treated as dates only if every valid value is a whole number from 10000101 to
+  99991231 and forms a real calendar date. Otherwise all values are read as epoch nanoseconds.
+- Converting a shelf that is already a `Timeline` is a cheap identity.
+
 ## Parameters
 
 The accessor takes the `ShelfCastOptions` supplied to [`Shelf::cast`](../shelf/cast.md).
@@ -32,37 +36,63 @@ The accessor takes the `ShelfCastOptions` supplied to [`Shelf::cast`](../shelf/c
 `Shelf`
     A new `Timeline`-kind shelf with the same length as the bound shelf.
 
-## Examples
+## Errors
 
-Example 1. Parse ISO text.
+Raises `pluss::Error` when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Parse ISO text.
+
+<!-- example: table/reference/shelf_cast/timeline_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto text = Shelf(pluss::make_note({"2024-01-01T00:00:00Z", "2024-06-30T12:30:00Z"}));
+#include <iostream>
 
-std::cout << text.cast().timeline();
+int main() {
+  using namespace pluss::table;
+
+  auto text = Shelf(pluss::make_note({"2024-01-01T00:00:00Z", "2024-06-30T12:30:00Z"}));
+
+  std::cout << text.cast().timeline();
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  2024-01-01 00:00:00
 1  2024-06-30 12:30:00
 ptype: Timeline
 ```
+<!-- /example -->
 
-Example 2. Read eight-digit `YYYYMMDD` integers as dates, and a single large integer as epoch nanoseconds.
+### Example 2
 
+Read eight-digit `YYYYMMDD` integers as dates, and a single large integer as epoch nanoseconds.
+
+<!-- example: table/reference/shelf_cast/timeline_2.cpp -->
 ```cpp
-auto dates = Shelf(pluss::make_series(std::vector<std::int64_t>{20240101, 20240229}, {2}));
-auto epoch = Shelf(pluss::make_series(std::vector<std::int64_t>{1704067200000000000LL}, {1}));
+#include <pluss/pluss.h>
 
-std::cout << dates.cast().timeline();
-std::cout << epoch.cast().timeline();
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto dates = Shelf(pluss::make_series(std::vector<std::int64_t>{20240101, 20240229}, {2}));
+  auto epoch = Shelf(pluss::make_series(std::vector<std::int64_t>{1704067200000000000LL}, {1}));
+
+  std::cout << dates.cast().timeline();
+  std::cout << epoch.cast().timeline();
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  2024-01-01
@@ -71,43 +101,66 @@ ptype: Timeline
 0  2024-01-01
 ptype: Timeline
 ```
+<!-- /example -->
 
-Example 3. Parse text in your own layout with `format`.
+### Example 3
 
+Parse text in your own layout with `format`.
+
+<!-- example: table/reference/shelf_cast/timeline_3.cpp -->
 ```cpp
-ShelfCastOptions options;
-options.format = "%d/%m/%Y";
+#include <pluss/pluss.h>
 
-auto text = Shelf(pluss::make_note({"31/12/2024", "01/01/2025"}));
-std::cout << text.cast(options).timeline();
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  ShelfCastOptions options;
+  options.format = "%d/%m/%Y";
+
+  auto text = Shelf(pluss::make_note({"31/12/2024", "01/01/2025"}));
+  std::cout << text.cast(options).timeline();
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  2024-12-31
 1  2025-01-01
 ptype: Timeline
 ```
+<!-- /example -->
 
-Example 4. Text that is not a date throws by default. With `invalid = ParseInvalid::Null` the bad row
-becomes `NULL` instead.
+### Example 4
 
+Text that is not a date throws by default. With `invalid = ParseInvalid::Null` the bad row becomes `NULL` instead.
+
+<!-- example: table/reference/shelf_cast/timeline_4.cpp -->
 ```cpp
-auto messy = Shelf(pluss::make_note({"2024-01-01T00:00:00Z", "not a date"}));
+#include <pluss/pluss.h>
 
-try {
-  auto out = messy.cast().timeline();
-} catch (const pluss::Error& e) {
-  std::cout << e.message() << "\n";
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto messy = Shelf(pluss::make_note({"2024-01-01T00:00:00Z", "not a date"}));
+
+  try {
+    auto out = messy.cast().timeline();
+  } catch (const pluss::Error& e) {
+    std::cout << e.message() << "\n";
+  }
+
+  ShelfCastOptions null_on_invalid;
+  null_on_invalid.invalid = ParseInvalid::Null;
+  std::cout << messy.cast(null_on_invalid).timeline();
+  return 0;
 }
-
-ShelfCastOptions null_on_invalid;
-null_on_invalid.invalid = ParseInvalid::Null;
-std::cout << messy.cast(null_on_invalid).timeline();
 ```
 
-### Output
+Output
 
 ```text
 moment: failed to parse datetime
@@ -115,30 +168,68 @@ moment: failed to parse datetime
 1  NULL
 ptype: Timeline
 ```
+<!-- /example -->
 
-Example 5. A `Duration` shelf is refused.
+### Example 5
 
+A `Duration` shelf is refused.
+
+<!-- example: table/reference/shelf_cast/timeline_5.cpp -->
 ```cpp
-auto lengths = Shelf(pluss::duration::nanos(std::vector<std::int64_t>{5}, {1}));
+#include <pluss/pluss.h>
 
-try {
-  auto out = lengths.cast().timeline();
-} catch (const pluss::Error& e) {
-  std::cout << e.message() << "\n";
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto lengths = Shelf(pluss::duration::nanos(std::vector<std::int64_t>{5}, {1}));
+
+  try {
+    auto out = lengths.cast().timeline();
+  } catch (const pluss::Error& e) {
+    std::cout << e.message() << "\n";
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
 Shelf::cast(Timeline): Duration is elapsed time, not an epoch timestamp
 ```
+<!-- /example -->
 
-## Notes
+### Example 6
 
-- A numeric `Series` is treated as dates only if every valid value is a whole number from 10000101 to
-  99991231 and forms a real calendar date. Otherwise all values are read as epoch nanoseconds.
-- Converting a shelf that is already a `Timeline` is a cheap identity.
+An error: a shelf without a value cannot be used.
+
+<!-- example: table/reference/shelf_cast/timeline_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto text = Shelf(pluss::make_note({"2024-01-01T00:00:00Z", "2024-06-30T12:30:00Z"}));
+  Shelf bad;
+  try {
+    std::cout << bad.cast().timeline();
+  } catch (const pluss::Error& e) {
+    std::cout << "timeline: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+timeline: Shelf: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -152,3 +243,4 @@ Shelf::cast(Timeline): Duration is elapsed time, not an epoch timestamp
     <span class="title">series</span>
   </a>
 </div>
+

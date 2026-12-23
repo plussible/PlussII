@@ -19,6 +19,12 @@ among the case labels — `-1` if that value never appears. Unlike
 returns exactly one position (or `-1`) per target, for potentially many
 targets at once.
 
+- Only the **first** matching position is ever returned per target, even if
+  the case labels have more than one match.
+- The result is displayed against `targets`, not against this accessor's own
+  case labels — so a target with no match still gets a row, labeled by that
+  target value, holding `-1`.
+
 ## Parameters
 
 **targets** (`const Shelf&`)
@@ -31,24 +37,34 @@ The values to look up, in the order you want positions back.
     One `Int64` position per target (`-1` if not found), `display_name`
     `"find"`, displayed against `targets` themselves.
 
-## Examples
+## Practical Examples
 
-Example 1. Look up three target values, one of which isn't present.
+### Example 1
 
+Look up three target values, one of which isn't present.
+
+<!-- example: table/reference/dataframe_label/find_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto orders = DataFrame(
-    {{"region", Shelf(pluss::make_note({"east", "west", "east", "north"}))},
-     {"sales",  Shelf(pluss::make_series({100.0, 200.0, 150.0, 90.0}))}});
-auto labeled = orders.labels().set("region");
+#include <iostream>
 
-auto targets = Shelf(pluss::make_note({"west", "north", "south"}));
-auto out = labeled.labels().find(targets);
-std::cout << out;
+int main() {
+  using namespace pluss::table;
+
+  auto orders = DataFrame(
+      {{"region", Shelf(pluss::make_note({"east", "west", "east", "north"}))},
+       {"sales",  Shelf(pluss::make_series({100.0, 200.0, 150.0, 90.0}))}});
+  auto labeled = orders.labels().set("region");
+
+  auto targets = Shelf(pluss::make_note({"west", "north", "south"}));
+  auto out = labeled.labels().find(targets);
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
  west  1
@@ -56,18 +72,77 @@ north  3
 south  -1
 Name: find, ptype: Series
 ```
+<!-- /example -->
 
-`"west"` first appears at row `1`, `"north"` at row `3`; `"south"` never
-appears in the case labels at all, so it comes back `-1`. `"east"`'s repeat at
-row `2` is irrelevant here since it wasn't among `targets`.
+### Example 2
 
-## Notes
+The same call on the entries in the opposite order.
 
-- Only the **first** matching position is ever returned per target, even if
-  the case labels have more than one match.
-- The result is displayed against `targets`, not against this accessor's own
-  case labels — so a target with no match still gets a row, labeled by that
-  target value, holding `-1`.
+<!-- example: table/reference/dataframe_label/find_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto orders = DataFrame(
+      {{"region", Shelf(pluss::make_note({"north", "east", "west", "east"}))},
+       {"sales",  Shelf(pluss::make_series({90.0, 150.0, 200.0, 100.0}))}});
+  auto labeled = orders.labels().set("region");
+
+  auto targets = Shelf(pluss::make_note({"south", "north", "west"}));
+  auto out = labeled.labels().find(targets);
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+south  -1
+north  0
+ west  2
+Name: find, ptype: Series
+```
+<!-- /example -->
+
+### Example 3
+
+The same call with the first entry moved to the end.
+
+<!-- example: table/reference/dataframe_label/find_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto orders = DataFrame(
+      {{"region", Shelf(pluss::make_note({"west", "east", "north", "east"}))},
+       {"sales",  Shelf(pluss::make_series({200.0, 150.0, 90.0, 100.0}))}});
+  auto labeled = orders.labels().set("region");
+
+  auto targets = Shelf(pluss::make_note({"north", "south", "west"}));
+  auto out = labeled.labels().find(targets);
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+north  2
+south  -1
+ west  0
+Name: find, ptype: Series
+```
+<!-- /example -->
 
 ## See Also
 
@@ -86,3 +161,4 @@ row `2` is irrelevant here since it wasn't among `targets`.
     <span class="title">freq</span>
   </a>
 </div>
+

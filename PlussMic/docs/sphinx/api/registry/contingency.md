@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: db28bd7dc09a -->
 
 # Registry::contingency
 

@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 10c1492832a0 -->
 
 # Catalog::cummax
 

@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: bbf8165c4a01 -->
 
 # ArchiveLabelAccessor::unite
 

@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: d9f3836c65a9 -->
 
 # Registry::reshuffle
 

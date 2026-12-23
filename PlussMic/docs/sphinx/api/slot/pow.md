@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 55867015ce59 -->
 
 # Slot::pow
 

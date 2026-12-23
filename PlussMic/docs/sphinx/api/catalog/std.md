@@ -1,5 +1,5 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: b8f5e4667b89 -->
+<!-- pluss-signature-hash: b8ae7cb1759e -->
 
 # Catalog::std
 
@@ -10,7 +10,7 @@
 ```cpp
 pluss::kindle::Stream pluss::kindle::Catalog::std() const
 pluss::kindle::Stream pluss::kindle::Catalog::std(pluss::kindle::Axis axis) const
-pluss::kindle::Stream pluss::kindle::Catalog::std(const CatalogReduceOptions& options) const
+pluss::kindle::Stream pluss::kindle::Catalog::std(const pluss::kindle::CatalogReduceOptions& options) const
 ```
 
 ## What It Does

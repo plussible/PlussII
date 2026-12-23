@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: c822a84bdffa -->
 
 # Shelf::isfinite
 

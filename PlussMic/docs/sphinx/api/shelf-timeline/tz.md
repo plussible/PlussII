@@ -17,6 +17,16 @@ still `Timeline`-kind. **The underlying instant is unchanged** —
 only the timezone used to compute local calendar fields (year/month/day/hour,
 and box-table display) shifts.
 
+- Every IANA zone name is accepted (for example `"Europe/Paris"`, `"Asia/Kolkata"`, `"Australia/Lord_Howe"`), with the offsets and daylight-saving rules the database holds for each year, past and future. Any other name throws.
+- **`tz()` never changes the underlying instant** — it only relabels which
+  timezone is used to interpret it for display and field extraction (like
+  [`hour()`](hour.md)/[`year()`](year.md)). Use [`localize()`](localize.md) if
+  the data is naive local wall-clock text that needs to be *anchored* to a
+  real instant for the first time.
+- `.tl()` requires the bound shelf to already be `Timeline`-kind —
+  the accessor's constructor throws otherwise.
+- A `NaT` row stays `NaT` regardless of `name`.
+
 ## Parameters
 
 **name** (`std::string_view`)
@@ -29,57 +39,81 @@ The target timezone. Any IANA zone name, such as `"Europe/Paris"` or `"Asia/Kolk
     A new `Timeline`-kind shelf, same length as the bound
     shelf, with its display timezone switched to `name`.
 
-## Examples
+## Errors
 
-Example 1. Relabel a UTC shelf to `"America/New_York"`.
+Raises `pluss::Error` when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Relabel a UTC shelf to `"America/New_York"`.
+
+<!-- example: table/reference/shelf_timeline/tz_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto events = Shelf(pluss::make_timeline({
-    "2024-01-31T09:15:30Z",
-    "2024-07-15T09:15:30Z",
-}));
-auto out = events.tl().tz("America/New_York");
-std::cout << out;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto events = Shelf(pluss::make_timeline({
+      "2024-01-31T09:15:30Z",
+      "2024-07-15T09:15:30Z",
+  }));
+  auto out = events.tl().tz("America/New_York");
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  2024-01-31 04:15:30
 1  2024-07-15 05:15:30
-
 ptype: Timeline
 ```
+<!-- /example -->
 
-Both rows are the *same instants* as before — only their displayed local wall
-time changes: `-5:00` in January (Eastern Standard Time) and `-4:00` in July
-(Eastern Daylight Time).
+### Example 2
 
-Example 2. Relabel back to `"UTC"` to confirm `tz()` is fully reversible.
+Relabel back to `"UTC"` to confirm `tz()` is fully reversible.
 
+<!-- example: table/reference/shelf_timeline/tz_2.cpp -->
 ```cpp
-auto back_to_utc = out.tl().tz("UTC");
-std::cout << back_to_utc;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto events = Shelf(pluss::make_timeline({
+      "2024-01-31T09:15:30Z",
+      "2024-07-15T09:15:30Z",
+  }));
+  auto out = events.tl().tz("America/New_York");
+  auto back_to_utc = out.tl().tz("UTC");
+  std::cout << back_to_utc; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  2024-01-31 09:15:30
 1  2024-07-15 09:15:30
-
 ptype: Timeline
 ```
+<!-- /example -->
 
-Relabeling to `America/New_York` and then straight back to `UTC` reproduces
-the exact original display — confirming no instant was ever altered along the
-way, only the lens used to read it.
+### Example 3
 
-Example 3. Read the same instants in a half-hour zone, then pass a name that is in no zone database to see the call throw.
+Read the same instants in a half-hour zone, then pass a name that is in no zone database to see the call throw.
 
-<!-- example: kindle/reference/shelf_timeline/tz_3.cpp -->
+<!-- example: table/reference/shelf_timeline/tz_3.cpp -->
 ```cpp
 #include <pluss/pluss.h>
 
@@ -112,19 +146,39 @@ Unknown timezone: Mars/Olympus_Mons (use an IANA name such as Europe/Paris or Am
 ```
 <!-- /example -->
 
-`"Asia/Kolkata"` is read from the zone database, which holds every IANA zone and its history; a name that is in no database is refused with the message above.
+### Example 4
 
-## Notes
+An error: a shelf without a value cannot be used.
 
-- Every IANA zone name is accepted (for example `"Europe/Paris"`, `"Asia/Kolkata"`, `"Australia/Lord_Howe"`), with the offsets and daylight-saving rules the database holds for each year, past and future. Any other name throws.
-- **`tz()` never changes the underlying instant** — it only relabels which
-  timezone is used to interpret it for display and field extraction (like
-  [`hour()`](hour.md)/[`year()`](year.md)). Use [`localize()`](localize.md) if
-  the data is naive local wall-clock text that needs to be *anchored* to a
-  real instant for the first time.
-- `.tl()` requires the bound shelf to already be `Timeline`-kind —
-  the accessor's constructor throws otherwise.
-- A `NaT` row stays `NaT` regardless of `name`.
+<!-- example: table/reference/shelf_timeline/tz_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto events = Shelf(pluss::make_timeline({
+      "2024-01-31T09:15:30Z",
+      "2024-07-15T09:15:30Z",
+  }));
+  Shelf bad;
+  try {
+    auto out = bad.tl().tz("America/New_York");
+  } catch (const pluss::Error& e) {
+    std::cout << "tz: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+tz: Shelf::tl: Shelf is undefined. It has no value: it was declared without one, or its value was moved to another variable. Give it a value before passing it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -143,3 +197,4 @@ Unknown timezone: Mars/Olympus_Mons (use an IANA name such as Europe/Paris or Am
     <span class="title">utc</span>
   </a>
 </div>
+

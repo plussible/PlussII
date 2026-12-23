@@ -1,5 +1,5 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: d7b7aebda7e6 -->
+<!-- pluss-signature-hash: a7038a3b974e -->
 
 # Catalog::dropnull
 
@@ -9,8 +9,8 @@
 
 ```cpp
 pluss::kindle::Catalog pluss::kindle::Catalog::dropnull(pluss::msharp::RangeView::Of<std::string_view> keys = {}, bool all = false) const
-pluss::kindle::Catalog pluss::kindle::Catalog::dropnull(const NameRange& keys, bool all = false) const  pluss::detail::with_name_span(keys, [&](auto names)  dropnull(pluss::msharp::RangeView::Of<std::string_view>(names), all); })
-} pluss::kindle::Catalog pluss::kindle::Catalog::dropnull(const pluss::table::DataFrame::DropOptions& options) const
+template <typename NameRange> pluss::kindle::Catalog pluss::kindle::Catalog::dropnull(const NameRange& keys, bool all = false) const
+pluss::kindle::Catalog pluss::kindle::Catalog::dropnull(const pluss::table::DataFrame::DropOptions& options) const
 ```
 
 ## What It Does

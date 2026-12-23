@@ -5,7 +5,7 @@
 
 [Back to DataFrameLabelAccessor API Reference](../../dataframe_label_accessor_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 Shelf DataFrameLabelAccessor::pos(double value) const
@@ -20,6 +20,10 @@ Returns **every** position where the case label equals `value`. Throws if
 match for each of several targets, `pos()` returns *all* matches for a single
 target.
 
+- Throws if `value` doesn't occur at all — check
+  [`has(value)`](has.md) first if absence is possible.
+- Returns *every* match, unlike [`find()`](find.md)'s first-match-only lookup.
+
 ## Parameters
 
 **value** (`double` / `std::string_view` / `const char*`)
@@ -32,51 +36,70 @@ The value to locate every occurrence of.
     `Int64` positions where the case label equals `value`, one entry per
     match, `display_name` `"pos"`, plain default integer index.
 
-## Examples
+## Errors
 
-Example 1. Locate every occurrence of a repeated case-label value.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Locate every occurrence of a repeated case-label value.
+
+<!-- example: table/reference/dataframe_label/pos_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto orders = DataFrame(
-    {{"region", Shelf(pluss::make_note({"east", "west", "east", "north"}))},
-     {"sales",  Shelf(pluss::make_series({100.0, 200.0, 150.0, 90.0}))}});
-auto labeled = orders.labels().set("region");
+#include <iostream>
 
-auto out = labeled.labels().pos("east");
-std::cout << out;
+int main() {
+  using namespace pluss::table;
+
+  auto orders = DataFrame(
+      {{"region", Shelf(pluss::make_note({"east", "west", "east", "north"}))},
+       {"sales",  Shelf(pluss::make_series({100.0, 200.0, 150.0, 90.0}))}});
+  auto labeled = orders.labels().set("region");
+
+  auto out = labeled.labels().pos("east");
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  0
 1  2
 Name: pos, ptype: Series
 ```
+<!-- /example -->
 
-`"east"` occurs at rows `0` and `2` — both are returned, in ascending order.
-The plain `0`/`1` on the left are just `pos()`'s own default index (the "1st
-match", "2nd match"), not the matched positions themselves — those are the
-values on the right.
+### Example 2
 
-Example 2. Locate a value on a numeric (`Series`) case-label axis, using the
-`double` overload.
+Locate a value on a numeric (`Series`) case-label axis, using the `double` overload.
 
+<!-- example: table/reference/dataframe_label/pos_2.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto readings = DataFrame(
-    {{"sales", Shelf(pluss::make_series({100.0, 200.0, 150.0, 90.0}))}},
-    Shelf(pluss::make_series({10.0, 20.0, 10.0, 30.0})));
-std::cout << readings;
+#include <iostream>
 
-auto out = readings.labels().pos(10.0);
-std::cout << out;
+int main() {
+  using namespace pluss::table;
+
+  auto readings = DataFrame(
+      {{"sales", Shelf(pluss::make_series({100.0, 200.0, 150.0, 90.0}))}},
+      Shelf(pluss::make_series({10.0, 20.0, 10.0, 30.0})));
+  std::cout << readings; std::cout << "\n";
+
+  auto out = readings.labels().pos(10.0);
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (readings)
+Output
 
 ```text
 ============
@@ -88,51 +111,78 @@ std::cout << out;
 30   | 90   
 ------------
 [4 cs x 1 feat]
-```
-
-### Output (pos(10.0))
-
-```text
 0  0
 1  2
 Name: pos, ptype: Series
 ```
+<!-- /example -->
 
-`10.0` occurs at rows `0` and `2`, the same shape of result as the `Note`-kind
-case above, just matched by numeric equality instead of string equality.
+### Example 3
 
-Example 3. Look up a value that doesn't occur, to see the call throw.
+Look up a value that doesn't occur, to see the call throw.
 
+<!-- example: table/reference/dataframe_label/pos_3.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto orders = DataFrame(
-    {{"region", Shelf(pluss::make_note({"east", "west", "east", "north"}))},
-     {"sales",  Shelf(pluss::make_series({100.0, 200.0, 150.0, 90.0}))}});
-auto labeled = orders.labels().set("region");
+#include <iostream>
 
-try {
-  auto out = labeled.labels().pos("south");
-} catch (const std::exception& e) {
-  std::cout << "threw\n";
+int main() {
+  using namespace pluss::table;
+
+  auto orders = DataFrame(
+      {{"region", Shelf(pluss::make_note({"east", "west", "east", "north"}))},
+       {"sales",  Shelf(pluss::make_series({100.0, 200.0, 150.0, 90.0}))}});
+  auto labeled = orders.labels().set("region");
+
+  try {
+    auto out = labeled.labels().pos("south");
+  } catch (const std::exception& e) {
+    std::cout << "threw\n";
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
 threw
 ```
+<!-- /example -->
 
-`"south"` never appears among the case labels, so the call throws instead of
-returning an empty `Shelf` — check [`has("south")`](has.md) first if the
-value's presence isn't already guaranteed.
+### Example 4
 
-## Notes
+An error: a frame without a value cannot be used.
 
-- Throws if `value` doesn't occur at all — check
-  [`has(value)`](has.md) first if absence is possible.
-- Returns *every* match, unlike [`find()`](find.md)'s first-match-only lookup.
+<!-- example: table/reference/dataframe_label/pos_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto readings = DataFrame(
+      {{"sales", Shelf(pluss::make_series({100.0, 200.0, 150.0, 90.0}))}},
+      Shelf(pluss::make_series({10.0, 20.0, 10.0, 30.0})));
+  DataFrame bad;
+  try {
+    auto out = bad.labels().pos(10.0);
+  } catch (const pluss::Error& e) {
+    std::cout << "pos: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+pos: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -151,3 +201,4 @@ value's presence isn't already guaranteed.
     <span class="title">rename</span>
   </a>
 </div>
+

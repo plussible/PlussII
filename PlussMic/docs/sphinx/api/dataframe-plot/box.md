@@ -5,7 +5,7 @@
 
 [Back to DataFramePlotAccessor API Reference](../../dataframe_plot_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 pluss::pl::Studio DataFramePlotAccessor::box(pluss::RangeView<std::string_view> features = {}) const
@@ -44,6 +44,15 @@ the box statistics are computed — an invalid or missing cell simply doesn't co
 data point to its feature's box, rather than appearing as a visible gap or `NULL` marker.
 ```
 
+- An empty (default) `features` list infers every numeric feature in the frame — see the
+  important callout above.
+- Non-finite values are dropped per feature before the box statistics are computed, rather
+  than appearing as gaps.
+- Every feature shares one pane, positioned side by side by feature name — not a mosaic of
+  separate panes (contrast [`hist()`](hist.md)'s multi-feature mosaic layout).
+- Returns a `pluss::pl::Studio` — see [`line()`](line.md)'s important callout for how to
+  view or save the result.
+
 ## Parameters
 
 **features** (`pluss::RangeView<std::string_view>` or `std::initializer_list<std::string_view>`,
@@ -69,90 +78,210 @@ numeric feature is required"` after the empty list resolves to nothing.
     A figure with one pane containing one box per requested (or inferred) feature, x-axis
     ticks labeled with each feature's name.
 
-## Examples
+## Errors
 
-Example 1. No explicit features: every numeric feature in the frame is summarized.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+No explicit features: every numeric feature in the frame is summarized.
+
+<!-- example: table/reference/dataframe_plot/box_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto scores = DataFrame({
-    {"midterm", Shelf(pluss::make_series({71.0, 82.0, 93.0, 65.0, 88.0}))},
-    {"final",   Shelf(pluss::make_series({75.0, 85.0, 91.0, 60.0, 92.0}))},
-    {"cohort",  Shelf(pluss::make_note({"Morning", "Evening", "Morning", "Evening", "Morning"}))},
-});
+#include <iostream>
 
-auto chart = scores.plot().box();
-chart.show();
-```
+int main() {
+  using namespace pluss::table;
 
-`box()` with no arguments summarizes both `midterm` and `final` (the two `Series`-kind
-features) as two side-by-side boxes; `cohort` (Note-kind) is silently excluded since it
-isn't numeric.
+  auto scores = DataFrame({
+      {"midterm", Shelf(pluss::make_series({71.0, 82.0, 93.0, 65.0, 88.0}))},
+      {"final",   Shelf(pluss::make_series({75.0, 85.0, 91.0, 60.0, 92.0}))},
+      {"cohort",  Shelf(pluss::make_note({"Morning", "Evening", "Morning", "Evening", "Morning"}))},
+  });
 
-![Output of Example 1](img/box-1.svg)
+  auto chart = scores.plot().box();
 
-Example 2. An explicit feature subset, via `initializer_list`.
-
-```cpp
-auto chart = scores.plot().box({"midterm", "final"});
-chart.show();
-```
-
-Same result as Example 1 here, but written explicitly — useful when the frame has more
-numeric features than you want summarized together.
-
-![Output of Example 2](img/box-2.svg)
-
-Example 3. The same explicit subset via a reusable `RangeView`.
-
-```cpp
-std::vector<std::string_view> names{"midterm", "final"};
-auto chart = scores.plot().box(names);
-chart.save_pdf("scores_box.pdf");
-```
-
-![Output of Example 3](img/box-3.svg)
-
-Example 4. An explicit `BoxPlotOptions`.
-
-```cpp
-BoxPlotOptions box_options;
-box_options.alpha = 0.8;
-box_options.line_width = 1.6;
-
-auto chart = scores.plot().box({"midterm", "final"}, box_options);
-chart.show();
-```
-
-![Output of Example 4](img/box-4.svg)
-
-Example 5. A feature that isn't numeric throws immediately.
-
-```cpp
-try {
-  auto bad = scores.plot().box({"cohort"});
-} catch (const pluss::Error& e) {
-  std::cout << e.message();
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
 }
 ```
 
-### Output
+Output
+
+```text
+panes: 1
+```
+<!-- /example -->
+
+### Example 2
+
+An explicit feature subset, via `initializer_list`.
+
+<!-- example: table/reference/dataframe_plot/box_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto scores = DataFrame({
+      {"midterm", Shelf(pluss::make_series({71.0, 82.0, 93.0, 65.0, 88.0}))},
+      {"final",   Shelf(pluss::make_series({75.0, 85.0, 91.0, 60.0, 92.0}))},
+      {"cohort",  Shelf(pluss::make_note({"Morning", "Evening", "Morning", "Evening", "Morning"}))},
+  });
+  auto chart = scores.plot().box({"midterm", "final"});
+
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+panes: 1
+```
+<!-- /example -->
+
+### Example 3
+
+The same explicit subset via a reusable `RangeView`.
+
+<!-- example: table/reference/dataframe_plot/box_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto scores = DataFrame({
+      {"midterm", Shelf(pluss::make_series({71.0, 82.0, 93.0, 65.0, 88.0}))},
+      {"final",   Shelf(pluss::make_series({75.0, 85.0, 91.0, 60.0, 92.0}))},
+      {"cohort",  Shelf(pluss::make_note({"Morning", "Evening", "Morning", "Evening", "Morning"}))},
+  });
+  std::vector<std::string_view> names{"midterm", "final"};
+  auto chart = scores.plot().box(names);
+  chart.save_pdf("scores_box.pdf");
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+panes: 1
+```
+<!-- /example -->
+
+### Example 4
+
+An explicit `BoxPlotOptions`.
+
+<!-- example: table/reference/dataframe_plot/box_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto scores = DataFrame({
+      {"midterm", Shelf(pluss::make_series({71.0, 82.0, 93.0, 65.0, 88.0}))},
+      {"final",   Shelf(pluss::make_series({75.0, 85.0, 91.0, 60.0, 92.0}))},
+      {"cohort",  Shelf(pluss::make_note({"Morning", "Evening", "Morning", "Evening", "Morning"}))},
+  });
+  BoxPlotOptions box_options;
+  box_options.alpha = 0.8;
+  box_options.line_width = 1.6;
+
+  auto chart = scores.plot().box({"midterm", "final"}, box_options);
+
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+panes: 1
+```
+<!-- /example -->
+
+### Example 5
+
+A feature that isn't numeric throws immediately.
+
+<!-- example: table/reference/dataframe_plot/box_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto scores = DataFrame({
+      {"midterm", Shelf(pluss::make_series({71.0, 82.0, 93.0, 65.0, 88.0}))},
+      {"final",   Shelf(pluss::make_series({75.0, 85.0, 91.0, 60.0, 92.0}))},
+      {"cohort",  Shelf(pluss::make_note({"Morning", "Evening", "Morning", "Evening", "Morning"}))},
+  });
+  try {
+    auto bad = scores.plot().box({"cohort"});
+  } catch (const pluss::Error& e) {
+    std::cout << e.message();
+  }
+  return 0;
+}
+```
+
+Output
 
 ```text
 DataFrame::plot().box: feature 'cohort' is not a numeric Series
 ```
+<!-- /example -->
 
-## Notes
+### Example 6
 
-- An empty (default) `features` list infers every numeric feature in the frame — see the
-  important callout above.
-- Non-finite values are dropped per feature before the box statistics are computed, rather
-  than appearing as gaps.
-- Every feature shares one pane, positioned side by side by feature name — not a mosaic of
-  separate panes (contrast [`hist()`](hist.md)'s multi-feature mosaic layout).
-- Returns a `pluss::pl::Studio` — see [`line()`](line.md)'s important callout for how to
-  view or save the result.
+An error: a frame without a value cannot be used.
+
+<!-- example: table/reference/dataframe_plot/box_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto scores = DataFrame({
+      {"midterm", Shelf(pluss::make_series({71.0, 82.0, 93.0, 65.0, 88.0}))},
+      {"final",   Shelf(pluss::make_series({75.0, 85.0, 91.0, 60.0, 92.0}))},
+      {"cohort",  Shelf(pluss::make_note({"Morning", "Evening", "Morning", "Evening", "Morning"}))},
+  });
+  DataFrame bad;
+  try {
+    auto chart = bad.plot().box();
+  } catch (const pluss::Error& e) {
+    std::cout << "box: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+box: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -173,3 +302,4 @@ DataFrame::plot().box: feature 'cohort' is not a numeric Series
     <span class="title">brief</span>
   </a>
 </div>
+

@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: a5389db47043 -->
 
 # Registry::labels
 

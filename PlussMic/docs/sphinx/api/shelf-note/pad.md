@@ -36,6 +36,16 @@ forward to [`Shelf::pad()`](../shelf/pad.md). Requires the bound shelf to be
 `pad()` only ever grows a cell — a cell already at or beyond `width` comes back
 unchanged, never truncated.
 
+- `ShelfNoteAccessor::pad()` is a one-line forward to
+  [`Shelf::pad()`](../shelf/pad.md) — identical behavior and throws.
+- `pad()` only grows; a cell already at or beyond `width` is returned unchanged,
+  never truncated.
+- `width` is measured in Unicode codepoints, the same unit
+  [`length()`](length.md) counts.
+- `Center`'s extra fill character (when the amount needed is odd) always goes on
+  the right.
+- A null cell on input stays null on output.
+
 ## Parameters
 
 **width** (`std::int64_t`)
@@ -57,75 +67,130 @@ multi-byte UTF-8 fill sequences.
     A new `Note`-kind shelf, same length as the bound shelf, holding the
     padded (or unchanged) text.
 
-## Examples
+## Errors
 
-Example 1. Zero-padding numeric-looking codes to a fixed width via the accessor.
+Raises `pluss::Error` when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Zero-padding numeric-looking codes to a fixed width via the accessor.
+
+<!-- example: table/reference/shelf_note/pad_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto ids = Shelf(pluss::make_note({"7", "42", "103"}));
-auto out = ids.nt().pad(4, TextAlign::Right, '0');
-std::cout << out;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto ids = Shelf(pluss::make_note({"7", "42", "103"}));
+  auto out = ids.nt().pad(4, TextAlign::Right, '0');
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  0007
 1  0042
 2  0103
-
 ptype: Note
 ```
+<!-- /example -->
 
-Example 2. `TextAlign::Center` splits fill between both sides, extra character
-on the right.
+### Example 2
 
+`TextAlign::Center` splits fill between both sides, extra character on the right.
+
+<!-- example: table/reference/shelf_note/pad_2.cpp -->
 ```cpp
-auto codes = Shelf(pluss::make_note({"A", "BB", "CCCC"}));
-auto out2 = codes.nt().pad(6, TextAlign::Center, '.');
-std::cout << out2;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto codes = Shelf(pluss::make_note({"A", "BB", "CCCC"}));
+  auto out2 = codes.nt().pad(6, TextAlign::Center, '.');
+  std::cout << out2; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  ..A...
 1  ..BB..
 2  .CCCC.
-
 ptype: Note
 ```
+<!-- /example -->
 
-Example 3. A negative `width` throws — the same message
-[`Shelf::pad()`](../shelf/pad.md) produces directly.
+### Example 3
 
+A negative `width` throws — the same message [`Shelf::pad()`](../shelf/pad.md) produces directly.
+
+<!-- example: table/reference/shelf_note/pad_3.cpp -->
 ```cpp
-try {
-  auto bad = codes.nt().pad(-1);
-} catch (const pluss::Error& e) {
-  std::cout << e.message();
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto codes = Shelf(pluss::make_note({"A", "BB", "CCCC"}));
+  try {
+    auto bad = codes.nt().pad(-1);
+  } catch (const pluss::Error& e) {
+    std::cout << e.message();
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
 Shelf::pad: width must be >= 0
 ```
+<!-- /example -->
 
-## Notes
+### Example 4
 
-- `ShelfNoteAccessor::pad()` is a one-line forward to
-  [`Shelf::pad()`](../shelf/pad.md) — identical behavior and throws.
-- `pad()` only grows; a cell already at or beyond `width` is returned unchanged,
-  never truncated.
-- `width` is measured in Unicode codepoints, the same unit
-  [`length()`](length.md) counts.
-- `Center`'s extra fill character (when the amount needed is odd) always goes on
-  the right.
-- A null cell on input stays null on output.
+An error: a shelf without a value cannot be used.
+
+<!-- example: table/reference/shelf_note/pad_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto ids = Shelf(pluss::make_note({"7", "42", "103"}));
+  Shelf bad;
+  try {
+    auto out = bad.nt().pad(4, TextAlign::Right, '0');
+  } catch (const pluss::Error& e) {
+    std::cout << "pad: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+pad: Shelf: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -146,3 +211,4 @@ Shelf::pad: width must be >= 0
     <span class="title">partition</span>
   </a>
 </div>
+

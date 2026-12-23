@@ -4,7 +4,7 @@
 
 [Back to ShelfLabelAccessor API Reference](../../shelf_label_accessor_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 Shelf ShelfLabelAccessor::pos(double value) const
@@ -22,6 +22,10 @@ The `double` overload converts `value` to its display-string form and
 dispatches to the `std::string_view` overload internally — both end up
 comparing against the case labels' own string representation.
 
+- Throws if `value` doesn't occur at all.
+- Returns *every* match, unlike [`find()`](find.md)'s first-match-only
+  lookup.
+
 ## Parameters
 
 **value** (`double` / `std::string_view`)
@@ -34,81 +38,135 @@ The value to locate every occurrence of.
     `Int64` positions where the case label equals `value`, one entry per
     match, `display_name` `"pos"`, plain default integer index.
 
-## Examples
+## Errors
 
-Example 1. Locate every occurrence of a repeated case-label value.
+Raises `pluss::Error` when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Locate every occurrence of a repeated case-label value.
+
+<!-- example: table/reference/shelf_label/pos_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto tagged = Shelf(pluss::make_series({100.0, 200.0, 150.0, 90.0}))
-                  .label().set(Shelf(pluss::make_note({"east", "west", "east", "north"})));
+#include <iostream>
 
-auto out = tagged.label().pos("east");
-std::cout << out;
-```
+int main() {
+  using namespace pluss::table;
 
-### Output
+  auto tagged = Shelf(pluss::make_series({100.0, 200.0, 150.0, 90.0}))
+                    .label().set(Shelf(pluss::make_note({"east", "west", "east", "north"})));
 
-```text
-0  0
-1  2
-Name: pos, ptype: Series
-```
-
-`"east"` occurs at rows `0` and `2` — both are returned, in ascending order.
-The plain `0`/`1` on the left are just `pos()`'s own default index (the "1st
-match", "2nd match"), not the matched positions themselves — those are the
-values on the right.
-
-Example 2. Locate a value on a numeric case-label axis, using the `double`
-overload.
-
-```cpp
-auto readings = Shelf(pluss::make_series({100.0, 200.0, 150.0, 90.0}))
-                     .label().set(Shelf(pluss::make_series({10.0, 20.0, 10.0, 30.0})));
-
-auto out2 = readings.label().pos(10.0);
-std::cout << out2;
-```
-
-### Output
-
-```text
-0  0
-1  2
-Name: pos, ptype: Series
-```
-
-`10.0` occurs at rows `0` and `2`, the same shape of result as the `Note`-kind
-case above, just matched by numeric equality instead of string equality.
-
-Example 3. Look up a value that doesn't occur, to see the call throw.
-
-```cpp
-try {
-  auto bad = tagged.label().pos("south");
-} catch (const pluss::Error& e) {
-  std::string msg(e.message());
-  std::cout << msg.substr(0, msg.find('\n')) << "\n";
+  auto out = tagged.label().pos("east");
+  std::cout << out; std::cout << "\n";
+  return 0;
 }
 ```
 
-### Output
+Output
+
+```text
+0  0
+1  2
+Name: pos, ptype: Series
+```
+<!-- /example -->
+
+### Example 2
+
+Locate a value on a numeric case-label axis, using the `double` overload.
+
+<!-- example: table/reference/shelf_label/pos_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto readings = Shelf(pluss::make_series({100.0, 200.0, 150.0, 90.0}))
+                       .label().set(Shelf(pluss::make_series({10.0, 20.0, 10.0, 30.0})));
+
+  auto out2 = readings.label().pos(10.0);
+  std::cout << out2; std::cout << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+0  0
+1  2
+Name: pos, ptype: Series
+```
+<!-- /example -->
+
+### Example 3
+
+Look up a value that doesn't occur, to see the call throw.
+
+<!-- example: table/reference/shelf_label/pos_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto tagged = Shelf(pluss::make_series({100.0, 200.0, 150.0, 90.0}))
+                    .label().set(Shelf(pluss::make_note({"east", "west", "east", "north"})));
+  try {
+    auto bad = tagged.label().pos("south");
+  } catch (const pluss::Error& e) {
+    std::string msg(e.message());
+    std::cout << msg.substr(0, msg.find('\n')) << "\n";
+  }
+  return 0;
+}
+```
+
+Output
 
 ```text
 Shelf::label().pos: label not found
 ```
+<!-- /example -->
 
-`"south"` never appears among the case labels, so the call throws instead of
-returning an empty `Shelf` — check [`has(...)`](has.md) first if the
-value's presence isn't already guaranteed.
+### Example 4
 
-## Notes
+An error: a shelf without a value cannot be used.
 
-- Throws if `value` doesn't occur at all.
-- Returns *every* match, unlike [`find()`](find.md)'s first-match-only
-  lookup.
+<!-- example: table/reference/shelf_label/pos_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto tagged = Shelf(pluss::make_series({100.0, 200.0, 150.0, 90.0}))
+                    .label().set(Shelf(pluss::make_note({"east", "west", "east", "north"})));
+  Shelf bad;
+  try {
+    auto out = bad.label().pos("east");
+  } catch (const pluss::Error& e) {
+    std::cout << "pos: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+pos: Shelf: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -127,3 +185,4 @@ value's presence isn't already guaranteed.
     <span class="title">range</span>
   </a>
 </div>
+

@@ -5,7 +5,7 @@
 
 [Back to ContingencyTable API Reference](../../dataframe_contingency_accessor_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 ContingencyTable ContingencyTable::condition(std::string_view dim) const
@@ -28,6 +28,17 @@ That makes `condition(...)` the targeted normalization surface:
 - `condition({"city"})` -> divide within each `city`
 - `condition({"city", "weekend"})` -> divide within each `(city, weekend)` cell family
 
+- `condition(...)` does not remove dimensions. It only changes how values are
+  normalized.
+- Conditioning is applied to the **current retained table**. If you slice or
+  marginalize first, the conditional shares are computed on that transformed object,
+  not on the original unsliced contingency.
+- Duplicate dimension names are rejected.
+- Unknown dimension names are rejected.
+- Zero-denominator slices render as `0` rather than producing `NaN` cells. That is why
+  city `A` above shows `0, 0` in the sliced weekend-only example instead of undefined
+  values.
+
 ## Parameters
 
 **dim / dims**
@@ -40,36 +51,39 @@ One or more retained dimension names already present on the `ContingencyTable`.
     A new retained table with the same dimensions and levels, but with conditional
     shares materialized at render/export time instead of raw counts.
 
-## When To Use It
+## Errors
 
-Use `condition(...)` when the question is not "what share of the whole table is this?"
-but rather "what share within this parent slice is this?"
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
-Typical interpretations:
+## Practical Examples
 
-- `condition({"city"})` -> channel mix within each city
-- `condition({"channel"})` -> city composition within each channel
-- `condition({"city", "weekend"})` -> channel mix within each city/weekend slice
+### Example 1
 
-## Examples
+Condition on the row dimension.
 
-Example 1. Condition on the row dimension.
-
+<!-- example: table/reference/dataframe_contingency/condition_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto df = DataFrame({
-    {"city", Shelf(pluss::make_note({"A", "A", "B", "B", "B"}))},
-    {"channel", Shelf(pluss::make_note({"Cash", "Card", "Cash", "Cash", "Card"}))},
-});
+#include <iostream>
 
-auto out = df.contingency("city", "channel")
-             .condition({"city"})
-             .to_frame();
-std::cout << out;
+int main() {
+  using namespace pluss::table;
+
+  auto df = DataFrame({
+      {"city", Shelf(pluss::make_note({"A", "A", "B", "B", "B"}))},
+      {"channel", Shelf(pluss::make_note({"Cash", "Card", "Cash", "Cash", "Card"}))},
+  });
+
+  auto out = df.contingency("city", "channel")
+               .condition({"city"})
+               .to_frame();
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 =======================================
@@ -80,17 +94,33 @@ std::cout << out;
 ---------------------------------------
 [2 cs x 3 feat]
 ```
+<!-- /example -->
 
-Example 2. Condition on the column dimension instead.
+### Example 2
 
+Condition on the column dimension instead.
+
+<!-- example: table/reference/dataframe_contingency/condition_2.cpp -->
 ```cpp
-auto out = df.contingency("city", "channel")
-             .condition({"channel"})
-             .to_frame();
-std::cout << out;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto df = DataFrame({
+      {"city", Shelf(pluss::make_note({"A", "A", "B", "B", "B"}))},
+      {"channel", Shelf(pluss::make_note({"Cash", "Card", "Cash", "Cash", "Card"}))},
+  });
+  auto out = df.contingency("city", "channel")
+               .condition({"channel"})
+               .to_frame();
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ===============================
@@ -101,45 +131,86 @@ std::cout << out;
 -------------------------------
 [2 cs x 3 feat]
 ```
+<!-- /example -->
 
-Example 3. Condition after slicing to normalize within the remaining subset
-rather than the original whole table.
+### Example 3
 
+Condition after slicing to normalize within the remaining subset rather than the original whole table.
+
+<!-- example: table/reference/dataframe_contingency/condition_3.cpp -->
 ```cpp
-auto df = DataFrame({
-    {"city", Shelf(pluss::make_note({"A", "A", "B", "B", "B"}))},
-    {"channel", Shelf(pluss::make_note({"Cash", "Card", "Cash", "Cash", "Card"}))},
-    {"weekend", Shelf(pluss::make_note({"no", "no", "no", "yes", "yes"}))},
-});
+#include <pluss/pluss.h>
 
-auto out = df.contingency({"city", "channel", "weekend"})
-             .slice({{"weekend", "yes"}})
-             .condition({"city"})
-             .to_frame({"city"}, {"channel"});
-std::cout << out;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto df = DataFrame({
+      {"city", Shelf(pluss::make_note({"A", "A", "B", "B", "B"}))},
+      {"channel", Shelf(pluss::make_note({"Cash", "Card", "Cash", "Cash", "Card"}))},
+      {"weekend", Shelf(pluss::make_note({"no", "no", "no", "yes", "yes"}))},
+  });
+
+  auto out = df.contingency({"city", "channel", "weekend"})
+               .slice({{"weekend", "yes"}})
+               .condition({"city"})
+               .to_frame({"city"}, {"channel"});
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 =======================
      | city  Card  Cash
 -----------------------
-0    | A     0     0
-1    | B     0.5   0.5
+0    | A     0     0   
+1    | B     0.5   0.5 
 -----------------------
 [2 cs x 3 feat]
 ```
+<!-- /example -->
 
-## Notes
+### Example 4
 
-- `condition(...)` does not remove dimensions. It only changes how values are
-  normalized.
-- Conditioning is applied to the **current retained table**. If you slice or
-  marginalize first, the conditional shares are computed on that transformed object,
-  not on the original unsliced contingency.
-- Duplicate dimension names are rejected.
-- Unknown dimension names are rejected.
-- Zero-denominator slices render as `0` rather than producing `NaN` cells. That is why
-  city `A` above shows `0, 0` in the sliced weekend-only example instead of undefined
-  values.
+An error: a frame without a value cannot be used.
+
+<!-- example: table/reference/dataframe_contingency/condition_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto df = DataFrame({
+      {"city", Shelf(pluss::make_note({"A", "A", "B", "B", "B"}))},
+      {"channel", Shelf(pluss::make_note({"Cash", "Card", "Cash", "Cash", "Card"}))},
+  });
+  DataFrame bad;
+  try {
+    auto out = bad.contingency("city", "channel")
+                 .condition({"city"})
+                 .to_frame();
+  } catch (const pluss::Error& e) {
+    std::cout << "condition: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+condition: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
+
+## See Also
+
+
+
+

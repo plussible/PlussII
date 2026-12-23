@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 7eab62acd409 -->
 
 # Catalog::equals
 

@@ -19,6 +19,14 @@ replacing each cell with a `Bool` — a direct forward to
 [`matches()`](matches.md) with a start-anchored pattern for anything more
 flexible.
 
+- `ShelfNoteAccessor::starts()` is a one-line forward to
+  [`Shelf::starts()`](../shelf/starts.md) — identical behavior and throws.
+- Case-sensitive, literal comparison only — no regex mode. Normalize with
+  [`lower()`](lower.md)/[`casefold()`](casefold.md) first, or use
+  [`matches()`](matches.md), for anything more flexible.
+- Changes the payload kind from `Note` to `Series` (`Bool`).
+- A null cell on input stays null on output.
+
 ## Parameters
 
 **prefix** (`std::string_view`)
@@ -32,58 +40,102 @@ matches every non-null cell.
     A new `Bool`-typed `Series` shelf, same length as the bound shelf, holding
     the elementwise prefix check.
 
-## Examples
+## Errors
 
-Example 1. Check a text shelf for a literal prefix.
+Raises `pluss::Error` when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Check a text shelf for a literal prefix.
+
+<!-- example: table/reference/shelf_note/starts_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto codes = Shelf(pluss::make_note({"SKU-1001", "sku-1002", "REF-2003"}));
-auto out = codes.nt().starts("SKU-");
-std::cout << out;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto codes = Shelf(pluss::make_note({"SKU-1001", "sku-1002", "REF-2003"}));
+  auto out = codes.nt().starts("SKU-");
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  true
 1  false
 2  false
-
 ptype: Series
 ```
+<!-- /example -->
 
-Row `1` (`"sku-1002"`) doesn't match — the comparison is case-sensitive.
+### Example 2
 
-Example 2. A non-`Note` shelf throws — the same message
-[`Shelf::starts()`](../shelf/starts.md) produces directly.
+A non-`Note` shelf throws — the same message [`Shelf::starts()`](../shelf/starts.md) produces directly.
 
+<!-- example: table/reference/shelf_note/starts_2.cpp -->
 ```cpp
-auto numbers = Shelf(pluss::make_series({1.0, 2.0, 3.0}));
-try {
-  auto bad = numbers.nt().starts("1");
-} catch (const pluss::Error& e) {
-  std::string msg(e.message());
-  std::cout << msg.substr(0, msg.find('\n')) << "\n";
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto numbers = Shelf(pluss::make_series({1.0, 2.0, 3.0}));
+  try {
+    auto bad = numbers.nt().starts("1");
+  } catch (const pluss::Error& e) {
+    std::string msg(e.message());
+    std::cout << msg.substr(0, msg.find('\n')) << "\n";
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
 Shelf::starts: expected Note payload
 ```
+<!-- /example -->
 
-## Notes
+### Example 3
 
-- `ShelfNoteAccessor::starts()` is a one-line forward to
-  [`Shelf::starts()`](../shelf/starts.md) — identical behavior and throws.
-- Case-sensitive, literal comparison only — no regex mode. Normalize with
-  [`lower()`](lower.md)/[`casefold()`](casefold.md) first, or use
-  [`matches()`](matches.md), for anything more flexible.
-- Changes the payload kind from `Note` to `Series` (`Bool`).
-- A null cell on input stays null on output.
+An error: a shelf without a value cannot be used.
+
+<!-- example: table/reference/shelf_note/starts_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto codes = Shelf(pluss::make_note({"SKU-1001", "sku-1002", "REF-2003"}));
+  Shelf bad;
+  try {
+    auto out = bad.nt().starts("SKU-");
+  } catch (const pluss::Error& e) {
+    std::cout << "starts: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+starts: Shelf: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -104,3 +156,4 @@ Shelf::starts: expected Note payload
     <span class="title">strip</span>
   </a>
 </div>
+

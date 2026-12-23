@@ -5,12 +5,14 @@
 
 [Back to DataFrameGroupBuilder API Reference](../../dataframe_group_accessor_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
+DataFrameGrouped DataFrameGroupBuilder::by(std::string_view key) const
 DataFrameGrouped DataFrameGroupBuilder::by(std::initializer_list<std::string_view> keys) const
 DataFrameGrouped DataFrameGroupBuilder::by(pluss::RangeView<std::string_view> keys) const
 DataFrameGrouped DataFrameGroupBuilder::by(const DataFrame::LabelGroup& keys) const
+template <typename NameRange> DataFrameGrouped DataFrameGroupBuilder::by(const NameRange& keys) const
 ```
 
 ## What It Does
@@ -34,6 +36,16 @@ So `by({"city", "product"})` means rows are grouped by `(city, product)`, not
 by `city` alone with `product` acting as a later optional pass. Two rows land
 in the same group only when every key in the tuple matches.
 
+- The initializer-list and `RangeView` forms are semantically the same; the
+  `RangeView` form is for dynamic key lists.
+- `LabelGroup` is stricter than ordinary key lists: it requires the source frame to
+  already have case labels, and it rejects "both `label` and `names`" at once.
+- Group order is not chosen by `by(...)` alone. It also depends on the `sort` option
+  captured earlier by `group(...)`: unsorted groups appear in first-occurrence order;
+  sorted groups appear in ascending key order.
+- For multi-key grouping, "ascending key order" means lexicographic tuple order:
+  first key primary, second key tie-breaker, and so on.
+
 ## Parameters
 
 **keys** (`initializer_list<string_view>` / `pluss::RangeView<...>`)
@@ -56,25 +68,39 @@ Use exactly one of them. `LabelGroup{.label = "region"}` is the single-level for
     A grouped handle that carries the original frame, the resolved group keys,
     and the `GroupOptions` captured by `group(...)`.
 
-## Examples
+## Errors
 
-Example 1. Group by one ordinary feature.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Group by one ordinary feature.
+
+<!-- example: table/reference/dataframe_group/by_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto sales = DataFrame({
-    {"city", Shelf(pluss::make_note({"Accra", "Accra", "Tema", "Tema"}))},
-    {"amount", Shelf(pluss::make_series({100.0, 80.0, 50.0, 40.0}))},
-    {"units", Shelf(pluss::make_series({2.0, 1.0, 3.0, 1.0}))},
-});
+#include <iostream>
 
-auto grouped = sales.group({.dropnull = true}).by({"city"});
-auto out = grouped.sum();
-std::cout << out;
+int main() {
+  using namespace pluss::table;
+
+  auto sales = DataFrame({
+      {"city", Shelf(pluss::make_note({"Accra", "Accra", "Tema", "Tema"}))},
+      {"amount", Shelf(pluss::make_series({100.0, 80.0, 50.0, 40.0}))},
+      {"units", Shelf(pluss::make_series({2.0, 1.0, 3.0, 1.0}))},
+  });
+
+  auto grouped = sales.group({.dropnull = true}).by({"city"});
+  auto out = grouped.sum();
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ===================================
@@ -85,29 +111,38 @@ std::cout << out;
 -----------------------------------
 [2 cs x 3 feat]
 ```
+<!-- /example -->
 
-`by({"city"})` says "rows with the same `city` belong to the same group". The actual
-work still happens at `.sum()`.
+### Example 2
 
-Example 2. Group by several ordinary features at once.
+Group by several ordinary features at once.
 
+<!-- example: table/reference/dataframe_group/by_2.cpp -->
 ```cpp
-auto orders = DataFrame({
-    {"city", Shelf(pluss::make_note({"Accra", "Accra", "Accra", "Tema"}))},
-    {"product", Shelf(pluss::make_note({"Tea", "Tea", "Coffee", "Tea"}))},
-    {"amount", Shelf(pluss::make_series({100.0, 80.0, 30.0, 50.0}))},
-});
+#include <pluss/pluss.h>
 
-auto out = orders.group({.sort = true})
-               .by({"city", "product"})
-               .agg({
-                   {"orders", "", DataFrame::GroupOp::Count},
-                   {"revenue", "amount", DataFrame::GroupOp::Sum},
-               });
-std::cout << out;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto orders = DataFrame({
+      {"city", Shelf(pluss::make_note({"Accra", "Accra", "Accra", "Tema"}))},
+      {"product", Shelf(pluss::make_note({"Tea", "Tea", "Coffee", "Tea"}))},
+      {"amount", Shelf(pluss::make_series({100.0, 80.0, 30.0, 50.0}))},
+  });
+
+  auto out = orders.group({.sort = true})
+                 .by({"city", "product"})
+                 .agg({
+                     {"orders", "", DataFrame::GroupOp::Count},
+                     {"revenue", "amount", DataFrame::GroupOp::Sum},
+                 });
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ======================================
@@ -119,31 +154,37 @@ std::cout << out;
 --------------------------------------
 [3 cs x 4 feat]
 ```
+<!-- /example -->
 
-Now the group key is the full tuple `(city, product)`, not either feature on its own.
-`(Accra, Tea)` occurs on rows `0` and `1`, so `orders` is `2` and `revenue` sums both
-amounts (`100 + 80 = 180`). With `sort = true`, the three groups print in ascending
-key order — `(Accra, Coffee)` before `(Accra, Tea)` before `(Tema, Tea)` — rather than
-the order each combination first appeared.
+### Example 3
 
-Example 3. Group by case-label levels instead of ordinary columns.
+Group by case-label levels instead of ordinary columns.
 
+<!-- example: table/reference/dataframe_group/by_3.cpp -->
 ```cpp
-auto indexed = DataFrame({
-    {"region", Shelf(pluss::make_note({"North", "North", "South", "South"}))},
-    {"year", Shelf(pluss::make_series({2023.0, 2024.0, 2023.0, 2024.0}))},
-    {"amount", Shelf(pluss::make_series({100.0, 250.0, 80.0, 120.0}))},
-}).labels().set({"region", "year"});
+#include <pluss/pluss.h>
 
-auto out = indexed.group()
-                  .by(DataFrame::LabelGroup{.label = "region"})
-                  .agg({
-                      {"amount_sum", "amount", DataFrame::GroupOp::Sum},
-                  });
-std::cout << out;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto indexed = DataFrame({
+      {"region", Shelf(pluss::make_note({"North", "North", "South", "South"}))},
+      {"year", Shelf(pluss::make_series({2023.0, 2024.0, 2023.0, 2024.0}))},
+      {"amount", Shelf(pluss::make_series({100.0, 250.0, 80.0, 120.0}))},
+  }).labels().set({"region", "year"});
+
+  auto out = indexed.group()
+                    .by(DataFrame::LabelGroup{.label = "region"})
+                    .agg({
+                        {"amount_sum", "amount", DataFrame::GroupOp::Sum},
+                    });
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 =========================
@@ -154,34 +195,45 @@ std::cout << out;
 -------------------------
 [2 cs x 2 feat]
 ```
+<!-- /example -->
 
-`label().set({"region", "year"})` moves those two ordinary columns onto the case axis
-as a two-level case label. `LabelGroup{.label = "region"}` then groups by only the
-`region` level of that composite label, ignoring `year` entirely — so both `North`
-rows (from 2023 and 2024) collapse into one group, and likewise for `South`. This is
-useful when the grouping identity already lives on the case axis and you do not want
-to materialize it as ordinary columns first.
+### Example 4
 
-## Failure Modes
+An error: a frame without a value cannot be used.
 
-- empty feature-key list -> validation error
-- duplicate feature key names -> validation error
-- unknown feature key names -> validation error at grouped execution time
-- `LabelGroup` with neither `label` nor `names` -> validation error
-- `LabelGroup` with both `label` and `names` -> validation error
-- `LabelGroup` on a frame with no case labels -> validation error
+<!-- example: table/reference/dataframe_group/by_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
 
-## Notes
+#include <iostream>
 
-- The initializer-list and `RangeView` forms are semantically the same; the
-  `RangeView` form is for dynamic key lists.
-- `LabelGroup` is stricter than ordinary key lists: it requires the source frame to
-  already have case labels, and it rejects "both `label` and `names`" at once.
-- Group order is not chosen by `by(...)` alone. It also depends on the `sort` option
-  captured earlier by `group(...)`: unsorted groups appear in first-occurrence order;
-  sorted groups appear in ascending key order.
-- For multi-key grouping, "ascending key order" means lexicographic tuple order:
-  first key primary, second key tie-breaker, and so on.
+int main() {
+  using namespace pluss::table;
+  auto indexed = DataFrame({
+      {"region", Shelf(pluss::make_note({"North", "North", "South", "South"}))},
+      {"year", Shelf(pluss::make_series({2023.0, 2024.0, 2023.0, 2024.0}))},
+      {"amount", Shelf(pluss::make_series({100.0, 250.0, 80.0, 120.0}))},
+  }).labels().set({"region", "year"});
+  DataFrame bad;
+  try {
+    auto out = bad.group()
+                      .by(DataFrame::LabelGroup{.label = "region"})
+                      .agg({
+                          {"amount_sum", "amount", DataFrame::GroupOp::Sum},
+                      });
+  } catch (const pluss::Error& e) {
+    std::cout << "by: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+by: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -196,3 +248,4 @@ to materialize it as ordinary columns first.
     <span class="title">agg</span>
   </a>
 </div>
+

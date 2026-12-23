@@ -46,6 +46,20 @@ position whose *own* source value is missing does **not** come back `NULL` here
 position carries forward the smoothed estimate from whatever came before. Only
 positions before `min_count` real observations have been seen are `NULL`.
 
+- Only `Mean`, `Var`, and `Std` are supported; anything else throws
+  `"Shelf::decay: only Mean, Var, and Std are supported"`.
+- `alpha` must be in `(0, 1]`, or it throws
+  `"Shelf::decay: alpha must be in (0, 1]"`.
+- A position whose own value is missing is *not* `NULL` in the output — it
+  carries forward the smoothed estimate from prior real observations. Only
+  positions before `min_count` real observations have accumulated are `NULL`.
+  See Example 3.
+- `adjusted = false` requires the source shelf to carry no validity mask at
+  all (not just no missing values within one) — pass `adjusted = true` (the
+  default) if the source might carry a mask. See Example 5.
+- `bias_corrected` (for `Var`/`Std`) effectively requires at least 2 real
+  observations, independent of `min_count` — see Example 4.
+
 ## Parameters
 
 **alpha** (`double`)
@@ -82,145 +96,202 @@ Only relevant with `adjusted = true`: whether a gap consumes a decay step
     A new shelf, same length as the bound source, holding the exponentially-
     weighted statistic at each position.
 
-## Examples
+## Errors
 
-Example 1. An exponentially-weighted mean, `adjusted = true` (the default).
+Raises `pluss::Error` when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+An exponentially-weighted mean, `adjusted = true` (the default).
+
+<!-- example: table/reference/shelf_ts/ewm_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto values = Shelf(pluss::make_series({10.0, 20.0, 30.0}));
-auto out = values.ts().ewm(0.5);
-std::cout << out;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto values = Shelf(pluss::make_series({10.0, 20.0, 30.0}));
+  auto out = values.ts().ewm(0.5);
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  10
 1  16.66666667
 2  24.28571429
-
 ptype: Series
 ```
+<!-- /example -->
 
-Position `1` weighs `10` and `20` by `(1 - alpha)` and `1` respectively
-(normalized): `(10*1 + 20*2) / (1 + 2) = 50/3 ≈ 16.667`. Position `2` continues
-the same geometric weighting over all three values.
+### Example 2
 
-Example 2. The same data with `adjusted = false` — the classic recursive
-formula gives a different (and simpler) result.
+The same data with `adjusted = false` — the classic recursive formula gives a different (and simpler) result.
 
+<!-- example: table/reference/shelf_ts/ewm_2.cpp -->
 ```cpp
-auto out2 = values.ts().ewm(0.5, WindowStatistic::Mean, false);
-std::cout << out2;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto values = Shelf(pluss::make_series({10.0, 20.0, 30.0}));
+  auto out2 = values.ts().ewm(0.5, WindowStatistic::Mean, false);
+  std::cout << out2; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  10
 1  15
 2  22.5
-
 ptype: Series
 ```
+<!-- /example -->
 
-`y0 = x0 = 10`; `y1 = 0.5*20 + 0.5*10 = 15`; `y2 = 0.5*30 + 0.5*15 = 22.5` — each
-step blends the new value with the *previous smoothed output*, rather than
-re-normalizing against every raw value seen so far the way `adjusted = true`
-does.
+### Example 3
 
-Example 3. `ignore_nulls` changes how a gap affects the decay applied to later
-positions.
+`ignore_nulls` changes how a gap affects the decay applied to later positions.
 
+<!-- example: table/reference/shelf_ts/ewm_3.cpp -->
 ```cpp
-auto with_gap = Shelf(
-    pluss::make_series({10.0, 20.0, 30.0}),
-    pluss::make_series(std::vector<bool>{true, false, true})
-);
+#include <pluss/pluss.h>
 
-auto counts_gap = with_gap.ts().ewm(0.5);
-auto skips_gap = with_gap.ts().ewm(0.5, WindowStatistic::Mean, true, true, 1, true);
-std::cout << counts_gap;
-std::cout << skips_gap;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto with_gap = Shelf(
+      pluss::make_series({10.0, 20.0, 30.0}),
+      pluss::make_series(std::vector<bool>{true, false, true})
+  );
+
+  auto counts_gap = with_gap.ts().ewm(0.5);
+  auto skips_gap = with_gap.ts().ewm(0.5, WindowStatistic::Mean, true, true, 1, true);
+  std::cout << counts_gap; std::cout << "\n";
+  std::cout << skips_gap; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  10
 1  10
 2  26
-
 ptype: Series
+
 0  10
 1  10
 2  23.33333333
-
 ptype: Series
 ```
+<!-- /example -->
 
-Position `1` (the masked-missing `20.0`) carries forward `10` in both cases —
-its own value never surfaces, but it also isn't `NULL`. Position `2` differs:
-with the default `ignore_nulls = false`, the gap at position `1` still counts as
-an elapsed decay step, so `30.0` is weighted as if two steps had passed since
-`10.0` (`26`). With `ignore_nulls = true`, the gap is skipped entirely for decay
-purposes, so `30.0` is weighted as if it immediately followed `10.0`
-(`23.333`).
+### Example 4
 
-Example 4. `Var`, with the default `bias_corrected = true` — position `0` needs
-at least 2 real observations to bias-correct at all, regardless of `min_count`.
+`Var`, with the default `bias_corrected = true` — position `0` needs at least 2 real observations to bias-correct at all, regardless of `min_count`.
 
+<!-- example: table/reference/shelf_ts/ewm_4.cpp -->
 ```cpp
-auto out3 = values.ts().ewm(0.5, WindowStatistic::Var);
-std::cout << out3;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto values = Shelf(pluss::make_series({10.0, 20.0, 30.0}));
+  auto out3 = values.ts().ewm(0.5, WindowStatistic::Var);
+  std::cout << out3; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  NaN
 1  50
 2  92.85714286
-
 ptype: Series
 ```
+<!-- /example -->
 
-Position `0` has only one observation, and the bias-corrected variance of one value
-is 0 divided by 0, so it's `NaN`.
+### Example 5
 
-Example 5. `adjusted = false` with a nullable source shelf throws.
+`adjusted = false` with a nullable source shelf throws.
 
+<!-- example: table/reference/shelf_ts/ewm_5.cpp -->
 ```cpp
-try {
-  auto bad = with_gap.ts().ewm(0.5, WindowStatistic::Mean, false);
-} catch (const pluss::Error& e) {
-  std::cout << e.message();
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto with_gap = Shelf(
+      pluss::make_series({10.0, 20.0, 30.0}),
+      pluss::make_series(std::vector<bool>{true, false, true})
+  );
+  try {
+    auto bad = with_gap.ts().ewm(0.5, WindowStatistic::Mean, false);
+  } catch (const pluss::Error& e) {
+    std::cout << e.message();
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
 Shelf::decay(adjusted=false): nullable input requires adjusted=true
 ```
+<!-- /example -->
 
-## Notes
+### Example 6
 
-- Only `Mean`, `Var`, and `Std` are supported; anything else throws
-  `"Shelf::decay: only Mean, Var, and Std are supported"`.
-- `alpha` must be in `(0, 1]`, or it throws
-  `"Shelf::decay: alpha must be in (0, 1]"`.
-- A position whose own value is missing is *not* `NULL` in the output — it
-  carries forward the smoothed estimate from prior real observations. Only
-  positions before `min_count` real observations have accumulated are `NULL`.
-  See Example 3.
-- `adjusted = false` requires the source shelf to carry no validity mask at
-  all (not just no missing values within one) — pass `adjusted = true` (the
-  default) if the source might carry a mask. See Example 5.
-- `bias_corrected` (for `Var`/`Std`) effectively requires at least 2 real
-  observations, independent of `min_count` — see Example 4.
+An error: a shelf without a value cannot be used.
+
+<!-- example: table/reference/shelf_ts/ewm_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto values = Shelf(pluss::make_series({10.0, 20.0, 30.0}));
+  Shelf bad;
+  try {
+    auto out = bad.ts().ewm(0.5);
+  } catch (const pluss::Error& e) {
+    std::cout << "ewm: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+ewm: TimeSeriesAccessor::ewm: source Shelf is undefined. It has no value: it was declared without one, or its value was moved to another variable. Give it a value before passing it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -240,3 +311,4 @@ Shelf::decay(adjusted=false): nullable input requires adjusted=true
     <span class="title">expanding</span>
   </a>
 </div>
+

@@ -24,6 +24,10 @@ are always a single flat sequence, so `ShelfLabelAccessor::map` never has
 that concern.
 ```
 
+- `fn` must return a `ShelfValue` of a kind consistent with the rest of the
+  output (a length-1 `Shelf` wrapped in `ShelfValue`, as constructed above).
+- Only the case labels change — the bound shelf's own values are untouched.
+
 ## Parameters
 
 **fn** (`const std::function<ShelfValue(const ShelfValue&)>&`)
@@ -37,53 +41,137 @@ and returning its replacement.
     A new shelf, holding the same values as `*this`, with case labels
     replaced by `fn`'s output.
 
-## Examples
+## Errors
 
-Example 1. Append a suffix to every case label.
+Raises `pluss::Error` when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Append a suffix to every case label.
+
+<!-- example: table/reference/shelf_label/map_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto tagged = Shelf(pluss::make_series({100.0, 200.0, 150.0, 90.0}))
-                  .label().set(Shelf(pluss::make_note({"r1", "r2", "r3", "r4"})));
-std::cout << tagged;
+#include <iostream>
 
-auto out = tagged.label().map([](const ShelfValue& v) {
-  return ShelfValue(Shelf(pluss::make_note({v.to_str() + "!"})));
-});
-std::cout << out;
+int main() {
+  using namespace pluss::table;
+
+  auto tagged = Shelf(pluss::make_series({100.0, 200.0, 150.0, 90.0}))
+                    .label().set(Shelf(pluss::make_note({"r1", "r2", "r3", "r4"})));
+  std::cout << tagged; std::cout << "\n";
+
+  auto out = tagged.label().map([](const ShelfValue& v) {
+    return ShelfValue(Shelf(pluss::make_note(std::vector<std::string>{v.to_str() + "!"})));
+  });
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (before)
+Output
 
 ```text
 r1  100
 r2  200
 r3  150
 r4  90
-
 ptype: Series
-```
 
-### Output (after)
-
-```text
 r1!  100
 r2!  200
 r3!  150
 r4!  90
-
 ptype: Series
 ```
+<!-- /example -->
 
-Each case label is transformed by appending `"!"`; the shelf's own `sales`-
-style values are exactly as they were.
+### Example 2
 
-## Notes
+An error: a shelf without a value cannot be used.
 
-- `fn` must return a `ShelfValue` of a kind consistent with the rest of the
-  output (a length-1 `Shelf` wrapped in `ShelfValue`, as constructed above).
-- Only the case labels change — the bound shelf's own values are untouched.
+<!-- example: table/reference/shelf_label/map_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+
+    auto tagged = Shelf(pluss::make_series({100.0, 200.0, 150.0, 90.0}))
+                      .label().set(Shelf(pluss::make_note({"r1", "r2", "r3", "r4"})));
+    std::cout << tagged; std::cout << "\n";
+  Shelf bad;
+  try {
+      auto out = bad.label().map([](const ShelfValue& v) {
+        return ShelfValue(Shelf(pluss::make_note(std::vector<std::string>{v.to_str() + "!"})));
+      });
+  } catch (const pluss::Error& e) {
+    std::cout << "map: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+r1  100
+r2  200
+r3  150
+r4  90
+ptype: Series
+
+map: Shelf: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
+
+### Example 3
+
+The same call on the entries in the opposite order.
+
+<!-- example: table/reference/shelf_label/map_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto tagged = Shelf(pluss::make_series({90.0, 150.0, 200.0, 100.0}))
+                    .label().set(Shelf(pluss::make_note({"r4", "r3", "r2", "r1"})));
+  std::cout << tagged; std::cout << "\n";
+
+  auto out = tagged.label().map([](const ShelfValue& v) {
+    return ShelfValue(Shelf(pluss::make_note(std::vector<std::string>{v.to_str() + "!"})));
+  });
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+r4  90
+r3  150
+r2  200
+r1  100
+ptype: Series
+
+r4!  90
+r3!  150
+r2!  200
+r1!  100
+ptype: Series
+```
+<!-- /example -->
 
 ## See Also
 
@@ -102,3 +190,4 @@ style values are exactly as they were.
     <span class="title">monotonic</span>
   </a>
 </div>
+

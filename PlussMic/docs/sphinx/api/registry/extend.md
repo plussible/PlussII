@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 9367ec4f5f32 -->
 
 # Registry::extend
 

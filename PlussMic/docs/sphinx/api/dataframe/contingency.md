@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 9e4f0d84257f -->
 
 # DataFrame::contingency
 

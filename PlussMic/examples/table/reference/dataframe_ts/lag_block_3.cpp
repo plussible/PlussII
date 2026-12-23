@@ -1,0 +1,16 @@
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto readings = DataFrame({
+      {"sensor_id", Shelf(pluss::make_series({2, 3, 4, 1}))},
+      {"load",      Shelf(pluss::make_series({20.0, 15.0, 30.0, 10.0}))},
+  });
+
+  auto out = readings.features({"load"}).ts().lag_block({1, 2});
+  std::cout << out; std::cout << "\n";
+  return 0;
+}

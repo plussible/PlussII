@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 45f3fb1a1c0e -->
 
 # ArchiveLabelAccessor::intersect
 

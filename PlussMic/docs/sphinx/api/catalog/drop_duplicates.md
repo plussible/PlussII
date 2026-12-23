@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 59ea398e86f1 -->
 
 # Catalog::drop_duplicates
 

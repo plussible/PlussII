@@ -5,7 +5,7 @@
 
 [Back to DataFramePlotAccessor API Reference](../../dataframe_plot_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 pluss::pl::Studio DataFramePlotAccessor::brief(
@@ -40,6 +40,18 @@ other method always constructs and returns a fresh `Studio`.
 
 Shares the "empty features means every numeric feature" rule with [`box()`](box.md) — see
 that page's important callout for the exact rule and throw text.
+
+- Empty (default) `features` infers every numeric feature — see [`box()`](box.md)'s
+  important callout for the exact rule.
+- The two-argument-plus-figure overload composes in place into an existing `Studio&`; every
+  other method on this accessor (including `brief()`'s own other overload) always creates a
+  fresh one — see the important callout above.
+- `max_cases` truncates displayed rows, not the underlying feature selection.
+- Non-finite cell values always render as the literal text `"nan"`, independent of
+  `precision`.
+- The rendered pane has no grid, legend, or axis labels — it exists purely to display text.
+- Returns a `pluss::pl::Studio` (or `Studio&` for the in-place overload) — see
+  [`line()`](line.md)'s important callout for how to view or save the result.
 
 ## Parameters
 
@@ -92,147 +104,284 @@ suppressed).
 For the second overload: `pluss::pl::Studio&`, the same reference passed in, with the table
 pane appended.
 
-## Examples
+## Errors
 
-Example 1. Default options: every numeric feature, up to 10 cases, in a fresh `Studio`.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Default options: every numeric feature, up to 10 cases, in a fresh `Studio`.
+
+<!-- example: table/reference/dataframe_plot/brief_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto metrics = DataFrame({
-    {"revenue",   Shelf(pluss::make_series({100.0, 120.0, 90.0, 150.0, 130.0}))},
-    {"cost",      Shelf(pluss::make_series({60.0, 80.0, 55.0, 95.0, 85.0}))},
-    {"headcount", Shelf(pluss::make_series({12.0, 14.0, 11.0, 16.0, 15.0}))},
-});
+#include <iostream>
 
-auto chart = metrics.plot().brief();
-chart.show();
-```
+int main() {
+  using namespace pluss::table;
 
-A single pane titled `"table"` (the default), with a header row (`case`, `revenue`, `cost`,
-`headcount`) followed by 5 data rows (all 5 cases fit within the default `max_cases = 10`, so
-no truncation line is appended).
+  auto metrics = DataFrame({
+      {"revenue",   Shelf(pluss::make_series({100.0, 120.0, 90.0, 150.0, 130.0}))},
+      {"cost",      Shelf(pluss::make_series({60.0, 80.0, 55.0, 95.0, 85.0}))},
+      {"headcount", Shelf(pluss::make_series({12.0, 14.0, 11.0, 16.0, 15.0}))},
+  });
 
-![Output of Example 1](img/brief-1.svg)
+  auto chart = metrics.plot().brief();
 
-Example 2. An explicit feature subset and a custom title.
-
-```cpp
-BriefPlotOptions options;
-options.title = "Revenue & Cost";
-
-auto chart = metrics.plot().brief({"revenue", "cost"}, options);
-chart.show();
-```
-
-![Output of Example 2](img/brief-2.svg)
-
-Example 3. `max_cases` truncation on a larger frame.
-
-```cpp
-std::vector<double> many_values;
-for (int i = 0; i < 30; ++i) {
-  many_values.push_back(100.0 + i);
-}
-
-auto big = DataFrame({
-    {"value", Shelf(pluss::make_series(many_values))},
-});
-
-BriefPlotOptions capped;
-capped.max_cases = 5;
-
-auto chart = big.plot().brief({}, capped);
-chart.save_pdf("big_brief.pdf");
-```
-
-Only the first 5 of 30 rows are printed, followed by a trailing `"... (25 more cases)"` line.
-
-![Output of Example 3](img/brief-3.svg)
-
-Example 4. `transpose = true`: features become rows, cases become columns.
-
-```cpp
-BriefPlotOptions transposed;
-transposed.transpose = true;
-
-auto chart = metrics.plot().brief({}, transposed);
-```
-
-The header row now reads `feature`, `case_0`, `case_1`, ..., and each subsequent row is one
-feature's values across all shown cases — useful when there are many features but few cases,
-the opposite orientation of the default layout.
-
-![Output of Example 4](img/brief-4.svg)
-
-Example 5. `features_per_table` and `tables_per_row`: splitting a wide feature set into
-side-by-side sub-tables.
-
-```cpp
-BriefPlotOptions split;
-split.features_per_table = 2;
-split.tables_per_row = 2;
-
-auto chart = metrics.plot().brief({}, split);
-chart.show();
-```
-
-With 3 features and `features_per_table = 2`, the feature set splits into two sub-tables
-(`revenue`/`cost`, then `headcount` alone); `tables_per_row = 2` places both side by side in
-the same row of text, separated by `table_gap_spaces` (4, the default) spaces.
-
-![Output of Example 5](img/brief-5.svg)
-
-Example 6. The in-place overload: appending a `brief()` table into a `Studio` that already
-has a real chart, rather than creating a separate figure.
-
-```cpp
-auto chart = metrics.plot().line({"revenue", "cost"});
-metrics.plot().brief(chart, {"revenue", "cost"});
-chart.show();
-```
-
-`chart` starts as the line plot's figure (one pane); the second call appends a second pane
-containing the `brief()` table directly into the same `Studio`, and returns a reference to
-that same `chart` object (which this example discards, since `chart` itself was already
-modified in place).
-
-![Output of Example 6](img/brief-6.svg)
-
-Example 7. A non-numeric feature name throws, same as [`box()`](box.md).
-
-```cpp
-auto tagged = DataFrame({
-    {"revenue", Shelf(pluss::make_series({100.0, 120.0, 90.0}))},
-    {"region",  Shelf(pluss::make_note({"East", "West", "East"}))},
-});
-
-try {
-  auto bad = tagged.plot().brief({"revenue", "region"});
-} catch (const pluss::Error& e) {
-  std::cout << e.message();
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
 }
 ```
 
-### Output
+Output
+
+```text
+panes: 1
+```
+<!-- /example -->
+
+### Example 2
+
+An explicit feature subset and a custom title.
+
+<!-- example: table/reference/dataframe_plot/brief_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto metrics = DataFrame({
+      {"revenue",   Shelf(pluss::make_series({100.0, 120.0, 90.0, 150.0, 130.0}))},
+      {"cost",      Shelf(pluss::make_series({60.0, 80.0, 55.0, 95.0, 85.0}))},
+      {"headcount", Shelf(pluss::make_series({12.0, 14.0, 11.0, 16.0, 15.0}))},
+  });
+  BriefPlotOptions options;
+  options.title = "Revenue & Cost";
+
+  auto chart = metrics.plot().brief({"revenue", "cost"}, options);
+
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+panes: 1
+```
+<!-- /example -->
+
+### Example 3
+
+`max_cases` truncation on a larger frame.
+
+<!-- example: table/reference/dataframe_plot/brief_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  std::vector<double> many_values;
+  for (int i = 0; i < 30; ++i) {
+    many_values.push_back(100.0 + i);
+  }
+
+  auto big = DataFrame({
+      {"value", Shelf(pluss::make_series(many_values))},
+  });
+
+  BriefPlotOptions capped;
+  capped.max_cases = 5;
+
+  auto chart = big.plot().brief({}, capped);
+  chart.save_pdf("big_brief.pdf");
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+panes: 1
+```
+<!-- /example -->
+
+### Example 4
+
+`transpose = true`: features become rows, cases become columns.
+
+<!-- example: table/reference/dataframe_plot/brief_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto metrics = DataFrame({
+      {"revenue",   Shelf(pluss::make_series({100.0, 120.0, 90.0, 150.0, 130.0}))},
+      {"cost",      Shelf(pluss::make_series({60.0, 80.0, 55.0, 95.0, 85.0}))},
+      {"headcount", Shelf(pluss::make_series({12.0, 14.0, 11.0, 16.0, 15.0}))},
+  });
+  BriefPlotOptions transposed;
+  transposed.transpose = true;
+
+  auto chart = metrics.plot().brief({}, transposed);
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+panes: 1
+```
+<!-- /example -->
+
+### Example 5
+
+`features_per_table` and `tables_per_row`: splitting a wide feature set into side-by-side sub-tables.
+
+<!-- example: table/reference/dataframe_plot/brief_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto metrics = DataFrame({
+      {"revenue",   Shelf(pluss::make_series({100.0, 120.0, 90.0, 150.0, 130.0}))},
+      {"cost",      Shelf(pluss::make_series({60.0, 80.0, 55.0, 95.0, 85.0}))},
+      {"headcount", Shelf(pluss::make_series({12.0, 14.0, 11.0, 16.0, 15.0}))},
+  });
+  BriefPlotOptions split;
+  split.features_per_table = 2;
+  split.tables_per_row = 2;
+
+  auto chart = metrics.plot().brief({}, split);
+
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+panes: 1
+```
+<!-- /example -->
+
+### Example 6
+
+The in-place overload: appending a `brief()` table into a `Studio` that already has a real chart, rather than creating a separate figure.
+
+<!-- example: table/reference/dataframe_plot/brief_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto metrics = DataFrame({
+      {"revenue",   Shelf(pluss::make_series({100.0, 120.0, 90.0, 150.0, 130.0}))},
+      {"cost",      Shelf(pluss::make_series({60.0, 80.0, 55.0, 95.0, 85.0}))},
+      {"headcount", Shelf(pluss::make_series({12.0, 14.0, 11.0, 16.0, 15.0}))},
+  });
+  auto chart = metrics.plot().line({"revenue", "cost"});
+  metrics.plot().brief(chart, {"revenue", "cost"});
+
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+panes: 2
+```
+<!-- /example -->
+
+### Example 7
+
+A non-numeric feature name throws, same as [`box()`](box.md).
+
+<!-- example: table/reference/dataframe_plot/brief_7.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto tagged = DataFrame({
+      {"revenue", Shelf(pluss::make_series({100.0, 120.0, 90.0}))},
+      {"region",  Shelf(pluss::make_note({"East", "West", "East"}))},
+  });
+
+  try {
+    auto bad = tagged.plot().brief({"revenue", "region"});
+  } catch (const pluss::Error& e) {
+    std::cout << e.message();
+  }
+  return 0;
+}
+```
+
+Output
 
 ```text
 DataFrame::plot().brief: feature 'region' is not a numeric Series
 ```
+<!-- /example -->
 
-## Notes
+### Example 8
 
-- Empty (default) `features` infers every numeric feature — see [`box()`](box.md)'s
-  important callout for the exact rule.
-- The two-argument-plus-figure overload composes in place into an existing `Studio&`; every
-  other method on this accessor (including `brief()`'s own other overload) always creates a
-  fresh one — see the important callout above.
-- `max_cases` truncates displayed rows, not the underlying feature selection.
-- Non-finite cell values always render as the literal text `"nan"`, independent of
-  `precision`.
-- The rendered pane has no grid, legend, or axis labels — it exists purely to display text.
-- Returns a `pluss::pl::Studio` (or `Studio&` for the in-place overload) — see
-  [`line()`](line.md)'s important callout for how to view or save the result.
+An error: a frame without a value cannot be used.
+
+<!-- example: table/reference/dataframe_plot/brief_8.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto metrics = DataFrame({
+      {"revenue",   Shelf(pluss::make_series({100.0, 120.0, 90.0, 150.0, 130.0}))},
+      {"cost",      Shelf(pluss::make_series({60.0, 80.0, 55.0, 95.0, 85.0}))},
+      {"headcount", Shelf(pluss::make_series({12.0, 14.0, 11.0, 16.0, 15.0}))},
+  });
+  DataFrame bad;
+  try {
+    auto chart = bad.plot().brief();
+  } catch (const pluss::Error& e) {
+    std::cout << "brief: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+brief: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -251,3 +400,4 @@ DataFrame::plot().brief: feature 'region' is not a numeric Series
     <span class="title">corr_heatmap</span>
   </a>
 </div>
+

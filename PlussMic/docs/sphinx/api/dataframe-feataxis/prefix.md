@@ -16,6 +16,11 @@ DataFrame DataFrameFeatureAxisAccessor::prefix(std::string_view prefix) const
 Prepends `prefix` to **every** feature name on the frame. Values, case labels,
 and row order are all unaffected — only the names change.
 
+- Applies to **every** feature, unconditionally — combine with
+  [`like()`](like.md)/[`match()`](match.md) first (and rejoin) if only some
+  features should be renamed.
+- Values, case labels, and row order are completely unaffected.
+
 ## Parameters
 
 **prefix** (`std::string_view`)
@@ -27,24 +32,38 @@ Text inserted before every existing feature name.
 `DataFrame`
     A new frame with every feature renamed to `prefix + original_name`.
 
-## Examples
+## Errors
 
-Example 1. Prefix every feature name on a mixed-kind frame.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Prefix every feature name on a mixed-kind frame.
+
+<!-- example: table/reference/dataframe_feataxis/prefix_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto orders = DataFrame(
-    {{"sales_units", Shelf(pluss::make_series({100.0, 120.0, 90.0}))},
-     {"sales_price", Shelf(pluss::make_series({1.5, 2.0, 1.8}))},
-     {"city",        Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}});
-std::cout << orders;
+#include <iostream>
 
-auto out = orders.feataxis().prefix("raw_");
-std::cout << out;
+int main() {
+  using namespace pluss::table;
+
+  auto orders = DataFrame(
+      {{"sales_units", Shelf(pluss::make_series({100.0, 120.0, 90.0}))},
+       {"sales_price", Shelf(pluss::make_series({1.5, 2.0, 1.8}))},
+       {"city",        Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}});
+  std::cout << orders; std::cout << "\n";
+
+  auto out = orders.feataxis().prefix("raw_");
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (before)
+Output
 
 ```text
 =======================================
@@ -55,11 +74,6 @@ std::cout << out;
 2    | 90           1.8          Kumasi
 ---------------------------------------
 [3 cs x 3 feat]
-```
-
-### Output (after)
-
-```text
 =================================================
      | raw_sales_units  raw_sales_price  raw_city
 -------------------------------------------------
@@ -69,16 +83,88 @@ std::cout << out;
 -------------------------------------------------
 [3 cs x 3 feat]
 ```
+<!-- /example -->
 
-Every feature name gets `"raw_"` prepended — there's no way to target only
-some of them with this method.
+### Example 2
 
-## Notes
+An error: a frame without a value cannot be used.
 
-- Applies to **every** feature, unconditionally — combine with
-  [`like()`](like.md)/[`match()`](match.md) first (and rejoin) if only some
-  features should be renamed.
-- Values, case labels, and row order are completely unaffected.
+<!-- example: table/reference/dataframe_feataxis/prefix_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto orders = DataFrame(
+      {{"sales_units", Shelf(pluss::make_series({100.0, 120.0, 90.0}))},
+       {"sales_price", Shelf(pluss::make_series({1.5, 2.0, 1.8}))},
+       {"city",        Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}});
+  DataFrame bad;
+  try {
+    auto out = bad.feataxis().prefix("raw_");
+  } catch (const pluss::Error& e) {
+    std::cout << "prefix: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+prefix: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
+
+### Example 3
+
+The same call on the entries in the opposite order.
+
+<!-- example: table/reference/dataframe_feataxis/prefix_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto orders = DataFrame(
+      {{"sales_units", Shelf(pluss::make_series({90.0, 120.0, 100.0}))},
+       {"sales_price", Shelf(pluss::make_series({1.8, 2.0, 1.5}))},
+       {"city",        Shelf(pluss::make_note({"Kumasi", "Tema", "Accra"}))}});
+  std::cout << orders; std::cout << "\n";
+
+  auto out = orders.feataxis().prefix("raw_");
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+=======================================
+     | sales_units  sales_price  city  
+---------------------------------------
+0    | 90           1.8          Kumasi
+1    | 120          2            Tema  
+2    | 100          1.5          Accra 
+---------------------------------------
+[3 cs x 3 feat]
+=================================================
+     | raw_sales_units  raw_sales_price  raw_city
+-------------------------------------------------
+0    | 90               1.8              Kumasi  
+1    | 120              2                Tema    
+2    | 100              1.5              Accra   
+-------------------------------------------------
+[3 cs x 3 feat]
+```
+<!-- /example -->
 
 ## See Also
 
@@ -97,3 +183,4 @@ some of them with this method.
     <span class="title">series</span>
   </a>
 </div>
+

@@ -5,7 +5,7 @@
 
 [Back to DataFramePlotAccessor API Reference](../../dataframe_plot_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 pluss::pl::Studio DataFramePlotAccessor::pie(std::string_view value_feature,
@@ -31,6 +31,15 @@ finite values"`. This matters for percentage calculations too: the percentage sh
 each slice is computed against the total of the **surviving** (positive, finite) values
 only, not the original column's total.
 ```
+
+- Only finite, strictly positive values are plotted; everything else is silently dropped,
+  and percentages are computed against the filtered total — see the important callout
+  above.
+- `label_feature` omitted falls back to the frame's own row labels.
+- `precision` is shared between the percentage and value text, clamped to `0..12`.
+- An entirely-filtered-out feature throws rather than producing an empty chart.
+- Returns a `pluss::pl::Studio` — see [`line()`](line.md)'s important callout for how to
+  view or save the result.
 
 ## Parameters
 
@@ -71,122 +80,238 @@ unlabeled).
 `pluss::pl::Studio`
     A figure with one pane containing a single pie trace.
 
-## Examples
+## Errors
 
-Example 1. Default options: explicit label feature, showing label and percentage.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Default options: explicit label feature, showing label and percentage.
+
+<!-- example: table/reference/dataframe_plot/pie_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto budget = DataFrame({
-    {"category", Shelf(pluss::make_note({"Engineering", "Sales", "Support", "Marketing"}))},
-    {"spend",    Shelf(pluss::make_series({420.0, 180.0, 90.0, 130.0}))},
-});
+#include <iostream>
 
-auto chart = budget.plot().pie("spend", "category");
-chart.show();
-```
+int main() {
+  using namespace pluss::table;
 
-Each slice is labeled with its category name and its percentage of the total `spend`
-(e.g. `"Engineering | 51.2%"`, computed to `precision = 1` decimal place by default).
+  auto budget = DataFrame({
+      {"category", Shelf(pluss::make_note({"Engineering", "Sales", "Support", "Marketing"}))},
+      {"spend",    Shelf(pluss::make_series({420.0, 180.0, 90.0, 130.0}))},
+  });
 
-![Output of Example 1](img/pie-1.svg)
+  auto chart = budget.plot().pie("spend", "category");
 
-Example 2. No `label_feature`: falls back to the frame's own row labels.
-
-```cpp
-auto by_case = DataFrame({
-    {"spend", Shelf(pluss::make_series({420.0, 180.0, 90.0, 130.0}))},
-}, Shelf(pluss::make_note({"eng", "sales", "support", "marketing"})));
-
-auto chart = by_case.plot().pie("spend");
-chart.show();
-```
-
-Since `label_feature` is omitted, each slice is labeled with `by_case`'s own row labels
-(`"eng"`, `"sales"`, `"support"`, `"marketing"`) instead of a separate feature column.
-
-![Output of Example 2](img/pie-2.svg)
-
-Example 3. Non-positive and non-finite values are dropped — and the remaining slices'
-percentages are computed against the smaller, filtered total.
-
-```cpp
-auto mixed = DataFrame({
-    {"category", Shelf(pluss::make_note({"A", "B", "C", "D"}))},
-    {"spend",    Shelf(pluss::make_series({100.0, -50.0, 0.0, 300.0}))},
-});
-
-auto chart = mixed.plot().pie("spend", "category");
-chart.save_pdf("mixed_pie.pdf");
-```
-
-Only `"A"` (100.0) and `"D"` (300.0) survive the filter; `"B"` (negative) and `"C"` (zero)
-are dropped entirely — they never appear as slices or in the legend. The percentages shown
-are `25.0%` and `75.0%` — computed against `100 + 300 = 400`, not the original four-row
-total.
-
-![Output of Example 3](img/pie-3.svg)
-
-Example 4. `show_value = true` alongside the defaults, and a custom `separator`.
-
-```cpp
-PiePlotOptions options;
-options.show_value = true;
-options.separator = " — ";
-options.precision = 0;
-
-auto chart = budget.plot().pie("spend", "category", options);
-chart.show();
-```
-
-Each slice now shows all three pieces joined by `" — "`: label, percentage, and raw value,
-e.g. `"Engineering — 51% — 420"` (rounded to `precision = 0` decimal places).
-
-![Output of Example 4](img/pie-4.svg)
-
-Example 5. All label text disabled — slices are drawn and colored, but unlabeled.
-
-```cpp
-PiePlotOptions bare_options;
-bare_options.show_label = false;
-bare_options.show_percent = false;
-
-auto chart = budget.plot().pie("spend", "category", bare_options);
-```
-
-![Output of Example 5](img/pie-5.svg)
-
-Example 6. Every row filtered out throws.
-
-```cpp
-auto empty_after_filter = DataFrame({
-    {"spend", Shelf(pluss::make_series({0.0, -5.0, -10.0}))},
-});
-
-try {
-  auto bad = empty_after_filter.plot().pie("spend");
-} catch (const pluss::Error& e) {
-  std::cout << e.message();
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
 }
 ```
 
-### Output
+Output
+
+```text
+panes: 1
+```
+<!-- /example -->
+
+### Example 2
+
+No `label_feature`: falls back to the frame's own row labels.
+
+<!-- example: table/reference/dataframe_plot/pie_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto by_case = DataFrame({
+      {"spend", Shelf(pluss::make_series({420.0, 180.0, 90.0, 130.0}))},
+  }, Shelf(pluss::make_note({"eng", "sales", "support", "marketing"})));
+
+  auto chart = by_case.plot().pie("spend");
+
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+panes: 1
+```
+<!-- /example -->
+
+### Example 3
+
+Non-positive and non-finite values are dropped — and the remaining slices' percentages are computed against the smaller, filtered total.
+
+<!-- example: table/reference/dataframe_plot/pie_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto mixed = DataFrame({
+      {"category", Shelf(pluss::make_note({"A", "B", "C", "D"}))},
+      {"spend",    Shelf(pluss::make_series({100.0, -50.0, 0.0, 300.0}))},
+  });
+
+  auto chart = mixed.plot().pie("spend", "category");
+  chart.save_pdf("mixed_pie.pdf");
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+panes: 1
+```
+<!-- /example -->
+
+### Example 4
+
+`show_value = true` alongside the defaults, and a custom `separator`.
+
+<!-- example: table/reference/dataframe_plot/pie_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto budget = DataFrame({
+      {"category", Shelf(pluss::make_note({"Engineering", "Sales", "Support", "Marketing"}))},
+      {"spend",    Shelf(pluss::make_series({420.0, 180.0, 90.0, 130.0}))},
+  });
+  PiePlotOptions options;
+  options.show_value = true;
+  options.separator = " — ";
+  options.precision = 0;
+
+  auto chart = budget.plot().pie("spend", "category", options);
+
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+panes: 1
+```
+<!-- /example -->
+
+### Example 5
+
+All label text disabled — slices are drawn and colored, but unlabeled.
+
+<!-- example: table/reference/dataframe_plot/pie_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto budget = DataFrame({
+      {"category", Shelf(pluss::make_note({"Engineering", "Sales", "Support", "Marketing"}))},
+      {"spend",    Shelf(pluss::make_series({420.0, 180.0, 90.0, 130.0}))},
+  });
+  PiePlotOptions bare_options;
+  bare_options.show_label = false;
+  bare_options.show_percent = false;
+
+  auto chart = budget.plot().pie("spend", "category", bare_options);
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+panes: 1
+```
+<!-- /example -->
+
+### Example 6
+
+Every row filtered out throws.
+
+<!-- example: table/reference/dataframe_plot/pie_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto empty_after_filter = DataFrame({
+      {"spend", Shelf(pluss::make_series({0.0, -5.0, -10.0}))},
+  });
+
+  try {
+    auto bad = empty_after_filter.plot().pie("spend");
+  } catch (const pluss::Error& e) {
+    std::cout << e.message();
+  }
+  return 0;
+}
+```
+
+Output
 
 ```text
 DataFrame::plot().pie: feature 'spend' has no positive finite values
 ```
+<!-- /example -->
 
-## Notes
+### Example 7
 
-- Only finite, strictly positive values are plotted; everything else is silently dropped,
-  and percentages are computed against the filtered total — see the important callout
-  above.
-- `label_feature` omitted falls back to the frame's own row labels.
-- `precision` is shared between the percentage and value text, clamped to `0..12`.
-- An entirely-filtered-out feature throws rather than producing an empty chart.
-- Returns a `pluss::pl::Studio` — see [`line()`](line.md)'s important callout for how to
-  view or save the result.
+An error: a frame without a value cannot be used.
+
+<!-- example: table/reference/dataframe_plot/pie_7.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto budget = DataFrame({
+      {"category", Shelf(pluss::make_note({"Engineering", "Sales", "Support", "Marketing"}))},
+      {"spend",    Shelf(pluss::make_series({420.0, 180.0, 90.0, 130.0}))},
+  });
+  DataFrame bad;
+  try {
+    auto chart = bad.plot().pie("spend", "category");
+  } catch (const pluss::Error& e) {
+    std::cout << "pie: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+pie: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -205,3 +330,4 @@ DataFrame::plot().pie: feature 'spend' has no positive finite values
     <span class="title">radviz</span>
   </a>
 </div>
+

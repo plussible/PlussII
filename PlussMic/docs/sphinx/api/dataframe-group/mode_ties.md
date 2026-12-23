@@ -33,6 +33,22 @@ one row, with a null value — the same one-row-per-group-at-minimum guarantee e
 other grouped terminal makes, even though this method's row count is not fixed at
 exactly one.
 
+- This is a standalone method, not composable with [`agg()`](agg.md) or
+  [`transform()`](transform.md) in the same call — those require a fixed one-row-
+  per-group shape across every spec, which a variable-length tie set cannot satisfy.
+- Ties are sorted ascending by value, not by first-occurrence order — a deliberate
+  difference from [`mode()`](mode.md) and [`Shelf::freq()`](../shelf/freq.md),
+  justified by this method returning the whole tied set rather than picking one
+  winner from it.
+- Supports the same value-feature kinds as [`mode()`](mode.md): `Note` and numeric
+  `Series`.
+- `dropnull` is not a parameter here — it inherits from the `GroupOptions` already
+  captured by [`group()`](../dataframe/group.md), the same as every other grouped
+  terminal.
+- Scoped to exactly one feature per call, unlike the zero-argument convenience
+  terminals — this is intentional, not a limitation to be lifted later, since
+  combining several features' tie sets has no single obviously-correct behavior.
+
 ## Parameters
 
 **feature** (`std::string_view`)
@@ -58,24 +74,34 @@ even skimming a schema.
     A group contributes as many rows as it has tied values, or exactly one null row
     if it had no observed values at all.
 
-## Examples
+## Practical Examples
 
-Example 1. Contrast with `mode()`: no tie stays one row, a tie becomes two.
+### Example 1
 
+Contrast with `mode()`: no tie stays one row, a tie becomes two.
+
+<!-- example: table/reference/dataframe_group/mode_ties_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto loans = DataFrame({
-    {"region", Shelf(pluss::make_note({"North", "North", "South", "South"}))},
-    {"status", Shelf(pluss::make_note({"good", "good", "bad", "good"}))},
-});
-std::cout << loans;
+#include <iostream>
 
-auto out = loans.group().by({"region"}).mode_ties("status");
-std::cout << out;
+int main() {
+  using namespace pluss::table;
+
+  auto loans = DataFrame({
+      {"region", Shelf(pluss::make_note({"North", "North", "South", "South"}))},
+      {"status", Shelf(pluss::make_note({"good", "good", "bad", "good"}))},
+  });
+  std::cout << loans; std::cout << "\n";
+
+  auto out = loans.group().by({"region"}).mode_ties("status");
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (loans)
+Output
 
 ```text
 =====================
@@ -87,11 +113,6 @@ std::cout << out;
 3    | South   good  
 ---------------------
 [4 cs x 2 feat]
-```
-
-### Output (out)
-
-```text
 ===============================
      | region  status_mode_ties
 -------------------------------
@@ -101,29 +122,35 @@ std::cout << out;
 -------------------------------
 [3 cs x 2 feat]
 ```
+<!-- /example -->
 
-`"North"`'s two statuses are both `"good"`, so it contributes exactly one row.
-`"South"` is tied between `"bad"` and `"good"` (one occurrence each), so it
-contributes two rows — both tied values, sorted ascending (`"bad"` before
-`"good"`) — rather than [`mode()`](mode.md)'s single first-occurrence pick of
-`"bad"` for the same data.
+### Example 2
 
-Example 2. A group with no observed values still produces one row, with a null.
+A group with no observed values still produces one row, with a null.
 
+<!-- example: table/reference/dataframe_group/mode_ties_2.cpp -->
 ```cpp
-auto readings = DataFrame({
-    {"region", Shelf(pluss::make_note({"North", "North", "South", "South"}))},
-    {"status", Shelf(pluss::make_note(
-        {"x", "x", "bad", "good"}),
-        pluss::make_series(std::vector<bool>{false, false, true, true}))},
-});
-std::cout << readings;
+#include <pluss/pluss.h>
 
-auto out = readings.group().by({"region"}).mode_ties("status");
-std::cout << out;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto readings = DataFrame({
+      {"region", Shelf(pluss::make_note({"North", "North", "South", "South"}))},
+      {"status", Shelf(pluss::make_note(
+          {"x", "x", "bad", "good"}),
+          pluss::make_series(std::vector<bool>{false, false, true, true}))},
+  });
+  std::cout << readings; std::cout << "\n";
+
+  auto out = readings.group().by({"region"}).mode_ties("status");
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (readings)
+Output
 
 ```text
 =====================
@@ -135,11 +162,6 @@ std::cout << out;
 3    | South   good  
 ---------------------
 [4 cs x 2 feat]
-```
-
-### Output (out)
-
-```text
 ===============================
      | region  status_mode_ties
 -------------------------------
@@ -149,27 +171,33 @@ std::cout << out;
 -------------------------------
 [3 cs x 2 feat]
 ```
+<!-- /example -->
 
-`"North"` has no valid `status` values at all, so it still contributes exactly one
-row — with a null value, not zero rows. Dropping the group entirely instead would
-break the invariant every other grouped terminal relies on: that every group key
-appears at least once in the output, which matters if downstream code joins this
-result back onto a full list of groups.
+### Example 3
 
-Example 3. Works on numeric value features too, not just `Note`.
+Works on numeric value features too, not just `Note`.
 
+<!-- example: table/reference/dataframe_group/mode_ties_3.cpp -->
 ```cpp
-auto readings3 = DataFrame({
-    {"region", Shelf(pluss::make_note({"A", "A", "A", "B", "B", "B", "B"}))},
-    {"amount", Shelf(pluss::make_series({10.0, 20.0, 20.0, 5.0, 5.0, 9.0, 9.0}))},
-});
-std::cout << readings3;
+#include <pluss/pluss.h>
 
-auto out3 = readings3.group().by({"region"}).mode_ties("amount");
-std::cout << out3;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto readings3 = DataFrame({
+      {"region", Shelf(pluss::make_note({"A", "A", "A", "B", "B", "B", "B"}))},
+      {"amount", Shelf(pluss::make_series({10.0, 20.0, 20.0, 5.0, 5.0, 9.0, 9.0}))},
+  });
+  std::cout << readings3; std::cout << "\n";
+
+  auto out3 = readings3.group().by({"region"}).mode_ties("amount");
+  std::cout << out3; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (readings3)
+Output
 
 ```text
 =====================
@@ -184,11 +212,6 @@ std::cout << out3;
 6    | B       9     
 ---------------------
 [7 cs x 2 feat]
-```
-
-### Output (out3)
-
-```text
 ===============================
      | region  amount_mode_ties
 -------------------------------
@@ -198,30 +221,7 @@ std::cout << out3;
 -------------------------------
 [3 cs x 2 feat]
 ```
-
-`"A"`'s `20` appears twice against `10`'s one occurrence, so `"A"` has a single,
-unambiguous mode. `"B"` is tied between `5` and `9` (two occurrences each), so it
-contributes both, sorted ascending numerically — not lexicographically, which
-matters once values reach double digits (`"9" < "20"` as strings, but `9 < 20` as
-numbers; this method always sorts by the latter for numeric features).
-
-## Notes
-
-- This is a standalone method, not composable with [`agg()`](agg.md) or
-  [`transform()`](transform.md) in the same call — those require a fixed one-row-
-  per-group shape across every spec, which a variable-length tie set cannot satisfy.
-- Ties are sorted ascending by value, not by first-occurrence order — a deliberate
-  difference from [`mode()`](mode.md) and [`Shelf::freq()`](../shelf/freq.md),
-  justified by this method returning the whole tied set rather than picking one
-  winner from it.
-- Supports the same value-feature kinds as [`mode()`](mode.md): `Note` and numeric
-  `Series`.
-- `dropnull` is not a parameter here — it inherits from the `GroupOptions` already
-  captured by [`group()`](../dataframe/group.md), the same as every other grouped
-  terminal.
-- Scoped to exactly one feature per call, unlike the zero-argument convenience
-  terminals — this is intentional, not a limitation to be lifted later, since
-  combining several features' tie sets has no single obviously-correct behavior.
+<!-- /example -->
 
 ## See Also
 
@@ -238,3 +238,4 @@ numbers; this method always sorts by the latter for numeric features).
     <span class="title">mode</span>
   </a>
 </div>
+

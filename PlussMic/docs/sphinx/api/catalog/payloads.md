@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 507932cd0d86 -->
 
 # Catalog::payloads
 

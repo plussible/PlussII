@@ -1,5 +1,5 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 9464dde9d452 -->
+<!-- pluss-signature-hash: b66b5518155f -->
 
 # Catalog::tabelize
 
@@ -8,10 +8,10 @@
 ## Signature
 
 ```cpp
-pluss::table::DataFrame pluss::kindle::Catalog::tabelize(const TabelizePolicy& policy = {}) const
-requires std::constructible_from<pluss::mic::FillValue, const Fill&> pluss::table::DataFrame pluss::kindle::Catalog::tabelize(const Fill& fill) const
+pluss::table::DataFrame pluss::kindle::Catalog::tabelize(const pluss::kindle::TabelizePolicy& policy = {}) const
+template <typename Fill> requires std::constructible_from<pluss::mic::FillValue, const Fill&> pluss::table::DataFrame pluss::kindle::Catalog::tabelize(const Fill& fill) const
 pluss::table::DataFrame pluss::kindle::Catalog::tabelize(const std::unordered_map<std::string, pluss::mic::FillValue>& fills) const
-pluss::table::DataFrame pluss::kindle::Catalog::tabelize(const pluss::mic::Policy::Ragged& policy) const
+pluss::table::DataFrame pluss::kindle::Catalog::tabelize(const pluss::kindle::RaggedPolicy& policy) const
 ```
 
 ## What It Does

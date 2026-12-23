@@ -23,6 +23,12 @@ range is encoded as more than one byte in UTF-8 while still counting as exactly 
 character.
 ```
 
+- `ShelfNoteAccessor::length()` is a one-line forward to
+  [`Shelf::length()`](../shelf/length.md) — identical behavior and throws.
+- Changes the payload kind from `Note` to `Series` (`Int64`).
+- Counts Unicode codepoints, not raw UTF-8 storage bytes.
+- A null cell on input stays null on output.
+
 ## Parameters
 
 `None`
@@ -33,54 +39,102 @@ character.
     A new `Series`-kind (`Int64`) shelf, same length as the bound shelf, holding
     each cell's character count.
 
-## Examples
+## Errors
 
-Example 1. Character count of a plain ASCII text shelf.
+Raises `pluss::Error` when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Character count of a plain ASCII text shelf.
+
+<!-- example: table/reference/shelf_note/length_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto cities = Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}));
-auto out = cities.nt().length();
-std::cout << out;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto cities = Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}));
+  auto out = cities.nt().length();
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  5
 1  4
 2  6
-
 ptype: Series
 ```
+<!-- /example -->
 
-Example 2. A non-`Note` shelf throws — the same message
-[`Shelf::length()`](../shelf/length.md) produces directly.
+### Example 2
 
+A non-`Note` shelf throws — the same message [`Shelf::length()`](../shelf/length.md) produces directly.
+
+<!-- example: table/reference/shelf_note/length_2.cpp -->
 ```cpp
-auto numbers = Shelf(pluss::make_series({1.0, 2.0, 3.0}));
-try {
-  auto bad = numbers.nt().length();
-} catch (const pluss::Error& e) {
-  std::string msg(e.message());
-  std::cout << msg.substr(0, msg.find('\n')) << "\n";
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto numbers = Shelf(pluss::make_series({1.0, 2.0, 3.0}));
+  try {
+    auto bad = numbers.nt().length();
+  } catch (const pluss::Error& e) {
+    std::string msg(e.message());
+    std::cout << msg.substr(0, msg.find('\n')) << "\n";
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
 Shelf::length: expected Note payload
 ```
+<!-- /example -->
 
-## Notes
+### Example 3
 
-- `ShelfNoteAccessor::length()` is a one-line forward to
-  [`Shelf::length()`](../shelf/length.md) — identical behavior and throws.
-- Changes the payload kind from `Note` to `Series` (`Int64`).
-- Counts Unicode codepoints, not raw UTF-8 storage bytes.
-- A null cell on input stays null on output.
+An error: a shelf without a value cannot be used.
+
+<!-- example: table/reference/shelf_note/length_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto cities = Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}));
+  Shelf bad;
+  try {
+    auto out = bad.nt().length();
+  } catch (const pluss::Error& e) {
+    std::cout << "length: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+length: Shelf: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -101,3 +155,4 @@ Shelf::length: expected Note payload
     <span class="title">lower</span>
   </a>
 </div>
+

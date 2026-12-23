@@ -1,5 +1,5 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 1410b735c481 -->
+<!-- pluss-signature-hash: b650bb7f52dc -->
 
 # CatalogPlot3DAccessor::wireframe
 
@@ -8,8 +8,8 @@
 ## Signature
 
 ```cpp
-pluss::pl::Studio pluss::kindle::CatalogPlot3DAccessor::wireframe(std::string_view x_key, std::string_view y_key, std::string_view z_key, pluss::table::GroupOp op = pluss::table::GroupOp::Mean, const pluss::table::Wireframe3DPlotOptions& options = {}) const
-pluss::pl::Studio pluss::kindle::CatalogPlot3DAccessor::wireframe(std::string_view x_key, std::string_view y_key, std::string_view z_key, pluss::table::GroupOp op, const pluss::kindle::CatalogWireframe3DPlotOptions& options) const
+pluss::pl::Studio pluss::kindle::CatalogPlot3DAccessor::wireframe(std::string_view x_key, std::string_view y_key, std::string_view z_key, pluss::table::DataFrame::GroupOp op = pluss::table::DataFrame::GroupOp::Mean, const pluss::table::Wireframe3DPlotOptions& options = {}) const
+pluss::pl::Studio pluss::kindle::CatalogPlot3DAccessor::wireframe(std::string_view x_key, std::string_view y_key, std::string_view z_key, pluss::table::DataFrame::GroupOp op, const CatalogWireframe3DPlotOptions& options) const
 ```
 
 ## What It Does

@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 7b6a6ef16123 -->
 
 # Catalog::mask
 

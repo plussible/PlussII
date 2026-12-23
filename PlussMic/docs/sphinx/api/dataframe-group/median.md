@@ -5,7 +5,7 @@
 
 [Back to DataFrameGroupBuilder API Reference](../../dataframe_group_accessor_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 DataFrame DataFrameGrouped::median() const
@@ -25,6 +25,11 @@ the two middle values.
 When you pass one or more feature names, `median(...)` only aggregates those selected
 value features instead of every remaining non-key value feature.
 
+- Median is robust to extreme values in ways mean is not.
+- Like the other grouped terminals, it can either apply uniformly to every remaining
+  non-key value feature or to a targeted selected subset.
+- A group where the value feature is entirely null has a null median, not `0`.
+
 ## Parameters
 
 **feature** / **features** (`std::string_view` / `initializer_list<string_view>` /
@@ -39,27 +44,37 @@ remaining non-key value feature on the current frame.
     One row per group. The group key column(s) come first, followed by one
     `{feature}_median` column per non-key value feature.
 
-## Examples
+## Practical Examples
 
-Example 1. One group with an odd count, one with an even count.
+### Example 1
 
+One group with an odd count, one with an even count.
+
+<!-- example: table/reference/dataframe_group/median_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto orders = DataFrame({
-    {"city", Shelf(pluss::make_note({"Accra", "Accra", "Accra", "Tema", "Tema"}))},
-    {"amount", Shelf(pluss::make_series({10.0, 50.0, 20.0, 30.0, 70.0}))},
-});
-std::cout << orders;
+#include <iostream>
 
-auto out = orders.features({"city", "amount"})
-               .group()
-               .by({"city"})
-               .median();
-std::cout << out;
+int main() {
+  using namespace pluss::table;
+
+  auto orders = DataFrame({
+      {"city", Shelf(pluss::make_note({"Accra", "Accra", "Accra", "Tema", "Tema"}))},
+      {"amount", Shelf(pluss::make_series({10.0, 50.0, 20.0, 30.0, 70.0}))},
+  });
+  std::cout << orders; std::cout << "\n";
+
+  auto out = orders.features({"city", "amount"})
+                 .group()
+                 .by({"city"})
+                 .median();
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (orders)
+Output
 
 ```text
 ====================
@@ -72,11 +87,6 @@ std::cout << out;
 4    | Tema   70    
 --------------------
 [5 cs x 2 feat]
-```
-
-### Output (out)
-
-```text
 ===========================
      | city   amount_median
 ---------------------------
@@ -85,42 +95,95 @@ std::cout << out;
 ---------------------------
 [2 cs x 2 feat]
 ```
+<!-- /example -->
 
-`"Accra"` has three values; sorted, `10, 20, 50`, the middle one is `20`.
-`"Tema"` has two values, `30` and `70`; with an even count the median is their
-average, `(30 + 70) / 2 = 50`.
+### Example 2
 
-Example 2. Median only one selected value feature.
+Median only one selected value feature.
 
+<!-- example: table/reference/dataframe_group/median_2.cpp -->
 ```cpp
-auto wide = DataFrame({
-    {"city", Shelf(pluss::make_note({"Accra", "Accra", "Tema", "Tema"}))},
-    {"amount", Shelf(pluss::make_series({10.0, 50.0, 30.0, 70.0}))},
-    {"units", Shelf(pluss::make_series({2.0, 9.0, 1.0, 3.0}))},
-});
+#include <pluss/pluss.h>
 
-auto out2 = wide.group().by({"city"}).median({"amount"});
-std::cout << out2;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto wide = DataFrame({
+      {"city", Shelf(pluss::make_note({"Accra", "Accra", "Tema", "Tema"}))},
+      {"amount", Shelf(pluss::make_series({10.0, 50.0, 30.0, 70.0}))},
+      {"units", Shelf(pluss::make_series({2.0, 9.0, 1.0, 3.0}))},
+  });
+
+  auto out2 = wide.group().by({"city"}).median({"amount"});
+  std::cout << out2; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (out2)
+Output
 
 ```text
 ===========================
      | city   amount_median
 ---------------------------
-0    | Accra  30
-1    | Tema   50
+0    | Accra  30           
+1    | Tema   50           
 ---------------------------
 [2 cs x 2 feat]
 ```
+<!-- /example -->
 
-## Notes
+### Example 3
 
-- Median is robust to extreme values in ways mean is not.
-- Like the other grouped terminals, it can either apply uniformly to every remaining
-  non-key value feature or to a targeted selected subset.
-- A group where the value feature is entirely null has a null median, not `0`.
+The same call on the entries in the opposite order.
+
+<!-- example: table/reference/dataframe_group/median_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto orders = DataFrame({
+      {"city", Shelf(pluss::make_note({"Tema", "Tema", "Accra", "Accra", "Accra"}))},
+      {"amount", Shelf(pluss::make_series({70.0, 30.0, 20.0, 50.0, 10.0}))},
+  });
+  std::cout << orders; std::cout << "\n";
+
+  auto out = orders.features({"city", "amount"})
+                 .group()
+                 .by({"city"})
+                 .median();
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+====================
+     | city   amount
+--------------------
+0    | Tema   70    
+1    | Tema   30    
+2    | Accra  20    
+3    | Accra  50    
+4    | Accra  10    
+--------------------
+[5 cs x 2 feat]
+===========================
+     | city   amount_median
+---------------------------
+0    | Tema   50           
+1    | Accra  20           
+---------------------------
+[2 cs x 2 feat]
+```
+<!-- /example -->
 
 ## See Also
 
@@ -137,3 +200,4 @@ std::cout << out2;
     <span class="title">min</span>
   </a>
 </div>
+

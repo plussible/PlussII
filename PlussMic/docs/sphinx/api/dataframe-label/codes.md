@@ -20,6 +20,15 @@ on). For a structured (multi-level) frame, each level is factorized
 frame, the whole flat case-label shelf is factorized into a single `label`
 column.
 
+- Codes are per-level for structured frames; there is no shared numbering
+  across levels.
+- The result's own case labels are the source's case labels, unchanged — only
+  the feature columns differ.
+
+## Parameters
+
+`None`
+
 ## Returns
 
 `DataFrame`
@@ -27,25 +36,35 @@ column.
     unstructured), each holding that level's factorized codes; case labels on
     the result match the source's own case labels.
 
-## Examples
+## Practical Examples
 
-Example 1. Factorize a 2-level structured case axis.
+### Example 1
 
+Factorize a 2-level structured case axis.
+
+<!-- example: table/reference/dataframe_label/codes_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto readings = DataFrame(
-    {{"region", Shelf(pluss::make_note({"east", "east", "west", "west"}))},
-     {"city",   Shelf(pluss::make_note({"Boston", "NYC", "LA", "SF"}))},
-     {"sales",  Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0}))}});
-auto grouped = readings.labels().set({"region", "city"}, true, "/");
-std::cout << grouped;
+#include <iostream>
 
-auto out = grouped.labels().codes();
-std::cout << out;
+int main() {
+  using namespace pluss::table;
+
+  auto readings = DataFrame(
+      {{"region", Shelf(pluss::make_note({"east", "east", "west", "west"}))},
+       {"city",   Shelf(pluss::make_note({"Boston", "NYC", "LA", "SF"}))},
+       {"sales",  Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0}))}});
+  auto grouped = readings.labels().set({"region", "city"}, true, "/");
+  std::cout << grouped; std::cout << "\n";
+
+  auto out = grouped.labels().codes();
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (before)
+Output
 
 ```text
 ===================
@@ -57,11 +76,6 @@ west/LA     | 30
 west/SF     | 40   
 -------------------
 [4 cs x 1 feat]
-```
-
-### Output (after)
-
-```text
 ==========================
             | region  city
 --------------------------
@@ -72,24 +86,31 @@ west/SF     | 1       3
 --------------------------
 [4 cs x 2 feat]
 ```
+<!-- /example -->
 
-`region` only ever sees two distinct values (`"east"` first, then `"west"`), so
-its codes are `0`/`1`; `city` sees four distinct values in row order, so it
-gets a fresh code `0`–`3` for every row.
+### Example 2
 
-Example 2. Factorize an unstructured, single flat case axis — one built by
-[`set(const Shelf&)`](set.md) rather than by promoting a named feature.
+Factorize an unstructured, single flat case axis — one built by [`set(const Shelf&)`](set.md) rather than by promoting a named feature.
 
+<!-- example: table/reference/dataframe_label/codes_2.cpp -->
 ```cpp
-auto orders = DataFrame(
-    {{"sales", Shelf(pluss::make_series({100.0, 200.0, 150.0, 90.0}))}});
-auto tagged = orders.labels().set(Shelf(pluss::make_note({"r1", "r2", "r3", "r4"})));
+#include <pluss/pluss.h>
 
-auto out2 = tagged.labels().codes();
-std::cout << out2;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto orders = DataFrame(
+      {{"sales", Shelf(pluss::make_series({100.0, 200.0, 150.0, 90.0}))}});
+  auto tagged = orders.labels().set(Shelf(pluss::make_note({"r1", "r2", "r3", "r4"})));
+
+  auto out2 = tagged.labels().codes();
+  std::cout << out2; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ============
@@ -102,22 +123,57 @@ r4   | 3
 ------------
 [4 cs x 1 feat]
 ```
+<!-- /example -->
 
-`tagged`'s case labels came from `set(const Shelf&)` — the raw-axis overload,
-which never populates `case_axis_` — so `.labels().has()` is `false` here, and
-`codes()` takes the unstructured branch: one column, always named `"label"`,
-factorizing the whole flat shelf. Contrast with a frame built by promoting a
-*named* feature (like `set("region")`), which — even with only one promoted
-name — still creates a genuine one-level `case_axis_`, so `codes()` takes the
-structured branch instead and names the column after that level (`"region"`,
-not `"label"`).
+### Example 3
 
-## Notes
+The same call on the entries in the opposite order.
 
-- Codes are per-level for structured frames; there is no shared numbering
-  across levels.
-- The result's own case labels are the source's case labels, unchanged — only
-  the feature columns differ.
+<!-- example: table/reference/dataframe_label/codes_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto readings = DataFrame(
+      {{"region", Shelf(pluss::make_note({"west", "west", "east", "east"}))},
+       {"city",   Shelf(pluss::make_note({"SF", "LA", "NYC", "Boston"}))},
+       {"sales",  Shelf(pluss::make_series({40.0, 30.0, 20.0, 10.0}))}});
+  auto grouped = readings.labels().set({"region", "city"}, true, "/");
+  std::cout << grouped; std::cout << "\n";
+
+  auto out = grouped.labels().codes();
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+===================
+            | sales
+-------------------
+west/SF     | 40   
+west/LA     | 30   
+east/NYC    | 20   
+east/Boston | 10   
+-------------------
+[4 cs x 1 feat]
+==========================
+            | region  city
+--------------------------
+west/SF     | 0       0   
+west/LA     | 0       1   
+east/NYC    | 1       2   
+east/Boston | 1       3   
+--------------------------
+[4 cs x 2 feat]
+```
+<!-- /example -->
 
 ## See Also
 
@@ -136,3 +192,4 @@ not `"label"`).
     <span class="title">depth</span>
   </a>
 </div>
+

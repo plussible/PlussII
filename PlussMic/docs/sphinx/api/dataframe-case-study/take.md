@@ -5,7 +5,7 @@
 
 [Back to DataFrameCaseStudyAccessor API Reference](../../dataframe_case_study_accessor_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 DataFrame DataFrameCaseStudyAccessor::take(std::initializer_list<std::int64_t> rows) const
@@ -28,6 +28,14 @@ also needs feature projection.
 Gathering is proportional to the number of requested rows across the frame's
 features. It allocates a new result and does not mutate or reorder the source.
 
+- Every position is validated independently, unlike [`slice()`](slice.md)'s clamped
+  bounds — a single out-of-range value fails the entire call before any row is
+  gathered.
+- Output order is exactly request order; duplicate positions produce duplicate output
+  rows, and nothing is deduplicated or reordered.
+- `take()` never mutates or reorders the source frame; it always allocates a new
+  result.
+
 ## Parameters
 
 **rows** (`std::initializer_list<std::int64_t>` / `pluss::RangeView<std::int64_t>`)
@@ -45,22 +53,36 @@ duration of the call.
     dtype, selected case label, structured case-axis level, and the frame title are
     preserved.
 
-## Examples
+## Errors
 
-Example 1. Output order is exactly request order, not source order.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Output order is exactly request order, not source order.
+
+<!-- example: table/reference/dataframe_case_study/take_1.cpp -->
 ```cpp
-using namespace pluss::table;
-auto frame = DataFrame({
-    {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi", "Tamale"}))},
-    {"units", Shelf(pluss::make_series({10, 7, 12, 5}))},
-});
+#include <pluss/pluss.h>
 
-auto reordered = frame.case_study().take({3, 0, 2});
-std::cout << reordered;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto frame = DataFrame({
+      {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi", "Tamale"}))},
+      {"units", Shelf(pluss::make_series({10, 7, 12, 5}))},
+  });
+
+  auto reordered = frame.case_study().take({3, 0, 2});
+  std::cout << reordered; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ====================
@@ -72,16 +94,31 @@ std::cout << reordered;
 --------------------
 [3 cs x 2 feat]
 ```
+<!-- /example -->
 
-Example 2. Duplicates and negative positions remain part of the request rather than
-being canonicalized away.
+### Example 2
 
+Duplicates and negative positions remain part of the request rather than being canonicalized away.
+
+<!-- example: table/reference/dataframe_case_study/take_2.cpp -->
 ```cpp
-auto repeated = frame.case_study().take({-1, 1, -1});
-std::cout << repeated;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto frame = DataFrame({
+      {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi", "Tamale"}))},
+      {"units", Shelf(pluss::make_series({10, 7, 12, 5}))},
+  });
+  auto repeated = frame.case_study().take({-1, 1, -1});
+  std::cout << repeated; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ====================
@@ -93,18 +130,33 @@ std::cout << repeated;
 --------------------
 [3 cs x 2 feat]
 ```
+<!-- /example -->
 
-Example 3. The range overload accepts a reusable position buffer without forcing a
-temporary initializer list.
+### Example 3
 
+The range overload accepts a reusable position buffer without forcing a temporary initializer list.
+
+<!-- example: table/reference/dataframe_case_study/take_3.cpp -->
 ```cpp
-std::vector<std::int64_t> rows{2, 0};
-auto selected = frame.case_study().take(rows)
-                     .features({"units"});
-std::cout << selected;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto frame = DataFrame({
+      {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi", "Tamale"}))},
+      {"units", Shelf(pluss::make_series({10, 7, 12, 5}))},
+  });
+  std::vector<std::int64_t> rows{2, 0};
+  auto selected = frame.case_study().take(rows)
+                       .features({"units"});
+  std::cout << selected; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ============
@@ -115,47 +167,101 @@ std::cout << selected;
 ------------
 [2 cs x 1 feat]
 ```
+<!-- /example -->
 
-Example 4. An empty position list creates a zero-case frame while preserving the
-feature schema.
+### Example 4
 
+An empty position list creates a zero-case frame while preserving the feature schema.
+
+<!-- example: table/reference/dataframe_case_study/take_4.cpp -->
 ```cpp
-auto empty = frame.case_study().take({});
-std::cout << "ncases=" << empty.ncases() << " nfeatures=" << empty.nfeatures() << "\n";
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto frame = DataFrame({
+      {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi", "Tamale"}))},
+      {"units", Shelf(pluss::make_series({10, 7, 12, 5}))},
+  });
+  auto empty = frame.case_study().take({});
+  std::cout << "ncases=" << empty.ncases() << " nfeatures=" << empty.nfeatures() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ncases=0 nfeatures=2
 ```
+<!-- /example -->
 
-Example 5. Invalid positions do not clamp as `slice()` bounds do — a single
-out-of-range value fails the whole request.
+### Example 5
 
+Invalid positions do not clamp as `slice()` bounds do — a single out-of-range value fails the whole request.
+
+<!-- example: table/reference/dataframe_case_study/take_5.cpp -->
 ```cpp
-try {
-  (void)frame.case_study().take({0, 4});
-} catch (const pluss::Error& e) {
-  std::cout << e.message();
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto frame = DataFrame({
+      {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi", "Tamale"}))},
+      {"units", Shelf(pluss::make_series({10, 7, 12, 5}))},
+  });
+  try {
+    (void)frame.case_study().take({0, 4});
+  } catch (const pluss::Error& e) {
+    std::cout << e.message();
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
-DataFrame: row index out of bounds
+DataFrame: row index out of bounds. A position counts from 0 up to the length minus 1; size() gives the length.
+```
+<!-- /example -->
+
+### Example 6
+
+An error: a frame without a value cannot be used.
+
+<!-- example: table/reference/dataframe_case_study/take_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto frame = DataFrame({
+      {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi", "Tamale"}))},
+      {"units", Shelf(pluss::make_series({10, 7, 12, 5}))},
+  });
+  DataFrame bad;
+  try {
+    auto reordered = bad.case_study().take({3, 0, 2});
+  } catch (const pluss::Error& e) {
+    std::cout << "take: " << e.message() << "\n";
+  }
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- Every position is validated independently, unlike [`slice()`](slice.md)'s clamped
-  bounds — a single out-of-range value fails the entire call before any row is
-  gathered.
-- Output order is exactly request order; duplicate positions produce duplicate output
-  rows, and nothing is deduplicated or reordered.
-- `take()` never mutates or reorders the source frame; it always allocates a new
-  result.
+```text
+take: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -170,3 +276,4 @@ DataFrame: row index out of bounds
   <a class="prev-link" href="span.html"><span class="label">Previous</span><span class="title">span</span></a>
   <a class="next-link" href="where.html"><span class="label">Next</span><span class="title">where</span></a>
 </div>
+

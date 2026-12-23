@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 495f252ac200 -->
 
 # Stream::rxor
 

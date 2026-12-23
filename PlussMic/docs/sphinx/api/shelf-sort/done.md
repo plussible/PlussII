@@ -18,6 +18,9 @@ Sorting works for numeric, text and time shelves. `NULL` values are placed last 
 was called with `nulls_last = false`. The sort is applied to values, so the result is a new shelf and the original is
 unchanged.
 
+- Use `done()` when `Shelf::sort` already carried the direction. The builder also converts to `Shelf` implicitly, which does the same.
+- To order values by a separate time axis, use [`TimeSeriesAccessor::sort`](../shelf-ts/sort.md).
+
 ## Parameters
 
 `None` (the direction and the `NULL` placement were given to `Shelf::sort`).
@@ -27,19 +30,33 @@ unchanged.
 `Shelf`
     A new shelf with the same length and kind, ordered as described.
 
-## Examples
+## Errors
 
-Example 1. Finish with the direction given to `sort`.
+Raises `pluss::Error` when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Finish with the direction given to `sort`.
+
+<!-- example: table/reference/shelf_sort/done_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto values = Shelf(pluss::make_series({30.0, 10.0, 20.0}));
+#include <iostream>
 
-std::cout << values.sort(false).done();
+int main() {
+  using namespace pluss::table;
+
+  auto values = Shelf(pluss::make_series({30.0, 10.0, 20.0}));
+
+  std::cout << values.sort(false).done();
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  30
@@ -47,18 +64,29 @@ std::cout << values.sort(false).done();
 2  10
 ptype: Series
 ```
+<!-- /example -->
 
-Example 2. Finish with the default direction (ascending).
+### Example 2
 
+Finish with the default direction (ascending).
+
+<!-- example: table/reference/shelf_sort/done_2.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto values = Shelf(pluss::make_series({30.0, 10.0, 20.0}));
+#include <iostream>
 
-std::cout << values.sort().done();
+int main() {
+  using namespace pluss::table;
+
+  auto values = Shelf(pluss::make_series({30.0, 10.0, 20.0}));
+
+  std::cout << values.sort().done();
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  10
@@ -66,19 +94,30 @@ std::cout << values.sort().done();
 2  30
 ptype: Series
 ```
+<!-- /example -->
 
-Example 3. The builder converts to a `Shelf` on its own.
+### Example 3
 
+The builder converts to a `Shelf` on its own.
+
+<!-- example: table/reference/shelf_sort/done_3.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto values = Shelf(pluss::make_series({30.0, 10.0, 20.0}));
+#include <iostream>
 
-Shelf sorted = values.sort();
-std::cout << sorted;
+int main() {
+  using namespace pluss::table;
+
+  auto values = Shelf(pluss::make_series({30.0, 10.0, 20.0}));
+
+  Shelf sorted = values.sort();
+  std::cout << sorted; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  10
@@ -86,11 +125,38 @@ std::cout << sorted;
 2  30
 ptype: Series
 ```
+<!-- /example -->
 
-## Notes
+### Example 4
 
-- Use `done()` when `Shelf::sort` already carried the direction. The builder also converts to `Shelf` implicitly, which does the same.
-- To order values by a separate time axis, use [`TimeSeriesAccessor::sort`](../shelf-ts/sort.md).
+An error: a shelf without a value cannot be used.
+
+<!-- example: table/reference/shelf_sort/done_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto values = Shelf(pluss::make_series({30.0, 10.0, 20.0}));
+  Shelf bad;
+  try {
+    std::cout << bad.sort(false).done();
+  } catch (const pluss::Error& e) {
+    std::cout << "done: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+done: Shelf: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -102,3 +168,4 @@ ptype: Series
     <span class="title">desc</span>
   </a>
 </div>
+

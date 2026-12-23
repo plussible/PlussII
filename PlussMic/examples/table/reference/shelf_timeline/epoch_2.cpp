@@ -1,0 +1,14 @@
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto events = Shelf(pluss::make_timeline({
+      "1970-01-01T00:00:00Z",
+      "2024-01-01T00:00:10Z",
+  }));
+  auto out2 = events.tl().epoch();
+  std::cout << out2; std::cout << "\n";
+  return 0;
+}

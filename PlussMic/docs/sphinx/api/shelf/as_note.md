@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 00f8fe5cc6f1 -->
 
 # Shelf::as_note
 

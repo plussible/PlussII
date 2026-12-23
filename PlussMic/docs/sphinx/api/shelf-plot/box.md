@@ -20,6 +20,13 @@ single-series specialization of
 always draws exactly one box, since a `Shelf` is always exactly one series; there is no
 `features` parameter and no "infer every numeric feature" rule to speak of here.
 
+- Always draws exactly one box — there is no multi-feature form the way the 2D accessor's
+  `box()` has.
+- Non-finite values are dropped before the box statistics are computed, same as
+  [`DataFramePlotAccessor::box`](../../api/dataframe-plot/box.md).
+- Returns a `pluss::pl::Studio` — see [`line()`](line.md) for how to view or save the
+  result.
+
 ## Parameters
 
 **options** (`BoxPlotOptions`)
@@ -34,43 +41,104 @@ The identical options documented on
     A figure with one pane containing a single box, x-axis tick labeled with the bound
     shelf's `name()` (or the fallback `"value"`).
 
-## Examples
+## Errors
 
-Example 1. Default options.
+Raises `pluss::Error` when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Default options.
+
+<!-- example: table/reference/shelf_plot/box_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto midterm = Shelf(pluss::make_series({71.0, 82.0, 93.0, 65.0, 88.0}));
-midterm = midterm.name("midterm");
+#include <iostream>
 
-auto chart = midterm.plot().box();
-chart.show();
+int main() {
+  using namespace pluss::table;
+
+  auto midterm = Shelf(pluss::make_series({71.0, 82.0, 93.0, 65.0, 88.0}));
+  midterm = midterm.name("midterm");
+
+  auto chart = midterm.plot().box();
+
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
 ```
 
-![Output of Example 1](img/box-1.svg)
+Output
 
-Example 2. An explicit `BoxPlotOptions`.
+```text
+panes: 1
+```
+<!-- /example -->
 
+### Example 2
+
+An explicit `BoxPlotOptions`.
+
+<!-- example: table/reference/shelf_plot/box_2.cpp -->
 ```cpp
-BoxPlotOptions options;
-options.alpha = 0.8;
-options.line_width = 1.6;
+#include <pluss/pluss.h>
 
-auto chart = midterm.plot().box(options);
-chart.show();
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto midterm = Shelf(pluss::make_series({71.0, 82.0, 93.0, 65.0, 88.0}));
+  BoxPlotOptions options;
+  options.alpha = 0.8;
+  options.line_width = 1.6;
+
+  auto chart = midterm.plot().box(options);
+
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
 ```
 
-![Output of Example 2](img/box-2.svg)
+Output
 
-## Notes
+```text
+panes: 1
+```
+<!-- /example -->
 
-- Always draws exactly one box — there is no multi-feature form the way the 2D accessor's
-  `box()` has.
-- Non-finite values are dropped before the box statistics are computed, same as
-  [`DataFramePlotAccessor::box`](../../api/dataframe-plot/box.md).
-- Returns a `pluss::pl::Studio` — see [`line()`](line.md) for how to view or save the
-  result.
+### Example 3
+
+An error: a shelf without a value cannot be used.
+
+<!-- example: table/reference/shelf_plot/box_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto midterm = Shelf(pluss::make_series({71.0, 82.0, 93.0, 65.0, 88.0}));
+  midterm = midterm.name("midterm");
+  Shelf bad;
+  try {
+    auto chart = bad.plot().box();
+  } catch (const pluss::Error& e) {
+    std::cout << "box: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+box: Shelf: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -89,3 +157,4 @@ chart.show();
     <span class="title">brief</span>
   </a>
 </div>
+

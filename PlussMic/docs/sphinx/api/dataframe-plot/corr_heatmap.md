@@ -5,7 +5,7 @@
 
 [Back to DataFramePlotAccessor API Reference](../../dataframe_plot_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 pluss::pl::Studio DataFramePlotAccessor::corr_heatmap(pluss::RangeView<std::string_view> features = {}) const
@@ -22,6 +22,15 @@ requested features, and renders it as a square heatmap: both rows and columns ar
 selected feature names, and each cell `(i, j)` is the correlation between feature `i` and
 feature `j`. Follows the same numeric-feature rules as [`box()`](box.md) — an empty
 (default) `features` list infers every numeric feature in the frame.
+
+- Empty (default) `features` infers every numeric feature — see [`box()`](box.md)'s
+  important callout for the exact rule.
+- Reuses `DataFrame::corr()` internally (`frame.corr(false)`) rather than recomputing
+  correlations from scratch.
+- `annotate_levels` defaults to `true` here, unlike plain [`heatmap()`](heatmap.md)'s
+  `false` default.
+- Returns a `pluss::pl::Studio` — see [`line()`](line.md)'s important callout for how to
+  view or save the result.
 
 ## Parameters
 
@@ -51,93 +60,178 @@ true` here also suppresses the default 30° y-tick rotation, same as `heatmap()`
     A figure with one pane containing a square heatmap trace, feature names as both x and y
     tick labels.
 
-## Examples
+## Errors
 
-Example 1. No explicit features: every numeric feature in the frame is correlated against
-every other.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+No explicit features: every numeric feature in the frame is correlated against every other.
+
+<!-- example: table/reference/dataframe_plot/corr_heatmap_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto metrics = DataFrame({
-    {"revenue",  Shelf(pluss::make_series({100.0, 120.0, 90.0, 150.0, 130.0}))},
-    {"cost",     Shelf(pluss::make_series({60.0, 80.0, 55.0, 95.0, 85.0}))},
-    {"headcount", Shelf(pluss::make_series({12.0, 14.0, 11.0, 16.0, 15.0}))},
-});
+#include <iostream>
 
-auto chart = metrics.plot().corr_heatmap();
-chart.show();
-```
+int main() {
+  using namespace pluss::table;
 
-A 3×3 heatmap: `revenue`, `cost`, and `headcount`, each pairwise correlation coefficient
-annotated on its cell by default (`annotate_levels` defaults to `true` here, unlike plain
-`heatmap()`).
+  auto metrics = DataFrame({
+      {"revenue",  Shelf(pluss::make_series({100.0, 120.0, 90.0, 150.0, 130.0}))},
+      {"cost",     Shelf(pluss::make_series({60.0, 80.0, 55.0, 95.0, 85.0}))},
+      {"headcount", Shelf(pluss::make_series({12.0, 14.0, 11.0, 16.0, 15.0}))},
+  });
 
-![Output of Example 1](img/corr_heatmap-1.svg)
+  auto chart = metrics.plot().corr_heatmap();
 
-Example 2. An explicit feature subset, restricting the matrix to two features.
-
-```cpp
-auto chart = metrics.plot().corr_heatmap({"revenue", "cost"});
-chart.show();
-```
-
-A 2×2 matrix — the diagonal cells are each feature's correlation with itself (always `1.0`)
-and the two off-diagonal cells are `revenue` vs `cost`'s correlation, mirrored across the
-diagonal.
-
-![Output of Example 2](img/corr_heatmap-2.svg)
-
-Example 3. An explicit `CorrHeatmapPlotOptions`, disabling the value annotations and using
-a borderless style.
-
-```cpp
-CorrHeatmapPlotOptions options;
-options.annotate_levels = false;
-options.borderless = true;
-
-auto chart = metrics.plot().corr_heatmap({}, options);
-chart.save_pdf("metrics_corr.pdf");
-```
-
-Passing `{}` explicitly (rather than omitting the argument) still triggers the "every
-numeric feature" inference — the empty-list rule doesn't depend on whether the empty list
-was the default or spelled out.
-
-![Output of Example 3](img/corr_heatmap-3.svg)
-
-Example 4. A feature that isn't numeric throws, same as every method sharing this
-`features`-validation rule.
-
-```cpp
-auto tagged = DataFrame({
-    {"revenue", Shelf(pluss::make_series({100.0, 120.0, 90.0}))},
-    {"region",  Shelf(pluss::make_note({"East", "West", "East"}))},
-});
-
-try {
-  auto bad = tagged.plot().corr_heatmap({"revenue", "region"});
-} catch (const pluss::Error& e) {
-  std::cout << e.message();
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
 }
 ```
 
-### Output
+Output
+
+```text
+panes: 1
+```
+<!-- /example -->
+
+### Example 2
+
+An explicit feature subset, restricting the matrix to two features.
+
+<!-- example: table/reference/dataframe_plot/corr_heatmap_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto metrics = DataFrame({
+      {"revenue",  Shelf(pluss::make_series({100.0, 120.0, 90.0, 150.0, 130.0}))},
+      {"cost",     Shelf(pluss::make_series({60.0, 80.0, 55.0, 95.0, 85.0}))},
+      {"headcount", Shelf(pluss::make_series({12.0, 14.0, 11.0, 16.0, 15.0}))},
+  });
+  auto chart = metrics.plot().corr_heatmap({"revenue", "cost"});
+
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+panes: 1
+```
+<!-- /example -->
+
+### Example 3
+
+An explicit `CorrHeatmapPlotOptions`, disabling the value annotations and using a borderless style.
+
+<!-- example: table/reference/dataframe_plot/corr_heatmap_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto metrics = DataFrame({
+      {"revenue",  Shelf(pluss::make_series({100.0, 120.0, 90.0, 150.0, 130.0}))},
+      {"cost",     Shelf(pluss::make_series({60.0, 80.0, 55.0, 95.0, 85.0}))},
+      {"headcount", Shelf(pluss::make_series({12.0, 14.0, 11.0, 16.0, 15.0}))},
+  });
+  CorrHeatmapPlotOptions options;
+  options.annotate_levels = false;
+  options.borderless = true;
+
+  auto chart = metrics.plot().corr_heatmap({}, options);
+  chart.save_pdf("metrics_corr.pdf");
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+panes: 1
+```
+<!-- /example -->
+
+### Example 4
+
+A feature that isn't numeric throws, same as every method sharing this `features`-validation rule.
+
+<!-- example: table/reference/dataframe_plot/corr_heatmap_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto tagged = DataFrame({
+      {"revenue", Shelf(pluss::make_series({100.0, 120.0, 90.0}))},
+      {"region",  Shelf(pluss::make_note({"East", "West", "East"}))},
+  });
+
+  try {
+    auto bad = tagged.plot().corr_heatmap({"revenue", "region"});
+  } catch (const pluss::Error& e) {
+    std::cout << e.message();
+  }
+  return 0;
+}
+```
+
+Output
 
 ```text
 DataFrame::plot().corr_heatmap: feature 'region' is not a numeric Series
 ```
+<!-- /example -->
 
-## Notes
+### Example 5
 
-- Empty (default) `features` infers every numeric feature — see [`box()`](box.md)'s
-  important callout for the exact rule.
-- Reuses `DataFrame::corr()` internally (`frame.corr(false)`) rather than recomputing
-  correlations from scratch.
-- `annotate_levels` defaults to `true` here, unlike plain [`heatmap()`](heatmap.md)'s
-  `false` default.
-- Returns a `pluss::pl::Studio` — see [`line()`](line.md)'s important callout for how to
-  view or save the result.
+An error: a frame without a value cannot be used.
+
+<!-- example: table/reference/dataframe_plot/corr_heatmap_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto metrics = DataFrame({
+      {"revenue",  Shelf(pluss::make_series({100.0, 120.0, 90.0, 150.0, 130.0}))},
+      {"cost",     Shelf(pluss::make_series({60.0, 80.0, 55.0, 95.0, 85.0}))},
+      {"headcount", Shelf(pluss::make_series({12.0, 14.0, 11.0, 16.0, 15.0}))},
+  });
+  DataFrame bad;
+  try {
+    auto chart = bad.plot().corr_heatmap();
+  } catch (const pluss::Error& e) {
+    std::cout << "corr_heatmap: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+corr_heatmap: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -156,3 +250,4 @@ DataFrame::plot().corr_heatmap: feature 'region' is not a numeric Series
     <span class="title">density</span>
   </a>
 </div>
+

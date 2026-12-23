@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: e0880e0ad227 -->
 
 # ArchiveTsResampler::asfreq
 

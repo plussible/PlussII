@@ -4,7 +4,7 @@
 
 [Back to ShelfLabelAccessor API Reference](../../shelf_label_accessor_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 Shelf ShelfLabelAccessor::fillnull(double value) const
@@ -31,6 +31,15 @@ Pick the overload matching the case labels' own kind: `double` for a numeric
 (`Series`) axis, `std::string_view` for `Note`, `Timeline`/`TimeIndex` for
 their respective temporal kinds.
 
+- Applies immediately — the returned shelf already carries the filled
+  labels; no follow-up `set()` call is needed (contrast with
+  `DataFrameLabelAccessor::fillnull`, see the note above).
+- Choose the overload matching the case labels' own kind — passing a
+  `double` to a `Note` axis (or vice versa) doesn't fit any overload and
+  won't compile.
+- The `pluss::TimeIndex` overload behaves identically to the `pluss::Timeline`
+  overload — the same fill mechanics apply to either temporal kind.
+
 ## Parameters
 
 **value**
@@ -44,84 +53,121 @@ own kind.
     A new shelf, holding the same values as `*this`, with null case labels
     replaced by `value`.
 
-## Examples
+## Errors
 
-Example 1. Fill a null in a numeric case-label axis.
+Raises `pluss::Error` when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Fill a null in a numeric case-label axis.
+
+<!-- example: table/reference/shelf_label/fillnull_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto readings = Shelf(pluss::make_series({1.0, 2.0, 3.0}))
-    .label().set(Shelf(pluss::make_series(
-        {10.0, 0.0, 30.0}), pluss::make_series(std::vector<bool>{true, false, true})));
-std::cout << readings;
+#include <iostream>
 
-auto filled = readings.label().fillnull(0.0);
-std::cout << filled;
+int main() {
+  using namespace pluss::table;
+
+  auto readings = Shelf(pluss::make_series({1.0, 2.0, 3.0}))
+      .label().set(Shelf(pluss::make_series(
+          {10.0, 0.0, 30.0}), pluss::make_series(std::vector<bool>{true, false, true})));
+  std::cout << readings; std::cout << "\n";
+
+  auto filled = readings.label().fillnull(0.0);
+  std::cout << filled; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (before)
+Output
 
 ```text
   10  1
 NULL  2
   30  3
 ptype: Series
-```
 
-### Output (after)
-
-```text
 10  1
  0  2
 30  3
 ptype: Series
 ```
+<!-- /example -->
 
-The middle case label's `NULL` became `0`, and — unlike the DataFrame-level
-version — `filled` is already the complete, updated shelf; no separate
-`set()` call was needed.
+### Example 2
 
-Example 2. Fill a `NaT` in a `Timeline` case-label axis.
+Fill a `NaT` in a `Timeline` case-label axis.
 
+<!-- example: table/reference/shelf_label/fillnull_2.cpp -->
 ```cpp
-auto with_nat = Shelf(pluss::make_series({1.0, 2.0, 3.0}))
-    .label().set(Shelf(pluss::make_timeline(
-        {"2024-01-01T00:00:00Z", "", "2024-01-03T00:00:00Z"})));
-std::cout << with_nat;
+#include <pluss/pluss.h>
 
-auto filled2 = with_nat.label().fillnull(pluss::make_timeline("2024-01-02T00:00:00Z"));
-std::cout << filled2;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto with_nat = Shelf(pluss::make_series({1.0, 2.0, 3.0}))
+      .label().set(Shelf(pluss::make_timeline(
+          {"2024-01-01T00:00:00Z", "", "2024-01-03T00:00:00Z"})));
+  std::cout << with_nat; std::cout << "\n";
+
+  auto filled2 = with_nat.label().fillnull(pluss::make_timeline("2024-01-02T00:00:00Z"));
+  std::cout << filled2; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (before)
+Output
 
 ```text
 2024-01-01 00:00:00.0~  1
                    NaT  2
 2024-01-03 00:00:00.0~  3
 ptype: Series
-```
 
-### Output (after)
-
-```text
 2024-01-01 00:00:00.0~  1
                    NaT  2
 2024-01-03 00:00:00.0~  3
 ptype: Series
 ```
+<!-- /example -->
 
-## Notes
+### Example 3
 
-- Applies immediately — the returned shelf already carries the filled
-  labels; no follow-up `set()` call is needed (contrast with
-  `DataFrameLabelAccessor::fillnull`, see the note above).
-- Choose the overload matching the case labels' own kind — passing a
-  `double` to a `Note` axis (or vice versa) doesn't fit any overload and
-  won't compile.
-- The `pluss::TimeIndex` overload behaves identically to the `pluss::Timeline`
-  overload — the same fill mechanics apply to either temporal kind.
+An error: a shelf without a value cannot be used.
+
+<!-- example: table/reference/shelf_label/fillnull_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto readings = Shelf(pluss::make_series({1.0, 2.0, 3.0}))
+      .label().set(Shelf(pluss::make_series(
+          {10.0, 0.0, 30.0}), pluss::make_series(std::vector<bool>{true, false, true})));
+  Shelf bad;
+  try {
+    auto filled = bad.label().fillnull(0.0);
+  } catch (const pluss::Error& e) {
+    std::cout << "fillnull: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+fillnull: Shelf: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -139,3 +185,4 @@ ptype: Series
     <span class="title">find</span>
   </a>
 </div>
+

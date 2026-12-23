@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 081eb3821baa -->
 
 # Shelf::isinf
 

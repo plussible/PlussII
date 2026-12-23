@@ -41,6 +41,18 @@ output columns even when the separator wasn't found; only a row that was
 already invalid on input produces `NULL` in all three. See Example 1.
 ```
 
+- Requires the accessor to be built from exactly **one** feature.
+- Always literal (no regex mode) and always stops at the *first*
+  occurrence — for a regex-aware or multi-way split, use [`split()`](split.md)
+  or [`findall()`](findall.md).
+- Always produces exactly three output columns, regardless of the input.
+- A missing separator yields empty strings in the second and third
+  columns, not `NULL` — see the important callout above. Only a row that
+  was already invalid on input produces `NULL` in any of the three
+  columns.
+- An empty `separator` throws `"Shelf::partition: separator cannot be
+  empty"`.
+
 ## Parameters
 
 **separator** (`std::string_view`)
@@ -60,26 +72,35 @@ Base name for the three output columns: `<prefix>_0` (before),
     A new frame with the selected column replaced by exactly three
     columns: `<prefix>_0`, `<prefix>_1`, `<prefix>_2`.
 
-## Examples
+## Practical Examples
 
-Example 1. The core behavior, including the not-found case's empty strings
-and the genuinely-invalid row's `NULL`s, side by side.
+### Example 1
 
+The core behavior, including the not-found case's empty strings and the genuinely-invalid row's `NULL`s, side by side.
+
+<!-- example: table/reference/dataframe_note/partition_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto entries = DataFrame({
-    {"entry", Shelf(pluss::make_note(
-        {"key=value", "no-equals", "a=b=c", "x"}),
-        pluss::make_series(std::vector<bool>{true, true, true, false}))},
-});
-std::cout << entries;
+#include <iostream>
 
-auto out1 = entries.features({"entry"}).nt().partition("=");
-std::cout << out1;
+int main() {
+  using namespace pluss::table;
+
+  auto entries = DataFrame({
+      {"entry", Shelf(pluss::make_note(
+          {"key=value", "no-equals", "a=b=c", "x"}),
+          pluss::make_series(std::vector<bool>{true, true, true, false}))},
+  });
+  std::cout << entries; std::cout << "\n";
+
+  auto out1 = entries.features({"entry"}).nt().partition("=");
+  std::cout << out1; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (before)
+Output
 
 ```text
 ================
@@ -91,11 +112,6 @@ std::cout << out1;
 3    | NULL     
 ----------------
 [4 cs x 1 feat]
-```
-
-### Output
-
-```text
 ================================
      | part_0     part_1  part_2
 --------------------------------
@@ -106,23 +122,32 @@ std::cout << out1;
 --------------------------------
 [4 cs x 3 feat]
 ```
+<!-- /example -->
 
-Row 0 splits cleanly: `"key"`, `"="`, `"value"`. Row 1 has no `=` at all —
-its `part_1` and `part_2` cells are **empty strings** (the blank space
-between the pipes above, not the literal text `"NULL"`), because the row
-itself is valid. Row 2 (`"a=b=c"`) partitions only at the *first* `=`:
-`"a"`, `"="`, `"b=c"` — the second `=` is left inside `part_2` untouched.
-Row 3 was invalid on input, so all three of its output columns are
-genuinely `NULL`.
+### Example 2
 
-Example 2. A custom column prefix.
+A custom column prefix.
 
+<!-- example: table/reference/dataframe_note/partition_2.cpp -->
 ```cpp
-auto out2 = entries.features({"entry"}).nt().partition("=", "kv");
-std::cout << out2;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto entries = DataFrame({
+      {"entry", Shelf(pluss::make_note(
+          {"key=value", "no-equals", "a=b=c", "x"}),
+          pluss::make_series(std::vector<bool>{true, true, true, false}))},
+  });
+  auto out2 = entries.features({"entry"}).nt().partition("=", "kv");
+  std::cout << out2; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 =============================
@@ -135,39 +160,40 @@ std::cout << out2;
 -----------------------------
 [4 cs x 3 feat]
 ```
+<!-- /example -->
 
-Same values as Example 1, just under `kv_0`/`kv_1`/`kv_2` instead of the
-default `part_0`/`part_1`/`part_2`.
+### Example 3
 
-Example 3. An empty separator throws immediately.
+An empty separator throws immediately.
 
+<!-- example: table/reference/dataframe_note/partition_3.cpp -->
 ```cpp
-try {
-  auto bad = entries.features({"entry"}).nt().partition("");
-} catch (const pluss::Error& e) {
-  std::cout << e.message();
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto entries = DataFrame({
+      {"entry", Shelf(pluss::make_note(
+          {"key=value", "no-equals", "a=b=c", "x"}),
+          pluss::make_series(std::vector<bool>{true, true, true, false}))},
+  });
+  try {
+    auto bad = entries.features({"entry"}).nt().partition("");
+  } catch (const pluss::Error& e) {
+    std::cout << e.message();
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
 Shelf::partition: separator cannot be empty
 ```
-
-## Notes
-
-- Requires the accessor to be built from exactly **one** feature.
-- Always literal (no regex mode) and always stops at the *first*
-  occurrence — for a regex-aware or multi-way split, use [`split()`](split.md)
-  or [`findall()`](findall.md).
-- Always produces exactly three output columns, regardless of the input.
-- A missing separator yields empty strings in the second and third
-  columns, not `NULL` — see the important callout above. Only a row that
-  was already invalid on input produces `NULL` in any of the three
-  columns.
-- An empty `separator` throws `"Shelf::partition: separator cannot be
-  empty"`.
+<!-- /example -->
 
 ## See Also
 
@@ -187,3 +213,4 @@ Shelf::partition: separator cannot be empty
     <span class="title">replace</span>
   </a>
 </div>
+

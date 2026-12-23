@@ -5,7 +5,7 @@
 
 [Back to DataFrameTsAccessor API Reference](../../dataframe_ts_accessor_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 DataFrame DataFrameTsAccessor::window(pluss::RangeView<DataFrame::WindowSpec> specs, bool keep_input = true) const
@@ -32,6 +32,16 @@ Two unrelated shapes share this name:
   requires `TsOptions.group` to already be set and a genuine time axis (the
   frame's case labels already `Timeline`/`TimeIndex`, or an explicit
   `TsOptions.axis`).
+
+- The structured-specs overload only supports `Sum`/`Mean`/`Min`/`Max` (via
+  `ShelfWindowOp`), not the full `WindowStatistic` set
+  [`rolling()`](rolling.md)'s other overloads support.
+- The calendar-duration overload's output depends on frequency and calendar
+  bucketing conventions outside this reference's current verified scope, so it
+  isn't covered by a worked example here.
+- `window(specs, keep_input)` and [`rolling(specs, keep_input)`](rolling.md) (the
+  structured-specs overload of `rolling()`) are the exact same operation under two
+  names.
 
 ## Parameters
 
@@ -64,29 +74,38 @@ Which end of each time bucket is inclusive.
     (Calendar-duration overload) An accessor exposing duration-bucketed
     `sum()`/`mean()`/`min()`/`max()`/`count()`.
 
-## Examples
+## Practical Examples
 
-Example 1. Compute a named rolling-mean column via a structured `WindowSpec`,
-keeping the original feature alongside it.
+### Example 1
 
+Compute a named rolling-mean column via a structured `WindowSpec`, keeping the original feature alongside it.
+
+<!-- example: table/reference/dataframe_ts/window_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto readings = DataFrame({
-    {"sensor_id", Shelf(pluss::make_series({1, 2, 3, 4}))},
-    {"load",      Shelf(pluss::make_series({10.0, 20.0, 15.0, 30.0}))},
-});
+#include <iostream>
 
-DataFrame::WindowSpec spec;
-spec.feature = "load";
-spec.op = ShelfWindowOp::RollingMean;
-spec.window = 2;
+int main() {
+  using namespace pluss::table;
 
-auto out = readings.features({"load"}).ts().window({spec});
-std::cout << out;
+  auto readings = DataFrame({
+      {"sensor_id", Shelf(pluss::make_series({1, 2, 3, 4}))},
+      {"load",      Shelf(pluss::make_series({10.0, 20.0, 15.0, 30.0}))},
+  });
+
+  DataFrame::WindowSpec spec;
+  spec.feature = "load";
+  spec.op = ShelfWindowOp::RollingMean;
+  spec.window = 2;
+
+  auto out = readings.features({"load"}).ts().window({spec});
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ============================
@@ -99,24 +118,95 @@ std::cout << out;
 ----------------------------
 [4 cs x 2 feat]
 ```
+<!-- /example -->
 
-`spec.output` was left empty, so the computed column is auto-named
-`"load_rollmean_2"` (`{feature}_{op}_{window}`). Its values match
-[`rolling(2)`](rolling.md)'s trailing-mean output exactly. Because `keep_input`
-defaults to `true`, the original `load` column is kept alongside it rather than
-being replaced.
+### Example 2
 
-## Notes
+The same call on the entries in the opposite order.
 
-- The structured-specs overload only supports `Sum`/`Mean`/`Min`/`Max` (via
-  `ShelfWindowOp`), not the full `WindowStatistic` set
-  [`rolling()`](rolling.md)'s other overloads support.
-- The calendar-duration overload's output depends on frequency and calendar
-  bucketing conventions outside this reference's current verified scope, so it
-  isn't covered by a worked example here.
-- `window(specs, keep_input)` and [`rolling(specs, keep_input)`](rolling.md) (the
-  structured-specs overload of `rolling()`) are the exact same operation under two
-  names.
+<!-- example: table/reference/dataframe_ts/window_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto readings = DataFrame({
+      {"sensor_id", Shelf(pluss::make_series({4, 3, 2, 1}))},
+      {"load",      Shelf(pluss::make_series({30.0, 15.0, 20.0, 10.0}))},
+  });
+
+  DataFrame::WindowSpec spec;
+  spec.feature = "load";
+  spec.op = ShelfWindowOp::RollingMean;
+  spec.window = 2;
+
+  auto out = readings.features({"load"}).ts().window({spec});
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+============================
+     | load  load_rollmean_2
+----------------------------
+0    | 30    30             
+1    | 15    22.5           
+2    | 20    17.5           
+3    | 10    15             
+----------------------------
+[4 cs x 2 feat]
+```
+<!-- /example -->
+
+### Example 3
+
+The same call with the first entry moved to the end.
+
+<!-- example: table/reference/dataframe_ts/window_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto readings = DataFrame({
+      {"sensor_id", Shelf(pluss::make_series({2, 3, 4, 1}))},
+      {"load",      Shelf(pluss::make_series({20.0, 15.0, 30.0, 10.0}))},
+  });
+
+  DataFrame::WindowSpec spec;
+  spec.feature = "load";
+  spec.op = ShelfWindowOp::RollingMean;
+  spec.window = 2;
+
+  auto out = readings.features({"load"}).ts().window({spec});
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+============================
+     | load  load_rollmean_2
+----------------------------
+0    | 20    20             
+1    | 15    17.5           
+2    | 30    22.5           
+3    | 10    20             
+----------------------------
+[4 cs x 2 feat]
+```
+<!-- /example -->
 
 ## See Also
 
@@ -135,3 +225,4 @@ being replaced.
     <span class="title">zscore_rolling</span>
   </a>
 </div>
+

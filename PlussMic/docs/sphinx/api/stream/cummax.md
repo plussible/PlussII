@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 191c7c91857d -->
 
 # Stream::cummax
 

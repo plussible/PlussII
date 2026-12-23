@@ -36,105 +36,139 @@ This method takes no parameters.
     All original features remain. If `dropnull = true`, rows excluded by null
     grouping keys are omitted from the result.
 
-## When To Use It
+## Practical Examples
 
-Use `yield()` when the next thing you want to do is still row-wise, but you need the
-rows physically arranged by group first.
+### Example 1
 
-Typical examples:
+Materialize rows grouped by account.
 
-- `shift()` or lead/lag logic within grouped blocks
-- within-group row comparisons
-- grouped debugging or inspection before reducing
-
-## Options
-
-`yield()` itself has no options. Its behavior is controlled by the options
-already supplied to `group(...)`, especially:
-
-- `dropnull`
-- `sort`
-
-## Examples
-
-Example 1. Materialize rows grouped by account.
-
+<!-- example: table/reference/dataframe_group/yield_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto tx = DataFrame(
-    {
-        {"account", Shelf(pluss::make_note({"B", "A", "B", "A"}))},
-        {"amount", Shelf(pluss::make_series({20.0, 10.0, 30.0, 40.0}))},
-    },
-    Shelf(pluss::make_note({"r0", "r1", "r2", "r3"})));
+#include <iostream>
 
-auto grouped = tx.group({.sort = true})
-                 .by({"account"})
-                 .yield();
-std::cout << grouped;
+int main() {
+  using namespace pluss::table;
+
+  auto tx = DataFrame(
+      {
+          {"account", Shelf(pluss::make_note({"B", "A", "B", "A"}))},
+          {"amount", Shelf(pluss::make_series({20.0, 10.0, 30.0, 40.0}))},
+      },
+      Shelf(pluss::make_note({"r0", "r1", "r2", "r3"})));
+
+  auto grouped = tx.group({.sort = true})
+                   .by({"account"})
+                   .yield();
+  std::cout << grouped; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Expected output
-
-The rows stay unaggregated, but the `A` rows appear together before the `B`
-rows:
+Output
 
 ```text
-================
-     | account amount
-----------------
-r1   | A       10
-r3   | A       40
-r0   | B       20
-r2   | B       30
-----------------
+======================
+     | account  amount
+----------------------
+r1   | A        10    
+r3   | A        40    
+r0   | B        20    
+r2   | B        30    
+----------------------
 [4 cs x 2 feat]
 ```
+<!-- /example -->
 
-Example 2. Use `yield()` before a within-group `shift()`.
+### Example 2
 
+Use `yield()` before a within-group `shift()`.
+
+<!-- example: table/reference/dataframe_group/yield_2.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto tx = DataFrame({
-    {"account", Shelf(pluss::make_note({"A", "A", "B", "B"}))},
-    {"date", Shelf(pluss::make_timeline({"2024-01-01", "2024-01-05",
-                                          "2024-02-01", "2024-02-03"}))},
-    {"amount", Shelf(pluss::make_series({10.0, 15.0, 20.0, 25.0}))},
-});
+#include <iostream>
 
-auto grouped = tx.arrange({"account", "date"})
-                 .group()
-                 .by({"account"})
-                 .yield();
+int main() {
+  using namespace pluss::table;
 
-auto next_date = grouped.features("date").shift(-1);
-std::cout << grouped.assign({{"next_date", next_date}}).features({"account", "date", "next_date"});
+  auto tx = DataFrame({
+      {"account", Shelf(pluss::make_note({"A", "A", "B", "B"}))},
+      {"date", Shelf(pluss::make_timeline({"2024-01-01", "2024-01-05",
+                                            "2024-02-01", "2024-02-03"}))},
+      {"amount", Shelf(pluss::make_series({10.0, 15.0, 20.0, 25.0}))},
+  });
+
+  auto grouped = tx.arrange({"account", "date"})
+                   .group()
+                   .by({"account"})
+                   .yield();
+
+  auto next_date = grouped.features("date").shift(-1);
+  std::cout << grouped.assign({{"next_date", next_date}}).features({"account", "date", "next_date"});
+  return 0;
+}
 ```
 
+Output
+
 ```text
-====================================
-     | account  date        next_date
-------------------------------------
+======================================
+     | account  date        next_date 
+--------------------------------------
 0    | A        2024-01-01  2024-01-05
 1    | A        2024-01-05  2024-02-01
 2    | B        2024-02-01  2024-02-03
-3    | B        2024-02-03  NULL
-------------------------------------
+3    | B        2024-02-03  NULL      
+--------------------------------------
 [4 cs x 3 feat]
 ```
+<!-- /example -->
 
-Rows stay contiguous by account, which is exactly why `yield()` is useful before
-row-wise follow-up work. The caveat is visible here too: `shift(-1)` itself is blind
-to group boundaries, so it only behaves like a within-group lead because the grouped
-rows were first made contiguous. If cross-group leakage would be a problem, pair this
-pattern with an explicit grouped boundary check.
+### Example 3
 
-## Failure Modes
+The same call on the entries in the opposite order.
 
-- grouped layout other than `Flat` -> validation error
-- null grouping keys with `dropnull = true` -> affected rows are omitted, not errors
+<!-- example: table/reference/dataframe_group/yield_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto tx = DataFrame(
+      {
+          {"account", Shelf(pluss::make_note({"A", "B", "A", "B"}))},
+          {"amount", Shelf(pluss::make_series({40.0, 30.0, 10.0, 20.0}))},
+      },
+      Shelf(pluss::make_note({"r3", "r2", "r1", "r0"})));
+
+  auto grouped = tx.group({.sort = true})
+                   .by({"account"})
+                   .yield();
+  std::cout << grouped; std::cout << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+======================
+     | account  amount
+----------------------
+r3   | A        40    
+r1   | A        10    
+r2   | B        30    
+r0   | B        20    
+----------------------
+[4 cs x 2 feat]
+```
+<!-- /example -->
 
 ## See Also
 
@@ -153,3 +187,4 @@ pattern with an explicit grouped boundary check.
     <span class="title">Group API</span>
   </a>
 </div>
+

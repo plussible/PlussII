@@ -25,6 +25,13 @@ If `fill_value` is supplied, every grid tick that did **not** get an exact match
 is replaced by that single constant instead of `NULL` — the same constant for
 every gap, regardless of position.
 
+- `asfreq()` is a thin wrapper over
+  [`DataFrameTsAccessor::align_to`](../dataframe-ts/align_to.md) with
+  `TsAlignMode::Exact` — see that page for the full tick-matching contract.
+- Unlike [`ffill()`](ffill.md)/[`bfill()`](bfill.md)/[`nearest()`](nearest.md),
+  `asfreq()` never borrows a neighboring observation's value — a gap tick is
+  either `NULL` or the single supplied `fill_value`, never a nearby real reading.
+
 ## Parameters
 
 **fill_value** (`std::optional<double>`, default `std::nullopt`)
@@ -38,24 +45,38 @@ A constant substituted for every non-exact-match grid tick. Leave as
     One row per tick in the regular grid, with only exact matches (or the
     supplied `fill_value`) populated.
 
-## Examples
+## Errors
 
-Example 1. Reindex a 3-point series onto its own daily grid.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Reindex a 3-point series onto its own daily grid.
+
+<!-- example: table/reference/dataframe_ts_resample/asfreq_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto readings = DataFrame(
-    {{"value", Shelf(pluss::make_series({100.0, 102.0, 110.0}))}},
-    Shelf(pluss::make_timeline({
-        "2024-01-01T00:00:00Z", "2024-01-02T00:00:00Z", "2024-01-05T00:00:00Z"})));
-std::cout << readings;
+#include <iostream>
 
-auto out = readings.ts().resample("D").asfreq();
-std::cout << out;
+int main() {
+  using namespace pluss::table;
+
+  auto readings = DataFrame(
+      {{"value", Shelf(pluss::make_series({100.0, 102.0, 110.0}))}},
+      Shelf(pluss::make_timeline({
+          "2024-01-01T00:00:00Z", "2024-01-02T00:00:00Z", "2024-01-05T00:00:00Z"})));
+  std::cout << readings; std::cout << "\n";
+
+  auto out = readings.ts().resample("D").asfreq();
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (before)
+Output
 
 ```text
 ==================
@@ -66,11 +87,6 @@ std::cout << out;
 2024-01-05 | 110  
 ------------------
 [3 cs x 1 feat]
-```
-
-### Output (after)
-
-```text
 ==================
            | value
 ------------------
@@ -82,19 +98,31 @@ std::cout << out;
 ------------------
 [5 cs x 1 feat]
 ```
+<!-- /example -->
 
-`resample("D")` builds a 5-tick grid spanning `2024-01-01` through `2024-01-05`
-(the source's own min/max ticks). `2024-01-03` and `2024-01-04` have no source
-observation on them, so they're `NULL`.
+### Example 2
 
-Example 2. Same reindex, with a fill value for the gaps.
+Same reindex, with a fill value for the gaps.
 
+<!-- example: table/reference/dataframe_ts_resample/asfreq_2.cpp -->
 ```cpp
-auto out2 = readings.ts().resample("D").asfreq(0.0);
-std::cout << out2;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto readings = DataFrame(
+      {{"value", Shelf(pluss::make_series({100.0, 102.0, 110.0}))}},
+      Shelf(pluss::make_timeline({
+          "2024-01-01T00:00:00Z", "2024-01-02T00:00:00Z", "2024-01-05T00:00:00Z"})));
+  auto out2 = readings.ts().resample("D").asfreq(0.0);
+  std::cout << out2; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ==================
@@ -108,18 +136,41 @@ std::cout << out2;
 ------------------
 [5 cs x 1 feat]
 ```
+<!-- /example -->
 
-The exact matches (`100`, `102`, `110`) are unaffected; both gap ticks are
-replaced with the supplied `0.0`.
+### Example 3
 
-## Notes
+An error: a frame without a value cannot be used.
 
-- `asfreq()` is a thin wrapper over
-  [`DataFrameTsAccessor::align_to`](../dataframe-ts/align_to.md) with
-  `TsAlignMode::Exact` — see that page for the full tick-matching contract.
-- Unlike [`ffill()`](ffill.md)/[`bfill()`](bfill.md)/[`nearest()`](nearest.md),
-  `asfreq()` never borrows a neighboring observation's value — a gap tick is
-  either `NULL` or the single supplied `fill_value`, never a nearby real reading.
+<!-- example: table/reference/dataframe_ts_resample/asfreq_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto readings = DataFrame(
+      {{"value", Shelf(pluss::make_series({100.0, 102.0, 110.0}))}},
+      Shelf(pluss::make_timeline({
+          "2024-01-01T00:00:00Z", "2024-01-02T00:00:00Z", "2024-01-05T00:00:00Z"})));
+  DataFrame bad;
+  try {
+    auto out = bad.ts().resample("D").asfreq();
+  } catch (const pluss::Error& e) {
+    std::cout << "asfreq: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+asfreq: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -135,3 +186,4 @@ replaced with the supplied `0.0`.
     <span class="title">bfill</span>
   </a>
 </div>
+

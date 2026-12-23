@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: c6071fd84f66 -->
 
 # Catalog::lxor
 

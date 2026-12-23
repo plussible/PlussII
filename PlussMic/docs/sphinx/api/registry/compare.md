@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 69ca1e460f62 -->
 
 # Registry::compare
 

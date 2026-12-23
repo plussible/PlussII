@@ -5,7 +5,7 @@
 
 [Back to DataFrameSortBuilder API Reference](../../dataframe_sort_accessor_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 DataFrameSortBuilder DataFrameSortBuilder::then(std::string_view feature) const
@@ -30,6 +30,15 @@ Calling `.then(...)` before any `.by(...)` throws — there's no plan yet to
 append to. See Example 3.
 ```
 
+- See the important callout above.
+- Like `by()`, feature-name validation on the appended key(s) is deferred to
+  the terminal method, not `.then(...)` itself.
+- The last-appended key becomes the active key for
+  [`asc()`](asc.md)/[`desc()`](desc.md)/[`nulls_first()`](nulls_first.md)/
+  [`nulls_last()`](nulls_last.md).
+- Plain feature-name forms inherit one shared builder default; use
+  `ArrangeSpec` when an appended tie-break key needs its own direction.
+
 ## Parameters
 
 **feature** / **features** / **specs**
@@ -44,69 +53,84 @@ Same shapes and meaning as [`by(...)`](by.md)'s corresponding overloads
     A new builder with the extra key(s) appended after the existing plan.
     The last appended key becomes the active key.
 
-## Examples
+## Errors
 
-Example 1. Sort by `"city"` primarily, breaking ties within each city by
-`"sales"` descending.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Sort by `"city"` primarily, breaking ties within each city by `"sales"` descending.
+
+<!-- example: table/reference/dataframe_sort/then_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto df = DataFrame({
-    {"city",  Shelf(pluss::make_note({"Tema", "Accra", "Accra", "Tema"}))},
-    {"sales", Shelf(pluss::make_series({120.0, 100.0, 90.0, 200.0}))},
-});
+#include <iostream>
 
-auto out = df.sort().by("city").then("sales").desc().yield();
-std::cout << out;
-```
+int main() {
+  using namespace pluss::table;
 
-### Output
+  auto df = DataFrame({
+      {"city",  Shelf(pluss::make_note({"Tema", "Accra", "Accra", "Tema"}))},
+      {"sales", Shelf(pluss::make_series({120.0, 100.0, 90.0, 200.0}))},
+  });
 
-```text
-===================
-     | city   sales
--------------------
-1    | Accra  100  
-2    | Accra  90   
-3    | Tema   200  
-0    | Tema   120  
--------------------
-[4 cs x 2 feat]
-```
-
-Within `"Accra"`, `100` sorts before `90` (descending); within `"Tema"`,
-`200` sorts before `120`. `.desc()` after `.then("sales")` modifies only the
-`"sales"` key just appended — `"city"` stays ascending.
-
-Example 2 (edge case). Calling `.then(...)` with no prior `.by(...)` throws.
-
-```cpp
-try {
-  auto out2 = df.sort().then("sales").yield();
-} catch (const pluss::Error& e) {
-  std::string msg(e.message());
-  std::cout << msg.substr(0, msg.find('\n'));
+  auto out = df.sort().by("city").then("sales").desc().yield();
+  std::cout << out; std::cout << "\n";
+  try {
+    auto out2 = df.sort().then("sales").yield();
+  } catch (const pluss::Error& e) {
+    std::string msg(e.message());
+    std::cout << msg.substr(0, msg.find('\n'));
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
+===================
+     | city   sales
+-------------------
+1    | Accra  100  
+2    | Accra  90   
+3    | Tema   200  
+0    | Tema   120  
+-------------------
+[4 cs x 2 feat]
 DataFrame::sort.then: no existing sort plan; call .by(...) first
 ```
+<!-- /example -->
 
-Example 3. `ArrangeSpec`s let appended tie-break keys carry their own direction.
+### Example 2
 
+`ArrangeSpec`s let appended tie-break keys carry their own direction.
+
+<!-- example: table/reference/dataframe_sort/then_2.cpp -->
 ```cpp
-auto out3 = df.sort()
-              .by("city")
-              .then({DataFrame::ArrangeSpec{"sales", false, true}})
-              .yield();
-std::cout << out3;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto df = DataFrame({
+      {"city",  Shelf(pluss::make_note({"Tema", "Accra", "Accra", "Tema"}))},
+      {"sales", Shelf(pluss::make_series({120.0, 100.0, 90.0, 200.0}))},
+  });
+  auto out3 = df.sort()
+                .by("city")
+                .then({DataFrame::ArrangeSpec{"sales", false, true}})
+                .yield();
+  std::cout << out3; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ===================
@@ -119,21 +143,43 @@ std::cout << out3;
 -------------------
 [4 cs x 2 feat]
 ```
+<!-- /example -->
 
-The primary key remains `city` ascending. The appended `sales` key only breaks
-ties inside each city, and it does so descending because its `ArrangeSpec`
-overrides the builder default.
+### Example 3
 
-## Notes
+An error: a frame without a value cannot be used.
 
-- See the important callout above.
-- Like `by()`, feature-name validation on the appended key(s) is deferred to
-  the terminal method, not `.then(...)` itself.
-- The last-appended key becomes the active key for
-  [`asc()`](asc.md)/[`desc()`](desc.md)/[`nulls_first()`](nulls_first.md)/
-  [`nulls_last()`](nulls_last.md).
-- Plain feature-name forms inherit one shared builder default; use
-  `ArrangeSpec` when an appended tie-break key needs its own direction.
+<!-- example: table/reference/dataframe_sort/then_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto df = DataFrame({
+      {"city",  Shelf(pluss::make_note({"Tema", "Accra", "Accra", "Tema"}))},
+      {"sales", Shelf(pluss::make_series({120.0, 100.0, 90.0, 200.0}))},
+  });
+  DataFrame bad;
+  try {
+    auto out3 = bad.sort()
+                  .by("city")
+                  .then({DataFrame::ArrangeSpec{"sales", false, true}})
+                  .yield();
+  } catch (const pluss::Error& e) {
+    std::cout << "then: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+then: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -154,3 +200,4 @@ overrides the builder default.
     <span class="title">within</span>
   </a>
 </div>
+

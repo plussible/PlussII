@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 86ae8f2fc8be -->
 
 # Shelf::clip
 

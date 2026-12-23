@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 859c3d156292 -->
 
 # Registry::var
 

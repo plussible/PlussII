@@ -5,7 +5,7 @@
 
 [Back to DataFramePlotAccessor API Reference](../../dataframe_plot_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 pluss::pl::Studio DataFramePlotAccessor::violin(pluss::RangeView<std::string_view> features = {}) const
@@ -53,6 +53,15 @@ repeated category codes) will produce one near-empty violin per row, which is ra
 wanted — reserve a numeric `group_feature` for columns that really are small-cardinality
 codes.
 ```
+
+- Two distinct modes selected by overload: feature-list (like [`box()`](box.md)) versus
+  value/group (splits one feature's values by another feature).
+- Feature-list mode's empty-list default and non-finite-value handling follow the same
+  rules as [`box()`](box.md).
+- Value/group mode accepts a numeric `group_feature`, unlike [`scatter()`](scatter.md)'s
+  stricter `hue_feature` — see the important callout above.
+- Returns a `pluss::pl::Studio` — see [`line()`](line.md)'s important callout for how to
+  view or save the result.
 
 ## Parameters
 
@@ -103,99 +112,207 @@ half-shape (`Left`/`Right`) instead of the default symmetric `Full` shape.
     A figure with one pane containing one violin per requested feature (feature-list mode)
     or one violin per distinct group value (value/group mode).
 
-## Examples
+## Errors
 
-Example 1. Feature-list mode with no explicit list: every numeric feature in the frame.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Feature-list mode with no explicit list: every numeric feature in the frame.
+
+<!-- example: table/reference/dataframe_plot/violin_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto scores = DataFrame({
-    {"midterm", Shelf(pluss::make_series({71.0, 82.0, 93.0, 65.0, 88.0, 74.0}))},
-    {"final",   Shelf(pluss::make_series({75.0, 85.0, 91.0, 60.0, 92.0, 78.0}))},
-});
+#include <iostream>
 
-auto chart = scores.plot().violin();
-chart.show();
+int main() {
+  using namespace pluss::table;
+
+  auto scores = DataFrame({
+      {"midterm", Shelf(pluss::make_series({71.0, 82.0, 93.0, 65.0, 88.0, 74.0}))},
+      {"final",   Shelf(pluss::make_series({75.0, 85.0, 91.0, 60.0, 92.0, 78.0}))},
+  });
+
+  auto chart = scores.plot().violin();
+
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
 ```
 
-![Output of Example 1](img/violin-1.svg)
+Output
 
-Example 2. Feature-list mode, explicit subset via `initializer_list`, with options.
+```text
+panes: 1
+```
+<!-- /example -->
 
+### Example 2
+
+Feature-list mode, explicit subset via `initializer_list`, with options.
+
+<!-- example: table/reference/dataframe_plot/violin_2.cpp -->
 ```cpp
-ViolinPlotOptions violin_options;
-violin_options.inner = pluss::pl::ViolinInner::Quartile;
-violin_options.scale = pluss::pl::ViolinScale::Count;
+#include <pluss/pluss.h>
 
-auto chart = scores.plot().violin({"midterm", "final"}, violin_options);
-chart.show();
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto scores = DataFrame({
+      {"midterm", Shelf(pluss::make_series({71.0, 82.0, 93.0, 65.0, 88.0, 74.0}))},
+      {"final",   Shelf(pluss::make_series({75.0, 85.0, 91.0, 60.0, 92.0, 78.0}))},
+  });
+  ViolinPlotOptions violin_options;
+  violin_options.inner = pluss::pl::ViolinInner::Quartile;
+  violin_options.scale = pluss::pl::ViolinScale::Count;
+
+  auto chart = scores.plot().violin({"midterm", "final"}, violin_options);
+
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
 ```
 
-![Output of Example 2](img/violin-2.svg)
+Output
 
-Example 3. Value/group mode with a text-like group feature: one violin per distinct
-category.
+```text
+panes: 1
+```
+<!-- /example -->
 
+### Example 3
+
+Value/group mode with a text-like group feature: one violin per distinct category.
+
+<!-- example: table/reference/dataframe_plot/violin_3.cpp -->
 ```cpp
-auto grouped = DataFrame({
-    {"section", Shelf(pluss::make_note({"A", "A", "A", "B", "B", "B"}))},
-    {"score",   Shelf(pluss::make_series({71.0, 88.0, 79.0, 95.0, 60.0, 82.0}))},
-});
+#include <pluss/pluss.h>
 
-auto chart = grouped.plot().violin("score", "section");
-chart.save_pdf("score_by_section.pdf");
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto grouped = DataFrame({
+      {"section", Shelf(pluss::make_note({"A", "A", "A", "B", "B", "B"}))},
+      {"score",   Shelf(pluss::make_series({71.0, 88.0, 79.0, 95.0, 60.0, 82.0}))},
+  });
+
+  auto chart = grouped.plot().violin("score", "section");
+  chart.save_pdf("score_by_section.pdf");
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
 ```
 
-Two violins are drawn — one for section `"A"`'s three scores, one for section `"B"`'s three
-scores — with `section`'s own distinct text values as the x-axis labels.
+Output
 
-![Output of Example 3](img/violin-3.svg)
+```text
+panes: 1
+```
+<!-- /example -->
 
-Example 4. Value/group mode with a numeric group feature — see the important callout above
-for why this is rarely what's actually wanted unless the numeric column really is a
-small-cardinality code.
+### Example 4
 
+Value/group mode with a numeric group feature — see the important callout above for why this is rarely what's actually wanted unless the numeric column really is a small-cardinality code.
+
+<!-- example: table/reference/dataframe_plot/violin_4.cpp -->
 ```cpp
-auto coded = DataFrame({
-    {"tier_code", Shelf(pluss::make_series({1.0, 1.0, 1.0, 2.0, 2.0, 2.0}))},
-    {"score",     Shelf(pluss::make_series({71.0, 88.0, 79.0, 95.0, 60.0, 82.0}))},
-});
+#include <pluss/pluss.h>
 
-auto chart = coded.plot().violin("score", "tier_code");
-chart.show();
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto coded = DataFrame({
+      {"tier_code", Shelf(pluss::make_series({1.0, 1.0, 1.0, 2.0, 2.0, 2.0}))},
+      {"score",     Shelf(pluss::make_series({71.0, 88.0, 79.0, 95.0, 60.0, 82.0}))},
+  });
+
+  auto chart = coded.plot().violin("score", "tier_code");
+
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
 ```
 
-`tier_code` is a plain numeric `Series`, not text-like — `violin()` still accepts it
-(unlike `scatter()`'s hue, which would throw), using its two distinct values (`1.0`, `2.0`)
-directly as the two violin positions.
+Output
 
-![Output of Example 4](img/violin-4.svg)
+```text
+panes: 1
+```
+<!-- /example -->
 
-Example 5. Value/group mode with an explicit `ViolinPlotOptions`, including a half-sided
-violin.
+### Example 5
 
+Value/group mode with an explicit `ViolinPlotOptions`, including a half-sided violin.
+
+<!-- example: table/reference/dataframe_plot/violin_5.cpp -->
 ```cpp
-ViolinPlotOptions half_options;
-half_options.side = pluss::pl::ViolinSide::Right;
-half_options.bw_adjust = 0.8;
+#include <pluss/pluss.h>
 
-auto chart = grouped.plot().violin("score", "section", half_options);
-chart.show();
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto grouped = DataFrame({
+      {"section", Shelf(pluss::make_note({"A", "A", "A", "B", "B", "B"}))},
+      {"score",   Shelf(pluss::make_series({71.0, 88.0, 79.0, 95.0, 60.0, 82.0}))},
+  });
+  ViolinPlotOptions half_options;
+  half_options.side = pluss::pl::ViolinSide::Right;
+  half_options.bw_adjust = 0.8;
+
+  auto chart = grouped.plot().violin("score", "section", half_options);
+
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
 ```
 
-![Output of Example 5](img/violin-5.svg)
+Output
 
-## Notes
+```text
+panes: 1
+```
+<!-- /example -->
 
-- Two distinct modes selected by overload: feature-list (like [`box()`](box.md)) versus
-  value/group (splits one feature's values by another feature).
-- Feature-list mode's empty-list default and non-finite-value handling follow the same
-  rules as [`box()`](box.md).
-- Value/group mode accepts a numeric `group_feature`, unlike [`scatter()`](scatter.md)'s
-  stricter `hue_feature` — see the important callout above.
-- Returns a `pluss::pl::Studio` — see [`line()`](line.md)'s important callout for how to
-  view or save the result.
+### Example 6
+
+An error: a frame without a value cannot be used.
+
+<!-- example: table/reference/dataframe_plot/violin_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto scores = DataFrame({
+      {"midterm", Shelf(pluss::make_series({71.0, 82.0, 93.0, 65.0, 88.0, 74.0}))},
+      {"final",   Shelf(pluss::make_series({75.0, 85.0, 91.0, 60.0, 92.0, 78.0}))},
+  });
+  DataFrame bad;
+  try {
+    auto chart = bad.plot().violin();
+  } catch (const pluss::Error& e) {
+    std::cout << "violin: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+violin: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -212,3 +329,4 @@ chart.show();
     <span class="title">step</span>
   </a>
 </div>
+

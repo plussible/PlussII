@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 151ab6c2a925 -->
 
 # Registry::from_json
 

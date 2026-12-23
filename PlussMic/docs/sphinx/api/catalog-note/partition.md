@@ -1,5 +1,5 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 1a85fcbde1b8 -->
+<!-- pluss-signature-hash: 2911877edeea -->
 
 # CatalogNoteAccessor::partition
 
@@ -8,99 +8,169 @@
 ## Signature
 
 ```cpp
-std::unordered_map<std::string, pluss::table::DataFrame>
-std::unordered_map<std::string, pluss::table::DataFrame> CatalogNoteAccessor::partition(std::string_view separator, std::string prefix = "part") const
+pluss::kindle::Catalog pluss::kindle::CatalogNoteAccessor::partition(std::string_view separator, std::string prefix = "part") const
 ```
 
 ## What It Does
 
-Splits every bound key's text at the **first** occurrence of `separator`, returning
-**one `pluss::table::DataFrame` per bound key** with exactly 3 columns — the text
-before the separator, the separator itself, and the text after — unlike
-[`split()`](split.md), which drops the separator and can produce more than 2 segments.
-
-```{important} CatalogNoteAccessor requires every bound key to be Note-kind
-Same precondition as every method on this accessor — see
-[`CatalogNoteAccessor::strip`](strip.md)'s own important callout for the full
-explanation and the exact throw message.
-```
-
-```{important} Returns one DataFrame per key, not a Catalog
-Same escape from the kindle model as findall()/split() — see
-CatalogNoteAccessor::findall's own important callout.
-```
+Cuts the text of each key at the first separator and returns three new keys: what comes before it, the separator itself and what comes after it. A text without the separator keeps all of it under the first key and leaves the other two empty. Use `split` to cut at every separator.
 
 ## Parameters
 
-**separator** (`std::string_view`)
-
-Literal text to partition on — only the *first* occurrence is used.
-
-**prefix** (`std::string`, default `"part"`)
-
-Column-name prefix for the resulting `DataFrame`'s 3 columns.
+| Parameter | Meaning |
+|---|---|
+| `separator` | The text to cut at. |
+| `prefix` | The start of the new key names; an underscore and the index of the part follow. Default `part`, giving `part_0`, `part_1`, `part_2`. |
 
 ## Returns
 
-`std::unordered_map<std::string, pluss::table::DataFrame>`
-    One entry per bound key, keyed by key name. Each `DataFrame` has exactly 3
-    columns: `{prefix}_0` (before), `{prefix}_1` (the separator), `{prefix}_2` (after).
+A `Catalog`
 
-## Examples
+## Errors
 
-Example 1. Partitioning `"a@x.com"` on `"@"` produces 3 columns — unlike
-[`split("@")`](split.md)'s 2-column result, the separator itself survives as
-`part_1`.
+Raises `pluss::Error` when the catalog selects other than one key or the key does not hold text, and when the key was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Splits each text at the first separator.
+
+<!-- example: kindle/reference/catalog_note/partition_1.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
+#include <pluss/pluss.h>
 
-auto ct = pluss::kindle::Catalog({
-    "email"_k = pluss::kindle::Stream(pluss::make_note({"a@x.com", "b@y.com"})),
-});
-auto result = ct.nt().partition("@");
-for (const auto& [key, frame] : result) {
-  std::cout << "key=" << key << "\n" << frame;
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({{"text", Stream(pluss::make_note({"a-b-c", "d-e", "f"}))}, {"n", Stream(pluss::make_series({1.0, 1.0, 1.0}))}});
+  std::cout << data.keys({"text"}).nt().partition("-") << "\n";
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
-key=email
-=============================
-     | part_0  part_1  part_2
------------------------------
-0    | a       @       x.com 
-1    | b       @       y.com 
------------------------------
-[2 cs x 3 feat]
+========================================================================================================================
+kindle::Catalog  keys=3
+keys: [part_0, part_1, part_2]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+part_0                   | Note         | Note             | 3       | [a, d, f]                                        
+part_1                   | Note         | Note             | 3       | [-, -, ]                                         
+part_2                   | Note         | Note             | 3       | [b-c, e, ]                                       
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 2
+
+Names the new keys with another prefix.
+
+<!-- example: kindle/reference/catalog_note/partition_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({{"text", Stream(pluss::make_note({"a-b-c", "d-e", "f"}))}, {"n", Stream(pluss::make_series({1.0, 1.0, 1.0}))}});
+  std::cout << data.keys({"text"}).nt().partition("-", "piece") << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- See the important callouts above.
-- Only the *first* occurrence of `separator` is used, even if it appears multiple
-  times in a value — the remainder (everything after the first match) lands entirely
-  in the third column.
-- Always exactly 3 columns, regardless of input — contrast with
-  [`split()`](split.md)'s variable column count.
+```text
+========================================================================================================================
+kindle::Catalog  keys=3
+keys: [piece_0, piece_1, piece_2]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+piece_0                  | Note         | Note             | 3       | [a, d, f]                                        
+piece_1                  | Note         | Note             | 3       | [-, -, ]                                         
+piece_2                  | Note         | Note             | 3       | [b-c, e, ]                                       
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 3
+
+A text without the separator keeps all of it in the first piece.
+
+<!-- example: kindle/reference/catalog_note/partition_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({{"text", Stream(pluss::make_note({"abc", "def"}))}, {"n", Stream(pluss::make_series({1.0, 1.0}))}});
+  std::cout << data.keys({"text"}).nt().partition("-") << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+kindle::Catalog  keys=3
+keys: [part_0, part_1, part_2]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+part_0                   | Note         | Note             | 2       | [abc, def]                                       
+part_1                   | Note         | Note             | 2       | [, ]                                             
+part_2                   | Note         | Note             | 2       | [, ]                                             
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 4
+
+The expansions read exactly one key; with two keys selected the call raises.
+
+<!-- example: kindle/reference/catalog_note/partition_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({{"text", Stream(pluss::make_note({"a-b", "c-d"}))}, {"other", Stream(pluss::make_note({"e-f", "g-h"}))}});
+  try {
+    std::cout << data.nt().partition("-") << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "partition: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+partition: Catalog::nt().partition requires one key; select it with keys({"name"}).nt()
+```
+<!-- /example -->
 
 ## See Also
 
-- [`CatalogNoteAccessor::split`](split.md): splits on every occurrence and drops the
-  separator, rather than keeping it in a fixed 3-column layout.
-- [`CatalogNoteAccessor::findall`](findall.md): extracts pattern matches instead of
-  splitting around a literal separator.
-- [`Catalog::nt`](../catalog/nt.md): the entry point this accessor is reached from.
-
-<div class="pluss-inline-prev-next">
-  <a class="prev-link" href="pad.html">
-    <span class="label">Previous</span>
-    <span class="title">pad</span>
-  </a>
-  <a class="next-link" href="replace.html">
-    <span class="label">Next</span>
-    <span class="title">replace</span>
-  </a>
-</div>
+- [`CatalogNoteAccessor`](../../catalog_note_accessor_api_reference)

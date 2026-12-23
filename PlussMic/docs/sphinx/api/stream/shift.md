@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 5f7b5357664c -->
 
 # Stream::shift
 

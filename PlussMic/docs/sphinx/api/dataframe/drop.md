@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: ab0dee9a35dc -->
 
 # DataFrame::drop
 

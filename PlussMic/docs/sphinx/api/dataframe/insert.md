@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 4f457ab7dcbd -->
 
 # DataFrame::insert
 
@@ -7,7 +8,7 @@
 ## Signature
 
 ```cpp
-DataFrame DataFrame::insert(std::int64_t feature_index, std::string name, const Shelf& feature_value) const
+DataFrame DataFrame::insert(std::int64_t feature_index, std::string name, const Shelf& feature) const
 ```
 
 ## What It Does

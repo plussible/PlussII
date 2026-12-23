@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: f3ec1d1f2dda -->
 
 # Registry::display
 
@@ -7,6 +8,7 @@
 ## Signature
 
 ```cpp
+void pluss::scribble::Registry::display() const
 ```
 
 ## What It Does

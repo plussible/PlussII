@@ -30,6 +30,14 @@ Shares its feature-selection rule (empty `features` infers every numeric feature
 with [`parallel()`](parallel.md) — see that page for the full explanation; this page only
 covers what's specific to `radviz()`.
 
+- Shares its feature-selection, class-coloring, and NaN-handling rules with
+  [`parallel()`](parallel.md) — see that page for the full explanation.
+- Needs at least three anchors to be visually meaningful (two anchors collapse the circle to
+  a line), though the underlying feature-selection rule itself doesn't special-case fewer.
+- `show_anchors` toggles the rim labels/points, independent of whether rows are plotted.
+- Returns a `pluss::pl::Studio` — see [`line()`](line.md)'s important callout for how to
+  view or save the result.
+
 ## Parameters
 
 **features** (`pluss::RangeView<std::string_view>`, default `{}`)
@@ -73,80 +81,183 @@ circle outline.
     points around the circle's rim (when `show_anchors` is true), colored by class when
     `class_feature` is given.
 
-## Examples
+## Errors
 
-Example 1. No explicit features, no class: every numeric feature in the frame becomes an
-anchor.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+No explicit features, no class: every numeric feature in the frame becomes an anchor.
+
+<!-- example: table/reference/dataframe_plot/radviz_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto flowers = DataFrame({
-    {"sepal_length", Shelf(pluss::make_series({5.1, 6.7, 5.8, 6.3}))},
-    {"sepal_width",  Shelf(pluss::make_series({3.5, 3.0, 2.7, 3.3}))},
-    {"petal_length", Shelf(pluss::make_series({1.4, 5.2, 5.1, 6.0}))},
-    {"species",      Shelf(pluss::make_note({"setosa", "virginica", "virginica", "virginica"}))},
-});
+#include <iostream>
 
-auto chart = flowers.plot().radviz();
-chart.show();
+int main() {
+  using namespace pluss::table;
+
+  auto flowers = DataFrame({
+      {"sepal_length", Shelf(pluss::make_series({5.1, 6.7, 5.8, 6.3}))},
+      {"sepal_width",  Shelf(pluss::make_series({3.5, 3.0, 2.7, 3.3}))},
+      {"petal_length", Shelf(pluss::make_series({1.4, 5.2, 5.1, 6.0}))},
+      {"species",      Shelf(pluss::make_note({"setosa", "virginica", "virginica", "virginica"}))},
+  });
+
+  auto chart = flowers.plot().radviz();
+
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
 ```
 
-Three anchors (`sepal_length`, `sepal_width`, `petal_length`) placed 120° apart; `species` is
-excluded from the anchors since it's Note-kind, not numeric.
+Output
 
-![Output of Example 1](img/radviz-1.svg)
+```text
+panes: 1
+```
+<!-- /example -->
 
-Example 2. An explicit feature subset, colored by class.
+### Example 2
 
+An explicit feature subset, colored by class.
+
+<!-- example: table/reference/dataframe_plot/radviz_2.cpp -->
 ```cpp
-auto chart = flowers.plot().radviz(
-    {"sepal_length", "sepal_width", "petal_length"}, "species");
-chart.show();
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto flowers = DataFrame({
+      {"sepal_length", Shelf(pluss::make_series({5.1, 6.7, 5.8, 6.3}))},
+      {"sepal_width",  Shelf(pluss::make_series({3.5, 3.0, 2.7, 3.3}))},
+      {"petal_length", Shelf(pluss::make_series({1.4, 5.2, 5.1, 6.0}))},
+      {"species",      Shelf(pluss::make_note({"setosa", "virginica", "virginica", "virginica"}))},
+  });
+  auto chart = flowers.plot().radviz(
+      {"sepal_length", "sepal_width", "petal_length"}, "species");
+
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
 ```
 
-![Output of Example 2](img/radviz-2.svg)
+Output
 
-Example 3. An explicit `RadvizPlotOptions`, hiding the anchor labels and enlarging the
-markers.
+```text
+panes: 1
+```
+<!-- /example -->
 
+### Example 3
+
+An explicit `RadvizPlotOptions`, hiding the anchor labels and enlarging the markers.
+
+<!-- example: table/reference/dataframe_plot/radviz_3.cpp -->
 ```cpp
-RadvizPlotOptions options;
-options.show_anchors = false;
-options.marker_area = 32.0;
+#include <pluss/pluss.h>
 
-auto chart = flowers.plot().radviz(
-    {"sepal_length", "sepal_width", "petal_length"}, "species", options);
-chart.show();
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto flowers = DataFrame({
+      {"sepal_length", Shelf(pluss::make_series({5.1, 6.7, 5.8, 6.3}))},
+      {"sepal_width",  Shelf(pluss::make_series({3.5, 3.0, 2.7, 3.3}))},
+      {"petal_length", Shelf(pluss::make_series({1.4, 5.2, 5.1, 6.0}))},
+      {"species",      Shelf(pluss::make_note({"setosa", "virginica", "virginica", "virginica"}))},
+  });
+  RadvizPlotOptions options;
+  options.show_anchors = false;
+  options.marker_area = 32.0;
+
+  auto chart = flowers.plot().radviz(
+      {"sepal_length", "sepal_width", "petal_length"}, "species", options);
+
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
 ```
 
-![Output of Example 3](img/radviz-3.svg)
+Output
 
-Example 4. `class_feature` accepts a numeric feature too, exactly like
-[`parallel()`](parallel.md)'s Example 4.
+```text
+panes: 1
+```
+<!-- /example -->
 
+### Example 4
+
+`class_feature` accepts a numeric feature too, exactly like [`parallel()`](parallel.md)'s Example 4.
+
+<!-- example: table/reference/dataframe_plot/radviz_4.cpp -->
 ```cpp
-auto numeric_class = DataFrame({
-    {"x1",   Shelf(pluss::make_series({1.0, 2.0, 3.0, 4.0}))},
-    {"x2",   Shelf(pluss::make_series({4.0, 3.0, 2.0, 1.0}))},
-    {"x3",   Shelf(pluss::make_series({2.0, 2.0, 3.0, 3.0}))},
-    {"code", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))},
-});
+#include <pluss/pluss.h>
 
-auto chart = numeric_class.plot().radviz({"x1", "x2", "x3"}, "code");
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto numeric_class = DataFrame({
+      {"x1",   Shelf(pluss::make_series({1.0, 2.0, 3.0, 4.0}))},
+      {"x2",   Shelf(pluss::make_series({4.0, 3.0, 2.0, 1.0}))},
+      {"x3",   Shelf(pluss::make_series({2.0, 2.0, 3.0, 3.0}))},
+      {"code", Shelf(pluss::make_series({1.0, 1.0, 2.0, 2.0}))},
+  });
+
+  auto chart = numeric_class.plot().radviz({"x1", "x2", "x3"}, "code");
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
 ```
 
-![Output of Example 4](img/radviz-4.svg)
+Output
 
-## Notes
+```text
+panes: 1
+```
+<!-- /example -->
 
-- Shares its feature-selection, class-coloring, and NaN-handling rules with
-  [`parallel()`](parallel.md) — see that page for the full explanation.
-- Needs at least three anchors to be visually meaningful (two anchors collapse the circle to
-  a line), though the underlying feature-selection rule itself doesn't special-case fewer.
-- `show_anchors` toggles the rim labels/points, independent of whether rows are plotted.
-- Returns a `pluss::pl::Studio` — see [`line()`](line.md)'s important callout for how to
-  view or save the result.
+### Example 5
+
+An error: a frame without a value cannot be used.
+
+<!-- example: table/reference/dataframe_plot/radviz_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto flowers = DataFrame({
+      {"sepal_length", Shelf(pluss::make_series({5.1, 6.7, 5.8, 6.3}))},
+      {"sepal_width",  Shelf(pluss::make_series({3.5, 3.0, 2.7, 3.3}))},
+      {"petal_length", Shelf(pluss::make_series({1.4, 5.2, 5.1, 6.0}))},
+      {"species",      Shelf(pluss::make_note({"setosa", "virginica", "virginica", "virginica"}))},
+  });
+  DataFrame bad;
+  try {
+    auto chart = bad.plot().radviz();
+  } catch (const pluss::Error& e) {
+    std::cout << "radviz: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+radviz: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -165,3 +276,4 @@ auto chart = numeric_class.plot().radviz({"x1", "x2", "x3"}, "code");
     <span class="title">scatter</span>
   </a>
 </div>
+

@@ -25,6 +25,17 @@ value feature contribute inside each group?" — a shortcut for calling
 When you pass one or more feature names, `count(...)` only counts those selected
 value features instead of every remaining non-key feature.
 
+- Convenience terminals exclude ordinary grouping keys from the value side before
+  aggregating — narrow with [`DataFrame::features`](../dataframe/features.md) first
+  if the source frame has columns you do not want counted.
+- Passing `count({"amount"})` or `count("amount")` is the more direct targeted form
+  when you only want a subset of the value side.
+- If no non-key value features remain, `.count()` still returns an explicit row-count
+  column named `count`, counting rows rather than any particular feature's non-null
+  entries.
+- If you need row count beside other explicit grouped metrics, prefer
+  [`agg()`](agg.md) with `{"n", "", GroupOp::Count}`.
+
 ## Parameters
 
 **feature** / **features** (`std::string_view` / `initializer_list<string_view>` /
@@ -40,29 +51,39 @@ remaining non-key value feature on the current frame.
     `{feature}_count` column per non-key value feature still present on the frame —
     or, if no value features remain, a single column literally named `count`.
 
-## Examples
+## Practical Examples
 
-Example 1. Count observed values per city, with one missing `amount`.
+### Example 1
 
+Count observed values per city, with one missing `amount`.
+
+<!-- example: table/reference/dataframe_group/count_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto sales = DataFrame({
-    {"city", Shelf(pluss::make_note({"Accra", "Accra", "Tema", "Tema"}))},
-    {"amount", Shelf(pluss::make_series(
-        {100.0, 0.0, 50.0, 40.0}), pluss::make_series(std::vector<bool>{true, false, true, true}))},
-    {"units", Shelf(pluss::make_series({2.0, 1.0, 3.0, 1.0}))},
-});
-std::cout << sales;
+#include <iostream>
 
-auto out = sales.features({"city", "amount", "units"})
-               .group()
-               .by({"city"})
-               .count();
-std::cout << out;
+int main() {
+  using namespace pluss::table;
+
+  auto sales = DataFrame({
+      {"city", Shelf(pluss::make_note({"Accra", "Accra", "Tema", "Tema"}))},
+      {"amount", Shelf(pluss::make_series(
+          {100.0, 0.0, 50.0, 40.0}), pluss::make_series(std::vector<bool>{true, false, true, true}))},
+      {"units", Shelf(pluss::make_series({2.0, 1.0, 3.0, 1.0}))},
+  });
+  std::cout << sales; std::cout << "\n";
+
+  auto out = sales.features({"city", "amount", "units"})
+                 .group()
+                 .by({"city"})
+                 .count();
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (sales)
+Output
 
 ```text
 ===========================
@@ -74,11 +95,6 @@ std::cout << out;
 3    | Tema   40      1    
 ---------------------------
 [4 cs x 3 feat]
-```
-
-### Output (out)
-
-```text
 =======================================
      | city   amount_count  units_count
 ---------------------------------------
@@ -87,21 +103,35 @@ std::cout << out;
 ---------------------------------------
 [2 cs x 3 feat]
 ```
+<!-- /example -->
 
-`"Accra"` has two rows, but one `amount` value is missing (`NULL`), so
-`amount_count` is `1`, not `2`. `units_count` is unaffected because neither of
-`"Accra"`'s `units` values is missing.
+### Example 2
 
-Example 2. Count only one selected value feature.
+Count only one selected value feature.
 
+<!-- example: table/reference/dataframe_group/count_2.cpp -->
 ```cpp
-auto out2 = sales.group()
-                .by({"city"})
-                .count({"amount"});
-std::cout << out2;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto sales = DataFrame({
+      {"city", Shelf(pluss::make_note({"Accra", "Accra", "Tema", "Tema"}))},
+      {"amount", Shelf(pluss::make_series(
+          {100.0, 0.0, 50.0, 40.0}), pluss::make_series(std::vector<bool>{true, false, true, true}))},
+      {"units", Shelf(pluss::make_series({2.0, 1.0, 3.0, 1.0}))},
+  });
+  auto out2 = sales.group()
+                  .by({"city"})
+                  .count({"amount"});
+  std::cout << out2; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (out2)
+Output
 
 ```text
 ==========================
@@ -112,19 +142,59 @@ std::cout << out2;
 --------------------------
 [2 cs x 2 feat]
 ```
+<!-- /example -->
 
-## Notes
+### Example 3
 
-- Convenience terminals exclude ordinary grouping keys from the value side before
-  aggregating — narrow with [`DataFrame::features`](../dataframe/features.md) first
-  if the source frame has columns you do not want counted.
-- Passing `count({"amount"})` or `count("amount")` is the more direct targeted form
-  when you only want a subset of the value side.
-- If no non-key value features remain, `.count()` still returns an explicit row-count
-  column named `count`, counting rows rather than any particular feature's non-null
-  entries.
-- If you need row count beside other explicit grouped metrics, prefer
-  [`agg()`](agg.md) with `{"n", "", GroupOp::Count}`.
+The same call on the entries in the opposite order.
+
+<!-- example: table/reference/dataframe_group/count_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto sales = DataFrame({
+      {"city", Shelf(pluss::make_note({"Tema", "Tema", "Accra", "Accra"}))},
+      {"amount", Shelf(pluss::make_series(
+          {100.0, 0.0, 50.0, 40.0}), pluss::make_series(std::vector<bool>{true, false, true, true}))},
+      {"units", Shelf(pluss::make_series({1.0, 3.0, 1.0, 2.0}))},
+  });
+  std::cout << sales; std::cout << "\n";
+
+  auto out = sales.features({"city", "amount", "units"})
+                 .group()
+                 .by({"city"})
+                 .count();
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+===========================
+     | city   amount  units
+---------------------------
+0    | Tema   100     1    
+1    | Tema   NULL    3    
+2    | Accra  50      1    
+3    | Accra  40      2    
+---------------------------
+[4 cs x 3 feat]
+=======================================
+     | city   amount_count  units_count
+---------------------------------------
+0    | Tema   1             2          
+1    | Accra  2             2          
+---------------------------------------
+[2 cs x 3 feat]
+```
+<!-- /example -->
 
 ## See Also
 
@@ -141,3 +211,4 @@ std::cout << out2;
     <span class="title">ndistinct</span>
   </a>
 </div>
+

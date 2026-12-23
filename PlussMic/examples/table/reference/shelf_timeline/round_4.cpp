@@ -1,0 +1,19 @@
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto events = Shelf(pluss::make_timeline({
+      "2024-06-01T09:47:12Z",
+      "2024-06-01T14:05:00Z",
+  }));
+  Shelf bad;
+  try {
+    auto out = bad.tl().round("H");
+  } catch (const pluss::Error& e) {
+    std::cout << "round: " << e.message() << "\n";
+  }
+  return 0;
+}

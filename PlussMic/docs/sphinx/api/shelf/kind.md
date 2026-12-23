@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 38313d83a287 -->
 
 # Shelf::kind
 

@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 9d39b1108865 -->
 
 # Registry::matmul
 

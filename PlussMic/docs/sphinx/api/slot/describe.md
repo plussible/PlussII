@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: c825dc3705b4 -->
 
 # Slot::describe
 

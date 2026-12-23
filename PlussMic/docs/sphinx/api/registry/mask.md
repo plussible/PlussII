@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 883e5b940658 -->
 
 # Registry::mask
 

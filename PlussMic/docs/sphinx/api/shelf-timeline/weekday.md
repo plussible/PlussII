@@ -15,6 +15,13 @@ Shelf ShelfTimelineAccessor::weekday() const
 Replaces the bound shelf with its day-of-week, as a numeric `Series`.
 Encoding is `0 = Monday` through `6 = Sunday`.
 
+- The encoding is Monday `0` through Sunday `6` — **not** Sunday-first
+  convention some other libraries use.
+- `.tl()` requires the bound shelf to already be `Timeline`-kind —
+  the accessor's constructor throws otherwise.
+- A `NaT` row (or one already null on the underlying shelf) displays as
+  `"NULL"`.
+
 ## Parameters
 
 `None`
@@ -25,43 +32,110 @@ Encoding is `0 = Monday` through `6 = Sunday`.
     A new `Series`-kind (`Int64`) shelf, same length as the bound shelf,
     holding each row's day-of-week (`0`-`6`, Monday-first).
 
-## Examples
+## Errors
 
-Example 1. Extract the day-of-week from every row.
+Raises `pluss::Error` when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Extract the day-of-week from every row.
+
+<!-- example: table/reference/shelf_timeline/weekday_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto events = Shelf(pluss::make_timeline({
-    "2024-01-31T09:15:30Z",
-    "2024-02-29T23:45:00Z",
-    "2024-07-06T14:00:00Z",
-}));
-auto out = events.tl().weekday();
-std::cout << out;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto events = Shelf(pluss::make_timeline({
+      "2024-01-31T09:15:30Z",
+      "2024-02-29T23:45:00Z",
+      "2024-07-06T14:00:00Z",
+  }));
+  auto out = events.tl().weekday();
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  2
 1  3
 2  5
-
 ptype: Series
 ```
+<!-- /example -->
 
-`"2024-01-31"` is a Wednesday (`2`); `"2024-02-29"` is a Thursday (`3`);
-`"2024-07-06"` is a Saturday (`5`).
+### Example 2
 
-## Notes
+An error: a shelf without a value cannot be used.
 
-- The encoding is Monday `0` through Sunday `6` — **not** Sunday-first
-  convention some other libraries use.
-- `.tl()` requires the bound shelf to already be `Timeline`-kind —
-  the accessor's constructor throws otherwise.
-- A `NaT` row (or one already null on the underlying shelf) displays as
-  `"NULL"`.
+<!-- example: table/reference/shelf_timeline/weekday_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto events = Shelf(pluss::make_timeline({
+      "2024-01-31T09:15:30Z",
+      "2024-02-29T23:45:00Z",
+      "2024-07-06T14:00:00Z",
+  }));
+  Shelf bad;
+  try {
+    auto out = bad.tl().weekday();
+  } catch (const pluss::Error& e) {
+    std::cout << "weekday: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+weekday: Shelf::tl: Shelf is undefined. It has no value: it was declared without one, or its value was moved to another variable. Give it a value before passing it.
+```
+<!-- /example -->
+
+### Example 3
+
+The same call on the entries in the opposite order.
+
+<!-- example: table/reference/shelf_timeline/weekday_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto events = Shelf(pluss::make_timeline({"2024-07-06T14:00:00Z", "2024-02-29T23:45:00Z", "2024-01-31T09:15:30Z"}));
+  auto out = events.tl().weekday();
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+0  5
+1  3
+2  2
+ptype: Series
+```
+<!-- /example -->
 
 ## See Also
 
@@ -80,3 +154,4 @@ ptype: Series
     <span class="title">weekday_name</span>
   </a>
 </div>
+

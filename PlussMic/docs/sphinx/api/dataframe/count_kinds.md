@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 05f0f3598d24 -->
 
 # DataFrame::count_kinds
 

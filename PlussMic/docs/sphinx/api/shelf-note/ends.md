@@ -18,6 +18,12 @@ replacing each cell with a `Bool` — `true` where the cell's text ends with
 [`Shelf::ends()`](../shelf/ends.md); the mirror image of [`starts()`](starts.md).
 Requires the bound shelf to be `Note`-kind.
 
+- `ShelfNoteAccessor::ends()` is a one-line forward to
+  [`Shelf::ends()`](../shelf/ends.md) — identical behavior and throws.
+- Case-sensitive, literal comparison only — no regex mode.
+- Changes the payload kind from `Note` to `Series` (`Bool`).
+- A null cell on input stays null on output.
+
 ## Parameters
 
 **suffix** (`std::string_view`)
@@ -31,77 +37,131 @@ non-null cell.
     A new `Bool`-typed `Series` shelf, same length as the bound shelf, holding the
     elementwise suffix check.
 
-## Examples
+## Errors
 
-Example 1. Check a filenames shelf for a literal, case-sensitive suffix.
+Raises `pluss::Error` when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Check a filenames shelf for a literal, case-sensitive suffix.
+
+<!-- example: table/reference/shelf_note/ends_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto files = Shelf(pluss::make_note({"report.pdf", "notes.PDF", "summary.docx"}));
-auto out = files.nt().ends(".pdf");
-std::cout << out;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto files = Shelf(pluss::make_note({"report.pdf", "notes.PDF", "summary.docx"}));
+  auto out = files.nt().ends(".pdf");
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  true
 1  false
 2  false
-
 ptype: Series
 ```
+<!-- /example -->
 
-Row `1` (`"notes.PDF"`) doesn't match — the uppercase `".PDF"` extension doesn't
-match lowercase `".pdf"` under a case-sensitive comparison.
+### Example 2
 
-Example 2. Case-insensitive suffix matching by normalizing first.
+Case-insensitive suffix matching by normalizing first.
 
+<!-- example: table/reference/shelf_note/ends_2.cpp -->
 ```cpp
-auto out2 = files.nt().lower().nt().ends(".pdf");
-std::cout << out2;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto files = Shelf(pluss::make_note({"report.pdf", "notes.PDF", "summary.docx"}));
+  auto out2 = files.nt().lower().nt().ends(".pdf");
+  std::cout << out2; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  true
 1  true
 2  false
-
 ptype: Series
 ```
+<!-- /example -->
 
-Lowercasing first folds `"notes.PDF"` down to `"notes.pdf"`, so row `1` now matches
-too — `ends()` itself never gained a case-insensitivity option.
+### Example 3
 
-Example 3. A non-`Note` shelf throws — the same message
-[`Shelf::ends()`](../shelf/ends.md) produces directly.
+A non-`Note` shelf throws — the same message [`Shelf::ends()`](../shelf/ends.md) produces directly.
 
+<!-- example: table/reference/shelf_note/ends_3.cpp -->
 ```cpp
-auto numbers = Shelf(pluss::make_series({1.0, 2.0, 3.0}));
-try {
-  auto bad = numbers.nt().ends("1");
-} catch (const pluss::Error& e) {
-  std::string msg(e.message());
-  std::cout << msg.substr(0, msg.find('\n')) << "\n";
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto numbers = Shelf(pluss::make_series({1.0, 2.0, 3.0}));
+  try {
+    auto bad = numbers.nt().ends("1");
+  } catch (const pluss::Error& e) {
+    std::string msg(e.message());
+    std::cout << msg.substr(0, msg.find('\n')) << "\n";
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
 Shelf::ends: expected Note payload
 ```
+<!-- /example -->
 
-## Notes
+### Example 4
 
-- `ShelfNoteAccessor::ends()` is a one-line forward to
-  [`Shelf::ends()`](../shelf/ends.md) — identical behavior and throws.
-- Case-sensitive, literal comparison only — no regex mode.
-- Changes the payload kind from `Note` to `Series` (`Bool`).
-- A null cell on input stays null on output.
+An error: a shelf without a value cannot be used.
+
+<!-- example: table/reference/shelf_note/ends_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto files = Shelf(pluss::make_note({"report.pdf", "notes.PDF", "summary.docx"}));
+  Shelf bad;
+  try {
+    auto out = bad.nt().ends(".pdf");
+  } catch (const pluss::Error& e) {
+    std::cout << "ends: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+ends: Shelf: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -122,3 +182,4 @@ Shelf::ends: expected Note payload
     <span class="title">extract</span>
   </a>
 </div>
+

@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: cd9855623675 -->
 
 # Catalog::replace
 

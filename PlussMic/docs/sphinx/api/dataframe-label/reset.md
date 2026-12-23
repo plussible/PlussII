@@ -5,7 +5,7 @@
 
 [Back to DataFrameLabelAccessor API Reference](../../dataframe_label_accessor_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 DataFrame DataFrameLabelAccessor::reset(std::string case_feature = {}) const
@@ -18,6 +18,16 @@ Clears the case labels back to the default integer index. Unless dropped, the
 old case-label values are first materialized back as ordinary feature
 column(s). By default — with no name supplied — each level's own name is
 kept (a named level keeps its name); pass an explicit name only when you want to override it.
+
+- Calling `reset()` with no arguments keeps each level's own name (or falls
+  back to `"level_"` + position for an unnamed level) — a named level keeps its name. Pass a non-empty
+  `case_feature` string only when you want to override that name.
+- `reset(DataFrame::ResetLabelOptions{})` with `options.names` left empty is
+  equivalent to the no-argument single-string overload.
+- On a structured frame, if `options.names` is non-empty it must have exactly
+  one entry per level.
+- With `drop = true`, the old case-label values are discarded — there's no way
+  to recover them afterward.
 
 ## Parameters
 
@@ -41,25 +51,34 @@ for any level that has no name of its own).
     A new frame with default integer case labels, and (unless `drop`) the old
     case-label values restored as feature column(s).
 
-## Examples
+## Practical Examples
 
-Example 1. The default overload, called with no arguments, keeps each level's
-own name.
+### Example 1
 
+The default overload, called with no arguments, keeps each level's own name.
+
+<!-- example: table/reference/dataframe_label/reset_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto orders = DataFrame(
-    {{"region", Shelf(pluss::make_note({"east", "west", "east", "north"}))},
-     {"sales",  Shelf(pluss::make_series({100.0, 200.0, 150.0, 90.0}))}});
-auto labeled = orders.labels().set("region", true); // drop_feature=true
-std::cout << labeled;
+#include <iostream>
 
-auto out = labeled.labels().reset();
-std::cout << out;
+int main() {
+  using namespace pluss::table;
+
+  auto orders = DataFrame(
+      {{"region", Shelf(pluss::make_note({"east", "west", "east", "north"}))},
+       {"sales",  Shelf(pluss::make_series({100.0, 200.0, 150.0, 90.0}))}});
+  auto labeled = orders.labels().set("region", true); // drop_feature=true
+  std::cout << labeled; std::cout << "\n";
+
+  auto out = labeled.labels().reset();
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (before)
+Output
 
 ```text
 =============
@@ -71,11 +90,6 @@ east  | 150
 north | 90   
 -------------
 [4 cs x 1 feat]
-```
-
-### Output (reset(), no override)
-
-```text
 ====================
      | sales  region
 --------------------
@@ -86,18 +100,31 @@ north | 90
 --------------------
 [4 cs x 2 feat]
 ```
+<!-- /example -->
 
-With no argument, the restored column keeps the level's own name —
-`"region"` — rather than being forced to some fixed default.
+### Example 2
 
-Example 2. Pass a name explicitly to override the level's own name.
+Pass a name explicitly to override the level's own name.
 
+<!-- example: table/reference/dataframe_label/reset_2.cpp -->
 ```cpp
-auto out2 = labeled.labels().reset("custom_name");
-std::cout << out2;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto orders = DataFrame(
+      {{"region", Shelf(pluss::make_note({"east", "west", "east", "north"}))},
+       {"sales",  Shelf(pluss::make_series({100.0, 200.0, 150.0, 90.0}))}});
+  auto labeled = orders.labels().set("region", true);
+  auto out2 = labeled.labels().reset("custom_name");
+  std::cout << out2; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 =========================
@@ -110,18 +137,31 @@ std::cout << out2;
 -------------------------
 [4 cs x 2 feat]
 ```
+<!-- /example -->
 
-Passing a non-empty name always overrides the level's own name with the one
-given.
+### Example 3
 
-Example 3. `drop = true` discards the old values entirely.
+`drop = true` discards the old values entirely.
 
+<!-- example: table/reference/dataframe_label/reset_3.cpp -->
 ```cpp
-auto out3 = labeled.labels().reset(DataFrame::ResetLabelOptions{.drop = true});
-std::cout << out3;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto orders = DataFrame(
+      {{"region", Shelf(pluss::make_note({"east", "west", "east", "north"}))},
+       {"sales",  Shelf(pluss::make_series({100.0, 200.0, 150.0, 90.0}))}});
+  auto labeled = orders.labels().set("region", true);
+  auto out3 = labeled.labels().reset(DataFrame::ResetLabelOptions{.drop = true});
+  std::cout << out3; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ============
@@ -134,18 +174,7 @@ std::cout << out3;
 ------------
 [4 cs x 1 feat]
 ```
-
-## Notes
-
-- Calling `reset()` with no arguments keeps each level's own name (or falls
-  back to `"level_"` + position for an unnamed level) — a named level keeps its name. Pass a non-empty
-  `case_feature` string only when you want to override that name.
-- `reset(DataFrame::ResetLabelOptions{})` with `options.names` left empty is
-  equivalent to the no-argument single-string overload.
-- On a structured frame, if `options.names` is non-empty it must have exactly
-  one entry per level.
-- With `drop = true`, the old case-label values are discarded — there's no way
-  to recover them afterward.
+<!-- /example -->
 
 ## See Also
 
@@ -163,3 +192,4 @@ std::cout << out3;
     <span class="title">set</span>
   </a>
 </div>
+

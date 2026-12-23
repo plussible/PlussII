@@ -18,6 +18,16 @@ time-of-day portion — the date is reset to the Unix epoch day
 (`1970-01-01`), and the clock time is kept, in local wall time — same
 feature name, still `Timeline`-kind, same row order.
 
+- The result is still a `Timeline` (not a plain string or
+  numeric type) with a fixed date component — it's meant for comparing or
+  grouping by time-of-day, not as a display format. Use
+  [`fmt("%H:%M:%S")`](fmt.md) if you want a bare text time.
+- Operates in **local wall time**, per the `Timeline`'s current timezone.
+- `DataFrame::tl()` requires **every** feature on the calling frame to already
+  be `Timeline`-kind — narrow with
+  [`features()`](../dataframe/features.md) first if needed.
+- A `NaT` row stays `NaT` (displays as `"NULL"`).
+
 ## Parameters
 
 `None`
@@ -28,27 +38,41 @@ feature name, still `Timeline`-kind, same row order.
     A new frame with each selected time feature's date portion reset to
     `1970-01-01`, keeping only the time-of-day.
 
-## Examples
+## Errors
 
-Example 1. Keep only the time-of-day from every row of a `Timeline` feature.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Keep only the time-of-day from every row of a `Timeline` feature.
+
+<!-- example: table/reference/dataframe_timeline/time_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto events = DataFrame(
-    {{"ts", Shelf(pluss::make_timeline({
-          "2024-01-31T09:15:30Z",
-          "2024-02-29T23:45:00Z",
-          "2024-07-06T14:00:00Z",
-          "2023-03-01T00:00:00Z",
-      }))}});
-std::cout << events;
+#include <iostream>
 
-auto out = events.tl().time();
-std::cout << out;
+int main() {
+  using namespace pluss::table;
+
+  auto events = DataFrame(
+      {{"ts", Shelf(pluss::make_timeline({
+            "2024-01-31T09:15:30Z",
+            "2024-02-29T23:45:00Z",
+            "2024-07-06T14:00:00Z",
+            "2023-03-01T00:00:00Z",
+        }))}});
+  std::cout << events; std::cout << "\n";
+
+  auto out = events.tl().time();
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (before)
+Output
 
 ```text
 ==========================
@@ -60,11 +84,6 @@ std::cout << out;
 3    | 2023-03-01 00:00:00
 --------------------------
 [4 cs x 1 feat]
-```
-
-### Output (after)
-
-```text
 ==========================
      | ts                 
 --------------------------
@@ -75,21 +94,91 @@ std::cout << out;
 --------------------------
 [4 cs x 1 feat]
 ```
+<!-- /example -->
 
-Every row's date is now `1970-01-01`; the original time-of-day (`09:15:30`,
-`23:45:00`, `14:00:00`, `00:00:00`) is preserved exactly.
+### Example 2
 
-## Notes
+An error: a frame without a value cannot be used.
 
-- The result is still a `Timeline` (not a plain string or
-  numeric type) with a fixed date component — it's meant for comparing or
-  grouping by time-of-day, not as a display format. Use
-  [`fmt("%H:%M:%S")`](fmt.md) if you want a bare text time.
-- Operates in **local wall time**, per the `Timeline`'s current timezone.
-- `DataFrame::tl()` requires **every** feature on the calling frame to already
-  be `Timeline`-kind — narrow with
-  [`features()`](../dataframe/features.md) first if needed.
-- A `NaT` row stays `NaT` (displays as `"NULL"`).
+<!-- example: table/reference/dataframe_timeline/time_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto events = DataFrame(
+      {{"ts", Shelf(pluss::make_timeline({
+            "2024-01-31T09:15:30Z",
+            "2024-02-29T23:45:00Z",
+            "2024-07-06T14:00:00Z",
+            "2023-03-01T00:00:00Z",
+        }))}});
+  DataFrame bad;
+  try {
+    auto out = bad.tl().time();
+  } catch (const pluss::Error& e) {
+    std::cout << "time: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+time: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
+
+### Example 3
+
+The same call on the entries in the opposite order.
+
+<!-- example: table/reference/dataframe_timeline/time_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto events = DataFrame(
+      {{"ts", Shelf(pluss::make_timeline({"2023-03-01T00:00:00Z", "2024-07-06T14:00:00Z", "2024-02-29T23:45:00Z", "2024-01-31T09:15:30Z"}))}});
+  std::cout << events; std::cout << "\n";
+
+  auto out = events.tl().time();
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+==========================
+     | ts                 
+--------------------------
+0    | 2023-03-01 00:00:00
+1    | 2024-07-06 14:00:00
+2    | 2024-02-29 23:45:00
+3    | 2024-01-31 09:15:30
+--------------------------
+[4 cs x 1 feat]
+==========================
+     | ts                 
+--------------------------
+0    | 1970-01-01 00:00:00
+1    | 1970-01-01 14:00:00
+2    | 1970-01-01 23:45:00
+3    | 1970-01-01 09:15:30
+--------------------------
+[4 cs x 1 feat]
+```
+<!-- /example -->
 
 ## See Also
 
@@ -106,3 +195,4 @@ Every row's date is now `1970-01-01`; the original time-of-day (`09:15:30`,
     <span class="title">tz</span>
   </a>
 </div>
+

@@ -1,5 +1,5 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: fed93d0c325e -->
+<!-- pluss-signature-hash: 34f97d4e038b -->
 
 # Stream::max
 

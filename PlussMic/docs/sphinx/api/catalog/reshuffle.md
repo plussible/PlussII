@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 12ed857248d9 -->
 
 # Catalog::reshuffle
 

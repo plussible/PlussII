@@ -17,7 +17,6 @@ The sidebar lists methods alphabetically. You can also use the search box to jum
 `Axel` exposes:
 
 - `tracks(keys)` -> `Axel` projection
-- `label()` -> [`label`](axel_label_accessor_api_reference.md)
 - `fieldaxis()` -> [`fieldaxis`](axel_fieldaxis_accessor_api_reference.md)
 - `cast()`, `nt()`, `tl()` -> nested accessors over the current axel
 
@@ -25,7 +24,6 @@ The sidebar lists methods alphabetically. You can also use the search box to jum
 :hidden:
 :maxdepth: 1
 
-axel_label_accessor_api_reference
 axel_fieldaxis_accessor_api_reference
 axel_cast_accessor_api_reference
 axel_note_accessor_api_reference
@@ -35,6 +33,7 @@ api/axel/align_depth
 api/axel/bfill
 api/axel/cast
 api/axel/concat_depth
+api/axel/count_kinds
 api/axel/defined
 api/axel/depth
 api/axel/distinct
@@ -49,7 +48,7 @@ api/axel/dropposinf
 api/axel/empty
 api/axel/ffill
 api/axel/fieldaxis
-api/axel/tracks
+api/axel/fillabsent
 api/axel/fillinf
 api/axel/fillinvalid
 api/axel/fillnan
@@ -61,13 +60,11 @@ api/axel/freq
 api/axel/has
 api/axel/head
 api/axel/invalid
+api/axel/isabsent
 api/axel/isinf
 api/axel/isnan
 api/axel/isneginf
 api/axel/isnull
-api/axel/isabsent
-api/axel/fillabsent
-api/axel/count_kinds
 api/axel/isposinf
 api/axel/kindelize
 api/axel/label
@@ -108,6 +105,7 @@ api/axel/tail
 api/axel/tl
 api/axel/to_json
 api/axel/to_string
+api/axel/tracks
 api/axel/unique
 api/axel/var_depth
 ```

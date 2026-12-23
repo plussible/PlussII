@@ -17,70 +17,6 @@ Replaces every selected `Timeline` feature with its calendar year,
 as a numeric `Series` — same feature name, same row order, only the payload
 kind changes.
 
-## Parameters
-
-`None`
-
-## Returns
-
-`DataFrame`
-    A new frame with each selected time feature replaced by its `Int64` year.
-    Any feature not selected by `.tl()` (there won't be one — see Notes) is
-    left untouched.
-
-## Examples
-
-Example 1. Extract the year from every row of a `Timeline` feature.
-
-```cpp
-using namespace pluss::table;
-
-auto events = DataFrame(
-    {{"ts", Shelf(pluss::make_timeline({
-          "2024-01-31T09:15:30Z",
-          "2024-02-29T23:45:00Z",
-          "2024-07-06T14:00:00Z",
-          "2023-03-01T00:00:00Z",
-      }))}});
-std::cout << events;
-
-auto out = events.tl().year();
-std::cout << out;
-```
-
-### Output (before)
-
-```text
-==========================
-     | ts                 
---------------------------
-0    | 2024-01-31 09:15:30
-1    | 2024-02-29 23:45:00
-2    | 2024-07-06 14:00:00
-3    | 2023-03-01 00:00:00
---------------------------
-[4 cs x 1 feat]
-```
-
-### Output (after)
-
-```text
-===========
-     | ts  
------------
-0    | 2024
-1    | 2024
-2    | 2024
-3    | 2023
------------
-[4 cs x 1 feat]
-```
-
-The `"ts"` column keeps its name but is now `Int64`, holding each row's
-calendar year.
-
-## Notes
-
 - `DataFrame::tl()` requires **every** feature on the calling frame to already
   be `Timeline`-kind, so in practice every feature ends up
   selected — narrow with [`features()`](../dataframe/features.md) first
@@ -92,6 +28,159 @@ calendar year.
 - `year()` reads local calendar fields — i.e. relative to whatever timezone
   the `Timeline` currently carries (`"UTC"` unless changed via
   [`tz()`](tz.md)/[`localize()`](localize.md)).
+
+## Parameters
+
+`None`
+
+## Returns
+
+`DataFrame`
+    A new frame with each selected time feature replaced by its `Int64` year.
+    Any feature not selected by `.tl()` (there won't be one — see Notes) is
+    left untouched.
+
+## Errors
+
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
+
+## Practical Examples
+
+### Example 1
+
+Extract the year from every row of a `Timeline` feature.
+
+<!-- example: table/reference/dataframe_timeline/year_1.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto events = DataFrame(
+      {{"ts", Shelf(pluss::make_timeline({
+            "2024-01-31T09:15:30Z",
+            "2024-02-29T23:45:00Z",
+            "2024-07-06T14:00:00Z",
+            "2023-03-01T00:00:00Z",
+        }))}});
+  std::cout << events; std::cout << "\n";
+
+  auto out = events.tl().year();
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+==========================
+     | ts                 
+--------------------------
+0    | 2024-01-31 09:15:30
+1    | 2024-02-29 23:45:00
+2    | 2024-07-06 14:00:00
+3    | 2023-03-01 00:00:00
+--------------------------
+[4 cs x 1 feat]
+===========
+     | ts  
+-----------
+0    | 2024
+1    | 2024
+2    | 2024
+3    | 2023
+-----------
+[4 cs x 1 feat]
+```
+<!-- /example -->
+
+### Example 2
+
+An error: a frame without a value cannot be used.
+
+<!-- example: table/reference/dataframe_timeline/year_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto events = DataFrame(
+      {{"ts", Shelf(pluss::make_timeline({
+            "2024-01-31T09:15:30Z",
+            "2024-02-29T23:45:00Z",
+            "2024-07-06T14:00:00Z",
+            "2023-03-01T00:00:00Z",
+        }))}});
+  DataFrame bad;
+  try {
+    auto out = bad.tl().year();
+  } catch (const pluss::Error& e) {
+    std::cout << "year: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+year: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
+
+### Example 3
+
+The same call on the entries in the opposite order.
+
+<!-- example: table/reference/dataframe_timeline/year_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto events = DataFrame(
+      {{"ts", Shelf(pluss::make_timeline({"2023-03-01T00:00:00Z", "2024-07-06T14:00:00Z", "2024-02-29T23:45:00Z", "2024-01-31T09:15:30Z"}))}});
+  std::cout << events; std::cout << "\n";
+
+  auto out = events.tl().year();
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+==========================
+     | ts                 
+--------------------------
+0    | 2023-03-01 00:00:00
+1    | 2024-07-06 14:00:00
+2    | 2024-02-29 23:45:00
+3    | 2024-01-31 09:15:30
+--------------------------
+[4 cs x 1 feat]
+===========
+     | ts  
+-----------
+0    | 2023
+1    | 2024
+2    | 2024
+3    | 2024
+-----------
+[4 cs x 1 feat]
+```
+<!-- /example -->
 
 ## See Also
 
@@ -111,3 +200,4 @@ calendar year.
     <span class="title">yearday</span>
   </a>
 </div>
+

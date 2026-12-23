@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 2de8e48905bd -->
 
 # Catalog::mul
 

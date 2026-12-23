@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: cd824acd5d38 -->
 
 # Registry::round
 

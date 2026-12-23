@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 6d5feadb36d2 -->
 
 # Stream::rmul
 

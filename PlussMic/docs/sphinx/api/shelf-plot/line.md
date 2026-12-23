@@ -5,7 +5,7 @@
 
 [Back to ShelfPlotAccessor API Reference](../../shelf_plot_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 pluss::pl::Studio ShelfPlotAccessor::line() const
@@ -38,6 +38,15 @@ found wins, and if neither has row labels the frame falls back to a plain numeri
 index, exactly like a `DataFrame` built without explicit row labels.
 ```
 
+- Wraps the bound shelf (and any companion shelf) into a small internal `DataFrame` and
+  delegates to [`DataFramePlotAccessor::line`](../../api/dataframe-plot/line.md) — see the
+  important callout above for exactly how naming and row-label inheritance work.
+- A companion `x` shelf must match the bound shelf's size, or the call throws.
+- `LinePlotOptions` behaves identically to its 2D counterpart.
+- Returns a `pluss::pl::Studio`, never printed as text — see
+  [`DataFramePlotAccessor::line`](../../api/dataframe-plot/line.md)'s important callout for
+  how to view or save the result.
+
 ## Parameters
 
 **x** (`const Shelf&`, optional)
@@ -64,81 +73,164 @@ any `align`-aware reconciliation could ever run.
     A figure with one pane containing a single, unlabeled (no-legend) line trace of the
     bound shelf's values.
 
-## Examples
+## Errors
 
-Example 1. No companion shelf: the x-axis falls back to a plain case index.
+Raises `pluss::Error` when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+No companion shelf: the x-axis falls back to a plain case index.
+
+<!-- example: table/reference/shelf_plot/line_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto revenue = Shelf(pluss::make_series({100.0, 120.0, 90.0, 150.0}));
-revenue = revenue.name("revenue");
+#include <iostream>
 
-auto chart = revenue.plot().line();
-chart.show();
+int main() {
+  using namespace pluss::table;
+
+  auto revenue = Shelf(pluss::make_series({100.0, 120.0, 90.0, 150.0}));
+  revenue = revenue.name("revenue");
+
+  auto chart = revenue.plot().line();
+
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
 ```
 
-`revenue` has no row labels of its own, so the wrapped one-column frame falls back to a
-plain `0..3` case index; the y-axis is labeled `"revenue"`, taken from the shelf's own
-`name()`.
+Output
 
-![Output of Example 1](img/line-1.svg)
+```text
+panes: 1
+```
+<!-- /example -->
 
-Example 2. An explicit companion shelf as the x-axis.
+### Example 2
 
+An explicit companion shelf as the x-axis.
+
+<!-- example: table/reference/shelf_plot/line_2.cpp -->
 ```cpp
-auto month = Shelf(pluss::make_note({"Jan", "Feb", "Mar", "Apr"}));
-month = month.name("month");
+#include <pluss/pluss.h>
 
-auto chart = revenue.plot().line(month);
-chart.show();
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto revenue = Shelf(pluss::make_series({100.0, 120.0, 90.0, 150.0}));
+  auto month = Shelf(pluss::make_note({"Jan", "Feb", "Mar", "Apr"}));
+  month = month.name("month");
+
+  auto chart = revenue.plot().line(month);
+
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
 ```
 
-The wrapped frame now has two columns, `"month"` and `"revenue"` (each named from its own
-shelf's `name()`), and the line is drawn against `month`'s four categorical
-positions instead of a numeric case index.
+Output
 
-![Output of Example 2](img/line-2.svg)
+```text
+panes: 1
+```
+<!-- /example -->
 
-Example 3. An explicit `LinePlotOptions`, tuning opacity and the y-axis fit.
+### Example 3
 
+An explicit `LinePlotOptions`, tuning opacity and the y-axis fit.
+
+<!-- example: table/reference/shelf_plot/line_3.cpp -->
 ```cpp
-LinePlotOptions options;
-options.alpha = 0.85;
-options.y_limit_method = pluss::pl::LimitMethod::Tight;
+#include <pluss/pluss.h>
 
-auto chart = revenue.plot().line(month, options);
-chart.show();
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto revenue = Shelf(pluss::make_series({100.0, 120.0, 90.0, 150.0}));
+  auto month = Shelf(pluss::make_note({"Jan", "Feb", "Mar", "Apr"}));
+  LinePlotOptions options;
+  options.alpha = 0.85;
+  options.y_limit_method = pluss::pl::LimitMethod::Tight;
+
+  auto chart = revenue.plot().line(month, options);
+
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
 ```
 
-![Output of Example 3](img/line-3.svg)
+Output
 
-Example 4. Row labels are inherited from whichever operand actually has them — here, from
-`month` since the bound `revenue` shelf itself has none.
+```text
+panes: 1
+```
+<!-- /example -->
 
+### Example 4
+
+Row labels are inherited from whichever operand actually has them — here, from `month` since the bound `revenue` shelf itself has none.
+
+<!-- example: table/reference/shelf_plot/line_4.cpp -->
 ```cpp
-auto labeled_revenue = Shelf(pluss::make_series({100.0, 120.0, 90.0, 150.0}))
-                            .label().set(Shelf(pluss::make_note({"Q1", "Q2", "Q3", "Q4"})));
+#include <pluss/pluss.h>
 
-auto chart = labeled_revenue.plot().line();
-chart.show();
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto labeled_revenue = Shelf(pluss::make_series({100.0, 120.0, 90.0, 150.0}))
+                              .label().set(Shelf(pluss::make_note({"Q1", "Q2", "Q3", "Q4"})));
+
+  auto chart = labeled_revenue.plot().line();
+
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
 ```
 
-`labeled_revenue` carries its own row labels (`"Q1"`..`"Q4"`), so the wrapped frame's case
-axis uses those directly, even with no companion `x` shelf supplied.
+Output
 
-![Output of Example 4](img/line-4.svg)
+```text
+panes: 1
+```
+<!-- /example -->
 
-## Notes
+### Example 5
 
-- Wraps the bound shelf (and any companion shelf) into a small internal `DataFrame` and
-  delegates to [`DataFramePlotAccessor::line`](../../api/dataframe-plot/line.md) — see the
-  important callout above for exactly how naming and row-label inheritance work.
-- A companion `x` shelf must match the bound shelf's size, or the call throws.
-- `LinePlotOptions` behaves identically to its 2D counterpart.
-- Returns a `pluss::pl::Studio`, never printed as text — see
-  [`DataFramePlotAccessor::line`](../../api/dataframe-plot/line.md)'s important callout for
-  how to view or save the result.
+An error: a shelf without a value cannot be used.
+
+<!-- example: table/reference/shelf_plot/line_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto revenue = Shelf(pluss::make_series({100.0, 120.0, 90.0, 150.0}));
+  revenue = revenue.name("revenue");
+  Shelf bad;
+  try {
+    auto chart = bad.plot().line();
+  } catch (const pluss::Error& e) {
+    std::cout << "line: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+line: Shelf: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -160,3 +252,4 @@ axis uses those directly, even with no companion `x` shelf supplied.
     <span class="title">pie</span>
   </a>
 </div>
+

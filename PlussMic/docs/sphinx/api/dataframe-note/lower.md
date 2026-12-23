@@ -34,6 +34,14 @@ build's Unicode support before relying on `lower()` for non-Latin or
 accented text.
 ```
 
+- Applies to every feature the accessor was built with, in one call — see
+  [`strip()`](strip.md)'s Notes for the mechanics shared by every method on
+  this accessor.
+- A null cell on input stays null on output.
+- For the opposite transform, see [`upper()`](upper.md). For a stricter,
+  Unicode-aware case-insensitive comparison basis, see
+  [`casefold()`](casefold.md).
+
 ## Parameters
 
 `None`
@@ -45,27 +53,40 @@ accented text.
     non-alphabetic character (digits, punctuation, whitespace) is left
     exactly as it was.
 
-## Examples
+## Errors
 
-Example 1. Lowercase two text features in one call, with a null cell
-preserved.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Lowercase two text features in one call, with a null cell preserved.
+
+<!-- example: table/reference/dataframe_note/lower_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto orders = DataFrame({
-    {"city", Shelf(
-        pluss::make_note({"Accra", "TEMA", "Kumasi"}),
-        pluss::make_series(std::vector<bool>{true, true, false}))},
-    {"code", Shelf(pluss::make_note({"GH-001", "Gh-002", "gh-003"}))},
-}, Shelf(pluss::make_note({"p1", "p2", "p3"})));
-std::cout << orders;
+#include <iostream>
 
-auto out = orders.nt().lower();
-std::cout << out;
+int main() {
+  using namespace pluss::table;
+
+  auto orders = DataFrame({
+      {"city", Shelf(
+          pluss::make_note({"Accra", "TEMA", "Kumasi"}),
+          pluss::make_series(std::vector<bool>{true, true, false}))},
+      {"code", Shelf(pluss::make_note({"GH-001", "Gh-002", "gh-003"}))},
+  }, Shelf(pluss::make_note({"p1", "p2", "p3"})));
+  std::cout << orders; std::cout << "\n";
+
+  auto out = orders.nt().lower();
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (before)
+Output
 
 ```text
 ====================
@@ -76,11 +97,6 @@ p2   | TEMA   Gh-002
 p3   | NULL   gh-003
 --------------------
 [3 cs x 2 feat]
-```
-
-### Output (after)
-
-```text
 ====================
      | city   code  
 --------------------
@@ -90,22 +106,92 @@ p3   | NULL   gh-003
 --------------------
 [3 cs x 2 feat]
 ```
+<!-- /example -->
 
-Both `city` and `code` are lowercased in the same call — every selected
-feature participates, not just one. `p3`'s `city` cell was constructed
-invalid; it stays `NULL` rather than becoming an empty string or the literal
-text `"kumasi"` that happened to sit underneath it. `code`'s hyphen and
-digits are untouched throughout, since `lower()` only ever changes letters.
+### Example 2
 
-## Notes
+An error: a frame without a value cannot be used.
 
-- Applies to every feature the accessor was built with, in one call — see
-  [`strip()`](strip.md)'s Notes for the mechanics shared by every method on
-  this accessor.
-- A null cell on input stays null on output.
-- For the opposite transform, see [`upper()`](upper.md). For a stricter,
-  Unicode-aware case-insensitive comparison basis, see
-  [`casefold()`](casefold.md).
+<!-- example: table/reference/dataframe_note/lower_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto orders = DataFrame({
+      {"city", Shelf(
+          pluss::make_note({"Accra", "TEMA", "Kumasi"}),
+          pluss::make_series(std::vector<bool>{true, true, false}))},
+      {"code", Shelf(pluss::make_note({"GH-001", "Gh-002", "gh-003"}))},
+  }, Shelf(pluss::make_note({"p1", "p2", "p3"})));
+  DataFrame bad;
+  try {
+    auto out = bad.nt().lower();
+  } catch (const pluss::Error& e) {
+    std::cout << "lower: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+lower: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
+
+### Example 3
+
+The same call on the entries in the opposite order.
+
+<!-- example: table/reference/dataframe_note/lower_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto orders = DataFrame({
+      {"city", Shelf(
+          pluss::make_note({"Kumasi", "TEMA", "Accra"}),
+          pluss::make_series(std::vector<bool>{true, true, false}))},
+      {"code", Shelf(pluss::make_note({"gh-003", "Gh-002", "GH-001"}))},
+  }, Shelf(pluss::make_note({"p3", "p2", "p1"})));
+  std::cout << orders; std::cout << "\n";
+
+  auto out = orders.nt().lower();
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+=====================
+     | city    code  
+---------------------
+p3   | Kumasi  gh-003
+p2   | TEMA    Gh-002
+p1   | NULL    GH-001
+---------------------
+[3 cs x 2 feat]
+=====================
+     | city    code  
+---------------------
+p3   | kumasi  gh-003
+p2   | tema    gh-002
+p1   | NULL    gh-001
+---------------------
+[3 cs x 2 feat]
+```
+<!-- /example -->
 
 ## See Also
 
@@ -125,3 +211,4 @@ digits are untouched throughout, since `lower()` only ever changes letters.
     <span class="title">lstrip</span>
   </a>
 </div>
+

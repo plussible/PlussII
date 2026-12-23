@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 4c517f30150c -->
 
 # Registry::scan
 

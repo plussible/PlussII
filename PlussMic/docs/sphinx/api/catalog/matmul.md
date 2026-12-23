@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: f6067d265e62 -->
 
 # Catalog::matmul
 

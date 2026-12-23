@@ -23,6 +23,13 @@ Same as the 2D accessor: a shelf with fewer than three rows throws
 `"flash::acfplot requires at least three points"`.
 ```
 
+- The bound shelf is always the single autocorrelated feature — there is no feature-name
+  argument the way the 2D accessor's `act()` has.
+- Lag `0` is never shown; spikes start at lag `1`.
+- `max_lag` is clamped to `[1, n - 1]`, never throwing for an over-large request.
+- Returns a `pluss::pl::Studio` — see [`line()`](line.md) for how to view or save the
+  result.
+
 ## Parameters
 
 **options** (`ActPlotOptions`)
@@ -37,49 +44,123 @@ The identical options documented on
     A figure with one pane containing one autocorrelation spike per lag, a zero reference
     line, and (when enabled) two confidence-band reference lines.
 
-## Examples
+## Errors
 
-Example 1. Default options.
+Raises `pluss::Error` when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Default options.
+
+<!-- example: table/reference/shelf_plot/act_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-std::vector<double> wave;
-for (int i = 0; i < 60; ++i) {
-  wave.push_back(std::sin(static_cast<double>(i) * 0.5) + 0.1 * (i % 3));
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  std::vector<double> wave;
+  for (int i = 0; i < 60; ++i) {
+    wave.push_back(std::sin(static_cast<double>(i) * 0.5) + 0.1 * (i % 3));
+  }
+
+  auto signal = Shelf(pluss::make_series(wave));
+  signal = signal.name("signal");
+
+  auto chart = signal.plot().act();
+
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
 }
-
-auto signal = Shelf(pluss::make_series(wave));
-signal = signal.name("signal");
-
-auto chart = signal.plot().act();
-chart.show();
 ```
 
-![Output of Example 1](img/act-1.svg)
+Output
 
-Example 2. An explicit `ActPlotOptions`, narrowing `max_lag` and using a stricter
-`confidence_level`.
+```text
+panes: 1
+```
+<!-- /example -->
 
+### Example 2
+
+An explicit `ActPlotOptions`, narrowing `max_lag` and using a stricter `confidence_level`.
+
+<!-- example: table/reference/shelf_plot/act_2.cpp -->
 ```cpp
-ActPlotOptions options;
-options.max_lag = 12;
-options.confidence_level = 0.99;
+#include <pluss/pluss.h>
 
-auto chart = signal.plot().act(options);
-chart.show();
+#include <cmath>
+#include <iostream>
+#include <vector>
+
+int main() {
+  using namespace pluss::table;
+
+  std::vector<double> wave;
+  for (int i = 0; i < 60; ++i) {
+    wave.push_back(std::sin(static_cast<double>(i) * 0.5) + 0.1 * (i % 3));
+  }
+
+  auto signal = Shelf(pluss::make_series(wave));
+  signal = signal.name("signal");
+  ActPlotOptions options;
+  options.max_lag = 12;
+  options.confidence_level = 0.99;
+
+  auto chart = signal.plot().act(options);
+
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
 ```
 
-![Output of Example 2](img/act-2.svg)
+Output
 
-## Notes
+```text
+panes: 1
+```
+<!-- /example -->
 
-- The bound shelf is always the single autocorrelated feature — there is no feature-name
-  argument the way the 2D accessor's `act()` has.
-- Lag `0` is never shown; spikes start at lag `1`.
-- `max_lag` is clamped to `[1, n - 1]`, never throwing for an over-large request.
-- Returns a `pluss::pl::Studio` — see [`line()`](line.md) for how to view or save the
-  result.
+### Example 3
+
+An error: a shelf without a value cannot be used.
+
+<!-- example: table/reference/shelf_plot/act_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  std::vector<double> wave;
+  for (int i = 0; i < 60; ++i) {
+    wave.push_back(std::sin(static_cast<double>(i) * 0.5) + 0.1 * (i % 3));
+  }
+
+  auto signal = Shelf(pluss::make_series(wave));
+  signal = signal.name("signal");
+  Shelf bad;
+  try {
+    auto chart = bad.plot().act();
+  } catch (const pluss::Error& e) {
+    std::cout << "act: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+act: Shelf: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -96,3 +177,4 @@ chart.show();
     <span class="title">area</span>
   </a>
 </div>
+

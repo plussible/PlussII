@@ -5,7 +5,7 @@
 
 [Back to DataFrameLabelAccessor API Reference](../../dataframe_label_accessor_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 DataFrame DataFrameLabelAccessor::drop(pluss::RangeView<std::string_view> names) const
@@ -28,6 +28,15 @@ Has two entirely different behaviors depending on how it's called:
   is non-empty; with `options.names` empty, it keys off the full flat case
   label.
 
+- `duplicated` and `repeated` cannot both be `true` on the same call.
+- In level-drop mode, dropping every level leaves the frame with default
+  integer case labels (like [`reset(..., drop=true)`](reset.md), but without
+  touching feature columns either way).
+- In row-filter mode with `options.names` non-empty, those names key the
+  filter but the printed case-label column still shows the **full** flat case
+  label, not just the selected level(s) — matching
+  [`duplicated(names)`](duplicated.md)'s own display behavior.
+
 ## Parameters
 
 **names** (name-only overloads)
@@ -47,24 +56,34 @@ match an existing level.
     Either the same rows with fewer case-label levels, or the same levels with
     fewer rows, depending on which mode was used.
 
-## Examples
+## Practical Examples
 
-Example 1. Drop a level by name.
+### Example 1
 
+Drop a level by name.
+
+<!-- example: table/reference/dataframe_label/drop_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto orders = DataFrame(
-    {{"region", Shelf(pluss::make_note({"east", "west", "east", "north"}))},
-     {"sales",  Shelf(pluss::make_series({100.0, 200.0, 150.0, 90.0}))}});
-auto labeled = orders.labels().set("region", false);
-std::cout << labeled;
+#include <iostream>
 
-auto out = labeled.labels().drop({"region"});
-std::cout << out;
+int main() {
+  using namespace pluss::table;
+
+  auto orders = DataFrame(
+      {{"region", Shelf(pluss::make_note({"east", "west", "east", "north"}))},
+       {"sales",  Shelf(pluss::make_series({100.0, 200.0, 150.0, 90.0}))}});
+  auto labeled = orders.labels().set("region", false);
+  std::cout << labeled; std::cout << "\n";
+
+  auto out = labeled.labels().drop({"region"});
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (before)
+Output
 
 ```text
 =====================
@@ -76,11 +95,6 @@ east  | east    150
 north | north   90   
 ---------------------
 [4 cs x 2 feat]
-```
-
-### Output (level dropped)
-
-```text
 ====================
      | region  sales
 --------------------
@@ -91,20 +105,31 @@ north | north   90
 --------------------
 [4 cs x 2 feat]
 ```
+<!-- /example -->
 
-Dropping the only level leaves the frame with no structured case labels at
-all — cases fall back to a default integer index. `region` is still a feature
-column (it was never dropped from the features, only from the case-label
-structure) and its values are untouched.
+### Example 2
 
-Example 2. Row-filter with `duplicated = true` — removes extra occurrences.
+Row-filter with `duplicated = true` — removes extra occurrences.
 
+<!-- example: table/reference/dataframe_label/drop_2.cpp -->
 ```cpp
-auto out2 = labeled.labels().drop(DataFrame::LabelDropOptions{.duplicated = true});
-std::cout << out2;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto orders = DataFrame(
+      {{"region", Shelf(pluss::make_note({"east", "west", "east", "north"}))},
+       {"sales",  Shelf(pluss::make_series({100.0, 200.0, 150.0, 90.0}))}});
+  auto labeled = orders.labels().set("region", false);
+  auto out2 = labeled.labels().drop(DataFrame::LabelDropOptions{.duplicated = true});
+  std::cout << out2; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 =====================
@@ -116,19 +141,31 @@ north | north   90
 ---------------------
 [3 cs x 2 feat]
 ```
+<!-- /example -->
 
-With `keep_first` defaulting to `true`, the *second* `"east"` row is the
-duplicate and gets dropped; the first survives.
+### Example 3
 
-Example 3. Row-filter with `repeated = true` — removes every occurrence of a
-repeated value.
+Row-filter with `repeated = true` — removes every occurrence of a repeated value.
 
+<!-- example: table/reference/dataframe_label/drop_3.cpp -->
 ```cpp
-auto out3 = labeled.labels().drop(DataFrame::LabelDropOptions{.repeated = true});
-std::cout << out3;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto orders = DataFrame(
+      {{"region", Shelf(pluss::make_note({"east", "west", "east", "north"}))},
+       {"sales",  Shelf(pluss::make_series({100.0, 200.0, 150.0, 90.0}))}});
+  auto labeled = orders.labels().set("region", false);
+  auto out3 = labeled.labels().drop(DataFrame::LabelDropOptions{.repeated = true});
+  std::cout << out3; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 =====================
@@ -139,20 +176,7 @@ north | north   90
 ---------------------
 [2 cs x 2 feat]
 ```
-
-Unlike `duplicated`, `repeated` doesn't spare a first occurrence — since
-`"east"` appears more than once at all, **every** `"east"` row is dropped.
-
-## Notes
-
-- `duplicated` and `repeated` cannot both be `true` on the same call.
-- In level-drop mode, dropping every level leaves the frame with default
-  integer case labels (like [`reset(..., drop=true)`](reset.md), but without
-  touching feature columns either way).
-- In row-filter mode with `options.names` non-empty, those names key the
-  filter but the printed case-label column still shows the **full** flat case
-  label, not just the selected level(s) — matching
-  [`duplicated(names)`](duplicated.md)'s own display behavior.
+<!-- /example -->
 
 ## See Also
 
@@ -173,3 +197,4 @@ Unlike `duplicated`, `repeated` doesn't spare a first occurrence — since
     <span class="title">duplicated</span>
   </a>
 </div>
+

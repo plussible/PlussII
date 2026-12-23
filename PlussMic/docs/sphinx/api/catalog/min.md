@@ -1,5 +1,5 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 1dff75dde6d8 -->
+<!-- pluss-signature-hash: e7fa7820f153 -->
 
 # Catalog::min
 
@@ -10,7 +10,7 @@
 ```cpp
 pluss::kindle::Stream pluss::kindle::Catalog::min() const
 pluss::kindle::Stream pluss::kindle::Catalog::min(pluss::kindle::Axis axis) const
-pluss::kindle::Stream pluss::kindle::Catalog::min(const CatalogReduceOptions& options) const
+pluss::kindle::Stream pluss::kindle::Catalog::min(const pluss::kindle::CatalogReduceOptions& options) const
 ```
 
 ## What It Does

@@ -5,7 +5,7 @@
 
 [Back to DataFrameCaseStudyAccessor API Reference](../../dataframe_case_study_accessor_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 DataFrame DataFrameCaseStudyAccessor::where(const Shelf& values) const
@@ -31,6 +31,16 @@ contract and a length mismatch should be a hard error rather than silently align
 more direct choice when no other case-study terminal is involved; both ultimately use
 the same filtering kernel.
 
+- The `Series` overload is strictly positional: 1D, `Bool` dtype, exactly `ncases()`
+  elements, or it throws. It never aligns by case label and never silently resizes.
+- The `Shelf` overload aligns by case label instead of requiring an exact length
+  match; a mask lane with no corresponding source case is simply treated as `false`.
+  Prefer it when the mask came from the frame itself (a comparison, another table
+  operation) rather than a hand-built buffer.
+- `where()` and root [`filter()`](../dataframe/filter.md) use the same filtering
+  kernel — prefer `where()` when already chaining through `case_study()`, and
+  `filter()` directly otherwise.
+
 ## Parameters
 
 **values** (`const Shelf&` / `const pluss::Series&`)
@@ -47,24 +57,37 @@ dtype, and exactly `ncases()` long, or the call throws.
     mask with no `true` lanes returns a valid, zero-case frame with the original
     feature schema.
 
-## Examples
+## Errors
 
-Example 1. A `Shelf` mask built from a frame feature's own comparison — the common
-case, since the mask and the frame already share a case axis.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+A `Shelf` mask built from a frame feature's own comparison — the common case, since the mask and the frame already share a case axis.
+
+<!-- example: table/reference/dataframe_case_study/where_1.cpp -->
 ```cpp
-using namespace pluss::table;
-auto frame = DataFrame({
-    {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi", "Tamale"}))},
-    {"units", Shelf(pluss::make_series({10, 7, 12, 5}))},
-});
+#include <pluss/pluss.h>
 
-auto busy = frame.case_study().where(frame.features("units") >= 10)
-                 .features({"city", "units"});
-std::cout << busy;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto frame = DataFrame({
+      {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi", "Tamale"}))},
+      {"units", Shelf(pluss::make_series({10, 7, 12, 5}))},
+  });
+
+  auto busy = frame.case_study().where(frame.features("units") >= 10)
+                   .features({"city", "units"});
+  std::cout << busy; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ====================
@@ -75,16 +98,32 @@ std::cout << busy;
 --------------------
 [2 cs x 2 feat]
 ```
+<!-- /example -->
 
-Example 2. A standalone Boolean `Series` is interpreted strictly positionally.
+### Example 2
 
+A standalone Boolean `Series` is interpreted strictly positionally.
+
+<!-- example: table/reference/dataframe_case_study/where_2.cpp -->
 ```cpp
-auto positional = pluss::make_series({false, true, true, false});
-auto middle = frame.case_study().where(positional);
-std::cout << middle;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto frame = DataFrame({
+      {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi", "Tamale"}))},
+      {"units", Shelf(pluss::make_series({10, 7, 12, 5}))},
+  });
+  auto positional = pluss::make_series({false, true, true, false});
+  auto middle = frame.case_study().where(positional);
+  std::cout << middle; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ====================
@@ -95,69 +134,135 @@ std::cout << middle;
 --------------------
 [2 cs x 2 feat]
 ```
+<!-- /example -->
 
-Example 3. No selected lanes is a valid result with zero cases and the original
-schema.
+### Example 3
 
+No selected lanes is a valid result with zero cases and the original schema.
+
+<!-- example: table/reference/dataframe_case_study/where_3.cpp -->
 ```cpp
-auto none = frame.case_study().where(
-    pluss::make_series({false, false, false, false}));
-std::cout << "ncases=" << none.ncases() << "\n";
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto frame = DataFrame({
+      {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi", "Tamale"}))},
+      {"units", Shelf(pluss::make_series({10, 7, 12, 5}))},
+  });
+  auto none = frame.case_study().where(
+      pluss::make_series({false, false, false, false}));
+  std::cout << "ncases=" << none.ncases() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ncases=0
 ```
+<!-- /example -->
 
-Example 4. Mask dtype is strict — an `Int64` mask fails even though its values are
-`0`/`1`, because implicit numeric truth conversion would make row removal difficult
-to audit.
+### Example 4
 
+Mask dtype is strict — an `Int64` mask fails even though its values are `0`/`1`, because implicit numeric truth conversion would make row removal difficult to audit.
+
+<!-- example: table/reference/dataframe_case_study/where_4.cpp -->
 ```cpp
-try {
-  (void)frame.case_study().where(pluss::make_series({1, 0, 1, 0}));
-} catch (const pluss::Error& e) {
-  std::cout << e.message();
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto frame = DataFrame({
+      {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi", "Tamale"}))},
+      {"units", Shelf(pluss::make_series({10, 7, 12, 5}))},
+  });
+  try {
+    (void)frame.case_study().where(pluss::make_series({1, 0, 1, 0}));
+  } catch (const pluss::Error& e) {
+    std::cout << e.message();
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
 DataFrame::filter: mask dtype must be Bool
 ```
+<!-- /example -->
 
-Example 5. The `Series` overload's length must match `ncases()` exactly — unlike the
-`Shelf` overload's case-label alignment, a shorter or longer mask is a hard error,
-never silently truncated or padded.
+### Example 5
 
+The `Series` overload's length must match `ncases()` exactly — unlike the `Shelf` overload's case-label alignment, a shorter or longer mask is a hard error, never silently truncated or padded.
+
+<!-- example: table/reference/dataframe_case_study/where_5.cpp -->
 ```cpp
-try {
-  (void)frame.case_study().where(pluss::make_series({true, false}));
-} catch (const pluss::Error& e) {
-  std::cout << e.message();
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto frame = DataFrame({
+      {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi", "Tamale"}))},
+      {"units", Shelf(pluss::make_series({10, 7, 12, 5}))},
+  });
+  try {
+    (void)frame.case_study().where(pluss::make_series({true, false}));
+  } catch (const pluss::Error& e) {
+    std::cout << e.message();
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
 DataFrame::filter: mask length mismatch
 ```
+<!-- /example -->
 
-## Notes
+### Example 6
 
-- The `Series` overload is strictly positional: 1D, `Bool` dtype, exactly `ncases()`
-  elements, or it throws. It never aligns by case label and never silently resizes.
-- The `Shelf` overload aligns by case label instead of requiring an exact length
-  match; a mask lane with no corresponding source case is simply treated as `false`.
-  Prefer it when the mask came from the frame itself (a comparison, another table
-  operation) rather than a hand-built buffer.
-- `where()` and root [`filter()`](../dataframe/filter.md) use the same filtering
-  kernel — prefer `where()` when already chaining through `case_study()`, and
-  `filter()` directly otherwise.
+An error: a frame without a value cannot be used.
+
+<!-- example: table/reference/dataframe_case_study/where_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto frame = DataFrame({
+      {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi", "Tamale"}))},
+      {"units", Shelf(pluss::make_series({10, 7, 12, 5}))},
+  });
+  DataFrame bad;
+  try {
+    auto busy = bad.case_study().where(frame.features("units") >= 10)
+                     .features({"city", "units"});
+  } catch (const pluss::Error& e) {
+    std::cout << "where: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+where: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -169,3 +274,4 @@ DataFrame::filter: mask length mismatch
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="take.html"><span class="label">Previous</span><span class="title">take</span></a>
 </div>
+

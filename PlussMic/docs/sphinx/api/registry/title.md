@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: d84f49707e06 -->
 
 # Registry::title
 
@@ -36,6 +37,29 @@ Raises `pluss::Error` when the registry was declared without a value.
 A registry starts without a title.
 
 <!-- example: scribble/reference/registry/title_1.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  std::cout << "[" << data.title() << "]\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+[]
+```
 <!-- /example -->
 
 ### Example 2
@@ -43,6 +67,32 @@ A registry starts without a title.
 Give it a title; the call returns a new registry.
 
 <!-- example: scribble/reference/registry/title_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  const auto named = data.title("Sales");
+  std::cout << named.title() << "\n";
+  std::cout << "[" << data.title() << "]\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+Sales
+[]
+```
 <!-- /example -->
 
 ### Example 3
@@ -50,6 +100,30 @@ Give it a title; the call returns a new registry.
 The title is kept by copies.
 
 <!-- example: scribble/reference/registry/title_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  const auto copy = data.title("Sales").copy();
+  std::cout << copy.title() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+Sales
+```
 <!-- /example -->
 
 ### Example 4
@@ -57,6 +131,29 @@ The title is kept by copies.
 An error: a registry declared without a value cannot be used.
 
 <!-- example: scribble/reference/registry/title_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+
+int main() {
+  const Registry data;
+  try {
+    std::cout << data.title("Sales") << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "title: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+title: Registry: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
 <!-- /example -->
 
 ## See Also

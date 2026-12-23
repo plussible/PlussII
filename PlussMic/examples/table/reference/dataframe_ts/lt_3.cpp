@@ -1,0 +1,19 @@
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto left = DataFrame(
+      {{"sales", Shelf(pluss::make_series({90.0, 120.0, 100.0}))}},
+      Shelf(pluss::make_timeline({"2024-01-05T00:00:00Z", "2024-01-02T00:00:00Z", "2024-01-01T00:00:00Z"})));
+
+  auto right = DataFrame(
+      {{"sales", Shelf(pluss::make_series({3.0, 5.0, 100.0}))}},
+      Shelf(pluss::make_timeline({"2024-01-03T00:00:00Z", "2024-01-02T00:00:00Z", "2024-01-01T00:00:00Z"})));
+
+  auto out = left.ts().lt(right);
+  std::cout << out; std::cout << "\n";
+  return 0;
+}

@@ -1,3 +1,5 @@
+<!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: f5a4b3434b0b -->
 # CatalogTimeSeriesAccessor::rolling_block
 
 [Back to CatalogTimeSeriesAccessor API Reference](../../catalog_ts_accessor_api_reference)

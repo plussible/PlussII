@@ -19,6 +19,17 @@ order. **The underlying instant is unchanged** — only the timezone used to
 compute local calendar fields (year/month/day/hour, and box-table display)
 shifts.
 
+- Every IANA zone name is accepted (for example `"Europe/Paris"`, `"Asia/Kolkata"`, `"Australia/Lord_Howe"`), with the offsets and daylight-saving rules the database holds for each year, past and future. Any other name throws.
+- **`tz()` never changes the underlying instant** — it only relabels which
+  timezone is used to interpret it for display and field extraction (like
+  [`hour()`](hour.md)/[`year()`](year.md)). Use [`localize()`](localize.md)
+  if your data is naive local wall-clock text that needs to be *anchored* to
+  a real instant for the first time.
+- `DataFrame::tl()` requires **every** feature on the calling frame to already
+  be `Timeline`-kind — narrow with
+  [`features()`](../dataframe/features.md) first if needed.
+- A `NaT` row stays `NaT` regardless of `name`.
+
 ## Parameters
 
 **name** (`std::string_view`)
@@ -31,25 +42,39 @@ The target timezone. Any IANA zone name, such as `"Europe/Paris"` or `"Asia/Kolk
     A new frame with each selected time feature's display timezone switched
     to `name`.
 
-## Examples
+## Errors
 
-Example 1. Relabel a UTC `Timeline` feature to `"America/New_York"`.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Relabel a UTC `Timeline` feature to `"America/New_York"`.
+
+<!-- example: table/reference/dataframe_timeline/tz_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto events = DataFrame(
-    {{"ts", Shelf(pluss::make_timeline({
-          "2024-01-31T09:15:30Z",
-          "2024-07-15T09:15:30Z",
-      }))}});
-std::cout << events;
+#include <iostream>
 
-auto out = events.tl().tz("America/New_York");
-std::cout << out;
+int main() {
+  using namespace pluss::table;
+
+  auto events = DataFrame(
+      {{"ts", Shelf(pluss::make_timeline({
+            "2024-01-31T09:15:30Z",
+            "2024-07-15T09:15:30Z",
+        }))}});
+  std::cout << events; std::cout << "\n";
+
+  auto out = events.tl().tz("America/New_York");
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (before)
+Output
 
 ```text
 ==========================
@@ -59,11 +84,6 @@ std::cout << out;
 1    | 2024-07-15 09:15:30
 --------------------------
 [2 cs x 1 feat]
-```
-
-### Output (after)
-
-```text
 ==========================
      | ts                 
 --------------------------
@@ -72,29 +92,35 @@ std::cout << out;
 --------------------------
 [2 cs x 1 feat]
 ```
+<!-- /example -->
 
-Both rows are the *same instants* as before — only their displayed local wall
-time changes: `-5:00` in January (Eastern Standard Time) and `-4:00` in July
-(Eastern Daylight Time), since `America/New_York`'s daylight-saving
-transitions are calendar-aware.
+### Example 2
 
-Example 2. Relabel the same instants to `"America/Edmonton"`, another zone.
+Relabel the same instants to `"America/Edmonton"`, another zone.
 
+<!-- example: table/reference/dataframe_timeline/tz_2.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto events = DataFrame(
-    {{"ts", Shelf(pluss::make_timeline({
-          "2024-01-31T09:15:30Z",
-          "2024-07-15T09:15:30Z",
-      }))}});
-std::cout << events;
+#include <iostream>
 
-auto out = events.tl().tz("America/Edmonton");
-std::cout << out;
+int main() {
+  using namespace pluss::table;
+
+  auto events = DataFrame(
+      {{"ts", Shelf(pluss::make_timeline({
+            "2024-01-31T09:15:30Z",
+            "2024-07-15T09:15:30Z",
+        }))}});
+  std::cout << events; std::cout << "\n";
+
+  auto out = events.tl().tz("America/Edmonton");
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (before)
+Output
 
 ```text
 ==========================
@@ -104,11 +130,6 @@ std::cout << out;
 1    | 2024-07-15 09:15:30
 --------------------------
 [2 cs x 1 feat]
-```
-
-### Output (after)
-
-```text
 ==========================
      | ts                 
 --------------------------
@@ -117,29 +138,35 @@ std::cout << out;
 --------------------------
 [2 cs x 1 feat]
 ```
+<!-- /example -->
 
-`America/Edmonton` is `-7:00` in January (Mountain Standard Time) and `-6:00`
-in July (Mountain Daylight Time) — a full hour further behind UTC than
-`America/New_York` in both seasons.
+### Example 3
 
-Example 3. Relabel to `"Europe/London"`, where the winter reading matches UTC
-exactly.
+Relabel to `"Europe/London"`, where the winter reading matches UTC exactly.
 
+<!-- example: table/reference/dataframe_timeline/tz_3.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto events = DataFrame(
-    {{"ts", Shelf(pluss::make_timeline({
-          "2024-01-31T09:15:30Z",
-          "2024-07-15T09:15:30Z",
-      }))}});
-std::cout << events;
+#include <iostream>
 
-auto out = events.tl().tz("Europe/London");
-std::cout << out;
+int main() {
+  using namespace pluss::table;
+
+  auto events = DataFrame(
+      {{"ts", Shelf(pluss::make_timeline({
+            "2024-01-31T09:15:30Z",
+            "2024-07-15T09:15:30Z",
+        }))}});
+  std::cout << events; std::cout << "\n";
+
+  auto out = events.tl().tz("Europe/London");
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (before)
+Output
 
 ```text
 ==========================
@@ -149,11 +176,6 @@ std::cout << out;
 1    | 2024-07-15 09:15:30
 --------------------------
 [2 cs x 1 feat]
-```
-
-### Output (after)
-
-```text
 ==========================
      | ts                 
 --------------------------
@@ -162,32 +184,37 @@ std::cout << out;
 --------------------------
 [2 cs x 1 feat]
 ```
+<!-- /example -->
 
-`Europe/London` sits at `+0:00` (GMT) in January, so that row's displayed
-clock time doesn't change at all — only the row's timezone *label* changed,
-which is easy to miss if you're only looking at the printed values. The July
-row is `+1:00` (British Summer Time), so it does shift visibly.
+### Example 4
 
-Example 4. Relabel back to `"UTC"` to confirm `tz()` is fully reversible —
-the original instants come back exactly.
+Relabel back to `"UTC"` to confirm `tz()` is fully reversible — the original instants come back exactly.
 
+<!-- example: table/reference/dataframe_timeline/tz_4.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto events = DataFrame(
-    {{"ts", Shelf(pluss::make_timeline({
-          "2024-01-31T09:15:30Z",
-          "2024-07-15T09:15:30Z",
-      }))}});
+#include <iostream>
 
-auto ny = events.tl().tz("America/New_York");
-std::cout << ny;
+int main() {
+  using namespace pluss::table;
 
-auto back_to_utc = ny.tl().tz("UTC");
-std::cout << back_to_utc;
+  auto events = DataFrame(
+      {{"ts", Shelf(pluss::make_timeline({
+            "2024-01-31T09:15:30Z",
+            "2024-07-15T09:15:30Z",
+        }))}});
+
+  auto ny = events.tl().tz("America/New_York");
+  std::cout << ny; std::cout << "\n";
+
+  auto back_to_utc = ny.tl().tz("UTC");
+  std::cout << back_to_utc; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (America/New_York)
+Output
 
 ```text
 ==========================
@@ -197,11 +224,6 @@ std::cout << back_to_utc;
 1    | 2024-07-15 05:15:30
 --------------------------
 [2 cs x 1 feat]
-```
-
-### Output (back to UTC)
-
-```text
 ==========================
      | ts                 
 --------------------------
@@ -210,14 +232,13 @@ std::cout << back_to_utc;
 --------------------------
 [2 cs x 1 feat]
 ```
+<!-- /example -->
 
-Relabeling to `America/New_York` and then straight back to `UTC` reproduces
-the exact original display — confirming no instant was ever altered along the
-way, only the lens used to read it.
+### Example 5
 
-Example 5. Read an instant in a half-hour zone, then pass a name that is in no zone database to see the call throw.
+Read an instant in a half-hour zone, then pass a name that is in no zone database to see the call throw.
 
-<!-- example: kindle/reference/dataframe_timeline/tz_5.cpp -->
+<!-- example: table/reference/dataframe_timeline/tz_5.cpp -->
 ```cpp
 #include <pluss/pluss.h>
 
@@ -252,20 +273,40 @@ Output
 ```
 <!-- /example -->
 
-`"Asia/Kolkata"` is read from the zone database, which holds every IANA zone and its history; a name that is in no database is refused with the message above.
+### Example 6
 
-## Notes
+An error: a frame without a value cannot be used.
 
-- Every IANA zone name is accepted (for example `"Europe/Paris"`, `"Asia/Kolkata"`, `"Australia/Lord_Howe"`), with the offsets and daylight-saving rules the database holds for each year, past and future. Any other name throws.
-- **`tz()` never changes the underlying instant** — it only relabels which
-  timezone is used to interpret it for display and field extraction (like
-  [`hour()`](hour.md)/[`year()`](year.md)). Use [`localize()`](localize.md)
-  if your data is naive local wall-clock text that needs to be *anchored* to
-  a real instant for the first time.
-- `DataFrame::tl()` requires **every** feature on the calling frame to already
-  be `Timeline`-kind — narrow with
-  [`features()`](../dataframe/features.md) first if needed.
-- A `NaT` row stays `NaT` regardless of `name`.
+<!-- example: table/reference/dataframe_timeline/tz_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto events = DataFrame(
+      {{"ts", Shelf(pluss::make_timeline({
+            "2024-01-31T09:15:30Z",
+            "2024-07-15T09:15:30Z",
+        }))}});
+  DataFrame bad;
+  try {
+    auto out = bad.tl().tz("America/New_York");
+  } catch (const pluss::Error& e) {
+    std::cout << "tz: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+tz: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -284,3 +325,4 @@ Output
     <span class="title">utc</span>
   </a>
 </div>
+

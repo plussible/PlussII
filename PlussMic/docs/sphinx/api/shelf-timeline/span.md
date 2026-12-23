@@ -4,7 +4,7 @@
 
 [Back to ShelfTimelineAccessor API Reference](../../shelf_timeline_accessor_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 Shelf ShelfTimelineAccessor::span(const Shelf& other, const TimelineSpanOptions& options = {}) const
@@ -24,6 +24,24 @@ plain elapsed-time differences. Calendar units (`Months`/`Years`) count
 completed calendar periods or crossed calendar boundaries, per
 `options.mode`. `BusinessDays` counts business days per `options.calendar`
 (default: Monday-Friday, no holidays).
+
+- Calendar units (`Months`/`Years`) and `BusinessDays` require the bound
+  shelf and `other` to share the same timezone — mismatched timezones throw;
+  convert one side with [`tz()`](tz.md) first.
+- `anchor = TimelineSpanAnchor::MonthEnd` changes `Complete`-mode completion
+  so that two month-end dates (e.g. January 31st and February 29th in a leap
+  year) count as equivalent, rather than requiring an exact day-of-month
+  match.
+- `BusinessDays` uses `options.calendar` (default: Monday-Friday, no
+  holidays); built-in presets include `BusinessCalendar::monfri()`,
+  `usa_federal(...)`, `canada_federal(...)`, `uk_bank(...)`, `target2(...)`,
+  and `nyse(...)`. Holidays are local epoch-day labels (e.g. from
+  `.tl().epoch(TimeUnit::Days)`), not epoch nanoseconds.
+- `signed_result = false` returns the absolute magnitude instead of a
+  direction-sensitive (possibly negative) value.
+- `.tl()` requires the bound shelf to already be `Timeline`-kind —
+  the accessor's constructor throws otherwise.
+- If either side is `NaT` for a row, that row's span displays as `"NULL"`.
 
 ## Parameters
 
@@ -52,246 +70,296 @@ at its default.
     A new `Series`-kind (`Int64`) shelf, same length as the bound shelf,
     holding each row's elapsed distance to `other`.
 
-## Examples
+## Errors
 
-Example 1. Fixed-duration span in whole days.
+Raises `pluss::Error` when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Fixed-duration span in whole days.
+
+<!-- example: table/reference/shelf_timeline/span_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto starts = Shelf(pluss::make_timeline({
-    "2024-01-31T00:00:00Z",
-    "2024-02-29T00:00:00Z",
-    "2024-01-01T00:00:00Z",
-}));
-auto ends = Shelf(pluss::make_timeline({
-    "2024-02-01T00:00:00Z",
-    "2025-02-28T00:00:00Z",
-    "2024-01-05T00:00:00Z",
-}));
-auto out = starts.tl().span(ends, TimeUnit::Days);
-std::cout << out;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto starts = Shelf(pluss::make_timeline({
+      "2024-01-31T00:00:00Z",
+      "2024-02-29T00:00:00Z",
+      "2024-01-01T00:00:00Z",
+  }));
+  auto ends = Shelf(pluss::make_timeline({
+      "2024-02-01T00:00:00Z",
+      "2025-02-28T00:00:00Z",
+      "2024-01-05T00:00:00Z",
+  }));
+  auto out = starts.tl().span(ends, TimeUnit::Days);
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  1
 1  365
 2  4
-
 ptype: Series
 ```
+<!-- /example -->
 
-`TimeUnit::Days` is a fixed 24-hour unit — `"2024-02-29"` (a leap day) to
-`"2025-02-28"` is exactly `365` fixed days.
+### Example 2
 
-Example 2. Calendar-month span: `Complete` vs `Boundary` mode.
+Calendar-month span: `Complete` vs `Boundary` mode.
 
+<!-- example: table/reference/shelf_timeline/span_2.cpp -->
 ```cpp
-auto start = Shelf(pluss::make_timeline({"2024-01-31T00:00:00Z"}));
-auto end = Shelf(pluss::make_timeline({"2024-02-01T00:00:00Z"}));
+#include <pluss/pluss.h>
 
-TimelineSpanOptions months;
-months.unit = TimeUnit::Months;
-months.mode = TimelineSpanMode::Complete;
-std::cout << start.tl().span(end, months);
+#include <iostream>
 
-months.mode = TimelineSpanMode::Boundary;
-std::cout << start.tl().span(end, months);
+int main() {
+  using namespace pluss::table;
+  auto start = Shelf(pluss::make_timeline({"2024-01-31T00:00:00Z"}));
+  auto end = Shelf(pluss::make_timeline({"2024-02-01T00:00:00Z"}));
+
+  TimelineSpanOptions months;
+  months.unit = TimeUnit::Months;
+  months.mode = TimelineSpanMode::Complete;
+  std::cout << start.tl().span(end, months);
+
+  months.mode = TimelineSpanMode::Boundary;
+  std::cout << start.tl().span(end, months);
+  return 0;
+}
 ```
 
-### Output (Complete)
+Output
 
 ```text
 0  0
 ptype: Series
-```
-
-### Output (Boundary)
-
-```text
 0  1
 ptype: Series
 ```
+<!-- /example -->
 
-January 31st to February 1st isn't a *fully completed* calendar month
-(`Complete` = `0`), but it does cross one month-label boundary
-(`Boundary` = `1`).
+### Example 3
 
-Example 3. Use `signed_result = false` to get the magnitude when `other`
-precedes `*this`.
+Use `signed_result = false` to get the magnitude when `other` precedes `*this`.
 
+<!-- example: table/reference/shelf_timeline/span_3.cpp -->
 ```cpp
-auto self_ts = Shelf(pluss::make_timeline({"2024-02-01T00:00:00Z"}));
-auto other_ts = Shelf(pluss::make_timeline({"2024-01-01T00:00:00Z"}));
+#include <pluss/pluss.h>
 
-std::cout << self_ts.tl().span(other_ts, TimeUnit::Days);
+#include <iostream>
 
-TimelineSpanOptions unsigned_opts;
-unsigned_opts.unit = TimeUnit::Days;
-unsigned_opts.signed_result = false;
-std::cout << self_ts.tl().span(other_ts, unsigned_opts);
+int main() {
+  using namespace pluss::table;
+  auto self_ts = Shelf(pluss::make_timeline({"2024-02-01T00:00:00Z"}));
+  auto other_ts = Shelf(pluss::make_timeline({"2024-01-01T00:00:00Z"}));
+
+  std::cout << self_ts.tl().span(other_ts, TimeUnit::Days);
+
+  TimelineSpanOptions unsigned_opts;
+  unsigned_opts.unit = TimeUnit::Days;
+  unsigned_opts.signed_result = false;
+  std::cout << self_ts.tl().span(other_ts, unsigned_opts);
+  return 0;
+}
 ```
 
-### Output (signed_result = true, the default)
+Output
 
 ```text
 0  -31
 ptype: Series
+0  31
+ptype: Series
+```
+<!-- /example -->
+
+### Example 4
+
+Pass `other` as a raw `pluss::Timeline` scalar instead of a `Shelf`.
+
+<!-- example: table/reference/shelf_timeline/span_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto self2 = Shelf(pluss::make_timeline({"2024-01-01T00:00:00Z"}));
+  auto out4 = self2.tl().span(pluss::make_timeline({"2024-02-01T00:00:00Z"}), TimeUnit::Days);
+  std::cout << out4; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (signed_result = false)
+Output
 
 ```text
 0  31
 ptype: Series
 ```
+<!-- /example -->
 
-`other_ts` (`2024-01-01`) is 31 days *before* `self_ts` (`2024-02-01`), so the
-default signed result is negative, `-31`.
+### Example 5
 
-Example 4. Pass `other` as a raw `pluss::Timeline` scalar instead of a
-`Shelf`.
+Count `BusinessDays` between two dates, with and without a holiday in the range.
 
+<!-- example: table/reference/shelf_timeline/span_5.cpp -->
 ```cpp
-auto self2 = Shelf(pluss::make_timeline({"2024-01-01T00:00:00Z"}));
-auto out4 = self2.tl().span(pluss::make_timeline({"2024-02-01T00:00:00Z"}), TimeUnit::Days);
-std::cout << out4;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto biz_start = Shelf(pluss::make_timeline({"2024-01-01T00:00:00Z"}));
+  auto biz_end = Shelf(pluss::make_timeline({"2024-01-12T00:00:00Z"}));
+
+  TimelineSpanOptions plain;
+  plain.unit = TimeUnit::BusinessDays;
+  plain.calendar = BusinessCalendar::monfri();
+  std::cout << biz_start.tl().span(biz_end, plain);
+
+  TimelineSpanOptions with_holiday;
+  with_holiday.unit = TimeUnit::BusinessDays;
+  with_holiday.calendar = BusinessCalendar::monfri();
+  with_holiday.calendar.holidays.push_back(19731); // 2024-01-09, a Tuesday
+  std::cout << biz_start.tl().span(biz_end, with_holiday);
+  return 0;
+}
 ```
 
-### Output
-
-```text
-0  31
-
-ptype: Series
-```
-
-Example 5. Count `BusinessDays` between two dates, with and without a holiday
-in the range.
-
-```cpp
-auto biz_start = Shelf(pluss::make_timeline({"2024-01-01T00:00:00Z"}));
-auto biz_end = Shelf(pluss::make_timeline({"2024-01-12T00:00:00Z"}));
-
-TimelineSpanOptions plain;
-plain.unit = TimeUnit::BusinessDays;
-plain.calendar = BusinessCalendar::monfri();
-std::cout << biz_start.tl().span(biz_end, plain);
-
-TimelineSpanOptions with_holiday;
-with_holiday.unit = TimeUnit::BusinessDays;
-with_holiday.calendar = BusinessCalendar::monfri();
-with_holiday.calendar.holidays.insert(19731); // 2024-01-09, a Tuesday
-std::cout << biz_start.tl().span(biz_end, with_holiday);
-```
-
-### Output (no holidays)
+Output
 
 ```text
 0  9
-
 ptype: Series
-```
-
-### Output (2024-01-09 marked as a holiday)
-
-```text
 0  8
-
 ptype: Series
 ```
+<!-- /example -->
 
-`2024-01-01` is a Monday and `2024-01-12` is the second Friday after it; with
-the default `closed = Right`, that's `9` weekdays. Marking `2024-01-09` (a
-Tuesday) as a holiday removes it from the count, leaving `8`. Holiday entries
-are local epoch-day numbers — `19731` is `2024-01-09`'s epoch-day label, the
-same kind of value [`epoch(TimeUnit::Days)`](epoch.md) produces.
+### Example 6
 
-Example 6. Use `anchor = TimelineSpanAnchor::MonthEnd` so two month-end dates
-count as a completed month, even though their days-of-month don't match.
+Use `anchor = TimelineSpanAnchor::MonthEnd` so two month-end dates count as a completed month, even though their days-of-month don't match.
 
+<!-- example: table/reference/shelf_timeline/span_6.cpp -->
 ```cpp
-auto anchor_self = Shelf(pluss::make_timeline({"2024-01-31T00:00:00Z"}));
-auto anchor_other = Shelf(pluss::make_timeline({"2024-02-29T00:00:00Z"}));
+#include <pluss/pluss.h>
 
-TimelineSpanOptions day_of_month; // default anchor
-day_of_month.unit = TimeUnit::Months;
-std::cout << anchor_self.tl().span(anchor_other, day_of_month);
+#include <iostream>
 
-TimelineSpanOptions month_end;
-month_end.unit = TimeUnit::Months;
-month_end.anchor = TimelineSpanAnchor::MonthEnd;
-std::cout << anchor_self.tl().span(anchor_other, month_end);
+int main() {
+  using namespace pluss::table;
+  auto anchor_self = Shelf(pluss::make_timeline({"2024-01-31T00:00:00Z"}));
+  auto anchor_other = Shelf(pluss::make_timeline({"2024-02-29T00:00:00Z"}));
+
+  TimelineSpanOptions day_of_month; // default anchor
+  day_of_month.unit = TimeUnit::Months;
+  std::cout << anchor_self.tl().span(anchor_other, day_of_month);
+
+  TimelineSpanOptions month_end;
+  month_end.unit = TimeUnit::Months;
+  month_end.anchor = TimelineSpanAnchor::MonthEnd;
+  std::cout << anchor_self.tl().span(anchor_other, month_end);
+  return 0;
+}
 ```
 
-### Output (anchor = DayOfMonth, the default)
+Output
 
 ```text
 0  0
 ptype: Series
-```
-
-### Output (anchor = MonthEnd)
-
-```text
 0  1
 ptype: Series
 ```
+<!-- /example -->
 
-`January 31st` and `February 29th` are each their own month's last day, but
-`29 < 31`, so the default `DayOfMonth` anchor doesn't consider the month fully
-complete (`0`). With `anchor = MonthEnd`, both being month-end dates is
-treated as equivalent to a matching day-of-month, so the pair counts as one
-completed month.
+### Example 7
 
-Example 7. Span a calendar unit (`Months`) between two timelines with
-mismatched timezones, to see the call throw.
+Span a calendar unit (`Months`) between two timelines with mismatched timezones, to see the call throw.
 
+<!-- example: table/reference/shelf_timeline/span_7.cpp -->
 ```cpp
-auto tz_self = Shelf(pluss::make_timeline({"2024-01-31T00:00:00Z"}));
-auto tz_other = Shelf(pluss::make_timeline({"2024-02-29T00:00:00Z"})).tl().tz("America/New_York");
+#include <pluss/pluss.h>
 
-try {
-  auto bad = tz_self.tl().span(tz_other, TimeUnit::Months);
-} catch (const pluss::Error& e) {
-  std::string msg(e.message());
-  std::cout << msg.substr(0, msg.find('\n')) << "\n";
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto tz_self = Shelf(pluss::make_timeline({"2024-01-31T00:00:00Z"}));
+  auto tz_other = Shelf(pluss::make_timeline({"2024-02-29T00:00:00Z"})).tl().tz("America/New_York");
+
+  try {
+    auto bad = tz_self.tl().span(tz_other, TimeUnit::Months);
+  } catch (const pluss::Error& e) {
+    std::string msg(e.message());
+    std::cout << msg.substr(0, msg.find('\n')) << "\n";
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
 Timeline::span: calendar/business spans require matching timezones; convert first
 ```
+<!-- /example -->
 
-`tz_self` is `"UTC"` and `tz_other` was relabeled to `"America/New_York"` —
-for a calendar unit like `Months` (or `Years`/`BusinessDays`), both sides must
-share the same timezone before the span can be computed; convert one side
-with [`tz()`](tz.md) first. Fixed-duration units (`Days`, `Seconds`, and so
-on, as in Example 1) have no such requirement.
+### Example 8
 
-## Notes
+An error: a shelf without a value cannot be used.
 
-- Calendar units (`Months`/`Years`) and `BusinessDays` require the bound
-  shelf and `other` to share the same timezone — mismatched timezones throw;
-  convert one side with [`tz()`](tz.md) first.
-- `anchor = TimelineSpanAnchor::MonthEnd` changes `Complete`-mode completion
-  so that two month-end dates (e.g. January 31st and February 29th in a leap
-  year) count as equivalent, rather than requiring an exact day-of-month
-  match.
-- `BusinessDays` uses `options.calendar` (default: Monday-Friday, no
-  holidays); built-in presets include `BusinessCalendar::monfri()`,
-  `usa_federal(...)`, `canada_federal(...)`, `uk_bank(...)`, `target2(...)`,
-  and `nyse(...)`. Holidays are local epoch-day labels (e.g. from
-  `.tl().epoch(TimeUnit::Days)`), not epoch nanoseconds.
-- `signed_result = false` returns the absolute magnitude instead of a
-  direction-sensitive (possibly negative) value.
-- `.tl()` requires the bound shelf to already be `Timeline`-kind —
-  the accessor's constructor throws otherwise.
-- If either side is `NaT` for a row, that row's span displays as `"NULL"`.
+<!-- example: table/reference/shelf_timeline/span_8.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto starts = Shelf(pluss::make_timeline({
+      "2024-01-31T00:00:00Z",
+      "2024-02-29T00:00:00Z",
+      "2024-01-01T00:00:00Z",
+  }));
+  auto ends = Shelf(pluss::make_timeline({
+      "2024-02-01T00:00:00Z",
+      "2025-02-28T00:00:00Z",
+      "2024-01-05T00:00:00Z",
+  }));
+  Shelf bad;
+  try {
+    auto out = bad.tl().span(ends, TimeUnit::Days);
+  } catch (const pluss::Error& e) {
+    std::cout << "span: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+span: Shelf::tl: Shelf is undefined. It has no value: it was declared without one, or its value was moved to another variable. Give it a value before passing it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -308,3 +376,4 @@ on, as in Example 1) have no such requirement.
     <span class="title">time</span>
   </a>
 </div>
+

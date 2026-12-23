@@ -17,30 +17,53 @@ Selects every feature whose `Shelf` kind is `Series` (numeric or boolean) —
 dropping text (`Note`) and temporal (`Timeline`/`TimeIndex`) features. Case
 labels and row order are preserved unchanged.
 
+- If no feature is `Series`-kind, the result has zero features but the same
+  case labels and row count.
+- `Series` covers every numeric and boolean dtype alike — there's no further
+  split by scalar type here.
+
+## Parameters
+
+`None`
+
 ## Returns
 
 `DataFrame`
     A new frame with only the `Series`-kind features; same case labels and
     rows as the source.
 
-## Examples
+## Errors
 
-Example 1. Keep only the numeric features out of a mixed frame.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Keep only the numeric features out of a mixed frame.
+
+<!-- example: table/reference/dataframe_feataxis/series_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto orders = DataFrame(
-    {{"sales_units", Shelf(pluss::make_series({100.0, 120.0, 90.0}))},
-     {"sales_price", Shelf(pluss::make_series({1.5, 2.0, 1.8}))},
-     {"city",        Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}});
-std::cout << orders;
+#include <iostream>
 
-auto out = orders.feataxis().series();
-std::cout << out;
+int main() {
+  using namespace pluss::table;
+
+  auto orders = DataFrame(
+      {{"sales_units", Shelf(pluss::make_series({100.0, 120.0, 90.0}))},
+       {"sales_price", Shelf(pluss::make_series({1.5, 2.0, 1.8}))},
+       {"city",        Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}});
+  std::cout << orders; std::cout << "\n";
+
+  auto out = orders.feataxis().series();
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (before)
+Output
 
 ```text
 =======================================
@@ -51,11 +74,6 @@ std::cout << out;
 2    | 90           1.8          Kumasi
 ---------------------------------------
 [3 cs x 3 feat]
-```
-
-### Output (after)
-
-```text
 ===============================
      | sales_units  sales_price
 -------------------------------
@@ -65,25 +83,32 @@ std::cout << out;
 -------------------------------
 [3 cs x 2 feat]
 ```
+<!-- /example -->
 
-`"sales_units"` and `"sales_price"` are both numeric `Series` columns;
-`"city"` is `Note`-kind and is dropped.
+### Example 2
 
-Example 2. A boolean feature counts as `Series` too, so it survives
-alongside numeric features.
+A boolean feature counts as `Series` too, so it survives alongside numeric features.
 
+<!-- example: table/reference/dataframe_feataxis/series_2.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto orders = DataFrame(
-    {{"sales_units", Shelf(pluss::make_series({100.0, 120.0, 90.0}))},
-     {"in_stock",     Shelf(pluss::make_series({true, false, true}))}});
+#include <iostream>
 
-auto out = orders.feataxis().series();
-std::cout << out;
+int main() {
+  using namespace pluss::table;
+
+  auto orders = DataFrame(
+      {{"sales_units", Shelf(pluss::make_series({100.0, 120.0, 90.0}))},
+       {"in_stock",     Shelf(pluss::make_series({true, false, true}))}});
+
+  auto out = orders.feataxis().series();
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ============================
@@ -95,17 +120,41 @@ std::cout << out;
 ----------------------------
 [3 cs x 2 feat]
 ```
+<!-- /example -->
 
-Nothing is dropped — both `"sales_units"` (numeric) and `"in_stock"`
-(boolean) are `Series`-kind, so `series()` doesn't split them apart by
-scalar type.
+### Example 3
 
-## Notes
+An error: a frame without a value cannot be used.
 
-- If no feature is `Series`-kind, the result has zero features but the same
-  case labels and row count.
-- `Series` covers every numeric and boolean dtype alike — there's no further
-  split by scalar type here.
+<!-- example: table/reference/dataframe_feataxis/series_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto orders = DataFrame(
+      {{"sales_units", Shelf(pluss::make_series({100.0, 120.0, 90.0}))},
+       {"sales_price", Shelf(pluss::make_series({1.5, 2.0, 1.8}))},
+       {"city",        Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}});
+  DataFrame bad;
+  try {
+    auto out = bad.feataxis().series();
+  } catch (const pluss::Error& e) {
+    std::cout << "series: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+series: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -123,3 +172,4 @@ scalar type.
     <span class="title">suffix</span>
   </a>
 </div>
+

@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 0fe3eb591e05 -->
 
 # Slot::tabelize
 

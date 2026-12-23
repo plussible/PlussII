@@ -18,6 +18,12 @@ method that touches the shelf's actual data rather than just the case-label
 companion sequence: every row moves together as a unit, so a value and the
 case label it was originally paired with always stay matched after sorting.
 
+- Sorting is stable: rows with equal case labels retain their original
+  relative order.
+- Unlike most other `ShelfLabelAccessor` methods (which only return a
+  transformed view of the case labels themselves), `sort()` reorders the
+  bound shelf's actual values along with its labels.
+
 ## Parameters
 
 **ascending** (`bool`, default `true`)
@@ -33,25 +39,39 @@ Where null case labels sort relative to real values.
 `Shelf`
     A new shelf with the same rows as `*this`, reordered by case label.
 
-## Examples
+## Errors
 
-Example 1. Sort a case-labeled shelf ascending and descending.
+Raises `pluss::Error` when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Sort a case-labeled shelf ascending and descending.
+
+<!-- example: table/reference/shelf_label/sort_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto tagged = Shelf(pluss::make_series({100.0, 200.0, 150.0, 90.0}))
-                  .label().set(Shelf(pluss::make_note({"east", "west", "east", "north"})));
-std::cout << tagged;
+#include <iostream>
 
-auto ascending = tagged.label().sort();
-std::cout << ascending;
+int main() {
+  using namespace pluss::table;
 
-auto descending = tagged.label().sort(false);
-std::cout << descending;
+  auto tagged = Shelf(pluss::make_series({100.0, 200.0, 150.0, 90.0}))
+                    .label().set(Shelf(pluss::make_note({"east", "west", "east", "north"})));
+  std::cout << tagged; std::cout << "\n";
+
+  auto ascending = tagged.label().sort();
+  std::cout << ascending; std::cout << "\n";
+
+  auto descending = tagged.label().sort(false);
+  std::cout << descending; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (before)
+Output
 
 ```text
  east  100
@@ -59,40 +79,101 @@ std::cout << descending;
  east  150
 north  90
 ptype: Series
-```
 
-### Output (ascending)
-
-```text
  east  100
  east  150
 north  90
  west  200
 ptype: Series
-```
 
-### Output (descending)
-
-```text
  west  200
 north  90
  east  100
  east  150
 ptype: Series
 ```
+<!-- /example -->
 
-Each value (`100`, `200`, `150`, `90`) moves together with the case label it
-started paired with — `"east"` stays next to `100` (its first occurrence)
-and `150` (its second) throughout. Ties (the two `"east"` rows) keep their
-original relative order either way — the sort is stable.
+### Example 2
 
-## Notes
+An error: a shelf without a value cannot be used.
 
-- Sorting is stable: rows with equal case labels retain their original
-  relative order.
-- Unlike most other `ShelfLabelAccessor` methods (which only return a
-  transformed view of the case labels themselves), `sort()` reorders the
-  bound shelf's actual values along with its labels.
+<!-- example: table/reference/shelf_label/sort_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto tagged = Shelf(pluss::make_series({100.0, 200.0, 150.0, 90.0}))
+                    .label().set(Shelf(pluss::make_note({"east", "west", "east", "north"})));
+  Shelf bad;
+  try {
+    auto ascending = bad.label().sort();
+  } catch (const pluss::Error& e) {
+    std::cout << "sort: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+sort: Shelf: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
+
+### Example 3
+
+The same call on the entries in the opposite order.
+
+<!-- example: table/reference/shelf_label/sort_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto tagged = Shelf(pluss::make_series({90.0, 150.0, 200.0, 100.0}))
+                    .label().set(Shelf(pluss::make_note({"north", "east", "west", "east"})));
+  std::cout << tagged; std::cout << "\n";
+
+  auto ascending = tagged.label().sort();
+  std::cout << ascending; std::cout << "\n";
+
+  auto descending = tagged.label().sort(false);
+  std::cout << descending; std::cout << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+north  90
+ east  150
+ west  200
+ east  100
+ptype: Series
+
+ east  150
+ east  100
+north  90
+ west  200
+ptype: Series
+
+ west  200
+north  90
+ east  150
+ east  100
+ptype: Series
+```
+<!-- /example -->
 
 ## See Also
 
@@ -109,3 +190,4 @@ original relative order either way — the sort is stable.
     <span class="title">symdiff</span>
   </a>
 </div>
+

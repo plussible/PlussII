@@ -1,5 +1,5 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 449f94bdbb5c -->
+<!-- pluss-signature-hash: e5007332bc2c -->
 
 # Catalog::ts
 
@@ -8,8 +8,8 @@
 ## Signature
 
 ```cpp
-CatalogTimeSeriesAccessor pluss::kindle::Catalog::ts() const
-CatalogTimeSeriesAccessor pluss::kindle::Catalog::ts(const CatalogTsOptions& options) const
+pluss::kindle::CatalogTimeSeriesAccessor pluss::kindle::Catalog::ts() const
+pluss::kindle::CatalogTimeSeriesAccessor pluss::kindle::Catalog::ts(const pluss::kindle::CatalogTsOptions& options) const
 ```
 
 ## What It Does

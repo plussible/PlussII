@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: d846dfdd9f0d -->
 
 # Catalog::rmod
 

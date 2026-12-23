@@ -21,30 +21,51 @@ the flat case-label shelf's own distinct values.
 Levels naturally hold different numbers of distinct values; shorter columns
 are padded to match the longest one.
 
+- The padding cells are a genuine empty string, not `"NULL"` — don't confuse
+  a padded blank with an actual null case-label value. A real null *within* a
+  level's own distinct values (if `dropnull` behavior ever let one through)
+  would still print as `"NULL"`; only the trailing padding is blank.
+- Case labels on the result are always the default integer index, regardless
+  of the source frame's own case labels.
+
+## Parameters
+
+`None`
+
 ## Returns
 
 `DataFrame`
     One column per level (or a single `label` column if unstructured), holding
     that level's distinct values, default integer case labels.
 
-## Examples
+## Practical Examples
 
-Example 1. Distinct values per level, with `region` shorter than `city`.
+### Example 1
 
+Distinct values per level, with `region` shorter than `city`.
+
+<!-- example: table/reference/dataframe_label/levels_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto readings = DataFrame(
-    {{"region", Shelf(pluss::make_note({"east", "east", "west", "west"}))},
-     {"city",   Shelf(pluss::make_note({"Boston", "NYC", "LA", "SF"}))},
-     {"sales",  Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0}))}});
-auto grouped = readings.labels().set({"region", "city"}, true, "/");
+#include <iostream>
 
-auto out = grouped.labels().levels();
-std::cout << out;
+int main() {
+  using namespace pluss::table;
+
+  auto readings = DataFrame(
+      {{"region", Shelf(pluss::make_note({"east", "east", "west", "west"}))},
+       {"city",   Shelf(pluss::make_note({"Boston", "NYC", "LA", "SF"}))},
+       {"sales",  Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0}))}});
+  auto grouped = readings.labels().set({"region", "city"}, true, "/");
+
+  auto out = grouped.labels().levels();
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 =====================
@@ -57,20 +78,87 @@ std::cout << out;
 ---------------------
 [4 cs x 2 feat]
 ```
+<!-- /example -->
 
-`region` only ever has two distinct values (`"east"`, `"west"`); `city` has
-four. `region`'s column is padded with **blank cells** to match `city`'s
-length — not the project's usual `"NULL"` marker, since these blanks aren't
-missing data, just padding to align columns of different lengths.
+### Example 2
 
-## Notes
+The same call on the entries in the opposite order.
 
-- The padding cells are a genuine empty string, not `"NULL"` — don't confuse
-  a padded blank with an actual null case-label value. A real null *within* a
-  level's own distinct values (if `dropnull` behavior ever let one through)
-  would still print as `"NULL"`; only the trailing padding is blank.
-- Case labels on the result are always the default integer index, regardless
-  of the source frame's own case labels.
+<!-- example: table/reference/dataframe_label/levels_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto readings = DataFrame(
+      {{"region", Shelf(pluss::make_note({"west", "west", "east", "east"}))},
+       {"city",   Shelf(pluss::make_note({"SF", "LA", "NYC", "Boston"}))},
+       {"sales",  Shelf(pluss::make_series({40.0, 30.0, 20.0, 10.0}))}});
+  auto grouped = readings.labels().set({"region", "city"}, true, "/");
+
+  auto out = grouped.labels().levels();
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+=====================
+     | region  city  
+---------------------
+0    | west    SF    
+1    | east    LA    
+2    |         NYC   
+3    |         Boston
+---------------------
+[4 cs x 2 feat]
+```
+<!-- /example -->
+
+### Example 3
+
+The same call with the first entry moved to the end.
+
+<!-- example: table/reference/dataframe_label/levels_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto readings = DataFrame(
+      {{"region", Shelf(pluss::make_note({"east", "west", "west", "east"}))},
+       {"city",   Shelf(pluss::make_note({"NYC", "LA", "SF", "Boston"}))},
+       {"sales",  Shelf(pluss::make_series({20.0, 30.0, 40.0, 10.0}))}});
+  auto grouped = readings.labels().set({"region", "city"}, true, "/");
+
+  auto out = grouped.labels().levels();
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+=====================
+     | region  city  
+---------------------
+0    | east    NYC   
+1    | west    LA    
+2    |         SF    
+3    |         Boston
+---------------------
+[4 cs x 2 feat]
+```
+<!-- /example -->
 
 ## See Also
 
@@ -89,3 +177,4 @@ missing data, just padding to align columns of different lengths.
     <span class="title">map</span>
   </a>
 </div>
+

@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: a6f4096e58ce -->
 
 # Stream::isfinite
 

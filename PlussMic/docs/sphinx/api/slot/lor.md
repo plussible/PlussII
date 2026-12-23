@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: bbc1417ea667 -->
 
 # Slot::lor
 

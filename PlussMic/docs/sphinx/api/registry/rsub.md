@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 1ccd414f6d63 -->
 
 # Registry::rsub
 

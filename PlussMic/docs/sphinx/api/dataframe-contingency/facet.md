@@ -5,7 +5,7 @@
 
 [Back to ContingencyTable API Reference](../../dataframe_contingency_accessor_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 Atlas ContingencyTable::facet() const
@@ -30,6 +30,14 @@ the column side.
 `facet(...)` is the alternative to `to_frame(...)` when one very wide flattened table
 would be harder to read than a small atlas of separate tables.
 
+- Any retained dimension not assigned to `row_dims` or `column_dims` becomes part of
+  the facet axis.
+- If no leftover dimensions remain, `facet(...)` still returns an `Atlas`, but with a
+  single frame.
+- Duplicate row dimensions are rejected.
+- Duplicate facet-column dimensions are rejected.
+- A dimension cannot be named on both the row side and the facet-column side.
+
 ## Parameters
 
 **row_dims**
@@ -50,82 +58,135 @@ The same render-time `ContingencyOptions` used by `to_frame(...)`, especially
 `Atlas`
     One `DataFrame` per leftover facet combination.
 
-## When To Use It
+## Practical Examples
 
-Use `facet(...)` when:
+### Example 1
 
-- the retained object has more dimensions than you want to flatten into one frame
-- you want one table per remaining level combination
-- the leftover dimensions are better understood as panels than as encoded column names
+Keep `weekend` as the facet dimension instead of flattening it into the column labels.
 
-## Examples
-
-Example 1. Keep `weekend` as the facet dimension instead of flattening it into
-the column labels.
-
+<!-- example: table/reference/dataframe_contingency/facet_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto df = DataFrame({
-    {"city", Shelf(pluss::make_note({"A", "A", "B", "B", "B"}))},
-    {"channel", Shelf(pluss::make_note({"Cash", "Card", "Cash", "Cash", "Card"}))},
-    {"weekend", Shelf(pluss::make_note({"no", "no", "no", "yes", "yes"}))},
-});
+#include <iostream>
 
-auto facets = df.contingency({"city", "channel", "weekend"})
-                 .facet({"city"}, {"channel"});
-std::cout << facets;
-```
+int main() {
+  using namespace pluss::table;
 
-### Output
+  auto df = DataFrame({
+      {"city", Shelf(pluss::make_note({"A", "A", "B", "B", "B"}))},
+      {"channel", Shelf(pluss::make_note({"Cash", "Card", "Cash", "Cash", "Card"}))},
+      {"weekend", Shelf(pluss::make_note({"no", "no", "no", "yes", "yes"}))},
+  });
 
-```text
-Atlas(depth=2, rows=2, cols=3)
-frame[0] case=weekend=no
-=======================
-     | city  Card  Cash
------------------------
-0    | A     1     1   
-1    | B     0     1   
------------------------
-[2 cs x 3 feat]
-frame[1] case=weekend=yes
-=======================
-     | city  Card  Cash
------------------------
-0    | A     0     0   
-1    | B     1     1   
------------------------
-[2 cs x 3 feat]
-```
-
-Example 2. Inspect the facet axis directly when you care about the slices
-rather than the pretty printed atlas.
-
-```cpp
-auto facets = df.contingency({"city", "channel", "weekend"})
-                 .facet({"city"}, {"channel"});
-
-std::cout << facets.depth() << "\n";
-for (auto label : facets.axis0_labels()->as_note().vector()) {
-  std::cout << label << "\n";
+  auto facets = df.contingency({"city", "channel", "weekend"})
+                   .facet({"city"}, {"channel"});
+  std::cout << facets; std::cout << "\n";
+  return 0;
 }
 ```
 
-### Output
+Output
+
+```text
+========================================================================================================================
+Atlas
+------------------------------------------------------------------------------------------------------------------------
+fact          | value
+------------------------------------------------------------------------------------------------------------------------
+depth         | 2 frames
+cases         | 2 each
+features      | 3 each
+feature names | the same in every frame
+ptypes        | Series × 4, Note × 2
+depth labels  | Note: weekend=no to weekend=yes
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 2
+
+Inspect the facet axis directly when you care about the slices rather than the pretty printed atlas.
+
+<!-- example: table/reference/dataframe_contingency/facet_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto df = DataFrame({
+      {"city", Shelf(pluss::make_note({"A", "A", "B", "B", "B"}))},
+      {"channel", Shelf(pluss::make_note({"Cash", "Card", "Cash", "Cash", "Card"}))},
+      {"weekend", Shelf(pluss::make_note({"no", "no", "no", "yes", "yes"}))},
+  });
+  auto facets = df.contingency({"city", "channel", "weekend"})
+                   .facet({"city"}, {"channel"});
+
+  std::cout << facets.depth() << "\n";
+  for (auto label : facets.axis0_labels()->as_note().vector()) {
+    std::cout << label << "\n";
+  }
+  return 0;
+}
+```
+
+Output
 
 ```text
 2
 weekend=no
 weekend=yes
 ```
+<!-- /example -->
 
-## Notes
+### Example 3
 
-- Any retained dimension not assigned to `row_dims` or `column_dims` becomes part of
-  the facet axis.
-- If no leftover dimensions remain, `facet(...)` still returns an `Atlas`, but with a
-  single frame.
-- Duplicate row dimensions are rejected.
-- Duplicate facet-column dimensions are rejected.
-- A dimension cannot be named on both the row side and the facet-column side.
+The same call on the entries in the opposite order.
+
+<!-- example: table/reference/dataframe_contingency/facet_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto df = DataFrame({
+      {"city", Shelf(pluss::make_note({"B", "B", "B", "A", "A"}))},
+      {"channel", Shelf(pluss::make_note({"Card", "Cash", "Cash", "Card", "Cash"}))},
+      {"weekend", Shelf(pluss::make_note({"yes", "yes", "no", "no", "no"}))},
+  });
+
+  auto facets = df.contingency({"city", "channel", "weekend"})
+                   .facet({"city"}, {"channel"});
+  std::cout << facets; std::cout << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+Atlas
+------------------------------------------------------------------------------------------------------------------------
+fact          | value
+------------------------------------------------------------------------------------------------------------------------
+depth         | 2 frames
+cases         | 2 each
+features      | 3 each
+feature names | the same in every frame
+ptypes        | Series × 4, Note × 2
+depth labels  | Note: weekend=no to weekend=yes
+========================================================================================================================
+```
+<!-- /example -->
+
+## See Also
+
+
+
+

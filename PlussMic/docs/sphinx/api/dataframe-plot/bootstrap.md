@@ -32,6 +32,15 @@ A feature with fewer than two rows throws `"flash::bootstrapplot requires at lea
 points"`.
 ```
 
+- `feature` must resolve to exactly one numeric feature — see [`act()`](act.md)'s shared
+  note.
+- `samples` is floored to `8`; `bins` is floored to `4`.
+- `sample_size = 0` (the default) means each resample matches the original row count.
+- `seed` makes the resampling fully deterministic and reproducible across runs.
+- `Std` uses the population (÷ n) formula, not the sample (÷ n − 1) formula.
+- Returns a `pluss::pl::Studio` — see [`line()`](line.md)'s important callout for how to
+  view or save the result.
+
 ## Parameters
 
 **feature** (`std::string_view`)
@@ -78,115 +87,237 @@ controls the histogram bars' outline width.
     A figure with one pane containing a histogram of the resampled statistic and a vertical
     reference line at the statistic computed on the full, original data.
 
-## Examples
+## Errors
 
-Example 1. Default options: bootstrap the mean, 300 resamples, same-size draws.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Default options: bootstrap the mean, 300 resamples, same-size draws.
+
+<!-- example: table/reference/dataframe_plot/bootstrap_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto scores = DataFrame({
-    {"score", Shelf(pluss::make_series({71.0, 85.0, 90.0, 63.0, 78.0, 82.0, 95.0, 68.0}))},
-});
+#include <iostream>
 
-auto chart = scores.plot().bootstrap("score");
-chart.show();
-```
+int main() {
+  using namespace pluss::table;
 
-300 resamples of 8 values each (drawn with replacement from the original 8), each resample's
-mean computed and histogrammed into 24 bins (the default); the reference line marks the
-original data's actual mean.
+  auto scores = DataFrame({
+      {"score", Shelf(pluss::make_series({71.0, 85.0, 90.0, 63.0, 78.0, 82.0, 95.0, 68.0}))},
+  });
 
-![Output of Example 1](img/bootstrap-1.svg)
+  auto chart = scores.plot().bootstrap("score");
 
-Example 2. Bootstrapping the median instead of the mean.
-
-```cpp
-BootstrapPlotOptions options;
-options.statistic = BootstrapStatistic::Median;
-
-auto chart = scores.plot().bootstrap("score", options);
-chart.show();
-```
-
-![Output of Example 2](img/bootstrap-2.svg)
-
-Example 3. Bootstrapping the standard deviation, with more resamples and a fixed seed for
-reproducibility.
-
-```cpp
-BootstrapPlotOptions std_options;
-std_options.statistic = BootstrapStatistic::Std;
-std_options.samples = 2000;
-std_options.seed = 42;
-
-auto chart = scores.plot().bootstrap("score", std_options);
-chart.save_pdf("score_bootstrap_std.pdf");
-```
-
-Running this call twice with `seed = 42` produces the identical histogram both times, since
-every resample's random draw is deterministically derived from `seed`.
-
-![Output of Example 3](img/bootstrap-3.svg)
-
-Example 4. An explicit `sample_size` smaller than the original data — each resample draws
-fewer rows than the full feature has.
-
-```cpp
-BootstrapPlotOptions small_draws;
-small_draws.sample_size = 4;
-
-auto chart = scores.plot().bootstrap("score", small_draws);
-chart.show();
-```
-
-Each of the 300 resamples now draws only 4 values (with replacement) instead of 8, producing
-a wider sampling distribution than the same-size default would.
-
-![Output of Example 4](img/bootstrap-4.svg)
-
-Example 5. Coarser histogram resolution and a fewer-samples run.
-
-```cpp
-BootstrapPlotOptions coarse;
-coarse.samples = 50;
-coarse.bins = 10;
-
-auto chart = scores.plot().bootstrap("score", coarse);
-```
-
-![Output of Example 5](img/bootstrap-5.svg)
-
-Example 6. Fewer than two rows throws.
-
-```cpp
-auto single_row = DataFrame({
-    {"score", Shelf(pluss::make_series({71.0}))},
-});
-
-try {
-  auto bad = single_row.plot().bootstrap("score");
-} catch (const pluss::Error& e) {
-  std::cout << e.message();
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
 }
 ```
 
-### Output
+Output
+
+```text
+panes: 1
+```
+<!-- /example -->
+
+### Example 2
+
+Bootstrapping the median instead of the mean.
+
+<!-- example: table/reference/dataframe_plot/bootstrap_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto scores = DataFrame({
+      {"score", Shelf(pluss::make_series({71.0, 85.0, 90.0, 63.0, 78.0, 82.0, 95.0, 68.0}))},
+  });
+  BootstrapPlotOptions options;
+  options.statistic = BootstrapStatistic::Median;
+
+  auto chart = scores.plot().bootstrap("score", options);
+
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+panes: 1
+```
+<!-- /example -->
+
+### Example 3
+
+Bootstrapping the standard deviation, with more resamples and a fixed seed for reproducibility.
+
+<!-- example: table/reference/dataframe_plot/bootstrap_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto scores = DataFrame({
+      {"score", Shelf(pluss::make_series({71.0, 85.0, 90.0, 63.0, 78.0, 82.0, 95.0, 68.0}))},
+  });
+  BootstrapPlotOptions std_options;
+  std_options.statistic = BootstrapStatistic::Std;
+  std_options.samples = 2000;
+  std_options.seed = 42;
+
+  auto chart = scores.plot().bootstrap("score", std_options);
+  chart.save_pdf("score_bootstrap_std.pdf");
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+panes: 1
+```
+<!-- /example -->
+
+### Example 4
+
+An explicit `sample_size` smaller than the original data — each resample draws fewer rows than the full feature has.
+
+<!-- example: table/reference/dataframe_plot/bootstrap_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto scores = DataFrame({
+      {"score", Shelf(pluss::make_series({71.0, 85.0, 90.0, 63.0, 78.0, 82.0, 95.0, 68.0}))},
+  });
+  BootstrapPlotOptions small_draws;
+  small_draws.sample_size = 4;
+
+  auto chart = scores.plot().bootstrap("score", small_draws);
+
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+panes: 1
+```
+<!-- /example -->
+
+### Example 5
+
+Coarser histogram resolution and a fewer-samples run.
+
+<!-- example: table/reference/dataframe_plot/bootstrap_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto scores = DataFrame({
+      {"score", Shelf(pluss::make_series({71.0, 85.0, 90.0, 63.0, 78.0, 82.0, 95.0, 68.0}))},
+  });
+  BootstrapPlotOptions coarse;
+  coarse.samples = 50;
+  coarse.bins = 10;
+
+  auto chart = scores.plot().bootstrap("score", coarse);
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+panes: 1
+```
+<!-- /example -->
+
+### Example 6
+
+Fewer than two rows throws.
+
+<!-- example: table/reference/dataframe_plot/bootstrap_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto single_row = DataFrame({
+      {"score", Shelf(pluss::make_series({71.0}))},
+  });
+
+  try {
+    auto bad = single_row.plot().bootstrap("score");
+  } catch (const pluss::Error& e) {
+    std::cout << e.message();
+  }
+  return 0;
+}
+```
+
+Output
 
 ```text
 flash::bootstrapplot requires at least two points
 ```
+<!-- /example -->
 
-## Notes
+### Example 7
 
-- `feature` must resolve to exactly one numeric feature — see [`act()`](act.md)'s shared
-  note.
-- `samples` is floored to `8`; `bins` is floored to `4`.
-- `sample_size = 0` (the default) means each resample matches the original row count.
-- `seed` makes the resampling fully deterministic and reproducible across runs.
-- `Std` uses the population (÷ n) formula, not the sample (÷ n − 1) formula.
-- Returns a `pluss::pl::Studio` — see [`line()`](line.md)'s important callout for how to
-  view or save the result.
+An error: a frame without a value cannot be used.
+
+<!-- example: table/reference/dataframe_plot/bootstrap_7.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto scores = DataFrame({
+      {"score", Shelf(pluss::make_series({71.0, 85.0, 90.0, 63.0, 78.0, 82.0, 95.0, 68.0}))},
+  });
+  DataFrame bad;
+  try {
+    auto chart = bad.plot().bootstrap("score");
+  } catch (const pluss::Error& e) {
+    std::cout << "bootstrap: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+bootstrap: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -205,3 +336,4 @@ flash::bootstrapplot requires at least two points
     <span class="title">box</span>
   </a>
 </div>
+

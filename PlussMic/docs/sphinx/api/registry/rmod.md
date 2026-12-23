@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 5a7b6fe3dbfc -->
 
 # Registry::rmod
 

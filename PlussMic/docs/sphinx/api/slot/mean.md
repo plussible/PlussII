@@ -1,5 +1,5 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: ee7684612221 -->
+<!-- pluss-signature-hash: 503214694841 -->
 
 # Slot::mean
 
@@ -9,7 +9,7 @@
 
 ```cpp
 pluss::scribble::SlotValue pluss::scribble::Slot::mean() const
-pluss::scribble::SlotValue pluss::scribble::Slot::mean(const pluss::scribble::Policy::Kinds& kinds) const
+pluss::scribble::SlotValue pluss::scribble::Slot::mean(const Policy::Kinds& kinds) const
 ```
 
 ## What It Does

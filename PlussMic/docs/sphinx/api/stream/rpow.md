@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 2298facab412 -->
 
 # Stream::rpow
 

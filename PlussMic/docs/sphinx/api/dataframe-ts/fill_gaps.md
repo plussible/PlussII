@@ -29,6 +29,13 @@ values — `Forward`, `Backward`, `Zero`, `Constant` — and no `None`/no-op mem
 don't confuse it with the unrelated `TsReindexFill` used by
 [`align_to()`](align_to.md), which does have a `None` value.
 
+- `Forward`/`Backward` gaps with no qualifying neighbor in that direction (leading
+  nulls under `Forward`, trailing nulls under `Backward`) remain `NULL` — neither
+  mode manufactures a value from nothing.
+- `Constant` requires `constant` to be supplied; calling it without one throws.
+- `Zero`/`Constant` fill **every** gap unconditionally, regardless of its position,
+  unlike `Forward`/`Backward`'s directional dependency.
+
 ## Parameters
 
 **mode** (`GapFillMode`, default `Forward`)
@@ -46,21 +53,35 @@ The fill value for `GapFillMode::Constant`. Required (and only meaningful) when
     A new frame, same shape and case labels as the accessor's bound features, with
     gaps filled according to `mode`.
 
-## Examples
+## Practical Examples
 
-Example 1. Forward-fill and backward-fill the same gapped feature.
+### Example 1
 
+Forward-fill and backward-fill the same gapped feature.
+
+<!-- example: table/reference/dataframe_ts/fill_gaps_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto readings = DataFrame({
-    {"reading_id", Shelf(pluss::make_series({1, 2, 3, 4, 5}))},
-    {"temp",       Shelf(pluss::make_series({68.0, std::nullopt, std::nullopt, 72.0, std::nullopt}))},
-});
-std::cout << readings;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto readings = DataFrame({
+      {"reading_id", Shelf(pluss::make_series({1, 2, 3, 4, 5}))},
+      {"temp",       Shelf(pluss::make_series({68.0, std::nullopt, std::nullopt, 72.0, std::nullopt}))},
+  });
+  std::cout << readings; std::cout << "\n";
+  auto forward = readings.features({"temp"}).ts().fill_gaps();
+  std::cout << forward; std::cout << "\n";
+  auto backward = readings.features({"temp"}).ts().fill_gaps(pluss::subsp::stats::ts::GapFillMode::Backward);
+  std::cout << backward; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (before)
+Output
 
 ```text
 =======================
@@ -73,16 +94,6 @@ std::cout << readings;
 4    | 5           NaN 
 -----------------------
 [5 cs x 2 feat]
-```
-
-```cpp
-auto forward = readings.features({"temp"}).ts().fill_gaps();
-std::cout << forward;
-```
-
-### Output (forward)
-
-```text
 ===========
      | temp
 -----------
@@ -93,19 +104,6 @@ std::cout << forward;
 4    | 72  
 -----------
 [5 cs x 1 feat]
-```
-
-Cases `1` and `2` both carry forward the last seen value, `68`; case `4` carries
-forward `72`.
-
-```cpp
-auto backward = readings.features({"temp"}).ts().fill_gaps(pluss::subsp::stats::ts::GapFillMode::Backward);
-std::cout << backward;
-```
-
-### Output (backward)
-
-```text
 ===========
      | temp
 -----------
@@ -117,19 +115,31 @@ std::cout << backward;
 -----------
 [5 cs x 1 feat]
 ```
+<!-- /example -->
 
-Cases `1` and `2` both take the next seen value, `72`. Case `4`'s trailing gap has
-no later value to pull from, so it stays `NULL` even under `Backward`.
+### Example 2
 
-Example 2. `Zero` fills every gap unconditionally, including the trailing one
-`Backward` couldn't reach.
+`Zero` fills every gap unconditionally, including the trailing one `Backward` couldn't reach.
 
+<!-- example: table/reference/dataframe_ts/fill_gaps_2.cpp -->
 ```cpp
-auto zero = readings.features({"temp"}).ts().fill_gaps(pluss::subsp::stats::ts::GapFillMode::Zero);
-std::cout << zero;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto readings = DataFrame({
+      {"reading_id", Shelf(pluss::make_series({1, 2, 3, 4, 5}))},
+      {"temp",       Shelf(pluss::make_series({68.0, std::nullopt, std::nullopt, 72.0, std::nullopt}))},
+  });
+  auto zero = readings.features({"temp"}).ts().fill_gaps(pluss::subsp::stats::ts::GapFillMode::Zero);
+  std::cout << zero; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ===========
@@ -143,19 +153,32 @@ std::cout << zero;
 -----------
 [5 cs x 1 feat]
 ```
+<!-- /example -->
 
-Unlike `Forward`/`Backward`, `Zero` has no notion of "no qualifying neighbor" —
-every `NULL`, including case `4`'s trailing gap, becomes `0`.
+### Example 3
 
-Example 3. `Constant` fills every gap with a caller-supplied value.
+`Constant` fills every gap with a caller-supplied value.
 
+<!-- example: table/reference/dataframe_ts/fill_gaps_3.cpp -->
 ```cpp
-auto constant = readings.features({"temp"}).ts().fill_gaps(
-    pluss::subsp::stats::ts::GapFillMode::Constant, -1.0);
-std::cout << constant;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto readings = DataFrame({
+      {"reading_id", Shelf(pluss::make_series({1, 2, 3, 4, 5}))},
+      {"temp",       Shelf(pluss::make_series({68.0, std::nullopt, std::nullopt, 72.0, std::nullopt}))},
+  });
+  auto constant = readings.features({"temp"}).ts().fill_gaps(
+      pluss::subsp::stats::ts::GapFillMode::Constant, -1.0);
+  std::cout << constant; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ===========
@@ -169,39 +192,40 @@ std::cout << constant;
 -----------
 [5 cs x 1 feat]
 ```
+<!-- /example -->
 
-Same unconditional fill as `Zero`, just with `-1` (the supplied `constant`)
-instead of a fixed `0`.
+### Example 4
 
-Example 4. `Constant` without a `constant` value throws.
+`Constant` without a `constant` value throws.
 
+<!-- example: table/reference/dataframe_ts/fill_gaps_4.cpp -->
 ```cpp
-try {
-  auto out = readings.features({"temp"}).ts().fill_gaps(pluss::subsp::stats::ts::GapFillMode::Constant);
-} catch (const pluss::Error& e) {
-  std::string msg(e.message());
-  std::cout << msg.substr(0, msg.find('\n')) << "\n";
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto readings = DataFrame({
+      {"reading_id", Shelf(pluss::make_series({1, 2, 3, 4, 5}))},
+      {"temp",       Shelf(pluss::make_series({68.0, std::nullopt, std::nullopt, 72.0, std::nullopt}))},
+  });
+  try {
+    auto out = readings.features({"temp"}).ts().fill_gaps(pluss::subsp::stats::ts::GapFillMode::Constant);
+  } catch (const pluss::Error& e) {
+    std::string msg(e.message());
+    std::cout << msg.substr(0, msg.find('\n')) << "\n";
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
 subsp::stats::ts::fill_gaps: constant mode requires a value
 ```
-
-`constant` defaults to `std::nullopt`; `GapFillMode::Constant` needs an actual
-fill value, so omitting it throws instead of silently falling back to `0.0`
-(that's what `GapFillMode::Zero` is for).
-
-## Notes
-
-- `Forward`/`Backward` gaps with no qualifying neighbor in that direction (leading
-  nulls under `Forward`, trailing nulls under `Backward`) remain `NULL` — neither
-  mode manufactures a value from nothing.
-- `Constant` requires `constant` to be supplied; calling it without one throws.
-- `Zero`/`Constant` fill **every** gap unconditionally, regardless of its position,
-  unlike `Forward`/`Backward`'s directional dependency.
+<!-- /example -->
 
 ## See Also
 
@@ -221,3 +245,4 @@ fill value, so omitting it throws instead of silently falling back to `0.0`
     <span class="title">ge</span>
   </a>
 </div>
+

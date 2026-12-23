@@ -1,5 +1,5 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 1add585071d2 -->
+<!-- pluss-signature-hash: 7125ce3714d5 -->
 
 # Registry::dropneginf
 
@@ -8,8 +8,8 @@
 ## Signature
 
 ```cpp
-} pluss::scribble::Registry pluss::scribble::Registry::dropneginf(pluss::msharp::RangeView::Of<std::string_view> fields = {}, bool all = false) const
-pluss::scribble::Registry pluss::scribble::Registry::dropneginf(const NameRange& fields, bool all = false) const  pluss::detail::with_name_span(fields, [&](auto names)  dropneginf(pluss::msharp::RangeView::Of<std::string_view>(names), all); })
+pluss::scribble::Registry pluss::scribble::Registry::dropneginf(pluss::msharp::RangeView::Of<std::string_view> fields = {}, bool all = false) const
+template <typename NameRange> pluss::scribble::Registry pluss::scribble::Registry::dropneginf(const NameRange& fields, bool all = false) const
 ```
 
 ## What It Does

@@ -26,6 +26,13 @@ switch that dispatches between the two related checks:
 
 Requires the bound shelf to be `Note`-kind.
 
+- `full = true` is exactly [`fullmatch()`](fullmatch.md) — the two are the same
+  underlying call, just reached through a bool switch instead of a separate method
+  name.
+- An invalid regex pattern throws at call time.
+- Changes the payload kind from `Note` to `Series` (`Bool`).
+- A null cell on input stays null on output.
+
 ## Parameters
 
 **pattern** (`std::string_view`)
@@ -43,78 +50,131 @@ When `true`, require the pattern to match the whole cell (equivalent to calling
     A new `Bool`-typed `Series` shelf, same length as the bound shelf, holding the
     elementwise match result.
 
-## Examples
+## Errors
 
-Example 1. A pattern matching only part of the string still counts as `true` under
-the default `full = false`.
+Raises `pluss::Error` when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+A pattern matching only part of the string still counts as `true` under the default `full = false`.
+
+<!-- example: table/reference/shelf_note/matches_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto codes = Shelf(pluss::make_note({"SKU-1001", "SKU-42", "SKU-4"}));
-auto out = codes.nt().matches("SKU-[0-9]{2}");
-std::cout << out;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto codes = Shelf(pluss::make_note({"SKU-1001", "SKU-42", "SKU-4"}));
+  auto out = codes.nt().matches("SKU-[0-9]{2}");
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  true
 1  true
 2  false
-
 ptype: Series
 ```
+<!-- /example -->
 
-`"SKU-1001"` matches `true` even though the pattern only asks for exactly two digits
-after `SKU-` — the prefix `"SKU-10"` already satisfies it.
+### Example 2
 
-Example 2. The same pattern with `full = true` — now `"SKU-1001"` fails, since the
-trailing `"01"` means the pattern doesn't consume the whole string.
+The same pattern with `full = true` — now `"SKU-1001"` fails, since the trailing `"01"` means the pattern doesn't consume the whole string.
 
+<!-- example: table/reference/shelf_note/matches_2.cpp -->
 ```cpp
-auto out2 = codes.nt().matches("SKU-[0-9]{2}", true);
-std::cout << out2;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto codes = Shelf(pluss::make_note({"SKU-1001", "SKU-42", "SKU-4"}));
+  auto out2 = codes.nt().matches("SKU-[0-9]{2}", true);
+  std::cout << out2; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  false
 1  true
 2  false
-
 ptype: Series
 ```
+<!-- /example -->
 
-Identical to calling `codes.nt().fullmatch("SKU-[0-9]{2}")` directly.
+### Example 3
 
-Example 3. A non-`Note` shelf throws.
+A non-`Note` shelf throws.
 
+<!-- example: table/reference/shelf_note/matches_3.cpp -->
 ```cpp
-auto numbers = Shelf(pluss::make_series({1.0, 2.0, 3.0}));
-try {
-  auto bad = numbers.nt().matches("1");
-} catch (const pluss::Error& e) {
-  std::string msg(e.message());
-  std::cout << msg.substr(0, msg.find('\n')) << "\n";
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto numbers = Shelf(pluss::make_series({1.0, 2.0, 3.0}));
+  try {
+    auto bad = numbers.nt().matches("1");
+  } catch (const pluss::Error& e) {
+    std::string msg(e.message());
+    std::cout << msg.substr(0, msg.find('\n')) << "\n";
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
 Shelf::matches: expected Note payload
 ```
+<!-- /example -->
 
-## Notes
+### Example 4
 
-- `full = true` is exactly [`fullmatch()`](fullmatch.md) — the two are the same
-  underlying call, just reached through a bool switch instead of a separate method
-  name.
-- An invalid regex pattern throws at call time.
-- Changes the payload kind from `Note` to `Series` (`Bool`).
-- A null cell on input stays null on output.
+An error: a shelf without a value cannot be used.
+
+<!-- example: table/reference/shelf_note/matches_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto codes = Shelf(pluss::make_note({"SKU-1001", "SKU-42", "SKU-4"}));
+  Shelf bad;
+  try {
+    auto out = bad.nt().matches("SKU-[0-9]{2}");
+  } catch (const pluss::Error& e) {
+    std::cout << "matches: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+matches: Shelf: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -135,3 +195,4 @@ Shelf::matches: expected Note payload
     <span class="title">normalize</span>
   </a>
 </div>
+

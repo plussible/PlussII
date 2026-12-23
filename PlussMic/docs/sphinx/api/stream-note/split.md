@@ -1,103 +1,244 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 270ec9410ddf -->
+<!-- pluss-signature-hash: 7172897499a6 -->
 
 # StreamNoteAccessor::split
 
 [Back to StreamNoteAccessor API Reference](../../stream_note_accessor_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
-pluss::table::DataFrame StreamNoteAccessor::split(std::string_view delimiter, std::int64_t limit = -1, std::string prefix = "part") const
-
-pluss::table::DataFrame StreamNoteAccessor::split(std::string_view pattern, const pluss::table::TextOptions& options) const
+pluss::kindle::Catalog pluss::kindle::StreamNoteAccessor::split(std::string_view delimiter, std::int64_t limit = -1, std::string prefix = "part") const
+pluss::kindle::Catalog pluss::kindle::StreamNoteAccessor::split(std::string_view pattern, const pluss::table::TextOptions& options) const
 ```
 
 ## What It Does
 
-Splits the bound stream's text on `delimiter` (literal) or `pattern` (regex,
-via `options`), returning the pieces as columns of a
-`pluss::table::DataFrame` — one row per record, one column per split position.
-
-```{important} Returns a DataFrame, not a Stream
-Same escape from the kindle model as [`findall()`](findall.md) — see that
-page's own important callout.
-```
+Cuts the text of each stream at a delimiter, or at a pattern, and returns the pieces as new keys in a catalog: the first piece of every text under the first key, the second under the next, and so on. Use `partition` for a cut at the first separator only.
 
 ## Parameters
 
-**delimiter** (`std::string_view`, first overload)
-
-The literal text to split on.
-
-**limit** (`std::int64_t`, first overload, default `-1`)
-
-Maximum number of splits; `-1` means unlimited.
-
-**prefix** (`std::string`, first overload, default `"part"`)
-
-The prefix used to name each output column (`"part_0"`, `"part_1"`, ...).
-
-**pattern** (`std::string_view`, second overload)
-
-A regex pattern to split on, instead of a literal delimiter.
-
-**options** (`const pluss::table::TextOptions&`, second overload)
-
-`options.case_sensitive` (default `true`): ignore case when `false`.
+| Parameter | Meaning |
+|---|---|
+| `delimiter` | The text to cut at. |
+| `limit` | The most cuts for each text; the rest of the text stays in the last piece. `-1` (default) cuts at every delimiter. |
+| `prefix` | The start of the new key names; an underscore and the index of the piece follow. Default `part`, giving `part_0`, `part_1`, .... |
+| `pattern`, `options` | A pattern to cut at, with a `TextOptions`: `regex` reads the pattern as a regular expression (default false, plain text), `case_sensitive` (default true), `limit` and `prefix` as above. |
 
 ## Returns
 
-`pluss::table::DataFrame`
-    One row per record; one `{prefix}_N` column per split position, up to the
-    maximum number of pieces found in any single record.
+A `Catalog`
 
-## Examples
+## Errors
 
-Example 1. Split comma-separated text into columns.
+Raises `pluss::Error` when the stream does not hold text, and when the stream was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Cuts every text at each delimiter.
+
+<!-- example: kindle/reference/stream_note/split_1.cpp -->
 ```cpp
-auto stream = pluss::kindle::Stream(pluss::make_note({"a,b,c"}));
-auto out = stream.nt().split(",");
-std::cout << out;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_note({"a-b-c", "d-e", "f"}));
+  std::cout << data.nt().split("-") << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-=============================
-     | part_0  part_1  part_2
------------------------------
-0    | a       b       c     
------------------------------
-[1 cs x 3 feat]
+========================================================================================================================
+kindle::Catalog  keys=3
+keys: [part_0, part_1, part_2]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+part_0                   | Note         | Note             | 3       | [a, d, f]                                        
+part_1                   | Note         | Note             | 3       | [b, e, NULL]                                     
+part_2                   | Note         | Note             | 3       | [c, NULL, NULL]                                  
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 2
+
+Limits the number of cuts; the rest of the text stays in the last piece.
+
+<!-- example: kindle/reference/stream_note/split_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_note({"a-b-c", "d-e", "f"}));
+  std::cout << data.nt().split("-", 1) << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- See the important callout above.
-- The default column prefix is `"part"` — pass a different `prefix` to rename
-  the output columns.
-- A record with fewer pieces than the maximum leaves the extra columns null
-  for that row.
+```text
+========================================================================================================================
+kindle::Catalog  keys=2
+keys: [part_0, part_1]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+part_0                   | Note         | Note             | 3       | [a, d, f]                                        
+part_1                   | Note         | Note             | 3       | [b-c, e, NULL]                                   
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 3
+
+Names the new keys with another prefix.
+
+<!-- example: kindle/reference/stream_note/split_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_note({"a-b-c", "d-e", "f"}));
+  std::cout << data.nt().split("-", -1, "piece") << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+kindle::Catalog  keys=3
+keys: [piece_0, piece_1, piece_2]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+piece_0                  | Note         | Note             | 3       | [a, d, f]                                        
+piece_1                  | Note         | Note             | 3       | [b, e, NULL]                                     
+piece_2                  | Note         | Note             | 3       | [c, NULL, NULL]                                  
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 4
+
+Cuts at a pattern: `regex` reads the first argument as a regular expression and `prefix` names the keys.
+
+<!-- example: kindle/reference/stream_note/split_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_note({"a-b;c", "d;e", "f"}));
+  std::cout << data.nt().split("[-;]", {.regex = true, .prefix = "p"}) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+kindle::Catalog  keys=3
+keys: [p_0, p_1, p_2]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+p_0                      | Note         | Note             | 3       | [a, d, f]                                        
+p_1                      | Note         | Note             | 3       | [b, e, NULL]                                     
+p_2                      | Note         | Note             | 3       | [c, NULL, NULL]                                  
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 5
+
+Cuts at a pattern without regard to case.
+
+<!-- example: kindle/reference/stream_note/split_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_note({"aXbxc", "dXe"}));
+  std::cout << data.nt().split("x", {.regex = true, .case_sensitive = false}) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+kindle::Catalog  keys=3
+keys: [part_0, part_1, part_2]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+part_0                   | Note         | Note             | 2       | [a, d]                                           
+part_1                   | Note         | Note             | 2       | [b, e]                                           
+part_2                   | Note         | Note             | 2       | [c, NULL]                                        
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 6
+
+A stream of numbers is not text, so the call raises.
+
+<!-- example: kindle/reference/stream_note/split_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_series({1.0, 2.0}));
+  try {
+    std::cout << data.nt().split("-") << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "split: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+split: Stream::split: expected Note payload
+```
+<!-- /example -->
 
 ## See Also
 
-- [`StreamNoteAccessor::partition`](partition.md): a related split, keeping
-  the delimiter itself as its own column and stopping at the first match.
-- [`StreamNoteAccessor::findall`](findall.md): the other `DataFrame`-returning
-  extraction method.
-- [`Stream::nt`](../stream/nt.md): the entry point this accessor is reached from.
-- [`CatalogNoteAccessor::split`](../catalog-note/split.md): the whole-catalog
-  equivalent.
-
-<div class="pluss-inline-prev-next">
-  <a class="prev-link" href="rstrip.html">
-    <span class="label">Previous</span>
-    <span class="title">rstrip</span>
-  </a>
-  <a class="next-link" href="starts.html">
-    <span class="label">Next</span>
-    <span class="title">starts</span>
-  </a>
-</div>
+- [`StreamNoteAccessor`](../../stream_note_accessor_api_reference)

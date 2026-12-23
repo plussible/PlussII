@@ -5,7 +5,7 @@
 
 [Back to DataFrameLabelAccessor API Reference](../../dataframe_label_accessor_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 Shelf DataFrameLabelAccessor::duplicated(bool keep_first = true, bool keep_last = false) const
@@ -22,6 +22,12 @@ distinct key, and `false` for any key that never repeats at all. With `names`
 given, the key is built from just those levels of a structured frame (still
 requires `case_axis_` to be defined); without `names`, the key is the full
 flat case-label value.
+
+- `keep_first` and `keep_last` cannot both be `true`.
+- The displayed labels alongside the result are always the frame's full case
+  labels, even when `names` restricts which levels build the duplicate key.
+- Unlike [`repeated()`](repeated.md), a key that occurs more than once still
+  has exactly one `false` row (its spared occurrence) here.
 
 ## Parameters
 
@@ -46,23 +52,33 @@ If `true`, the *last* occurrence is spared instead; every earlier one is
     A boolean shelf, one entry per row, `display_name` `"duplicated"`,
     displayed against the case label(s) it was computed from.
 
-## Examples
+## Practical Examples
 
-Example 1. Mark duplicates on the full case label, with one repeated value.
+### Example 1
 
+Mark duplicates on the full case label, with one repeated value.
+
+<!-- example: table/reference/dataframe_label/duplicated_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto orders = DataFrame(
-    {{"region", Shelf(pluss::make_note({"east", "west", "east", "north"}))},
-     {"sales",  Shelf(pluss::make_series({100.0, 200.0, 150.0, 90.0}))}});
-auto labeled = orders.labels().set("region");
+#include <iostream>
 
-auto out = labeled.labels().duplicated();
-std::cout << out;
+int main() {
+  using namespace pluss::table;
+
+  auto orders = DataFrame(
+      {{"region", Shelf(pluss::make_note({"east", "west", "east", "north"}))},
+       {"sales",  Shelf(pluss::make_series({100.0, 200.0, 150.0, 90.0}))}});
+  auto labeled = orders.labels().set("region");
+
+  auto out = labeled.labels().duplicated();
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
  east  false
@@ -71,25 +87,33 @@ std::cout << out;
 north  false
 Name: duplicated, ptype: Series
 ```
+<!-- /example -->
 
-`"east"` appears at rows `0` and `2`; with the default `keep_first = true`,
-row `0` is spared (`false`) and row `2` is marked (`true`). `"west"` and
-`"north"` never repeat, so both are `false`.
+### Example 2
 
-Example 2. Key the check on just one level of a structured, multi-level frame.
+Key the check on just one level of a structured, multi-level frame.
 
+<!-- example: table/reference/dataframe_label/duplicated_2.cpp -->
 ```cpp
-auto readings = DataFrame(
-    {{"region", Shelf(pluss::make_note({"east", "east", "west", "west"}))},
-     {"city",   Shelf(pluss::make_note({"Boston", "NYC", "LA", "SF"}))},
-     {"sales",  Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0}))}});
-auto grouped = readings.labels().set(std::vector<std::string_view>{"region", "city"}, true, "/");
+#include <pluss/pluss.h>
 
-auto out2 = grouped.labels().duplicated(std::vector<std::string_view>{"region"});
-std::cout << out2;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto readings = DataFrame(
+      {{"region", Shelf(pluss::make_note({"east", "east", "west", "west"}))},
+       {"city",   Shelf(pluss::make_note({"Boston", "NYC", "LA", "SF"}))},
+       {"sales",  Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0}))}});
+  auto grouped = readings.labels().set(std::vector<std::string_view>{"region", "city"}, true, "/");
+
+  auto out2 = grouped.labels().duplicated(std::vector<std::string_view>{"region"});
+  std::cout << out2; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 east/Boston  false
@@ -98,28 +122,33 @@ east/Boston  false
     west/SF  true
 Name: duplicated, ptype: Series
 ```
+<!-- /example -->
 
-The duplicate check keys only on `region` (`"east"`, `"east"`, `"west"`,
-`"west"`), so the second row of each region group is marked — but the result
-is still displayed against the **full** composite case label (`"east/Boston"`,
-not just `"east"`), not the restricted key it was computed from.
+### Example 3
 
-Example 3. Spare the *last* occurrence instead of the first, with
-`keep_last = true`.
+Spare the *last* occurrence instead of the first, with `keep_last = true`.
 
+<!-- example: table/reference/dataframe_label/duplicated_3.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto orders = DataFrame(
-    {{"region", Shelf(pluss::make_note({"east", "west", "east", "north"}))},
-     {"sales",  Shelf(pluss::make_series({100.0, 200.0, 150.0, 90.0}))}});
-auto labeled = orders.labels().set("region");
+#include <iostream>
 
-auto out = labeled.labels().duplicated(false, true);
-std::cout << out;
+int main() {
+  using namespace pluss::table;
+
+  auto orders = DataFrame(
+      {{"region", Shelf(pluss::make_note({"east", "west", "east", "north"}))},
+       {"sales",  Shelf(pluss::make_series({100.0, 200.0, 150.0, 90.0}))}});
+  auto labeled = orders.labels().set("region");
+
+  auto out = labeled.labels().duplicated(false, true);
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
  east  true
@@ -128,50 +157,42 @@ std::cout << out;
 north  false
 Name: duplicated, ptype: Series
 ```
+<!-- /example -->
 
-Compare with Example 1's default (`keep_first = true`): there, row `0`
-(`"east"`'s first occurrence) was spared and row `2` was marked. Here, with
-`keep_first` explicitly set to `false` and `keep_last = true`, it's the
-opposite — row `2` (`"east"`'s *last* occurrence) is spared and row `0` is
-marked instead.
+### Example 4
 
-Example 4. Pass `keep_first = true` together with `keep_last = true`, to see
-the call throw.
+Pass `keep_first = true` together with `keep_last = true`, to see the call throw.
 
+<!-- example: table/reference/dataframe_label/duplicated_4.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto orders = DataFrame(
-    {{"region", Shelf(pluss::make_note({"east", "west", "east", "north"}))},
-     {"sales",  Shelf(pluss::make_series({100.0, 200.0, 150.0, 90.0}))}});
-auto labeled = orders.labels().set("region");
+#include <iostream>
 
-try {
-  auto out = labeled.labels().duplicated(true, true);
-} catch (const pluss::Error& e) {
-  std::string msg(e.message());
-  std::cout << msg.substr(0, msg.find('\n')) << "\n";
+int main() {
+  using namespace pluss::table;
+
+  auto orders = DataFrame(
+      {{"region", Shelf(pluss::make_note({"east", "west", "east", "north"}))},
+       {"sales",  Shelf(pluss::make_series({100.0, 200.0, 150.0, 90.0}))}});
+  auto labeled = orders.labels().set("region");
+
+  try {
+    auto out = labeled.labels().duplicated(true, true);
+  } catch (const pluss::Error& e) {
+    std::string msg(e.message());
+    std::cout << msg.substr(0, msg.find('\n')) << "\n";
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
 Shelf::duplicated: keep_first and keep_last cannot both be true
 ```
-
-Sparing both the first *and* the last occurrence isn't a coherent request, so
-it throws rather than picking one silently. Note that `keep_first` defaults
-to `true` — passing only `keep_last = true` positionally (without also
-setting `keep_first = false`, as Example 3 does) hits this same throw.
-
-## Notes
-
-- `keep_first` and `keep_last` cannot both be `true`.
-- The displayed labels alongside the result are always the frame's full case
-  labels, even when `names` restricts which levels build the duplicate key.
-- Unlike [`repeated()`](repeated.md), a key that occurs more than once still
-  has exactly one `false` row (its spared occurrence) here.
+<!-- /example -->
 
 ## See Also
 
@@ -190,3 +211,4 @@ setting `keep_first = false`, as Example 3 does) hits this same throw.
     <span class="title">fillnull</span>
   </a>
 </div>
+

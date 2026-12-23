@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: b2141020e4c9 -->
 
 # Slot::rmul
 

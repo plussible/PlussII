@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: df3da7ee6342 -->
 
 # Catalog::count
 

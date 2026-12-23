@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 79eba0a7d8ac -->
 
 # Catalog::kindelize
 

@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 367cbc6c0a96 -->
 
 # Catalog::similarity
 

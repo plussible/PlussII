@@ -4,7 +4,7 @@
 
 [Back to ShelfNoteAccessor API Reference](../../shelf_note_accessor_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 Shelf ShelfNoteAccessor::count(std::string_view pattern) const
@@ -46,6 +46,17 @@ The two-argument overload takes an explicit `TextOptions`, letting you choose
 Matches never overlap: once a match is found, scanning resumes right after it, so
 `count("aa")` on `"aaaa"` reports `2`, not `3`.
 
+- The single-argument overload defaults to `{.regex = true}` — see the danger
+  callout above. This is the opposite default from [`has()`](has.md)'s
+  single-argument overload, which defaults to literal mode.
+- Matches are always non-overlapping: after a match, scanning resumes immediately
+  past it.
+- Changes the bound shelf's payload kind from `Note` to `Series` (`Int64`).
+- A null cell on input stays null on output.
+- `options.prefix` is part of `TextOptions` but has no effect on `count()` — it's
+  only meaningful to [`split()`](split.md) and [`indicate()`](indicate.md).
+- Requires the bound shelf to be `Note`-kind, or the call throws.
+
 ## Parameters
 
 **pattern** (`std::string_view`)
@@ -68,27 +79,39 @@ been found; `-1` means no cap.
     A new `Series`-kind (`Int64`) shelf, same length as the bound shelf, holding
     each cell's match count.
 
-## Examples
+## Errors
 
-Example 1. The headline gotcha: `count(".")` under the single-argument overload
-counts *every character*, because `.` is the regex wildcard — compare against the
-same call with `{.regex = false}`, which counts actual literal dots.
+Raises `pluss::Error` when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+The headline gotcha: `count(".")` under the single-argument overload counts *every character*, because `.` is the regex wildcard — compare against the same call with `{.regex = false}`, which counts actual literal dots.
+
+<!-- example: table/reference/shelf_note/count_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto notes = Shelf(pluss::make_note({"banana", "a.b.c", "no dots", "x"}),
-    pluss::make_series(std::vector<bool>{true, true, true, false}));
-std::cout << notes;
+#include <iostream>
 
-auto out1 = notes.nt().count(".");
-std::cout << out1;
+int main() {
+  using namespace pluss::table;
 
-auto out2 = notes.nt().count(".", {.regex = false});
-std::cout << out2;
+  auto notes = Shelf(pluss::make_note({"banana", "a.b.c", "no dots", "x"}),
+      pluss::make_series(std::vector<bool>{true, true, true, false}));
+  std::cout << notes; std::cout << "\n";
+
+  auto out1 = notes.nt().count(".");
+  std::cout << out1; std::cout << "\n";
+
+  auto out2 = notes.nt().count(".", {.regex = false});
+  std::cout << out2; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (before)
+Output
 
 ```text
 0  banana
@@ -96,70 +119,83 @@ std::cout << out2;
 2  no dots
 3  NULL
 ptype: Note
-```
 
-### Output (single-argument `count(".")`, regex mode)
-
-```text
 0  6
 1  5
 2  7
 3  NULL
 ptype: Series
-```
 
-### Output (`count(".", {.regex = false})`, literal mode)
-
-```text
 0  0
 1  2
 2  0
 3  NULL
 ptype: Series
 ```
+<!-- /example -->
 
-Under regex mode, `.` matches any single character, so each row's count is just that
-row's character count (`"banana"` is 6 characters, `"a.b.c"` is 5, `"no dots"` is 7).
-Under literal mode, the count is the number of actual `.` characters: two in
-`"a.b.c"`, zero elsewhere.
+### Example 2
 
-Example 2. `limit` caps the count — useful when you only care whether a cell has "at
-least N" occurrences, not the exact total.
+`limit` caps the count — useful when you only care whether a cell has "at least N" occurrences, not the exact total.
 
+<!-- example: table/reference/shelf_note/count_2.cpp -->
 ```cpp
-auto repeats = Shelf(pluss::make_note({"ababab", "aaaa", "xyz", "x"}),
-    pluss::make_series(std::vector<bool>{true, true, true, false}));
-auto out3 = repeats.nt().count("a", {.regex = true, .limit = 2});
-std::cout << out3;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto repeats = Shelf(pluss::make_note({"ababab", "aaaa", "xyz", "x"}),
+      pluss::make_series(std::vector<bool>{true, true, true, false}));
+  auto out3 = repeats.nt().count("a", {.regex = true, .limit = 2});
+  std::cout << out3; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  2
 1  2
 2  0
 3  NULL
-
 ptype: Series
 ```
+<!-- /example -->
 
-`"ababab"` actually contains `"a"` three times and `"aaaa"` four times, but both are
-reported as `2` — counting stops the moment the limit is reached, rather than
-continuing and clamping the final number.
+### Example 3
 
-## Notes
+An error: a shelf without a value cannot be used.
 
-- The single-argument overload defaults to `{.regex = true}` — see the danger
-  callout above. This is the opposite default from [`has()`](has.md)'s
-  single-argument overload, which defaults to literal mode.
-- Matches are always non-overlapping: after a match, scanning resumes immediately
-  past it.
-- Changes the bound shelf's payload kind from `Note` to `Series` (`Int64`).
-- A null cell on input stays null on output.
-- `options.prefix` is part of `TextOptions` but has no effect on `count()` — it's
-  only meaningful to [`split()`](split.md) and [`indicate()`](indicate.md).
-- Requires the bound shelf to be `Note`-kind, or the call throws.
+<!-- example: table/reference/shelf_note/count_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto notes = Shelf(pluss::make_note({"banana", "a.b.c", "no dots", "x"}),
+      pluss::make_series(std::vector<bool>{true, true, true, false}));
+  Shelf bad;
+  try {
+    auto out1 = bad.nt().count(".");
+  } catch (const pluss::Error& e) {
+    std::cout << "count: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+count: Shelf: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -182,3 +218,4 @@ continuing and clamping the final number.
     <span class="title">encode</span>
   </a>
 </div>
+

@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 427614c5d2ce -->
 
 # Shelf::cummin
 

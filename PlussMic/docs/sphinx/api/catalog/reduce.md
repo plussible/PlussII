@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 8c6210ec84e9 -->
 
 # Catalog::reduce
 

@@ -28,6 +28,16 @@ directly, while `matches(pattern, true)` is convenient when the `full` flag
 is itself a variable.
 ```
 
+- Purely `matches(pattern, true)` under the hood — see
+  [`matches()`](matches.md) for the shared mechanics (validity passthrough,
+  regex compilation, error behavior).
+- `^`/`$` anchors in the pattern are redundant (but harmless) here, since
+  `fullmatch()` already requires the whole cell to match.
+- Changes the feature's payload kind from `Note` to `Series` (`Bool`).
+- A null cell on input stays null on output.
+- An invalid regex pattern throws at call time (`"Shelf::fullmatch:
+  invalid regular expression: ..."`).
+
 ## Parameters
 
 **pattern** (`std::string_view`)
@@ -42,26 +52,39 @@ must match the cell's entire text to report `true`.
     `true` where the cell's entire text matches `pattern`, `false`
     otherwise.
 
-## Examples
+## Errors
 
-Example 1. A pattern that must match the whole cell, contrasted with a cell
-that only matches a prefix.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+A pattern that must match the whole cell, contrasted with a cell that only matches a prefix.
+
+<!-- example: table/reference/dataframe_note/fullmatch_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto codes = DataFrame({
-    {"code", Shelf(pluss::make_note(
-        {"A123", "A123XYZ", "123A", "x"}),
-        pluss::make_series(std::vector<bool>{true, true, true, false}))},
-});
-std::cout << codes;
+#include <iostream>
 
-auto out = codes.nt().fullmatch("A[0-9]+");
-std::cout << out;
+int main() {
+  using namespace pluss::table;
+
+  auto codes = DataFrame({
+      {"code", Shelf(pluss::make_note(
+          {"A123", "A123XYZ", "123A", "x"}),
+          pluss::make_series(std::vector<bool>{true, true, true, false}))},
+  });
+  std::cout << codes; std::cout << "\n";
+
+  auto out = codes.nt().fullmatch("A[0-9]+");
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (before)
+Output
 
 ```text
 ==============
@@ -73,11 +96,6 @@ std::cout << out;
 3    | NULL   
 --------------
 [4 cs x 1 feat]
-```
-
-### Output
-
-```text
 ============
      | code 
 ------------
@@ -88,24 +106,32 @@ std::cout << out;
 ------------
 [4 cs x 1 feat]
 ```
+<!-- /example -->
 
-Row 0 (`"A123"`) is exactly and entirely `A[0-9]+`, so it's `true`. Row 1
-(`"A123XYZ"`) matches the pattern only as a prefix — the trailing `"XYZ"`
-means the pattern doesn't consume the whole cell, so `fullmatch()` reports
-`false` here even though [`matches("A[0-9]+")`](matches.md) (without
-`full = true`) would report `true` for this same cell. Row 2 doesn't match
-at all. Row 3 stays `NULL`.
+### Example 2
 
-Example 2. A pattern that anchors itself with `^`/`$` behaves identically
-under `fullmatch()`, since the whole-cell requirement is already implicit —
-the explicit anchors are redundant but harmless.
+A pattern that anchors itself with `^`/`$` behaves identically under `fullmatch()`, since the whole-cell requirement is already implicit — the explicit anchors are redundant but harmless.
 
+<!-- example: table/reference/dataframe_note/fullmatch_2.cpp -->
 ```cpp
-auto out2 = codes.nt().fullmatch("^A[0-9]+$");
-std::cout << out2;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto codes = DataFrame({
+      {"code", Shelf(pluss::make_note(
+          {"A123", "A123XYZ", "123A", "x"}),
+          pluss::make_series(std::vector<bool>{true, true, true, false}))},
+  });
+  auto out2 = codes.nt().fullmatch("^A[0-9]+$");
+  std::cout << out2; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ============
@@ -118,22 +144,42 @@ std::cout << out2;
 ------------
 [4 cs x 1 feat]
 ```
+<!-- /example -->
 
-Same result as Example 1 — `fullmatch()` uses `std::regex_match` under the
-hood, which already requires consuming the entire string, so manual `^`/`$`
-anchors don't change anything.
+### Example 3
 
-## Notes
+An error: a frame without a value cannot be used.
 
-- Purely `matches(pattern, true)` under the hood — see
-  [`matches()`](matches.md) for the shared mechanics (validity passthrough,
-  regex compilation, error behavior).
-- `^`/`$` anchors in the pattern are redundant (but harmless) here, since
-  `fullmatch()` already requires the whole cell to match.
-- Changes the feature's payload kind from `Note` to `Series` (`Bool`).
-- A null cell on input stays null on output.
-- An invalid regex pattern throws at call time (`"Shelf::fullmatch:
-  invalid regular expression: ..."`).
+<!-- example: table/reference/dataframe_note/fullmatch_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto codes = DataFrame({
+      {"code", Shelf(pluss::make_note(
+          {"A123", "A123XYZ", "123A", "x"}),
+          pluss::make_series(std::vector<bool>{true, true, true, false}))},
+  });
+  DataFrame bad;
+  try {
+    auto out = bad.nt().fullmatch("A[0-9]+");
+  } catch (const pluss::Error& e) {
+    std::cout << "fullmatch: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+fullmatch: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -152,3 +198,4 @@ anchors don't change anything.
     <span class="title">has</span>
   </a>
 </div>
+

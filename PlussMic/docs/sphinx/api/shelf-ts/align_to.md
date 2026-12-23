@@ -4,7 +4,7 @@
 
 [Back to TimeSeriesAccessor API Reference](../../shelf_ts_accessor_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 Shelf TimeSeriesAccessor::align_to(const Shelf& source_axis, const Shelf& target_axis, TsAlignMode mode = TsAlignMode::Exact) const
@@ -28,6 +28,17 @@ tick according to `mode`:
 The `fill_mode`/`constant` overload additionally runs
 [`fill_gaps(fill_mode, constant)`](fill_gaps.md) on the result afterward,
 filling in whatever's still `NULL` after alignment.
+
+- `source_axis` must be the same length as the bound shelf — it pairs
+  one-to-one with the shelf's own values, position by position.
+- `Nearest` breaks a tie between two equally-close source ticks toward the
+  *earlier* one.
+- The result's length always matches `target_axis.size()`, regardless of the
+  bound shelf's own length.
+- The fill overload is exactly the 3-argument overload followed by
+  [`fill_gaps(fill_mode, constant)`](fill_gaps.md) — there's no option to
+  "align without filling" beyond simply calling the 3-argument overload
+  directly.
 
 ## Parameters
 
@@ -61,27 +72,46 @@ that case.
     A new shelf, length `target_axis.size()`, holding the bound values
     reindexed according to `mode` (and optionally gap-filled).
 
-## Examples
+## Errors
 
-Example 1. Reindex a sparse shelf onto a regular daily grid, comparing all
-four alignment modes.
+Raises `pluss::Error` when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Reindex a sparse shelf onto a regular daily grid, comparing all four alignment modes.
+
+<!-- example: table/reference/shelf_ts/align_to_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto source_axis = Shelf(pluss::make_timeline(
-    {"2024-01-01T00:00:00Z", "2024-01-02T00:00:00Z", "2024-01-05T00:00:00Z"}));
-auto prices = Shelf(pluss::make_series({100.0, 102.0, 110.0}));
+#include <iostream>
 
-auto grid = Shelf(pluss::make_timeline({
-    "2024-01-01T00:00:00Z", "2024-01-02T00:00:00Z", "2024-01-03T00:00:00Z",
-    "2024-01-04T00:00:00Z", "2024-01-05T00:00:00Z"}));
+int main() {
+  using namespace pluss::table;
 
-auto exact = prices.ts().align_to(source_axis, grid, TsAlignMode::Exact);
-std::cout << exact;
+  auto source_axis = Shelf(pluss::make_timeline(
+      {"2024-01-01T00:00:00Z", "2024-01-02T00:00:00Z", "2024-01-05T00:00:00Z"}));
+  auto prices = Shelf(pluss::make_series({100.0, 102.0, 110.0}));
+
+  auto grid = Shelf(pluss::make_timeline({
+      "2024-01-01T00:00:00Z", "2024-01-02T00:00:00Z", "2024-01-03T00:00:00Z",
+      "2024-01-04T00:00:00Z", "2024-01-05T00:00:00Z"}));
+
+  auto exact = prices.ts().align_to(source_axis, grid, TsAlignMode::Exact);
+  std::cout << exact; std::cout << "\n";
+  auto backward = prices.ts().align_to(source_axis, grid, TsAlignMode::Backward);
+  auto forward = prices.ts().align_to(source_axis, grid, TsAlignMode::Forward);
+  auto nearest = prices.ts().align_to(source_axis, grid, TsAlignMode::Nearest);
+  std::cout << backward; std::cout << "\n";
+  std::cout << forward; std::cout << "\n";
+  std::cout << nearest; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (Exact)
+Output
 
 ```text
 2024-01-01  100
@@ -90,36 +120,21 @@ std::cout << exact;
 2024-01-04  NULL
 2024-01-05  110
 ptype: Series
-```
 
-`Exact` only fills in the grid ticks that have an exact match in `source_axis`
-(`2024-01-01`, `2024-01-02`, `2024-01-05`); the ticks with no source row at all
-(`2024-01-03`/`2024-01-04`) are `NULL`.
-
-```cpp
-auto backward = prices.ts().align_to(source_axis, grid, TsAlignMode::Backward);
-auto forward = prices.ts().align_to(source_axis, grid, TsAlignMode::Forward);
-auto nearest = prices.ts().align_to(source_axis, grid, TsAlignMode::Nearest);
-std::cout << backward;
-std::cout << forward;
-std::cout << nearest;
-```
-
-### Output (Backward / Forward / Nearest)
-
-```text
 2024-01-01  100
 2024-01-02  102
 2024-01-03  102
 2024-01-04  102
 2024-01-05  110
 ptype: Series
+
 2024-01-01  100
 2024-01-02  102
 2024-01-03  110
 2024-01-04  110
 2024-01-05  110
 ptype: Series
+
 2024-01-01  100
 2024-01-02  102
 2024-01-03  102
@@ -127,25 +142,35 @@ ptype: Series
 2024-01-05  110
 ptype: Series
 ```
+<!-- /example -->
 
-`Backward` carries `2024-01-02`'s `102` forward through `2024-01-03`/
-`2024-01-04`, since that's the most recent known value at or before each of
-those ticks. `Forward` instead reaches ahead to `2024-01-05`'s `110` for both.
-`Nearest` splits the difference: `2024-01-03` is one day from `2024-01-02` and
-two from `2024-01-05`, so it takes `102`; `2024-01-04` is the mirror case and
-takes `110`.
+### Example 2
 
-Example 2. The `fill_mode`/`constant` overload fills every still-unmatched
-position in one call.
+The `fill_mode`/`constant` overload fills every still-unmatched position in one call.
 
+<!-- example: table/reference/shelf_ts/align_to_2.cpp -->
 ```cpp
-auto filled = prices.ts().align_to(
-    source_axis, grid, TsAlignMode::Exact,
-    pluss::subsp::stats::ts::GapFillMode::Constant, -1.0);
-std::cout << filled;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto source_axis = Shelf(pluss::make_timeline(
+      {"2024-01-01T00:00:00Z", "2024-01-02T00:00:00Z", "2024-01-05T00:00:00Z"}));
+  auto prices = Shelf(pluss::make_series({100.0, 102.0, 110.0}));
+  auto grid = Shelf(pluss::make_timeline({
+      "2024-01-01T00:00:00Z", "2024-01-02T00:00:00Z", "2024-01-03T00:00:00Z",
+      "2024-01-04T00:00:00Z", "2024-01-05T00:00:00Z"}));
+  auto filled = prices.ts().align_to(
+      source_axis, grid, TsAlignMode::Exact,
+      pluss::subsp::stats::ts::GapFillMode::Constant, -1.0);
+  std::cout << filled; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  100
@@ -153,43 +178,79 @@ std::cout << filled;
 2  -1
 3  -1
 4  110
-
 ptype: Series
 ```
+<!-- /example -->
 
-Same `Exact` alignment as before, but `GapFillMode::Constant` immediately fills
-both still-`NULL` positions with `-1` — equivalent to calling the 3-argument
-overload and then [`fill_gaps()`](fill_gaps.md) yourself.
+### Example 3
 
-Example 3. A `source_axis` whose length doesn't match the bound shelf throws.
+A `source_axis` whose length doesn't match the bound shelf throws.
 
+<!-- example: table/reference/shelf_ts/align_to_3.cpp -->
 ```cpp
-auto short_axis = Shelf(pluss::make_timeline({"2024-01-01T00:00:00Z"}));
-try {
-  auto bad = prices.ts().align_to(short_axis, grid);
-} catch (const pluss::Error& e) {
-  std::cout << e.message();
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto prices = Shelf(pluss::make_series({100.0, 102.0, 110.0}));
+  auto grid = Shelf(pluss::make_timeline({
+      "2024-01-01T00:00:00Z", "2024-01-02T00:00:00Z", "2024-01-03T00:00:00Z",
+      "2024-01-04T00:00:00Z", "2024-01-05T00:00:00Z"}));
+  auto short_axis = Shelf(pluss::make_timeline({"2024-01-01T00:00:00Z"}));
+  try {
+    auto bad = prices.ts().align_to(short_axis, grid);
+  } catch (const pluss::Error& e) {
+    std::cout << e.message();
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
 TimeSeriesAccessor::align_to: right values and right time axis length mismatch
 ```
+<!-- /example -->
 
-## Notes
+### Example 4
 
-- `source_axis` must be the same length as the bound shelf — it pairs
-  one-to-one with the shelf's own values, position by position.
-- `Nearest` breaks a tie between two equally-close source ticks toward the
-  *earlier* one.
-- The result's length always matches `target_axis.size()`, regardless of the
-  bound shelf's own length.
-- The fill overload is exactly the 3-argument overload followed by
-  [`fill_gaps(fill_mode, constant)`](fill_gaps.md) — there's no option to
-  "align without filling" beyond simply calling the 3-argument overload
-  directly.
+An error: a shelf without a value cannot be used.
+
+<!-- example: table/reference/shelf_ts/align_to_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto source_axis = Shelf(pluss::make_timeline(
+      {"2024-01-01T00:00:00Z", "2024-01-02T00:00:00Z", "2024-01-05T00:00:00Z"}));
+  auto prices = Shelf(pluss::make_series({100.0, 102.0, 110.0}));
+
+  auto grid = Shelf(pluss::make_timeline({
+      "2024-01-01T00:00:00Z", "2024-01-02T00:00:00Z", "2024-01-03T00:00:00Z",
+      "2024-01-04T00:00:00Z", "2024-01-05T00:00:00Z"}));
+  Shelf bad;
+  try {
+    auto exact = bad.ts().align_to(source_axis, grid, TsAlignMode::Exact);
+  } catch (const pluss::Error& e) {
+    std::cout << "align_to: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+align_to: TimeSeriesAccessor::align_to: source Shelf is undefined. It has no value: it was declared without one, or its value was moved to another variable. Give it a value before passing it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -208,3 +269,4 @@ TimeSeriesAccessor::align_to: right values and right time axis length mismatch
     <span class="title">diff</span>
   </a>
 </div>
+

@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 04a799d06195 -->
 
 # Slot::isfinite
 

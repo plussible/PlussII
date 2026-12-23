@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 84893fb9cfe6 -->
 
 # ArchiveTsResampler::first
 

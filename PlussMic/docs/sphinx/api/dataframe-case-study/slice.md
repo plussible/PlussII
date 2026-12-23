@@ -28,6 +28,15 @@ dtypes, title, surviving case labels, and structured case-axis levels. The sourc
 frame is unchanged. Work is linear in the number of selected values across all
 features.
 
+- `slice()` has no out-of-bounds failure because its bounds are deliberately clamped,
+  never validated. Construction can still fail if the source frame itself is
+  undefined or internally invalid.
+- Use [`at()`](at.md) or [`take()`](take.md) when an invalid requested position should
+  be treated as a programming error instead of an empty or clipped interval.
+- `slice()` is purely positional; it never inspects case-axis values. Use
+  [`span()`](span.md) when the two boundaries are case-label values instead — note
+  that a label span is inclusive, unlike `slice()`'s half-open interval.
+
 ## Parameters
 
 **start** / **stop** (`std::int64_t`)
@@ -44,22 +53,36 @@ normalized, then clamped to `[0, ncases()]` — no combination of bounds throws.
     case-axis levels are preserved. A reversed or fully out-of-range interval yields a
     valid zero-case frame with the original feature schema.
 
-## Examples
+## Errors
 
-Example 1. A plain positional interval.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+A plain positional interval.
+
+<!-- example: table/reference/dataframe_case_study/slice_1.cpp -->
 ```cpp
-using namespace pluss::table;
-auto frame = DataFrame({
-    {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi", "Tamale"}))},
-    {"units", Shelf(pluss::make_series({10, 7, 12, 5}))},
-});
+#include <pluss/pluss.h>
 
-auto middle = frame.case_study().slice(1, 3);
-std::cout << middle;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto frame = DataFrame({
+      {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi", "Tamale"}))},
+      {"units", Shelf(pluss::make_series({10, 7, 12, 5}))},
+  });
+
+  auto middle = frame.case_study().slice(1, 3);
+  std::cout << middle; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ====================
@@ -70,17 +93,31 @@ std::cout << middle;
 --------------------
 [2 cs x 2 feat]
 ```
+<!-- /example -->
 
-Example 2. Negative bounds are normalized before clamping. Here `-3` and `-1` become
-positions `1` and `3`, so the final case remains excluded — identical to Example 1 on
-this four-case frame.
+### Example 2
 
+Negative bounds are normalized before clamping. Here `-3` and `-1` become positions `1` and `3`, so the final case remains excluded — identical to Example 1 on this four-case frame.
+
+<!-- example: table/reference/dataframe_case_study/slice_2.cpp -->
 ```cpp
-auto from_end = frame.case_study().slice(-3, -1);
-std::cout << from_end;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto frame = DataFrame({
+      {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi", "Tamale"}))},
+      {"units", Shelf(pluss::make_series({10, 7, 12, 5}))},
+  });
+  auto from_end = frame.case_study().slice(-3, -1);
+  std::cout << from_end; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ====================
@@ -91,17 +128,31 @@ std::cout << from_end;
 --------------------
 [2 cs x 2 feat]
 ```
+<!-- /example -->
 
-Example 3. Bounds beyond either edge are safe. Clamping makes this an explicit way to
-request "from the beginning through at most two cases" without first reading
-`ncases()`.
+### Example 3
 
+Bounds beyond either edge are safe. Clamping makes this an explicit way to request "from the beginning through at most two cases" without first reading `ncases()`.
+
+<!-- example: table/reference/dataframe_case_study/slice_3.cpp -->
 ```cpp
-auto prefix = frame.case_study().slice(-99, 2).features({"city"});
-std::cout << prefix;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto frame = DataFrame({
+      {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi", "Tamale"}))},
+      {"units", Shelf(pluss::make_series({10, 7, 12, 5}))},
+  });
+  auto prefix = frame.case_study().slice(-99, 2).features({"city"});
+  std::cout << prefix; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ============
@@ -112,32 +163,69 @@ std::cout << prefix;
 ------------
 [2 cs x 1 feat]
 ```
+<!-- /example -->
 
-Example 4. A reversed interval remains a valid frame with the original feature
-schema — this is different from [`at()`](at.md), where an invalid scalar position is
-an error.
+### Example 4
 
+A reversed interval remains a valid frame with the original feature schema — this is different from [`at()`](at.md), where an invalid scalar position is an error.
+
+<!-- example: table/reference/dataframe_case_study/slice_4.cpp -->
 ```cpp
-auto empty = frame.case_study().slice(3, 1);
-std::cout << "ncases=" << empty.ncases() << " nfeatures=" << empty.nfeatures() << "\n";
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto frame = DataFrame({
+      {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi", "Tamale"}))},
+      {"units", Shelf(pluss::make_series({10, 7, 12, 5}))},
+  });
+  auto empty = frame.case_study().slice(3, 1);
+  std::cout << "ncases=" << empty.ncases() << " nfeatures=" << empty.nfeatures() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ncases=0 nfeatures=2
 ```
+<!-- /example -->
 
-## Notes
+### Example 5
 
-- `slice()` has no out-of-bounds failure because its bounds are deliberately clamped,
-  never validated. Construction can still fail if the source frame itself is
-  undefined or internally invalid.
-- Use [`at()`](at.md) or [`take()`](take.md) when an invalid requested position should
-  be treated as a programming error instead of an empty or clipped interval.
-- `slice()` is purely positional; it never inspects case-axis values. Use
-  [`span()`](span.md) when the two boundaries are case-label values instead — note
-  that a label span is inclusive, unlike `slice()`'s half-open interval.
+An error: a frame without a value cannot be used.
+
+<!-- example: table/reference/dataframe_case_study/slice_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto frame = DataFrame({
+      {"city", Shelf(pluss::make_note({"Accra", "Tema", "Kumasi", "Tamale"}))},
+      {"units", Shelf(pluss::make_series({10, 7, 12, 5}))},
+  });
+  DataFrame bad;
+  try {
+    auto middle = bad.case_study().slice(1, 3);
+  } catch (const pluss::Error& e) {
+    std::cout << "slice: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+slice: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -152,3 +240,4 @@ ncases=0 nfeatures=2
   <a class="prev-link" href="pick.html"><span class="label">Previous</span><span class="title">pick</span></a>
   <a class="next-link" href="span.html"><span class="label">Next</span><span class="title">span</span></a>
 </div>
+

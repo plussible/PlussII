@@ -1,5 +1,5 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 52f06c926728 -->
+<!-- pluss-signature-hash: db14dacd819a -->
 
 # Stream::from_shelf
 

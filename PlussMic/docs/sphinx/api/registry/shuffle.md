@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: ba23f03d2427 -->
 
 # Registry::shuffle
 

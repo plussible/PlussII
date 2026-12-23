@@ -17,30 +17,53 @@ Selects every feature whose `Shelf` kind is `Note` (text) — dropping numeric
 (`Series`) and temporal (`Timeline`/`TimeIndex`) features. Case labels and row
 order are preserved unchanged.
 
+- If no feature is `Note`-kind, the result has zero features but the same
+  case labels and row count.
+- Feature order among the survivors matches their original order in the
+  source frame.
+
+## Parameters
+
+`None`
+
 ## Returns
 
 `DataFrame`
     A new frame with only the `Note`-kind features; same case labels and rows
     as the source.
 
-## Examples
+## Errors
 
-Example 1. Keep only the text feature out of a mixed frame.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Keep only the text feature out of a mixed frame.
+
+<!-- example: table/reference/dataframe_feataxis/note_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto orders = DataFrame(
-    {{"sales_units", Shelf(pluss::make_series({100.0, 120.0, 90.0}))},
-     {"sales_price", Shelf(pluss::make_series({1.5, 2.0, 1.8}))},
-     {"city",        Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}});
-std::cout << orders;
+#include <iostream>
 
-auto out = orders.feataxis().note();
-std::cout << out;
+int main() {
+  using namespace pluss::table;
+
+  auto orders = DataFrame(
+      {{"sales_units", Shelf(pluss::make_series({100.0, 120.0, 90.0}))},
+       {"sales_price", Shelf(pluss::make_series({1.5, 2.0, 1.8}))},
+       {"city",        Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}});
+  std::cout << orders; std::cout << "\n";
+
+  auto out = orders.feataxis().note();
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (before)
+Output
 
 ```text
 =======================================
@@ -51,11 +74,6 @@ std::cout << out;
 2    | 90           1.8          Kumasi
 ---------------------------------------
 [3 cs x 3 feat]
-```
-
-### Output (after)
-
-```text
 =============
      | city  
 -------------
@@ -65,21 +83,32 @@ std::cout << out;
 -------------
 [3 cs x 1 feat]
 ```
+<!-- /example -->
 
-Example 2. Call `note()` on a frame with no `Note`-kind feature at all.
+### Example 2
 
+Call `note()` on a frame with no `Note`-kind feature at all.
+
+<!-- example: table/reference/dataframe_feataxis/note_2.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto readings = DataFrame(
-    {{"sales_units", Shelf(pluss::make_series({100.0, 120.0, 90.0}))},
-     {"sales_price", Shelf(pluss::make_series({1.5, 2.0, 1.8}))}});
+#include <iostream>
 
-auto out = readings.feataxis().note();
-std::cout << out;
+int main() {
+  using namespace pluss::table;
+
+  auto readings = DataFrame(
+      {{"sales_units", Shelf(pluss::make_series({100.0, 120.0, 90.0}))},
+       {"sales_price", Shelf(pluss::make_series({1.5, 2.0, 1.8}))}});
+
+  auto out = readings.feataxis().note();
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ====
@@ -91,16 +120,41 @@ std::cout << out;
 ----
 [3 cs x 0 feat]
 ```
+<!-- /example -->
 
-Neither feature is `Note`-kind, so the result keeps all three case labels but
-has zero features — it doesn't throw just because nothing qualified.
+### Example 3
 
-## Notes
+An error: a frame without a value cannot be used.
 
-- If no feature is `Note`-kind, the result has zero features but the same
-  case labels and row count.
-- Feature order among the survivors matches their original order in the
-  source frame.
+<!-- example: table/reference/dataframe_feataxis/note_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto orders = DataFrame(
+      {{"sales_units", Shelf(pluss::make_series({100.0, 120.0, 90.0}))},
+       {"sales_price", Shelf(pluss::make_series({1.5, 2.0, 1.8}))},
+       {"city",        Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}});
+  DataFrame bad;
+  try {
+    auto out = bad.feataxis().note();
+  } catch (const pluss::Error& e) {
+    std::cout << "note: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+note: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -118,3 +172,4 @@ has zero features — it doesn't throw just because nothing qualified.
     <span class="title">prefix</span>
   </a>
 </div>
+

@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 47c53d0a4836 -->
 
 # Catalog::rmul
 

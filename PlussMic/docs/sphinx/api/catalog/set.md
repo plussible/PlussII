@@ -1,5 +1,5 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: b134de772c74 -->
+<!-- pluss-signature-hash: f4cb0f5ae6b1 -->
 
 # Catalog::set
 
@@ -8,9 +8,9 @@
 ## Signature
 
 ```cpp
-LetSlot pluss::kindle::Catalog::set(std::string_view key)
-LetSlots pluss::kindle::Catalog::set(pluss::msharp::RangeView::Of<std::string_view> keys)
-LetSlots pluss::kindle::Catalog::set(std::initializer_list<std::string_view> keys)
+pluss::kindle::Catalog::LetSlot pluss::kindle::Catalog::set(std::string_view key)
+pluss::kindle::Catalog::LetSlots pluss::kindle::Catalog::set(pluss::msharp::RangeView::Of<std::string_view> keys)
+pluss::kindle::Catalog::LetSlots pluss::kindle::Catalog::set(std::initializer_list<std::string_view> keys)
 ```
 
 ## What It Does

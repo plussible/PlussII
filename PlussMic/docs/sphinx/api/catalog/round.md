@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: c2f39308834d -->
 
 # Catalog::round
 

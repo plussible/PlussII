@@ -1,5 +1,5 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: f707a952cde8 -->
+<!-- pluss-signature-hash: 2f04d510175a -->
 
 # Catalog::dropinf
 
@@ -8,8 +8,8 @@
 ## Signature
 
 ```cpp
-} pluss::kindle::Catalog pluss::kindle::Catalog::dropinf(pluss::msharp::RangeView::Of<std::string_view> keys = {}, bool all = false) const
-pluss::kindle::Catalog pluss::kindle::Catalog::dropinf(const NameRange& keys, bool all = false) const  pluss::detail::with_name_span(keys, [&](auto names)  dropinf(pluss::msharp::RangeView::Of<std::string_view>(names), all); })
+pluss::kindle::Catalog pluss::kindle::Catalog::dropinf(pluss::msharp::RangeView::Of<std::string_view> keys = {}, bool all = false) const
+template <typename NameRange> pluss::kindle::Catalog pluss::kindle::Catalog::dropinf(const NameRange& keys, bool all = false) const
 ```
 
 ## What It Does

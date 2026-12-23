@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 4e4ac1c817fb -->
 
 # Catalog::csmax
 

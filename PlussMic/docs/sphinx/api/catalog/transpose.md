@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 742a382da7a7 -->
 
 # Catalog::transpose
 

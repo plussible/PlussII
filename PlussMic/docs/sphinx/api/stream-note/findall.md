@@ -1,93 +1,203 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 1bd1a9f681cc -->
+<!-- pluss-signature-hash: e02e3537b59e -->
 
 # StreamNoteAccessor::findall
 
 [Back to StreamNoteAccessor API Reference](../../stream_note_accessor_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
-pluss::table::DataFrame StreamNoteAccessor::findall(std::string_view pattern) const
-
-pluss::table::DataFrame StreamNoteAccessor::findall(std::string_view pattern, const pluss::table::TextOptions& options) const
+pluss::kindle::Catalog pluss::kindle::StreamNoteAccessor::findall(std::string_view pattern) const
+pluss::kindle::Catalog pluss::kindle::StreamNoteAccessor::findall(std::string_view pattern, const pluss::table::TextOptions& options) const
 ```
 
 ## What It Does
 
-Finds every regex match of `pattern` in the bound stream's text and returns
-them as columns of a `pluss::table::DataFrame` — one row per record, one
-column per match position found across all records.
-
-```{important} Returns a DataFrame, not a Stream
-Unlike every other method on this accessor, `findall()` leaves the kindle
-model entirely — its result is a `pluss::table::DataFrame`, not a `Stream`.
-[`split()`](split.md), [`partition()`](partition.md), and
-[`indicate()`](indicate.md) share this same escape hatch.
-```
+Finds every match of a pattern in the text of each stream and returns the matches as new keys named `match_0`, `match_1`, ...: the first match of each text under the first key, the second under the next, and so on. A text with fewer matches leaves the later keys missing.
 
 ## Parameters
 
-**pattern** (`std::string_view`)
-
-An ECMAScript-flavor regular expression.
-
-**options** (`const pluss::table::TextOptions&`, two-argument overload)
-
-`options.case_sensitive` (default `true`): ignore case when `false`.
+| Parameter | Meaning |
+|---|---|
+| `pattern` | The regular expression to find. |
+| `options` | The one-argument form reads `pattern` as a regular expression. With a `TextOptions` the pattern is plain text unless `regex` is true; `case_sensitive` (default true) and `limit` (the most matches for each text; `-1`, the default, keeps all) apply. The new keys are always named `match_N`. |
 
 ## Returns
 
-`pluss::table::DataFrame`
-    One row per record; one `match_N` column per match position, up to the
-    maximum number of matches found in any single record.
+A `Catalog`
 
-## Examples
+## Errors
 
-Example 1. Extract every run of digits from a string.
+Raises `pluss::Error` when the stream does not hold text, and when the stream was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Finds every run of digits.
+
+<!-- example: kindle/reference/stream_note/findall_1.cpp -->
 ```cpp
-auto stream = pluss::kindle::Stream(pluss::make_note({"a1 b2 c3"}));
-auto out = stream.nt().findall("[0-9]+");
-std::cout << out;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_note({"a1b22", "c333", "none"}));
+  std::cout << data.nt().findall("[0-9]+") << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-================================
-     | match_0  match_1  match_2
---------------------------------
-0    | 1        2        3      
---------------------------------
-[1 cs x 3 feat]
+========================================================================================================================
+kindle::Catalog  keys=2
+keys: [match_0, match_1]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+match_0                  | Note         | Note             | 3       | [1, 333, NULL]                                   
+match_1                  | Note         | Note             | 3       | [22, NULL, NULL]                                 
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 2
+
+Finds letters without regard to case.
+
+<!-- example: kindle/reference/stream_note/findall_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_note({"aBc", "Dd1"}));
+  std::cout << data.nt().findall("[a-c]", {.regex = true, .case_sensitive = false}) << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- See the important callout above.
-- Columns are named `match_0`, `match_1`, ... in order of appearance.
-- A record with fewer matches than the maximum leaves the extra columns null
-  for that row.
+```text
+========================================================================================================================
+kindle::Catalog  keys=3
+keys: [match_0, match_1, match_2]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+match_0                  | Note         | Note             | 2       | [a, NULL]                                        
+match_1                  | Note         | Note             | 2       | [B, NULL]                                        
+match_2                  | Note         | Note             | 2       | [c, NULL]                                        
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 3
+
+Limits how many matches are kept for each text.
+
+<!-- example: kindle/reference/stream_note/findall_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_note({"a1b22c333", "x9"}));
+  std::cout << data.nt().findall("[0-9]+", {.regex = true, .limit = 2}) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+kindle::Catalog  keys=2
+keys: [match_0, match_1]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+match_0                  | Note         | Note             | 2       | [1, 9]                                           
+match_1                  | Note         | Note             | 2       | [22, NULL]                                       
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 4
+
+A pattern that does not match anything gives no match keys.
+
+<!-- example: kindle/reference/stream_note/findall_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_note({"abc", "def"}));
+  std::cout << data.nt().findall("[0-9]+") << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+kindle::Catalog  keys=0
+keys: []
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 5
+
+A stream of numbers is not text, so the call raises.
+
+<!-- example: kindle/reference/stream_note/findall_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_series({1.0, 2.0}));
+  try {
+    std::cout << data.nt().findall("[0-9]+") << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "findall: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+findall: Stream::nt().findall: expected Note payload
+```
+<!-- /example -->
 
 ## See Also
 
-- [`StreamNoteAccessor::split`](split.md) / [`partition()`](partition.md): the
-  other methods on this accessor that leave the kindle model for a
-  `DataFrame` result.
-- [`StreamNoteAccessor::count`](count.md): counts matches instead of
-  extracting their text.
-- [`Stream::nt`](../stream/nt.md): the entry point this accessor is reached from.
-- [`CatalogNoteAccessor::findall`](../catalog-note/findall.md): the
-  whole-catalog equivalent.
-
-<div class="pluss-inline-prev-next">
-  <a class="prev-link" href="ends.html">
-    <span class="label">Previous</span>
-    <span class="title">ends</span>
-  </a>
-  <a class="next-link" href="fullmatch.html">
-    <span class="label">Next</span>
-    <span class="title">fullmatch</span>
-  </a>
-</div>
+- [`StreamNoteAccessor`](../../stream_note_accessor_api_reference)

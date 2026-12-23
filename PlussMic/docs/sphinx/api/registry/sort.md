@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: f59eeefb7dc5 -->
 
 # Registry::sort
 
@@ -9,7 +10,10 @@
 ```cpp
 pluss::scribble::RegistrySortBuilder pluss::scribble::Registry::sort(bool ascending = true, bool nulls_last = true) const
 pluss::scribble::RegistrySortBuilder pluss::scribble::Registry::sort(const pluss::mic::Policy::Ragged& policy, bool ascending = true, bool nulls_last = true) const
-pluss::scribble::RegistrySortBuilder pluss::scribble::Registry::sort(const pluss::mic::Policy::Ragged& policy, const pluss::scribble::Policy::Kinds& kinds, bool ascending = true, bool nulls_last = true) const
+pluss::scribble::RegistrySortBuilder pluss::scribble::Registry::sort(const pluss::mic::Policy::Ragged& policy, const Policy::Kinds& kinds, bool ascending = true, bool nulls_last = true) const
+pluss::scribble::Registry pluss::scribble::Registry::sort(std::string_view field, bool ascending = true) const
+pluss::scribble::Registry pluss::scribble::Registry::sort(const char* field, bool ascending = true) const
+pluss::scribble::Registry pluss::scribble::Registry::sort(std::initializer_list<std::string_view> fields, std::initializer_list<bool> ascending) const
 ```
 
 ## What It Does

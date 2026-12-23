@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 97de1802f348 -->
 
 # Registry::scribbelize
 

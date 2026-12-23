@@ -18,6 +18,12 @@ Returns the unique case-label values, in first-occurrence order. With
 occurrence) if any case label is null; with the default `dropnull = true`,
 `NULL` is excluded entirely.
 
+- This operates on the flat case-label shelf as a whole, even on a structured
+  (multi-level) frame — it does not distinguish per level. Use
+  [`levels()`](levels.md) for per-level distinct values.
+- The result carries no display labels of its own; it prints with a plain
+  default integer index.
+
 ## Parameters
 
 **dropnull** (`bool`, default `true`)
@@ -30,23 +36,37 @@ Whether to exclude a null case label from the result. When `false`, at most one
 `Shelf`
     The distinct case-label values, in first-occurrence order.
 
-## Examples
+## Errors
 
-Example 1. Case labels with one repeated value.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Case labels with one repeated value.
+
+<!-- example: table/reference/dataframe_label/distinct_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto orders = DataFrame(
-    {{"region", Shelf(pluss::make_note({"east", "west", "east", "north"}))},
-     {"sales",  Shelf(pluss::make_series({100.0, 200.0, 150.0, 90.0}))}});
-auto labeled = orders.labels().set("region");
+#include <iostream>
 
-auto out = labeled.labels().distinct();
-std::cout << out;
+int main() {
+  using namespace pluss::table;
+
+  auto orders = DataFrame(
+      {{"region", Shelf(pluss::make_note({"east", "west", "east", "north"}))},
+       {"sales",  Shelf(pluss::make_series({100.0, 200.0, 150.0, 90.0}))}});
+  auto labeled = orders.labels().set("region");
+
+  auto out = labeled.labels().distinct();
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  east
@@ -54,30 +74,37 @@ std::cout << out;
 2  north
 Name: distinct, ptype: Note
 ```
+<!-- /example -->
 
-`"east"` appears twice (rows `0` and `2`) but only once in the result, at the
-position of its first occurrence; `"west"` and `"north"` each appear once.
+### Example 2
 
-Example 2. Pass `dropnull = false` to keep one `NULL` entry instead of
-excluding it.
+Pass `dropnull = false` to keep one `NULL` entry instead of excluding it.
 
+<!-- example: table/reference/dataframe_label/distinct_2.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto readings = DataFrame(
-    {{"value", Shelf(pluss::make_series({100.0, 150.0, 200.0, 90.0, 50.0}))}},
-    Shelf(pluss::make_series({10.0, 0.0,
-                               20.0, 0.0, 10.0}), pluss::make_series(std::vector<bool>{true, false, true, false, true})));
-std::cout << readings;
+#include <iostream>
 
-auto without_null = readings.labels().distinct();
-std::cout << without_null;
+int main() {
+  using namespace pluss::table;
 
-auto with_null = readings.labels().distinct(false);
-std::cout << with_null;
+  auto readings = DataFrame(
+      {{"value", Shelf(pluss::make_series({100.0, 150.0, 200.0, 90.0, 50.0}))}},
+      Shelf(pluss::make_series({10.0, 0.0,
+                                 20.0, 0.0, 10.0}), pluss::make_series(std::vector<bool>{true, false, true, false, true})));
+  std::cout << readings; std::cout << "\n";
+
+  auto without_null = readings.labels().distinct();
+  std::cout << without_null; std::cout << "\n";
+
+  auto with_null = readings.labels().distinct(false);
+  std::cout << with_null; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (readings)
+Output
 
 ```text
 ============
@@ -90,37 +117,50 @@ NULL | 90
 10   | 50   
 ------------
 [5 cs x 1 feat]
-```
-
-### Output (distinct(), default dropnull = true)
-
-```text
 0  10
 1  20
 Name: distinct, ptype: Series
-```
 
-### Output (distinct(false))
-
-```text
 0  10
 1  NULL
 2  20
 Name: distinct, ptype: Series
 ```
+<!-- /example -->
 
-With the default `dropnull = true`, the two `NULL` case labels are excluded
-entirely, leaving only `10` and `20`. With `dropnull = false`, a single
-`NULL` is kept — at the position of its *first* occurrence (row `1`, before
-`20` first appears at row `2`) — even though it occurs twice in the source.
+### Example 3
 
-## Notes
+An error: a frame without a value cannot be used.
 
-- This operates on the flat case-label shelf as a whole, even on a structured
-  (multi-level) frame — it does not distinguish per level. Use
-  [`levels()`](levels.md) for per-level distinct values.
-- The result carries no display labels of its own; it prints with a plain
-  default integer index.
+<!-- example: table/reference/dataframe_label/distinct_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto readings = DataFrame(
+      {{"value", Shelf(pluss::make_series({100.0, 150.0, 200.0, 90.0, 50.0}))}},
+      Shelf(pluss::make_series({10.0, 0.0,
+                                 20.0, 0.0, 10.0}), pluss::make_series(std::vector<bool>{true, false, true, false, true})));
+  DataFrame bad;
+  try {
+    auto without_null = bad.labels().distinct();
+  } catch (const pluss::Error& e) {
+    std::cout << "distinct: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+distinct: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -139,3 +179,4 @@ entirely, leaving only `10` and `20`. With `dropnull = false`, a single
     <span class="title">drop</span>
   </a>
 </div>
+

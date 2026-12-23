@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 1a67067f632e -->
 
 # Stream::gather
 

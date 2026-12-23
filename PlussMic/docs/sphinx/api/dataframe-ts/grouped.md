@@ -5,7 +5,7 @@
 
 [Back to DataFrameTsAccessor API Reference](../../dataframe_ts_accessor_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 DataFrame DataFrameTsAccessor::grouped(std::int64_t window, WindowStatistic statistic = WindowStatistic::Mean, const WindowOptions& options = {}) const
@@ -33,6 +33,15 @@ within each group**, using each group's own rows in their original relative orde
 - The **`groups` overload** takes an explicit `Shelf` of grouping keys, one per
   case, matching the frame's case count, independent of whichever features are
   currently bound to the accessor.
+
+- Rows are grouped by matching key value, using each group's original row order —
+  `grouped()` does not sort or otherwise reorder cases.
+- Every group's rolling computation uses the exact same
+  [`rolling()`](rolling.md)-style partial-window and `min_count`/`ddof` semantics,
+  just scoped to that group's own rows.
+- The no-argument-group overload is the one to reach for when `TsOptions.group` was
+  already set once (via `.ts({.group = ...})`) and several grouped operations will
+  reuse it without repeating the group argument each time.
 
 ## Parameters
 
@@ -65,23 +74,38 @@ count.
     A new frame, same shape and case labels as the accessor's bound features, with
     each feature replaced by its grouped rolling statistic.
 
-## Examples
+## Errors
 
-Example 1. Compute a rolling mean scoped independently to each of two groups, using
-the `groups`-`Shelf` overload so the (non-numeric) group key can be extracted
-before narrowing to the numeric value feature.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Compute a rolling mean scoped independently to each of two groups, using the `groups`-`Shelf` overload so the (non-numeric) group key can be extracted before narrowing to the numeric value feature.
+
+<!-- example: table/reference/dataframe_ts/grouped_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto readings = DataFrame({
-    {"group", Shelf(pluss::make_note({"A", "A", "B", "B"}))},
-    {"load",  Shelf(pluss::make_series({10.0, 20.0, 15.0, 30.0}))},
-});
-std::cout << readings;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto readings = DataFrame({
+      {"group", Shelf(pluss::make_note({"A", "A", "B", "B"}))},
+      {"load",  Shelf(pluss::make_series({10.0, 20.0, 15.0, 30.0}))},
+  });
+  std::cout << readings; std::cout << "\n";
+  auto groups = readings.features("group");
+  auto out = readings.features({"load"}).ts().grouped(groups, 2);
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (before)
+Output
 
 ```text
 ==================
@@ -93,17 +117,6 @@ std::cout << readings;
 3    | B      30  
 ------------------
 [4 cs x 2 feat]
-```
-
-```cpp
-auto groups = readings.features("group");
-auto out = readings.features({"load"}).ts().grouped(groups, 2);
-std::cout << out;
-```
-
-### Output (after)
-
-```text
 ===========
      | load
 -----------
@@ -114,29 +127,32 @@ std::cout << out;
 -----------
 [4 cs x 1 feat]
 ```
+<!-- /example -->
 
-Group `A`'s own subsequence is `[10, 20]`; its window-2 rolling mean is `[10, 15]`,
-same as calling [`rolling(2)`](rolling.md) on that pair alone. Group `B`'s
-subsequence `[15, 30]` similarly rolls to `[15, 22.5]`. The window for case `2`
-(the first row of group `B`) never reaches back into group `A`'s `20` — grouping
-resets the window at each group boundary. The output keeps only the accessor's
-bound feature (`load`), replaced by its grouped rolling values; `group` itself
-isn't part of the result.
+### Example 2
 
-Example 2. The `group_feature` overload, naming the grouping column instead of
-extracting it into a `Shelf` first.
+The `group_feature` overload, naming the grouping column instead of extracting it into a `Shelf` first.
 
+<!-- example: table/reference/dataframe_ts/grouped_2.cpp -->
 ```cpp
-auto numeric_groups = DataFrame({
-    {"group_id", Shelf(pluss::make_series({1, 1, 2, 2}))},
-    {"load",     Shelf(pluss::make_series({10.0, 20.0, 15.0, 30.0}))},
-});
+#include <pluss/pluss.h>
 
-auto out2 = numeric_groups.ts().grouped("group_id", 2);
-std::cout << out2;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto numeric_groups = DataFrame({
+      {"group_id", Shelf(pluss::make_series({1, 1, 2, 2}))},
+      {"load",     Shelf(pluss::make_series({10.0, 20.0, 15.0, 30.0}))},
+  });
+
+  auto out2 = numeric_groups.ts().grouped("group_id", 2);
+  std::cout << out2; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 =====================
@@ -149,45 +165,73 @@ std::cout << out2;
 ---------------------
 [4 cs x 2 feat]
 ```
+<!-- /example -->
 
-`numeric_groups.ts()` (no `.features({...})` narrowing) auto-binds every
-numeric column, including `group_id` itself, so it comes along in the output
-unchanged, alongside `load`'s grouped rolling mean — the same values as
-Example 1, just keyed by a numeric grouping feature named directly instead of
-extracted as a `Shelf` beforehand.
+### Example 3
 
-Example 3. Call the no-argument-group overload without `TsOptions.group` set,
-to see it throw.
+Call the no-argument-group overload without `TsOptions.group` set, to see it throw.
 
+<!-- example: table/reference/dataframe_ts/grouped_3.cpp -->
 ```cpp
-try {
-  auto out3 = readings.features({"load"}).ts().grouped(2);
-} catch (const pluss::Error& e) {
-  std::string msg(e.message());
-  std::cout << msg.substr(0, msg.find('\n')) << "\n";
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto readings = DataFrame({
+      {"group", Shelf(pluss::make_note({"A", "A", "B", "B"}))},
+      {"load",  Shelf(pluss::make_series({10.0, 20.0, 15.0, 30.0}))},
+  });
+  try {
+    auto out3 = readings.features({"load"}).ts().grouped(2);
+  } catch (const pluss::Error& e) {
+    std::string msg(e.message());
+    std::cout << msg.substr(0, msg.find('\n')) << "\n";
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
 DataFrameTsAccessor::grouped: TsOptions.group is required. Use df.features(...).ts({.group = df.features("group")})
 ```
+<!-- /example -->
 
-`readings.features({"load"}).ts()` was built with plain `.ts()`, no `.group`
-option — the no-argument-group overload has no grouping key to fall back on,
-so it throws instead of silently behaving like ungrouped [`rolling()`](rolling.md).
+### Example 4
 
-## Notes
+An error: a frame without a value cannot be used.
 
-- Rows are grouped by matching key value, using each group's original row order —
-  `grouped()` does not sort or otherwise reorder cases.
-- Every group's rolling computation uses the exact same
-  [`rolling()`](rolling.md)-style partial-window and `min_count`/`ddof` semantics,
-  just scoped to that group's own rows.
-- The no-argument-group overload is the one to reach for when `TsOptions.group` was
-  already set once (via `.ts({.group = ...})`) and several grouped operations will
-  reuse it without repeating the group argument each time.
+<!-- example: table/reference/dataframe_ts/grouped_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto numeric_groups = DataFrame({
+      {"group_id", Shelf(pluss::make_series({1, 1, 2, 2}))},
+      {"load",     Shelf(pluss::make_series({10.0, 20.0, 15.0, 30.0}))},
+  });
+  DataFrame bad;
+  try {
+    auto out2 = bad.ts().grouped("group_id", 2);
+  } catch (const pluss::Error& e) {
+    std::cout << "grouped: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+grouped: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -206,3 +250,4 @@ so it throws instead of silently behaving like ungrouped [`rolling()`](rolling.m
     <span class="title">gt</span>
   </a>
 </div>
+

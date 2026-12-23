@@ -18,6 +18,13 @@ Computes the fractional period-over-period change of every bound feature:
 `periods > 0`, a lead when `periods < 0`). A cell is `NULL` wherever `x[i]` or
 `base[i]` is missing, `base[i]` is `0`, or either value is non-finite.
 
+- `returns()` operates independently, feature by feature — every bound feature is
+  shifted and divided against its own prior (or later) values.
+- A `base` value of exactly `0` always produces `NULL`, regardless of `x[i]`, since
+  the fractional change would otherwise be undefined or infinite.
+- The result keeps the accessor's original case labels; nothing is dropped or
+  re-indexed.
+
 ## Parameters
 
 **periods** (`std::int64_t`, default `1`)
@@ -32,21 +39,33 @@ lead). Must not be `0`, or the call throws.
     A new frame, same shape and case labels as the accessor's bound features, with
     each feature replaced by its period-over-period fractional return.
 
-## Examples
+## Practical Examples
 
-Example 1. Compute the one-period return of a numeric feature.
+### Example 1
 
+Compute the one-period return of a numeric feature.
+
+<!-- example: table/reference/dataframe_ts/returns_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto readings = DataFrame({
-    {"sensor_id", Shelf(pluss::make_series({1, 2, 3, 4}))},
-    {"load",      Shelf(pluss::make_series({10.0, 20.0, 15.0, 30.0}))},
-});
-std::cout << readings;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto readings = DataFrame({
+      {"sensor_id", Shelf(pluss::make_series({1, 2, 3, 4}))},
+      {"load",      Shelf(pluss::make_series({10.0, 20.0, 15.0, 30.0}))},
+  });
+  std::cout << readings; std::cout << "\n";
+  auto out = readings.features({"load"}).ts().returns(1);
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (before)
+Output
 
 ```text
 ======================
@@ -58,16 +77,6 @@ std::cout << readings;
 3    | 4          30  
 ----------------------
 [4 cs x 2 feat]
-```
-
-```cpp
-auto out = readings.features({"load"}).ts().returns(1);
-std::cout << out;
-```
-
-### Output (after)
-
-```text
 ============
      | load 
 ------------
@@ -78,22 +87,31 @@ std::cout << out;
 ------------
 [4 cs x 1 feat]
 ```
+<!-- /example -->
 
-`readings.features({"load"})` scopes the accessor to just `load`, since `ts()`
-requires every bound feature to already be a numeric `Series`. Case `0` has no
-prior row to compare against, so it's `NULL`. Case `1` is `20 / 10 - 1 = 1.0` (a
-100% increase); case `2` is `15 / 20 - 1 = -0.25` (a 25% decrease); case `3` is
-`30 / 15 - 1 = 1.0`.
+### Example 2
 
-Example 2. Pass a negative `periods`, comparing each row against a *later* one
-(a lead) instead of an earlier one.
+Pass a negative `periods`, comparing each row against a *later* one (a lead) instead of an earlier one.
 
+<!-- example: table/reference/dataframe_ts/returns_2.cpp -->
 ```cpp
-auto out_lead = readings.features({"load"}).ts().returns(-1);
-std::cout << out_lead;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto readings = DataFrame({
+      {"sensor_id", Shelf(pluss::make_series({1, 2, 3, 4}))},
+      {"load",      Shelf(pluss::make_series({10.0, 20.0, 15.0, 30.0}))},
+  });
+  auto out_lead = readings.features({"load"}).ts().returns(-1);
+  std::cout << out_lead; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ====================
@@ -106,30 +124,33 @@ std::cout << out_lead;
 --------------------
 [4 cs x 1 feat]
 ```
+<!-- /example -->
 
-With `periods = -1`, each row's `base` is the *next* row instead of the
-previous one: case `0` is `10 / 20 - 1 = -0.5`; case `1` is
-`20 / 15 - 1 = 0.3333`; case `2` is `15 / 30 - 1 = -0.5`. Case `3` has no later
-row to serve as `base`, so it's `NULL` this time — the mirror image of
-Example 1's default (`periods = 1`), where it was case `0` that had no prior
-row.
+### Example 3
 
-Example 3. A `base` of exactly `0`, to see it come back `NULL` rather than
-infinity.
+A `base` of exactly `0`, to see it come back `NULL` rather than infinity.
 
+<!-- example: table/reference/dataframe_ts/returns_3.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto zero_base = DataFrame({
-    {"sensor_id", Shelf(pluss::make_series({1, 2, 3}))},
-    {"delta",     Shelf(pluss::make_series({10.0, 0.0, 20.0}))},
-});
+#include <iostream>
 
-auto out2 = zero_base.features({"delta"}).ts().returns(1);
-std::cout << out2;
+int main() {
+  using namespace pluss::table;
+
+  auto zero_base = DataFrame({
+      {"sensor_id", Shelf(pluss::make_series({1, 2, 3}))},
+      {"delta",     Shelf(pluss::make_series({10.0, 0.0, 20.0}))},
+  });
+
+  auto out2 = zero_base.features({"delta"}).ts().returns(1);
+  std::cout << out2; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ============
@@ -141,39 +162,40 @@ std::cout << out2;
 ------------
 [3 cs x 1 feat]
 ```
+<!-- /example -->
 
-Case `1` (`x = 0`, base `= 10`) is an ordinary `0 / 10 - 1 = -1`. Case `2`
-(`x = 20`, base `= 0`) has a `base` of exactly `0` — rather than dividing by
-zero, `returns()` reports `NULL` directly, per the rule stated above.
+### Example 4
 
-Example 4. Pass `periods = 0`, to see the call throw.
+Pass `periods = 0`, to see the call throw.
 
+<!-- example: table/reference/dataframe_ts/returns_4.cpp -->
 ```cpp
-try {
-  auto out3 = readings.features({"load"}).ts().returns(0);
-} catch (const pluss::Error& e) {
-  std::string msg(e.message());
-  std::cout << msg.substr(0, msg.find('\n')) << "\n";
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto readings = DataFrame({
+      {"sensor_id", Shelf(pluss::make_series({1, 2, 3, 4}))},
+      {"load",      Shelf(pluss::make_series({10.0, 20.0, 15.0, 30.0}))},
+  });
+  try {
+    auto out3 = readings.features({"load"}).ts().returns(0);
+  } catch (const pluss::Error& e) {
+    std::string msg(e.message());
+    std::cout << msg.substr(0, msg.find('\n')) << "\n";
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
 subsp::stats::ts::returns: periods cannot be zero
 ```
-
-Comparing each row against itself isn't a meaningful return, so `periods = 0`
-is rejected outright rather than silently returning all-zero output.
-
-## Notes
-
-- `returns()` operates independently, feature by feature — every bound feature is
-  shifted and divided against its own prior (or later) values.
-- A `base` value of exactly `0` always produces `NULL`, regardless of `x[i]`, since
-  the fractional change would otherwise be undefined or infinite.
-- The result keeps the accessor's original case labels; nothing is dropped or
-  re-indexed.
+<!-- /example -->
 
 ## See Also
 
@@ -194,3 +216,4 @@ is rejected outright rather than silently returning all-zero output.
     <span class="title">rolling</span>
   </a>
 </div>
+

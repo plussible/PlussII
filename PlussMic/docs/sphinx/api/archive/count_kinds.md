@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 837e002c6893 -->
 
 # Archive::count_kinds
 

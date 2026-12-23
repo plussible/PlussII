@@ -1,5 +1,5 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 03564d8480b6 -->
+<!-- pluss-signature-hash: d42eba3db55a -->
 
 # Registry::dropnan
 
@@ -9,7 +9,7 @@
 
 ```cpp
 pluss::scribble::Registry pluss::scribble::Registry::dropnan(pluss::msharp::RangeView::Of<std::string_view> fields = {}, bool all = false) const
-pluss::scribble::Registry pluss::scribble::Registry::dropnan(const NameRange& fields, bool all = false) const  pluss::detail::with_name_span(fields, [&](auto names)  dropnan(pluss::msharp::RangeView::Of<std::string_view>(names), all); })
+template <typename NameRange> pluss::scribble::Registry pluss::scribble::Registry::dropnan(const NameRange& fields, bool all = false) const
 ```
 
 ## What It Does

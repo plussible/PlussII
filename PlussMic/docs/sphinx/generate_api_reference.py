@@ -40,9 +40,10 @@ PER_METHOD_CLASSES = {
     'AxelFieldAxisAccessor', 'AxelCastAccessor',
     'AxelNoteAccessor', 'AxelTimelineAccessor',
     'CatalogNoteAccessor', 'CatalogTimelineAccessor', 'CatalogTimeSeriesAccessor',
-    'CatalogCastAccessor', 'CatalogKeyAxisAccessor',
+    'CatalogCastAccessor', 'CatalogKeyAxisAccessor', 'CatalogGroupBuilder',
     'StreamCastAccessor', 'StreamNoteAccessor', 'StreamTimelineAccessor',
     'StreamTimeSeriesAccessor', 'StreamLabelAccessor',
+    'DataFrameSqlAccessor', 'DataFrameSqlPrepared',
     'ArchiveLabelAccessor', 'ArchiveKeyAxisAccessor', 'ArchiveCastAccessor',
     'ArchiveTimelineAccessor', 'ArchiveTimeSeriesAccessor', 'ArchiveTsResampler',
 }
@@ -600,6 +601,14 @@ CLASS_CONFIG = {
         'intro': 'This page documents the public key-name-matching accessor returned by `Catalog::keyaxis()`.',
         'binder': 'keyaxis()',
     },
+    'CatalogGroupBuilder': {
+        'header': ROOT / 'PlussMic/src/kindle/catalog.h',
+        'output': DOCS / 'catalog_group_accessor_api_reference.md',
+        'title': 'CatalogGroupBuilder API Reference',
+        'subtitle': 'Practical CatalogGroupBuilder API Reference',
+        'intro': 'This page documents the group-by-key workflow entered through `Catalog::group()`: the `CatalogGroupBuilder` it returns and its `by` method.',
+        'binder': 'group()',
+    },
     'StreamCastAccessor': {
         'header': ROOT / 'PlussMic/src/kindle/Stream.h',
         'output': DOCS / 'stream_cast_accessor_api_reference.md',
@@ -717,6 +726,8 @@ METHOD_PAGE_DIR = {
     'DataFrameTsWindowAccessor': 'dataframe-ts-window',
     'DataFrameTsResampler': 'dataframe-ts-resample',
     'DataFrameGroupBuilder': 'dataframe-group',
+    'DataFrameSqlAccessor': 'dataframe-sql',
+    'DataFrameSqlPrepared': 'dataframe-sql-prepared',
     'DataFrameSortBuilder': 'dataframe-sort',
     'ContingencyTable': 'dataframe-contingency',
     'TimeSeriesAccessor': 'shelf-ts',
@@ -744,6 +755,7 @@ METHOD_PAGE_DIR = {
     'CatalogTimeSeriesAccessor': 'catalog-ts',
     'CatalogCastAccessor': 'catalog-cast',
     'CatalogKeyAxisAccessor': 'catalog-keyaxis',
+    'CatalogGroupBuilder': 'catalog-group',
     'StreamCastAccessor': 'stream-cast',
     'StreamNoteAccessor': 'stream-note',
     'StreamTimelineAccessor': 'stream-timeline',
@@ -807,6 +819,7 @@ ACCESSOR_CHILDREN: dict[str, list[str]] = {
         'CatalogTimeSeriesAccessor',
         'CatalogCastAccessor',
         'CatalogKeyAxisAccessor',
+        'CatalogGroupBuilder',
     ],
     'Stream': [
         'StreamPlotAccessor',
@@ -6904,6 +6917,10 @@ def catalog_cast_accessor_base() -> str:
     return catalog_base() + '\n' + 'auto cast = ct.cast();'
 
 
+def catalog_group_builder_base() -> str:
+    return catalog_base() + '\n' + 'auto grouper = ct.group();'
+
+
 def catalog_keyaxis_accessor_base() -> str:
     return catalog_base() + '\n' + 'auto keyaxis = ct.keyaxis();'
 
@@ -7023,6 +7040,7 @@ ACCESSOR_STUB_BASE: dict[str, Callable[[], str]] = {
     'CatalogTimeSeriesAccessor': catalog_ts_accessor_base,
     'CatalogCastAccessor': catalog_cast_accessor_base,
     'CatalogKeyAxisAccessor': catalog_keyaxis_accessor_base,
+    'CatalogGroupBuilder': catalog_group_builder_base,
     'StreamCastAccessor': stream_cast_accessor_base,
     'StreamNoteAccessor': stream_note_accessor_base,
     'StreamTimelineAccessor': stream_timeline_accessor_base,
@@ -7075,6 +7093,7 @@ ACCESSOR_STUB_VAR: dict[str, str] = {
     'CatalogTimeSeriesAccessor': 'ts',
     'CatalogCastAccessor': 'cast',
     'CatalogKeyAxisAccessor': 'keyaxis',
+    'CatalogGroupBuilder': 'grouper',
     'StreamCastAccessor': 'cast',
     'StreamNoteAccessor': 'notes',
     'StreamTimelineAccessor': 'timelines',

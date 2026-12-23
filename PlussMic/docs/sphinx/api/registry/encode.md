@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 7fa14370e5c2 -->
 
 # Registry::encode
 

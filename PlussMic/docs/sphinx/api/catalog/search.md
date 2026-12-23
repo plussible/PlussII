@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 53911f1f69f2 -->
 
 # Catalog::search
 

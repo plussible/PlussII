@@ -22,6 +22,11 @@ only the most recently added key's null placement, not every key in the
 plan.
 ```
 
+- See the important callout above.
+- Requires an active key to exist — call `.by(...)`/`.then(...)` first.
+- Overrides whatever `nulls_last` default [`DataFrame::sort(ascending,
+  nulls_last)`](../dataframe/sort.md) set, for this key only.
+
 ## Parameters
 
 `None`
@@ -31,27 +36,40 @@ plan.
 `DataFrameSortBuilder`
     A new builder with the active key's null placement set to front.
 
-## Examples
+## Errors
 
-Example 1. A missing `"sales"` value sorts first instead of the default
-last.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+A missing `"sales"` value sorts first instead of the default last.
+
+<!-- example: table/reference/dataframe_sort/nulls_first_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto df = DataFrame({
-    {"sales", Shelf(pluss::make_series({120.0, 100.0, 90.0}),
-                     pluss::make_series(std::vector<bool>{true, false, true}))},
-});
+#include <iostream>
 
-auto default_out = df.sort().by("sales").yield();
-std::cout << "default (nulls_last):\n" << default_out;
+int main() {
+  using namespace pluss::table;
 
-auto out = df.sort().by("sales").nulls_first().yield();
-std::cout << "nulls_first:\n" << out;
+  auto df = DataFrame({
+      {"sales", Shelf(pluss::make_series({120.0, 100.0, 90.0}),
+                       pluss::make_series(std::vector<bool>{true, false, true}))},
+  });
+
+  auto default_out = df.sort().by("sales").yield();
+  std::cout << "default (nulls_last):\n" << default_out;
+
+  auto out = df.sort().by("sales").nulls_first().yield();
+  std::cout << "nulls_first:\n" << out;
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 default (nulls_last):
@@ -72,16 +90,93 @@ default (nulls_last):
 ------------
 [3 cs x 1 feat]
 ```
+<!-- /example -->
 
-The missing row (`1`) moves from last to first; the two real values (`90`,
-`120`) keep their relative ascending order in both cases.
+### Example 2
 
-## Notes
+An error: a frame without a value cannot be used.
 
-- See the important callout above.
-- Requires an active key to exist — call `.by(...)`/`.then(...)` first.
-- Overrides whatever `nulls_last` default [`DataFrame::sort(ascending,
-  nulls_last)`](../dataframe/sort.md) set, for this key only.
+<!-- example: table/reference/dataframe_sort/nulls_first_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto df = DataFrame({
+      {"sales", Shelf(pluss::make_series({120.0, 100.0, 90.0}),
+                       pluss::make_series(std::vector<bool>{true, false, true}))},
+  });
+
+  auto default_out = df.sort().by("sales").yield();
+  DataFrame bad;
+  try {
+    auto out = bad.sort().by("sales").nulls_first().yield();
+  } catch (const pluss::Error& e) {
+    std::cout << "nulls_first: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+nulls_first: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
+
+### Example 3
+
+The same call on the entries in the opposite order.
+
+<!-- example: table/reference/dataframe_sort/nulls_first_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto df = DataFrame({
+      {"sales", Shelf(pluss::make_series({90.0, 100.0, 120.0}),
+                       pluss::make_series(std::vector<bool>{true, false, true}))},
+  });
+
+  auto default_out = df.sort().by("sales").yield();
+  std::cout << "default (nulls_last):\n" << default_out;
+
+  auto out = df.sort().by("sales").nulls_first().yield();
+  std::cout << "nulls_first:\n" << out;
+  return 0;
+}
+```
+
+Output
+
+```text
+default (nulls_last):
+============
+     | sales
+------------
+0    | 90   
+2    | 120  
+1    | NULL 
+------------
+[3 cs x 1 feat]nulls_first:
+============
+     | sales
+------------
+1    | NULL 
+0    | 90   
+2    | 120  
+------------
+[3 cs x 1 feat]
+```
+<!-- /example -->
 
 ## See Also
 
@@ -101,3 +196,4 @@ The missing row (`1`) moves from last to first; the two real values (`90`,
     <span class="title">nulls_last</span>
   </a>
 </div>
+

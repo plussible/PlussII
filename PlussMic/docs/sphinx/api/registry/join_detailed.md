@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: bd4e9de77da8 -->
 
 # Registry::join_detailed
 

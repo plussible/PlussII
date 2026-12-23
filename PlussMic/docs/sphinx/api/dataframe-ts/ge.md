@@ -20,6 +20,10 @@ bound feature name, `other` must have a same-named feature; that feature's value
 aligned onto this accessor's axis (producing `NULL` wherever no match is found), then
 compared elementwise with `>=` against the bound feature's own values.
 
+- Equal values compare `true` under `ge()`, unlike [`gt()`](gt.md)'s strict `>`.
+- Every bound feature must have a same-named counterpart on `other`, or the call
+  throws `"DataFrameTsAccessor::binary: right frame is missing feature '<name>'"`.
+
 ## Parameters
 
 **other** (`const DataFrame&`)
@@ -40,29 +44,42 @@ for the full description of `Exact`/`Backward`/`Forward`/`Nearest`.
     greater than or equal to the aligned `other` value, `false` otherwise, `NULL`
     where no aligned value exists.
 
-## Examples
+## Errors
 
-Example 1. Compare two frames whose time axes don't fully overlap, using the default
-`Exact` alignment.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Compare two frames whose time axes don't fully overlap, using the default `Exact` alignment.
+
+<!-- example: table/reference/dataframe_ts/ge_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto left = DataFrame(
-    {{"sales", Shelf(pluss::make_series({100.0, 120.0, 90.0}))}},
-    Shelf(pluss::make_timeline({
-        "2024-01-01T00:00:00Z", "2024-01-02T00:00:00Z", "2024-01-05T00:00:00Z"})));
+#include <iostream>
 
-auto right = DataFrame(
-    {{"sales", Shelf(pluss::make_series({100.0, 5.0, 3.0}))}},
-    Shelf(pluss::make_timeline({
-        "2024-01-01T00:00:00Z", "2024-01-02T00:00:00Z", "2024-01-03T00:00:00Z"})));
+int main() {
+  using namespace pluss::table;
 
-auto out = left.ts().ge(right);
-std::cout << out;
+  auto left = DataFrame(
+      {{"sales", Shelf(pluss::make_series({100.0, 120.0, 90.0}))}},
+      Shelf(pluss::make_timeline({
+          "2024-01-01T00:00:00Z", "2024-01-02T00:00:00Z", "2024-01-05T00:00:00Z"})));
+
+  auto right = DataFrame(
+      {{"sales", Shelf(pluss::make_series({100.0, 5.0, 3.0}))}},
+      Shelf(pluss::make_timeline({
+          "2024-01-01T00:00:00Z", "2024-01-02T00:00:00Z", "2024-01-03T00:00:00Z"})));
+
+  auto out = left.ts().ge(right);
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ==================
@@ -74,16 +91,87 @@ std::cout << out;
 ------------------
 [3 cs x 1 feat]
 ```
+<!-- /example -->
 
-`2024-01-01` is `100 >= 100` → `true` (equal counts here, unlike [`gt()`](gt.md)).
-`2024-01-02` is `120 >= 5` → `true`. `2024-01-05` has no exact match on `right`, so
-it's `NULL` rather than `true`.
+### Example 2
 
-## Notes
+An error: a frame without a value cannot be used.
 
-- Equal values compare `true` under `ge()`, unlike [`gt()`](gt.md)'s strict `>`.
-- Every bound feature must have a same-named counterpart on `other`, or the call
-  throws `"DataFrameTsAccessor::binary: right frame is missing feature '<name>'"`.
+<!-- example: table/reference/dataframe_ts/ge_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto left = DataFrame(
+      {{"sales", Shelf(pluss::make_series({100.0, 120.0, 90.0}))}},
+      Shelf(pluss::make_timeline({
+          "2024-01-01T00:00:00Z", "2024-01-02T00:00:00Z", "2024-01-05T00:00:00Z"})));
+
+  auto right = DataFrame(
+      {{"sales", Shelf(pluss::make_series({100.0, 5.0, 3.0}))}},
+      Shelf(pluss::make_timeline({
+          "2024-01-01T00:00:00Z", "2024-01-02T00:00:00Z", "2024-01-03T00:00:00Z"})));
+  DataFrame bad;
+  try {
+    auto out = bad.ts().ge(right);
+  } catch (const pluss::Error& e) {
+    std::cout << "ge: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+ge: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
+
+### Example 3
+
+The same call on the entries in the opposite order.
+
+<!-- example: table/reference/dataframe_ts/ge_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto left = DataFrame(
+      {{"sales", Shelf(pluss::make_series({90.0, 120.0, 100.0}))}},
+      Shelf(pluss::make_timeline({"2024-01-05T00:00:00Z", "2024-01-02T00:00:00Z", "2024-01-01T00:00:00Z"})));
+
+  auto right = DataFrame(
+      {{"sales", Shelf(pluss::make_series({3.0, 5.0, 100.0}))}},
+      Shelf(pluss::make_timeline({"2024-01-03T00:00:00Z", "2024-01-02T00:00:00Z", "2024-01-01T00:00:00Z"})));
+
+  auto out = left.ts().ge(right);
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+==================
+           | sales
+------------------
+2024-01-05 | NULL 
+2024-01-02 | true 
+2024-01-01 | true 
+------------------
+[3 cs x 1 feat]
+```
+<!-- /example -->
 
 ## See Also
 
@@ -103,3 +191,4 @@ it's `NULL` rather than `true`.
     <span class="title">grouped</span>
   </a>
 </div>
+

@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: ea09ba6749b2 -->
 
 # Slot::rand
 

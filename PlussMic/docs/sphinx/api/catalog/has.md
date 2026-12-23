@@ -1,5 +1,5 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 63e705043173 -->
+<!-- pluss-signature-hash: be42d47a1a03 -->
 
 # Catalog::has
 
@@ -10,7 +10,8 @@
 ```cpp
 pluss::kindle::Catalog pluss::kindle::Catalog::has(double value) const
 pluss::kindle::Catalog pluss::kindle::Catalog::has(std::string_view value) const
-pluss::kindle::Catalog pluss::kindle::Catalog::has(const char* value) const  has(std::string_view{value != nullptr ? value : ""}); } pluss::kindle::Catalog has(const pluss::kindle::Stream& values) const
+pluss::kindle::Catalog pluss::kindle::Catalog::has(const char* value) const
+pluss::kindle::Catalog pluss::kindle::Catalog::has(const pluss::kindle::Stream& values) const
 ```
 
 ## What It Does

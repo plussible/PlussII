@@ -20,134 +20,6 @@ unlike [`returns()`](returns.md), a zero or negative value anywhere in the
 comparison always yields `NULL`, since the logarithm would otherwise be undefined.
 Restricted to a numeric `Series` shelf; anything else throws.
 
-## Parameters
-
-**periods** (`std::int64_t`, default `1`)
-
-The shift distance used to build the comparison base. Positive shifts compare
-each position against an earlier one (a lag); negative shifts compare against
-a later one (a lead). Must not be `0`, or the call throws.
-
-## Returns
-
-`Shelf`
-    A new shelf, same length as the bound source, holding the period-over-period
-    log return.
-
-## Examples
-
-Example 1. Compute the one-period log return of a numeric shelf.
-
-```cpp
-using namespace pluss::table;
-
-auto load = Shelf(pluss::make_series({10.0, 20.0, 15.0, 30.0}));
-auto out = load.ts().log_returns(1);
-std::cout << out;
-```
-
-### Output
-
-```text
-0  NULL
-1  0.6931471806
-2  -0.2876820725
-3  0.6931471806
-
-ptype: Series
-```
-
-Position `0` has no prior position, so it's `NULL`. Position `1` is
-`ln(20 / 10) = ln(2) ≈ 0.6931`; position `2` is `ln(15 / 20) = ln(0.75) ≈ -0.2877`;
-position `3` is `ln(30 / 15) = ln(2) ≈ 0.6931` — the same log return as position
-`1`, since both moves double the value, whereas [`returns()`](returns.md) would
-report the same `1.0` fractional return for both but a different one for the
-halving case.
-
-Example 2. A negative value in the comparison — [`returns()`](returns.md) still
-returns a number, but `log_returns()` is `NULL`.
-
-```cpp
-auto signed_readings = Shelf(pluss::make_series({10.0, -5.0, 20.0}));
-auto pct = signed_readings.ts().returns(1);
-std::cout << pct;
-
-auto log_pct = signed_readings.ts().log_returns(1);
-std::cout << log_pct;
-```
-
-### Output
-
-```text
-0  NULL
-1  -1.5
-2  -5
-
-ptype: Series
-0  NULL
-1  NULL
-2  NULL
-
-ptype: Series
-```
-
-`returns()` only requires the base to be nonzero — position `1` (`-5` vs. base
-`10`) is `-5/10 - 1 = -1.5`, and position `2` (`20` vs. base `-5`) is
-`20/-5 - 1 = -5`, both perfectly well-defined ratios. `log_returns()` instead
-requires **both** sides to be strictly positive; since every comparison here
-involves the negative `-5`, all three positions come back `NULL`.
-
-Example 3. A pre-existing missing entry in the source shelf propagates into
-every log return that touches it.
-
-```cpp
-auto with_gap = Shelf(
-    pluss::make_series({10.0, 20.0, 30.0, 40.0}),
-    pluss::make_series(std::vector<bool>{true, false, true, true})
-);
-auto out2 = with_gap.ts().log_returns(1);
-std::cout << out2;
-```
-
-### Output
-
-```text
-0  NULL
-1  NULL
-2  NULL
-3  0.2876820725
-
-ptype: Series
-```
-
-Position `1` is `NULL` because `x[1]` (`20.0`) itself is masked-missing. Position
-`2` is `NULL` because its `base` (`x[1]`) is missing, even though `x[2]` (`30.0`)
-is a real, valid value. Only position `3` (`ln(40 / 30) ≈ 0.2877`) has both sides
-valid.
-
-Example 4. Pass `periods = 0`, to see the call throw.
-
-```cpp
-try {
-  auto out3 = load.ts().log_returns(0);
-} catch (const pluss::Error& e) {
-  std::string msg(e.message());
-  std::cout << msg.substr(0, msg.find('\n')) << "\n";
-}
-```
-
-### Output
-
-```text
-subsp::stats::ts::log_returns: periods cannot be zero
-```
-
-Comparing each position against itself isn't a meaningful log return, so
-`periods = 0` is rejected outright rather than silently returning all-zero
-output.
-
-## Notes
-
 - Unlike [`returns()`](returns.md), `log_returns()` requires **both** `x[i]` and
   `base[i]` to be strictly greater than `0`; a zero or negative value in either
   produces `NULL` rather than an error.
@@ -163,6 +35,188 @@ output.
   throws `"TimeSeriesAccessor::log_returns: source must be Series"`; a
   non-numeric `Series` throws
   `"TimeSeriesAccessor::log_returns: source Series must be numeric"`.
+
+## Parameters
+
+**periods** (`std::int64_t`, default `1`)
+
+The shift distance used to build the comparison base. Positive shifts compare
+each position against an earlier one (a lag); negative shifts compare against
+a later one (a lead). Must not be `0`, or the call throws.
+
+## Returns
+
+`Shelf`
+    A new shelf, same length as the bound source, holding the period-over-period
+    log return.
+
+## Errors
+
+Raises `pluss::Error` when the shelf was declared without a value, or its value was moved to another variable.
+
+## Practical Examples
+
+### Example 1
+
+Compute the one-period log return of a numeric shelf.
+
+<!-- example: table/reference/shelf_ts/log_returns_1.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto load = Shelf(pluss::make_series({10.0, 20.0, 15.0, 30.0}));
+  auto out = load.ts().log_returns(1);
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+0  NULL
+1  0.6931471806
+2  -0.2876820725
+3  0.6931471806
+ptype: Series
+```
+<!-- /example -->
+
+### Example 2
+
+A negative value in the comparison — [`returns()`](returns.md) still returns a number, but `log_returns()` is `NULL`.
+
+<!-- example: table/reference/shelf_ts/log_returns_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto signed_readings = Shelf(pluss::make_series({10.0, -5.0, 20.0}));
+  auto pct = signed_readings.ts().returns(1);
+  std::cout << pct; std::cout << "\n";
+
+  auto log_pct = signed_readings.ts().log_returns(1);
+  std::cout << log_pct; std::cout << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+0  NULL
+1  -1.5
+2  -5
+ptype: Series
+
+0  NULL
+1  NULL
+2  NULL
+ptype: Series
+```
+<!-- /example -->
+
+### Example 3
+
+A pre-existing missing entry in the source shelf propagates into every log return that touches it.
+
+<!-- example: table/reference/shelf_ts/log_returns_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto with_gap = Shelf(
+      pluss::make_series({10.0, 20.0, 30.0, 40.0}),
+      pluss::make_series(std::vector<bool>{true, false, true, true})
+  );
+  auto out2 = with_gap.ts().log_returns(1);
+  std::cout << out2; std::cout << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+0  NULL
+1  NULL
+2  NULL
+3  0.2876820725
+ptype: Series
+```
+<!-- /example -->
+
+### Example 4
+
+Pass `periods = 0`, to see the call throw.
+
+<!-- example: table/reference/shelf_ts/log_returns_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto load = Shelf(pluss::make_series({10.0, 20.0, 15.0, 30.0}));
+  try {
+    auto out3 = load.ts().log_returns(0);
+  } catch (const pluss::Error& e) {
+    std::string msg(e.message());
+    std::cout << msg.substr(0, msg.find('\n')) << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+subsp::stats::ts::log_returns: periods cannot be zero
+```
+<!-- /example -->
+
+### Example 5
+
+An error: a shelf without a value cannot be used.
+
+<!-- example: table/reference/shelf_ts/log_returns_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto load = Shelf(pluss::make_series({10.0, 20.0, 15.0, 30.0}));
+  Shelf bad;
+  try {
+    auto out = bad.ts().log_returns(1);
+  } catch (const pluss::Error& e) {
+    std::cout << "log_returns: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+log_returns: TimeSeriesAccessor::log_returns: source Shelf is undefined. It has no value: it was declared without one, or its value was moved to another variable. Give it a value before passing it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -180,3 +234,4 @@ output.
     <span class="title">lt</span>
   </a>
 </div>
+

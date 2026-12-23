@@ -1,5 +1,5 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 2b5b356ffe3c -->
+<!-- pluss-signature-hash: 6171a0f82b25 -->
 
 # Registry::notnull
 
@@ -9,6 +9,7 @@
 
 ```cpp
 pluss::scribble::Registry pluss::scribble::Registry::notnull() const
+pluss::scribble::Registry pluss::scribble::Registry::notnull(const pluss::kindle::TabelizePolicy& policy) const
 ```
 
 ## What It Does
@@ -17,7 +18,9 @@ Gives true where a value is present and false where it is missing, for every tra
 
 ## Parameters
 
-None.
+| Parameter | Meaning |
+|---|---|
+| `policy` | A `TabelizePolicy`: how tracks of different lengths line up before the test (`align`, `align_by`, `fill`, `fill_scalar`, `fills`); without it the tracks are tested as they are. |
 
 ## Returns
 

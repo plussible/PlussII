@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 179cd19254b4 -->
 
 # ArchiveTimeSeriesAccessor::asfreq
 

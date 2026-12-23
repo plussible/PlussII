@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: cef81603c401 -->
 
 # ArchiveLabelAccessor::symdiff
 

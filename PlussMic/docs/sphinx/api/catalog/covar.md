@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: b9ba7c053c6a -->
 
 # Catalog::covar
 

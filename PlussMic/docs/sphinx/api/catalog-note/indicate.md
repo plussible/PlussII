@@ -1,5 +1,5 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 7c4a153e997b -->
+<!-- pluss-signature-hash: 44a1f1be5f25 -->
 
 # CatalogNoteAccessor::indicate
 
@@ -8,100 +8,169 @@
 ## Signature
 
 ```cpp
-std::unordered_map<std::string, pluss::table::DataFrame>
-CatalogNoteAccessor::indicate(
-    std::string_view delimiter = "|", std::string prefix = "") const
+pluss::kindle::Catalog pluss::kindle::CatalogNoteAccessor::indicate(std::string_view delimiter = "|", std::string prefix = "") const
 ```
 
 ## What It Does
 
-Multi-label-binarizes every bound key's text: splits each value on `delimiter`, then
-builds one `Bool` column per **distinct token seen anywhere in the key**, returning
-**one `pluss::table::DataFrame` per bound key** — like [`findall()`](findall.md), this
-method leaves the kindle model. Each column is named after the token itself (with
-`prefix` prepended, if given), and each row's column is `true` if that row's value
-contains that token.
-
-```{important} CatalogNoteAccessor requires every bound key to be Note-kind
-Same precondition as every method on this accessor — see
-[`CatalogNoteAccessor::strip`](strip.md)'s own important callout for the full
-explanation and the exact throw message.
-```
-
-```{important} Returns one DataFrame per key, not a Catalog
-Same escape from the kindle model as findall()/split()/partition() — see
-CatalogNoteAccessor::findall's own important callout.
-```
+Reads the text of each key as a list of items and returns one new key for each distinct item, true where the item is in the text and false elsewhere.
 
 ## Parameters
 
-**delimiter** (`std::string_view`, defaults to `"|"`)
-
-The literal text used to split each value into tokens before binarizing.
-
-**prefix** (`std::string`, default empty)
-
-Optional prefix prepended to each generated column's name.
+| Parameter | Meaning |
+|---|---|
+| `delimiter` | The text that separates the items. Default `"|"`. |
+| `prefix` | The start of each new key name; the item follows. Default empty. |
 
 ## Returns
 
-`std::unordered_map<std::string, pluss::table::DataFrame>`
-    One entry per bound key, keyed by key name. Each `DataFrame` has one `Bool`
-    column per distinct token seen across every row of that key.
+A `Catalog`
 
-## Examples
+## Errors
 
-Example 1. `"a|b"` and `"c"`, split on the default `"|"`, produce three columns — one
-per distinct token (`a`, `b`, `c`) — each `true` exactly where that row's value
-contained the token.
+Raises `pluss::Error` when the catalog selects other than one key or the key does not hold text, and when the key was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+One true-or-false key for each item that appears.
+
+<!-- example: kindle/reference/catalog_note/indicate_1.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
+#include <pluss/pluss.h>
 
-auto ct = pluss::kindle::Catalog({
-    "tags"_k = pluss::kindle::Stream(pluss::make_note({"a|b", "c"})),
-});
-auto result = ct.nt().indicate("|");
-for (const auto& [key, frame] : result) {
-  std::cout << "key=" << key << "\n" << frame;
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({{"text", Stream(pluss::make_note({"red|blue", "blue", "green|red"}))}, {"n", Stream(pluss::make_series({1.0, 1.0, 1.0}))}});
+  std::cout << data.keys({"text"}).nt().indicate() << "\n";
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
-key=tags
-==========================
-     | a      b      c    
---------------------------
-0    | true   true   false
-1    | false  false  true 
---------------------------
-[2 cs x 3 feat]
+========================================================================================================================
+kindle::Catalog  keys=3
+keys: [blue, green, red]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+blue                     | Series       | Series[bool]     | 3       | [true, true, false]                              
+green                    | Series       | Series[bool]     | 3       | [false, false, true]                             
+red                      | Series       | Series[bool]     | 3       | [true, false, true]                              
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 2
+
+Another delimiter between the items.
+
+<!-- example: kindle/reference/catalog_note/indicate_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({{"text", Stream(pluss::make_note({"red,blue", "blue", "green,red"}))}, {"n", Stream(pluss::make_series({1.0, 1.0, 1.0}))}});
+  std::cout << data.keys({"text"}).nt().indicate(",") << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- See the important callouts above.
-- Column order follows the order distinct tokens are first encountered, not
-  necessarily alphabetical — treat column presence/absence as the contract, not
-  column position.
-- The default `delimiter` is `"|"`, matching a common multi-value-tag convention;
-  pass any other literal delimiter for differently-formatted tag text.
+```text
+========================================================================================================================
+kindle::Catalog  keys=3
+keys: [blue, green, red]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+blue                     | Series       | Series[bool]     | 3       | [true, true, false]                              
+green                    | Series       | Series[bool]     | 3       | [false, false, true]                             
+red                      | Series       | Series[bool]     | 3       | [true, false, true]                              
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 3
+
+A prefix for the new key names.
+
+<!-- example: kindle/reference/catalog_note/indicate_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({{"text", Stream(pluss::make_note({"red|blue", "blue", "green|red"}))}, {"n", Stream(pluss::make_series({1.0, 1.0, 1.0}))}});
+  std::cout << data.keys({"text"}).nt().indicate("|", "is_") << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+kindle::Catalog  keys=3
+keys: [is_blue, is_green, is_red]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+is_blue                  | Series       | Series[bool]     | 3       | [true, true, false]                              
+is_green                 | Series       | Series[bool]     | 3       | [false, false, true]                             
+is_red                   | Series       | Series[bool]     | 3       | [true, false, true]                              
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 4
+
+The expansions read exactly one key; with two keys selected the call raises.
+
+<!-- example: kindle/reference/catalog_note/indicate_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({{"text", Stream(pluss::make_note({"a-b", "c-d"}))}, {"other", Stream(pluss::make_note({"e-f", "g-h"}))}});
+  try {
+    std::cout << data.nt().indicate() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "indicate: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+indicate: Catalog::nt().indicate requires one key; select it with keys({"name"}).nt()
+```
+<!-- /example -->
 
 ## See Also
 
-- [`CatalogNoteAccessor::findall`](findall.md) / [`split()`](split.md): the other
-  methods on this accessor that leave the kindle model for a `DataFrame` result.
-- [`Catalog::nt`](../catalog/nt.md): the entry point this accessor is reached from.
-
-<div class="pluss-inline-prev-next">
-  <a class="prev-link" href="has.html">
-    <span class="label">Previous</span>
-    <span class="title">has</span>
-  </a>
-  <a class="next-link" href="length.html">
-    <span class="label">Next</span>
-    <span class="title">length</span>
-  </a>
-</div>
+- [`CatalogNoteAccessor`](../../catalog_note_accessor_api_reference)

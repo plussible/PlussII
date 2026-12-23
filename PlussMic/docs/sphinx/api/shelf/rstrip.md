@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 5c7f7e951cee -->
 
 # Shelf::rstrip
 

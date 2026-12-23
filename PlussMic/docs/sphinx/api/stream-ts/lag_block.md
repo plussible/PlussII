@@ -1,5 +1,5 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: a3069fa432c8 -->
+<!-- pluss-signature-hash: 4851a884b6d3 -->
 
 # StreamTimeSeriesAccessor::lag_block
 
@@ -8,104 +8,191 @@
 ## Signature
 
 ```cpp
-pluss::table::DataFrame StreamTimeSeriesAccessor::lag_block(pluss::RangeView<std::int64_t> lags) const
+pluss::kindle::Catalog pluss::kindle::StreamTimeSeriesAccessor::lag_block(pluss::msharp::RangeView::Int lags) const
 ```
 
 ## What It Does
 
-Computes several [`lag()`](lag.md) shifts of the bound stream at once, each
-as its own output column named `"lag" + <lag value>`. Requires at least one
-lag.
-
-```{important} Returns a DataFrame, not a Stream
-Unlike every other method on this accessor except [`rolling_block()`](rolling_block.md)
-and [`calendar()`](calendar.md), `lag_block()` leaves the kindle model
-entirely — its result is a `pluss::table::DataFrame`, not a `Stream`.
-```
+Shifts the stream by several distances at once and returns each shift as its own key, named `lag` followed by the distance. It is `lag` for a list of distances; entries that have no earlier value are missing.
 
 ## Parameters
 
-**lags** (`pluss::RangeView<std::int64_t>`)
-
-The lag distances to compute, in the order given. Must not be empty, or
-it throws.
+| Parameter | Meaning |
+|---|---|
+| `lags` | The distances to shift by, in the order given, as a braced list or a vector. At least one is needed. |
 
 ## Returns
 
-`pluss::table::DataFrame`
-    A new frame with one column per requested lag (named `"lag1"`, `"lag2"`,
-    and so on).
+A `Catalog` with one key for each distance (`lag1`, `lag2`, ...), as long as the stream.
 
-## Examples
+## Errors
 
-Example 1. Compute two lags of the same stream at once.
+Raises `pluss::Error` when `lags` is empty, and when the stream does not hold numbers or was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Two lags of a stream.
+
+<!-- example: kindle/reference/stream_ts/lag_block_1.cpp -->
 ```cpp
-auto stream = pluss::kindle::Stream(pluss::make_series({10.0, 20.0, 15.0, 30.0}));
-auto out = stream.ts().lag_block({1, 2});
-std::cout << out;
-```
+#include <pluss/pluss.h>
 
-### Output
+#include <iostream>
 
-```text
-=================
-     | lag1  lag2
------------------
-0    | NULL  NULL
-1    | 10    NULL
-2    | 20    10  
-3    | 15    20  
------------------
-[4 cs x 2 feat]
-```
+using pluss::kindle::Stream;
 
-`lag1` is the same as [`lag(1)`](lag.md). `lag2` is [`lag(2)`](lag.md): each
-position now shows the value from two positions earlier.
-
-Example 2 (edge case). An empty `lags` throws.
-
-```cpp
-auto stream = pluss::kindle::Stream(pluss::make_series({10.0, 20.0, 15.0, 30.0}));
-try {
-  auto out = stream.ts().lag_block({});
-} catch (const pluss::Error& e) {
-  std::string msg(e.message());
-  std::cout << msg.substr(0, msg.find('\n'));
+int main() {
+  const auto data = Stream(pluss::make_series({10.0, 20.0, 15.0, 30.0, 25.0}));
+  std::cout << data.ts().lag_block({1, 2}) << "\n";
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
-TimeSeriesAccessor::lag_block: expected at least one lag
+========================================================================================================================
+kindle::Catalog  keys=2
+keys: [lag1, lag2]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+lag1                     | Series       | Series[float64]  | 5       | [NULL, 10, 20, ..., 30]                          
+lag2                     | Series       | Series[float64]  | 5       | [NULL, NULL, 10, ..., 15]                        
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 2
+
+One lag gives a catalog of one key.
+
+<!-- example: kindle/reference/stream_ts/lag_block_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_series({10.0, 20.0, 15.0, 30.0, 25.0}));
+  std::cout << data.ts().lag_block({3}) << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- See the important callout above.
-- Output columns are always named `"lag" + <value>` — there's no way to
-  customize the column names from this method directly.
-- A pre-existing missing entry in the source stream is honored in every lag
-  column, the same as [`lag()`](lag.md) itself.
+```text
+========================================================================================================================
+kindle::Catalog  keys=1
+keys: [lag3]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+lag3                     | Series       | Series[float64]  | 5       | [NULL, NULL, NULL, ..., 20]                      
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 3
+
+A missing entry stays missing in every lag that reaches it.
+
+<!-- example: kindle/reference/stream_ts/lag_block_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_series({1.0, 2.0, 3.0, 4.0}), pluss::make_series({true, false, true, true}));
+  std::cout << data.ts().lag_block({1, 2}) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+kindle::Catalog  keys=2
+keys: [lag1, lag2]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+lag1                     | Series       | Series[float64]  | 4       | [NULL, 1, NULL, 3]                               
+lag2                     | Series       | Series[float64]  | 4       | [NULL, NULL, 1, NULL]                            
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 4
+
+An empty list of lags raises.
+
+<!-- example: kindle/reference/stream_ts/lag_block_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_series({10.0, 20.0, 15.0, 30.0, 25.0}));
+  try {
+    std::cout << data.ts().lag_block(std::vector<std::int64_t>{}) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "lag_block: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+lag_block: TimeSeriesAccessor::lag_block: expected at least one lag
+```
+<!-- /example -->
+
+### Example 5
+
+A stream of text raises.
+
+<!-- example: kindle/reference/stream_ts/lag_block_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_note({"a", "b"}));
+  try {
+    std::cout << data.ts().lag_block({1}) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "lag_block: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+lag_block: TimeSeriesAccessor::lag_block: source must be Series
+```
+<!-- /example -->
 
 ## See Also
 
-- [`StreamTimeSeriesAccessor::lag`](lag.md): the single-lag building block
-  this method computes several of at once.
-- [`StreamTimeSeriesAccessor::rolling_block`](rolling_block.md): the
-  equivalent "several at once" pattern for rolling window statistics.
-- [`Stream::ts`](../stream/ts.md): the entry point this accessor is reached from.
-- [`TimeSeriesAccessor::lag_block`](../shelf-ts/lag_block.md): the
-  underlying single-shelf engine.
-
-<div class="pluss-inline-prev-next">
-  <a class="prev-link" href="lag.html">
-    <span class="label">Previous</span>
-    <span class="title">lag</span>
-  </a>
-  <a class="next-link" href="lead.html">
-    <span class="label">Next</span>
-    <span class="title">lead</span>
-  </a>
-</div>
+- [`StreamTimeSeriesAccessor::lag`](lag.md): one shift.
+- [`StreamTimeSeriesAccessor::rolling_block`](rolling_block.md): several windows at once.

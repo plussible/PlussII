@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 1767a9acad98 -->
 
 # Catalog::cummin
 

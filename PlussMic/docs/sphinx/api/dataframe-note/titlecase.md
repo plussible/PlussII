@@ -34,6 +34,13 @@ Like every method on this accessor, `titlecase()` applies to **every feature
 the accessor was built with** in one call — see [`strip()`](strip.md) for
 the shared mechanic and how null cells pass through unaffected.
 
+- Applies to every feature the accessor was built with, in one call — see
+  [`strip()`](strip.md)'s Notes for the mechanics shared by every method on
+  this accessor.
+- A null cell on input stays null on output.
+- Word-boundary detection resets on *any* non-alphanumeric character, not
+  just whitespace — see the warning above and Example 2.
+
 ## Parameters
 
 `None`
@@ -43,25 +50,38 @@ the shared mechanic and how null cells pass through unaffected.
 `DataFrame`
     A new frame with every selected feature's text title-cased.
 
-## Examples
+## Errors
 
-Example 1. The common case: clean, space-separated words title-case exactly
-as expected.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+The common case: clean, space-separated words title-case exactly as expected.
+
+<!-- example: table/reference/dataframe_note/titlecase_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto places = DataFrame({
-    {"name", Shelf(pluss::make_note(
-        {"accra central market", "east legon", "north kaneshie"}))},
-});
-std::cout << places;
+#include <iostream>
 
-auto out = places.nt().titlecase();
-std::cout << out;
+int main() {
+  using namespace pluss::table;
+
+  auto places = DataFrame({
+      {"name", Shelf(pluss::make_note(
+          {"accra central market", "east legon", "north kaneshie"}))},
+  });
+  std::cout << places; std::cout << "\n";
+
+  auto out = places.nt().titlecase();
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (before)
+Output
 
 ```text
 ===========================
@@ -72,11 +92,6 @@ std::cout << out;
 2    | north kaneshie      
 ---------------------------
 [3 cs x 1 feat]
-```
-
-### Output (after)
-
-```text
 ===========================
      | name                
 ---------------------------
@@ -86,27 +101,33 @@ std::cout << out;
 ---------------------------
 [3 cs x 1 feat]
 ```
+<!-- /example -->
 
-Every space-separated word gets its first letter capitalized and the rest
-lowercased — exactly the display transform most people expect from
-"titlecase."
+### Example 2
 
-Example 2. The word-boundary quirk in action: apostrophes and hyphens reset
-the "start of a word" detector, capitalizing letters most people wouldn't
-expect.
+The word-boundary quirk in action: apostrophes and hyphens reset the "start of a word" detector, capitalizing letters most people wouldn't expect.
 
+<!-- example: table/reference/dataframe_note/titlecase_2.cpp -->
 ```cpp
-auto phrases = DataFrame({
-    {"phrase", Shelf(pluss::make_note(
-        {"don't stop", "rock 'n' roll", "co-op bank"}))},
-});
-std::cout << phrases;
+#include <pluss/pluss.h>
 
-auto out2 = phrases.nt().titlecase();
-std::cout << out2;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto phrases = DataFrame({
+      {"phrase", Shelf(pluss::make_note(
+          {"don't stop", "rock 'n' roll", "co-op bank"}))},
+  });
+  std::cout << phrases; std::cout << "\n";
+
+  auto out2 = phrases.nt().titlecase();
+  std::cout << out2; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (before)
+Output
 
 ```text
 ====================
@@ -117,11 +138,6 @@ std::cout << out2;
 2    | co-op bank   
 --------------------
 [3 cs x 1 feat]
-```
-
-### Output (after)
-
-```text
 ====================
      | phrase       
 --------------------
@@ -131,25 +147,41 @@ std::cout << out2;
 --------------------
 [3 cs x 1 feat]
 ```
+<!-- /example -->
 
-`"don't"` becomes `"Don'T"`: the apostrophe is a non-alphanumeric character,
-so the letter right after it (`t`) is treated as the start of a new "word"
-and capitalized, exactly like `"stop"`'s leading `s`. The same thing happens
-to the `n` between the two apostrophes in `"rock 'n' roll"`, and to the `o`
-right after the hyphen in `"co-op"`. There is no built-in way to make
-`titlecase()` treat apostrophes or hyphens as internal-to-a-word; if that
-matters for a given column, post-process the result with
-[`replace()`](replace.md) for the specific patterns you need to fix, or avoid
-`titlecase()` on columns known to contain contractions.
+### Example 3
 
-## Notes
+An error: a frame without a value cannot be used.
 
-- Applies to every feature the accessor was built with, in one call — see
-  [`strip()`](strip.md)'s Notes for the mechanics shared by every method on
-  this accessor.
-- A null cell on input stays null on output.
-- Word-boundary detection resets on *any* non-alphanumeric character, not
-  just whitespace — see the warning above and Example 2.
+<!-- example: table/reference/dataframe_note/titlecase_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto places = DataFrame({
+      {"name", Shelf(pluss::make_note(
+          {"accra central market", "east legon", "north kaneshie"}))},
+  });
+  DataFrame bad;
+  try {
+    auto out = bad.nt().titlecase();
+  } catch (const pluss::Error& e) {
+    std::cout << "titlecase: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+titlecase: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -168,3 +200,4 @@ matters for a given column, post-process the result with
     <span class="title">upper</span>
   </a>
 </div>
+

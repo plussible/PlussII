@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: e041ae33a17e -->
 
 # Atlas::sum_depth
 

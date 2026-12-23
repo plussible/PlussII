@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 99d8fd4f6405 -->
 
 # Catalog::rank
 

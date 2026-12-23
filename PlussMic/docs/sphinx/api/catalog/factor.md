@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 2fc4aa8e3306 -->
 
 # Catalog::factor
 

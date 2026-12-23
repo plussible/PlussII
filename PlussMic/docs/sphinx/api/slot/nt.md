@@ -1,5 +1,5 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 070abe13d356 -->
+<!-- pluss-signature-hash: 331f2b541522 -->
 
 # Slot::nt
 
@@ -8,8 +8,8 @@
 ## Signature
 
 ```cpp
-SlotNoteAccessor pluss::scribble::Slot::nt() const
-SlotNoteAccessor pluss::scribble::Slot::nt(const pluss::scribble::Policy::Kinds& kinds) const
+pluss::scribble::SlotNoteAccessor pluss::scribble::Slot::nt() const
+pluss::scribble::SlotNoteAccessor pluss::scribble::Slot::nt(const Policy::Kinds& kinds) const
 ```
 
 ## What It Does

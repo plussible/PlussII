@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 25454b848b9b -->
 
 # Registry::corr
 

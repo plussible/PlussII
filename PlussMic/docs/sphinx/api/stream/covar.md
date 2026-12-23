@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 93a12f45d2b3 -->
 
 # Stream::covar
 

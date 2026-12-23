@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: bd286dc1ef2e -->
 
 # Registry::stamp
 
@@ -33,6 +34,30 @@ Raises `pluss::Error` when the registry was declared without a value.
 A registry and a copy of the handle share storage, so the stamp is the same.
 
 <!-- example: scribble/reference/registry/stamp_1.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  const auto same = data;
+  std::cout << std::boolalpha << (data.stamp() == same.stamp()) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+true
+```
 <!-- /example -->
 
 ### Example 2
@@ -40,6 +65,29 @@ A registry and a copy of the handle share storage, so the stamp is the same.
 A deep copy has its own storage, so its stamp differs although the contents are equal.
 
 <!-- example: scribble/reference/registry/stamp_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  std::cout << std::boolalpha << (data.stamp() == data.copy().stamp()) << " " << (data.fingerprint() == data.copy().fingerprint()) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+false true
+```
 <!-- /example -->
 
 ### Example 3
@@ -47,6 +95,29 @@ A deep copy has its own storage, so its stamp differs although the contents are 
 An error: a registry declared without a value cannot be used.
 
 <!-- example: scribble/reference/registry/stamp_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+
+int main() {
+  const Registry data;
+  try {
+    std::cout << data.stamp() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "stamp: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+stamp: Registry: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
 <!-- /example -->
 
 ## See Also

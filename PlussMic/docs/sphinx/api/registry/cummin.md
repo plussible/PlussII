@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 356a926d3dcd -->
 
 # Registry::cummin
 

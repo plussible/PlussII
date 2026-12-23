@@ -1,5 +1,5 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 3b90e7494017 -->
+<!-- pluss-signature-hash: f7ba8b3ada75 -->
 
 # Catalog::fillnull
 
@@ -8,11 +8,12 @@
 ## Signature
 
 ```cpp
-} pluss::kindle::Catalog pluss::kindle::Catalog::fillnull(double value) const
-pluss::kindle::Catalog pluss::kindle::Catalog::fillnull(T value) const
-pluss::kindle::Catalog pluss::kindle::Catalog::fillnull(const pluss::mic::FillValue& value) const  value.dispatch([&](const auto& v)  fillnull(v); }); } pluss::kindle::Catalog fillnull(std::string_view value) const
-pluss::kindle::Catalog pluss::kindle::Catalog::fillnull(const char* value) const  fillnull(std::string_view{value != nullptr ? value : ""})
-} pluss::kindle::Catalog pluss::kindle::Catalog::fillnull(const pluss::Timeline& value) const
+pluss::kindle::Catalog pluss::kindle::Catalog::fillnull(double value) const
+template <std::integral T> pluss::kindle::Catalog pluss::kindle::Catalog::fillnull(T value) const
+pluss::kindle::Catalog pluss::kindle::Catalog::fillnull(const pluss::mic::FillValue& value) const
+pluss::kindle::Catalog pluss::kindle::Catalog::fillnull(std::string_view value) const
+pluss::kindle::Catalog pluss::kindle::Catalog::fillnull(const char* value) const
+pluss::kindle::Catalog pluss::kindle::Catalog::fillnull(const pluss::Timeline& value) const
 pluss::kindle::Catalog pluss::kindle::Catalog::fillnull(const pluss::Duration& value) const
 ```
 

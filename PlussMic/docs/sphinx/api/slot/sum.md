@@ -1,5 +1,5 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 4c7d0d457c15 -->
+<!-- pluss-signature-hash: d238ffa4c611 -->
 
 # Slot::sum
 
@@ -9,7 +9,7 @@
 
 ```cpp
 pluss::scribble::SlotValue pluss::scribble::Slot::sum() const
-pluss::scribble::SlotValue pluss::scribble::Slot::sum(const pluss::scribble::Policy::Kinds& kinds) const
+pluss::scribble::SlotValue pluss::scribble::Slot::sum(const Policy::Kinds& kinds) const
 ```
 
 ## What It Does

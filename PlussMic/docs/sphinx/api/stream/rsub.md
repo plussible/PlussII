@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: a515de88326f -->
 
 # Stream::rsub
 

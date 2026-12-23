@@ -18,6 +18,16 @@ Computes the fractional period-over-period change of the bound shelf:
 `base[i]` is missing, `base[i]` is `0`, or either value is non-finite. Restricted
 to a numeric `Series` shelf; anything else throws.
 
+- A `base` value of exactly `0` always produces `NULL`, regardless of `x[i]`,
+  since the fractional change would otherwise be undefined or infinite.
+- A pre-existing missing entry in the source shelf is honored — it produces
+  `NULL` in every return that would otherwise reference it. See Example 4.
+- `periods` must not be `0`, or it throws
+  `"subsp::stats::ts::returns: periods cannot be zero"`.
+- Restricted to numeric `Series` payloads; a `Note`/`Timeline`/`TimeIndex` shelf
+  throws `"TimeSeriesAccessor::returns: source must be Series"`; a non-numeric
+  `Series` throws `"TimeSeriesAccessor::returns: source Series must be numeric"`.
+
 ## Parameters
 
 **periods** (`std::int64_t`, default `1`)
@@ -32,143 +42,196 @@ a later one (a lead). Must not be `0`, or the call throws.
     A new shelf, same length as the bound source, holding the period-over-period
     fractional return.
 
-## Examples
+## Errors
 
-Example 1. Compute the one-period return of a numeric shelf.
+Raises `pluss::Error` when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Compute the one-period return of a numeric shelf.
+
+<!-- example: table/reference/shelf_ts/returns_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto load = Shelf(pluss::make_series({10.0, 20.0, 15.0, 30.0}));
-auto out = load.ts().returns(1);
-std::cout << out;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto load = Shelf(pluss::make_series({10.0, 20.0, 15.0, 30.0}));
+  auto out = load.ts().returns(1);
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  NULL
 1  1
 2  -0.25
 3  1
-
 ptype: Series
 ```
+<!-- /example -->
 
-Position `0` has no prior position to compare against, so it's `NULL`. Position
-`1` is `20 / 10 - 1 = 1` (a 100% increase); position `2` is `15 / 20 - 1 = -0.25`
-(a 25% decrease); position `3` is `30 / 15 - 1 = 1`.
+### Example 2
 
-Example 2. Pass a negative `periods`, comparing each position against a *later*
-one (a lead) instead of an earlier one.
+Pass a negative `periods`, comparing each position against a *later* one (a lead) instead of an earlier one.
 
+<!-- example: table/reference/shelf_ts/returns_2.cpp -->
 ```cpp
-auto out_lead = load.ts().returns(-1);
-std::cout << out_lead;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto load = Shelf(pluss::make_series({10.0, 20.0, 15.0, 30.0}));
+  auto out_lead = load.ts().returns(-1);
+  std::cout << out_lead; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  -0.5
 1  0.3333333333
 2  -0.5
 3  NULL
-
 ptype: Series
 ```
+<!-- /example -->
 
-With `periods = -1`, each position's `base` is the *next* position instead of
-the previous one: position `0` is `10 / 20 - 1 = -0.5`; position `1` is
-`20 / 15 - 1 = 0.3333`; position `2` is `15 / 30 - 1 = -0.5`. Position `3` has no
-later position to serve as `base`, so it's `NULL` this time — the mirror image of
-Example 1's default (`periods = 1`), where it was position `0` that had no prior
-position.
+### Example 3
 
-Example 3. A `base` of exactly `0` comes back `NULL` rather than infinity.
+A `base` of exactly `0` comes back `NULL` rather than infinity.
 
+<!-- example: table/reference/shelf_ts/returns_3.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto delta = Shelf(pluss::make_series({10.0, 0.0, 20.0}));
-auto out2 = delta.ts().returns(1);
-std::cout << out2;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto delta = Shelf(pluss::make_series({10.0, 0.0, 20.0}));
+  auto out2 = delta.ts().returns(1);
+  std::cout << out2; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  NULL
 1  -1
 2  NULL
-
 ptype: Series
 ```
+<!-- /example -->
 
-Position `1` (`x = 0`, base `= 10`) is an ordinary `0 / 10 - 1 = -1`. Position `2`
-(`x = 20`, base `= 0`) has a `base` of exactly `0` — rather than dividing by zero,
-`returns()` reports `NULL` directly, per the rule stated above.
+### Example 4
 
-Example 4. A pre-existing missing entry in the source shelf propagates into
-every return that touches it.
+A pre-existing missing entry in the source shelf propagates into every return that touches it.
 
+<!-- example: table/reference/shelf_ts/returns_4.cpp -->
 ```cpp
-auto with_gap = Shelf(
-    pluss::make_series({10.0, 20.0, 30.0, 40.0}),
-    pluss::make_series(std::vector<bool>{true, false, true, true})
-);
-auto out3 = with_gap.ts().returns(1);
-std::cout << out3;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto with_gap = Shelf(
+      pluss::make_series({10.0, 20.0, 30.0, 40.0}),
+      pluss::make_series(std::vector<bool>{true, false, true, true})
+  );
+  auto out3 = with_gap.ts().returns(1);
+  std::cout << out3; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  NULL
 1  NULL
 2  NULL
 3  0.3333333333
-
 ptype: Series
 ```
+<!-- /example -->
 
-Position `1` is `NULL` because `x[1]` (`20.0`) itself is masked-missing. Position
-`2` is `NULL` because its `base` (`x[1]`) is missing, even though `x[2]` (`30.0`)
-is a real, valid value. Only position `3` (`40 / 30 - 1 ≈ 0.3333`) has both sides
-valid.
+### Example 5
 
-Example 5. Pass `periods = 0`, to see the call throw.
+Pass `periods = 0`, to see the call throw.
 
+<!-- example: table/reference/shelf_ts/returns_5.cpp -->
 ```cpp
-try {
-  auto out4 = load.ts().returns(0);
-} catch (const pluss::Error& e) {
-  std::string msg(e.message());
-  std::cout << msg.substr(0, msg.find('\n')) << "\n";
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto load = Shelf(pluss::make_series({10.0, 20.0, 15.0, 30.0}));
+  try {
+    auto out4 = load.ts().returns(0);
+  } catch (const pluss::Error& e) {
+    std::string msg(e.message());
+    std::cout << msg.substr(0, msg.find('\n')) << "\n";
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
 subsp::stats::ts::returns: periods cannot be zero
 ```
+<!-- /example -->
 
-Comparing each position against itself isn't a meaningful return, so
-`periods = 0` is rejected outright rather than silently returning all-zero
-output.
+### Example 6
 
-## Notes
+An error: a shelf without a value cannot be used.
 
-- A `base` value of exactly `0` always produces `NULL`, regardless of `x[i]`,
-  since the fractional change would otherwise be undefined or infinite.
-- A pre-existing missing entry in the source shelf is honored — it produces
-  `NULL` in every return that would otherwise reference it. See Example 4.
-- `periods` must not be `0`, or it throws
-  `"subsp::stats::ts::returns: periods cannot be zero"`.
-- Restricted to numeric `Series` payloads; a `Note`/`Timeline`/`TimeIndex` shelf
-  throws `"TimeSeriesAccessor::returns: source must be Series"`; a non-numeric
-  `Series` throws `"TimeSeriesAccessor::returns: source Series must be numeric"`.
+<!-- example: table/reference/shelf_ts/returns_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto load = Shelf(pluss::make_series({10.0, 20.0, 15.0, 30.0}));
+  Shelf bad;
+  try {
+    auto out = bad.ts().returns(1);
+  } catch (const pluss::Error& e) {
+    std::cout << "returns: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+returns: TimeSeriesAccessor::returns: source Shelf is undefined. It has no value: it was declared without one, or its value was moved to another variable. Give it a value before passing it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -190,3 +253,4 @@ output.
     <span class="title">rolling</span>
   </a>
 </div>
+

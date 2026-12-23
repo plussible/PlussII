@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 387b025f1367 -->
 
 # Slot::compare
 

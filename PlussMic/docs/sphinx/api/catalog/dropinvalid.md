@@ -1,5 +1,5 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: a9a2e91b85af -->
+<!-- pluss-signature-hash: 71a4c88ecab3 -->
 
 # Catalog::dropinvalid
 
@@ -8,8 +8,8 @@
 ## Signature
 
 ```cpp
-} pluss::kindle::Catalog pluss::kindle::Catalog::dropinvalid(pluss::msharp::RangeView::Of<std::string_view> keys = {}, bool all = false) const
-pluss::kindle::Catalog pluss::kindle::Catalog::dropinvalid(const NameRange& keys, bool all = false) const  pluss::detail::with_name_span(keys, [&](auto names)  dropinvalid(pluss::msharp::RangeView::Of<std::string_view>(names), all); })
+pluss::kindle::Catalog pluss::kindle::Catalog::dropinvalid(pluss::msharp::RangeView::Of<std::string_view> keys = {}, bool all = false) const
+template <typename NameRange> pluss::kindle::Catalog pluss::kindle::Catalog::dropinvalid(const NameRange& keys, bool all = false) const
 ```
 
 ## What It Does

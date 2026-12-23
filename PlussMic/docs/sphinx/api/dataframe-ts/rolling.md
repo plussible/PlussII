@@ -5,7 +5,7 @@
 
 [Back to DataFrameTsAccessor API Reference](../../dataframe_ts_accessor_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 DataFrame DataFrameTsAccessor::rolling(std::int64_t window, WindowStatistic statistic = WindowStatistic::Mean, const WindowOptions& options = {}) const
@@ -36,6 +36,20 @@ of three shapes:
   fixed-size window, and one of `RollingSum`/`RollingMean`/`RollingMin`/`RollingMax`,
   producing one output column per spec (auto-named `"{feature}_{op}_{window}"`
   when `spec.output` is empty).
+
+- The fixed-window overload's default options (`min_count = 1`, `centered = false`,
+  `closure = Right`) mean the first `window - 1` rows use a growing partial window
+  rather than becoming `NULL` — set `min_count = window` to require a full window
+  everywhere instead.
+- `Var`/`Std` additionally require the window's observation count to exceed `ddof`
+  (default `1`), independent of `min_count`.
+- The calendar-duration overload needs a genuine time axis — either the frame's own
+  case labels are `Timeline`/`TimeIndex`, or an explicit `TsOptions.axis` supplies
+  one — and is not covered by a worked example here since it depends on frequency
+  and calendar conventions outside this reference's current verified scope.
+- The structured `specs` overload only supports `Sum`/`Mean`/`Min`/`Max` (via
+  `ShelfWindowOp`), not the full `WindowStatistic` set the other two overloads
+  support.
 
 ## Parameters
 
@@ -83,23 +97,33 @@ Whether the original features are kept alongside the newly computed columns
     calendar-duration overloads) or a frame combining originals and/or computed
     columns (structured overload).
 
-## Examples
+## Practical Examples
 
-Example 1. A fixed-size trailing rolling mean, including its partial windows.
+### Example 1
 
+A fixed-size trailing rolling mean, including its partial windows.
+
+<!-- example: table/reference/dataframe_ts/rolling_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto readings = DataFrame({
-    {"sensor_id", Shelf(pluss::make_series({1, 2, 3, 4}))},
-    {"load",      Shelf(pluss::make_series({10.0, 20.0, 15.0, 30.0}))},
-});
+#include <iostream>
 
-auto out = readings.features({"load"}).ts().rolling(2);
-std::cout << out;
+int main() {
+  using namespace pluss::table;
+
+  auto readings = DataFrame({
+      {"sensor_id", Shelf(pluss::make_series({1, 2, 3, 4}))},
+      {"load",      Shelf(pluss::make_series({10.0, 20.0, 15.0, 30.0}))},
+  });
+
+  auto out = readings.features({"load"}).ts().rolling(2);
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ===========
@@ -112,23 +136,31 @@ std::cout << out;
 -----------
 [4 cs x 1 feat]
 ```
+<!-- /example -->
 
-With the default `min_count = 1`, row `0` doesn't wait for a full 2-row window —
-its output is just itself (`10`). Row `1` sees a full window (`10, 20`, mean
-`15`); row `2` sees `(20, 15)` → `17.5`; row `3` sees `(15, 30)` → `22.5`. This
-differs from libraries whose rolling default requires a full window before
-producing a value — here, that behavior only kicks in if you raise
-`options.min_count` to `window`.
+### Example 2
 
-Example 2. The same window with `WindowStatistic::Std`, where `ddof = 1` bites at
-row `0`.
+The same window with `WindowStatistic::Std`, where `ddof = 1` bites at row `0`.
 
+<!-- example: table/reference/dataframe_ts/rolling_2.cpp -->
 ```cpp
-auto rolled_std = readings.features({"load"}).ts().rolling(2, WindowStatistic::Std);
-std::cout << rolled_std;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto readings = DataFrame({
+      {"sensor_id", Shelf(pluss::make_series({1, 2, 3, 4}))},
+      {"load",      Shelf(pluss::make_series({10.0, 20.0, 15.0, 30.0}))},
+  });
+  auto rolled_std = readings.features({"load"}).ts().rolling(2, WindowStatistic::Std);
+  std::cout << rolled_std; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ==================
@@ -141,21 +173,32 @@ std::cout << rolled_std;
 ------------------
 [4 cs x 1 feat]
 ```
+<!-- /example -->
 
-Row `0`'s window has only 1 observation, and the sample variance or std of one value is
-0 divided by 0, so it's `NaN`: a value, not a missing one. Row `1` computes the sample standard
-deviation of `(10, 20)`; row `2` of `(20, 15)`; row `3` of `(15, 30)`.
+### Example 3
 
-Example 3. `options.centered = true` — the window straddles each row instead of
-trailing it.
+`options.centered = true` — the window straddles each row instead of trailing it.
 
+<!-- example: table/reference/dataframe_ts/rolling_3.cpp -->
 ```cpp
-auto centered = readings.features({"load"}).ts().rolling(
-    3, WindowStatistic::Mean, WindowOptions{.centered = true});
-std::cout << centered;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto readings = DataFrame({
+      {"sensor_id", Shelf(pluss::make_series({1, 2, 3, 4}))},
+      {"load",      Shelf(pluss::make_series({10.0, 20.0, 15.0, 30.0}))},
+  });
+  auto centered = readings.features({"load"}).ts().rolling(
+      3, WindowStatistic::Mean, WindowOptions{.centered = true});
+  std::cout << centered; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ==================
@@ -168,49 +211,40 @@ std::cout << centered;
 ------------------
 [4 cs x 1 feat]
 ```
+<!-- /example -->
 
-With `window = 3` and `centered = true`, row `0`'s window is rows `0..1`
-(`10, 20` → `15`, clipped at the series start); row `1` is rows `0..2`
-(`10, 20, 15` → `15`); row `2` is rows `1..3` (`20, 15, 30` →
-`21.667`); row `3` is rows `2..3` (`15, 30` → `22.5`, clipped at the end) — each
-window is centered on its row rather than trailing it, so both edges of the
-series see a truncated window instead of just the leading one.
+### Example 4
 
-Example 4. Pass a non-positive `window`, to see it throw.
+Pass a non-positive `window`, to see it throw.
 
+<!-- example: table/reference/dataframe_ts/rolling_4.cpp -->
 ```cpp
-try {
-  auto out = readings.features({"load"}).ts().rolling(0);
-} catch (const pluss::Error& e) {
-  std::string msg(e.message());
-  std::cout << msg.substr(0, msg.find('\n')) << "\n";
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto readings = DataFrame({
+      {"sensor_id", Shelf(pluss::make_series({1, 2, 3, 4}))},
+      {"load",      Shelf(pluss::make_series({10.0, 20.0, 15.0, 30.0}))},
+  });
+  try {
+    auto out = readings.features({"load"}).ts().rolling(0);
+  } catch (const pluss::Error& e) {
+    std::string msg(e.message());
+    std::cout << msg.substr(0, msg.find('\n')) << "\n";
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
 Shelf::moving: window must be > 0
 ```
-
-A window of `0` (or negative) has no meaningful trailing span, so it's
-rejected outright.
-
-## Notes
-
-- The fixed-window overload's default options (`min_count = 1`, `centered = false`,
-  `closure = Right`) mean the first `window - 1` rows use a growing partial window
-  rather than becoming `NULL` — set `min_count = window` to require a full window
-  everywhere instead.
-- `Var`/`Std` additionally require the window's observation count to exceed `ddof`
-  (default `1`), independent of `min_count`.
-- The calendar-duration overload needs a genuine time axis — either the frame's own
-  case labels are `Timeline`/`TimeIndex`, or an explicit `TsOptions.axis` supplies
-  one — and is not covered by a worked example here since it depends on frequency
-  and calendar conventions outside this reference's current verified scope.
-- The structured `specs` overload only supports `Sum`/`Mean`/`Min`/`Max` (via
-  `ShelfWindowOp`), not the full `WindowStatistic` set the other two overloads
-  support.
+<!-- /example -->
 
 ## See Also
 
@@ -234,3 +268,4 @@ rejected outright.
     <span class="title">rolling_block</span>
   </a>
 </div>
+

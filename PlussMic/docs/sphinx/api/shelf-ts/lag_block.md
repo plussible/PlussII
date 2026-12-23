@@ -15,6 +15,14 @@ DataFrame TimeSeriesAccessor::lag_block(pluss::RangeView<std::int64_t> lags) con
 Computes several [`lag()`](lag.md) shifts of the bound shelf at once, each as
 its own output column named `"lag" + <lag value>`. Requires at least one lag.
 
+- Each requested lag becomes its own output column, letting you compare several
+  lag depths of the same shelf side by side in one call, rather than calling
+  [`lag()`](lag.md) repeatedly and combining the results yourself.
+- Output columns are always named `"lag" + <value>` — there's no way to
+  customize the column names from this method directly.
+- A pre-existing missing entry in the source shelf is honored in every lag
+  column, the same as [`lag()`](lag.md) itself.
+
 ## Parameters
 
 **lags** (`pluss::RangeView<std::int64_t>`)
@@ -28,19 +36,33 @@ throws.
     A new frame with one column per requested lag (named `"lag1"`, `"lag2"`, and
     so on), same case labels as the bound shelf.
 
-## Examples
+## Errors
 
-Example 1. Compute two lags of the same shelf at once.
+Raises `pluss::Error` when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Compute two lags of the same shelf at once.
+
+<!-- example: table/reference/shelf_ts/lag_block_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto load = Shelf(pluss::make_series({10.0, 20.0, 15.0, 30.0}));
-auto out = load.ts().lag_block({1, 2});
-std::cout << out;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto load = Shelf(pluss::make_series({10.0, 20.0, 15.0, 30.0}));
+  auto out = load.ts().lag_block({1, 2});
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 =================
@@ -53,38 +75,67 @@ std::cout << out;
 -----------------
 [4 cs x 2 feat]
 ```
+<!-- /example -->
 
-`lag1` is the same as [`lag(1)`](lag.md): `[NULL, 10, 20, 15]`. `lag2` is
-[`lag(2)`](lag.md): each position now shows the value from two positions
-earlier, so both `0` and `1` (which have no position two back) are `NULL`,
-position `2` shows position `0`'s `10`, and position `3` shows position `1`'s
-`20`.
+### Example 2
 
-Example 2. An empty `lags` throws.
+An empty `lags` throws.
 
+<!-- example: table/reference/shelf_ts/lag_block_2.cpp -->
 ```cpp
-try {
-  auto bad = load.ts().lag_block({});
-} catch (const pluss::Error& e) {
-  std::cout << e.message();
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto load = Shelf(pluss::make_series({10.0, 20.0, 15.0, 30.0}));
+  try {
+    auto bad = load.ts().lag_block({});
+  } catch (const pluss::Error& e) {
+    std::cout << e.message();
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
 TimeSeriesAccessor::lag_block: expected at least one lag
 ```
+<!-- /example -->
 
-## Notes
+### Example 3
 
-- Each requested lag becomes its own output column, letting you compare several
-  lag depths of the same shelf side by side in one call, rather than calling
-  [`lag()`](lag.md) repeatedly and combining the results yourself.
-- Output columns are always named `"lag" + <value>` — there's no way to
-  customize the column names from this method directly.
-- A pre-existing missing entry in the source shelf is honored in every lag
-  column, the same as [`lag()`](lag.md) itself.
+An error: a shelf without a value cannot be used.
+
+<!-- example: table/reference/shelf_ts/lag_block_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto load = Shelf(pluss::make_series({10.0, 20.0, 15.0, 30.0}));
+  Shelf bad;
+  try {
+    auto out = bad.ts().lag_block({1, 2});
+  } catch (const pluss::Error& e) {
+    std::cout << "lag_block: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+lag_block: TimeSeriesAccessor::lag_block: source Shelf is undefined. It has no value: it was declared without one, or its value was moved to another variable. Give it a value before passing it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -103,3 +154,4 @@ TimeSeriesAccessor::lag_block: expected at least one lag
     <span class="title">le</span>
   </a>
 </div>
+

@@ -39,6 +39,7 @@ api/archive/bfill
 api/archive/cast
 api/archive/catalog
 api/archive/catalogs
+api/archive/count_kinds
 api/archive/defined
 api/archive/depth
 api/archive/distinct
@@ -52,6 +53,7 @@ api/archive/dropnull
 api/archive/dropposinf
 api/archive/empty
 api/archive/ffill
+api/archive/fillabsent
 api/archive/fillinf
 api/archive/fillinvalid
 api/archive/fillnan
@@ -63,13 +65,11 @@ api/archive/freq
 api/archive/has
 api/archive/head
 api/archive/invalid
+api/archive/isabsent
 api/archive/isinf
 api/archive/isnan
 api/archive/isneginf
 api/archive/isnull
-api/archive/isabsent
-api/archive/fillabsent
-api/archive/count_kinds
 api/archive/isposinf
 api/archive/keyaxis
 api/archive/keys

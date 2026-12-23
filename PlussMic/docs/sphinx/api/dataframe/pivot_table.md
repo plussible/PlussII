@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 62f6c6a1c7b7 -->
 
 # DataFrame::pivot_table
 

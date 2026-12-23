@@ -32,6 +32,19 @@ window still contains it, not just that one position. The effect clears on its
 own once the missing position scrolls out of the trailing window. See Example 2.
 ```
 
+- The rolling mean/std here always use a **population** convention (divide by
+  count, not count `- 1`) — there's no `ddof` to change that, unlike
+  [`rolling()`](rolling.md)'s `Var`/`Std`.
+- A window whose standard deviation is `0` (every value in it identical) — or
+  below `epsilon` for any other reason — produces `NULL`, not a division by a
+  near-zero number.
+- See the important callout above: a missing value inside a window poisons that
+  window's mean/std entirely, rather than being skipped and shrinking the
+  effective window the way [`rolling()`](rolling.md) does.
+- `window` must be `> 0`, or it throws `"mov*: window must be > 0"`. `epsilon`
+  must be `> 0`, or it throws
+  `"subsp::stats::ts::zscore_rolling: epsilon must be > 0"`.
+
 ## Parameters
 
 **window** (`std::int64_t`)
@@ -56,19 +69,33 @@ Must be positive, or it throws.
     A new shelf, same length as the bound source, holding the rolling z-score
     at each position.
 
-## Examples
+## Errors
 
-Example 1. A rolling z-score over a clean (no missing values) shelf.
+Raises `pluss::Error` when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+A rolling z-score over a clean (no missing values) shelf.
+
+<!-- example: table/reference/shelf_ts/zscore_rolling_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto values = Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}));
-auto out = values.ts().zscore_rolling(3);
-std::cout << out;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto values = Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}));
+  auto out = values.ts().zscore_rolling(3);
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  NULL
@@ -78,28 +105,31 @@ std::cout << out;
 4  1
 ptype: Series
 ```
+<!-- /example -->
 
-Position `0`'s window is just itself — a single-value window always has a
-standard deviation of exactly `0`, which is below `epsilon`, so it's `NULL`
-regardless of `min_periods`. Position `1`'s window is `(10, 20)`: mean `15`,
-population std `5`, so `(20 - 15) / 5 = 1`. Position `2` onward see a full
-3-position window (`10, 20, 30` then sliding forward): population std
-`≈8.165` in every case, so each new value lands `≈1.2247` standard deviations
-above its own rolling mean.
+### Example 2
 
-Example 2. A single masked-missing value poisons every window that still
-contains it, then clears once it scrolls out.
+A single masked-missing value poisons every window that still contains it, then clears once it scrolls out.
 
+<!-- example: table/reference/shelf_ts/zscore_rolling_2.cpp -->
 ```cpp
-auto with_gap = Shelf(
-    pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}),
-    pluss::make_series(std::vector<bool>{true, false, true, true, true})
-);
-auto out2 = with_gap.ts().zscore_rolling(3);
-std::cout << out2;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto with_gap = Shelf(
+      pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}),
+      pluss::make_series(std::vector<bool>{true, false, true, true, true})
+  );
+  auto out2 = with_gap.ts().zscore_rolling(3);
+  std::cout << out2; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  NULL
@@ -109,45 +139,67 @@ std::cout << out2;
 4  1
 ptype: Series
 ```
+<!-- /example -->
 
-Position `1` is `NULL` for the usual reason (its own value is missing).
-Positions `2` and `3` are `NULL` too, even though `x[2]` (`30`) and `x[3]`
-(`40`) are both real, valid values — their windows (`[0, 2]` and `[1, 3]`
-respectively) still contain the missing position `1`, which poisons the mean
-and std for the whole window. Position `4`'s window (`[2, 4]`) no longer
-touches the gap at all, so it recovers a clean result, identical to Example 1's
-steady-state value.
+### Example 3
 
-Example 3. A non-positive `epsilon` throws.
+A non-positive `epsilon` throws.
 
+<!-- example: table/reference/shelf_ts/zscore_rolling_3.cpp -->
 ```cpp
-try {
-  auto bad = values.ts().zscore_rolling(3, 1, 0.0);
-} catch (const pluss::Error& e) {
-  std::cout << e.message();
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto values = Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}));
+  try {
+    auto bad = values.ts().zscore_rolling(3, 1, 0.0);
+  } catch (const pluss::Error& e) {
+    std::cout << e.message();
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
 subsp::stats::ts::zscore_rolling: epsilon must be > 0
 ```
+<!-- /example -->
 
-## Notes
+### Example 4
 
-- The rolling mean/std here always use a **population** convention (divide by
-  count, not count `- 1`) — there's no `ddof` to change that, unlike
-  [`rolling()`](rolling.md)'s `Var`/`Std`.
-- A window whose standard deviation is `0` (every value in it identical) — or
-  below `epsilon` for any other reason — produces `NULL`, not a division by a
-  near-zero number.
-- See the important callout above: a missing value inside a window poisons that
-  window's mean/std entirely, rather than being skipped and shrinking the
-  effective window the way [`rolling()`](rolling.md) does.
-- `window` must be `> 0`, or it throws `"mov*: window must be > 0"`. `epsilon`
-  must be `> 0`, or it throws
-  `"subsp::stats::ts::zscore_rolling: epsilon must be > 0"`.
+An error: a shelf without a value cannot be used.
+
+<!-- example: table/reference/shelf_ts/zscore_rolling_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto values = Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}));
+  Shelf bad;
+  try {
+    auto out = bad.ts().zscore_rolling(3);
+  } catch (const pluss::Error& e) {
+    std::cout << "zscore_rolling: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+zscore_rolling: TimeSeriesAccessor::zscore_rolling: source Shelf is undefined. It has no value: it was declared without one, or its value was moved to another variable. Give it a value before passing it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -161,3 +213,4 @@ subsp::stats::ts::zscore_rolling: epsilon must be > 0
     <span class="title">timed</span>
   </a>
 </div>
+

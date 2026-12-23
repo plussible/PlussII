@@ -5,7 +5,7 @@
 
 [Back to DataFrameLabelAccessor API Reference](../../dataframe_label_accessor_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 Shelf DataFrameLabelAccessor::repeated() const
@@ -23,6 +23,12 @@ first). A key that never repeats is `false` everywhere it appears. With
 (requires `case_axis_` to be defined); without `names`, the key is the full
 flat case-label value.
 
+- Unlike [`duplicated()`](duplicated.md), there's no `keep_first`/`keep_last`
+  option here — every occurrence of a repeated key is marked, with no
+  exception.
+- The displayed labels alongside the result are always the frame's full case
+  labels, even when `names` restricts which levels build the repeat key.
+
 ## Parameters
 
 **names** (name-only overloads)
@@ -36,24 +42,33 @@ Requires a structured frame.
     A boolean shelf, one entry per row, `display_name` `"repeated"`,
     displayed against the case label(s) it was computed from.
 
-## Examples
+## Practical Examples
 
-Example 1. Mark repeats on the full case label — every occurrence, not just
-the extras.
+### Example 1
 
+Mark repeats on the full case label — every occurrence, not just the extras.
+
+<!-- example: table/reference/dataframe_label/repeated_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto orders = DataFrame(
-    {{"region", Shelf(pluss::make_note({"east", "west", "east", "north"}))},
-     {"sales",  Shelf(pluss::make_series({100.0, 200.0, 150.0, 90.0}))}});
-auto labeled = orders.labels().set("region");
+#include <iostream>
 
-auto out = labeled.labels().repeated();
-std::cout << out;
+int main() {
+  using namespace pluss::table;
+
+  auto orders = DataFrame(
+      {{"region", Shelf(pluss::make_note({"east", "west", "east", "north"}))},
+       {"sales",  Shelf(pluss::make_series({100.0, 200.0, 150.0, 90.0}))}});
+  auto labeled = orders.labels().set("region");
+
+  auto out = labeled.labels().repeated();
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
  east  true
@@ -62,28 +77,36 @@ std::cout << out;
 north  false
 Name: repeated, ptype: Series
 ```
+<!-- /example -->
 
-Both `"east"` rows are `true` — including row `0`, the first occurrence, which
-[`duplicated()`](duplicated.md) would mark `false` by default.
+### Example 2
 
-Example 2. Key the check on just one level of a structured, multi-level
-frame, versus the full composite key.
+Key the check on just one level of a structured, multi-level frame, versus the full composite key.
 
+<!-- example: table/reference/dataframe_label/repeated_2.cpp -->
 ```cpp
-auto readings = DataFrame(
-    {{"region", Shelf(pluss::make_note({"east", "east", "west", "west"}))},
-     {"city",   Shelf(pluss::make_note({"Boston", "NYC", "LA", "SF"}))},
-     {"sales",  Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0}))}});
-auto grouped = readings.labels().set({"region", "city"}, true, "/");
+#include <pluss/pluss.h>
 
-auto by_region = grouped.labels().repeated({"region"});
-std::cout << by_region;
+#include <iostream>
 
-auto by_full_key = grouped.labels().repeated();
-std::cout << by_full_key;
+int main() {
+  using namespace pluss::table;
+  auto readings = DataFrame(
+      {{"region", Shelf(pluss::make_note({"east", "east", "west", "west"}))},
+       {"city",   Shelf(pluss::make_note({"Boston", "NYC", "LA", "SF"}))},
+       {"sales",  Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0}))}});
+  auto grouped = readings.labels().set({"region", "city"}, true, "/");
+
+  auto by_region = grouped.labels().repeated({"region"});
+  std::cout << by_region; std::cout << "\n";
+
+  auto by_full_key = grouped.labels().repeated();
+  std::cout << by_full_key; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (repeated({"region"}))
+Output
 
 ```text
 east/Boston  true
@@ -91,29 +114,49 @@ east/Boston  true
     west/LA  true
     west/SF  true
 Name: repeated, ptype: Series
-```
 
-### Output (repeated(), full composite key)
-
-```text
 east/Boston  false
    east/NYC  false
     west/LA  false
     west/SF  false
 Name: repeated, ptype: Series
 ```
+<!-- /example -->
 
-Keyed on `region` alone, every row is `true` (both `"east"` and `"west"` occur
-twice); keyed on the full composite label (`"east/Boston"`, and so on), every
-row is unique, so every row is `false`.
+### Example 3
 
-## Notes
+The same call on the entries in the opposite order.
 
-- Unlike [`duplicated()`](duplicated.md), there's no `keep_first`/`keep_last`
-  option here — every occurrence of a repeated key is marked, with no
-  exception.
-- The displayed labels alongside the result are always the frame's full case
-  labels, even when `names` restricts which levels build the repeat key.
+<!-- example: table/reference/dataframe_label/repeated_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto orders = DataFrame(
+      {{"region", Shelf(pluss::make_note({"north", "east", "west", "east"}))},
+       {"sales",  Shelf(pluss::make_series({90.0, 150.0, 200.0, 100.0}))}});
+  auto labeled = orders.labels().set("region");
+
+  auto out = labeled.labels().repeated();
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+north  false
+ east  true
+ west  false
+ east  true
+Name: repeated, ptype: Series
+```
+<!-- /example -->
 
 ## See Also
 
@@ -132,3 +175,4 @@ row is unique, so every row is `false`.
     <span class="title">reset</span>
   </a>
 </div>
+

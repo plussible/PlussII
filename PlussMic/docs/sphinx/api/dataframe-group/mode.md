@@ -5,7 +5,7 @@
 
 [Back to DataFrameGroupBuilder API Reference](../../dataframe_group_accessor_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 DataFrame DataFrameGrouped::mode() const
@@ -27,6 +27,14 @@ family, or segment, but it also works on numeric value features.
 When you pass one or more feature names, `mode(...)` only aggregates those selected
 value features instead of every remaining non-key value feature.
 
+- Use [`agg()`](agg.md) instead if you want grouped mode beside numeric grouped
+  outputs in the same result with explicit names.
+- Mode is often the most natural grouped terminal for note/categorical features,
+  whereas `mean()`/`std()`/`var()` are more naturally numeric — but `mode()` also
+  works on numeric value features, with the same first-occurrence tie-break.
+- A group where the value feature is entirely null has a null mode, not an arbitrary
+  value.
+
 ## Parameters
 
 **feature** / **features** (`std::string_view` / `initializer_list<string_view>` /
@@ -41,27 +49,37 @@ remaining non-key value feature on the current frame.
     One row per group. The group key column(s) come first, followed by one
     `{feature}_mode` column per non-key value feature.
 
-## Examples
+## Practical Examples
 
-Example 1. Most common loan status per region, including a tie.
+### Example 1
 
+Most common loan status per region, including a tie.
+
+<!-- example: table/reference/dataframe_group/mode_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto loans = DataFrame({
-    {"region", Shelf(pluss::make_note({"North", "North", "South", "South"}))},
-    {"status", Shelf(pluss::make_note({"good", "good", "bad", "good"}))},
-});
-std::cout << loans;
+#include <iostream>
 
-auto out = loans.features({"region", "status"})
-               .group()
-               .by({"region"})
-               .mode();
-std::cout << out;
+int main() {
+  using namespace pluss::table;
+
+  auto loans = DataFrame({
+      {"region", Shelf(pluss::make_note({"North", "North", "South", "South"}))},
+      {"status", Shelf(pluss::make_note({"good", "good", "bad", "good"}))},
+  });
+  std::cout << loans; std::cout << "\n";
+
+  auto out = loans.features({"region", "status"})
+                 .group()
+                 .by({"region"})
+                 .mode();
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (loans)
+Output
 
 ```text
 =====================
@@ -73,11 +91,6 @@ std::cout << out;
 3    | South   good  
 ---------------------
 [4 cs x 2 feat]
-```
-
-### Output (out)
-
-```text
 ==========================
      | region  status_mode
 --------------------------
@@ -86,27 +99,33 @@ std::cout << out;
 --------------------------
 [2 cs x 2 feat]
 ```
+<!-- /example -->
 
-`"North"`'s two statuses are both `"good"`, so its mode is unambiguous. `"South"` has
-one `"bad"` and one `"good"` — tied at one occurrence each — and `status_mode` picks
-`"bad"` because it appears first in the source data (row `2`), not because it sorts
-first alphabetically. This is the same first-occurrence tie-break used by
-[`Shelf::freq()`](../shelf/freq.md).
+### Example 2
 
-Example 2. Target one selected feature on a wider value side.
+Target one selected feature on a wider value side.
 
+<!-- example: table/reference/dataframe_group/mode_2.cpp -->
 ```cpp
-auto wide = DataFrame({
-    {"region", Shelf(pluss::make_note({"North", "North", "South", "South"}))},
-    {"status", Shelf(pluss::make_note({"good", "good", "bad", "good"}))},
-    {"segment", Shelf(pluss::make_note({"retail", "retail", "sme", "sme"}))},
-});
+#include <pluss/pluss.h>
 
-auto out2 = wide.group().by({"region"}).mode({"segment"});
-std::cout << out2;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto wide = DataFrame({
+      {"region", Shelf(pluss::make_note({"North", "North", "South", "South"}))},
+      {"status", Shelf(pluss::make_note({"good", "good", "bad", "good"}))},
+      {"segment", Shelf(pluss::make_note({"retail", "retail", "sme", "sme"}))},
+  });
+
+  auto out2 = wide.group().by({"region"}).mode({"segment"});
+  std::cout << out2; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (out2)
+Output
 
 ```text
 ===========================
@@ -117,16 +136,57 @@ std::cout << out2;
 ---------------------------
 [2 cs x 2 feat]
 ```
+<!-- /example -->
 
-## Notes
+### Example 3
 
-- Use [`agg()`](agg.md) instead if you want grouped mode beside numeric grouped
-  outputs in the same result with explicit names.
-- Mode is often the most natural grouped terminal for note/categorical features,
-  whereas `mean()`/`std()`/`var()` are more naturally numeric — but `mode()` also
-  works on numeric value features, with the same first-occurrence tie-break.
-- A group where the value feature is entirely null has a null mode, not an arbitrary
-  value.
+The same call on the entries in the opposite order.
+
+<!-- example: table/reference/dataframe_group/mode_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto loans = DataFrame({
+      {"region", Shelf(pluss::make_note({"South", "South", "North", "North"}))},
+      {"status", Shelf(pluss::make_note({"good", "bad", "good", "good"}))},
+  });
+  std::cout << loans; std::cout << "\n";
+
+  auto out = loans.features({"region", "status"})
+                 .group()
+                 .by({"region"})
+                 .mode();
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+=====================
+     | region  status
+---------------------
+0    | South   good  
+1    | South   bad   
+2    | North   good  
+3    | North   good  
+---------------------
+[4 cs x 2 feat]
+==========================
+     | region  status_mode
+--------------------------
+0    | South   good       
+1    | North   good       
+--------------------------
+[2 cs x 2 feat]
+```
+<!-- /example -->
 
 ## See Also
 
@@ -145,3 +205,4 @@ std::cout << out2;
     <span class="title">mode_ties</span>
   </a>
 </div>
+

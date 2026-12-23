@@ -5,7 +5,7 @@
 
 [Back to DataFrameTsAccessor API Reference](../../dataframe_ts_accessor_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 DataFrame DataFrameTsAccessor::timed(std::int64_t duration_nanos, TimeWindowStatistic statistic = TimeWindowStatistic::Mean, const StatisticOptions& options = {}, WindowClosure closure = WindowClosure::Right) const
@@ -33,6 +33,20 @@ or an explicit `TsOptions.axis`); the `axis` overload takes an explicit `Shelf`
 instead, useful when the desired time axis isn't the frame's own case labels. Groups
 (`TsOptions.group`) are not supported here — use [`rolling(duration)`](rolling.md)
 instead for grouped calendar-duration windows.
+
+- `duration_nanos` must be a positive `std::int64_t`; nanosecond precision means a
+  duration like 2 days must be spelled out as `2 * 24 * 3600 * 1'000'000'000LL`
+  (or built from whatever duration utilities the calling code already has) — there is
+  no duration-string parsing here, unlike [`rolling()`](rolling.md)'s
+  `std::string_view duration` overload.
+- `TsOptions.group` is not supported: passing a `timed()` call on a grouped accessor
+  throws `"DataFrameTsAccessor::timed: TsOptions.group is not supported; use
+  rolling(duration) for grouped temporal windows"`.
+- The axis (this accessor's own case labels, `TsOptions.axis`, or the explicit
+  `axis` argument) must be sorted ascending and free of missing values, or the call
+  throws.
+- `Var`/`Std` additionally require the window's observation count to exceed `ddof`
+  (default `1`), independent of `min_count`.
 
 ## Parameters
 
@@ -68,26 +82,40 @@ excluded), `Both`, or `Neither`.
     A new frame with each bound feature replaced by its trailing duration-window
     statistic, same case labels as this accessor's own (or `axis`'s) time axis.
 
-## Examples
+## Errors
 
-Example 1. A 2-day trailing sum, using the default `Right` closure.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+A 2-day trailing sum, using the default `Right` closure.
+
+<!-- example: table/reference/dataframe_ts/timed_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto readings = DataFrame(
-    {{"load", Shelf(pluss::make_series({10.0, 20.0, 15.0, 30.0, 25.0}))}},
-    Shelf(pluss::make_timeline({
-        "2024-01-01T00:00:00Z", "2024-01-02T00:00:00Z", "2024-01-03T00:00:00Z",
-        "2024-01-04T00:00:00Z", "2024-01-05T00:00:00Z"})));
-std::cout << readings;
+#include <iostream>
 
-constexpr std::int64_t two_days = 2LL * 24 * 3600 * 1'000'000'000LL;
-auto out = readings.ts().timed(two_days, TimeWindowStatistic::Sum);
-std::cout << out;
+int main() {
+  using namespace pluss::table;
+
+  auto readings = DataFrame(
+      {{"load", Shelf(pluss::make_series({10.0, 20.0, 15.0, 30.0, 25.0}))}},
+      Shelf(pluss::make_timeline({
+          "2024-01-01T00:00:00Z", "2024-01-02T00:00:00Z", "2024-01-03T00:00:00Z",
+          "2024-01-04T00:00:00Z", "2024-01-05T00:00:00Z"})));
+  std::cout << readings; std::cout << "\n";
+
+  constexpr std::int64_t two_days = 2LL * 24 * 3600 * 1'000'000'000LL;
+  auto out = readings.ts().timed(two_days, TimeWindowStatistic::Sum);
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (before)
+Output
 
 ```text
 =================
@@ -100,11 +128,6 @@ std::cout << out;
 2024-01-05 | 25  
 -----------------
 [5 cs x 1 feat]
-```
-
-### Output (after)
-
-```text
 =================
            | load
 -----------------
@@ -116,25 +139,34 @@ std::cout << out;
 -----------------
 [5 cs x 1 feat]
 ```
+<!-- /example -->
 
-`2024-01-01`'s window is just itself (`10`, nothing 2 days before it exists).
-`2024-01-02`'s window is `(2023-12-31, 2024-01-02]`, covering `01-01` and `01-02`
-(`10 + 20 = 30`). `2024-01-03`'s window is `(2024-01-01, 2024-01-03]` — `01-01`
-itself is *excluded* (it sits exactly on the 2-day boundary, and `Right` closure
-excludes the left boundary), leaving `01-02` and `01-03` (`20 + 15 = 35`).
-`2024-01-04` covers `01-03`/`01-04` (`15 + 30 = 45`); `2024-01-05` covers
-`01-04`/`01-05` (`30 + 25 = 55`).
+### Example 2
 
-Example 2. The same window with `closure = Left` — the boundary tick is included
-instead of the current row's own tick contributing on the far side.
+The same window with `closure = Left` — the boundary tick is included instead of the current row's own tick contributing on the far side.
 
+<!-- example: table/reference/dataframe_ts/timed_2.cpp -->
 ```cpp
-auto out_left = readings.ts().timed(
-    two_days, TimeWindowStatistic::Sum, StatisticOptions{}, WindowClosure::Left);
-std::cout << out_left;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  constexpr std::int64_t two_days = 2LL * 24 * 3600 * 1'000'000'000LL;
+  auto readings = DataFrame(
+      {{"load", Shelf(pluss::make_series({10.0, 20.0, 15.0, 30.0, 25.0}))}},
+      Shelf(pluss::make_timeline({
+          "2024-01-01T00:00:00Z", "2024-01-02T00:00:00Z", "2024-01-03T00:00:00Z",
+          "2024-01-04T00:00:00Z", "2024-01-05T00:00:00Z"})));
+  auto out_left = readings.ts().timed(
+      two_days, TimeWindowStatistic::Sum, StatisticOptions{}, WindowClosure::Left);
+  std::cout << out_left; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 =================
@@ -148,28 +180,44 @@ std::cout << out_left;
 -----------------
 [5 cs x 1 feat]
 ```
+<!-- /example -->
 
-Under `Left`, `2024-01-03`'s window is `[2024-01-01, 2024-01-03)` — `01-01` is now
-*included* (the left boundary), but `01-03` itself is excluded (the current row is
-no longer automatically in its own window under `Left`), leaving just `01-01` and
-`01-02` (`10 + 20 = 30`). `2024-01-01` has no row strictly before its own boundary
-and excludes itself, so with `min_count = 1` still unmet it's `NULL`.
+### Example 3
 
-## Notes
+An error: a frame without a value cannot be used.
 
-- `duration_nanos` must be a positive `std::int64_t`; nanosecond precision means a
-  duration like 2 days must be spelled out as `2 * 24 * 3600 * 1'000'000'000LL`
-  (or built from whatever duration utilities the calling code already has) — there is
-  no duration-string parsing here, unlike [`rolling()`](rolling.md)'s
-  `std::string_view duration` overload.
-- `TsOptions.group` is not supported: passing a `timed()` call on a grouped accessor
-  throws `"DataFrameTsAccessor::timed: TsOptions.group is not supported; use
-  rolling(duration) for grouped temporal windows"`.
-- The axis (this accessor's own case labels, `TsOptions.axis`, or the explicit
-  `axis` argument) must be sorted ascending and free of missing values, or the call
-  throws.
-- `Var`/`Std` additionally require the window's observation count to exceed `ddof`
-  (default `1`), independent of `min_count`.
+<!-- example: table/reference/dataframe_ts/timed_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto readings = DataFrame(
+      {{"load", Shelf(pluss::make_series({10.0, 20.0, 15.0, 30.0, 25.0}))}},
+      Shelf(pluss::make_timeline({
+          "2024-01-01T00:00:00Z", "2024-01-02T00:00:00Z", "2024-01-03T00:00:00Z",
+          "2024-01-04T00:00:00Z", "2024-01-05T00:00:00Z"})));
+
+  constexpr std::int64_t two_days = 2LL * 24 * 3600 * 1'000'000'000LL;
+  DataFrame bad;
+  try {
+    auto out = bad.ts().timed(two_days, TimeWindowStatistic::Sum);
+  } catch (const pluss::Error& e) {
+    std::cout << "timed: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+timed: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -190,3 +238,4 @@ and excludes itself, so with `min_count = 1` still unmet it's `NULL`.
     <span class="title">weigh</span>
   </a>
 </div>
+

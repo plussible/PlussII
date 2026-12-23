@@ -1,5 +1,5 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 80b33611ad10 -->
+<!-- pluss-signature-hash: 998c042ebdef -->
 
 # Catalog::max
 
@@ -10,7 +10,7 @@
 ```cpp
 pluss::kindle::Stream pluss::kindle::Catalog::max() const
 pluss::kindle::Stream pluss::kindle::Catalog::max(pluss::kindle::Axis axis) const
-pluss::kindle::Stream pluss::kindle::Catalog::max(const CatalogReduceOptions& options) const
+pluss::kindle::Stream pluss::kindle::Catalog::max(const pluss::kindle::CatalogReduceOptions& options) const
 ```
 
 ## What It Does

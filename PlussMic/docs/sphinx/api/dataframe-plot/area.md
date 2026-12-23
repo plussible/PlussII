@@ -5,7 +5,7 @@
 
 [Back to DataFramePlotAccessor API Reference](../../dataframe_plot_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 pluss::pl::Studio DataFramePlotAccessor::area() const
@@ -48,13 +48,13 @@ composition view, see [`area_stacked()`](area_stacked.md)).
 See [`line()`](line.md) for the full explanation of the shared mechanics — this page only
 covers what's specific to `area()`.
 
-## Which features are drawn
-
-x comes first, then y, as on [`line()`](line.md). With no y-feature named, the y-features come from a feature
-selection: `features` in `AreaPlotOptions` (`all_features`, `include_features`, `exclude_features`), else the
-accessor-level selection in `DataFramePlotOptions`, else every numeric feature, all on one axes. Names in the
-call win over both. The rules, the directive error messages and compiled examples are on
-[`line()`](line.md).
+- Shares every mechanic described on [`line()`](line.md)'s page except the filled trace
+  shape and the `AreaPlotOptions`'s lower default `alpha`.
+- Multiple y-features overlap rather than stack — see [`area_stacked()`](area_stacked.md)
+  for the composition (accumulating) variant.
+- At least one y-feature is required.
+- Returns a `pluss::pl::Studio` — see [`line()`](line.md)'s important callout for how to
+  view or save the result.
 
 ## Parameters
 
@@ -88,86 +88,240 @@ present but inert here — see [`line()`](line.md)'s note on the field.
 `pluss::pl::Studio`
     A figure with one pane containing one filled area trace per requested y-feature.
 
-## Examples
+## Errors
 
-Example 1. A single feature, explicit x-axis.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+A single feature, explicit x-axis.
+
+<!-- example: table/reference/dataframe_plot/area_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto sales = DataFrame({
-    {"month",  Shelf(pluss::make_note({"Jan", "Feb", "Mar", "Apr"}))},
-    {"amount", Shelf(pluss::make_series({100.0, 120.0, 90.0, 150.0}))},
-    {"cost",   Shelf(pluss::make_series({60.0, 80.0, 55.0, 95.0}))},
-});
+#include <iostream>
 
-auto chart = sales.plot().area("month", "amount");
-chart.show();
+int main() {
+  using namespace pluss::table;
+
+  auto sales = DataFrame({
+      {"month",  Shelf(pluss::make_note({"Jan", "Feb", "Mar", "Apr"}))},
+      {"amount", Shelf(pluss::make_series({100.0, 120.0, 90.0, 150.0}))},
+      {"cost",   Shelf(pluss::make_series({60.0, 80.0, 55.0, 95.0}))},
+  });
+
+  auto chart = sales.plot().area("month", "amount");
+
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
 ```
 
-![Output of Example 1](img/area-1.svg)
+Output
 
-Example 2. Two y-features drawn as overlapping (not stacked) filled areas — where they
-overlap, the default `alpha = 0.88` keeps both visible rather than one fully occluding the
-other.
+```text
+panes: 1
+```
+<!-- /example -->
 
+### Example 2
+
+Two y-features drawn as overlapping (not stacked) filled areas — where they overlap, the default `alpha = 0.88` keeps both visible rather than one fully occluding the other.
+
+<!-- example: table/reference/dataframe_plot/area_2.cpp -->
 ```cpp
-auto chart = sales.plot().area("month", {"amount", "cost"});
-chart.show();
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto sales = DataFrame({
+      {"month",  Shelf(pluss::make_note({"Jan", "Feb", "Mar", "Apr"}))},
+      {"amount", Shelf(pluss::make_series({100.0, 120.0, 90.0, 150.0}))},
+      {"cost",   Shelf(pluss::make_series({60.0, 80.0, 55.0, 95.0}))},
+  });
+  auto chart = sales.plot().area("month", {"amount", "cost"});
+
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
 ```
 
-![Output of Example 2](img/area-2.svg)
+Output
 
-Example 3. The same multi-feature call via a reusable `RangeView`.
+```text
+panes: 1
+```
+<!-- /example -->
 
+### Example 3
+
+The same multi-feature call via a reusable `RangeView`.
+
+<!-- example: table/reference/dataframe_plot/area_3.cpp -->
 ```cpp
-std::vector<std::string_view> y_names{"amount", "cost"};
-auto chart = sales.plot().area("month", y_names);
-chart.save_pdf("sales_area.pdf");
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto sales = DataFrame({
+      {"month",  Shelf(pluss::make_note({"Jan", "Feb", "Mar", "Apr"}))},
+      {"amount", Shelf(pluss::make_series({100.0, 120.0, 90.0, 150.0}))},
+      {"cost",   Shelf(pluss::make_series({60.0, 80.0, 55.0, 95.0}))},
+  });
+  std::vector<std::string_view> y_names{"amount", "cost"};
+  auto chart = sales.plot().area("month", y_names);
+  chart.save_pdf("sales_area.pdf");
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
 ```
 
-![Output of Example 3](img/area-3.svg)
+Output
 
-Example 4. No `x_feature`: falls back to the frame's own row labels, titled `"case"` — see
-[`line()`](line.md)'s Example 3 for the full explanation.
+```text
+panes: 1
+```
+<!-- /example -->
 
+### Example 4
+
+No `x_feature`: falls back to the frame's own row labels, titled `"case"` — see [`line()`](line.md)'s Example 3 for the full explanation.
+
+<!-- example: table/reference/dataframe_plot/area_4.cpp -->
 ```cpp
-auto chart = sales.plot().area("amount");
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto sales = DataFrame({
+      {"month",  Shelf(pluss::make_note({"Jan", "Feb", "Mar", "Apr"}))},
+      {"amount", Shelf(pluss::make_series({100.0, 120.0, 90.0, 150.0}))},
+      {"cost",   Shelf(pluss::make_series({60.0, 80.0, 55.0, 95.0}))},
+  });
+  auto chart = sales.plot().area("amount");
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
 ```
 
-![Output of Example 4](img/area-4.svg)
+Output
 
-Example 5. An explicit `AreaPlotOptions`, raising opacity toward fully opaque and
-thickening the outline.
+```text
+panes: 1
+```
+<!-- /example -->
 
+### Example 5
+
+An explicit `AreaPlotOptions`, raising opacity toward fully opaque and thickening the outline.
+
+<!-- example: table/reference/dataframe_plot/area_5.cpp -->
 ```cpp
-AreaPlotOptions area_options;
-area_options.alpha = 1.0;
-area_options.line_width = 2.0;
+#include <pluss/pluss.h>
 
-auto chart = sales.plot().area("month", "amount", area_options);
-chart.show();
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto sales = DataFrame({
+      {"month",  Shelf(pluss::make_note({"Jan", "Feb", "Mar", "Apr"}))},
+      {"amount", Shelf(pluss::make_series({100.0, 120.0, 90.0, 150.0}))},
+      {"cost",   Shelf(pluss::make_series({60.0, 80.0, 55.0, 95.0}))},
+  });
+  AreaPlotOptions area_options;
+  area_options.alpha = 1.0;
+  area_options.line_width = 2.0;
+
+  auto chart = sales.plot().area("month", "amount", area_options);
+
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
 ```
 
-![Output of Example 5](img/area-5.svg)
+Output
 
-Example 6. Multiple y-features with an explicit options object.
+```text
+panes: 1
+```
+<!-- /example -->
 
+### Example 6
+
+Multiple y-features with an explicit options object.
+
+<!-- example: table/reference/dataframe_plot/area_6.cpp -->
 ```cpp
-auto chart = sales.plot().area("month", {"amount", "cost"}, area_options);
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  AreaPlotOptions area_options;
+  area_options.alpha = 1.0;
+  area_options.line_width = 2.0;
+  auto sales = DataFrame({
+      {"month",  Shelf(pluss::make_note({"Jan", "Feb", "Mar", "Apr"}))},
+      {"amount", Shelf(pluss::make_series({100.0, 120.0, 90.0, 150.0}))},
+      {"cost",   Shelf(pluss::make_series({60.0, 80.0, 55.0, 95.0}))},
+  });
+  auto chart = sales.plot().area("month", {"amount", "cost"}, area_options);
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
 ```
 
-![Output of Example 6](img/area-6.svg)
+Output
 
-## Notes
+```text
+panes: 1
+```
+<!-- /example -->
 
-- Shares every mechanic described on [`line()`](line.md)'s page except the filled trace
-  shape and the `AreaPlotOptions`'s lower default `alpha`.
-- Multiple y-features overlap rather than stack — see [`area_stacked()`](area_stacked.md)
-  for the composition (accumulating) variant.
-- At least one y-feature is required.
-- Returns a `pluss::pl::Studio` — see [`line()`](line.md)'s important callout for how to
-  view or save the result.
+### Example 7
+
+An error: a frame without a value cannot be used.
+
+<!-- example: table/reference/dataframe_plot/area_7.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto sales = DataFrame({
+      {"month",  Shelf(pluss::make_note({"Jan", "Feb", "Mar", "Apr"}))},
+      {"amount", Shelf(pluss::make_series({100.0, 120.0, 90.0, 150.0}))},
+      {"cost",   Shelf(pluss::make_series({60.0, 80.0, 55.0, 95.0}))},
+  });
+  DataFrame bad;
+  try {
+    auto chart = bad.plot().area("month", "amount");
+  } catch (const pluss::Error& e) {
+    std::cout << "area: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+area: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -186,3 +340,4 @@ auto chart = sales.plot().area("month", {"amount", "cost"}, area_options);
     <span class="title">area_stacked</span>
   </a>
 </div>
+

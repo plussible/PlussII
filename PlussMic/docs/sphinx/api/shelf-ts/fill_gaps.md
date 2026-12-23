@@ -26,6 +26,16 @@ A gap that has no real value on the required side at all (a leading gap under
 `Forward`, or a trailing gap under `Backward`) is left missing — there's nothing
 to fill it with.
 
+- A gap with nothing to fill from on the required side (a leading gap under
+  `Forward`, a trailing gap under `Backward`) is left `NULL` rather than
+  inventing a value — see Example 4.
+- `GapFillMode::Constant` throws
+  `"subsp::stats::ts::fill_gaps: constant mode requires a value"` if `constant`
+  is absent.
+- A pre-existing missing entry in the source shelf is what gets filled — this
+  method is specifically about closing gaps the mask already marks, not about
+  detecting new ones.
+
 ## Parameters
 
 **mode** (`GapFillMode`, default `Forward`)
@@ -42,136 +52,218 @@ required (throws if absent) when `mode` is `Constant`.
 `Shelf`
     A new shelf, same length as the bound source, with gaps filled per `mode`.
 
-## Examples
+## Errors
 
-Example 1. `Forward` (the default) — each gap takes the nearest prior value.
+Raises `pluss::Error` when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+`Forward` (the default) — each gap takes the nearest prior value.
+
+<!-- example: table/reference/shelf_ts/fill_gaps_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto with_gap = Shelf(
-    pluss::make_series({10.0, 20.0, 30.0, 40.0}),
-    pluss::make_series(std::vector<bool>{true, false, true, true})
-);
-auto out = with_gap.ts().fill_gaps();
-std::cout << out;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto with_gap = Shelf(
+      pluss::make_series({10.0, 20.0, 30.0, 40.0}),
+      pluss::make_series(std::vector<bool>{true, false, true, true})
+  );
+  auto out = with_gap.ts().fill_gaps();
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  10
 1  10
 2  30
 3  40
-
 ptype: Series
 ```
+<!-- /example -->
 
-Position `1` (masked-missing) takes position `0`'s `10` — the nearest prior real
-value. Positions `2` and `3` were never missing, so they're untouched.
+### Example 2
 
-Example 2. `Backward` — each gap takes the nearest following value instead.
+`Backward` — each gap takes the nearest following value instead.
 
+<!-- example: table/reference/shelf_ts/fill_gaps_2.cpp -->
 ```cpp
-auto out2 = with_gap.ts().fill_gaps(pluss::subsp::stats::ts::GapFillMode::Backward);
-std::cout << out2;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto with_gap = Shelf(
+      pluss::make_series({10.0, 20.0, 30.0, 40.0}),
+      pluss::make_series(std::vector<bool>{true, false, true, true})
+  );
+  auto out2 = with_gap.ts().fill_gaps(pluss::subsp::stats::ts::GapFillMode::Backward);
+  std::cout << out2; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  10
 1  30
 2  30
 3  40
-
 ptype: Series
 ```
+<!-- /example -->
 
-Position `1` now takes position `2`'s `30` — the nearest *following* real
-value, the mirror image of Example 1.
+### Example 3
 
-Example 3. `Zero` and `Constant` fill every gap with a fixed value, regardless
-of neighbors.
+`Zero` and `Constant` fill every gap with a fixed value, regardless of neighbors.
 
+<!-- example: table/reference/shelf_ts/fill_gaps_3.cpp -->
 ```cpp
-auto zeroed = with_gap.ts().fill_gaps(pluss::subsp::stats::ts::GapFillMode::Zero);
-std::cout << zeroed;
+#include <pluss/pluss.h>
 
-auto constant = with_gap.ts().fill_gaps(pluss::subsp::stats::ts::GapFillMode::Constant, -1.0);
-std::cout << constant;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto with_gap = Shelf(
+      pluss::make_series({10.0, 20.0, 30.0, 40.0}),
+      pluss::make_series(std::vector<bool>{true, false, true, true})
+  );
+  auto zeroed = with_gap.ts().fill_gaps(pluss::subsp::stats::ts::GapFillMode::Zero);
+  std::cout << zeroed; std::cout << "\n";
+
+  auto constant = with_gap.ts().fill_gaps(pluss::subsp::stats::ts::GapFillMode::Constant, -1.0);
+  std::cout << constant; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  10
 1  0
 2  30
 3  40
-
 ptype: Series
+
 0  10
 1  -1
 2  30
 3  40
-
 ptype: Series
 ```
+<!-- /example -->
 
-Example 4. A gap with nothing to fill from stays missing — a leading gap under
-`Forward` has no prior value to reach for.
+### Example 4
 
+A gap with nothing to fill from stays missing — a leading gap under `Forward` has no prior value to reach for.
+
+<!-- example: table/reference/shelf_ts/fill_gaps_4.cpp -->
 ```cpp
-auto leading_gap = Shelf(
-    pluss::make_series({10.0, 20.0, 30.0}),
-    pluss::make_series(std::vector<bool>{false, true, true})
-);
-auto out3 = leading_gap.ts().fill_gaps();
-std::cout << out3;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto leading_gap = Shelf(
+      pluss::make_series({10.0, 20.0, 30.0}),
+      pluss::make_series(std::vector<bool>{false, true, true})
+  );
+  auto out3 = leading_gap.ts().fill_gaps();
+  std::cout << out3; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  NULL
 1  20
 2  30
-
 ptype: Series
 ```
+<!-- /example -->
 
-Position `0` has no prior position at all, so `Forward` leaves it `NULL` rather
-than inventing a value.
+### Example 5
 
-Example 5. `Constant` mode without a value throws.
+`Constant` mode without a value throws.
 
+<!-- example: table/reference/shelf_ts/fill_gaps_5.cpp -->
 ```cpp
-try {
-  auto bad = with_gap.ts().fill_gaps(pluss::subsp::stats::ts::GapFillMode::Constant);
-} catch (const pluss::Error& e) {
-  std::cout << e.message();
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto with_gap = Shelf(
+      pluss::make_series({10.0, 20.0, 30.0, 40.0}),
+      pluss::make_series(std::vector<bool>{true, false, true, true})
+  );
+  try {
+    auto bad = with_gap.ts().fill_gaps(pluss::subsp::stats::ts::GapFillMode::Constant);
+  } catch (const pluss::Error& e) {
+    std::cout << e.message();
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
 subsp::stats::ts::fill_gaps: constant mode requires a value
 ```
+<!-- /example -->
 
-## Notes
+### Example 6
 
-- A gap with nothing to fill from on the required side (a leading gap under
-  `Forward`, a trailing gap under `Backward`) is left `NULL` rather than
-  inventing a value — see Example 4.
-- `GapFillMode::Constant` throws
-  `"subsp::stats::ts::fill_gaps: constant mode requires a value"` if `constant`
-  is absent.
-- A pre-existing missing entry in the source shelf is what gets filled — this
-  method is specifically about closing gaps the mask already marks, not about
-  detecting new ones.
+An error: a shelf without a value cannot be used.
+
+<!-- example: table/reference/shelf_ts/fill_gaps_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto with_gap = Shelf(
+      pluss::make_series({10.0, 20.0, 30.0, 40.0}),
+      pluss::make_series(std::vector<bool>{true, false, true, true})
+  );
+  Shelf bad;
+  try {
+    auto out = bad.ts().fill_gaps();
+  } catch (const pluss::Error& e) {
+    std::cout << "fill_gaps: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+fill_gaps: TimeSeriesAccessor::fill_gaps: source Shelf is undefined. It has no value: it was declared without one, or its value was moved to another variable. Give it a value before passing it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -191,3 +283,4 @@ subsp::stats::ts::fill_gaps: constant mode requires a value
     <span class="title">ge</span>
   </a>
 </div>
+

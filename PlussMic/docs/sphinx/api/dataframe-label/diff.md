@@ -19,6 +19,16 @@ set difference: "mine minus yours") — deduplicated, in first-occurrence order.
 This is not the numeric row-to-row difference some other `diff` methods in the
 library compute; it's a set operation over label *values*.
 
+- Order is `left minus right`: swap the operands and you generally get a
+  different (and possibly non-empty where this was empty) result — unlike
+  [`symdiff()`](symdiff.md), which is symmetric.
+- Duplicates within either operand are collapsed; the result never repeats a
+  value.
+- When the two operands share a common representable dtype (same `Series`
+  scalar type, both numeric, or the same non-`Series` kind on the same
+  platform), the result preserves that dtype; otherwise it falls back to a
+  `Note` of each value's string form.
+
 ## Parameters
 
 **other** (`const Shelf&`)
@@ -32,45 +42,106 @@ case labels.
     The distinct case-label values with no match in `other`, in first-occurrence
     order, `display_name` `"diff"`.
 
-## Examples
+## Practical Examples
 
-Example 1. Subtract a set of values from a case-label shelf with a repeat.
+### Example 1
 
+Subtract a set of values from a case-label shelf with a repeat.
+
+<!-- example: table/reference/dataframe_label/diff_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto orders = DataFrame(
-    {{"region", Shelf(pluss::make_note({"east", "west", "east", "north"}))},
-     {"sales",  Shelf(pluss::make_series({100.0, 200.0, 150.0, 90.0}))}});
-auto labeled = orders.labels().set("region");
+#include <iostream>
 
-auto other = Shelf(pluss::make_note({"west", "north"}));
-auto out = labeled.labels().diff(other);
-std::cout << out;
+int main() {
+  using namespace pluss::table;
+
+  auto orders = DataFrame(
+      {{"region", Shelf(pluss::make_note({"east", "west", "east", "north"}))},
+       {"sales",  Shelf(pluss::make_series({100.0, 200.0, 150.0, 90.0}))}});
+  auto labeled = orders.labels().set("region");
+
+  auto other = Shelf(pluss::make_note({"west", "north"}));
+  auto out = labeled.labels().diff(other);
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  east
 Name: diff, ptype: Note
 ```
+<!-- /example -->
 
-The case labels hold three distinct values (`"east"`, `"west"`, `"north"`,
-ignoring the repeated `"east"`); removing everything found in `other`
-(`"west"`, `"north"`) leaves just `"east"`.
+### Example 2
 
-## Notes
+The same call on the entries in the opposite order.
 
-- Order is `left minus right`: swap the operands and you generally get a
-  different (and possibly non-empty where this was empty) result — unlike
-  [`symdiff()`](symdiff.md), which is symmetric.
-- Duplicates within either operand are collapsed; the result never repeats a
-  value.
-- When the two operands share a common representable dtype (same `Series`
-  scalar type, both numeric, or the same non-`Series` kind on the same
-  platform), the result preserves that dtype; otherwise it falls back to a
-  `Note` of each value's string form.
+<!-- example: table/reference/dataframe_label/diff_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto orders = DataFrame(
+      {{"region", Shelf(pluss::make_note({"north", "east", "west", "east"}))},
+       {"sales",  Shelf(pluss::make_series({90.0, 150.0, 200.0, 100.0}))}});
+  auto labeled = orders.labels().set("region");
+
+  auto other = Shelf(pluss::make_note({"north", "west"}));
+  auto out = labeled.labels().diff(other);
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+0  east
+Name: diff, ptype: Note
+```
+<!-- /example -->
+
+### Example 3
+
+The same call with the first entry moved to the end.
+
+<!-- example: table/reference/dataframe_label/diff_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto orders = DataFrame(
+      {{"region", Shelf(pluss::make_note({"west", "east", "north", "east"}))},
+       {"sales",  Shelf(pluss::make_series({200.0, 150.0, 90.0, 100.0}))}});
+  auto labeled = orders.labels().set("region");
+
+  auto other = Shelf(pluss::make_note({"north", "west"}));
+  auto out = labeled.labels().diff(other);
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+0  east
+Name: diff, ptype: Note
+```
+<!-- /example -->
 
 ## See Also
 
@@ -90,3 +161,4 @@ ignoring the repeated `"east"`); removing everything found in `other`
     <span class="title">distinct</span>
   </a>
 </div>
+

@@ -15,6 +15,16 @@ Shelf ShelfTimelineAccessor::week() const
 Replaces the bound shelf with its ISO-8601 week number (`1`-`53`), as a
 numeric `Series`.
 
+- Follows the ISO-8601 definition: weeks start on Monday, and week `1` is the
+  week containing the year's first Thursday. Because of this, dates in very
+  late December or very early January can report a week number that belongs
+  to the neighboring calendar year — `week()` alone doesn't disambiguate which
+  ISO year that week number belongs to.
+- `.tl()` requires the bound shelf to already be `Timeline`-kind —
+  the accessor's constructor throws otherwise.
+- A `NaT` row (or one already null on the underlying shelf) displays as
+  `"NULL"`.
+
 ## Parameters
 
 `None`
@@ -25,43 +35,110 @@ numeric `Series`.
     A new `Series`-kind (`Int64`) shelf, same length as the bound shelf,
     holding each row's ISO week number.
 
-## Examples
+## Errors
 
-Example 1. Extract the ISO week number from every row.
+Raises `pluss::Error` when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Extract the ISO week number from every row.
+
+<!-- example: table/reference/shelf_timeline/week_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto events = Shelf(pluss::make_timeline({
-    "2024-01-31T09:15:30Z",
-    "2024-02-29T23:45:00Z",
-    "2024-07-06T14:00:00Z",
-}));
-auto out = events.tl().week();
-std::cout << out;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto events = Shelf(pluss::make_timeline({
+      "2024-01-31T09:15:30Z",
+      "2024-02-29T23:45:00Z",
+      "2024-07-06T14:00:00Z",
+  }));
+  auto out = events.tl().week();
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  5
 1  9
 2  27
-
 ptype: Series
 ```
+<!-- /example -->
 
-## Notes
+### Example 2
 
-- Follows the ISO-8601 definition: weeks start on Monday, and week `1` is the
-  week containing the year's first Thursday. Because of this, dates in very
-  late December or very early January can report a week number that belongs
-  to the neighboring calendar year — `week()` alone doesn't disambiguate which
-  ISO year that week number belongs to.
-- `.tl()` requires the bound shelf to already be `Timeline`-kind —
-  the accessor's constructor throws otherwise.
-- A `NaT` row (or one already null on the underlying shelf) displays as
-  `"NULL"`.
+An error: a shelf without a value cannot be used.
+
+<!-- example: table/reference/shelf_timeline/week_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto events = Shelf(pluss::make_timeline({
+      "2024-01-31T09:15:30Z",
+      "2024-02-29T23:45:00Z",
+      "2024-07-06T14:00:00Z",
+  }));
+  Shelf bad;
+  try {
+    auto out = bad.tl().week();
+  } catch (const pluss::Error& e) {
+    std::cout << "week: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+week: Shelf::tl: Shelf is undefined. It has no value: it was declared without one, or its value was moved to another variable. Give it a value before passing it.
+```
+<!-- /example -->
+
+### Example 3
+
+The same call on the entries in the opposite order.
+
+<!-- example: table/reference/shelf_timeline/week_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto events = Shelf(pluss::make_timeline({"2024-07-06T14:00:00Z", "2024-02-29T23:45:00Z", "2024-01-31T09:15:30Z"}));
+  auto out = events.tl().week();
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+0  27
+1  9
+2  5
+ptype: Series
+```
+<!-- /example -->
 
 ## See Also
 
@@ -78,3 +155,4 @@ ptype: Series
     <span class="title">weekday</span>
   </a>
 </div>
+

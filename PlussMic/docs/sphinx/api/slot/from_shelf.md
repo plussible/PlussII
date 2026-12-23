@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 4f90befb9347 -->
 
 # Slot::from_shelf
 

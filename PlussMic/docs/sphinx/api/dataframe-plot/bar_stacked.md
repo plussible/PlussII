@@ -5,7 +5,7 @@
 
 [Back to DataFramePlotAccessor API Reference](../../dataframe_plot_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 pluss::pl::Studio DataFramePlotAccessor::bar_stacked() const
@@ -51,13 +51,12 @@ overlapping regions blend colors from every layer drawn there rather than showin
 color per band — raise `alpha` toward `1.0` for a fully solid, unambiguous per-band look.
 ```
 
-## Which features are drawn
-
-x comes first, then y, as on [`line()`](line.md). With no y-feature named, the y-features come from a feature
-selection: `features` in `BarStackedPlotOptions` (`all_features`, `include_features`, `exclude_features`), else the
-accessor-level selection in `DataFramePlotOptions`, else every numeric feature, all on one axes. Names in the
-call win over both. The rules, the directive error messages and compiled examples are on
-[`line()`](line.md).
+- No single-feature overload; only `RangeView`/`initializer_list` forms.
+- At least one y-feature is required.
+- Same "each layer fills from a flat zero baseline, correct shape via draw order" mechanism
+  as [`area_stacked()`](area_stacked.md) — see the note above.
+- Returns a `pluss::pl::Studio` — see [`line()`](line.md)'s important callout for how to
+  view or save the result.
 
 ## Parameters
 
@@ -86,83 +85,211 @@ Same three-step resolution as [`line()`](line.md).
     A figure with one pane containing one bar trace per requested y-feature, each stacked
     on the cumulative total of the ones before it.
 
-## Examples
+## Errors
 
-Example 1. A two-feature stack with an explicit categorical x-axis.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+A two-feature stack with an explicit categorical x-axis.
+
+<!-- example: table/reference/dataframe_plot/bar_stacked_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto breakdown = DataFrame({
-    {"city",         Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
-    {"sales",        Shelf(pluss::make_series({320.0, 180.0, 240.0}))},
-    {"returns_cost", Shelf(pluss::make_series({15.0, 8.0, 20.0}))},
-});
+#include <iostream>
 
-auto chart = breakdown.plot().bar_stacked("city", {"sales", "returns_cost"});
-chart.show();
+int main() {
+  using namespace pluss::table;
+
+  auto breakdown = DataFrame({
+      {"city",         Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
+      {"sales",        Shelf(pluss::make_series({320.0, 180.0, 240.0}))},
+      {"returns_cost", Shelf(pluss::make_series({15.0, 8.0, 20.0}))},
+  });
+
+  auto chart = breakdown.plot().bar_stacked("city", {"sales", "returns_cost"});
+
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
 ```
 
-Each city gets one bar whose bottom segment is `sales` and whose top segment (stacked above
-it) reaches `sales + returns_cost`.
+Output
 
-![Output of Example 1](img/bar_stacked-1.svg)
+```text
+panes: 1
+```
+<!-- /example -->
 
-Example 2. Three features stacked, via a reusable `RangeView`.
+### Example 2
 
+Three features stacked, via a reusable `RangeView`.
+
+<!-- example: table/reference/dataframe_plot/bar_stacked_2.cpp -->
 ```cpp
-auto parts_df = DataFrame({
-    {"city",    Shelf(pluss::make_note({"Accra", "Tema"}))},
-    {"product", Shelf(pluss::make_series({200.0, 120.0}))},
-    {"support", Shelf(pluss::make_series({80.0, 40.0}))},
-    {"other",   Shelf(pluss::make_series({15.0, 10.0}))},
-});
+#include <pluss/pluss.h>
 
-std::vector<std::string_view> parts{"product", "support", "other"};
-auto chart = parts_df.plot().bar_stacked("city", parts);
-chart.show();
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto parts_df = DataFrame({
+      {"city",    Shelf(pluss::make_note({"Accra", "Tema"}))},
+      {"product", Shelf(pluss::make_series({200.0, 120.0}))},
+      {"support", Shelf(pluss::make_series({80.0, 40.0}))},
+      {"other",   Shelf(pluss::make_series({15.0, 10.0}))},
+  });
+
+  std::vector<std::string_view> parts{"product", "support", "other"};
+  auto chart = parts_df.plot().bar_stacked("city", parts);
+
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
 ```
 
-![Output of Example 2](img/bar_stacked-2.svg)
+Output
 
-Example 3. No `x_feature`: falls back to the frame's own row labels, as with every other
-chart method on this accessor — see [`line()`](line.md)'s Example 3.
+```text
+panes: 1
+```
+<!-- /example -->
 
+### Example 3
+
+No `x_feature`: falls back to the frame's own row labels, as with every other chart method on this accessor — see [`line()`](line.md)'s Example 3.
+
+<!-- example: table/reference/dataframe_plot/bar_stacked_3.cpp -->
 ```cpp
-auto chart = breakdown.plot().bar_stacked({"sales", "returns_cost"});
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto breakdown = DataFrame({
+      {"city",         Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
+      {"sales",        Shelf(pluss::make_series({320.0, 180.0, 240.0}))},
+      {"returns_cost", Shelf(pluss::make_series({15.0, 8.0, 20.0}))},
+  });
+  auto chart = breakdown.plot().bar_stacked({"sales", "returns_cost"});
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
 ```
 
-![Output of Example 3](img/bar_stacked-3.svg)
+Output
 
-Example 4. An explicit `BarStackedPlotOptions`, raising opacity toward a fully solid look.
+```text
+panes: 1
+```
+<!-- /example -->
 
+### Example 4
+
+An explicit `BarStackedPlotOptions`, raising opacity toward a fully solid look.
+
+<!-- example: table/reference/dataframe_plot/bar_stacked_4.cpp -->
 ```cpp
-BarStackedPlotOptions stacked_options;
-stacked_options.alpha = 1.0;
-stacked_options.line_width = 1.2;
+#include <pluss/pluss.h>
 
-auto chart = breakdown.plot().bar_stacked("city", {"sales", "returns_cost"}, stacked_options);
-chart.show();
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto breakdown = DataFrame({
+      {"city",         Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
+      {"sales",        Shelf(pluss::make_series({320.0, 180.0, 240.0}))},
+      {"returns_cost", Shelf(pluss::make_series({15.0, 8.0, 20.0}))},
+  });
+  BarStackedPlotOptions stacked_options;
+  stacked_options.alpha = 1.0;
+  stacked_options.line_width = 1.2;
+
+  auto chart = breakdown.plot().bar_stacked("city", {"sales", "returns_cost"}, stacked_options);
+
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
 ```
 
-![Output of Example 4](img/bar_stacked-4.svg)
+Output
 
-Example 5. The `initializer_list` overload with an explicit options object.
+```text
+panes: 1
+```
+<!-- /example -->
 
+### Example 5
+
+The `initializer_list` overload with an explicit options object.
+
+<!-- example: table/reference/dataframe_plot/bar_stacked_5.cpp -->
 ```cpp
-auto chart = breakdown.plot().bar_stacked("city", {"sales", "returns_cost"}, stacked_options);
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  BarStackedPlotOptions stacked_options;
+  stacked_options.alpha = 1.0;
+  stacked_options.line_width = 1.2;
+  auto breakdown = DataFrame({
+      {"city",         Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
+      {"sales",        Shelf(pluss::make_series({320.0, 180.0, 240.0}))},
+      {"returns_cost", Shelf(pluss::make_series({15.0, 8.0, 20.0}))},
+  });
+  auto chart = breakdown.plot().bar_stacked("city", {"sales", "returns_cost"}, stacked_options);
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
 ```
 
-![Output of Example 5](img/bar_stacked-5.svg)
+Output
 
-## Notes
+```text
+panes: 1
+```
+<!-- /example -->
 
-- No single-feature overload; only `RangeView`/`initializer_list` forms.
-- At least one y-feature is required.
-- Same "each layer fills from a flat zero baseline, correct shape via draw order" mechanism
-  as [`area_stacked()`](area_stacked.md) — see the note above.
-- Returns a `pluss::pl::Studio` — see [`line()`](line.md)'s important callout for how to
-  view or save the result.
+### Example 6
+
+An error: a frame without a value cannot be used.
+
+<!-- example: table/reference/dataframe_plot/bar_stacked_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto breakdown = DataFrame({
+      {"city",         Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
+      {"sales",        Shelf(pluss::make_series({320.0, 180.0, 240.0}))},
+      {"returns_cost", Shelf(pluss::make_series({15.0, 8.0, 20.0}))},
+  });
+  DataFrame bad;
+  try {
+    auto chart = bad.plot().bar_stacked("city", {"sales", "returns_cost"});
+  } catch (const pluss::Error& e) {
+    std::cout << "bar_stacked: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+bar_stacked: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -182,3 +309,4 @@ auto chart = breakdown.plot().bar_stacked("city", {"sales", "returns_cost"}, sta
     <span class="title">bootstrap</span>
   </a>
 </div>
+

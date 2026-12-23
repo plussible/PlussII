@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: ae8137543909 -->
 
 # Registry::count_kinds
 

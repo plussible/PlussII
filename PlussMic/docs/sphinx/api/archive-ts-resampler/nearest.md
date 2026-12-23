@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 2acfb47c00f5 -->
 
 # ArchiveTsResampler::nearest
 

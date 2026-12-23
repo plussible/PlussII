@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 97614789c61e -->
 
 # Stream::extract
 

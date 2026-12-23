@@ -1,11 +1,11 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 8d55339ab7b4 -->
+<!-- pluss-signature-hash: 3f5b60b3e713 -->
 
 # DataFrameLabelAccessor::fillnull
 
 [Back to DataFrameLabelAccessor API Reference](../../dataframe_label_accessor_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 Shelf DataFrameLabelAccessor::fillnull(double value) const
@@ -25,6 +25,16 @@ Pick the overload matching the case labels' own kind: `double` for a numeric
 (`Series`) axis, `std::string_view`/`const char*` for `Note`, `Timeline` for a
 `Timeline` axis.
 
+- Returns values only; chain into [`set()`](set.md) to actually update the
+  frame's case labels.
+- Choose the overload matching the case labels' `ShelfKind` — passing a
+  `double` to a `Note` axis (or vice versa) doesn't fit any overload and won't
+  compile.
+- The `std::string_view`/`const char*` overloads work the same way as
+  Example 1's `double` overload, just for a `Note`-kind axis instead of a
+  numeric one — pass the replacement text directly, e.g.
+  `readings.labels().fillnull("unknown")`.
+
 ## Parameters
 
 **value**
@@ -38,23 +48,37 @@ own kind.
     The case-label values with nulls replaced — not yet applied back to the
     frame.
 
-## Examples
+## Errors
 
-Example 1. Fill a null in a numeric case-label axis.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Fill a null in a numeric case-label axis.
+
+<!-- example: table/reference/dataframe_label/fillnull_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto readings = DataFrame(
-    {{"value", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}},
-    Shelf(pluss::make_series({10.0, 0.0, 30.0}), pluss::make_series(std::vector<bool>{true, false, true})));
-std::cout << readings;
+#include <iostream>
 
-auto filled = readings.labels().fillnull(0.0);
-std::cout << filled;
+int main() {
+  using namespace pluss::table;
+
+  auto readings = DataFrame(
+      {{"value", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}},
+      Shelf(pluss::make_series({10.0, 0.0, 30.0}), pluss::make_series(std::vector<bool>{true, false, true})));
+  std::cout << readings; std::cout << "\n";
+
+  auto filled = readings.labels().fillnull(0.0);
+  std::cout << filled; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (before)
+Output
 
 ```text
 ============
@@ -65,37 +89,38 @@ NULL | 2
 30   | 3    
 ------------
 [3 cs x 1 feat]
-```
-
-### Output (filled values, not yet applied)
-
-```text
 0  10
 1  0
 2  30
 ptype: Series
 ```
+<!-- /example -->
 
-`filled` is a bare `Shelf` — the middle case label's `NULL` became `0`, but
-`readings` itself is unchanged unless you call
-`readings.labels().set(filled)` to apply it.
+### Example 2
 
-Example 2. Fill a `NaT` in a `Timeline` case-label axis, using the
-`pluss::Timeline` overload.
+Fill a `NaT` in a `Timeline` case-label axis, using the `pluss::Timeline` overload.
 
+<!-- example: table/reference/dataframe_label/fillnull_2.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto readings = DataFrame(
-    {{"value", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}},
-    Shelf(pluss::make_timeline({"2024-01-01T00:00:00Z", "", "2024-01-03T00:00:00Z"})));
-std::cout << readings;
+#include <iostream>
 
-auto filled = readings.labels().fillnull(pluss::make_timeline("2024-01-02T00:00:00Z"));
-std::cout << filled;
+int main() {
+  using namespace pluss::table;
+
+  auto readings = DataFrame(
+      {{"value", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}},
+      Shelf(pluss::make_timeline({"2024-01-01T00:00:00Z", "", "2024-01-03T00:00:00Z"})));
+  std::cout << readings; std::cout << "\n";
+
+  auto filled = readings.labels().fillnull(pluss::make_timeline("2024-01-02T00:00:00Z"));
+  std::cout << filled; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (before)
+Output
 
 ```text
 ==============================
@@ -106,33 +131,46 @@ NaT                    | 2
 2024-01-03 00:00:00.0~ | 3    
 ------------------------------
 [3 cs x 1 feat]
-```
-
-### Output (filled values, not yet applied)
-
-```text
 0  2024-01-01 00:00:00.0~
 1  NaT
 2  2024-01-03 00:00:00.0~
 ptype: Timeline
 ```
+<!-- /example -->
 
-The empty string in the constructor produced a `NaT` middle label, displayed
-as `NULL`; `fillnull` replaces it with the single supplied `pluss::Timeline`
-value, `2024-01-02`. As in Example 1, this is still just the filled values —
-`readings` itself needs `readings.labels().set(filled)` to actually change.
+### Example 3
 
-## Notes
+An error: a frame without a value cannot be used.
 
-- Returns values only; chain into [`set()`](set.md) to actually update the
-  frame's case labels.
-- Choose the overload matching the case labels' `ShelfKind` — passing a
-  `double` to a `Note` axis (or vice versa) doesn't fit any overload and won't
-  compile.
-- The `std::string_view`/`const char*` overloads work the same way as
-  Example 1's `double` overload, just for a `Note`-kind axis instead of a
-  numeric one — pass the replacement text directly, e.g.
-  `readings.labels().fillnull("unknown")`.
+<!-- example: table/reference/dataframe_label/fillnull_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto readings = DataFrame(
+      {{"value", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}},
+      Shelf(pluss::make_series({10.0, 0.0, 30.0}), pluss::make_series(std::vector<bool>{true, false, true})));
+  DataFrame bad;
+  try {
+    auto filled = bad.labels().fillnull(0.0);
+  } catch (const pluss::Error& e) {
+    std::cout << "fillnull: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+fillnull: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
+
 ## See Also
 
 - [`DataFrameLabelAccessor::isnull`](isnull.md),
@@ -151,3 +189,4 @@ value, `2024-01-02`. As in Example 1, this is still just the filled values —
     <span class="title">find</span>
   </a>
 </div>
+

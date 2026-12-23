@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 148ab5181847 -->
 
 # Catalog::identity
 

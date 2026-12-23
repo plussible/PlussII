@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 445e348804c6 -->
 
 # Registry::pow
 

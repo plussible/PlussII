@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 79bf9123403b -->
 
 # Registry::rxor
 

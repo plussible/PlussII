@@ -19,6 +19,17 @@ an explicit `TsOptions.anchor`, if one was set). This is a per-group trailing
 aggregate — not a resample-style bucketing — so the result has exactly one row
 per distinct group, not one row per original observation.
 
+- Requires `TsOptions.group` to already be set (via
+  `df.features({...}).ts({.group = df.features("group_col")})`, extracting the
+  group column *before* narrowing to the numeric value feature, exactly as shown
+  above) — the accessor throws at construction otherwise.
+- The window is right-closed by default (`WindowClosure::Right`, set via
+  [`window()`](../dataframe-ts/window.md)'s `closure` parameter): it excludes the
+  anchor-minus-duration boundary itself and includes the anchor.
+- With no explicit `TsOptions.anchor`, each group's own anchor is that group's
+  *own* maximum time-axis value — different groups can anchor to different
+  instants.
+
 ## Parameters
 
 **value_feature** (`std::string_view`, default empty)
@@ -32,28 +43,37 @@ on the accessor, in which case that feature is used automatically.
     One row per distinct group, with a group-key column (or columns) and a
     `"sum_" + value_feature` column.
 
-## Examples
+## Practical Examples
 
-Example 1. Sum each sensor's readings over the trailing 2 days ending at that
-sensor's own last reading.
+### Example 1
 
+Sum each sensor's readings over the trailing 2 days ending at that sensor's own last reading.
+
+<!-- example: table/reference/dataframe_ts_window/sum_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto readings = DataFrame(
-    {{"sensor_id", Shelf(pluss::make_note({"A", "A", "A", "B", "B", "B"}))},
-     {"value",     Shelf(pluss::make_series({10.0, 20.0, 15.0, 5.0, 8.0, 12.0}))}},
-    Shelf(pluss::make_timeline({
-        "2024-01-01T00:00:00Z", "2024-01-03T00:00:00Z", "2024-01-04T00:00:00Z",
-        "2024-01-02T00:00:00Z", "2024-01-05T00:00:00Z", "2024-01-06T00:00:00Z"})));
-std::cout << readings;
+#include <iostream>
 
-auto groups = readings.features("sensor_id");
-auto out = readings.features({"value"}).ts({.group = groups}).window("2d").sum();
-std::cout << out;
+int main() {
+  using namespace pluss::table;
+
+  auto readings = DataFrame(
+      {{"sensor_id", Shelf(pluss::make_note({"A", "A", "A", "B", "B", "B"}))},
+       {"value",     Shelf(pluss::make_series({10.0, 20.0, 15.0, 5.0, 8.0, 12.0}))}},
+      Shelf(pluss::make_timeline({
+          "2024-01-01T00:00:00Z", "2024-01-03T00:00:00Z", "2024-01-04T00:00:00Z",
+          "2024-01-02T00:00:00Z", "2024-01-05T00:00:00Z", "2024-01-06T00:00:00Z"})));
+  std::cout << readings; std::cout << "\n";
+
+  auto groups = readings.features("sensor_id");
+  auto out = readings.features({"value"}).ts({.group = groups}).window("2d").sum();
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (before)
+Output
 
 ```text
 =============================
@@ -67,11 +87,6 @@ std::cout << out;
 2024-01-06 | B          12   
 -----------------------------
 [6 cs x 2 feat]
-```
-
-### Output (after)
-
-```text
 ===========================
      | sensor_id  sum_value
 ---------------------------
@@ -80,35 +95,38 @@ std::cout << out;
 ---------------------------
 [2 cs x 2 feat]
 ```
+<!-- /example -->
 
-Sensor `A`'s most recent reading is `2024-01-04`; the trailing 2-day window
-`(2024-01-02, 2024-01-04]` includes `2024-01-03` (`20`) and `2024-01-04` (`15`),
-but excludes `2024-01-01` (too early), so `sum_value = 35`. Sensor `B`'s most
-recent reading is `2024-01-06`; the window `(2024-01-04, 2024-01-06]` includes
-`2024-01-05` (`8`) and `2024-01-06` (`12`), giving `sum_value = 20`. Groups appear
-in the order they first occur in the source (`A` before `B`).
+### Example 2
 
-Example 2. Pass `value_feature` explicitly when more than one feature is bound
-on the accessor.
+Pass `value_feature` explicitly when more than one feature is bound on the accessor.
 
+<!-- example: table/reference/dataframe_ts_window/sum_2.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto readings = DataFrame(
-    {{"sensor_id", Shelf(pluss::make_note({"A", "A", "B", "B"}))},
-     {"temp",      Shelf(pluss::make_series({10.0, 20.0, 5.0, 8.0}))},
-     {"humidity",  Shelf(pluss::make_series({40.0, 42.0, 55.0, 50.0}))}},
-    Shelf(pluss::make_timeline({
-        "2024-01-01T00:00:00Z", "2024-01-02T00:00:00Z",
-        "2024-01-01T00:00:00Z", "2024-01-02T00:00:00Z"})));
-std::cout << readings;
+#include <iostream>
 
-auto groups = readings.features("sensor_id");
-auto out = readings.features({"temp", "humidity"}).ts({.group = groups}).window("2d").sum("humidity");
-std::cout << out;
+int main() {
+  using namespace pluss::table;
+
+  auto readings = DataFrame(
+      {{"sensor_id", Shelf(pluss::make_note({"A", "A", "B", "B"}))},
+       {"temp",      Shelf(pluss::make_series({10.0, 20.0, 5.0, 8.0}))},
+       {"humidity",  Shelf(pluss::make_series({40.0, 42.0, 55.0, 50.0}))}},
+      Shelf(pluss::make_timeline({
+          "2024-01-01T00:00:00Z", "2024-01-02T00:00:00Z",
+          "2024-01-01T00:00:00Z", "2024-01-02T00:00:00Z"})));
+  std::cout << readings; std::cout << "\n";
+
+  auto groups = readings.features("sensor_id");
+  auto out = readings.features({"temp", "humidity"}).ts({.group = groups}).window("2d").sum("humidity");
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (before)
+Output
 
 ```text
 ======================================
@@ -120,11 +138,6 @@ std::cout << out;
 2024-01-02 | B          8     50      
 --------------------------------------
 [4 cs x 3 feat]
-```
-
-### Output (after)
-
-```text
 ==============================
      | sensor_id  sum_humidity
 ------------------------------
@@ -133,52 +146,41 @@ std::cout << out;
 ------------------------------
 [2 cs x 2 feat]
 ```
+<!-- /example -->
 
-With two features bound (`temp` and `humidity`), `value_feature` can no longer
-be inferred — naming `"humidity"` explicitly picks it out and leaves `temp`
-untouched by the aggregate.
+### Example 3
 
-Example 3. Call `.window(...)` without first setting `TsOptions.group`, to
-see it throw immediately — before `sum()` is even called.
+Call `.window(...)` without first setting `TsOptions.group`, to see it throw immediately — before `sum()` is even called.
 
+<!-- example: table/reference/dataframe_ts_window/sum_3.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto readings = DataFrame(
-    {{"value", Shelf(pluss::make_series({10.0, 20.0, 15.0}))}},
-    Shelf(pluss::make_timeline({
-        "2024-01-01T00:00:00Z", "2024-01-03T00:00:00Z", "2024-01-04T00:00:00Z"})));
+#include <iostream>
 
-try {
-  auto windowed = readings.ts().window("2d");
-} catch (const pluss::Error& e) {
-  std::cout << std::string(e.message()).substr(0, 56) << "\n";
+int main() {
+  using namespace pluss::table;
+
+  auto readings = DataFrame(
+      {{"value", Shelf(pluss::make_series({10.0, 20.0, 15.0}))}},
+      Shelf(pluss::make_timeline({
+          "2024-01-01T00:00:00Z", "2024-01-03T00:00:00Z", "2024-01-04T00:00:00Z"})));
+
+  try {
+    auto windowed = readings.ts().window("2d");
+  } catch (const pluss::Error& e) {
+    std::cout << std::string(e.message()).substr(0, 56) << "\n";
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
 DataFrameTsAccessor::window: TsOptions.group is required
 ```
-
-The check happens as soon as `.window(...)` builds the
-`DataFrameTsWindowAccessor` — `sum()` (or any other aggregate) never even
-gets a chance to run without a group already set via
-`df.features({...}).ts({.group = df.features("group_col")})`.
-
-## Notes
-
-- Requires `TsOptions.group` to already be set (via
-  `df.features({...}).ts({.group = df.features("group_col")})`, extracting the
-  group column *before* narrowing to the numeric value feature, exactly as shown
-  above) — the accessor throws at construction otherwise.
-- The window is right-closed by default (`WindowClosure::Right`, set via
-  [`window()`](../dataframe-ts/window.md)'s `closure` parameter): it excludes the
-  anchor-minus-duration boundary itself and includes the anchor.
-- With no explicit `TsOptions.anchor`, each group's own anchor is that group's
-  *own* maximum time-axis value — different groups can anchor to different
-  instants.
+<!-- /example -->
 
 ## See Also
 
@@ -198,3 +200,4 @@ gets a chance to run without a group already set via
     <span class="title">min</span>
   </a>
 </div>
+

@@ -5,7 +5,7 @@
 
 [Back to DataFramePlotAccessor API Reference](../../dataframe_plot_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 pluss::pl::Studio DataFramePlotAccessor::scatter(std::string_view x_feature,
@@ -41,6 +41,20 @@ numeric `Series` hue feature throws `"DataFrame::plot().scatter: hue feature '<n
 be note-like or time-like"`. If you want to color by a numeric value, bucket or cast it to
 text first (e.g. with `bucketize()` or `note()`-family conversions).
 ```
+
+- `x_feature`/`y_feature` are required, non-optional arguments — there is no row-label
+  fallback the way `line()`/`bar()`/etc. have for a single axis.
+- `hue_feature` resolves through `options.default_hue_feature` the same way `x_feature`
+  resolves through `default_x_feature` elsewhere, but a resolved hue feature must be
+  Note-, Timeline-, or TimeIndex-kind or the call throws — see the important callout above.
+- Hue groups are ordered by first appearance in the data, not sorted.
+- `fit_line = true` fits and draws a line of best fit directly on top of the point cloud —
+  one per hue group when `hue_feature` is set, each color-matched to its own group. For
+  fit shapes beyond a polynomial least-squares fit (robust regression, LOWESS, a
+  bootstrap confidence interval), see the note above and Example 9 for `PlussPl`'s
+  `flash::regplot`/`flash::lmplot` instead.
+- Returns a `pluss::pl::Studio` — see [`line()`](line.md)'s important callout for how to
+  view or save the result.
 
 ## Parameters
 
@@ -88,204 +102,354 @@ is `false`.
     distinct hue value (each its own color, with a legend) when `hue_feature` resolves to
     something.
 
-## Examples
+## Errors
 
-Example 1. Plain scatter, no hue.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Plain scatter, no hue.
+
+<!-- example: table/reference/dataframe_plot/scatter_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto students = DataFrame({
-    {"midterm", Shelf(pluss::make_series({71.0, 82.0, 93.0, 65.0, 88.0}))},
-    {"final",   Shelf(pluss::make_series({75.0, 85.0, 91.0, 60.0, 92.0}))},
-    {"cohort",  Shelf(pluss::make_note({"Morning", "Evening", "Morning", "Evening", "Morning"}))},
-});
+#include <iostream>
 
-auto chart = students.plot().scatter("midterm", "final");
-chart.show();
-```
+int main() {
+  using namespace pluss::table;
 
-Every row becomes one point at `(midterm, final)`; no legend is shown since there's no hue.
+  auto students = DataFrame({
+      {"midterm", Shelf(pluss::make_series({71.0, 82.0, 93.0, 65.0, 88.0}))},
+      {"final",   Shelf(pluss::make_series({75.0, 85.0, 91.0, 60.0, 92.0}))},
+      {"cohort",  Shelf(pluss::make_note({"Morning", "Evening", "Morning", "Evening", "Morning"}))},
+  });
 
-![Output of Example 1](img/scatter-1.svg)
+  auto chart = students.plot().scatter("midterm", "final");
 
-Example 2. With a categorical hue feature: points split into one trace per distinct cohort
-value, each its own color.
-
-```cpp
-auto chart = students.plot().scatter("midterm", "final", "cohort");
-chart.show();
-```
-
-Two traces are drawn — `"Morning"` and `"Evening"` — in the order those values first appear
-in the data (row 0 is `"Morning"`, so it becomes the first group; row 1 introduces
-`"Evening"` as the second), **not** sorted alphabetically. A legend labeled with each
-cohort value is shown automatically.
-
-![Output of Example 2](img/scatter-2.svg)
-
-Example 3. A shared `default_hue_feature`, set once on the accessor and reused across
-calls, mirroring [`line()`](line.md)'s `default_x_feature` pattern.
-
-```cpp
-DataFramePlotOptions options;
-options.default_hue_feature = "cohort";
-
-auto plot = students.plot(options);
-auto chart1 = plot.scatter("midterm", "final");                 // hue defaults to "cohort"
-auto chart2 = plot.scatter("midterm", "final", std::nullopt);   // std::nullopt explicitly suppresses hue
-```
-
-`chart1` picks up `"cohort"` from the accessor-level default without repeating it.
-`chart2` demonstrates that passing `std::nullopt` explicitly, rather than simply omitting
-the argument, also resolves through `default_hue_feature` resolution the same way — to
-truly force "no hue regardless of the accessor default," a caller would need to build a
-separate accessor without `default_hue_feature` set.
-
-`chart1` (hue defaults to `"cohort"`):
-
-![Output of Example 3, chart1](img/scatter-3-a.svg)
-
-`chart2` (`std::nullopt` explicitly, still resolves to `"cohort"`):
-
-![Output of Example 3, chart2](img/scatter-3-b.svg)
-
-Example 4. The type-requirement throw: a purely numeric hue feature is rejected.
-
-```cpp
-try {
-  auto bad = students.plot().scatter("midterm", "final", "final");
-} catch (const pluss::Error& e) {
-  std::cout << e.message();
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
 }
 ```
 
-### Output
+Output
+
+```text
+panes: 1
+```
+<!-- /example -->
+
+### Example 2
+
+With a categorical hue feature: points split into one trace per distinct cohort value, each its own color.
+
+<!-- example: table/reference/dataframe_plot/scatter_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto students = DataFrame({
+      {"midterm", Shelf(pluss::make_series({71.0, 82.0, 93.0, 65.0, 88.0}))},
+      {"final",   Shelf(pluss::make_series({75.0, 85.0, 91.0, 60.0, 92.0}))},
+      {"cohort",  Shelf(pluss::make_note({"Morning", "Evening", "Morning", "Evening", "Morning"}))},
+  });
+  auto chart = students.plot().scatter("midterm", "final", "cohort");
+
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+panes: 1
+```
+<!-- /example -->
+
+### Example 3
+
+A shared `default_hue_feature`, set once on the accessor and reused across calls, mirroring [`line()`](line.md)'s `default_x_feature` pattern.
+
+<!-- example: table/reference/dataframe_plot/scatter_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto students = DataFrame({
+      {"midterm", Shelf(pluss::make_series({71.0, 82.0, 93.0, 65.0, 88.0}))},
+      {"final",   Shelf(pluss::make_series({75.0, 85.0, 91.0, 60.0, 92.0}))},
+      {"cohort",  Shelf(pluss::make_note({"Morning", "Evening", "Morning", "Evening", "Morning"}))},
+  });
+  DataFramePlotOptions options;
+  options.default_hue_feature = "cohort";
+
+  auto plot = students.plot(options);
+  auto chart1 = plot.scatter("midterm", "final");                 // hue defaults to "cohort"
+  auto chart2 = plot.scatter("midterm", "final", std::nullopt);   // std::nullopt explicitly suppresses hue
+  std::cout << "panes: " << chart2.panes().size() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+panes: 1
+```
+<!-- /example -->
+
+### Example 4
+
+The type-requirement throw: a purely numeric hue feature is rejected.
+
+<!-- example: table/reference/dataframe_plot/scatter_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto students = DataFrame({
+      {"midterm", Shelf(pluss::make_series({71.0, 82.0, 93.0, 65.0, 88.0}))},
+      {"final",   Shelf(pluss::make_series({75.0, 85.0, 91.0, 60.0, 92.0}))},
+      {"cohort",  Shelf(pluss::make_note({"Morning", "Evening", "Morning", "Evening", "Morning"}))},
+  });
+  try {
+    auto bad = students.plot().scatter("midterm", "final", "final");
+  } catch (const pluss::Error& e) {
+    std::cout << e.message();
+  }
+  return 0;
+}
+```
+
+Output
 
 ```text
 DataFrame::plot().scatter: hue feature 'final' must be note-like or time-like
 ```
+<!-- /example -->
 
-`"final"` is a plain numeric `Series`, not Note/Timeline/TimeIndex-kind, so it fails the
-hue type check even though it's a perfectly valid `x_feature`/`y_feature`.
+### Example 5
 
-Example 5. An explicit `ScatterPlotOptions`.
+An explicit `ScatterPlotOptions`.
 
+<!-- example: table/reference/dataframe_plot/scatter_5.cpp -->
 ```cpp
-ScatterPlotOptions scatter_options;
-scatter_options.alpha = 0.6;
-scatter_options.line_width = 1.5;
+#include <pluss/pluss.h>
 
-auto chart = students.plot().scatter("midterm", "final", "cohort", scatter_options);
-chart.show();
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto students = DataFrame({
+      {"midterm", Shelf(pluss::make_series({71.0, 82.0, 93.0, 65.0, 88.0}))},
+      {"final",   Shelf(pluss::make_series({75.0, 85.0, 91.0, 60.0, 92.0}))},
+      {"cohort",  Shelf(pluss::make_note({"Morning", "Evening", "Morning", "Evening", "Morning"}))},
+  });
+  ScatterPlotOptions scatter_options;
+  scatter_options.alpha = 0.6;
+  scatter_options.line_width = 1.5;
+
+  auto chart = students.plot().scatter("midterm", "final", "cohort", scatter_options);
+
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
 ```
 
-![Output of Example 5](img/scatter-5.svg)
+Output
 
-```{important} fit_line overlays a line of best fit — one per hue group, if hue is set
-`ScatterPlotOptions::fit_line = true` fits and draws a line of best fit (linear by
-default; see `fit_order`) directly on top of the point cloud, without leaving this
-accessor. With no `hue_feature`, one fit line is drawn through every point. With a
-`hue_feature`, one **separate** fit line is drawn per hue group, each colored to match its
-own group's points — computed independently per group, not one shared fit across all
-points regardless of hue. `fit_ci = true` additionally shades a confidence band around
-each fit line, sized by `fit_confidence_level`. See Examples 6–8.
+```text
+panes: 1
 ```
+<!-- /example -->
 
-Example 6. `fit_line = true`, no hue: a single line of best fit through every point.
+### Example 6
 
+`fit_line = true`, no hue: a single line of best fit through every point.
+
+<!-- example: table/reference/dataframe_plot/scatter_6.cpp -->
 ```cpp
-ScatterPlotOptions fit_options;
-fit_options.fit_line = true;
+#include <pluss/pluss.h>
 
-auto chart = students.plot().scatter("midterm", "final", std::nullopt, fit_options);
-chart.show();
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto students = DataFrame({
+      {"midterm", Shelf(pluss::make_series({71.0, 82.0, 93.0, 65.0, 88.0}))},
+      {"final",   Shelf(pluss::make_series({75.0, 85.0, 91.0, 60.0, 92.0}))},
+      {"cohort",  Shelf(pluss::make_note({"Morning", "Evening", "Morning", "Evening", "Morning"}))},
+  });
+  ScatterPlotOptions fit_options;
+  fit_options.fit_line = true;
+
+  auto chart = students.plot().scatter("midterm", "final", std::nullopt, fit_options);
+
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
 ```
 
-![Output of Example 6](img/scatter-6.svg)
+Output
 
-Example 7. `fit_line = true` together with `hue_feature`: one fit line per hue group,
-each color-matched to its own group's points.
+```text
+panes: 1
+```
+<!-- /example -->
 
+### Example 7
+
+`fit_line = true` together with `hue_feature`: one fit line per hue group, each color-matched to its own group's points.
+
+<!-- example: table/reference/dataframe_plot/scatter_7.cpp -->
 ```cpp
-ScatterPlotOptions fit_options;
-fit_options.fit_line = true;
+#include <pluss/pluss.h>
 
-auto chart = students.plot().scatter("midterm", "final", "cohort", fit_options);
-chart.show();
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto students = DataFrame({
+      {"midterm", Shelf(pluss::make_series({71.0, 82.0, 93.0, 65.0, 88.0}))},
+      {"final",   Shelf(pluss::make_series({75.0, 85.0, 91.0, 60.0, 92.0}))},
+      {"cohort",  Shelf(pluss::make_note({"Morning", "Evening", "Morning", "Evening", "Morning"}))},
+  });
+  ScatterPlotOptions fit_options;
+  fit_options.fit_line = true;
+
+  auto chart = students.plot().scatter("midterm", "final", "cohort", fit_options);
+
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
 ```
 
-![Output of Example 7](img/scatter-7.svg)
+Output
 
-The `"Morning"` group's points and its fit line share one color; `"Evening"`'s points and
-fit line share the other. Each fit is computed only from that group's own points, not from
-the combined data.
+```text
+panes: 1
+```
+<!-- /example -->
 
-Example 8. `fit_ci = true`: a shaded confidence band around the fit.
+### Example 8
 
+`fit_ci = true`: a shaded confidence band around the fit.
+
+<!-- example: table/reference/dataframe_plot/scatter_8.cpp -->
 ```cpp
-ScatterPlotOptions fit_options;
-fit_options.fit_line = true;
-fit_options.fit_ci = true;
+#include <pluss/pluss.h>
 
-auto chart = students.plot().scatter("midterm", "final", std::nullopt, fit_options);
-chart.show();
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto students = DataFrame({
+      {"midterm", Shelf(pluss::make_series({71.0, 82.0, 93.0, 65.0, 88.0}))},
+      {"final",   Shelf(pluss::make_series({75.0, 85.0, 91.0, 60.0, 92.0}))},
+      {"cohort",  Shelf(pluss::make_note({"Morning", "Evening", "Morning", "Evening", "Morning"}))},
+  });
+  ScatterPlotOptions fit_options;
+  fit_options.fit_line = true;
+  fit_options.fit_ci = true;
+
+  auto chart = students.plot().scatter("midterm", "final", std::nullopt, fit_options);
+
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
 ```
 
-![Output of Example 8](img/scatter-8.svg)
+Output
 
-```{note} Need more than fit_line offers? PlussPl's flash::regplot has robust and LOWESS fits too
-`fit_line` covers the common case — a polynomial least-squares fit, optionally with an
-analytic confidence band. For robust regression, LOWESS smoothing, or a bootstrap
-(rather than analytic) confidence interval, `ScatterPlotOptions` has no field for it —
-reach for `PlussPl`'s `pluss::pl::flash::regplot(pane, x, y, options)` directly on a pane
-you build yourself, passing each column's values as a `pluss::Series` (obtained via
-`frame.features(name).value()`, then assigned to an explicit `pluss::Series` variable, not
-`auto`, since a `Shelf::value()`'s `ShelfValue` converts implicitly to several payload
-types and `auto` would leave the conversion target ambiguous). See Example 9.
+```text
+panes: 1
 ```
+<!-- /example -->
 
-Example 9. Reaching past `fit_line` for `PlussPl`'s `flash::regplot` directly, when a
-fit shape `ScatterPlotOptions` doesn't expose is needed.
+### Example 9
 
+Reaching past `fit_line` for `PlussPl`'s `flash::regplot` directly, when a fit shape `ScatterPlotOptions` doesn't expose is needed.
+
+<!-- example: table/reference/dataframe_plot/scatter_9.cpp -->
 ```cpp
-#include "pluss/pl/flash/flash.h"
+#include <pluss/pluss.h>
 
-pluss::Series midterm_series = students.features("midterm").value();
-pluss::Series final_series = students.features("final").value();
+#include <iostream>
 
-auto fig = pluss::pl::studio("scores_fit");
-auto& pane = fig.pane2();
-pane.x_label("midterm").y_label("final");
-pluss::pl::flash::regplot(pane, midterm_series, final_series);
-fig.show();
+int main() {
+  using namespace pluss::table;
+  auto students = DataFrame({
+      {"midterm", Shelf(pluss::make_series({71.0, 82.0, 93.0, 65.0, 88.0}))},
+      {"final",   Shelf(pluss::make_series({75.0, 85.0, 91.0, 60.0, 92.0}))},
+      {"cohort",  Shelf(pluss::make_note({"Morning", "Evening", "Morning", "Evening", "Morning"}))},
+  });
+
+  pluss::Series midterm_series = students.features("midterm").value();
+  pluss::Series final_series = students.features("final").value();
+
+  auto fig = pluss::pl::studio("scores_fit");
+  auto& pane = fig.pane2();
+  pane.x_label("midterm").y_label("final");
+  pluss::pl::flash::regplot(pane, midterm_series, final_series);
+
+  std::cout << "traces: " << pane.trace_count() << "\n";
+  return 0;
+}
 ```
 
-![Output of Example 9](img/scatter-9.svg)
+Output
 
-`regplot` draws the scatter cloud itself (equivalent to `scatter()`'s points) and then a
-linear fit (`RegPlotOptions::order = 1` by default) through them on the same pane, as two
-separate traces — this is exactly what `fit_line = true` does internally (see Example 6).
-The difference is `RegPlotOptions`'s extra fields `fit_line` doesn't expose: `robust`,
-`lowess`, and bootstrap-based `show_ci` (via `n_boot`) — see `PlussPl`'s own reference for
-the full value. `flash::lmplot(studio, x, y, options, title)` is the equivalent one-liner
-when you don't need to touch the pane yourself first.
+```text
+traces: 2
+```
+<!-- /example -->
 
-## Notes
+### Example 10
 
-- `x_feature`/`y_feature` are required, non-optional arguments — there is no row-label
-  fallback the way `line()`/`bar()`/etc. have for a single axis.
-- `hue_feature` resolves through `options.default_hue_feature` the same way `x_feature`
-  resolves through `default_x_feature` elsewhere, but a resolved hue feature must be
-  Note-, Timeline-, or TimeIndex-kind or the call throws — see the important callout above.
-- Hue groups are ordered by first appearance in the data, not sorted.
-- `fit_line = true` fits and draws a line of best fit directly on top of the point cloud —
-  one per hue group when `hue_feature` is set, each color-matched to its own group. For
-  fit shapes beyond a polynomial least-squares fit (robust regression, LOWESS, a
-  bootstrap confidence interval), see the note above and Example 9 for `PlussPl`'s
-  `flash::regplot`/`flash::lmplot` instead.
-- Returns a `pluss::pl::Studio` — see [`line()`](line.md)'s important callout for how to
-  view or save the result.
+An error: a frame without a value cannot be used.
+
+<!-- example: table/reference/dataframe_plot/scatter_10.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto students = DataFrame({
+      {"midterm", Shelf(pluss::make_series({71.0, 82.0, 93.0, 65.0, 88.0}))},
+      {"final",   Shelf(pluss::make_series({75.0, 85.0, 91.0, 60.0, 92.0}))},
+      {"cohort",  Shelf(pluss::make_note({"Morning", "Evening", "Morning", "Evening", "Morning"}))},
+  });
+  DataFrame bad;
+  try {
+    auto chart = bad.plot().scatter("midterm", "final");
+  } catch (const pluss::Error& e) {
+    std::cout << "scatter: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+scatter: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -309,3 +473,4 @@ when you don't need to touch the pane yourself first.
     <span class="title">scatter_matrix</span>
   </a>
 </div>
+

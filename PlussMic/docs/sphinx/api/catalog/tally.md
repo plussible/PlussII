@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: b7f63c8f7295 -->
 
 # Catalog::tally
 

@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: c85f53d1d359 -->
 
 # Stream::fold
 

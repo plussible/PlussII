@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: f2f46e130440 -->
 
 # Stream::window
 

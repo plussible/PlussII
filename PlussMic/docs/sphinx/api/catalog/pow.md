@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 59dab3a2399d -->
 
 # Catalog::pow
 

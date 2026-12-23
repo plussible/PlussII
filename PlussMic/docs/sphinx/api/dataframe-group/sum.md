@@ -5,7 +5,7 @@
 
 [Back to DataFrameGroupBuilder API Reference](../../dataframe_group_accessor_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 DataFrame DataFrameGrouped::sum() const
@@ -23,6 +23,13 @@ remaining value feature.
 When you pass one or more feature names, `sum(...)` only aggregates those selected
 value features instead of every remaining non-key value feature.
 
+- Intended for additive value features; summing non-numeric features throws, the
+  same as [`agg()`](agg.md) with `GroupOp::Sum`.
+- Equivalent in spirit to `agg({{"", "amount", GroupOp::Sum}, ...})`, but with
+  automatic spec generation (and automatic `{feature}_sum` naming) for every current
+  value feature.
+- A group where the value feature is entirely null sums to null, not `0`.
+
 ## Parameters
 
 **feature** / **features** (`std::string_view` / `initializer_list<string_view>` /
@@ -37,27 +44,37 @@ remaining non-key value feature on the current frame.
     One row per group. The group key column(s) come first, followed by one
     `{feature}_sum` column per non-key value feature.
 
-## Examples
+## Practical Examples
 
-Example 1. Sum both remaining value features per city.
+### Example 1
 
+Sum both remaining value features per city.
+
+<!-- example: table/reference/dataframe_group/sum_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto sales = DataFrame({
-    {"city", Shelf(pluss::make_note({"Accra", "Accra", "Tema", "Tema"}))},
-    {"amount", Shelf(pluss::make_series({100.0, 80.0, 50.0, 40.0}))},
-    {"units", Shelf(pluss::make_series({2.0, 1.0, 3.0, 1.0}))},
-});
+#include <iostream>
 
-auto out = sales.features({"city", "amount", "units"})
-               .group()
-               .by({"city"})
-               .sum();
-std::cout << out;
+int main() {
+  using namespace pluss::table;
+
+  auto sales = DataFrame({
+      {"city", Shelf(pluss::make_note({"Accra", "Accra", "Tema", "Tema"}))},
+      {"amount", Shelf(pluss::make_series({100.0, 80.0, 50.0, 40.0}))},
+      {"units", Shelf(pluss::make_series({2.0, 1.0, 3.0, 1.0}))},
+  });
+
+  auto out = sales.features({"city", "amount", "units"})
+                 .group()
+                 .by({"city"})
+                 .sum();
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ===================================
@@ -68,20 +85,34 @@ std::cout << out;
 -----------------------------------
 [2 cs x 3 feat]
 ```
+<!-- /example -->
 
-`"Accra"`'s two rows sum to `amount_sum = 100 + 80 = 180` and
-`units_sum = 2 + 1 = 3`; `"Tema"` sums to `50 + 40 = 90` and `3 + 1 = 4`.
+### Example 2
 
-Example 2. Sum only one selected feature.
+Sum only one selected feature.
 
+<!-- example: table/reference/dataframe_group/sum_2.cpp -->
 ```cpp
-auto out2 = sales.group()
-                .by({"city"})
-                .sum({"amount"});
-std::cout << out2;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto sales = DataFrame({
+      {"city", Shelf(pluss::make_note({"Accra", "Accra", "Tema", "Tema"}))},
+      {"amount", Shelf(pluss::make_series({100.0, 80.0, 50.0, 40.0}))},
+      {"units", Shelf(pluss::make_series({2.0, 1.0, 3.0, 1.0}))},
+  });
+  auto out2 = sales.group()
+                  .by({"city"})
+                  .sum({"amount"});
+  std::cout << out2; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (out2)
+Output
 
 ```text
 ========================
@@ -92,15 +123,48 @@ std::cout << out2;
 ------------------------
 [2 cs x 2 feat]
 ```
+<!-- /example -->
 
-## Notes
+### Example 3
 
-- Intended for additive value features; summing non-numeric features throws, the
-  same as [`agg()`](agg.md) with `GroupOp::Sum`.
-- Equivalent in spirit to `agg({{"", "amount", GroupOp::Sum}, ...})`, but with
-  automatic spec generation (and automatic `{feature}_sum` naming) for every current
-  value feature.
-- A group where the value feature is entirely null sums to null, not `0`.
+The same call on the entries in the opposite order.
+
+<!-- example: table/reference/dataframe_group/sum_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto sales = DataFrame({
+      {"city", Shelf(pluss::make_note({"Tema", "Tema", "Accra", "Accra"}))},
+      {"amount", Shelf(pluss::make_series({40.0, 50.0, 80.0, 100.0}))},
+      {"units", Shelf(pluss::make_series({1.0, 3.0, 1.0, 2.0}))},
+  });
+
+  auto out = sales.features({"city", "amount", "units"})
+                 .group()
+                 .by({"city"})
+                 .sum();
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+===================================
+     | city   amount_sum  units_sum
+-----------------------------------
+0    | Tema   90          4        
+1    | Accra  180         3        
+-----------------------------------
+[2 cs x 3 feat]
+```
+<!-- /example -->
 
 ## See Also
 
@@ -117,3 +181,4 @@ std::cout << out2;
     <span class="title">mean</span>
   </a>
 </div>
+

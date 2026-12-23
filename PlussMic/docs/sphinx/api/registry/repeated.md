@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 982310ddd311 -->
 
 # Registry::repeated
 

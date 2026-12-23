@@ -1,0 +1,17 @@
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto readings = DataFrame({
+      {"temp_c",     Shelf(pluss::make_series({18.0, 21.0, 25.0, 19.0}))},
+      {"humidity_%", Shelf(pluss::make_series({60.0, 55.0, 40.0, 65.0}))},
+  });
+  try {
+    auto bad = readings.plot().heatmap({"pressure"});
+  } catch (const pluss::Error& e) {
+    std::cout << e.message() << "\n";
+  }
+  return 0;
+}

@@ -1,5 +1,5 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 0e0119463168 -->
+<!-- pluss-signature-hash: 81d51387dd09 -->
 
 # StreamNoteAccessor::partition
 
@@ -8,82 +8,165 @@
 ## Signature
 
 ```cpp
-pluss::table::DataFrame StreamNoteAccessor::partition(std::string_view separator, std::string prefix = "part") const
+pluss::kindle::Catalog pluss::kindle::StreamNoteAccessor::partition(std::string_view separator, std::string prefix = "part") const
 ```
 
 ## What It Does
 
-Splits the bound stream's text into exactly three pieces at the *first*
-occurrence of `separator`: the text before it, the separator itself, and the
-text after it — returned as three columns of a `pluss::table::DataFrame`.
-
-```{important} Returns a DataFrame, not a Stream
-Same escape from the kindle model as [`findall()`](findall.md) — see that
-page's own important callout.
-```
+Cuts the text of each stream at the first separator and returns three new keys: what comes before it, the separator itself and what comes after it. A text without the separator keeps all of it under the first key and leaves the other two empty. Use `split` to cut at every separator.
 
 ## Parameters
 
-**separator** (`std::string_view`)
-
-The literal text to partition on.
-
-**prefix** (`std::string`, default `"part"`)
-
-The prefix used to name each of the three output columns.
+| Parameter | Meaning |
+|---|---|
+| `separator` | The text to cut at. |
+| `prefix` | The start of the new key names; an underscore and the index of the part follow. Default `part`, giving `part_0`, `part_1`, `part_2`. |
 
 ## Returns
 
-`pluss::table::DataFrame`
-    One row per record, with exactly three columns: `{prefix}_0` (before),
-    `{prefix}_1` (the separator itself), `{prefix}_2` (after).
+A `Catalog`
 
-## Examples
+## Errors
 
-Example 1. Partition a `key=value` string around `"="`.
+Raises `pluss::Error` when the stream does not hold text, and when the stream was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Splits each text at the first separator.
+
+<!-- example: kindle/reference/stream_note/partition_1.cpp -->
 ```cpp
-auto stream = pluss::kindle::Stream(pluss::make_note({"key=value"}));
-auto out = stream.nt().partition("=");
-std::cout << out;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_note({"a-b-c", "d-e", "f"}));
+  std::cout << data.nt().partition("-") << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-=============================
-     | part_0  part_1  part_2
------------------------------
-0    | key     =       value 
------------------------------
-[1 cs x 3 feat]
+========================================================================================================================
+kindle::Catalog  keys=3
+keys: [part_0, part_1, part_2]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+part_0                   | Note         | Note             | 3       | [a, d, f]                                        
+part_1                   | Note         | Note             | 3       | [-, -, ]                                         
+part_2                   | Note         | Note             | 3       | [b-c, e, ]                                       
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 2
+
+Names the new keys with another prefix.
+
+<!-- example: kindle/reference/stream_note/partition_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_note({"a-b-c", "d-e", "f"}));
+  std::cout << data.nt().partition("-", "piece") << "\n";
+  return 0;
+}
 ```
 
-The middle column, `part_1`, holds the separator itself (`"="`), not an empty
-placeholder — distinguishing `partition()` from a plain two-piece split.
+Output
 
-## Notes
+```text
+========================================================================================================================
+kindle::Catalog  keys=3
+keys: [piece_0, piece_1, piece_2]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+piece_0                  | Note         | Note             | 3       | [a, d, f]                                        
+piece_1                  | Note         | Note             | 3       | [-, -, ]                                         
+piece_2                  | Note         | Note             | 3       | [b-c, e, ]                                       
+========================================================================================================================
+```
+<!-- /example -->
 
-- See the important callout above.
-- Always exactly three columns, unlike [`split()`](split.md)'s variable column
-  count — `partition()` only ever splits at the *first* occurrence.
-- The middle column always holds the separator text itself.
+### Example 3
+
+A text without the separator keeps all of it in the first piece.
+
+<!-- example: kindle/reference/stream_note/partition_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_note({"abc", "def"}));
+  std::cout << data.nt().partition("-") << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+kindle::Catalog  keys=3
+keys: [part_0, part_1, part_2]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+part_0                   | Note         | Note             | 2       | [abc, def]                                       
+part_1                   | Note         | Note             | 2       | [, ]                                             
+part_2                   | Note         | Note             | 2       | [, ]                                             
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 4
+
+A stream of numbers is not text, so the call raises.
+
+<!-- example: kindle/reference/stream_note/partition_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_series({1.0, 2.0}));
+  try {
+    std::cout << data.nt().partition("-") << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "partition: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+partition: Stream::partition: expected Note payload
+```
+<!-- /example -->
 
 ## See Also
 
-- [`StreamNoteAccessor::split`](split.md): splits at every occurrence, with a
-  variable number of output columns.
-- [`Stream::nt`](../stream/nt.md): the entry point this accessor is reached from.
-- [`CatalogNoteAccessor::partition`](../catalog-note/partition.md): the
-  whole-catalog equivalent.
-
-<div class="pluss-inline-prev-next">
-  <a class="prev-link" href="pad.html">
-    <span class="label">Previous</span>
-    <span class="title">pad</span>
-  </a>
-  <a class="next-link" href="replace.html">
-    <span class="label">Next</span>
-    <span class="title">replace</span>
-  </a>
-</div>
+- [`StreamNoteAccessor`](../../stream_note_accessor_api_reference)

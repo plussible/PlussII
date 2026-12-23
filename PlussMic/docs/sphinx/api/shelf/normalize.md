@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 0cdcb81c5a52 -->
 
 # Shelf::normalize
 
@@ -144,7 +145,7 @@ ptype: Note
 
 ### Example 3
 
-Non-ASCII input without the Unicode backend throws — shown here as the documented failure mode rather than a specific transformed value, since the exact behavior depends on this build's optional dependency (see the important callout above).
+Non-ASCII text goes through the chosen form. `NFKC` replaces the ligature `ﬁ` in the first cell with the two letters `fi` and leaves the already composed `é` of the second cell as it is. A build without the Unicode backend prints the error text instead (see the important callout above).
 
 <!-- example: table/reference/shelf/normalize_3.cpp -->
 ```cpp
@@ -154,12 +155,12 @@ Non-ASCII input without the Unicode backend throws — shown here as the documen
 
 int main() {
   using namespace pluss::table;
-  auto accented = Shelf(pluss::make_note({"caf\xC3\xA9"}));  // "café"
-
+  auto words = Shelf(pluss::make_note(std::vector<std::string>{"\xEF\xAC\x81ne", "caf\xC3\xA9"}));
   try {
-    auto out3 = accented.normalize();
+    auto folded = words.normalize(UnicodeForm::NFKC);
+    std::cout << folded << "\n";
   } catch (const pluss::Error& e) {
-    std::cout << e.message();
+    std::cout << e.message() << "\n";
   }
   return 0;
 }
@@ -168,7 +169,9 @@ int main() {
 Output
 
 ```text
-
+0  fine
+1  café
+ptype: Note
 ```
 <!-- /example -->
 

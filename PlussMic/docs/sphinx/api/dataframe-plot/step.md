@@ -5,7 +5,7 @@
 
 [Back to DataFramePlotAccessor API Reference](../../dataframe_plot_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 pluss::pl::Studio DataFramePlotAccessor::step() const
@@ -52,13 +52,11 @@ See [`line()`](line.md) for the full explanation of the shared mechanics (the
 `Studio`-return / no-`cout` behavior, and the three-step x-axis resolution) — this page
 only covers what's specific to `step()`.
 
-## Which features are drawn
-
-x comes first, then y, as on [`line()`](line.md). With no y-feature named, the y-features come from a feature
-selection: `features` in `StepPlotOptions` (`all_features`, `include_features`, `exclude_features`), else the
-accessor-level selection in `DataFramePlotOptions`, else every numeric feature, all on one axes. Names in the
-call win over both. The rules, the directive error messages and compiled examples are on
-[`line()`](line.md).
+- Shares every mechanic described on [`line()`](line.md)'s page except the step-vs-line
+  trace shape and the smaller `StepPlotOptions` (no `y_limit_method`).
+- At least one y-feature is required.
+- Returns a `pluss::pl::Studio` — nothing is printed; see [`line()`](line.md)'s important
+  callout for how to view or save the result.
 
 ## Parameters
 
@@ -93,93 +91,241 @@ default auto-fit behavior for step charts. `align` is present but inert here —
 `pluss::pl::Studio`
     A figure with one pane containing one step trace per requested y-feature.
 
-## Examples
+## Errors
 
-Example 1. A single feature, explicit x-axis.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+A single feature, explicit x-axis.
+
+<!-- example: table/reference/dataframe_plot/step_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto rates = DataFrame({
-    {"tier",   Shelf(pluss::make_note({"Bronze", "Silver", "Gold", "Platinum"}))},
-    {"price",  Shelf(pluss::make_series({9.99, 19.99, 39.99, 79.99}))},
-    {"limit",  Shelf(pluss::make_series({5.0, 25.0, 100.0, 500.0}))},
-});
+#include <iostream>
 
-auto chart = rates.plot().step("tier", "price");
-chart.show();
+int main() {
+  using namespace pluss::table;
+
+  auto rates = DataFrame({
+      {"tier",   Shelf(pluss::make_note({"Bronze", "Silver", "Gold", "Platinum"}))},
+      {"price",  Shelf(pluss::make_series({9.99, 19.99, 39.99, 79.99}))},
+      {"limit",  Shelf(pluss::make_series({5.0, 25.0, 100.0, 500.0}))},
+  });
+
+  auto chart = rates.plot().step("tier", "price");
+
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
 ```
 
-`price` is drawn as a step function against the categorical `tier` axis — visually
-emphasizing that the price is constant within a tier and jumps at tier boundaries, rather
-than implying a continuous interpolation between tiers.
+Output
 
-![Output of Example 1](img/step-1.svg)
+```text
+panes: 1
+```
+<!-- /example -->
 
-Example 2. Multiple y-features via `initializer_list`, sharing one x-axis.
+### Example 2
 
+Multiple y-features via `initializer_list`, sharing one x-axis.
+
+<!-- example: table/reference/dataframe_plot/step_2.cpp -->
 ```cpp
-auto chart = rates.plot().step("tier", {"price", "limit"});
-chart.show();
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto rates = DataFrame({
+      {"tier",   Shelf(pluss::make_note({"Bronze", "Silver", "Gold", "Platinum"}))},
+      {"price",  Shelf(pluss::make_series({9.99, 19.99, 39.99, 79.99}))},
+      {"limit",  Shelf(pluss::make_series({5.0, 25.0, 100.0, 500.0}))},
+  });
+  auto chart = rates.plot().step("tier", {"price", "limit"});
+
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
 ```
 
-Two step traces (`price` and `limit`) share the `tier` x-axis on one pane; a legend appears
-automatically since more than one y-feature was requested.
+Output
 
-![Output of Example 2](img/step-2.svg)
+```text
+panes: 1
+```
+<!-- /example -->
 
-Example 3. The same multi-feature call via a reusable `RangeView`.
+### Example 3
 
+The same multi-feature call via a reusable `RangeView`.
+
+<!-- example: table/reference/dataframe_plot/step_3.cpp -->
 ```cpp
-std::vector<std::string_view> y_names{"price", "limit"};
-auto chart = rates.plot().step("tier", y_names);
-chart.save_pdf("tiers.pdf");
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto rates = DataFrame({
+      {"tier",   Shelf(pluss::make_note({"Bronze", "Silver", "Gold", "Platinum"}))},
+      {"price",  Shelf(pluss::make_series({9.99, 19.99, 39.99, 79.99}))},
+      {"limit",  Shelf(pluss::make_series({5.0, 25.0, 100.0, 500.0}))},
+  });
+  std::vector<std::string_view> y_names{"price", "limit"};
+  auto chart = rates.plot().step("tier", y_names);
+  chart.save_pdf("tiers.pdf");
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
 ```
 
-![Output of Example 3](img/step-3.svg)
+Output
 
-Example 4. No `x_feature`: falls back to the frame's row labels, exactly as
-[`line()`](line.md)'s Example 3 demonstrates.
+```text
+panes: 1
+```
+<!-- /example -->
 
+### Example 4
+
+No `x_feature`: falls back to the frame's row labels, exactly as [`line()`](line.md)'s Example 3 demonstrates.
+
+<!-- example: table/reference/dataframe_plot/step_4.cpp -->
 ```cpp
-auto chart = rates.plot().step("price");
-chart.show();
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto rates = DataFrame({
+      {"tier",   Shelf(pluss::make_note({"Bronze", "Silver", "Gold", "Platinum"}))},
+      {"price",  Shelf(pluss::make_series({9.99, 19.99, 39.99, 79.99}))},
+      {"limit",  Shelf(pluss::make_series({5.0, 25.0, 100.0, 500.0}))},
+  });
+  auto chart = rates.plot().step("price");
+
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
 ```
 
-With no `x_feature` and no `default_x_feature` configured on the accessor, the x-axis
-becomes `rates`' own row labels (the default `0`, `1`, `2`, `3` case index here, since
-`rates` was constructed without explicit row labels), titled `"case"`.
+Output
 
-![Output of Example 4](img/step-4.svg)
+```text
+panes: 1
+```
+<!-- /example -->
 
-Example 5. An explicit `StepPlotOptions`.
+### Example 5
 
+An explicit `StepPlotOptions`.
+
+<!-- example: table/reference/dataframe_plot/step_5.cpp -->
 ```cpp
-StepPlotOptions step_options;
-step_options.alpha = 0.8;
-step_options.line_width = 2.0;
+#include <pluss/pluss.h>
 
-auto chart = rates.plot().step("tier", "price", step_options);
-chart.show();
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto rates = DataFrame({
+      {"tier",   Shelf(pluss::make_note({"Bronze", "Silver", "Gold", "Platinum"}))},
+      {"price",  Shelf(pluss::make_series({9.99, 19.99, 39.99, 79.99}))},
+      {"limit",  Shelf(pluss::make_series({5.0, 25.0, 100.0, 500.0}))},
+  });
+  StepPlotOptions step_options;
+  step_options.alpha = 0.8;
+  step_options.line_width = 2.0;
+
+  auto chart = rates.plot().step("tier", "price", step_options);
+
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
 ```
 
-![Output of Example 5](img/step-5.svg)
+Output
 
-Example 6. Multiple y-features with an explicit options object.
+```text
+panes: 1
+```
+<!-- /example -->
 
+### Example 6
+
+Multiple y-features with an explicit options object.
+
+<!-- example: table/reference/dataframe_plot/step_6.cpp -->
 ```cpp
-auto chart = rates.plot().step("tier", {"price", "limit"}, step_options);
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  StepPlotOptions step_options;
+  step_options.alpha = 0.8;
+  step_options.line_width = 2.0;
+  auto rates = DataFrame({
+      {"tier",   Shelf(pluss::make_note({"Bronze", "Silver", "Gold", "Platinum"}))},
+      {"price",  Shelf(pluss::make_series({9.99, 19.99, 39.99, 79.99}))},
+      {"limit",  Shelf(pluss::make_series({5.0, 25.0, 100.0, 500.0}))},
+  });
+  auto chart = rates.plot().step("tier", {"price", "limit"}, step_options);
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
 ```
 
-![Output of Example 6](img/step-6.svg)
+Output
 
-## Notes
+```text
+panes: 1
+```
+<!-- /example -->
 
-- Shares every mechanic described on [`line()`](line.md)'s page except the step-vs-line
-  trace shape and the smaller `StepPlotOptions` (no `y_limit_method`).
-- At least one y-feature is required.
-- Returns a `pluss::pl::Studio` — nothing is printed; see [`line()`](line.md)'s important
-  callout for how to view or save the result.
+### Example 7
+
+An error: a frame without a value cannot be used.
+
+<!-- example: table/reference/dataframe_plot/step_7.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto rates = DataFrame({
+      {"tier",   Shelf(pluss::make_note({"Bronze", "Silver", "Gold", "Platinum"}))},
+      {"price",  Shelf(pluss::make_series({9.99, 19.99, 39.99, 79.99}))},
+      {"limit",  Shelf(pluss::make_series({5.0, 25.0, 100.0, 500.0}))},
+  });
+  DataFrame bad;
+  try {
+    auto chart = bad.plot().step("tier", "price");
+  } catch (const pluss::Error& e) {
+    std::cout << "step: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+step: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -197,3 +343,4 @@ auto chart = rates.plot().step("tier", {"price", "limit"}, step_options);
     <span class="title">violin</span>
   </a>
 </div>
+

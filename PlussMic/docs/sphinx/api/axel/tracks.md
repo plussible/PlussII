@@ -1,5 +1,5 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: b6af95492a76 -->
+<!-- pluss-signature-hash: ceaa9a0455e3 -->
 
 # Axel::tracks
 
@@ -21,7 +21,7 @@ Keeps only the named tracks in every registry, in the order given. A name cannot
 
 | Parameter | Meaning |
 |---|---|
-| `tracks` | The track names to keep: `std::initializer_list<std::string_view>`, `std::span<const std::string_view>` or any range of strings. Each must exist in every registry. |
+| `keys` | The track names to keep: `std::initializer_list<std::string_view>`, `std::span<const std::string_view>` or any range of strings. Each must exist in every registry. |
 
 ## Returns
 

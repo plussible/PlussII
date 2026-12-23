@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: e3fe7ee9a53e -->
 
 # ArchiveTsResampler::mean
 

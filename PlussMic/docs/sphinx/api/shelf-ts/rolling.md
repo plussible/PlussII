@@ -4,7 +4,7 @@
 
 [Back to TimeSeriesAccessor API Reference](../../shelf_ts_accessor_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 Shelf TimeSeriesAccessor::rolling(std::int64_t window, WindowStatistic statistic = WindowStatistic::Mean, const WindowOptions& options = {}) const
@@ -28,6 +28,22 @@ two shapes:
   time (like `"2D"`) looked up against an explicit time `axis`, rather than a
   fixed row count. `axis` must be `Timeline` or `TimeIndex`, the same length as
   the bound shelf, non-missing, and sorted ascending.
+
+- The fixed-window overload's default options (`min_count = 1`, `centered =
+  false`, `closure = Right`) mean the first `window - 1` positions use a growing
+  partial window rather than becoming `NULL` — set `min_count = window` to
+  require a full window everywhere instead.
+- `Var`/`Std` additionally require the window's observation count to exceed
+  `ddof` (default `1`), independent of `min_count`.
+- A pre-existing missing entry in the source shelf is skipped within any window
+  that contains it (it doesn't count toward `min_count`, and doesn't contribute
+  to the statistic) — see Example 4.
+- The calendar-duration overload requires `axis` to already be `Timeline` or
+  `TimeIndex`, sorted ascending with no missing entries, and only supports
+  `Sum`/`Mean`/`Var`/`Std` — see [`TimeSeriesAccessor::timed`](timed.md) for a
+  fully worked duration-window example (using a plain nanosecond axis, which is
+  easier to verify by hand than calendar timestamps) and its exact window-boundary
+  rules.
 
 ## Parameters
 
@@ -76,147 +92,195 @@ Which end of the time window is inclusive.
     A new shelf, same length as the bound source, holding the rolling statistic
     at each position.
 
-## Examples
+## Errors
 
-Example 1. A fixed-size trailing rolling mean, including its partial windows.
+Raises `pluss::Error` when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+A fixed-size trailing rolling mean, including its partial windows.
+
+<!-- example: table/reference/shelf_ts/rolling_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto load = Shelf(pluss::make_series({10.0, 20.0, 15.0, 30.0}));
-auto out = load.ts().rolling(2);
-std::cout << out;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto load = Shelf(pluss::make_series({10.0, 20.0, 15.0, 30.0}));
+  auto out = load.ts().rolling(2);
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  10
 1  15
 2  17.5
 3  22.5
-
 ptype: Series
 ```
+<!-- /example -->
 
-With the default `min_count = 1`, position `0` doesn't wait for a full 2-position
-window — its output is just itself (`10`). Position `1` sees a full window
-(`10, 20`, mean `15`); position `2` sees `(20, 15)` → `17.5`; position `3` sees
-`(15, 30)` → `22.5`.
+### Example 2
 
-Example 2. The same window with `WindowStatistic::Std`, where `ddof = 1` bites at
-position `0`.
+The same window with `WindowStatistic::Std`, where `ddof = 1` bites at position `0`.
 
+<!-- example: table/reference/shelf_ts/rolling_2.cpp -->
 ```cpp
-auto rolled_std = load.ts().rolling(2, WindowStatistic::Std);
-std::cout << rolled_std;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto load = Shelf(pluss::make_series({10.0, 20.0, 15.0, 30.0}));
+  auto rolled_std = load.ts().rolling(2, WindowStatistic::Std);
+  std::cout << rolled_std; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  NaN
 1  7.071067812
 2  3.535533906
 3  10.60660172
-
 ptype: Series
 ```
+<!-- /example -->
 
-Position `0`'s window has only 1 observation, and the sample variance or std of one value is
-0 divided by 0, so it\'s `NaN`: a value, not a missing one.
+### Example 3
 
-Example 3. `options.centered = true` — the window straddles each position
-instead of trailing it.
+`options.centered = true` — the window straddles each position instead of trailing it.
 
+<!-- example: table/reference/shelf_ts/rolling_3.cpp -->
 ```cpp
-auto centered = load.ts().rolling(3, WindowStatistic::Mean, WindowOptions{.centered = true});
-std::cout << centered;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto load = Shelf(pluss::make_series({10.0, 20.0, 15.0, 30.0}));
+  auto centered = load.ts().rolling(3, WindowStatistic::Mean, WindowOptions{.centered = true});
+  std::cout << centered; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  15
 1  15
 2  21.66666667
 3  22.5
-
 ptype: Series
 ```
+<!-- /example -->
 
-With `window = 3` and `centered = true`, position `0`'s window is positions `0..1`
-(`10, 20` → `15`, clipped at the series start); position `1` is positions `0..2`
-(`10, 20, 15` → `15`); position `2` is positions `1..3` (`20, 15, 30` →
-`21.667`); position `3` is positions `2..3` (`15, 30` → `22.5`, clipped at the
-end).
+### Example 4
 
-Example 4. A pre-existing missing entry is skipped, not treated as a real
-observation, and doesn't need `min_count` lowered to be seen at all.
+A pre-existing missing entry is skipped, not treated as a real observation, and doesn't need `min_count` lowered to be seen at all.
 
+<!-- example: table/reference/shelf_ts/rolling_4.cpp -->
 ```cpp
-auto with_gap = Shelf(
-    pluss::make_series({10.0, 20.0, 30.0, 40.0}),
-    pluss::make_series(std::vector<bool>{true, false, true, true})
-);
-auto out2 = with_gap.ts().rolling(2);
-std::cout << out2;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto with_gap = Shelf(
+      pluss::make_series({10.0, 20.0, 30.0, 40.0}),
+      pluss::make_series(std::vector<bool>{true, false, true, true})
+  );
+  auto out2 = with_gap.ts().rolling(2);
+  std::cout << out2; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  10
 1  10
 2  30
 3  35
-
 ptype: Series
 ```
+<!-- /example -->
 
-Position `1`'s window (`x[0..1]`) has only one real observation (`x[1]` is
-missing), so its mean is just `10`. Position `2`'s window (`x[1..2]`) also has
-only one real observation (`30`), so it's `30` rather than an average involving
-the missing entry. Position `3`'s window (`x[2..3]`) is fully observed:
-`(30 + 40) / 2 = 35`.
+### Example 5
 
-Example 5. A non-positive `window` throws.
+A non-positive `window` throws.
 
+<!-- example: table/reference/shelf_ts/rolling_5.cpp -->
 ```cpp
-try {
-  auto bad = load.ts().rolling(0);
-} catch (const pluss::Error& e) {
-  std::cout << e.message();
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto load = Shelf(pluss::make_series({10.0, 20.0, 15.0, 30.0}));
+  try {
+    auto bad = load.ts().rolling(0);
+  } catch (const pluss::Error& e) {
+    std::cout << e.message();
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
 Shelf::moving: window must be > 0
 ```
+<!-- /example -->
 
-A window of `0` (or negative) has no meaningful trailing span, so it's rejected
-outright. The error is reported under `Shelf::moving` — the private engine this
-method (and [`expanding()`](expanding.md)) delegate to internally.
+### Example 6
 
-## Notes
+An error: a shelf without a value cannot be used.
 
-- The fixed-window overload's default options (`min_count = 1`, `centered =
-  false`, `closure = Right`) mean the first `window - 1` positions use a growing
-  partial window rather than becoming `NULL` — set `min_count = window` to
-  require a full window everywhere instead.
-- `Var`/`Std` additionally require the window's observation count to exceed
-  `ddof` (default `1`), independent of `min_count`.
-- A pre-existing missing entry in the source shelf is skipped within any window
-  that contains it (it doesn't count toward `min_count`, and doesn't contribute
-  to the statistic) — see Example 4.
-- The calendar-duration overload requires `axis` to already be `Timeline` or
-  `TimeIndex`, sorted ascending with no missing entries, and only supports
-  `Sum`/`Mean`/`Var`/`Std` — see [`TimeSeriesAccessor::timed`](timed.md) for a
-  fully worked duration-window example (using a plain nanosecond axis, which is
-  easier to verify by hand than calendar timestamps) and its exact window-boundary
-  rules.
+<!-- example: table/reference/shelf_ts/rolling_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto load = Shelf(pluss::make_series({10.0, 20.0, 15.0, 30.0}));
+  Shelf bad;
+  try {
+    auto out = bad.ts().rolling(2);
+  } catch (const pluss::Error& e) {
+    std::cout << "rolling: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+rolling: TimeSeriesAccessor::rolling: source Shelf is undefined. It has no value: it was declared without one, or its value was moved to another variable. Give it a value before passing it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -237,3 +301,4 @@ method (and [`expanding()`](expanding.md)) delegate to internally.
     <span class="title">rolling_block</span>
   </a>
 </div>
+

@@ -1,5 +1,5 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 92974f2252d8 -->
+<!-- pluss-signature-hash: a9b6ce54fb8d -->
 
 # Catalog::fillinvalid
 
@@ -8,7 +8,7 @@
 ## Signature
 
 ```cpp
-} pluss::kindle::Catalog pluss::kindle::Catalog::fillinvalid(const pluss::mic::FillValue& value) const
+pluss::kindle::Catalog pluss::kindle::Catalog::fillinvalid(const pluss::mic::FillValue& value) const
 ```
 
 ## What It Does

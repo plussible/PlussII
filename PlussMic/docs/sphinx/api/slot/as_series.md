@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 33a563e1a2ef -->
 
 # Slot::as_series
 

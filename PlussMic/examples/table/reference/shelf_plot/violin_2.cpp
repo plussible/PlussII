@@ -1,0 +1,17 @@
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto score = Shelf(pluss::make_series({71.0, 88.0, 79.0, 95.0, 60.0, 82.0}));
+  score = score.name("score");
+
+  auto section = Shelf(pluss::make_note({"A", "A", "A", "B", "B", "B"}));
+  section = section.name("section");
+
+  auto chart = score.plot().violin(section);
+
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}

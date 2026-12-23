@@ -44,6 +44,14 @@ passed to the underlying trace call is always populated, just filled with a cons
 `size_feature` isn't given.
 ```
 
+- `size_feature` and `color_feature` are independent optional encodings — see the note
+  above for exactly how the four combinations behave.
+- `default_marker_size` only applies when `size_feature` is omitted.
+- Unlike the 2D accessor's `hue_feature`, `color_feature` is a single continuous gradient
+  across one trace, not a split into separate colored/labeled traces.
+- Returns a `pluss::pl::Studio` — see [`line()`](line.md)'s important callout for how to
+  view or save the result.
+
 ## Parameters
 
 **x_feature**, **y_feature**, **z_feature** (`std::string_view`, all required)
@@ -85,100 +93,254 @@ already-constructed `DataFrame`, so there is no length mismatch for `align` to r
     A figure with one 3D pane containing a single point-cloud trace of the `n` `(x, y, z)`
     points.
 
-## Examples
+## Errors
 
-Example 1. Default options: uniform points, no size or color encoding.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Default options: uniform points, no size or color encoding.
+
+<!-- example: table/reference/dataframe_plot3d/scatter_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto points = DataFrame({
-    {"x", Shelf(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0}))},
-    {"y", Shelf(pluss::make_series({5.0, 3.0, 4.0, 2.0, 1.0}))},
-    {"z", Shelf(pluss::make_series({2.0, 6.0, 3.0, 5.0, 4.0}))},
-    {"mass",  Shelf(pluss::make_series({10.0, 40.0, 15.0, 55.0, 25.0}))},
-    {"speed", Shelf(pluss::make_series({1.2, 3.4, 0.8, 4.1, 2.0}))},
-});
+#include <iostream>
 
-auto chart = points.plot3d().scatter("x", "y", "z");
-chart.save_svg("points3d.svg");
-```
+int main() {
+  using namespace pluss::table;
 
-![Output of Example 1](img/scatter-1.svg)
+  auto points = DataFrame({
+      {"x", Shelf(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0}))},
+      {"y", Shelf(pluss::make_series({5.0, 3.0, 4.0, 2.0, 1.0}))},
+      {"z", Shelf(pluss::make_series({2.0, 6.0, 3.0, 5.0, 4.0}))},
+      {"mass",  Shelf(pluss::make_series({10.0, 40.0, 15.0, 55.0, 25.0}))},
+      {"speed", Shelf(pluss::make_series({1.2, 3.4, 0.8, 4.1, 2.0}))},
+  });
 
-Example 2. `size_feature` only: marker size scales with `mass`, color stays uniform.
-
-```cpp
-auto chart = points.plot3d().scatter("x", "y", "z", "mass");
-chart.show();
-```
-
-![Output of Example 2](img/scatter-2.svg)
-
-Example 3. `color_feature` only: every point stays `default_marker_size` (12.0), but
-color now maps to `speed`.
-
-```cpp
-auto chart = points.plot3d().scatter("x", "y", "z", std::nullopt, "speed");
-chart.save_pdf("points3d_colored.pdf");
-```
-
-Passing `std::nullopt` explicitly for `size_feature` here is required syntax — there is no
-overload that skips straight to `color_feature` while omitting `size_feature` entirely.
-
-![Output of Example 3](img/scatter-3.svg)
-
-Example 4. Both `size_feature` and `color_feature`: marker size scales with `mass`, color
-maps to `speed`.
-
-```cpp
-auto chart = points.plot3d().scatter("x", "y", "z", "mass", "speed");
-chart.show();
-```
-
-![Output of Example 4](img/scatter-4.svg)
-
-Example 5. An explicit `Scatter3DPlotOptions`, raising `default_marker_size` (which only
-takes effect because `size_feature` is omitted here) and applying a `Cloud` trace preset.
-
-```cpp
-Scatter3DPlotOptions options;
-options.default_marker_size = 30.0;
-options.trace.preset = pluss::pl::flash::TracePreset3D::Cloud;
-
-auto chart = points.plot3d().scatter("x", "y", "z", std::nullopt, std::nullopt, options);
-```
-
-![Output of Example 5](img/scatter-5.svg)
-
-Example 6. A mismatched-length `size_feature` (fewer rows than the frame) throws, same as
-every axis feature.
-
-```cpp
-auto mismatched = DataFrame({
-    {"x", Shelf(pluss::make_series({1.0, 2.0, 3.0}))},
-    {"y", Shelf(pluss::make_series({1.0, 2.0, 3.0}))},
-    {"z", Shelf(pluss::make_series({1.0, 2.0, 3.0}))},
-});
-mismatched = mismatched.features({"x", "y", "z"});
-
-try {
-  // A contrived example: size_feature named here doesn't exist on the frame.
-  auto bad = mismatched.plot3d().scatter("x", "y", "z", "missing");
-} catch (const pluss::Error& e) {
-  std::cout << e.message();
+  auto chart = points.plot3d().scatter("x", "y", "z");
+  chart.save_svg("points3d.svg");
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
 }
 ```
 
-## Notes
+Output
 
-- `size_feature` and `color_feature` are independent optional encodings — see the note
-  above for exactly how the four combinations behave.
-- `default_marker_size` only applies when `size_feature` is omitted.
-- Unlike the 2D accessor's `hue_feature`, `color_feature` is a single continuous gradient
-  across one trace, not a split into separate colored/labeled traces.
-- Returns a `pluss::pl::Studio` — see [`line()`](line.md)'s important callout for how to
-  view or save the result.
+```text
+panes: 1
+```
+<!-- /example -->
+
+### Example 2
+
+`size_feature` only: marker size scales with `mass`, color stays uniform.
+
+<!-- example: table/reference/dataframe_plot3d/scatter_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto points = DataFrame({
+      {"x", Shelf(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0}))},
+      {"y", Shelf(pluss::make_series({5.0, 3.0, 4.0, 2.0, 1.0}))},
+      {"z", Shelf(pluss::make_series({2.0, 6.0, 3.0, 5.0, 4.0}))},
+      {"mass",  Shelf(pluss::make_series({10.0, 40.0, 15.0, 55.0, 25.0}))},
+      {"speed", Shelf(pluss::make_series({1.2, 3.4, 0.8, 4.1, 2.0}))},
+  });
+  auto chart = points.plot3d().scatter("x", "y", "z", "mass");
+
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+panes: 1
+```
+<!-- /example -->
+
+### Example 3
+
+`color_feature` only: every point stays `default_marker_size` (12.0), but color now maps to `speed`.
+
+<!-- example: table/reference/dataframe_plot3d/scatter_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto points = DataFrame({
+      {"x", Shelf(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0}))},
+      {"y", Shelf(pluss::make_series({5.0, 3.0, 4.0, 2.0, 1.0}))},
+      {"z", Shelf(pluss::make_series({2.0, 6.0, 3.0, 5.0, 4.0}))},
+      {"mass",  Shelf(pluss::make_series({10.0, 40.0, 15.0, 55.0, 25.0}))},
+      {"speed", Shelf(pluss::make_series({1.2, 3.4, 0.8, 4.1, 2.0}))},
+  });
+  auto chart = points.plot3d().scatter("x", "y", "z", std::nullopt, "speed");
+  chart.save_pdf("points3d_colored.pdf");
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+panes: 1
+```
+<!-- /example -->
+
+### Example 4
+
+Both `size_feature` and `color_feature`: marker size scales with `mass`, color maps to `speed`.
+
+<!-- example: table/reference/dataframe_plot3d/scatter_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto points = DataFrame({
+      {"x", Shelf(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0}))},
+      {"y", Shelf(pluss::make_series({5.0, 3.0, 4.0, 2.0, 1.0}))},
+      {"z", Shelf(pluss::make_series({2.0, 6.0, 3.0, 5.0, 4.0}))},
+      {"mass",  Shelf(pluss::make_series({10.0, 40.0, 15.0, 55.0, 25.0}))},
+      {"speed", Shelf(pluss::make_series({1.2, 3.4, 0.8, 4.1, 2.0}))},
+  });
+  auto chart = points.plot3d().scatter("x", "y", "z", "mass", "speed");
+
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+panes: 1
+```
+<!-- /example -->
+
+### Example 5
+
+An explicit `Scatter3DPlotOptions`, raising `default_marker_size` (which only takes effect because `size_feature` is omitted here) and applying a `Cloud` trace preset.
+
+<!-- example: table/reference/dataframe_plot3d/scatter_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto points = DataFrame({
+      {"x", Shelf(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0}))},
+      {"y", Shelf(pluss::make_series({5.0, 3.0, 4.0, 2.0, 1.0}))},
+      {"z", Shelf(pluss::make_series({2.0, 6.0, 3.0, 5.0, 4.0}))},
+      {"mass",  Shelf(pluss::make_series({10.0, 40.0, 15.0, 55.0, 25.0}))},
+      {"speed", Shelf(pluss::make_series({1.2, 3.4, 0.8, 4.1, 2.0}))},
+  });
+  Scatter3DPlotOptions options;
+  options.default_marker_size = 30.0;
+  options.trace.preset = pluss::pl::flash::TracePreset3D::Cloud;
+
+  auto chart = points.plot3d().scatter("x", "y", "z", std::nullopt, std::nullopt, options);
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+panes: 1
+```
+<!-- /example -->
+
+### Example 6
+
+A mismatched-length `size_feature` (fewer rows than the frame) throws, same as every axis feature.
+
+<!-- example: table/reference/dataframe_plot3d/scatter_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto mismatched = DataFrame({
+      {"x", Shelf(pluss::make_series({1.0, 2.0, 3.0}))},
+      {"y", Shelf(pluss::make_series({1.0, 2.0, 3.0}))},
+      {"z", Shelf(pluss::make_series({1.0, 2.0, 3.0}))},
+  });
+  mismatched = mismatched.features({"x", "y", "z"});
+
+  try {
+    // A contrived example: size_feature named here doesn't exist on the frame.
+    auto bad = mismatched.plot3d().scatter("x", "y", "z", "missing");
+  } catch (const pluss::Error& e) {
+    std::cout << e.message();
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+DataFrame: unknown column 'missing'
+```
+<!-- /example -->
+
+### Example 7
+
+An error: a frame without a value cannot be used.
+
+<!-- example: table/reference/dataframe_plot3d/scatter_7.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto points = DataFrame({
+      {"x", Shelf(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0}))},
+      {"y", Shelf(pluss::make_series({5.0, 3.0, 4.0, 2.0, 1.0}))},
+      {"z", Shelf(pluss::make_series({2.0, 6.0, 3.0, 5.0, 4.0}))},
+      {"mass",  Shelf(pluss::make_series({10.0, 40.0, 15.0, 55.0, 25.0}))},
+      {"speed", Shelf(pluss::make_series({1.2, 3.4, 0.8, 4.1, 2.0}))},
+  });
+  DataFrame bad;
+  try {
+    auto chart = bad.plot3d().scatter("x", "y", "z");
+  } catch (const pluss::Error& e) {
+    std::cout << "scatter: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+scatter: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -197,3 +359,4 @@ try {
     <span class="title">surface</span>
   </a>
 </div>
+

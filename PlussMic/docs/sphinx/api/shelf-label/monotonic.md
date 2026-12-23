@@ -15,6 +15,8 @@ bool ShelfLabelAccessor::monotonic(bool ascending = true, bool strict = false, b
 Checks whether the bound shelf's case labels are sorted, according to
 `ascending` and `strict`.
 
+- Operates on the bound shelf's case labels, not its own data.
+
 ## Parameters
 
 **ascending** (`bool`, default `true`)
@@ -35,79 +37,131 @@ Where a null case label is expected to sort relative to real values.
 `bool`
     Whether the case labels satisfy the requested order.
 
-## Examples
+## Errors
 
-Example 1. An unsorted case-label axis, and a sorted rearrangement of the
-same values.
+Raises `pluss::Error` when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+An unsorted case-label axis, and a sorted rearrangement of the same values.
+
+<!-- example: table/reference/shelf_label/monotonic_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto tagged = Shelf(pluss::make_series({100.0, 200.0, 150.0, 90.0}))
-                  .label().set(Shelf(pluss::make_note({"east", "west", "east", "north"})));
+#include <iostream>
 
-std::cout << tagged.label().monotonic();
+int main() {
+  using namespace pluss::table;
 
-auto sorted = tagged.label().sort();
-std::cout << sorted.label().monotonic();
+  auto tagged = Shelf(pluss::make_series({100.0, 200.0, 150.0, 90.0}))
+                    .label().set(Shelf(pluss::make_note({"east", "west", "east", "north"})));
+
+  std::cout << tagged.label().monotonic();
+
+  auto sorted = tagged.label().sort();
+  std::cout << sorted.label().monotonic();
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 01
 ```
+<!-- /example -->
 
-`tagged`'s case labels (`"east"`, `"west"`, `"east"`, `"north"`) decrease from
-`"west"` back down to `"east"` at row `2`, so they aren't sorted ascending.
-After [`sort()`](sort.md) rearranges the rows, `monotonic()` is `true`.
+### Example 2
 
-Example 2. Use `strict = true` to reject equal adjacent case labels.
+Use `strict = true` to reject equal adjacent case labels.
 
+<!-- example: table/reference/shelf_label/monotonic_2.cpp -->
 ```cpp
-auto with_repeat = Shelf(pluss::make_series({100.0, 200.0, 150.0, 90.0}))
-                        .label().set(Shelf(pluss::make_note({"east", "east", "north", "west"})));
+#include <pluss/pluss.h>
 
-std::cout << with_repeat.label().monotonic();
-std::cout << with_repeat.label().monotonic(true, true);
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto with_repeat = Shelf(pluss::make_series({100.0, 200.0, 150.0, 90.0}))
+                          .label().set(Shelf(pluss::make_note({"east", "east", "north", "west"})));
+
+  std::cout << with_repeat.label().monotonic();
+  std::cout << with_repeat.label().monotonic(true, true);
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 10
 ```
+<!-- /example -->
 
-The default `strict = false` allows the equal adjacent pair (`"east"`,
-`"east"`), so `monotonic()` is `true`. Passing `strict = true` rejects that
-same equal pair.
+### Example 3
 
-Example 3. Pass `nulls_last = false` to change where a null case label is
-expected to sort.
+Pass `nulls_last = false` to change where a null case label is expected to sort.
 
+<!-- example: table/reference/shelf_label/monotonic_3.cpp -->
 ```cpp
-auto with_null = Shelf(pluss::make_series({1.0, 2.0, 3.0}))
-                      .label().set(Shelf(pluss::make_series(
-                          {10.0, 20.0, 0.0}), pluss::make_series(std::vector<bool>{true, true, false})));
+#include <pluss/pluss.h>
 
-std::cout << with_null.label().monotonic();
-std::cout << with_null.label().monotonic(true, false, false);
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto with_null = Shelf(pluss::make_series({1.0, 2.0, 3.0}))
+                        .label().set(Shelf(pluss::make_series(
+                            {10.0, 20.0, 0.0}), pluss::make_series(std::vector<bool>{true, true, false})));
+
+  std::cout << with_null.label().monotonic();
+  std::cout << with_null.label().monotonic(true, false, false);
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 10
 ```
+<!-- /example -->
 
-With the default `nulls_last = true`, the trailing `NULL` case label is
-treated as sorting after every real value, so the ascending check holds.
-Passing `nulls_last = false` instead expects nulls to sort *first*; since the
-`NULL` here comes last, the check fails.
+### Example 4
 
-## Notes
+An error: a shelf without a value cannot be used.
 
-- Operates on the bound shelf's case labels, not its own data.
+<!-- example: table/reference/shelf_label/monotonic_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto tagged = Shelf(pluss::make_series({100.0, 200.0, 150.0, 90.0}))
+                    .label().set(Shelf(pluss::make_note({"east", "west", "east", "north"})));
+  Shelf bad;
+  try {
+    std::cout << bad.label().monotonic();
+  } catch (const pluss::Error& e) {
+    std::cout << "monotonic: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+monotonic: Shelf: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -123,3 +177,4 @@ Passing `nulls_last = false` instead expects nulls to sort *first*; since the
     <span class="title">notnull</span>
   </a>
 </div>
+

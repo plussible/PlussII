@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 557f5589ac64 -->
 
 # Registry::similarity
 

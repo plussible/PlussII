@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 79c9e6454c18 -->
 
 # Catalog::unsqueeze
 

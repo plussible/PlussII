@@ -17,6 +17,19 @@ Replaces every selected `Timeline` feature with each row
 truncated to the *start* of its enclosing `freq` period — same feature name,
 still `Timeline`-kind, same row order.
 
+- Unlike [`shift()`](shift.md), `period()` doesn't move by a count of
+  periods — it always snaps down to the *start* of the row's own current
+  period (there's no way to ask for, say, the start of the *next* month
+  directly; combine with [`shift()`](shift.md) for that).
+- `"day"`/`"hour"`/`"minute"`/`"second"` truncation is equivalent to
+  [`floor()`](floor.md) with the corresponding unit; `"year"`/`"month"` go
+  further than `floor()` supports (`floor()` has no calendar-unit option).
+- `freq` cannot be empty, and an unrecognized string throws.
+- `DataFrame::tl()` requires **every** feature on the calling frame to already
+  be `Timeline`-kind — narrow with
+  [`features()`](../dataframe/features.md) first if needed.
+- A `NaT` row stays `NaT` (displays as `"NULL"`).
+
 ## Parameters
 
 **freq** (`std::string_view`)
@@ -35,27 +48,41 @@ Cannot be empty.
     A new frame with each selected time feature truncated to the start of its
     `freq` period.
 
-## Examples
+## Errors
 
-Example 1. Truncate every row of a `Timeline` feature to its month start.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Truncate every row of a `Timeline` feature to its month start.
+
+<!-- example: table/reference/dataframe_timeline/period_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto events = DataFrame(
-    {{"ts", Shelf(pluss::make_timeline({
-          "2024-01-31T09:15:30Z",
-          "2024-02-29T23:45:00Z",
-          "2024-07-06T14:00:00Z",
-          "2023-03-01T00:00:00Z",
-      }))}});
-std::cout << events;
+#include <iostream>
 
-auto out = events.tl().period("months");
-std::cout << out;
+int main() {
+  using namespace pluss::table;
+
+  auto events = DataFrame(
+      {{"ts", Shelf(pluss::make_timeline({
+            "2024-01-31T09:15:30Z",
+            "2024-02-29T23:45:00Z",
+            "2024-07-06T14:00:00Z",
+            "2023-03-01T00:00:00Z",
+        }))}});
+  std::cout << events; std::cout << "\n";
+
+  auto out = events.tl().period("months");
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (before)
+Output
 
 ```text
 ==========================
@@ -67,11 +94,6 @@ std::cout << out;
 3    | 2023-03-01 00:00:00
 --------------------------
 [4 cs x 1 feat]
-```
-
-### Output (after)
-
-```text
 =================
      | ts        
 -----------------
@@ -82,28 +104,37 @@ std::cout << out;
 -----------------
 [4 cs x 1 feat]
 ```
+<!-- /example -->
 
-Every row lands on the 1st of its own month, with the time-of-day dropped.
+### Example 2
 
-Example 2. Truncate the same rows to their year start instead.
+Truncate the same rows to their year start instead.
 
+<!-- example: table/reference/dataframe_timeline/period_2.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto events = DataFrame(
-    {{"ts", Shelf(pluss::make_timeline({
-          "2024-01-31T09:15:30Z",
-          "2024-02-29T23:45:00Z",
-          "2024-07-06T14:00:00Z",
-          "2023-03-01T00:00:00Z",
-      }))}});
-std::cout << events;
+#include <iostream>
 
-auto out = events.tl().period("years");
-std::cout << out;
+int main() {
+  using namespace pluss::table;
+
+  auto events = DataFrame(
+      {{"ts", Shelf(pluss::make_timeline({
+            "2024-01-31T09:15:30Z",
+            "2024-02-29T23:45:00Z",
+            "2024-07-06T14:00:00Z",
+            "2023-03-01T00:00:00Z",
+        }))}});
+  std::cout << events; std::cout << "\n";
+
+  auto out = events.tl().period("years");
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (before)
+Output
 
 ```text
 ==========================
@@ -115,11 +146,6 @@ std::cout << out;
 3    | 2023-03-01 00:00:00
 --------------------------
 [4 cs x 1 feat]
-```
-
-### Output (after)
-
-```text
 =================
      | ts        
 -----------------
@@ -130,26 +156,32 @@ std::cout << out;
 -----------------
 [4 cs x 1 feat]
 ```
+<!-- /example -->
 
-The three `2024` rows all collapse to the same `2024-01-01`, regardless of
-their original month or day; the `2023` row collapses to `2023-01-01`.
-`period("years")` only cares which year a row falls in.
+### Example 3
 
-Example 3. Truncate to the day, confirming it's exactly `floor("D")` under a
-different name.
+Truncate to the day, confirming it's exactly `floor("D")` under a different name.
 
+<!-- example: table/reference/dataframe_timeline/period_3.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto events = DataFrame(
-    {{"ts", Shelf(pluss::make_timeline({"2024-06-01T14:05:00Z"}))}});
-std::cout << events;
+#include <iostream>
 
-auto out = events.tl().period("days");
-std::cout << out;
+int main() {
+  using namespace pluss::table;
+
+  auto events = DataFrame(
+      {{"ts", Shelf(pluss::make_timeline({"2024-06-01T14:05:00Z"}))}});
+  std::cout << events; std::cout << "\n";
+
+  auto out = events.tl().period("days");
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (before)
+Output
 
 ```text
 ==========================
@@ -158,11 +190,6 @@ std::cout << out;
 0    | 2024-06-01 14:05:00
 --------------------------
 [1 cs x 1 feat]
-```
-
-### Output (after)
-
-```text
 =================
      | ts        
 -----------------
@@ -170,52 +197,77 @@ std::cout << out;
 -----------------
 [1 cs x 1 feat]
 ```
+<!-- /example -->
 
-This is identical to calling `events.tl().floor("D")` directly — `"hours"`,
-`"minutes"`, and `"seconds"` delegate the same way, to `floor("H")`/
-`floor("min")`/`floor("S")` respectively; see [`floor()`](floor.md) for those
-three worked at every granularity.
+### Example 4
 
-Example 4. Pass an unrecognized frequency string to see the call throw.
+Pass an unrecognized frequency string to see the call throw.
 
+<!-- example: table/reference/dataframe_timeline/period_4.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto events = DataFrame(
-    {{"ts", Shelf(pluss::make_timeline({"2024-06-01T14:05:00Z"}))}});
+#include <iostream>
 
-try {
-  auto out = events.tl().period("week");
-} catch (const pluss::Error& e) {
-  std::string msg(e.message());
-  std::cout << msg.substr(0, msg.find('\n')) << "\n";
+int main() {
+  using namespace pluss::table;
+
+  auto events = DataFrame(
+      {{"ts", Shelf(pluss::make_timeline({"2024-06-01T14:05:00Z"}))}});
+
+  try {
+    auto out = events.tl().period("week");
+  } catch (const pluss::Error& e) {
+    std::string msg(e.message());
+    std::cout << msg.substr(0, msg.find('\n')) << "\n";
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
 Timeline::period_start: unsupported unit; expected year, month, day, hour, minute, or second
 ```
+<!-- /example -->
 
-`"week"` isn't one of the accepted year/month/day/hour/minute/second
-frequency groups, so the call throws rather than guessing at a coarser
-period.
+### Example 5
 
-## Notes
+An error: a frame without a value cannot be used.
 
-- Unlike [`shift()`](shift.md), `period()` doesn't move by a count of
-  periods — it always snaps down to the *start* of the row's own current
-  period (there's no way to ask for, say, the start of the *next* month
-  directly; combine with [`shift()`](shift.md) for that).
-- `"day"`/`"hour"`/`"minute"`/`"second"` truncation is equivalent to
-  [`floor()`](floor.md) with the corresponding unit; `"year"`/`"month"` go
-  further than `floor()` supports (`floor()` has no calendar-unit option).
-- `freq` cannot be empty, and an unrecognized string throws.
-- `DataFrame::tl()` requires **every** feature on the calling frame to already
-  be `Timeline`-kind — narrow with
-  [`features()`](../dataframe/features.md) first if needed.
-- A `NaT` row stays `NaT` (displays as `"NULL"`).
+<!-- example: table/reference/dataframe_timeline/period_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto events = DataFrame(
+      {{"ts", Shelf(pluss::make_timeline({
+            "2024-01-31T09:15:30Z",
+            "2024-02-29T23:45:00Z",
+            "2024-07-06T14:00:00Z",
+            "2023-03-01T00:00:00Z",
+        }))}});
+  DataFrame bad;
+  try {
+    auto out = bad.tl().period("months");
+  } catch (const pluss::Error& e) {
+    std::cout << "period: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+period: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -234,3 +286,4 @@ period.
     <span class="title">quarter</span>
   </a>
 </div>
+

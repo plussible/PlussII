@@ -18,6 +18,12 @@ Checks each cell of the bound shelf against a regular expression, requiring
 [`Shelf::fullmatch()`](../shelf/fullmatch.md). Requires the bound shelf to be
 `Note`-kind.
 
+- `ShelfNoteAccessor::fullmatch()` is a one-line forward to
+  [`Shelf::fullmatch()`](../shelf/fullmatch.md) — identical behavior and throws.
+- An invalid regex pattern throws at call time.
+- Changes the payload kind from `Note` to `Series` (`Bool`).
+- A null cell on input stays null on output.
+
 ## Parameters
 
 **pattern** (`std::string_view`)
@@ -30,60 +36,102 @@ A regular expression (ECMAScript-flavored, via `std::regex`).
     A new `Bool`-typed `Series` shelf, same length as the bound shelf, holding the
     elementwise full-match result.
 
-## Examples
+## Errors
 
-Example 1. Only a cell that's fully consumed by the pattern counts as `true`.
+Raises `pluss::Error` when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Only a cell that's fully consumed by the pattern counts as `true`.
+
+<!-- example: table/reference/shelf_note/fullmatch_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto codes = Shelf(pluss::make_note({"SKU-1001", "SKU-42", "SKU-4"}));
-auto out = codes.nt().fullmatch("SKU-[0-9]{2}");
-std::cout << out;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto codes = Shelf(pluss::make_note({"SKU-1001", "SKU-42", "SKU-4"}));
+  auto out = codes.nt().fullmatch("SKU-[0-9]{2}");
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  false
 1  true
 2  false
-
 ptype: Series
 ```
+<!-- /example -->
 
-`"SKU-1001"` is `false` — the pattern only accounts for `"SKU-10"`, and the leftover
-`"01"` means the pattern doesn't consume the whole string. `"SKU-42"` is exactly two
-digits after `SKU-` with nothing left over, so it's `true`. Compare with
-[`matches()`](matches.md), which reports `"SKU-1001"` as `true` for the same pattern
-since it only checks a prefix.
+### Example 2
 
-Example 2. A non-`Note` shelf throws — the same message
-[`Shelf::fullmatch()`](../shelf/fullmatch.md) produces directly.
+A non-`Note` shelf throws — the same message [`Shelf::fullmatch()`](../shelf/fullmatch.md) produces directly.
 
+<!-- example: table/reference/shelf_note/fullmatch_2.cpp -->
 ```cpp
-auto numbers = Shelf(pluss::make_series({1.0, 2.0, 3.0}));
-try {
-  auto bad = numbers.nt().fullmatch("1");
-} catch (const pluss::Error& e) {
-  std::string msg(e.message());
-  std::cout << msg.substr(0, msg.find('\n')) << "\n";
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto numbers = Shelf(pluss::make_series({1.0, 2.0, 3.0}));
+  try {
+    auto bad = numbers.nt().fullmatch("1");
+  } catch (const pluss::Error& e) {
+    std::string msg(e.message());
+    std::cout << msg.substr(0, msg.find('\n')) << "\n";
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
 Shelf::fullmatch: expected Note payload
 ```
+<!-- /example -->
 
-## Notes
+### Example 3
 
-- `ShelfNoteAccessor::fullmatch()` is a one-line forward to
-  [`Shelf::fullmatch()`](../shelf/fullmatch.md) — identical behavior and throws.
-- An invalid regex pattern throws at call time.
-- Changes the payload kind from `Note` to `Series` (`Bool`).
-- A null cell on input stays null on output.
+An error: a shelf without a value cannot be used.
+
+<!-- example: table/reference/shelf_note/fullmatch_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto codes = Shelf(pluss::make_note({"SKU-1001", "SKU-42", "SKU-4"}));
+  Shelf bad;
+  try {
+    auto out = bad.nt().fullmatch("SKU-[0-9]{2}");
+  } catch (const pluss::Error& e) {
+    std::cout << "fullmatch: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+fullmatch: Shelf: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -103,3 +151,4 @@ Shelf::fullmatch: expected Note payload
     <span class="title">has</span>
   </a>
 </div>
+

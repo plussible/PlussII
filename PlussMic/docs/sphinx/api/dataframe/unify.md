@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: b43ad493f0d4 -->
 
 # DataFrame::unify
 
@@ -9,6 +10,8 @@
 ```cpp
 DataFrame DataFrame::unify(std::string_view left_on, const DataFrame& right, std::string_view right_on = "", std::string_view how = "common", std::string right_suffix = "_right", std::string_view validate = "many_to_many") const
 DataFrame DataFrame::unify(pluss::RangeView<std::string_view> left_on, const DataFrame& right, pluss::RangeView<std::string_view> right_on = {}, std::string_view how = "common", std::string right_suffix = "_right", std::string_view validate = "many_to_many") const
+template <typename LeftRange> DataFrame DataFrame::unify(const LeftRange& left_on, const DataFrame& right, std::string_view how = "common", std::string right_suffix = "_right", std::string_view validate = "many_to_many") const
+template <typename LeftRange, typename RightRange> DataFrame DataFrame::unify(const LeftRange& left_on, const DataFrame& right, const RightRange& right_on, std::string_view how = "common", std::string right_suffix = "_right", std::string_view validate = "many_to_many") const
 DataFrame DataFrame::unify(std::initializer_list<std::string_view> left_on, const DataFrame& right, std::initializer_list<std::string_view> right_on = {}, std::string_view how = "common", std::string right_suffix = "_right", std::string_view validate = "many_to_many") const
 ```
 

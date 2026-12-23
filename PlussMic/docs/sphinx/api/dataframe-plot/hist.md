@@ -5,7 +5,7 @@
 
 [Back to DataFramePlotAccessor API Reference](../../dataframe_plot_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 pluss::pl::Studio DataFramePlotAccessor::hist(std::int64_t bins = 20) const
@@ -50,6 +50,16 @@ instead. Any `bins` value other than exactly `20` (or `<= 0`, which always falls
 `default_bins`) is used exactly as given.
 ```
 
+- More than one feature produces a mosaic grid of separate panes, not one overlaid pane —
+  contrast [`density()`](density.md), which always overlays multiple features on one pane.
+- `bins == 20` is ambiguous with "left at the default" whenever `default_bins` has been
+  customized — see the danger box above.
+- `bins <= 0` always falls back to `default_bins` (clamped to at least `1`).
+- An empty `features` list infers every numeric feature, following the same rule as
+  [`box()`](box.md).
+- Returns a `pluss::pl::Studio` — see [`line()`](line.md)'s important callout for how to
+  view or save the result.
+
 ## Parameters
 
 **bins** (`std::int64_t`, default `20`)
@@ -87,116 +97,265 @@ rule described on [`box()`](box.md)'s page.
     A single-pane figure for one feature, or a mosaic-grid figure (one pane per feature)
     for several.
 
-## Examples
+## Errors
 
-Example 1. A single named feature, default bin count.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+A single named feature, default bin count.
+
+<!-- example: table/reference/dataframe_plot/hist_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto exams = DataFrame({
-    {"midterm", Shelf(pluss::make_series({71.0, 82.0, 93.0, 65.0, 88.0, 74.0, 90.0}))},
-    {"final",   Shelf(pluss::make_series({75.0, 85.0, 91.0, 60.0, 92.0, 78.0, 88.0}))},
-});
+#include <iostream>
 
-auto chart = exams.plot().hist("midterm");
-chart.show();
+int main() {
+  using namespace pluss::table;
+
+  auto exams = DataFrame({
+      {"midterm", Shelf(pluss::make_series({71.0, 82.0, 93.0, 65.0, 88.0, 74.0, 90.0}))},
+      {"final",   Shelf(pluss::make_series({75.0, 85.0, 91.0, 60.0, 92.0, 78.0, 88.0}))},
+  });
+
+  auto chart = exams.plot().hist("midterm");
+
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
 ```
 
-One pane, one histogram, 20 bins (the literal default, and `default_bins` was never
-customized on this accessor so there's no ambiguity here).
+Output
 
-![Output of Example 1](img/hist-1.svg)
+```text
+panes: 1
+```
+<!-- /example -->
 
-Example 2. A single feature with an explicit bin count.
+### Example 2
 
+A single feature with an explicit bin count.
+
+<!-- example: table/reference/dataframe_plot/hist_2.cpp -->
 ```cpp
-auto chart = exams.plot().hist("midterm", 12);
-chart.show();
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto exams = DataFrame({
+      {"midterm", Shelf(pluss::make_series({71.0, 82.0, 93.0, 65.0, 88.0, 74.0, 90.0}))},
+      {"final",   Shelf(pluss::make_series({75.0, 85.0, 91.0, 60.0, 92.0, 78.0, 88.0}))},
+  });
+  auto chart = exams.plot().hist("midterm", 12);
+
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
 ```
 
-![Output of Example 2](img/hist-2.svg)
+Output
 
-Example 3. Every numeric feature in the frame, no explicit list — since `exams` has two
-numeric features, this produces a **mosaic** of two panes, not one overlaid pane.
+```text
+panes: 1
+```
+<!-- /example -->
 
+### Example 3
+
+Every numeric feature in the frame, no explicit list — since `exams` has two numeric features, this produces a **mosaic** of two panes, not one overlaid pane.
+
+<!-- example: table/reference/dataframe_plot/hist_3.cpp -->
 ```cpp
-auto chart = exams.plot().hist();
-chart.save_pdf("all_hist.pdf");
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto exams = DataFrame({
+      {"midterm", Shelf(pluss::make_series({71.0, 82.0, 93.0, 65.0, 88.0, 74.0, 90.0}))},
+      {"final",   Shelf(pluss::make_series({75.0, 85.0, 91.0, 60.0, 92.0, 78.0, 88.0}))},
+  });
+  auto chart = exams.plot().hist();
+  chart.save_pdf("all_hist.pdf");
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
 ```
 
-`midterm` and `final` each get their own pane, roughly arranged in a square-ish grid
-(`ceil(sqrt(2)) = 2` columns here, so a 1-row-by-2-column layout), each labeled with its own
-feature name on the x-axis and `"count"` on the y-axis.
+Output
 
-![Output of Example 3](img/hist-3.svg)
+```text
+panes: 2
+```
+<!-- /example -->
 
-Example 4. An explicit multi-feature list via `initializer_list`, with a shared bin count
-applied to every pane in the mosaic.
+### Example 4
 
+An explicit multi-feature list via `initializer_list`, with a shared bin count applied to every pane in the mosaic.
+
+<!-- example: table/reference/dataframe_plot/hist_4.cpp -->
 ```cpp
-auto chart = exams.plot().hist({"midterm", "final"}, 15);
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto exams = DataFrame({
+      {"midterm", Shelf(pluss::make_series({71.0, 82.0, 93.0, 65.0, 88.0, 74.0, 90.0}))},
+      {"final",   Shelf(pluss::make_series({75.0, 85.0, 91.0, 60.0, 92.0, 78.0, 88.0}))},
+  });
+  auto chart = exams.plot().hist({"midterm", "final"}, 15);
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
 ```
 
-![Output of Example 4](img/hist-4.svg)
+Output
 
-Example 5. The same multi-feature call via a reusable `RangeView`.
+```text
+panes: 2
+```
+<!-- /example -->
 
+### Example 5
+
+The same multi-feature call via a reusable `RangeView`.
+
+<!-- example: table/reference/dataframe_plot/hist_5.cpp -->
 ```cpp
-std::vector<std::string_view> names{"midterm", "final"};
-auto chart = exams.plot().hist(names, 15);
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto exams = DataFrame({
+      {"midterm", Shelf(pluss::make_series({71.0, 82.0, 93.0, 65.0, 88.0, 74.0, 90.0}))},
+      {"final",   Shelf(pluss::make_series({75.0, 85.0, 91.0, 60.0, 92.0, 78.0, 88.0}))},
+  });
+  std::vector<std::string_view> names{"midterm", "final"};
+  auto chart = exams.plot().hist(names, 15);
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
 ```
 
-![Output of Example 5](img/hist-5.svg)
+Output
 
-Example 6. An explicit `HistPlotOptions`, tuning opacity and stroke in addition to bins.
+```text
+panes: 2
+```
+<!-- /example -->
 
+### Example 6
+
+An explicit `HistPlotOptions`, tuning opacity and stroke in addition to bins.
+
+<!-- example: table/reference/dataframe_plot/hist_6.cpp -->
 ```cpp
-HistPlotOptions hist_options;
-hist_options.bins = 10;
-hist_options.alpha = 0.8;
-hist_options.line_width = 1.4;
+#include <pluss/pluss.h>
 
-auto chart = exams.plot().hist("midterm", hist_options);
-chart.show();
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto exams = DataFrame({
+      {"midterm", Shelf(pluss::make_series({71.0, 82.0, 93.0, 65.0, 88.0, 74.0, 90.0}))},
+      {"final",   Shelf(pluss::make_series({75.0, 85.0, 91.0, 60.0, 92.0, 78.0, 88.0}))},
+  });
+  HistPlotOptions hist_options;
+  hist_options.bins = 10;
+  hist_options.alpha = 0.8;
+  hist_options.line_width = 1.4;
+
+  auto chart = exams.plot().hist("midterm", hist_options);
+
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
 ```
 
-![Output of Example 6](img/hist-6.svg)
+Output
 
-Example 7. The `bins == 20` ambiguity from the danger box above, made concrete.
+```text
+panes: 1
+```
+<!-- /example -->
 
+### Example 7
+
+The `bins == 20` ambiguity from the danger box above, made concrete.
+
+<!-- example: table/reference/dataframe_plot/hist_7.cpp -->
 ```cpp
-DataFramePlotOptions plot_options;
-plot_options.default_bins = 8;
+#include <pluss/pluss.h>
 
-auto plot = exams.plot(plot_options);
-auto explicit_20 = plot.hist("midterm", 20);  // requests 20 explicitly...
-auto implicit_20 = plot.hist("midterm");      // ...same as leaving it at the default
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto exams = DataFrame({
+      {"midterm", Shelf(pluss::make_series({71.0, 82.0, 93.0, 65.0, 88.0, 74.0, 90.0}))},
+      {"final",   Shelf(pluss::make_series({75.0, 85.0, 91.0, 60.0, 92.0, 78.0, 88.0}))},
+  });
+  DataFramePlotOptions plot_options;
+  plot_options.default_bins = 8;
+
+  auto plot = exams.plot(plot_options);
+  auto explicit_20 = plot.hist("midterm", 20);  // requests 20 explicitly...
+  auto implicit_20 = plot.hist("midterm");      // ...same as leaving it at the default
+  std::cout << "panes: " << implicit_20.panes().size() << "\n";
+  return 0;
+}
 ```
 
-Both `explicit_20` and `implicit_20` actually render with **8** bins, not 20 — because
-`resolve_bins()` cannot tell the two calls apart. Both hit the "still at the signature
-default" branch and fall back to `plot_options.default_bins`.
+Output
 
-`explicit_20`:
+```text
+panes: 1
+```
+<!-- /example -->
 
-![Output of Example 7, explicit_20](img/hist-7-a.svg)
+### Example 8
 
-`implicit_20`:
+An error: a frame without a value cannot be used.
 
-![Output of Example 7, implicit_20](img/hist-7-b.svg)
+<!-- example: table/reference/dataframe_plot/hist_8.cpp -->
+```cpp
+#include <pluss/pluss.h>
 
-## Notes
+#include <iostream>
 
-- More than one feature produces a mosaic grid of separate panes, not one overlaid pane —
-  contrast [`density()`](density.md), which always overlays multiple features on one pane.
-- `bins == 20` is ambiguous with "left at the default" whenever `default_bins` has been
-  customized — see the danger box above.
-- `bins <= 0` always falls back to `default_bins` (clamped to at least `1`).
-- An empty `features` list infers every numeric feature, following the same rule as
-  [`box()`](box.md).
-- Returns a `pluss::pl::Studio` — see [`line()`](line.md)'s important callout for how to
-  view or save the result.
+int main() {
+  using namespace pluss::table;
+
+  auto exams = DataFrame({
+      {"midterm", Shelf(pluss::make_series({71.0, 82.0, 93.0, 65.0, 88.0, 74.0, 90.0}))},
+      {"final",   Shelf(pluss::make_series({75.0, 85.0, 91.0, 60.0, 92.0, 78.0, 88.0}))},
+  });
+  DataFrame bad;
+  try {
+    auto chart = bad.plot().hist("midterm");
+  } catch (const pluss::Error& e) {
+    std::cout << "hist: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+hist: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -215,3 +374,4 @@ default" branch and fall back to `plot_options.default_bins`.
     <span class="title">lag</span>
   </a>
 </div>
+

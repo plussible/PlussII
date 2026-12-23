@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: d7402c90cb89 -->
 
 # Registry::mean
 

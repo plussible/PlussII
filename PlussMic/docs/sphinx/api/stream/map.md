@@ -1,5 +1,5 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 2cdd4356908e -->
+<!-- pluss-signature-hash: 5d1862cdb18c -->
 
 # Stream::map
 
@@ -8,8 +8,8 @@
 ## Signature
 
 ```cpp
-pluss::kindle::Stream pluss::kindle::Stream::map(const std::function<pluss::kindle::Stream(const pluss::kindle::Stream&)>& fn) const
-pluss::kindle::Stream pluss::kindle::Stream::map(const std::function<pluss::kindle::StreamValue(const pluss::kindle::StreamValue&)>& fn) const
+pluss::kindle::Stream pluss::kindle::Stream::map(const std::function<Stream(const pluss::kindle::Stream&)>& fn) const
+pluss::kindle::Stream pluss::kindle::Stream::map(const std::function<StreamValue(const pluss::kindle::StreamValue&)>& fn) const
 ```
 
 ## What It Does

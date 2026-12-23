@@ -1,5 +1,5 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 3974092e3750 -->
+<!-- pluss-signature-hash: c30a74f67930 -->
 
 # Stream::std
 

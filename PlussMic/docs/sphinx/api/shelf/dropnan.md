@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 456a4427a2e0 -->
 
 # Shelf::dropnan
 

@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 7088edc6c9f9 -->
 
 # Stream::kindelize
 

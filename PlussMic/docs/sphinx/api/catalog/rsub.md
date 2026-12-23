@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 3ac9e0c3a3a4 -->
 
 # Catalog::rsub
 

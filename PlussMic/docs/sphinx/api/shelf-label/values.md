@@ -18,6 +18,10 @@ sequence of row labels that can ride alongside a shelf's own values (the same
 concept `DataFrameLabelAccessor` exposes for a whole frame's leftmost display
 column, just here attached to a single `Shelf`).
 
+- Always defined: every shelf has case labels of some kind, even if they're
+  just the default integer range.
+- Identical to calling `Shelf::caselbl()` directly.
+
 ## Parameters
 
 `None`
@@ -28,44 +32,114 @@ column, just here attached to a single `Shelf`).
     The case labels, as a bare `Shelf`. If no case labels have ever been set,
     this is the default integer range (`0, 1, 2, ...`).
 
-## Examples
+## Errors
 
-Example 1. Read the default range labels back, then attach custom labels and
-read those instead.
+Raises `pluss::Error` when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Read the default range labels back, then attach custom labels and read those instead.
+
+<!-- example: table/reference/shelf_label/values_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto sales = Shelf(pluss::make_series({100.0, 200.0, 150.0}));
-std::cout << sales.label().values();
+#include <iostream>
 
-auto tagged = sales.label().set(Shelf(pluss::make_note({"a", "b", "c"})));
-std::cout << tagged.label().values();
+int main() {
+  using namespace pluss::table;
+
+  auto sales = Shelf(pluss::make_series({100.0, 200.0, 150.0}));
+  std::cout << sales.label().values();
+
+  auto tagged = sales.label().set(Shelf(pluss::make_note({"a", "b", "c"})));
+  std::cout << tagged.label().values();
+  return 0;
+}
 ```
 
-### Output (default range labels)
+Output
 
 ```text
 0  0
 1  1
 2  2
 ptype: Series
-```
-
-### Output (after set())
-
-```text
 0  a
 1  b
 2  c
 ptype: Note
 ```
+<!-- /example -->
 
-## Notes
+### Example 2
 
-- Always defined: every shelf has case labels of some kind, even if they're
-  just the default integer range.
-- Identical to calling `Shelf::caselbl()` directly.
+An error: a shelf without a value cannot be used.
+
+<!-- example: table/reference/shelf_label/values_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto sales = Shelf(pluss::make_series({100.0, 200.0, 150.0}));
+  Shelf bad;
+  try {
+    std::cout << bad.label().values();
+  } catch (const pluss::Error& e) {
+    std::cout << "values: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+values: Shelf: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
+
+### Example 3
+
+The same call on the entries in the opposite order.
+
+<!-- example: table/reference/shelf_label/values_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto sales = Shelf(pluss::make_series({150.0, 200.0, 100.0}));
+  std::cout << sales.label().values();
+
+  auto tagged = sales.label().set(Shelf(pluss::make_note({"c", "b", "a"})));
+  std::cout << tagged.label().values();
+  return 0;
+}
+```
+
+Output
+
+```text
+0  0
+1  1
+2  2
+ptype: Series
+0  c
+1  b
+2  a
+ptype: Note
+```
+<!-- /example -->
 
 ## See Also
 
@@ -79,3 +153,4 @@ ptype: Note
     <span class="title">unite</span>
   </a>
 </div>
+

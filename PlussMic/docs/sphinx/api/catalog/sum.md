@@ -1,5 +1,5 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 72f9ad4b5627 -->
+<!-- pluss-signature-hash: 6ee3752e6d17 -->
 
 # Catalog::sum
 
@@ -10,7 +10,7 @@
 ```cpp
 pluss::kindle::Stream pluss::kindle::Catalog::sum() const
 pluss::kindle::Stream pluss::kindle::Catalog::sum(pluss::kindle::Axis axis) const
-pluss::kindle::Stream pluss::kindle::Catalog::sum(const CatalogReduceOptions& options) const
+pluss::kindle::Stream pluss::kindle::Catalog::sum(const pluss::kindle::CatalogReduceOptions& options) const
 ```
 
 ## What It Does

@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 296d5cb222f2 -->
 
 # Registry::rank
 

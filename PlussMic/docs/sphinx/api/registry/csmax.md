@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: e2a3171f1064 -->
 
 # Registry::csmax
 
@@ -254,7 +255,8 @@ int main() {
 Output
 
 ```text
-0  2
+0  3
+1  2
 ptype: Series
 ```
 <!-- /example -->

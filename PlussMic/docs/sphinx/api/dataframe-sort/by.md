@@ -5,7 +5,7 @@
 
 [Back to DataFrameSortBuilder API Reference](../../dataframe_sort_accessor_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 DataFrameSortBuilder DataFrameSortBuilder::by(std::string_view feature) const
@@ -40,6 +40,15 @@ happens when [`yield()`](yield.md)/[`order()`](order.md)/[`head()`](head.md)/
 [`tail()`](tail.md) actually executes the plan. See Example 4.
 ```
 
+- See the important callouts above — `by()` replaces rather than appends,
+  and validation is deferred to the terminal.
+- The last-supplied key becomes the active key for the direction/null-
+  placement mutators.
+- When you pass only feature names, all of them inherit one shared direction
+  and null-placement default from the builder. Per-key control requires
+  `ArrangeSpec`.
+- Feature names must exist on the frame — checked lazily, per Example 4.
+
 ## Parameters
 
 **feature** (`std::string_view`)
@@ -65,136 +74,206 @@ direction and null placement independent of the builder defaults.
     subsequent [`asc()`](asc.md)/[`desc()`](desc.md)/
     [`nulls_first()`](nulls_first.md)/[`nulls_last()`](nulls_last.md) call.
 
-## Examples
+## Errors
 
-Example 1. A single primary key, default ascending.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+A single primary key, default ascending.
+
+<!-- example: table/reference/dataframe_sort/by_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto df = DataFrame({
-    {"city",  Shelf(pluss::make_note({"Tema", "Accra", "Accra", "Tema"}))},
-    {"sales", Shelf(pluss::make_series({120.0, 100.0, 90.0, 200.0}))},
-});
+#include <iostream>
 
-auto out = df.sort().by("sales").yield();
-std::cout << out;
-```
+int main() {
+  using namespace pluss::table;
 
-### Output
+  auto df = DataFrame({
+      {"city",  Shelf(pluss::make_note({"Tema", "Accra", "Accra", "Tema"}))},
+      {"sales", Shelf(pluss::make_series({120.0, 100.0, 90.0, 200.0}))},
+  });
 
-```text
-===================
-     | city   sales
--------------------
-2    | Accra  90   
-1    | Accra  100  
-0    | Tema   120  
-3    | Tema   200  
--------------------
-[4 cs x 2 feat]
-```
-
-Example 2. Several feature names at once, ordered as tie-break keys —
-`"city"` first (primary), then `"sales"` (tie-break).
-
-```cpp
-auto out2 = df.sort().by({"city", "sales"}).yield();
-std::cout << out2;
-```
-
-### Output
-
-```text
-===================
-     | city   sales
--------------------
-2    | Accra  90   
-1    | Accra  100  
-0    | Tema   120  
-3    | Tema   200  
--------------------
-[4 cs x 2 feat]
-```
-
-Example 3. `ArrangeSpec`s let each key carry its own direction directly,
-without a follow-up [`desc()`](desc.md) call.
-
-```cpp
-DataFrame::ArrangeSpec spec{"sales", /*ascending=*/false, /*nulls_last=*/true};
-auto out3 = df.sort().by({spec}).yield();
-std::cout << out3;
-```
-
-### Output
-
-```text
-===================
-     | city   sales
--------------------
-3    | Tema   200  
-0    | Tema   120  
-1    | Accra  100  
-2    | Accra  90   
--------------------
-[4 cs x 2 feat]
-```
-
-Example 4. Two `ArrangeSpec`s give independent directions per key.
-
-```cpp
-auto out4 = df.sort().by({
-    DataFrame::ArrangeSpec{"city", true, true},
-    DataFrame::ArrangeSpec{"sales", false, true},
-}).yield();
-std::cout << out4;
-```
-
-### Output
-
-```text
-===================
-     | city   sales
--------------------
-1    | Accra  100  
-2    | Accra  90   
-3    | Tema   200  
-0    | Tema   120  
--------------------
-[4 cs x 2 feat]
-```
-
-This is the mixed-direction case plain feature-name overloads cannot express:
-`city` is ascending, while `sales` breaks ties descending inside each city.
-
-Example 5 (edge case). An unknown feature name doesn't throw at `.by(...)`
-time — only when a terminal method executes the plan.
-
-```cpp
-try {
-  auto out5 = df.sort().by("nope").yield();
-} catch (const pluss::Error& e) {
-  std::string msg(e.message());
-  std::cout << msg.substr(0, msg.find('\n'));
+  auto out = df.sort().by("sales").yield();
+  std::cout << out; std::cout << "\n";
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
-DataFrame::sort.order: unknown feature 'nope'
+===================
+     | city   sales
+-------------------
+2    | Accra  90   
+1    | Accra  100  
+0    | Tema   120  
+3    | Tema   200  
+-------------------
+[4 cs x 2 feat]
+```
+<!-- /example -->
+
+### Example 2
+
+Several feature names at once, ordered as tie-break keys — `"city"` first (primary), then `"sales"` (tie-break).
+
+<!-- example: table/reference/dataframe_sort/by_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto df = DataFrame({
+      {"city",  Shelf(pluss::make_note({"Tema", "Accra", "Accra", "Tema"}))},
+      {"sales", Shelf(pluss::make_series({120.0, 100.0, 90.0, 200.0}))},
+  });
+  auto out2 = df.sort().by({"city", "sales"}).yield();
+  std::cout << out2; std::cout << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- See the important callouts above — `by()` replaces rather than appends,
-  and validation is deferred to the terminal.
-- The last-supplied key becomes the active key for the direction/null-
-  placement mutators.
-- When you pass only feature names, all of them inherit one shared direction
-  and null-placement default from the builder. Per-key control requires
-  `ArrangeSpec`.
-- Feature names must exist on the frame — checked lazily, per Example 4.
+```text
+===================
+     | city   sales
+-------------------
+2    | Accra  90   
+1    | Accra  100  
+0    | Tema   120  
+3    | Tema   200  
+-------------------
+[4 cs x 2 feat]
+```
+<!-- /example -->
+
+### Example 3
+
+`ArrangeSpec`s let each key carry its own direction directly, without a follow-up [`desc()`](desc.md) call.
+
+<!-- example: table/reference/dataframe_sort/by_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto df = DataFrame({
+      {"city",  Shelf(pluss::make_note({"Tema", "Accra", "Accra", "Tema"}))},
+      {"sales", Shelf(pluss::make_series({120.0, 100.0, 90.0, 200.0}))},
+  });
+  DataFrame::ArrangeSpec spec{"sales", /*ascending=*/false, /*nulls_last=*/true};
+  auto out3 = df.sort().by({spec}).yield();
+  std::cout << out3; std::cout << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+===================
+     | city   sales
+-------------------
+3    | Tema   200  
+0    | Tema   120  
+1    | Accra  100  
+2    | Accra  90   
+-------------------
+[4 cs x 2 feat]
+```
+<!-- /example -->
+
+### Example 4
+
+Two `ArrangeSpec`s give independent directions per key.
+
+<!-- example: table/reference/dataframe_sort/by_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto df = DataFrame({
+      {"city",  Shelf(pluss::make_note({"Tema", "Accra", "Accra", "Tema"}))},
+      {"sales", Shelf(pluss::make_series({120.0, 100.0, 90.0, 200.0}))},
+  });
+  auto out4 = df.sort().by({
+      DataFrame::ArrangeSpec{"city", true, true},
+      DataFrame::ArrangeSpec{"sales", false, true},
+  }).yield();
+  std::cout << out4; std::cout << "\n";
+  try {
+    auto out5 = df.sort().by("nope").yield();
+  } catch (const pluss::Error& e) {
+    std::string msg(e.message());
+    std::cout << msg.substr(0, msg.find('\n'));
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+===================
+     | city   sales
+-------------------
+1    | Accra  100  
+2    | Accra  90   
+3    | Tema   200  
+0    | Tema   120  
+-------------------
+[4 cs x 2 feat]
+DataFrame::sort.order: unknown feature 'nope'
+```
+<!-- /example -->
+
+### Example 5
+
+An error: a frame without a value cannot be used.
+
+<!-- example: table/reference/dataframe_sort/by_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto df = DataFrame({
+      {"city",  Shelf(pluss::make_note({"Tema", "Accra", "Accra", "Tema"}))},
+      {"sales", Shelf(pluss::make_series({120.0, 100.0, 90.0, 200.0}))},
+  });
+  DataFrame bad;
+  try {
+    auto out = bad.sort().by("sales").yield();
+  } catch (const pluss::Error& e) {
+    std::cout << "by: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+by: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -215,3 +294,4 @@ DataFrame::sort.order: unknown feature 'nope'
     <span class="title">desc</span>
   </a>
 </div>
+

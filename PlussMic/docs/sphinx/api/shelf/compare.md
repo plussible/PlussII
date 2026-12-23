@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: a59f7312f40b -->
 
 # Shelf::compare
 

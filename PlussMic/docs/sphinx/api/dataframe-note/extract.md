@@ -51,6 +51,17 @@ different from that row simply not matching `pattern` at all, but
 indistinguishable from it in the output alone (both show as `NULL`). See
 Example 2.
 
+- Requires the accessor to be built from exactly **one** feature — see the
+  important callout above.
+- Uses an unanchored search (`regex_search`) and only the **first** match
+  per cell — a `pattern` that could match multiple times in a cell still
+  only produces one row's worth of group values.
+- `pattern` must contain at least one capture group; `names`, if given,
+  must have exactly one entry per group.
+- A row with no match at all is `NULL` in every output column; a row that
+  matched but left one particular optional group empty is `NULL` in just
+  that column — see Example 2.
+
 ## Parameters
 
 **pattern** (`std::string_view`)
@@ -73,26 +84,35 @@ per capture group.
     particular optional group didn't participate is `NULL` in just that
     group's column.
 
-## Examples
+## Practical Examples
 
-Example 1. Pull a structured code apart into its prefix and numeric parts,
-using the default `group_N` column names.
+### Example 1
 
+Pull a structured code apart into its prefix and numeric parts, using the default `group_N` column names.
+
+<!-- example: table/reference/dataframe_note/extract_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto codes = DataFrame({
-    {"code", Shelf(pluss::make_note(
-        {"ID-4521", "REF-99", "bad", "x"}),
-        pluss::make_series(std::vector<bool>{true, true, true, false}))},
-});
-std::cout << codes;
+#include <iostream>
 
-auto out1 = codes.features({"code"}).nt().extract(R"(([A-Z]+)-(\d+))");
-std::cout << out1;
+int main() {
+  using namespace pluss::table;
+
+  auto codes = DataFrame({
+      {"code", Shelf(pluss::make_note(
+          {"ID-4521", "REF-99", "bad", "x"}),
+          pluss::make_series(std::vector<bool>{true, true, true, false}))},
+  });
+  std::cout << codes; std::cout << "\n";
+
+  auto out1 = codes.features({"code"}).nt().extract(R"(([A-Z]+)-(\d+))");
+  std::cout << out1; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (before)
+Output
 
 ```text
 ==============
@@ -104,11 +124,6 @@ std::cout << out1;
 3    | NULL   
 --------------
 [4 cs x 1 feat]
-```
-
-### Output
-
-```text
 =======================
      | group_0  group_1
 -----------------------
@@ -119,29 +134,41 @@ std::cout << out1;
 -----------------------
 [4 cs x 2 feat]
 ```
+<!-- /example -->
 
-Row 0's `"ID-4521"` splits into `group_0 = "ID"` and `group_1 = "4521"`.
-Row 2 (`"bad"`) doesn't match the pattern at all, so both output columns
-are `NULL` for that row — not empty strings.
+### Example 2
 
-Example 2. The same extraction with custom column names, plus a case where
-a group is *part of a successful match* but individually captures nothing.
+The same extraction with custom column names, plus a case where a group is *part of a successful match* but individually captures nothing.
 
+<!-- example: table/reference/dataframe_note/extract_2.cpp -->
 ```cpp
-auto out2 = codes.features({"code"}).nt().extract(
-    R"(([A-Z]+)-(\d+))", {"prefix", "number"});
-std::cout << out2;
+#include <pluss/pluss.h>
 
-auto partial = DataFrame({
-    {"code", Shelf(pluss::make_note(
-        {"ID-4521", "ID-", "REF99", "x"}),
-        pluss::make_series(std::vector<bool>{true, true, true, false}))},
-});
-auto out3 = partial.features({"code"}).nt().extract(R"(([A-Z]+)-?(\d+)?)");
-std::cout << out3;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto codes = DataFrame({
+      {"code", Shelf(pluss::make_note(
+          {"ID-4521", "REF-99", "bad", "x"}),
+          pluss::make_series(std::vector<bool>{true, true, true, false}))},
+  });
+  auto out2 = codes.features({"code"}).nt().extract(
+      R"(([A-Z]+)-(\d+))", {"prefix", "number"});
+  std::cout << out2; std::cout << "\n";
+
+  auto partial = DataFrame({
+      {"code", Shelf(pluss::make_note(
+          {"ID-4521", "ID-", "REF99", "x"}),
+          pluss::make_series(std::vector<bool>{true, true, true, false}))},
+  });
+  auto out3 = partial.features({"code"}).nt().extract(R"(([A-Z]+)-?(\d+)?)");
+  std::cout << out3; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (`names = {"prefix", "number"}`)
+Output
 
 ```text
 =====================
@@ -153,11 +180,6 @@ std::cout << out3;
 3    | NULL    NULL  
 ---------------------
 [4 cs x 2 feat]
-```
-
-### Output (optional trailing group)
-
-```text
 =======================
      | group_0  group_1
 -----------------------
@@ -168,50 +190,48 @@ std::cout << out3;
 -----------------------
 [4 cs x 2 feat]
 ```
+<!-- /example -->
 
-`([A-Z]+)-?(\d+)?` makes both the hyphen and the digits optional. Row 1
-(`"ID-"`) still matches overall (the letters `"ID"` alone are enough), so
-`group_0` is `"ID"` — but the digit group never captured anything for this
-row, so `group_1` is `NULL`, distinct from row 3's "the whole row is
-invalid" `NULL`.
+### Example 3
 
-Example 3. Two throwing cases: a pattern with no capture group, and a
-`names` list that doesn't match the group count.
+Two throwing cases: a pattern with no capture group, and a `names` list that doesn't match the group count.
 
+<!-- example: table/reference/dataframe_note/extract_3.cpp -->
 ```cpp
-try {
-  auto no_groups = codes.features({"code"}).nt().extract("[A-Z]+");
-} catch (const pluss::Error& e) {
-  std::cout << e.message() << "\n";
-}
+#include <pluss/pluss.h>
 
-try {
-  auto bad_names = codes.features({"code"}).nt().extract(
-      R"(([A-Z]+)-(\d+))", {"only_one_name"});
-} catch (const pluss::Error& e) {
-  std::cout << e.message();
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto codes = DataFrame({
+      {"code", Shelf(pluss::make_note(
+          {"ID-4521", "REF-99", "bad", "x"}),
+          pluss::make_series(std::vector<bool>{true, true, true, false}))},
+  });
+  try {
+    auto no_groups = codes.features({"code"}).nt().extract("[A-Z]+");
+  } catch (const pluss::Error& e) {
+    std::cout << e.message() << "\n";
+  }
+
+  try {
+    auto bad_names = codes.features({"code"}).nt().extract(
+        R"(([A-Z]+)-(\d+))", {"only_one_name"});
+  } catch (const pluss::Error& e) {
+    std::cout << e.message();
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
 Shelf::extract: pattern needs a capture group
 Shelf::extract: names must match capture groups
 ```
-
-## Notes
-
-- Requires the accessor to be built from exactly **one** feature — see the
-  important callout above.
-- Uses an unanchored search (`regex_search`) and only the **first** match
-  per cell — a `pattern` that could match multiple times in a cell still
-  only produces one row's worth of group values.
-- `pattern` must contain at least one capture group; `names`, if given,
-  must have exactly one entry per group.
-- A row with no match at all is `NULL` in every output column; a row that
-  matched but left one particular optional group empty is `NULL` in just
-  that column — see Example 2.
+<!-- /example -->
 
 ## See Also
 
@@ -233,3 +253,4 @@ Shelf::extract: names must match capture groups
     <span class="title">findall</span>
   </a>
 </div>
+

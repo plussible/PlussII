@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: bff4608ff273 -->
 
 # Catalog::load_labeled
 

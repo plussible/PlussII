@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 6a7a54eeb37d -->
 
 # Slot::rpow
 

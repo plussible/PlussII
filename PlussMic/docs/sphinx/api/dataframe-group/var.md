@@ -5,7 +5,7 @@
 
 [Back to DataFrameGroupBuilder API Reference](../../dataframe_group_accessor_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 DataFrame DataFrameGrouped::var() const
@@ -26,6 +26,11 @@ gives `NULL`.
 When you pass one or more feature names, `var(...)` only aggregates those selected
 value features instead of every remaining non-key value feature.
 
+- `var()` and `std()` are related by `std = sqrt(var)`; a group with one observed
+  value gives `NaN` in both, and a group with none gives `NULL`.
+- Use it only on value features where variance is meaningful (numeric, additive
+  quantities).
+
 ## Parameters
 
 **feature** / **features** (`std::string_view` / `initializer_list<string_view>` /
@@ -40,26 +45,36 @@ remaining non-key value feature on the current frame.
     One row per group. The group key column(s) come first, followed by one
     `{feature}_var` column per non-key value feature.
 
-## Examples
+## Practical Examples
 
-Example 1. One region with three observations, one with a single observation.
+### Example 1
 
+One region with three observations, one with a single observation.
+
+<!-- example: table/reference/dataframe_group/var_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto loans = DataFrame({
-    {"region", Shelf(pluss::make_note({"North", "North", "North", "South"}))},
-    {"amount", Shelf(pluss::make_series({10.0, 20.0, 30.0, 50.0}))},
-});
+#include <iostream>
 
-auto out = loans.features({"region", "amount"})
-               .group()
-               .by({"region"})
-               .var();
-std::cout << out;
+int main() {
+  using namespace pluss::table;
+
+  auto loans = DataFrame({
+      {"region", Shelf(pluss::make_note({"North", "North", "North", "South"}))},
+      {"amount", Shelf(pluss::make_series({10.0, 20.0, 30.0, 50.0}))},
+  });
+
+  auto out = loans.features({"region", "amount"})
+                 .group()
+                 .by({"region"})
+                 .var();
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 =========================
@@ -70,43 +85,84 @@ std::cout << out;
 -------------------------
 [2 cs x 2 feat]
 ```
+<!-- /example -->
 
-`"North"`'s three values (`10, 20, 30`, mean `20`) have squared deviations
-`100 + 0 + 100 = 200`; dividing by `n - 1 = 2` gives a sample variance of `100` — the
-square of the `10` reported by [`std()`](std.md) on the same data. `"South"` has only
-one value, so `amount_var` is `NaN` (0 divided by 1 - 1), not `0`.
+### Example 2
 
-Example 2. Variance only for one selected feature.
+Variance only for one selected feature.
 
+<!-- example: table/reference/dataframe_group/var_2.cpp -->
 ```cpp
-auto wide = DataFrame({
-    {"region", Shelf(pluss::make_note({"North", "North", "North", "South"}))},
-    {"amount", Shelf(pluss::make_series({10.0, 20.0, 30.0, 50.0}))},
-    {"units", Shelf(pluss::make_series({1.0, 3.0, 5.0, 7.0}))},
-});
+#include <pluss/pluss.h>
 
-auto out2 = wide.group().by({"region"}).var({"units"});
-std::cout << out2;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto wide = DataFrame({
+      {"region", Shelf(pluss::make_note({"North", "North", "North", "South"}))},
+      {"amount", Shelf(pluss::make_series({10.0, 20.0, 30.0, 50.0}))},
+      {"units", Shelf(pluss::make_series({1.0, 3.0, 5.0, 7.0}))},
+  });
+
+  auto out2 = wide.group().by({"region"}).var({"units"});
+  std::cout << out2; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (out2)
+Output
 
 ```text
 ========================
      | region  units_var
 ------------------------
-0    | North   4
-1    | South   NaN 
+0    | North   4        
+1    | South   NaN      
 ------------------------
 [2 cs x 2 feat]
 ```
+<!-- /example -->
 
-## Notes
+### Example 3
 
-- `var()` and `std()` are related by `std = sqrt(var)`; a group with one observed
-  value gives `NaN` in both, and a group with none gives `NULL`.
-- Use it only on value features where variance is meaningful (numeric, additive
-  quantities).
+The same call on the entries in the opposite order.
+
+<!-- example: table/reference/dataframe_group/var_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto loans = DataFrame({
+      {"region", Shelf(pluss::make_note({"South", "North", "North", "North"}))},
+      {"amount", Shelf(pluss::make_series({50.0, 30.0, 20.0, 10.0}))},
+  });
+
+  auto out = loans.features({"region", "amount"})
+                 .group()
+                 .by({"region"})
+                 .var();
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+=========================
+     | region  amount_var
+-------------------------
+0    | South   NaN       
+1    | North   100       
+-------------------------
+[2 cs x 2 feat]
+```
+<!-- /example -->
 
 ## See Also
 
@@ -123,3 +179,4 @@ std::cout << out2;
     <span class="title">mode</span>
   </a>
 </div>
+

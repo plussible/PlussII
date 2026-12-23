@@ -5,7 +5,7 @@
 
 [Back to ShelfPlotAccessor API Reference](../../shelf_plot_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 pluss::pl::Studio ShelfPlotAccessor::area() const
@@ -21,6 +21,11 @@ instead of drawn as a bare line — the single-series specialization of
 [`DataFramePlotAccessor::area`](../../api/dataframe-plot/area.md). See [`line()`](line.md)
 for the full naming and row-label inheritance rules shared by every method on this
 accessor.
+
+- Shares every mechanic described on [`line()`](line.md)'s page except the filled trace
+  shape and `AreaPlotOptions`'s lower default `alpha`.
+- Returns a `pluss::pl::Studio` — see [`line()`](line.md) for how to view or save the
+  result.
 
 ## Parameters
 
@@ -41,53 +46,135 @@ The identical options documented on
     A figure with one pane containing a single filled area trace of the bound shelf's
     values.
 
-## Examples
+## Errors
 
-Example 1. No companion shelf: falls back to a plain case index.
+Raises `pluss::Error` when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+No companion shelf: falls back to a plain case index.
+
+<!-- example: table/reference/shelf_plot/area_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto amount = Shelf(pluss::make_series({100.0, 120.0, 90.0, 150.0}));
-amount = amount.name("amount");
+#include <iostream>
 
-auto chart = amount.plot().area();
-chart.show();
+int main() {
+  using namespace pluss::table;
+
+  auto amount = Shelf(pluss::make_series({100.0, 120.0, 90.0, 150.0}));
+  amount = amount.name("amount");
+
+  auto chart = amount.plot().area();
+
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
 ```
 
-![Output of Example 1](img/area-1.svg)
+Output
 
-Example 2. An explicit companion shelf as the x-axis.
+```text
+panes: 1
+```
+<!-- /example -->
 
+### Example 2
+
+An explicit companion shelf as the x-axis.
+
+<!-- example: table/reference/shelf_plot/area_2.cpp -->
 ```cpp
-auto month = Shelf(pluss::make_note({"Jan", "Feb", "Mar", "Apr"}));
-month = month.name("month");
+#include <pluss/pluss.h>
 
-auto chart = amount.plot().area(month);
-chart.show();
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto amount = Shelf(pluss::make_series({100.0, 120.0, 90.0, 150.0}));
+  auto month = Shelf(pluss::make_note({"Jan", "Feb", "Mar", "Apr"}));
+  month = month.name("month");
+
+  auto chart = amount.plot().area(month);
+
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
 ```
 
-![Output of Example 2](img/area-2.svg)
+Output
 
-Example 3. An explicit `AreaPlotOptions`, raising opacity toward fully opaque.
+```text
+panes: 1
+```
+<!-- /example -->
 
+### Example 3
+
+An explicit `AreaPlotOptions`, raising opacity toward fully opaque.
+
+<!-- example: table/reference/shelf_plot/area_3.cpp -->
 ```cpp
-AreaPlotOptions options;
-options.alpha = 1.0;
-options.line_width = 2.0;
+#include <pluss/pluss.h>
 
-auto chart = amount.plot().area(month, options);
-chart.show();
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto amount = Shelf(pluss::make_series({100.0, 120.0, 90.0, 150.0}));
+  auto month = Shelf(pluss::make_note({"Jan", "Feb", "Mar", "Apr"}));
+  AreaPlotOptions options;
+  options.alpha = 1.0;
+  options.line_width = 2.0;
+
+  auto chart = amount.plot().area(month, options);
+
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
 ```
 
-![Output of Example 3](img/area-3.svg)
+Output
 
-## Notes
+```text
+panes: 1
+```
+<!-- /example -->
 
-- Shares every mechanic described on [`line()`](line.md)'s page except the filled trace
-  shape and `AreaPlotOptions`'s lower default `alpha`.
-- Returns a `pluss::pl::Studio` — see [`line()`](line.md) for how to view or save the
-  result.
+### Example 4
+
+An error: a shelf without a value cannot be used.
+
+<!-- example: table/reference/shelf_plot/area_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto amount = Shelf(pluss::make_series({100.0, 120.0, 90.0, 150.0}));
+  amount = amount.name("amount");
+  Shelf bad;
+  try {
+    auto chart = bad.plot().area();
+  } catch (const pluss::Error& e) {
+    std::cout << "area: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+area: Shelf: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -106,3 +193,4 @@ chart.show();
     <span class="title">auto_plot</span>
   </a>
 </div>
+

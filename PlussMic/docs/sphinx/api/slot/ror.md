@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 29a8bf31e2ae -->
 
 # Slot::ror
 

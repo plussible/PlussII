@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 6efd1a5cd893 -->
 
 # Shelf::isposinf
 

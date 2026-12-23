@@ -5,7 +5,7 @@
 
 [Back to DataFrameNoteAccessor API Reference](../../dataframe_note_accessor_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 DataFrame DataFrameNoteAccessor::findall(std::string_view pattern) const
@@ -45,6 +45,21 @@ The output DataFrame keeps the original frame's row labels and title —
 only the single selected column is replaced, by the expanded `match_N`
 columns.
 
+- Requires the accessor to be built from exactly **one** feature — see the
+  important callout above.
+- The single-argument overload defaults to `{.regex = true}` — the same
+  gotcha documented on [`count()`](count.md).
+- Output columns are always named `match_0`, `match_1`, ... —
+  `options.prefix` has no effect here (contrast [`split()`](split.md) /
+  [`indicate()`](indicate.md), which do use it).
+- The number of output columns equals the largest per-row match count
+  (after any `limit` is applied); rows with fewer matches get `NULL` in the
+  extra columns.
+- An invalid input cell contributes zero matches (all its `match_N` cells
+  are `NULL`), the same as a cell with genuinely no matches — there is no
+  way to distinguish "invalid row" from "row that matched nothing" in the
+  output alone.
+
 ## Parameters
 
 **pattern** (`std::string_view`)
@@ -74,29 +89,37 @@ always named `match_0`, `match_1`, and so on, regardless of what
     every other feature and the original row labels untouched. A row with
     fewer matches than the column count has `NULL` in the extra columns.
 
-## Examples
+## Practical Examples
 
-Example 1. The regex-by-default gotcha, and the column-expansion mechanic
-at the same time: `findall(".")` under the default overload splits each
-cell into one match per character.
+### Example 1
 
+The regex-by-default gotcha, and the column-expansion mechanic at the same time: `findall(".")` under the default overload splits each cell into one match per character.
+
+<!-- example: table/reference/dataframe_note/findall_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto samples = DataFrame({
-    {"text", Shelf(pluss::make_note({"hi", "a.b", "xyz", "x"}),
-        pluss::make_series(std::vector<bool>{true, true, true, false}))},
-});
-std::cout << samples;
+#include <iostream>
 
-auto out1 = samples.features({"text"}).nt().findall(".");
-std::cout << out1;
+int main() {
+  using namespace pluss::table;
 
-auto out2 = samples.features({"text"}).nt().findall(".", {.regex = false});
-std::cout << out2;
+  auto samples = DataFrame({
+      {"text", Shelf(pluss::make_note({"hi", "a.b", "xyz", "x"}),
+          pluss::make_series(std::vector<bool>{true, true, true, false}))},
+  });
+  std::cout << samples; std::cout << "\n";
+
+  auto out1 = samples.features({"text"}).nt().findall(".");
+  std::cout << out1; std::cout << "\n";
+
+  auto out2 = samples.features({"text"}).nt().findall(".", {.regex = false});
+  std::cout << out2; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (before)
+Output
 
 ```text
 ===========
@@ -108,11 +131,6 @@ std::cout << out2;
 3    | NULL
 -----------
 [4 cs x 1 feat]
-```
-
-### Output (`findall(".")`, regex mode — every character is a match)
-
-```text
 ================================
      | match_0  match_1  match_2
 --------------------------------
@@ -122,11 +140,6 @@ std::cout << out2;
 3    | NULL     NULL     NULL   
 --------------------------------
 [4 cs x 3 feat]
-```
-
-### Output (`findall(".", {.regex = false})`, literal mode — actual dots only)
-
-```text
 ==============
      | match_0
 --------------
@@ -137,32 +150,34 @@ std::cout << out2;
 --------------
 [4 cs x 1 feat]
 ```
+<!-- /example -->
 
-Under regex mode, `.` matches any character, so `"hi"` produces two matches
-(`"h"`, `"i"`) and `"a.b"`/`"xyz"` each produce three — the widest row
-(three matches) sets the output at three `match_N` columns, and `"hi"`'s
-missing third match shows as `NULL`. Under literal mode, only actual `.`
-characters count: just one, in `"a.b"`; every other row (including its own
-`.`-free characters) contributes zero matches, so the whole result
-collapses to a single `match_0` column that's `NULL` everywhere except that
-one row.
+### Example 2
 
-Example 2. A realistic case: extract every run of digits from a cell,
-producing a ragged, NULL-padded result.
+A realistic case: extract every run of digits from a cell, producing a ragged, NULL-padded result.
 
+<!-- example: table/reference/dataframe_note/findall_2.cpp -->
 ```cpp
-auto orders = DataFrame({
-    {"text", Shelf(pluss::make_note(
-        {"1 2 3 4", "10 20", "no digits", "x"}),
-        pluss::make_series(std::vector<bool>{true, true, true, false}))},
-});
-std::cout << orders;
+#include <pluss/pluss.h>
 
-auto out3 = orders.features({"text"}).nt().findall(R"(\d+)", {.regex = true});
-std::cout << out3;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto orders = DataFrame({
+      {"text", Shelf(pluss::make_note(
+          {"1 2 3 4", "10 20", "no digits", "x"}),
+          pluss::make_series(std::vector<bool>{true, true, true, false}))},
+  });
+  std::cout << orders; std::cout << "\n";
+
+  auto out3 = orders.features({"text"}).nt().findall(R"(\d+)", {.regex = true});
+  std::cout << out3; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (before)
+Output
 
 ```text
 ================
@@ -174,11 +189,6 @@ std::cout << out3;
 3    | NULL     
 ----------------
 [4 cs x 1 feat]
-```
-
-### Output
-
-```text
 =========================================
      | match_0  match_1  match_2  match_3
 -----------------------------------------
@@ -189,22 +199,33 @@ std::cout << out3;
 -----------------------------------------
 [4 cs x 4 feat]
 ```
+<!-- /example -->
 
-Row 0 has four number matches, so it drives the output to four columns.
-Row 1 (two matches) has `NULL` in `match_2`/`match_3`. Row 2 (no matches at
-all) and row 3 (invalid) are `NULL` across every column.
+### Example 3
 
-Example 3. `options.limit` caps matches per row — and since the widest row
-determines the column count, it also caps how many `match_N` columns
-appear at all.
+`options.limit` caps matches per row — and since the widest row determines the column count, it also caps how many `match_N` columns appear at all.
 
+<!-- example: table/reference/dataframe_note/findall_3.cpp -->
 ```cpp
-auto out4 = orders.features({"text"}).nt().findall(
-    R"(\d+)", {.regex = true, .limit = 2});
-std::cout << out4;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto orders = DataFrame({
+      {"text", Shelf(pluss::make_note(
+          {"1 2 3 4", "10 20", "no digits", "x"}),
+          pluss::make_series(std::vector<bool>{true, true, true, false}))},
+  });
+  auto out4 = orders.features({"text"}).nt().findall(
+      R"(\d+)", {.regex = true, .limit = 2});
+  std::cout << out4; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 =======================
@@ -217,27 +238,7 @@ std::cout << out4;
 -----------------------
 [4 cs x 2 feat]
 ```
-
-With `limit = 2`, row 0 keeps only its first two matches (`"1"`, `"2"`) even
-though it has four in the raw text — the result is capped at two columns
-total instead of the four Example 2 produced.
-
-## Notes
-
-- Requires the accessor to be built from exactly **one** feature — see the
-  important callout above.
-- The single-argument overload defaults to `{.regex = true}` — the same
-  gotcha documented on [`count()`](count.md).
-- Output columns are always named `match_0`, `match_1`, ... —
-  `options.prefix` has no effect here (contrast [`split()`](split.md) /
-  [`indicate()`](indicate.md), which do use it).
-- The number of output columns equals the largest per-row match count
-  (after any `limit` is applied); rows with fewer matches get `NULL` in the
-  extra columns.
-- An invalid input cell contributes zero matches (all its `match_N` cells
-  are `NULL`), the same as a cell with genuinely no matches — there is no
-  way to distinguish "invalid row" from "row that matched nothing" in the
-  output alone.
+<!-- /example -->
 
 ## See Also
 
@@ -259,3 +260,4 @@ total instead of the four Example 2 produced.
     <span class="title">fullmatch</span>
   </a>
 </div>
+

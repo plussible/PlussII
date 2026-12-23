@@ -5,20 +5,17 @@
 
 [Back to DataFramePlotAccessor API Reference](../../dataframe_plot_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
-pluss::pl::Studio DataFramePlotAccessor::density(std::string_view feature, std::int64_t points = 128) const
-
-pluss::pl::Studio DataFramePlotAccessor::density(std::string_view feature, const DensityPlotOptions& options) const
-
-pluss::pl::Studio DataFramePlotAccessor::density(pluss::RangeView<std::string_view> features, std::int64_t points = 128) const
-
-pluss::pl::Studio DataFramePlotAccessor::density(pluss::RangeView<std::string_view> features, const DensityPlotOptions& options) const
-
-pluss::pl::Studio DataFramePlotAccessor::density(std::initializer_list<std::string_view> features, std::int64_t points = 128) const
-
-pluss::pl::Studio DataFramePlotAccessor::density(std::initializer_list<std::string_view> features, const DensityPlotOptions& options) const
+pluss::pl::Studio pluss::table::DataFramePlotAccessor::density() const
+pluss::pl::Studio pluss::table::DataFramePlotAccessor::density(const DensityPlotOptions& options) const
+pluss::pl::Studio pluss::table::DataFramePlotAccessor::density(std::string_view feature, std::int64_t points = 128) const
+pluss::pl::Studio pluss::table::DataFramePlotAccessor::density(pluss::msharp::RangeView::Of<std::string_view> features, std::int64_t points = 128) const
+pluss::pl::Studio pluss::table::DataFramePlotAccessor::density(std::initializer_list<std::string_view> features, std::int64_t points = 128) const
+pluss::pl::Studio pluss::table::DataFramePlotAccessor::density(std::string_view feature, const DensityPlotOptions& options) const
+pluss::pl::Studio pluss::table::DataFramePlotAccessor::density(pluss::msharp::RangeView::Of<std::string_view> features, const DensityPlotOptions& options) const
+pluss::pl::Studio pluss::table::DataFramePlotAccessor::density(std::initializer_list<std::string_view> features, const DensityPlotOptions& options) const
 ```
 
 ## What It Does
@@ -30,12 +27,16 @@ there is no mosaic-grid mode here. A legend is shown automatically whenever more
 feature is requested.
 
 Follows the same numeric-feature validation as [`box()`](box.md) for its `features`
-parameter, though `density()` has no empty-list "infer everything" shorthand of its own —
-every overload requires at least one named feature.
+parameter. Called with no feature at all, `density()` draws every numeric feature of the frame,
+or the features chosen by `options.features` or by the options given to `plot(...)`.
 
-## Choosing the features
-
-`density()` and `density(const DensityPlotOptions& options)` draw one density per feature on one axes. With no names, the features come from `options.features` (`all_features`, `include_features`, `exclude_features`), else from the accessor-level selection in `DataFramePlotOptions`, else every numeric feature. Names in the call win over both. See [`line()`](line.md) for the rules and the error messages.
+- Always overlays every requested feature on one shared pane — never a mosaic, unlike
+  [`hist()`](hist.md).
+- `points` is clamped to a minimum of `16` regardless of what's requested.
+- With no feature named, every numeric feature is drawn (see Example 8), unless a selection
+  is set in `options.features`.
+- Returns a `pluss::pl::Studio` — see [`line()`](line.md)'s important callout for how to
+  view or save the result.
 
 ## Parameters
 
@@ -53,7 +54,7 @@ The number of evaluation points used to draw each curve. Internally clamped to a
 minimum of `16` regardless of what's passed — `density(feature, 1)` still draws a
 16-point curve, not a degenerate one-point line.
 
-**options** (`DensityPlotOptions`)
+**options** (`DensityPlotOptions`; with no feature named, the overload `density(options)` draws every numeric feature or the selection in `options.features`)
 
 ### `DensityPlotOptions` fields
 
@@ -62,6 +63,7 @@ minimum of `16` regardless of what's passed — `density(feature, 1)` still draw
 | `points` | `std::int64_t` | `128` |
 | `alpha` | `double` | `1.0` |
 | `line_width` | `double` | `1.5` |
+| `features` | `FeatureSelection` | none | Chooses the features when none is named in the call: `all_features` (every numeric feature), `include_features` and `exclude_features` (names to keep or leave out). |
 
 ## Returns
 
@@ -69,89 +71,297 @@ minimum of `16` regardless of what's passed — `density(feature, 1)` still draw
     A figure with one pane containing one kernel-density curve per requested feature,
     x-axis labeled `"value"`, y-axis labeled `"density"`.
 
-## Examples
+## Errors
 
-Example 1. A single feature, default point count.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+A single feature, default point count.
+
+<!-- example: table/reference/dataframe_plot/density_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto exams = DataFrame({
-    {"midterm", Shelf(pluss::make_series({71.0, 82.0, 93.0, 65.0, 88.0, 74.0, 90.0}))},
-    {"final",   Shelf(pluss::make_series({75.0, 85.0, 91.0, 60.0, 92.0, 78.0, 88.0}))},
-});
+#include <iostream>
 
-auto chart = exams.plot().density("midterm");
-chart.show();
+int main() {
+  using namespace pluss::table;
+
+  auto exams = DataFrame({
+      {"midterm", Shelf(pluss::make_series({71.0, 82.0, 93.0, 65.0, 88.0, 74.0, 90.0}))},
+      {"final",   Shelf(pluss::make_series({75.0, 85.0, 91.0, 60.0, 92.0, 78.0, 88.0}))},
+  });
+
+  auto chart = exams.plot().density("midterm");
+
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
 ```
 
-![Output of Example 1](img/density-1.svg)
+Output
 
-Example 2. A single feature with an explicit point count.
+```text
+panes: 1
+```
+<!-- /example -->
 
+### Example 2
+
+A single feature with an explicit point count.
+
+<!-- example: table/reference/dataframe_plot/density_2.cpp -->
 ```cpp
-auto chart = exams.plot().density("midterm", 256);
-chart.show();
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto exams = DataFrame({
+      {"midterm", Shelf(pluss::make_series({71.0, 82.0, 93.0, 65.0, 88.0, 74.0, 90.0}))},
+      {"final",   Shelf(pluss::make_series({75.0, 85.0, 91.0, 60.0, 92.0, 78.0, 88.0}))},
+  });
+  auto chart = exams.plot().density("midterm", 256);
+
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
 ```
 
-Higher `points` gives a smoother-looking curve at higher compute cost; lower `points`
-(clamped to a minimum of 16) gives a coarser one.
+Output
 
-![Output of Example 2](img/density-2.svg)
+```text
+panes: 1
+```
+<!-- /example -->
 
-Example 3. Two features, overlaid on the same pane, via `initializer_list`.
+### Example 3
 
+Two features, overlaid on the same pane, via `initializer_list`.
+
+<!-- example: table/reference/dataframe_plot/density_3.cpp -->
 ```cpp
-auto chart = exams.plot().density({"midterm", "final"});
-chart.save_pdf("both_density.pdf");
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto exams = DataFrame({
+      {"midterm", Shelf(pluss::make_series({71.0, 82.0, 93.0, 65.0, 88.0, 74.0, 90.0}))},
+      {"final",   Shelf(pluss::make_series({75.0, 85.0, 91.0, 60.0, 92.0, 78.0, 88.0}))},
+  });
+  auto chart = exams.plot().density({"midterm", "final"});
+  chart.save_pdf("both_density.pdf");
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
 ```
 
-Both curves share one pane and one set of axes; a legend labeled `"midterm"`/`"final"`
-appears automatically since more than one feature was requested — contrast
-[`hist()`](hist.md), which would instead place these on two separate panes.
+Output
 
-![Output of Example 3](img/density-3.svg)
+```text
+panes: 1
+```
+<!-- /example -->
 
-Example 4. The same multi-feature call via a reusable `RangeView`.
+### Example 4
 
+The same multi-feature call via a reusable `RangeView`.
+
+<!-- example: table/reference/dataframe_plot/density_4.cpp -->
 ```cpp
-std::vector<std::string_view> names{"midterm", "final"};
-auto chart = exams.plot().density(names);
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto exams = DataFrame({
+      {"midterm", Shelf(pluss::make_series({71.0, 82.0, 93.0, 65.0, 88.0, 74.0, 90.0}))},
+      {"final",   Shelf(pluss::make_series({75.0, 85.0, 91.0, 60.0, 92.0, 78.0, 88.0}))},
+  });
+  std::vector<std::string_view> names{"midterm", "final"};
+  auto chart = exams.plot().density(names);
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
 ```
 
-![Output of Example 4](img/density-4.svg)
+Output
 
-Example 5. An explicit `DensityPlotOptions`.
+```text
+panes: 1
+```
+<!-- /example -->
 
+### Example 5
+
+An explicit `DensityPlotOptions`.
+
+<!-- example: table/reference/dataframe_plot/density_5.cpp -->
 ```cpp
-DensityPlotOptions density_options;
-density_options.points = 200;
-density_options.alpha = 0.7;
-density_options.line_width = 2.0;
+#include <pluss/pluss.h>
 
-auto chart = exams.plot().density("midterm", density_options);
-chart.show();
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto exams = DataFrame({
+      {"midterm", Shelf(pluss::make_series({71.0, 82.0, 93.0, 65.0, 88.0, 74.0, 90.0}))},
+      {"final",   Shelf(pluss::make_series({75.0, 85.0, 91.0, 60.0, 92.0, 78.0, 88.0}))},
+  });
+  DensityPlotOptions density_options;
+  density_options.points = 200;
+  density_options.alpha = 0.7;
+  density_options.line_width = 2.0;
+
+  auto chart = exams.plot().density("midterm", density_options);
+
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
 ```
 
-![Output of Example 5](img/density-5.svg)
+Output
 
-Example 6. Multiple features with an explicit options object.
+```text
+panes: 1
+```
+<!-- /example -->
 
+### Example 6
+
+Multiple features with an explicit options object.
+
+<!-- example: table/reference/dataframe_plot/density_6.cpp -->
 ```cpp
-auto chart = exams.plot().density({"midterm", "final"}, density_options);
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  DensityPlotOptions density_options;
+  density_options.points = 200;
+  density_options.alpha = 0.7;
+  density_options.line_width = 2.0;
+  auto exams = DataFrame({
+      {"midterm", Shelf(pluss::make_series({71.0, 82.0, 93.0, 65.0, 88.0, 74.0, 90.0}))},
+      {"final",   Shelf(pluss::make_series({75.0, 85.0, 91.0, 60.0, 92.0, 78.0, 88.0}))},
+  });
+  auto chart = exams.plot().density({"midterm", "final"}, density_options);
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
 ```
 
-![Output of Example 6](img/density-6.svg)
+Output
 
-## Notes
+```text
+panes: 1
+```
+<!-- /example -->
 
-- Always overlays every requested feature on one shared pane — never a mosaic, unlike
-  [`hist()`](hist.md).
-- `points` is clamped to a minimum of `16` regardless of what's requested.
-- No empty-list "infer everything" shorthand — at least one feature must be named
-  explicitly on every overload.
-- Returns a `pluss::pl::Studio` — see [`line()`](line.md)'s important callout for how to
-  view or save the result.
+### Example 7
+
+An error: a frame without a value cannot be used.
+
+<!-- example: table/reference/dataframe_plot/density_7.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto exams = DataFrame({
+      {"midterm", Shelf(pluss::make_series({71.0, 82.0, 93.0, 65.0, 88.0, 74.0, 90.0}))},
+      {"final",   Shelf(pluss::make_series({75.0, 85.0, 91.0, 60.0, 92.0, 78.0, 88.0}))},
+  });
+  DataFrame bad;
+  try {
+    auto chart = bad.plot().density("midterm");
+  } catch (const pluss::Error& e) {
+    std::cout << "density: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+density: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
+
+### Example 8
+
+With no feature named, every numeric feature of the frame is drawn.
+
+<!-- example: table/reference/dataframe_plot/density_8.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto exams = DataFrame({
+      {"midterm", Shelf(pluss::make_series({71.0, 82.0, 93.0, 65.0, 88.0, 74.0, 90.0}))},
+      {"final",   Shelf(pluss::make_series({75.0, 85.0, 91.0, 60.0, 92.0, 78.0, 88.0}))},
+  });
+  auto chart = exams.plot().density();
+  std::cout << "panes: " << chart.panes().size() << ", traces in the first: " << chart.panes().front().trace_count() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+panes: 1, traces in the first: 2
+```
+<!-- /example -->
+
+### Example 9
+
+Options without a feature: a selection in `options.features` leaves a feature out.
+
+<!-- example: table/reference/dataframe_plot/density_9.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto exams = DataFrame({
+      {"midterm", Shelf(pluss::make_series({71.0, 82.0, 93.0, 65.0, 88.0, 74.0, 90.0}))},
+      {"final",   Shelf(pluss::make_series({75.0, 85.0, 91.0, 60.0, 92.0, 78.0, 88.0}))},
+  });
+  DensityPlotOptions options;
+  options.features.exclude_features = {"final"};
+  auto chart = exams.plot().density(options);
+  std::cout << "panes: " << chart.panes().size() << ", traces in the first: " << chart.panes().front().trace_count() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+panes: 1, traces in the first: 1
+```
+<!-- /example -->
 
 ## See Also
 
@@ -170,3 +380,4 @@ auto chart = exams.plot().density({"midterm", "final"}, density_options);
     <span class="title">heatmap</span>
   </a>
 </div>
+

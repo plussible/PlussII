@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 84cb79c43212 -->
 
 # Stream::arrange
 

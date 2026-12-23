@@ -5,7 +5,7 @@
 
 [Back to DataFrameLabelAccessor API Reference](../../dataframe_label_accessor_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 DataFrame DataFrameLabelAccessor::align(const Shelf& new_label) const
@@ -30,6 +30,15 @@ of `fill`, since there's no numeric value to substitute.
 Equivalent to `frame.align(DataFrame::AlignSpec{.label = new_label[, .fill =
 fill]})` with every feature selected.
 
+- Matching is purely by label **value**, occurrence-by-occurrence — not by the
+  source's row position or any sort order.
+- `fill` never reaches non-numeric features; an unmatched `Note`/`Timeline`/
+  `TimeIndex` cell is always `NULL`.
+- This is the DataFrame-wide counterpart to
+  [`DataFrameTsAccessor::align_to`](../dataframe-ts/align_to.md), which performs
+  the analogous reindex for time axes using tick-based matching modes instead of
+  plain value equality.
+
 ## Parameters
 
 **new_label** (`const Shelf&`)
@@ -48,26 +57,35 @@ A constant substituted into unmatched cells of numeric features only. Leave
     A new frame with `new_label` as its case labels, and every feature
     reindexed by label-value match.
 
-## Examples
+## Practical Examples
 
-Example 1. Reindex onto a label set with a repeat and one label absent from the
-source.
+### Example 1
 
+Reindex onto a label set with a repeat and one label absent from the source.
+
+<!-- example: table/reference/dataframe_label/align_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto orders = DataFrame(
-    {{"region", Shelf(pluss::make_note({"east", "west", "east", "north"}))},
-     {"sales",  Shelf(pluss::make_series({100.0, 200.0, 150.0, 90.0}))}});
-auto labeled = orders.labels().set("region", false);
-std::cout << labeled;
+#include <iostream>
 
-auto target = Shelf(pluss::make_note({"west", "east", "south"}));
-auto out = labeled.labels().align(target);
-std::cout << out;
+int main() {
+  using namespace pluss::table;
+
+  auto orders = DataFrame(
+      {{"region", Shelf(pluss::make_note({"east", "west", "east", "north"}))},
+       {"sales",  Shelf(pluss::make_series({100.0, 200.0, 150.0, 90.0}))}});
+  auto labeled = orders.labels().set("region", false);
+  std::cout << labeled; std::cout << "\n";
+
+  auto target = Shelf(pluss::make_note({"west", "east", "south"}));
+  auto out = labeled.labels().align(target);
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (before)
+Output
 
 ```text
 =====================
@@ -79,11 +97,6 @@ east  | east    150
 north | north   90   
 ---------------------
 [4 cs x 2 feat]
-```
-
-### Output (no fill)
-
-```text
 =====================
       | region  sales
 ---------------------
@@ -93,21 +106,32 @@ south | NULL    NULL
 ---------------------
 [3 cs x 2 feat]
 ```
+<!-- /example -->
 
-`"west"` and `"east"` each match their first (only, in `"west"`'s case; first of
-two, in `"east"`'s) occurrence in the source; `"south"` never appears in
-`labeled`'s case labels at all, so **every** feature is `NULL` for that row —
-including `region`, even though it's a `Note` column.
+### Example 2
 
-Example 2. The same reindex, with a fill value — which only reaches the numeric
-feature.
+The same reindex, with a fill value — which only reaches the numeric feature.
 
+<!-- example: table/reference/dataframe_label/align_2.cpp -->
 ```cpp
-auto out2 = labeled.labels().align(target, 0.0);
-std::cout << out2;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto orders = DataFrame(
+      {{"region", Shelf(pluss::make_note({"east", "west", "east", "north"}))},
+       {"sales",  Shelf(pluss::make_series({100.0, 200.0, 150.0, 90.0}))}});
+  auto labeled = orders.labels().set("region", false);
+  auto target = Shelf(pluss::make_note({"west", "east", "south"}));
+  auto out2 = labeled.labels().align(target, 0.0);
+  std::cout << out2; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 =====================
@@ -119,20 +143,32 @@ south | NULL    0
 ---------------------
 [3 cs x 2 feat]
 ```
+<!-- /example -->
 
-`sales`'s unmatched cell becomes `0` (the supplied fill), but `region`'s stays
-`NULL` — `fill` is a `double` and only ever substitutes into numeric features.
+### Example 3
 
-Example 3. A target with more repeats of a label than the source has —
-matched positionally, then exhausted.
+A target with more repeats of a label than the source has — matched positionally, then exhausted.
 
+<!-- example: table/reference/dataframe_label/align_3.cpp -->
 ```cpp
-auto target2 = Shelf(pluss::make_note({"east", "east", "east"}));
-auto out3 = labeled.labels().align(target2);
-std::cout << out3;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto orders = DataFrame(
+      {{"region", Shelf(pluss::make_note({"east", "west", "east", "north"}))},
+       {"sales",  Shelf(pluss::make_series({100.0, 200.0, 150.0, 90.0}))}});
+  auto labeled = orders.labels().set("region", false);
+  auto target2 = Shelf(pluss::make_note({"east", "east", "east"}));
+  auto out3 = labeled.labels().align(target2);
+  std::cout << out3; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ====================
@@ -144,21 +180,7 @@ east | NULL    NULL
 --------------------
 [3 cs x 2 feat]
 ```
-
-The first two `"east"` targets match the source's two `"east"` rows in order
-(`100`, then `150`); the third has no third `"east"` row to draw from, so it's
-unmatched.
-
-## Notes
-
-- Matching is purely by label **value**, occurrence-by-occurrence — not by the
-  source's row position or any sort order.
-- `fill` never reaches non-numeric features; an unmatched `Note`/`Timeline`/
-  `TimeIndex` cell is always `NULL`.
-- This is the DataFrame-wide counterpart to
-  [`DataFrameTsAccessor::align_to`](../dataframe-ts/align_to.md), which performs
-  the analogous reindex for time axes using tick-based matching modes instead of
-  plain value equality.
+<!-- /example -->
 
 ## See Also
 
@@ -173,3 +195,4 @@ unmatched.
     <span class="title">cast</span>
   </a>
 </div>
+

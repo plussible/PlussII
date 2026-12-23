@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: e97629a564bb -->
 
 # Catalog::lor
 

@@ -27,6 +27,15 @@ no regex mode. For a case-insensitive or pattern-based suffix check, use
 `has("suffix$", {.regex = true})`), or normalize case first with
 [`lower()`](lower.md)/[`casefold()`](casefold.md).
 
+- Case-sensitive, literal comparison only — no regex mode, no
+  case-insensitivity toggle. See Example 2 for the normalize-then-check
+  pattern that works around this.
+- Changes the feature's payload kind from `Note` to `Series` (`Bool`).
+- A null cell on input stays null on output.
+- Pairs naturally with `DataFrame::filter()` (via `.features(name)` to pull
+  the single-column `Shelf` result out) to keep only matching rows — see
+  [`starts()`](starts.md)'s Example 2 for the pattern.
+
 ## Parameters
 
 **suffix** (`std::string_view`)
@@ -40,25 +49,39 @@ matches every non-null cell (every string ends with the empty string).
     A new frame with every selected feature replaced by a `Bool` Series:
     `true` where the cell ends with `suffix`, `false` where it doesn't.
 
-## Examples
+## Errors
 
-Example 1. Check a filenames feature for a literal, case-sensitive suffix.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Check a filenames feature for a literal, case-sensitive suffix.
+
+<!-- example: table/reference/dataframe_note/ends_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto files = DataFrame({
-    {"filename", Shelf(pluss::make_note(
-        {"report.pdf", "notes.PDF", "summary.docx", "invoice.pdf"}),
-        pluss::make_series(std::vector<bool>{true, true, true, false}))},
-});
-std::cout << files;
+#include <iostream>
 
-auto out = files.nt().ends(".pdf");
-std::cout << out;
+int main() {
+  using namespace pluss::table;
+
+  auto files = DataFrame({
+      {"filename", Shelf(pluss::make_note(
+          {"report.pdf", "notes.PDF", "summary.docx", "invoice.pdf"}),
+          pluss::make_series(std::vector<bool>{true, true, true, false}))},
+  });
+  std::cout << files; std::cout << "\n";
+
+  auto out = files.nt().ends(".pdf");
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (before)
+Output
 
 ```text
 ===================
@@ -70,11 +93,6 @@ std::cout << out;
 3    | NULL        
 -------------------
 [4 cs x 1 feat]
-```
-
-### Output (after)
-
-```text
 ===============
      | filename
 ---------------
@@ -85,21 +103,32 @@ std::cout << out;
 ---------------
 [4 cs x 1 feat]
 ```
+<!-- /example -->
 
-Row 0 (`"report.pdf"`) ends with `".pdf"`, so it's `true`. Row 1
-(`"notes.PDF"`) doesn't — the uppercase `".PDF"` extension doesn't match
-lowercase `".pdf"` under a case-sensitive comparison. Row 2 doesn't end with
-`.pdf` at all. Row 3 was constructed invalid; it stays `NULL`.
+### Example 2
 
-Example 2. Case-insensitive suffix matching by normalizing first: chain
-[`lower()`](lower.md) ahead of `ends()` to catch both `".pdf"` and `".PDF"`.
+Case-insensitive suffix matching by normalizing first: chain [`lower()`](lower.md) ahead of `ends()` to catch both `".pdf"` and `".PDF"`.
 
+<!-- example: table/reference/dataframe_note/ends_2.cpp -->
 ```cpp
-auto out2 = files.nt().lower().nt().ends(".pdf");
-std::cout << out2;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto files = DataFrame({
+      {"filename", Shelf(pluss::make_note(
+          {"report.pdf", "notes.PDF", "summary.docx", "invoice.pdf"}),
+          pluss::make_series(std::vector<bool>{true, true, true, false}))},
+  });
+  auto out2 = files.nt().lower().nt().ends(".pdf");
+  std::cout << out2; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ===============
@@ -112,20 +141,32 @@ std::cout << out2;
 ---------------
 [4 cs x 1 feat]
 ```
+<!-- /example -->
 
-Lowercasing first folds `"notes.PDF"` down to `"notes.pdf"`, so row 1 now
-matches too. `ends()` itself never gained a case-insensitivity option — the
-normalization happens entirely in the `lower()` step ahead of it.
+### Example 3
 
-Example 3. An empty suffix matches every valid cell, regardless of content —
-symmetric with `starts("")`.
+An empty suffix matches every valid cell, regardless of content — symmetric with `starts("")`.
 
+<!-- example: table/reference/dataframe_note/ends_3.cpp -->
 ```cpp
-auto trivial = files.nt().ends("");
-std::cout << trivial;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto files = DataFrame({
+      {"filename", Shelf(pluss::make_note(
+          {"report.pdf", "notes.PDF", "summary.docx", "invoice.pdf"}),
+          pluss::make_series(std::vector<bool>{true, true, true, false}))},
+  });
+  auto trivial = files.nt().ends("");
+  std::cout << trivial; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ===============
@@ -138,17 +179,42 @@ std::cout << trivial;
 ---------------
 [4 cs x 1 feat]
 ```
+<!-- /example -->
 
-## Notes
+### Example 4
 
-- Case-sensitive, literal comparison only — no regex mode, no
-  case-insensitivity toggle. See Example 2 for the normalize-then-check
-  pattern that works around this.
-- Changes the feature's payload kind from `Note` to `Series` (`Bool`).
-- A null cell on input stays null on output.
-- Pairs naturally with `DataFrame::filter()` (via `.features(name)` to pull
-  the single-column `Shelf` result out) to keep only matching rows — see
-  [`starts()`](starts.md)'s Example 2 for the pattern.
+An error: a frame without a value cannot be used.
+
+<!-- example: table/reference/dataframe_note/ends_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto files = DataFrame({
+      {"filename", Shelf(pluss::make_note(
+          {"report.pdf", "notes.PDF", "summary.docx", "invoice.pdf"}),
+          pluss::make_series(std::vector<bool>{true, true, true, false}))},
+  });
+  DataFrame bad;
+  try {
+    auto out = bad.nt().ends(".pdf");
+  } catch (const pluss::Error& e) {
+    std::cout << "ends: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+ends: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -169,3 +235,4 @@ std::cout << trivial;
     <span class="title">extract</span>
   </a>
 </div>
+

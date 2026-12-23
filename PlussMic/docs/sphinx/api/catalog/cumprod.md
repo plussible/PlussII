@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: c2fd17d910e3 -->
 
 # Catalog::cumprod
 

@@ -16,6 +16,11 @@ Treats the bound shelf's case labels and `other` as two sets of values, and
 returns the values present in **both** — deduplicated, in the case labels'
 own first-occurrence order.
 
+- Symmetric in *content* but not in *order*: `a.label().intersect(b)` and
+  `b.intersect(a)` (thought of as sets) contain the same values, ordered by
+  whichever side's first-occurrence order you called it from.
+- Duplicates on either side are collapsed; the result never repeats a value.
+
 ## Parameters
 
 **other** (`const Shelf&`)
@@ -28,39 +33,109 @@ The values to intersect with.
     The distinct case-label values also found in `other`, in first-occurrence
     order, `display_name` `"intersect"`.
 
-## Examples
+## Errors
 
-Example 1. Intersect case labels with a repeat against a target set.
+Raises `pluss::Error` when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Intersect case labels with a repeat against a target set.
+
+<!-- example: table/reference/shelf_label/intersect_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto tagged = Shelf(pluss::make_series({100.0, 200.0, 150.0, 90.0}))
-                  .label().set(Shelf(pluss::make_note({"east", "west", "east", "north"})));
+#include <iostream>
 
-auto other = Shelf(pluss::make_note({"west", "south", "north"}));
-auto out = tagged.label().intersect(other);
-std::cout << out;
+int main() {
+  using namespace pluss::table;
+
+  auto tagged = Shelf(pluss::make_series({100.0, 200.0, 150.0, 90.0}))
+                    .label().set(Shelf(pluss::make_note({"east", "west", "east", "north"})));
+
+  auto other = Shelf(pluss::make_note({"west", "south", "north"}));
+  auto out = tagged.label().intersect(other);
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  west
 1  north
 Name: intersect, ptype: Note
 ```
+<!-- /example -->
 
-`"east"` doesn't appear in `other`, so it's excluded even though it's the
-case labels' most frequent value; `"west"` and `"north"` are shared, in the
-order they first appear on the left side.
+### Example 2
 
-## Notes
+An error: a shelf without a value cannot be used.
 
-- Symmetric in *content* but not in *order*: `a.label().intersect(b)` and
-  `b.intersect(a)` (thought of as sets) contain the same values, ordered by
-  whichever side's first-occurrence order you called it from.
-- Duplicates on either side are collapsed; the result never repeats a value.
+<!-- example: table/reference/shelf_label/intersect_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto tagged = Shelf(pluss::make_series({100.0, 200.0, 150.0, 90.0}))
+                    .label().set(Shelf(pluss::make_note({"east", "west", "east", "north"})));
+
+  auto other = Shelf(pluss::make_note({"west", "south", "north"}));
+  Shelf bad;
+  try {
+    auto out = bad.label().intersect(other);
+  } catch (const pluss::Error& e) {
+    std::cout << "intersect: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+intersect: Shelf: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
+
+### Example 3
+
+The same call on the entries in the opposite order.
+
+<!-- example: table/reference/shelf_label/intersect_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto tagged = Shelf(pluss::make_series({90.0, 150.0, 200.0, 100.0}))
+                    .label().set(Shelf(pluss::make_note({"north", "east", "west", "east"})));
+
+  auto other = Shelf(pluss::make_note({"north", "south", "west"}));
+  auto out = tagged.label().intersect(other);
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+0  north
+1  west
+Name: intersect, ptype: Note
+```
+<!-- /example -->
 
 ## See Also
 
@@ -79,3 +154,4 @@ order they first appear on the left side.
     <span class="title">isnull</span>
   </a>
 </div>
+

@@ -4,7 +4,7 @@
 
 [Back to ShelfGrouped API Reference](../../shelf_group_accessor_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 Shelf ShelfGrouped::transform(GroupOp op) const
@@ -23,6 +23,9 @@ per input row, in the original order, instead of one row per group.
 A row whose own value is `NULL` still receives its group's aggregate. Rows excluded because their key was `NULL` are
 the only exception, and the `dropnull` option controls that.
 
+- Use `transform` to compare each row with its group, for example a value minus its group mean.
+- Use [`agg`](agg.md) when one row per group is what you need.
+
 ## Parameters
 
 **op** (`GroupOp`)
@@ -40,22 +43,32 @@ Named aggregates, as for [`agg`](agg.md).
 
 ## Errors
 
-The numeric aggregates require a numeric value shelf, as for [`agg`](agg.md).
+Raises `pluss::Error` when the shelf was declared without a value, or its value was moved to another variable.
 
-## Examples
+## Practical Examples
 
-Example 1. Broadcast one aggregate back to every row with `transform(op)`.
+### Example 1
 
+Broadcast one aggregate back to every row with `transform(op)`.
+
+<!-- example: table/reference/shelf_group/transform_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto sales = Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}));
-auto region = Shelf(pluss::make_note({"east", "west", "east", "west", "east"}));
+#include <iostream>
 
-std::cout << sales.group().by(region).transform(GroupOp::Mean);
+int main() {
+  using namespace pluss::table;
+
+  auto sales = Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}));
+  auto region = Shelf(pluss::make_note({"east", "west", "east", "west", "east"}));
+
+  std::cout << sales.group().by(region).transform(GroupOp::Mean);
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  30
@@ -65,19 +78,30 @@ std::cout << sales.group().by(region).transform(GroupOp::Mean);
 4  30
 ptype: Series
 ```
+<!-- /example -->
 
-Example 2. Several broadcast aggregates as a frame with `transform(specs)`.
+### Example 2
 
+Several broadcast aggregates as a frame with `transform(specs)`.
+
+<!-- example: table/reference/shelf_group/transform_2.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto sales = Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}));
-auto region = Shelf(pluss::make_note({"east", "west", "east", "west", "east"}));
+#include <iostream>
 
-std::cout << sales.group().by(region).transform({ShelfGroupSpec{"mean", GroupOp::Mean}, ShelfGroupSpec{"max", GroupOp::Max}});
+int main() {
+  using namespace pluss::table;
+
+  auto sales = Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}));
+  auto region = Shelf(pluss::make_note({"east", "west", "east", "west", "east"}));
+
+  std::cout << sales.group().by(region).transform({ShelfGroupSpec{"mean", GroupOp::Mean}, ShelfGroupSpec{"max", GroupOp::Max}});
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 =================
@@ -91,19 +115,30 @@ std::cout << sales.group().by(region).transform({ShelfGroupSpec{"mean", GroupOp:
 -----------------
 [5 cs x 2 feat]
 ```
+<!-- /example -->
 
-Example 3. A `NULL` value still receives its group aggregate.
+### Example 3
 
+A `NULL` value still receives its group aggregate.
+
+<!-- example: table/reference/shelf_group/transform_3.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto values = Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}), pluss::make_series({true, false, true, true, true}));
-auto region = Shelf(pluss::make_note({"east", "west", "east", "west", "solo"}));
+#include <iostream>
 
-std::cout << values.group().by(region).transform(GroupOp::Sum);
+int main() {
+  using namespace pluss::table;
+
+  auto values = Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}), pluss::make_series({true, false, true, true, true}));
+  auto region = Shelf(pluss::make_note({"east", "west", "east", "west", "solo"}));
+
+  std::cout << values.group().by(region).transform(GroupOp::Sum);
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  40
@@ -113,11 +148,39 @@ std::cout << values.group().by(region).transform(GroupOp::Sum);
 4  50
 ptype: Series
 ```
+<!-- /example -->
 
-## Notes
+### Example 4
 
-- Use `transform` to compare each row with its group, for example a value minus its group mean.
-- Use [`agg`](agg.md) when one row per group is what you need.
+An error: a shelf without a value cannot be used.
+
+<!-- example: table/reference/shelf_group/transform_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto sales = Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}));
+  auto region = Shelf(pluss::make_note({"east", "west", "east", "west", "east"}));
+  Shelf bad;
+  try {
+    std::cout << bad.group().by(region).transform(GroupOp::Mean);
+  } catch (const pluss::Error& e) {
+    std::cout << "transform: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+transform: Shelf::group: source shelf is undefined. It has no value: it was declared without one, or its value was moved to another variable. Give it a value before passing it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -134,3 +197,4 @@ ptype: Series
     <span class="title">var</span>
   </a>
 </div>
+

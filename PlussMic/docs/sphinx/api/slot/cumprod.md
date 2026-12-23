@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: f9bce970ab52 -->
 
 # Slot::cumprod
 

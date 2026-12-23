@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 5d70e445c55d -->
 
 # Catalog::clip
 

@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 07fbc9f2ee8f -->
 
 # Shelf::ror
 

@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 7112e5f73df5 -->
 
 # Registry::aggregate
 

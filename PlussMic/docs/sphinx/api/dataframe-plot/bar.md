@@ -5,7 +5,7 @@
 
 [Back to DataFramePlotAccessor API Reference](../../dataframe_plot_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 pluss::pl::Studio DataFramePlotAccessor::bar() const
@@ -48,13 +48,14 @@ accumulating variant). Same three overload families and x-axis-resolution rules 
 See [`line()`](line.md) for the shared x-axis-resolution rules and `Studio`-return / no-`cout`
 mechanics.
 
-## Which features are drawn
-
-x comes first, then y, as on [`line()`](line.md). With no y-feature named, the y-features come from a feature
-selection: `features` in `BarPlotOptions` (`all_features`, `include_features`, `exclude_features`), else the
-accessor-level selection in `DataFramePlotOptions`, else every numeric feature, all on one axes. Names in the
-call win over both. The rules, the directive error messages and compiled examples are on
-[`line()`](line.md).
+- One y-feature draws a plain bar series; several draw grouped (not stacked) bars — see
+  [`bar_stacked()`](bar_stacked.md) for stacking.
+- `horizontal = true` swaps which axis the bars extend along.
+- `ci_enabled = true` switches to aggregated mean-plus-confidence-interval bars, grouping
+  rows that share an x-axis position; a lone row in a group still bars at its own value with
+  a zero-width whisker.
+- Returns a `pluss::pl::Studio` — see [`line()`](line.md)'s important callout for how to
+  view or save the result.
 
 ## Parameters
 
@@ -99,109 +100,238 @@ of the y-axis, and the category axis becomes the vertical one.
     A figure with one pane containing one bar trace per y-feature (grouped side-by-side if
     more than one), plus a whisker trace per y-feature when `ci_enabled = true`.
 
-## Examples
+## Errors
 
-Example 1. A single feature, explicit categorical x-axis.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+A single feature, explicit categorical x-axis.
+
+<!-- example: table/reference/dataframe_plot/bar_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto sales = DataFrame({
-    {"city",   Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
-    {"amount", Shelf(pluss::make_series({320.0, 180.0, 240.0}))},
-});
+#include <iostream>
 
-auto chart = sales.plot().bar("city", "amount");
-chart.show();
+int main() {
+  using namespace pluss::table;
+
+  auto sales = DataFrame({
+      {"city",   Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
+      {"amount", Shelf(pluss::make_series({320.0, 180.0, 240.0}))},
+  });
+
+  auto chart = sales.plot().bar("city", "amount");
+
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
 ```
 
-One bar per city, no legend (single y-feature).
+Output
 
-![Output of Example 1](img/bar-1.svg)
+```text
+panes: 1
+```
+<!-- /example -->
 
-Example 2. Two y-features, grouped (side-by-side) bars sharing each x position.
+### Example 2
 
+Two y-features, grouped (side-by-side) bars sharing each x position.
+
+<!-- example: table/reference/dataframe_plot/bar_2.cpp -->
 ```cpp
-auto exams = DataFrame({
-    {"student", Shelf(pluss::make_note({"Laurel", "Kojo", "Ama"}))},
-    {"midterm", Shelf(pluss::make_series({71.0, 82.0, 93.0}))},
-    {"final",   Shelf(pluss::make_series({75.0, 79.0, 95.0}))},
-});
+#include <pluss/pluss.h>
 
-auto chart = exams.plot().bar("student", {"midterm", "final"});
-chart.show();
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto exams = DataFrame({
+      {"student", Shelf(pluss::make_note({"Laurel", "Kojo", "Ama"}))},
+      {"midterm", Shelf(pluss::make_series({71.0, 82.0, 93.0}))},
+      {"final",   Shelf(pluss::make_series({75.0, 79.0, 95.0}))},
+  });
+
+  auto chart = exams.plot().bar("student", {"midterm", "final"});
+
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
 ```
 
-Each student gets two narrower bars side by side (`midterm`, `final`) instead of one — the
-per-group bar width automatically shrinks to fit both within that student's axis slot. A
-legend labeled `"midterm"`/`"final"` is shown automatically.
+Output
 
-![Output of Example 2](img/bar-2.svg)
+```text
+panes: 1
+```
+<!-- /example -->
 
-Example 3. The same grouped call via a reusable `RangeView`.
+### Example 3
 
+The same grouped call via a reusable `RangeView`.
+
+<!-- example: table/reference/dataframe_plot/bar_3.cpp -->
 ```cpp
-std::vector<std::string_view> y_names{"midterm", "final"};
-auto chart = exams.plot().bar("student", y_names);
-chart.save_pdf("exams.pdf");
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto exams = DataFrame({
+      {"student", Shelf(pluss::make_note({"Laurel", "Kojo", "Ama"}))},
+      {"midterm", Shelf(pluss::make_series({71.0, 82.0, 93.0}))},
+      {"final",   Shelf(pluss::make_series({75.0, 79.0, 95.0}))},
+  });
+  std::vector<std::string_view> y_names{"midterm", "final"};
+  auto chart = exams.plot().bar("student", y_names);
+  chart.save_pdf("exams.pdf");
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
 ```
 
-![Output of Example 3](img/bar-3.svg)
+Output
 
-Example 4. No `x_feature`: falls back to the frame's own row labels, exactly like every
-other chart method on this accessor — see [`line()`](line.md)'s Example 3.
+```text
+panes: 1
+```
+<!-- /example -->
 
+### Example 4
+
+No `x_feature`: falls back to the frame's own row labels, exactly like every other chart method on this accessor — see [`line()`](line.md)'s Example 3.
+
+<!-- example: table/reference/dataframe_plot/bar_4.cpp -->
 ```cpp
-auto chart = sales.plot().bar("amount");
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto sales = DataFrame({
+      {"city",   Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
+      {"amount", Shelf(pluss::make_series({320.0, 180.0, 240.0}))},
+  });
+  auto chart = sales.plot().bar("amount");
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
 ```
 
-![Output of Example 4](img/bar-4.svg)
+Output
 
-Example 5. `horizontal = true` — bars extend sideways, category axis runs vertically.
+```text
+panes: 1
+```
+<!-- /example -->
 
+### Example 5
+
+`horizontal = true` — bars extend sideways, category axis runs vertically.
+
+<!-- example: table/reference/dataframe_plot/bar_5.cpp -->
 ```cpp
-BarPlotOptions horizontal_options;
-horizontal_options.horizontal = true;
+#include <pluss/pluss.h>
 
-auto chart = sales.plot().bar("city", "amount", horizontal_options);
-chart.show();
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto sales = DataFrame({
+      {"city",   Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
+      {"amount", Shelf(pluss::make_series({320.0, 180.0, 240.0}))},
+  });
+  BarPlotOptions horizontal_options;
+  horizontal_options.horizontal = true;
+
+  auto chart = sales.plot().bar("city", "amount", horizontal_options);
+
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
 ```
 
-![Output of Example 5](img/bar-5.svg)
+Output
 
-Example 6. `ci_enabled = true` — rows sharing the same category are aggregated into a mean
-bar with a confidence-interval whisker.
+```text
+panes: 1
+```
+<!-- /example -->
 
+### Example 6
+
+`ci_enabled = true` — rows sharing the same category are aggregated into a mean bar with a confidence-interval whisker.
+
+<!-- example: table/reference/dataframe_plot/bar_6.cpp -->
 ```cpp
-auto repeated = DataFrame({
-    {"city",   Shelf(pluss::make_note({"Accra", "Accra", "Accra", "Tema", "Tema"}))},
-    {"amount", Shelf(pluss::make_series({300.0, 320.0, 340.0, 175.0, 185.0}))},
-});
+#include <pluss/pluss.h>
 
-BarPlotOptions ci_options;
-ci_options.ci_enabled = true;
-ci_options.ci_level = 0.90;
+#include <iostream>
 
-auto chart = repeated.plot().bar("city", "amount", ci_options);
-chart.show();
+int main() {
+  using namespace pluss::table;
+  auto repeated = DataFrame({
+      {"city",   Shelf(pluss::make_note({"Accra", "Accra", "Accra", "Tema", "Tema"}))},
+      {"amount", Shelf(pluss::make_series({300.0, 320.0, 340.0, 175.0, 185.0}))},
+  });
+
+  BarPlotOptions ci_options;
+  ci_options.ci_enabled = true;
+  ci_options.ci_level = 0.90;
+
+  auto chart = repeated.plot().bar("city", "amount", ci_options);
+
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
 ```
 
-`"Accra"`'s three rows are aggregated into one bar at the mean of `300, 320, 340 = 320`,
-with a 90% confidence-interval whisker computed from those three samples; `"Tema"`'s two
-rows aggregate to a bar at `180` with its own (wider, since fewer samples) whisker.
+Output
 
-![Output of Example 6](img/bar-6.svg)
+```text
+panes: 1
+```
+<!-- /example -->
 
-## Notes
+### Example 7
 
-- One y-feature draws a plain bar series; several draw grouped (not stacked) bars — see
-  [`bar_stacked()`](bar_stacked.md) for stacking.
-- `horizontal = true` swaps which axis the bars extend along.
-- `ci_enabled = true` switches to aggregated mean-plus-confidence-interval bars, grouping
-  rows that share an x-axis position; a lone row in a group still bars at its own value with
-  a zero-width whisker.
-- Returns a `pluss::pl::Studio` — see [`line()`](line.md)'s important callout for how to
-  view or save the result.
+An error: a frame without a value cannot be used.
+
+<!-- example: table/reference/dataframe_plot/bar_7.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto sales = DataFrame({
+      {"city",   Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
+      {"amount", Shelf(pluss::make_series({320.0, 180.0, 240.0}))},
+  });
+  DataFrame bad;
+  try {
+    auto chart = bad.plot().bar("city", "amount");
+  } catch (const pluss::Error& e) {
+    std::cout << "bar: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+bar: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -221,3 +351,4 @@ rows aggregate to a bar at `180` with its own (wider, since fewer samples) whisk
     <span class="title">bar_stacked</span>
   </a>
 </div>
+

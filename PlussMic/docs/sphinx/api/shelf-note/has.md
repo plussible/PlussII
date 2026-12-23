@@ -54,6 +54,18 @@ matching anywhere in the cell, not anchored to the whole string (contrast
 the needle and the haystack before comparing; for regex search it compiles the
 pattern with the `std::regex::icase` flag.
 
+- Default `TextOptions{}` means literal, case-sensitive — unlike
+  [`count()`](count.md) and [`findall()`](findall.md), whose single-argument
+  overloads default to regex mode. See the warning above.
+- `regex = true` uses *contains* semantics — for a whole-cell match use
+  [`fullmatch()`](fullmatch.md), and for a start-anchored pattern use
+  [`matches()`](matches.md).
+- An invalid pattern under `options.regex = true` throws at the point `has()` is
+  called.
+- Changes the payload kind from `Note` to `Series` (`Bool`).
+- A null cell on input stays null on output.
+- Requires the bound shelf to be `Note`-kind, or the call throws.
+
 ## Parameters
 
 **needle** (`std::string_view`)
@@ -73,23 +85,37 @@ ignores case.
     A new `Bool`-typed `Series` shelf, same length as the bound shelf: `true`
     where the cell contains a match, `false` where it doesn't.
 
-## Examples
+## Errors
 
-Example 1. Default call: literal, case-sensitive substring search.
+Raises `pluss::Error` when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Default call: literal, case-sensitive substring search.
+
+<!-- example: table/reference/shelf_note/has_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto logs = Shelf(pluss::make_note(
-    {"ERROR: disk full", "warning: low memory", "INFO: restart ok", "x"}),
-    pluss::make_series(std::vector<bool>{true, true, true, false}));
-std::cout << logs;
+#include <iostream>
 
-auto out1 = logs.nt().has("ERROR");
-std::cout << out1;
+int main() {
+  using namespace pluss::table;
+
+  auto logs = Shelf(pluss::make_note(
+      {"ERROR: disk full", "warning: low memory", "INFO: restart ok", "x"}),
+      pluss::make_series(std::vector<bool>{true, true, true, false}));
+  std::cout << logs; std::cout << "\n";
+
+  auto out1 = logs.nt().has("ERROR");
+  std::cout << out1; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (before)
+Output
 
 ```text
 0  ERROR: disk full
@@ -97,31 +123,77 @@ std::cout << out1;
 2  INFO: restart ok
 3  NULL
 ptype: Note
-```
 
-### Output (after)
-
-```text
 0  true
 1  false
 2  false
 3  NULL
 ptype: Series
 ```
+<!-- /example -->
 
-Only row 0 contains the exact literal text `"ERROR"`. Row 3 was constructed invalid
-and stays `NULL` regardless of what text happens to sit underneath it.
+### Example 2
 
-Example 2. The `case_sensitive` toggle.
+The `case_sensitive` toggle.
 
+<!-- example: table/reference/shelf_note/has_2.cpp -->
 ```cpp
-auto out2 = logs.nt().has("error");
-auto out3 = logs.nt().has("error", {.case_sensitive = false});
-std::cout << out2;
-std::cout << out3;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto logs = Shelf(pluss::make_note(
+      {"ERROR: disk full", "warning: low memory", "INFO: restart ok", "x"}),
+      pluss::make_series(std::vector<bool>{true, true, true, false}));
+  auto out2 = logs.nt().has("error");
+  auto out3 = logs.nt().has("error", {.case_sensitive = false});
+  std::cout << out2; std::cout << "\n";
+  std::cout << out3; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (default, case-sensitive)
+Output
+
+```text
+0  false
+1  false
+2  false
+3  NULL
+ptype: Series
+
+0  true
+1  false
+2  false
+3  NULL
+ptype: Series
+```
+<!-- /example -->
+
+### Example 3
+
+Regex mode: search by pattern instead of literal text.
+
+<!-- example: table/reference/shelf_note/has_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto logs = Shelf(pluss::make_note(
+      {"ERROR: disk full", "warning: low memory", "INFO: restart ok", "x"}),
+      pluss::make_series(std::vector<bool>{true, true, true, false}));
+  auto out4 = logs.nt().has(R"(\d+)", {.regex = true});
+  std::cout << out4; std::cout << "\n";
+  return 0;
+}
+```
+
+Output
 
 ```text
 0  false
@@ -130,51 +202,40 @@ std::cout << out3;
 3  NULL
 ptype: Series
 ```
+<!-- /example -->
 
-### Output (`case_sensitive = false`)
+### Example 4
 
-```text
-0  true
-1  false
-2  false
-3  NULL
-ptype: Series
-```
+An error: a shelf without a value cannot be used.
 
-Example 3. Regex mode: search by pattern instead of literal text.
-
+<!-- example: table/reference/shelf_note/has_4.cpp -->
 ```cpp
-auto out4 = logs.nt().has(R"(\d+)", {.regex = true});
-std::cout << out4;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto logs = Shelf(pluss::make_note(
+      {"ERROR: disk full", "warning: low memory", "INFO: restart ok", "x"}),
+      pluss::make_series(std::vector<bool>{true, true, true, false}));
+  Shelf bad;
+  try {
+    auto out1 = bad.nt().has("ERROR");
+  } catch (const pluss::Error& e) {
+    std::cout << "has: " << e.message() << "\n";
+  }
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-0  false
-1  false
-2  false
-3  NULL
-
-ptype: Series
+has: Shelf: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
 ```
-
-None of the sample rows contain a digit, so every valid row is `false` — included
-to show the call shape.
-
-## Notes
-
-- Default `TextOptions{}` means literal, case-sensitive — unlike
-  [`count()`](count.md) and [`findall()`](findall.md), whose single-argument
-  overloads default to regex mode. See the warning above.
-- `regex = true` uses *contains* semantics — for a whole-cell match use
-  [`fullmatch()`](fullmatch.md), and for a start-anchored pattern use
-  [`matches()`](matches.md).
-- An invalid pattern under `options.regex = true` throws at the point `has()` is
-  called.
-- Changes the payload kind from `Note` to `Series` (`Bool`).
-- A null cell on input stays null on output.
-- Requires the bound shelf to be `Note`-kind, or the call throws.
+<!-- /example -->
 
 ## See Also
 
@@ -198,3 +259,4 @@ to show the call shape.
     <span class="title">indicate</span>
   </a>
 </div>
+

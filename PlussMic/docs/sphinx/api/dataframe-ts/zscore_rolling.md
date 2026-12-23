@@ -20,6 +20,14 @@ standard deviation are the same trailing-window statistics
 `NULL` if `x[i]`, the rolling mean, or the rolling standard deviation is undefined,
 or if the rolling standard deviation's magnitude doesn't exceed `epsilon`.
 
+- `zscore_rolling()` is built directly from the same [`rolling()`](rolling.md)
+  mean/std computation — every partial-window and `min_periods` behavior
+  documented there applies identically here for both the numerator and
+  denominator.
+- `epsilon` guards only against a (near-)zero rolling standard deviation, not
+  against `x[i]` or the rolling mean being undefined — either of those still
+  produces `NULL` regardless of `epsilon`.
+
 ## Parameters
 
 **window** (`std::int64_t`)
@@ -43,23 +51,33 @@ magnitude produces `NULL` rather than dividing by (near) zero.
     A new frame, same shape and case labels as the accessor's bound features, with
     each feature replaced by its rolling z-score.
 
-## Examples
+## Practical Examples
 
-Example 1. A window-2 rolling z-score.
+### Example 1
 
+A window-2 rolling z-score.
+
+<!-- example: table/reference/dataframe_ts/zscore_rolling_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto readings = DataFrame({
-    {"sensor_id", Shelf(pluss::make_series({1, 2, 3, 4}))},
-    {"load",      Shelf(pluss::make_series({10.0, 20.0, 15.0, 30.0}))},
-});
+#include <iostream>
 
-auto out = readings.features({"load"}).ts().zscore_rolling(2);
-std::cout << out;
+int main() {
+  using namespace pluss::table;
+
+  auto readings = DataFrame({
+      {"sensor_id", Shelf(pluss::make_series({1, 2, 3, 4}))},
+      {"load",      Shelf(pluss::make_series({10.0, 20.0, 15.0, 30.0}))},
+  });
+
+  auto out = readings.features({"load"}).ts().zscore_rolling(2);
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ====================
@@ -72,23 +90,85 @@ std::cout << out;
 --------------------
 [4 cs x 1 feat]
 ```
+<!-- /example -->
 
-Row `0`'s window has only 1 observation, so its rolling standard deviation is
-undefined (the default `ddof = 1` requires more than 1 observation) and the
-z-score is `NULL`. Row `1`'s window is `(10, 20)`: mean `15`, std ≈ `7.0711`, so
-`z = (20 - 15) / 7.0711 ≈ 0.7071`. Row `2`'s window is `(20, 15)`: mean `17.5`,
-std ≈ `3.5355`, so `z = (15 - 17.5) / 3.5355 ≈ -0.7071`. Row `3`'s window is
-`(15, 30)`: mean `22.5`, std ≈ `10.6066`, so `z = (30 - 22.5) / 10.6066 ≈ 0.7071`.
+### Example 2
 
-## Notes
+The same call on the entries in the opposite order.
 
-- `zscore_rolling()` is built directly from the same [`rolling()`](rolling.md)
-  mean/std computation — every partial-window and `min_periods` behavior
-  documented there applies identically here for both the numerator and
-  denominator.
-- `epsilon` guards only against a (near-)zero rolling standard deviation, not
-  against `x[i]` or the rolling mean being undefined — either of those still
-  produces `NULL` regardless of `epsilon`.
+<!-- example: table/reference/dataframe_ts/zscore_rolling_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto readings = DataFrame({
+      {"sensor_id", Shelf(pluss::make_series({4, 3, 2, 1}))},
+      {"load",      Shelf(pluss::make_series({30.0, 15.0, 20.0, 10.0}))},
+  });
+
+  auto out = readings.features({"load"}).ts().zscore_rolling(2);
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+====================
+     | load         
+--------------------
+0    | NULL         
+1    | -0.7071067812
+2    |  0.7071067812
+3    | -0.7071067812
+--------------------
+[4 cs x 1 feat]
+```
+<!-- /example -->
+
+### Example 3
+
+The same call with the first entry moved to the end.
+
+<!-- example: table/reference/dataframe_ts/zscore_rolling_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto readings = DataFrame({
+      {"sensor_id", Shelf(pluss::make_series({2, 3, 4, 1}))},
+      {"load",      Shelf(pluss::make_series({20.0, 15.0, 30.0, 10.0}))},
+  });
+
+  auto out = readings.features({"load"}).ts().zscore_rolling(2);
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+====================
+     | load         
+--------------------
+0    | NULL         
+1    | -0.7071067812
+2    |  0.7071067812
+3    | -0.7071067812
+--------------------
+[4 cs x 1 feat]
+```
+<!-- /example -->
 
 ## See Also
 
@@ -103,3 +183,4 @@ std ≈ `3.5355`, so `z = (15 - 17.5) / 3.5355 ≈ -0.7071`. Row `3`'s window is
     <span class="title">window</span>
   </a>
 </div>
+

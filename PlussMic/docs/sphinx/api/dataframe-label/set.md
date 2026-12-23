@@ -5,7 +5,7 @@
 
 [Back to DataFrameLabelAccessor API Reference](../../dataframe_label_accessor_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 DataFrame DataFrameLabelAccessor::set(const Shelf& labels) const
@@ -59,6 +59,19 @@ Every overload returns a new frame. The receiver is not mutated, and the feature
 are shared or reused according to normal `DataFrame` value semantics; changing labels does
 not recalculate the ordinary feature values.
 
+- `drop_feature`/`drop_features`/`SetLabelOptions.drop` all default to `true` — promoting a
+  feature to the case-label axis removes it from the ordinary columns unless you pass
+  `false` explicitly. See the important callout above.
+- Only the feature-name overloads create a structured `case_axis_`. The `Shelf` and `Note`
+  overloads never do and have no `drop` concept because their labels are not sourced from
+  an existing feature.
+- `separator` only affects the displayed composite string. It's preserved
+  across operations that rebuild that string from the levels — including
+  [`order()`](order.md), [`swap()`](swap.md), [`drop()`](drop.md), and
+  [`cast()`](../dataframe/cast.md) — so a custom separator sticks once set.
+- `SetLabelOptions.verify = true` throws if the resulting case labels aren't
+  unique; without it, duplicates are allowed freely. `verify` and `drop` are independent.
+
 ## Parameters
 
 **labels** (`const Shelf&` or `const pluss::Note&`)
@@ -99,23 +112,36 @@ aren't unique).
     A new frame with the requested flat labels or structured case-label levels. Shape and
     row order are unchanged unless `SetLabelOptions.sort` requests ordering.
 
-## Examples
+## Errors
 
-Example 1. Promote a single feature with the default: it becomes the case label and is
-removed from the ordinary feature columns.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Promote a single feature with the default: it becomes the case label and is removed from the ordinary feature columns.
+
+<!-- example: table/reference/dataframe_label/set_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto orders = DataFrame(
-    {{"region", Shelf(pluss::make_note({"east", "west", "east", "north"}))},
-     {"sales",  Shelf(pluss::make_series({100.0, 200.0, 150.0, 90.0}))}});
+#include <iostream>
 
-auto out = orders.labels().set("region");
-std::cout << out;
+int main() {
+  using namespace pluss::table;
+
+  auto orders = DataFrame(
+      {{"region", Shelf(pluss::make_note({"east", "west", "east", "north"}))},
+       {"sales",  Shelf(pluss::make_series({100.0, 200.0, 150.0, 90.0}))}});
+
+  auto out = orders.labels().set("region");
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 =============
@@ -128,20 +154,30 @@ north | 90
 -------------
 [4 cs x 1 feat]
 ```
+<!-- /example -->
 
-`"region"` becomes the case labels (visible in the leftmost column) and is dropped from the
-ordinary feature columns — `out` now has only `sales` as a feature, since `drop_feature`
-defaults to `true`.
+### Example 2
 
-Example 2. Promote and explicitly keep the feature, so it exists both as the case label
-and as an ordinary column.
+Promote and explicitly keep the feature, so it exists both as the case label and as an ordinary column.
 
+<!-- example: table/reference/dataframe_label/set_2.cpp -->
 ```cpp
-auto out2 = orders.labels().set("region", false);
-std::cout << out2;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto orders = DataFrame(
+      {{"region", Shelf(pluss::make_note({"east", "west", "east", "north"}))},
+       {"sales",  Shelf(pluss::make_series({100.0, 200.0, 150.0, 90.0}))}});
+  auto out2 = orders.labels().set("region", false);
+  std::cout << out2; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 =====================
@@ -154,24 +190,32 @@ north | north   90
 ---------------------
 [4 cs x 2 feat]
 ```
+<!-- /example -->
 
-Passing `false` explicitly is required to keep `region` as a feature column — this is the
-opt-in case, not the default.
+### Example 3
 
-Example 3. Promote two features into one composite, structured case label with a custom
-separator, keeping the default drop behavior.
+Promote two features into one composite, structured case label with a custom separator, keeping the default drop behavior.
 
+<!-- example: table/reference/dataframe_label/set_3.cpp -->
 ```cpp
-auto readings = DataFrame(
-    {{"region", Shelf(pluss::make_note({"east", "east", "west", "west"}))},
-     {"city",   Shelf(pluss::make_note({"Boston", "NYC", "LA", "SF"}))},
-     {"sales",  Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0}))}});
+#include <pluss/pluss.h>
 
-auto grouped = readings.labels().set({"region", "city"}, true, "/");
-std::cout << grouped;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto readings = DataFrame(
+      {{"region", Shelf(pluss::make_note({"east", "east", "west", "west"}))},
+       {"city",   Shelf(pluss::make_note({"Boston", "NYC", "LA", "SF"}))},
+       {"sales",  Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0}))}});
+
+  auto grouped = readings.labels().set({"region", "city"}, true, "/");
+  std::cout << grouped; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ===================
@@ -184,23 +228,31 @@ west/SF     | 40
 -------------------
 [4 cs x 1 feat]
 ```
+<!-- /example -->
 
-`grouped` now has a genuine 2-level `case_axis_` (`region`, `city`); the composite display
-text uses the custom `"/"` separator here, and that separator is preserved by later
-operations that rebuild the composite string from the levels, such as
-[`order()`](order.md)/[`swap()`](swap.md) and [`cast()`](../dataframe/cast.md). Passing `true` here
-explicitly is redundant with the default, but spelled out for clarity alongside the custom
-separator argument.
+### Example 4
 
-Example 4. The same two-feature promotion, but keeping both `region` and `city` as
-ordinary columns too.
+The same two-feature promotion, but keeping both `region` and `city` as ordinary columns too.
 
+<!-- example: table/reference/dataframe_label/set_4.cpp -->
 ```cpp
-auto grouped_kept = readings.labels().set({"region", "city"}, false, "/");
-std::cout << grouped_kept;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto readings = DataFrame(
+      {{"region", Shelf(pluss::make_note({"east", "east", "west", "west"}))},
+       {"city",   Shelf(pluss::make_note({"Boston", "NYC", "LA", "SF"}))},
+       {"sales",  Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0}))}});
+  auto grouped_kept = readings.labels().set({"region", "city"}, false, "/");
+  std::cout << grouped_kept; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ===================================
@@ -213,17 +265,30 @@ west/SF     | west    SF      40
 -----------------------------------
 [4 cs x 3 feat]
 ```
+<!-- /example -->
 
-Example 5. `set(const Shelf&)` — a raw axis replacement with no structure at all, and no
-`drop` parameter (there is nothing to drop, since it isn't sourced from an existing
-column).
+### Example 5
 
+`set(const Shelf&)` — a raw axis replacement with no structure at all, and no `drop` parameter (there is nothing to drop, since it isn't sourced from an existing column).
+
+<!-- example: table/reference/dataframe_label/set_5.cpp -->
 ```cpp
-auto tagged = orders.labels().set(Shelf(pluss::make_note({"r1", "r2", "r3", "r4"})));
-std::cout << tagged;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto orders = DataFrame(
+      {{"region", Shelf(pluss::make_note({"east", "west", "east", "north"}))},
+       {"sales",  Shelf(pluss::make_series({100.0, 200.0, 150.0, 90.0}))}});
+  auto tagged = orders.labels().set(Shelf(pluss::make_note({"r1", "r2", "r3", "r4"})));
+  std::cout << tagged; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ====================
@@ -236,73 +301,106 @@ r4   | north   90
 --------------------
 [4 cs x 2 feat]
 ```
+<!-- /example -->
 
-`tagged.labels().has()` is `false` here — this overload never creates a
-`case_axis_`, regardless of the `Shelf`'s own kind or origin. Both `region` and `sales`
-remain as ordinary columns since this overload doesn't source the labels from a column at
-all.
+### Example 6
 
-Example 6. Pass an existing `Note` directly; this example uses text labels. The overload is
-equivalent to `set(Shelf(labels))` and does not turn the `Note` into a frame feature or a
-structured level.
+Pass an existing `Note` directly; this example uses text labels. The overload is equivalent to `set(Shelf(labels))` and does not turn the `Note` into a frame feature or a structured level.
 
+<!-- example: table/reference/dataframe_label/set_6.cpp -->
 ```cpp
-auto sales = DataFrame({
-    {"city",   pluss::make_note({"Accra", "Tema", "Kumasi", "Tamale"})},
-    {"region", pluss::make_note({"south", "south", "middle", "north"})},
-    {"units",  pluss::make_series({10.0, 7.0, 12.0, 5.0})},
-    {"price",  pluss::make_series({3.0, 4.0, 2.5, 5.0})},
-});
+#include <pluss/pluss.h>
 
-auto labeled = sales.labels().set(
-    pluss::make_note({"row-a", "row-b", "row-c", "row-d"}));
-std::cout << labeled;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto sales = DataFrame({
+      {"city",   pluss::make_note({"Accra", "Tema", "Kumasi", "Tamale"})},
+      {"region", pluss::make_note({"south", "south", "middle", "north"})},
+      {"units",  pluss::make_series({10.0, 7.0, 12.0, 5.0})},
+      {"price",  pluss::make_series({3.0, 4.0, 2.5, 5.0})},
+  });
+
+  auto labeled = sales.labels().set(
+      pluss::make_note({"row-a", "row-b", "row-c", "row-d"}));
+  std::cout << labeled; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ====================================
       | city    region  units  price
 ------------------------------------
-row-a | Accra   south   10     3
-row-b | Tema    south   7      4
-row-c | Kumasi  middle  12     2.5
-row-d | Tamale  north   5      5
+row-a | Accra   south   10     3    
+row-b | Tema    south   7      4    
+row-c | Kumasi  middle  12     2.5  
+row-d | Tamale  north   5      5    
 ------------------------------------
 [4 cs x 4 feat]
 ```
+<!-- /example -->
 
-`labeled.labels().has()` remains `false`: these are flat case labels, even though their
-storage is a `Note`.
+### Example 7
 
-Example 7. Direct labels must match the frame's case count. Validation occurs before a
-result is returned.
+Direct labels must match the frame's case count. Validation occurs before a result is returned.
 
+<!-- example: table/reference/dataframe_label/set_7.cpp -->
 ```cpp
-try {
-  auto invalid = sales.labels().set(pluss::make_note({"row-a", "row-b"}));
-} catch (const pluss::Error& e) {
-  std::string message(e.message());
-  std::cout << message.substr(0, message.find('\n'));
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto sales = DataFrame({
+      {"city",   pluss::make_note({"Accra", "Tema", "Kumasi", "Tamale"})},
+      {"region", pluss::make_note({"south", "south", "middle", "north"})},
+      {"units",  pluss::make_series({10.0, 7.0, 12.0, 5.0})},
+      {"price",  pluss::make_series({3.0, 4.0, 2.5, 5.0})},
+  });
+  try {
+    auto invalid = sales.labels().set(pluss::make_note({"row-a", "row-b"}));
+  } catch (const pluss::Error& e) {
+    std::string message(e.message());
+    std::cout << message.substr(0, message.find('\n'));
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
 DataFrameLabelAccessor::set: label count must match the frame's case count
 ```
+<!-- /example -->
 
-Example 8. `SetLabelOptions{.sort = true}` — promote (dropping by default, same as
-`SetLabelOptions`'s own `drop` default) and immediately sort by the new label.
+### Example 8
 
+`SetLabelOptions{.sort = true}` — promote (dropping by default, same as `SetLabelOptions`'s own `drop` default) and immediately sort by the new label.
+
+<!-- example: table/reference/dataframe_label/set_8.cpp -->
 ```cpp
-auto sorted = orders.labels().set(DataFrame::SetLabelOptions{.features = {"region"}, .sort = true});
-std::cout << sorted;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto orders = DataFrame(
+      {{"region", Shelf(pluss::make_note({"east", "west", "east", "north"}))},
+       {"sales",  Shelf(pluss::make_series({100.0, 200.0, 150.0, 90.0}))}});
+  auto sorted = orders.labels().set(DataFrame::SetLabelOptions{.features = {"region"}, .sort = true});
+  std::cout << sorted; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 =============
@@ -315,22 +413,31 @@ west  | 200
 -------------
 [4 cs x 1 feat]
 ```
+<!-- /example -->
 
-Rows are rearranged into ascending order by the new case label (`"east"`, `"east"`,
-`"north"`, `"west"`) as part of the same call — equivalent to
-`set("region").labels().sort()`. `region` is dropped from the columns since
-`SetLabelOptions.drop` defaults to `true`, same as every feature-name overload.
+### Example 9
 
-Example 9. `SetLabelOptions{.drop = false, .sort = true}` — keep the column and sort, both
-explicit.
+`SetLabelOptions{.drop = false, .sort = true}` — keep the column and sort, both explicit.
 
+<!-- example: table/reference/dataframe_label/set_9.cpp -->
 ```cpp
-auto sorted_kept = orders.labels().set(
-    DataFrame::SetLabelOptions{.features = {"region"}, .drop = false, .sort = true});
-std::cout << sorted_kept;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto orders = DataFrame(
+      {{"region", Shelf(pluss::make_note({"east", "west", "east", "north"}))},
+       {"sales",  Shelf(pluss::make_series({100.0, 200.0, 150.0, 90.0}))}});
+  auto sorted_kept = orders.labels().set(
+      DataFrame::SetLabelOptions{.features = {"region"}, .drop = false, .sort = true});
+  std::cout << sorted_kept; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 =====================
@@ -343,43 +450,72 @@ west  | west    200
 ---------------------
 [4 cs x 2 feat]
 ```
+<!-- /example -->
 
-Example 10. `SetLabelOptions.verify = true` throws when the resulting case labels aren't
-unique.
+### Example 10
 
+`SetLabelOptions.verify = true` throws when the resulting case labels aren't unique.
+
+<!-- example: table/reference/dataframe_label/set_10.cpp -->
 ```cpp
-try {
-  auto verified = orders.labels().set(DataFrame::SetLabelOptions{.features = {"region"}, .verify = true});
-} catch (const pluss::Error& e) {
-  std::string msg(e.message());
-  std::cout << msg.substr(0, msg.find('\n')) << "\n";
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto orders = DataFrame(
+      {{"region", Shelf(pluss::make_note({"east", "west", "east", "north"}))},
+       {"sales",  Shelf(pluss::make_series({100.0, 200.0, 150.0, 90.0}))}});
+  try {
+    auto verified = orders.labels().set(DataFrame::SetLabelOptions{.features = {"region"}, .verify = true});
+  } catch (const pluss::Error& e) {
+    std::string msg(e.message());
+    std::cout << msg.substr(0, msg.find('\n')) << "\n";
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
 DataFrame::set_caselbl: duplicate structured case-label key found; set verify=false to allow duplicates
 ```
+<!-- /example -->
 
-`"region"` has `"east"` twice (rows `0` and `2`, same as Example 1's `out`), which
-`set("region")` allows freely since `verify` defaults to `false`. Passing `verify = true`
-instead rejects the duplicate outright — independent of, and unaffected by, `drop`.
+### Example 11
 
-## Notes
+An error: a frame without a value cannot be used.
 
-- `drop_feature`/`drop_features`/`SetLabelOptions.drop` all default to `true` — promoting a
-  feature to the case-label axis removes it from the ordinary columns unless you pass
-  `false` explicitly. See the important callout above.
-- Only the feature-name overloads create a structured `case_axis_`. The `Shelf` and `Note`
-  overloads never do and have no `drop` concept because their labels are not sourced from
-  an existing feature.
-- `separator` only affects the displayed composite string. It's preserved
-  across operations that rebuild that string from the levels — including
-  [`order()`](order.md), [`swap()`](swap.md), [`drop()`](drop.md), and
-  [`cast()`](../dataframe/cast.md) — so a custom separator sticks once set.
-- `SetLabelOptions.verify = true` throws if the resulting case labels aren't
-  unique; without it, duplicates are allowed freely. `verify` and `drop` are independent.
+<!-- example: table/reference/dataframe_label/set_11.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto orders = DataFrame(
+      {{"region", Shelf(pluss::make_note({"east", "west", "east", "north"}))},
+       {"sales",  Shelf(pluss::make_series({100.0, 200.0, 150.0, 90.0}))}});
+  DataFrame bad;
+  try {
+    auto out = bad.labels().set("region");
+  } catch (const pluss::Error& e) {
+    std::cout << "set: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+set: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -402,3 +538,4 @@ instead rejects the duplicate outright — independent of, and unaffected by, `d
     <span class="title">slice</span>
   </a>
 </div>
+

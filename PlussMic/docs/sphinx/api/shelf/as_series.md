@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 912efca41ceb -->
 
 # Shelf::as_series
 

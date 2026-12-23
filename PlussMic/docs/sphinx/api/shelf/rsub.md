@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: fb683bbc2767 -->
 
 # Shelf::rsub
 

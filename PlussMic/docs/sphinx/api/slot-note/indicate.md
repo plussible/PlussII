@@ -1,5 +1,5 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 0b85bdc464b5 -->
+<!-- pluss-signature-hash: 9484df9f3135 -->
 
 # SlotNoteAccessor::indicate
 
@@ -8,90 +8,165 @@
 ## Signature
 
 ```cpp
-pluss::table::DataFrame SlotNoteAccessor::indicate(std::string_view delimiter = "|",
-                                                   std::string prefix = "") const
+pluss::scribble::Registry pluss::scribble::SlotNoteAccessor::indicate(std::string_view delimiter = "|", std::string prefix = "") const
 ```
 
 ## What It Does
 
-Splits each value in the bound slot on `delimiter`, collects every
-distinct non-empty token seen anywhere in the slot, and produces one
-`Bool` feature per distinct token ("level") — the classic one-hot /
-multi-label indicator ("dummy variable") encoding. Feature
-`<prefix><level>` is `true` for a value if `level` is one of that value's
-tokens, `false` otherwise.
-
-Levels are collected into a sorted set, so output features always appear
-in **alphabetical order** — not first-seen order.
+Reads the text of each slot as a list of items and returns one new key for each distinct item, true where the item is in the text and false elsewhere.
 
 ## Parameters
 
-**delimiter** (`std::string_view`, defaults to `"|"`)
-
-The literal text to split each value on before collecting tokens.
-Must not be empty.
-
-**prefix** (`std::string`, defaults to `""`)
-
-Text prepended to each level to form its feature name.
+| Parameter | Meaning |
+|---|---|
+| `delimiter` | The text that separates the items. Default `"|"`. |
+| `prefix` | The start of each new key name; the item follows. Default empty. |
 
 ## Returns
 
-`pluss::table::DataFrame`
-    A new frame with one `Bool` feature per distinct non-empty token,
-    sorted alphabetically, named `<prefix><level>`.
+A `Registry`
 
-## Examples
+## Errors
 
-Example 1. The default `"|"` delimiter.
+Raises `pluss::Error` when the slot holds anything other than text, and when the slot was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+One true-or-false key for each item that appears.
+
+<!-- example: scribble/reference/slot_note/indicate_1.cpp -->
 ```cpp
-auto slot = pluss::scribble::Slot({pluss::make_note("red|blue"), pluss::make_note("blue|green"), pluss::make_note("red")});
-auto out = slot.nt().indicate();
-std::cout << out;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Slot(pluss::make_note({"red|blue", "blue", "green|red"}));
+  std::cout << data.nt().indicate() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-==========================
-     | blue   green  red  
---------------------------
-0    | true   false  true 
-1    | true   true   false
-2    | false  false  true 
---------------------------
-[3 cs x 3 feat]
+========================================================================================================================
+scribble::Registry  tracks=3
+states=3
+------------------------------------------------------------------------------------------------------------------------
+track | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+blue  | Series | 3      | [true, true, false]
+green | Series | 3      | [false, false, true]
+red   | Series | 3      | [true, false, true]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 2
+
+Another delimiter between the items.
+
+<!-- example: scribble/reference/slot_note/indicate_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Slot(pluss::make_note({"red,blue", "blue", "green,red"}));
+  std::cout << data.nt().indicate(",") << "\n";
+  return 0;
+}
 ```
 
-Three distinct tokens appear — `"blue"`, `"green"`, `"red"` — in
-alphabetical feature order.
+Output
 
-## Notes
+```text
+========================================================================================================================
+scribble::Registry  tracks=3
+states=3
+------------------------------------------------------------------------------------------------------------------------
+track | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+blue  | Series | 3      | [true, true, false]
+green | Series | 3      | [false, false, true]
+red   | Series | 3      | [true, false, true]
+========================================================================================================================
+```
+<!-- /example -->
 
-- Output features are sorted alphabetically by token text, not
-  first-appearance order.
-- An empty `delimiter` throws `"Slot::indicate: delimiter cannot be
-  empty"`.
-- Requires the slot to be `Note`-kind — a non-`Note` slot throws.
+### Example 3
+
+A prefix for the new key names.
+
+<!-- example: scribble/reference/slot_note/indicate_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Slot(pluss::make_note({"red|blue", "blue", "green|red"}));
+  std::cout << data.nt().indicate("|", "is_") << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+scribble::Registry  tracks=3
+states=3
+------------------------------------------------------------------------------------------------------------------------
+track    | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+is_blue  | Series | 3      | [true, true, false]
+is_green | Series | 3      | [false, false, true]
+is_red   | Series | 3      | [true, false, true]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 4
+
+A slot that mixes text and numbers cannot be expanded, so the call raises.
+
+<!-- example: scribble/reference/slot_note/indicate_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Slot::mix({"a-b", 1.0});
+  try {
+    std::cout << data.nt().indicate() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "indicate: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+indicate: Slot::nt: slot kind must be Note
+```
+<!-- /example -->
 
 ## See Also
 
-- [`SlotNoteAccessor::split`](split.md): the same underlying
-  delimiter-split mechanic, producing positional features instead of
-  one-hot level features.
-- [`SlotNoteAccessor::has`](has.md): test for a single specific
-  substring instead of enumerating every token.
-- [`Slot::nt`](../slot/nt.md): the entry point this accessor is reached
-  from.
-
-<div class="pluss-inline-prev-next">
-  <a class="prev-link" href="has.html">
-    <span class="label">Previous</span>
-    <span class="title">has</span>
-  </a>
-  <a class="next-link" href="length.html">
-    <span class="label">Next</span>
-    <span class="title">length</span>
-  </a>
-</div>
+- [`SlotNoteAccessor`](../../slot_note_accessor_api_reference)

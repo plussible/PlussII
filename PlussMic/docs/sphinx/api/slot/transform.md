@@ -1,5 +1,5 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 8f1503811272 -->
+<!-- pluss-signature-hash: 9812fea2579b -->
 
 # Slot::transform
 
@@ -8,8 +8,8 @@
 ## Signature
 
 ```cpp
-pluss::scribble::Slot pluss::scribble::Slot::transform(const std::function<pluss::scribble::SlotValue(const pluss::scribble::SlotValue&)>& fn) const
-pluss::scribble::Slot pluss::scribble::Slot::transform(const std::function<pluss::scribble::Slot(const pluss::scribble::Slot&)>& fn, pluss::table::ResultShape shape = pluss::table::ResultShape::Preserve) const
+pluss::scribble::Slot pluss::scribble::Slot::transform(const std::function<SlotValue(const pluss::scribble::SlotValue&)>& fn) const
+pluss::scribble::Slot pluss::scribble::Slot::transform(const std::function<Slot(const pluss::scribble::Slot&)>& fn, pluss::table::ResultShape shape = pluss::table::ResultShape::Preserve) const
 ```
 
 ## What It Does

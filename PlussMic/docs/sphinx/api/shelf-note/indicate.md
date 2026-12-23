@@ -32,6 +32,14 @@ invalid" apart from "this row matched nothing" by looking at `indicate()`'s outp
 alone. See Example 1.
 ```
 
+- `ShelfNoteAccessor::indicate()` is a one-line forward to
+  [`Shelf::indicate()`](../shelf/indicate.md) — identical behavior and throws.
+- Output columns are sorted alphabetically by token text, not by first-appearance
+  order.
+- No validity mask is attached to the result at all — invalid input rows show
+  `false` everywhere, not `NULL`. See the danger box above.
+- An empty `delimiter` throws `"Shelf::indicate: delimiter cannot be empty"`.
+
 ## Parameters
 
 **delimiter** (`std::string_view`, default `"|"`)
@@ -49,23 +57,36 @@ prefix, a column is named exactly after the level text itself.
     A new frame with one `Bool` feature per distinct non-empty token seen in the
     shelf, sorted alphabetically by token text, named `<prefix><level>`.
 
-## Examples
+## Errors
 
-Example 1. The default `"|"` delimiter, and the all-false-for-invalid-rows behavior
-from the danger box above.
+Raises `pluss::Error` when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+The default `"|"` delimiter, and the all-false-for-invalid-rows behavior from the danger box above.
+
+<!-- example: table/reference/shelf_note/indicate_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto tagged = Shelf(pluss::make_note({"red|blue", "blue|green", "red", "x"}),
-    pluss::make_series(std::vector<bool>{true, true, true, false}));
-std::cout << tagged;
+#include <iostream>
 
-auto out1 = tagged.nt().indicate();
-std::cout << out1;
+int main() {
+  using namespace pluss::table;
+
+  auto tagged = Shelf(pluss::make_note({"red|blue", "blue|green", "red", "x"}),
+      pluss::make_series(std::vector<bool>{true, true, true, false}));
+  std::cout << tagged; std::cout << "\n";
+
+  auto out1 = tagged.nt().indicate();
+  std::cout << out1; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (before)
+Output
 
 ```text
 0  red|blue
@@ -73,11 +94,7 @@ std::cout << out1;
 2  red
 3  NULL
 ptype: Note
-```
 
-### Output
-
-```text
 =================================
      | blue   green  red    x    
 ---------------------------------
@@ -88,20 +105,28 @@ ptype: Note
 ---------------------------------
 [4 cs x 4 feat]
 ```
+<!-- /example -->
 
-Three distinct tokens appear across the valid rows — `"blue"`, `"green"`, `"red"` —
-in alphabetical column order. Row 3 was invalid on input; notice it shows `false` in
-every column, not `NULL`.
+### Example 2
 
-Example 2. A custom delimiter and prefix.
+A custom delimiter and prefix.
 
+<!-- example: table/reference/shelf_note/indicate_2.cpp -->
 ```cpp
-auto langs = Shelf(pluss::make_note({"pear, plum", "pear, fig", "just-one-word"}));
-auto out2 = langs.nt().indicate(", ", "know_");
-std::cout << out2;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto langs = Shelf(pluss::make_note({"pear, plum", "pear, fig", "just-one-word"}));
+  auto out2 = langs.nt().indicate(", ", "know_");
+  std::cout << out2; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 =========================================================
@@ -113,51 +138,99 @@ std::cout << out2;
 ---------------------------------------------------------
 [3 cs x 4 feat]
 ```
+<!-- /example -->
 
-Example 3. An empty delimiter throws immediately.
+### Example 3
 
+An empty delimiter throws immediately.
+
+<!-- example: table/reference/shelf_note/indicate_3.cpp -->
 ```cpp
-try {
-  auto bad = tagged.nt().indicate("");
-} catch (const pluss::Error& e) {
-  std::cout << e.message();
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto tagged = Shelf(pluss::make_note({"red|blue", "blue|green", "red", "x"}),
+      pluss::make_series(std::vector<bool>{true, true, true, false}));
+  try {
+    auto bad = tagged.nt().indicate("");
+  } catch (const pluss::Error& e) {
+    std::cout << e.message();
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
 Shelf::indicate: delimiter cannot be empty
 ```
+<!-- /example -->
 
-Example 4. A non-`Note` shelf throws — the same message
-[`Shelf::indicate()`](../shelf/indicate.md) produces directly.
+### Example 4
 
+A non-`Note` shelf throws — the same message [`Shelf::indicate()`](../shelf/indicate.md) produces directly.
+
+<!-- example: table/reference/shelf_note/indicate_4.cpp -->
 ```cpp
-auto numbers = Shelf(pluss::make_series({1.0, 2.0, 3.0}));
-try {
-  auto bad = numbers.nt().indicate();
-} catch (const pluss::Error& e) {
-  std::string msg(e.message());
-  std::cout << msg.substr(0, msg.find('\n')) << "\n";
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto numbers = Shelf(pluss::make_series({1.0, 2.0, 3.0}));
+  try {
+    auto bad = numbers.nt().indicate();
+  } catch (const pluss::Error& e) {
+    std::string msg(e.message());
+    std::cout << msg.substr(0, msg.find('\n')) << "\n";
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
 Shelf::indicate: expected Note payload
 ```
+<!-- /example -->
 
-## Notes
+### Example 5
 
-- `ShelfNoteAccessor::indicate()` is a one-line forward to
-  [`Shelf::indicate()`](../shelf/indicate.md) — identical behavior and throws.
-- Output columns are sorted alphabetically by token text, not by first-appearance
-  order.
-- No validity mask is attached to the result at all — invalid input rows show
-  `false` everywhere, not `NULL`. See the danger box above.
-- An empty `delimiter` throws `"Shelf::indicate: delimiter cannot be empty"`.
+An error: a shelf without a value cannot be used.
+
+<!-- example: table/reference/shelf_note/indicate_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto tagged = Shelf(pluss::make_note({"red|blue", "blue|green", "red", "x"}),
+      pluss::make_series(std::vector<bool>{true, true, true, false}));
+  Shelf bad;
+  try {
+    auto out1 = bad.nt().indicate();
+  } catch (const pluss::Error& e) {
+    std::cout << "indicate: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+indicate: Shelf: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -178,3 +251,4 @@ Shelf::indicate: expected Note payload
     <span class="title">length</span>
   </a>
 </div>
+

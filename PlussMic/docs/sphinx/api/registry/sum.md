@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: ed9c675fd026 -->
 
 # Registry::sum
 

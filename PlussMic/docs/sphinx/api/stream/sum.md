@@ -1,5 +1,5 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 4f0854c21b34 -->
+<!-- pluss-signature-hash: 09c0d1aadeae -->
 
 # Stream::sum
 

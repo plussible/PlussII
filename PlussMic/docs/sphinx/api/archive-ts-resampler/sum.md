@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 65b29a875510 -->
 
 # ArchiveTsResampler::sum
 

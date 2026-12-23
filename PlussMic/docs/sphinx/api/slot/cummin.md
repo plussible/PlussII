@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: ea4bb8643717 -->
 
 # Slot::cummin
 

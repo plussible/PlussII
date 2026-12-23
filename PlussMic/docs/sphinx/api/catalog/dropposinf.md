@@ -1,5 +1,5 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 014fa297c719 -->
+<!-- pluss-signature-hash: 69c573d59886 -->
 
 # Catalog::dropposinf
 
@@ -8,8 +8,8 @@
 ## Signature
 
 ```cpp
-} pluss::kindle::Catalog pluss::kindle::Catalog::dropposinf(pluss::msharp::RangeView::Of<std::string_view> keys = {}, bool all = false) const
-pluss::kindle::Catalog pluss::kindle::Catalog::dropposinf(const NameRange& keys, bool all = false) const  pluss::detail::with_name_span(keys, [&](auto names)  dropposinf(pluss::msharp::RangeView::Of<std::string_view>(names), all); })
+pluss::kindle::Catalog pluss::kindle::Catalog::dropposinf(pluss::msharp::RangeView::Of<std::string_view> keys = {}, bool all = false) const
+template <typename NameRange> pluss::kindle::Catalog pluss::kindle::Catalog::dropposinf(const NameRange& keys, bool all = false) const
 ```
 
 ## What It Does

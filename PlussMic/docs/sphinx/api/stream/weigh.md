@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: f8b51395a90a -->
 
 # Stream::weigh
 

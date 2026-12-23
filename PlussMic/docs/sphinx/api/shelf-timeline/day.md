@@ -15,6 +15,12 @@ Shelf ShelfTimelineAccessor::day() const
 Replaces the bound shelf with its day-of-month (`1`-`31`), as a numeric
 `Series`.
 
+- `.tl()` requires the bound shelf to already be `Timeline`-kind —
+  the accessor's constructor throws otherwise.
+- A `NaT` row (or one already null on the underlying shelf) displays as
+  `"NULL"`.
+- Reads the local calendar day relative to the shelf's current timezone.
+
 ## Parameters
 
 `None`
@@ -25,39 +31,110 @@ Replaces the bound shelf with its day-of-month (`1`-`31`), as a numeric
     A new `Series`-kind (`Int64`) shelf, same length as the bound shelf,
     holding each row's day-of-month.
 
-## Examples
+## Errors
 
-Example 1. Extract the day-of-month from every row.
+Raises `pluss::Error` when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Extract the day-of-month from every row.
+
+<!-- example: table/reference/shelf_timeline/day_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto events = Shelf(pluss::make_timeline({
-    "2024-01-31T09:15:30Z",
-    "2024-02-29T23:45:00Z",
-    "2024-07-06T14:00:00Z",
-}));
-auto out = events.tl().day();
-std::cout << out;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto events = Shelf(pluss::make_timeline({
+      "2024-01-31T09:15:30Z",
+      "2024-02-29T23:45:00Z",
+      "2024-07-06T14:00:00Z",
+  }));
+  auto out = events.tl().day();
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  31
 1  29
 2  6
-
 ptype: Series
 ```
+<!-- /example -->
 
-## Notes
+### Example 2
 
-- `.tl()` requires the bound shelf to already be `Timeline`-kind —
-  the accessor's constructor throws otherwise.
-- A `NaT` row (or one already null on the underlying shelf) displays as
-  `"NULL"`.
-- Reads the local calendar day relative to the shelf's current timezone.
+An error: a shelf without a value cannot be used.
+
+<!-- example: table/reference/shelf_timeline/day_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto events = Shelf(pluss::make_timeline({
+      "2024-01-31T09:15:30Z",
+      "2024-02-29T23:45:00Z",
+      "2024-07-06T14:00:00Z",
+  }));
+  Shelf bad;
+  try {
+    auto out = bad.tl().day();
+  } catch (const pluss::Error& e) {
+    std::cout << "day: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+day: Shelf::tl: Shelf is undefined. It has no value: it was declared without one, or its value was moved to another variable. Give it a value before passing it.
+```
+<!-- /example -->
+
+### Example 3
+
+The same call on the entries in the opposite order.
+
+<!-- example: table/reference/shelf_timeline/day_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto events = Shelf(pluss::make_timeline({"2024-07-06T14:00:00Z", "2024-02-29T23:45:00Z", "2024-01-31T09:15:30Z"}));
+  auto out = events.tl().day();
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+0  6
+1  29
+2  31
+ptype: Series
+```
+<!-- /example -->
 
 ## See Also
 
@@ -78,3 +155,4 @@ ptype: Series
     <span class="title">epoch</span>
   </a>
 </div>
+

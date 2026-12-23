@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: f58500f0e810 -->
 
 # Shelf::take
 

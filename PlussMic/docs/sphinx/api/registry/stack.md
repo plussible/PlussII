@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 4564672a1414 -->
 
 # Registry::stack
 

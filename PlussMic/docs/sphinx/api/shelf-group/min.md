@@ -18,6 +18,10 @@ For each group formed by [`ShelfGroupBuilder::by`](by.md), `min()` finds the sma
 Rows whose grouping key is `NULL` are left out unless the grouping was made with `ShelfGroupOptions::dropnull = false`.
 `NULL` values in the value shelf are ignored. A group whose values are all `NULL` has the minimum `NULL`.
 
+- The value shelf must be numeric for every aggregate except `count` and `ndistinct`; a text value shelf is refused with `group: numeric aggregation requires a numeric Series shelf`.
+- To compute several aggregates in one pass, or to choose the output column names, use [`agg`](agg.md).
+- To put the aggregate back on every input row instead of one row per group, use [`transform`](transform.md).
+
 ## Parameters
 
 `None` (the value shelf and the keys were supplied by `Shelf::group()` and `.by(...)`).
@@ -31,22 +35,32 @@ Rows whose grouping key is `NULL` are left out unless the grouping was made with
 
 ## Errors
 
-The value shelf must be numeric for every aggregate except `count` and `ndistinct`; a text value shelf is refused with `group: numeric aggregation requires a numeric Series shelf`.
+Raises `pluss::Error` when the shelf was declared without a value, or its value was moved to another variable.
 
-## Examples
+## Practical Examples
 
-Example 1. Group by one key.
+### Example 1
 
+Group by one key.
+
+<!-- example: table/reference/shelf_group/min_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto values = Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}));
-auto region = Shelf(pluss::make_note({"east", "west", "east", "west", "east"}));
+#include <iostream>
 
-std::cout << values.group().by(region).min();
+int main() {
+  using namespace pluss::table;
+
+  auto values = Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}));
+  auto region = Shelf(pluss::make_note({"east", "west", "east", "west", "east"}));
+
+  std::cout << values.group().by(region).min();
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 =================
@@ -57,20 +71,31 @@ std::cout << values.group().by(region).min();
 -----------------
 [2 cs x 2 feat]
 ```
+<!-- /example -->
 
-Example 2. Group by two keys.
+### Example 2
 
+Group by two keys.
+
+<!-- example: table/reference/shelf_group/min_2.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto values = Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}));
-auto region = Shelf(pluss::make_note({"east", "west", "east", "west", "east"}));
-auto tier = Shelf(pluss::make_note({"a", "a", "b", "b", "a"}));
+#include <iostream>
 
-std::cout << values.group().by({region, tier}).min();
+int main() {
+  using namespace pluss::table;
+
+  auto values = Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}));
+  auto region = Shelf(pluss::make_note({"east", "west", "east", "west", "east"}));
+  auto tier = Shelf(pluss::make_note({"a", "a", "b", "b", "a"}));
+
+  std::cout << values.group().by({region, tier}).min();
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ========================
@@ -83,22 +108,33 @@ std::cout << values.group().by({region, tier}).min();
 ------------------------
 [4 cs x 3 feat]
 ```
+<!-- /example -->
 
-Example 3. Sort the groups by key with `ShelfGroupOptions::sort`.
+### Example 3
 
+Sort the groups by key with `ShelfGroupOptions::sort`.
+
+<!-- example: table/reference/shelf_group/min_3.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-ShelfGroupOptions options;
-options.sort = true;
+#include <iostream>
 
-auto values = Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}));
-auto key = Shelf(pluss::make_note({"b", "a", "b", "a", "b"}));
+int main() {
+  using namespace pluss::table;
 
-std::cout << values.group(options).by(key).min();
+  ShelfGroupOptions options;
+  options.sort = true;
+
+  auto values = Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}));
+  auto key = Shelf(pluss::make_note({"b", "a", "b", "a", "b"}));
+
+  std::cout << values.group(options).by(key).min();
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 =================
@@ -109,19 +145,30 @@ std::cout << values.group(options).by(key).min();
 -----------------
 [2 cs x 2 feat]
 ```
+<!-- /example -->
 
-Example 4. `NULL` values are ignored.
+### Example 4
 
+`NULL` values are ignored.
+
+<!-- example: table/reference/shelf_group/min_4.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto values = Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}), pluss::make_series({true, false, true, true, true}));
-auto region = Shelf(pluss::make_note({"east", "west", "east", "west", "solo"}));
+#include <iostream>
 
-std::cout << values.group().by(region).min();
+int main() {
+  using namespace pluss::table;
+
+  auto values = Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}), pluss::make_series({true, false, true, true, true}));
+  auto region = Shelf(pluss::make_note({"east", "west", "east", "west", "solo"}));
+
+  std::cout << values.group().by(region).min();
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 =================
@@ -133,12 +180,39 @@ std::cout << values.group().by(region).min();
 -----------------
 [3 cs x 2 feat]
 ```
+<!-- /example -->
 
-## Notes
+### Example 5
 
-- The value shelf must be numeric for every aggregate except `count` and `ndistinct`; a text value shelf is refused with `group: numeric aggregation requires a numeric Series shelf`.
-- To compute several aggregates in one pass, or to choose the output column names, use [`agg`](agg.md).
-- To put the aggregate back on every input row instead of one row per group, use [`transform`](transform.md).
+An error: a shelf without a value cannot be used.
+
+<!-- example: table/reference/shelf_group/min_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto values = Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}));
+  auto region = Shelf(pluss::make_note({"east", "west", "east", "west", "east"}));
+  Shelf bad;
+  try {
+    std::cout << bad.group().by(region).min();
+  } catch (const pluss::Error& e) {
+    std::cout << "min: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+min: Shelf::group: source shelf is undefined. It has no value: it was declared without one, or its value was moved to another variable. Give it a value before passing it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -156,3 +230,4 @@ std::cout << values.group().by(region).min();
     <span class="title">mode</span>
   </a>
 </div>
+

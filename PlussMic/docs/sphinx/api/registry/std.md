@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: e70d6ed7f17e -->
 
 # Registry::std
 

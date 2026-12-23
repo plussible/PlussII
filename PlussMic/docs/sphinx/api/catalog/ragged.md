@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: f6bb84637759 -->
 
 # Catalog::ragged
 

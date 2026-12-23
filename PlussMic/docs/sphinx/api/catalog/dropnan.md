@@ -1,5 +1,5 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: d277760305d4 -->
+<!-- pluss-signature-hash: 88612bdd75da -->
 
 # Catalog::dropnan
 
@@ -9,7 +9,7 @@
 
 ```cpp
 pluss::kindle::Catalog pluss::kindle::Catalog::dropnan(pluss::msharp::RangeView::Of<std::string_view> keys = {}, bool all = false) const
-pluss::kindle::Catalog pluss::kindle::Catalog::dropnan(const NameRange& keys, bool all = false) const  pluss::detail::with_name_span(keys, [&](auto names)  dropnan(pluss::msharp::RangeView::Of<std::string_view>(names), all); })
+template <typename NameRange> pluss::kindle::Catalog pluss::kindle::Catalog::dropnan(const NameRange& keys, bool all = false) const
 ```
 
 ## What It Does

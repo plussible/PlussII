@@ -18,6 +18,15 @@ at once, each as its own output column named `"lag" + <lag value>`. Requires at
 least one lag, and requires exactly one feature to be bound (since every output
 column is derived from that one feature's raw values).
 
+- Each requested lag becomes its own output column, letting you compare several lag
+  depths of the same feature side by side in one call, rather than calling
+  [`lag()`](lag.md) repeatedly and combining the results yourself.
+- Output columns are always named `"lag" + <value>` — there's no way to customize
+  the column names from this method directly.
+- Requires exactly one bound feature; narrow with
+  [`features()`](../dataframe/features.md) first if the source frame has more than
+  one.
+
 ## Parameters
 
 **lags** (`pluss::RangeView<std::int64_t>`)
@@ -30,23 +39,33 @@ The lag distances to compute, in the order given. Must not be empty.
     A new frame with one column per requested lag (named `"lag1"`, `"lag2"`, and so
     on), same case labels as the accessor's bound feature.
 
-## Examples
+## Practical Examples
 
-Example 1. Compute two lags of the same feature at once.
+### Example 1
 
+Compute two lags of the same feature at once.
+
+<!-- example: table/reference/dataframe_ts/lag_block_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto readings = DataFrame({
-    {"sensor_id", Shelf(pluss::make_series({1, 2, 3, 4}))},
-    {"load",      Shelf(pluss::make_series({10.0, 20.0, 15.0, 30.0}))},
-});
+#include <iostream>
 
-auto out = readings.features({"load"}).ts().lag_block({1, 2});
-std::cout << out;
+int main() {
+  using namespace pluss::table;
+
+  auto readings = DataFrame({
+      {"sensor_id", Shelf(pluss::make_series({1, 2, 3, 4}))},
+      {"load",      Shelf(pluss::make_series({10.0, 20.0, 15.0, 30.0}))},
+  });
+
+  auto out = readings.features({"load"}).ts().lag_block({1, 2});
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ===========================
@@ -59,22 +78,85 @@ std::cout << out;
 ---------------------------
 [4 cs x 2 feat]
 ```
+<!-- /example -->
 
-`lag1` is the same as [`lag(1)`](lag.md): `[NULL, 10, 20, 15]`. `lag2` is
-[`lag(2)`](lag.md): each row now shows the value from two rows earlier, so both
-cases `0` and `1` (which have no row two positions back) are `NULL`, case `2` shows
-case `0`'s `10`, and case `3` shows case `1`'s `20`.
+### Example 2
 
-## Notes
+The same call on the entries in the opposite order.
 
-- Each requested lag becomes its own output column, letting you compare several lag
-  depths of the same feature side by side in one call, rather than calling
-  [`lag()`](lag.md) repeatedly and combining the results yourself.
-- Output columns are always named `"lag" + <value>` — there's no way to customize
-  the column names from this method directly.
-- Requires exactly one bound feature; narrow with
-  [`features()`](../dataframe/features.md) first if the source frame has more than
-  one.
+<!-- example: table/reference/dataframe_ts/lag_block_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto readings = DataFrame({
+      {"sensor_id", Shelf(pluss::make_series({4, 3, 2, 1}))},
+      {"load",      Shelf(pluss::make_series({30.0, 15.0, 20.0, 10.0}))},
+  });
+
+  auto out = readings.features({"load"}).ts().lag_block({1, 2});
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+===========================
+     | load_lag1  load_lag2
+---------------------------
+0    | NULL       NULL     
+1    | 30         NULL     
+2    | 15         30       
+3    | 20         15       
+---------------------------
+[4 cs x 2 feat]
+```
+<!-- /example -->
+
+### Example 3
+
+The same call with the first entry moved to the end.
+
+<!-- example: table/reference/dataframe_ts/lag_block_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto readings = DataFrame({
+      {"sensor_id", Shelf(pluss::make_series({2, 3, 4, 1}))},
+      {"load",      Shelf(pluss::make_series({20.0, 15.0, 30.0, 10.0}))},
+  });
+
+  auto out = readings.features({"load"}).ts().lag_block({1, 2});
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+===========================
+     | load_lag1  load_lag2
+---------------------------
+0    | NULL       NULL     
+1    | 20         NULL     
+2    | 15         20       
+3    | 30         15       
+---------------------------
+[4 cs x 2 feat]
+```
+<!-- /example -->
 
 ## See Also
 
@@ -93,3 +175,4 @@ case `0`'s `10`, and case `3` shows case `1`'s `20`.
     <span class="title">le</span>
   </a>
 </div>
+

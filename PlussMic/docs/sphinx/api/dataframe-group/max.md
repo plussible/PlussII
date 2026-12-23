@@ -5,7 +5,7 @@
 
 [Back to DataFrameGroupBuilder API Reference](../../dataframe_group_accessor_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 DataFrame DataFrameGrouped::max() const
@@ -23,6 +23,10 @@ remaining value feature.
 When you pass one or more feature names, `max(...)` only aggregates those selected
 value features instead of every remaining non-key value feature.
 
+- A group where the value feature is entirely null has a null maximum, not `0`.
+- Works on any numeric value feature; comparing non-numeric features throws, same as
+  [`agg()`](agg.md) with `GroupOp::Max`.
+
 ## Parameters
 
 **feature** / **features** (`std::string_view` / `initializer_list<string_view>` /
@@ -37,26 +41,36 @@ remaining non-key value feature on the current frame.
     One row per group. The group key column(s) come first, followed by one
     `{feature}_max` column per non-key value feature.
 
-## Examples
+## Practical Examples
 
-Example 1. Largest loan amount per region.
+### Example 1
 
+Largest loan amount per region.
+
+<!-- example: table/reference/dataframe_group/max_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto loans = DataFrame({
-    {"region", Shelf(pluss::make_note({"North", "North", "South", "South"}))},
-    {"amount", Shelf(pluss::make_series({100.0, 250.0, 80.0, 120.0}))},
-});
+#include <iostream>
 
-auto out = loans.features({"region", "amount"})
-               .group()
-               .by({"region"})
-               .max();
-std::cout << out;
+int main() {
+  using namespace pluss::table;
+
+  auto loans = DataFrame({
+      {"region", Shelf(pluss::make_note({"North", "North", "South", "South"}))},
+      {"amount", Shelf(pluss::make_series({100.0, 250.0, 80.0, 120.0}))},
+  });
+
+  auto out = loans.features({"region", "amount"})
+                 .group()
+                 .by({"region"})
+                 .max();
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 =========================
@@ -67,40 +81,84 @@ std::cout << out;
 -------------------------
 [2 cs x 2 feat]
 ```
+<!-- /example -->
 
-`"North"`'s largest amount between `100` and `250` is `250`; `"South"`'s largest
-between `80` and `120` is `120`.
+### Example 2
 
-Example 2. Max only one selected feature on a wider value side.
+Max only one selected feature on a wider value side.
 
+<!-- example: table/reference/dataframe_group/max_2.cpp -->
 ```cpp
-auto wide = DataFrame({
-    {"region", Shelf(pluss::make_note({"North", "North", "South", "South"}))},
-    {"amount", Shelf(pluss::make_series({100.0, 250.0, 80.0, 120.0}))},
-    {"units", Shelf(pluss::make_series({5.0, 1.0, 3.0, 4.0}))},
-});
+#include <pluss/pluss.h>
 
-auto out2 = wide.group().by({"region"}).max({"units"});
-std::cout << out2;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto wide = DataFrame({
+      {"region", Shelf(pluss::make_note({"North", "North", "South", "South"}))},
+      {"amount", Shelf(pluss::make_series({100.0, 250.0, 80.0, 120.0}))},
+      {"units", Shelf(pluss::make_series({5.0, 1.0, 3.0, 4.0}))},
+  });
+
+  auto out2 = wide.group().by({"region"}).max({"units"});
+  std::cout << out2; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (out2)
+Output
 
 ```text
 ========================
      | region  units_max
 ------------------------
-0    | North   5
-1    | South   4
+0    | North   5        
+1    | South   4        
 ------------------------
 [2 cs x 2 feat]
 ```
+<!-- /example -->
 
-## Notes
+### Example 3
 
-- A group where the value feature is entirely null has a null maximum, not `0`.
-- Works on any numeric value feature; comparing non-numeric features throws, same as
-  [`agg()`](agg.md) with `GroupOp::Max`.
+The same call on the entries in the opposite order.
+
+<!-- example: table/reference/dataframe_group/max_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto loans = DataFrame({
+      {"region", Shelf(pluss::make_note({"South", "South", "North", "North"}))},
+      {"amount", Shelf(pluss::make_series({120.0, 80.0, 250.0, 100.0}))},
+  });
+
+  auto out = loans.features({"region", "amount"})
+                 .group()
+                 .by({"region"})
+                 .max();
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+=========================
+     | region  amount_max
+-------------------------
+0    | South   120       
+1    | North   250       
+-------------------------
+[2 cs x 2 feat]
+```
+<!-- /example -->
 
 ## See Also
 
@@ -117,3 +175,4 @@ std::cout << out2;
     <span class="title">std</span>
   </a>
 </div>
+

@@ -28,6 +28,15 @@ proportional to `beta^j` — larger `alpha` forgets the past faster.
   `y[i] = beta * y[i-1] + alpha * x[i]`. This form requires the input to have no
   nulls at all (throws otherwise).
 
+- `adjusted = false` requires the source feature to have no null values at all —
+  it throws immediately otherwise (`adjusted = true` tolerates nulls, subject to
+  `min_count`/`ignore_nulls`).
+- `alpha = 1.0` degenerates to returning the input unchanged (each row weighs only
+  itself).
+- `bias_corrected` only affects `Var`/`Std`, applying a correction factor akin to
+  Bessel's correction for exponentially weighted variance; it has no effect on
+  `Mean`.
+
 ## Parameters
 
 **alpha** (`double`)
@@ -66,23 +75,33 @@ schedule.
     A new frame, same shape and case labels as the accessor's bound features, with
     each feature replaced by its exponentially weighted statistic.
 
-## Examples
+## Practical Examples
 
-Example 1. The default (`adjusted = true`) exponentially weighted mean.
+### Example 1
 
+The default (`adjusted = true`) exponentially weighted mean.
+
+<!-- example: table/reference/dataframe_ts/ewm_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto readings = DataFrame({
-    {"sensor_id", Shelf(pluss::make_series({1, 2, 3, 4}))},
-    {"load",      Shelf(pluss::make_series({10.0, 20.0, 15.0, 30.0}))},
-});
+#include <iostream>
 
-auto out = readings.features({"load"}).ts().ewm(0.5);
-std::cout << out;
+int main() {
+  using namespace pluss::table;
+
+  auto readings = DataFrame({
+      {"sensor_id", Shelf(pluss::make_series({1, 2, 3, 4}))},
+      {"load",      Shelf(pluss::make_series({10.0, 20.0, 15.0, 30.0}))},
+  });
+
+  auto out = readings.features({"load"}).ts().ewm(0.5);
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ==================
@@ -95,20 +114,31 @@ std::cout << out;
 ------------------
 [4 cs x 1 feat]
 ```
+<!-- /example -->
 
-With `alpha = 0.5` (`beta = 0.5`), row `0` is just `10` (nothing to blend with yet).
-Row `1` is `(10 * 0.5 + 20 * 1) / (0.5 + 1) = 16.667`. Row `2` is
-`(10 * 0.25 + 20 * 0.5 + 15 * 1) / (0.25 + 0.5 + 1) = 15.714`. Row `3` is
-`(10 * 0.125 + 20 * 0.25 + 15 * 0.5 + 30 * 1) / (0.125 + 0.25 + 0.5 + 1) = 23.333`.
+### Example 2
 
-Example 2. The classic recursive form, `adjusted = false`.
+The classic recursive form, `adjusted = false`.
 
+<!-- example: table/reference/dataframe_ts/ewm_2.cpp -->
 ```cpp
-auto recursive = readings.features({"load"}).ts().ewm(0.5, WindowStatistic::Mean, false);
-std::cout << recursive;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto readings = DataFrame({
+      {"sensor_id", Shelf(pluss::make_series({1, 2, 3, 4}))},
+      {"load",      Shelf(pluss::make_series({10.0, 20.0, 15.0, 30.0}))},
+  });
+  auto recursive = readings.features({"load"}).ts().ewm(0.5, WindowStatistic::Mean, false);
+  std::cout << recursive; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ===========
@@ -121,24 +151,35 @@ std::cout << recursive;
 -----------
 [4 cs x 1 feat]
 ```
+<!-- /example -->
 
-Here `y[0] = 10`; `y[1] = 0.5 * 10 + 0.5 * 20 = 15`; `y[2] = 0.5 * 15 + 0.5 * 15 =
-15`; `y[3] = 0.5 * 15 + 0.5 * 30 = 22.5` — a different (and, for `alpha < 1`,
-always more `y[0]`-anchored) result than the adjusted form above.
+### Example 3
 
-Example 3. `WindowStatistic::Std`, contrasting the default `bias_corrected =
-true` against `bias_corrected = false`.
+`WindowStatistic::Std`, contrasting the default `bias_corrected = true` against `bias_corrected = false`.
 
+<!-- example: table/reference/dataframe_ts/ewm_3.cpp -->
 ```cpp
-auto std_corrected = readings.features({"load"}).ts().ewm(0.5, WindowStatistic::Std);
-std::cout << std_corrected;
+#include <pluss/pluss.h>
 
-auto std_uncorrected = readings.features({"load"}).ts().ewm(
-    0.5, WindowStatistic::Std, true, false);
-std::cout << std_uncorrected;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto readings = DataFrame({
+      {"sensor_id", Shelf(pluss::make_series({1, 2, 3, 4}))},
+      {"load",      Shelf(pluss::make_series({10.0, 20.0, 15.0, 30.0}))},
+  });
+  auto std_corrected = readings.features({"load"}).ts().ewm(0.5, WindowStatistic::Std);
+  std::cout << std_corrected; std::cout << "\n";
+
+  auto std_uncorrected = readings.features({"load"}).ts().ewm(
+      0.5, WindowStatistic::Std, true, false);
+  std::cout << std_uncorrected; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (bias_corrected = true, the default)
+Output
 
 ```text
 ==================
@@ -150,11 +191,6 @@ std::cout << std_uncorrected;
 3    | 9.449111825
 ------------------
 [4 cs x 1 feat]
-```
-
-### Output (bias_corrected = false)
-
-```text
 ==================
      | load       
 ------------------
@@ -165,33 +201,37 @@ std::cout << std_uncorrected;
 ------------------
 [4 cs x 1 feat]
 ```
+<!-- /example -->
 
-With `bias_corrected = true`, row `0` has one observation, and its corrected
-variance is 0 divided by 0, so it's `NaN`; every other
-row's std is scaled up relative to the uncorrected version. With
-`bias_corrected = false`, row `0` is a well-defined (if trivial) `0` — the
-"variance" of a single point — and no correction factor is ever applied to any
-row.
+### Example 4
 
-Example 4. `ignore_nulls = true` changes how much weight later rows put on a
-null gap.
+`ignore_nulls = true` changes how much weight later rows put on a null gap.
 
+<!-- example: table/reference/dataframe_ts/ewm_4.cpp -->
 ```cpp
-auto readings_with_null = DataFrame({
-    {"sensor_id", Shelf(pluss::make_series({1, 2, 3, 4}))},
-    {"load",      Shelf(pluss::make_series(
-        {10.0, 0.0, 15.0, 30.0}), pluss::make_series(std::vector<bool>{true, false, true, true}))},
-});
+#include <pluss/pluss.h>
 
-auto keep_gap = readings_with_null.features({"load"}).ts().ewm(0.5);
-std::cout << keep_gap;
+#include <iostream>
 
-auto skip_gap = readings_with_null.features({"load"}).ts().ewm(
-    0.5, WindowStatistic::Mean, true, true, 1, true);
-std::cout << skip_gap;
+int main() {
+  using namespace pluss::table;
+  auto readings_with_null = DataFrame({
+      {"sensor_id", Shelf(pluss::make_series({1, 2, 3, 4}))},
+      {"load",      Shelf(pluss::make_series(
+          {10.0, 0.0, 15.0, 30.0}), pluss::make_series(std::vector<bool>{true, false, true, true}))},
+  });
+
+  auto keep_gap = readings_with_null.features({"load"}).ts().ewm(0.5);
+  std::cout << keep_gap; std::cout << "\n";
+
+  auto skip_gap = readings_with_null.features({"load"}).ts().ewm(
+      0.5, WindowStatistic::Mean, true, true, 1, true);
+  std::cout << skip_gap; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (ignore_nulls = false, the default)
+Output
 
 ```text
 ==================
@@ -203,11 +243,6 @@ std::cout << skip_gap;
 3    | 23.84615385
 ------------------
 [4 cs x 1 feat]
-```
-
-### Output (ignore_nulls = true)
-
-```text
 ==================
      | load       
 ------------------
@@ -218,76 +253,75 @@ std::cout << skip_gap;
 ------------------
 [4 cs x 1 feat]
 ```
+<!-- /example -->
 
-Row `1`'s null contributes no value either way, and both forms report `10` —
-the running average carried over from row `0`, since a null row never
-resets or invalidates the decay (it's still `count.ge(min_count)`-valid, just
-unchanged from its predecessor). The two forms diverge starting at row `2`:
-with the default `ignore_nulls = false`, row `2` is still treated as being
-*two* decay-steps behind row `0` (the gap itself counts toward the decay
-distance), giving it less relative weight (`14`); with `ignore_nulls = true`,
-the null row is skipped entirely when counting decay distance, so row `2` is
-treated as only *one* step behind row `0`, giving it more relative weight
-(`13.333`) — and the same pattern carries through to row `3`.
+### Example 5
 
-Example 5. `adjusted = false` on a feature with a null value, to see it throw.
+`adjusted = false` on a feature with a null value, to see it throw.
 
+<!-- example: table/reference/dataframe_ts/ewm_5.cpp -->
 ```cpp
-auto readings_with_null = DataFrame({
-    {"sensor_id", Shelf(pluss::make_series({1, 2, 3, 4}))},
-    {"load",      Shelf(pluss::make_series(
-        {10.0, 0.0, 15.0, 30.0}), pluss::make_series(std::vector<bool>{true, false, true, true}))},
-});
+#include <pluss/pluss.h>
 
-try {
-  auto out = readings_with_null.features({"load"}).ts().ewm(0.5, WindowStatistic::Mean, false);
-} catch (const pluss::Error& e) {
-  std::string msg(e.message());
-  std::cout << msg.substr(0, msg.find('\n')) << "\n";
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto readings_with_null = DataFrame({
+      {"sensor_id", Shelf(pluss::make_series({1, 2, 3, 4}))},
+      {"load",      Shelf(pluss::make_series(
+          {10.0, 0.0, 15.0, 30.0}), pluss::make_series(std::vector<bool>{true, false, true, true}))},
+  });
+
+  try {
+    auto out = readings_with_null.features({"load"}).ts().ewm(0.5, WindowStatistic::Mean, false);
+  } catch (const pluss::Error& e) {
+    std::string msg(e.message());
+    std::cout << msg.substr(0, msg.find('\n')) << "\n";
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
 Shelf::decay(adjusted=false): nullable input requires adjusted=true
 ```
+<!-- /example -->
 
-The classic recursive form has no defined way to skip over a missing
-observation, so a null anywhere in the feature throws immediately — the
-`adjusted = true` (default) form, used in Example 1, tolerates nulls instead.
+### Example 6
 
-Example 6. Pass a `statistic` other than `Mean`/`Var`/`Std`, to see it throw.
+Pass a `statistic` other than `Mean`/`Var`/`Std`, to see it throw.
 
+<!-- example: table/reference/dataframe_ts/ewm_6.cpp -->
 ```cpp
-try {
-  auto out = readings.features({"load"}).ts().ewm(0.5, static_cast<WindowStatistic>(-1));
-} catch (const pluss::Error& e) {
-  std::string msg(e.message());
-  std::cout << msg.substr(0, msg.find('\n')) << "\n";
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto readings = DataFrame({
+      {"sensor_id", Shelf(pluss::make_series({1, 2, 3, 4}))},
+      {"load",      Shelf(pluss::make_series({10.0, 20.0, 15.0, 30.0}))},
+  });
+  try {
+    auto out = readings.features({"load"}).ts().ewm(0.5, static_cast<WindowStatistic>(-1));
+  } catch (const pluss::Error& e) {
+    std::string msg(e.message());
+    std::cout << msg.substr(0, msg.find('\n')) << "\n";
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
 Shelf::decay: only Mean, Var, and Std are supported
 ```
-
-`WindowStatistic` has other members used elsewhere (by [`rolling()`](rolling.md)
-and friends), but `ewm()` only implements these three — anything else is
-rejected rather than silently falling back to one of them.
-
-## Notes
-
-- `adjusted = false` requires the source feature to have no null values at all —
-  it throws immediately otherwise (`adjusted = true` tolerates nulls, subject to
-  `min_count`/`ignore_nulls`).
-- `alpha = 1.0` degenerates to returning the input unchanged (each row weighs only
-  itself).
-- `bias_corrected` only affects `Var`/`Std`, applying a correction factor akin to
-  Bessel's correction for exponentially weighted variance; it has no effect on
-  `Mean`.
+<!-- /example -->
 
 ## See Also
 
@@ -306,3 +340,4 @@ rejected rather than silently falling back to one of them.
     <span class="title">expanding</span>
   </a>
 </div>
+

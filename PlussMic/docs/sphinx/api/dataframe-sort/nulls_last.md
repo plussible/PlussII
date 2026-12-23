@@ -24,6 +24,12 @@ only the most recently added key's null placement, not every key in the
 plan.
 ```
 
+- See the important callout above.
+- Requires an active key to exist — call `.by(...)`/`.then(...)` first.
+- Mainly useful to reverse a prior `.nulls_first()` on the active key, or
+  when a builder-level `nulls_last = false` default needs overriding back
+  for this specific key.
+
 ## Parameters
 
 `None`
@@ -33,24 +39,37 @@ plan.
 `DataFrameSortBuilder`
     A new builder with the active key's null placement set to end.
 
-## Examples
+## Errors
 
-Example 1. Explicit `nulls_last()` reproduces the builder's default
-placement — a missing `"sales"` value sorts after every real value.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Explicit `nulls_last()` reproduces the builder's default placement — a missing `"sales"` value sorts after every real value.
+
+<!-- example: table/reference/dataframe_sort/nulls_last_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto df = DataFrame({
-    {"sales", Shelf(pluss::make_series({120.0, 100.0, 90.0}),
-                     pluss::make_series(std::vector<bool>{true, false, true}))},
-});
+#include <iostream>
 
-auto out = df.sort().by("sales").nulls_last().yield();
-std::cout << out;
+int main() {
+  using namespace pluss::table;
+
+  auto df = DataFrame({
+      {"sales", Shelf(pluss::make_series({120.0, 100.0, 90.0}),
+                       pluss::make_series(std::vector<bool>{true, false, true}))},
+  });
+
+  auto out = df.sort().by("sales").nulls_last().yield();
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ============
@@ -62,14 +81,79 @@ std::cout << out;
 ------------
 [3 cs x 1 feat]
 ```
+<!-- /example -->
 
-## Notes
+### Example 2
 
-- See the important callout above.
-- Requires an active key to exist — call `.by(...)`/`.then(...)` first.
-- Mainly useful to reverse a prior `.nulls_first()` on the active key, or
-  when a builder-level `nulls_last = false` default needs overriding back
-  for this specific key.
+An error: a frame without a value cannot be used.
+
+<!-- example: table/reference/dataframe_sort/nulls_last_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto df = DataFrame({
+      {"sales", Shelf(pluss::make_series({120.0, 100.0, 90.0}),
+                       pluss::make_series(std::vector<bool>{true, false, true}))},
+  });
+  DataFrame bad;
+  try {
+    auto out = bad.sort().by("sales").nulls_last().yield();
+  } catch (const pluss::Error& e) {
+    std::cout << "nulls_last: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+nulls_last: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
+
+### Example 3
+
+The same call on the entries in the opposite order.
+
+<!-- example: table/reference/dataframe_sort/nulls_last_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto df = DataFrame({
+      {"sales", Shelf(pluss::make_series({90.0, 100.0, 120.0}),
+                       pluss::make_series(std::vector<bool>{true, false, true}))},
+  });
+
+  auto out = df.sort().by("sales").nulls_last().yield();
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+============
+     | sales
+------------
+0    | 90   
+2    | 120  
+1    | NULL 
+------------
+[3 cs x 1 feat]
+```
+<!-- /example -->
 
 ## See Also
 
@@ -89,3 +173,4 @@ std::cout << out;
     <span class="title">order</span>
   </a>
 </div>
+

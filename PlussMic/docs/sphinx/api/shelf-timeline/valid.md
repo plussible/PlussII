@@ -15,6 +15,14 @@ Shelf ShelfTimelineAccessor::valid() const
 Replaces the bound shelf with a boolean `Series` flagging whether each row is
 a real (non-`NaT`) timestamp — the logical inverse of [`isnat()`](isnat.md).
 
+- **`valid()` is one of the few `.tl()` methods whose own output is never
+  masked to `"NULL"`** — it exists precisely to answer "is this row real," so
+  the `NaT` row shows `false`, not `NULL`. Nearly every other `.tl()` method
+  (the calendar-field extractors, `fmt()`, `epoch()`, and so on) instead shows
+  `"NULL"` for a `NaT` row.
+- `.tl()` requires the bound shelf to already be `Timeline`-kind —
+  the accessor's constructor throws otherwise.
+
 ## Parameters
 
 `None`
@@ -25,40 +33,104 @@ a real (non-`NaT`) timestamp — the logical inverse of [`isnat()`](isnat.md).
     A new `Bool`-typed `Series` shelf, same length as the bound shelf:
     `true` where the row is a real timestamp, `false` where it's `NaT`.
 
-## Examples
+## Errors
 
-Example 1. Flag which rows are real timestamps.
+Raises `pluss::Error` when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Flag which rows are real timestamps.
+
+<!-- example: table/reference/shelf_timeline/valid_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto events = Shelf(pluss::make_timeline({
-    "2024-01-10T08:00:00Z", "", "2024-03-05T17:30:00Z"}));
-auto out = events.tl().valid();
-std::cout << out;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto events = Shelf(pluss::make_timeline({
+      "2024-01-10T08:00:00Z", "", "2024-03-05T17:30:00Z"}));
+  auto out = events.tl().valid();
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  true
 1  false
 2  true
-
 ptype: Series
 ```
+<!-- /example -->
 
-Row `1` — the missing timestamp — flags `false` here.
+### Example 2
 
-## Notes
+An error: a shelf without a value cannot be used.
 
-- **`valid()` is one of the few `.tl()` methods whose own output is never
-  masked to `"NULL"`** — it exists precisely to answer "is this row real," so
-  the `NaT` row shows `false`, not `NULL`. Nearly every other `.tl()` method
-  (the calendar-field extractors, `fmt()`, `epoch()`, and so on) instead shows
-  `"NULL"` for a `NaT` row.
-- `.tl()` requires the bound shelf to already be `Timeline`-kind —
-  the accessor's constructor throws otherwise.
+<!-- example: table/reference/shelf_timeline/valid_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto events = Shelf(pluss::make_timeline({
+      "2024-01-10T08:00:00Z", "", "2024-03-05T17:30:00Z"}));
+  Shelf bad;
+  try {
+    auto out = bad.tl().valid();
+  } catch (const pluss::Error& e) {
+    std::cout << "valid: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+valid: Shelf::tl: Shelf is undefined. It has no value: it was declared without one, or its value was moved to another variable. Give it a value before passing it.
+```
+<!-- /example -->
+
+### Example 3
+
+The same call on the entries in the opposite order.
+
+<!-- example: table/reference/shelf_timeline/valid_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto events = Shelf(pluss::make_timeline({"2024-03-05T17:30:00Z", "", "2024-01-10T08:00:00Z"}));
+  auto out = events.tl().valid();
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+0  true
+1  false
+2  true
+ptype: Series
+```
+<!-- /example -->
 
 ## See Also
 
@@ -75,3 +147,4 @@ Row `1` — the missing timestamp — flags `false` here.
     <span class="title">week</span>
   </a>
 </div>
+

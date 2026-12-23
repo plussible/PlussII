@@ -53,6 +53,19 @@ the rendered table; the practical zero-padding example (Example 2) uses
 `'0'`, which is visible for the same reason.
 ```
 
+- `pad()` only grows; a cell already at or beyond `width` is returned
+  unchanged, never truncated.
+- `width` is measured in Unicode codepoints, the same unit
+  [`length()`](length.md) counts.
+- `fill` is a single `char`, not a string — no multi-byte UTF-8 fill
+  characters.
+- `Center`'s extra fill character (when the amount needed is odd) always
+  goes on the right.
+- A space fill (the default) is visually indistinguishable from the
+  rendered table's own column-alignment padding — see the tip above.
+- A null cell on input stays null on output.
+- `width < 0` throws `"Shelf::pad: width must be >= 0"`.
+
 ## Parameters
 
 **width** (`std::int64_t`)
@@ -78,26 +91,39 @@ The single character used to pad. Note this is a `char`, not a
     characters (or left unchanged, for cells already at or beyond that
     width).
 
-## Examples
+## Errors
 
-Example 1. All three alignments, side by side, using a visible `.` fill
-character so the padding itself is visible in the rendered table.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+All three alignments, side by side, using a visible `.` fill character so the padding itself is visible in the rendered table.
+
+<!-- example: table/reference/dataframe_note/pad_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto codes = DataFrame({
-    {"code", Shelf(pluss::make_note({"A", "BB", "CCCC", ""}),
-        pluss::make_series(std::vector<bool>{true, true, true, false}))},
-});
-std::cout << codes;
+#include <iostream>
 
-auto left = codes.nt().pad(6, TextAlign::Left, '.');
-auto right = codes.nt().pad(6, TextAlign::Right, '.');
-auto center = codes.nt().pad(6, TextAlign::Center, '.');
+int main() {
+  using namespace pluss::table;
+
+  auto codes = DataFrame({
+      {"code", Shelf(pluss::make_note({"A", "BB", "CCCC", ""}),
+          pluss::make_series(std::vector<bool>{true, true, true, false}))},
+  });
+  std::cout << codes; std::cout << "\n";
+
+  auto left = codes.nt().pad(6, TextAlign::Left, '.');
+  auto right = codes.nt().pad(6, TextAlign::Right, '.');
+  auto center = codes.nt().pad(6, TextAlign::Center, '.');
+  return 0;
+}
 ```
 
-### Output (before)
+Output
 
 ```text
 ===========
@@ -110,71 +136,33 @@ auto center = codes.nt().pad(6, TextAlign::Center, '.');
 -----------
 [4 cs x 1 feat]
 ```
+<!-- /example -->
 
-### Output (`TextAlign::Left`, the default alignment)
+### Example 2
 
-```text
-=============
-     | code  
--------------
-0    | A.....
-1    | BB....
-2    | CCCC..
-3    | NULL  
--------------
-[4 cs x 1 feat]
-```
+The practical, real-world use of `Right` alignment: zero-padding numeric-looking codes to a fixed width.
 
-### Output (`TextAlign::Right`)
-
-```text
-=============
-     | code  
--------------
-0    | .....A
-1    | ....BB
-2    | ..CCCC
-3    | NULL  
--------------
-[4 cs x 1 feat]
-```
-
-### Output (`TextAlign::Center`)
-
-```text
-=============
-     | code  
--------------
-0    | ..A...
-1    | ..BB..
-2    | .CCCC.
-3    | NULL  
--------------
-[4 cs x 1 feat]
-```
-
-`"A"` (1 character) needs 5 fill characters to reach width 6: all 5 on the
-right under `Left`, all 5 on the left under `Right`, and split 2-left/3-right
-under `Center` (the odd character goes right). `"BB"` needs 4 (split
-evenly, 2/2, since 4 is even). `"CCCC"` needs only 2 (split 1/1). Row 3
-was invalid on input and stays `NULL` under every alignment — `pad()`
-never manufactures text for an invalid cell.
-
-Example 2. The practical, real-world use of `Right` alignment: zero-padding
-numeric-looking codes to a fixed width.
-
+<!-- example: table/reference/dataframe_note/pad_2.cpp -->
 ```cpp
-auto ids = DataFrame({
-    {"id", Shelf(pluss::make_note({"7", "42", "103", ""}),
-        pluss::make_series(std::vector<bool>{true, true, true, false}))},
-});
-std::cout << ids;
+#include <pluss/pluss.h>
 
-auto zero_padded = ids.nt().pad(4, TextAlign::Right, '0');
-std::cout << zero_padded;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto ids = DataFrame({
+      {"id", Shelf(pluss::make_note({"7", "42", "103", ""}),
+          pluss::make_series(std::vector<bool>{true, true, true, false}))},
+  });
+  std::cout << ids; std::cout << "\n";
+
+  auto zero_padded = ids.nt().pad(4, TextAlign::Right, '0');
+  std::cout << zero_padded; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (before)
+Output
 
 ```text
 ===========
@@ -186,11 +174,6 @@ std::cout << zero_padded;
 3    | NULL
 -----------
 [4 cs x 1 feat]
-```
-
-### Output
-
-```text
 ===========
      | id  
 -----------
@@ -201,20 +184,31 @@ std::cout << zero_padded;
 -----------
 [4 cs x 1 feat]
 ```
+<!-- /example -->
 
-`"7"` becomes `"0007"`, `"42"` becomes `"0042"`, and so on — the familiar
-zero-padded ID/order-number look, achieved without any string-formatting
-helper beyond `pad()` itself.
+### Example 3
 
-Example 3. A cell already at or past the target width is left completely
-unchanged — `pad()` never truncates.
+A cell already at or past the target width is left completely unchanged — `pad()` never truncates.
 
+<!-- example: table/reference/dataframe_note/pad_3.cpp -->
 ```cpp
-auto unchanged = codes.nt().pad(3, TextAlign::Left, '.');
-std::cout << unchanged;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto codes = DataFrame({
+      {"code", Shelf(pluss::make_note({"A", "BB", "CCCC", ""}),
+          pluss::make_series(std::vector<bool>{true, true, true, false}))},
+  });
+  auto unchanged = codes.nt().pad(3, TextAlign::Left, '.');
+  std::cout << unchanged; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ===========
@@ -227,41 +221,73 @@ std::cout << unchanged;
 -----------
 [4 cs x 1 feat]
 ```
+<!-- /example -->
 
-`"CCCC"` is already 4 characters — at or beyond the requested width of 3 —
-so it comes back completely untouched, not truncated to `"CCC"`. `"A"` and
-`"BB"` are still shorter than 3, so they're padded as usual.
+### Example 4
 
-Example 4. A negative `width` throws immediately.
+A negative `width` throws immediately.
 
+<!-- example: table/reference/dataframe_note/pad_4.cpp -->
 ```cpp
-try {
-  auto bad = codes.nt().pad(-1);
-} catch (const pluss::Error& e) {
-  std::cout << e.message();
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto codes = DataFrame({
+      {"code", Shelf(pluss::make_note({"A", "BB", "CCCC", ""}),
+          pluss::make_series(std::vector<bool>{true, true, true, false}))},
+  });
+  try {
+    auto bad = codes.nt().pad(-1);
+  } catch (const pluss::Error& e) {
+    std::cout << e.message();
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
 Shelf::pad: width must be >= 0
 ```
+<!-- /example -->
 
-## Notes
+### Example 5
 
-- `pad()` only grows; a cell already at or beyond `width` is returned
-  unchanged, never truncated.
-- `width` is measured in Unicode codepoints, the same unit
-  [`length()`](length.md) counts.
-- `fill` is a single `char`, not a string — no multi-byte UTF-8 fill
-  characters.
-- `Center`'s extra fill character (when the amount needed is odd) always
-  goes on the right.
-- A space fill (the default) is visually indistinguishable from the
-  rendered table's own column-alignment padding — see the tip above.
-- A null cell on input stays null on output.
-- `width < 0` throws `"Shelf::pad: width must be >= 0"`.
+An error: a frame without a value cannot be used.
+
+<!-- example: table/reference/dataframe_note/pad_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto codes = DataFrame({
+      {"code", Shelf(pluss::make_note({"A", "BB", "CCCC", ""}),
+          pluss::make_series(std::vector<bool>{true, true, true, false}))},
+  });
+  DataFrame bad;
+  try {
+    auto left = bad.nt().pad(6, TextAlign::Left, '.');
+  } catch (const pluss::Error& e) {
+    std::cout << "pad: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+pad: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -282,3 +308,4 @@ Shelf::pad: width must be >= 0
     <span class="title">partition</span>
   </a>
 </div>
+

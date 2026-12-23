@@ -1,5 +1,5 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: a3214b3fdded -->
+<!-- pluss-signature-hash: e56a6b70b9f1 -->
 
 # Catalog::notnull
 
@@ -8,7 +8,7 @@
 ## Signature
 
 ```cpp
-pluss::kindle::Catalog pluss::kindle::Catalog::notnull(const TabelizePolicy& policy) const
+pluss::kindle::Catalog pluss::kindle::Catalog::notnull(const pluss::kindle::TabelizePolicy& policy) const
 pluss::kindle::Catalog pluss::kindle::Catalog::notnull() const
 ```
 

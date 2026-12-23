@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 2f5390a6b0b8 -->
 
 # Catalog::rpow
 

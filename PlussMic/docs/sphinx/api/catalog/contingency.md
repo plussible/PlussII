@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 53487a1f3e5f -->
 
 # Catalog::contingency
 

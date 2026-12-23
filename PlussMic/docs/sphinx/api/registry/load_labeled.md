@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 57bfc2145035 -->
 
 # Registry::load_labeled
 

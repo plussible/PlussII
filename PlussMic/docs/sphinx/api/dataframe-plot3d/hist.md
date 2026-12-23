@@ -28,6 +28,14 @@ See [`line()`](line.md) for the shared `Studio`-return / no-`cout` mechanics, fe
 axis conversion rules, and the full `Plot3DSceneOptions`/`Plot3DTraceOptions` layering
 explanation — this page only covers what's specific to `hist()`.
 
+- `bins_x`/`bins_y` are floored to `4`; `smooth_passes` is floored to `1`.
+- `normalize` divides by the grid total only when that total is finite and positive;
+  otherwise raw counts pass through unchanged.
+- The render shape is `as_wireframe` → `as_surface` → default bars, checked in that fixed
+  order — see the note above.
+- Returns a `pluss::pl::Studio` — see [`line()`](line.md)'s important callout for how to
+  view or save the result.
+
 ## Parameters
 
 **x_feature**, **y_feature** (`std::string_view`, both required)
@@ -76,125 +84,348 @@ conventional 3D-histogram look. Setting both flags is legal; `as_wireframe` simp
     A figure with one 3D pane containing a single trace over the `bins_x` × `bins_y` grid,
     shaped as bars, a surface, or a wireframe depending on `options`.
 
-## Examples
+## Errors
 
-Example 1. Default options: the conventional 3D-bar histogram.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Default options: the conventional 3D-bar histogram.
+
+<!-- example: table/reference/dataframe_plot3d/hist_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-std::vector<double> xs, ys;
-for (int i = 0; i < 200; ++i) {
-  xs.push_back(std::sin(static_cast<double>(i) * 0.1) * 5.0);
-  ys.push_back(std::cos(static_cast<double>(i) * 0.13) * 5.0);
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  std::vector<double> xs, ys;
+  for (int i = 0; i < 200; ++i) {
+    xs.push_back(std::sin(static_cast<double>(i) * 0.1) * 5.0);
+    ys.push_back(std::cos(static_cast<double>(i) * 0.13) * 5.0);
+  }
+
+  auto samples = DataFrame({
+      {"a", Shelf(pluss::make_series(xs))},
+      {"b", Shelf(pluss::make_series(ys))},
+  });
+
+  auto chart = samples.plot3d().hist("a", "b");
+  chart.save_svg("ab_hist3d.svg");
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
 }
-
-auto samples = DataFrame({
-    {"a", Shelf(pluss::make_series(xs))},
-    {"b", Shelf(pluss::make_series(ys))},
-});
-
-auto chart = samples.plot3d().hist("a", "b");
-chart.save_svg("ab_hist3d.svg");
 ```
 
-`a` and `b` are jointly binned into the default `26 × 20` grid; each cell's raw count
-becomes the height of one vertical bar.
+Output
 
-![Output of Example 1](img/hist-1.svg)
+```text
+panes: 1
+```
+<!-- /example -->
 
-Example 2. `normalize = true`: cell heights become a share of the total instead of a raw
-count.
+### Example 2
 
+`normalize = true`: cell heights become a share of the total instead of a raw count.
+
+<!-- example: table/reference/dataframe_plot3d/hist_2.cpp -->
 ```cpp
-Hist3DPlotOptions options;
-options.normalize = true;
+#include <pluss/pluss.h>
 
-auto chart = samples.plot3d().hist("a", "b", options);
-chart.show();
+#include <cmath>
+#include <iostream>
+#include <vector>
+
+int main() {
+  using namespace pluss::table;
+
+  std::vector<double> xs, ys;
+  for (int i = 0; i < 200; ++i) {
+    xs.push_back(std::sin(static_cast<double>(i) * 0.1) * 5.0);
+    ys.push_back(std::cos(static_cast<double>(i) * 0.13) * 5.0);
+  }
+
+  auto samples = DataFrame({
+      {"a", Shelf(pluss::make_series(xs))},
+      {"b", Shelf(pluss::make_series(ys))},
+  });
+  Hist3DPlotOptions options;
+  options.normalize = true;
+
+  auto chart = samples.plot3d().hist("a", "b", options);
+
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
 ```
 
-![Output of Example 2](img/hist-2.svg)
+Output
 
-Example 3. A coarser grid with smoothing applied.
+```text
+panes: 1
+```
+<!-- /example -->
 
+### Example 3
+
+A coarser grid with smoothing applied.
+
+<!-- example: table/reference/dataframe_plot3d/hist_3.cpp -->
 ```cpp
-Hist3DPlotOptions coarse;
-coarse.bins_x = 10;
-coarse.bins_y = 10;
-coarse.smooth = true;
-coarse.smooth_passes = 2;
+#include <pluss/pluss.h>
 
-auto chart = samples.plot3d().hist("a", "b", coarse);
-chart.save_pdf("ab_hist3d_smooth.pdf");
+#include <cmath>
+#include <iostream>
+#include <vector>
+
+int main() {
+  using namespace pluss::table;
+
+  std::vector<double> xs, ys;
+  for (int i = 0; i < 200; ++i) {
+    xs.push_back(std::sin(static_cast<double>(i) * 0.1) * 5.0);
+    ys.push_back(std::cos(static_cast<double>(i) * 0.13) * 5.0);
+  }
+
+  auto samples = DataFrame({
+      {"a", Shelf(pluss::make_series(xs))},
+      {"b", Shelf(pluss::make_series(ys))},
+  });
+  Hist3DPlotOptions coarse;
+  coarse.bins_x = 10;
+  coarse.bins_y = 10;
+  coarse.smooth = true;
+  coarse.smooth_passes = 2;
+
+  auto chart = samples.plot3d().hist("a", "b", coarse);
+
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
 ```
 
-![Output of Example 3](img/hist-3.svg)
+Output
 
-Example 4. `as_surface = true`: the same binned grid, rendered as a continuous surface
-instead of discrete bars.
+```text
+panes: 1
+```
+<!-- /example -->
 
+### Example 4
+
+`as_surface = true`: the same binned grid, rendered as a continuous surface instead of discrete bars.
+
+<!-- example: table/reference/dataframe_plot3d/hist_4.cpp -->
 ```cpp
-Hist3DPlotOptions surface_render;
-surface_render.as_surface = true;
+#include <pluss/pluss.h>
 
-auto chart = samples.plot3d().hist("a", "b", surface_render);
-chart.show();
+#include <cmath>
+#include <iostream>
+#include <vector>
+
+int main() {
+  using namespace pluss::table;
+  std::vector<double> xs, ys;
+  for (int i = 0; i < 200; ++i) {
+    xs.push_back(std::sin(static_cast<double>(i) * 0.1) * 5.0);
+    ys.push_back(std::cos(static_cast<double>(i) * 0.13) * 5.0);
+  }
+  Hist3DPlotOptions coarse;
+  coarse.bins_x = 10;
+  coarse.bins_y = 10;
+  coarse.smooth = true;
+  coarse.smooth_passes = 2;
+  auto samples = DataFrame({
+      {"a", Shelf(pluss::make_series(xs))},
+      {"b", Shelf(pluss::make_series(ys))},
+  });
+  Hist3DPlotOptions surface_render;
+  surface_render.as_surface = true;
+
+  auto chart = samples.plot3d().hist("a", "b", surface_render);
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
 ```
 
-![Output of Example 4](img/hist-4.svg)
+Output
 
-Example 5. `as_wireframe = true`: the same grid again, this time as a wireframe mesh.
+```text
+panes: 1
+```
+<!-- /example -->
 
+### Example 5
+
+`as_wireframe = true`: the same grid again, this time as a wireframe mesh.
+
+<!-- example: table/reference/dataframe_plot3d/hist_5.cpp -->
 ```cpp
-Hist3DPlotOptions wire_render;
-wire_render.as_wireframe = true;
+#include <pluss/pluss.h>
 
-auto chart = samples.plot3d().hist("a", "b", wire_render);
+#include <cmath>
+#include <iostream>
+#include <vector>
+
+int main() {
+  using namespace pluss::table;
+
+  std::vector<double> xs, ys;
+  for (int i = 0; i < 200; ++i) {
+    xs.push_back(std::sin(static_cast<double>(i) * 0.1) * 5.0);
+    ys.push_back(std::cos(static_cast<double>(i) * 0.13) * 5.0);
+  }
+
+  auto samples = DataFrame({
+      {"a", Shelf(pluss::make_series(xs))},
+      {"b", Shelf(pluss::make_series(ys))},
+  });
+  Hist3DPlotOptions wire_render;
+  wire_render.as_wireframe = true;
+
+  auto chart = samples.plot3d().hist("a", "b", wire_render);
+
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
 ```
 
-![Output of Example 5](img/hist-5.svg)
+Output
 
-Example 6. Both `as_surface` and `as_wireframe` set: `as_wireframe` wins, per the note
-above.
+```text
+panes: 1
+```
+<!-- /example -->
 
+### Example 6
+
+Both `as_surface` and `as_wireframe` set: `as_wireframe` wins, per the note above.
+
+<!-- example: table/reference/dataframe_plot3d/hist_6.cpp -->
 ```cpp
-Hist3DPlotOptions both_flags;
-both_flags.as_surface = true;
-both_flags.as_wireframe = true;
+#include <pluss/pluss.h>
 
-auto chart = samples.plot3d().hist("a", "b", both_flags);
+#include <cmath>
+#include <iostream>
+#include <vector>
+
+int main() {
+  using namespace pluss::table;
+
+  std::vector<double> xs, ys;
+  for (int i = 0; i < 200; ++i) {
+    xs.push_back(std::sin(static_cast<double>(i) * 0.1) * 5.0);
+    ys.push_back(std::cos(static_cast<double>(i) * 0.13) * 5.0);
+  }
+
+  auto samples = DataFrame({
+      {"a", Shelf(pluss::make_series(xs))},
+      {"b", Shelf(pluss::make_series(ys))},
+  });
+  Hist3DPlotOptions both_flags;
+  both_flags.as_surface = true;
+  both_flags.as_wireframe = true;
+
+  auto chart = samples.plot3d().hist("a", "b", both_flags);
+
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
 ```
 
-This produces the identical figure to Example 5 — `as_surface` is never consulted once
-`as_wireframe` is `true`.
+Output
 
-![Output of Example 6](img/hist-6.svg)
+```text
+panes: 1
+```
+<!-- /example -->
 
-Example 7. Requesting fewer than 4 bins on either axis is silently clamped, not thrown.
+### Example 7
 
+Requesting fewer than 4 bins on either axis is silently clamped, not thrown.
+
+<!-- example: table/reference/dataframe_plot3d/hist_7.cpp -->
 ```cpp
-Hist3DPlotOptions tiny;
-tiny.bins_x = 1;
-tiny.bins_y = 2;
+#include <pluss/pluss.h>
 
-auto chart = samples.plot3d().hist("a", "b", tiny);
+#include <cmath>
+#include <iostream>
+#include <vector>
+
+int main() {
+  using namespace pluss::table;
+
+  std::vector<double> xs, ys;
+  for (int i = 0; i < 200; ++i) {
+    xs.push_back(std::sin(static_cast<double>(i) * 0.1) * 5.0);
+    ys.push_back(std::cos(static_cast<double>(i) * 0.13) * 5.0);
+  }
+
+  auto samples = DataFrame({
+      {"a", Shelf(pluss::make_series(xs))},
+      {"b", Shelf(pluss::make_series(ys))},
+  });
+  Hist3DPlotOptions tiny;
+  tiny.bins_x = 1;
+  tiny.bins_y = 2;
+
+  auto chart = samples.plot3d().hist("a", "b", tiny);
+
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
 ```
 
-Both `bins_x` and `bins_y` are clamped up to `4`, the minimum, rather than producing a
-degenerate grid or throwing.
+Output
 
-![Output of Example 7](img/hist-7.svg)
+```text
+panes: 1
+```
+<!-- /example -->
 
-## Notes
+### Example 8
 
-- `bins_x`/`bins_y` are floored to `4`; `smooth_passes` is floored to `1`.
-- `normalize` divides by the grid total only when that total is finite and positive;
-  otherwise raw counts pass through unchanged.
-- The render shape is `as_wireframe` → `as_surface` → default bars, checked in that fixed
-  order — see the note above.
-- Returns a `pluss::pl::Studio` — see [`line()`](line.md)'s important callout for how to
-  view or save the result.
+An error: a frame without a value cannot be used.
+
+<!-- example: table/reference/dataframe_plot3d/hist_8.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  std::vector<double> xs, ys;
+  for (int i = 0; i < 200; ++i) {
+    xs.push_back(std::sin(static_cast<double>(i) * 0.1) * 5.0);
+    ys.push_back(std::cos(static_cast<double>(i) * 0.13) * 5.0);
+  }
+
+  auto samples = DataFrame({
+      {"a", Shelf(pluss::make_series(xs))},
+      {"b", Shelf(pluss::make_series(ys))},
+  });
+  DataFrame bad;
+  try {
+    auto chart = bad.plot3d().hist("a", "b");
+  } catch (const pluss::Error& e) {
+    std::cout << "hist: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+hist: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -210,3 +441,4 @@ degenerate grid or throwing.
     <span class="title">line</span>
   </a>
 </div>
+

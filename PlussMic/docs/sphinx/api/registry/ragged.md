@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: b580397e4b47 -->
 
 # Registry::ragged
 

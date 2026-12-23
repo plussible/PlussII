@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 7c8d74882904 -->
 
 # Registry::kinds
 

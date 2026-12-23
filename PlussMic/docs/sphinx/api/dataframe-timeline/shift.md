@@ -20,6 +20,18 @@ Month/year shifts are calendar-aware: a day-of-month that doesn't exist in
 the target month is clamped down to that month's last valid day (never
 rolls over into the next month).
 
+- `freq` accepts calendar units (`years`/`months`) and fixed units
+  (`days`/`hours`/`minutes`/`seconds`) — there's no `"week"` frequency.
+- Calendar-unit shifts (`years`/`months`) clamp the day-of-month rather than
+  overflowing into a later month; fixed-unit shifts (`days` and finer) are
+  exact elapsed-time arithmetic with no clamping concern.
+- `freq` cannot be empty, and an unrecognized string throws
+  (`"Timeline::shift: unsupported frequency"`).
+- `DataFrame::tl()` requires **every** feature on the calling frame to already
+  be `Timeline`-kind — narrow with
+  [`features()`](../dataframe/features.md) first if needed.
+- A `NaT` row stays `NaT` regardless of `periods`/`freq`.
+
 ## Parameters
 
 **periods** (`std::int64_t`)
@@ -39,25 +51,39 @@ One of `"y"`/`"yr"`/`"year"`/`"years"`/`"annual"`,
 `DataFrame`
     A new frame with each selected time feature shifted by `periods * freq`.
 
-## Examples
+## Errors
 
-Example 1. Shift forward one calendar month, showing day-of-month clamping.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Shift forward one calendar month, showing day-of-month clamping.
+
+<!-- example: table/reference/dataframe_timeline/shift_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto events = DataFrame(
-    {{"ts", Shelf(pluss::make_timeline({
-          "2024-01-31T09:00:00Z",
-          "2024-02-29T09:00:00Z",
-      }))}});
-std::cout << events;
+#include <iostream>
 
-auto out = events.tl().shift(1, "months");
-std::cout << out;
+int main() {
+  using namespace pluss::table;
+
+  auto events = DataFrame(
+      {{"ts", Shelf(pluss::make_timeline({
+            "2024-01-31T09:00:00Z",
+            "2024-02-29T09:00:00Z",
+        }))}});
+  std::cout << events; std::cout << "\n";
+
+  auto out = events.tl().shift(1, "months");
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (before)
+Output
 
 ```text
 ==========================
@@ -67,11 +93,6 @@ std::cout << out;
 1    | 2024-02-29 09:00:00
 --------------------------
 [2 cs x 1 feat]
-```
-
-### Output (after)
-
-```text
 ==========================
      | ts                 
 --------------------------
@@ -80,27 +101,32 @@ std::cout << out;
 --------------------------
 [2 cs x 1 feat]
 ```
+<!-- /example -->
 
-January 31st shifted one month forward lands on February 29th (2024 is a leap
-year) — day `31` is clamped down to February's last valid day, `29`, rather
-than overflowing into March. February 29th shifted one month forward lands
-cleanly on March 29th, since March has at least 29 days.
+### Example 2
 
-Example 2. Shift forward one calendar **year** across a leap boundary, to see
-the same day-of-month clamp apply at year granularity.
+Shift forward one calendar **year** across a leap boundary, to see the same day-of-month clamp apply at year granularity.
 
+<!-- example: table/reference/dataframe_timeline/shift_2.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto events = DataFrame(
-    {{"ts", Shelf(pluss::make_timeline({"2024-02-29T09:00:00Z"}))}});
-std::cout << events;
+#include <iostream>
 
-auto out = events.tl().shift(1, "years");
-std::cout << out;
+int main() {
+  using namespace pluss::table;
+
+  auto events = DataFrame(
+      {{"ts", Shelf(pluss::make_timeline({"2024-02-29T09:00:00Z"}))}});
+  std::cout << events; std::cout << "\n";
+
+  auto out = events.tl().shift(1, "years");
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (before)
+Output
 
 ```text
 ==========================
@@ -109,11 +135,6 @@ std::cout << out;
 0    | 2024-02-29 09:00:00
 --------------------------
 [1 cs x 1 feat]
-```
-
-### Output (after)
-
-```text
 ==========================
      | ts                 
 --------------------------
@@ -121,26 +142,32 @@ std::cout << out;
 --------------------------
 [1 cs x 1 feat]
 ```
+<!-- /example -->
 
-`2024` is a leap year but `2025` isn't, so `February 29th` has no equivalent
-one year later — it clamps down to `2025-02-28`, the same clamping rule
-`months` uses, just applied across a year.
+### Example 3
 
-Example 3. Shift forward by `"days"`, which is exact elapsed-time arithmetic
-with no clamping — contrast with the calendar-aware `months`/`years` above.
+Shift forward by `"days"`, which is exact elapsed-time arithmetic with no clamping — contrast with the calendar-aware `months`/`years` above.
 
+<!-- example: table/reference/dataframe_timeline/shift_3.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto events = DataFrame(
-    {{"ts", Shelf(pluss::make_timeline({"2024-01-30T09:00:00Z"}))}});
-std::cout << events;
+#include <iostream>
 
-auto out = events.tl().shift(3, "days");
-std::cout << out;
+int main() {
+  using namespace pluss::table;
+
+  auto events = DataFrame(
+      {{"ts", Shelf(pluss::make_timeline({"2024-01-30T09:00:00Z"}))}});
+  std::cout << events; std::cout << "\n";
+
+  auto out = events.tl().shift(3, "days");
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (before)
+Output
 
 ```text
 ==========================
@@ -149,11 +176,6 @@ std::cout << out;
 0    | 2024-01-30 09:00:00
 --------------------------
 [1 cs x 1 feat]
-```
-
-### Output (after)
-
-```text
 ==========================
      | ts                 
 --------------------------
@@ -161,29 +183,36 @@ std::cout << out;
 --------------------------
 [1 cs x 1 feat]
 ```
+<!-- /example -->
 
-`January 30 + 3 days` simply counts three whole days forward and rolls into
-the next month — `February 2nd` — with no day-of-month clamping logic
-involved at all.
+### Example 4
 
-Example 4. Shift by `"hours"` in both directions to see `periods` go negative.
+Shift by `"hours"` in both directions to see `periods` go negative.
 
+<!-- example: table/reference/dataframe_timeline/shift_4.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto forward_base = DataFrame(
-    {{"ts", Shelf(pluss::make_timeline({"2024-01-01T23:00:00Z"}))}});
-auto backward_base = DataFrame(
-    {{"ts", Shelf(pluss::make_timeline({"2024-01-02T01:00:00Z"}))}});
+#include <iostream>
 
-auto forward_out = forward_base.tl().shift(3, "hours");
-std::cout << forward_out;
+int main() {
+  using namespace pluss::table;
 
-auto backward_out = backward_base.tl().shift(-3, "hours");
-std::cout << backward_out;
+  auto forward_base = DataFrame(
+      {{"ts", Shelf(pluss::make_timeline({"2024-01-01T23:00:00Z"}))}});
+  auto backward_base = DataFrame(
+      {{"ts", Shelf(pluss::make_timeline({"2024-01-02T01:00:00Z"}))}});
+
+  auto forward_out = forward_base.tl().shift(3, "hours");
+  std::cout << forward_out; std::cout << "\n";
+
+  auto backward_out = backward_base.tl().shift(-3, "hours");
+  std::cout << backward_out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (forward, periods = 3)
+Output
 
 ```text
 ==========================
@@ -192,11 +221,6 @@ std::cout << backward_out;
 0    | 2024-01-02 02:00:00
 --------------------------
 [1 cs x 1 feat]
-```
-
-### Output (backward, periods = -3)
-
-```text
 ==========================
      | ts                 
 --------------------------
@@ -204,27 +228,32 @@ std::cout << backward_out;
 --------------------------
 [1 cs x 1 feat]
 ```
+<!-- /example -->
 
-`23:00` on `01-01` plus 3 hours crosses midnight forward into `01-02 02:00`.
-`01:00` on `01-02` minus 3 hours crosses midnight backward into `01-01 22:00`
-— a negative `periods` moves strictly backward, with the same fixed-elapsed
-arithmetic (no clamping) as the positive case.
+### Example 5
 
-Example 5. Shift backward by `"minutes"`, crossing both an hour and a day
-boundary in one call.
+Shift backward by `"minutes"`, crossing both an hour and a day boundary in one call.
 
+<!-- example: table/reference/dataframe_timeline/shift_5.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto events = DataFrame(
-    {{"ts", Shelf(pluss::make_timeline({"2024-01-02T00:20:00Z"}))}});
-std::cout << events;
+#include <iostream>
 
-auto out = events.tl().shift(-90, "minutes");
-std::cout << out;
+int main() {
+  using namespace pluss::table;
+
+  auto events = DataFrame(
+      {{"ts", Shelf(pluss::make_timeline({"2024-01-02T00:20:00Z"}))}});
+  std::cout << events; std::cout << "\n";
+
+  auto out = events.tl().shift(-90, "minutes");
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (before)
+Output
 
 ```text
 ==========================
@@ -233,11 +262,6 @@ std::cout << out;
 0    | 2024-01-02 00:20:00
 --------------------------
 [1 cs x 1 feat]
-```
-
-### Output (after)
-
-```text
 ==========================
      | ts                 
 --------------------------
@@ -245,50 +269,75 @@ std::cout << out;
 --------------------------
 [1 cs x 1 feat]
 ```
+<!-- /example -->
 
-90 minutes before `01-02 00:20` lands at `01-01 22:50` — crossing back over
-both the hour and the calendar-day boundary in a single elapsed-time
-subtraction. `"seconds"` follows the exact same fixed-elapsed mechanism, just
-one level finer-grained than `"minutes"`.
+### Example 6
 
-Example 6. Pass an unrecognized frequency string to see the call throw.
+Pass an unrecognized frequency string to see the call throw.
 
+<!-- example: table/reference/dataframe_timeline/shift_6.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto events = DataFrame(
-    {{"ts", Shelf(pluss::make_timeline({"2024-01-01T00:00:00Z"}))}});
+#include <iostream>
 
-try {
-  auto out = events.tl().shift(1, "week");
-} catch (const pluss::Error& e) {
-  std::string msg(e.message());
-  std::cout << msg.substr(0, msg.find('\n')) << "\n";
+int main() {
+  using namespace pluss::table;
+
+  auto events = DataFrame(
+      {{"ts", Shelf(pluss::make_timeline({"2024-01-01T00:00:00Z"}))}});
+
+  try {
+    auto out = events.tl().shift(1, "week");
+  } catch (const pluss::Error& e) {
+    std::string msg(e.message());
+    std::cout << msg.substr(0, msg.find('\n')) << "\n";
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
 Timeline::shift: unsupported frequency
 ```
+<!-- /example -->
 
-`"week"` isn't one of the accepted year/month/day/hour/minute/second
-frequency groups, so the call throws instead of picking a nearby unit.
+### Example 7
 
-## Notes
+An error: a frame without a value cannot be used.
 
-- `freq` accepts calendar units (`years`/`months`) and fixed units
-  (`days`/`hours`/`minutes`/`seconds`) — there's no `"week"` frequency.
-- Calendar-unit shifts (`years`/`months`) clamp the day-of-month rather than
-  overflowing into a later month; fixed-unit shifts (`days` and finer) are
-  exact elapsed-time arithmetic with no clamping concern.
-- `freq` cannot be empty, and an unrecognized string throws
-  (`"Timeline::shift: unsupported frequency"`).
-- `DataFrame::tl()` requires **every** feature on the calling frame to already
-  be `Timeline`-kind — narrow with
-  [`features()`](../dataframe/features.md) first if needed.
-- A `NaT` row stays `NaT` regardless of `periods`/`freq`.
+<!-- example: table/reference/dataframe_timeline/shift_7.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto events = DataFrame(
+      {{"ts", Shelf(pluss::make_timeline({
+            "2024-01-31T09:00:00Z",
+            "2024-02-29T09:00:00Z",
+        }))}});
+  DataFrame bad;
+  try {
+    auto out = bad.tl().shift(1, "months");
+  } catch (const pluss::Error& e) {
+    std::cout << "shift: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+shift: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -305,3 +354,4 @@ frequency groups, so the call throws instead of picking a nearby unit.
     <span class="title">span</span>
   </a>
 </div>
+

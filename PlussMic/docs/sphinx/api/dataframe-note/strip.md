@@ -5,7 +5,7 @@
 
 [Back to DataFrameNoteAccessor API Reference](../../dataframe_note_accessor_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 DataFrame DataFrameNoteAccessor::strip() const
@@ -45,6 +45,15 @@ mixed in — see Example 3. Every other accessor method inherits this same
 alternate construction path; it isn't repeated on every method's page.
 ```
 
+- The `chars` overload's "set of characters" semantics apply to `lstrip()` and
+  `rstrip()` identically — see [`lstrip`](lstrip.md) and [`rstrip`](rstrip.md)
+  for the one-sided versions of everything shown here.
+- Every accessor method — not just `strip()` — applies to every feature the
+  accessor was built with, whether that's "every `Note` feature on the frame"
+  (via `.nt()`) or an explicit subset (via direct construction, Example 3).
+- A null cell on input stays null on output; `strip()` never fabricates or
+  discards nullity.
+
 ## Parameters
 
 **chars** (`std::string_view`, `chars`-overload only)
@@ -59,27 +68,40 @@ and duplicates have no effect — `"ab"` and `"ba"` strip identically.
     feature (when reached via direct construction against a mixed frame) is
     left completely unchanged.
 
-## Examples
+## Errors
 
-Example 1. The default overload trims ASCII whitespace from both ends of
-*every* selected feature in one call, leaving an already-null cell null.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+The default overload trims ASCII whitespace from both ends of *every* selected feature in one call, leaving an already-null cell null.
+
+<!-- example: table/reference/dataframe_note/strip_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto catalog = DataFrame({
-    {"sku",  Shelf(
-        pluss::make_note({"  SKU-1001\n", "\tSKU-1002", "SKU-1003   ", "SKU-1004"}),
-        pluss::make_series(std::vector<bool>{true, true, true, false}))},
-    {"name", Shelf(pluss::make_note({
-        " Wireless Mouse ", "USB-C Cable\t", "  Mechanical Keyboard", "Clearance Bin"}))},
-}, Shelf(pluss::make_note({"p1", "p2", "p3", "p4"})));
+#include <iostream>
 
-auto out = catalog.nt().strip();
-std::cout << out;
+int main() {
+  using namespace pluss::table;
+
+  auto catalog = DataFrame({
+      {"sku",  Shelf(
+          pluss::make_note({"  SKU-1001\n", "\tSKU-1002", "SKU-1003   ", "SKU-1004"}),
+          pluss::make_series(std::vector<bool>{true, true, true, false}))},
+      {"name", Shelf(pluss::make_note({
+          " Wireless Mouse ", "USB-C Cable\t", "  Mechanical Keyboard", "Clearance Bin"}))},
+  }, Shelf(pluss::make_note({"p1", "p2", "p3", "p4"})));
+
+  auto out = catalog.nt().strip();
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ====================================
@@ -92,32 +114,32 @@ p4   | NULL      Clearance Bin
 ------------------------------------
 [4 cs x 2 feat]
 ```
+<!-- /example -->
 
-`catalog` is already entirely `Note`-kind (`sku` and `name`), so `catalog.nt()`
-works directly with no `.features()` narrowing needed. Both columns are
-stripped in the same call: `sku`'s leading spaces, a trailing newline, a
-leading tab, and trailing spaces are all removed, and `name`'s leading/trailing
-spaces and trailing tab go too. `p4`'s `sku` cell was constructed as invalid
-(paired with `false` in an explicit validity mask) — it stays `NULL` in the
-output rather than being coerced into an empty string. `p4`'s `name`
-(`"Clearance Bin"`) had no edge whitespace to begin with, so it passes through
-unchanged, same as any other no-op case.
+### Example 2
 
-Example 2. The `chars` overload strips by character-set membership, not by
-matching a literal substring — proven here by stripping mismatched bracket
-characters that never appear together as the literal text `"[]()"`.
+The `chars` overload strips by character-set membership, not by matching a literal substring — proven here by stripping mismatched bracket characters that never appear together as the literal text `"[]()"`.
 
+<!-- example: table/reference/dataframe_note/strip_2.cpp -->
 ```cpp
-auto codes = DataFrame({
-    {"code", Shelf(pluss::make_note({"[[[SKU-1001]]]", "((SKU-1002))", "SKU-1003"}))},
-});
-std::cout << codes;
+#include <pluss/pluss.h>
 
-auto stripped = codes.nt().strip("[]()");
-std::cout << stripped;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto codes = DataFrame({
+      {"code", Shelf(pluss::make_note({"[[[SKU-1001]]]", "((SKU-1002))", "SKU-1003"}))},
+  });
+  std::cout << codes; std::cout << "\n";
+
+  auto stripped = codes.nt().strip("[]()");
+  std::cout << stripped; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (before)
+Output
 
 ```text
 =====================
@@ -128,11 +150,6 @@ std::cout << stripped;
 2    | SKU-1003      
 ---------------------
 [3 cs x 1 feat]
-```
-
-### Output (after)
-
-```text
 ===============
      | code    
 ---------------
@@ -142,31 +159,40 @@ std::cout << stripped;
 ---------------
 [3 cs x 1 feat]
 ```
+<!-- /example -->
 
-`"[[[SKU-1001]]]"` has no `"[]()"` substring anywhere in it, yet every edge
-character still gets stripped: `[`, `]`, `(`, and `)` are each individually
-members of the `chars` set, so `strip("[]()")` peels off `[[[` from the front
-and `]]]` from the back, one character at a time, stopping the instant it
-reaches `S` or `1`. Row `2` (`"SKU-1003"`) has no bracket characters on either
-edge at all, so it's returned unchanged.
+### Example 3
 
-Example 3. Construct the accessor directly against a mixed frame, selecting
-just one text feature — bypassing `nt()`'s "every column must already be
-`Note`" requirement entirely — then see the same direct construction throw
-when the named feature doesn't exist.
+Construct the accessor directly against a mixed frame, selecting just one text feature — bypassing `nt()`'s "every column must already be `Note`" requirement entirely — then see the same direct construction throw when the named feature doesn't exist.
 
+<!-- example: table/reference/dataframe_note/strip_3.cpp -->
 ```cpp
-auto mixed = DataFrame({
-    {"id",   Shelf(pluss::make_series({1, 2, 3}))},
-    {"city", Shelf(pluss::make_note({"  Accra", "Tema ", " Kumasi "}))},
-});
+#include <pluss/pluss.h>
 
-auto direct = DataFrameNoteAccessor(mixed, {"city"});
-auto out2 = direct.strip();
-std::cout << out2;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto mixed = DataFrame({
+      {"id",   Shelf(pluss::make_series({1, 2, 3}))},
+      {"city", Shelf(pluss::make_note({"  Accra", "Tema ", " Kumasi "}))},
+  });
+
+  auto direct = DataFrameNoteAccessor(mixed, {"city"});
+  auto out2 = direct.strip();
+  std::cout << out2; std::cout << "\n";
+  try {
+    auto bad = DataFrameNoteAccessor(mixed, {"price"});
+    auto out3 = bad.strip();
+  } catch (const pluss::Error& e) {
+    std::string msg(e.message());
+    std::cout << msg.substr(0, msg.find('\n')) << "\n";
+  }
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ===================
@@ -177,43 +203,46 @@ std::cout << out2;
 2    | 3     Kumasi
 -------------------
 [3 cs x 2 feat]
+DataFrame::nt().strip: unknown feature 'price'
 ```
+<!-- /example -->
 
+### Example 4
+
+An error: a frame without a value cannot be used.
+
+<!-- example: table/reference/dataframe_note/strip_4.cpp -->
 ```cpp
-try {
-  auto bad = DataFrameNoteAccessor(mixed, {"price"});
-  auto out3 = bad.strip();
-} catch (const pluss::Error& e) {
-  std::string msg(e.message());
-  std::cout << msg.substr(0, msg.find('\n')) << "\n";
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto catalog = DataFrame({
+      {"sku",  Shelf(
+          pluss::make_note({"  SKU-1001\n", "\tSKU-1002", "SKU-1003   ", "SKU-1004"}),
+          pluss::make_series(std::vector<bool>{true, true, true, false}))},
+      {"name", Shelf(pluss::make_note({
+          " Wireless Mouse ", "USB-C Cable\t", "  Mechanical Keyboard", "Clearance Bin"}))},
+  }, Shelf(pluss::make_note({"p1", "p2", "p3", "p4"})));
+  DataFrame bad;
+  try {
+    auto out = bad.nt().strip();
+  } catch (const pluss::Error& e) {
+    std::cout << "strip: " << e.message() << "\n";
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
-DataFrame::nt().strip: unknown feature 'price'
+strip: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
 ```
-
-`mixed.nt()` directly would have thrown immediately, since `mixed` still has
-a `Series` feature (`id`). Constructing `DataFrameNoteAccessor(mixed,
-{"city"})` explicitly sidesteps that check: only `city` is touched, `id`
-passes through completely untouched, and the frame never needs to be narrowed
-with [`features()`](../dataframe/features.md) first. Naming a feature that
-doesn't exist on the frame at all (`"price"`) throws once an actual operation
-is called on it, not at construction time — the constructor itself performs no
-validation.
-
-## Notes
-
-- The `chars` overload's "set of characters" semantics apply to `lstrip()` and
-  `rstrip()` identically — see [`lstrip`](lstrip.md) and [`rstrip`](rstrip.md)
-  for the one-sided versions of everything shown here.
-- Every accessor method — not just `strip()` — applies to every feature the
-  accessor was built with, whether that's "every `Note` feature on the frame"
-  (via `.nt()`) or an explicit subset (via direct construction, Example 3).
-- A null cell on input stays null on output; `strip()` never fabricates or
-  discards nullity.
+<!-- /example -->
 
 ## See Also
 
@@ -235,3 +264,4 @@ validation.
     <span class="title">titlecase</span>
   </a>
 </div>
+

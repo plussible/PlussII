@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 1c1711097b7a -->
 
 # Catalog::rdiv
 

@@ -1,5 +1,5 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 61e2f0e99dd7 -->
+<!-- pluss-signature-hash: de4ed72efd37 -->
 
 # Catalog::fillneginf
 

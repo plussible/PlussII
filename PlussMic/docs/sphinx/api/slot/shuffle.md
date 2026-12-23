@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 274e08df6610 -->
 
 # Slot::shuffle
 

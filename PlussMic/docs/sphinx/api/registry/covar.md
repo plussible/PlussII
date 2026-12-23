@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 41ef751a3592 -->
 
 # Registry::covar
 

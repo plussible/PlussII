@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 7b0f4592afc2 -->
 
 # ArchiveTimeSeriesAccessor::ewm
 

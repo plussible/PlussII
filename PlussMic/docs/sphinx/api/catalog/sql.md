@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 924ebbf2b201 -->
 
 # Catalog::sql
 

@@ -16,28 +16,49 @@ Shelf DataFrameLabelAccessor::isnull() const
 Marks each row `true` where its case label is null, `false` where it's a
 genuine value.
 
+- Works regardless of whether the case labels are structured or a flat/default
+  axis — it always inspects the flat displayed case-label shelf.
+
+## Parameters
+
+`None`
+
 ## Returns
 
 `Shelf`
     A boolean shelf, one entry per row, `display_name` `"isnull"`, displayed
     against the case labels themselves.
 
-## Examples
+## Errors
 
-Example 1. A numeric case-label axis with one null.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+A numeric case-label axis with one null.
+
+<!-- example: table/reference/dataframe_label/isnull_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto readings = DataFrame(
-    {{"value", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}},
-    Shelf(pluss::make_series({10.0, 0.0, 30.0}), pluss::make_series(std::vector<bool>{true, false, true})));
+#include <iostream>
 
-auto out = readings.labels().isnull();
-std::cout << out;
+int main() {
+  using namespace pluss::table;
+
+  auto readings = DataFrame(
+      {{"value", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}},
+      Shelf(pluss::make_series({10.0, 0.0, 30.0}), pluss::make_series(std::vector<bool>{true, false, true})));
+
+  auto out = readings.labels().isnull();
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
   10  false
@@ -45,11 +66,73 @@ NULL  true
   30  false
 Name: isnull, ptype: Series
 ```
+<!-- /example -->
 
-## Notes
+### Example 2
 
-- Works regardless of whether the case labels are structured or a flat/default
-  axis — it always inspects the flat displayed case-label shelf.
+An error: a frame without a value cannot be used.
+
+<!-- example: table/reference/dataframe_label/isnull_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto readings = DataFrame(
+      {{"value", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}},
+      Shelf(pluss::make_series({10.0, 0.0, 30.0}), pluss::make_series(std::vector<bool>{true, false, true})));
+  DataFrame bad;
+  try {
+    auto out = bad.labels().isnull();
+  } catch (const pluss::Error& e) {
+    std::cout << "isnull: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+isnull: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
+
+### Example 3
+
+The same call on the entries in the opposite order.
+
+<!-- example: table/reference/dataframe_label/isnull_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto readings = DataFrame(
+      {{"value", Shelf(pluss::make_series({3.0, 2.0, 1.0}))}},
+      Shelf(pluss::make_series({30.0, 0.0, 10.0}), pluss::make_series(std::vector<bool>{true, false, true})));
+
+  auto out = readings.labels().isnull();
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+  30  false
+NULL  true
+  10  false
+Name: isnull, ptype: Series
+```
+<!-- /example -->
 
 ## See Also
 
@@ -68,3 +151,4 @@ Name: isnull, ptype: Series
     <span class="title">levels</span>
   </a>
 </div>
+

@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: dfe4206f3881 -->
 
 # ArchiveTsResampler::ffill
 

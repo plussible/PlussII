@@ -15,6 +15,12 @@ Shelf ShelfTimelineAccessor::second() const
 Replaces the bound shelf with its second-of-minute (`0`-`59`), as a numeric
 `Series`.
 
+- `.tl()` requires the bound shelf to already be `Timeline`-kind —
+  the accessor's constructor throws otherwise.
+- A `NaT` row (or one already null on the underlying shelf) displays as
+  `"NULL"`.
+- Reads the local second relative to the shelf's current timezone.
+
 ## Parameters
 
 `None`
@@ -25,43 +31,110 @@ Replaces the bound shelf with its second-of-minute (`0`-`59`), as a numeric
     A new `Series`-kind (`Int64`) shelf, same length as the bound shelf,
     holding each row's second-of-minute.
 
-## Examples
+## Errors
 
-Example 1. Extract the second from every row.
+Raises `pluss::Error` when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Extract the second from every row.
+
+<!-- example: table/reference/shelf_timeline/second_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto events = Shelf(pluss::make_timeline({
-    "2024-01-31T09:15:30Z",
-    "2024-02-29T23:45:00Z",
-    "2024-07-06T14:00:00Z",
-}));
-auto out = events.tl().second();
-std::cout << out;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto events = Shelf(pluss::make_timeline({
+      "2024-01-31T09:15:30Z",
+      "2024-02-29T23:45:00Z",
+      "2024-07-06T14:00:00Z",
+  }));
+  auto out = events.tl().second();
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  30
 1  0
 2  0
-
 ptype: Series
 ```
+<!-- /example -->
 
-`second()` only reports whole seconds — sub-second precision (nanoseconds)
-isn't exposed by any single `.tl()` field method; use [`fmt("%f")`](fmt.md) or
-[`iso()`](iso.md) to see it as text.
+### Example 2
 
-## Notes
+An error: a shelf without a value cannot be used.
 
-- `.tl()` requires the bound shelf to already be `Timeline`-kind —
-  the accessor's constructor throws otherwise.
-- A `NaT` row (or one already null on the underlying shelf) displays as
-  `"NULL"`.
-- Reads the local second relative to the shelf's current timezone.
+<!-- example: table/reference/shelf_timeline/second_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto events = Shelf(pluss::make_timeline({
+      "2024-01-31T09:15:30Z",
+      "2024-02-29T23:45:00Z",
+      "2024-07-06T14:00:00Z",
+  }));
+  Shelf bad;
+  try {
+    auto out = bad.tl().second();
+  } catch (const pluss::Error& e) {
+    std::cout << "second: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+second: Shelf::tl: Shelf is undefined. It has no value: it was declared without one, or its value was moved to another variable. Give it a value before passing it.
+```
+<!-- /example -->
+
+### Example 3
+
+The same call on the entries in the opposite order.
+
+<!-- example: table/reference/shelf_timeline/second_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto events = Shelf(pluss::make_timeline({"2024-07-06T14:00:00Z", "2024-02-29T23:45:00Z", "2024-01-31T09:15:30Z"}));
+  auto out = events.tl().second();
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+0  0
+1  0
+2  30
+ptype: Series
+```
+<!-- /example -->
 
 ## See Also
 
@@ -79,3 +152,4 @@ isn't exposed by any single `.tl()` field method; use [`fmt("%f")`](fmt.md) or
     <span class="title">shift</span>
   </a>
 </div>
+

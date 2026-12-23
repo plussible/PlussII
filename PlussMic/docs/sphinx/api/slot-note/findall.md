@@ -1,106 +1,203 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 1bd1a9f681cc -->
+<!-- pluss-signature-hash: 44824befce70 -->
 
 # SlotNoteAccessor::findall
 
 [Back to SlotNoteAccessor API Reference](../../slot_note_accessor_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
-pluss::table::DataFrame SlotNoteAccessor::findall(std::string_view pattern) const
-
-pluss::table::DataFrame SlotNoteAccessor::findall(std::string_view pattern,
-                                                  const pluss::table::TextOptions& options) const
+pluss::scribble::Registry pluss::scribble::SlotNoteAccessor::findall(std::string_view pattern) const
+pluss::scribble::Registry pluss::scribble::SlotNoteAccessor::findall(std::string_view pattern, const pluss::table::TextOptions& options) const
 ```
 
 ## What It Does
 
-Finds every match of `pattern` in each value of the bound slot and
-expands the result into one output feature per match position — feature
-`match_0` holds each value's first match, `match_1` its second, and so
-on. A value with fewer matches than another has `NULL` in the features
-beyond its own match count; the feature count equals however many
-matches the *most-matching* value produced.
-
-```{danger} The single-argument overload defaults to regex mode, same gotcha as count()
-Exactly like [`count()`](count.md), the single-argument `findall(pattern)`
-defaults internally to `{.regex = true}` — a literal `"."` is interpreted
-as "match any character," not a literal period.
-```
+Finds every match of a pattern in the text of each slot and returns the matches as new keys named `match_0`, `match_1`, ...: the first match of each text under the first key, the second under the next, and so on. A text with fewer matches leaves the later keys missing.
 
 ## Parameters
 
-**pattern** (`std::string_view`)
-
-A regular expression pattern under the single-argument overload
-(always regex mode), or literal/regex text under the two-argument
-overload depending on `options.regex`.
-
-**options** (`pluss::table::TextOptions`, two-argument overload only)
-
-`options.regex` (default `false`): treat `pattern` as regex.
-`options.case_sensitive` (default `true`): case-insensitive when
-`false`. `options.limit` (default `-1`): caps matches collected per
-value, and therefore an upper bound on feature count. `options.prefix`
-is **not** used — feature names are always `match_0`, `match_1`, ...
+| Parameter | Meaning |
+|---|---|
+| `pattern` | The regular expression to find. |
+| `options` | The one-argument form reads `pattern` as a regular expression. With a `TextOptions` the pattern is plain text unless `regex` is true; `case_sensitive` (default true) and `limit` (the most matches for each text; `-1`, the default, keeps all) apply. The new keys are always named `match_N`. |
 
 ## Returns
 
-`pluss::table::DataFrame`
-    A new frame with `match_0`, `match_1`, ... features (as many as the
-    value with the most matches needed).
+A `Registry`
 
-## Examples
+## Errors
 
-Example 1. Extract every run of digits, producing a ragged, `NULL`-padded
-result.
+Raises `pluss::Error` when the slot holds anything other than text, and when the slot was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Finds every run of digits.
+
+<!-- example: scribble/reference/slot_note/findall_1.cpp -->
 ```cpp
-auto slot = pluss::scribble::Slot({pluss::make_note("1 2 3 4"), pluss::make_note("10 20")});
-auto out = slot.nt().findall(R"(\d+)", {.regex = true});
-std::cout << out;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Slot(pluss::make_note({"a1b22", "c333", "none"}));
+  std::cout << data.nt().findall("[0-9]+") << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-=========================================
-     | match_0  match_1  match_2  match_3
------------------------------------------
-0    | 1        2        3        4      
-1    | 10       20       NULL     NULL   
------------------------------------------
-[2 cs x 4 feat]
+========================================================================================================================
+scribble::Registry  tracks=2
+states=3
+------------------------------------------------------------------------------------------------------------------------
+track   | ptype | states | preview
+------------------------------------------------------------------------------------------------------------------------
+match_0 | Note  | 3      | [1, 333, NULL]
+match_1 | Note  | 3      | [22, NULL, NULL]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 2
+
+Finds letters without regard to case.
+
+<!-- example: scribble/reference/slot_note/findall_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Slot(pluss::make_note({"aBc", "Dd1"}));
+  std::cout << data.nt().findall("[a-c]", {.regex = true, .case_sensitive = false}) << "\n";
+  return 0;
+}
 ```
 
-The first value has four number matches, driving the output to four
-features; the second (two matches) has `NULL` in `match_2`/`match_3`.
+Output
 
-## Notes
+```text
+========================================================================================================================
+scribble::Registry  tracks=3
+states=2
+------------------------------------------------------------------------------------------------------------------------
+track   | ptype | states | preview
+------------------------------------------------------------------------------------------------------------------------
+match_0 | Note  | 2      | [a, NULL]
+match_1 | Note  | 2      | [B, NULL]
+match_2 | Note  | 2      | [c, NULL]
+========================================================================================================================
+```
+<!-- /example -->
 
-- The single-argument overload defaults to `{.regex = true}` — see the
-  danger callout above.
-- Output features are always named `match_0`, `match_1`, ...
-- Requires the slot to be `Note`-kind — a non-`Note` slot throws
-  `"Slot::nt: slot kind must be Note"`.
+### Example 3
+
+Limits how many matches are kept for each text.
+
+<!-- example: scribble/reference/slot_note/findall_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Slot(pluss::make_note({"a1b22c333", "x9"}));
+  std::cout << data.nt().findall("[0-9]+", {.regex = true, .limit = 2}) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+scribble::Registry  tracks=2
+states=2
+------------------------------------------------------------------------------------------------------------------------
+track   | ptype | states | preview
+------------------------------------------------------------------------------------------------------------------------
+match_0 | Note  | 2      | [1, 9]
+match_1 | Note  | 2      | [22, NULL]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 4
+
+A pattern that does not match anything gives no match keys.
+
+<!-- example: scribble/reference/slot_note/findall_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Slot(pluss::make_note({"abc", "def"}));
+  std::cout << data.nt().findall("[0-9]+") << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+scribble::Registry  tracks=0
+states=0
+------------------------------------------------------------------------------------------------------------------------
+track | ptype | states | preview
+------------------------------------------------------------------------------------------------------------------------
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 5
+
+A slot that mixes text and numbers cannot be expanded, so the call raises.
+
+<!-- example: scribble/reference/slot_note/findall_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Slot::mix({"a-b", 1.0});
+  try {
+    std::cout << data.nt().findall("[0-9]+") << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "findall: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+findall: Slot::nt: slot kind must be Note
+```
+<!-- /example -->
 
 ## See Also
 
-- [`SlotNoteAccessor::count`](count.md): just the match count, without
-  the matched text.
-- [`SlotNoteAccessor::split`](split.md): delimiter-based splitting,
-  another feature-expanding method.
-- [`Slot::nt`](../slot/nt.md): the entry point this accessor is reached
-  from.
-
-<div class="pluss-inline-prev-next">
-  <a class="prev-link" href="ends.html">
-    <span class="label">Previous</span>
-    <span class="title">ends</span>
-  </a>
-  <a class="next-link" href="fullmatch.html">
-    <span class="label">Next</span>
-    <span class="title">fullmatch</span>
-  </a>
-</div>
+- [`SlotNoteAccessor`](../../slot_note_accessor_api_reference)

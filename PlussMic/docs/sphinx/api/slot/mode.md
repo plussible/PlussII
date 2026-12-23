@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 74900adfbdd2 -->
 
 # Slot::mode
 

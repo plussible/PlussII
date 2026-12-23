@@ -5,7 +5,7 @@
 
 [Back to ShelfPlotAccessor API Reference](../../shelf_plot_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 pluss::pl::Studio ShelfPlotAccessor::hist(std::int64_t bins = 20) const
@@ -29,6 +29,13 @@ caller's explicit choice, or just the untouched default" ambiguity applies here 
 explanation.
 ```
 
+- Always draws exactly one pane — there is no mosaic-grid form the way the 2D accessor's
+  multi-feature `hist()` has.
+- `bins == 20` is ambiguous with "left at the default" whenever `default_bins` has been
+  customized — see the note above.
+- Returns a `pluss::pl::Studio` — see [`line()`](line.md) for how to view or save the
+  result.
+
 ## Parameters
 
 **bins** (`std::int64_t`, default `20`)
@@ -47,53 +54,132 @@ The identical options documented on
 `pluss::pl::Studio`
     A single-pane figure containing one histogram of the bound shelf's values.
 
-## Examples
+## Errors
 
-Example 1. Default bin count.
+Raises `pluss::Error` when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Default bin count.
+
+<!-- example: table/reference/shelf_plot/hist_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto midterm = Shelf(pluss::make_series({71.0, 82.0, 93.0, 65.0, 88.0, 74.0, 90.0}));
-midterm = midterm.name("midterm");
+#include <iostream>
 
-auto chart = midterm.plot().hist();
-chart.show();
+int main() {
+  using namespace pluss::table;
+
+  auto midterm = Shelf(pluss::make_series({71.0, 82.0, 93.0, 65.0, 88.0, 74.0, 90.0}));
+  midterm = midterm.name("midterm");
+
+  auto chart = midterm.plot().hist();
+
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
 ```
 
-![Output of Example 1](img/hist-1.svg)
+Output
 
-Example 2. An explicit bin count.
+```text
+panes: 1
+```
+<!-- /example -->
 
+### Example 2
+
+An explicit bin count.
+
+<!-- example: table/reference/shelf_plot/hist_2.cpp -->
 ```cpp
-auto chart = midterm.plot().hist(12);
-chart.show();
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto midterm = Shelf(pluss::make_series({71.0, 82.0, 93.0, 65.0, 88.0, 74.0, 90.0}));
+  auto chart = midterm.plot().hist(12);
+
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
 ```
 
-![Output of Example 2](img/hist-2.svg)
+Output
 
-Example 3. An explicit `HistPlotOptions`, tuning opacity and stroke in addition to bins.
+```text
+panes: 1
+```
+<!-- /example -->
 
+### Example 3
+
+An explicit `HistPlotOptions`, tuning opacity and stroke in addition to bins.
+
+<!-- example: table/reference/shelf_plot/hist_3.cpp -->
 ```cpp
-HistPlotOptions options;
-options.bins = 10;
-options.alpha = 0.8;
-options.line_width = 1.4;
+#include <pluss/pluss.h>
 
-auto chart = midterm.plot().hist(options);
-chart.show();
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto midterm = Shelf(pluss::make_series({71.0, 82.0, 93.0, 65.0, 88.0, 74.0, 90.0}));
+  HistPlotOptions options;
+  options.bins = 10;
+  options.alpha = 0.8;
+  options.line_width = 1.4;
+
+  auto chart = midterm.plot().hist(options);
+
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
 ```
 
-![Output of Example 3](img/hist-3.svg)
+Output
 
-## Notes
+```text
+panes: 1
+```
+<!-- /example -->
 
-- Always draws exactly one pane — there is no mosaic-grid form the way the 2D accessor's
-  multi-feature `hist()` has.
-- `bins == 20` is ambiguous with "left at the default" whenever `default_bins` has been
-  customized — see the note above.
-- Returns a `pluss::pl::Studio` — see [`line()`](line.md) for how to view or save the
-  result.
+### Example 4
+
+An error: a shelf without a value cannot be used.
+
+<!-- example: table/reference/shelf_plot/hist_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto midterm = Shelf(pluss::make_series({71.0, 82.0, 93.0, 65.0, 88.0, 74.0, 90.0}));
+  midterm = midterm.name("midterm");
+  Shelf bad;
+  try {
+    auto chart = bad.plot().hist();
+  } catch (const pluss::Error& e) {
+    std::cout << "hist: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+hist: Shelf: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -113,3 +199,4 @@ chart.show();
     <span class="title">lag</span>
   </a>
 </div>
+

@@ -1,5 +1,5 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 6e54f34f1e29 -->
+<!-- pluss-signature-hash: cb2aab542f4d -->
 
 # Catalog::mean
 
@@ -10,7 +10,7 @@
 ```cpp
 pluss::kindle::Stream pluss::kindle::Catalog::mean() const
 pluss::kindle::Stream pluss::kindle::Catalog::mean(pluss::kindle::Axis axis) const
-pluss::kindle::Stream pluss::kindle::Catalog::mean(const CatalogReduceOptions& options) const
+pluss::kindle::Stream pluss::kindle::Catalog::mean(const pluss::kindle::CatalogReduceOptions& options) const
 ```
 
 ## What It Does

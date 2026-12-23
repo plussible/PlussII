@@ -1,11 +1,11 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: f506fd9b90eb -->
+<!-- pluss-signature-hash: 87987929804f -->
 
 # DataFrameGrouped::filter
 
 [Back to DataFrameGroupBuilder API Reference](../../dataframe_group_accessor_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 DataFrame DataFrameGrouped::filter(const pluss::Series& keep) const
@@ -20,6 +20,15 @@ This is not row-wise filtering. `keep` is interpreted at the **group level**:
 one boolean per group, in grouped order. If a group's slot is `true`, every row in
 that group survives. If it is `false`, every row in that group is removed.
 
+- `filter(...)` expects **group count**, not row count.
+- The safest pattern is: compute grouped summary from the same grouped handle shape,
+  derive a boolean mask from that summary, then pass it to `filter(...)`.
+- Returned rows keep their original order and original case labels from the source
+  frame — filtering never renumbers or reindexes survivors.
+- `sort` in `GroupOptions` affects the order of groups in the summary you likely used
+  to build `keep`; that is why the safest mask source is an `agg(...)` call on the
+  same grouped handle shape.
+
 ## Parameters
 
 **keep** (`Series` or `Shelf`)
@@ -32,40 +41,40 @@ A boolean grouped mask with one element per group.
     A filtered version of the original frame, preserving original row order among
     surviving rows.
 
-## When To Use It
+## Practical Examples
 
-Use `filter(...)` when the keep/drop decision belongs to groups, not to individual
-rows.
+### Example 1
 
-That is the key distinction:
+Keep only regions whose grouped total is above a threshold.
 
-- `DataFrame::filter(mask)` asks one boolean per row
-- `DataFrameGrouped::filter(keep)` asks one boolean per group
-
-## Examples
-
-Example 1. Keep only regions whose grouped total is above a threshold.
-
+<!-- example: table/reference/dataframe_group/filter_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto sales = DataFrame({
-    {"region", Shelf(pluss::make_note({"North", "North", "South", "South"}))},
-    {"amount", Shelf(pluss::make_series({100.0, 250.0, 80.0, 120.0}))},
-});
+#include <iostream>
 
-auto totals = sales.group()
-                  .by({"region"})
-                  .agg({
-                      {"amount_sum", "amount", DataFrame::GroupOp::Sum},
-                  });
+int main() {
+  using namespace pluss::table;
 
-auto keep = totals.features("amount_sum").gt(200.0);
-auto out = sales.group().by({"region"}).filter(keep);
-std::cout << out;
+  auto sales = DataFrame({
+      {"region", Shelf(pluss::make_note({"North", "North", "South", "South"}))},
+      {"amount", Shelf(pluss::make_series({100.0, 250.0, 80.0, 120.0}))},
+  });
+
+  auto totals = sales.group()
+                    .by({"region"})
+                    .agg({
+                        {"amount_sum", "amount", DataFrame::GroupOp::Sum},
+                    });
+
+  auto keep = totals.features("amount_sum").gt(200.0);
+  auto out = sales.group().by({"region"}).filter(keep);
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 =====================
@@ -76,29 +85,95 @@ std::cout << out;
 ---------------------
 [2 cs x 2 feat]
 ```
+<!-- /example -->
 
-`totals` puts `"North"` (sum `350`) ahead of `"South"` (sum `200`), so `keep` is
-`[true, false]` in that same grouped order. `North`'s sum is strictly greater than
-`200`, so both of its rows survive; `South`'s sum is exactly `200`, which fails a
-strict `gt(200.0)`, so both `South` rows are dropped entirely. The important contract
-is that `keep` was produced in the same grouped order as the handle being filtered.
+### Example 2
 
-## Failure Modes
+The same call on the entries in the opposite order.
 
-- `keep` length different from group count -> validation error
-- non-boolean `keep` -> validation error
-- grouped layout other than `Flat` -> validation error
+<!-- example: table/reference/dataframe_group/filter_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
 
-## Notes
+#include <iostream>
 
-- `filter(...)` expects **group count**, not row count.
-- The safest pattern is: compute grouped summary from the same grouped handle shape,
-  derive a boolean mask from that summary, then pass it to `filter(...)`.
-- Returned rows keep their original order and original case labels from the source
-  frame — filtering never renumbers or reindexes survivors.
-- `sort` in `GroupOptions` affects the order of groups in the summary you likely used
-  to build `keep`; that is why the safest mask source is an `agg(...)` call on the
-  same grouped handle shape.
+int main() {
+  using namespace pluss::table;
+
+  auto sales = DataFrame({
+      {"region", Shelf(pluss::make_note({"South", "South", "North", "North"}))},
+      {"amount", Shelf(pluss::make_series({120.0, 80.0, 250.0, 100.0}))},
+  });
+
+  auto totals = sales.group()
+                    .by({"region"})
+                    .agg({
+                        {"amount_sum", "amount", DataFrame::GroupOp::Sum},
+                    });
+
+  auto keep = totals.features("amount_sum").gt(200.0);
+  auto out = sales.group().by({"region"}).filter(keep);
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+=====================
+     | region  amount
+---------------------
+2    | North   250   
+3    | North   100   
+---------------------
+[2 cs x 2 feat]
+```
+<!-- /example -->
+
+### Example 3
+
+The same call with the first entry moved to the end.
+
+<!-- example: table/reference/dataframe_group/filter_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto sales = DataFrame({
+      {"region", Shelf(pluss::make_note({"North", "South", "South", "North"}))},
+      {"amount", Shelf(pluss::make_series({250.0, 80.0, 120.0, 100.0}))},
+  });
+
+  auto totals = sales.group()
+                    .by({"region"})
+                    .agg({
+                        {"amount_sum", "amount", DataFrame::GroupOp::Sum},
+                    });
+
+  auto keep = totals.features("amount_sum").gt(200.0);
+  auto out = sales.group().by({"region"}).filter(keep);
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+=====================
+     | region  amount
+---------------------
+0    | North   250   
+3    | North   100   
+---------------------
+[2 cs x 2 feat]
+```
+<!-- /example -->
 
 ## See Also
 
@@ -115,3 +190,4 @@ is that `keep` was produced in the same grouped order as the handle being filter
     <span class="title">count</span>
   </a>
 </div>
+

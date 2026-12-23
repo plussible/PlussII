@@ -17,6 +17,12 @@ Selects case-label values at the given positions, in the order given —
 positions may repeat or appear out of order. Returns the selected **values**
 as a bare `Shelf`, not the corresponding `DataFrame` rows.
 
+- Returns the case-label **values** only — if you need the matching
+  `DataFrame` rows, use [`DataFrame::take`](../dataframe/take.md) on the frame
+  itself with the same indices.
+- Positions may repeat; there's no requirement that `indices` be sorted or
+  unique.
+
 ## Parameters
 
 **indices** (`pluss::RangeView<std::int64_t>`)
@@ -28,23 +34,33 @@ Positions to select, in the order you want them back.
 `Shelf`
     The case-label values at those positions, plain default integer index.
 
-## Examples
+## Practical Examples
 
-Example 1. Select positions out of order, including a repeat-free selection.
+### Example 1
 
+Select positions out of order, including a repeat-free selection.
+
+<!-- example: table/reference/dataframe_label/take_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto orders = DataFrame(
-    {{"region", Shelf(pluss::make_note({"east", "west", "east", "north"}))},
-     {"sales",  Shelf(pluss::make_series({100.0, 200.0, 150.0, 90.0}))}});
-auto labeled = orders.labels().set("region");
+#include <iostream>
 
-auto out = labeled.labels().take({2, 0, 3});
-std::cout << out;
+int main() {
+  using namespace pluss::table;
+
+  auto orders = DataFrame(
+      {{"region", Shelf(pluss::make_note({"east", "west", "east", "north"}))},
+       {"sales",  Shelf(pluss::make_series({100.0, 200.0, 150.0, 90.0}))}});
+  auto labeled = orders.labels().set("region");
+
+  auto out = labeled.labels().take({2, 0, 3});
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  east
@@ -52,18 +68,75 @@ std::cout << out;
 2  north
 ptype: Note
 ```
+<!-- /example -->
 
-Position `2` (`"east"`) comes first, then position `0` (also `"east"`), then
-position `3` (`"north"`) — position `1` (`"west"`) was never requested, so it
-doesn't appear.
+### Example 2
 
-## Notes
+The same call on the entries in the opposite order.
 
-- Returns the case-label **values** only — if you need the matching
-  `DataFrame` rows, use [`DataFrame::take`](../dataframe/take.md) on the frame
-  itself with the same indices.
-- Positions may repeat; there's no requirement that `indices` be sorted or
-  unique.
+<!-- example: table/reference/dataframe_label/take_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto orders = DataFrame(
+      {{"region", Shelf(pluss::make_note({"north", "east", "west", "east"}))},
+       {"sales",  Shelf(pluss::make_series({90.0, 150.0, 200.0, 100.0}))}});
+  auto labeled = orders.labels().set("region");
+
+  auto out = labeled.labels().take({2, 0, 3});
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+0  west
+1  north
+2  east
+ptype: Note
+```
+<!-- /example -->
+
+### Example 3
+
+The same call with the first entry moved to the end.
+
+<!-- example: table/reference/dataframe_label/take_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto orders = DataFrame(
+      {{"region", Shelf(pluss::make_note({"west", "east", "north", "east"}))},
+       {"sales",  Shelf(pluss::make_series({200.0, 150.0, 90.0, 100.0}))}});
+  auto labeled = orders.labels().set("region");
+
+  auto out = labeled.labels().take({2, 0, 3});
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+0  north
+1  west
+2  east
+ptype: Note
+```
+<!-- /example -->
 
 ## See Also
 
@@ -82,3 +155,4 @@ doesn't appear.
     <span class="title">unite</span>
   </a>
 </div>
+

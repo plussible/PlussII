@@ -5,7 +5,7 @@
 
 [Back to DataFrameGroupBuilder API Reference](../../dataframe_group_accessor_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 DataFrame DataFrameGrouped::transform(pluss::RangeView<DataFrame::GroupSpec> specs) const
@@ -23,6 +23,12 @@ This is the grouped "decorate each row with a group statistic" surface. Common u
 - add per-customer transaction count to each transaction
 - add within-group max/min/spread signals before later row-wise logic
 
+- `transform(...)` returns only the broadcasted grouped features, not the key columns
+  and not the original source columns.
+- Case order is preserved exactly. This is what makes it suitable for downstream
+  row-wise feature engineering.
+- Like `agg(...)`, non-count operations require a source `feature`.
+
 ## Parameters
 
 **specs** (`pluss::RangeView<GroupSpec>` / `initializer_list<GroupSpec>`)
@@ -36,27 +42,37 @@ One or more grouped reduction specs, using the same `GroupSpec` contract as
     A frame with the same case count and case labels as the source, containing only
     the broadcasted grouped output features.
 
-## Examples
+## Practical Examples
 
-Example 1. Attach per-city mean amount to every original row.
+### Example 1
 
+Attach per-city mean amount to every original row.
+
+<!-- example: table/reference/dataframe_group/transform_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto sales = DataFrame({
-    {"city", Shelf(pluss::make_note({"Accra", "Accra", "Tema", "Tema"}))},
-    {"amount", Shelf(pluss::make_series({100.0, 80.0, 50.0, 40.0}))},
-});
+#include <iostream>
 
-auto city_mean = sales.group()
-                      .by({"city"})
-                      .transform({
-                          {"amount_mean", "amount", DataFrame::GroupOp::Mean},
-                      });
-std::cout << city_mean;
+int main() {
+  using namespace pluss::table;
+
+  auto sales = DataFrame({
+      {"city", Shelf(pluss::make_note({"Accra", "Accra", "Tema", "Tema"}))},
+      {"amount", Shelf(pluss::make_series({100.0, 80.0, 50.0, 40.0}))},
+  });
+
+  auto city_mean = sales.group()
+                        .by({"city"})
+                        .transform({
+                            {"amount_mean", "amount", DataFrame::GroupOp::Mean},
+                        });
+  std::cout << city_mean; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ==================
@@ -69,26 +85,37 @@ std::cout << city_mean;
 ------------------
 [4 cs x 1 feat]
 ```
+<!-- /example -->
 
-Rows `0` and `1` (both `"Accra"`) receive the same broadcasted `amount_mean`
-(`(100 + 80) / 2 = 90`); rows `2` and `3` (`"Tema"`) receive the other one
-(`(50 + 40) / 2 = 45`). The row order and row count exactly match `sales` — only the
-key column (`city`) and the original `amount` column are gone.
+### Example 2
 
-Example 2. Broadcast several grouped signals at once.
+Broadcast several grouped signals at once.
 
+<!-- example: table/reference/dataframe_group/transform_2.cpp -->
 ```cpp
-auto stats = sales.group()
-                  .by({"city"})
-                  .transform({
-                      {"amount_mean", "amount", DataFrame::GroupOp::Mean},
-                      {"amount_max", "amount", DataFrame::GroupOp::Max},
-                      {"n", "", DataFrame::GroupOp::Count},
-                  });
-std::cout << stats;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto sales = DataFrame({
+      {"city", Shelf(pluss::make_note({"Accra", "Accra", "Tema", "Tema"}))},
+      {"amount", Shelf(pluss::make_series({100.0, 80.0, 50.0, 40.0}))},
+  });
+  auto stats = sales.group()
+                    .by({"city"})
+                    .transform({
+                        {"amount_mean", "amount", DataFrame::GroupOp::Mean},
+                        {"amount_max", "amount", DataFrame::GroupOp::Max},
+                        {"n", "", DataFrame::GroupOp::Count},
+                    });
+  std::cout << stats; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ====================================
@@ -101,18 +128,50 @@ std::cout << stats;
 ------------------------------------
 [4 cs x 3 feat]
 ```
+<!-- /example -->
 
-That produces a row-aligned grouped feature block you can join back mentally with the
-source row space without doing an explicit merge. `n` counts rows per group (`2` for
-each city here), broadcast just like the numeric aggregates.
+### Example 3
 
-## Notes
+The same call on the entries in the opposite order.
 
-- `transform(...)` returns only the broadcasted grouped features, not the key columns
-  and not the original source columns.
-- Case order is preserved exactly. This is what makes it suitable for downstream
-  row-wise feature engineering.
-- Like `agg(...)`, non-count operations require a source `feature`.
+<!-- example: table/reference/dataframe_group/transform_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto sales = DataFrame({
+      {"city", Shelf(pluss::make_note({"Tema", "Tema", "Accra", "Accra"}))},
+      {"amount", Shelf(pluss::make_series({40.0, 50.0, 80.0, 100.0}))},
+  });
+
+  auto city_mean = sales.group()
+                        .by({"city"})
+                        .transform({
+                            {"amount_mean", "amount", DataFrame::GroupOp::Mean},
+                        });
+  std::cout << city_mean; std::cout << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+==================
+     | amount_mean
+------------------
+0    | 45         
+1    | 45         
+2    | 90         
+3    | 90         
+------------------
+[4 cs x 1 feat]
+```
+<!-- /example -->
 
 ## See Also
 
@@ -131,3 +190,4 @@ each city here), broadcast just like the numeric aggregates.
     <span class="title">filter</span>
   </a>
 </div>
+

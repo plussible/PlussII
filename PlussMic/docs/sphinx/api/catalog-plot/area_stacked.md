@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: d4518beec28a -->
 
 # CatalogPlotAccessor::area_stacked
 

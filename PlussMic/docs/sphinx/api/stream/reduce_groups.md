@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 2cdf1cb73e7b -->
 
 # Stream::reduce_groups
 

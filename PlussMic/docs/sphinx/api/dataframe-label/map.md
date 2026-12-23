@@ -20,6 +20,13 @@ calling it on a structured, multi-level frame throws, since there's no single
 flat shelf to map over. Map an individual level via
 [`part(name)`](part.md) and [`set()`](set.md) it back instead.
 
+- Throws on a structured (multi-level) frame — check
+  [`has()`](has.md) first, or map a single level with
+  [`part(name)`](part.md) and reattach it with [`set()`](set.md), if that's
+  what you need.
+- `fn` must return a `ShelfValue` of a kind consistent with the rest of the
+  output (a length-1 `Shelf` wrapped in `ShelfValue`, as constructed above).
+
 ## Parameters
 
 **fn** (`const std::function<ShelfValue(const ShelfValue&)>&`)
@@ -33,25 +40,35 @@ returning its replacement.
     A new frame with the same features, and case labels replaced by `fn`'s
     output.
 
-## Examples
+## Practical Examples
 
-Example 1. Append a suffix to every case label on an unstructured `Note` axis.
+### Example 1
 
+Append a suffix to every case label on an unstructured `Note` axis.
+
+<!-- example: table/reference/dataframe_label/map_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto orders = DataFrame(
-    {{"sales", Shelf(pluss::make_series({100.0, 200.0, 150.0, 90.0}))}});
-auto tagged = orders.labels().set(Shelf(pluss::make_note({"r1", "r2", "r3", "r4"})));
-std::cout << tagged;
+#include <iostream>
 
-auto out = tagged.labels().map([](const ShelfValue& v) {
-  return ShelfValue(Shelf(pluss::make_note({v.to_str() + "!"})));
-});
-std::cout << out;
+int main() {
+  using namespace pluss::table;
+
+  auto orders = DataFrame(
+      {{"sales", Shelf(pluss::make_series({100.0, 200.0, 150.0, 90.0}))}});
+  auto tagged = orders.labels().set(Shelf(pluss::make_note({"r1", "r2", "r3", "r4"})));
+  std::cout << tagged; std::cout << "\n";
+
+  auto out = tagged.labels().map([](const ShelfValue& v) {
+    return ShelfValue(Shelf(pluss::make_note(std::vector<std::string>{v.to_str() + "!"})));
+  });
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (before)
+Output
 
 ```text
 ============
@@ -63,11 +80,6 @@ r3   | 150
 r4   | 90   
 ------------
 [4 cs x 1 feat]
-```
-
-### Output (after)
-
-```text
 ============
      | sales
 ------------
@@ -78,49 +90,95 @@ r4!  | 90
 ------------
 [4 cs x 1 feat]
 ```
+<!-- /example -->
 
-`tagged`'s case labels came from `set(const Shelf&)`, so `has()` is `false`
-and `map()` is reachable; each label is transformed by appending `"!"`.
+### Example 2
 
-Example 2. Call `map()` on a structured frame, to see it throw.
+Call `map()` on a structured frame, to see it throw.
 
+<!-- example: table/reference/dataframe_label/map_2.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto orders = DataFrame(
-    {{"region", Shelf(pluss::make_note({"east", "west", "east", "north"}))},
-     {"sales",  Shelf(pluss::make_series({100.0, 200.0, 150.0, 90.0}))}});
-auto labeled = orders.labels().set("region");
-std::cout << labeled.labels().has();
+#include <iostream>
 
-try {
-  auto out = labeled.labels().map([](const ShelfValue& v) {
-    return ShelfValue(Shelf(pluss::make_note({v.to_str() + "!"})));
-  });
-} catch (const pluss::Error& e) {
-  std::string msg(e.message());
-  std::cout << msg.substr(0, msg.find('\n')) << "\n";
+int main() {
+  using namespace pluss::table;
+
+  auto orders = DataFrame(
+      {{"region", Shelf(pluss::make_note({"east", "west", "east", "north"}))},
+       {"sales",  Shelf(pluss::make_series({100.0, 200.0, 150.0, 90.0}))}});
+  auto labeled = orders.labels().set("region");
+  std::cout << labeled.labels().has();
+
+  try {
+    auto out = labeled.labels().map([](const ShelfValue& v) {
+      return ShelfValue(Shelf(pluss::make_note({v.to_str() + "!"})));
+    });
+  } catch (const pluss::Error& e) {
+    std::string msg(e.message());
+    std::cout << msg.substr(0, msg.find('\n')) << "\n";
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
 1DataFrame::labels().map: structured labels are not supported; map a label part instead
 ```
+<!-- /example -->
 
-`labeled`'s case labels came from `set("region")`, which always creates a
-structured `case_axis_`, so `has()` is `true` and `map()` is unreachable — it
-throws instead of silently doing nothing.
+### Example 3
 
-## Notes
+The same call on the entries in the opposite order.
 
-- Throws on a structured (multi-level) frame — check
-  [`has()`](has.md) first, or map a single level with
-  [`part(name)`](part.md) and reattach it with [`set()`](set.md), if that's
-  what you need.
-- `fn` must return a `ShelfValue` of a kind consistent with the rest of the
-  output (a length-1 `Shelf` wrapped in `ShelfValue`, as constructed above).
+<!-- example: table/reference/dataframe_label/map_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto orders = DataFrame(
+      {{"sales", Shelf(pluss::make_series({90.0, 150.0, 200.0, 100.0}))}});
+  auto tagged = orders.labels().set(Shelf(pluss::make_note({"r4", "r3", "r2", "r1"})));
+  std::cout << tagged; std::cout << "\n";
+
+  auto out = tagged.labels().map([](const ShelfValue& v) {
+    return ShelfValue(Shelf(pluss::make_note(std::vector<std::string>{v.to_str() + "!"})));
+  });
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+============
+     | sales
+------------
+r4   | 90   
+r3   | 150  
+r2   | 200  
+r1   | 100  
+------------
+[4 cs x 1 feat]
+============
+     | sales
+------------
+r4!  | 90   
+r3!  | 150  
+r2!  | 200  
+r1!  | 100  
+------------
+[4 cs x 1 feat]
+```
+<!-- /example -->
 
 ## See Also
 
@@ -139,3 +197,4 @@ throws instead of silently doing nothing.
     <span class="title">monotonic</span>
   </a>
 </div>
+

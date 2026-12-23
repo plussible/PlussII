@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: f9a74a0cf838 -->
 
 # Stream::rand
 

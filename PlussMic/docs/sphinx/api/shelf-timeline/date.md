@@ -16,6 +16,11 @@ Replaces the bound shelf with just its date portion (time-of-day dropped to
 midnight), in local wall time — same length, still `Timeline`-kind.
 Equivalent to [`floor("D")`](floor.md).
 
+- Operates in **local wall time**, per the shelf's current timezone.
+- `.tl()` requires the bound shelf to already be `Timeline`-kind —
+  the accessor's constructor throws otherwise.
+- A `NaT` row stays `NaT` (displays as `"NULL"`).
+
 ## Parameters
 
 `None`
@@ -26,41 +31,110 @@ Equivalent to [`floor("D")`](floor.md).
     A new `Timeline`-kind shelf, same length as the bound shelf,
     with its clock-time portion zeroed out.
 
-## Examples
+## Errors
 
-Example 1. Strip the time-of-day from every row.
+Raises `pluss::Error` when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Strip the time-of-day from every row.
+
+<!-- example: table/reference/shelf_timeline/date_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto events = Shelf(pluss::make_timeline({
-    "2024-01-31T09:15:30Z",
-    "2024-02-29T23:45:00Z",
-    "2024-07-06T14:00:00Z",
-}));
-auto out = events.tl().date();
-std::cout << out;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto events = Shelf(pluss::make_timeline({
+      "2024-01-31T09:15:30Z",
+      "2024-02-29T23:45:00Z",
+      "2024-07-06T14:00:00Z",
+  }));
+  auto out = events.tl().date();
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  2024-01-31
 1  2024-02-29
 2  2024-07-06
-
 ptype: Timeline
 ```
+<!-- /example -->
 
-Every row's clock-time portion is now `00:00:00`, so the whole column displays
-without any time-of-day text at all.
+### Example 2
 
-## Notes
+An error: a shelf without a value cannot be used.
 
-- Operates in **local wall time**, per the shelf's current timezone.
-- `.tl()` requires the bound shelf to already be `Timeline`-kind —
-  the accessor's constructor throws otherwise.
-- A `NaT` row stays `NaT` (displays as `"NULL"`).
+<!-- example: table/reference/shelf_timeline/date_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto events = Shelf(pluss::make_timeline({
+      "2024-01-31T09:15:30Z",
+      "2024-02-29T23:45:00Z",
+      "2024-07-06T14:00:00Z",
+  }));
+  Shelf bad;
+  try {
+    auto out = bad.tl().date();
+  } catch (const pluss::Error& e) {
+    std::cout << "date: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+date: Shelf::tl: Shelf is undefined. It has no value: it was declared without one, or its value was moved to another variable. Give it a value before passing it.
+```
+<!-- /example -->
+
+### Example 3
+
+The same call on the entries in the opposite order.
+
+<!-- example: table/reference/shelf_timeline/date_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto events = Shelf(pluss::make_timeline({"2024-07-06T14:00:00Z", "2024-02-29T23:45:00Z", "2024-01-31T09:15:30Z"}));
+  auto out = events.tl().date();
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+0  2024-07-06
+1  2024-02-29
+2  2024-01-31
+ptype: Timeline
+```
+<!-- /example -->
 
 ## See Also
 
@@ -79,3 +153,4 @@ without any time-of-day text at all.
     <span class="title">day</span>
   </a>
 </div>
+

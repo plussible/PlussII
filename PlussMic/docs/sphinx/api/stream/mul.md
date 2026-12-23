@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 19029b85bc58 -->
 
 # Stream::mul
 

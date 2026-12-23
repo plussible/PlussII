@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: d8adecc3f2cb -->
 
 # DataFrame::cumsum
 

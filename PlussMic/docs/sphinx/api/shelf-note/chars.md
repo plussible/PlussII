@@ -27,6 +27,13 @@ Because the slice bounds are evaluated per-cell using each cell's own length, ce
 of different lengths in the same shelf can each keep a different *number* of
 characters from the same `(start, stop, step)` call.
 
+- `ShelfNoteAccessor::chars()` is a one-line forward to
+  [`Shelf::chars()`](../shelf/chars.md) — identical behavior and throws.
+- Slices by Unicode codepoint, the same unit [`length()`](length.md) counts.
+- Out-of-range `start`/`stop` values are clamped rather than throwing — only
+  `step == 0` throws.
+- A null cell on input stays null on output.
+
 ## Parameters
 
 **start** (`std::int64_t`)
@@ -51,98 +58,166 @@ character; a negative step walks backwards. Must not be `0`.
     A new `Note`-kind shelf, same length as the bound shelf, holding the sliced
     text.
 
-## Examples
+## Errors
 
-Example 1. A plain forward range: `chars(0, 5)` keeps the first five characters of
-each cell (or fewer, if the cell is shorter).
+Raises `pluss::Error` when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+A plain forward range: `chars(0, 5)` keeps the first five characters of each cell (or fewer, if the cell is shorter).
+
+<!-- example: table/reference/shelf_note/chars_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto words = Shelf(pluss::make_note({"hello world", "Accra", "ab", "x"}),
-    pluss::make_series(std::vector<bool>{true, true, true, false}));
-auto out1 = words.nt().chars(0, 5);
-std::cout << out1;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto words = Shelf(pluss::make_note({"hello world", "Accra", "ab", "x"}),
+      pluss::make_series(std::vector<bool>{true, true, true, false}));
+  auto out1 = words.nt().chars(0, 5);
+  std::cout << out1; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  hello
 1  Accra
 2  ab
 3  NULL
-
 ptype: Note
 ```
+<!-- /example -->
 
-Row 0's first five characters are `"hello"`. Row 1 (`"Accra"`, exactly five
-characters) comes back unchanged. Row 2 (`"ab"`, only two characters) is also
-unchanged — `stop` is clamped to the cell's own length rather than padding or
-erroring. Row 3 is invalid and stays `NULL`.
+### Example 2
 
-Example 2. A negative `step` reverses each cell — the idiomatic way to reverse a
-string with this method, exactly like a slice with step `-1`.
+A negative `step` reverses each cell — the idiomatic way to reverse a string with this method, exactly like a slice with step `-1`.
 
+<!-- example: table/reference/shelf_note/chars_2.cpp -->
 ```cpp
-auto out2 = words.nt().chars(-1, std::nullopt, -1);
-std::cout << out2;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto words = Shelf(pluss::make_note({"hello world", "Accra", "ab", "x"}),
+      pluss::make_series(std::vector<bool>{true, true, true, false}));
+  auto out2 = words.nt().chars(-1, std::nullopt, -1);
+  std::cout << out2; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  dlrow olleh
 1  arccA
 2  ba
 3  NULL
-
 ptype: Note
 ```
+<!-- /example -->
 
-Example 3. `step = 0` throws — there's no sensible stride of zero.
+### Example 3
 
+`step = 0` throws — there's no sensible stride of zero.
+
+<!-- example: table/reference/shelf_note/chars_3.cpp -->
 ```cpp
-try {
-  auto bad = words.nt().chars(0, std::nullopt, 0);
-} catch (const pluss::Error& e) {
-  std::cout << e.message();
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto words = Shelf(pluss::make_note({"hello world", "Accra", "ab", "x"}),
+      pluss::make_series(std::vector<bool>{true, true, true, false}));
+  try {
+    auto bad = words.nt().chars(0, std::nullopt, 0);
+  } catch (const pluss::Error& e) {
+    std::cout << e.message();
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
 Shelf::chars: step cannot be zero
 ```
+<!-- /example -->
 
-Example 4. A non-`Note` shelf throws — the same message
-[`Shelf::chars()`](../shelf/chars.md) produces directly.
+### Example 4
 
+A non-`Note` shelf throws — the same message [`Shelf::chars()`](../shelf/chars.md) produces directly.
+
+<!-- example: table/reference/shelf_note/chars_4.cpp -->
 ```cpp
-auto numbers = Shelf(pluss::make_series({1.0, 2.0, 3.0}));
-try {
-  auto bad = numbers.nt().chars(0, 2);
-} catch (const pluss::Error& e) {
-  std::string msg(e.message());
-  std::cout << msg.substr(0, msg.find('\n')) << "\n";
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto numbers = Shelf(pluss::make_series({1.0, 2.0, 3.0}));
+  try {
+    auto bad = numbers.nt().chars(0, 2);
+  } catch (const pluss::Error& e) {
+    std::string msg(e.message());
+    std::cout << msg.substr(0, msg.find('\n')) << "\n";
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
 Shelf::chars: expected Note payload
 ```
+<!-- /example -->
 
-## Notes
+### Example 5
 
-- `ShelfNoteAccessor::chars()` is a one-line forward to
-  [`Shelf::chars()`](../shelf/chars.md) — identical behavior and throws.
-- Slices by Unicode codepoint, the same unit [`length()`](length.md) counts.
-- Out-of-range `start`/`stop` values are clamped rather than throwing — only
-  `step == 0` throws.
-- A null cell on input stays null on output.
+An error: a shelf without a value cannot be used.
+
+<!-- example: table/reference/shelf_note/chars_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto words = Shelf(pluss::make_note({"hello world", "Accra", "ab", "x"}),
+      pluss::make_series(std::vector<bool>{true, true, true, false}));
+  Shelf bad;
+  try {
+    auto out1 = bad.nt().chars(0, 5);
+  } catch (const pluss::Error& e) {
+    std::cout << "chars: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+chars: Shelf: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -163,3 +238,4 @@ Shelf::chars: expected Note payload
     <span class="title">count</span>
   </a>
 </div>
+

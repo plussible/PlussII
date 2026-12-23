@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: f0dfb76ee850 -->
 
 # Stream::compare
 

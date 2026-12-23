@@ -20,6 +20,22 @@ relabels display). The result is then displayed under `options.tz`, so its
 wall-clock text looks unchanged even though the instant it now represents has
 shifted.
 
+- **`localize()` changes the underlying instant; [`tz()`](tz.md) never
+  does.** Reach for `localize()` only when the current ticks are naive local
+  readings that have never been anchored to a real instant; reach for `tz()`
+  when the ticks are already correct and you just want a different display
+  timezone.
+- `options.tz` accepts the same names as `tz()` — anything else
+  throws — and cannot be empty.
+- `fold` only matters for the one hour of wall-clock time that repeats during
+  a fall-back transition; outside that window it has no effect.
+- `nonexistent` only recognizes `"shift_forward"` as an actual handling
+  strategy; every other value (default `"raise"` included) throws for a
+  spring-forward-gap reading.
+- `.tl()` requires the bound shelf to already be `Timeline`-kind —
+  the accessor's constructor throws otherwise.
+- A `NaT` row stays `NaT` regardless of `options`.
+
 ## Parameters
 
 **options** (`const TimelineLocalizeOptions&`)
@@ -40,156 +56,193 @@ a wall-clock reading that never actually occurred).
     with its underlying instant recomputed as if its prior reading were local
     time in `options.tz`.
 
-## Examples
+## Errors
 
-Example 1. Localize a naive-looking reading to `"America/New_York"` and
-confirm the underlying instant moved via `epoch()`.
+Raises `pluss::Error` when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Localize a naive-looking reading to `"America/New_York"` and confirm the underlying instant moved via `epoch()`.
+
+<!-- example: table/reference/shelf_timeline/localize_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto events = Shelf(pluss::make_timeline({
-    "2024-01-31T09:15:30Z",
-    "2024-07-15T09:15:30Z",
-}));
+#include <iostream>
 
-TimelineLocalizeOptions options;
-options.tz = "America/New_York";
-auto out = events.tl().localize(options);
-std::cout << out;
+int main() {
+  using namespace pluss::table;
 
-std::cout << events.tl().epoch(TimeUnit::Seconds);
-std::cout << out.tl().epoch(TimeUnit::Seconds);
+  auto events = Shelf(pluss::make_timeline({
+      "2024-01-31T09:15:30Z",
+      "2024-07-15T09:15:30Z",
+  }));
+
+  TimelineLocalizeOptions options;
+  options.tz = "America/New_York";
+  auto out = events.tl().localize(options);
+  std::cout << out; std::cout << "\n";
+
+  std::cout << events.tl().epoch(TimeUnit::Seconds);
+  std::cout << out.tl().epoch(TimeUnit::Seconds);
+  return 0;
+}
 ```
 
-### Output (localized display)
+Output
 
 ```text
 0  2024-01-31 09:15:30
 1  2024-07-15 09:15:30
 ptype: Timeline
-```
 
-### Output (epoch seconds, before)
-
-```text
 0  1706692530
 1  1721034930
 ptype: Series
-```
-
-### Output (epoch seconds, after)
-
-```text
 0  1706710530
 1  1721049330
 ptype: Series
 ```
+<!-- /example -->
 
-The displayed wall-clock text is identical before and after — both still read
-`09:15:30` — because the result is displayed under the new
-`"America/New_York"` label, which reintroduces the same offset that was just
-subtracted. The `epoch(Seconds)` values prove the underlying instant actually
-moved: `18,000` seconds later in January (Eastern Standard Time) and `14,400`
-seconds later in July (Eastern Daylight Time).
+### Example 2
 
-Example 2. Use `fold` to disambiguate a wall-clock reading that occurs twice
-during New York's fall-back transition.
+Use `fold` to disambiguate a wall-clock reading that occurs twice during New York's fall-back transition.
 
+<!-- example: table/reference/shelf_timeline/localize_2.cpp -->
 ```cpp
-auto reading = Shelf(pluss::make_timeline({"2024-11-03T01:30:00Z"}));
+#include <pluss/pluss.h>
 
-TimelineLocalizeOptions fold0;
-fold0.tz = "America/New_York";
-fold0.fold = 0;
-std::cout << reading.tl().localize(fold0).tl().epoch(TimeUnit::Seconds);
+#include <iostream>
 
-TimelineLocalizeOptions fold1;
-fold1.tz = "America/New_York";
-fold1.fold = 1;
-std::cout << reading.tl().localize(fold1).tl().epoch(TimeUnit::Seconds);
+int main() {
+  using namespace pluss::table;
+  auto reading = Shelf(pluss::make_timeline({"2024-11-03T01:30:00Z"}));
+
+  TimelineLocalizeOptions fold0;
+  fold0.tz = "America/New_York";
+  fold0.fold = 0;
+  std::cout << reading.tl().localize(fold0).tl().epoch(TimeUnit::Seconds);
+
+  TimelineLocalizeOptions fold1;
+  fold1.tz = "America/New_York";
+  fold1.fold = 1;
+  std::cout << reading.tl().localize(fold1).tl().epoch(TimeUnit::Seconds);
+  return 0;
+}
 ```
 
-### Output (fold = 0)
+Output
 
 ```text
 0  1730611800
 ptype: Series
-```
-
-### Output (fold = 1)
-
-```text
 0  1730615400
 ptype: Series
 ```
+<!-- /example -->
 
-`01:30` local occurs twice on `2024-11-03` — `fold = 0` picks the earlier
-(daylight-time) occurrence; `fold = 1` picks the later one, exactly `3,600`
-seconds after.
+### Example 3
 
-Example 3. `nonexistent = "shift_forward"` resolves a spring-forward-gap
-reading instead of throwing.
+`nonexistent = "shift_forward"` resolves a spring-forward-gap reading instead of throwing.
 
+<!-- example: table/reference/shelf_timeline/localize_3.cpp -->
 ```cpp
-auto gap = Shelf(pluss::make_timeline({"2024-03-10T02:30:00Z"}));
+#include <pluss/pluss.h>
 
-TimelineLocalizeOptions options;
-options.tz = "America/New_York";
-options.nonexistent = "shift_forward";
-auto out3 = gap.tl().localize(options);
-std::cout << out3;
-```
+#include <iostream>
 
-### Output
+int main() {
+  using namespace pluss::table;
+  auto gap = Shelf(pluss::make_timeline({"2024-03-10T02:30:00Z"}));
 
-```text
-0  2024-03-10 03:00:00
-
-ptype: Timeline
-```
-
-`02:30` local never happened on `2024-03-10` — clocks jumped straight from
-`02:00` to `03:00`. `"shift_forward"` resolves to the first instant *after*
-the gap closes.
-
-Example 4. Leave `nonexistent` at its default `"raise"` for the same reading,
-to see it throw.
-
-```cpp
-TimelineLocalizeOptions defaults;
-defaults.tz = "America/New_York";
-try {
-  auto bad = gap.tl().localize(defaults);
-} catch (const pluss::Error& e) {
-  std::string msg(e.message());
-  std::cout << msg.substr(0, msg.find('\n')) << "\n";
+  TimelineLocalizeOptions options;
+  options.tz = "America/New_York";
+  options.nonexistent = "shift_forward";
+  auto out3 = gap.tl().localize(options);
+  std::cout << out3; std::cout << "\n";
+  return 0;
 }
 ```
 
-### Output
+Output
+
+```text
+0  2024-03-10 03:00:00
+ptype: Timeline
+```
+<!-- /example -->
+
+### Example 4
+
+Leave `nonexistent` at its default `"raise"` for the same reading, to see it throw.
+
+<!-- example: table/reference/shelf_timeline/localize_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto gap = Shelf(pluss::make_timeline({"2024-03-10T02:30:00Z"}));
+  TimelineLocalizeOptions defaults;
+  defaults.tz = "America/New_York";
+  try {
+    auto bad = gap.tl().localize(defaults);
+  } catch (const pluss::Error& e) {
+    std::string msg(e.message());
+    std::cout << msg.substr(0, msg.find('\n')) << "\n";
+  }
+  return 0;
+}
+```
+
+Output
 
 ```text
 tz_localize: nonexistent local time (DST spring-forward gap)
 ```
+<!-- /example -->
 
-## Notes
+### Example 5
 
-- **`localize()` changes the underlying instant; [`tz()`](tz.md) never
-  does.** Reach for `localize()` only when the current ticks are naive local
-  readings that have never been anchored to a real instant; reach for `tz()`
-  when the ticks are already correct and you just want a different display
-  timezone.
-- `options.tz` accepts the same names as `tz()` — anything else
-  throws — and cannot be empty.
-- `fold` only matters for the one hour of wall-clock time that repeats during
-  a fall-back transition; outside that window it has no effect.
-- `nonexistent` only recognizes `"shift_forward"` as an actual handling
-  strategy; every other value (default `"raise"` included) throws for a
-  spring-forward-gap reading.
-- `.tl()` requires the bound shelf to already be `Timeline`-kind —
-  the accessor's constructor throws otherwise.
-- A `NaT` row stays `NaT` regardless of `options`.
+An error: a shelf without a value cannot be used.
+
+<!-- example: table/reference/shelf_timeline/localize_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto events = Shelf(pluss::make_timeline({
+      "2024-01-31T09:15:30Z",
+      "2024-07-15T09:15:30Z",
+  }));
+
+  TimelineLocalizeOptions options;
+  options.tz = "America/New_York";
+  Shelf bad;
+  try {
+    auto out = bad.tl().localize(options);
+  } catch (const pluss::Error& e) {
+    std::cout << "localize: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+localize: Shelf::tl: Shelf is undefined. It has no value: it was declared without one, or its value was moved to another variable. Give it a value before passing it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -207,3 +260,4 @@ tz_localize: nonexistent local time (DST spring-forward gap)
     <span class="title">minute</span>
   </a>
 </div>
+

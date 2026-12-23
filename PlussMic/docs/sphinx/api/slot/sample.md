@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 51521fc2499c -->
 
 # Slot::sample
 

@@ -18,6 +18,10 @@ and `strict`. This always compares the full case label as one sequence — for
 a structured (multi-level) frame it does **not** check per-level sortedness;
 use [`depth()`](depth.md) for that.
 
+- Operates on the flat case label as a single sequence, even on a structured
+  frame — see [`depth()`](depth.md) for a per-level, lexicographic version of
+  this same check.
+
 ## Parameters
 
 **ascending** (`bool`, default `true`)
@@ -38,101 +42,132 @@ Where a null case label is expected to sort relative to real values.
 `bool`
     Whether the case labels satisfy the requested order.
 
-## Examples
+## Errors
 
-Example 1. An unsorted case-label axis, and a sorted rearrangement of the same
-values.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+An unsorted case-label axis, and a sorted rearrangement of the same values.
+
+<!-- example: table/reference/dataframe_label/monotonic_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto orders = DataFrame(
-    {{"region", Shelf(pluss::make_note({"east", "west", "east", "north"}))},
-     {"sales",  Shelf(pluss::make_series({100.0, 200.0, 150.0, 90.0}))}});
-auto labeled = orders.labels().set("region");
+#include <iostream>
 
-std::cout << labeled.labels().monotonic();
+int main() {
+  using namespace pluss::table;
 
-auto sorted = labeled.labels().sort();
-std::cout << sorted.labels().monotonic();
+  auto orders = DataFrame(
+      {{"region", Shelf(pluss::make_note({"east", "west", "east", "north"}))},
+       {"sales",  Shelf(pluss::make_series({100.0, 200.0, 150.0, 90.0}))}});
+  auto labeled = orders.labels().set("region");
+
+  std::cout << labeled.labels().monotonic();
+
+  auto sorted = labeled.labels().sort();
+  std::cout << sorted.labels().monotonic();
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 01
 ```
+<!-- /example -->
 
-`labeled`'s case labels (`"east"`, `"west"`, `"east"`, `"north"`) decrease from
-`"west"` back down to `"east"` at row `2`, so they aren't sorted ascending.
-After [`sort()`](sort.md) rearranges the rows to `"east"`, `"east"`,
-`"north"`, `"west"`, `monotonic()` is `true`.
+### Example 2
 
-Example 2. Use `strict = true` to reject equal adjacent case labels.
+Use `strict = true` to reject equal adjacent case labels.
 
+<!-- example: table/reference/dataframe_label/monotonic_2.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto orders = DataFrame(
-    {{"region", Shelf(pluss::make_note({"east", "east", "north", "west"}))},
-     {"sales",  Shelf(pluss::make_series({100.0, 200.0, 150.0, 90.0}))}});
-auto labeled = orders.labels().set("region");
+#include <iostream>
 
-std::cout << labeled.labels().monotonic();
-std::cout << labeled.labels().monotonic(true, true);
+int main() {
+  using namespace pluss::table;
+
+  auto orders = DataFrame(
+      {{"region", Shelf(pluss::make_note({"east", "east", "north", "west"}))},
+       {"sales",  Shelf(pluss::make_series({100.0, 200.0, 150.0, 90.0}))}});
+  auto labeled = orders.labels().set("region");
+
+  std::cout << labeled.labels().monotonic();
+  std::cout << labeled.labels().monotonic(true, true);
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 10
 ```
+<!-- /example -->
 
-`labeled`'s case labels are already sorted ascending, with one repeated
-adjacent pair (`"east"`, `"east"`). The default `strict = false` allows equal
-neighbors, so `monotonic()` is `true`. Passing `strict = true` rejects that
-same equal pair, so `monotonic(true, true)` is `false`.
+### Example 3
 
-Example 3. Pass `ascending = false` to check for descending order instead.
+Pass `ascending = false` to check for descending order instead.
 
+<!-- example: table/reference/dataframe_label/monotonic_3.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto orders = DataFrame(
-    {{"region", Shelf(pluss::make_note({"west", "north", "east"}))},
-     {"sales",  Shelf(pluss::make_series({100.0, 200.0, 150.0}))}});
-auto labeled = orders.labels().set("region");
+#include <iostream>
 
-std::cout << labeled.labels().monotonic();
-std::cout << labeled.labels().monotonic(false);
+int main() {
+  using namespace pluss::table;
+
+  auto orders = DataFrame(
+      {{"region", Shelf(pluss::make_note({"west", "north", "east"}))},
+       {"sales",  Shelf(pluss::make_series({100.0, 200.0, 150.0}))}});
+  auto labeled = orders.labels().set("region");
+
+  std::cout << labeled.labels().monotonic();
+  std::cout << labeled.labels().monotonic(false);
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 01
 ```
+<!-- /example -->
 
-`"west"`, `"north"`, `"east"` decreases at every step, so the default
-`ascending = true` check fails. Passing `ascending = false` confirms the same
-case labels are monotonically descending instead.
+### Example 4
 
-Example 4. Pass `nulls_last = false` to change where a null case label is
-expected to sort.
+Pass `nulls_last = false` to change where a null case label is expected to sort.
 
+<!-- example: table/reference/dataframe_label/monotonic_4.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto readings = DataFrame(
-    {{"value", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}},
-    Shelf(pluss::make_series({10.0, 20.0, 0.0}), pluss::make_series(std::vector<bool>{true, true, false})));
-std::cout << readings;
+#include <iostream>
 
-std::cout << readings.labels().monotonic();
-std::cout << readings.labels().monotonic(true, false, false);
+int main() {
+  using namespace pluss::table;
+
+  auto readings = DataFrame(
+      {{"value", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}},
+      Shelf(pluss::make_series({10.0, 20.0, 0.0}), pluss::make_series(std::vector<bool>{true, true, false})));
+  std::cout << readings; std::cout << "\n";
+
+  std::cout << readings.labels().monotonic();
+  std::cout << readings.labels().monotonic(true, false, false);
+  return 0;
+}
 ```
 
-### Output (readings)
+Output
 
 ```text
 ============
@@ -143,26 +178,42 @@ std::cout << readings.labels().monotonic(true, false, false);
 NULL | 3    
 ------------
 [3 cs x 1 feat]
+10
+```
+<!-- /example -->
+
+### Example 5
+
+An error: a frame without a value cannot be used.
+
+<!-- example: table/reference/dataframe_label/monotonic_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto readings = DataFrame(
+      {{"value", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}},
+      Shelf(pluss::make_series({10.0, 20.0, 0.0}), pluss::make_series(std::vector<bool>{true, true, false})));
+  DataFrame bad;
+  try {
+    std::cout << bad.labels().monotonic();
+  } catch (const pluss::Error& e) {
+    std::cout << "monotonic: " << e.message() << "\n";
+  }
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-true
-false
+monotonic: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
 ```
-
-With the default `nulls_last = true`, the trailing `NULL` case label is
-treated as sorting after every real value, so the ascending check still
-holds. Passing `nulls_last = false` instead expects nulls to sort *first*;
-since the `NULL` here comes last, that expectation is violated and the check
-fails.
-
-## Notes
-
-- Operates on the flat case label as a single sequence, even on a structured
-  frame — see [`depth()`](depth.md) for a per-level, lexicographic version of
-  this same check.
+<!-- /example -->
 
 ## See Also
 
@@ -180,3 +231,4 @@ fails.
     <span class="title">names</span>
   </a>
 </div>
+

@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: d88a6ad2ac33 -->
 
 # Registry::drop_duplicates
 

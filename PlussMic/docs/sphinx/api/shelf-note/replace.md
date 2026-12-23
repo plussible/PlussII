@@ -4,7 +4,7 @@
 
 [Back to ShelfNoteAccessor API Reference](../../shelf_note_accessor_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 Shelf ShelfNoteAccessor::replace(std::string_view from, std::string_view to) const
@@ -34,6 +34,15 @@ compile — call `Shelf::replace()` directly for that operation.
 are byte-identical — the two-argument overload is simply a fast path to the same
 underlying primitive.
 
+- `ShelfNoteAccessor::replace()` forwards straight to
+  [`Shelf::replace()`](../shelf/replace.md)'s text-substring overloads —
+  identical behavior and throws.
+- Only the two text-substring overloads are exposed here; see the danger box
+  above for the 14 whole-value overloads only reachable via `Shelf::replace()`
+  directly.
+- `replace(from, to)` and `replace(from, to, {})` are byte-identical.
+- A null cell on input stays null on output.
+
 ## Parameters
 
 **from** (`std::string_view`)
@@ -60,98 +69,160 @@ cell; matches never overlap.
     A new `Note`-kind shelf, same length as the bound shelf, with matching
     text replaced.
 
-## Examples
+## Errors
 
-Example 1. Default literal, case-sensitive, unlimited substring replacement.
+Raises `pluss::Error` when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Default literal, case-sensitive, unlimited substring replacement.
+
+<!-- example: table/reference/shelf_note/replace_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto cities = Shelf(pluss::make_note({"cat and cat", "Cat there", "no match"}));
-auto out = cities.nt().replace("cat", "dog");
-std::cout << out;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto cities = Shelf(pluss::make_note({"cat and cat", "Cat there", "no match"}));
+  auto out = cities.nt().replace("cat", "dog");
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  dog and dog
 1  Cat there
 2  no match
-
 ptype: Note
 ```
+<!-- /example -->
 
-Both occurrences of `"cat"` in row 0 are replaced. Row 1's capital `"Cat"`
-doesn't match the case-sensitive, lowercase needle.
+### Example 2
 
-Example 2. `limit` caps replacements per cell; matches never overlap.
+`limit` caps replacements per cell; matches never overlap.
 
+<!-- example: table/reference/shelf_note/replace_2.cpp -->
 ```cpp
-auto words = Shelf(pluss::make_note({"banana", "aardvark", "xyz"}));
-auto out2 = words.nt().replace("a", "X", {.limit = 2});
-std::cout << out2;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto words = Shelf(pluss::make_note({"banana", "aardvark", "xyz"}));
+  auto out2 = words.nt().replace("a", "X", {.limit = 2});
+  std::cout << out2; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  bXnXna
 1  XXrdvark
 2  xyz
-
 ptype: Note
 ```
+<!-- /example -->
 
-Example 3. Regex mode with backreferences, swapping the two sides of an `@`.
+### Example 3
 
+Regex mode with backreferences, swapping the two sides of an `@`.
+
+<!-- example: table/reference/shelf_note/replace_3.cpp -->
 ```cpp
-auto emails = Shelf(pluss::make_note({"alice@example", "bob@test", "invalid"}));
-auto out3 = emails.nt().replace(R"((\w+)@(\w+))", "$2#$1", {.regex = true});
-std::cout << out3;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto emails = Shelf(pluss::make_note({"alice@example", "bob@test", "invalid"}));
+  auto out3 = emails.nt().replace(R"((\w+)@(\w+))", "$2#$1", {.regex = true});
+  std::cout << out3; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  example#alice
 1  test#bob
 2  invalid
-
 ptype: Note
 ```
+<!-- /example -->
 
-Row 2 has no `@` at all, so the pattern doesn't match and the text passes through
-unchanged.
+### Example 4
 
-Example 4. A non-`Note` shelf throws.
+A non-`Note` shelf throws.
 
+<!-- example: table/reference/shelf_note/replace_4.cpp -->
 ```cpp
-auto numbers = Shelf(pluss::make_series({1.0, 2.0, 3.0}));
-try {
-  auto bad = numbers.nt().replace("1", "one");
-} catch (const pluss::Error& e) {
-  std::string msg(e.message());
-  std::cout << msg.substr(0, msg.find('\n')) << "\n";
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto numbers = Shelf(pluss::make_series({1.0, 2.0, 3.0}));
+  try {
+    auto bad = numbers.nt().replace("1", "one");
+  } catch (const pluss::Error& e) {
+    std::string msg(e.message());
+    std::cout << msg.substr(0, msg.find('\n')) << "\n";
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
 Shelf::replace: expected Note payload
 ```
+<!-- /example -->
 
-## Notes
+### Example 5
 
-- `ShelfNoteAccessor::replace()` forwards straight to
-  [`Shelf::replace()`](../shelf/replace.md)'s text-substring overloads —
-  identical behavior and throws.
-- Only the two text-substring overloads are exposed here; see the danger box
-  above for the 14 whole-value overloads only reachable via `Shelf::replace()`
-  directly.
-- `replace(from, to)` and `replace(from, to, {})` are byte-identical.
-- A null cell on input stays null on output.
+An error: a shelf without a value cannot be used.
+
+<!-- example: table/reference/shelf_note/replace_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto cities = Shelf(pluss::make_note({"cat and cat", "Cat there", "no match"}));
+  Shelf bad;
+  try {
+    auto out = bad.nt().replace("cat", "dog");
+  } catch (const pluss::Error& e) {
+    std::cout << "replace: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+replace: Shelf: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -173,3 +244,4 @@ Shelf::replace: expected Note payload
     <span class="title">rstrip</span>
   </a>
 </div>
+

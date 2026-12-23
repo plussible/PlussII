@@ -1,5 +1,5 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: b1e8fed01194 -->
+<!-- pluss-signature-hash: 7fa127a23512 -->
 
 # Catalog::count_kinds
 

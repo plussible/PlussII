@@ -5,7 +5,7 @@
 
 [Back to DataFrameNoteAccessor API Reference](../../dataframe_note_accessor_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 DataFrame DataFrameNoteAccessor::count(std::string_view pattern) const
@@ -51,6 +51,18 @@ choose `regex` and `case_sensitive` independently, and cap the count with
 Matches never overlap: once a match is found, scanning resumes right after
 it, so `count("aa")` on `"aaaa"` reports `2`, not `3`.
 
+- The single-argument overload defaults to `{.regex = true}` — see the
+  danger callout above. This is the opposite default from
+  [`has()`](has.md)'s single-argument overload, which defaults to literal
+  mode.
+- Matches are always non-overlapping: after a match, scanning resumes
+  immediately past it.
+- Changes the feature's payload kind from `Note` to `Series` (`Int64`).
+- A null cell on input stays null on output (evaluated internally as `0`
+  but re-masked to `NULL` before returning).
+- `options.prefix` is part of `TextOptions` but has no effect on `count()`
+  — it's only meaningful to [`split()`](split.md) and [`indicate()`](indicate.md).
+
 ## Parameters
 
 **pattern** (`std::string_view`)
@@ -75,31 +87,42 @@ have been found; `-1` means no cap.
     A new frame with every selected feature replaced by an `Int64` Series
     of match counts.
 
-## Examples
+## Errors
 
-Example 1. The headline gotcha: `count(".")` under the single-argument
-overload counts *every character*, because `.` is the regex wildcard —
-compare against the same call with `{.regex = false}`, which counts actual
-literal dots.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+The headline gotcha: `count(".")` under the single-argument overload counts *every character*, because `.` is the regex wildcard — compare against the same call with `{.regex = false}`, which counts actual literal dots.
+
+<!-- example: table/reference/dataframe_note/count_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto notes = DataFrame({
-    {"text", Shelf(pluss::make_note(
-        {"banana", "a.b.c", "no dots", "x"}),
-        pluss::make_series(std::vector<bool>{true, true, true, false}))},
-});
-std::cout << notes;
+#include <iostream>
 
-auto out1 = notes.nt().count(".");
-std::cout << out1;
+int main() {
+  using namespace pluss::table;
 
-auto out2 = notes.nt().count(".", {.regex = false});
-std::cout << out2;
+  auto notes = DataFrame({
+      {"text", Shelf(pluss::make_note(
+          {"banana", "a.b.c", "no dots", "x"}),
+          pluss::make_series(std::vector<bool>{true, true, true, false}))},
+  });
+  std::cout << notes; std::cout << "\n";
+
+  auto out1 = notes.nt().count(".");
+  std::cout << out1; std::cout << "\n";
+
+  auto out2 = notes.nt().count(".", {.regex = false});
+  std::cout << out2; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (before)
+Output
 
 ```text
 ==============
@@ -111,11 +134,6 @@ std::cout << out2;
 3    | NULL   
 --------------
 [4 cs x 1 feat]
-```
-
-### Output (single-argument `count(".")`, regex mode)
-
-```text
 ===========
      | text
 -----------
@@ -125,11 +143,6 @@ std::cout << out2;
 3    | NULL
 -----------
 [4 cs x 1 feat]
-```
-
-### Output (`count(".", {.regex = false})`, literal mode)
-
-```text
 ===========
      | text
 -----------
@@ -140,33 +153,36 @@ std::cout << out2;
 -----------
 [4 cs x 1 feat]
 ```
+<!-- /example -->
 
-Under regex mode, `.` matches any single character, so each row's count is
-just that row's character count (`"banana"` is 6 characters, `"a.b.c"` is
-5, `"no dots"` is 7). Under literal mode, the count is the number of actual
-`.` characters: two in `"a.b.c"`, zero elsewhere. These are wildly
-different numbers from the exact same `pattern` string — the only thing
-that changed is whether `options.regex` was left at its (very different)
-default.
+### Example 2
 
-Example 2. The `case_sensitive` toggle, in literal mode, with a needle
-whose case doesn't match every row.
+The `case_sensitive` toggle, in literal mode, with a needle whose case doesn't match every row.
 
+<!-- example: table/reference/dataframe_note/count_2.cpp -->
 ```cpp
-auto mixed = DataFrame({
-    {"text", Shelf(pluss::make_note(
-        {"banana", "BANANA", "no match", "x"}),
-        pluss::make_series(std::vector<bool>{true, true, true, false}))},
-});
+#include <pluss/pluss.h>
 
-auto out3 = mixed.nt().count("ANA", {.case_sensitive = true});
-std::cout << out3;
+#include <iostream>
 
-auto out4 = mixed.nt().count("ANA", {.case_sensitive = false});
-std::cout << out4;
+int main() {
+  using namespace pluss::table;
+  auto mixed = DataFrame({
+      {"text", Shelf(pluss::make_note(
+          {"banana", "BANANA", "no match", "x"}),
+          pluss::make_series(std::vector<bool>{true, true, true, false}))},
+  });
+
+  auto out3 = mixed.nt().count("ANA", {.case_sensitive = true});
+  std::cout << out3; std::cout << "\n";
+
+  auto out4 = mixed.nt().count("ANA", {.case_sensitive = false});
+  std::cout << out4; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (`case_sensitive = true`)
+Output
 
 ```text
 ===========
@@ -178,11 +194,6 @@ std::cout << out4;
 3    | NULL
 -----------
 [4 cs x 1 feat]
-```
-
-### Output (`case_sensitive = false`)
-
-```text
 ===========
      | text
 -----------
@@ -193,27 +204,33 @@ std::cout << out4;
 -----------
 [4 cs x 1 feat]
 ```
+<!-- /example -->
 
-Case-sensitively, `"ANA"` (uppercase) only occurs in `"BANANA"` (also
-uppercase) — `"banana"` (lowercase) scores `0`. Folding case before
-comparing makes `"banana"` match too, since `"ana"` occurs once in it
-(`b-ANA-na`, non-overlapping).
+### Example 3
 
-Example 3. `limit` caps the count — useful when you only care whether a
-cell has "at least N" occurrences, not the exact total.
+`limit` caps the count — useful when you only care whether a cell has "at least N" occurrences, not the exact total.
 
+<!-- example: table/reference/dataframe_note/count_3.cpp -->
 ```cpp
-auto repeats = DataFrame({
-    {"text", Shelf(pluss::make_note(
-        {"ababab", "aaaa", "xyz", "x"}),
-        pluss::make_series(std::vector<bool>{true, true, true, false}))},
-});
+#include <pluss/pluss.h>
 
-auto out5 = repeats.nt().count("a", {.regex = true, .limit = 2});
-std::cout << out5;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto repeats = DataFrame({
+      {"text", Shelf(pluss::make_note(
+          {"ababab", "aaaa", "xyz", "x"}),
+          pluss::make_series(std::vector<bool>{true, true, true, false}))},
+  });
+
+  auto out5 = repeats.nt().count("a", {.regex = true, .limit = 2});
+  std::cout << out5; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ===========
@@ -226,24 +243,42 @@ std::cout << out5;
 -----------
 [4 cs x 1 feat]
 ```
+<!-- /example -->
 
-`"ababab"` actually contains `"a"` three times and `"aaaa"` four times, but
-both are reported as `2` — counting stops the moment the limit is reached,
-rather than continuing and clamping the final number.
+### Example 4
 
-## Notes
+An error: a frame without a value cannot be used.
 
-- The single-argument overload defaults to `{.regex = true}` — see the
-  danger callout above. This is the opposite default from
-  [`has()`](has.md)'s single-argument overload, which defaults to literal
-  mode.
-- Matches are always non-overlapping: after a match, scanning resumes
-  immediately past it.
-- Changes the feature's payload kind from `Note` to `Series` (`Int64`).
-- A null cell on input stays null on output (evaluated internally as `0`
-  but re-masked to `NULL` before returning).
-- `options.prefix` is part of `TextOptions` but has no effect on `count()`
-  — it's only meaningful to [`split()`](split.md) and [`indicate()`](indicate.md).
+<!-- example: table/reference/dataframe_note/count_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto notes = DataFrame({
+      {"text", Shelf(pluss::make_note(
+          {"banana", "a.b.c", "no dots", "x"}),
+          pluss::make_series(std::vector<bool>{true, true, true, false}))},
+  });
+  DataFrame bad;
+  try {
+    auto out1 = bad.nt().count(".");
+  } catch (const pluss::Error& e) {
+    std::cout << "count: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+count: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -265,3 +300,4 @@ rather than continuing and clamping the final number.
     <span class="title">encode</span>
   </a>
 </div>
+

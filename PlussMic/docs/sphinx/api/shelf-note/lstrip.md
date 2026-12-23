@@ -4,7 +4,7 @@
 
 [Back to ShelfNoteAccessor API Reference](../../shelf_note_accessor_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 Shelf ShelfNoteAccessor::lstrip() const
@@ -18,6 +18,11 @@ the bound shelf's cells, leaving the trailing end untouched. A direct forward to
 [`Shelf::lstrip()`](../shelf/lstrip.md). Same two policies as `strip()` (whitespace
 by default, character-set membership with `chars`).
 
+- `ShelfNoteAccessor::lstrip()` is a one-line forward to
+  [`Shelf::lstrip()`](../shelf/lstrip.md) — identical behavior and throws.
+- See [`strip()`](strip.md) for the full explanation of the default-whitespace vs.
+  `chars`-set-membership policies.
+
 ## Parameters
 
 **chars** (`std::string_view`, `chars`-overload only)
@@ -30,36 +35,102 @@ The set of characters to strip from each cell's left edge only.
     A new `Note`-kind shelf, same length as the bound shelf, with each cell's
     leading text trimmed.
 
-## Examples
+## Errors
 
-Example 1. Strip a leading marker character, leaving the trailing end untouched.
+Raises `pluss::Error` when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Strip a leading marker character, leaving the trailing end untouched.
+
+<!-- example: table/reference/shelf_note/lstrip_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto ids = Shelf(pluss::make_note({"#203930", "##7788", "4455##"}));
-auto out = ids.nt().lstrip("#");
-std::cout << out;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto ids = Shelf(pluss::make_note({"#203930", "##7788", "4455##"}));
+  auto out = ids.nt().lstrip("#");
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  203930
 1  7788
 2  4455##
-
 ptype: Note
 ```
+<!-- /example -->
 
-Row `2`'s trailing `##` is untouched — only leading `#` characters are peeled off.
+### Example 2
 
-## Notes
+An error: a shelf without a value cannot be used.
 
-- `ShelfNoteAccessor::lstrip()` is a one-line forward to
-  [`Shelf::lstrip()`](../shelf/lstrip.md) — identical behavior and throws.
-- See [`strip()`](strip.md) for the full explanation of the default-whitespace vs.
-  `chars`-set-membership policies.
+<!-- example: table/reference/shelf_note/lstrip_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto ids = Shelf(pluss::make_note({"#203930", "##7788", "4455##"}));
+  Shelf bad;
+  try {
+    auto out = bad.nt().lstrip("#");
+  } catch (const pluss::Error& e) {
+    std::cout << "lstrip: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+lstrip: Shelf: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
+
+### Example 3
+
+The same call on the entries in the opposite order.
+
+<!-- example: table/reference/shelf_note/lstrip_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto ids = Shelf(pluss::make_note({"4455##", "##7788", "#203930"}));
+  auto out = ids.nt().lstrip("#");
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+0  4455##
+1  7788
+2  203930
+ptype: Note
+```
+<!-- /example -->
 
 ## See Also
 
@@ -79,3 +150,4 @@ Row `2`'s trailing `##` is untouched — only leading `#` characters are peeled 
     <span class="title">matches</span>
   </a>
 </div>
+

@@ -5,7 +5,7 @@
 
 [Back to DataFrameGroupBuilder API Reference](../../dataframe_group_accessor_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 DataFrame DataFrameGrouped::agg(pluss::RangeView<DataFrame::GroupSpec> specs) const
@@ -27,17 +27,16 @@ Each `GroupSpec` provides:
 This is the most expressive grouped terminal. Use it when you want mixed operations,
 custom output names, or explicit row-count columns beside other aggregates.
 
-## When To Use It
-
-Use `agg(...)` when the grouped output should be one row per group, but the value-side
- operations are not uniform.
-
-Typical reasons:
-
-- one column needs `sum`, another needs `mean`
-- you want row count beside other aggregates
-- you want explicit output names
-- you want grouped mode beside numeric grouped reductions in one result
+- Non-count operations require a source `feature`.
+- Output feature names must be unique after inference; duplicates are rejected.
+- `agg(...)` is the right surface when you want row count explicitly beside other
+  aggregates. For example:
+  `{"n", "", GroupOp::Count}` and `{"avg_amount", "amount", GroupOp::Mean}`.
+- Group keys always lead the result. Aggregated outputs follow them, in the order
+  their `GroupSpec` entries were given.
+- `GroupOp::Mode` (and every other tie-sensitive grouped op) breaks ties by
+  first-occurrence order within the group, not alphabetically or numerically.
+- Today only `GroupLayout::Flat` is supported.
 
 ## Parameters
 
@@ -51,31 +50,41 @@ One or more grouped aggregation specs.
     One output row per group. Group key columns appear first, followed by one
     output column per `GroupSpec`.
 
-## Examples
+## Practical Examples
 
-Example 1. Mixed operations in one grouped pass.
+### Example 1
 
+Mixed operations in one grouped pass.
+
+<!-- example: table/reference/dataframe_group/agg_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto loans = DataFrame({
-    {"region", Shelf(pluss::make_note({"North", "North", "South", "South"}))},
-    {"amount", Shelf(pluss::make_series({100.0, 250.0, 80.0, 120.0}))},
-    {"status", Shelf(pluss::make_note({"good", "good", "bad", "good"}))},
-});
+#include <iostream>
 
-auto out = loans.group({.dropnull = true})
-                .by({"region"})
-                .agg({
-                    {"loans", "", DataFrame::GroupOp::Count},
-                    {"amount_sum", "amount", DataFrame::GroupOp::Sum},
-                    {"amount_mean", "amount", DataFrame::GroupOp::Mean},
-                    {"status_mode", "status", DataFrame::GroupOp::Mode},
-                });
-std::cout << out;
+int main() {
+  using namespace pluss::table;
+
+  auto loans = DataFrame({
+      {"region", Shelf(pluss::make_note({"North", "North", "South", "South"}))},
+      {"amount", Shelf(pluss::make_series({100.0, 250.0, 80.0, 120.0}))},
+      {"status", Shelf(pluss::make_note({"good", "good", "bad", "good"}))},
+  });
+
+  auto out = loans.group({.dropnull = true})
+                  .by({"region"})
+                  .agg({
+                      {"loans", "", DataFrame::GroupOp::Count},
+                      {"amount_sum", "amount", DataFrame::GroupOp::Sum},
+                      {"amount_mean", "amount", DataFrame::GroupOp::Mean},
+                      {"status_mode", "status", DataFrame::GroupOp::Mode},
+                  });
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ==========================================================
@@ -86,26 +95,37 @@ std::cout << out;
 ----------------------------------------------------------
 [2 cs x 5 feat]
 ```
+<!-- /example -->
 
-That single call mixes row count, numeric reduction, and categorical mode under one
-stable grouping plan. `South`'s `status` values are `"bad"` and `"good"`, tied at one
-occurrence each; `status_mode` picks `"bad"` because it was seen first (row `2`), not
-because it sorts first alphabetically — the same first-occurrence tie-break
-[`Shelf::freq()`](../shelf/freq.md) uses.
+### Example 2
 
-Example 2. Let output names be inferred.
+Let output names be inferred.
 
+<!-- example: table/reference/dataframe_group/agg_2.cpp -->
 ```cpp
-auto out = loans.group()
-                .by({"region"})
-                .agg({
-                    {"", "amount", DataFrame::GroupOp::Min},
-                    {"", "amount", DataFrame::GroupOp::Max},
-                });
-std::cout << out;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto loans = DataFrame({
+      {"region", Shelf(pluss::make_note({"North", "North", "South", "South"}))},
+      {"amount", Shelf(pluss::make_series({100.0, 250.0, 80.0, 120.0}))},
+      {"status", Shelf(pluss::make_note({"good", "good", "bad", "good"}))},
+  });
+  auto out = loans.group()
+                  .by({"region"})
+                  .agg({
+                      {"", "amount", DataFrame::GroupOp::Min},
+                      {"", "amount", DataFrame::GroupOp::Max},
+                  });
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 =====================================
@@ -116,29 +136,37 @@ std::cout << out;
 -------------------------------------
 [2 cs x 3 feat]
 ```
+<!-- /example -->
 
-When `output` is left empty, Pluss generates a deterministic name from the source
-feature and the operation: `"amount"` + `GroupOp::Min` becomes `"amount_min"`, and
-likewise for `"amount_max"`.
+### Example 3
 
-Example 3. Aggregate by case-label levels.
+Aggregate by case-label levels.
 
+<!-- example: table/reference/dataframe_group/agg_3.cpp -->
 ```cpp
-auto indexed = DataFrame({
-    {"region", Shelf(pluss::make_note({"North", "North", "South", "South"}))},
-    {"year", Shelf(pluss::make_series({2023.0, 2024.0, 2023.0, 2024.0}))},
-    {"amount", Shelf(pluss::make_series({100.0, 250.0, 80.0, 120.0}))},
-}).labels().set({"region", "year"});
+#include <pluss/pluss.h>
 
-auto out = indexed.group()
-                  .by(DataFrame::LabelGroup{.names = {"region", "year"}})
-                  .agg({
-                      {"amount_sum", "amount", DataFrame::GroupOp::Sum},
-                  });
-std::cout << out;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto indexed = DataFrame({
+      {"region", Shelf(pluss::make_note({"North", "North", "South", "South"}))},
+      {"year", Shelf(pluss::make_series({2023.0, 2024.0, 2023.0, 2024.0}))},
+      {"amount", Shelf(pluss::make_series({100.0, 250.0, 80.0, 120.0}))},
+  }).labels().set({"region", "year"});
+
+  auto out = indexed.group()
+                    .by(DataFrame::LabelGroup{.names = {"region", "year"}})
+                    .agg({
+                        {"amount_sum", "amount", DataFrame::GroupOp::Sum},
+                    });
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ===============================
@@ -151,32 +179,7 @@ std::cout << out;
 -------------------------------
 [4 cs x 3 feat]
 ```
-
-The grouped result still comes back as a normal `DataFrame`; the only difference is
-that the grouping key came from the case axis rather than an ordinary feature. Here
-every `(region, year)` pair is already unique, so each "group" has exactly one row
-and `amount_sum` just echoes the original `amount` value.
-
-## Failure Modes
-
-- empty spec list -> validation error
-- non-count spec with empty `feature` -> validation error
-- duplicate output names after inference -> validation error
-- unsupported op/value kind combination -> validation error
-- unsupported grouped layout -> validation error
-
-## Notes
-
-- Non-count operations require a source `feature`.
-- Output feature names must be unique after inference; duplicates are rejected.
-- `agg(...)` is the right surface when you want row count explicitly beside other
-  aggregates. For example:
-  `{"n", "", GroupOp::Count}` and `{"avg_amount", "amount", GroupOp::Mean}`.
-- Group keys always lead the result. Aggregated outputs follow them, in the order
-  their `GroupSpec` entries were given.
-- `GroupOp::Mode` (and every other tie-sensitive grouped op) breaks ties by
-  first-occurrence order within the group, not alphabetically or numerically.
-- Today only `GroupLayout::Flat` is supported.
+<!-- /example -->
 
 ## See Also
 
@@ -195,3 +198,4 @@ and `amount_sum` just echoes the original `amount` value.
     <span class="title">transform</span>
   </a>
 </div>
+

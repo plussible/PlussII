@@ -18,6 +18,11 @@ identical to a shelf that never had case labels set at all, but — unlike
 [`reset()`](reset.md) — [`has()`](has.md) reports `true` afterward, since
 `range()` actively attaches a labels shelf rather than clearing one.
 
+- Produces the same visible `0, 1, 2, ...` display as a never-labeled shelf,
+  but [`has()`](has.md) reports `true` afterward — see
+  [`reset()`](reset.md) for the version that leaves `has()` `false`.
+- Identical to calling `Shelf::rangelbl()` directly.
+
 ## Parameters
 
 `None`
@@ -28,58 +33,125 @@ identical to a shelf that never had case labels set at all, but — unlike
     A new shelf, holding the same values as `*this`, with an explicit
     default integer range as its case labels.
 
-## Examples
+## Errors
 
-Example 1. Reset custom labels back to a plain range, and confirm `has()`
-still reports `true`.
+Raises `pluss::Error` when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Reset custom labels back to a plain range, and confirm `has()` still reports `true`.
+
+<!-- example: table/reference/shelf_label/range_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto tagged = Shelf(pluss::make_series({100.0, 200.0, 150.0}))
-                  .label().set(Shelf(pluss::make_note({"a", "b", "c"})));
-std::cout << tagged;
+#include <iostream>
 
-auto ranged = tagged.label().range();
-std::cout << ranged;
-std::cout << ranged.label().has();
+int main() {
+  using namespace pluss::table;
+
+  auto tagged = Shelf(pluss::make_series({100.0, 200.0, 150.0}))
+                    .label().set(Shelf(pluss::make_note({"a", "b", "c"})));
+  std::cout << tagged; std::cout << "\n";
+
+  auto ranged = tagged.label().range();
+  std::cout << ranged; std::cout << "\n";
+  std::cout << ranged.label().has();
+  return 0;
+}
 ```
 
-### Output (before)
+Output
 
 ```text
 a  100
 b  200
 c  150
 ptype: Series
-```
 
-### Output (after range())
-
-```text
 0  100
 1  200
 2  150
 ptype: Series
-```
 
-### Output (has())
-
-```text
 1
 ```
+<!-- /example -->
 
-The display now looks like a shelf with no case labels at all, but `has()`
-still reports `true` — `range()` actively attached a labels shelf, it didn't
-clear one. Contrast with [`reset()`](reset.md), which produces the same
-display but leaves `has()` `false`.
+### Example 2
 
-## Notes
+An error: a shelf without a value cannot be used.
 
-- Produces the same visible `0, 1, 2, ...` display as a never-labeled shelf,
-  but [`has()`](has.md) reports `true` afterward — see
-  [`reset()`](reset.md) for the version that leaves `has()` `false`.
-- Identical to calling `Shelf::rangelbl()` directly.
+<!-- example: table/reference/shelf_label/range_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto tagged = Shelf(pluss::make_series({100.0, 200.0, 150.0}))
+                    .label().set(Shelf(pluss::make_note({"a", "b", "c"})));
+  Shelf bad;
+  try {
+    auto ranged = bad.label().range();
+  } catch (const pluss::Error& e) {
+    std::cout << "range: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+range: Shelf: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
+
+### Example 3
+
+The same call on the entries in the opposite order.
+
+<!-- example: table/reference/shelf_label/range_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto tagged = Shelf(pluss::make_series({150.0, 200.0, 100.0}))
+                    .label().set(Shelf(pluss::make_note({"c", "b", "a"})));
+  std::cout << tagged; std::cout << "\n";
+
+  auto ranged = tagged.label().range();
+  std::cout << ranged; std::cout << "\n";
+  std::cout << ranged.label().has();
+  return 0;
+}
+```
+
+Output
+
+```text
+c  150
+b  200
+a  100
+ptype: Series
+
+0  150
+1  200
+2  100
+ptype: Series
+
+1
+```
+<!-- /example -->
 
 ## See Also
 
@@ -98,3 +170,4 @@ display but leaves `has()` `false`.
     <span class="title">repeated</span>
   </a>
 </div>
+

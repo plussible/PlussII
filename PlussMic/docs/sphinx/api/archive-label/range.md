@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: e581d48f3fcb -->
 
 # ArchiveLabelAccessor::range
 

@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 3da4d7f0c633 -->
 
 # Registry::clean
 

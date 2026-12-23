@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 6cb569a7592f -->
 
 # CatalogGroupBuilder::by
 

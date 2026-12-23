@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 175953ac9903 -->
 
 # Registry::tabelize
 
@@ -9,6 +10,9 @@
 ```cpp
 pluss::table::DataFrame pluss::scribble::Registry::tabelize() const
 pluss::table::DataFrame pluss::scribble::Registry::tabelize(const pluss::kindle::TabelizePolicy& policy) const
+template <typename Fill> pluss::table::DataFrame pluss::scribble::Registry::tabelize(const Fill& fill) const
+pluss::table::DataFrame pluss::scribble::Registry::tabelize(const std::unordered_map<std::string, pluss::mic::FillValue>& fills) const
+pluss::table::DataFrame pluss::scribble::Registry::tabelize(const pluss::mic::Policy::Ragged& policy) const
 ```
 
 ## What It Does

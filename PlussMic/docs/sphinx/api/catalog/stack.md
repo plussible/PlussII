@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: fba7c55b0cb5 -->
 
 # Catalog::stack
 

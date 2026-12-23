@@ -4,7 +4,7 @@
 
 [Back to ShelfNoteAccessor API Reference](../../shelf_note_accessor_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 DataFrame ShelfNoteAccessor::split(std::string_view delimiter,
@@ -39,6 +39,15 @@ actually valid. See [`Shelf::split()`](../shelf/split.md) Example 4 for a
 side-by-side demonstration.
 ```
 
+- `ShelfNoteAccessor::split()` is a one-line forward to
+  [`Shelf::split()`](../shelf/split.md) — identical behavior and throws.
+- An empty delimiter/pattern throws.
+- `limit` caps the *number of splits*, not the *number of output columns*
+  directly.
+- The two overloads compute output width differently for invalid rows — see the
+  warning above.
+- `options.case_sensitive` has no effect on `split()`.
+
 ## Parameters
 
 **delimiter** / **pattern** (`std::string_view`)
@@ -66,19 +75,33 @@ base name for output columns.
     A new frame with one `<prefix>_0`, `<prefix>_1`, ... feature per split
     position. Rows with fewer pieces are `NULL` in the extra columns.
 
-## Examples
+## Errors
 
-Example 1. A plain literal split via the accessor, no limit.
+Raises `pluss::Error` when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+A plain literal split via the accessor, no limit.
+
+<!-- example: table/reference/shelf_note/split_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto paths = Shelf(pluss::make_note({"a/b/c", "x/y", "solo"}));
-auto out = paths.nt().split("/");
-std::cout << out;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto paths = Shelf(pluss::make_note({"a/b/c", "x/y", "solo"}));
+  auto out = paths.nt().split("/");
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 =============================
@@ -90,16 +113,28 @@ std::cout << out;
 -----------------------------
 [3 cs x 3 feat]
 ```
+<!-- /example -->
 
-Example 2. `limit` caps the number of splits — the remainder stays joined in the
-last column.
+### Example 2
 
+`limit` caps the number of splits — the remainder stays joined in the last column.
+
+<!-- example: table/reference/shelf_note/split_2.cpp -->
 ```cpp
-auto out2 = paths.nt().split("/", 1);
-std::cout << out2;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto paths = Shelf(pluss::make_note({"a/b/c", "x/y", "solo"}));
+  auto out2 = paths.nt().split("/", 1);
+  std::cout << out2; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 =====================
@@ -111,16 +146,28 @@ std::cout << out2;
 ---------------------
 [3 cs x 2 feat]
 ```
+<!-- /example -->
 
-Example 3. The second overload: a regex pattern with a custom column prefix.
+### Example 3
 
+The second overload: a regex pattern with a custom column prefix.
+
+<!-- example: table/reference/shelf_note/split_3.cpp -->
 ```cpp
-auto rows = Shelf(pluss::make_note({"a, b,c", "x , y", "single"}));
-auto out3 = rows.nt().split(R"(\s*,\s*)", {.regex = true, .prefix = "field"});
-std::cout << out3;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto rows = Shelf(pluss::make_note({"a, b,c", "x , y", "single"}));
+  auto out3 = rows.nt().split(R"(\s*,\s*)", {.regex = true, .prefix = "field"});
+  std::cout << out3; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ================================
@@ -132,35 +179,68 @@ std::cout << out3;
 --------------------------------
 [3 cs x 3 feat]
 ```
+<!-- /example -->
 
-Example 4. A non-`Note` shelf throws.
+### Example 4
 
+A non-`Note` shelf throws.
+
+<!-- example: table/reference/shelf_note/split_4.cpp -->
 ```cpp
-auto numbers = Shelf(pluss::make_series({1.0, 2.0, 3.0}));
-try {
-  auto bad = numbers.nt().split("/");
-} catch (const pluss::Error& e) {
-  std::string msg(e.message());
-  std::cout << msg.substr(0, msg.find('\n')) << "\n";
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto numbers = Shelf(pluss::make_series({1.0, 2.0, 3.0}));
+  try {
+    auto bad = numbers.nt().split("/");
+  } catch (const pluss::Error& e) {
+    std::string msg(e.message());
+    std::cout << msg.substr(0, msg.find('\n')) << "\n";
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
 Shelf::split: expected Note payload
 ```
+<!-- /example -->
 
-## Notes
+### Example 5
 
-- `ShelfNoteAccessor::split()` is a one-line forward to
-  [`Shelf::split()`](../shelf/split.md) — identical behavior and throws.
-- An empty delimiter/pattern throws.
-- `limit` caps the *number of splits*, not the *number of output columns*
-  directly.
-- The two overloads compute output width differently for invalid rows — see the
-  warning above.
-- `options.case_sensitive` has no effect on `split()`.
+An error: a shelf without a value cannot be used.
+
+<!-- example: table/reference/shelf_note/split_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto paths = Shelf(pluss::make_note({"a/b/c", "x/y", "solo"}));
+  Shelf bad;
+  try {
+    auto out = bad.nt().split("/");
+  } catch (const pluss::Error& e) {
+    std::cout << "split: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+split: Shelf: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -181,3 +261,4 @@ Shelf::split: expected Note payload
     <span class="title">starts</span>
   </a>
 </div>
+

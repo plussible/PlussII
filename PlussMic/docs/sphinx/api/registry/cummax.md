@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: d941996566bd -->
 
 # Registry::cummax
 

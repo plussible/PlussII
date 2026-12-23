@@ -20,6 +20,14 @@ name, `other` must have a same-named feature; that feature's values are aligned
 onto this accessor's axis (producing `NULL` wherever no match is found), then
 divided elementwise into the bound feature's own values.
 
+- The result's case labels are always this accessor's own axis — see
+  [`add()`](add.md) for the full notes on alignment and matching behavior, which
+  apply identically here.
+- Every bound feature must have a same-named counterpart on `other`, or the call
+  throws.
+- Division by an aligned zero follows ordinary floating-point division rules
+  (producing infinity or `NaN`, displayed accordingly), not a special `NULL` case.
+
 ## Parameters
 
 **other** (`const DataFrame&`)
@@ -38,29 +46,42 @@ How `other`'s rows are matched onto this accessor's time axis — see
     A new frame, same shape and case labels as this accessor's bound features, with
     each feature replaced by its quotient with `other`'s aligned values.
 
-## Examples
+## Errors
 
-Example 1. Divide two frames whose time axes don't fully overlap, using the
-default `Exact` alignment.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Divide two frames whose time axes don't fully overlap, using the default `Exact` alignment.
+
+<!-- example: table/reference/dataframe_ts/div_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto left = DataFrame(
-    {{"sales", Shelf(pluss::make_series({100.0, 120.0, 90.0}))}},
-    Shelf(pluss::make_timeline({
-        "2024-01-01T00:00:00Z", "2024-01-02T00:00:00Z", "2024-01-05T00:00:00Z"})));
+#include <iostream>
 
-auto right = DataFrame(
-    {{"sales", Shelf(pluss::make_series({10.0, 5.0, 3.0}))}},
-    Shelf(pluss::make_timeline({
-        "2024-01-01T00:00:00Z", "2024-01-02T00:00:00Z", "2024-01-03T00:00:00Z"})));
+int main() {
+  using namespace pluss::table;
 
-auto out = left.ts().div(right);
-std::cout << out;
+  auto left = DataFrame(
+      {{"sales", Shelf(pluss::make_series({100.0, 120.0, 90.0}))}},
+      Shelf(pluss::make_timeline({
+          "2024-01-01T00:00:00Z", "2024-01-02T00:00:00Z", "2024-01-05T00:00:00Z"})));
+
+  auto right = DataFrame(
+      {{"sales", Shelf(pluss::make_series({10.0, 5.0, 3.0}))}},
+      Shelf(pluss::make_timeline({
+          "2024-01-01T00:00:00Z", "2024-01-02T00:00:00Z", "2024-01-03T00:00:00Z"})));
+
+  auto out = left.ts().div(right);
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ==================
@@ -72,20 +93,35 @@ std::cout << out;
 ------------------
 [3 cs x 1 feat]
 ```
+<!-- /example -->
 
-`2024-01-01` and `2024-01-02` exist on both sides, so they divide normally
-(`100 / 10 = 10`, `120 / 5 = 24`). `2024-01-05` has no exact match on `right`
-(which only reaches `2024-01-03`), so with the default `Exact` mode it's `NULL`.
+### Example 2
 
-Example 2. The same two frames, using `Backward` instead of `Exact` — `2024-01-05`
-now picks up `right`'s most recent prior value instead of `NULL`.
+The same two frames, using `Backward` instead of `Exact` — `2024-01-05` now picks up `right`'s most recent prior value instead of `NULL`.
 
+<!-- example: table/reference/dataframe_ts/div_2.cpp -->
 ```cpp
-auto out_backward = left.ts().div(right, TsAlignMode::Backward);
-std::cout << out_backward;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto left = DataFrame(
+      {{"sales", Shelf(pluss::make_series({100.0, 120.0, 90.0}))}},
+      Shelf(pluss::make_timeline({
+          "2024-01-01T00:00:00Z", "2024-01-02T00:00:00Z", "2024-01-05T00:00:00Z"})));
+  auto right = DataFrame(
+      {{"sales", Shelf(pluss::make_series({10.0, 5.0, 3.0}))}},
+      Shelf(pluss::make_timeline({
+          "2024-01-01T00:00:00Z", "2024-01-02T00:00:00Z", "2024-01-03T00:00:00Z"})));
+  auto out_backward = left.ts().div(right, TsAlignMode::Backward);
+  std::cout << out_backward; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ==================
@@ -97,37 +133,48 @@ std::cout << out_backward;
 ------------------
 [3 cs x 1 feat]
 ```
+<!-- /example -->
 
-`2024-01-01` and `2024-01-02` divide exactly as before. `2024-01-05` has no
-exact match on `right`, but `Backward` carries forward `right`'s most recent
-prior value, `2024-01-03`'s `3` — so `90 / 3 = 30` instead of `NULL`.
+### Example 3
 
-Example 3. Divide by an aligned zero, and see `other` missing a same-named
-feature throw.
+Divide by an aligned zero, and see `other` missing a same-named feature throw.
 
+<!-- example: table/reference/dataframe_ts/div_3.cpp -->
 ```cpp
-auto right_with_zero = DataFrame(
-    {{"sales", Shelf(pluss::make_series({0.0, 5.0, 3.0}))}},
-    Shelf(pluss::make_timeline({
-        "2024-01-01T00:00:00Z", "2024-01-02T00:00:00Z", "2024-01-03T00:00:00Z"})));
+#include <pluss/pluss.h>
 
-auto out2 = left.ts().div(right_with_zero);
-std::cout << out2;
+#include <iostream>
 
-auto other_missing = DataFrame(
-    {{"units", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}},
-    Shelf(pluss::make_timeline({
-        "2024-01-01T00:00:00Z", "2024-01-02T00:00:00Z", "2024-01-03T00:00:00Z"})));
+int main() {
+  using namespace pluss::table;
+  auto left = DataFrame(
+      {{"sales", Shelf(pluss::make_series({100.0, 120.0, 90.0}))}},
+      Shelf(pluss::make_timeline({
+          "2024-01-01T00:00:00Z", "2024-01-02T00:00:00Z", "2024-01-05T00:00:00Z"})));
+  auto right_with_zero = DataFrame(
+      {{"sales", Shelf(pluss::make_series({0.0, 5.0, 3.0}))}},
+      Shelf(pluss::make_timeline({
+          "2024-01-01T00:00:00Z", "2024-01-02T00:00:00Z", "2024-01-03T00:00:00Z"})));
 
-try {
-  auto out3 = left.ts().div(other_missing);
-} catch (const pluss::Error& e) {
-  std::string msg(e.message());
-  std::cout << msg.substr(0, msg.find('\n')) << "\n";
+  auto out2 = left.ts().div(right_with_zero);
+  std::cout << out2; std::cout << "\n";
+
+  auto other_missing = DataFrame(
+      {{"units", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}},
+      Shelf(pluss::make_timeline({
+          "2024-01-01T00:00:00Z", "2024-01-02T00:00:00Z", "2024-01-03T00:00:00Z"})));
+
+  try {
+    auto out3 = left.ts().div(other_missing);
+  } catch (const pluss::Error& e) {
+    std::string msg(e.message());
+    std::cout << msg.substr(0, msg.find('\n')) << "\n";
+  }
+  return 0;
 }
 ```
 
-### Output (division by an aligned zero)
+Output
 
 ```text
 ==================
@@ -138,28 +185,48 @@ try {
 2024-01-05 | NULL 
 ------------------
 [3 cs x 1 feat]
-```
-
-### Output (missing feature)
-
-```text
 DataFrameTsAccessor::binary: right frame is missing feature 'sales'
 ```
+<!-- /example -->
 
-`100 / 0` follows ordinary floating-point rules and displays as `inf`, not a
-special `NULL` case. `other_missing` has no `"sales"` feature at all — unlike
-the zero case, there's nothing to align and divide into, so that throws
-instead.
+### Example 4
 
-## Notes
+An error: a frame without a value cannot be used.
 
-- The result's case labels are always this accessor's own axis — see
-  [`add()`](add.md) for the full notes on alignment and matching behavior, which
-  apply identically here.
-- Every bound feature must have a same-named counterpart on `other`, or the call
-  throws.
-- Division by an aligned zero follows ordinary floating-point division rules
-  (producing infinity or `NaN`, displayed accordingly), not a special `NULL` case.
+<!-- example: table/reference/dataframe_ts/div_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto left = DataFrame(
+      {{"sales", Shelf(pluss::make_series({100.0, 120.0, 90.0}))}},
+      Shelf(pluss::make_timeline({
+          "2024-01-01T00:00:00Z", "2024-01-02T00:00:00Z", "2024-01-05T00:00:00Z"})));
+
+  auto right = DataFrame(
+      {{"sales", Shelf(pluss::make_series({10.0, 5.0, 3.0}))}},
+      Shelf(pluss::make_timeline({
+          "2024-01-01T00:00:00Z", "2024-01-02T00:00:00Z", "2024-01-03T00:00:00Z"})));
+  DataFrame bad;
+  try {
+    auto out = bad.ts().div(right);
+  } catch (const pluss::Error& e) {
+    std::cout << "div: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+div: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -179,3 +246,4 @@ instead.
     <span class="title">eq</span>
   </a>
 </div>
+

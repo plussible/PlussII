@@ -1,5 +1,5 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 7dfa7252bad3 -->
+<!-- pluss-signature-hash: 940d6851b8aa -->
 
 # Slot::tl
 
@@ -8,8 +8,8 @@
 ## Signature
 
 ```cpp
-SlotTimelineAccessor pluss::scribble::Slot::tl() const
-SlotTimelineAccessor pluss::scribble::Slot::tl(const pluss::scribble::Policy::Kinds& kinds) const
+pluss::scribble::SlotTimelineAccessor pluss::scribble::Slot::tl() const
+pluss::scribble::SlotTimelineAccessor pluss::scribble::Slot::tl(const Policy::Kinds& kinds) const
 ```
 
 ## What It Does

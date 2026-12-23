@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: b74a75f97174 -->
 
 # ArchiveTimeSeriesAccessor::sort
 

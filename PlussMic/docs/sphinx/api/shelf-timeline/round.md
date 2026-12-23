@@ -15,6 +15,13 @@ Shelf ShelfTimelineAccessor::round(std::string_view unit) const
 Rounds every row of the bound shelf to the *nearest* `unit` boundary, in
 local wall time — same length, still `Timeline`-kind.
 
+- Rounding happens in **local wall time** (per the shelf's current
+  timezone), then maps back.
+- `unit` cannot be empty, and only accepts the fixed clock units listed above.
+- `.tl()` requires the bound shelf to already be `Timeline`-kind —
+  the accessor's constructor throws otherwise.
+- A `NaT` row stays `NaT` (displays as `"NULL"`) regardless of `unit`.
+
 ## Parameters
 
 **unit** (`std::string_view`)
@@ -29,79 +36,137 @@ empty.
     A new `Timeline`-kind shelf, same length as the bound shelf,
     rounded to the nearest `unit`.
 
-## Examples
+## Errors
 
-Example 1. Round every row to the nearest hour.
+Raises `pluss::Error` when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Round every row to the nearest hour.
+
+<!-- example: table/reference/shelf_timeline/round_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto events = Shelf(pluss::make_timeline({
-    "2024-06-01T09:47:12Z",
-    "2024-06-01T14:05:00Z",
-}));
-auto out = events.tl().round("H");
-std::cout << out;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto events = Shelf(pluss::make_timeline({
+      "2024-06-01T09:47:12Z",
+      "2024-06-01T14:05:00Z",
+  }));
+  auto out = events.tl().round("H");
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  2024-06-01 10:00:00
 1  2024-06-01 14:00:00
-
 ptype: Timeline
 ```
+<!-- /example -->
 
-`09:47:12` is closer to `10:00:00` than `09:00:00`, so it rounds up;
-`14:05:00` is closer to `14:00:00` than `15:00:00`, so it rounds down.
+### Example 2
 
-Example 2. A row that sits *exactly* halfway between two hour boundaries —
-confirming the tie-break direction.
+A row that sits *exactly* halfway between two hour boundaries — confirming the tie-break direction.
 
+<!-- example: table/reference/shelf_timeline/round_2.cpp -->
 ```cpp
-auto tie = Shelf(pluss::make_timeline({"2024-06-01T09:30:00Z"}));
-auto out2 = tie.tl().round("H");
-std::cout << out2;
-```
+#include <pluss/pluss.h>
 
-### Output
+#include <iostream>
 
-```text
-0  2024-06-01 10:00:00
-
-ptype: Timeline
-```
-
-`09:30:00` is exactly halfway between `09:00:00` and `10:00:00`. The tie
-resolves **up** — this method never breaks a tie downward.
-
-Example 3. An unsupported unit throws — the same message
-[`floor()`](floor.md)/[`ceil()`](ceil.md) produce.
-
-```cpp
-try {
-  auto bad = events.tl().round("week");
-} catch (const pluss::Error& e) {
-  std::string msg(e.message());
-  std::cout << msg.substr(0, msg.find('\n')) << "\n";
+int main() {
+  using namespace pluss::table;
+  auto tie = Shelf(pluss::make_timeline({"2024-06-01T09:30:00Z"}));
+  auto out2 = tie.tl().round("H");
+  std::cout << out2; std::cout << "\n";
+  return 0;
 }
 ```
 
-### Output
+Output
+
+```text
+0  2024-06-01 10:00:00
+ptype: Timeline
+```
+<!-- /example -->
+
+### Example 3
+
+An unsupported unit throws — the same message [`floor()`](floor.md)/[`ceil()`](ceil.md) produce.
+
+<!-- example: table/reference/shelf_timeline/round_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto events = Shelf(pluss::make_timeline({
+      "2024-06-01T09:47:12Z",
+      "2024-06-01T14:05:00Z",
+  }));
+  try {
+    auto bad = events.tl().round("week");
+  } catch (const pluss::Error& e) {
+    std::string msg(e.message());
+    std::cout << msg.substr(0, msg.find('\n')) << "\n";
+  }
+  return 0;
+}
+```
+
+Output
 
 ```text
 Timeline: unsupported unit (expected S/min/H/D)
 ```
+<!-- /example -->
 
-## Notes
+### Example 4
 
-- Rounding happens in **local wall time** (per the shelf's current
-  timezone), then maps back.
-- `unit` cannot be empty, and only accepts the fixed clock units listed above.
-- `.tl()` requires the bound shelf to already be `Timeline`-kind —
-  the accessor's constructor throws otherwise.
-- A `NaT` row stays `NaT` (displays as `"NULL"`) regardless of `unit`.
+An error: a shelf without a value cannot be used.
+
+<!-- example: table/reference/shelf_timeline/round_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto events = Shelf(pluss::make_timeline({
+      "2024-06-01T09:47:12Z",
+      "2024-06-01T14:05:00Z",
+  }));
+  Shelf bad;
+  try {
+    auto out = bad.tl().round("H");
+  } catch (const pluss::Error& e) {
+    std::cout << "round: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+round: Shelf::tl: Shelf is undefined. It has no value: it was declared without one, or its value was moved to another variable. Give it a value before passing it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -119,3 +184,4 @@ Timeline: unsupported unit (expected S/min/H/D)
     <span class="title">second</span>
   </a>
 </div>
+

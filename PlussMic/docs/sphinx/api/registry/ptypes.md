@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 39e1b334d187 -->
 
 # Registry::ptypes
 

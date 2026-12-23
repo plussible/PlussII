@@ -5,7 +5,7 @@
 
 [Back to DataFrameTsAccessor API Reference](../../dataframe_ts_accessor_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 DataFrame DataFrameTsAccessor::align_to(const Shelf& target_axis, TsAlignMode mode = TsAlignMode::Exact) const
@@ -31,6 +31,30 @@ The `fill`/`constant` overloads additionally run [`fill_gaps()`](fill_gaps.md) o
 the result afterward, using `fill` (a `TsReindexFill` value) to pick the gap-fill
 strategy — `TsReindexFill::None` skips this fill step entirely, leaving any
 still-unmatched cells as `NULL`.
+
+- `Forward` is the mirror image of `Backward` — each gap takes the *next*
+  available value instead of the last one — and is what
+  [`DataFrameTsResampler::bfill()`](../dataframe-ts-resample/bfill.md) is built on
+  (deliberately the opposite naming: forward-*fill* means "carry backward-looking
+  values forward," so it maps to `TsAlignMode::Backward`).
+- `Nearest` picks whichever neighbor (before or after) is chronologically closer,
+  breaking ties toward the earlier one; it underlies
+  [`DataFrameTsResampler::nearest()`](../dataframe-ts-resample/nearest.md).
+- The `fill`/`constant` overloads are a convenience for immediately gap-filling the
+  reindexed result — equivalent to calling the 2-argument overload and then
+  [`fill_gaps()`](fill_gaps.md) yourself, except `TsReindexFill::None` (a value not
+  present on `GapFillMode`) explicitly means "don't fill at all."
+- [`DataFrameTsAccessor::insert_gaps`](insert_gaps.md) and
+  [`DataFrameTsResampler::asfreq`](../dataframe-ts-resample/asfreq.md) are both
+  thin wrappers over this method with `TsAlignMode::Exact` and a regular
+  frequency-derived `target_axis`.
+- `DataFrame::ts()`/`ts(options)` auto-bind only the numeric `Series` columns on
+  the calling frame; a named `Timeline`/`TimeIndex` column meant for
+  `time_feature` is simply skipped rather than rejected, so a frame can carry
+  both value features and a named time-axis column at once (Example 2).
+- The `time_feature` overloads consume that column purely as an alignment key —
+  it does not appear in the output, which instead takes `target_axis` as its
+  new case labels, exactly like the case-labels-only overloads.
 
 ## Parameters
 
@@ -63,29 +87,44 @@ of using its case labels or `TsOptions.axis`.
     A new frame with `target_axis` as its case labels, and every bound feature
     reindexed according to `mode`.
 
-## Examples
+## Errors
 
-Example 1. Reindex onto a regular daily grid using each of the four alignment
-modes.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Reindex onto a regular daily grid using each of the four alignment modes.
+
+<!-- example: table/reference/dataframe_ts/align_to_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto prices = DataFrame(
-    {{"value", Shelf(pluss::make_series({100.0, 102.0, 110.0}))}},
-    Shelf(pluss::make_timeline({
-        "2024-01-01T00:00:00Z", "2024-01-02T00:00:00Z", "2024-01-05T00:00:00Z"})));
-std::cout << prices;
+#include <iostream>
 
-auto grid = Shelf(pluss::make_timeline({
-    "2024-01-01T00:00:00Z", "2024-01-02T00:00:00Z", "2024-01-03T00:00:00Z",
-    "2024-01-04T00:00:00Z", "2024-01-05T00:00:00Z"}));
+int main() {
+  using namespace pluss::table;
 
-auto exact = prices.ts().align_to(grid, TsAlignMode::Exact);
-std::cout << exact;
+  auto prices = DataFrame(
+      {{"value", Shelf(pluss::make_series({100.0, 102.0, 110.0}))}},
+      Shelf(pluss::make_timeline({
+          "2024-01-01T00:00:00Z", "2024-01-02T00:00:00Z", "2024-01-05T00:00:00Z"})));
+  std::cout << prices; std::cout << "\n";
+
+  auto grid = Shelf(pluss::make_timeline({
+      "2024-01-01T00:00:00Z", "2024-01-02T00:00:00Z", "2024-01-03T00:00:00Z",
+      "2024-01-04T00:00:00Z", "2024-01-05T00:00:00Z"}));
+
+  auto exact = prices.ts().align_to(grid, TsAlignMode::Exact);
+  std::cout << exact; std::cout << "\n";
+  auto backward = prices.ts().align_to(grid, TsAlignMode::Backward);
+  std::cout << backward; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (before)
+Output
 
 ```text
 ==================
@@ -96,11 +135,6 @@ std::cout << exact;
 2024-01-05 | 110  
 ------------------
 [3 cs x 1 feat]
-```
-
-### Output (Exact)
-
-```text
 ==================
            | value
 ------------------
@@ -111,20 +145,6 @@ std::cout << exact;
 2024-01-05 | 110  
 ------------------
 [5 cs x 1 feat]
-```
-
-`Exact` only fills in `2024-01-01`, `2024-01-02`, and `2024-01-05`, since those are
-the only grid ticks `prices` has an exact match for; `2024-01-03`/`2024-01-04` have
-no source row at all, so they're `NULL`.
-
-```cpp
-auto backward = prices.ts().align_to(grid, TsAlignMode::Backward);
-std::cout << backward;
-```
-
-### Output (Backward)
-
-```text
 ==================
            | value
 ------------------
@@ -136,27 +156,36 @@ std::cout << backward;
 ------------------
 [5 cs x 1 feat]
 ```
+<!-- /example -->
 
-`Backward` instead carries `2024-01-02`'s `102` forward through
-`2024-01-03`/`2024-01-04`, since that's the most recent known value at or before
-each of those ticks — this is the alignment mode
-[`DataFrameTsResampler::ffill()`](../dataframe-ts-resample/ffill.md) is built on.
+### Example 2
 
-Example 2. The `time_feature` overload, sourcing the axis from a named column
-instead of case labels.
+The `time_feature` overload, sourcing the axis from a named column instead of case labels.
 
+<!-- example: table/reference/dataframe_ts/align_to_2.cpp -->
 ```cpp
-auto prices_named = DataFrame(
-    {{"price_time", Shelf(pluss::make_timeline({
-          "2024-01-01T00:00:00Z", "2024-01-02T00:00:00Z", "2024-01-05T00:00:00Z"}))},
-     {"value", Shelf(pluss::make_series({100.0, 102.0, 110.0}))}});
-std::cout << prices_named;
+#include <pluss/pluss.h>
 
-auto exact_named = prices_named.ts().align_to("price_time", grid, TsAlignMode::Exact);
-std::cout << exact_named;
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto grid = Shelf(pluss::make_timeline({
+      "2024-01-01T00:00:00Z", "2024-01-02T00:00:00Z", "2024-01-03T00:00:00Z",
+      "2024-01-04T00:00:00Z", "2024-01-05T00:00:00Z"}));
+  auto prices_named = DataFrame(
+      {{"price_time", Shelf(pluss::make_timeline({
+            "2024-01-01T00:00:00Z", "2024-01-02T00:00:00Z", "2024-01-05T00:00:00Z"}))},
+       {"value", Shelf(pluss::make_series({100.0, 102.0, 110.0}))}});
+  std::cout << prices_named; std::cout << "\n";
+
+  auto exact_named = prices_named.ts().align_to("price_time", grid, TsAlignMode::Exact);
+  std::cout << exact_named; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (before)
+Output
 
 ```text
 ========================
@@ -167,11 +196,6 @@ std::cout << exact_named;
 2    | 2024-01-05  110  
 ------------------------
 [3 cs x 2 feat]
-```
-
-### Output (after)
-
-```text
 ==================
            | value
 ------------------
@@ -183,21 +207,34 @@ std::cout << exact_named;
 ------------------
 [5 cs x 1 feat]
 ```
+<!-- /example -->
 
-`.ts()` auto-binds only the numeric `value` feature — `price_time` is left alone
-on the underlying frame so `align_to("price_time", ...)` can still find it by
-name. The result matches the `Exact` output above; `price_time` itself drops out
-of the output columns, replaced by `grid` as the new case labels.
+### Example 3
 
-Example 3. Use the `fill`/`constant` overload to fill every still-unmatched cell
-in one call.
+Use the `fill`/`constant` overload to fill every still-unmatched cell in one call.
 
+<!-- example: table/reference/dataframe_ts/align_to_3.cpp -->
 ```cpp
-auto filled = prices.ts().align_to(grid, TsAlignMode::Exact, TsReindexFill::Constant, -1.0);
-std::cout << filled;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto prices = DataFrame(
+      {{"value", Shelf(pluss::make_series({100.0, 102.0, 110.0}))}},
+      Shelf(pluss::make_timeline({
+          "2024-01-01T00:00:00Z", "2024-01-02T00:00:00Z", "2024-01-05T00:00:00Z"})));
+  auto grid = Shelf(pluss::make_timeline({
+      "2024-01-01T00:00:00Z", "2024-01-02T00:00:00Z", "2024-01-03T00:00:00Z",
+      "2024-01-04T00:00:00Z", "2024-01-05T00:00:00Z"}));
+  auto filled = prices.ts().align_to(grid, TsAlignMode::Exact, TsReindexFill::Constant, -1.0);
+  std::cout << filled; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ==================
@@ -211,59 +248,81 @@ std::cout << filled;
 ------------------
 [5 cs x 1 feat]
 ```
+<!-- /example -->
 
-Same `Exact` alignment as before, but `TsReindexFill::Constant` immediately
-fills both still-`NULL` cells (`2024-01-03`, `2024-01-04`) with `-1` —
-equivalent to calling the 2-argument overload and then
-[`fill_gaps()`](fill_gaps.md) with `GapFillMode::Constant` yourself.
+### Example 4
 
-Example 4. Pass `TsReindexFill::Constant` without a `constant` value, to see it
-throw.
+Pass `TsReindexFill::Constant` without a `constant` value, to see it throw.
 
+<!-- example: table/reference/dataframe_ts/align_to_4.cpp -->
 ```cpp
-try {
-  auto out = prices.ts().align_to(grid, TsAlignMode::Exact, TsReindexFill::Constant);
-} catch (const pluss::Error& e) {
-  std::string msg(e.message());
-  std::cout << msg.substr(0, msg.find('\n')) << "\n";
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto prices = DataFrame(
+      {{"value", Shelf(pluss::make_series({100.0, 102.0, 110.0}))}},
+      Shelf(pluss::make_timeline({
+          "2024-01-01T00:00:00Z", "2024-01-02T00:00:00Z", "2024-01-05T00:00:00Z"})));
+  auto grid = Shelf(pluss::make_timeline({
+      "2024-01-01T00:00:00Z", "2024-01-02T00:00:00Z", "2024-01-03T00:00:00Z",
+      "2024-01-04T00:00:00Z", "2024-01-05T00:00:00Z"}));
+  try {
+    auto out = prices.ts().align_to(grid, TsAlignMode::Exact, TsReindexFill::Constant);
+  } catch (const pluss::Error& e) {
+    std::string msg(e.message());
+    std::cout << msg.substr(0, msg.find('\n')) << "\n";
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
 DataFrameTsAccessor::align_to: constant fill requires a value
 ```
+<!-- /example -->
 
-`constant` defaults to `std::nullopt`; `TsReindexFill::Constant` needs an
-actual value to fill with, so omitting it throws rather than silently falling
-back to `0.0`.
+### Example 5
 
-## Notes
+An error: a frame without a value cannot be used.
 
-- `Forward` is the mirror image of `Backward` — each gap takes the *next*
-  available value instead of the last one — and is what
-  [`DataFrameTsResampler::bfill()`](../dataframe-ts-resample/bfill.md) is built on
-  (deliberately the opposite naming: forward-*fill* means "carry backward-looking
-  values forward," so it maps to `TsAlignMode::Backward`).
-- `Nearest` picks whichever neighbor (before or after) is chronologically closer,
-  breaking ties toward the earlier one; it underlies
-  [`DataFrameTsResampler::nearest()`](../dataframe-ts-resample/nearest.md).
-- The `fill`/`constant` overloads are a convenience for immediately gap-filling the
-  reindexed result — equivalent to calling the 2-argument overload and then
-  [`fill_gaps()`](fill_gaps.md) yourself, except `TsReindexFill::None` (a value not
-  present on `GapFillMode`) explicitly means "don't fill at all."
-- [`DataFrameTsAccessor::insert_gaps`](insert_gaps.md) and
-  [`DataFrameTsResampler::asfreq`](../dataframe-ts-resample/asfreq.md) are both
-  thin wrappers over this method with `TsAlignMode::Exact` and a regular
-  frequency-derived `target_axis`.
-- `DataFrame::ts()`/`ts(options)` auto-bind only the numeric `Series` columns on
-  the calling frame; a named `Timeline`/`TimeIndex` column meant for
-  `time_feature` is simply skipped rather than rejected, so a frame can carry
-  both value features and a named time-axis column at once (Example 2).
-- The `time_feature` overloads consume that column purely as an alignment key —
-  it does not appear in the output, which instead takes `target_axis` as its
-  new case labels, exactly like the case-labels-only overloads.
+<!-- example: table/reference/dataframe_ts/align_to_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto prices = DataFrame(
+      {{"value", Shelf(pluss::make_series({100.0, 102.0, 110.0}))}},
+      Shelf(pluss::make_timeline({
+          "2024-01-01T00:00:00Z", "2024-01-02T00:00:00Z", "2024-01-05T00:00:00Z"})));
+
+  auto grid = Shelf(pluss::make_timeline({
+      "2024-01-01T00:00:00Z", "2024-01-02T00:00:00Z", "2024-01-03T00:00:00Z",
+      "2024-01-04T00:00:00Z", "2024-01-05T00:00:00Z"}));
+  DataFrame bad;
+  try {
+    auto exact = bad.ts().align_to(grid, TsAlignMode::Exact);
+  } catch (const pluss::Error& e) {
+    std::cout << "align_to: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+align_to: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -286,3 +345,4 @@ back to `0.0`.
     <span class="title">asfreq</span>
   </a>
 </div>
+

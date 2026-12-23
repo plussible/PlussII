@@ -5,7 +5,7 @@
 
 [Back to DataFrameLabelAccessor API Reference](../../dataframe_label_accessor_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 DataFrame DataFrameLabelAccessor::order(pluss::RangeView<std::string_view> names) const
@@ -24,6 +24,14 @@ whatever separator (custom or default) was used when the levels were
 originally created via [`set()`](set.md) — the separator is preserved across
 reordering.
 
+- This reorders **levels**, not rows — row order and every feature column are
+  untouched.
+- A custom separator passed to [`set()`](set.md) survives `order()` (and
+  [`swap()`](swap.md), which is built on it): the displayed composite label
+  keeps using whichever separator the levels were created with.
+- `names` must include every current level exactly once; a partial or
+  duplicated list throws.
+
 ## Parameters
 
 **names** (`pluss::RangeView<std::string_view>` /
@@ -36,25 +44,35 @@ Every current level name, in the new order you want them combined in.
 `DataFrame`
     A new frame with the same rows and values, its case-label levels reordered.
 
-## Examples
+## Practical Examples
 
-Example 1. Swap the order of a 2-level structured frame's levels.
+### Example 1
 
+Swap the order of a 2-level structured frame's levels.
+
+<!-- example: table/reference/dataframe_label/order_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto readings = DataFrame(
-    {{"region", Shelf(pluss::make_note({"east", "east", "west", "west"}))},
-     {"city",   Shelf(pluss::make_note({"Boston", "NYC", "LA", "SF"}))},
-     {"sales",  Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0}))}});
-auto grouped = readings.labels().set({"region", "city"}, true, "/");
-std::cout << grouped;
+#include <iostream>
 
-auto out = grouped.labels().order({"city", "region"});
-std::cout << out;
+int main() {
+  using namespace pluss::table;
+
+  auto readings = DataFrame(
+      {{"region", Shelf(pluss::make_note({"east", "east", "west", "west"}))},
+       {"city",   Shelf(pluss::make_note({"Boston", "NYC", "LA", "SF"}))},
+       {"sales",  Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0}))}});
+  auto grouped = readings.labels().set({"region", "city"}, true, "/");
+  std::cout << grouped; std::cout << "\n";
+
+  auto out = grouped.labels().order({"city", "region"});
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (before)
+Output
 
 ```text
 ===================
@@ -66,11 +84,6 @@ west/LA     | 30
 west/SF     | 40   
 -------------------
 [4 cs x 1 feat]
-```
-
-### Output (after)
-
-```text
 ===================
             | sales
 -------------------
@@ -81,65 +94,75 @@ SF/west     | 40
 -------------------
 [4 cs x 1 feat]
 ```
+<!-- /example -->
 
-`city` now comes first in every composite label (`"Boston"` before `"east"`,
-and so on). `grouped` was built with an explicit `"/"` separator, and
-`order()` preserves it — the composite label is still `"/"`-joined, just with
-the two parts swapped.
+### Example 2
 
-Example 2. Pass a partial list — fewer names than existing levels — to see
-the call throw.
+Pass a partial list — fewer names than existing levels — to see the call throw.
 
+<!-- example: table/reference/dataframe_label/order_2.cpp -->
 ```cpp
-try {
-  auto out = grouped.labels().order({"city"});
-} catch (const pluss::Error& e) {
-  std::string msg(e.message());
-  std::cout << msg.substr(0, msg.find('\n')) << "\n";
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto readings = DataFrame(
+      {{"region", Shelf(pluss::make_note({"east", "east", "west", "west"}))},
+       {"city",   Shelf(pluss::make_note({"Boston", "NYC", "LA", "SF"}))},
+       {"sales",  Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0}))}});
+  auto grouped = readings.labels().set({"region", "city"}, true, "/");
+  try {
+    auto out = grouped.labels().order({"city"});
+  } catch (const pluss::Error& e) {
+    std::string msg(e.message());
+    std::cout << msg.substr(0, msg.find('\n')) << "\n";
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
 DataFrame::order_caselbls: expected every case level exactly once
 ```
+<!-- /example -->
 
-`grouped` has 2 levels (`"region"`, `"city"`), so `order()` requires exactly 2
-names; passing only `"city"` throws instead of leaving `"region"` wherever it
-was.
+### Example 3
 
-Example 3. Pass a duplicated name — repeating one level instead of naming the
-other — to see a different throw.
+Pass a duplicated name — repeating one level instead of naming the other — to see a different throw.
 
+<!-- example: table/reference/dataframe_label/order_3.cpp -->
 ```cpp
-try {
-  auto out = grouped.labels().order({"city", "city"});
-} catch (const pluss::Error& e) {
-  std::string msg(e.message());
-  std::cout << msg.substr(0, msg.find('\n')) << "\n";
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto readings = DataFrame(
+      {{"region", Shelf(pluss::make_note({"east", "east", "west", "west"}))},
+       {"city",   Shelf(pluss::make_note({"Boston", "NYC", "LA", "SF"}))},
+       {"sales",  Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0}))}});
+  auto grouped = readings.labels().set({"region", "city"}, true, "/");
+  try {
+    auto out = grouped.labels().order({"city", "city"});
+  } catch (const pluss::Error& e) {
+    std::string msg(e.message());
+    std::cout << msg.substr(0, msg.find('\n')) << "\n";
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
 DataFrame::order_caselbls: duplicate case label 'city'
 ```
-
-Here the count matches (2 names for 2 levels), but `"city"` is listed twice
-and `"region"` not at all — the duplicate is caught explicitly rather than
-silently dropping `"region"` from the result.
-
-## Notes
-
-- This reorders **levels**, not rows — row order and every feature column are
-  untouched.
-- A custom separator passed to [`set()`](set.md) survives `order()` (and
-  [`swap()`](swap.md), which is built on it): the displayed composite label
-  keeps using whichever separator the levels were created with.
-- `names` must include every current level exactly once; a partial or
-  duplicated list throws.
+<!-- /example -->
 
 ## See Also
 
@@ -160,3 +183,4 @@ silently dropping `"region"` from the result.
     <span class="title">part</span>
   </a>
 </div>
+

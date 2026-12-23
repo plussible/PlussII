@@ -5,7 +5,7 @@
 
 [Back to DataFramePlotAccessor API Reference](../../dataframe_plot_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 pluss::pl::Studio DataFramePlotAccessor::heatmap(pluss::RangeView<std::string_view> features) const
@@ -51,18 +51,20 @@ explicitly replaces any non-finite aggregated cell (e.g. a `case_feature`/`featu
 combination with no matching rows at all) with `0` before rendering.
 ```
 
-## Choosing the features
-
-`heatmap(features, options)` with an empty feature list (`heatmap({}, options)`) takes its features from `options.features` or the accessor-level selection in `DataFramePlotOptions`, and otherwise from every numeric feature. Names in the call win over both. See [`line()`](line.md) for the rules and the error messages.
+- Two distinct modes selected entirely by overload shape — direct (raw matrix) versus
+  grouped (pivot-then-aggregate).
+- Direct mode's `features` may be empty: every numeric feature is drawn then, and text features are skipped (Example 5). A name that is not a feature raises an error (Example 6).
+- Direct mode preserves `NaN`; grouped mode zero-fills non-finite aggregated cells.
+- `borderless = true` also suppresses the default 30° y-tick rotation, not just cell
+  borders.
+- Returns a `pluss::pl::Studio` — see [`line()`](line.md)'s important callout for how to
+  view or save the result.
 
 ## Parameters
 
 **features** (`pluss::RangeView<std::string_view>`, direct mode)
 
-Numeric features to render as heatmap rows. At least one is required — an empty list
-throws `"DataFrame::plot().heatmap: at least one feature is required"` (this overload
-does **not** have the "infer every numeric feature" shorthand that
-[`box()`](box.md)/[`hist()`](hist.md)/etc. have).
+Numeric features to render as heatmap rows. An empty list draws every numeric feature of the frame, as `box()` and `hist()` do. A name that is not a feature of the frame raises an error.
 
 **case_feature** (`std::string_view`, grouped mode)
 
@@ -101,104 +103,238 @@ y-axis tick label rotation that's otherwise applied automatically.
 `pluss::pl::Studio`
     A figure with one pane containing a single heatmap trace.
 
-## Examples
+## Errors
 
-Example 1. Direct mode: two numeric features rendered as two heatmap rows, no aggregation.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable, or when a feature name is not in the frame (Example 6).
 
+## Practical Examples
+
+### Example 1
+
+Direct mode: two numeric features rendered as two heatmap rows, no aggregation.
+
+<!-- example: table/reference/dataframe_plot/heatmap_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto readings = DataFrame({
-    {"temp_c",     Shelf(pluss::make_series({18.0, 21.0, 25.0, 19.0}))},
-    {"humidity_%", Shelf(pluss::make_series({60.0, 55.0, 40.0, 65.0}))},
-}, Shelf(pluss::make_note({"Mon", "Tue", "Wed", "Thu"})));
+#include <iostream>
 
-auto chart = readings.plot().heatmap({"temp_c", "humidity_%"});
-chart.show();
-```
+int main() {
+  using namespace pluss::table;
 
-Two rows (`"temp_c"`, `"humidity_%"`), four columns (`"Mon"`..`"Thu"`, from `readings`' own
-row labels) — the raw values placed directly into the matrix.
+  auto readings = DataFrame({
+      {"temp_c",     Shelf(pluss::make_series({18.0, 21.0, 25.0, 19.0}))},
+      {"humidity_%", Shelf(pluss::make_series({60.0, 55.0, 40.0, 65.0}))},
+  }, Shelf(pluss::make_note({"Mon", "Tue", "Wed", "Thu"})));
 
-![Output of Example 1](img/heatmap-1.svg)
+  auto chart = readings.plot().heatmap({"temp_c", "humidity_%"});
 
-Example 2. Direct mode with `annotate_levels = true`, printing each value on its cell.
-
-```cpp
-HeatmapPlotOptions options;
-options.annotate_levels = true;
-
-auto chart = readings.plot().heatmap({"temp_c", "humidity_%"}, options);
-chart.show();
-```
-
-![Output of Example 2](img/heatmap-2.svg)
-
-Example 3. Grouped mode: long-format rows pivoted into a case-by-feature matrix, aggregated
-by mean (the default `op`).
-
-```cpp
-auto exam_rows = DataFrame({
-    {"campus", Shelf(pluss::make_note({"North", "North", "West", "West"}))},
-    {"exam",   Shelf(pluss::make_note({"Midterm", "Final", "Midterm", "Final"}))},
-    {"score",  Shelf(pluss::make_series({71.0, 88.0, 79.0, 95.0}))},
-});
-
-auto chart = exam_rows.plot().heatmap(
-    "campus", "exam", "score", DataFrame::GroupOp::Mean);
-chart.save_pdf("exam_heatmap.pdf");
-```
-
-`campus`'s two distinct values (`"North"`, `"West"`) become rows; `exam`'s two distinct
-values (`"Midterm"`, `"Final"`) become columns; each cell is the mean `score` for that
-campus/exam pair — here, each combination happens to have exactly one matching row, so the
-"mean" is just that row's own value.
-
-![Output of Example 3](img/heatmap-3.svg)
-
-Example 4. Grouped mode with a different aggregation (`Count`) and explicit options.
-
-```cpp
-HeatmapPlotOptions annotate_options;
-annotate_options.annotate_levels = true;
-
-auto chart = exam_rows.plot().heatmap(
-    "campus", "exam", "score", DataFrame::GroupOp::Count, annotate_options);
-chart.show();
-```
-
-Each cell now shows how many rows contributed to it (`1` for every campus/exam pair in this
-small example), rather than the mean score.
-
-![Output of Example 4](img/heatmap-4.svg)
-
-Example 5. Direct mode with an empty feature list throws — unlike several other methods on
-this accessor, `heatmap()`'s direct-mode overload has no "infer everything" shorthand.
-
-```cpp
-try {
-  auto bad = readings.plot().heatmap({});
-} catch (const pluss::Error& e) {
-  std::cout << e.message();
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
-DataFrame::plot().heatmap: at least one feature is required
+panes: 1
+```
+<!-- /example -->
+
+### Example 2
+
+Direct mode with `annotate_levels = true`, printing each value on its cell.
+
+<!-- example: table/reference/dataframe_plot/heatmap_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto readings = DataFrame({
+      {"temp_c",     Shelf(pluss::make_series({18.0, 21.0, 25.0, 19.0}))},
+      {"humidity_%", Shelf(pluss::make_series({60.0, 55.0, 40.0, 65.0}))},
+  }, Shelf(pluss::make_note({"Mon", "Tue", "Wed", "Thu"})));
+  HeatmapPlotOptions options;
+  options.annotate_levels = true;
+
+  auto chart = readings.plot().heatmap({"temp_c", "humidity_%"}, options);
+
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- Two distinct modes selected entirely by overload shape — direct (raw matrix) versus
-  grouped (pivot-then-aggregate).
-- Direct mode's `features` has no empty-list shorthand — at least one must be named.
-- Direct mode preserves `NaN`; grouped mode zero-fills non-finite aggregated cells.
-- `borderless = true` also suppresses the default 30° y-tick rotation, not just cell
-  borders.
-- Returns a `pluss::pl::Studio` — see [`line()`](line.md)'s important callout for how to
-  view or save the result.
+```text
+panes: 1
+```
+<!-- /example -->
+
+### Example 3
+
+Grouped mode: long-format rows pivoted into a case-by-feature matrix, aggregated by mean (the default `op`).
+
+<!-- example: table/reference/dataframe_plot/heatmap_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto exam_rows = DataFrame({
+      {"campus", Shelf(pluss::make_note({"North", "North", "West", "West"}))},
+      {"exam",   Shelf(pluss::make_note({"Midterm", "Final", "Midterm", "Final"}))},
+      {"score",  Shelf(pluss::make_series({71.0, 88.0, 79.0, 95.0}))},
+  });
+
+  auto chart = exam_rows.plot().heatmap(
+      "campus", "exam", "score", DataFrame::GroupOp::Mean);
+  chart.save_pdf("exam_heatmap.pdf");
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+panes: 1
+```
+<!-- /example -->
+
+### Example 4
+
+Grouped mode with a different aggregation (`Count`) and explicit options.
+
+<!-- example: table/reference/dataframe_plot/heatmap_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto exam_rows = DataFrame({
+      {"campus", Shelf(pluss::make_note({"North", "North", "West", "West"}))},
+      {"exam",   Shelf(pluss::make_note({"Midterm", "Final", "Midterm", "Final"}))},
+      {"score",  Shelf(pluss::make_series({71.0, 88.0, 79.0, 95.0}))},
+  });
+  HeatmapPlotOptions annotate_options;
+  annotate_options.annotate_levels = true;
+
+  auto chart = exam_rows.plot().heatmap(
+      "campus", "exam", "score", DataFrame::GroupOp::Count, annotate_options);
+
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+panes: 1
+```
+<!-- /example -->
+
+### Example 5
+
+Direct mode with an empty feature list draws every numeric feature; the text feature `day` is left out.
+
+<!-- example: table/reference/dataframe_plot/heatmap_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto readings = DataFrame({
+      {"temp_c",     Shelf(pluss::make_series({18.0, 21.0, 25.0, 19.0}))},
+      {"humidity_%", Shelf(pluss::make_series({60.0, 55.0, 40.0, 65.0}))},
+      {"day",        Shelf(pluss::make_note(std::vector<std::string>{"Mon", "Tue", "Wed", "Thu"}))},
+  });
+  auto chart = readings.plot().heatmap({});
+  std::cout << "panes: " << chart.panes().size() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+panes: 1
+```
+<!-- /example -->
+
+### Example 6
+
+An error: a name that is not a feature of the frame.
+
+<!-- example: table/reference/dataframe_plot/heatmap_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto readings = DataFrame({
+      {"temp_c",     Shelf(pluss::make_series({18.0, 21.0, 25.0, 19.0}))},
+      {"humidity_%", Shelf(pluss::make_series({60.0, 55.0, 40.0, 65.0}))},
+  });
+  try {
+    auto bad = readings.plot().heatmap({"pressure"});
+  } catch (const pluss::Error& e) {
+    std::cout << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+DataFrame: unknown column 'pressure'
+```
+<!-- /example -->
+
+### Example 6
+
+An error: a frame without a value cannot be used.
+
+<!-- example: table/reference/dataframe_plot/heatmap_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto readings = DataFrame({
+      {"temp_c",     Shelf(pluss::make_series({18.0, 21.0, 25.0, 19.0}))},
+      {"humidity_%", Shelf(pluss::make_series({60.0, 55.0, 40.0, 65.0}))},
+  });
+  try {
+    auto bad = readings.plot().heatmap({"pressure"});
+  } catch (const pluss::Error& e) {
+    std::cout << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+DataFrame: unknown column 'pressure'
+```
+<!-- /example -->
 
 ## See Also
 
@@ -217,3 +353,4 @@ DataFrame::plot().heatmap: at least one feature is required
     <span class="title">hist</span>
   </a>
 </div>
+

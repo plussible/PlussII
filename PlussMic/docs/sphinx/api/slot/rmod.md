@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: ebe79264eb51 -->
 
 # Slot::rmod
 

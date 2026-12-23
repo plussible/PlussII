@@ -1,0 +1,15 @@
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto events = DataFrame(
+      {{"ts", Shelf(pluss::make_timeline({"2024-06-01T09:30:00Z"}))}});
+  std::cout << events; std::cout << "\n";
+
+  auto out = events.tl().round("H");
+  std::cout << out; std::cout << "\n";
+  return 0;
+}

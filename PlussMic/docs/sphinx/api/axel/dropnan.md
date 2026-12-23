@@ -1,5 +1,5 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 2043fd940416 -->
+<!-- pluss-signature-hash: aee86d57fd7c -->
 
 # Axel::dropnan
 
@@ -20,7 +20,7 @@ Removes, from every registry, the states where any track holds a NaN. A missing 
 
 | Parameter | Meaning |
 |---|---|
-| `tracks` | The tracks to look at, a braced list, a vector or any range of names; empty (default) means every track. |
+| `fields` | The tracks to look at, a braced list, a vector or any range of names; empty (default) means every track. |
 | `all` | False (default) removes a state when any track looked at holds the value; true removes it only when all of them do. |
 
 ## Returns

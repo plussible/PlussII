@@ -5,7 +5,7 @@
 
 [Back to ContingencyTable API Reference](../../dataframe_contingency_accessor_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 ContingencyTable ContingencyTable::marginalize(std::string_view dim) const
@@ -21,6 +21,15 @@ the object.
 This is the retained-object equivalent of moving from a joint distribution to a
 lower-dimensional marginal distribution.
 
+- `marginalize(...)` changes the object itself: `ndim()`, `shape()`, `dims()`,
+  `to_array()`, `to_frame()`, and `facet()` all see the reduced table afterward.
+- The requested dimensions are removed from remembered default row/column hints as
+  well, so later plain `to_frame()` calls adapt to the smaller object.
+- If a marginalized dimension had previously been named in `condition(...)`, it is also
+  removed from the conditioned-dimension set.
+- Duplicate dimension names are rejected.
+- Unknown dimension names are rejected.
+
 ## Parameters
 
 **dim / dims**
@@ -33,32 +42,36 @@ One or more retained dimensions to sum away.
     A new retained table with the requested dimensions removed and their counts summed
     into the remaining cells.
 
-## When To Use It
+## Practical Examples
 
-Use `marginalize(...)` when one or more retained dimensions are no longer analytically
-important and should be collapsed out before rendering or normalization.
+### Example 1
 
-## Examples
+Sum `weekend` out of a three-way table to recover the ordinary `city × channel` counts.
 
-Example 1. Sum `weekend` out of a three-way table to recover the ordinary
-`city × channel` counts.
-
+<!-- example: table/reference/dataframe_contingency/marginalize_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto df = DataFrame({
-    {"city", Shelf(pluss::make_note({"A", "A", "B", "B", "B"}))},
-    {"channel", Shelf(pluss::make_note({"Cash", "Card", "Cash", "Cash", "Card"}))},
-    {"weekend", Shelf(pluss::make_note({"no", "no", "no", "yes", "yes"}))},
-});
+#include <iostream>
 
-auto out = df.contingency({"city", "channel", "weekend"})
-             .marginalize({"weekend"})
-             .to_frame({"city"}, {"channel"});
-std::cout << out;
+int main() {
+  using namespace pluss::table;
+
+  auto df = DataFrame({
+      {"city", Shelf(pluss::make_note({"A", "A", "B", "B", "B"}))},
+      {"channel", Shelf(pluss::make_note({"Cash", "Card", "Cash", "Cash", "Card"}))},
+      {"weekend", Shelf(pluss::make_note({"no", "no", "no", "yes", "yes"}))},
+  });
+
+  auto out = df.contingency({"city", "channel", "weekend"})
+               .marginalize({"weekend"})
+               .to_frame({"city"}, {"channel"});
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 =======================
@@ -69,18 +82,34 @@ std::cout << out;
 -----------------------
 [2 cs x 3 feat]
 ```
+<!-- /example -->
 
-Example 2. Marginalize a different dimension and project the result on a
-different pair of axes.
+### Example 2
 
+Marginalize a different dimension and project the result on a different pair of axes.
+
+<!-- example: table/reference/dataframe_contingency/marginalize_2.cpp -->
 ```cpp
-auto out = df.contingency({"city", "channel", "weekend"})
-             .marginalize({"channel"})
-             .to_frame({"city"}, {"weekend"});
-std::cout << out;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto df = DataFrame({
+      {"city", Shelf(pluss::make_note({"A", "A", "B", "B", "B"}))},
+      {"channel", Shelf(pluss::make_note({"Cash", "Card", "Cash", "Cash", "Card"}))},
+      {"weekend", Shelf(pluss::make_note({"no", "no", "no", "yes", "yes"}))},
+  });
+  auto out = df.contingency({"city", "channel", "weekend"})
+               .marginalize({"channel"})
+               .to_frame({"city"}, {"weekend"});
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 =======================
@@ -91,18 +120,34 @@ std::cout << out;
 -----------------------
 [2 cs x 3 feat]
 ```
+<!-- /example -->
 
-Example 3. Marginalizing multiple dimensions at once keeps summing until only
-the requested remainder is left.
+### Example 3
 
+Marginalizing multiple dimensions at once keeps summing until only the requested remainder is left.
+
+<!-- example: table/reference/dataframe_contingency/marginalize_3.cpp -->
 ```cpp
-auto out = df.contingency({"city", "channel", "weekend"})
-             .marginalize({"channel", "weekend"})
-             .to_frame({"city"}, {});
-std::cout << out;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto df = DataFrame({
+      {"city", Shelf(pluss::make_note({"A", "A", "B", "B", "B"}))},
+      {"channel", Shelf(pluss::make_note({"Cash", "Card", "Cash", "Cash", "Card"}))},
+      {"weekend", Shelf(pluss::make_note({"no", "no", "no", "yes", "yes"}))},
+  });
+  auto out = df.contingency({"city", "channel", "weekend"})
+               .marginalize({"channel", "weekend"})
+               .to_frame({"city"}, {});
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 =================
@@ -113,14 +158,10 @@ std::cout << out;
 -----------------
 [2 cs x 2 feat]
 ```
+<!-- /example -->
 
-## Notes
+## See Also
 
-- `marginalize(...)` changes the object itself: `ndim()`, `shape()`, `dims()`,
-  `to_array()`, `to_frame()`, and `facet()` all see the reduced table afterward.
-- The requested dimensions are removed from remembered default row/column hints as
-  well, so later plain `to_frame()` calls adapt to the smaller object.
-- If a marginalized dimension had previously been named in `condition(...)`, it is also
-  removed from the conditioned-dimension set.
-- Duplicate dimension names are rejected.
-- Unknown dimension names are rejected.
+
+
+

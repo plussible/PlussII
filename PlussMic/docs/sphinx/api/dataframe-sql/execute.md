@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 36615c6a9f4e -->
 
 # DataFrameSqlAccessor::execute
 
@@ -16,6 +17,11 @@ Runs one SQL statement against the frame and returns the result as a new `DataFr
 the statement as the table `df`, and the statement runs in a fresh in-memory SQLite workspace each time, so
 nothing is kept between calls.
 
+- Use `execute` for a statement you run once. When the same statement shape runs many times with different
+  values, [`prepare`](prepare.md) keeps the call site small.
+- [`DataFrame::sql`](../dataframe/sql.md) takes `SqlOptions` for extra joinable sources, default parameters and
+  limits.
+
 ## Parameters
 
 **statement** (`std::string_view`)
@@ -28,23 +34,37 @@ The SQL text. Refer to the frame as `df`. The statement may not contain `{name}`
 `DataFrame`
     The rows the statement produced, with the column names the statement gave them.
 
-## Examples
+## Errors
 
-Example 1. Filter rows and choose columns.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Filter rows and choose columns.
+
+<!-- example: table/reference/dataframe_sql/execute_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto orders = DataFrame({
-    {"id",    Shelf(pluss::make_series({1, 2, 3}))},
-    {"sales", Shelf(pluss::make_series({100.0, 120.0, 90.0}))},
-    {"city",  Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
-});
+#include <iostream>
 
-std::cout << orders.sql().execute("SELECT id, sales FROM df WHERE sales > 95");
+int main() {
+  using namespace pluss::table;
+
+  auto orders = DataFrame({
+      {"id",    Shelf(pluss::make_series({1, 2, 3}))},
+      {"sales", Shelf(pluss::make_series({100.0, 120.0, 90.0}))},
+      {"city",  Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
+  });
+
+  std::cout << orders.sql().execute("SELECT id, sales FROM df WHERE sales > 95");
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ==================
@@ -55,14 +75,31 @@ std::cout << orders.sql().execute("SELECT id, sales FROM df WHERE sales > 95");
 ------------------
 [2 cs x 2 feat]
 ```
+<!-- /example -->
 
-Example 2. Aggregate.
+### Example 2
 
+Aggregate.
+
+<!-- example: table/reference/dataframe_sql/execute_2.cpp -->
 ```cpp
-std::cout << orders.sql().execute("SELECT COUNT(*) AS n, SUM(sales) AS total FROM df");
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto orders = DataFrame({
+      {"id",    Shelf(pluss::make_series({1, 2, 3}))},
+      {"sales", Shelf(pluss::make_series({100.0, 120.0, 90.0}))},
+      {"city",  Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
+  });
+  std::cout << orders.sql().execute("SELECT COUNT(*) AS n, SUM(sales) AS total FROM df");
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ==================
@@ -72,14 +109,31 @@ std::cout << orders.sql().execute("SELECT COUNT(*) AS n, SUM(sales) AS total FRO
 ------------------
 [1 cs x 2 feat]
 ```
+<!-- /example -->
 
-Example 3. Sort.
+### Example 3
 
+Sort.
+
+<!-- example: table/reference/dataframe_sql/execute_3.cpp -->
 ```cpp
-std::cout << orders.sql().execute("SELECT city, sales FROM df ORDER BY sales DESC");
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto orders = DataFrame({
+      {"id",    Shelf(pluss::make_series({1, 2, 3}))},
+      {"sales", Shelf(pluss::make_series({100.0, 120.0, 90.0}))},
+      {"city",  Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
+  });
+  std::cout << orders.sql().execute("SELECT city, sales FROM df ORDER BY sales DESC");
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ====================
@@ -91,29 +145,75 @@ std::cout << orders.sql().execute("SELECT city, sales FROM df ORDER BY sales DES
 --------------------
 [3 cs x 2 feat]
 ```
+<!-- /example -->
 
-Example 4. A statement that names a column that does not exist throws.
+### Example 4
 
+A statement that names a column that does not exist throws.
+
+<!-- example: table/reference/dataframe_sql/execute_4.cpp -->
 ```cpp
-try {
-  auto out = orders.sql().execute("SELECT nope FROM df");
-} catch (const pluss::Error& e) {
-  std::cout << e.message() << "\n";
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto orders = DataFrame({
+      {"id",    Shelf(pluss::make_series({1, 2, 3}))},
+      {"sales", Shelf(pluss::make_series({100.0, 120.0, 90.0}))},
+      {"city",  Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
+  });
+  try {
+    auto out = orders.sql().execute("SELECT nope FROM df");
+  } catch (const pluss::Error& e) {
+    std::cout << e.message() << "\n";
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
 DataFrame::sql().execute: the statement could not be prepared: no such column: nope
 ```
+<!-- /example -->
 
-## Notes
+### Example 5
 
-- Use `execute` for a statement you run once. When the same statement shape runs many times with different
-  values, [`prepare`](prepare.md) keeps the call site small.
-- [`DataFrame::sql`](../dataframe/sql.md) takes `SqlOptions` for extra joinable sources, default parameters and
-  limits.
+An error: a frame without a value cannot be used.
+
+<!-- example: table/reference/dataframe_sql/execute_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto orders = DataFrame({
+      {"id",    Shelf(pluss::make_series({1, 2, 3}))},
+      {"sales", Shelf(pluss::make_series({100.0, 120.0, 90.0}))},
+      {"city",  Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
+  });
+  DataFrame bad;
+  try {
+    std::cout << bad.sql().execute("SELECT id, sales FROM df WHERE sales > 95");
+  } catch (const pluss::Error& e) {
+    std::cout << "execute: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+execute: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -126,3 +226,4 @@ DataFrame::sql().execute: the statement could not be prepared: no such column: n
     <span class="title">prepare</span>
   </a>
 </div>
+

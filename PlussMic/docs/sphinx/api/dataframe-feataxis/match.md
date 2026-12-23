@@ -17,6 +17,13 @@ Selects every feature whose **name** matches `pattern`, an ECMAScript regular
 expression, searched (not required to match the whole name) against each
 feature name. Case labels and row order are preserved unchanged.
 
+- Uses `std::regex_search`, not `std::regex_match` — the pattern only needs to
+  be found somewhere in the name unless you anchor it yourself with `^`/`$`.
+- An invalid regular expression throws immediately, before any matching is
+  attempted.
+- A `pattern` that matches nothing returns a frame with zero features but the
+  same case labels and row count.
+
 ## Parameters
 
 **pattern** (`std::string_view`)
@@ -31,24 +38,38 @@ unless you anchor with `^`/`$` yourself.
     A new frame with only the matching features; same case labels and rows as
     the source. Throws if `pattern` isn't a valid regular expression.
 
-## Examples
+## Errors
 
-Example 1. Select every feature whose name starts with `"sales_"`.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Select every feature whose name starts with `"sales_"`.
+
+<!-- example: table/reference/dataframe_feataxis/match_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto orders = DataFrame(
-    {{"sales_units", Shelf(pluss::make_series({100.0, 120.0, 90.0}))},
-     {"sales_price", Shelf(pluss::make_series({1.5, 2.0, 1.8}))},
-     {"city",        Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}});
-std::cout << orders;
+#include <iostream>
 
-auto out = orders.feataxis().match("^sales_");
-std::cout << out;
+int main() {
+  using namespace pluss::table;
+
+  auto orders = DataFrame(
+      {{"sales_units", Shelf(pluss::make_series({100.0, 120.0, 90.0}))},
+       {"sales_price", Shelf(pluss::make_series({1.5, 2.0, 1.8}))},
+       {"city",        Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}});
+  std::cout << orders; std::cout << "\n";
+
+  auto out = orders.feataxis().match("^sales_");
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (before)
+Output
 
 ```text
 =======================================
@@ -59,11 +80,6 @@ std::cout << out;
 2    | 90           1.8          Kumasi
 ---------------------------------------
 [3 cs x 3 feat]
-```
-
-### Output (after)
-
-```text
 ===============================
      | sales_units  sales_price
 -------------------------------
@@ -73,26 +89,33 @@ std::cout << out;
 -------------------------------
 [3 cs x 2 feat]
 ```
+<!-- /example -->
 
-The `^sales_` anchor requires the name to *start* with `"sales_"` — both
-`"sales_units"` and `"sales_price"` qualify; `"city"` doesn't.
+### Example 2
 
-Example 2. Match a name *ending* in a given character, something `like()`'s
-plain substring search can't express on its own.
+Match a name *ending* in a given character, something `like()`'s plain substring search can't express on its own.
 
+<!-- example: table/reference/dataframe_feataxis/match_2.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto orders = DataFrame(
-    {{"sales_units", Shelf(pluss::make_series({100.0, 120.0, 90.0}))},
-     {"sales_price", Shelf(pluss::make_series({1.5, 2.0, 1.8}))},
-     {"city",        Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}});
+#include <iostream>
 
-auto out = orders.feataxis().match("e$");
-std::cout << out;
+int main() {
+  using namespace pluss::table;
+
+  auto orders = DataFrame(
+      {{"sales_units", Shelf(pluss::make_series({100.0, 120.0, 90.0}))},
+       {"sales_price", Shelf(pluss::make_series({1.5, 2.0, 1.8}))},
+       {"city",        Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}});
+
+  auto out = orders.feataxis().match("e$");
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ==================
@@ -104,46 +127,73 @@ std::cout << out;
 ------------------
 [3 cs x 1 feat]
 ```
+<!-- /example -->
 
-Only `"sales_price"` ends in `"e"`; `"sales_units"` ends in `"s"` and `"city"`
-ends in `"y"`. `$` anchors the match to the end of the name, the same way
-`^` anchored it to the start in Example 1 — neither anchor is implied unless
-you write it yourself, since matching uses `std::regex_search`.
+### Example 3
 
-Example 3. Pass an invalid regular expression to see the call throw.
+Pass an invalid regular expression to see the call throw.
 
+<!-- example: table/reference/dataframe_feataxis/match_3.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto orders = DataFrame(
-    {{"sales_units", Shelf(pluss::make_series({100.0, 120.0, 90.0}))}});
+#include <iostream>
 
-try {
-  auto out = orders.feataxis().match("[");
-} catch (const pluss::Error& e) {
-  std::cout << std::string(e.message()).substr(0, 46) << "...\n";
+int main() {
+  using namespace pluss::table;
+
+  auto orders = DataFrame(
+      {{"sales_units", Shelf(pluss::make_series({100.0, 120.0, 90.0}))}});
+
+  try {
+    auto out = orders.feataxis().match("[");
+  } catch (const pluss::Error& e) {
+    std::cout << std::string(e.message()).substr(0, 46) << "...\n";
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
 DataFrame::feataxis().match: invalid regex '['...
 ```
+<!-- /example -->
 
-`"["` is an unterminated character class, not a valid ECMAScript regex, so
-construction fails before any feature name is even checked. The full message
-also includes the C++ standard library's own regex-error text after this
-prefix, which varies by standard library implementation.
+### Example 4
 
-## Notes
+An error: a frame without a value cannot be used.
 
-- Uses `std::regex_search`, not `std::regex_match` — the pattern only needs to
-  be found somewhere in the name unless you anchor it yourself with `^`/`$`.
-- An invalid regular expression throws immediately, before any matching is
-  attempted.
-- A `pattern` that matches nothing returns a frame with zero features but the
-  same case labels and row count.
+<!-- example: table/reference/dataframe_feataxis/match_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto orders = DataFrame(
+      {{"sales_units", Shelf(pluss::make_series({100.0, 120.0, 90.0}))},
+       {"sales_price", Shelf(pluss::make_series({1.5, 2.0, 1.8}))},
+       {"city",        Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))}});
+  DataFrame bad;
+  try {
+    auto out = bad.feataxis().match("^sales_");
+  } catch (const pluss::Error& e) {
+    std::cout << "match: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+match: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -161,3 +211,4 @@ prefix, which varies by standard library implementation.
     <span class="title">note</span>
   </a>
 </div>
+

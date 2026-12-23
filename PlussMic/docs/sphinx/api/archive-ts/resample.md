@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: de6fea103442 -->
 
 # ArchiveTimeSeriesAccessor::resample
 

@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: ab61dee257a4 -->
 
 # Slot::cummax
 

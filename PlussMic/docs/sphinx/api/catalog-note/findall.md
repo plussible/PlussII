@@ -1,115 +1,208 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: ded67a67fccc -->
+<!-- pluss-signature-hash: 1c4d1c3a2b04 -->
 
 # CatalogNoteAccessor::findall
 
 [Back to CatalogNoteAccessor API Reference](../../catalog_note_accessor_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
-std::unordered_map<std::string, pluss::table::DataFrame>
-std::unordered_map<std::string, pluss::table::DataFrame> CatalogNoteAccessor::findall(std::string_view pattern) const
-
-std::unordered_map<std::string, pluss::table::DataFrame>
-std::unordered_map<std::string, pluss::table::DataFrame> CatalogNoteAccessor::findall(
-    std::string_view pattern, const pluss::table::TextOptions& options) const
+pluss::kindle::Catalog pluss::kindle::CatalogNoteAccessor::findall(std::string_view pattern) const
+pluss::kindle::Catalog pluss::kindle::CatalogNoteAccessor::findall(std::string_view pattern, const pluss::table::TextOptions& options) const
 ```
 
 ## What It Does
 
-Extracts every non-overlapping regex match from each bound key's text, returning **one
-`pluss::table::DataFrame` per bound key** (not a `Catalog`) — unlike every other method
-on this accessor, `findall()` genuinely leaves the kindle model. Each returned
-`DataFrame` has one `match_N` column per match position (as many columns as the
-value with the most matches needs), one row per original catalog row, with shorter
-values' extra columns left empty.
-
-```{important} CatalogNoteAccessor requires every bound key to be Note-kind
-Same precondition as every method on this accessor — see
-[`CatalogNoteAccessor::strip`](strip.md)'s own important callout for the full
-explanation and the exact throw message.
-```
-
-```{important} Returns one DataFrame per key, not a Catalog
-findall() (along with split() and partition()) breaks the "every method returns a
-Catalog" pattern the rest of this accessor follows -- the match structure genuinely
-doesn't fit back into one Note-kind stream per key, so it comes back as a
-std::unordered_map<std::string, pluss::table::DataFrame>, one map entry per bound key
-name.
-```
+Finds every match of a pattern in the text of each key and returns the matches as new keys named `match_0`, `match_1`, ...: the first match of each text under the first key, the second under the next, and so on. A text with fewer matches leaves the later keys missing.
 
 ## Parameters
 
-**pattern** (`std::string_view`)
-
-A regular expression — matches are extracted, not just tested for.
-
-**options** (`pluss::table::TextOptions`, two-argument overload only)
-
-`options.case_sensitive` (default `true`) is the field that matters here;
-`options.regex` is implicitly `true` for this method regardless of what's passed.
+| Parameter | Meaning |
+|---|---|
+| `pattern` | The regular expression to find. |
+| `options` | The one-argument form reads `pattern` as a regular expression. With a `TextOptions` the pattern is plain text unless `regex` is true; `case_sensitive` (default true) and `limit` (the most matches for each text; `-1`, the default, keeps all) apply. The new keys are always named `match_N`. |
 
 ## Returns
 
-`std::unordered_map<std::string, pluss::table::DataFrame>`
-    One entry per bound key, keyed by key name. Each `DataFrame` has one `match_N`
-    column per match position and one row per original value.
+A `Catalog`
 
-## Examples
+## Errors
 
-Example 1. Extracting lowercase-letter runs from an email-like string produces three
-match columns (the local part, the domain name, and the TLD, each being a separate
-run of lowercase letters).
+Raises `pluss::Error` when the catalog selects other than one key or the key does not hold text, and when the key was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Finds every run of digits.
+
+<!-- example: kindle/reference/catalog_note/findall_1.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
+#include <pluss/pluss.h>
 
-auto ct = pluss::kindle::Catalog({
-    "email"_k = pluss::kindle::Stream(pluss::make_note({"a@x.com", "b@y.com"})),
-});
-auto result = ct.nt().findall("[a-z]+");
-for (const auto& [key, frame] : result) {
-  std::cout << "key=" << key << "\n" << frame;
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({{"text", Stream(pluss::make_note({"a1b22", "c333", "none"}))}, {"n", Stream(pluss::make_series({1.0, 1.0, 1.0}))}});
+  std::cout << data.keys({"text"}).nt().findall("[0-9]+") << "\n";
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
-key=email
-================================
-     | match_0  match_1  match_2
---------------------------------
-0    | a        x        com    
-1    | b        y        com    
---------------------------------
-[2 cs x 3 feat]
+========================================================================================================================
+kindle::Catalog  keys=2
+keys: [match_0, match_1]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+match_0                  | Note         | Note             | 3       | [1, 333, NULL]                                   
+match_1                  | Note         | Note             | 3       | [22, NULL, NULL]                                 
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 2
+
+Finds letters without regard to case.
+
+<!-- example: kindle/reference/catalog_note/findall_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({{"text", Stream(pluss::make_note({"aBc", "Dd1"}))}, {"n", Stream(pluss::make_series({1.0, 1.0}))}});
+  std::cout << data.keys({"text"}).nt().findall("[a-c]", {.regex = true, .case_sensitive = false}) << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- See the important callouts above.
-- Column count is driven by the value with the most matches — shorter matches leave
-  trailing columns empty for that row.
-- Matches are always non-overlapping, same as [`count()`](count.md).
+```text
+========================================================================================================================
+kindle::Catalog  keys=3
+keys: [match_0, match_1, match_2]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+match_0                  | Note         | Note             | 2       | [a, NULL]                                        
+match_1                  | Note         | Note             | 2       | [B, NULL]                                        
+match_2                  | Note         | Note             | 2       | [c, NULL]                                        
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 3
+
+Limits how many matches are kept for each text.
+
+<!-- example: kindle/reference/catalog_note/findall_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({{"text", Stream(pluss::make_note({"a1b22c333", "x9"}))}, {"n", Stream(pluss::make_series({1.0, 1.0}))}});
+  std::cout << data.keys({"text"}).nt().findall("[0-9]+", {.regex = true, .limit = 2}) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+kindle::Catalog  keys=2
+keys: [match_0, match_1]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+match_0                  | Note         | Note             | 2       | [1, 9]                                           
+match_1                  | Note         | Note             | 2       | [22, NULL]                                       
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 4
+
+A pattern that does not match anything gives no match keys.
+
+<!-- example: kindle/reference/catalog_note/findall_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({{"text", Stream(pluss::make_note({"abc", "def"}))}, {"n", Stream(pluss::make_series({1.0, 1.0}))}});
+  std::cout << data.keys({"text"}).nt().findall("[0-9]+") << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+kindle::Catalog  keys=0
+keys: []
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 5
+
+The expansions read exactly one key; with two keys selected the call raises.
+
+<!-- example: kindle/reference/catalog_note/findall_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({{"text", Stream(pluss::make_note({"a-b", "c-d"}))}, {"other", Stream(pluss::make_note({"e-f", "g-h"}))}});
+  try {
+    std::cout << data.nt().findall("[0-9]+") << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "findall: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+findall: Catalog::nt().findall requires one key; select it with keys({"name"}).nt()
+```
+<!-- /example -->
 
 ## See Also
 
-- [`CatalogNoteAccessor::split`](split.md): breaks text apart at delimiter matches,
-  rather than extracting the matches themselves.
-- [`CatalogNoteAccessor::partition`](partition.md): a fixed 3-column split that also
-  keeps the separator.
-- [`CatalogNoteAccessor::count`](count.md): counts matches instead of extracting them.
-- [`Catalog::nt`](../catalog/nt.md): the entry point this accessor is reached from.
-
-<div class="pluss-inline-prev-next">
-  <a class="prev-link" href="ends.html">
-    <span class="label">Previous</span>
-    <span class="title">ends</span>
-  </a>
-  <a class="next-link" href="fullmatch.html">
-    <span class="label">Next</span>
-    <span class="title">fullmatch</span>
-  </a>
-</div>
+- [`CatalogNoteAccessor`](../../catalog_note_accessor_api_reference)

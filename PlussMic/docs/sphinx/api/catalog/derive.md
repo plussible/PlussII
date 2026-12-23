@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: d2581180fae3 -->
 
 # Catalog::derive
 

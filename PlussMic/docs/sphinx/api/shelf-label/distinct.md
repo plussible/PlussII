@@ -17,6 +17,9 @@ order. With `dropnull = false`, a single `NULL` is kept (at the position of
 its first occurrence) if any case label is null; with the default
 `dropnull = true`, `NULL` is excluded entirely.
 
+- The result carries no case labels of its own; it prints with a plain
+  default integer index.
+
 ## Parameters
 
 **dropnull** (`bool`, default `true`)
@@ -30,21 +33,35 @@ one `NULL` entry is kept.
     The distinct case-label values, in first-occurrence order, `display_name`
     `"distinct"`, plain default integer index.
 
-## Examples
+## Errors
 
-Example 1. Case labels with one repeated value.
+Raises `pluss::Error` when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Case labels with one repeated value.
+
+<!-- example: table/reference/shelf_label/distinct_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto tagged = Shelf(pluss::make_series({100.0, 200.0, 150.0, 90.0}))
-                  .label().set(Shelf(pluss::make_note({"east", "west", "east", "north"})));
+#include <iostream>
 
-auto out = tagged.label().distinct();
-std::cout << out;
+int main() {
+  using namespace pluss::table;
+
+  auto tagged = Shelf(pluss::make_series({100.0, 200.0, 150.0, 90.0}))
+                    .label().set(Shelf(pluss::make_note({"east", "west", "east", "north"})));
+
+  auto out = tagged.label().distinct();
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  east
@@ -52,43 +69,74 @@ std::cout << out;
 2  north
 Name: distinct, ptype: Note
 ```
+<!-- /example -->
 
-`"east"` appears twice (rows `0` and `2`) but only once in the result, at the
-position of its first occurrence.
+### Example 2
 
-Example 2. Pass `dropnull = false` to keep one `NULL` entry instead of
-excluding it.
+Pass `dropnull = false` to keep one `NULL` entry instead of excluding it.
 
+<!-- example: table/reference/shelf_label/distinct_2.cpp -->
 ```cpp
-auto with_gap = Shelf(pluss::make_series({100.0, 150.0, 200.0, 90.0}))
-                    .label().set(Shelf(pluss::make_note({"10", "x", "20", "10"}),
-                                        pluss::make_series(std::vector<bool>{true, false, true, true})));
+#include <pluss/pluss.h>
 
-std::cout << with_gap.label().distinct();
-std::cout << with_gap.label().distinct(false);
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto with_gap = Shelf(pluss::make_series({100.0, 150.0, 200.0, 90.0}))
+                      .label().set(Shelf(pluss::make_note({"10", "x", "20", "10"}),
+                                          pluss::make_series(std::vector<bool>{true, false, true, true})));
+
+  std::cout << with_gap.label().distinct();
+  std::cout << with_gap.label().distinct(false);
+  return 0;
+}
 ```
 
-### Output (default dropnull = true)
+Output
 
 ```text
 0  10
 1  20
 Name: distinct, ptype: Note
-```
-
-### Output (dropnull = false)
-
-```text
 0  10
 1  NULL
 2  20
 Name: distinct, ptype: Note
 ```
+<!-- /example -->
 
-## Notes
+### Example 3
 
-- The result carries no case labels of its own; it prints with a plain
-  default integer index.
+An error: a shelf without a value cannot be used.
+
+<!-- example: table/reference/shelf_label/distinct_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto tagged = Shelf(pluss::make_series({100.0, 200.0, 150.0, 90.0}))
+                    .label().set(Shelf(pluss::make_note({"east", "west", "east", "north"})));
+  Shelf bad;
+  try {
+    auto out = bad.label().distinct();
+  } catch (const pluss::Error& e) {
+    std::cout << "distinct: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+distinct: Shelf: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -105,3 +153,4 @@ Name: distinct, ptype: Note
     <span class="title">duplicated</span>
   </a>
 </div>
+

@@ -1,5 +1,5 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 26c16da5020b -->
+<!-- pluss-signature-hash: b63655008df4 -->
 
 # Stream::mean
 

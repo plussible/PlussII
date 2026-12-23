@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 1a4f1cf54ad4 -->
 
 # Stream::pow
 

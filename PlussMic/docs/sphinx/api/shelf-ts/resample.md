@@ -4,7 +4,7 @@
 
 [Back to TimeSeriesAccessor API Reference](../../shelf_ts_accessor_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
 TimeSeriesResample TimeSeriesAccessor::resample(const Shelf& axis, std::string_view freq, ResampleOp op = ResampleOp::Mean, std::int64_t step = 1) const
@@ -34,6 +34,19 @@ position in a bucket with plain floating-point arithmetic — one missing entry
 poisons its entire bucket to `NULL`, rather than being skipped and computed
 over the remaining real observations in that bucket.
 ```
+
+- Every bucket in the contiguous grid from the data's minimum to maximum tick
+  appears in the result, even ones with zero observations — `resample()` never
+  silently skips empty periods.
+- `Sum`/`Count` on an empty bucket produce `0`; `Mean`/`Min`/`Max`/`First`/
+  `Last` produce `NULL`.
+- Bucket boundaries default to `closed = Left`, `label = Left`, `origin =
+  StartDay` — the first bucket starts at midnight (in the axis's own time
+  zone) on the day of the earliest observation, and each period is
+  `[start, start + freq)`.
+- See the important callout above: a missing value inside a bucket poisons
+  that bucket's `Sum`/`Mean` entirely, the same way it does for
+  [`rolling_block()`](rolling_block.md).
 
 ## Parameters
 
@@ -66,52 +79,74 @@ A frequency multiplier — for example `step = 6` with `freq = "H"` produces
     bucket boundaries, `values` is a `Series` shelf of the aggregated result,
     one entry per bucket, in the same order.
 
-## Examples
+## Errors
 
-Example 1. Daily buckets, summed — including an empty bucket for a day with no
-observations at all.
+Raises `pluss::Error` when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Daily buckets, summed — including an empty bucket for a day with no observations at all.
+
+<!-- example: table/reference/shelf_ts/resample_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto axis = Shelf(pluss::make_timeline({
-    "2024-01-01T08:00:00Z", "2024-01-01T20:00:00Z",
-    "2024-01-03T10:00:00Z", "2024-01-03T15:00:00Z"}));
-auto readings = Shelf(pluss::make_series({10.0, 20.0, 30.0, 5.0}));
+#include <iostream>
 
-auto summed = readings.ts().resample(axis, "D", pluss::subsp::stats::ts::ResampleOp::Sum);
-std::cout << summed.labels;
-std::cout << summed.values;
+int main() {
+  using namespace pluss::table;
+
+  auto axis = Shelf(pluss::make_timeline({
+      "2024-01-01T08:00:00Z", "2024-01-01T20:00:00Z",
+      "2024-01-03T10:00:00Z", "2024-01-03T15:00:00Z"}));
+  auto readings = Shelf(pluss::make_series({10.0, 20.0, 30.0, 5.0}));
+
+  auto summed = readings.ts().resample(axis, "D", pluss::subsp::stats::ts::ResampleOp::Sum);
+  std::cout << summed.labels;
+  std::cout << summed.values;
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  2024-01-01
 1  2024-01-02
 2  2024-01-03
-
 ptype: Timeline
 0  30
 1  0
 2  35
-
 ptype: Series
 ```
+<!-- /example -->
 
-`2024-01-01`'s bucket sums its two observations (`10 + 20 = 30`); `2024-01-02`
-has no observations at all, but still appears in the regular daily grid with a
-sum of `0`; `2024-01-03` sums `30 + 5 = 35`.
+### Example 2
 
-Example 2. The same axis, aggregated with `Mean` instead — an empty bucket is
-`NULL`, not `0`.
+The same axis, aggregated with `Mean` instead — an empty bucket is `NULL`, not `0`.
 
+<!-- example: table/reference/shelf_ts/resample_2.cpp -->
 ```cpp
-auto mean = readings.ts().resample(axis, "D", pluss::subsp::stats::ts::ResampleOp::Mean);
-std::cout << mean.values;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto axis = Shelf(pluss::make_timeline({
+      "2024-01-01T08:00:00Z", "2024-01-01T20:00:00Z",
+      "2024-01-03T10:00:00Z", "2024-01-03T15:00:00Z"}));
+  auto readings = Shelf(pluss::make_series({10.0, 20.0, 30.0, 5.0}));
+  auto mean = readings.ts().resample(axis, "D", pluss::subsp::stats::ts::ResampleOp::Mean);
+  std::cout << mean.values;
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  15
@@ -119,24 +154,41 @@ std::cout << mean.values;
 2  17.5
 ptype: Series
 ```
+<!-- /example -->
 
-Unlike `Sum`, an empty bucket's `Mean` is `NULL` — there's no meaningful
-average of zero observations.
+### Example 3
 
-## Notes
+An error: a shelf without a value cannot be used.
 
-- Every bucket in the contiguous grid from the data's minimum to maximum tick
-  appears in the result, even ones with zero observations — `resample()` never
-  silently skips empty periods.
-- `Sum`/`Count` on an empty bucket produce `0`; `Mean`/`Min`/`Max`/`First`/
-  `Last` produce `NULL`.
-- Bucket boundaries default to `closed = Left`, `label = Left`, `origin =
-  StartDay` — the first bucket starts at midnight (in the axis's own time
-  zone) on the day of the earliest observation, and each period is
-  `[start, start + freq)`.
-- See the important callout above: a missing value inside a bucket poisons
-  that bucket's `Sum`/`Mean` entirely, the same way it does for
-  [`rolling_block()`](rolling_block.md).
+<!-- example: table/reference/shelf_ts/resample_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto axis = Shelf(pluss::make_timeline({
+      "2024-01-01T08:00:00Z", "2024-01-01T20:00:00Z",
+      "2024-01-03T10:00:00Z", "2024-01-03T15:00:00Z"}));
+  auto readings = Shelf(pluss::make_series({10.0, 20.0, 30.0, 5.0}));
+  Shelf bad;
+  try {
+    auto summed = bad.ts().resample(axis, "D", pluss::subsp::stats::ts::ResampleOp::Sum);
+  } catch (const pluss::Error& e) {
+    std::cout << "resample: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+resample: TimeSeriesAccessor::resample: source Shelf is undefined. It has no value: it was declared without one, or its value was moved to another variable. Give it a value before passing it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -155,3 +207,4 @@ average of zero observations.
     <span class="title">returns</span>
   </a>
 </div>
+

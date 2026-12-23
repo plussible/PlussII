@@ -16,6 +16,9 @@ Marks each row `true` where its case label is a genuine (non-null) value,
 `false` where it's null — the exact logical negation of
 [`isnull()`](isnull.md).
 
+- Inspects the case labels, not the shelf's own data.
+- The exact logical negation of [`isnull()`](isnull.md).
+
 ## Parameters
 
 `None`
@@ -26,22 +29,36 @@ Marks each row `true` where its case label is a genuine (non-null) value,
     A `Bool` shelf, one entry per row, `display_name` `"notnull"`, displayed
     against the case labels themselves.
 
-## Examples
+## Errors
 
-Example 1. A numeric case-label axis with one null.
+Raises `pluss::Error` when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+A numeric case-label axis with one null.
+
+<!-- example: table/reference/shelf_label/notnull_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto readings = Shelf(pluss::make_series({1.0, 2.0, 3.0}))
-    .label().set(Shelf(pluss::make_series(
-        {10.0, 0.0, 30.0}), pluss::make_series(std::vector<bool>{true, false, true})));
+#include <iostream>
 
-auto out = readings.label().notnull();
-std::cout << out;
+int main() {
+  using namespace pluss::table;
+
+  auto readings = Shelf(pluss::make_series({1.0, 2.0, 3.0}))
+      .label().set(Shelf(pluss::make_series(
+          {10.0, 0.0, 30.0}), pluss::make_series(std::vector<bool>{true, false, true})));
+
+  auto out = readings.label().notnull();
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
   10  true
@@ -49,11 +66,73 @@ NULL  false
   30  true
 Name: notnull, ptype: Series
 ```
+<!-- /example -->
 
-## Notes
+### Example 2
 
-- Inspects the case labels, not the shelf's own data.
-- The exact logical negation of [`isnull()`](isnull.md).
+An error: a shelf without a value cannot be used.
+
+<!-- example: table/reference/shelf_label/notnull_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto readings = Shelf(pluss::make_series({1.0, 2.0, 3.0}))
+      .label().set(Shelf(pluss::make_series(
+          {10.0, 0.0, 30.0}), pluss::make_series(std::vector<bool>{true, false, true})));
+  Shelf bad;
+  try {
+    auto out = bad.label().notnull();
+  } catch (const pluss::Error& e) {
+    std::cout << "notnull: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+notnull: Shelf: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
+
+### Example 3
+
+The same call on the entries in the opposite order.
+
+<!-- example: table/reference/shelf_label/notnull_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto readings = Shelf(pluss::make_series({3.0, 2.0, 1.0}))
+      .label().set(Shelf(pluss::make_series(
+          {10.0, 0.0, 30.0}), pluss::make_series(std::vector<bool>{true, false, true})));
+
+  auto out = readings.label().notnull();
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+  10  true
+NULL  false
+  30  true
+Name: notnull, ptype: Series
+```
+<!-- /example -->
 
 ## See Also
 
@@ -72,3 +151,4 @@ Name: notnull, ptype: Series
     <span class="title">pos</span>
   </a>
 </div>
+

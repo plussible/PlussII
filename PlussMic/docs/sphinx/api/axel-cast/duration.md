@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: ac2a401413ea -->
 
 # AxelCastAccessor::duration
 

@@ -1,5 +1,5 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 4df26e1e3426 -->
+<!-- pluss-signature-hash: bb5c99e9dd9f -->
 
 # Axel::dropposinf
 
@@ -20,7 +20,7 @@ Removes, from every registry, the states where any track holds positive infinity
 
 | Parameter | Meaning |
 |---|---|
-| `tracks` | The tracks to look at, a braced list, a vector or any range of names; empty (default) means every track. |
+| `fields` | The tracks to look at, a braced list, a vector or any range of names; empty (default) means every track. |
 | `all` | False (default) removes a state when any track looked at holds the value; true removes it only when all of them do. |
 
 ## Returns

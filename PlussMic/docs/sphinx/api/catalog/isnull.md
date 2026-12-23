@@ -1,5 +1,5 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 992110e2ae69 -->
+<!-- pluss-signature-hash: c0975b7f06c4 -->
 
 # Catalog::isnull
 
@@ -9,7 +9,7 @@
 
 ```cpp
 pluss::kindle::Catalog pluss::kindle::Catalog::isnull() const
-pluss::kindle::Catalog pluss::kindle::Catalog::isnull(const TabelizePolicy& policy) const
+pluss::kindle::Catalog pluss::kindle::Catalog::isnull(const pluss::kindle::TabelizePolicy& policy) const
 ```
 
 ## What It Does

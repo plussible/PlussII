@@ -52,6 +52,15 @@ Confirm this build's Unicode support before relying on `normalize()` for
 any text that might contain non-ASCII characters.
 ```
 
+- All four `UnicodeForm` values are identity transforms on pure ASCII
+  text, with or without the Unicode backend.
+- Non-ASCII input throws outright when this build lacks libunistring —
+  there is no partial fallback. See the important callout above.
+- Applies to every feature the accessor was built with, in one call — see
+  [`strip()`](strip.md)'s Notes for the mechanics shared by every method on
+  this accessor.
+- A null cell on input stays null on output.
+
 ## Parameters
 
 **form** (`UnicodeForm`, default `UnicodeForm::NFC`)
@@ -64,27 +73,39 @@ Which normalization form to apply: `NFC`, `NFD`, `NFKC`, or `NFKD`.
     A new frame with every selected feature's text normalized to the
     requested form.
 
-## Examples
+## Errors
 
-Example 1. Plain ASCII text under the default form (`NFC`) — a no-op,
-since ASCII has nothing to normalize, and this behavior holds regardless
-of whether this build links the Unicode backend.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Plain ASCII text under the default form (`NFC`) — a no-op, since ASCII has nothing to normalize, and this behavior holds regardless of whether this build links the Unicode backend.
+
+<!-- example: table/reference/dataframe_note/normalize_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto titles = DataFrame({
-    {"title", Shelf(pluss::make_note(
-        {"Hello World", "ASCII text only", "x"}),
-        pluss::make_series(std::vector<bool>{true, true, false}))},
-});
-std::cout << titles;
+#include <iostream>
 
-auto out1 = titles.nt().normalize();
-std::cout << out1;
+int main() {
+  using namespace pluss::table;
+
+  auto titles = DataFrame({
+      {"title", Shelf(pluss::make_note(
+          {"Hello World", "ASCII text only", "x"}),
+          pluss::make_series(std::vector<bool>{true, true, false}))},
+  });
+  std::cout << titles; std::cout << "\n";
+
+  auto out1 = titles.nt().normalize();
+  std::cout << out1; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (before, identical to output after)
+Output
 
 ```text
 ======================
@@ -94,7 +115,8 @@ std::cout << out1;
 1    | ASCII text only
 2    | NULL           
 ----------------------
-[3 cs x 1 feat]======================
+[3 cs x 1 feat]
+======================
      | title          
 ----------------------
 0    | Hello World    
@@ -103,64 +125,121 @@ std::cout << out1;
 ----------------------
 [3 cs x 1 feat]
 ```
+<!-- /example -->
 
-The output is byte-for-byte identical to the input: `NFC` (like every
-other form, on ASCII) has nothing to canonicalize when there are no
-combining marks or compatibility characters present. The invalid third row
-stays `NULL`, same as every other method on this accessor.
+### Example 2
 
-Example 2. Explicitly requesting each of the four forms on the same ASCII
-input — all four produce the identical result, since the distinctions
-between NFC/NFD/NFKC/NFKD only matter for text containing decomposable or
-compatibility characters, none of which plain ASCII has.
+Explicitly requesting each of the four forms on the same ASCII input — all four produce the identical result, since the distinctions between NFC/NFD/NFKC/NFKD only matter for text containing decomposable or compatibility characters, none of which plain ASCII has.
 
+<!-- example: table/reference/dataframe_note/normalize_2.cpp -->
 ```cpp
-auto nfc = titles.nt().normalize(UnicodeForm::NFC);
-auto nfd = titles.nt().normalize(UnicodeForm::NFD);
-auto nfkc = titles.nt().normalize(UnicodeForm::NFKC);
-auto nfkd = titles.nt().normalize(UnicodeForm::NFKD);
-// nfc, nfd, nfkc, and nfkd are all identical to titles here.
-```
+#include <pluss/pluss.h>
 
-Example 3. Non-ASCII input without the Unicode backend throws — shown here
-as the documented failure mode rather than a specific transformed value,
-since the exact behavior depends on this build's optional dependency (see
-the important callout above).
+#include <iostream>
 
-```cpp
-auto accented = DataFrame({
-    {"word", Shelf(pluss::make_note({"caf\xC3\xA9"}))},  // "café"
-});
-
-try {
-  auto out3 = accented.nt().normalize();
-} catch (const pluss::Error& e) {
-  std::cout << e.message();
+int main() {
+  using namespace pluss::table;
+  auto titles = DataFrame({
+      {"title", Shelf(pluss::make_note(
+          {"Hello World", "ASCII text only", "x"}),
+          pluss::make_series(std::vector<bool>{true, true, false}))},
+  });
+  auto nfc = titles.nt().normalize(UnicodeForm::NFC);
+  auto nfd = titles.nt().normalize(UnicodeForm::NFD);
+  auto nfkc = titles.nt().normalize(UnicodeForm::NFKC);
+  auto nfkd = titles.nt().normalize(UnicodeForm::NFKD);
+  // nfc, nfd, nfkc, and nfkd are all identical to titles here.
+  std::cout << nfkd << "\n";
+  return 0;
 }
 ```
 
-### Output (build without the Unicode backend)
+Output
 
 ```text
+======================
+     | title          
+----------------------
+0    | Hello World    
+1    | ASCII text only
+2    | NULL           
+----------------------
+[3 cs x 1 feat]
+```
+<!-- /example -->
 
+### Example 3
+
+Non-ASCII text goes through the chosen form. `NFKC` replaces the ligature `ﬁ` in the first cell with the two letters `fi` and leaves the already composed `é` of the second cell as it is. A build without the Unicode backend prints the error text instead (see the important callout above).
+
+<!-- example: table/reference/dataframe_note/normalize_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto words = DataFrame({
+      {"word", Shelf(pluss::make_note(std::vector<std::string>{"\xEF\xAC\x81ne", "caf\xC3\xA9"}))},
+  });
+  try {
+    auto folded = words.nt().normalize(UnicodeForm::NFKC);
+    std::cout << folded << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << e.message() << "\n";
+  }
+  return 0;
+}
 ```
 
-A build with libunistring linked would instead perform genuine Unicode
-normalization on this input rather than throwing — but the exact
-byte-level output in that case isn't asserted here, since it depends on a
-build-time optional dependency rather than anything guaranteed by the
-public API alone.
+Output
 
-## Notes
+```text
+===========
+     | word
+-----------
+0    | fine
+1    | café
+-----------
+[2 cs x 1 feat]
+```
+<!-- /example -->
 
-- All four `UnicodeForm` values are identity transforms on pure ASCII
-  text, with or without the Unicode backend.
-- Non-ASCII input throws outright when this build lacks libunistring —
-  there is no partial fallback. See the important callout above.
-- Applies to every feature the accessor was built with, in one call — see
-  [`strip()`](strip.md)'s Notes for the mechanics shared by every method on
-  this accessor.
-- A null cell on input stays null on output.
+### Example 4
+
+An error: a frame without a value cannot be used.
+
+<!-- example: table/reference/dataframe_note/normalize_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto titles = DataFrame({
+      {"title", Shelf(pluss::make_note(
+          {"Hello World", "ASCII text only", "x"}),
+          pluss::make_series(std::vector<bool>{true, true, false}))},
+  });
+  DataFrame bad;
+  try {
+    auto out1 = bad.nt().normalize();
+  } catch (const pluss::Error& e) {
+    std::cout << "normalize: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+normalize: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -181,3 +260,4 @@ public API alone.
     <span class="title">pad</span>
   </a>
 </div>
+

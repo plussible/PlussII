@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 214e186b1de3 -->
 
 # Stream::count
 

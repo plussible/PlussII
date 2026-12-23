@@ -21,6 +21,9 @@ Converts the bound shelf to a `Series`-kind shelf, that is, to numbers:
 
 `options.series_dtype` then converts the result to the dtype you ask for.
 
+- Converting a shelf that is already a `Series` of the requested dtype is a cheap identity.
+- `Shelf::astype(dtype)` is the shorthand for `cast(options).series()` with only the dtype set.
+
 ## Parameters
 
 The accessor takes the `ShelfCastOptions` supplied to [`Shelf::cast`](../shelf/cast.md). Only
@@ -32,19 +35,33 @@ The accessor takes the `ShelfCastOptions` supplied to [`Shelf::cast`](../shelf/c
     A new `Series`-kind shelf with the same length as the bound shelf. A `Note` value that cannot be parsed
     becomes `NULL`, whatever `options.invalid` says.
 
-## Examples
+## Errors
 
-Example 1. Parse numeric text with the default `Float64` dtype.
+Raises `pluss::Error` when the shelf was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Parse numeric text with the default `Float64` dtype.
+
+<!-- example: table/reference/shelf_cast/series_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto texts = Shelf(pluss::make_note({"1.0", "2.0", "3.0"}));
+#include <iostream>
 
-std::cout << texts.cast().series();
+int main() {
+  using namespace pluss::table;
+
+  auto texts = Shelf(pluss::make_note({"1.0", "2.0", "3.0"}));
+
+  std::cout << texts.cast().series();
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  1
@@ -52,19 +69,31 @@ std::cout << texts.cast().series();
 2  3
 ptype: Series
 ```
+<!-- /example -->
 
-Example 2. Ask for a specific dtype.
+### Example 2
 
+Ask for a specific dtype.
+
+<!-- example: table/reference/shelf_cast/series_2.cpp -->
 ```cpp
-ShelfCastOptions options;
-options.series_dtype = pluss::codem::ScalarType::Int64;
+#include <pluss/pluss.h>
 
-auto out = Shelf(pluss::make_note({"1", "2", "3"})).cast(options).series();
-std::cout << out << "\n";
-std::cout << out.dtype();
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  ShelfCastOptions options;
+  options.series_dtype = pluss::codem::ScalarType::Int64;
+
+  auto out = Shelf(pluss::make_note({"1", "2", "3"})).cast(options).series();
+  std::cout << out << "\n";
+  std::cout << out.dtype();
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  1
@@ -74,16 +103,28 @@ ptype: Series
 
 int64
 ```
+<!-- /example -->
 
-Example 3. Text that is not a number becomes `NULL`.
+### Example 3
 
+Text that is not a number becomes `NULL`.
+
+<!-- example: table/reference/shelf_cast/series_3.cpp -->
 ```cpp
-auto messy = Shelf(pluss::make_note({"4.0", "oops", "6.0"}));
+#include <pluss/pluss.h>
 
-std::cout << messy.cast().series();
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto messy = Shelf(pluss::make_note({"4.0", "oops", "6.0"}));
+
+  std::cout << messy.cast().series();
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  4
@@ -91,18 +132,30 @@ std::cout << messy.cast().series();
 2  6
 ptype: Series
 ```
+<!-- /example -->
 
-Example 4. A `Timeline` becomes epoch nanoseconds, and a `Duration` becomes signed nanoseconds.
+### Example 4
 
+A `Timeline` becomes epoch nanoseconds, and a `Duration` becomes signed nanoseconds.
+
+<!-- example: table/reference/shelf_cast/series_4.cpp -->
 ```cpp
-auto days = Shelf(pluss::make_timeline({"2024-01-01T00:00:00Z", "2024-01-02T00:00:00Z"}));
-auto lengths = Shelf(pluss::duration::nanos(std::vector<std::int64_t>{1500000000, -2000000000}, {2}));
+#include <pluss/pluss.h>
 
-std::cout << days.cast().series();
-std::cout << lengths.cast().series();
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto days = Shelf(pluss::make_timeline({"2024-01-01T00:00:00Z", "2024-01-02T00:00:00Z"}));
+  auto lengths = Shelf(pluss::duration::nanos(std::vector<std::int64_t>{1500000000, -2000000000}, {2}));
+
+  std::cout << days.cast().series();
+  std::cout << lengths.cast().series();
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  1704067200000000000
@@ -112,11 +165,38 @@ ptype: Series
 1  -2000000000
 ptype: Series
 ```
+<!-- /example -->
 
-## Notes
+### Example 5
 
-- Converting a shelf that is already a `Series` of the requested dtype is a cheap identity.
-- `Shelf::astype(dtype)` is the shorthand for `cast(options).series()` with only the dtype set.
+An error: a shelf without a value cannot be used.
+
+<!-- example: table/reference/shelf_cast/series_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto texts = Shelf(pluss::make_note({"1.0", "2.0", "3.0"}));
+  Shelf bad;
+  try {
+    std::cout << bad.cast().series();
+  } catch (const pluss::Error& e) {
+    std::cout << "series: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+series: Shelf: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -135,3 +215,4 @@ ptype: Series
     <span class="title">timeline</span>
   </a>
 </div>
+

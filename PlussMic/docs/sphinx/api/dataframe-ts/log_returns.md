@@ -20,6 +20,16 @@ Computes the logarithmic period-over-period change of every bound feature:
 unlike [`returns()`](returns.md), a zero or negative value anywhere in the
 comparison always yields `NULL`, since the logarithm would otherwise be undefined.
 
+- Unlike [`returns()`](returns.md), `log_returns()` requires **both** `x[i]` and
+  `base[i]` to be strictly greater than `0`; a zero or negative value in either
+  produces `NULL` rather than an error.
+- Log returns are additive across periods (the sum of consecutive one-period log
+  returns equals the multi-period log return), which plain fractional
+  [`returns()`](returns.md) are not — a common reason to prefer this method for
+  compounding analysis.
+- The result keeps the accessor's original case labels; nothing is dropped or
+  re-indexed.
+
 ## Parameters
 
 **periods** (`std::int64_t`, default `1`)
@@ -34,23 +44,33 @@ lead). Must not be `0`, or the call throws.
     A new frame, same shape and case labels as the accessor's bound features, with
     each feature replaced by its period-over-period log return.
 
-## Examples
+## Practical Examples
 
-Example 1. Compute the one-period log return of a numeric feature.
+### Example 1
 
+Compute the one-period log return of a numeric feature.
+
+<!-- example: table/reference/dataframe_ts/log_returns_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto readings = DataFrame({
-    {"sensor_id", Shelf(pluss::make_series({1, 2, 3, 4}))},
-    {"load",      Shelf(pluss::make_series({10.0, 20.0, 15.0, 30.0}))},
-});
+#include <iostream>
 
-auto out = readings.features({"load"}).ts().log_returns(1);
-std::cout << out;
+int main() {
+  using namespace pluss::table;
+
+  auto readings = DataFrame({
+      {"sensor_id", Shelf(pluss::make_series({1, 2, 3, 4}))},
+      {"load",      Shelf(pluss::make_series({10.0, 20.0, 15.0, 30.0}))},
+  });
+
+  auto out = readings.features({"load"}).ts().log_returns(1);
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ====================
@@ -63,30 +83,35 @@ std::cout << out;
 --------------------
 [4 cs x 1 feat]
 ```
+<!-- /example -->
 
-Case `0` has no prior row, so it's `NULL`. Case `1` is `ln(20 / 10) = ln(2) ≈
-0.6931`; case `2` is `ln(15 / 20) = ln(0.75) ≈ -0.2877`; case `3` is
-`ln(30 / 15) = ln(2) ≈ 0.6931` — the same log return as case `1`, since both moves
-double the value, whereas [`returns()`](returns.md) would report the same `1.0`
-fractional return for both but a different one for the halving case.
+### Example 2
 
-Example 2. A negative value in the comparison — [`returns()`](returns.md)
-still returns a number, but `log_returns()` is `NULL`.
+A negative value in the comparison — [`returns()`](returns.md) still returns a number, but `log_returns()` is `NULL`.
 
+<!-- example: table/reference/dataframe_ts/log_returns_2.cpp -->
 ```cpp
-auto signed_readings = DataFrame({
-    {"sensor_id", Shelf(pluss::make_series({1, 2, 3}))},
-    {"delta",     Shelf(pluss::make_series({10.0, -5.0, 20.0}))},
-});
+#include <pluss/pluss.h>
 
-auto pct = signed_readings.features({"delta"}).ts().returns(1);
-std::cout << pct;
+#include <iostream>
 
-auto log_pct = signed_readings.features({"delta"}).ts().log_returns(1);
-std::cout << log_pct;
+int main() {
+  using namespace pluss::table;
+  auto signed_readings = DataFrame({
+      {"sensor_id", Shelf(pluss::make_series({1, 2, 3}))},
+      {"delta",     Shelf(pluss::make_series({10.0, -5.0, 20.0}))},
+  });
+
+  auto pct = signed_readings.features({"delta"}).ts().returns(1);
+  std::cout << pct; std::cout << "\n";
+
+  auto log_pct = signed_readings.features({"delta"}).ts().log_returns(1);
+  std::cout << log_pct; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output (returns)
+Output
 
 ```text
 ============
@@ -97,11 +122,6 @@ std::cout << log_pct;
 2    | -5   
 ------------
 [3 cs x 1 feat]
-```
-
-### Output (log_returns)
-
-```text
 ============
      | delta
 ------------
@@ -111,44 +131,40 @@ std::cout << log_pct;
 ------------
 [3 cs x 1 feat]
 ```
+<!-- /example -->
 
-`returns()` only requires the base to be nonzero — case `1` (`-5` vs. base
-`10`) is `-5/10 - 1 = -1.5`, and case `2` (`20` vs. base `-5`) is
-`20/-5 - 1 = -5`, both perfectly well-defined ratios. `log_returns()` instead
-requires **both** sides to be strictly positive; since every comparison here
-involves the negative `-5`, all three cases come back `NULL`.
+### Example 3
 
-Example 3. Pass `periods = 0`, to see the call throw.
+Pass `periods = 0`, to see the call throw.
 
+<!-- example: table/reference/dataframe_ts/log_returns_3.cpp -->
 ```cpp
-try {
-  auto out = readings.features({"load"}).ts().log_returns(0);
-} catch (const pluss::Error& e) {
-  std::string msg(e.message());
-  std::cout << msg.substr(0, msg.find('\n')) << "\n";
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto readings = DataFrame({
+      {"sensor_id", Shelf(pluss::make_series({1, 2, 3, 4}))},
+      {"load",      Shelf(pluss::make_series({10.0, 20.0, 15.0, 30.0}))},
+  });
+  try {
+    auto out = readings.features({"load"}).ts().log_returns(0);
+  } catch (const pluss::Error& e) {
+    std::string msg(e.message());
+    std::cout << msg.substr(0, msg.find('\n')) << "\n";
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
 subsp::stats::ts::log_returns: periods cannot be zero
 ```
-
-Comparing each row against itself isn't a meaningful log return, so `periods =
-0` is rejected outright rather than silently returning all-zero output.
-
-## Notes
-
-- Unlike [`returns()`](returns.md), `log_returns()` requires **both** `x[i]` and
-  `base[i]` to be strictly greater than `0`; a zero or negative value in either
-  produces `NULL` rather than an error.
-- Log returns are additive across periods (the sum of consecutive one-period log
-  returns equals the multi-period log return), which plain fractional
-  [`returns()`](returns.md) are not — a common reason to prefer this method for
-  compounding analysis.
-- The result keeps the accessor's original case labels; nothing is dropped or
-  re-indexed.
+<!-- /example -->
 
 ## See Also
 
@@ -166,3 +182,4 @@ Comparing each row against itself isn't a meaningful log return, so `periods =
     <span class="title">lt</span>
   </a>
 </div>
+

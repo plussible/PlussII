@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 0216f0ad2827 -->
 
 # Registry::observe
 

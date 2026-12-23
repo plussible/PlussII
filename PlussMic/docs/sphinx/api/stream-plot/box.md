@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 194d390e3240 -->
 
 # StreamPlotAccessor::box
 

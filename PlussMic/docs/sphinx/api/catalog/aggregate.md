@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: d796d320eb6b -->
 
 # Catalog::aggregate
 

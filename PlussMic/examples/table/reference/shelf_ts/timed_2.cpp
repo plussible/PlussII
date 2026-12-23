@@ -1,0 +1,13 @@
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto axis = Shelf(pluss::make_series(std::vector<std::int64_t>{0, 1'000'000'000, 2'000'000'000, 4'000'000'000, 7'000'000'000}));
+  auto readings = Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}));
+  auto out2 = readings.ts().timed(
+      axis, 3'000'000'000, TimeWindowStatistic::Mean, {}, WindowClosure::Left);
+  std::cout << out2; std::cout << "\n";
+  return 0;
+}

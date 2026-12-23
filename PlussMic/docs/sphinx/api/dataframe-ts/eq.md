@@ -22,6 +22,16 @@ feature's values are aligned onto this accessor's axis (producing `NULL` whereve
 match is found), then compared elementwise for equality with the bound feature's own
 values.
 
+- The result's case labels are always this accessor's own axis — `other`'s rows
+  that don't get matched (under `Exact`) or contribute (under
+  `Backward`/`Forward`/`Nearest`) never introduce new rows.
+- An unmatched row compares to `NULL`, not `false` — absence of a comparable value
+  is distinct from the values being unequal.
+- Every bound feature must have a same-named counterpart on `other`, or the call
+  throws the same `"DataFrameTsAccessor::binary: right frame is missing feature
+  '<name>'"` message shared by every arithmetic and comparison overload in this
+  family.
+
 ## Parameters
 
 **other** (`const DataFrame&`)
@@ -49,29 +59,42 @@ How `other`'s rows are matched onto this accessor's time axis:
     each feature replaced by a `Bool` column: `true` where the aligned values are
     equal, `false` where they differ, `NULL` where no aligned value exists.
 
-## Examples
+## Errors
 
-Example 1. Compare two frames whose time axes don't fully overlap, using the default
-`Exact` alignment.
+Raises `pluss::Error` when the frame was declared without a value, or its value was moved to another variable.
 
+## Practical Examples
+
+### Example 1
+
+Compare two frames whose time axes don't fully overlap, using the default `Exact` alignment.
+
+<!-- example: table/reference/dataframe_ts/eq_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto left = DataFrame(
-    {{"sales", Shelf(pluss::make_series({100.0, 120.0, 90.0}))}},
-    Shelf(pluss::make_timeline({
-        "2024-01-01T00:00:00Z", "2024-01-02T00:00:00Z", "2024-01-05T00:00:00Z"})));
+#include <iostream>
 
-auto right = DataFrame(
-    {{"sales", Shelf(pluss::make_series({100.0, 5.0, 3.0}))}},
-    Shelf(pluss::make_timeline({
-        "2024-01-01T00:00:00Z", "2024-01-02T00:00:00Z", "2024-01-03T00:00:00Z"})));
+int main() {
+  using namespace pluss::table;
 
-auto out = left.ts().eq(right);
-std::cout << out;
+  auto left = DataFrame(
+      {{"sales", Shelf(pluss::make_series({100.0, 120.0, 90.0}))}},
+      Shelf(pluss::make_timeline({
+          "2024-01-01T00:00:00Z", "2024-01-02T00:00:00Z", "2024-01-05T00:00:00Z"})));
+
+  auto right = DataFrame(
+      {{"sales", Shelf(pluss::make_series({100.0, 5.0, 3.0}))}},
+      Shelf(pluss::make_timeline({
+          "2024-01-01T00:00:00Z", "2024-01-02T00:00:00Z", "2024-01-03T00:00:00Z"})));
+
+  auto out = left.ts().eq(right);
+  std::cout << out; std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ==================
@@ -83,46 +106,84 @@ std::cout << out;
 ------------------
 [3 cs x 1 feat]
 ```
+<!-- /example -->
 
-`2024-01-01` matches exactly on both sides (`100 == 100` → `true`). `2024-01-02`
-exists on both sides but the values differ (`120 != 5` → `false`). `2024-01-05` has
-no exact match on `right` (which only reaches `2024-01-03`), so with the default
-`Exact` mode it's `NULL` rather than `false` — a missing comparison is not the same
-as an unequal one.
+### Example 2
 
-Example 2. `other` is missing a same-named feature, to see the call throw.
+`other` is missing a same-named feature, to see the call throw.
 
+<!-- example: table/reference/dataframe_ts/eq_2.cpp -->
 ```cpp
-auto other_missing = DataFrame(
-    {{"units", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}},
-    Shelf(pluss::make_timeline({
-        "2024-01-01T00:00:00Z", "2024-01-02T00:00:00Z", "2024-01-03T00:00:00Z"})));
+#include <pluss/pluss.h>
 
-try {
-  auto out = left.ts().eq(other_missing);
-} catch (const pluss::Error& e) {
-  std::string msg(e.message());
-  std::cout << msg.substr(0, msg.find('\n')) << "\n";
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+  auto left = DataFrame(
+      {{"sales", Shelf(pluss::make_series({100.0, 120.0, 90.0}))}},
+      Shelf(pluss::make_timeline({
+          "2024-01-01T00:00:00Z", "2024-01-02T00:00:00Z", "2024-01-05T00:00:00Z"})));
+  auto other_missing = DataFrame(
+      {{"units", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}},
+      Shelf(pluss::make_timeline({
+          "2024-01-01T00:00:00Z", "2024-01-02T00:00:00Z", "2024-01-03T00:00:00Z"})));
+
+  try {
+    auto out = left.ts().eq(other_missing);
+  } catch (const pluss::Error& e) {
+    std::string msg(e.message());
+    std::cout << msg.substr(0, msg.find('\n')) << "\n";
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
 DataFrameTsAccessor::binary: right frame is missing feature 'sales'
 ```
+<!-- /example -->
 
-## Notes
+### Example 3
 
-- The result's case labels are always this accessor's own axis — `other`'s rows
-  that don't get matched (under `Exact`) or contribute (under
-  `Backward`/`Forward`/`Nearest`) never introduce new rows.
-- An unmatched row compares to `NULL`, not `false` — absence of a comparable value
-  is distinct from the values being unequal.
-- Every bound feature must have a same-named counterpart on `other`, or the call
-  throws the same `"DataFrameTsAccessor::binary: right frame is missing feature
-  '<name>'"` message shared by every arithmetic and comparison overload in this
-  family.
+An error: a frame without a value cannot be used.
+
+<!-- example: table/reference/dataframe_ts/eq_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  auto left = DataFrame(
+      {{"sales", Shelf(pluss::make_series({100.0, 120.0, 90.0}))}},
+      Shelf(pluss::make_timeline({
+          "2024-01-01T00:00:00Z", "2024-01-02T00:00:00Z", "2024-01-05T00:00:00Z"})));
+
+  auto right = DataFrame(
+      {{"sales", Shelf(pluss::make_series({100.0, 5.0, 3.0}))}},
+      Shelf(pluss::make_timeline({
+          "2024-01-01T00:00:00Z", "2024-01-02T00:00:00Z", "2024-01-03T00:00:00Z"})));
+  DataFrame bad;
+  try {
+    auto out = bad.ts().eq(right);
+  } catch (const pluss::Error& e) {
+    std::cout << "eq: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+eq: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
@@ -145,3 +206,4 @@ DataFrameTsAccessor::binary: right frame is missing feature 'sales'
     <span class="title">ewm</span>
   </a>
 </div>
+

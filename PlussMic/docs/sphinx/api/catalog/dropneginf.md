@@ -1,5 +1,5 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 25d9eb26421b -->
+<!-- pluss-signature-hash: 41a6abaf7252 -->
 
 # Catalog::dropneginf
 
@@ -8,8 +8,8 @@
 ## Signature
 
 ```cpp
-} pluss::kindle::Catalog pluss::kindle::Catalog::dropneginf(pluss::msharp::RangeView::Of<std::string_view> keys = {}, bool all = false) const
-pluss::kindle::Catalog pluss::kindle::Catalog::dropneginf(const NameRange& keys, bool all = false) const  pluss::detail::with_name_span(keys, [&](auto names)  dropneginf(pluss::msharp::RangeView::Of<std::string_view>(names), all); })
+pluss::kindle::Catalog pluss::kindle::Catalog::dropneginf(pluss::msharp::RangeView::Of<std::string_view> keys = {}, bool all = false) const
+template <typename NameRange> pluss::kindle::Catalog pluss::kindle::Catalog::dropneginf(const NameRange& keys, bool all = false) const
 ```
 
 ## What It Does
