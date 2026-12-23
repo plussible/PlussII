@@ -2424,3 +2424,38 @@ kind = "function"
 family = "natsci/physics/fluids/gasbounds"
 page = "api/natsci/physics/fluids/gasbounds/bounds.md"
 summary = "The rules of all faces of a box grid."
+
+[[family]]
+path = "natsci/common/spatial/spectral"
+page = "api/natsci/common/spatial/spectral.md"
+title = "Spectral tools on periodic grids"
+maxdepth = 2
+children = ["spectral/forward", "spectral/inverse", "spectral/symbol", "spectral/solve"]
+
+[[symbol]]
+qualname = "spectral::forward"
+kind = "function"
+family = "natsci/common/spatial/spectral"
+page = "api/natsci/common/spatial/spectral/forward.md"
+summary = "The Fourier transform of a real field on a periodic grid."
+
+[[symbol]]
+qualname = "spectral::inverse"
+kind = "function"
+family = "natsci/common/spatial/spectral"
+page = "api/natsci/common/spatial/spectral/inverse.md"
+summary = "The real field of a one-sided Fourier spectrum."
+
+[[symbol]]
+qualname = "spectral::symbol"
+kind = "function"
+family = "natsci/common/spatial/spectral"
+page = "api/natsci/common/spatial/spectral/symbol.md"
+summary = "The eigenvalues of the periodic Laplacian on the one-sided spectrum."
+
+[[symbol]]
+qualname = "spectral::solve"
+kind = "function"
+family = "natsci/common/spatial/spectral"
+page = "api/natsci/common/spatial/spectral/solve.md"
+summary = "The periodic Poisson equation, solved directly in the Fourier basis."

@@ -15,7 +15,19 @@
 namespace pluss::subsp::natsci::common::spatial::spectral {
 
 // real field [..., n_0, ..., n_{d-1}] -> one-sided complex spectrum [..., n_0, ..., n_{d-1}/2 + 1]
+namespace detail {
+
+// a real floating field whose trailing axes are the grid shape
+inline void require_real_field(const Series &field, const PeriodicGrid &grid, const char *operation) {
+  spatial::detail::require_scalar_layout(field, grid, operation);
+  if (!field.dtype().is_floating())
+    PLUSS_FAIL(std::string(operation) + ": field must have a real floating dtype");
+}
+
+} // namespace detail
+
 [[nodiscard]] inline Series forward(const Series &field, const PeriodicGrid &grid) {
+  detail::require_real_field(field, grid, "natsci::spectral::forward");
   const std::int64_t last = field.dim() - 1;
   Series spectrum = field.rfft(-1, last);
   for (std::int64_t axis = field.dim() - grid.dim(); axis < last; ++axis)
@@ -23,6 +35,17 @@ namespace pluss::subsp::natsci::common::spatial::spectral {
   return spectrum;
 }
 [[nodiscard]] inline Series inverse(const Series &spectrum, const PeriodicGrid &grid) {
+  constexpr const char *operation = "natsci::spectral::inverse";
+  if (!spectrum.defined() || !spectrum.dtype().is_complex())
+    PLUSS_FAIL(std::string(operation) + ": spectrum must have a complex dtype");
+  if (spectrum.dim() < grid.dim())
+    PLUSS_FAIL(std::string(operation) + ": spectrum rank is smaller than grid rank");
+  for (std::int64_t axis = 0; axis < grid.dim(); ++axis) {
+    const std::int64_t extent = grid.shape()[static_cast<std::size_t>(axis)];
+    const std::int64_t expected = axis == grid.dim() - 1 ? extent / 2 + 1 : extent;
+    if (spectrum.size(spectrum.dim() - grid.dim() + axis) != expected)
+      PLUSS_FAIL(std::string(operation) + ": trailing spectrum shape does not match the grid (the last axis holds n/2 + 1 frequencies)");
+  }
   const std::int64_t last = spectrum.dim() - 1;
   Series field = spectrum;
   for (std::int64_t axis = spectrum.dim() - grid.dim(); axis < last; ++axis)
@@ -37,6 +60,8 @@ struct Symbol final {
 
 // eigenvalues of laplacian (wide = false) or wide_laplacian (wide = true) on the one-sided spectrum layout
 [[nodiscard]] inline Symbol symbol(const PeriodicGrid &grid, bool wide, pluss::ScalarType dtype) {
+  if (dtype != pluss::ScalarType::Float32 && dtype != pluss::ScalarType::Float64)
+    PLUSS_FAIL("natsci::spectral::symbol: dtype must be Float32 or Float64");
   const std::int64_t d = grid.dim();
   Series lambda = pluss::series::undefined(), null_modes = pluss::series::undefined();
   for (std::int64_t a = 0; a < d; ++a) {
@@ -51,12 +76,13 @@ struct Symbol final {
     lambda = a == 0 ? term : lambda.add(term);
     null_modes = a == 0 ? null_axis : null_modes.logical_and(null_axis);
   }
-  const Series zero = lambda.mul(0.0);
+  const Series zero = pluss::series::zeros_like(lambda);
   return {pluss::series::where(null_modes, zero.add(1.0), lambda), pluss::series::where(null_modes, zero, zero.add(1.0))};
 }
 
 // solution of laplacian(u) = rhs (or wide_laplacian) with the null-space component of u set to zero; rhs must already be compatible
 [[nodiscard]] inline Series solve(const Series &rhs, const PeriodicGrid &grid, bool wide) {
+  detail::require_real_field(rhs, grid, "natsci::spectral::solve");
   const Symbol s = symbol(grid, wide, rhs.scalar_type());
   return inverse(forward(rhs, grid).div(s.value).mul(s.keep), grid);
 }
