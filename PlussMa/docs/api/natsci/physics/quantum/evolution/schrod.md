@@ -308,7 +308,7 @@ natsci::common::quantum::schrod: operator and state must describe the same Hilbe
 
 - [`quantum::unitary`](unitary.md) is the single-step operator.
 - [`quantum::lindblad`](lindblad.md) adds dissipation.
-- [`quantum::prob`](prob.md), [`quantum::expect`](expect.md) read the result.
+- [`quantum::prob`](../states/prob.md), [`quantum::expect`](../states/expect.md) read the result.
 
 <!-- apiref:nav:start -->
 <div class="pluss-inline-prev-next">

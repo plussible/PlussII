@@ -342,7 +342,7 @@ natsci::mechanics::symplectic_step: step must be finite
 ## See Also
 
 - [`mechanics::hamiltonian`](hamiltonian.md) evaluates the flow and the energy.
-- [`mechanics::leapfrog`](leapfrog.md) is the same rule for bodies under a given acceleration.
+- [`mechanics::leapfrog`](../bodies/leapfrog.md) is the same rule for bodies under a given acceleration.
 
 <!-- apiref:nav:start -->
 <div class="pluss-inline-prev-next">
