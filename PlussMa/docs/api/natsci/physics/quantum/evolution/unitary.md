@@ -262,7 +262,7 @@ natsci::common::quantum::unitary: expected a Hermitian operator
 ## See Also
 
 - [`quantum::schrod`](schrod.md) evolves a state through a list of times.
-- [`quantum::dag`](../states/dag.md) of the result is the inverse.
+- [`quantum::dag`](dag.md) of the result is the inverse.
 
 <!-- apiref:nav:start -->
 <div class="pluss-inline-prev-next">

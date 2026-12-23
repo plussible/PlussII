@@ -47,6 +47,8 @@ namespace delay = pluss::subsp::natsci::biology::population::delay;
 | [Lagrangian and Hamiltonian mechanics](natsci/physics/mechanics/variational.md) | Mechanics from an energy function: the state of a system as coordinates with velocities or momenta, the equations of motion that follow from a Lagrangian or a Hamiltonian by automatic differentiation, and a symplectic step that follows the motion with the energy held close to its starting value |
 | [Quantum states and operators](natsci/physics/quantum/states.md) | States and operators of quantum systems: building kets, operators and sparse operators; norms, inner products and probabilities; observables and their expectation values; spectra and ground states; purity, entropy and fidelity; and the product and partial trace of composite systems |
 | [Quantum dynamics](natsci/physics/quantum/evolution.md) | Quantum dynamics: the evolution operator of a Hamiltonian, the Schrodinger equation for a state (constant, time-dependent and sparse Hamiltonians), noise channels from Kraus operators, and the Lindblad master equation for open systems |
+| [Incompressible flow](natsci/physics/fluids/flow.md) | Incompressible flow on periodic and box grids: a flow state, the diagnostics of a velocity field, the momentum equation, the projection that keeps the flow free of divergence, and the time steppers that run it |
+| [Flow boundary conditions](natsci/physics/fluids/bounds.md) | Boundary conditions of a flow in a box: walls that stick or slide, openings with a given velocity or a given pressure, and the collection of one rule for every face that the box-grid functions take |
 
 The reference is being expanded family by family; the user guide covers the rest of the natural sciences.
 
@@ -89,4 +91,6 @@ natsci/physics/mechanics/bodies
 natsci/physics/mechanics/variational
 natsci/physics/quantum/states
 natsci/physics/quantum/evolution
+natsci/physics/fluids/flow
+natsci/physics/fluids/bounds
 ```

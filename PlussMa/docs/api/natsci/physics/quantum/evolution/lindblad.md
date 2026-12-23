@@ -39,7 +39,7 @@ Solves the master equation {math}`\dot\rho = -\tfrac{i}{\hbar}[H, \rho] + \sum_k
 : A constant `quantum::Op`, a function `quantum::OpFn`, or a `quantum::SparseOp`.
 
 `initial`
-: The density matrix at time 0, from [`quantum::density`](../states/density.md).
+: The density matrix at time 0, from [`quantum::density`](density.md).
 
 `times`
 : A real `Series` of times, rank one.
@@ -368,7 +368,7 @@ natsci::common::quantum::lindblad: operators must describe the same Hilbert spac
 
 - [`quantum::channel`](channel.md) is a single use of noise.
 - [`quantum::schrod`](schrod.md) is the noise-free evolution of a state vector.
-- [`quantum::purity`](../states/purity.md), [`quantum::entropy`](../states/entropy.md) show how mixed the state became.
+- [`quantum::purity`](purity.md), [`quantum::entropy`](entropy.md) show how mixed the state became.
 
 <!-- apiref:nav:start -->
 <div class="pluss-inline-prev-next">

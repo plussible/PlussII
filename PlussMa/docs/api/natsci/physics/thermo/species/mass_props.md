@@ -215,7 +215,7 @@ natsci::thermo::mass_props: molar mass must be finite and positive
 ## See Also
 
 - [`thermo::props`](props.md) gives the molar properties.
-- [`thermo::gas_const`](../ideal_gas/gas_const.md) is the matching per-mass gas constant.
+- [`thermo::gas_const`](gas_const.md) is the matching per-mass gas constant.
 
 <!-- apiref:nav:start -->
 <div class="pluss-inline-prev-next">

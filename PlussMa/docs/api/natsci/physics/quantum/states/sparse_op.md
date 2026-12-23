@@ -18,7 +18,7 @@ quantum::SparseOp quantum::sparse_op(
 
 ## What It Does
 
-An operator of dimension `size` given by the rows, columns and values of its non-zero entries. Use it for a Hamiltonian of many levels with few couplings (a chain of sites, a ladder), where a dense matrix would not fit in memory; it is applied to a state by [`quantum::apply`](apply.md) and evolved by [`quantum::schrod`](../evolution/schrod.md) and [`quantum::lindblad`](../evolution/lindblad.md) without ever being made dense.
+An operator of dimension `size` given by the rows, columns and values of its non-zero entries. Use it for a Hamiltonian of many levels with few couplings (a chain of sites, a ladder), where a dense matrix would not fit in memory; it is applied to a state by [`quantum::apply`](apply.md) and evolved by [`quantum::schrod`](schrod.md) and [`quantum::lindblad`](lindblad.md) without ever being made dense.
 
 `quantum::SparseOp` with the accessors:
 
@@ -238,7 +238,7 @@ math::linear_operator::CooMap: an index lies outside the map dimensions
 ## See Also
 
 - [`quantum::apply`](apply.md) multiplies it onto a state.
-- [`quantum::schrod`](../evolution/schrod.md) evolves a state under it.
+- [`quantum::schrod`](schrod.md) evolves a state under it.
 
 <!-- apiref:nav:start -->
 <div class="pluss-inline-prev-next">

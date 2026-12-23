@@ -13,7 +13,7 @@ quantum::Op quantum::density(
 
 ## What It Does
 
-The projector {math}`|\psi\rangle\langle\psi|` of a state: the form in which a pure state can be mixed with others, measured with [`quantum::expect`](expect.md), and passed to [`quantum::lindblad`](../evolution/lindblad.md). It has trace 1 for a normalized state and [`quantum::purity`](purity.md) 1.
+The projector {math}`|\psi\rangle\langle\psi|` of a state: the form in which a pure state can be mixed with others, measured with [`quantum::expect`](expect.md), and passed to [`quantum::lindblad`](lindblad.md). It has trace 1 for a normalized state and [`quantum::purity`](purity.md) 1.
 
 ## Parameters
 

@@ -1,0 +1,40 @@
+#include <pluss/ma.h>
+#include <pluss/tils/kit/output.h>
+#include <cmath>
+#include <numbers>
+#include <vector>
+
+namespace fluids = pluss::subsp::natsci::physics::fluids;
+using namespace pluss::tils;
+
+int main() {
+  OutputEngine out;
+  namespace common = pluss::subsp::natsci::common;
+  namespace spatial = common::spatial;
+  using common::ScalarQuantity;
+  using common::SeriesQuantity;
+  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
+  const auto density = ScalarQuantity<fluids::Density>::from_si(1.0);
+  const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
+  const auto pair = [](const pluss::Series &a, const pluss::Series &b) { return a.unsqueeze(0).unite(std::vector<pluss::Series>{b.unsqueeze(0)}, 0); };
+  // a channel 1 long and 1 high with walls at the bottom and the top, driven by a steady body acceleration g; the discrete equilibrium is a parabola in y
+  const std::int64_t nx = 10, ny = 16;
+  const double nu = 0.2, g = 0.8, hy = 1.0 / ny, mid = 0.5 * (ny - 1), curve = hy * hy / (2.0 * nu);
+  const double peak = 0.5 * curve * ((mid + 1.0) * (mid + 1.0) + mid * mid);
+  const auto viscosity = ScalarQuantity<fluids::KinematicViscosity>::from_si(nu);
+  const auto grid = spatial::make_box_grid({nx, ny}, {ScalarQuantity<common::Length>::from_si(1.0 / nx), ScalarQuantity<common::Length>::from_si(hy)});
+  const auto j = pluss::series::arange(0, ny, 1, pluss::ScalarType::Float64);
+  const auto profile = j.sub(mid).square().mul(-curve).add(peak).mul(g);
+  const auto ux = profile.reshape({1, ny}).expand({nx, ny}, true);
+  const auto velocity = pair(ux, pluss::series::zeros_like(ux));
+  const auto state = fluids::make_state(SeriesQuantity<common::Speed>::from_si(velocity), SeriesQuantity<common::Pressure>::from_si(pluss::series::zeros_like(ux)), grid);
+  const auto bounds = fluids::flow_bounds(grid, {fluids::inlet({0, spatial::Side::Low}, SeriesQuantity<common::Speed>::from_si(pair(profile, pluss::series::zeros_like(profile)))),
+                                                 fluids::outlet({0, spatial::Side::High}),
+                                                 fluids::no_slip({1, spatial::Side::Low}),
+                                                 fluids::no_slip({1, spatial::Side::High})});
+  const auto push = pair(pluss::series::full_like(ux, g), pluss::series::zeros_like(ux));
+  const fluids::BodyFn body = [push](ScalarQuantity<common::Time>, const fluids::IncompressibleState &) { return SeriesQuantity<common::Acceleration>::from_si(push); };
+  out.print_defaults(PrintOptions{}.fixed(1));
+  const auto path = fluids::evolve(state, grid, bounds, density, viscosity, seconds(0.0), seconds(0.001), 3, {}, body);
+  out.writeln("velocity shape =", path.trajectory.state().get<common::Speed>("velocity").si_value().sizes(), " steps =", path.steps);
+}

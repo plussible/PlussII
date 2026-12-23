@@ -2025,3 +2025,150 @@ kind = "function"
 family = "natsci/physics/quantum/evolution"
 page = "api/natsci/physics/quantum/evolution/lindblad.md"
 summary = "A density matrix evolved with noise acting continuously."
+
+[[family]]
+path = "natsci/physics/fluids/flow"
+page = "api/natsci/physics/fluids/flow.md"
+title = "Incompressible flow"
+maxdepth = 2
+children = ["flow/make_state", "flow/div_report", "flow/flow_term", "flow/strain", "flow/vort", "flow/stress", "flow/flow_stats", "flow/mom_rate", "flow/project", "flow/step_limit", "flow/advance", "flow/evolve", "flow/evolve_to", "flow/settle"]
+
+[[symbol]]
+qualname = "fluids::make_state"
+kind = "function"
+family = "natsci/physics/fluids/flow"
+page = "api/natsci/physics/fluids/flow/make_state.md"
+summary = "A flow state from a velocity field and a pressure field on a grid."
+
+[[symbol]]
+qualname = "fluids::div_report"
+kind = "function"
+family = "natsci/physics/fluids/flow"
+page = "api/natsci/physics/fluids/flow/div_report.md"
+summary = "How far a velocity field is from divergence-free."
+
+[[symbol]]
+qualname = "fluids::flow_term"
+kind = "function"
+family = "natsci/physics/fluids/flow"
+page = "api/natsci/physics/fluids/flow/flow_term.md"
+summary = "The nonlinear acceleration term of the momentum equation."
+
+[[symbol]]
+qualname = "fluids::strain"
+kind = "function"
+family = "natsci/physics/fluids/flow"
+page = "api/natsci/physics/fluids/flow/strain.md"
+summary = "The strain-rate tensor of a velocity field."
+
+[[symbol]]
+qualname = "fluids::vort"
+kind = "function"
+family = "natsci/physics/fluids/flow"
+page = "api/natsci/physics/fluids/flow/vort.md"
+summary = "The vorticity of a velocity field."
+
+[[symbol]]
+qualname = "fluids::stress"
+kind = "function"
+family = "natsci/physics/fluids/flow"
+page = "api/natsci/physics/fluids/flow/stress.md"
+summary = "The viscous stress tensor of a flow."
+
+[[symbol]]
+qualname = "fluids::flow_stats"
+kind = "function"
+family = "natsci/physics/fluids/flow"
+page = "api/natsci/physics/fluids/flow/flow_stats.md"
+summary = "Energy, enstrophy and dissipation of a flow."
+
+[[symbol]]
+qualname = "fluids::mom_rate"
+kind = "function"
+family = "natsci/physics/fluids/flow"
+page = "api/natsci/physics/fluids/flow/mom_rate.md"
+summary = "The acceleration of the fluid from the momentum equation."
+
+[[symbol]]
+qualname = "fluids::project"
+kind = "function"
+family = "natsci/physics/fluids/flow"
+page = "api/natsci/physics/fluids/flow/project.md"
+summary = "Removes the divergence from a velocity field."
+
+[[symbol]]
+qualname = "fluids::step_limit"
+kind = "function"
+family = "natsci/physics/fluids/flow"
+page = "api/natsci/physics/fluids/flow/step_limit.md"
+summary = "The largest time step that keeps a step stable."
+
+[[symbol]]
+qualname = "fluids::advance"
+kind = "function"
+family = "natsci/physics/fluids/flow"
+page = "api/natsci/physics/fluids/flow/advance.md"
+summary = "One time step of an incompressible flow."
+
+[[symbol]]
+qualname = "fluids::evolve"
+kind = "function"
+family = "natsci/physics/fluids/flow"
+page = "api/natsci/physics/fluids/flow/evolve.md"
+summary = "A fixed number of time steps, with the whole trajectory."
+
+[[symbol]]
+qualname = "fluids::evolve_to"
+kind = "function"
+family = "natsci/physics/fluids/flow"
+page = "api/natsci/physics/fluids/flow/evolve_to.md"
+summary = "Time steps up to a stop time, with the step chosen by the stability limit."
+
+[[symbol]]
+qualname = "fluids::settle"
+kind = "function"
+family = "natsci/physics/fluids/flow"
+page = "api/natsci/physics/fluids/flow/settle.md"
+summary = "Time steps until the flow no longer changes."
+
+[[family]]
+path = "natsci/physics/fluids/bounds"
+page = "api/natsci/physics/fluids/bounds.md"
+title = "Flow boundary conditions"
+maxdepth = 2
+children = ["bounds/no_slip", "bounds/free_slip", "bounds/inlet", "bounds/outlet", "bounds/flow_bounds"]
+
+[[symbol]]
+qualname = "fluids::no_slip"
+kind = "function"
+family = "natsci/physics/fluids/bounds"
+page = "api/natsci/physics/fluids/bounds/no_slip.md"
+summary = "A wall where the fluid sticks."
+
+[[symbol]]
+qualname = "fluids::free_slip"
+kind = "function"
+family = "natsci/physics/fluids/bounds"
+page = "api/natsci/physics/fluids/bounds/free_slip.md"
+summary = "A wall that lets the fluid slide."
+
+[[symbol]]
+qualname = "fluids::inlet"
+kind = "function"
+family = "natsci/physics/fluids/bounds"
+page = "api/natsci/physics/fluids/bounds/inlet.md"
+summary = "A face where fluid enters with a given velocity."
+
+[[symbol]]
+qualname = "fluids::outlet"
+kind = "function"
+family = "natsci/physics/fluids/bounds"
+page = "api/natsci/physics/fluids/bounds/outlet.md"
+summary = "A face where fluid leaves freely."
+
+[[symbol]]
+qualname = "fluids::flow_bounds"
+kind = "function"
+family = "natsci/physics/fluids/bounds"
+page = "api/natsci/physics/fluids/bounds/flow_bounds.md"
+summary = "The rules of every face of a box grid."

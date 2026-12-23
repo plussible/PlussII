@@ -30,7 +30,7 @@ Three uses of one name. A sparse operator acts on a state vector and gives a sta
 : The `quantum::SparseOp` of the first overload.
 
 `map`
-: The `quantum::Channel` of the other two, from [`quantum::channel`](../evolution/channel.md).
+: The `quantum::Channel` of the other two, from [`quantum::channel`](channel.md).
 
 `state`
 : A `quantum::Ket` (first and second overload) or a density matrix `quantum::Op` (third).
@@ -184,8 +184,8 @@ rho of (|0> + i|1>)/sqrt 2 after the channel: imaginary parts = [0.0000, -0.3000
 ## See Also
 
 - [`quantum::sparse_op`](sparse_op.md) builds a sparse operator.
-- [`quantum::channel`](../evolution/channel.md) builds a channel.
-- [`quantum::lindblad`](../evolution/lindblad.md) evolves a state through continuous noise.
+- [`quantum::channel`](channel.md) builds a channel.
+- [`quantum::lindblad`](lindblad.md) evolves a state through continuous noise.
 
 <!-- apiref:nav:start -->
 <div class="pluss-inline-prev-next">

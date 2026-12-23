@@ -163,7 +163,7 @@ largest difference = 0.000e+00
 ## See Also
 
 - [`quantum::is_herm`](is_herm.md) tests for {math}`A = A^\dagger`.
-- [`quantum::unitary`](../evolution/unitary.md) builds an operator whose adjoint is its inverse.
+- [`quantum::unitary`](unitary.md) builds an operator whose adjoint is its inverse.
 
 <!-- apiref:nav:start -->
 <div class="pluss-inline-prev-next">

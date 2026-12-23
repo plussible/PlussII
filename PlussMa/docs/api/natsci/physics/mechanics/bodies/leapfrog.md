@@ -230,7 +230,7 @@ natsci::mechanics::leapfrog: step must be finite and positive
 ## See Also
 
 - [`mechanics::gravity_step`](gravity_step.md) is this step with mutual gravity.
-- [`mechanics::symplectic_step`](../variational/symplectic_step.md) is the equivalent for a Hamiltonian given as functions.
+- [`mechanics::symplectic_step`](symplectic_step.md) is the equivalent for a Hamiltonian given as functions.
 
 <!-- apiref:nav:start -->
 <div class="pluss-inline-prev-next">
