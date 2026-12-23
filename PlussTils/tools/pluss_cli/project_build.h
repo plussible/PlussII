@@ -1253,6 +1253,11 @@ inline std::optional<std::vector<Artifact>> build_project(const Project& project
   if (!outcome.ok) {
     std::cerr << "pluss: the build failed (" << outcome.failed << " step" << (outcome.failed == 1 ? "" : "s") << " failed"
               << (outcome.skipped ? ", " + std::to_string(outcome.skipped) + " not attempted" : std::string()) << ")\n";
+    for (const auto& step : steps)
+      if (step.label.rfind("link scratch-", 0) == 0) {
+        std::cerr << "pluss: a program run with --project is linked with the project's library called pluss only; if the link says symbols are not found, name the library that has them with --target <library> (for example --target PlussMic for the table types)\n";
+        break;
+      }
     // Which programs and libraries are missing for it, and why each.
     for (const auto& [skipped, cause] : outcome.unbuilt) {
       const std::string& label = steps[skipped].label;

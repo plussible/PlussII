@@ -92,7 +92,20 @@ jobs:
       # All four are built above. The two PlussMic ones read data files that are not in the repository, so are not run here.
       - name: Run its test programs
         shell: bash
-        run: tool/pluss test --release ${{ matrix.options }} plusstils_parallel_tests lymph_metrics_test plusstils_core_doc_tests pluss_ask_native_tests pluss_let_frontend_tests
+        run: |
+          # a failed program is also written as an annotation, with the end of what the tests printed
+          status=0
+          tool/pluss test --release ${{ matrix.options }} plusstils_parallel_tests lymph_metrics_test plusstils_core_doc_tests pluss_ask_native_tests pluss_let_frontend_tests > tests.log 2>&1 || status=$?
+          cat tests.log
+          if [ "$status" -ne 0 ]; then
+            python - <<'PY'
+          text = open("tests.log", errors="replace").read().replace("\r", "")
+          start = max(text.find("FAIL"), 0)
+          message = text[max(0, start - 800):start + 3200] if "FAIL" in text else text[-3500:]
+          print("::error::" + message.replace("%", "%25").replace("\n", "%0A"))
+          PY
+          fi
+          exit $status
 
       - name: Package it
         shell: bash
