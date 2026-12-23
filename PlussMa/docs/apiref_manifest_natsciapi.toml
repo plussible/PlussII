@@ -2543,3 +2543,87 @@ kind = "function"
 family = "natsci/chemistry/surface"
 page = "api/natsci/chemistry/surface/eley_rideal_rate.md"
 summary = "Rate of a reaction between an adsorbed species and a gas-phase one."
+
+[[family]]
+path = "natsci/chemistry/crystallization"
+page = "api/natsci/chemistry/crystallization.md"
+title = "Crystallization"
+maxdepth = 2
+children = ["crystallization/critical_radius", "crystallization/nucleation_barrier", "crystallization/nucleation_rate", "crystallization/jmak_fraction", "crystallization/jmak_constant_nucleation_3d", "crystallization/avrami_fit", "crystallization/moment_rate", "crystallization/steady_state", "crystallization/steady_moment", "crystallization/exponential_density", "crystallization/pbe_rate"]
+
+[[symbol]]
+qualname = "cr::critical_radius"
+kind = "function"
+family = "natsci/chemistry/crystallization"
+page = "api/natsci/chemistry/crystallization/critical_radius.md"
+summary = "The radius of the critical nucleus of classical nucleation theory."
+
+[[symbol]]
+qualname = "cr::nucleation_barrier"
+kind = "function"
+family = "natsci/chemistry/crystallization"
+page = "api/natsci/chemistry/crystallization/nucleation_barrier.md"
+summary = "The free-energy barrier of forming the critical nucleus."
+
+[[symbol]]
+qualname = "cr::nucleation_rate"
+kind = "function"
+family = "natsci/chemistry/crystallization"
+page = "api/natsci/chemistry/crystallization/nucleation_rate.md"
+summary = "The rate of formation of nuclei per volume and time."
+
+[[symbol]]
+qualname = "cr::jmak_fraction"
+kind = "function"
+family = "natsci/chemistry/crystallization"
+page = "api/natsci/chemistry/crystallization/jmak_fraction.md"
+summary = "The Johnson-Mehl-Avrami-Kolmogorov transformed fraction."
+
+[[symbol]]
+qualname = "cr::jmak_constant_nucleation_3d"
+kind = "function"
+family = "natsci/chemistry/crystallization"
+page = "api/natsci/chemistry/crystallization/jmak_constant_nucleation_3d.md"
+summary = "The JMAK rate constant for constant nucleation and three-dimensional growth."
+
+[[symbol]]
+qualname = "cr::avrami_fit"
+kind = "function"
+family = "natsci/chemistry/crystallization"
+page = "api/natsci/chemistry/crystallization/avrami_fit.md"
+summary = "The Avrami exponent and rate constant from measured transformed fractions."
+
+[[symbol]]
+qualname = "cr::moment_rate"
+kind = "function"
+family = "natsci/chemistry/crystallization"
+page = "api/natsci/chemistry/crystallization/moment_rate.md"
+summary = "The rates of change of the moment equations of a continuous crystallizer."
+
+[[symbol]]
+qualname = "cr::steady_state"
+kind = "function"
+family = "natsci/chemistry/crystallization"
+page = "api/natsci/chemistry/crystallization/steady_state.md"
+summary = "The closed-form steady state of a continuous crystallizer."
+
+[[symbol]]
+qualname = "cr::steady_moment"
+kind = "function"
+family = "natsci/chemistry/crystallization"
+page = "api/natsci/chemistry/crystallization/steady_moment.md"
+summary = "A moment of the steady-state crystal size distribution."
+
+[[symbol]]
+qualname = "cr::exponential_density"
+kind = "function"
+family = "natsci/chemistry/crystallization"
+page = "api/natsci/chemistry/crystallization/exponential_density.md"
+summary = "The exponential steady-state crystal size distribution."
+
+[[symbol]]
+qualname = "cr::pbe_rate"
+kind = "function"
+family = "natsci/chemistry/crystallization"
+page = "api/natsci/chemistry/crystallization/pbe_rate.md"
+summary = "The population balance of a continuous crystallizer on a size grid."
