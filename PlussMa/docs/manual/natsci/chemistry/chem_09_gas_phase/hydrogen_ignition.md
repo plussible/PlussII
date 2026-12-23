@@ -333,7 +333,7 @@ Every `5 µs` each radical concentration grows by the same factor of `4` (`[H]` 
 - Use a log-spaced grid from a time far below the expected delay to a time well beyond it, and refine the grid until the delay stops changing in the digits you need; the pitfalls below show how a coarse grid and a short window mislead.
 - Seed the mixture with a trace of `H` atoms if your mechanism, like this one, is a reduced core. The seed sets the first radicals and changes the delay.
 - Run a sweep over starting temperature or pressure as the lanes of one batch. The step is shared, so keep the lanes within a factor of a few in time scale, or the fastest lane is integrated with the steps the slowest one needs.
-- A mechanism without the hydroperoxyl steps, such as this one, is a teaching core. Its high-temperature delays are meaningful as a demonstration of the structure, not as design data for a fuel.
+- A mechanism without the hydroperoxyl steps, such as this one, is a reduced core. Its high-temperature delays are meaningful as a demonstration of the structure, not as design data for a fuel.
 
 ## Pitfalls
 
