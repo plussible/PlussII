@@ -1692,6 +1692,12 @@ each = ["PlussAI/benchmarks/lymph_overhead_bench.cpp"]
 name = "plussai_{file}"
 deps = ["PlussMic"]
 
+[programs.pandas_parity_bench]
+default = false
+each = ["PlussMic/benchmarks/pandas_parity/bench.cpp"]
+name = "pandas_parity_{file}"
+deps = ["PlussMic"]
+
 [programs.plussai_executables]
 default = false
 each = ["PlussAI/examples/*.cpp"]
