@@ -77,6 +77,20 @@ concept member_to_string_renderable = requires(const T& v) {
 template <class T>
 concept string_like = std::is_convertible_v<T, std::string_view>;
 
+// A Series (or anything shaped like one: a rank, sizes, a dtype and host extraction of its numbers).
+template <class T>
+concept series_like = requires(const T& v) {
+  { v.numel() } -> std::convertible_to<std::int64_t>;
+  { v.dim() } -> std::convertible_to<std::int64_t>;
+  { v.size(std::int64_t{0}) } -> std::convertible_to<std::int64_t>;
+  { v.dtype().is_floating() } -> std::convertible_to<bool>;
+  { v.dtype().is_integral() } -> std::convertible_to<bool>;
+  { v.dtype().is_complex() } -> std::convertible_to<bool>;
+  { v.template items<double>() } -> std::same_as<std::vector<double>>;
+  { v.real() } -> std::same_as<std::remove_cvref_t<T>>;
+  { v.imag() } -> std::same_as<std::remove_cvref_t<T>>;
+};
+
 template <class T>
 struct is_optional : std::false_type {};
 
@@ -438,6 +452,67 @@ std::string render_to_string_(const T& value) {
   return oss.str();
 }
 
+// A Series as nested lists of numbers: its numbers go through the same number rendering and the same list layout as a std::vector
+// of them, so PrintOptions (fixed decimals, separators, grouping, item caps, multiline) apply to it as they do to a vector.
+// Ranks 1 to 4 and real or integer types are rendered here; complex, bool and higher ranks use the Series' own text.
+template <class N>
+std::vector<N> series_level1_(const std::vector<N>& flat, std::size_t offset, std::size_t n) {
+  return std::vector<N>(flat.begin() + static_cast<std::ptrdiff_t>(offset), flat.begin() + static_cast<std::ptrdiff_t>(offset + n));
+}
+
+template <class N, std::size_t Rank>
+auto series_build_(const std::vector<N>& flat, const std::vector<std::int64_t>& shape, std::size_t axis, std::size_t offset) {
+  if constexpr (Rank == 1) {
+    return series_level1_(flat, offset, static_cast<std::size_t>(shape[axis]));
+  } else {
+    std::size_t inner = 1;
+    for (std::size_t a = axis + 1; a < shape.size(); ++a) inner *= static_cast<std::size_t>(shape[a]);
+    std::vector<decltype(series_build_<N, Rank - 1>(flat, shape, axis + 1, offset))> rows;
+    rows.reserve(static_cast<std::size_t>(shape[axis]));
+    for (std::int64_t i = 0; i < shape[axis]; ++i) rows.push_back(series_build_<N, Rank - 1>(flat, shape, axis + 1, offset + static_cast<std::size_t>(i) * inner));
+    return rows;
+  }
+}
+
+// A complex number as (re+imj), each part rendered by the number rules of the print options.
+inline std::string render_complex_text_(double re, double im, const ResolvedPrint& r) {
+  std::ostringstream part;
+  render_number(part, re, r);
+  std::string text = "(" + part.str();
+  part.str("");
+  const bool negative = std::signbit(im);
+  render_number(part, negative ? -im : im, r);
+  text += (negative ? "-" : "+") + part.str() + "j)";
+  return text;
+}
+
+template <class S>
+std::vector<std::string> series_complex_text_(const S& s, const ResolvedPrint& r) {
+  const auto re = s.real().reshape({s.numel()}).template items<double>();
+  const auto im = s.imag().reshape({s.numel()}).template items<double>();
+  std::vector<std::string> out;
+  out.reserve(re.size());
+  for (std::size_t i = 0; i < re.size(); ++i) out.push_back(render_complex_text_(re[i], im[i], r));
+  return out;
+}
+
+template <class N, class S>
+void render_series_flat_(std::ostream& os, const S& s, const std::vector<N>& flat, const RenderCtx& ctx) {
+  std::vector<std::int64_t> shape;
+  for (std::int64_t a = 0; a < s.dim(); ++a) shape.push_back(s.size(a));
+  switch (shape.size()) {
+    case 1: render_content(os, series_build_<N, 1>(flat, shape, 0, 0), ctx); break;
+    case 2: render_content(os, series_build_<N, 2>(flat, shape, 0, 0), ctx); break;
+    case 3: render_content(os, series_build_<N, 3>(flat, shape, 0, 0), ctx); break;
+    default: render_content(os, series_build_<N, 4>(flat, shape, 0, 0), ctx); break;
+  }
+}
+
+template <class N, class S>
+void render_series_numbers_(std::ostream& os, const S& s, const RenderCtx& ctx) {
+  render_series_flat_<N>(os, s, s.reshape({s.numel()}).template items<N>(), ctx);
+}
+
 // ── the cascade ──────────────────────────────────────────────────────────
 template <class T>
 void render_content(std::ostream& os, const T& value, const RenderCtx& ctx) {
@@ -485,6 +560,21 @@ void render_content(std::ostream& os, const T& value, const RenderCtx& ctx) {
     render_map_(os, value, ctx);
   } else if constexpr (plain_range_like<T>) {
     render_list_(os, value, ctx);
+  } else if constexpr (series_like<T>) {
+    const bool real = value.dtype().is_floating(), whole = value.dtype().is_integral();
+    if (value.dtype().is_complex() && value.numel() > 0 && value.dim() >= 1 && value.dim() <= 4) {
+      render_series_flat_<std::string>(os, value, series_complex_text_(value, r), ctx);
+    } else if (value.dtype().is_complex() && value.dim() == 0) {
+      os << render_complex_text_(value.real().template item<double>(), value.imag().template item<double>(), r);
+    } else if (value.numel() > 0 && value.dim() >= 1 && value.dim() <= 4 && (real || whole)) {
+      if (real) render_series_numbers_<double>(os, value, ctx);
+      else render_series_numbers_<std::int64_t>(os, value, ctx);
+    } else if (value.dim() == 0 && (real || whole)) {
+      if (real) render_number(os, value.template item<double>(), r);
+      else render_number(os, value.template item<std::int64_t>(), r);
+    } else {
+      os << value;
+    }
   } else if constexpr (adl_output_renderable<T>) {
     output_render(os, value);
   } else if constexpr (member_show_renderable<T>) {

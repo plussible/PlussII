@@ -1,6 +1,8 @@
 #include <catch2/catch_test_macros.hpp>
 #include <pluss/pluss.h>
 #include <pluss/subsp/linearalg/linearalg.h>
+#include <pluss/tils/kit/output.h>
+#include <sstream>
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -93,4 +95,21 @@ TEST_CASE("matrix_exp of a batch of complex matrices equals each matrix on its o
   const Series identity = pluss::series::eye(n, ScalarType::Float64);
   REQUIRE(product.real().sub(identity).abs().amax().item<double>() < 1e-12);
   REQUIRE(product.imag().abs().amax().item<double>() < 1e-12);
+}
+
+TEST_CASE("OutputEngine prints a Series with the print options", "[output][series]") {
+  const auto render = [](const pluss::Series &s, bool fixed3) {
+    std::ostringstream os;
+    pluss::tils::OutputEngine out(os);
+    if (fixed3) out.print_defaults(pluss::tils::PrintOptions{}.fixed(3));
+    out.write(s);
+    return os.str();
+  };
+  const auto v = pluss::series::make(std::vector<double>{1.0, 2.5, 4.0});
+  CHECK(render(v, true) == "[1.000, 2.500, 4.000]");
+  CHECK(render(v.reshape({3, 1}), true) == "[[1.000], [2.500], [4.000]]");
+  CHECK(render(v.sum(), true) == "7.500");
+  CHECK(render(pluss::series::arange(0, 400, 1, pluss::ScalarType::Int64), false).find("...") == std::string::npos);
+  const auto z = pluss::series::make(std::vector<double>{1.0, -2.0}).to(pluss::ScalarType::Complex128);
+  CHECK(render(z, true) == "[(1.000+0.000j), (-2.000+0.000j)]");
 }
