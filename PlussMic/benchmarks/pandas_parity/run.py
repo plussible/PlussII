@@ -86,12 +86,95 @@ def pandas_ops(an, b, k, family="core"):
         ("frame", "rank"): lambda: frm(ab.rank()), ("frame", "drop_duplicates"): lambda: frm(df.drop_duplicates(subset=["k"])),
     }
     return {"core": lambda: core, "elementwise": lambda: elementwise_ops(an, b, k), "reductions": lambda: reduction_ops(an, b, k),
-            "text": lambda: text_ops(an, b, k), "calendar": lambda: calendar_ops(an, b, k)}[family]()
+            "text": lambda: text_ops(an, b, k), "calendar": lambda: calendar_ops(an, b, k), "missing": lambda: missing_ops(an, b, k)}[family]()
 
 
 class Lazy:
     def __init__(self, resolve):
         self.resolve = resolve
+
+
+def missing_ops(an, b, k):
+    n = len(an)
+    idx = np.arange(n)
+    a_clean = np.sin(idx * 0.001) * 100.0 + (idx % 97)
+    cx = a_clean.copy(); cy = a_clean.copy()
+    cx[idx % 53 == 3] = np.nan; cx[idx % 59 == 5] = np.inf; cx[idx % 61 == 11] = -np.inf
+    cy = cx.copy(); cy[(idx % 53 != 3) & (idx % 11 == 0)] = np.nan
+    mixed_values = cx.copy(); mixed_values[np.isnan(an)] = np.nan
+    s, sb, sk = pd.Series(an), pd.Series(b), pd.Series(k)
+    scx, smix = pd.Series(cx), pd.Series(mixed_values)
+    ab = pd.DataFrame({"a": an, "b": b}); kf = pd.DataFrame({"k": k})
+    xf = pd.DataFrame({"x": cx, "y": cy}); mf = pd.DataFrame({"m": mixed_values, "b": b})
+    rounded = sb.round(0)
+    picks = (np.arange(100000) * 7919) % n
+    m_big = (sb > 10.0)
+    cond2 = np.repeat(m_big.to_numpy()[:, None], 2, axis=1)
+    kval = sk.astype("float64")
+    one = lambda x: {"value": np.atleast_1d(np.asarray(x, dtype=np.float64))}
+    ser = lambda x: {"value": np.asarray(x, dtype=np.float64)}
+    frm = lambda d: {c: d[c].to_numpy(dtype=np.float64) for c in d.columns}
+    bad = lambda x: x.isna() | np.isinf(x)
+    ops = {}
+    S = lambda name, fn: ops.__setitem__(("series", name), fn)
+    F = lambda name, fn: ops.__setitem__(("frame", name), fn)
+    S("isnull__plain", lambda: ser(s.isna())); S("notnull__plain", lambda: ser(s.notna()))
+    S("isnan__plain", lambda: ser(np.isnan(scx))); S("notnan__plain", lambda: ser(~np.isnan(scx)))
+    S("isinf__plain", lambda: ser(np.isinf(scx))); S("notinf__plain", lambda: ser(~np.isinf(scx)))
+    S("isposinf__plain", lambda: ser(np.isposinf(scx))); S("isneginf__plain", lambda: ser(np.isneginf(scx)))
+    S("isfinite__plain", lambda: ser(np.isfinite(scx))); S("invalid__plain", lambda: ser(bad(smix)))
+    S("nnull__plain", lambda: one(s.isna().sum())); S("nnan__plain", lambda: one(np.isnan(scx).sum()))
+    S("nposinf__plain", lambda: one(np.isposinf(scx).sum())); S("nneginf__plain", lambda: one(np.isneginf(scx).sum()))
+    S("fillnan__plain", lambda: ser(scx.where(~np.isnan(scx), 0.0))); S("fillinf__plain", lambda: ser(scx.where(~np.isinf(scx), 0.0)))
+    S("fillposinf__plain", lambda: ser(scx.where(~np.isposinf(scx), 1.0))); S("fillneginf__plain", lambda: ser(scx.where(~np.isneginf(scx), -1.0)))
+    S("fillinvalid__plain", lambda: ser(smix.where(~bad(smix), 7.0)))
+    S("dropnan__plain", lambda: ser(scx[~np.isnan(scx)])); S("dropinf__plain", lambda: ser(scx[~np.isinf(scx)]))
+    S("dropposinf__plain", lambda: ser(scx[~np.isposinf(scx)])); S("dropneginf__plain", lambda: ser(scx[~np.isneginf(scx)]))
+    S("dropinvalid__plain", lambda: ser(smix[~bad(smix)]))
+    S("ffill__plain", lambda: ser(s.ffill())); S("ffill__limit", lambda: ser(s.ffill(limit=2)))
+    S("bfill__plain", lambda: ser(s.bfill())); S("bfill__limit", lambda: ser(s.bfill(limit=2)))
+    S("interp__plain", lambda: ser(s.interpolate())); S("interp__limit", lambda: ser(s.interpolate(limit=2)))
+    runs = pd.Series(np.where((idx % 101 >= 10) & (idx % 101 <= 14), np.nan, a_clean))
+    S("ffill__run", lambda: ser(runs.ffill())); S("ffill__run_limit", lambda: ser(runs.ffill(limit=2)))
+    S("bfill__run", lambda: ser(runs.bfill())); S("bfill__run_limit", lambda: ser(runs.bfill(limit=2)))
+    S("interp__run", lambda: ser(runs.interpolate())); S("interp__run_limit", lambda: ser(runs.interpolate(limit=2)))
+    S("replace__number", lambda: ser(sk.replace(5, 500)))
+    S("put__shelf", lambda: ser(sb.mask(m_big, kval))); S("put__scalar", lambda: ser(sb.mask(m_big, -1.0)))
+    S("put__null", lambda: ser(sb.mask(m_big)))
+    S("duplicated__first", lambda: ser(rounded.duplicated())); S("duplicated__last", lambda: ser(rounded.duplicated(keep="last")))
+    S("repeated__plain", lambda: ser(rounded.duplicated(keep=False))); S("distinct__plain", lambda: ser(rounded.drop_duplicates()))
+    S("freq__plain", lambda: ser(rounded.value_counts().sort_values(ascending=False)))
+    S("take__plain", lambda: ser(sb.iloc[picks])); S("head__plain", lambda: ser(sb.head(100000))); S("tail__plain", lambda: ser(sb.tail(100000)))
+    S("slice__plain", lambda: ser(sb.iloc[1000:900000])); S("view__plain", lambda: ser(sb.iloc[1000:900000]))
+    S("top__plain", lambda: ser(sb.nlargest(1000))); S("bottom__plain", lambda: ser(sb.nsmallest(1000)))
+    F("isnull__plain", lambda: frm(ab.isna())); F("notnull__plain", lambda: frm(ab.notna()))
+    F("isnan__plain", lambda: frm(np.isnan(xf))); F("notnan__plain", lambda: frm(~np.isnan(xf)))
+    F("isinf__plain", lambda: frm(np.isinf(xf))); F("notinf__plain", lambda: frm(~np.isinf(xf)))
+    F("isposinf__plain", lambda: frm(np.isposinf(xf))); F("isneginf__plain", lambda: frm(np.isneginf(xf)))
+    F("invalid__plain", lambda: frm(bad(mf)))
+    F("fillnan__plain", lambda: frm(xf.where(~np.isnan(xf), 0.0))); F("fillinf__plain", lambda: frm(xf.where(~np.isinf(xf), 0.0)))
+    F("fillposinf__plain", lambda: frm(xf.where(~np.isposinf(xf), 1.0))); F("fillneginf__plain", lambda: frm(xf.where(~np.isneginf(xf), -1.0)))
+    F("fillinvalid__plain", lambda: frm(mf.where(~bad(mf), 7.0)))
+    F("fillnull__features", lambda: frm(ab.fillna({"a": 0.0})))
+    F("dropnan__any", lambda: frm(xf[~np.isnan(xf).any(axis=1)])); F("dropnan__all", lambda: frm(xf[~np.isnan(xf).all(axis=1)]))
+    F("dropinf__any", lambda: frm(xf[~np.isinf(xf).any(axis=1)])); F("dropposinf__any", lambda: frm(xf[~np.isposinf(xf).any(axis=1)]))
+    F("dropneginf__any", lambda: frm(xf[~np.isneginf(xf).any(axis=1)])); F("dropinvalid__any", lambda: frm(mf[~bad(mf).any(axis=1)]))
+    F("dropnull__all", lambda: frm(ab.dropna(how="all"))); F("dropnull__threshold", lambda: frm(ab.dropna(thresh=2)))
+    F("dropnull__subset", lambda: frm(ab.dropna(subset=["a"])))
+    F("ffill__plain", lambda: frm(ab.ffill())); F("ffill__limit", lambda: frm(ab.ffill(limit=2)))
+    F("bfill__plain", lambda: frm(ab.bfill())); F("bfill__limit", lambda: frm(ab.bfill(limit=2)))
+    F("interp__plain", lambda: frm(ab.interpolate())); F("interp__limit", lambda: frm(ab.interpolate(limit=2)))
+    F("replace__number", lambda: frm(kf.replace(5, 500)))
+    F("mask__plain", lambda: frm(ab.mask(cond2))); F("put__shelf", lambda: frm(ab.mask(cond2, np.repeat(kval.to_numpy()[:, None], 2, axis=1))))
+    F("put__scalar", lambda: frm(ab.mask(cond2, -1.0)))
+    F("drop_duplicates__first", lambda: frm(kf.drop_duplicates())); F("drop_duplicates__last", lambda: frm(kf.drop_duplicates(keep="last")))
+    F("duplicated__first", lambda: ser(kf.duplicated())); F("duplicated__last", lambda: ser(kf.duplicated(keep="last")))
+    F("repeated__plain", lambda: ser(kf.duplicated(keep=False)))
+    F("freq__plain", lambda: ser(kf.value_counts().sort_values(ascending=False)))
+    F("take__plain", lambda: frm(ab.iloc[picks])); F("head__plain", lambda: frm(ab.head(100000))); F("tail__plain", lambda: frm(ab.tail(100000)))
+    F("slice__plain", lambda: frm(ab.iloc[1000:900000])); F("view__plain", lambda: frm(ab.iloc[1000:900000]))
+    F("top__plain", lambda: frm(ab.nlargest(1000, "b"))); F("bottom__plain", lambda: frm(ab.nsmallest(1000, "b")))
+    return ops
 
 
 def calendar_ops(an, b, k):

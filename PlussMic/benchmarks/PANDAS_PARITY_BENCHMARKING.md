@@ -21,8 +21,8 @@ values sit in the same places. Group and join results are lined up by key before
 
 ## Coverage
 
-Table 1 counts the public methods of `Shelf`, `DataFrame` and their accessors that this comparison covers. 171 of the
-701 methods are compared and agree, 0 are compared and differ, 447 have a pandas counterpart and are
+Table 1 counts the public methods of `Shelf`, `DataFrame` and their accessors that this comparison covers. 244 of the
+701 methods are compared and agree, 0 are compared and differ, 374 have a pandas counterpart and are
 not compared yet, and 83 have no pandas counterpart (the full list, with the pandas call or the reason for each method, is in
 [`pandas_parity/coverage.md`](pandas_parity/coverage.md)).
 
@@ -30,8 +30,8 @@ not compared yet, and 83 have no pandas counterpart (the full list, with the pan
 
 | Family | Methods | Compared, agree | Compared, differ | Not yet compared | No pandas equivalent |
 | --- | --- | --- | --- | --- | --- |
-| Shelf | 175 | 90 | 0 | 57 | 28 |
-| DataFrame | 200 | 73 | 0 | 95 | 32 |
+| Shelf | 175 | 129 | 0 | 18 | 28 |
+| DataFrame | 200 | 107 | 0 | 61 | 32 |
 | Shelf text | 24 | 0 | 0 | 23 | 1 |
 | DataFrame text | 24 | 0 | 0 | 23 | 1 |
 | Shelf calendar | 32 | 0 | 0 | 32 | 0 |
@@ -53,14 +53,14 @@ not compared yet, and 83 have no pandas counterpart (the full list, with the pan
 | DataFrame case selection | 7 | 0 | 0 | 6 | 1 |
 | DataFrame SQL | 2 | 0 | 0 | 0 | 2 |
 | DataFrame prepared SQL | 1 | 0 | 0 | 0 | 1 |
-| **All** | **701** | **171** | **0** | **447** | **83** |
+| **All** | **701** | **244** | **0** | **374** | **83** |
 
 ## Summary
 
-Across 331 calls, 331 agree and 0 do not. The largest relative difference among calls that have values to compare is 2.2e-09 (`rolling_mean`).
-PlussMic was faster in 203 calls, up to two times slower in 40, and more than two times slower in 88. The widest gap is
+Across 430 calls, 430 agree and 0 do not. The largest relative difference among calls that have values to compare is 2.2e-09 (`rolling_mean`).
+PlussMic was faster in 225 calls, up to two times slower in 55, and more than two times slower in 150. The widest gap is
 `fmt plain` on a table, at 306755.2 times the pandas time, so it is the first call to examine.
-The slowest ten calls are `fmt plain` (306755.2 times), `any mixed` (820.6 times), `all mixed` (748.6 times), `any false` (142.4 times), `filter` (127.2 times), `all true` (118.9 times), `mean keepnull` (33.2 times), `sum keepnull` (29.3 times), `quantile` (20.8 times), `csmin plain` (18.6 times).
+The slowest ten calls are `fmt plain` (306755.2 times), `any mixed` (820.6 times), `all mixed` (748.6 times), `slice plain` (592.4 times), `any false` (142.4 times), `filter` (127.2 times), `put scalar` (123.4 times), `all true` (118.9 times), `mask plain` (83.0 times), `dropinvalid any` (71.2 times).
 
 ## Where the two libraries differ by design
 
@@ -826,6 +826,224 @@ pandas's time difference.
 | `shift days` | table | 8.80 | 8.90 | 1.01 |
 | `epoch seconds` | table | 8.86 | 6.34 | 0.72 |
 
+## Missing values, duplicates and row picking
+
+The missing-value calls run on columns built the same way on both sides. `a` has a missing cell (NULL) in one row of 31, and `runs` has gaps five
+cells long, so the `limit` options of the gap-filling calls take effect. `cx` holds NaN, +inf and -inf values and no missing cells, `cy` holds more NaN,
+and `mixed` is `cx` with the missing cells of `a`. PlussMic keeps a NULL (no value) apart from a NaN (a value), and pandas does not, so each test
+runs on the column that has only the kind it asks about, and the calls that cover both (`invalid`, `fillinvalid`, `dropinvalid`) run on `mixed`. The
+row-picking calls take 100,000 rows, and `top` and `bottom` take 1,000.
+
+99 of the 99 calls in this family agree. Table 12 gives the accuracy of each call and Table 13 its time.
+
+**Table 12. Accuracy: missing values, duplicates and row picking, PlussMic against pandas**
+
+| Call | Object | Result length | Largest absolute difference | Largest relative difference | Result |
+| --- | --- | --- | --- | --- | --- |
+| `isnull plain` | single column | 1000000 | 0 | 0 | agree |
+| `notnull plain` | single column | 1000000 | 0 | 0 | agree |
+| `isnan plain` | single column | 1000000 | 0 | 0 | agree |
+| `notnan plain` | single column | 1000000 | 0 | 0 | agree |
+| `isinf plain` | single column | 1000000 | 0 | 0 | agree |
+| `notinf plain` | single column | 1000000 | 0 | 0 | agree |
+| `isposinf plain` | single column | 1000000 | 0 | 0 | agree |
+| `isneginf plain` | single column | 1000000 | 0 | 0 | agree |
+| `isfinite plain` | single column | 1000000 | 0 | 0 | agree |
+| `invalid plain` | single column | 1000000 | 0 | 0 | agree |
+| `nnull plain` | single column | 1 | 0 | 0 | agree |
+| `nnan plain` | single column | 1 | 0 | 0 | agree |
+| `nposinf plain` | single column | 1 | 0 | 0 | agree |
+| `nneginf plain` | single column | 1 | 0 | 0 | agree |
+| `fillnan plain` | single column | 1000000 | 0 | 0 | agree |
+| `fillinf plain` | single column | 1000000 | 0 | 0 | agree |
+| `fillposinf plain` | single column | 1000000 | 0 | 0 | agree |
+| `fillneginf plain` | single column | 1000000 | 0 | 0 | agree |
+| `fillinvalid plain` | single column | 1000000 | 0 | 0 | agree |
+| `dropnan plain` | single column | 981756 | 0 | 0 | agree |
+| `dropinf plain` | single column | 966933 | 0 | 0 | agree |
+| `dropposinf plain` | single column | 983327 | 0 | 0 | agree |
+| `dropneginf plain` | single column | 983606 | 0 | 0 | agree |
+| `dropinvalid plain` | single column | 918087 | 0 | 0 | agree |
+| `ffill plain` | single column | 1000000 | 0 | 0 | agree |
+| `ffill limit` | single column | 1000000 | 0 | 0 | agree |
+| `bfill plain` | single column | 1000000 | 0 | 0 | agree |
+| `bfill limit` | single column | 1000000 | 0 | 0 | agree |
+| `interp plain` | single column | 1000000 | 0 | 0 | agree |
+| `interp limit` | single column | 1000000 | 0 | 0 | agree |
+| `ffill run` | single column | 1000000 | 0 | 0 | agree |
+| `ffill run_limit` | single column | 1000000 | 0 | 0 | agree |
+| `bfill run` | single column | 1000000 | 0 | 0 | agree |
+| `bfill run_limit` | single column | 1000000 | 0 | 0 | agree |
+| `interp run` | single column | 1000000 | 2.8e-14 | 5.8e-15 | agree |
+| `interp run_limit` | single column | 1000000 | 2.8e-14 | 2.5e-15 | agree |
+| `replace number` | single column | 1000000 | 0 | 0 | agree |
+| `put shelf` | single column | 1000000 | 0 | 0 | agree |
+| `put scalar` | single column | 1000000 | 0 | 0 | agree |
+| `put null` | single column | 1000000 | 0 | 0 | agree |
+| `duplicated first` | single column | 1000000 | 0 | 0 | agree |
+| `duplicated last` | single column | 1000000 | 0 | 0 | agree |
+| `repeated plain` | single column | 1000000 | 0 | 0 | agree |
+| `distinct plain` | single column | 113 | 0 | 0 | agree |
+| `freq plain` | single column | 113 | 0 | 0 | agree |
+| `take plain` | single column | 100000 | 0 | 0 | agree |
+| `head plain` | single column | 100000 | 0 | 0 | agree |
+| `tail plain` | single column | 100000 | 0 | 0 | agree |
+| `slice plain` | single column | 899000 | 0 | 0 | agree |
+| `view plain` | single column | 899000 | 0 | 0 | agree |
+| `top plain` | single column | 1000 | 0 | 0 | agree |
+| `bottom plain` | single column | 1000 | 0 | 0 | agree |
+| `isnull plain` | table | 1000000 | 0 | 0 | agree |
+| `notnull plain` | table | 1000000 | 0 | 0 | agree |
+| `isnan plain` | table | 1000000 | 0 | 0 | agree |
+| `notnan plain` | table | 1000000 | 0 | 0 | agree |
+| `isinf plain` | table | 1000000 | 0 | 0 | agree |
+| `notinf plain` | table | 1000000 | 0 | 0 | agree |
+| `isposinf plain` | table | 1000000 | 0 | 0 | agree |
+| `isneginf plain` | table | 1000000 | 0 | 0 | agree |
+| `invalid plain` | table | 1000000 | 0 | 0 | agree |
+| `fillnan plain` | table | 1000000 | 0 | 0 | agree |
+| `fillinf plain` | table | 1000000 | 0 | 0 | agree |
+| `fillposinf plain` | table | 1000000 | 0 | 0 | agree |
+| `fillneginf plain` | table | 1000000 | 0 | 0 | agree |
+| `fillinvalid plain` | table | 1000000 | 0 | 0 | agree |
+| `fillnull features` | table | 1000000 | 0 | 0 | agree |
+| `dropnan any` | table | 892561 | 0 | 0 | agree |
+| `dropnan all` | table | 981756 | 0 | 0 | agree |
+| `dropinf any` | table | 966933 | 0 | 0 | agree |
+| `dropposinf any` | table | 983327 | 0 | 0 | agree |
+| `dropneginf any` | table | 983606 | 0 | 0 | agree |
+| `dropinvalid any` | table | 918087 | 0 | 0 | agree |
+| `dropnull all` | table | 1000000 | 0 | 0 | agree |
+| `dropnull threshold` | table | 967742 | 0 | 0 | agree |
+| `dropnull subset` | table | 967742 | 0 | 0 | agree |
+| `ffill plain` | table | 1000000 | 0 | 0 | agree |
+| `ffill limit` | table | 1000000 | 0 | 0 | agree |
+| `bfill plain` | table | 1000000 | 0 | 0 | agree |
+| `bfill limit` | table | 1000000 | 0 | 0 | agree |
+| `interp plain` | table | 1000000 | 0 | 0 | agree |
+| `interp limit` | table | 1000000 | 0 | 0 | agree |
+| `replace number` | table | 1000000 | 0 | 0 | agree |
+| `mask plain` | table | 1000000 | 0 | 0 | agree |
+| `put shelf` | table | 1000000 | 0 | 0 | agree |
+| `put scalar` | table | 1000000 | 0 | 0 | agree |
+| `drop_duplicates first` | table | 1000 | 0 | 0 | agree |
+| `drop_duplicates last` | table | 1000 | 0 | 0 | agree |
+| `duplicated first` | table | 1000000 | 0 | 0 | agree |
+| `duplicated last` | table | 1000000 | 0 | 0 | agree |
+| `repeated plain` | table | 1000000 | 0 | 0 | agree |
+| `freq plain` | table | 1000 | 0 | 0 | agree |
+| `take plain` | table | 100000 | 0 | 0 | agree |
+| `head plain` | table | 100000 | 0 | 0 | agree |
+| `tail plain` | table | 100000 | 0 | 0 | agree |
+| `slice plain` | table | 899000 | 0 | 0 | agree |
+| `view plain` | table | 899000 | 0 | 0 | agree |
+| `top plain` | table | 1000 | 0 | 0 | agree |
+| `bottom plain` | table | 1000 | 0 | 0 | agree |
+
+**Table 13. Performance: missing values, duplicates and row picking, 1,000,000 values**
+
+| Call | Object | pandas (ms) | PlussMic (ms) | PlussMic divided by pandas |
+| --- | --- | --- | --- | --- |
+| `isnull plain` | single column | 1.25 | 1.80 | 1.43 |
+| `notnull plain` | single column | 1.63 | 0.00 | 0.00 |
+| `isnan plain` | single column | 1.31 | 1.47 | 1.12 |
+| `notnan plain` | single column | 1.44 | 2.62 | 1.81 |
+| `isinf plain` | single column | 1.38 | 1.09 | 0.79 |
+| `notinf plain` | single column | 1.34 | 2.32 | 1.73 |
+| `isposinf plain` | single column | 2.12 | 3.64 | 1.72 |
+| `isneginf plain` | single column | 2.41 | 3.96 | 1.64 |
+| `isfinite plain` | single column | 1.19 | 1.12 | 0.94 |
+| `invalid plain` | single column | 2.02 | 4.30 | 2.13 |
+| `nnull plain` | single column | 0.51 | 5.37 | 10.57 |
+| `nnan plain` | single column | 0.50 | 4.64 | 9.19 |
+| `nposinf plain` | single column | 1.32 | 9.01 | 6.80 |
+| `nneginf plain` | single column | 1.21 | 8.86 | 7.31 |
+| `fillnan plain` | single column | 2.45 | 2.79 | 1.14 |
+| `fillinf plain` | single column | 2.27 | 2.64 | 1.16 |
+| `fillposinf plain` | single column | 3.00 | 5.39 | 1.79 |
+| `fillneginf plain` | single column | 2.90 | 5.26 | 1.81 |
+| `fillinvalid plain` | single column | 3.12 | 6.76 | 2.17 |
+| `dropnan plain` | single column | 3.36 | 8.73 | 2.60 |
+| `dropinf plain` | single column | 3.45 | 8.85 | 2.57 |
+| `dropposinf plain` | single column | 4.05 | 13.60 | 3.36 |
+| `dropneginf plain` | single column | 3.90 | 11.34 | 2.91 |
+| `dropinvalid plain` | single column | 5.20 | 16.99 | 3.26 |
+| `ffill plain` | single column | 1.67 | 4.76 | 2.86 |
+| `ffill limit` | single column | 1.68 | 4.64 | 2.77 |
+| `bfill plain` | single column | 1.69 | 4.65 | 2.75 |
+| `bfill limit` | single column | 1.59 | 6.10 | 3.83 |
+| `interp plain` | single column | 24.78 | 5.98 | 0.24 |
+| `interp limit` | single column | 31.93 | 5.14 | 0.16 |
+| `ffill run` | single column | 0.92 | 5.83 | 6.31 |
+| `ffill run_limit` | single column | 1.63 | 5.78 | 3.54 |
+| `bfill run` | single column | 1.73 | 5.02 | 2.90 |
+| `bfill run_limit` | single column | 0.92 | 3.80 | 4.13 |
+| `interp run` | single column | 28.59 | 5.66 | 0.20 |
+| `interp run_limit` | single column | 39.59 | 4.54 | 0.11 |
+| `replace number` | single column | 3.15 | 2.36 | 0.75 |
+| `put shelf` | single column | 2.10 | 15.41 | 7.34 |
+| `put scalar` | single column | 2.35 | 13.02 | 5.54 |
+| `put null` | single column | 2.21 | 5.85 | 2.64 |
+| `duplicated first` | single column | 6.79 | 37.54 | 5.53 |
+| `duplicated last` | single column | 6.73 | 37.08 | 5.51 |
+| `repeated plain` | single column | 6.05 | 36.71 | 6.07 |
+| `distinct plain` | single column | 6.34 | 34.49 | 5.44 |
+| `freq plain` | single column | 5.45 | 33.97 | 6.23 |
+| `take plain` | single column | 0.34 | 0.93 | 2.74 |
+| `head plain` | single column | 0.01 | 0.00 | 0.04 |
+| `tail plain` | single column | 0.01 | 0.00 | 0.18 |
+| `slice plain` | single column | 0.01 | 0.00 | 0.13 |
+| `view plain` | single column | 0.01 | 0.00 | 0.05 |
+| `top plain` | single column | 11.70 | 52.07 | 4.45 |
+| `bottom plain` | single column | 10.69 | 56.81 | 5.32 |
+| `isnull plain` | table | 3.05 | 3.40 | 1.11 |
+| `notnull plain` | table | 3.63 | 0.02 | 0.01 |
+| `isnan plain` | table | 3.09 | 8.58 | 2.77 |
+| `notnan plain` | table | 3.12 | 10.95 | 3.51 |
+| `isinf plain` | table | 3.14 | 8.98 | 2.86 |
+| `notinf plain` | table | 3.46 | 10.84 | 3.14 |
+| `isposinf plain` | table | 5.20 | 14.64 | 2.82 |
+| `isneginf plain` | table | 5.63 | 16.94 | 3.01 |
+| `invalid plain` | table | 5.26 | 10.03 | 1.91 |
+| `fillnan plain` | table | 3.35 | 9.57 | 2.86 |
+| `fillinf plain` | table | 3.50 | 10.74 | 3.07 |
+| `fillposinf plain` | table | 5.91 | 15.70 | 2.66 |
+| `fillneginf plain` | table | 6.93 | 16.03 | 2.31 |
+| `fillinvalid plain` | table | 4.86 | 25.72 | 5.30 |
+| `fillnull features` | table | 3.84 | 2.07 | 0.54 |
+| `dropnan any` | table | 5.67 | 38.42 | 6.78 |
+| `dropnan all` | table | 7.43 | 35.80 | 4.82 |
+| `dropinf any` | table | 6.72 | 37.60 | 5.60 |
+| `dropposinf any` | table | 9.53 | 43.09 | 4.52 |
+| `dropneginf any` | table | 9.07 | 46.55 | 5.13 |
+| `dropinvalid any` | table | 7.96 | 566.38 | 71.19 |
+| `dropnull all` | table | 2.64 | 44.69 | 16.91 |
+| `dropnull threshold` | table | 81.85 | 36.47 | 0.45 |
+| `dropnull subset` | table | 9.17 | 32.67 | 3.56 |
+| `ffill plain` | table | 4.78 | 4.89 | 1.02 |
+| `ffill limit` | table | 4.37 | 5.09 | 1.16 |
+| `bfill plain` | table | 4.31 | 5.37 | 1.25 |
+| `bfill limit` | table | 5.62 | 5.24 | 0.93 |
+| `interp plain` | table | 40.56 | 9.08 | 0.22 |
+| `interp limit` | table | 35.44 | 8.52 | 0.24 |
+| `replace number` | table | 3.29 | 2.20 | 0.67 |
+| `mask plain` | table | 6.32 | 524.91 | 83.03 |
+| `put shelf` | table | 13.17 | 544.00 | 41.31 |
+| `put scalar` | table | 4.41 | 543.89 | 123.38 |
+| `drop_duplicates first` | table | 8.85 | 36.76 | 4.15 |
+| `drop_duplicates last` | table | 5.09 | 36.88 | 7.24 |
+| `duplicated first` | table | 7.11 | 31.37 | 4.41 |
+| `duplicated last` | table | 6.90 | 34.56 | 5.01 |
+| `repeated plain` | table | 7.25 | 31.21 | 4.30 |
+| `freq plain` | table | 13.83 | 47.68 | 3.45 |
+| `take plain` | table | 1.04 | 3.80 | 3.66 |
+| `head plain` | table | 0.03 | 0.00 | 0.11 |
+| `tail plain` | table | 0.03 | 0.00 | 0.12 |
+| `slice plain` | table | 0.03 | 15.30 | 592.43 |
+| `view plain` | table | 0.03 | 0.01 | 0.25 |
+| `top plain` | table | 15.60 | 96.09 | 6.16 |
+| `bottom plain` | table | 13.12 | 89.89 | 6.85 |
+
 
 ## Differences found and fixed
 
@@ -854,6 +1072,7 @@ env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family elem
 env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family reductions --rows 1000000 --repeats 5
 env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family text --rows 1000000 --repeats 5
 env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family calendar --rows 1000000 --repeats 5
+env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family missing --rows 1000000 --repeats 5
 python3 PlussMic/benchmarks/pandas_parity/report.py
 ```
 

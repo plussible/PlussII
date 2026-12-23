@@ -11,6 +11,7 @@
 #include <fstream>
 #include <functional>
 #include <iostream>
+#include <limits>
 #include <string>
 #include <vector>
 
@@ -207,5 +208,6 @@ int main(int argc, char** argv) {
   #include "family_reductions.inc"
   #include "family_text.inc"
   #include "family_calendar.inc"
+  #include "family_missing.inc"
   return 0;
 }

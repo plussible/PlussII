@@ -18,8 +18,8 @@ reason there is none. This file is written by `report.py`; the statuses come fro
 | Shelf | `as_timeline` | exposes the stored payload, no counterpart | no pandas equivalent |  |
 | Shelf | `astype` | `s.astype(t)` | not yet compared |  |
 | Shelf | `between` | `s.between(a, b)` | compared, agrees | `between open`, `between closed` |
-| Shelf | `bfill` | `s.bfill()` | not yet compared |  |
-| Shelf | `bottom` | `s.nsmallest(n)` | not yet compared |  |
+| Shelf | `bfill` | `s.bfill()` | compared, agrees | `bfill plain`, `bfill limit`, `bfill run`, `bfill run_limit` |
+| Shelf | `bottom` | `s.nsmallest(n)` | compared, agrees | `bottom plain` |
 | Shelf | `bounded` | window with per-row bounds given by a function; pandas has no equivalent | no pandas equivalent |  |
 | Shelf | `bucketize` | `pd.cut(s, bins)` | not yet compared |  |
 | Shelf | `casefold` | `s.str.casefold()` | compared, agrees | `casefold plain` |
@@ -39,52 +39,52 @@ reason there is none. This file is written by `report.py`; the statuses come fro
 | Shelf | `cumsum` | `s.cumsum()` | compared, agrees | `cumsum`, `cumsum keepnull` |
 | Shelf | `defined` | whether the handle owns data; pandas objects always do | no pandas equivalent |  |
 | Shelf | `describe` | `s.describe()` | compared, agrees | `describe plain` |
-| Shelf | `distinct` | `s.drop_duplicates()` | not yet compared |  |
+| Shelf | `distinct` | `s.drop_duplicates()` | compared, agrees | `distinct plain` |
 | Shelf | `div` | `s.div(x)` | compared, agrees | `div scalar`, `div shelf` |
-| Shelf | `dropinf` | `rows kept where ~np.isinf(s)` | not yet compared |  |
-| Shelf | `dropinvalid` | `rows kept where neither missing nor infinite` | not yet compared |  |
-| Shelf | `dropnan` | `rows kept where ~np.isnan(s)` | not yet compared |  |
-| Shelf | `dropneginf` | `rows kept where ~np.isneginf(s)` | not yet compared |  |
+| Shelf | `dropinf` | `rows kept where ~np.isinf(s)` | compared, agrees | `dropinf plain` |
+| Shelf | `dropinvalid` | `rows kept where neither missing nor infinite` | compared, agrees | `dropinvalid plain` |
+| Shelf | `dropnan` | `rows kept where ~np.isnan(s)` | compared, agrees | `dropnan plain` |
+| Shelf | `dropneginf` | `rows kept where ~np.isneginf(s)` | compared, agrees | `dropneginf plain` |
 | Shelf | `dropnull` | `s.dropna()` | compared, agrees | `dropna` |
-| Shelf | `dropposinf` | `rows kept where ~np.isposinf(s)` | not yet compared |  |
+| Shelf | `dropposinf` | `rows kept where ~np.isposinf(s)` | compared, agrees | `dropposinf plain` |
 | Shelf | `dtype` | `s.dtype` | not yet compared |  |
-| Shelf | `duplicated` | `s.duplicated()` | not yet compared |  |
+| Shelf | `duplicated` | `s.duplicated()` | compared, agrees | `duplicated first`, `duplicated last` |
 | Shelf | `encode` | base64 and hex text encodings; pandas str.encode gives bytes, not the same text | no pandas equivalent | `encode base64` |
 | Shelf | `ends` | `s.str.endswith(x)` | compared, agrees | `ends plain` |
 | Shelf | `eq` | `s.eq(x)` | compared, agrees | `eq scalar`, `eq shelf`, `eq missing` |
 | Shelf | `exp` | `np.exp(s)` | compared, agrees | `exp plain` |
 | Shelf | `extract` | `s.str.extract(p)` | compared, agrees | `extract plain` |
-| Shelf | `ffill` | `s.ffill()` | not yet compared |  |
-| Shelf | `fillinf` | `s.where(~np.isinf(s), v)` | not yet compared |  |
-| Shelf | `fillinvalid` | `s.where(~(s.isna() | np.isinf(s)), v)` | not yet compared |  |
-| Shelf | `fillnan` | `s.where(~np.isnan(s), v)` | not yet compared |  |
-| Shelf | `fillneginf` | `s.where(~np.isneginf(s), v)` | not yet compared |  |
+| Shelf | `ffill` | `s.ffill()` | compared, agrees | `ffill plain`, `ffill limit`, `ffill run`, `ffill run_limit` |
+| Shelf | `fillinf` | `s.where(~np.isinf(s), v)` | compared, agrees | `fillinf plain` |
+| Shelf | `fillinvalid` | `s.where(~(s.isna() | np.isinf(s)), v)` | compared, agrees | `fillinvalid plain` |
+| Shelf | `fillnan` | `s.where(~np.isnan(s), v)` | compared, agrees | `fillnan plain` |
+| Shelf | `fillneginf` | `s.where(~np.isneginf(s), v)` | compared, agrees | `fillneginf plain` |
 | Shelf | `fillnull` | `s.fillna(0.0)` | compared, agrees | `fillna` |
 | Shelf | `fillnull_` | `s.fillna(0.0) assigned back, the in-place form` | not yet compared |  |
-| Shelf | `fillposinf` | `s.where(~np.isposinf(s), v)` | not yet compared |  |
+| Shelf | `fillposinf` | `s.where(~np.isposinf(s), v)` | compared, agrees | `fillposinf plain` |
 | Shelf | `filter` | `s[mask]` | compared, agrees | `filter` |
 | Shelf | `floordiv` | `s.floordiv(x)` | compared, agrees | `floordiv scalar`, `floordiv shelf` |
 | Shelf | `flow` | applies a user function once to the whole object; pandas pipe is the same idea but there is no value to compare | no pandas equivalent |  |
 | Shelf | `fold` | applies a user function once to the whole object, like flow | no pandas equivalent |  |
 | Shelf | `framerize` | `s.to_frame()` | not yet compared |  |
-| Shelf | `freq` | `s.value_counts()` | not yet compared |  |
+| Shelf | `freq` | `s.value_counts()` | compared, agrees | `freq plain` |
 | Shelf | `fullmatch` | `s.str.fullmatch(p)` | compared, agrees | `fullmatch plain` |
 | Shelf | `ge` | `s.ge(x)` | compared, agrees | `ge scalar`, `ge shelf` |
 | Shelf | `group` | entry to the group accessor, compared under its own methods | no pandas equivalent |  |
 | Shelf | `gt` | `s.gt(x)` | compared, agrees | `gt scalar`, `gt shelf` |
 | Shelf | `has` | `s.isin([v])` | compared, agrees | `has literal`, `has ignorecase`, `has regex` |
-| Shelf | `head` | `s.head(n)` | not yet compared |  |
+| Shelf | `head` | `s.head(n)` | compared, agrees | `head plain` |
 | Shelf | `indicate` | `s.str.get_dummies(sep)` | compared, agrees | `indicate plain` |
 | Shelf | `info` | prints a summary to a stream, the layout differs by design | no pandas equivalent |  |
 | Shelf | `info_string` | the summary as text, the layout differs by design | no pandas equivalent |  |
-| Shelf | `interp` | `s.interpolate()` | not yet compared |  |
-| Shelf | `invalid` | `s.isna() | np.isinf(s)` | not yet compared |  |
-| Shelf | `isfinite` | `np.isfinite(s)` | not yet compared |  |
-| Shelf | `isinf` | `np.isinf(s)` | not yet compared |  |
-| Shelf | `isnan` | `np.isnan(s)` | not yet compared |  |
-| Shelf | `isneginf` | `np.isneginf(s)` | not yet compared |  |
-| Shelf | `isnull` | `s.isna()` | not yet compared |  |
-| Shelf | `isposinf` | `np.isposinf(s)` | not yet compared |  |
+| Shelf | `interp` | `s.interpolate()` | compared, agrees | `interp plain`, `interp limit`, `interp run`, `interp run_limit` |
+| Shelf | `invalid` | `s.isna() | np.isinf(s)` | compared, agrees | `invalid plain` |
+| Shelf | `isfinite` | `np.isfinite(s)` | compared, agrees | `isfinite plain` |
+| Shelf | `isinf` | `np.isinf(s)` | compared, agrees | `isinf plain` |
+| Shelf | `isnan` | `np.isnan(s)` | compared, agrees | `isnan plain` |
+| Shelf | `isneginf` | `np.isneginf(s)` | compared, agrees | `isneginf plain` |
+| Shelf | `isnull` | `s.isna()` | compared, agrees | `isnull plain` |
+| Shelf | `isposinf` | `np.isposinf(s)` | compared, agrees | `isposinf plain` |
 | Shelf | `kind` | the stored payload kind; pandas has dtypes | no pandas equivalent |  |
 | Shelf | `kindelize` | conversion to another PlussMic type | no pandas equivalent |  |
 | Shelf | `kurtosis` | `s.kurt()` | compared, agrees | `kurtosis plain` |
@@ -113,14 +113,14 @@ reason there is none. This file is written by `report.py`; the statuses come fro
 | Shelf | `ncases` | `len(s)` | not yet compared |  |
 | Shelf | `ndistinct` | `s.nunique()` | compared, agrees | `nunique`, `ndistinct dropnull`, `ndistinct keepnull` |
 | Shelf | `ne` | `s.ne(x)` | compared, agrees | `ne scalar`, `ne shelf`, `ne missing` |
-| Shelf | `nnan` | `np.isnan(s).sum()` | not yet compared |  |
-| Shelf | `nneginf` | `np.isneginf(s).sum()` | not yet compared |  |
-| Shelf | `nnull` | `s.isna().sum()` | not yet compared |  |
+| Shelf | `nnan` | `np.isnan(s).sum()` | compared, agrees | `nnan plain` |
+| Shelf | `nneginf` | `np.isneginf(s).sum()` | compared, agrees | `nneginf plain` |
+| Shelf | `nnull` | `s.isna().sum()` | compared, agrees | `nnull plain` |
 | Shelf | `normalize` | `s.str.normalize("NFC")` | compared, agrees | `normalize nfc`, `normalize nfd`, `normalize nfkc`, `normalize nfkd` |
-| Shelf | `notinf` | `~np.isinf(s)` | not yet compared |  |
-| Shelf | `notnan` | `~np.isnan(s)` | not yet compared |  |
-| Shelf | `notnull` | `s.notna()` | not yet compared |  |
-| Shelf | `nposinf` | `np.isposinf(s).sum()` | not yet compared |  |
+| Shelf | `notinf` | `~np.isinf(s)` | compared, agrees | `notinf plain` |
+| Shelf | `notnan` | `~np.isnan(s)` | compared, agrees | `notnan plain` |
+| Shelf | `notnull` | `s.notna()` | compared, agrees | `notnull plain` |
+| Shelf | `nposinf` | `np.isposinf(s).sum()` | compared, agrees | `nposinf plain` |
 | Shelf | `nt` | entry to the text accessor, compared under its own methods | no pandas equivalent |  |
 | Shelf | `pad` | `s.str.pad(w)` | compared, agrees | `pad left`, `pad right`, `pad center` |
 | Shelf | `partition` | `s.str.partition(sep)` | compared, agrees | `partition plain` |
@@ -129,13 +129,13 @@ reason there is none. This file is written by `report.py`; the statuses come fro
 | Shelf | `pow` | `s.pow(x)` | compared, agrees | `pow scalar`, `pow shelf` |
 | Shelf | `prod` | `s.prod()` | compared, agrees | `prod plain` |
 | Shelf | `ptype` | the payload family name; pandas has dtype | no pandas equivalent |  |
-| Shelf | `put` | `s.mask(m, value)` | not yet compared |  |
+| Shelf | `put` | `s.mask(m, value)` | compared, agrees | `put shelf`, `put scalar`, `put null` |
 | Shelf | `radd` | `s.radd(x)` | compared, agrees | `radd scalar` |
 | Shelf | `rand` | `other & s` | compared, agrees | `rand shelf` |
 | Shelf | `rank` | `s.rank()` | compared, agrees | `rank`, `rank lowest`, `rank highest`, `rank first`, `rank dense`, `rank descending`, `rank percentage`, `rank nulls_top`, `rank nulls_bottom` |
 | Shelf | `rdiv` | `s.rdiv(x)` | compared, agrees | `rdiv scalar` |
-| Shelf | `repeated` | `s.duplicated(keep=False)` | not yet compared |  |
-| Shelf | `replace` | `s.replace(a, b)` | compared, agrees | `replace literal`, `replace regex` |
+| Shelf | `repeated` | `s.duplicated(keep=False)` | compared, agrees | `repeated plain` |
+| Shelf | `replace` | `s.replace(a, b)` | compared, agrees | `replace literal`, `replace regex`, `replace number` |
 | Shelf | `rfloordiv` | `s.rfloordiv(x)` | compared, agrees | `rfloordiv scalar` |
 | Shelf | `rmod` | `s.rmod(x)` | compared, agrees | `rmod scalar` |
 | Shelf | `rmul` | `s.rmul(x)` | compared, agrees | `rmul scalar` |
@@ -156,7 +156,7 @@ reason there is none. This file is written by `report.py`; the statuses come fro
 | Shelf | `shuffle` | random permutation, same reason as sample | no pandas equivalent |  |
 | Shelf | `size` | `s.size` | not yet compared |  |
 | Shelf | `skew` | `s.skew()` | compared, agrees | `skew plain` |
-| Shelf | `slice` | `s.iloc[a:b]` | not yet compared |  |
+| Shelf | `slice` | `s.iloc[a:b]` | compared, agrees | `slice plain` |
 | Shelf | `sort` | entry to the sort accessor, compared under its own methods | no pandas equivalent |  |
 | Shelf | `split` | `s.str.split(sep, expand=True)` | compared, agrees | `split delimiter`, `split limit`, `split regex` |
 | Shelf | `starts` | `s.str.startswith(x)` | compared, agrees | `starts plain` |
@@ -164,12 +164,12 @@ reason there is none. This file is written by `report.py`; the statuses come fro
 | Shelf | `strip` | `s.str.strip()` | compared, agrees | `strip plain`, `strip chars` |
 | Shelf | `sub` | `s.sub(x)` | compared, agrees | `sub scalar`, `sub shelf` |
 | Shelf | `sum` | `s.sum()` | compared, agrees | `sum` |
-| Shelf | `tail` | `s.tail(n)` | not yet compared |  |
-| Shelf | `take` | `s.take(idx)` | not yet compared |  |
+| Shelf | `tail` | `s.tail(n)` | compared, agrees | `tail plain` |
+| Shelf | `take` | `s.take(idx)` | compared, agrees | `take plain` |
 | Shelf | `titlecase` | `s.str.title()` | compared, agrees | `titlecase plain` |
 | Shelf | `tl` | entry to the calendar accessor, compared under its own methods | no pandas equivalent |  |
 | Shelf | `to_string` | `s.to_string()` | not yet compared |  |
-| Shelf | `top` | `s.nlargest(n)` | not yet compared |  |
+| Shelf | `top` | `s.nlargest(n)` | compared, agrees | `top plain` |
 | Shelf | `transform` | `s.transform(fn)` | not yet compared |  |
 | Shelf | `truediv` | `s.truediv(x)` | compared, agrees | `truediv scalar`, `truediv shelf` |
 | Shelf | `ts` | entry to the time-series accessor, compared under its own methods | no pandas equivalent |  |
@@ -177,7 +177,7 @@ reason there is none. This file is written by `report.py`; the statuses come fro
 | Shelf | `upper` | `s.str.upper()` | compared, agrees | `upper plain` |
 | Shelf | `value` | wraps the shelf as a scalar holder; no counterpart | no pandas equivalent |  |
 | Shelf | `var` | `s.var()` | compared, agrees | `var`, `var population`, `var ddof2` |
-| Shelf | `view` | `s.iloc[a:b]` | not yet compared |  |
+| Shelf | `view` | `s.iloc[a:b]` | compared, agrees | `view plain` |
 | Shelf | `weigh` | `s.rolling(n).apply(weighted mean)` | not yet compared |  |
 | Shelf | `window` | `s.rolling(n).agg(op)` | not yet compared |  |
 | DataFrame | `abs` | `df.abs()` | compared, agrees | `abs plain` |
@@ -189,8 +189,8 @@ reason there is none. This file is written by `report.py`; the statuses come fro
 | DataFrame | `arrange` | `df.sort_values(by)` | not yet compared |  |
 | DataFrame | `assign` | `df.assign(...)` | not yet compared |  |
 | DataFrame | `astype` | `df.astype(t)` | not yet compared |  |
-| DataFrame | `bfill` | `df.bfill()` | not yet compared |  |
-| DataFrame | `bottom` | `df.nsmallest(n)` | not yet compared |  |
+| DataFrame | `bfill` | `df.bfill()` | compared, agrees | `bfill plain`, `bfill limit` |
+| DataFrame | `bottom` | `df.nsmallest(n)` | compared, agrees | `bottom plain` |
 | DataFrame | `bucketize` | `pd.cut(df, bins)` | not yet compared |  |
 | DataFrame | `case_study` | entry to the case accessor, compared under its own methods | no pandas equivalent |  |
 | DataFrame | `cast` | entry to the cast accessor, compared under its own methods | no pandas equivalent |  |
@@ -215,15 +215,15 @@ reason there is none. This file is written by `report.py`; the statuses come fro
 | DataFrame | `describe` | `df.describe()` | compared, agrees | `describe plain` |
 | DataFrame | `div` | `df.div(x)` | compared, agrees | `div scalar`, `div frame` |
 | DataFrame | `drop` | `df.drop(columns=names)` | not yet compared |  |
-| DataFrame | `drop_duplicates` | `df.drop_duplicates()` | compared, agrees | `drop_duplicates` |
-| DataFrame | `dropinf` | `rows kept where ~np.isinf(df)` | not yet compared |  |
-| DataFrame | `dropinvalid` | `rows kept where neither missing nor infinite` | not yet compared |  |
-| DataFrame | `dropnan` | `rows kept where ~np.isnan(df)` | not yet compared |  |
-| DataFrame | `dropneginf` | `rows kept where ~np.isneginf(df)` | not yet compared |  |
-| DataFrame | `dropnull` | `df.dropna()` | compared, agrees | `dropna` |
-| DataFrame | `dropposinf` | `rows kept where ~np.isposinf(df)` | not yet compared |  |
+| DataFrame | `drop_duplicates` | `df.drop_duplicates()` | compared, agrees | `drop_duplicates`, `drop_duplicates first`, `drop_duplicates last` |
+| DataFrame | `dropinf` | `rows kept where ~np.isinf(df)` | compared, agrees | `dropinf any` |
+| DataFrame | `dropinvalid` | `rows kept where neither missing nor infinite` | compared, agrees | `dropinvalid any` |
+| DataFrame | `dropnan` | `rows kept where ~np.isnan(df)` | compared, agrees | `dropnan any`, `dropnan all` |
+| DataFrame | `dropneginf` | `rows kept where ~np.isneginf(df)` | compared, agrees | `dropneginf any` |
+| DataFrame | `dropnull` | `df.dropna()` | compared, agrees | `dropna`, `dropnull all`, `dropnull threshold`, `dropnull subset` |
+| DataFrame | `dropposinf` | `rows kept where ~np.isposinf(df)` | compared, agrees | `dropposinf any` |
 | DataFrame | `dtypes` | `df.dtypes` | not yet compared |  |
-| DataFrame | `duplicated` | `df.duplicated()` | not yet compared |  |
+| DataFrame | `duplicated` | `df.duplicated()` | compared, agrees | `duplicated first`, `duplicated last` |
 | DataFrame | `encode` | `pd.get_dummies(df[col])` | compared, agrees | `encode base64` |
 | DataFrame | `eq` | `df.eq(x)` | compared, agrees | `eq scalar` |
 | DataFrame | `equals` | `df.equals(other)` | not yet compared |  |
@@ -232,36 +232,36 @@ reason there is none. This file is written by `report.py`; the statuses come fro
 | DataFrame | `factor` | `pd.factorize(df[col])` | not yet compared |  |
 | DataFrame | `feataxis` | entry to the feature-name accessor, compared under its own methods | no pandas equivalent |  |
 | DataFrame | `features` | `df.columns` | not yet compared |  |
-| DataFrame | `ffill` | `df.ffill()` | not yet compared |  |
-| DataFrame | `fillinf` | `df.where(~np.isinf(df), v)` | not yet compared |  |
-| DataFrame | `fillinvalid` | `df.where(~(df.isna() | np.isinf(df)), v)` | not yet compared |  |
-| DataFrame | `fillnan` | `df.where(~np.isnan(df), v)` | not yet compared |  |
-| DataFrame | `fillneginf` | `df.where(~np.isneginf(df), v)` | not yet compared |  |
-| DataFrame | `fillnull` | `df.fillna(0.0)` | compared, agrees | `fillna` |
+| DataFrame | `ffill` | `df.ffill()` | compared, agrees | `ffill plain`, `ffill limit` |
+| DataFrame | `fillinf` | `df.where(~np.isinf(df), v)` | compared, agrees | `fillinf plain` |
+| DataFrame | `fillinvalid` | `df.where(~(df.isna() | np.isinf(df)), v)` | compared, agrees | `fillinvalid plain` |
+| DataFrame | `fillnan` | `df.where(~np.isnan(df), v)` | compared, agrees | `fillnan plain` |
+| DataFrame | `fillneginf` | `df.where(~np.isneginf(df), v)` | compared, agrees | `fillneginf plain` |
+| DataFrame | `fillnull` | `df.fillna(0.0)` | compared, agrees | `fillna`, `fillnull features` |
 | DataFrame | `fillnull_` | `df.fillna(0.0) assigned back, the in-place form` | not yet compared |  |
-| DataFrame | `fillposinf` | `df.where(~np.isposinf(df), v)` | not yet compared |  |
+| DataFrame | `fillposinf` | `df.where(~np.isposinf(df), v)` | compared, agrees | `fillposinf plain` |
 | DataFrame | `filter` | `df[mask]` | compared, agrees | `filter` |
 | DataFrame | `floordiv` | `df.floordiv(x)` | compared, agrees | `floordiv scalar` |
 | DataFrame | `flow` | applies a user function once to the whole object; pandas pipe is the same idea but there is no value to compare | no pandas equivalent |  |
 | DataFrame | `fold` | applies a user function once to the whole object, like flow | no pandas equivalent |  |
-| DataFrame | `freq` | `df.value_counts()` | not yet compared |  |
+| DataFrame | `freq` | `df.value_counts()` | compared, agrees | `freq plain` |
 | DataFrame | `ge` | `df.ge(x)` | compared, agrees | `ge scalar` |
 | DataFrame | `get` | `df.get(col)` | not yet compared |  |
 | DataFrame | `group` | entry to the group accessor, compared under its own methods | no pandas equivalent | `group_sum` |
 | DataFrame | `gt` | `df.gt(x)` | compared, agrees | `gt scalar`, `gt nonstrict` |
 | DataFrame | `has` | `df.isin([v])` | compared, agrees | `has literal` |
-| DataFrame | `head` | `df.head(n)` | not yet compared |  |
+| DataFrame | `head` | `df.head(n)` | compared, agrees | `head plain` |
 | DataFrame | `height` | `len(df)` | not yet compared |  |
 | DataFrame | `info` | prints a summary to a stream, the layout differs by design | no pandas equivalent |  |
 | DataFrame | `info_string` | the summary as text, the layout differs by design | no pandas equivalent |  |
 | DataFrame | `insert` | `df.insert(i, name, values)` | not yet compared |  |
-| DataFrame | `interp` | `df.interpolate()` | not yet compared |  |
-| DataFrame | `invalid` | `df.isna() | np.isinf(df)` | not yet compared |  |
-| DataFrame | `isinf` | `np.isinf(df)` | not yet compared |  |
-| DataFrame | `isnan` | `np.isnan(df)` | not yet compared |  |
-| DataFrame | `isneginf` | `np.isneginf(df)` | not yet compared |  |
-| DataFrame | `isnull` | `df.isna()` | not yet compared |  |
-| DataFrame | `isposinf` | `np.isposinf(df)` | not yet compared |  |
+| DataFrame | `interp` | `df.interpolate()` | compared, agrees | `interp plain`, `interp limit` |
+| DataFrame | `invalid` | `df.isna() | np.isinf(df)` | compared, agrees | `invalid plain` |
+| DataFrame | `isinf` | `np.isinf(df)` | compared, agrees | `isinf plain` |
+| DataFrame | `isnan` | `np.isnan(df)` | compared, agrees | `isnan plain` |
+| DataFrame | `isneginf` | `np.isneginf(df)` | compared, agrees | `isneginf plain` |
+| DataFrame | `isnull` | `df.isna()` | compared, agrees | `isnull plain` |
+| DataFrame | `isposinf` | `np.isposinf(df)` | compared, agrees | `isposinf plain` |
 | DataFrame | `join` | `df.join(other, rsuffix="_right")` | not yet compared |  |
 | DataFrame | `kindelize` | conversion to another PlussMic type | no pandas equivalent |  |
 | DataFrame | `kurtosis` | `df.kurt()` | compared, agrees | `kurtosis cases` |
@@ -281,7 +281,7 @@ reason there is none. This file is written by `report.py`; the statuses come fro
 | DataFrame | `lt` | `df.lt(x)` | compared, agrees | `lt scalar`, `lt nonstrict` |
 | DataFrame | `lxor` | `df ^ other` | compared, agrees | `lxor frame` |
 | DataFrame | `map` | `df.map(fn)` | not yet compared |  |
-| DataFrame | `mask` | `df.mask(m)` | not yet compared |  |
+| DataFrame | `mask` | `df.mask(m)` | compared, agrees | `mask plain` |
 | DataFrame | `match` | `df.align(other)` | not yet compared |  |
 | DataFrame | `matmul` | `df.dot(other)` | compared, agrees | `matmul plain` |
 | DataFrame | `matrix` | `df.to_numpy()` | not yet compared |  |
@@ -296,9 +296,9 @@ reason there is none. This file is written by `report.py`; the statuses come fro
 | DataFrame | `ndistinct` | `df.nunique()` | compared, agrees | `ndistinct cases` |
 | DataFrame | `ne` | `df.ne(x)` | compared, agrees | `ne scalar` |
 | DataFrame | `nfeatures` | `df.shape[1]` | not yet compared |  |
-| DataFrame | `notinf` | `~np.isinf(df)` | not yet compared |  |
-| DataFrame | `notnan` | `~np.isnan(df)` | not yet compared |  |
-| DataFrame | `notnull` | `df.notna()` | not yet compared |  |
+| DataFrame | `notinf` | `~np.isinf(df)` | compared, agrees | `notinf plain` |
+| DataFrame | `notnan` | `~np.isnan(df)` | compared, agrees | `notnan plain` |
+| DataFrame | `notnull` | `df.notna()` | compared, agrees | `notnull plain` |
 | DataFrame | `nt` | entry to the text accessor, compared under its own methods | no pandas equivalent |  |
 | DataFrame | `observe` | `df.iloc[row]` | not yet compared |  |
 | DataFrame | `percentiles` | `df.quantile([0.25, 0.5, 0.75])` | compared, agrees | `percentiles five` |
@@ -310,7 +310,7 @@ reason there is none. This file is written by `report.py`; the statuses come fro
 | DataFrame | `pow` | `df.pow(x)` | compared, agrees | `pow scalar` |
 | DataFrame | `prod` | `df.prod()` | compared, agrees | `prod cases`, `prod features` |
 | DataFrame | `ptypes` | payload family per column; pandas has dtypes | no pandas equivalent |  |
-| DataFrame | `put` | `df.mask(m, value)` | not yet compared |  |
+| DataFrame | `put` | `df.mask(m, value)` | compared, agrees | `put shelf`, `put scalar` |
 | DataFrame | `put_` | `df.loc[mask, col] = value` | not yet compared |  |
 | DataFrame | `query` | `df.query(expr)` | not yet compared |  |
 | DataFrame | `radd` | `df.radd(x)` | compared, agrees | `radd scalar` |
@@ -320,8 +320,8 @@ reason there is none. This file is written by `report.py`; the statuses come fro
 | DataFrame | `rename` | `df.rename(...)` | not yet compared |  |
 | DataFrame | `rename_` | `df.rename(...) assigned back, the in-place form` | not yet compared |  |
 | DataFrame | `reorder` | `df.reindex(columns=names)` | not yet compared |  |
-| DataFrame | `repeated` | `df.duplicated(keep=False)` | not yet compared |  |
-| DataFrame | `replace` | `df.replace(a, b)` | compared, agrees | `replace literal` |
+| DataFrame | `repeated` | `df.duplicated(keep=False)` | compared, agrees | `repeated plain` |
+| DataFrame | `replace` | `df.replace(a, b)` | compared, agrees | `replace literal`, `replace number` |
 | DataFrame | `reshuffle` | random permutation, same reason as sample | no pandas equivalent |  |
 | DataFrame | `rfloordiv` | `df.rfloordiv(x)` | compared, agrees | `rfloordiv scalar` |
 | DataFrame | `rmod` | `df.rmod(x)` | compared, agrees | `rmod scalar` |
@@ -351,7 +351,7 @@ reason there is none. This file is written by `report.py`; the statuses come fro
 | DataFrame | `shownull` | shows the rows or columns that hold missing cells; pandas needs isna().any() and a selection | no pandas equivalent |  |
 | DataFrame | `shuffle` | random permutation, same reason as sample | no pandas equivalent |  |
 | DataFrame | `skew` | `df.skew()` | compared, agrees | `skew cases` |
-| DataFrame | `slice` | `df.iloc[a:b]` | not yet compared |  |
+| DataFrame | `slice` | `df.iloc[a:b]` | compared, agrees | `slice plain` |
 | DataFrame | `sort` | entry to the sort accessor, compared under its own methods | no pandas equivalent | `sort` |
 | DataFrame | `split` | random train and test split; the draw differs between generators | no pandas equivalent |  |
 | DataFrame | `sql` | runs SQL on the frame; pandas needs a separate SQL engine | no pandas equivalent |  |
@@ -359,14 +359,14 @@ reason there is none. This file is written by `report.py`; the statuses come fro
 | DataFrame | `std` | `df.std()` | compared, agrees | `std`, `std cases`, `std features`, `std ddof0` |
 | DataFrame | `sub` | `df.sub(x)` | compared, agrees | `sub scalar`, `sub frame` |
 | DataFrame | `sum` | `df.sum()` | compared, agrees | `sum`, `sum cases`, `sum features`, `sum keepnull` |
-| DataFrame | `tail` | `df.tail(n)` | not yet compared |  |
-| DataFrame | `take` | `df.take(idx)` | not yet compared |  |
+| DataFrame | `tail` | `df.tail(n)` | compared, agrees | `tail plain` |
+| DataFrame | `take` | `df.take(idx)` | compared, agrees | `take plain` |
 | DataFrame | `tally` | `df.value_counts()` | not yet compared |  |
 | DataFrame | `title` | a display title; pandas has none | no pandas equivalent |  |
 | DataFrame | `title_` | a display title; pandas has none | no pandas equivalent |  |
 | DataFrame | `tl` | entry to the calendar accessor, compared under its own methods | no pandas equivalent |  |
 | DataFrame | `to_string` | `df.to_string()` | not yet compared |  |
-| DataFrame | `top` | `df.nlargest(n)` | not yet compared |  |
+| DataFrame | `top` | `df.nlargest(n)` | compared, agrees | `top plain` |
 | DataFrame | `transform` | `df.transform(fn)` | not yet compared |  |
 | DataFrame | `transpose` | `df.T` | not yet compared |  |
 | DataFrame | `truediv` | `df.truediv(x)` | compared, agrees | `truediv scalar` |
@@ -376,7 +376,7 @@ reason there is none. This file is written by `report.py`; the statuses come fro
 | DataFrame | `unstack` | `df.unstack(level)` | not yet compared |  |
 | DataFrame | `update` | `df.update(other)` | not yet compared |  |
 | DataFrame | `var` | `df.var()` | compared, agrees | `var cases`, `var features`, `var ddof0` |
-| DataFrame | `view` | `df.iloc[a:b]` | not yet compared |  |
+| DataFrame | `view` | `df.iloc[a:b]` | compared, agrees | `view plain` |
 | DataFrame | `where` | `df[mask]` | not yet compared |  |
 | DataFrame | `width` | `df.shape[1]` | not yet compared |  |
 | DataFrame | `zoom` | `df.iloc[r0:r1, c0:c1]` | not yet compared |  |
