@@ -58,6 +58,7 @@ namespace delay = pluss::subsp::natsci::biology::population::delay;
 | [Crystallization](natsci/chemistry/crystallization.md) | Crystallization: classical nucleation theory (the critical nucleus, its barrier and the rate of nucleation), Johnson-Mehl-Avrami-Kolmogorov transformation kinetics and their fit, and the continuous mixed-suspension crystallizer in its moment form, its closed-form steady state and its full size distribution |
 | [Polymers](natsci/chemistry/polymers.md) | Polymers: the averages of a chain-length distribution, the composition of a copolymer, the coexisting phases of a polymer solution and the force-extension curve of a stiff chain |
 | [Step-growth polymerization](natsci/chemistry/step_growth.md) | Step-growth polymerization: the conversion of a second-order reaction, the rates of a reversible condensation that gives off a small molecule, and the sol and gel fractions of a branched polymer |
+| [Rate theory](natsci/chemistry/rate_theory.md) | Rate theories: the partition functions of translation, rotation and vibration, transition-state theory with its tunnelling corrections and the Eyring analysis, collision theory, and unimolecular reactions in RRKM theory with the strong-collision and weak-collision treatments of the pressure dependence, with the densities of states and the hindered internal rotor |
 
 The reference is being expanded family by family; the user guide covers the rest of the natural sciences.
 
@@ -111,4 +112,5 @@ natsci/chemistry/surface
 natsci/chemistry/crystallization
 natsci/chemistry/polymers
 natsci/chemistry/step_growth
+natsci/chemistry/rate_theory
 ```

@@ -55,6 +55,29 @@ int main() {
       const auto fit = rt::eyring_fit(vec(ref::eyring_T), vec(ref::eyring_k));
       expect(rel(fit.enthalpy.item<double>(), ref::eyring_fit[0]) < 1e-9 && std::abs(fit.entropy.item<double>() - ref::eyring_fit[1]) < 1e-6, "Eyring analysis vs numpy polyfit: dH " + std::to_string(fit.enthalpy.item<double>()) + ", dS " + std::to_string(fit.entropy.item<double>()));
       expect(std::abs(fit.enthalpy.item<double>() - 65.0e3) < 5.0 * fit.enthalpy_error.item<double>(), "the generating enthalpy lies within five standard errors");
+      const auto refused = [&](const Series &tt, const Series &kk) {
+        try {
+          rt::eyring_fit(tt, kk);
+        } catch (const pluss::Error &) {
+          return true;
+        }
+        return false;
+      };
+      expect(refused(vec({280.0, 300.0, 320.0}), vec({1.0, 0.0, 3.0})), "eyring_fit refuses a rate constant that is not positive");
+      expect(refused(vec({280.0, 300.0}), vec({1.0, 2.0})), "eyring_fit needs at least three points");
+      // a reactant whose density of states has an empty grain cannot be coarse-grained
+      {
+        const auto sparse = rt::beyer_swinehart({500}, 3000);
+        const auto r = rt::rrkm(sparse, sparse, 500, vec({600.0}));
+        bool refused_grain = false;
+        try {
+          rt::master_equation(r, 100, 200.0);
+        } catch (const pluss::Error &) {
+          refused_grain = true;
+        }
+        expect(refused_grain, "master_equation refuses a grain without a thermal population");
+      }
+      expect(refused(vec({280.0, 300.0, 320.0}), vec({1.0, 2.0})), "eyring_fit needs equal lengths");
     }
     // ---- Beyer-Swinehart densities of states vs brute-force enumeration of the harmonic state counts
     {

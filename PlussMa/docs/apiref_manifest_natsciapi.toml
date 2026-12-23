@@ -2690,3 +2690,143 @@ kind = "function"
 family = "natsci/chemistry/step_growth"
 page = "api/natsci/chemistry/step_growth/sol_gel.md"
 summary = "The sol and gel fractions of a branched step-growth polymer."
+
+[[family]]
+path = "natsci/chemistry/rate_theory"
+page = "api/natsci/chemistry/rate_theory.md"
+title = "Rate theory"
+maxdepth = 2
+children = ["rate_theory/translational_per_volume", "rate_theory/rotational_linear", "rate_theory/rotational_nonlinear", "rate_theory/vibrational", "rate_theory/eyring_rate", "rate_theory/tst_rate", "rate_theory/wigner", "rate_theory/eckart_transmission", "rate_theory/eckart", "rate_theory/eyring_fit", "rate_theory/collision_rate", "rate_theory/beyer_swinehart", "rate_theory/rrkm", "rate_theory/high_pressure_limit", "rate_theory/strong_collision", "rate_theory/hindered_rotor_levels", "rate_theory/hindered_rotor_partition", "rate_theory/master_equation", "rate_theory/weak_collision"]
+
+[[symbol]]
+qualname = "rt::translational_per_volume"
+kind = "function"
+family = "natsci/chemistry/rate_theory"
+page = "api/natsci/chemistry/rate_theory/translational_per_volume.md"
+summary = "The translational partition function of a gas molecule per unit volume."
+
+[[symbol]]
+qualname = "rt::rotational_linear"
+kind = "function"
+family = "natsci/chemistry/rate_theory"
+page = "api/natsci/chemistry/rate_theory/rotational_linear.md"
+summary = "The rotational partition function of a linear molecule."
+
+[[symbol]]
+qualname = "rt::rotational_nonlinear"
+kind = "function"
+family = "natsci/chemistry/rate_theory"
+page = "api/natsci/chemistry/rate_theory/rotational_nonlinear.md"
+summary = "The rotational partition function of a non-linear molecule."
+
+[[symbol]]
+qualname = "rt::vibrational"
+kind = "function"
+family = "natsci/chemistry/rate_theory"
+page = "api/natsci/chemistry/rate_theory/vibrational.md"
+summary = "The vibrational partition function of a molecule."
+
+[[symbol]]
+qualname = "rt::eyring_rate"
+kind = "function"
+family = "natsci/chemistry/rate_theory"
+page = "api/natsci/chemistry/rate_theory/eyring_rate.md"
+summary = "The rate constant of transition-state theory from a free energy of activation."
+
+[[symbol]]
+qualname = "rt::tst_rate"
+kind = "function"
+family = "natsci/chemistry/rate_theory"
+page = "api/natsci/chemistry/rate_theory/tst_rate.md"
+summary = "The rate constant of transition-state theory from partition functions."
+
+[[symbol]]
+qualname = "rt::wigner"
+kind = "function"
+family = "natsci/chemistry/rate_theory"
+page = "api/natsci/chemistry/rate_theory/wigner.md"
+summary = "The Wigner tunnelling correction to a rate constant."
+
+[[symbol]]
+qualname = "rt::eckart_transmission"
+kind = "function"
+family = "natsci/chemistry/rate_theory"
+page = "api/natsci/chemistry/rate_theory/eckart_transmission.md"
+summary = "The probability of tunnelling through an Eckart barrier at a given energy."
+
+[[symbol]]
+qualname = "rt::eckart"
+kind = "function"
+family = "natsci/chemistry/rate_theory"
+page = "api/natsci/chemistry/rate_theory/eckart.md"
+summary = "The tunnelling correction of an Eckart barrier at a given temperature."
+
+[[symbol]]
+qualname = "rt::eyring_fit"
+kind = "function"
+family = "natsci/chemistry/rate_theory"
+page = "api/natsci/chemistry/rate_theory/eyring_fit.md"
+summary = "The enthalpy and entropy of activation from measured rate constants."
+
+[[symbol]]
+qualname = "rt::collision_rate"
+kind = "function"
+family = "natsci/chemistry/rate_theory"
+page = "api/natsci/chemistry/rate_theory/collision_rate.md"
+summary = "The rate constant of hard-sphere collision theory."
+
+[[symbol]]
+qualname = "rt::beyer_swinehart"
+kind = "function"
+family = "natsci/chemistry/rate_theory"
+page = "api/natsci/chemistry/rate_theory/beyer_swinehart.md"
+summary = "The exact density of vibrational states of a set of harmonic oscillators."
+
+[[symbol]]
+qualname = "rt::rrkm"
+kind = "function"
+family = "natsci/chemistry/rate_theory"
+page = "api/natsci/chemistry/rate_theory/rrkm.md"
+summary = "The microcanonical rate constants of RRKM theory and the thermal population."
+
+[[symbol]]
+qualname = "rt::high_pressure_limit"
+kind = "function"
+family = "natsci/chemistry/rate_theory"
+page = "api/natsci/chemistry/rate_theory/high_pressure_limit.md"
+summary = "The thermal rate constant at high pressure from microcanonical rates."
+
+[[symbol]]
+qualname = "rt::strong_collision"
+kind = "function"
+family = "natsci/chemistry/rate_theory"
+page = "api/natsci/chemistry/rate_theory/strong_collision.md"
+summary = "The unimolecular rate constant at any pressure with the strong-collision assumption."
+
+[[symbol]]
+qualname = "rt::hindered_rotor_levels"
+kind = "function"
+family = "natsci/chemistry/rate_theory"
+page = "api/natsci/chemistry/rate_theory/hindered_rotor_levels.md"
+summary = "The energy levels of a hindered internal rotor."
+
+[[symbol]]
+qualname = "rt::hindered_rotor_partition"
+kind = "function"
+family = "natsci/chemistry/rate_theory"
+page = "api/natsci/chemistry/rate_theory/hindered_rotor_partition.md"
+summary = "The partition function of a hindered internal rotor."
+
+[[symbol]]
+qualname = "rt::master_equation"
+kind = "function"
+family = "natsci/chemistry/rate_theory"
+page = "api/natsci/chemistry/rate_theory/master_equation.md"
+summary = "The coarse-grained master equation of a weak-collision unimolecular reaction."
+
+[[symbol]]
+qualname = "rt::weak_collision"
+kind = "function"
+family = "natsci/chemistry/rate_theory"
+page = "api/natsci/chemistry/rate_theory/weak_collision.md"
+summary = "The unimolecular rate constant with incomplete energy transfer at any pressure."

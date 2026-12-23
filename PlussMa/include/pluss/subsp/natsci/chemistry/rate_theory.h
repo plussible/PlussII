@@ -109,6 +109,9 @@ struct EyringFit final {
 // Eyring analysis of rate constants k(T): regression of ln(k/T) on 1/T
 [[nodiscard]] inline EyringFit eyring_fit(const Series &temperature, const Series &rate_constant) {
   namespace reg = ::pluss::subsp::stats::regression;
+  dynamics::require(temperature.dim() == 1 && rate_constant.sizes() == temperature.sizes() && temperature.numel() >= 3,
+                    "eyring_fit: give a rank-1 temperature and rate constant of the same length, at least 3 points");
+  dynamics::require(temperature.amin().item<double>() > 0.0 && rate_constant.amin().item<double>() > 0.0, "eyring_fit: every temperature and rate constant must be positive");
   const auto fit = reg::ols_fit(rate_constant.div(temperature).log(), temperature.reciprocal().unsqueeze(-1));
   const auto b = fit.coefficients.contiguous().host<double>(), se = fit.std_errors.contiguous().host<double>();
   const double r = gas_constant(), ln_kh = std::log(boltzmann() / planck());
@@ -218,6 +221,7 @@ struct MasterEquation final {
   const Series population = r.population.reshape({bins});
   const Series pop = population.slice(0, 0, g * grain_cm, 1).reshape({g, grain_cm}), weighted = population.mul(r.rate).slice(0, 0, g * grain_cm, 1).reshape({g, grain_cm});
   const Series f = pop.sum(-1, false), fk = weighted.sum(-1, false);
+  dynamics::require(f.amin().item<double>() > 0.0, "master_equation: every grain needs a thermal population (the reactant density of states has an empty grain: use a wider grain or a denser model)");
   const Series k = fk.div(f.clamp(1e-300, 1e300));                               // population-weighted rate of the grain
   const Series e = pluss::series::arange(0, g, 1, f.scalar_type()).to(f.platform()).mul(static_cast<double>(grain_cm)).add(0.5 * static_cast<double>(grain_cm - 1));
   const Series w = e.unsqueeze(1).sub(e.unsqueeze(0)).abs().mul(-1.0 / alpha_cm).exp();   // [G, G] symmetric
