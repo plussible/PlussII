@@ -52,7 +52,7 @@ A `mechanics::HamiltonianEvaluation`.
 
 ## Errors
 
-Raises `pluss::Error` (message beginning `natsci::mechanics::`) when the callback returns a value that does not have one entry per state.
+Raises `pluss::Error` (message beginning `natsci::mechanics::`) when the callback returns a value that is neither a single number nor one entry per state (the shape of the batch of states). A single number is accepted: the flow is then that of the total energy of the batch.
 
 ## Practical Examples
 
@@ -242,7 +242,7 @@ dp/dt = [-2.000000]  (-4 q = -2)
 
 ### Example 5
 
-A Hamiltonian that returns one number for a batch of three states instead of one per state is rejected.
+A Hamiltonian that returns two numbers for a batch of three states is rejected.
 
 <!-- example: natsci/reference/variational/hamiltonian_5.cpp -->
 ```cpp
@@ -269,7 +269,7 @@ int main() {
   const auto col = [](const std::vector<double> &v) { return pluss::series::make(v).to(pluss::ScalarType::Float64).reshape({static_cast<std::int64_t>(v.size()), 1}); };
   const auto energy = [](const pluss::Series &s) { return SeriesQuantity<common::Energy>::from_si(s); };
   const auto total = [&](const SeriesQuantity<Coordinate> &q, const SeriesQuantity<Momentum> &p, const Time &) {
-    return energy(p.si_value().square().add(q.si_value().square()).sum());
+    return energy(p.si_value().square().add(q.si_value().square()).sum(1, false).slice(0, 0, 2, 1));
   };
   const auto s = mechanics::make_phase(SeriesQuantity<Coordinate>::from_si(col({0.1, 0.2, 0.3})), SeriesQuantity<Momentum>::from_si(col({0.0, 0.0, 0.0})));
   try {
@@ -283,7 +283,7 @@ int main() {
 Output
 
 ```text
-
+natsci::mechanics::hamiltonian: callback output must be scalar or have the state batch shape
 ```
 <!-- /example -->
 

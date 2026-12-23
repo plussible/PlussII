@@ -21,7 +21,7 @@ int main() {
   const auto col = [](const std::vector<double> &v) { return pluss::series::make(v).to(pluss::ScalarType::Float64).reshape({static_cast<std::int64_t>(v.size()), 1}); };
   const auto energy = [](const pluss::Series &s) { return SeriesQuantity<common::Energy>::from_si(s); };
   const auto total = [&](const SeriesQuantity<Coordinate> &q, const SeriesQuantity<Momentum> &p, const Time &) {
-    return energy(p.si_value().square().add(q.si_value().square()).sum());
+    return energy(p.si_value().square().add(q.si_value().square()).sum(1, false).slice(0, 0, 2, 1));
   };
   const auto s = mechanics::make_phase(SeriesQuantity<Coordinate>::from_si(col({0.1, 0.2, 0.3})), SeriesQuantity<Momentum>::from_si(col({0.0, 0.0, 0.0})));
   try {
