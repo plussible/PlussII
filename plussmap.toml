@@ -1313,11 +1313,9 @@ pch = "none"
 [target.plussqit_codem_autodiff_tests.windows]
 flags = ["-include", "${project}/PlussQit/tests/support/windows_posix.h"]
 
-# Series against torch, with the Apple GPU cases. Off by default: three MPS checks (scatter_reduce "amax" on int64, i0, frexp) still
-# expect a pluss::Error from operations the engine has since gained, so they fail until the Series owners update them.
+# Series against torch, with the Apple GPU cases (they run on a Mac; elsewhere they are skipped).
 [target.plussqit_codem_series_torch_parity_tests]
 type = "test"
-default = false
 sources = ["PlussQit/tests/CodeM/test_series_torch_parity.cpp"]
 deps = ["plussqit_codem", "catch2"]
 pch = "none"
