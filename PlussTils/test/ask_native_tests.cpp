@@ -265,6 +265,12 @@ static int run_tests() {
     okay &= require(!pluss_cli::ask::compose_series(root, wholes, "integrate x^2 from 0 to 3 and plot it"), "grammar: an unknown word declines");
     okay &= require(!pluss_cli::ask::compose_series(root, wholes, "root of x^2 - 4 and x^2 - 9 between 0 and 5"), "grammar: two formulas decline");
     okay &= require(!pluss_cli::ask::compose_series(root, wholes, "dy/dt = y^2, y(0) = 1"), "grammar: a differential equation without an end time declines");
+    okay &= require(!pluss_cli::ask::compose_series(root, wholes, "sum of [1, 2, 3] %s %n %x"), "a stray symbol declines");
+    okay &= require(!pluss_cli::ask::compose_series(root, wholes, "sum of [1e999, 1]"), "a number that overflows declines");
+    okay &= require(!pluss_cli::ask::compose_series(root, wholes, "biggest 3 values in [25.98, -1.71, 16.72, 37.6]"), "a number found only inside another number declines");
+    okay &= require(series("sum of {1, 2, 3}", "sum") && series("largest value in (17, -18, 39)", "max"), "braces and parentheses are lists");
+    okay &= require(series("what is the sum of the values 38 -12 10", "sum") && series("sum of [1 2 3]", "sum"), "numbers with no commas are a list");
+    okay &= require(series("Hi Plussist, sum of [1, 2, 3], thanks", "sum"), "a greeting and thanks are dropped");
     okay &= require(series("find x with x^2 + x - 6 = 0 between 1 and 3", "roots::bisect"), "grammar: an equation needs no root word");
     okay &= require(series("area between 0 and 2 under 4 - x^2", "integ::quadra"), "grammar: under a formula is not less than");
     okay &= require(series("y' = 4 - y, y(0) = 0, end time 1", "ode::fluxa"), "grammar: end time");

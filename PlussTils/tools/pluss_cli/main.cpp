@@ -2488,6 +2488,12 @@ int command_ask(const std::vector<std::string>& args) {
   // The same question gives the same answer wherever it came from: a question piped in ends with a line break, and a line break
   // inside one is a space.
   for (char& c : question) if (c == '\n' || c == '\r' || c == '\t') c = ' ';
+  for (std::size_t at = 0; at + 1 < question.size();) {  // no-break and other wide spaces read as spaces
+    const auto two = static_cast<unsigned char>(question[at]), next = static_cast<unsigned char>(question[at + 1]);
+    if (two == 0xC2 && next == 0xA0) { question.replace(at, 2, " "); ++at; }
+    else if (two == 0xE2 && at + 2 < question.size() && next == 0x80 && static_cast<unsigned char>(question[at + 2]) >= 0x80 && static_cast<unsigned char>(question[at + 2]) <= 0x8A) { question.replace(at, 3, " "); ++at; }
+    else ++at;
+  }
   while (!question.empty() && question.back() == ' ') question.pop_back();
   question.erase(0, question.find_first_not_of(' ') == std::string::npos ? question.size() : question.find_first_not_of(' '));
   if (top < 1 || top > 8 || (offline && refresh)) { std::cerr << "pluss ask: use --top 1..8 and choose --offline or --refresh.\n"; return 2; }

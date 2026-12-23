@@ -1,6 +1,7 @@
 #pragma once
 
 #include "cmake_file_api.h"
+#include "ask_clean.h"
 #include "ask_search.h"
 
 #include <iostream>
@@ -792,7 +793,9 @@ inline std::optional<Program> compose_series_core(const fs::path& prefix, const 
 
 // A question about where something is asks for a position. A program that prints the value instead answers another question,
 // so a request that asks for a position gets a program that finds one, or none.
-inline std::optional<Program> compose_series_unguarded(const fs::path& prefix, const SearchIndex& index, const std::string& question) {
+inline std::optional<Program> compose_series_unguarded(const fs::path& prefix, const SearchIndex& index, const std::string& asked) {
+  if (!request_is_clean(asked)) return std::nullopt;
+  const std::string question = list_layout(asked);
   auto program = compose_series_core(prefix, index, question);
   if (!program) return program;
   std::string lowered;
@@ -808,10 +811,13 @@ inline std::optional<Program> compose_series_unguarded(const fs::path& prefix, c
     else if (lowered[at] == ']' && depth) --depth;
     else if (!depth) outside += lowered[at];
   }
-  static const std::regex digits(R"((^|[^a-z0-9_.])([0-9]+(?:\.[0-9]+)?)(?![a-z0-9_]))");
+  static const std::regex digits(R"((^|[^a-z0-9_.])([0-9]+(?:\.[0-9]+)?)(?![a-z0-9_]|\s*%))");  // a percentage is checked where its keyword takes it
   for (auto it = std::sregex_iterator(outside.begin(), outside.end(), digits); it != std::sregex_iterator(); ++it) {
-    const std::string written = (*it)[2].str();
-    if (program->code.find(written) == std::string::npos && program->code.find(written + ".0") == std::string::npos) return std::nullopt;
+    // the number as a whole: "3" is not found inside "37.6"
+    std::string escaped;
+    for (char c : (*it)[2].str()) { if (c == '.') escaped += '\\'; escaped += c; }
+    const std::regex whole("(^|[^0-9a-zA-Z_.])" + escaped + R"((?:\.0)?(?![0-9a-zA-Z_]|\.[0-9]))");
+    if (!std::regex_search(program->code, whole)) return std::nullopt;
   }
   return program;
 }
@@ -892,6 +898,7 @@ inline std::optional<Program> compose_dataframe_pattern(const fs::path& prefix, 
 }
 
 inline std::optional<Program> compose_dataframe_unguarded(const fs::path& prefix, const SearchIndex& index, const std::string& asked) {
+  if (!request_is_clean(asked)) return std::nullopt;
   const std::string question = normalize_request(prefix, asked);
   if (auto program = compose_dataframe_pattern(prefix, index, question)) return program;
   const auto knowledge = json_file(prefix / "share/pluss/docs/dataframe_knowledge.json");

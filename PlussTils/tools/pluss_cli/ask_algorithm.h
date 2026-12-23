@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ask_clean.h"
 #include "cmake_file_api.h"
 
 #include <iostream>
@@ -142,6 +143,7 @@ inline bool matches_algorithm(const AlgorithmContract& contract, const std::set<
 // its template is a number found after one of its words, one of a few choices, or a default. A question that leaves out an
 // argument with no default is not given a program.
 inline std::optional<std::string> algorithm_program_unguarded(const fs::path& prefix, const std::string& question) {
+  if (!request_is_clean(question)) return std::nullopt;
   const fs::path folder = prefix / "share/pluss/ask/algorithms";
   const auto index = JsonReader(algorithm_file(folder / "index.json")).parse();
   if (!index || index->kind != Json::Kind::Array || index->array.empty() || index->array.size() > 64) return std::nullopt;
