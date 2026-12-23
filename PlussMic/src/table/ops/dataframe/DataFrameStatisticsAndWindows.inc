@@ -278,6 +278,55 @@ DataFrameView DataFrame::covar(const StatisticOptions& options, bool render) con
   PLUSS_CHECK(options.ddof >= 0, "DataFrame::covar: ddof must be >= 0");
   PLUSS_CHECK(options.min_count >= 0, "DataFrame::covar: min_count must be >= 0");
   const auto& src = impl_ref_();
+  // Numeric features on the CPU: every pair of features is read in two passes over its cells where they are (pairs side by side), with no
+  // matrix of the features packed and no matrix products.
+  {
+    const auto picked = resolve_numeric_reduce_indices_(src, "DataFrame::covar");
+    bool on_cpu = !picked.empty();
+    for (const auto at : picked) on_cpu = on_cpu && src.columns_[at].as_series().platform() == pluss::codem::Platform::CPU;
+    if (on_cpu) {
+      const auto k = static_cast<std::int64_t>(picked.size());
+      std::vector<std::pair<std::int64_t, std::int64_t>> pairs;
+      for (std::int64_t i = 0; i < k; ++i) {
+        for (std::int64_t j = i; j < k; ++j) pairs.emplace_back(i, j);
+      }
+      // The results are Series (plain buffers), so pairs can be written side by side: the covariances, whether each is known, and whether
+      // the pair could be read where it is.
+      auto covariance = pluss::series::full({k * k}, std::numeric_limits<double>::quiet_NaN(), pluss::codem::ScalarType::Float64);
+      auto known = pluss::series::zeros({k * k}, pluss::codem::ScalarType::Bool);
+      auto read = pluss::series::zeros({static_cast<std::int64_t>(pairs.size())}, pluss::codem::ScalarType::Bool);
+      auto* cov_out = reinterpret_cast<double*>(covariance.raw_data());
+      auto* known_out = reinterpret_cast<bool*>(known.raw_data());
+      auto* read_out = reinterpret_cast<bool*>(read.raw_data());
+      const double ddof = static_cast<double>(options.ddof);
+      const auto work = [&](std::int64_t p) {
+        const auto [i, j] = pairs[static_cast<std::size_t>(p)];
+        const auto m = detail::pair_moments_of(src.columns_[picked[static_cast<std::size_t>(i)]], src.columns_[picked[static_cast<std::size_t>(j)]], false);
+        if (!m) return;
+        read_out[p] = true;
+        const double count = static_cast<double>(m->n);
+        double value = m->n == 0 ? std::numeric_limits<double>::quiet_NaN() : m->sxy / (count - ddof);
+        if (m->n == 1) value = options.ddof > 0 ? std::numeric_limits<double>::quiet_NaN() : 0.0;
+        const bool ok = m->n >= options.min_count && (m->n == 1 || count > ddof);
+        for (const auto at : {i * k + j, j * k + i}) {
+          cov_out[at] = value;
+          known_out[at] = ok;
+        }
+      };
+      const auto npairs = static_cast<std::int64_t>(pairs.size());
+      pluss::mic::for_each_piece(npairs, npairs * src.nrows_, src.nrows_, work);
+      if (read.all().item<bool>()) {
+        const auto names = reduce_names_(src, picked);
+        std::vector<std::pair<std::string, Shelf>> columns;
+        columns.reserve(picked.size());
+        for (std::int64_t c = 0; c < k; ++c) {
+          columns.emplace_back(names[static_cast<std::size_t>(c)],
+                               Shelf(covariance.slice(0, c * k, (c + 1) * k).clone(), known.slice(0, c * k, (c + 1) * k).clone()));
+        }
+        return DataFrameView(DataFrame(std::move(columns), make_note_shelf(names)), render, "covar", title());
+      }
+    }
+  }
   const auto matrix = numeric_reduce_matrix_(src, "DataFrame::covar");
   const auto dtype = matrix.values.scalar_type();
   const auto valid_numeric = matrix.valid.to(dtype);

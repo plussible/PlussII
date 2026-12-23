@@ -1552,12 +1552,61 @@ Shelf Shelf::slice(std::int64_t start, std::int64_t stop) const {
   return take(indices);
 }
 
+namespace {
+
+// The cells at `indices` (negative ones count from the end, every one already checked to lie in range) of a one-dimensional contiguous CPU
+// Series, copied where they are. Runs of the output are filled side by side when there are enough cells to pay for it.
+pluss::Series gather_cells_(const pluss::Series& source, std::span<const std::int64_t> indices, std::int64_t size) {
+  const auto count = static_cast<std::int64_t>(indices.size());
+  auto out = pluss::series::empty({count}, source.scalar_type());
+  const auto width = static_cast<std::size_t>(source.dtype().itemsize);
+  const auto* in = reinterpret_cast<const std::byte*>(source.raw_data());
+  auto* dst = reinterpret_cast<std::byte*>(out.raw_data());
+  const auto fill = [&](std::int64_t begin, std::int64_t end) {
+    const auto copy = [&](auto cell) {
+      using Cell = decltype(cell);
+      const auto* from = reinterpret_cast<const Cell*>(in);
+      auto* to = reinterpret_cast<Cell*>(dst);
+      for (std::int64_t i = begin; i < end; ++i) {
+        const auto at = indices[static_cast<std::size_t>(i)];
+        to[i] = from[at < 0 ? at + size : at];
+      }
+    };
+    switch (width) {
+      case 1: copy(std::uint8_t{}); break;
+      case 2: copy(std::uint16_t{}); break;
+      case 4: copy(std::uint32_t{}); break;
+      case 8: copy(std::uint64_t{}); break;
+      default:
+        for (std::int64_t i = begin; i < end; ++i) {
+          const auto at = indices[static_cast<std::size_t>(i)];
+          std::memcpy(dst + static_cast<std::size_t>(i) * width, in + static_cast<std::size_t>(at < 0 ? at + size : at) * width, width);
+        }
+    }
+  };
+  pluss::mic::for_row_pieces(count, pluss::mic::row_pieces(count, 1), fill);
+  return out;
+}
+
+}  // namespace
+
 Shelf Shelf::take(std::span<const std::int64_t> indices) const {
   const auto& src = impl_ref_();
   pluss::Series shared_index = pluss::series::undefined();
+  bool direct_gather = false;
   Payload out_payload = std::visit([&](const auto& payload) -> Payload {
     using T = std::decay_t<decltype(payload)>;
     if constexpr (std::is_same_v<T, pluss::Series>) {
+      // A one-dimensional CPU column: each cell is copied straight from its position, and the validity mask the same way.
+      if (payload.is_cpu() && payload.is_contiguous() && payload.dim() == 1) {
+        for (const auto raw_idx : indices) {
+          if (raw_idx < -src.size_ || raw_idx >= src.size_) {
+            normalize_index(raw_idx, src.size_);  // raises the error for a position outside the column
+          }
+        }
+        direct_gather = true;
+        return gather_cells_(payload, indices, src.size_);
+      }
       std::vector<std::int64_t> idx_norm;
       idx_norm.reserve(indices.size());
       for (const auto raw_idx : indices) {
@@ -1595,7 +1644,10 @@ Shelf Shelf::take(std::span<const std::int64_t> indices) const {
   }, src.payload_);
 
   std::optional<pluss::Series> out_mask = std::nullopt;
-  if (src.validity_mask_.has_value()) {
+  if (src.validity_mask_.has_value() && direct_gather && src.validity_mask_->is_cpu() && src.validity_mask_->is_contiguous() &&
+      src.validity_mask_->dim() == 1) {
+    out_mask = gather_cells_(*src.validity_mask_, indices, src.size_);
+  } else if (src.validity_mask_.has_value()) {
     if (shared_index.defined()) {  // the payload already checked and copied the positions
       out_mask = src.validity_mask_->take(shared_index.platform() == src.validity_mask_->platform()
                                               ? shared_index
@@ -1641,13 +1693,9 @@ Shelf Shelf::dropnull() const {
   if (!has_mask()) {
     return *this;
   }
-  const auto valid = validity_mask()->host<bool>();
-  std::vector<std::int64_t> indices;
-  indices.reserve(valid.size());
-  for (std::size_t i = 0; i < valid.size(); ++i) {
-    if (valid[i]) {
-      indices.push_back(static_cast<std::int64_t>(i));
-    }
+  const auto indices = detail::true_positions(*validity_mask(), size());
+  if (static_cast<std::int64_t>(indices.size()) == size()) {
+    return clear_mask();
   }
   auto out = take(indices);
   if (out.has_mask()) {
@@ -2259,6 +2307,29 @@ ShelfValue Shelf::count(bool count_true) const {
     auto s = as_series();
     PLUSS_CHECK(count_true || s.scalar_type() == pluss::codem::ScalarType::Bool,
                 "Shelf::count(false) is only valid for Bool Series payload");
+    // On the CPU the cells are counted where they are, with no copy of the observed cells first: a non-Bool column counts its observed cells,
+    // a Bool column the observed cells equal to count_true.
+    if (s.is_cpu() && s.is_contiguous() && s.dim() == 1 && (!has_mask() || (validity_mask()->is_cpu() && validity_mask()->is_contiguous()))) {
+      pluss::Series valid = has_mask() ? validity_mask()->contiguous() : pluss::series::undefined();
+      const bool* ok = has_mask() ? reinterpret_cast<const bool*>(valid.raw_data()) : nullptr;
+      const auto n = s.numel();
+      std::int64_t total = 0;
+      if (s.scalar_type() == pluss::codem::ScalarType::Bool) {
+        const auto* cells = reinterpret_cast<const bool*>(s.raw_data());
+        if (ok == nullptr) {
+          total = static_cast<std::int64_t>(std::count(cells, cells + n, count_true));
+        } else {
+          for (std::int64_t i = 0; i < n; ++i) total += static_cast<std::int64_t>((cells[i] == count_true) & ok[i]);
+        }
+      } else if (ok == nullptr) {
+        total = n;
+      } else {
+        total = static_cast<std::int64_t>(std::count(ok, ok + n, true));
+      }
+      auto out = pluss::series::empty({1}, pluss::codem::ScalarType::Int64);
+      reinterpret_cast<std::int64_t*>(out.raw_data())[0] = total;
+      return ShelfValue(Shelf(out));
+    }
     if (has_mask()) {
       s = s.masked_select(notnull().as_series());
     }
@@ -2618,6 +2689,16 @@ double Shelf::corr(const Shelf& other, ShelfCorrMethod method) const {
     return aligned.left.corr(aligned.right, method);
   }
 
+  if (method == ShelfCorrMethod::Pearson) {
+    // On the CPU the moments of the usable pairs (observed and finite) are found in two passes over the cells where they are.
+    if (const auto m = detail::pair_moments_of(*this, other, true)) {
+      if (m->n < 2 || !(m->sxx > 0.0) || !(m->syy > 0.0)) {
+        return std::numeric_limits<double>::quiet_NaN();
+      }
+      const double corr = m->sxy / std::sqrt(m->sxx * m->syy);
+      return std::isfinite(corr) ? std::clamp(corr, -1.0, 1.0) : std::numeric_limits<double>::quiet_NaN();
+    }
+  }
   auto lhs = as_series().to(pluss::codem::ScalarType::Float64);
   auto rhs = other.as_series().to(pluss::codem::ScalarType::Float64);
 

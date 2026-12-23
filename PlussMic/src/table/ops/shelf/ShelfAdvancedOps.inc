@@ -636,6 +636,18 @@ ShelfValue Shelf::covar(
   PLUSS_CHECK(other.as_series().platform() == platform,
               "Shelf::covar: operands must share a platform");
   const auto dtype = shelf_compute_type_(as_series());
+  if (platform == pluss::codem::Platform::CPU && dtype == pluss::codem::ScalarType::Float64) {
+    if (const auto m = detail::pair_moments_of(*this, other, false)) {
+      const double count = static_cast<double>(m->n);
+      const double ddof = static_cast<double>(options.ddof);
+      const bool defined = m->n == 1 || count > ddof;
+      double value = m->n == 0 ? std::numeric_limits<double>::quiet_NaN() : m->sxy / (count - ddof);
+      if (m->n == 1) value = options.ddof > 0 ? std::numeric_limits<double>::quiet_NaN() : 0.0;
+      const bool known = m->n >= options.min_count && defined;
+      return ShelfValue(Shelf(pluss::series::full({1}, value, pluss::codem::ScalarType::Float64, pluss::codem::Platform::CPU),
+                              pluss::series::full({1}, known ? 1.0 : 0.0, pluss::codem::ScalarType::Bool, pluss::codem::Platform::CPU)));
+    }
+  }
   const auto left_valid = shelf_valid_(*this);
   const auto right_valid = shelf_valid_(other);
   const auto valid = left_valid.logical_and(right_valid);
@@ -1060,6 +1072,14 @@ ShelfValue Shelf::corr_with(
               "Shelf::corr_with: min_count must be >= 1");
   PLUSS_CHECK(as_series().platform() == other.as_series().platform(),
               "Shelf::corr_with: operands must share a platform");
+  if (method == ShelfCorrMethod::Pearson && as_series().platform() == pluss::codem::Platform::CPU) {
+    if (const auto m = detail::pair_moments_of(*this, other, false)) {
+      const bool defined = m->n >= min_count && m->n > 0 && m->sxx > 0.0 && m->syy > 0.0;
+      const double value = defined ? std::clamp(m->sxy / std::sqrt(m->sxx * m->syy), -1.0, 1.0) : std::numeric_limits<double>::quiet_NaN();
+      return ShelfValue(Shelf(pluss::series::full({1}, value, pluss::codem::ScalarType::Float64, pluss::codem::Platform::CPU),
+                              pluss::series::full({1}, defined ? 1.0 : 0.0, pluss::codem::ScalarType::Bool, pluss::codem::Platform::CPU)));
+    }
+  }
   const auto valid =
       notnull().as_series().logical_and(other.notnull().as_series());
   if (method == ShelfCorrMethod::Pearson) {
@@ -1239,6 +1259,33 @@ Shelf exponential_mean_shelf_(
         count.ge(static_cast<double>(min_count))));
   }
   const auto beta = 1.0 - alpha;
+  // On the CPU the weighted sums are one pass of the recursion num = beta*num + x, den = beta*den + 1 (a missing cell adds nothing, and
+  // decays the sums unless nulls are ignored), the same sums the position-based form gives, with no powers of beta formed.
+  if (platform == pluss::codem::Platform::CPU && dtype == pluss::codem::ScalarType::Float64 && values.is_contiguous() && values.dim() == 1) {
+    const auto n = values.numel();
+    const auto flags = valid.contiguous();
+    const auto* x = reinterpret_cast<const double*>(values.raw_data());
+    const auto* ok = reinterpret_cast<const bool*>(flags.raw_data());
+    auto out = pluss::series::empty({n}, pluss::codem::ScalarType::Float64);
+    auto* y = reinterpret_cast<double*>(out.raw_data());
+    double num = 0.0, den = 0.0;
+    std::int64_t seen = 0;
+    auto enough = pluss::series::empty({n}, pluss::codem::ScalarType::Bool);
+    auto* good = reinterpret_cast<bool*>(enough.raw_data());
+    for (std::int64_t i = 0; i < n; ++i) {
+      if (ok[i]) {
+        num = beta * num + x[i];
+        den = beta * den + 1.0;
+        ++seen;
+      } else if (!ignore_nulls) {
+        num *= beta;
+        den *= beta;
+      }
+      y[i] = num / den;
+      good[i] = seen >= min_count;
+    }
+    return Shelf(out, enough);
+  }
   auto positions = pluss::series::arange(
       0, source.size(), 1, pluss::codem::ScalarType::Int64, platform).to(dtype);
   if (ignore_nulls) {

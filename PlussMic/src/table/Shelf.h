@@ -42,7 +42,8 @@ namespace detail {
 class ShelfImpl;
 struct GroupStateCache;
 bool has_mask(const Shelf& shelf);
-std::vector<std::int64_t> true_positions(const pluss::Series& mask, std::int64_t expected_size);
+// The positions of the cells of a Bool mask equal to `wanted` (true by default), read where they are on the CPU.
+std::vector<std::int64_t> true_positions(const pluss::Series& mask, std::int64_t expected_size, bool wanted = true);
 
 // The cells of a column sorted into groups of equal cells: `code` gives each row the id of its group, ids in the order the groups first
 // appear, with all missing cells in one group of their own (`null_group`, or -1 when none is missing).
@@ -61,6 +62,27 @@ std::optional<std::vector<double>> observed_doubles_of(const Shelf& column, bool
 // The rows of the n largest (or smallest) observed cells of a numeric column on the CPU, ordered as a stable sort would, then the missing cells
 // in their order if fewer than n are observed. Nothing for another kind of column or one that holds a NaN.
 std::optional<std::vector<std::int64_t>> top_rows_of(const Shelf& column, std::int64_t n, bool largest);
+
+// The row of the smallest (or largest) observed cell of a numeric column on the CPU (the first of equal cells; row 0 when no cell is observed)
+// and the number of observed cells. Nothing for another kind of column or one that holds a NaN.
+struct ArgExtreme {
+  std::int64_t row{0};
+  std::int64_t observed{0};
+};
+std::optional<ArgExtreme> arg_extreme_of(const Shelf& column, bool want_min);
+
+// The moments of the pairs of cells (x, y) that are both observed (and, with finite_only, both finite) of two numeric columns on the CPU, found in
+// two passes over the cells where they are: the number of pairs, the two means, and the sums of squares and of products about the means.
+// Nothing when a column is not on the CPU or not one-dimensional, or the columns differ in length.
+struct PairMoments {
+  std::int64_t n{0};
+  double mean_x{0.0};
+  double mean_y{0.0};
+  double sxx{0.0};
+  double syy{0.0};
+  double sxy{0.0};
+};
+std::optional<PairMoments> pair_moments_of(const Shelf& x, const Shelf& y, bool finite_only);
 const std::optional<pluss::Series>& validity_mask(const Shelf& shelf);
 Shelf with_mask(const Shelf& shelf, const pluss::Series& validity_mask);
 Shelf& with_mask_(Shelf& shelf, const pluss::Series& validity_mask);

@@ -1682,6 +1682,30 @@ Shelf DataFrame::count(Axis axis) const {
   std::vector<std::size_t> indices(src.columns_.size());
   std::iota(indices.begin(), indices.end(), std::size_t{0});
   const auto names = reduce_names_(src, indices);
+  // Counting down the cases: each feature's observed cells are counted where its validity flags are, with no matrix of flags packed first.
+  if (normalized_axis == 0) {
+    bool in_place = true;
+    for (const auto& col : src.columns_) {
+      if (detail::has_mask(col) && !(detail::validity_mask(col)->is_cpu() && detail::validity_mask(col)->is_contiguous())) {
+        in_place = false;
+      }
+    }
+    if (in_place) {
+      auto counts = pluss::series::empty({static_cast<std::int64_t>(src.columns_.size())}, pluss::codem::ScalarType::Int64);
+      auto* out_counts = reinterpret_cast<std::int64_t*>(counts.raw_data());
+      for (std::size_t i = 0; i < src.columns_.size(); ++i) {
+        const auto& col = src.columns_[i];
+        if (!detail::has_mask(col)) {
+          out_counts[i] = src.nrows_;
+          continue;
+        }
+        const auto valid_flags = detail::validity_mask(col)->contiguous();
+        const auto* flags = reinterpret_cast<const bool*>(valid_flags.raw_data());
+        out_counts[i] = static_cast<std::int64_t>(std::count(flags, flags + src.nrows_, true));
+      }
+      return with_reduce_labels_(Shelf(counts), src, names, normalized_axis);
+    }
+  }
   const auto valid = validity_matrix_(src, indices, "DataFrame::count");
   auto out = Shelf(valid.to(pluss::codem::ScalarType::Int64).sum(normalized_axis));
   return with_reduce_labels_(std::move(out), src, names, normalized_axis);
@@ -1730,6 +1754,26 @@ Shelf DataFrame::all(Axis axis,
 Shelf DataFrame::csmin(Axis axis, bool skipnull) const {
   const auto normalized_axis = normalize_reduce_axis_(axis, "DataFrame::csmin");
   const auto& src = impl_ref_();
+  // Down the cases, each numeric feature is scanned where it is for the row of its extreme cell, with no matrix packed first.
+  if (normalized_axis == 0) {
+    const auto picked = resolve_numeric_reduce_indices_(src, "DataFrame::csmin");
+    std::vector<std::int64_t> rows(picked.size());
+    std::vector<bool> kept(picked.size(), true);
+    bool in_place = src.nrows_ > 0;
+    for (std::size_t k = 0; k < picked.size() && in_place; ++k) {
+      const auto found = detail::arg_extreme_of(src.columns_[picked[k]], true);
+      if (!found) {
+        in_place = false;
+        break;
+      }
+      rows[k] = found->row;
+      kept[k] = skipnull ? found->observed > 0 : found->observed == src.nrows_;
+    }
+    if (in_place) {
+      auto out = src.cases_.take(rows).with_mask(bool_series_from_keep(kept));
+      return with_reduce_labels_(std::move(out), src, reduce_names_(src, picked), normalized_axis);
+    }
+  }
   const auto matrix = numeric_reduce_matrix_(src, "DataFrame::csmin");
   const auto reduced_size =
       normalized_axis == 0 ? matrix.ncases : static_cast<std::int64_t>(matrix.names.size());
@@ -1748,6 +1792,26 @@ Shelf DataFrame::csmin(Axis axis, bool skipnull) const {
 Shelf DataFrame::csmax(Axis axis, bool skipnull) const {
   const auto normalized_axis = normalize_reduce_axis_(axis, "DataFrame::csmax");
   const auto& src = impl_ref_();
+  // Down the cases, each numeric feature is scanned where it is for the row of its extreme cell, with no matrix packed first.
+  if (normalized_axis == 0) {
+    const auto picked = resolve_numeric_reduce_indices_(src, "DataFrame::csmax");
+    std::vector<std::int64_t> rows(picked.size());
+    std::vector<bool> kept(picked.size(), true);
+    bool in_place = src.nrows_ > 0;
+    for (std::size_t k = 0; k < picked.size() && in_place; ++k) {
+      const auto found = detail::arg_extreme_of(src.columns_[picked[k]], false);
+      if (!found) {
+        in_place = false;
+        break;
+      }
+      rows[k] = found->row;
+      kept[k] = skipnull ? found->observed > 0 : found->observed == src.nrows_;
+    }
+    if (in_place) {
+      auto out = src.cases_.take(rows).with_mask(bool_series_from_keep(kept));
+      return with_reduce_labels_(std::move(out), src, reduce_names_(src, picked), normalized_axis);
+    }
+  }
   const auto matrix = numeric_reduce_matrix_(src, "DataFrame::csmax");
   const auto reduced_size =
       normalized_axis == 0 ? matrix.ncases : static_cast<std::int64_t>(matrix.names.size());
@@ -2033,12 +2097,24 @@ DataFrameView DataFrame::corr(pluss::msharp::RangeView::Of<std::string_view> fea
 
   const double nan = std::numeric_limits<double>::quiet_NaN();
   std::vector<double> corr_matrix(feature_count * feature_count, nan);
+  // The pairs do not depend on one another: with enough cells to pay for it (common/FanOut.h) they are done side by side.
+  std::vector<std::pair<std::size_t, std::size_t>> pairs;
   for (std::size_t i = 0; i < feature_count; ++i) {
-    for (std::size_t j = i; j < feature_count; ++j) {
-      const double corr = numeric_shelves[i].corr(numeric_shelves[j], shelf_method);
-      corr_matrix[i * feature_count + j] = corr;
-      corr_matrix[j * feature_count + i] = corr;
-    }
+    for (std::size_t j = i; j < feature_count; ++j) pairs.emplace_back(i, j);
+  }
+  bool on_cpu = true;  // a feature on a device keeps to the calling thread
+  for (const auto& shelf : numeric_shelves) on_cpu = on_cpu && shelf.as_series().platform() == pluss::codem::Platform::CPU;
+  const auto work = [&](std::int64_t p) {
+    const auto [i, j] = pairs[static_cast<std::size_t>(p)];
+    const double corr = numeric_shelves[i].corr(numeric_shelves[j], shelf_method);
+    corr_matrix[i * feature_count + j] = corr;
+    corr_matrix[j * feature_count + i] = corr;
+  };
+  const auto npairs = static_cast<std::int64_t>(pairs.size());
+  if (on_cpu && shelf_method == ShelfCorrMethod::Pearson) {
+    pluss::mic::for_each_piece(npairs, npairs * src.nrows_, src.nrows_, work);
+  } else {
+    for (std::int64_t p = 0; p < npairs; ++p) work(p);
   }
 
   std::vector<std::pair<std::string, Shelf>> out_cols;

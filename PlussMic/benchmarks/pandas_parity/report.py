@@ -222,6 +222,24 @@ SPEED_BEFORE = [  # (family, group, op, PlussMic ms, pandas ms) of the first run
     ("elementwise", "frame", "pow__scalar", 22.57, 3.319),
     ("missing", "frame", "top__plain", 65.80, 11.492),
     ("missing", "frame", "bottom__plain", 66.31, 10.864),
+    # fourth pass: the ratios of the run that came before it
+    ("core", "series", "dropna", 8.896, 2.6627),
+    ("core", "series", "ewm_mean", 34.774, 6.6874),
+    ("core", "frame", "corr", 24.685, 7.4542),
+    ("core", "frame", "merge", 71.761, 27.0471),
+    ("calendar", "series", "isnat__plain", 0.659, 0.2588),
+    ("missing", "series", "dropnan__plain", 7.101, 2.6172),
+    ("missing", "series", "dropinf__plain", 7.021, 2.6744),
+    ("missing", "series", "dropposinf__plain", 8.576, 2.9585),
+    ("missing", "series", "dropneginf__plain", 8.263, 2.7843),
+    ("missing", "frame", "take__plain", 1.712, 0.4269),
+    ("reductions", "series", "count__values", 2.405, 0.3955),
+    ("reductions", "frame", "count__cases", 4.215, 1.1160),
+    ("reductions", "frame", "csmax__cases", 19.522, 4.3996),
+    ("reductions", "frame", "csmin__cases", 19.581, 4.4047),
+    ("reductions", "frame", "corr_with__pearson", 137.684, 43.3344),
+    ("reductions", "frame", "covar__ddof1", 39.657, 8.1738),
+    ("reductions", "frame", "covar__complete", 39.623, 6.6697),
 ]
 
 
@@ -440,15 +458,20 @@ of steps grows as n log n instead of n squared. `percentiles` and `describe` fin
 whole column, `top` and `bottom` of a table do the same on the key column, `ffill` and `bfill` of a column move the bytes of a cell where they are, `any` and `all`
 of a table of flags scan each feature until a cell decides the answer, and a floating column raised to a scalar uses the scalar kernel.
 
-Still more than eight times slower than pandas, with the cause found and no fix yet:
+A fourth pass took the 30 calls that were still more than twice as slow. Dropping NaN, infinite or missing cells read the flags where they are and gathered the
+kept cells directly (`take` copies cell bytes by position, with the validity mask the same way) instead of copying the flags into a list of booleans first;
+`count` of a column or a table counts the observed cells where their flags are, without copying the observed cells; `csmin` and `csmax` down the cases of a
+table scan each numeric feature once for the row of its extreme; the covariance of a table and the correlation of two columns read each pair of cells in two
+passes where they are (the pairs of a table side by side) instead of packing a matrix and multiplying it; and an adjusted exponentially weighted mean is one
+pass of the recursion over the cells instead of building powers of the decay for every position.
 
-- `ts().diff` (about 20 times): the call goes through four passes over the column (fill the missing cells, take the difference, test for NaN, test whether any
-  is NaN) where one would do.
-- `csmax` and `csmin` (about 18 times): each row is compared through the row-comparison helper one at a time; a numeric column can use a single arg-max.
-- `corr` with the Kendall method (about 18 times) and `ndistinct` (about 9 times, which identifies each value by its shortest text): both build text or pair lists per value.
-- Grouped `transform` (4 to 5 times) and a grouped `sum` over a key that has missing cells kept as a group (7 times): the second takes the general key path, which
-  hashes every row; the first broadcasts the group values back through a row-length gather.
-- `dropnull` with all features required (12 times) and the table `ndistinct` by case (10 times).
+Still more than twice as slow as pandas after the fourth pass, with the cause found and no fix yet:
+
+- `matmul` of a column with itself (about 7 times): the product goes through the general matrix kernel for a vector pair, where a dot product would do.
+- Grouped `transform` of one column (4 times) and with several specs (2 times): the group values are broadcast back through a row-length gather.
+- `mode` with tied modes (3 times): the ties are ordered afterwards by a general sort of the groups.
+- `corr_with` of two tables (2 times), the table `sum` and `mean` with missing cells kept (2 times), `rank` with the lowest tie rule (2 times), `dropnull` with all
+  features required (3 times), the regex test `has` (2 times) and `rolling` mean (2 times).
 
 ## Reproduce
 

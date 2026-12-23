@@ -712,3 +712,144 @@ TEST_CASE("top and bottom of a table pick the rows of the extreme cells", "[top]
   CHECK(frame.top("b", 0).ncases() == 0);
   CHECK_THROWS_AS(frame.top("missing", 2), pluss::Error);
 }
+
+TEST_CASE("take, drops, counts and extreme cases read the cells where they are", "[take][drop][count][csmin]") {
+  using pluss::table::DataFrame;
+  using pluss::table::Shelf;
+  const double nan = std::numeric_limits<double>::quiet_NaN();
+  const double inf = std::numeric_limits<double>::infinity();
+  const std::vector<double> v{3.0, nan, 1.0, inf, 5.0, -inf, 2.0};
+  const std::vector<bool> ok{true, true, true, true, false, true, true};
+  const Shelf s(pluss::make_series(v), pluss::make_series(ok));
+  // take with negative and repeated positions, values and mask together
+  const std::vector<std::int64_t> at{-1, 0, 4, 0, -3};
+  const auto t = s.take(at);
+  const auto tv = t.as_series().host<double>();
+  CHECK(tv[0] == 2.0);
+  CHECK(tv[1] == 3.0);
+  CHECK(tv[3] == 3.0);
+  CHECK(tv[4] == 5.0);
+  CHECK(pluss::table::detail::valid_at(t, 1));
+  CHECK(!pluss::table::detail::valid_at(t, 2));
+  CHECK(pluss::table::detail::valid_at(t, 4) == false);
+  const std::vector<std::int64_t> bad{7};
+  CHECK_THROWS_AS(s.take(bad), pluss::Error);
+  // drops: a missing cell is not a NaN, and a NaN is not infinite
+  CHECK(s.dropnull().size() == 6);
+  CHECK(s.dropnan().size() == 6);                   // only the NaN goes (the missing cell stays)
+  CHECK(s.dropinf().size() == 5);                   // +inf and -inf go
+  CHECK(s.dropposinf().size() == 6);
+  CHECK(s.dropneginf().size() == 6);
+  CHECK(s.dropinvalid().size() == 3);  // 3, 1 and 2 stay
+  const Shelf clean(pluss::make_series(std::vector<double>{1.0, 2.0}));
+  CHECK(clean.dropnan().size() == 2);
+  // counts
+  CHECK(s.count().as_series().host<std::int64_t>().front() == 6);
+  const Shelf flags(pluss::make_series(std::vector<bool>{true, false, true, true}), pluss::make_series(std::vector<bool>{true, true, false, true}));
+  CHECK(flags.count(true).as_series().host<std::int64_t>().front() == 2);
+  CHECK(flags.count(false).as_series().host<std::int64_t>().front() == 1);
+  // extreme cases down a table
+  const DataFrame frame({{"x", Shelf(pluss::make_series(std::vector<double>{4.0, 1.0, 9.0, 1.0}))},
+                         {"y", Shelf(pluss::make_series(std::vector<std::int64_t>{7, 7, 2, 8}), pluss::make_series(std::vector<bool>{true, true, false, true}))}});
+  const auto lo = frame.csmin();
+  CHECK(pluss::table::detail::valid_at(lo, 0));
+  const auto hi = frame.csmax();
+  CHECK(hi.size() == 2);
+  const auto cnt = frame.count();
+  CHECK(cnt.as_series().host<std::int64_t>() == std::vector<std::int64_t>{4, 3});
+}
+
+TEST_CASE("correlation and covariance read the pairs of cells where they are", "[corr][covar]") {
+  using pluss::table::DataFrame;
+  using pluss::table::Shelf;
+  using pluss::table::ShelfCorrMethod;
+  const std::int64_t n = 5000;
+  std::vector<double> x(static_cast<std::size_t>(n)), y(static_cast<std::size_t>(n)), z(static_cast<std::size_t>(n));
+  std::vector<bool> xok(static_cast<std::size_t>(n)), yok(static_cast<std::size_t>(n));
+  for (std::int64_t i = 0; i < n; ++i) {
+    const auto u = static_cast<std::size_t>(i);
+    x[u] = std::sin(0.01 * static_cast<double>(i)) * 10.0 + static_cast<double>(i % 7);
+    y[u] = 0.5 * x[u] + std::cos(0.02 * static_cast<double>(i)) * 3.0;
+    z[u] = static_cast<double>((i * 37) % 101);
+    xok[u] = (i % 13) != 4;
+    yok[u] = (i % 17) != 6;
+  }
+  y[100] = std::numeric_limits<double>::quiet_NaN();
+  // the reference: the pairs that are observed in both columns, the two-pass formula
+  const auto reference = [&](const std::vector<double>& p, const std::vector<bool>* pok, const std::vector<double>& q, const std::vector<bool>* qok, bool finite_only) {
+    double n_pairs = 0.0, mp = 0.0, mq = 0.0;
+    for (std::size_t i = 0; i < p.size(); ++i) {
+      if ((pok && !(*pok)[i]) || (qok && !(*qok)[i])) continue;
+      if (finite_only && !(std::isfinite(p[i]) && std::isfinite(q[i]))) continue;
+      n_pairs += 1.0; mp += p[i]; mq += q[i];
+    }
+    mp /= n_pairs; mq /= n_pairs;
+    double sxx = 0.0, syy = 0.0, sxy = 0.0;
+    for (std::size_t i = 0; i < p.size(); ++i) {
+      if ((pok && !(*pok)[i]) || (qok && !(*qok)[i])) continue;
+      if (finite_only && !(std::isfinite(p[i]) && std::isfinite(q[i]))) continue;
+      sxx += (p[i] - mp) * (p[i] - mp); syy += (q[i] - mq) * (q[i] - mq); sxy += (p[i] - mp) * (q[i] - mq);
+    }
+    return std::array<double, 4>{n_pairs, sxx, syy, sxy};
+  };
+  const Shelf sx(pluss::make_series(x), pluss::make_series(xok));
+  const Shelf sy(pluss::make_series(y), pluss::make_series(yok));
+  const auto r = reference(x, &xok, y, &yok, true);
+  CHECK(sx.corr(sy, ShelfCorrMethod::Pearson) == Catch::Approx(r[3] / std::sqrt(r[1] * r[2])).epsilon(1e-10));
+  // covariance counts the NaN pair too, so it is NaN; without the NaN cell it is the reference
+  CHECK(std::isnan(sx.covar(sy).as_series().host<double>().front()));
+  y[100] = 1.0;
+  const Shelf sy2(pluss::make_series(y), pluss::make_series(yok));
+  const auto r2 = reference(x, &xok, y, &yok, false);
+  pluss::table::StatisticOptions options;
+  options.ddof = 1;
+  CHECK(sx.covar(sy2, options).as_series().host<double>().front() == Catch::Approx(r2[3] / (r2[0] - 1.0)).epsilon(1e-10));
+  options.ddof = 0;
+  CHECK(sx.covar(sy2, options).as_series().host<double>().front() == Catch::Approx(r2[3] / r2[0]).epsilon(1e-10));
+  const auto cw = sx.corr_with(sy2);
+  CHECK(cw.as_series().host<double>().front() == Catch::Approx(r2[3] / std::sqrt(r2[1] * r2[2])).epsilon(1e-10));
+  CHECK(!sx.corr_with(sy2, ShelfCorrMethod::Pearson, 100000).shelf().as_series().host<double>().empty());
+  // a table: the matrix of covariances and of correlations
+  const DataFrame frame({{"x", sx}, {"y", sy2}, {"z", Shelf(pluss::make_series(z))}});
+  const auto cov = frame.covar(options);
+  CHECK(cov.features("x").as_series().host<double>()[1] == Catch::Approx(r2[3] / r2[0]).epsilon(1e-10));
+  CHECK(cov.features("y").as_series().host<double>()[0] == Catch::Approx(r2[3] / r2[0]).epsilon(1e-10));
+  const auto rz = reference(x, &xok, z, nullptr, false);
+  CHECK(cov.features("z").as_series().host<double>()[0] == Catch::Approx(rz[3] / rz[0]).epsilon(1e-10));
+  const auto cor = frame.corr();
+  CHECK(cor.features("x").as_series().host<double>()[0] == Catch::Approx(1.0));
+  CHECK(cor.features("z").as_series().host<double>()[1] == Catch::Approx(reference(y, &yok, z, nullptr, true)[3] / std::sqrt(reference(y, &yok, z, nullptr, true)[1] * reference(y, &yok, z, nullptr, true)[2])).epsilon(1e-10));
+}
+
+TEST_CASE("an adjusted exponential mean is the weighted mean of the observed cells", "[ewm]") {
+  using pluss::table::Shelf;
+  const std::vector<double> v{1.0, 4.0, 2.0, 8.0, 5.0, 7.0, 3.0};
+  const std::vector<bool> ok{false, true, true, false, true, true, true};
+  const Shelf s(pluss::make_series(v), pluss::make_series(ok));
+  const double alpha = 0.3, beta = 0.7;
+  for (const bool ignore : {false, true}) {
+    const auto out = s.ts().ewm(alpha, pluss::table::WindowStatistic::Mean, true, false, 1, ignore);
+    const auto got = out.as_series().host<double>();
+    std::int64_t seen = 0;
+    for (std::size_t t = 0; t < v.size(); ++t) {
+      double num = 0.0, den = 0.0;
+      std::int64_t rank = 0;
+      for (std::size_t j = 0; j <= t; ++j) {
+        if (!ok[j]) continue;
+        ++rank;
+      }
+      std::int64_t before = rank;
+      for (std::size_t j = 0; j <= t; ++j) {
+        if (!ok[j]) continue;
+        std::int64_t age = ignore ? before - 1 : static_cast<std::int64_t>(t - j);
+        if (ignore) --before;
+        const double w = std::pow(beta, static_cast<double>(age));
+        num += w * v[j];
+        den += w;
+      }
+      if (ok[t]) ++seen;
+      if (den > 0.0) CHECK(got[t] == Catch::Approx(num / den).epsilon(1e-12));
+      CHECK(pluss::table::detail::valid_at(out, static_cast<std::int64_t>(t)) == (seen >= 1));
+    }
+  }
+}

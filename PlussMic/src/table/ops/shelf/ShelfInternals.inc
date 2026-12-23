@@ -20,7 +20,7 @@ public:
   LabelKind label_kind_{LabelKind::Default};
 };
 
-std::vector<std::int64_t> true_positions(const pluss::Series& mask, std::int64_t expected_size) {
+std::vector<std::int64_t> true_positions(const pluss::Series& mask, std::int64_t expected_size, bool wanted) {
   PLUSS_CHECK(mask.defined(), "Shelf::filter: bool mask is undefined");
   PLUSS_CHECK(mask.dim() == 1, "Shelf::filter: bool mask must be 1D");
   PLUSS_CHECK(mask.numel() == expected_size, "Shelf::filter: bool mask length mismatch");
@@ -28,10 +28,10 @@ std::vector<std::int64_t> true_positions(const pluss::Series& mask, std::int64_t
   std::vector<std::int64_t> out;
   if (mask.is_cpu() && mask.is_contiguous()) {  // read the flags where they are; host<bool>() would copy them first
     const auto* keep = reinterpret_cast<const bool*>(mask.raw_data());
-    out.resize(static_cast<std::size_t>(std::count(keep, keep + expected_size, true)));
+    out.resize(static_cast<std::size_t>(std::count(keep, keep + expected_size, wanted)));
     auto* write = out.data();
     for (std::int64_t i = 0; i < expected_size; ++i) {
-      if (keep[i]) {
+      if (keep[i] == wanted) {
         *write++ = i;
       }
     }
@@ -40,7 +40,7 @@ std::vector<std::int64_t> true_positions(const pluss::Series& mask, std::int64_t
   const auto keep = mask.host<bool>();
   out.reserve(static_cast<std::size_t>(expected_size));
   for (std::int64_t i = 0; i < expected_size; ++i) {
-    if (keep[static_cast<std::size_t>(i)]) {
+    if (keep[static_cast<std::size_t>(i)] == wanted) {
       out.push_back(i);
     }
   }
@@ -241,15 +241,9 @@ Shelf shelf_drop_nonfinite(const Shelf& t, nonfinite::Kind kind) {
   if (detail::has_mask(t)) {
     present = *detail::validity_mask(t);
   }
-  const auto flagged = nonfinite::flags(t.as_series(), kind, present).host<bool>();
-  std::vector<std::int64_t> keep;
-  keep.reserve(flagged.size());
-  for (std::size_t i = 0; i < flagged.size(); ++i) {
-    if (!flagged[i]) {
-      keep.push_back(static_cast<std::int64_t>(i));
-    }
-  }
-  if (keep.size() == flagged.size()) {
+  const auto flagged = nonfinite::flags(t.as_series(), kind, present);
+  const auto keep = detail::true_positions(flagged, t.size(), false);
+  if (static_cast<std::int64_t>(keep.size()) == t.size()) {
     return t;
   }
   return t.take(keep);
