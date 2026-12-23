@@ -25,6 +25,7 @@
 #include "pluss/subsp/natsci/common/dynamics.h"
 
 #include <cmath>
+#include <functional>
 
 namespace pluss::subsp::natsci::chemistry::polymers {
 
@@ -292,53 +293,113 @@ inline FloryHugginsPair fh_spinodal_compositions(const Series &chi, const Series
   out.high = pluss::series::where(r1.lt(r2), r2, r1);
   return out;
 }
-// Binodal (coexisting) compositions for chi above critical: damped batched Newton on mu1(a) = mu1(b), mu2(a) = mu2(b),
-// started outside the spinodal and continued in chi from just above the critical point in `stages` steps for robustness.
+// Binodal (coexisting) compositions for chi above critical.
+//
+// Work in the logit u = ln(phi / (1 - phi)) of the volume fraction phi of the component with the longer chains (the roles are swapped for
+// a lane with n1 > n2 and swapped back at the end), so a dilute phase of any smallness (phi = 1e-30 for long chains far above the critical
+// point) and a nearly pure phase are both resolved; a composition below the smallest double (u < -745) is returned as 0. With the free
+// energy f(phi) per site and f' = mu2 - mu1, the coexistence is the double tangent  f'(a) = f'(b),  f(b) - f(a) = f'(b) (b - a).
+//   1. f' rises on (0, spinodal low), falls between the spinodals and rises again above spinodal high; the two spinodal logits and the largest
+//      b whose level f'(b) still meets the low branch (f'(b_max) = f'(spinodal low)) are found by bisection (`stages` halvings each).
+//   2. For b in [spinodal high, b_max] the partner a(b) is the point of the low branch at the level f'(b) (bisection), and
+//      A(b) = f(b) - f(a) - f'(b)(b - a) = integral of (f' - f'(b)) over [a, b] falls strictly with b (its slope is -f''(b)(b - a) < 0), from
+//      A > 0 at the spinodal to A < 0 at b_max, so the coexisting b is the unique root, found by bisection.
+//   3. `newton_iterations` damped Newton steps on the equal-chemical-potential conditions, divided by the gap (so the trivial root a = b is not
+//      a root), polish the result to rounding; near the critical point the start is the Landau expansion about it instead.
 inline FloryHugginsPair fh_binodal(const Series &chi, const Series &n1, const Series &n2, int stages = 24, int newton_iterations = 40) {
-  const auto crit = fh_critical(n1, n2);
-  const Series one = chi.mul(0.0).add(1.0);
-  const auto lo_clip = [&](const Series &v) { return v.clamp(1e-14, 1.0 - 1e-14); };
-  // first stage: Landau expansion about the critical point, f = -(chi - chi_c) d^2 + f4 d^4 / 24, so d^2 = 12 (chi - chi_c) / f4
-  const Series phic = crit.phi;
-  const Series f4 = n1.mul(phic.mul(-1.0).add(1.0).pow(3.0)).reciprocal().add(n2.mul(phic.pow(3.0)).reciprocal()).mul(2.0);
-  const double first = 1.0 / (static_cast<double>(stages) * static_cast<double>(stages));
-  Series delta = chi.sub(crit.chi).mul(first).mul(12.0).div(f4).clamp(0.0, 1e300).sqrt();
-  // unknowns: centre c and half-gap g (a = c - g, b = c + g). Dividing the equal-potential conditions by the gap,
-  //   F_k = (m_k(b) - m_k(a)) / (2 g) = 0,
-  // removes the trivial root a = b of the original equations, so Newton cannot collapse onto it.
-  Series c = phic, g = delta.clamp(1e-9, 0.45);
-  const Series half = one.mul(0.5);
-  for (int s = 1; s <= stages; ++s) {
-    const double t = static_cast<double>(s) / stages;
-    const Series chi_s = crit.chi.add(chi.sub(crit.chi).mul(t * t)); // quadratic ramp: fine steps near the critical point
-    for (int it = 0; it < newton_iterations; ++it) {
-      const Series a = c.sub(g), b = c.add(g);
-      const Series g2 = g.mul(2.0);
-      const Series f1 = fh_mu1_per_site(b, n1, n2, chi_s).sub(fh_mu1_per_site(a, n1, n2, chi_s)).div(g2);
-      const Series f2 = fh_mu2_per_site(b, n1, n2, chi_s).sub(fh_mu2_per_site(a, n1, n2, chi_s)).div(g2);
-      const auto d1 = [&](const Series &p) { return p.mul(-1.0).add(1.0).mul(n1).reciprocal().mul(-1.0).add(n1.reciprocal().sub(n2.reciprocal())).add(chi_s.mul(p).mul(2.0)); };
-      const auto d2 = [&](const Series &p) { return p.mul(n2).reciprocal().sub(n2.reciprocal().sub(n1.reciprocal())).sub(chi_s.mul(p.mul(-1.0).add(1.0)).mul(2.0)); };
-      const Series d1a = d1(a), d1b = d1(b), d2a = d2(a), d2b = d2(b);
-      const Series j11 = d1b.sub(d1a).div(g2), j21 = d2b.sub(d2a).div(g2);          // dF/dc
-      const Series j12 = d1a.add(d1b).div(g2).sub(f1.div(g)), j22 = d2a.add(d2b).div(g2).sub(f2.div(g)); // dF/dg
-      const Series det0 = j11.mul(j22).sub(j12.mul(j21));
-      const Series det = pluss::series::where(det0.abs().lt(1e-300), det0.mul(0.0).add(1e-300), det0);
-      const Series dc = f1.mul(j22).sub(f2.mul(j12)).div(det);
-      const Series dg = j11.mul(f2).sub(j21.mul(f1)).div(det);
-      // damped step: keep g > 0 and both compositions inside (0, 1)
-      Series nc = c.sub(dc).clamp(1e-12, 1.0 - 1e-12), ng = g.sub(dg);
-      const Series low_bound = g.mul(0.2), high_bound = g.mul(5.0); // relative step control on the gap
-      ng = pluss::series::where(ng.lt(low_bound), low_bound, ng);
-      ng = pluss::series::where(ng.gt(high_bound), high_bound, ng);
-      const Series room = pluss::series::where(nc.lt(half), nc, nc.mul(-1.0).add(1.0)).mul(1.0 - 1e-9); // both compositions stay inside (0, 1)
-      ng = pluss::series::where(ng.gt(room), room, ng);
-      c = nc;
-      g = ng;
+  const Series swapped = n1.gt(n2);
+  const Series m1 = pluss::series::where(swapped, n2, n1), m2 = pluss::series::where(swapped, n1, n2); // m1 <= m2
+  const auto crit = fh_critical(m1, m2);
+  const Series x = chi.sub(crit.chi); // > 0 where the mixture separates
+  const Series zero = chi.mul(0.0);
+  const double reach = 4000.0; // largest |logit| searched (exp(-4000) underflows to 0 anyway)
+  const auto softplus = [](const Series &u) { return u.clamp(0.0, 1e300).add(u.abs().mul(-1.0).exp().log1p()); };
+  // f', its slope in u, and f, as functions of the logit u (p = phi, q = 1 - phi)
+  const auto fprime = [&](const Series &u) {
+    const Series p = u.sigmoid();
+    return softplus(u).div(m1).sub(softplus(u.mul(-1.0)).div(m2)).add(m2.reciprocal().sub(m1.reciprocal())).add(chi.mul(p.mul(-2.0).add(1.0)));
+  };
+  const auto slope = [&](const Series &u) {
+    const Series p = u.sigmoid(), q = u.mul(-1.0).sigmoid();
+    return q.div(m2).add(p.div(m1)).sub(chi.mul(p).mul(q).mul(2.0));
+  };
+  const auto energy = [&](const Series &u) {
+    const Series p = u.sigmoid(), q = u.mul(-1.0).sigmoid();
+    return q.mul(softplus(u)).div(m1).mul(-1.0).sub(p.mul(softplus(u.mul(-1.0))).div(m2)).add(chi.mul(p).mul(q));
+  };
+  // root of h on [lo, hi] by `stages` halvings; `rising` says h goes from negative to positive across the bracket
+  const auto bisect = [&](const std::function<Series(const Series &)> &h, Series lo, Series hi, bool rising) {
+    for (int it = 0; it < stages; ++it) {
+      const Series mid = lo.add(hi).mul(0.5);
+      const Series above = h(mid).gt(0.0);
+      const Series go_low = rising ? above : above.logical_not(); // the root lies below mid
+      hi = pluss::series::where(go_low, mid, hi);
+      lo = pluss::series::where(go_low, lo, mid);
     }
+    return lo.add(hi).mul(0.5);
+  };
+  const Series u_c = m1.div(m2).log().mul(0.5);
+  const Series far = zero.add(reach);
+  const Series u_sl = bisect(slope, far.mul(-1.0), u_c, false);
+  const Series u_sh = bisect(slope, u_c, far, true);
+  const Series f_max = fprime(u_sl);
+  const Series u_bmax = bisect([&](const Series &u) { return fprime(u).sub(f_max); }, u_sh, far, true);
+  const auto partner = [&](const Series &u_b) {
+    const Series level = fprime(u_b);
+    return bisect([&](const Series &u) { return fprime(u).sub(level); }, far.mul(-1.0), u_sl, true);
+  };
+  Series lo = u_sh, hi = u_bmax;
+  for (int it = 0; it < stages; ++it) {
+    const Series mid = lo.add(hi).mul(0.5);
+    const Series u_a = partner(mid);
+    const Series area = energy(mid).sub(energy(u_a)).sub(fprime(mid).mul(mid.sigmoid().sub(u_a.sigmoid())));
+    const Series positive = area.gt(0.0);
+    lo = pluss::series::where(positive, mid, lo);
+    hi = pluss::series::where(positive, hi, mid);
   }
+  const Series u_b0 = lo.add(hi).mul(0.5), u_a0 = partner(u_b0);
+  // start of the polish: the bracketed double tangent, or the Landau expansion where chi is within 1e-3 (relative) of critical,
+  // f = -(chi - chi_c) d^2 + f4 d^4 / 24  =>  d^2 = 12 (chi - chi_c) / f4
+  const Series phic = crit.phi;
+  const Series f4 = m1.mul(phic.mul(-1.0).add(1.0).pow(3.0)).reciprocal().add(m2.mul(phic.pow(3.0)).reciprocal()).mul(2.0);
+  const Series delta = x.mul(12.0).div(f4).clamp(0.0, 1e300).sqrt();
+  const Series near = x.lt(crit.chi.mul(1e-3));
+  const Series g_landau = delta.div(phic.mul(phic.mul(-1.0).add(1.0))).clamp(1e-9, 5.0);
+  Series c = pluss::series::where(near, u_c, u_a0.add(u_b0).mul(0.5));
+  Series g = pluss::series::where(near, g_landau, u_b0.sub(u_a0).mul(0.5).clamp(1e-9, 1e300));
+  for (int it = 0; it < newton_iterations; ++it) {
+    const Series ua = c.sub(g), ub = c.add(g);
+    const Series g2 = g.mul(2.0);
+    const Series pa = ua.sigmoid(), pb = ub.sigmoid(), qa = ua.mul(-1.0).sigmoid(), qb = ub.mul(-1.0).sigmoid();
+    const auto mu1 = [&](const Series &u, const Series &p) { return softplus(u).div(m1).mul(-1.0).add(m1.reciprocal().sub(m2.reciprocal()).mul(p)).add(chi.mul(p.square())); };
+    const auto mu2 = [&](const Series &u, const Series &q) { return softplus(u.mul(-1.0)).div(m2).mul(-1.0).add(m2.reciprocal().sub(m1.reciprocal()).mul(q)).add(chi.mul(q.square())); };
+    const Series f1 = mu1(ub, pb).sub(mu1(ua, pa)).div(g2);
+    const Series f2 = mu2(ub, qb).sub(mu2(ua, qa)).div(g2);
+    // d mu / d u = phi (1 - phi) d mu / d phi, written without the division by (1 - phi) or phi
+    const auto d1 = [&](const Series &p, const Series &q) { return p.div(m1).mul(-1.0).add(p.mul(q).mul(m1.reciprocal().sub(m2.reciprocal()))).add(chi.mul(p.square()).mul(q).mul(2.0)); };
+    const auto d2 = [&](const Series &p, const Series &q) { return q.div(m2).sub(p.mul(q).mul(m2.reciprocal().sub(m1.reciprocal()))).sub(chi.mul(p).mul(q.square()).mul(2.0)); };
+    const Series d1a = d1(pa, qa), d1b = d1(pb, qb), d2a = d2(pa, qa), d2b = d2(pb, qb);
+    const Series j11 = d1b.sub(d1a).div(g2), j21 = d2b.sub(d2a).div(g2);                                // dF/dc
+    const Series j12 = d1a.add(d1b).div(g2).sub(f1.div(g)), j22 = d2a.add(d2b).div(g2).sub(f2.div(g)); // dF/dg
+    const Series det0 = j11.mul(j22).sub(j12.mul(j21));
+    const Series det = pluss::series::where(det0.abs().lt(1e-300), det0.mul(0.0).add(1e-300), det0);
+    Series dc = f1.mul(j22).sub(f2.mul(j12)).div(det);
+    const Series span = g.add(4.0), travel = dc.abs();
+    dc = dc.mul(pluss::series::where(travel.gt(span), span.div(travel), travel.mul(0.0).add(1.0)));
+    const Series dg = j11.mul(f2).sub(j21.mul(f1)).div(det);
+    Series ng = g.sub(dg);
+    const Series low_bound = g.mul(0.2), high_bound = g.mul(5.0).add(1e-6);
+    ng = pluss::series::where(ng.lt(low_bound), low_bound, ng);
+    ng = pluss::series::where(ng.gt(high_bound), high_bound, ng);
+    c = c.sub(dc);
+    g = ng;
+  }
+  // a lane at or below the critical chi does not separate: both compositions are the critical one
+  const Series lo_logit = pluss::series::where(x.gt(0.0), c.sub(g), u_c), hi_logit = pluss::series::where(x.gt(0.0), c.add(g), u_c);
+  // component 2 is the longer chain unless the lane was swapped, then its fraction is 1 - phi (the sigmoid of the negated logit)
   FloryHugginsPair out;
-  out.low = c.sub(g);
-  out.high = c.add(g);
+  out.low = pluss::series::where(swapped, hi_logit.mul(-1.0).sigmoid(), lo_logit.sigmoid());
+  out.high = pluss::series::where(swapped, lo_logit.mul(-1.0).sigmoid(), hi_logit.sigmoid());
   return out;
 }
 

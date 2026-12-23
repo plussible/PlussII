@@ -56,6 +56,8 @@ namespace delay = pluss::subsp::natsci::biology::population::delay;
 | [Spectral tools on periodic grids](natsci/common/spatial/spectral.md) | Fourier tools for periodic grids: the one-sided transform of a real field and its inverse, the eigenvalues of the discrete Laplacian on the spectrum, and a direct Poisson solver that needs no iteration |
 | [Adsorption and surface reactions](natsci/chemistry/surface.md) | Adsorption and heterogeneous catalysis: the Langmuir, Freundlich, Sips, Temkin and BET isotherms, the BET fit and the surface area it gives, the isosteric heat of adsorption, and the rates of surface reactions between adsorbed species and between an adsorbed and a gas-phase species |
 | [Crystallization](natsci/chemistry/crystallization.md) | Crystallization: classical nucleation theory (the critical nucleus, its barrier and the rate of nucleation), Johnson-Mehl-Avrami-Kolmogorov transformation kinetics and their fit, and the continuous mixed-suspension crystallizer in its moment form, its closed-form steady state and its full size distribution |
+| [Polymers](natsci/chemistry/polymers.md) | Polymers: the averages of a chain-length distribution, the composition of a copolymer, the coexisting phases of a polymer solution and the force-extension curve of a stiff chain |
+| [Step-growth polymerization](natsci/chemistry/step_growth.md) | Step-growth polymerization: the conversion of a second-order reaction, the rates of a reversible condensation that gives off a small molecule, and the sol and gel fractions of a branched polymer |
 
 The reference is being expanded family by family; the user guide covers the rest of the natural sciences.
 
@@ -107,4 +109,6 @@ natsci/physics/fluids/gasbounds
 natsci/common/spatial/spectral
 natsci/chemistry/surface
 natsci/chemistry/crystallization
+natsci/chemistry/polymers
+natsci/chemistry/step_growth
 ```

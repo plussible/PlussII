@@ -168,6 +168,23 @@ int main() {
         if (std::getenv("POLY_DEBUG")) std::fprintf(stderr, "mu residuals %.3e %.3e\n", r1.abs().max().item<double>(), r2.abs().max().item<double>());
         expect(r1.abs().max().item<double>() < 1e-11 && r2.abs().max().item<double>() < 1e-11, "equal chemical potentials");
       }
+      // far above the critical point: a dilute phase of 1e-17 and below, a nearly pure one, and a dilute phase that underflows to 0
+      {
+        const Series fn1 = vec({1.0, 1.0, 1.0, 1.0}), fn2 = vec({100.0, 100.0, 1000.0, 1000.0}), fchi = vec({1.21, 2.42, 1.0642, 2.1285});
+        const auto far = poly::fh_binodal(fchi, fn1, fn2);
+        expect(far.low.min().item<double>() >= 0.0 && far.high.max().item<double>() <= 1.0 && far.low.max().item<double>() < 1e-10, "far-from-critical binodal stays inside (0, 1) with a dilute low phase");
+        const Series r1 = poly::fh_mu1_per_site(far.low, fn1, fn2, fchi).sub(poly::fh_mu1_per_site(far.high, fn1, fn2, fchi));
+        expect(r1.abs().max().item<double>() < 1e-11, "far-from-critical binodal: equal solvent potentials");
+        const Series one2 = poly::fh_binodal(vec({1.21}), vec({1.0}), vec({100.0})).high;
+        expect(std::abs(one2.host<double>()[0] - 0.776477) < 5e-6, "far-from-critical polymer-rich phase value");
+        // the coexisting pair is the same with the two components exchanged: low(chi, n1, n2) = 1 - high(chi, n2, n1)
+        const Series sc = vec({2.5, 0.9095, 2.0}), sa = vec({1.0, 1.0, 3.0}), sb = vec({1.0, 10.0, 7.0});
+        const auto direct = poly::fh_binodal(sc, sa, sb), mirror = poly::fh_binodal(sc, sb, sa);
+        expect(max_rel(direct.low, mirror.high.mul(-1.0).add(1.0).host<double>()) < 1e-9 && max_rel(direct.high, mirror.low.mul(-1.0).add(1.0).host<double>()) < 1e-9, "binodal is symmetric under exchanging the components");
+        // at or below the critical chi both compositions are the critical one
+        const auto none = poly::fh_binodal(vec({0.5}), vec({1.0}), vec({100.0}));
+        expect(std::abs(none.low.host<double>().front() - 1.0 / 11.0) < 1e-9 && std::abs(none.high.host<double>().front() - 1.0 / 11.0) < 1e-9, "no separation below the critical chi");
+      }
       // critical point: spinodal minimum, chi_c = (1/sqrt n1 + 1/sqrt n2)^2 / 2, phi_c = sqrt n1 / (sqrt n1 + sqrt n2)
       const auto crit = poly::fh_critical(vec({1.0}), vec({100.0}));
       expect(std::abs(crit.chi.host<double>().front() - 0.605) < 1e-13 && std::abs(crit.phi.host<double>().front() - 1.0 / 11.0) < 1e-13, "critical point of a polymer solution");

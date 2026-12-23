@@ -2627,3 +2627,66 @@ kind = "function"
 family = "natsci/chemistry/crystallization"
 page = "api/natsci/chemistry/crystallization/pbe_rate.md"
 summary = "The population balance of a continuous crystallizer on a size grid."
+
+[[family]]
+path = "natsci/chemistry/polymers"
+page = "api/natsci/chemistry/polymers.md"
+title = "Polymers"
+maxdepth = 2
+children = ["polymers/molecular_weights", "polymers/mayo_lewis", "polymers/fh_binodal", "polymers/wlc_force"]
+
+[[symbol]]
+qualname = "polymers::molecular_weights"
+kind = "function"
+family = "natsci/chemistry/polymers"
+page = "api/natsci/chemistry/polymers/molecular_weights.md"
+summary = "The average molar masses and the dispersity of a distribution of chain lengths."
+
+[[symbol]]
+qualname = "polymers::mayo_lewis"
+kind = "function"
+family = "natsci/chemistry/polymers"
+page = "api/natsci/chemistry/polymers/mayo_lewis.md"
+summary = "The composition of the copolymer formed from a given monomer feed."
+
+[[symbol]]
+qualname = "polymers::fh_binodal"
+kind = "function"
+family = "natsci/chemistry/polymers"
+page = "api/natsci/chemistry/polymers/fh_binodal.md"
+summary = "The coexisting compositions of a polymer solution that has separated into two phases."
+
+[[symbol]]
+qualname = "polymers::wlc_force"
+kind = "function"
+family = "natsci/chemistry/polymers"
+page = "api/natsci/chemistry/polymers/wlc_force.md"
+summary = "The force that holds a worm-like chain at a given extension."
+
+[[family]]
+path = "natsci/chemistry/step_growth"
+page = "api/natsci/chemistry/step_growth.md"
+title = "Step-growth polymerization"
+maxdepth = 2
+children = ["step_growth/conversion_second_order", "step_growth/reversible_rates", "step_growth/sol_gel"]
+
+[[symbol]]
+qualname = "step_growth::conversion_second_order"
+kind = "function"
+family = "natsci/chemistry/step_growth"
+page = "api/natsci/chemistry/step_growth/conversion_second_order.md"
+summary = "The conversion of a second-order step-growth polymerization over time."
+
+[[symbol]]
+qualname = "step_growth::reversible_rates"
+kind = "function"
+family = "natsci/chemistry/step_growth"
+page = "api/natsci/chemistry/step_growth/reversible_rates.md"
+summary = "The rates of conversion and of condensate in a reversible step-growth polymerization."
+
+[[symbol]]
+qualname = "step_growth::sol_gel"
+kind = "function"
+family = "natsci/chemistry/step_growth"
+page = "api/natsci/chemistry/step_growth/sol_gel.md"
+summary = "The sol and gel fractions of a branched step-growth polymer."
