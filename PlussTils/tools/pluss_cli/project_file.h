@@ -317,6 +317,7 @@ struct Project {
   std::optional<Package> package;
   fs::path root, file;
   std::string name, standard = "c++20";
+  std::vector<std::string> unlisted_ok;  // [project] unlisted-ok: files that no target builds on purpose (patterns), left out of --unlisted
   Settings all;  // added to every target
   std::vector<Target> targets;
   std::vector<Dependency> dependencies;
@@ -399,8 +400,9 @@ class ProjectReader {
     reader.options_of(root, chosen, project);
     std::vector<std::string> everywhere;  // [project] deps: what every target depends on
     if (const Value* head = root.get("project")) {
-      reader.only(*head, {"name", "standard", "deps", "requires"}, "[project]");
+      reader.only(*head, {"name", "standard", "deps", "requires", "unlisted-ok"}, "[project]");
       reader.list_into(*head, "deps", everywhere);
+      reader.list_into(*head, "unlisted-ok", project.unlisted_ok);
       project.name = reader.string_of(*head, "name", "");
       project.standard = reader.standard_of(*head, project.standard);
     }
@@ -508,7 +510,7 @@ class ProjectReader {
       if (it->path().extension() != ".cpp") continue;
       const std::string file = it->path().lexically_relative(project.root).generic_string();
       const bool wanted = ("/" + file).find("/examples/") != std::string::npos || ("/" + file).find("/test/") != std::string::npos || ("/" + file).find("/tests/") != std::string::npos;
-      if (!wanted || listed.count(file) != 0 || std::any_of(excluded.begin(), excluded.end(), [&](const std::string& e) { return matches(e, file); })) continue;
+      if (!wanted || listed.count(file) != 0 || std::any_of(project.unlisted_ok.begin(), project.unlisted_ok.end(), [&](const std::string& e) { return matches(e, file); }) || std::any_of(excluded.begin(), excluded.end(), [&](const std::string& e) { return matches(e, file); })) continue;
       out.push_back(file);
     }
     std::sort(out.begin(), out.end());

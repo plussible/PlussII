@@ -85,6 +85,10 @@ jobs:
         shell: bash
         run: python tools/bootstrap_pluss.py
 
+      - name: Every example and test is built by a target, or is left out on purpose
+        shell: bash
+        run: tool/pluss build --unlisted
+
       - name: Build PlussII with pluss
         shell: bash
         run: tool/pluss build --release ${{ matrix.options }} --keep-going

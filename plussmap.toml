@@ -11,6 +11,18 @@
 
 [project]
 name = "PlussII"
+# Source files in an examples or test folder that pluss does not build, on purpose: `pluss build --unlisted` leaves them out.
+unlisted-ok = [
+  # built against an installed SDK, by their own CMake project
+  "examples/sdk_consumer/**",
+  "plugins/plussii-code/tests/consumer-smoke/**",
+  "PlussTils/test/datastore_tests.cpp",
+  "PlussMic/docs/sphinx/manual/examples/**",
+  # the smoke programs for a machine without Catch2, which the Catch2 tests above cover
+  "PlussPl/test/plusspl_core_smoke.cpp",
+  "PlussPl/test/plusspl_pdf_text_smoke.cpp",
+  "PlussQit/tests/*/test_*_nocatch_smoke.cpp",
+]
 
 # The Apple GPU. The Mac downloads come in both kinds: `pluss package --suffix mps`, and `--without mps`.
 [option.mps]
@@ -1300,6 +1312,15 @@ pch = "none"
 
 [target.plussqit_codem_autodiff_tests.windows]
 flags = ["-include", "${project}/PlussQit/tests/support/windows_posix.h"]
+
+# Series against torch, with the Apple GPU cases. Off by default: three MPS checks (scatter_reduce "amax" on int64, i0, frexp) still
+# expect a pluss::Error from operations the engine has since gained, so they fail until the Series owners update them.
+[target.plussqit_codem_series_torch_parity_tests]
+type = "test"
+default = false
+sources = ["PlussQit/tests/CodeM/test_series_torch_parity.cpp"]
+deps = ["plussqit_codem", "catch2"]
+pch = "none"
 
 [target.plussqit_codem_cuda_gate_tests]
 type = "test"
