@@ -44,7 +44,7 @@ RBF kernel machine, k-means (8 clusters, 4 restarts, 300 iterations), PCA (5 com
 transform; the quality column is the largest absolute difference from scikit-learn's output. For k-means the score is the
 within-cluster sum of squares computed from the labels; for PCA it is the share of variance kept.
 
-Raw output: [`classic_vs_sklearn_darwin_arm64_2026-12-15.txt`](classic_vs_sklearn_darwin_arm64_2026-12-15.txt).
+Raw output: [`classic_vs_sklearn_darwin_arm64_2026-12-15.txt`](../../PlussAI/benchmarks/classic_vs_sklearn_darwin_arm64_2026-12-15.txt).
 
 ## Results (milliseconds)
 
@@ -125,7 +125,7 @@ Not equivalent to scikit-learn's output (a convention):
 
 ## History: measured before the boosting fix
 
-Same data, same machine, source revision `0acf2d6f7`. The raw output is in [`classic_vs_sklearn_darwin_arm64_2026-12-15.txt`](classic_vs_sklearn_darwin_arm64_2026-12-15.txt).
+Same data, same machine, source revision `0acf2d6f7`. The raw output is in [`classic_vs_sklearn_darwin_arm64_2026-12-15.txt`](../../PlussAI/benchmarks/classic_vs_sklearn_darwin_arm64_2026-12-15.txt).
 
 | case | library | fit ms | predict ms | quality |
 |---|---|---:|---:|---:|
@@ -133,7 +133,7 @@ Same data, same machine, source revision `0acf2d6f7`. The raw output is in [`cla
 | boost_reg | pluss classic | 1.69e+04 | 23.66 | 0.72133 |
 | adaboost_clf | pluss classic | 8278 | 7.754 | 0.952 |
 
-Cause: gradient boosting grew every tree without a depth limit (scikit-learn: depth 3), so each tree reproduced its residuals, noise included, and the sum of 100 such trees behaved like one deep tree (R2 0.721 is a single tree's score on this data). AdaBoost's 0.952 came from the same unlimited-depth base trees, against scikit-learn's one-split stumps; the benchmark also used learning rate 0.1 where scikit-learn's AdaBoost default is 1.0. The fix gives `EnsembleFamilyOptions` a `max_depth` that defaults to each method's usual depth (3 for gradient boosting, 1 for the AdaBoost classifier, 3 for the AdaBoost regressor, unlimited for forests), and the benchmark now passes learning rate 1.0 to AdaBoost. After the fix: raw output [`classic_vs_sklearn_darwin_arm64_2026-12-15_after_boosting_fix.txt`](classic_vs_sklearn_darwin_arm64_2026-12-15_after_boosting_fix.txt) (the adaboost row of that file was re-measured alone after the benchmark's learning-rate setting changed).
+Cause: gradient boosting grew every tree without a depth limit (scikit-learn: depth 3), so each tree reproduced its residuals, noise included, and the sum of 100 such trees behaved like one deep tree (R2 0.721 is a single tree's score on this data). AdaBoost's 0.952 came from the same unlimited-depth base trees, against scikit-learn's one-split stumps; the benchmark also used learning rate 0.1 where scikit-learn's AdaBoost default is 1.0. The fix gives `EnsembleFamilyOptions` a `max_depth` that defaults to each method's usual depth (3 for gradient boosting, 1 for the AdaBoost classifier, 3 for the AdaBoost regressor, unlimited for forests), and the benchmark now passes learning rate 1.0 to AdaBoost. After the fix: raw output [`classic_vs_sklearn_darwin_arm64_2026-12-15_after_boosting_fix.txt`](../../PlussAI/benchmarks/classic_vs_sklearn_darwin_arm64_2026-12-15_after_boosting_fix.txt) (the adaboost row of that file was re-measured alone after the benchmark's learning-rate setting changed).
 
 ## Not measured
 

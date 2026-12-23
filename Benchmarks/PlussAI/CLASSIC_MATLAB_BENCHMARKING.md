@@ -32,7 +32,7 @@ for k-means is a one-iteration assignment pass from fixed centres, an approximat
 transform times are the same call. `fitcknn` has no regression counterpart in MATLAB and the robust, max-abs, quantile, power and
 polynomial transforms need other functions, so those rows are scikit-learn-only. MATLAB trains single-threaded here (no parallel pool).
 
-Raw output: [`classic_vs_matlab_darwin_arm64_2026-12-15.txt`](classic_vs_matlab_darwin_arm64_2026-12-15.txt).
+Raw output: [`classic_vs_matlab_darwin_arm64_2026-12-15.txt`](../../PlussAI/benchmarks/classic_vs_matlab_darwin_arm64_2026-12-15.txt).
 
 ## Results (milliseconds)
 

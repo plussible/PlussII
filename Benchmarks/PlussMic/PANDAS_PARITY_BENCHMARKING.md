@@ -24,7 +24,7 @@ values sit in the same places. Group and join results are lined up by key before
 Table 1 counts the public methods of `Shelf`, `DataFrame` and their accessors that this comparison covers. 268 of the
 701 methods are compared and agree, 0 are compared and differ, 350 have a pandas counterpart and are
 not compared yet, and 83 have no pandas counterpart (the full list, with the pandas call or the reason for each method, is in
-[`pandas_parity/coverage.md`](pandas_parity/coverage.md)).
+[`pandas_parity/coverage.md`](PANDAS_PARITY_COVERAGE.md)).
 
 **Table 1. Accuracy: how many methods of each family are compared with pandas**
 
@@ -1216,4 +1216,4 @@ python3 PlussMic/benchmarks/pandas_parity/report.py
 
 `run.py` writes the inputs, builds and runs `bench.cpp` with `pluss`, times the pandas calls, compares the results and adds them to
 `results.json`; each `--family` replaces only its own rows. `report.py` turns that file into this page and into `coverage.md`. The raw
-numbers of the run in this report are in [`pandas_parity/results.json`](pandas_parity/results.json).
+numbers of the run in this report are in [`pandas_parity/results.json`](../../PlussMic/benchmarks/pandas_parity/results.json).

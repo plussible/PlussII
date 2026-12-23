@@ -28,7 +28,7 @@ so only `fft` is compared. `timeit` warns that calls under a microsecond are mea
 are dominated by call overhead in every library and should be read as ties in kind, not as precise ratios. MATLAB uses its own
 multithreaded kernels at their default setting.
 
-Raw output: [`series_vs_matlab_darwin_arm64_2026-12-15.txt`](series_vs_matlab_darwin_arm64_2026-12-15.txt).
+Raw output: [`series_vs_matlab_darwin_arm64_2026-12-15.txt`](../../PlussQit/benchmarks/series_vs_matlab_darwin_arm64_2026-12-15.txt).
 
 ## Results (milliseconds; Series / MATLAB below 1 means Series is faster)
 

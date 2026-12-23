@@ -15,7 +15,7 @@ $P run $B PlussMa/benchmarks/dfo_vs_global_bench.cpp -- run > dfo.txt
 matlab -batch "addpath('PlussMa/benchmarks'); dfo_vs_global('dfo_matlab.jsonl')"
 ```
 
-Programs: [`dfo_vs_global_bench.cpp`](dfo_vs_global_bench.cpp), [`dfo_vs_global.m`](dfo_vs_global.m). Raw output (one JSON line per solver, case and repeat): [`dfo_vs_global_darwin_arm64_2026-12-21.txt`](dfo_vs_global_darwin_arm64_2026-12-21.txt).
+Programs: [`dfo_vs_global_bench.cpp`](../../PlussMa/benchmarks/dfo_vs_global_bench.cpp), [`dfo_vs_global.m`](../../PlussMa/benchmarks/dfo_vs_global.m). Raw output (one JSON line per solver, case and repeat): [`dfo_vs_global_darwin_arm64_2026-12-21.txt`](../../PlussMa/benchmarks/dfo_vs_global_darwin_arm64_2026-12-21.txt).
 
 ## Problems
 

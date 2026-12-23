@@ -20,7 +20,7 @@ The `lymph` interface over the same engine has [its own report](LYMPH_REPORT.md)
 - **Same score.** Each library saves its predictions; one piece of Python code scores both outputs, so a metric is never
   computed two different ways.
 - **Same settings.** Each library's defaults unless stated (the full list is in
-  [the benchmark notes](../benchmarks/CLASSIC_SKLEARN_BENCHMARKING.md)). Ensembles that take `n_jobs` were timed with all
+  [the benchmark notes](../../Benchmarks/PlussAI/CLASSIC_SKLEARN_BENCHMARKING.md)). Ensembles that take `n_jobs` were timed with all
   cores and with one.
 - **Data sets.** Regression: 20 000 training rows, 5 000 test rows, 20 features (10 informative). Classification: 20 000 and
   5 000 rows, 20 features (10 informative, 4 redundant), two classes. Kernel machine: 2 000 and 1 000 rows. Clustering:
@@ -166,12 +166,12 @@ Speed parity is not claimed. The slower rows are a work list, not hidden.
 
 Other kernel and linear objectives (hinge, robust, elastic net); regularised fits (the penalty conventions differ between the
 libraries); cross-validation and tuning speed; sparse input against scikit-learn (the sparse models equal the dense ones, see the [lymph report](LYMPH_REPORT.md)); Float32, MPS and CUDA; isolation forest. The cost of the
-`lymph` layer over `classic` has its own [overhead report](../benchmarks/LYMPH_OVERHEAD_BENCHMARKING.md), and its correctness is covered in the [lymph report](LYMPH_REPORT.md).
-There is also a [comparison against MATLAB](../benchmarks/CLASSIC_MATLAB_BENCHMARKING.md).
+`lymph` layer over `classic` has its own [overhead report](../../Benchmarks/PlussAI/LYMPH_OVERHEAD_BENCHMARKING.md), and its correctness is covered in the [lymph report](LYMPH_REPORT.md).
+There is also a [comparison against MATLAB](../../Benchmarks/PlussAI/CLASSIC_MATLAB_BENCHMARKING.md).
 
 ## 5. How to reproduce
 
 Programs: [`classic_bench.cpp`](../benchmarks/classic_bench.cpp) and [`classic_vs_sklearn.py`](../benchmarks/classic_vs_sklearn.py).
 Raw output of the runs: [boosting-fixed run](../benchmarks/classic_vs_sklearn_darwin_arm64_2026-12-15_after_boosting_fix.txt)
 and [first run](../benchmarks/classic_vs_sklearn_darwin_arm64_2026-12-15.txt). The full settings per model, the exact
-commands and the history of every row are in [the benchmark notes](../benchmarks/CLASSIC_SKLEARN_BENCHMARKING.md).
+commands and the history of every row are in [the benchmark notes](../../Benchmarks/PlussAI/CLASSIC_SKLEARN_BENCHMARKING.md).

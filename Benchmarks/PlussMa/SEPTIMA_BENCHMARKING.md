@@ -16,7 +16,7 @@ $P run $B PlussMa/benchmarks/septima_vs_minimax_bench.cpp -- run /tmp/optim_data
 matlab -batch "addpath('PlussMa/benchmarks'); septima_vs_fmincon('/tmp/optim_data','fmincon.jsonl')"
 ```
 
-Programs: [`septima_vs_minimax_bench.cpp`](septima_vs_minimax_bench.cpp), [`septima_vs_fmincon.m`](septima_vs_fmincon.m). Raw output: [`septima_vs_minimax_darwin_arm64_2026-12-21.txt`](septima_vs_minimax_darwin_arm64_2026-12-21.txt). The random matrices come from `std::mt19937_64` seeded with 20261223 (entries standard normal) and are written to disk by `dump`, so MATLAB reads the same numbers.
+Programs: [`septima_vs_minimax_bench.cpp`](../../PlussMa/benchmarks/septima_vs_minimax_bench.cpp), [`septima_vs_fmincon.m`](../../PlussMa/benchmarks/septima_vs_fmincon.m). Raw output: [`septima_vs_minimax_darwin_arm64_2026-12-21.txt`](../../PlussMa/benchmarks/septima_vs_minimax_darwin_arm64_2026-12-21.txt). The random matrices come from `std::mt19937_64` seeded with 20261223 (entries standard normal) and are written to disk by `dump`, so MATLAB reads the same numbers.
 
 ## Problems
 

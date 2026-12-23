@@ -636,7 +636,7 @@ def write_report(path, rows, details, total):
          "export PATH=<cpp_env prefix>/bin:$PATH",
          "python3 PlussQit/benchmarks/diff/timeline_diff.py \\",
          "  './tool/pluss run --project . --build-dir <folder> PlussQit/benchmarks/diff/timeline_diff.cpp --' \\",
-         "  --out=PlussQit/benchmarks/TIMELINE_DURATION_CORRECTNESS.md",
+         "  --out=Benchmarks/PlussQit/TIMELINE_DURATION_CORRECTNESS.md",
          "```", "",
          "## Results", "",
          f"{total} cases over {len(ZONES)} zones, from 1700 to 2250. A row passes when every case matches. Where the reference has no "

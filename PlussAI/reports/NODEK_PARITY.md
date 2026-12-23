@@ -867,7 +867,7 @@ In all, 1025 of 1029 cases agree. With TF32 matrix arithmetic switched off (`PLU
 
 ## Performance
 
-Tables in this part say how long a call takes, not whether it is right. The numbers are medians on one machine on the day they were taken (float32, CPU, every library at its own default number of threads, TensorFlow's GPU hidden); they are not a claim about any other machine. The full method, the Ice training timings and what was changed because of them are in [SPEED_BENCHMARKS.md](SPEED_BENCHMARKS.md). Table 19 has the timings.
+Tables in this part say how long a call takes, not whether it is right. The numbers are medians on one machine on the day they were taken (float32, CPU, every library at its own default number of threads, TensorFlow's GPU hidden); they are not a claim about any other machine. The full method, the Ice training timings and what was changed because of them are in [SPEED_BENCHMARKS.md](../../Benchmarks/PlussAI/SPEED_BENCHMARKS.md). Table 19 has the timings.
 
 **Table 19. Performance: time of one forward and backward call, in milliseconds**
 

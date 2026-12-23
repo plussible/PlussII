@@ -48,7 +48,7 @@ def draft(base: str, head: str) -> str:
         root = path.split('/', 1)[0]
         if root in {'PlussQit', 'PlussMic', 'PlussMa', 'PlussPl', 'PlussAI', 'PlussTils'}:
             areas[root] += 1
-        elif root in {'docs', 'cmake', '.github', 'tools'}:
+        elif root in {'docs', 'cmake', '.github', 'tools', 'Benchmarks'}:
             areas[root] += 1
     lines = [f'# Release notes draft: {base} to {head}', '',
              'Review this draft against the tested archives before publishing. Commit subjects are grouped automatically.', '']

@@ -84,7 +84,7 @@ def performance(bench):
     out.append("Tables in this part say how long a call takes, not whether it is right. The numbers are medians on one machine on the day they "
                "were taken (float32, CPU, every library at its own default number of threads, TensorFlow's GPU hidden); they are not a claim "
                "about any other machine. The full method, the Ice training timings and what was changed because of them are in "
-               "[SPEED_BENCHMARKS.md](SPEED_BENCHMARKS.md). @@REF[perf] has the timings.\n")
+               "[SPEED_BENCHMARKS.md](../../Benchmarks/PlussAI/SPEED_BENCHMARKS.md). @@REF[perf] has the timings.\n")
     out.append("@@TABLE[perf] Performance: time of one forward and backward call, in milliseconds\n")
     out.append("| work | NodeK build (ms) | NodeK (ms) | torch (ms) | TensorFlow (ms) | torch / NodeK | TensorFlow / NodeK |")
     out.append("|---|---|---|---|---|---|---|")

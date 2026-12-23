@@ -1,6 +1,6 @@
 # What lymph costs over classic
 
-`pluss::ai::lymph` takes a DataFrame and calls `pluss::ai::classic` underneath. The [lymph report](../reports/LYMPH_REPORT.md)
+`pluss::ai::lymph` takes a DataFrame and calls `pluss::ai::classic` underneath. The [lymph report](../../PlussAI/reports/LYMPH_REPORT.md)
 shows the two return the same numbers. This page measures what the wrapper costs in time: for the same model on the same rows,
 how much longer does `Model::learn_` and `Model::infer` on a DataFrame take than the classic estimator on a matrix?
 
@@ -70,7 +70,7 @@ All times are milliseconds. "Overhead" is lymph minus classic; a negative value 
 ## What was not measured
 
 - Cross-validation, tuning and search through lymph against the same loops written by hand in classic.
-- Prep stages and column routes (their classic counterparts are covered by the [differential tests](../reports/LYMPH_REPORT.md)).
+- Prep stages and column routes (their classic counterparts are covered by the [differential tests](../../PlussAI/reports/LYMPH_REPORT.md)).
 - DataFrames with categorical or missing values, whose encoding adds work that has no classic counterpart.
 - Float32 and the Apple GPU.
 
@@ -80,5 +80,5 @@ All times are milliseconds. "Overhead" is lymph minus classic; a negative value 
 tool/pluss run --target plussai_lymph_overhead_bench --release --build-dir <a build folder> -- 1000 5000 20000
 ```
 
-The program is [`lymph_overhead_bench.cpp`](lymph_overhead_bench.cpp); the sizes are its arguments.
+The program is [`lymph_overhead_bench.cpp`](../../PlussAI/benchmarks/lymph_overhead_bench.cpp); the sizes are its arguments.
 Reports are dated measurements on one machine, not parity claims. Rerun the command before quoting it.

@@ -3,6 +3,8 @@
 An open source C++20 ecosystem for numerical and scientific computing, data
 analytics, visualization, and machine learning.
 
+Not sure it is right or fast enough for you? The [benchmark reports](Benchmarks/README.md) check the API against the libraries you already use, with the programs and raw output behind every table.
+
 ## Download PlussII C++
 
 Choose the archive for your system on the [download page](https://plussible.org/download).
@@ -117,7 +119,7 @@ int main() {
 - [User guide](https://plussible.org/docs/guide/user_guide)
 - [API reference by space](https://plussible.org/docs/api)
 - [Documentation source](docs/sphinx/index.md) for contributors
-- [Benchmark reports](PlussQit/benchmarks/README.md) and the other spaces' `benchmarks/` directories
+- [Benchmark reports](Benchmarks/README.md): measured speed and accuracy against the usual libraries, with the programs and raw output behind each table
 
 ## How PlussII is built
 

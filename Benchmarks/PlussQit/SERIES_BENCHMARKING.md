@@ -32,7 +32,7 @@ matrices of side 64, 256 and 1024 for `matmul`; signals of 1 024, 65 536 and 1 0
 is followed by `abs`). Repeats: 200 (n up to 100 000) or 20 for elementwise and reductions, 5 to 50 for sort, 10 to 100 for
 matmul and fft.
 
-Raw output: [`series_bench_darwin_arm64_2026-12-15.txt`](series_bench_darwin_arm64_2026-12-15.txt).
+Raw output: [`series_bench_darwin_arm64_2026-12-15.txt`](../../PlussQit/benchmarks/series_bench_darwin_arm64_2026-12-15.txt).
 
 ## Results (milliseconds; ratio below 1 means Series is faster)
 

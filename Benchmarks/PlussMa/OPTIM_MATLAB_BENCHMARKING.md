@@ -38,7 +38,7 @@ reparametrised form with exact Series-tape gradients, so the likelihood values m
 objectives to seven digits confirms both sides use the same data. Times are medians of 3 to 20 solves after one warm-up. The
 `_tight` rows run pluss's `qp::solve` with tolerances of 1e-9.
 
-Raw output: [`optim_vs_matlab_darwin_arm64_2026-12-15.txt`](optim_vs_matlab_darwin_arm64_2026-12-15.txt).
+Raw output: [`optim_vs_matlab_darwin_arm64_2026-12-15.txt`](../../PlussMa/benchmarks/optim_vs_matlab_darwin_arm64_2026-12-15.txt).
 
 ## Results (milliseconds)
 

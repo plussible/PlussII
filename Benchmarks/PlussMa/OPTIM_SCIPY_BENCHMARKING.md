@@ -33,7 +33,7 @@ Problems (seed 0):
 - `rosenbrock_*`: n = 10 and 100, start alternating -1.2 and 1. `septima` with L-BFGS against scipy `L-BFGS-B`; `optima` against scipy `BFGS`. Gradients come from the Series tape for pluss and are analytic for scipy.
 - `ball_constrained_10`: the point of the unit ball closest to a point outside it, `optima` with a nonlinear inequality against `SLSQP`.
 
-Raw output: [`optim_vs_scipy_darwin_arm64_2026-12-15.txt`](optim_vs_scipy_darwin_arm64_2026-12-15.txt).
+Raw output: [`optim_vs_scipy_darwin_arm64_2026-12-15.txt`](../../PlussMa/benchmarks/optim_vs_scipy_darwin_arm64_2026-12-15.txt).
 
 ## Results (milliseconds)
 

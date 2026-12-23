@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Writes PlussMic/benchmarks/PANDAS_PARITY_BENCHMARKING.md from the results.json that run.py produced.
+"""Writes Benchmarks/PlussMic/PANDAS_PARITY_BENCHMARKING.md from the results.json that run.py produced.
 
 Every number in the report comes from that file. Tables carry `@@TABLE[key]` titles and the prose points at them with `@@REF[key]`;
 `number_tables` (PlussAI/tools/parity/tables.py) turns both into numbered titles and references.
 
-Usage: report.py [--results results.json] [--out ../PANDAS_PARITY_BENCHMARKING.md]
+Usage: report.py [--results results.json] [--out ../../../Benchmarks/PlussMic/PANDAS_PARITY_BENCHMARKING.md]
 """
 import argparse, json, os, sys
 
@@ -184,7 +184,7 @@ def speed_table(rows):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--results", default=os.path.join(HERE, "results.json"))
-    ap.add_argument("--out", default=os.path.join(HERE, "..", "PANDAS_PARITY_BENCHMARKING.md"))
+    ap.add_argument("--out", default=os.path.join(ROOT, "Benchmarks", "PlussMic", "PANDAS_PARITY_BENCHMARKING.md"))
     args = ap.parse_args()
     data = json.load(open(args.results))
     meta, rows = data["meta"], data["rows"]
@@ -199,7 +199,7 @@ def main():
     close = [r for r in rows if ratio(r) and 1.0 <= ratio(r) <= 2.0]
     slower = [r for r in rows if ratio(r) and ratio(r) > 2.0]
     records, summary = coverage(rows)
-    write_coverage(records, os.path.join(HERE, "coverage.md"))
+    write_coverage(records, os.path.join(ROOT, "Benchmarks", "PlussMic", "PANDAS_PARITY_COVERAGE.md"))
     total = {k: sum(v[k] for v in summary.values()) for k in ["methods", "agrees", "differs", "pending", "none"]}
 
     def summary_line(f):
@@ -290,7 +290,7 @@ values sit in the same places. Group and join results are lined up by key before
 @@REF[coverage] counts the public methods of `Shelf`, `DataFrame` and their accessors that this comparison covers. {total['agrees']} of the
 {total['methods']} methods are compared and agree, {total['differs']} are compared and differ, {total['pending']} have a pandas counterpart and are
 not compared yet, and {total['none']} have no pandas counterpart (the full list, with the pandas call or the reason for each method, is in
-[`pandas_parity/coverage.md`](pandas_parity/coverage.md)).
+[`PANDAS_PARITY_COVERAGE.md`](PANDAS_PARITY_COVERAGE.md)).
 
 @@TABLE[coverage] Accuracy: how many methods of each family are compared with pandas
 
@@ -373,8 +373,8 @@ python3 PlussMic/benchmarks/pandas_parity/report.py
 ```
 
 `run.py` writes the inputs, builds and runs `bench.cpp` with `pluss`, times the pandas calls, compares the results and adds them to
-`results.json`; each `--family` replaces only its own rows. `report.py` turns that file into this page and into `coverage.md`. The raw
-numbers of the run in this report are in [`pandas_parity/results.json`](pandas_parity/results.json).
+`results.json`; each `--family` replaces only its own rows. `report.py` turns that file into this page and into `PANDAS_PARITY_COVERAGE.md`. The raw
+numbers of the run in this report are in [`pandas_parity/results.json`](../../PlussMic/benchmarks/pandas_parity/results.json).
 """
     with open(args.out, "w") as f:
         f.write(number_tables(text))

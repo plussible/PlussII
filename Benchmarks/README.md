@@ -1,0 +1,70 @@
+# Benchmarks
+
+Every measured report of PlussII is here, one folder for each space. A report says what was compared, on which data, with which commands, and what came out, so that you can check the API against the libraries you already know before you rely on it.
+
+How to read them:
+
+- A table that says whether two libraries **agree** is titled `Accuracy:`. A table that says how long a call **takes** is titled `Performance:`.
+- Times are dated results from one machine. Each report names the machine, the build and the settings, and lists the commands that produced it.
+- The programs, scripts and raw output behind a report stay in that space's `benchmarks/` directory. Each report links to them, and each folder's `README.md` says how to run them again.
+- A report whose numbers no longer match a fresh run is a defect. Open an issue, or run the commands and send the new output.
+
+## PlussQit: Series, Timeline and Duration
+
+[Folder index](PlussQit/README.md)
+
+| Report | What it compares |
+|---|---|
+| [Series against torch and numpy](PlussQit/SERIES_BENCHMARKING.md) | Elementwise, reduction, cumulative, sort, matrix product and Fourier-transform workloads |
+| [Series against MATLAB](PlussQit/SERIES_MATLAB_BENCHMARKING.md) | The same operations timed in MATLAB |
+| [Series correctness against torch](PlussQit/SERIES_CORRECTNESS.md) | Values, shapes and types of every Series operation, on the CPU |
+| [Series gradient tape](PlussQit/SERIES_TAPE_BENCHMARKING.md) | Cost of a recorded operation, and taped work from several threads |
+| [Timeline and Duration against numpy and pandas](PlussQit/TIMELINE_DURATION_CORRECTNESS.md) | Differential check of dates, times and durations |
+| [Time zones in Timeline](PlussQit/TIMEZONE_DATABASE.md) | The IANA time-zone database against the reference, zone by zone |
+
+## PlussMic: Shelf and DataFrame
+
+[Folder index](PlussMic/README.md)
+
+| Report | What it compares |
+|---|---|
+| [PlussMic and pandas: accuracy and speed](PlussMic/PANDAS_PARITY_BENCHMARKING.md) | Every comparable `Shelf` and `DataFrame` call against its pandas equivalent |
+| [Method coverage of the pandas comparison](PlussMic/PANDAS_PARITY_COVERAGE.md) | Which method is compared with which call, and which have no counterpart |
+| [DataFrame benchmark results](PlussMic/DATAFRAME_BENCHMARKING.md) | Alignment and other table workloads against pandas |
+| [Slot storage](PlussMic/SLOT_STORAGE_BENCHMARKING.md) | The cost of the storage layouts behind a slot |
+
+## PlussMa: optimization, solvers and natural science
+
+[Folder index](PlussMa/README.md)
+
+| Report | What it compares |
+|---|---|
+| [Optimization solvers against scipy.optimize](PlussMa/OPTIM_SCIPY_BENCHMARKING.md) | `linprog`, `milp`, `qp`, `roots`, `septima` and `optima` on shared problems |
+| [Optimization solvers against MATLAB](PlussMa/OPTIM_MATLAB_BENCHMARKING.md) | The same problems, data and tolerances solved in MATLAB |
+| [Optima against MATLAB fmincon](PlussMa/OPTIMA_VS_FMINCON_BENCHMARKING.md) | The four `optima` algorithms against `interior-point` and `sqp` |
+| [NGARCH fits on a real returns file](PlussMa/NGARCH_OPTIMA_VS_FMINCON_BENCHMARKING.md) | Three conditional-variance models fitted by Optima and by fmincon |
+| [Septima against Minimax and MATLAB](PlussMa/SEPTIMA_BENCHMARKING.md) | Many-parameter problems with bounds and constraints |
+| [DFO against the MATLAB global and derivative-free solvers](PlussMa/DFO_VS_GLOBAL_BENCHMARKING.md) | Nelder-Mead, pattern search, differential evolution and particle swarm |
+| [`optim::scan`: parallel against serial](PlussMa/OPTIM_SCAN_BENCHMARKING.md) | What running the starts in parallel gains, and whether the answers agree |
+| [Optimizer benchmarking and findings](PlussMa/OPTIMIZER_BENCHMARKING.md) | A from-scratch implementation of a published optimizer, with its findings |
+| [Optima clone-parity benchmarks](PlussMa/OPTIMA_CLONE_PARITY_BENCHMARKING.md) | A standing GARCH(1,1) slice of reproducible solver evidence |
+| [Optima structured clone-parity benchmarks](PlussMa/OPTIMA_STRUCTURED_CLONE_PARITY_BENCHMARKING.md) | A larger structured family of the same evidence |
+| [Optima pathology clone-parity benchmarks](PlussMa/OPTIMA_PATHOLOGY_CLONE_PARITY_BENCHMARKING.md) | Live runs that trigger pathological exits, to check the stall diagnostics |
+| [Physics against numpy and scipy](PlussMa/NATSCI_PHYSICS_BENCHMARKING.md) | Thermodynamics, orbital elements, Kepler, propagation and Lambert routines |
+
+## PlussAI: machine learning
+
+[Folder index](PlussAI/README.md)
+
+| Report | What it compares |
+|---|---|
+| [classic models against scikit-learn](PlussAI/CLASSIC_SKLEARN_BENCHMARKING.md) | Fit time, predict time and a quality score for the models both libraries have |
+| [classic models against MATLAB](PlussAI/CLASSIC_MATLAB_BENCHMARKING.md) | The same models and data fitted in MATLAB |
+| [What lymph costs over classic](PlussAI/LYMPH_OVERHEAD_BENCHMARKING.md) | The overhead of the DataFrame layer over the models it calls |
+| [NodeK and Ice speed against torch and TensorFlow](PlussAI/SPEED_BENCHMARKS.md) | Layers, losses, optimizers and an Ice training call |
+
+The accuracy reports of PlussAI, which say whether the numbers are right, are in [`PlussAI/reports/`](../PlussAI/reports/README.md).
+
+## Adding a report
+
+Put a new `*_BENCHMARKING.md` in the folder of its space, keep its runner and raw output in that space's `benchmarks/` directory, link to both from the report, and add a row to the table above in the same commit.

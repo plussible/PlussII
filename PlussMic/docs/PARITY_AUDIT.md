@@ -85,7 +85,7 @@ coverage needs a separate source-to-doc audit before publishing parity claims.
   encoded cell without materializing the full value vector. The local
   100,000-cell benchmark measures that copy-and-append at roughly 21–28 ms;
   this is an absolute measurement, not a speedup claim against the old layout.
-- The reproducible storage comparison is in [Slot storage benchmarking](../benchmarks/SLOT_STORAGE_BENCHMARKING.md), with
+- The reproducible storage comparison is in [Slot storage benchmarking](../../Benchmarks/PlussMic/SLOT_STORAGE_BENCHMARKING.md), with
   source in `test/slot_storage_benchmark.cpp` and the full local CSV next to
   the report. It measures construction, cold and warm reads, full traversal,
   and retained memory for six cell mixes. Packed Slot sharply reduces memory

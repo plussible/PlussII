@@ -49,7 +49,7 @@ AI
 
     def test_ctest_output_is_not_a_report(self):
         self.assertTrue(generated_path(pathlib.PurePosixPath("PlussMa/test/Testing/Temporary/CTestCostData.txt")))
-        self.assertFalse(generated_path(pathlib.PurePosixPath("PlussMa/benchmarks/OPTIMIZER_BENCHMARKING.md")))
+        self.assertFalse(generated_path(pathlib.PurePosixPath("Benchmarks/PlussMa/OPTIMIZER_BENCHMARKING.md")))
 
     def test_explained_inapplicable_check(self):
         errors = self.check_body("""## What this changes

@@ -257,7 +257,7 @@ def main():
         out.append("## Performance\n")
         out.append("Tables in this part say how long Ice takes to train, not whether it is right. The numbers are on one machine on the day they were "
                    "taken (every library at its own default number of threads, TensorFlow's GPU hidden); the same model, data, batch size and "
-                   "optimizer are used in all three, and the time is the whole training run (@@REF[perf]). Layer-level timings are in [SPEED_BENCHMARKS.md](SPEED_BENCHMARKS.md).\n")
+                   "optimizer are used in all three, and the time is the whole training run (@@REF[perf]). Layer-level timings are in [SPEED_BENCHMARKS.md](../../Benchmarks/PlussAI/SPEED_BENCHMARKS.md).\n")
         out.append("@@TABLE[perf] Performance: training time of a two-layer network, in seconds\n")
         out.append("| rows | features | width | batch | epochs | Ice (s) | torch loop (s) | Keras fit (s) | torch / Ice | Keras / Ice |")
         out.append("|---|---|---|---|---|---|---|---|---|---|")

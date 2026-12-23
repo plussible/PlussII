@@ -10,7 +10,7 @@ Each row is one call of the same work in all three libraries, from the same file
 
 Reproduce with `python PlussAI/NodeK/parity/modules/module_bench.py <nodek_module_parity_runner> --json results.json` (built with `pluss build nodek_module_parity_runner`); it needs torch and TensorFlow in the Python environment.
 
-Every table here is a performance table (how long a call takes). The accuracy tables, which say whether the numbers are right, are in [NODEK_PARITY.md](NODEK_PARITY.md) and [ICE_PARITY.md](ICE_PARITY.md).
+Every table here is a performance table (how long a call takes). The accuracy tables, which say whether the numbers are right, are in [NODEK_PARITY.md](../../PlussAI/reports/NODEK_PARITY.md) and [ICE_PARITY.md](../../PlussAI/reports/ICE_PARITY.md).
 
 ## NodeK modules, losses and optimizers
 
