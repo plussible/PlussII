@@ -316,6 +316,17 @@ each = ["deep/*/*.cpp"]
 name = "deep_{folder}_{file}"
 default = false
 
+[programs.everything]
+each = ["deep/**/*.cpp"]
+name = "all_{path}"
+default = false
+
+# a group written before its first file exists
+[programs.later]
+each = ["notyet/**/*.cpp"]
+name = "later_{path}"
+default = false
+
 [programs.checks]
 type = "test"
 each = ["checks/*.cpp"]
@@ -338,6 +349,9 @@ r = run("run", "--target", "ex_two", cwd=many)
 check("one program per file, given its library's public parts", r.returncode == 0 and last_line(r) == "two 43", r)
 r = run("run", "--target", "deep_beta_first", cwd=many)
 check("{folder} in a program group's name tells equal file names apart", r.returncode == 0 and last_line(r) == "other first", r)
+r = run("run", "--target", "all_deep_beta_first", cwd=many)
+check("{path} names a file by its whole path, so one recursive group covers every folder", r.returncode == 0 and last_line(r) == "other first", r)
+check("a program group whose pattern matches no file yet adds nothing, says so, and the project loads", r.returncode == 0 and "no file matches" not in r.stderr and "notyet/**/*.cpp matches no file yet" in r.stderr, r)
 r = run("test", cwd=many)
 check("a program group of tests, with one file left out", r.returncode == 0 and "1 of 1 tests passed" in r.stdout, r)
 r = run("package", "--out", str(TOP / "dist"), cwd=many)

@@ -252,7 +252,7 @@ link = ["-fsanitize=address"]
 
 **Words that stand for something.** `${project}`, `${build}`, `${gen}` (where generated files go; it is on every target's include path), `${env:NAME}` (`${env:NAME:-text}` gives `text` when the variable is not set), `${pack}` (the folder of the project's third-party libraries, below), and `${target:name}` (the built file of a target, so a generator can run a program the project builds).
 
-**One program for every file.** A `[programs.<group>]` table makes a target from each file that matches, so adding an example or a test is adding a file. It takes the keys of a target, with `each` in place of `sources`, and `name`, where `{file}` stands for the file's name without its ending. Its `type` is `executable` or `test`.
+**One program for every file.** A `[programs.<group>]` table makes a target from each file that matches, so adding an example or a test is adding a file. It takes the keys of a target, with `each` in place of `sources`, and `name`, where `{file}` stands for the file's name without its ending, `{folder}` for the folder it lies in, and `{path}` for its whole path below the project with `_` in place of each `/`, which no two files share. A pattern may use `**` to reach every folder below, so one group covers the examples of a library, now and later. A pattern that matches no file yet adds nothing: `pluss` notes it each time, which also shows a mistyped one. Its `type` is `executable` or `test`.
 
 ```toml
 [programs.examples]
@@ -493,7 +493,7 @@ link = ["-fsanitize=address"]
 
 **Words that stand for something.** `${project}`, `${build}`, `${gen}` (where generated files go; it is on every target's include path), `${env:NAME}` (`${env:NAME:-text}` gives `text` when the variable is not set), `${pack}` (the folder of the project's third-party libraries, below), and `${target:name}` (the built file of a target, so a generator can run a program the project builds).
 
-**One program for every file.** A `[programs.<group>]` table makes a target from each file that matches, so adding an example or a test is adding a file. It takes the keys of a target, with `each` in place of `sources`, and `name`, where `{file}` stands for the file's name without its ending. Its `type` is `executable` or `test`.
+**One program for every file.** A `[programs.<group>]` table makes a target from each file that matches, so adding an example or a test is adding a file. It takes the keys of a target, with `each` in place of `sources`, and `name`, where `{file}` stands for the file's name without its ending, `{folder}` for the folder it lies in, and `{path}` for its whole path below the project with `_` in place of each `/`, which no two files share. A pattern may use `**` to reach every folder below, so one group covers the examples of a library, now and later. A pattern that matches no file yet adds nothing: `pluss` notes it each time, which also shows a mistyped one. Its `type` is `executable` or `test`.
 
 ```toml
 [programs.examples]
@@ -602,7 +602,7 @@ runner = ["qemu-aarch64"]              # what runs a built program here
 
 **What is rebuilt.** A file is compiled again when it, a header it includes, or the way it is compiled changed. A generator runs again when one of its inputs or its command changed, and what depends on its output is rebuilt only if the output actually differs. Libraries and programs are linked again only when something in them changed. Nothing is written beside your sources: objects, libraries (`lib/`), programs (`bin/`), generated files and a `compile_commands.json` for editors are in the build folder.
 
-**Mistakes are named.** A misspelled key, a dependency that does not exist, targets that need one another in a circle, a pattern that matches nothing or an unset environment variable is reported with the file's line before anything is built.
+**Mistakes are named.** A misspelled key, a dependency that does not exist, targets that need one another in a circle, a pattern of a target that matches nothing (a program group's pattern is only noted) or an unset environment variable is reported with the file's line before anything is built.
 
 ## Practical Examples
 

@@ -30,7 +30,7 @@ list that folder too, as `include = ["include/folder1/subfolder1"]` under `[all]
 | `[project]` | `name`, `standard` (the C++ standard, 20 unless said), `deps` (what every target depends on) and `requires` (the oldest `pluss` that can build it) |
 | `[all]` | settings added to every target |
 | `[target.name]` | one library, program or test |
-| `[programs.name]` | one program or test for every file that matches; `{file}` in its `name` is the file's name and `{folder}` the folder it lies in |
+| `[programs.name]` | one program or test for every file that matches; `{file}` in its `name` is the file's name, `{folder}` the folder it lies in and `{path}` its whole path below the project, with `_` for each `/`; `each` may use `**`, and a pattern that matches no file yet adds nothing and is noted |
 | `[dependency.name]` | something not built here: libraries to link or a `pkg-config` name, or [source from elsewhere](cli-dependencies.md) |
 | `[check.name]` | something the machine may have, [tried by compiling](cli-checks.md) |
 | `[platform.name]` | [another machine](cli-platforms.md) to build for, with `--platform` |

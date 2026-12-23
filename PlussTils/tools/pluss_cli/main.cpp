@@ -1589,6 +1589,8 @@ int command_native_project(const fs::path& prefix, const fs::path& file, const s
       for (const char* part : {"obj", "lib", "bin", "gen", "pch", "state"}) fs::remove_all(options.build / part, ec);
       fs::remove(options.build / "compile_commands.json", ec);
     }
+    // A group written before its files, or with a mistyped pattern, adds nothing: say so, once for each pattern.
+    for (const auto& empty : loaded.empty_patterns) std::cerr << "pluss: note: " << empty << " matches no file yet\n";
     if (run) {
       if (wanted.size() > 1) { std::cerr << "pluss run: name one --target to run\n"; return 2; }
       if (wanted.empty()) {

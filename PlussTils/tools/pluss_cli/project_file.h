@@ -322,6 +322,7 @@ struct Project {
   std::vector<Dependency> dependencies;
   std::vector<Generator> generators;
   std::map<std::string, Settings> profiles;
+  std::vector<std::string> empty_patterns;  // "[programs.x] pattern": a pattern of a group that matches no file (yet), so that a mistyped one is seen
 
   const Target* target(const std::string& wanted) const {
     for (const auto& t : targets) {
@@ -932,7 +933,9 @@ class ProjectReader {
     return package;
   }
 
-  // [programs.<group>]: one program for every source file matching `each`, named by `name` with {file} for the file's stem and, if wanted, {folder} for the folder it lies in.
+  // [programs.<group>]: one program for every source file matching `each`, named by `name`. In the name, {file} is the file's stem, {folder} the
+  // name of the folder it lies in, and {path} the whole path below the project without its ending, each '/' written '_', so that no two files share it.
+  // A pattern that matches no file adds nothing, so a group may be written before its first file exists.
   void programs_of(const std::string& group, const Value& table, Project& project) const {
     const std::string where = "[programs." + group + "]";
     const auto known = setting_keys({"type", "each", "exclude", "name", "deps", "needs", "args", "cwd", "standard", "pch", "default", "timeout", "expect-fail", "serial"});
@@ -944,25 +947,27 @@ class ProjectReader {
     if (base.type != "executable" && base.type != "test") fail(table, where + ": type is \"executable\" or \"test\"");
     common_of(table, base, where);
     const std::string name = string_of(table, "name", "{file}");
-    const std::size_t slot = name.find("{file}");
-    if (slot == std::string::npos) fail(table, where + ": 'name' must hold {file}, so that each program has its own name");
-    const std::size_t where_folder = name.find("{folder}");
+    if (name.find("{file}") == std::string::npos && name.find("{path}") == std::string::npos) {
+      fail(table, where + ": 'name' must hold {file} or {path}, so that each program has its own name");
+    }
     std::vector<std::string> each_of, excluded;
     list_into(table, "each", each_of);
     list_into(table, "exclude", excluded);
     if (each_of.empty()) fail(table, where + " has no 'each'");
     for (const auto& pattern : each_of) {
-      std::vector<std::string> found = files_matching(project.root, pattern);
-      if (found.empty()) fail(table, where + ": no file matches " + pattern);
+      const std::vector<std::string> found = files_matching(project.root, pattern);
+      if (found.empty()) project.empty_patterns.push_back(where + " " + pattern);
       for (const auto& file : found) {
         if (std::any_of(excluded.begin(), excluded.end(), [&](const std::string& e) { return matches(e, file); })) continue;
         Target target = base;
+        const fs::path as_path(file);
+        std::string whole = as_path.parent_path().generic_string();
+        whole += (whole.empty() ? "" : "/") + as_path.stem().string();
+        std::replace(whole.begin(), whole.end(), '/', '_');
         target.name = name;
-        // {file} is the file's stem and {folder} the name of the folder it lies in; the later one is replaced first
-        const std::string stem = fs::path(file).stem().string(), folder = fs::path(file).parent_path().filename().string();
-        if (where_folder != std::string::npos && where_folder > slot) target.name.replace(where_folder, 8, folder);
-        target.name.replace(target.name.find("{file}"), 6, stem);
-        if (where_folder != std::string::npos && where_folder < slot) target.name.replace(target.name.find("{folder}"), 8, folder);
+        for (const auto& [token, value] : {std::pair<std::string, std::string>{"{path}", whole}, {"{folder}", as_path.parent_path().filename().string()}, {"{file}", as_path.stem().string()}}) {
+          for (std::size_t at = target.name.find(token); at != std::string::npos; at = target.name.find(token, at + value.size())) target.name.replace(at, token.size(), value);
+        }
         target.sources = {file};
         if (project.target(target.name) != nullptr) fail(table, where + ": two targets are called '" + target.name + "'");
         project.targets.push_back(std::move(target));
