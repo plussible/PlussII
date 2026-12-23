@@ -49,6 +49,7 @@ namespace delay = pluss::subsp::natsci::biology::population::delay;
 | [Quantum dynamics](natsci/physics/quantum/evolution.md) | Quantum dynamics: the evolution operator of a Hamiltonian, the Schrodinger equation for a state (constant, time-dependent and sparse Hamiltonians), noise channels from Kraus operators, and the Lindblad master equation for open systems |
 | [Incompressible flow](natsci/physics/fluids/flow.md) | Incompressible flow on periodic and box grids: a flow state, the diagnostics of a velocity field, the momentum equation, the projection that keeps the flow free of divergence, and the time steppers that run it |
 | [Flow boundary conditions](natsci/physics/fluids/bounds.md) | Boundary conditions of a flow in a box: walls that stick or slide, openings with a given velocity or a given pressure, and the collection of one rule for every face that the box-grid functions take |
+| [Large-eddy simulation](natsci/physics/fluids/les.md) | Large-eddy simulation: eddy-viscosity closures (Smagorinsky, WALE and the dynamic Smagorinsky model) for the incompressible solver, the subgrid dissipation they remove, and a time step that applies them |
 
 The reference is being expanded family by family; the user guide covers the rest of the natural sciences.
 
@@ -93,4 +94,5 @@ natsci/physics/quantum/states
 natsci/physics/quantum/evolution
 natsci/physics/fluids/flow
 natsci/physics/fluids/bounds
+natsci/physics/fluids/les
 ```

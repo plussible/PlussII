@@ -2172,3 +2172,31 @@ kind = "function"
 family = "natsci/physics/fluids/bounds"
 page = "api/natsci/physics/fluids/bounds/flow_bounds.md"
 summary = "The rules of every face of a box grid."
+
+[[family]]
+path = "natsci/physics/fluids/les"
+page = "api/natsci/physics/fluids/les.md"
+title = "Large-eddy simulation"
+maxdepth = 2
+children = ["les/eddy_viscosity", "les/sgs_dissipation", "les/advance"]
+
+[[symbol]]
+qualname = "les::eddy_viscosity"
+kind = "function"
+family = "natsci/physics/fluids/les"
+page = "api/natsci/physics/fluids/les/eddy_viscosity.md"
+summary = "The subgrid eddy viscosity of a resolved flow."
+
+[[symbol]]
+qualname = "les::sgs_dissipation"
+kind = "function"
+family = "natsci/physics/fluids/les"
+page = "api/natsci/physics/fluids/les/sgs_dissipation.md"
+summary = "The mean energy that the eddy viscosity removes."
+
+[[symbol]]
+qualname = "les::advance"
+kind = "function"
+family = "natsci/physics/fluids/les"
+page = "api/natsci/physics/fluids/les/advance.md"
+summary = "One time step of a flow with a large-eddy closure."
