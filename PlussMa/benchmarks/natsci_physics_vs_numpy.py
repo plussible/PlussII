@@ -65,8 +65,8 @@ def kepler():
         x = x - (x - e * np.sin(x) - m) / (1 - e * np.cos(x))
     return x
 ms, ref = timed(kepler, 3)
-acc.append(("Kepler's equation, 1e6 cases, e up to 0.95", "numpy bisection then Newton", "max |E - E_ref|", float(np.max(np.abs(E - ref)))))
-acc.append(("Kepler's equation, 1e6 cases, e up to 0.95", "the equation itself", "max |E - e sin E - M|", float(np.max(np.abs(E - e * np.sin(E) - m)))))
+acc.append(("Kepler's equation, 1e6 cases, e up to 0.95", "numpy bisection then Newton", "max abs(E - E_ref)", float(np.max(np.abs(E - ref)))))
+acc.append(("Kepler's equation, 1e6 cases, e up to 0.95", "the equation itself", "max abs(E - e sin E - M)", float(np.max(np.abs(E - e * np.sin(E) - m)))))
 perf.append(("Kepler's equation, 1e6 cases", "numpy bisection then Newton", ms, pt["kepler_solve"]))
 # 4. elements
 a0, e0, i0, nd0, pe0, nu0 = (ld(k) for k in ("oe_a", "oe_e", "oe_i", "oe_node", "oe_peri", "oe_nu"))

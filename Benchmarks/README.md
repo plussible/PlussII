@@ -51,6 +51,8 @@ How to read them:
 | [Optima structured clone-parity benchmarks](PlussMa/OPTIMA_STRUCTURED_CLONE_PARITY_BENCHMARKING.md) | A larger structured family of the same evidence |
 | [Optima pathology clone-parity benchmarks](PlussMa/OPTIMA_PATHOLOGY_CLONE_PARITY_BENCHMARKING.md) | Live runs that trigger pathological exits, to check the stall diagnostics |
 | [Physics against numpy and scipy](PlussMa/NATSCI_PHYSICS_BENCHMARKING.md) | Thermodynamics, orbital elements, Kepler, propagation and Lambert routines |
+| [Mechanics and quantum against numpy and scipy](PlussMa/NATSCI_MECHANICS_QUANTUM_BENCHMARKING.md) | N-body, leapfrog, Hamiltonian flow, Schrodinger and Lindblad evolution, spectrum, entropy and fidelity |
+| [Fluids and spectral solvers](PlussMa/NATSCI_FLUIDS_BENCHMARKING.md) | Spectral transform and Poisson solve, Taylor-Green vortex, Sod shock tube, reacting step |
 
 ## PlussAI: machine learning
 

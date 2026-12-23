@@ -1,3 +1,4 @@
+ok
 **Table 1. Accuracy: physics routines against independent computations**
 
 | Case | Reference | Measure | Value |
@@ -7,8 +8,8 @@
 | NASA polynomials of N2, h, 1e6 temperatures | numpy evaluation of the published formula | max relative difference | 2.357e-14 |
 | NASA polynomials of N2, s, 1e6 temperatures | numpy evaluation of the published formula | max relative difference | 6.409e-16 |
 | NASA polynomials of N2, g, 1e6 temperatures | numpy evaluation of the published formula | max relative difference | 8.854e-16 |
-| Kepler's equation, 1e6 cases, e up to 0.95 | numpy bisection then Newton | max |E - E_ref| | 1.066e-14 |
-| Kepler's equation, 1e6 cases, e up to 0.95 | the equation itself | max |E - e sin E - M| | 1.776e-15 |
+| Kepler's equation, 1e6 cases, e up to 0.95 | numpy bisection then Newton | max abs(E - E_ref) | 1.066e-14 |
+| Kepler's equation, 1e6 cases, e up to 0.95 | the equation itself | max abs(E - e sin E - M) | 1.776e-15 |
 | elements to state, 1e5 orbits | textbook perifocal rotation in numpy | max position difference (m) | 2.166e-07 |
 | elements to state, 1e5 orbits | textbook perifocal rotation in numpy | max velocity difference (m/s) | 2.042e-11 |
 | state to elements, axis, 1e5 orbits | textbook vector algorithm in numpy | max difference | 3.955e-15 |
@@ -28,10 +29,10 @@
 
 | Case | Reference | Reference (ms) | pluss (ms) | Ratio (reference / pluss) |
 |---|---|---|---|---|
-| ideal gas pressure, 1e6 states | numpy | 2.45 | 12.86 | 0.19 |
-| NASA polynomials of N2, 4 properties, 1e6 temperatures | numpy | 147.06 | 100.31 | 1.47 |
-| Kepler's equation, 1e6 cases | numpy bisection then Newton | 790.01 | 271.15 | 2.91 |
-| elements to state, 1e5 orbits | numpy | 19.20 | 19.29 | 1.00 |
-| state to elements, 1e5 orbits | numpy | 20.42 | 88.44 | 0.23 |
-| propagation of 500 orbits | scipy DOP853, one orbit at a time | 2316.75 | 3.95 | 585.86 |
-| Lambert transfers, 1e5 | none (no comparable routine in numpy or scipy) | - | 275.37 | - |
+| ideal gas pressure, 1e6 states | numpy | 1.38 | 5.91 | 0.23 |
+| NASA polynomials of N2, 4 properties, 1e6 temperatures | numpy | 108.04 | 54.67 | 1.98 |
+| Kepler's equation, 1e6 cases | numpy bisection then Newton | 480.08 | 116.58 | 4.12 |
+| elements to state, 1e5 orbits | numpy | 14.11 | 6.30 | 2.24 |
+| state to elements, 1e5 orbits | numpy | 15.25 | 43.46 | 0.35 |
+| propagation of 500 orbits | scipy DOP853, one orbit at a time | 1556.08 | 2.12 | 733.38 |
+| Lambert transfers, 1e5 | none (no comparable routine in numpy or scipy) | - | 114.63 | - |

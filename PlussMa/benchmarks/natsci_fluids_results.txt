@@ -1,0 +1,35 @@
+**Table 1. Accuracy: fluids and spectral routines against independent computations**
+
+| Case | Reference | Measure | Value |
+|---|---|---|---|
+| spectral::forward, 512 x 512 | numpy.fft.rfft2 | max abs(difference) / max abs(spectrum) | 4.567e-16 |
+| spectral::solve, 512 x 512, compact Laplacian | numpy FFT division by the symbol of the five-point Laplacian | max abs(difference) / max abs(solution) | 3.470e-13 |
+| spectral::solve of the compact Laplacian of a field, 512 x 512 | the field without its mean | max difference | 5.917e-14 |
+| Taylor-Green vortex, 64 x 64, nu = 0.1, 100 steps | exact kinetic energy 0.25 exp(-4 nu t) | max relative difference over the run | 3.212e-04 |
+| Taylor-Green vortex at t = 1 | exact field exp(-2 nu t)(-cos x sin y, sin x cos y) | max velocity difference | 1.312e-04 |
+| Sod shock tube at t = 0.2, 400 cells, HLLC with the MC limiter | exact Riemann solution | L1 error of the density | 1.774e-03 |
+| Sod shock tube at t = 0.2, 400 cells, HLLC with the MC limiter | exact Riemann solution | L1 error of the velocity | 2.988e-03 |
+| Sod shock tube at t = 0.2, 400 cells, HLLC with the MC limiter | exact Riemann solution | L1 error of the pressure | 1.254e-03 |
+| Sod shock tube at t = 0.2, 400 cells | the closed tube | total mass change | 0.000e+00 |
+| Sod shock tube at t = 0.2, 800 cells, HLLC with the MC limiter | exact Riemann solution | L1 error of the density | 9.821e-04 |
+| Sod shock tube at t = 0.2, 800 cells, HLLC with the MC limiter | exact Riemann solution | L1 error of the velocity | 1.623e-03 |
+| Sod shock tube at t = 0.2, 800 cells, HLLC with the MC limiter | exact Riemann solution | L1 error of the pressure | 6.482e-04 |
+| Sod shock tube at t = 0.2, 800 cells | the closed tube | total mass change | 0.000e+00 |
+| Sod shock tube, cell size halved from 400 to 800 cells | L1 error of 400 cells over L1 error of 800 cells | ratio for the density | 1.806e+00 |
+| Sod shock tube, cell size halved from 400 to 800 cells | L1 error of 400 cells over L1 error of 800 cells | ratio for the velocity | 1.842e+00 |
+| Sod shock tube, cell size halved from 400 to 800 cells | L1 error of 400 cells over L1 error of 800 cells | ratio for the pressure | 1.935e+00 |
+| reacting::react, 1e4 cells, F + O -> P, 4 ms | closed form c0 / (1 + k c0 t) | max abs(partial density difference) / rho | 4.677e-06 |
+| reacting::react, 1e4 cells, F + O -> P, 4 ms | energy balance at constant energy | max temperature difference (K) | 1.132e-02 |
+| reacting::react, rtol 1e-10, 1e4 cells, 4 ms | closed form c0 / (1 + k c0 t) | max abs(partial density difference) / rho | 1.029e-08 |
+| reacting::react, rtol 1e-10, 1e4 cells, 4 ms | energy balance at constant energy | max temperature difference (K) | 2.491e-05 |
+
+**Table 2. Performance: median time of one call, milliseconds**
+
+| Case | Reference | Reference (ms) | pluss (ms) | Ratio (reference / pluss) |
+|---|---|---|---|---|
+| spectral::forward, 512 x 512 | numpy.fft.rfft2 | 0.89 | 0.77 | 1.16 |
+| spectral::solve, 512 x 512 | numpy rfft2, division, irfft2 | 2.29 | 5.60 | 0.41 |
+| Taylor-Green vortex, 64 x 64, 100 steps | none (no comparable routine in numpy) | - | 119.39 | - |
+| Sod shock tube, 400 cells to t = 0.2 (434 steps) | none (the exact solution is a formula, not a time-stepping solver) | - | 682.67 | - |
+| Sod shock tube, 800 cells to t = 0.2 (868 steps) | none (as above) | - | 1576.40 | - |
+| reacting::react, 1e4 cells, 4 ms (57 steps) | none (the closed form is not an integrator) | - | 5268.50 | - |

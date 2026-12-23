@@ -8,10 +8,10 @@ side by side. Speed parity is not claimed.
 
 | Item | Value |
 |---|---|
-| Date | 2026-12-22 |
+| Date | 2026-12-23 |
 | Machine | Apple M1 Pro, 10 cores, 16 GB, macOS 27.2.1; CPU only |
-| Python side | `cpp_env` python 3.12: numpy 2.4.3, scipy 1.17.1 |
-| Load | Other sessions were using the machine (load average 48 during the final run). Treat ratios within a factor of two of 1 as ties and rerun on an idle machine before quoting a small difference. |
+| Python side | `cpp_env` python 3.12.9: numpy 2.4.3, scipy 1.17.1 |
+| Load | Load average 2.3 to 3.3 on the 10 cores during the runs (background work of other sessions, no benchmark or build running beside). Treat ratios within a factor of two of 1 as ties. |
 
 ## Reproduce
 
@@ -35,6 +35,7 @@ Cases:
 
 ## Results
 
+ok
 **Table 1. Accuracy: physics routines against independent computations**
 
 | Case | Reference | Measure | Value |
@@ -44,8 +45,8 @@ Cases:
 | NASA polynomials of N2, h, 1e6 temperatures | numpy evaluation of the published formula | max relative difference | 2.357e-14 |
 | NASA polynomials of N2, s, 1e6 temperatures | numpy evaluation of the published formula | max relative difference | 6.409e-16 |
 | NASA polynomials of N2, g, 1e6 temperatures | numpy evaluation of the published formula | max relative difference | 8.854e-16 |
-| Kepler's equation, 1e6 cases, e up to 0.95 | numpy bisection then Newton | max |E - E_ref| | 1.066e-14 |
-| Kepler's equation, 1e6 cases, e up to 0.95 | the equation itself | max |E - e sin E - M| | 1.776e-15 |
+| Kepler's equation, 1e6 cases, e up to 0.95 | numpy bisection then Newton | max abs(E - E_ref) | 1.066e-14 |
+| Kepler's equation, 1e6 cases, e up to 0.95 | the equation itself | max abs(E - e sin E - M) | 1.776e-15 |
 | elements to state, 1e5 orbits | textbook perifocal rotation in numpy | max position difference (m) | 2.166e-07 |
 | elements to state, 1e5 orbits | textbook perifocal rotation in numpy | max velocity difference (m/s) | 2.042e-11 |
 | state to elements, axis, 1e5 orbits | textbook vector algorithm in numpy | max difference | 3.955e-15 |
@@ -65,18 +66,22 @@ Cases:
 
 | Case | Reference | Reference (ms) | pluss (ms) | Ratio (reference / pluss) |
 |---|---|---|---|---|
-| ideal gas pressure, 1e6 states | numpy | 2.45 | 12.86 | 0.19 |
-| NASA polynomials of N2, 4 properties, 1e6 temperatures | numpy | 147.06 | 100.31 | 1.47 |
-| Kepler's equation, 1e6 cases | numpy bisection then Newton | 790.01 | 271.15 | 2.91 |
-| elements to state, 1e5 orbits | numpy | 19.20 | 19.29 | 1.00 |
-| state to elements, 1e5 orbits | numpy | 20.42 | 88.44 | 0.23 |
-| propagation of 500 orbits | scipy DOP853, one orbit at a time | 2316.75 | 3.95 | 585.86 |
-| Lambert transfers, 1e5 | none (no comparable routine in numpy or scipy) | - | 275.37 | - |
+| ideal gas pressure, 1e6 states | numpy | 1.38 | 5.91 | 0.23 |
+| NASA polynomials of N2, 4 properties, 1e6 temperatures | numpy | 108.04 | 54.67 | 1.98 |
+| Kepler's equation, 1e6 cases | numpy bisection then Newton | 480.08 | 116.58 | 4.12 |
+| elements to state, 1e5 orbits | numpy | 14.11 | 6.30 | 2.24 |
+| state to elements, 1e5 orbits | numpy | 15.25 | 43.46 | 0.35 |
+| propagation of 500 orbits | scipy DOP853, one orbit at a time | 1556.08 | 2.12 | 733.38 |
+| Lambert transfers, 1e5 | none (no comparable routine in numpy or scipy) | - | 114.63 | - |
 
-Table 1 shows agreement to rounding for the closed-form routines and to about a millimetre for the propagation, where the
-numerical reference itself carries the error (a millimetre in 1e7 m after thousands of steps). Table 2 shows the vectorised
-Series routines level with or faster than numpy where the work is a long chain of transcendental operations (polynomials,
-Kepler, propagation, Lambert), and slower where numpy performs one fused multiplication over contiguous arrays (ideal gas
-pressure) or a short chain of small cross products (state to elements).
+Table 1 shows agreement to rounding for the closed-form routines and to a few millimetres for the propagation, where the
+numerical reference itself carries the error (3.7 mm in 1e7 m after thousands of steps of the reference integrator).
+
+Where pluss is slower than numpy, plainly:
+
+- **Ideal gas pressure** (0.23 of numpy). The work is three elementwise operations over 1e6 numbers. numpy finishes it in 1.4 ms; the Series chain with its quantity wrappers takes 5.9 ms. We have not profiled the cause further.
+- **State to elements** (0.35 of numpy). The routine is a chain of short cross and dot products on 1e5 three-vectors, where each step is a separate Series operation that reads and writes the whole array; the numpy reference does the same with fewer temporaries.
+
+Everywhere else the Series routines are level with or faster than numpy: the polynomials (2.0), Kepler (4.1), elements to state (2.2) and the propagation (733, a closed-form universal-variable step against 500 separate adaptive integrations).
 
 Raw data: [`natsci_physics_results.txt`](../../PlussMa/benchmarks/natsci_physics_results.txt).
