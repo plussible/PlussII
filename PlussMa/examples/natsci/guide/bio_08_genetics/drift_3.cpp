@@ -17,7 +17,7 @@ int main() {
   for (double s : {0.0, 0.05, 0.2}) {
     const auto p0 = vec(std::vector<double>(500, 0.1));
     const auto run = genetics::simulate(p0, 100, genetics::additive(s), 4000, 5);
-    int fixed = 0; for (double x : flat(run.frequency)) fixed += (x >= 1.0) ? 1 : 0;
+    const int fixed = static_cast<int>(run.frequency.ge(1.0).to(pluss::ScalarType::Float64).sum().item<double>());
     out.writeln("s = ", s, ": A fixed in ", fixed, " of 500 populations (", fixed / 500.0, ")");
   }
 }

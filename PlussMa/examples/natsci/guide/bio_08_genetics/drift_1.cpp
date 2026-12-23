@@ -27,8 +27,6 @@ int main() {
   // finite populations with random drift: Wright-Fisher, 200 replicate populations of 100 individuals
   const auto p0 = vec(std::vector<double>(200, 0.5));
   const auto run = genetics::simulate(p0, 100, genetics::additive(0.0), 2000, 7);
-  const auto f = flat(run.frequency);
-  int fixed_a = 0;
-  for (double x : f) fixed_a += (x >= 1.0) ? 1 : 0;
+  const int fixed_a = static_cast<int>(run.frequency.ge(1.0).to(pluss::ScalarType::Float64).sum().item<double>());
   out.writeln("neutral drift from 50%: ", fixed_a, " of 200 populations ended with A fixed, after ", run.generations, " generations, all absorbed: ", run.absorbed ? "yes" : "no");
 }

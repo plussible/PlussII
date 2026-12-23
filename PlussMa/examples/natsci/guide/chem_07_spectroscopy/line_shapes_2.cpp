@@ -14,9 +14,7 @@ int main() {
   OutputEngine out;
   out.print_defaults(PrintOptions{}.fixed(4).with_sep(""));
   // area under each shape on a fine grid (should be 1) and the peak height
-  std::vector<double> g;
-  for (int i = -4000; i <= 4000; ++i) g.push_back(i * 0.01);
-  const auto x = vec(g);
+  const auto x = pluss::series::arange(-4000, 4001, 1, pluss::ScalarType::Float64).mul(0.01);
   const auto zero = x.mul(0.0);
   const auto one = zero.add(1.0);
   const double dx = 0.01;

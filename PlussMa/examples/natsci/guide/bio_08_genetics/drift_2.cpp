@@ -17,7 +17,7 @@ int main() {
   for (std::int64_t n : {10, 50, 250}) {
     const auto p0 = vec(std::vector<double>(300, 0.5));
     const auto run = genetics::simulate(p0, n, genetics::additive(0.0), 6000, 11);
-    int fixed = 0; for (double x : flat(run.frequency)) fixed += (x >= 1.0) ? 1 : 0;
+    const int fixed = static_cast<int>(run.frequency.ge(1.0).to(pluss::ScalarType::Float64).sum().item<double>());
     out.writeln("population ", n, ": all 300 populations had lost an allele after ", run.generations, " generations (", run.absorbed ? "yes" : "no", "); A won in ", fixed);
   }
 }

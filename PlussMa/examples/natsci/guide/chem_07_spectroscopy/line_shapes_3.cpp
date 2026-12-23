@@ -27,9 +27,7 @@ int main() {
   }
   // the area of a Lorentzian line on a window of 10, 100 and 1000 half-widths: the missing tail is 2 / (pi * window)
   for (int half : {10, 100, 1000}) {
-    std::vector<double> g;
-    for (int i = -half * 10; i <= half * 10; ++i) g.push_back(i * 0.1);
-    const auto xs = vec(g);
+    const auto xs = pluss::series::arange(-half * 10, half * 10 + 1, 1, pluss::ScalarType::Float64).mul(0.1);
     const auto area = sp::lorentzian(xs, xs.mul(0.0), xs.mul(0.0).add(1.0)).sum().item<double>() * 0.1;
     out.writeln("window +-", std::to_string(half), " half-widths: area ", std::vector<double>{area});
   }

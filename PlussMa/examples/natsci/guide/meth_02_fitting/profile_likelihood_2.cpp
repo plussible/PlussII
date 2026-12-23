@@ -25,10 +25,8 @@ int main() {
   out.print_defaults(PrintOptions{}.fixed(4).with_sep(""));
   const auto fit = estimation::levenberg_marquardt(michaelis_menten, rate(), mat({{1.0, 1.0}}));
   const double sse_min = flat(fit.sse)[0], sigma2 = sse_min / 4.0;
-  std::vector<double> g;
-  for (int i = 0; i <= 40; ++i)
-    g.push_back(1.5 + 0.075 * i);
-  const auto profile = estimation::profile_likelihood(michaelis_menten, rate(), vec({1.9, 2.7}), 1, vec(g));
+  const auto g = pluss::series::arange(0, 41, 1, pluss::ScalarType::Float64).mul(0.075).add(1.5);
+  const auto profile = estimation::profile_likelihood(michaelis_menten, rate(), vec({1.9, 2.7}), 1, g);
   const auto pointwise = estimation::profile_interval(profile, sse_min, sigma2, 0.05, 1);
   const auto joint = estimation::profile_interval(profile, sse_min, sigma2, 0.05, 2);
   const auto wald = estimation::confidence_intervals(fit);

@@ -104,10 +104,8 @@ int main() {
   out.print_defaults(PrintOptions{}.fixed(4).with_sep(""));
   const auto fit = estimation::levenberg_marquardt(michaelis_menten, rate(), mat({{1.0, 1.0}}));
   const double sse_min = flat(fit.sse)[0], sigma2 = sse_min / 4.0;
-  std::vector<double> g;
-  for (int i = 0; i <= 40; ++i)
-    g.push_back(1.5 + 0.075 * i);
-  const auto profile = estimation::profile_likelihood(michaelis_menten, rate(), vec({1.9, 2.7}), 1, vec(g));
+  const auto g = pluss::series::arange(0, 41, 1, pluss::ScalarType::Float64).mul(0.075).add(1.5);
+  const auto profile = estimation::profile_likelihood(michaelis_menten, rate(), vec({1.9, 2.7}), 1, g);
   const auto pointwise = estimation::profile_interval(profile, sse_min, sigma2, 0.05, 1);
   const auto joint = estimation::profile_interval(profile, sse_min, sigma2, 0.05, 2);
   const auto wald = estimation::confidence_intervals(fit);
@@ -170,10 +168,8 @@ int main() {
   const auto fit = estimation::levenberg_marquardt(low_model, y, mat({{1.0, 1.0}}));
   out.writeln("fit on the low end: (Vmax, Km) = ", flat(fit.beta), ", sum of squares = ", flat(fit.sse));
   const double sse_min = flat(fit.sse)[0], sigma2 = 0.05 * 0.05;   // the instrument's stated standard deviation, 0.05
-  std::vector<double> g;
-  for (int i = 0; i <= 60; ++i)
-    g.push_back(1.0 + 0.5 * i);
-  const auto profile = estimation::profile_likelihood(low_model, y, vec({2.0, 3.0}), 0, vec(g));
+  const auto g = pluss::series::arange(0, 61, 1, pluss::ScalarType::Float64).mul(0.5).add(1.0);
+  const auto profile = estimation::profile_likelihood(low_model, y, vec({2.0, 3.0}), 0, g);
   const auto interval = estimation::profile_interval(profile, sse_min, sigma2, 0.05, 1);
   out.writeln("Vmax grid 1 .. 31, profile interval = [", interval.first, ", ", interval.second, "]");
   const auto full = estimation::levenberg_marquardt(michaelis_menten, vec({0.3201, 0.4880, 0.8052, 1.1356, 1.4274, 1.6291}), mat({{1.0, 1.0}}));
@@ -235,13 +231,11 @@ int main() {
   out.print_defaults(PrintOptions{}.fixed(4).with_sep(""));
   const auto fit = estimation::levenberg_marquardt(michaelis_menten, rate(), mat({{1.0, 1.0}}));
   const double sse_min = flat(fit.sse)[0], sigma2 = sse_min / 4.0;
-  std::vector<double> fine;
-  for (int i = 0; i <= 40; ++i)
-    fine.push_back(1.5 + 0.075 * i);
+  const auto fine = pluss::series::arange(0, 41, 1, pluss::ScalarType::Float64).mul(0.075).add(1.5);
   const auto interval = [&](const pluss::Series &grid) {
     return estimation::profile_interval(estimation::profile_likelihood(michaelis_menten, rate(), vec({1.9, 2.7}), 1, grid), sse_min, sigma2, 0.05, 1);
   };
-  const auto a = interval(vec(fine));
+  const auto a = interval(fine);
   const auto b = interval(vec({1.5, 2.0, 2.5, 2.7, 3.0, 3.5, 4.0}));   // seven points: the crossing is interpolated across wide gaps
   const auto c = interval(vec({2.7, 2.8, 2.9, 3.0, 3.1, 3.2, 3.3, 3.5}));   // never goes below the estimate on the left
   out.writeln("41 grid points, step 0.075:  [", a.first, ", ", a.second, "]");
@@ -292,10 +286,8 @@ int main() {
   out.print_defaults(PrintOptions{}.fixed(4).with_sep(""));
   const auto fit = estimation::levenberg_marquardt(michaelis_menten, rate(), mat({{1.0, 1.0}}));
   const double sse_min = flat(fit.sse)[0];
-  std::vector<double> g;
-  for (int i = 0; i <= 60; ++i)
-    g.push_back(1.0 + 0.1 * i);
-  const auto profile = estimation::profile_likelihood(michaelis_menten, rate(), vec({1.9, 2.7}), 1, vec(g));
+  const auto g = pluss::series::arange(0, 61, 1, pluss::ScalarType::Float64).mul(0.1).add(1.0);
+  const auto profile = estimation::profile_likelihood(michaelis_menten, rate(), vec({1.9, 2.7}), 1, g);
   // sigma^2 is the residual variance SSE / (n - p), not the raw sum of squares
   const auto right = estimation::profile_interval(profile, sse_min, sse_min / 4.0, 0.05, 1);
   const auto wrong = estimation::profile_interval(profile, sse_min, sse_min, 0.05, 1);

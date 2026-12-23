@@ -45,9 +45,7 @@ int main() {
   const auto upper_probability = quantum::prob(states).select(-1, 1);
   out.writeln("time                          ", flat(times));
   out.writeln("probability of the upper level ", flat(upper_probability));
-  std::vector<double> exact;
-  for (double t : flat(times)) exact.push_back(std::pow(std::sin(omega * t / 2.0), 2));
-  out.writeln("exact sin^2(omega t / 2)       ", exact);
+  out.writeln("exact sin^2(omega t / 2)       ", flat(times.mul(omega / 2.0).sin().square()));
   out.writeln("norm of the state              ", flat(quantum::norm(states)));
 }
 ```

@@ -23,10 +23,7 @@ int main() {
     out.writeln("mu = ", mu, ": log likelihood ", pva::loglik(counts, q), " (best ", fit.loglik, ")");
   }
   // the smoothed abundance, which removes the observation error, at the first and last five census times
-  const auto smooth = flat(fit.smoothed_mean);
-  std::vector<double> first, last;
-  for (int i = 0; i < 5; ++i) first.push_back(std::exp(smooth[i]));
-  for (std::size_t i = smooth.size() - 5; i < smooth.size(); ++i) last.push_back(std::exp(smooth[i]));
-  out.writeln("smoothed abundance, first five after the first census: ", first);
-  out.writeln("smoothed abundance, last five: ", last);
+  const auto smooth = fit.smoothed_mean.reshape({fit.smoothed_mean.numel()}).exp();
+  out.writeln("smoothed abundance, first five after the first census: ", flat(smooth.slice(0, 0, 5, 1)));
+  out.writeln("smoothed abundance, last five: ", flat(smooth.slice(0, smooth.numel() - 5, smooth.numel(), 1)));
 }

@@ -22,6 +22,5 @@ int main() {
   out.writeln("fraction of enzyme as ES ", flat(pi.select(-1, 1)));
   out.writeln("turnover per enzyme     ", flat(enzymes::turnover(mm, s)));
   const double km = (1.0 + 0.5) / 10.0;
-  std::vector<double> formula; for (double c : flat(s)) formula.push_back(0.5 * c / (km + c));
-  out.writeln("kcat S / (Km + S)       ", formula, "   with Km = (k-1 + kcat) / k1 = ", km);
+  out.writeln("kcat S / (Km + S)       ", flat(s.mul(0.5).div(s.add(km))), "   with Km = (k-1 + kcat) / k1 = ", km);
 }

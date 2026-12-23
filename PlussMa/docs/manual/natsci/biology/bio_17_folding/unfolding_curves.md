@@ -138,10 +138,10 @@ int main() {
   out.writeln("enthalpy of unfolding (kcal/mol)   ", flat(folding::thermal_enthalpy(t, p)));
   out.writeln("free energy of unfolding (kcal/mol) ", flat(folding::thermal_gibbs(t, p)));
   // the protein is most stable where dG is largest; scan a fine grid
-  std::vector<double> grid; for (double x = 250.0; x <= 350.0; x += 0.5) grid.push_back(x);
-  const auto g = flat(folding::thermal_gibbs(vec(grid), p));
+  const auto grid = pluss::series::arange(0, 201, 1, pluss::ScalarType::Float64).mul(0.5).add(250.0);
+  const auto g = flat(folding::thermal_gibbs(grid, p));
   const auto best = std::max_element(g.begin(), g.end()) - g.begin();
-  out.writeln("maximum stability ", g[best], " kcal/mol at ", grid[best], " K");
+  out.writeln("maximum stability ", g[best], " kcal/mol at ", flat(grid)[best], " K");
 }
 ```
 

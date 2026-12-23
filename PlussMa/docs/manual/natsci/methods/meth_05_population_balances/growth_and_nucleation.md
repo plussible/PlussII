@@ -43,20 +43,15 @@ int main() {
   double previous = 0.0;
   for (std::int64_t bins : {100, 200, 400}) {
     const auto grid = pb::uniform_grid(0.0, 10.0, bins);
-    std::vector<double> n0, exact;
-    for (double c : grid.centers) {
-      n0.push_back(std::exp(-(c - 3.0) * (c - 3.0) / 0.5));
-      exact.push_back(std::exp(-(c - 5.0) * (c - 5.0) / 0.5));  // after t = 2
-    }
+    const auto centers = vec(grid.centers);
+    const auto n0 = centers.sub(3.0).square().neg().div(0.5).exp();
+    const auto exact = centers.sub(5.0).square().neg().div(0.5).exp();  // after t = 2
     const pluss::Series growth = vec(std::vector<double>(static_cast<std::size_t>(bins) + 1, 1.0));  // G at the bins + 1 cell edges
     const auto rhs = [&](const pluss::Series &n) { return pb::growth_rhs(n, grid, growth, 0.0); };
-    const pluss::Series n = pb::ssprk3(rhs, vec(n0), 0.0, 2.0, bins * 2);
-    double error = 0.0;
-    const auto host = n.host<double>();
-    for (std::size_t i = 0; i < host.size(); ++i) error += (host[i] - exact[i]) * (host[i] - exact[i]) * grid.width(0);
-    error = std::sqrt(error);
+    const pluss::Series n = pb::ssprk3(rhs, n0, 0.0, 2.0, bins * 2);
+    const double error = std::sqrt(n.sub(exact).square().sum().item<double>() * grid.width(0));
     out.writeln(bins, " bins: L2 error = ", error, previous > 0.0 ? "   (previous / this = " : "", previous > 0.0 ? std::to_string(previous / error) + ")" : "");
-    out.writeln("        number: ", pb::moment(n, grid, 0).item<double>(), " (start ", pb::moment(vec(n0), grid, 0).item<double>(), ")");
+    out.writeln("        number: ", pb::moment(n, grid, 0).item<double>(), " (start ", pb::moment(n0, grid, 0).item<double>(), ")");
     previous = error;
   }
 }

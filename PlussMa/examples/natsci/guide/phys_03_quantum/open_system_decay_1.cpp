@@ -29,8 +29,6 @@ int main() {
   const auto population = quantum::expect(in_upper, states).real();
   out.writeln("time                          ", flat(times));
   out.writeln("probability of the upper level ", flat(population));
-  std::vector<double> exact;
-  for (double t : flat(times)) exact.push_back(std::exp(-gamma * t));
-  out.writeln("exact exp(-gamma t)            ", exact);
+  out.writeln("exact exp(-gamma t)            ", flat(times.mul(-gamma).exp()));
   out.writeln("purity (1 = a definite state)  ", flat(quantum::purity(states)));
 }

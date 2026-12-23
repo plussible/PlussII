@@ -43,9 +43,7 @@ int main() {
   // finite populations with random drift: Wright-Fisher, 200 replicate populations of 100 individuals
   const auto p0 = vec(std::vector<double>(200, 0.5));
   const auto run = genetics::simulate(p0, 100, genetics::additive(0.0), 2000, 7);
-  const auto f = flat(run.frequency);
-  int fixed_a = 0;
-  for (double x : f) fixed_a += (x >= 1.0) ? 1 : 0;
+  const int fixed_a = static_cast<int>(run.frequency.ge(1.0).to(pluss::ScalarType::Float64).sum().item<double>());
   out.writeln("neutral drift from 50%: ", fixed_a, " of 200 populations ended with A fixed, after ", run.generations, " generations, all absorbed: ", run.absorbed ? "yes" : "no");
 }
 ```
@@ -90,7 +88,7 @@ int main() {
   for (std::int64_t n : {10, 50, 250}) {
     const auto p0 = vec(std::vector<double>(300, 0.5));
     const auto run = genetics::simulate(p0, n, genetics::additive(0.0), 6000, 11);
-    int fixed = 0; for (double x : flat(run.frequency)) fixed += (x >= 1.0) ? 1 : 0;
+    const int fixed = static_cast<int>(run.frequency.ge(1.0).to(pluss::ScalarType::Float64).sum().item<double>());
     out.writeln("population ", n, ": all 300 populations had lost an allele after ", run.generations, " generations (", run.absorbed ? "yes" : "no", "); A won in ", fixed);
   }
 }
@@ -132,7 +130,7 @@ int main() {
   for (double s : {0.0, 0.05, 0.2}) {
     const auto p0 = vec(std::vector<double>(500, 0.1));
     const auto run = genetics::simulate(p0, 100, genetics::additive(s), 4000, 5);
-    int fixed = 0; for (double x : flat(run.frequency)) fixed += (x >= 1.0) ? 1 : 0;
+    const int fixed = static_cast<int>(run.frequency.ge(1.0).to(pluss::ScalarType::Float64).sum().item<double>());
     out.writeln("s = ", s, ": A fixed in ", fixed, " of 500 populations (", fixed / 500.0, ")");
   }
 }
@@ -221,8 +219,8 @@ int main() {
   const auto p0 = vec(std::vector<double>(200, 0.5));
   for (int limit : {50, 2000}) {
     const auto run = genetics::simulate(p0, 100, genetics::additive(0.0), limit, 7);
-    int fixed = 0, lost = 0, open = 0;
-    for (double x : flat(run.frequency)) (x >= 1.0 ? fixed : x <= 0.0 ? lost : open)++;
+    const auto count = [&](const pluss::Series &mask) { return static_cast<int>(mask.to(pluss::ScalarType::Float64).sum().item<double>()); };
+    const int fixed = count(run.frequency.ge(1.0)), lost = count(run.frequency.le(0.0)), open = count(run.frequency.lt(1.0).logical_and(run.frequency.gt(0.0)));
     out.writeln("limit ", limit, " generations: fixed ", fixed, ", lost ", lost, ", still polymorphic ", open, ", absorbed: ", run.absorbed ? "yes" : "no");
   }
 }

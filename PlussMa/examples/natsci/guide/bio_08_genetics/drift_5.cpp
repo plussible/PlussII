@@ -15,8 +15,8 @@ int main() {
   const auto p0 = vec(std::vector<double>(200, 0.5));
   for (int limit : {50, 2000}) {
     const auto run = genetics::simulate(p0, 100, genetics::additive(0.0), limit, 7);
-    int fixed = 0, lost = 0, open = 0;
-    for (double x : flat(run.frequency)) (x >= 1.0 ? fixed : x <= 0.0 ? lost : open)++;
+    const auto count = [&](const pluss::Series &mask) { return static_cast<int>(mask.to(pluss::ScalarType::Float64).sum().item<double>()); };
+    const int fixed = count(run.frequency.ge(1.0)), lost = count(run.frequency.le(0.0)), open = count(run.frequency.lt(1.0).logical_and(run.frequency.gt(0.0)));
     out.writeln("limit ", limit, " generations: fixed ", fixed, ", lost ", lost, ", still polymorphic ", open, ", absorbed: ", run.absorbed ? "yes" : "no");
   }
 }

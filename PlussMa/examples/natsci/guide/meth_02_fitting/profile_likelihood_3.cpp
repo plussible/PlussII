@@ -32,10 +32,8 @@ int main() {
   const auto fit = estimation::levenberg_marquardt(low_model, y, mat({{1.0, 1.0}}));
   out.writeln("fit on the low end: (Vmax, Km) = ", flat(fit.beta), ", sum of squares = ", flat(fit.sse));
   const double sse_min = flat(fit.sse)[0], sigma2 = 0.05 * 0.05;   // the instrument's stated standard deviation, 0.05
-  std::vector<double> g;
-  for (int i = 0; i <= 60; ++i)
-    g.push_back(1.0 + 0.5 * i);
-  const auto profile = estimation::profile_likelihood(low_model, y, vec({2.0, 3.0}), 0, vec(g));
+  const auto g = pluss::series::arange(0, 61, 1, pluss::ScalarType::Float64).mul(0.5).add(1.0);
+  const auto profile = estimation::profile_likelihood(low_model, y, vec({2.0, 3.0}), 0, g);
   const auto interval = estimation::profile_interval(profile, sse_min, sigma2, 0.05, 1);
   out.writeln("Vmax grid 1 .. 31, profile interval = [", interval.first, ", ", interval.second, "]");
   const auto full = estimation::levenberg_marquardt(michaelis_menten, vec({0.3201, 0.4880, 0.8052, 1.1356, 1.4274, 1.6291}), mat({{1.0, 1.0}}));

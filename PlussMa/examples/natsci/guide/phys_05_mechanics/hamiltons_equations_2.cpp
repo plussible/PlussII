@@ -25,8 +25,7 @@ int main() {
   const auto angles = std::vector<double>{0.2, 1.0, 2.0, 3.0};
   const auto state = mechanics::make_phase(common::SeriesQuantity<Coordinate>::from_si(col(angles)), common::SeriesQuantity<Momentum>::from_si(col({0.0, 0.0, 0.0, 0.0})));
   const auto h = mechanics::hamiltonian(energy, state);
-  std::vector<double> analytic;
-  for (double q : angles) analytic.push_back(-std::sin(q));
+  const auto analytic = flat(col(angles).sin().neg());
   out.writeln("angle q                    = ", angles);
   out.writeln("dp/dt from the Hamiltonian = ", flat(h.flow.momentum.si_value()));
   out.writeln("analytic -sin q            = ", analytic);

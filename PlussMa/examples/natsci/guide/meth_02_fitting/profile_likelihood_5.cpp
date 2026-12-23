@@ -25,10 +25,8 @@ int main() {
   out.print_defaults(PrintOptions{}.fixed(4).with_sep(""));
   const auto fit = estimation::levenberg_marquardt(michaelis_menten, rate(), mat({{1.0, 1.0}}));
   const double sse_min = flat(fit.sse)[0];
-  std::vector<double> g;
-  for (int i = 0; i <= 60; ++i)
-    g.push_back(1.0 + 0.1 * i);
-  const auto profile = estimation::profile_likelihood(michaelis_menten, rate(), vec({1.9, 2.7}), 1, vec(g));
+  const auto g = pluss::series::arange(0, 61, 1, pluss::ScalarType::Float64).mul(0.1).add(1.0);
+  const auto profile = estimation::profile_likelihood(michaelis_menten, rate(), vec({1.9, 2.7}), 1, g);
   // sigma^2 is the residual variance SSE / (n - p), not the raw sum of squares
   const auto right = estimation::profile_interval(profile, sse_min, sse_min / 4.0, 0.05, 1);
   const auto wrong = estimation::profile_interval(profile, sse_min, sse_min, 0.05, 1);
