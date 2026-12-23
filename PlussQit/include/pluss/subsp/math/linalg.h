@@ -216,6 +216,26 @@ inline std::vector<T> matmul_t_(
     const std::vector<T>& b,
     std::int64_t n) {
   std::vector<T> out(static_cast<std::size_t>(m * n), T{});
+  if constexpr (std::is_same_v<T, std::complex<double>>) {
+    // The product of two std::complex numbers checks for NaN and infinity on every multiply; the four-product form below does not, and the
+    // inner loop vectorizes. The sums are those of the plain definition, so finite inputs give the same numbers.
+    const double* ap = reinterpret_cast<const double*>(a.data());
+    const double* bp = reinterpret_cast<const double*>(b.data());
+    double* op = reinterpret_cast<double*>(out.data());
+    for (std::int64_t i = 0; i < m; ++i) {
+      double* orow = op + 2 * i * n;
+      for (std::int64_t p = 0; p < k; ++p) {
+        const double ar = ap[2 * (i * k + p)], ai = ap[2 * (i * k + p) + 1];
+        const double* brow = bp + 2 * p * n;
+        for (std::int64_t j = 0; j < n; ++j) {
+          const double br = brow[2 * j], bi = brow[2 * j + 1];
+          orow[2 * j] += ar * br - ai * bi;
+          orow[2 * j + 1] += ar * bi + ai * br;
+        }
+      }
+    }
+    return out;
+  }
   for (std::int64_t i = 0; i < m; ++i) {
     for (std::int64_t p = 0; p < k; ++p) {
       const T av = a[static_cast<std::size_t>(i * k + p)];
@@ -519,6 +539,13 @@ inline std::vector<T> matrix_exp_t_(const std::vector<T>& in, std::int64_t n) {
     term = matmul_t_(term, n, n, scaled, n);
     for (T& value : term) value /= static_cast<double>(k);
     for (std::size_t i = 0; i < out.size(); ++i) out[i] += term[i];
+    // The series has converged when a term is below rounding next to the sum (with the norm scaled to 0.5 that is about 17 terms, not 40).
+    double largest_term = 0.0, largest_sum = 0.0;
+    for (std::size_t i = 0; i < out.size(); ++i) {
+      largest_term = std::max(largest_term, std::abs(term[i]));
+      largest_sum = std::max(largest_sum, std::abs(out[i]));
+    }
+    if (largest_term <= 1e-19 * largest_sum) break;
   }
   for (std::int64_t i = 0; i < squarings; ++i) {
     out = matmul_t_(out, n, n, out, n);

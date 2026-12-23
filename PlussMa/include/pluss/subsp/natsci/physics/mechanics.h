@@ -18,6 +18,14 @@ namespace pluss::subsp::natsci::physics::mechanics {
 
 namespace common = ::pluss::subsp::natsci::common;
 
+class Bodies;
+namespace detail {
+// The bodies one step later: the same masses, new positions and velocities of the same shape and type. The masses were checked when the bodies
+// were made, so a step checks only that the new numbers are finite (when `check` is set).
+[[nodiscard]] Bodies advanced(const Bodies &bodies, common::SeriesQuantity<common::Length> position,
+                              common::SeriesQuantity<common::Speed> velocity, bool check);
+} // namespace detail
+
 class Bodies final {
 public:
   [[nodiscard]] const common::SeriesQuantity<common::Mass> &mass() const
@@ -54,6 +62,8 @@ private:
   common::SeriesQuantity<common::Length> position_;
   common::SeriesQuantity<common::Speed> velocity_;
 
+  friend Bodies detail::advanced(const Bodies &, common::SeriesQuantity<common::Length>,
+                                 common::SeriesQuantity<common::Speed>, bool);
   friend Bodies make(const common::SeriesQuantity<common::Mass> &,
                      const common::SeriesQuantity<common::Length> &,
                      const common::SeriesQuantity<common::Speed> &);
@@ -74,7 +84,7 @@ inline void require_real_float(const Series &value, const char *name) {
   if (!value.dtype().is_floating())
     PLUSS_FAIL(std::string("natsci::mechanics::make: ") +
                                 name + " must have a real floating dtype");
-  if (!value.isfinite().all().host<bool>().front())
+  if (!value.isfinite().all().item<bool>())
     PLUSS_FAIL(std::string("natsci::mechanics::make: ") +
                                 name + " must be finite");
 }
@@ -105,7 +115,7 @@ inline PairGeometry pairs(const Bodies &bodies, double softening) {
   const Series distance2 =
       displacement.square().sum(-1, true).add(softening * softening);
   const Series safe_distance2 = distance2.add(identity.unsqueeze(-1));
-  if (!safe_distance2.gt(0.0).all().host<bool>().front())
+  if (!safe_distance2.gt(0.0).all().item<bool>())
     PLUSS_FAIL(
         "natsci::mechanics: distinct bodies occupy the same position; "
         "provide positive softening or separate them");
@@ -163,10 +173,10 @@ make(const common::SeriesQuantity<common::Mass> &mass,
     PLUSS_FAIL(
         "natsci::mechanics::make: mass must broadcast to [..., bodies]");
   }
-  if (!aligned_mass.ge(0.0).all().host<bool>().front())
+  if (!aligned_mass.ge(0.0).all().item<bool>())
     PLUSS_FAIL(
         "natsci::mechanics::make: mass must be non-negative");
-  if (!aligned_mass.sum(-1, false).gt(0.0).all().host<bool>().front())
+  if (!aligned_mass.sum(-1, false).gt(0.0).all().item<bool>())
     PLUSS_FAIL(
         "natsci::mechanics::make: every batch must have positive total mass");
 
@@ -174,6 +184,17 @@ make(const common::SeriesQuantity<common::Mass> &mass,
                     std::move(aligned_mass)),
                 position, velocity);
 }
+
+namespace detail {
+inline Bodies advanced(const Bodies &bodies, common::SeriesQuantity<common::Length> position,
+                       common::SeriesQuantity<common::Speed> velocity, bool check) {
+  if (check) {
+    require_real_float(position.si_value(), "position");
+    require_real_float(velocity.si_value(), "velocity");
+  }
+  return Bodies(bodies.mass_, std::move(position), std::move(velocity));
+}
+} // namespace detail
 
 [[nodiscard]] inline common::SeriesQuantity<common::Momentum>
 momentum(const Bodies &bodies) {
@@ -303,10 +324,9 @@ template <class AccelerationFn>
   const double half_step = 0.5 * step.si_value();
   const Series half_position = bodies.position().si_value().add(
       bodies.velocity().si_value().mul(half_step));
-  const Bodies drifted = make(
-      bodies.mass(),
-      common::SeriesQuantity<common::Length>::from_si(half_position),
-      bodies.velocity());
+  const Bodies drifted = detail::advanced(
+      bodies, common::SeriesQuantity<common::Length>::from_si(half_position),
+      bodies.velocity(), false);
   const auto force = std::forward<AccelerationFn>(acceleration)(drifted);
   static_assert(
       std::same_as<typename std::remove_cvref_t<decltype(force)>::dimension,
@@ -316,9 +336,9 @@ template <class AccelerationFn>
       force.si_value().mul(step.si_value()));
   const Series next_position =
       half_position.add(next_velocity.mul(half_step));
-  return make(bodies.mass(),
-              common::SeriesQuantity<common::Length>::from_si(next_position),
-              common::SeriesQuantity<common::Speed>::from_si(next_velocity));
+  return detail::advanced(
+      bodies, common::SeriesQuantity<common::Length>::from_si(next_position),
+      common::SeriesQuantity<common::Speed>::from_si(next_velocity), true);
 }
 
 [[nodiscard]] inline Bodies

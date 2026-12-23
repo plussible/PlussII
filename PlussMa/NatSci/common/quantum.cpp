@@ -183,14 +183,19 @@ void require_hermitian(const Op &value, double tolerance,
 }
 
 pluss::subsp::linearalg::EigenDecomposition
-eigen(const Op &value, double tolerance, const char *operation) {
+eigen(const Op &value, double tolerance, const char *operation, bool vectors = true) {
   require_hermitian(value, tolerance, operation);
+  if (!vectors) { // the eigenvalues alone cost a fraction of the pairs
+    pluss::subsp::linearalg::EigenDecomposition values_only;
+    values_only.values = value.value().linearalg.eigvalsh(false);
+    return values_only;
+  }
   return value.value().linearalg.eigh(false);
 }
 
 pluss::subsp::linearalg::EigenDecomposition
-require_density(const Op &state, double tolerance, const char *operation) {
-  auto decomposition = eigen(state, tolerance, operation);
+require_density(const Op &state, double tolerance, const char *operation, bool vectors = true) {
+  auto decomposition = eigen(state, tolerance, operation, vectors);
   if (!decomposition.values.ge(-tolerance).all().item<bool>())
     PLUSS_FAIL(std::string(operation) +
                             ": density operator must be positive semidefinite");
@@ -527,7 +532,7 @@ Series entropy(const Op &state, double base, double tolerance) {
     PLUSS_FAIL(
         "natsci::common::quantum::entropy: base must be finite, positive, "
         "and different from one");
-  const auto decomposition = require_density(state, tolerance, operation);
+  const auto decomposition = require_density(state, tolerance, operation, false);
   const Series probabilities = decomposition.values.clamp_min(0.0);
   const Series terms = pluss::series::where(probabilities.gt(tolerance), probabilities.mul(probabilities.clamp_min(tolerance).log()), probabilities.mul(0.0));
   // adding 0.0 turns the -0.0 that negating a zero sum produces (a pure state) into +0.0
@@ -553,7 +558,7 @@ Series root_fidelity(const Ket &left, const Ket &right) {
 Series root_fidelity(const Ket &left, const Op &right, double tolerance) {
   require_same_space(right, left, "natsci::common::quantum::root_fidelity");
   require_unit_norm(left, "natsci::common::quantum::root_fidelity");
-  require_density(right, tolerance, "natsci::common::quantum::root_fidelity");
+  require_density(right, tolerance, "natsci::common::quantum::root_fidelity", false);
   return expect(right, left).real().clamp(0.0, 1.0).sqrt();
 }
 
@@ -561,7 +566,7 @@ Series root_fidelity(const Op &left, const Op &right, double tolerance) {
   require_same_space(left, right, "natsci::common::quantum::root_fidelity");
   const Series root =
       psd_sqrt(left, tolerance, "natsci::common::quantum::root_fidelity");
-  require_density(right, tolerance, "natsci::common::quantum::root_fidelity");
+  require_density(right, tolerance, "natsci::common::quantum::root_fidelity", false);
   const ScalarType dtype = joint_dtype(root, right.value());
   const Series promoted_root = cast_to(root, dtype);
   const Series product =
@@ -835,7 +840,7 @@ Op lindblad(const Op &hamiltonian, const Op &initial, const Series &times,
   constexpr const char *operation = "natsci::common::quantum::lindblad";
   require_same_space(hamiltonian, initial, operation);
   require_hermitian(hamiltonian, 1e-9, operation);
-  require_density(initial, 1e-9, operation);
+  require_density(initial, 1e-9, operation, false);
   require_solve_options(options, operation);
   for (const Op &value : collapse)
     require_same_space(hamiltonian, value, operation);
@@ -874,7 +879,7 @@ Op lindblad(const OpFn &hamiltonian, const Op &initial, const Series &times,
   if (!hamiltonian)
     PLUSS_FAIL(std::string(operation) +
                                 ": Hamiltonian callback is required");
-  require_density(initial, 1e-9, operation);
+  require_density(initial, 1e-9, operation, false);
   require_solve_options(options, operation);
   const auto t = time_values(times, operation);
   ScalarType dtype = initial.value().scalar_type();
@@ -918,7 +923,7 @@ Op lindblad(const SparseOp &hamiltonian, const Op &initial, const Series &times,
             const std::vector<SparseOp> &collapse,
             const SolveOptions &options) {
   constexpr const char *operation = "natsci::common::quantum::lindblad";
-  require_density(initial, 1e-9, operation);
+  require_density(initial, 1e-9, operation, false);
   require_solve_options(options, operation);
   require_sparse_space(hamiltonian, initial.spaces(),
                        initial.value().platform(), operation);

@@ -78,6 +78,51 @@ static inline T nan_propagating_min(T acc, T x) {
   return std::isnan(x) ? x : std::min(acc, x);
 }
 
+
+// The largest or smallest of a run of floating-point numbers, NaN-propagating, written so the loop vectorizes (a compare and a select, and a flag
+// for NaN, with no branch per element). A reduction over the last axis of a contiguous array (inner == 1) goes here: one long run is cut into
+// blocks that the cores take, and many runs are shared among the cores, each run read in one pass.
+template <class T, bool IsMax>
+static inline T extremum_run_(const T* p, std::int64_t n) {
+  T acc = IsMax ? -std::numeric_limits<T>::infinity() : std::numeric_limits<T>::infinity();
+  bool saw_nan = false;
+  for (std::int64_t i = 0; i < n; ++i) {
+    const T x = p[i];
+    saw_nan |= (x != x);
+    if constexpr (IsMax) acc = x > acc ? x : acc; else acc = x < acc ? x : acc;
+  }
+  return saw_nan ? std::numeric_limits<T>::quiet_NaN() : acc;
+}
+
+template <class T, bool IsMax>
+static bool extremum_last_axis_(const Series& a, std::int64_t dim, Series& out) {
+  std::vector<std::int64_t> out_sz;
+  std::int64_t outer, reduce, inner;
+  shape_for_reduce(a, dim, out_sz, outer, reduce, inner);
+  if (inner != 1 || reduce <= 0) return false;
+  const T* ap = reinterpret_cast<const T*>(a.raw_data());
+  T* op = reinterpret_cast<T*>(out.raw_data());
+  constexpr std::int64_t kBlock = 1LL << 17;
+  if (outer == 1) {
+    if (reduce < 2 * kBlock) { op[0] = extremum_run_<T, IsMax>(ap, reduce); return true; }
+    const std::int64_t blocks = (reduce + kBlock - 1) / kBlock;
+    std::vector<T> partial(static_cast<std::size_t>(blocks));
+    pluss::msharp::parallel_for(0, blocks, 1, [&](std::int64_t b0, std::int64_t b1) {
+      for (std::int64_t b = b0; b < b1; ++b) {
+        const std::int64_t start = b * kBlock;
+        partial[static_cast<std::size_t>(b)] = extremum_run_<T, IsMax>(ap + start, std::min<std::int64_t>(kBlock, reduce - start));
+      }
+    });
+    op[0] = extremum_run_<T, IsMax>(partial.data(), blocks);
+    return true;
+  }
+  const std::int64_t grain = std::max<std::int64_t>(1, kBlock / reduce);
+  pluss::msharp::parallel_for(0, outer, grain, [&](std::int64_t o0, std::int64_t o1) {
+    for (std::int64_t o = o0; o < o1; ++o) op[o] = extremum_run_<T, IsMax>(ap + o * reduce, reduce);
+  });
+  return true;
+}
+
 template <class T>
 static double sum_real_fast_(const T* ap, std::int64_t n) {
   if (n <= 0) return 0.0;
@@ -349,9 +394,11 @@ void amax_dim(const Series& a, std::int64_t dim, Series& out) {
       reduce_dim_impl<std::uint8_t,std::uint8_t,std::uint8_t>(a,dim,out,[](std::uint8_t x){return x;},[](std::uint8_t acc, std::int64_t){return acc;},[](){return (std::uint8_t)0;},[](std::uint8_t acc,std::uint8_t x){return (std::uint8_t)std::max(acc,x);});
       return;
     case ScalarType::Float64:
+      if (extremum_last_axis_<double, true>(a, dim, out)) return;
       reduce_dim_impl<double,double,double>(a,dim,out,[](double x){return x;},[](double acc, std::int64_t){return acc;},[](){return -std::numeric_limits<double>::infinity();},nan_propagating_max<double>);
       return;
     case ScalarType::Float32:
+      if (extremum_last_axis_<float, true>(a, dim, out)) return;
       reduce_dim_impl<float,float,float>(a,dim,out,[](float x){return x;},[](float acc, std::int64_t){return acc;},[](){return -std::numeric_limits<float>::infinity();},nan_propagating_max<float>);
       return;
     case ScalarType::Int64:
@@ -411,9 +458,11 @@ void amin_dim(const Series& a, std::int64_t dim, Series& out) {
       reduce_dim_impl<std::uint8_t,std::uint8_t,std::uint8_t>(a,dim,out,[](std::uint8_t x){return x;},[](std::uint8_t acc, std::int64_t){return acc;},[](){return (std::uint8_t)1;},[](std::uint8_t acc,std::uint8_t x){return (std::uint8_t)std::min(acc,x);});
       return;
     case ScalarType::Float64:
+      if (extremum_last_axis_<double, false>(a, dim, out)) return;
       reduce_dim_impl<double,double,double>(a,dim,out,[](double x){return x;},[](double acc, std::int64_t){return acc;},[](){return std::numeric_limits<double>::infinity();},nan_propagating_min<double>);
       return;
     case ScalarType::Float32:
+      if (extremum_last_axis_<float, false>(a, dim, out)) return;
       reduce_dim_impl<float,float,float>(a,dim,out,[](float x){return x;},[](float acc, std::int64_t){return acc;},[](){return std::numeric_limits<float>::infinity();},nan_propagating_min<float>);
       return;
     case ScalarType::Int64:

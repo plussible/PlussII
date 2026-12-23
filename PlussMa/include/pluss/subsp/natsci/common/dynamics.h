@@ -63,21 +63,33 @@ inline void require_float(const Series &value, const char *name) {
           std::string(name) + " must have a real floating dtype");
 }
 
+// True when every number is finite (and, with a bound, above it, or at it for `inclusive`). It reads the smallest and the largest number, two passes
+// that make no temporary array, in place of a mask the size of the data for each test; a NaN makes both extremes NaN, so it fails every test.
+inline bool all_finite(const Series &value) {
+  if (value.numel() == 0) return true;
+  return std::isfinite(value.amin().item<double>()) && std::isfinite(value.amax().item<double>());
+}
+inline bool all_above(const Series &value, double bound, bool inclusive = false) {
+  if (value.numel() == 0) return true;
+  const double lo = value.amin().item<double>();
+  return (inclusive ? lo >= bound : lo > bound) && std::isfinite(value.amax().item<double>());
+}
+
 inline void require_finite(const Series &value, const char *name) {
   require_float(value, name);
-  require(value.isfinite().all().item<bool>(),
+  require(all_finite(value),
           std::string(name) + " must be finite");
 }
 
 inline void require_nonnegative(const Series &value, const char *name) {
   require_finite(value, name);
-  require(value.ge(0.0).all().item<bool>(),
+  require(all_above(value, 0.0, true),
           std::string(name) + " must be non-negative");
 }
 
 inline void require_positive(const Series &value, const char *name) {
   require_finite(value, name);
-  require(value.gt(0.0).all().item<bool>(),
+  require(all_above(value, 0.0),
           std::string(name) + " must be strictly positive");
 }
 

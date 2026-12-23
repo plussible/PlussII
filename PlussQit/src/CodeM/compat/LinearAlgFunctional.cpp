@@ -2629,14 +2629,23 @@ Series matrix_exp(const Series &a) {
     const Series batch_src = flatten_expanded_batch_(batch_src_base, batch, tail, "matrix_exp");
     const std::int64_t flat_batch = numel_from_shape_(batch);
     std::vector<Series> parts;
-    parts.reserve(static_cast<std::size_t>(flat_batch));
-    for (std::int64_t i = 0; i < flat_batch; ++i) {
-      Series mat = batch_src.select(0, i).contiguous();
-      if (a.platform() == Platform::MPS) {
-        mat = mat.to(Platform::MPS);
+    if (a.platform() == Platform::CPU) {
+      // The matrices are independent: the cores take them in turn. The backward link is bound once, on the whole batch, below.
+      parts.resize(static_cast<std::size_t>(flat_batch));
+      pluss::msharp::parallel_for(0, flat_batch, 1, [&](std::int64_t first, std::int64_t last) {
+        for (std::int64_t i = first; i < last; ++i)
+          parts[static_cast<std::size_t>(i)] = pluss::subsp::math::linalg::matrix_exp(batch_src.select(0, i).contiguous());
+      });
+    } else {
+      parts.reserve(static_cast<std::size_t>(flat_batch));
+      for (std::int64_t i = 0; i < flat_batch; ++i) {
+        Series mat = batch_src.select(0, i).contiguous();
+        if (a.platform() == Platform::MPS) {
+          mat = mat.to(Platform::MPS);
+        }
+        Series part = matrix_exp(mat);
+        parts.push_back(std::move(part));
       }
-      Series part = matrix_exp(mat);
-      parts.push_back(std::move(part));
     }
     Series out = restore_flat_batch_shape_(stack_dim0_(parts, "matrix_exp"), batch, tail);
     if (a.platform() == Platform::MPS) {

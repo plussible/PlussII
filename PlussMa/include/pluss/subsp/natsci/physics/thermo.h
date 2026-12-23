@@ -2,6 +2,7 @@
 
 #include "pluss/error.h"
 #include "pluss/subsp/natsci/common/constants.h"
+#include "pluss/subsp/natsci/common/dynamics.h"
 #include "pluss/subsp/natsci/common/point.h"
 #include "pluss/subsp/natsci/common/solve.h"
 
@@ -38,7 +39,7 @@ inline void require_finite(const Rep &value, const char *operation,
     if (!value.defined() || !value.dtype().is_floating() || value.numel() == 0)
       PLUSS_FAIL(std::string(operation) + ": " + role +
                                   " must be a non-empty real floating Series");
-    if (!value.isfinite().all().template item<bool>())
+    if (!common::dynamics::all_finite(value))
       PLUSS_FAIL(std::string(operation) + ": " + role +
                                   " must be finite");
   }
@@ -55,8 +56,7 @@ inline void require_positive(const Rep &value, const char *operation,
     if (!value.defined() || !value.dtype().is_floating() || value.numel() == 0)
       PLUSS_FAIL(std::string(operation) + ": " + role +
                                   " must be a non-empty real floating Series");
-    if (!value.isfinite().all().template item<bool>() ||
-        !value.gt(0.0).all().template item<bool>())
+    if (!common::dynamics::all_above(value, 0.0))
       PLUSS_FAIL(std::string(operation) + ": " + role +
                                   " must be finite and positive");
   }
@@ -73,8 +73,7 @@ inline void require_above_one(const Rep &value, const char *operation,
     if (!value.defined() || !value.dtype().is_floating() || value.numel() == 0)
       PLUSS_FAIL(std::string(operation) + ": " + role +
                                   " must be a non-empty real floating Series");
-    if (!value.isfinite().all().template item<bool>() ||
-        !value.gt(1.0).all().template item<bool>())
+    if (!common::dynamics::all_above(value, 1.0))
       PLUSS_FAIL(std::string(operation) + ": " + role +
                                   " must be finite and greater than one");
   }
