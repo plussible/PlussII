@@ -10,6 +10,7 @@
 Series Series::to(ScalarType dst) const
 Series Series::to(Platform target) const
 Series Series::to(Platform target, ScalarType dst) const
+Series Series::to(Platform target, std::int32_t device) const
 ```
 
 ## What It Does
@@ -36,6 +37,10 @@ Change dtype while staying on the current platform.
 **`to(Platform target)`**
 
 Move to another platform while keeping the current dtype.
+
+**`to(Platform target, std::int32_t device)`**
+
+Move to CUDA device `device` of a machine that has several. See [Moving Between CUDA Devices](#moving-between-cuda-devices).
 
 **`to(Platform target, ScalarType dst)`**
 
@@ -211,6 +216,170 @@ std::cout << cast_grad.sensitivity();
 pluss::Series(shape=[3], strides=[1], dtype=float64, platform=cpu, numel=3, contiguous=true)
 data=[1, 1, 1]
 ```
+
+## Moving Between CUDA Devices
+
+On a machine with several GPUs a CUDA Series lives on one of them ([`device_index`](device_index.md)). `to(pluss::pCUDA, device)` returns the values on device `device`: from the CPU, or from another GPU over the direct link between the two, never through host memory. When the Series is already on that device it is returned as it is. A view is gathered on the device of its values first and arrives contiguous.
+
+An operation never moves values between devices on its own: a Series of device 1 given to an operation while the thread computes on device 0 raises `pluss::Error`, and a copy between two GPUs without a direct link ([`peer_access`](../cuda/peer_access.md)) raises it too. A device number with any platform but CUDA raises, and so does a device the machine does not have. The gradient of a moved Series goes back to the device it came from.
+
+### Example 8
+
+From the CPU to device 1.
+
+<!-- example: api/series/to_device_1.cpp -->
+```cpp
+#include <pluss/pluss.h>
+#include <pluss/tils/kit/output.h>
+
+using namespace pluss::tils;
+
+int main() {
+  OutputEngine out;
+  if (pluss::cuda::device_count() < 2) {
+    out.writeln("this example needs two GPUs");
+    return 0;
+  }
+  // From the CPU to device 1.
+  const pluss::Series x = pluss::make_series({1.0, 2.0, 3.0});
+  const pluss::Series y = x.to(pluss::pCUDA, 1);
+  out.writeln("cuda", y.is_cuda(), "device", y.device_index());
+}
+```
+
+Output
+
+```text
+cuda true device 1
+```
+<!-- /example -->
+
+### Example 9
+
+From one device to another, and back: the values are unchanged.
+
+<!-- example: api/series/to_device_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+#include <pluss/tils/kit/output.h>
+
+using namespace pluss::tils;
+
+int main() {
+  OutputEngine out;
+  if (pluss::cuda::device_count() < 2) {
+    out.writeln("this example needs two GPUs");
+    return 0;
+  }
+  // From one device to another, and back: the values are unchanged.
+  const pluss::Config cfg = pluss::Config{}.with_dtype(pluss::ScalarType::Float64).with_platform(pluss::pCUDA);
+  const pluss::Series x = pluss::series::randn({5}, cfg, 3ULL);
+  const pluss::Series there = x.to(pluss::pCUDA, 1);
+  const pluss::Series back = there.to(pluss::pCUDA, 0);
+  out.writeln("device", there.device_index(), "then", back.device_index(), "largest difference", x.sub(back).abs().max().to(pluss::pCPU).item<double>());
+}
+```
+
+Output
+
+```text
+device 1 then 0 largest difference 0
+```
+<!-- /example -->
+
+### Example 10
+
+A Series already on the device is returned as it is.
+
+<!-- example: api/series/to_device_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+#include <pluss/tils/kit/output.h>
+
+using namespace pluss::tils;
+
+int main() {
+  OutputEngine out;
+  // A Series already on the device is returned as it is.
+  const pluss::Config cfg = pluss::Config{}.with_dtype(pluss::ScalarType::Float64).with_platform(pluss::pCUDA);
+  const pluss::Series x = pluss::series::ones({3}, cfg);
+  const pluss::Series y = x.to(pluss::pCUDA, 0);
+  out.writeln("same device", y.device_index() == x.device_index());
+}
+```
+
+Output
+
+```text
+same device true
+```
+<!-- /example -->
+
+### Example 11
+
+A device number with any platform but CUDA is an error.
+
+<!-- example: api/series/to_device_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+#include <pluss/tils/kit/output.h>
+
+using namespace pluss::tils;
+
+int main() {
+  OutputEngine out;
+  // A device number with any platform but CUDA is an error.
+  const pluss::Series x = pluss::make_series({1.0, 2.0});
+  try {
+    (void)x.to(pluss::pCPU, 1);
+  } catch (const pluss::Error& e) {
+    out.writeln(e.message());
+  }
+}
+```
+
+Output
+
+```text
+Series::to: a device number belongs to CUDA only
+```
+<!-- /example -->
+
+### Example 12
+
+Mixing two devices in one operation is an error; nothing is copied behind the caller's back.
+
+<!-- example: api/series/to_device_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+#include <pluss/tils/kit/output.h>
+
+using namespace pluss::tils;
+
+int main() {
+  OutputEngine out;
+  if (pluss::cuda::device_count() < 2) {
+    out.writeln("this example needs two GPUs");
+    return 0;
+  }
+  // Mixing two devices in one operation is an error; nothing is copied behind the caller's back.
+  const pluss::Config cfg = pluss::Config{}.with_dtype(pluss::ScalarType::Float64).with_platform(pluss::pCUDA);
+  const pluss::Series a = pluss::series::ones({3}, cfg);
+  const pluss::Series b = a.to(pluss::pCUDA, 1);
+  try {
+    (void)a.add(b);
+  } catch (const pluss::Error& e) {
+    out.writeln(e.message());
+  }
+}
+```
+
+Output
+
+```text
+a CUDA operation was given a Series that lives on device 1 while this thread computes on device 0. Work on a device runs inside a pluss::cuda::DeviceGuard for it, and a Series reaches another device only through to(pluss::pCUDA, device); nothing is copied between devices on its own.
+```
+<!-- /example -->
 
 ## Gotchas And Failure Modes
 

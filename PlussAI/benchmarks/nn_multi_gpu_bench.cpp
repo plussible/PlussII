@@ -2,7 +2,9 @@
 // and the parameters against one-device training. The global batch, the model, the data and the seeds are the same for
 // every replica count, so the work per step is the same and only its split changes.
 //
-//   nn_multi_gpu_bench [--devices N] [--runs R] [--steps S] [--cpu]
+//   nn_multi_gpu_bench [--devices N] [--runs R] [--steps S] [--cpu] [--profile]
+//
+// --profile times the parts of a two-device step one at a time instead of the tables.
 //
 // Every run starts a fresh model, takes 5 warm-up steps that are not timed, and times S steps; the table reports the median of R runs.
 
@@ -98,7 +100,8 @@ double read_loss(const Series& s) { return s.to(pluss::pCPU, ScalarType::Float64
 
 // One run: a fresh team of `replicas` models (replica r on device r when `gpu`), 5 warm-up steps, then `steps` timed.
 template <class Net>
-double one_run(const Spec& spec, bool gpu, std::int64_t replicas, par::Reduce reduce, int steps, double* loss_out) {
+double one_run(const Spec& spec, bool gpu, std::int64_t replicas, par::Reduce reduce, int steps, double* loss_out,
+               par::Shards shards = par::Shards::Equal, const std::vector<double>& weights = {}) {
   const Config cfg = Config{}.with_dtype(ScalarType::Float32).with_platform(gpu ? pluss::pCUDA : pluss::pCPU);
   std::vector<Net> nets;
   for (std::int64_t r = 0; r < replicas; ++r) {
@@ -116,6 +119,8 @@ double one_run(const Spec& spec, bool gpu, std::int64_t replicas, par::Reduce re
   for (auto& n : nets) modules.push_back(n.get());
   par::DataParallelOptions team;
   team.reduce = reduce;
+  team.shards = shards;
+  team.weights = weights;
   par::DataParallel dp(modules, optimizer, team);
   const Series x = pluss::series::randn(spec.x_shape, cfg, 7ULL);
   const Series y = pluss::series::randn({spec.x_shape[0], 1}, cfg, 8ULL);
@@ -130,6 +135,33 @@ double one_run(const Spec& spec, bool gpu, std::int64_t replicas, par::Reduce re
   *loss_out = read_loss(last);  // waits for the device
   const auto stop = std::chrono::steady_clock::now();
   return std::chrono::duration<double>(stop - start).count() * 1e3 / steps;
+}
+
+// The same step with the rows shared in different ways over the devices of this machine.
+template <class Net>
+void report_shards(const Spec& spec, std::int64_t replicas, int runs, int steps) {
+  std::cout << spec.name << ", " << replicas << " devices, " << steps << " timed steps per run, median of " << runs << " runs\n";
+  std::cout << "  shards                      ms/step  steps/s\n";
+  struct Row {
+    const char* name;
+    par::Shards kind;
+    std::vector<double> weights;
+  };
+  std::vector<double> skewed(static_cast<std::size_t>(replicas), 1.0);
+  skewed[0] = 3.0;
+  std::vector<double> slow_last(static_cast<std::size_t>(replicas), 1.0);
+  slow_last.back() = 0.25;
+  for (const Row& row : {Row{"equal", par::Shards::Equal, {}}, Row{"speed (measured)", par::Shards::Speed, {}},
+                         Row{"given: first device 3x", par::Shards::Given, skewed},
+                         Row{"given: last device 0.25x", par::Shards::Given, slow_last}}) {
+    std::vector<double> times;
+    double loss = 0.0;
+    for (int run = 0; run < runs; ++run) times.push_back(one_run<Net>(spec, true, replicas, par::Reduce::Peer, steps, &loss, row.kind, row.weights));
+    const double ms = median(times);
+    std::cout << "  " << std::left << std::setw(26) << row.name << std::right << std::fixed << std::setprecision(2) << std::setw(9) << ms
+              << std::setw(9) << 1e3 / ms << "\n";
+  }
+  std::cout << std::endl;
 }
 
 template <class Net>
@@ -196,6 +228,93 @@ void accuracy(const Spec& spec, std::int64_t replicas, par::Reduce reduce) {
             << std::setw(6) << replicas << std::scientific << std::setprecision(2) << std::setw(14) << worst << std::setw(10) << worst_loss << std::endl;
 }
 
+// The parts of a two-device step, each timed alone (median of 10, after 3 that are not timed).
+template <class Net>
+void profile(const Spec& spec) {
+  const Config cfg = Config{}.with_dtype(ScalarType::Float32).with_platform(pluss::pCUDA);
+  const std::int64_t rows = spec.x_shape[0];
+  auto half_shape = spec.x_shape;
+  half_shape[0] = rows / 2;
+  Net m0 = make_net<Net>(spec, cfg);
+  Net m1 = [&] {
+    const pluss::cuda::DeviceGuard guard(1);
+    return make_net<Net>(spec, cfg);
+  }();
+  const Series x0 = pluss::series::randn(spec.x_shape, cfg, 7ULL);
+  const Series y0 = pluss::series::randn({rows, 1}, cfg, 8ULL);
+  const Series xh0 = x0.slice(0, 0, rows / 2).contiguous();
+  const Series yh0 = y0.slice(0, 0, rows / 2).contiguous();
+  Series xh1 = pluss::series::undefined();
+  Series yh1 = pluss::series::undefined();
+  {
+    const pluss::cuda::DeviceGuard guard(1);
+    xh1 = xh0.to(pluss::pCUDA, 1);
+    yh1 = yh0.to(pluss::pCUDA, 1);
+  }
+  auto settle = [](const Series& s) { (void)s.sum().to(pluss::pCPU, ScalarType::Float64).item<double>(); };
+  auto time_it = [&](const char* what, auto&& fn) {
+    std::vector<double> times;
+    for (int i = 0; i < 13; ++i) {
+      const auto start = std::chrono::steady_clock::now();
+      try {
+        fn();
+      } catch (const pluss::Error& e) {
+        std::cout << "  " << what << ": " << e.message() << std::endl;
+        return;
+      }
+      const double ms = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count() * 1e3;
+      if (i >= 3) times.push_back(ms);
+    }
+    std::cout << "  " << std::left << std::setw(58) << what << std::right << std::fixed << std::setprecision(2) << std::setw(10) << median(times) << " ms" << std::endl;
+  };
+  std::cout << spec.name << "\n";
+  time_it("forward and backward, whole batch, device 0", [&] {
+    for (auto* p : m0->parameters()) p->clear();
+    auto l = pluss::nn::losses::MSE(m0->forward(x0), y0);
+    l.reverse();
+    settle(l);
+  });
+  time_it("forward and backward, half batch, device 0", [&] {
+    for (auto* p : m0->parameters()) p->clear();
+    auto l = pluss::nn::losses::MSE(m0->forward(xh0), yh0);
+    l.reverse();
+    settle(l);
+  });
+  time_it("forward and backward, half batch, device 1", [&] {
+    const pluss::cuda::DeviceGuard guard(1);
+    for (auto* p : m1->parameters()) p->clear();
+    auto l = pluss::nn::losses::MSE(m1->forward(xh1), yh1);
+    l.reverse();
+    settle(l);
+  });
+  time_it("move the half batch to device 1", [&] {
+    const pluss::cuda::DeviceGuard guard(1);
+    Series moved = xh0.to(pluss::pCUDA, 1);
+    settle(moved);
+  });
+  time_it("move every parameter of device 1 to device 0", [&] {
+    Series last = pluss::series::undefined();
+    for (auto* p : m1->parameters()) last = p->detach().to(pluss::pCUDA, 0);
+    settle(last);
+  });
+  pluss::nn::optim::AdamOptions options{};
+  pluss::nn::optim::Adam optimizer(m0->parameters(), options);
+  std::vector<pluss::nn::Module*> modules{m0.get(), m1.get()};
+  par::DataParallel dp(modules, optimizer);
+  time_it("DataParallel::sync", [&] {
+    dp.sync();
+    settle(m1->parameters().front()->detach().to(pluss::pCUDA, 1));
+  });
+  auto loss = [&](std::int64_t r, const std::vector<Series>& shard) {
+    return pluss::nn::losses::MSE((r == 0 ? m0 : m1)->forward(shard[0]), shard[1]);
+  };
+  time_it("DataParallel::step, 2 devices", [&] {
+    Series l = dp.step(x0, y0, loss);
+    settle(l);
+  });
+  std::cout << std::endl;
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -203,11 +322,13 @@ int main(int argc, char** argv) {
   int runs = 5;
   int steps = 30;
   bool cpu = false;
+  bool profiling = false;
   for (int i = 1; i < argc; ++i) {
     if (!std::strcmp(argv[i], "--devices") && i + 1 < argc) devices = std::min<std::int64_t>(devices, std::atoll(argv[++i]));
     else if (!std::strcmp(argv[i], "--runs") && i + 1 < argc) runs = std::atoi(argv[++i]);
     else if (!std::strcmp(argv[i], "--steps") && i + 1 < argc) steps = std::atoi(argv[++i]);
     else if (!std::strcmp(argv[i], "--cpu")) cpu = true;
+    else if (!std::strcmp(argv[i], "--profile")) profiling = true;
   }
   std::cout << "cuda devices used: " << devices << "\n";
   for (std::int64_t d = 0; d < devices; ++d) std::cout << "  device " << d << ": " << pluss::cuda::device_name(static_cast<std::int32_t>(d)) << "\n";
@@ -215,6 +336,12 @@ int main(int argc, char** argv) {
             << (pluss::cuda::collective_available() ? "available" : std::string("not available: ") + pluss::cuda::collective_error())
             << ", hardware threads " << std::thread::hardware_concurrency() << "\n\n";
 
+  if (profiling) {
+    PLUSS_CHECK(devices >= 2, "--profile needs two devices");
+    profile<Mlp>(Spec{"mlp 1024-4096-4096-1, batch 16384", {16384, 1024}, 0});
+    profile<Conv>(Spec{"conv 1->16 channels 3x3 on 32x32, batch 2048", {2048, 1, 32, 32}, 1});
+    return 0;
+  }
   const Spec mlp{"mlp 1024-4096-4096-1, batch 16384", {16384, 1024}, 0};
   const Spec conv{"conv 1->16 channels 3x3 on 32x32, batch 2048", {2048, 1, 32, 32}, 1};
   const Spec lstm{"lstm 1->256, 64 steps, batch 2048", {2048, 64, 1}, 2};
@@ -238,6 +365,16 @@ int main(int argc, char** argv) {
     report<Mlp>(mlp, true, devices, runs, steps);
     report<Conv>(conv, true, devices, runs, steps);
     report<Lstm>(lstm, true, devices, runs, steps);
+  }
+  if (devices >= 2) {
+    std::cout << "Performance: shard sizing, milliseconds per training step\n";
+    std::cout << "  measured speed in Gflop/s and free memory in MiB:";
+    for (std::int64_t d = 0; d < devices; ++d) {
+      std::cout << "  [" << d << "] " << std::fixed << std::setprecision(0) << pluss::cuda::speed(static_cast<std::int32_t>(d)) << " / "
+                << pluss::cuda::free_memory(static_cast<std::int32_t>(d)) / (1024 * 1024);
+    }
+    std::cout << "\n";
+    report_shards<Mlp>(mlp, devices, runs, steps);
   }
   if (cpu) {
     report<Mlp>(mlp, false, 4, 1, 3);

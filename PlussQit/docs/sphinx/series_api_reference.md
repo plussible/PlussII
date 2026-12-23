@@ -258,6 +258,7 @@ api/series/dct
 api/series/deg2rad
 api/series/detach
 api/series/detach_
+api/series/device_index
 api/series/diag
 api/series/diag_embed
 api/series/diagflat

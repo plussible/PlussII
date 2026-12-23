@@ -356,3 +356,20 @@ TEST_CASE("best_devices_ranks_free_devices_and_refuses_too_many") {
     REQUIRE(two[0] != two[1]);
   }
 }
+
+TEST_CASE("multi_gpu_optimizer_state_follows_its_parameters") {
+  if (devices() < 2) return;
+  const Config cfg = gpu(ScalarType::Float64);
+  // The primary lives on device 1 while the thread that builds the optimizer computes on device 0.
+  Mlp net = [&] {
+    const pluss::cuda::DeviceGuard guard(1);
+    return Mlp(cfg);
+  }();
+  auto optimizer = make_optimizer(*net.get(), Kind::Adam);
+  const pluss::cuda::DeviceGuard guard(1);
+  const Series x = data({6, 4}, 5ULL, cfg);
+  const Series y = data({6, 1}, 6ULL, cfg);
+  optimizer->clear();
+  mse(net->forward(x), y).reverse();
+  REQUIRE_NOTHROW(optimizer->step());
+}

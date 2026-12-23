@@ -1285,8 +1285,8 @@ kind = "options"
 family = "nn/parallel"
 page = "api/nn/parallel/DataParallelOptions.md"
 owner = "pluss::ai::nn::parallel::DataParallel"
-summary = "Buffer policy, loss reduction and worker count of a DataParallel."
-fields = ["buffers", "reduction", "workers"]
+summary = "Buffer policy, loss reduction, worker count, how gradients of replicas on different GPUs are combined and how the rows of a batch are shared."
+fields = ["buffers", "reduction", "workers", "reduce", "shards", "weights"]
 
 [[symbol]]
 qualname = "pluss::ai::nn::parallel::split"

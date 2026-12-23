@@ -21,6 +21,8 @@ One data-parallel training step. Every tensor of the batch is cut along its firs
 
 The replicas run on the worker threads of `parfor`; a single replica runs on the calling thread. The result does not depend on the number of threads.
 
+With replicas on different CUDA devices, each shard is moved to its replica's device before `loss` is called, and `loss` runs inside a `pluss::cuda::DeviceGuard` for that device. The batch may be on the CPU or on any device. The gradients are combined on the primary's device, so the returned loss lives there.
+
 ## Parameters
 
 | Parameter | Meaning |
@@ -477,6 +479,121 @@ Output
 parfor: iteration 0 failed: pluss::nn::parallel::DataParallel::step: the loss of replica 0 must be one number
 pluss::nn::parallel::DataParallel::step: every tensor of the batch needs the same number of rows
 pluss::nn::parallel::split: 2 rows cannot fill 3 shards: a shard would be empty
+```
+<!-- /example -->
+
+### Example 8
+
+Each replica receives its shard on its own device.
+
+<!-- example: NodeK/reference/parallel/step_8.cpp -->
+```cpp
+#include <pluss/pluss.h>
+#include <pluss/ai.h>
+#include <pluss/tils/kit/output.h>
+
+using namespace pluss::tils;
+namespace par = pluss::nn::parallel;
+
+struct NetImpl final : pluss::nn::Module {
+  pluss::nn::Fusion first, second;
+  NetImpl(const pluss::Config& cfg, std::uint64_t seed)
+      : Module(true), first(3, 4, true, cfg, seed), second(4, 1, true, cfg, seed + 1) {
+    module_record("first", first);
+    module_record("second", second);
+  }
+  pluss::Series forward(const pluss::Series& x) const { return second->forward(first->forward(x).tanh()); }
+};
+PLUSS_MODULE(Net);
+
+int main() {
+  OutputEngine out;
+  out.print_defaults(PrintOptions{}.fixed(6));
+  // Each replica receives its shard on its own device.
+  if (pluss::cuda::device_count() < 2) {
+    out.writeln("this example needs two GPUs");
+    return 0;
+  }
+  const pluss::Config cfg = pluss::Config{}.with_dtype(pluss::ScalarType::Float64).with_platform(pluss::pCUDA);
+  Net a(cfg, 1ULL);
+  Net b = [&] {
+    const pluss::cuda::DeviceGuard guard(1);
+    return Net(cfg, 1ULL);
+  }();
+  pluss::nn::optim::SGD optimizer(a->parameters(), pluss::nn::optim::SGDOptions{.learning_rate = 0.1});
+  par::DataParallel dp({a.get(), b.get()}, optimizer);
+  const pluss::Series x = pluss::series::randn({8, 3}, cfg, 2ULL);
+  const pluss::Series y = pluss::series::randn({8, 1}, cfg, 3ULL);
+  dp.step(x, y, [&](std::int64_t r, const std::vector<pluss::Series>& shard) {
+    if (r == 0) out.writeln("shard 0 on device", shard[0].device_index());
+    return pluss::nn::losses::MSE((r == 0 ? a : b)->forward(shard[0]), shard[1]);
+  });
+}
+```
+
+Output
+
+```text
+shard 0 on device 0
+```
+<!-- /example -->
+
+### Example 9
+
+The returned loss lives on the primary's device and is the loss of the whole batch.
+
+<!-- example: NodeK/reference/parallel/step_9.cpp -->
+```cpp
+#include <pluss/pluss.h>
+#include <pluss/ai.h>
+#include <pluss/tils/kit/output.h>
+
+using namespace pluss::tils;
+namespace par = pluss::nn::parallel;
+
+struct NetImpl final : pluss::nn::Module {
+  pluss::nn::Fusion first, second;
+  NetImpl(const pluss::Config& cfg, std::uint64_t seed)
+      : Module(true), first(3, 4, true, cfg, seed), second(4, 1, true, cfg, seed + 1) {
+    module_record("first", first);
+    module_record("second", second);
+  }
+  pluss::Series forward(const pluss::Series& x) const { return second->forward(first->forward(x).tanh()); }
+};
+PLUSS_MODULE(Net);
+
+int main() {
+  OutputEngine out;
+  out.print_defaults(PrintOptions{}.fixed(6));
+  // The returned loss lives on the primary's device and is the loss of the whole batch.
+  if (pluss::cuda::device_count() < 2) {
+    out.writeln("this example needs two GPUs");
+    return 0;
+  }
+  const pluss::Config cfg = pluss::Config{}.with_dtype(pluss::ScalarType::Float64).with_platform(pluss::pCUDA);
+  Net a(cfg, 1ULL);
+  Net b = [&] {
+    const pluss::cuda::DeviceGuard guard(1);
+    return Net(cfg, 1ULL);
+  }();
+  pluss::nn::optim::SGD optimizer(a->parameters(), pluss::nn::optim::SGDOptions{.learning_rate = 0.1});
+  par::DataParallel dp({a.get(), b.get()}, optimizer);
+  const pluss::Series x = pluss::series::randn({8, 3}, cfg, 2ULL);
+  const pluss::Series y = pluss::series::randn({8, 1}, cfg, 3ULL);
+  auto loss = [&](std::int64_t r, const std::vector<pluss::Series>& shard) {
+    return pluss::nn::losses::MSE((r == 0 ? a : b)->forward(shard[0]), shard[1]);
+  };
+  const pluss::Series whole = dp.step(x, y, loss);
+  Net single(cfg, 1ULL);
+  const double expected = pluss::nn::losses::MSE(single->forward(x), y).to(pluss::pCPU).item<double>();
+  out.writeln("loss on device", whole.device_index(), "equals one device", std::abs(whole.to(pluss::pCPU).item<double>() - expected) < 1e-12);
+}
+```
+
+Output
+
+```text
+loss on device 0 equals one device true
 ```
 <!-- /example -->
 

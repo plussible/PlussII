@@ -12,7 +12,7 @@ pluss::ai::nn::parallel::DataParallel::DataParallel(std::vector<pluss::ai::nn::M
 
 One training step shared by several replicas of a model on one machine. The caller builds the replicas, models of the same architecture, and an optimizer on the first of them, the primary. Each call to [`step`](DataParallel/step.md) cuts a batch into one shard per replica, runs the replicas at the same time, combines their gradients and applies one optimizer step to the primary; the new values are copied to the others, so all replicas stay identical. With shards of equal size and a loss that is a mean over rows, the step equals the one-device step on the whole batch up to the rounding of a different order of additions. The constructor checks the replicas against the primary and copies the primary's values into them.
 
-All replicas must be on one platform and in one type, and no value is ever moved through the host to combine gradients. Layers that draw random numbers (dropout) give each replica its own draws, and layers with running statistics are governed by [`DataParallelOptions`](DataParallelOptions.md); in both cases a step is not expected to equal the one-device step.
+All replicas must be on one platform and in one type, and no value is ever moved through the host to combine gradients. On CUDA the replicas may live on different devices, one per shard: replica `r` built inside a `pluss::cuda::DeviceGuard` for device `r`. Each replica's shard is moved to its device, its work runs there, its gradients come to the primary's device over the peer link (or by an all-reduce, see [`DataParallelOptions`](DataParallelOptions.md)), and the primary's optimizer steps once, so the step still equals the one-device step. Layers that draw random numbers (dropout) give each replica its own draws, and layers with running statistics are governed by [`DataParallelOptions`](DataParallelOptions.md); in both cases a step is not expected to equal the one-device step.
 
 The methods are [`step`](DataParallel/step.md), [`sync`](DataParallel/sync.md), [`size`](DataParallel/size.md) and [`primary`](DataParallel/primary.md).
 
@@ -40,7 +40,7 @@ A `DataParallel` that holds the replicas and the optimizer by reference: all of 
 
 ## Errors
 
-Raises `pluss::Error` when there is no replica or one is empty, when `workers` is negative, and when a replica differs from the primary in the number or names of its parameters, in a shape, in platform, in type, or in its buffers.
+Raises `pluss::Error` when there is no replica or one is empty, when `workers` is negative, and when a replica differs from the primary in the number or names of its parameters, in a shape, in platform, in type, or in its buffers, and when one replica's parameters are spread over more than one CUDA device.
 
 ## Practical Examples
 
@@ -293,6 +293,121 @@ Output
 pluss::nn::parallel::DataParallel: replica 1: parameter first.weight has a different type from the primary's
 pluss::nn::parallel::DataParallel: replica 1 has 6 parameters but the primary has 4
 pluss::nn::parallel::DataParallel: at least one replica is needed
+```
+<!-- /example -->
+
+### Example 5
+
+Two replicas on two devices: replica 0 on device 0 and replica 1 on device 1, trained as one.
+
+<!-- example: NodeK/reference/parallel/DataParallel_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+#include <pluss/ai.h>
+#include <pluss/tils/kit/output.h>
+
+using namespace pluss::tils;
+namespace par = pluss::nn::parallel;
+
+struct NetImpl final : pluss::nn::Module {
+  pluss::nn::Fusion first, second;
+  NetImpl(const pluss::Config& cfg, std::uint64_t seed)
+      : Module(true), first(3, 4, true, cfg, seed), second(4, 1, true, cfg, seed + 1) {
+    module_record("first", first);
+    module_record("second", second);
+  }
+  pluss::Series forward(const pluss::Series& x) const { return second->forward(first->forward(x).tanh()); }
+};
+PLUSS_MODULE(Net);
+
+int main() {
+  OutputEngine out;
+  out.print_defaults(PrintOptions{}.fixed(6));
+  // Two replicas on two devices: replica 0 on device 0 and replica 1 on device 1, trained as one.
+  if (pluss::cuda::device_count() < 2) {
+    out.writeln("this example needs two GPUs");
+    return 0;
+  }
+  const pluss::Config cfg = pluss::Config{}.with_dtype(pluss::ScalarType::Float64).with_platform(pluss::pCUDA);
+  Net a(cfg, 1ULL);
+  Net b = [&] {
+    const pluss::cuda::DeviceGuard guard(1);
+    return Net(cfg, 1ULL);
+  }();
+  pluss::nn::optim::SGD optimizer(a->parameters(), pluss::nn::optim::SGDOptions{.learning_rate = 0.1});
+  par::DataParallel dp({a.get(), b.get()}, optimizer);
+  const pluss::Series x = pluss::series::randn({8, 3}, cfg, 2ULL);
+  const pluss::Series y = pluss::series::randn({8, 1}, cfg, 3ULL);
+  auto loss = [&](std::int64_t r, const std::vector<pluss::Series>& shard) {
+    return pluss::nn::losses::MSE((r == 0 ? a : b)->forward(shard[0]), shard[1]);
+  };
+  Net single(cfg, 1ULL);
+  pluss::nn::optim::SGD single_optimizer(single->parameters(), pluss::nn::optim::SGDOptions{.learning_rate = 0.1});
+  single_optimizer.clear();
+  pluss::nn::losses::MSE(single->forward(x), y).reverse();
+  single_optimizer.step();
+  dp.step(x, y, loss);
+  double gap = 0.0;
+  const auto p = single->parameters();
+  const auto q = a->parameters();
+  for (std::size_t k = 0; k < p.size(); ++k) gap = std::max(gap, p[k]->detach().sub(q[k]->detach()).abs().max().to(pluss::pCPU).item<double>());
+  out.writeln("devices", a->parameters().front()->device_index(), b->parameters().front()->device_index());
+  out.writeln("equals one device", gap < 1e-12);
+}
+```
+
+Output
+
+```text
+devices 0 1
+equals one device true
+```
+<!-- /example -->
+
+### Example 6
+
+Replicas on mixed platforms are an error: nothing is copied through the host.
+
+<!-- example: NodeK/reference/parallel/DataParallel_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+#include <pluss/ai.h>
+#include <pluss/tils/kit/output.h>
+
+using namespace pluss::tils;
+namespace par = pluss::nn::parallel;
+
+struct NetImpl final : pluss::nn::Module {
+  pluss::nn::Fusion first, second;
+  NetImpl(const pluss::Config& cfg, std::uint64_t seed)
+      : Module(true), first(3, 4, true, cfg, seed), second(4, 1, true, cfg, seed + 1) {
+    module_record("first", first);
+    module_record("second", second);
+  }
+  pluss::Series forward(const pluss::Series& x) const { return second->forward(first->forward(x).tanh()); }
+};
+PLUSS_MODULE(Net);
+
+int main() {
+  OutputEngine out;
+  out.print_defaults(PrintOptions{}.fixed(6));
+  // Replicas on mixed platforms are an error: nothing is copied through the host.
+  const pluss::Config cfg = pluss::Config{}.with_dtype(pluss::ScalarType::Float64).with_platform(pluss::pCUDA);
+  const pluss::Config host = pluss::Config{}.with_dtype(pluss::ScalarType::Float64).with_platform(pluss::pCPU);
+  Net a(cfg, 1ULL), b(host, 1ULL);
+  pluss::nn::optim::SGD optimizer(a->parameters(), pluss::nn::optim::SGDOptions{.learning_rate = 0.1});
+  try {
+    par::DataParallel dp({a.get(), b.get()}, optimizer);
+  } catch (const pluss::Error& e) {
+    out.writeln(e.message());
+  }
+}
+```
+
+Output
+
+```text
+pluss::nn::parallel::DataParallel: replica 1: parameter first.weight lives on a different platform from the primary's; all replicas must share one platform, and nothing is copied through the host
 ```
 <!-- /example -->
 

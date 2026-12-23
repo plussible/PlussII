@@ -49,6 +49,10 @@ notes. This page is the curated entry point into them.
   per-method reference for `Queue` — a dynamic holder over `Series`, `Note`,
   `Timeline`, or `Duration`, for code that doesn't know which of the four it
   has until runtime.
+- [CUDA Devices API Reference](sphinx/cuda_api_reference.md): choosing and
+  asking about the GPUs of one machine — the thread's device, a scope guard,
+  peer links and the sum across devices — which `Series::to` and data-parallel
+  training build on.
 - [Timeline Index Accessor API Reference](sphinx/timeline_index_accessor_api_reference.md):
   the ordered-axis methods entered through `Timeline::index()` for search,
   slicing, resampling, rolling windows, and alignment.
@@ -67,6 +71,7 @@ sphinx/timeline_factory_api_reference
 sphinx/duration_api_reference
 sphinx/duration_factory_api_reference
 sphinx/queue_api_reference
+sphinx/cuda_api_reference
 sphinx/timeline_index_accessor_api_reference
 ```
 

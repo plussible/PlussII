@@ -10,7 +10,7 @@ std::vector<pluss::Series> pluss::ai::nn::parallel::average(const std::vector<st
 
 ## What It Does
 
-Combines the gradients of several replicas into one set: for every parameter, the weighted mean of the replicas' gradients. The gradients are added in the order of the packs, so the result is the same however many threads produced them. With no weights every pack counts equally; with weights, pack `i` counts `weights[i]` divided by their sum, so only the ratio matters. Use shard sizes as weights when the shards differ in rows and each replica's loss is a mean over its own rows: the result then equals the gradient of the mean over the whole batch. The gradients stay on the platform they are on; none is moved to the host.
+Combines the gradients of several replicas into one set: for every parameter, the weighted mean of the replicas' gradients. The gradients are added in the order of the packs, so the result is the same however many threads produced them. With no weights every pack counts equally; with weights, pack `i` counts `weights[i]` divided by their sum, so only the ratio matters. Use shard sizes as weights when the shards differ in rows and each replica's loss is a mean over its own rows: the result then equals the gradient of the mean over the whole batch. The gradients stay on the platform they are on; none is moved to the host. Gradients that live on different CUDA devices are copied to the device of the first pack that has one, over the peer link, and the result lives there.
 
 ## Parameters
 
@@ -168,6 +168,56 @@ Output
 ```text
 pluss::nn::parallel::average: pack 1 holds 0 gradients but pack 0 holds 1
 pluss::nn::parallel::average: every weight must be positive and finite
+```
+<!-- /example -->
+
+### Example 5
+
+Gradients that live on different devices are combined on the first pack's device.
+
+<!-- example: NodeK/reference/parallel/average_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+#include <pluss/ai.h>
+#include <pluss/tils/kit/output.h>
+
+using namespace pluss::tils;
+namespace par = pluss::nn::parallel;
+
+struct NetImpl final : pluss::nn::Module {
+  pluss::nn::Fusion first, second;
+  NetImpl(const pluss::Config& cfg, std::uint64_t seed)
+      : Module(true), first(3, 4, true, cfg, seed), second(4, 1, true, cfg, seed + 1) {
+    module_record("first", first);
+    module_record("second", second);
+  }
+  pluss::Series forward(const pluss::Series& x) const { return second->forward(first->forward(x).tanh()); }
+};
+PLUSS_MODULE(Net);
+
+int main() {
+  OutputEngine out;
+  out.print_defaults(PrintOptions{}.fixed(6));
+  // Gradients that live on different devices are combined on the first pack's device.
+  if (pluss::cuda::device_count() < 2) {
+    out.writeln("this example needs two GPUs");
+    return 0;
+  }
+  const pluss::Config cfg = pluss::Config{}.with_dtype(pluss::ScalarType::Float64).with_platform(pluss::pCUDA);
+  std::vector<std::vector<pluss::Series>> packs;
+  for (std::int32_t d = 0; d < 2; ++d) {
+    const pluss::cuda::DeviceGuard guard(d);
+    packs.push_back({pluss::series::full({3}, d + 1.0, cfg)});
+  }
+  const auto mean = par::average(packs, {1.0, 3.0});
+  out.writeln("device", mean[0].device_index(), "value", mean[0].to(pluss::pCPU).items<double>().front());
+}
+```
+
+Output
+
+```text
+device 0 value 1.750000
 ```
 <!-- /example -->
 

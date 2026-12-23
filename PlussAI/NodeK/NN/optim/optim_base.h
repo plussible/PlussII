@@ -1,5 +1,7 @@
 #pragma once
 
+#include <optional>
+
 #include "NodeK/NN/modules/Module.h"
 #include "CodeM/core/SeriesTape.h"
 #include "MSharp/RangeView.h"
@@ -487,7 +489,15 @@ protected:
     return re.to(original_dtype).add(im.to(original_dtype).mul(i_unit));
   }
 
+  // Optimizer state lives where its parameter lives: made inside a guard for the parameter's CUDA device, whichever
+  // device the thread that builds the optimizer computes on.
+  static std::optional<pluss::cuda::DeviceGuard> state_guard_(const Series& like) {
+    if (like.defined() && like.platform() == pluss::pCUDA) return std::optional<pluss::cuda::DeviceGuard>(std::in_place, like.device_index());
+    return std::nullopt;
+  }
+
   static Series state_zeros_like_(const Series& like) {
+    const auto guard = state_guard_(like);
     return pluss::series::zeros_like(like, like.scalar_type());
   }
 
