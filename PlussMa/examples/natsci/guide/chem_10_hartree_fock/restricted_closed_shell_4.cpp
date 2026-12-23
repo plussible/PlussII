@@ -6,7 +6,6 @@
 using namespace pluss::tils;
 namespace qc = pluss::ma::natsci::chemistry::quantum;
 
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 // A model molecule with two atomic orbitals. S is the overlap of the orbitals, h the one-electron (kinetic + nuclear attraction)
 // matrix, eri[p][q][r][s] the two-electron repulsion integrals (pq|rs), and e_nuc the repulsion of the nuclei.
@@ -28,9 +27,9 @@ int main() {
   auto m = model();
   m.nuclear_energy = pluss::series::make(std::vector<double>{0.5, 0.7, 1.2}, {3});
   const auto r = qc::rhf(m, 2);
-  out.writeln("nuclear energy ", flat(m.nuclear_energy));
-  out.writeln("total energy   ", flat(r.total_energy));
-  out.writeln("converged      ", flat(r.converged.to(pluss::ScalarType::Float64)));
+  out.writeln("nuclear energy ", m.nuclear_energy);
+  out.writeln("total energy   ", r.total_energy);
+  out.writeln("converged      ", r.converged.to(pluss::ScalarType::Float64));
   // three different one-electron matrices (the nuclei moved): the lanes are solved independently
   const auto h0 = model().core;
   const auto shift = pluss::series::make({{0.08, -0.03}, {-0.03, 0.04}});
@@ -38,6 +37,6 @@ int main() {
   auto m2 = model();
   m2.core = cores;
   const auto r2 = qc::rhf(m2, 2);
-  out.writeln("energies for three cores ", flat(r2.total_energy));
-  out.writeln("lowest orbital energies  ", flat(r2.orbital_energy.select(-1, 0)));
+  out.writeln("energies for three cores ", r2.total_energy);
+  out.writeln("lowest orbital energies  ", r2.orbital_energy.select(-1, 0));
 }

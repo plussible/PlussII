@@ -8,7 +8,6 @@ namespace chemistry = pluss::ma::natsci::chemistry;
 namespace kinetics = chemistry::kinetics;
 using chemistry::thermo::SpeciesData;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 // one species: name, atoms, molar mass (kg/mol), NASA-7 validity range, and the low- and high-temperature coefficient sets
 static SpeciesData species(const char *name, std::vector<std::pair<std::string, double>> atoms, double mass, double t_min, double t_mid, double t_max,
@@ -53,7 +52,7 @@ int main() {
   const auto c = vec(rows).reshape({5, 3});
   const auto t = vec(std::vector<double>(5, 1000.0));
   out.writeln("[AR] (mol/m^3)         ", argon);
-  out.writeln("Lindemann k (m^3/mol/s) ", flat(lindemann.forward_rate_constants(t, c)));
-  out.writeln("Troe k      (m^3/mol/s) ", flat(troe.forward_rate_constants(t, c)));
+  out.writeln("Lindemann k (m^3/mol/s) ", lindemann.forward_rate_constants(t, c));
+  out.writeln("Troe k      (m^3/mol/s) ", troe.forward_rate_constants(t, c));
   out.writeln("high-pressure limit     ", 1e10 * 1e-6);
 }

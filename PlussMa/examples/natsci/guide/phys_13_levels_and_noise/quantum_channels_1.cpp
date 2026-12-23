@@ -11,7 +11,6 @@ static pluss::Series cx(const std::vector<double> &re, const std::vector<double>
   return pluss::series::complex(pluss::make_series(re, shape).to(f64), pluss::make_series(im, shape).to(f64));
 }
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 static quantum::Op pauli_x() { return quantum::op(cx({0, 1, 1, 0}, {0, 0, 0, 0}, {2, 2})); }
 static quantum::Op pauli_y() { return quantum::op(cx({0, 0, 0, 0}, {0, -1, 1, 0}, {2, 2})); }
 static quantum::Op pauli_z() { return quantum::op(cx({1, 0, 0, -1}, {0, 0, 0, 0}, {2, 2})); }
@@ -32,7 +31,7 @@ int main() {
     const auto a = quantum::apply(bit_flip(p), zero), b = quantum::apply(bit_flip(p), plus_state);
     const auto c = quantum::apply(phase_flip(p), zero), d = quantum::apply(phase_flip(p), plus_state);
     out.writeln("p = ", p);
-    out.writeln("  bit flip,   |0>: population of |0> ", flat(quantum::expect(p0, a)), ", purity ", flat(quantum::purity(a)), "   |+>: fidelity ", flat(quantum::fidelity(plus_state, b)), ", purity ", flat(quantum::purity(b)));
-    out.writeln("  phase flip, |0>: population of |0> ", flat(quantum::expect(p0, c)), ", purity ", flat(quantum::purity(c)), "   |+>: fidelity ", flat(quantum::fidelity(plus_state, d)), ", purity ", flat(quantum::purity(d)));
+    out.writeln("  bit flip,   |0>: population of |0> ", quantum::expect(p0, a).real(), ", purity ", quantum::purity(a).real(), "   |+>: fidelity ", quantum::fidelity(plus_state, b), ", purity ", quantum::purity(b).real());
+    out.writeln("  phase flip, |0>: population of |0> ", quantum::expect(p0, c).real(), ", purity ", quantum::purity(c).real(), "   |+>: fidelity ", quantum::fidelity(plus_state, d), ", purity ", quantum::purity(d).real());
   }
 }

@@ -33,7 +33,6 @@ using namespace pluss::tils;
 namespace natsci = pluss::ma::natsci;
 namespace enzymes = natsci::biology::systems::enzymes;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 static enzymes::Step step(int from, int to, double k, int species = -1, double sign = 0.0) { enzymes::Step s; s.from = from; s.to = to; s.k = k; s.species = species; s.product_sign = sign; return s; }
 
 int main() {
@@ -44,7 +43,7 @@ int main() {
   const double vmax = 10.0;
   const auto slope = [&](auto v, double b) {                    // slope of 1/v against 1/A between A = 1 and A = 2, at substrate B = b
     const auto a = vec({1.0, 2.0});
-    const auto inv = flat(v(a, vec({b, b})).reciprocal());
+    const auto inv = v(a, vec({b, b})).reciprocal().template items<double>();
     return (inv[0] - inv[1]) / (1.0 / 1.0 - 1.0 / 2.0);
   };
   const auto ordered = [&](const pluss::Series &a, const pluss::Series &b) { return enzymes::ordered_bibi_rapid(a, b, vmax, 2.0, 3.0); };
@@ -81,7 +80,6 @@ using namespace pluss::tils;
 namespace natsci = pluss::ma::natsci;
 namespace enzymes = natsci::biology::systems::enzymes;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 static enzymes::Step step(int from, int to, double k, int species = -1, double sign = 0.0) { enzymes::Step s; s.from = from; s.to = to; s.k = k; s.species = species; s.product_sign = sign; return s; }
 
 int main() {
@@ -92,21 +90,21 @@ int main() {
   const enzymes::Mechanism mm{2, {step(0, 1, 10.0, 0), step(1, 0, 1.0), step(1, 0, 0.5, -1, 1.0)}};
   const auto s = vec({0.02, 0.05, 0.15, 0.5, 2.0, 10.0}).unsqueeze(-1);            // substrate concentrations, one lane each
   const auto pi = enzymes::steady_state(mm, s);
-  out.writeln("substrate               ", flat(s));
-  out.writeln("fraction of enzyme as ES ", flat(pi.select(-1, 1)));
-  out.writeln("turnover per enzyme     ", flat(enzymes::turnover(mm, s)));
+  out.writeln("substrate               ", s);
+  out.writeln("fraction of enzyme as ES ", pi.select(-1, 1));
+  out.writeln("turnover per enzyme     ", enzymes::turnover(mm, s));
   const double km = (1.0 + 0.5) / 10.0;
-  out.writeln("kcat S / (Km + S)       ", flat(s.mul(0.5).div(s.add(km))), "   with Km = (k-1 + kcat) / k1 = ", km);
+  out.writeln("kcat S / (Km + S)       ", s.mul(0.5).div(s.add(km)), "   with Km = (k-1 + kcat) / k1 = ", km);
 }
 ```
 
 Output
 
 ```text
-substrate               [0.0200, 0.0500, 0.1500, 0.5000, 2.0000, 10.0000]
+substrate               [[0.0200], [0.0500], [0.1500], [0.5000], [2.0000], [10.0000]]
 fraction of enzyme as ES [0.1176, 0.2500, 0.5000, 0.7692, 0.9302, 0.9852]
 turnover per enzyme     [0.0588, 0.1250, 0.2500, 0.3846, 0.4651, 0.4926]
-kcat S / (Km + S)       [0.0588, 0.1250, 0.2500, 0.3846, 0.4651, 0.4926]   with Km = (k-1 + kcat) / k1 = 0.1500
+kcat S / (Km + S)       [[0.0588], [0.1250], [0.2500], [0.3846], [0.4651], [0.4926]]   with Km = (k-1 + kcat) / k1 = 0.1500
 ```
 <!-- /example -->
 
@@ -127,7 +125,6 @@ using namespace pluss::tils;
 namespace natsci = pluss::ma::natsci;
 namespace enzymes = natsci::biology::systems::enzymes;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 static enzymes::Step step(int from, int to, double k, int species = -1, double sign = 0.0) { enzymes::Step s; s.from = from; s.to = to; s.k = k; s.species = species; s.product_sign = sign; return s; }
 
 int main() {
@@ -136,12 +133,12 @@ int main() {
   // add a second, dead-end step: ES + S -> ES2 (kon = 8) and back (koff = 2), a complex that does not turn over
   const enzymes::Mechanism inhibited{3, {step(0, 1, 10.0, 0), step(1, 0, 1.0), step(1, 0, 0.5, -1, 1.0), step(1, 2, 8.0, 0), step(2, 1, 2.0)}};
   const auto s = vec({0.05, 0.1, 0.1936, 0.3, 0.5, 1.0, 2.0, 5.0, 20.0}).unsqueeze(-1);
-  out.writeln("substrate        ", flat(s));
-  out.writeln("turnover         ", flat(enzymes::turnover(inhibited, s)));
+  out.writeln("substrate        ", s);
+  out.writeln("turnover         ", enzymes::turnover(inhibited, s));
   const auto pi = enzymes::steady_state(inhibited, s);
-  out.writeln("fraction as ES2  ", flat(pi.select(-1, 2)));
-  const auto v = flat(enzymes::turnover(inhibited, s));
-  out.writeln("the rate peaks near ", flat(s)[std::max_element(v.begin(), v.end()) - v.begin()], " and falls at higher substrate (substrate inhibition)");
+  out.writeln("fraction as ES2  ", pi.select(-1, 2));
+  const auto peak = enzymes::turnover(inhibited, s).reshape({-1}).argmax().item<std::int64_t>();
+  out.writeln("the rate peaks near ", s.reshape({-1}).select(0, peak).item<double>(), " and falls at higher substrate (substrate inhibition)");
   out.writeln("closed form sqrt(Km Ksi) = ", std::sqrt(0.15 * 0.25), " for the optimum with Km = 0.15 and Ksi = koff/kon = 0.25");
 }
 ```
@@ -149,7 +146,7 @@ int main() {
 Output
 
 ```text
-substrate        [0.0500, 0.1000, 0.1936, 0.3000, 0.5000, 1.0000, 2.0000, 5.0000, 20.0000]
+substrate        [[0.0500], [0.1000], [0.1936], [0.3000], [0.5000], [1.0000], [2.0000], [5.0000], [20.0000]]
 turnover         [0.1190, 0.1724, 0.1961, 0.1852, 0.1515, 0.0971, 0.0551, 0.0238, 0.0062]
 fraction as ES2  [0.0476, 0.1379, 0.3038, 0.4444, 0.6061, 0.7767, 0.8815, 0.9510, 0.9876]
 the rate peaks near 0.1936 and falls at higher substrate (substrate inhibition)
@@ -174,7 +171,6 @@ using namespace pluss::tils;
 namespace natsci = pluss::ma::natsci;
 namespace enzymes = natsci::biology::systems::enzymes;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 static enzymes::Step step(int from, int to, double k, int species = -1, double sign = 0.0) { enzymes::Step s; s.from = from; s.to = to; s.k = k; s.species = species; s.product_sign = sign; return s; }
 
 int main() {
@@ -183,11 +179,11 @@ int main() {
   // a tetrameric allosteric enzyme (m = 4 sites): active form binds substrate with K_A = 0.5, the inactive form with K_I = 20, and the
   // inactive form is favoured without substrate by beta eps = 2 kT. The velocity is that of the sites that are occupied in the active form
   const auto c = vec({0.01, 0.1, 0.3, 1.0, 3.0, 10.0, 100.0});
-  out.writeln("substrate      ", flat(c));
-  out.writeln("active fraction", flat(enzymes::mwc_active_probability(c, 4, 0.5, 20.0, -2.0)));
-  out.writeln("velocity (Vmax = 1) ", flat(enzymes::mwc_enzyme_velocity(c, 4, 1.0, 0.5, 20.0, -2.0)));
+  out.writeln("substrate      ", c);
+  out.writeln("active fraction", enzymes::mwc_active_probability(c, 4, 0.5, 20.0, -2.0));
+  out.writeln("velocity (Vmax = 1) ", enzymes::mwc_enzyme_velocity(c, 4, 1.0, 0.5, 20.0, -2.0));
   const auto ch = enzymes::mwc_characteristics(4, vec({0.5}), vec({20.0}), vec({-2.0}));
-  out.writeln("leakiness ", flat(ch.leakiness)[0], ", maximum ", flat(ch.maximum)[0], ", EC50 ", flat(ch.ec50)[0], ", effective Hill coefficient ", flat(ch.hill)[0]);
+  out.writeln("leakiness ", (ch.leakiness).reshape({-1}).select(0, 0).item<double>(), ", maximum ", (ch.maximum).reshape({-1}).select(0, 0).item<double>(), ", EC50 ", (ch.ec50).reshape({-1}).select(0, 0).item<double>(), ", effective Hill coefficient ", (ch.hill).reshape({-1}).select(0, 0).item<double>());
   // no difference between the two forms: no cooperativity
   const auto flatc = enzymes::mwc_characteristics(4, vec({0.5}), vec({0.5}), vec({-2.0}));
   (void)flatc;
@@ -221,7 +217,6 @@ using namespace pluss::tils;
 namespace natsci = pluss::ma::natsci;
 namespace enzymes = natsci::biology::systems::enzymes;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 static enzymes::Step step(int from, int to, double k, int species = -1, double sign = 0.0) { enzymes::Step s; s.from = from; s.to = to; s.k = k; s.species = species; s.product_sign = sign; return s; }
 
 int main() {
@@ -230,11 +225,11 @@ int main() {
   // the effective Hill coefficient of an MWC enzyme rises with the number of sites and with the preference of the inactive form
   for (int m : {1, 2, 4, 8}) {
     const auto ch = enzymes::mwc_characteristics(m, vec({0.5}), vec({20.0}), vec({-2.0}));
-    out.writeln("m = ", m, ": EC50 ", flat(ch.ec50)[0], ", Hill coefficient ", flat(ch.hill)[0], ", dynamic range ", flat(ch.dynamic_range)[0]);
+    out.writeln("m = ", m, ": EC50 ", (ch.ec50).reshape({-1}).select(0, 0).item<double>(), ", Hill coefficient ", (ch.hill).reshape({-1}).select(0, 0).item<double>(), ", dynamic range ", (ch.dynamic_range).reshape({-1}).select(0, 0).item<double>());
   }
   for (double eps : {-1.0, -3.0, -6.0}) {
     const auto ch = enzymes::mwc_characteristics(4, vec({0.5}), vec({20.0}), vec({eps}));
-    out.writeln("m = 4, beta eps = ", eps, ": EC50 ", flat(ch.ec50)[0], ", Hill coefficient ", flat(ch.hill)[0], ", leakiness ", flat(ch.leakiness)[0]);
+    out.writeln("m = 4, beta eps = ", eps, ": EC50 ", (ch.ec50).reshape({-1}).select(0, 0).item<double>(), ", Hill coefficient ", (ch.hill).reshape({-1}).select(0, 0).item<double>(), ", leakiness ", (ch.leakiness).reshape({-1}).select(0, 0).item<double>());
   }
 }
 ```
@@ -275,7 +270,6 @@ using namespace pluss::tils;
 namespace natsci = pluss::ma::natsci;
 namespace enzymes = natsci::biology::systems::enzymes;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 static enzymes::Step step(int from, int to, double k, int species = -1, double sign = 0.0) { enzymes::Step s; s.from = from; s.to = to; s.k = k; s.species = species; s.product_sign = sign; return s; }
 
 int main() {
@@ -285,12 +279,12 @@ int main() {
   const double et = 1.0, kcat1 = 6.0, kcat2 = 3.0;
   const auto a = vec({2.0}), b = vec({2.0});
   out.writeln("Vmax from the formula        = ", et * kcat1 * kcat2 / (kcat1 + kcat2));
-  out.writeln("velocity with that Vmax      = ", flat(enzymes::pingpong_bibi(a, b, et * kcat1 * kcat2 / (kcat1 + kcat2), 1.0, 1.0))[0]);
-  out.writeln("velocity with Vmax = Et kcat1 = ", flat(enzymes::pingpong_bibi(a, b, et * kcat1, 1.0, 1.0))[0], "  (too large by the factor ", (et * kcat1) / (et * kcat1 * kcat2 / (kcat1 + kcat2)), ")");
+  out.writeln("velocity with that Vmax      = ", (enzymes::pingpong_bibi(a, b, et * kcat1 * kcat2 / (kcat1 + kcat2), 1.0, 1.0)).reshape({-1}).select(0, 0).item<double>());
+  out.writeln("velocity with Vmax = Et kcat1 = ", (enzymes::pingpong_bibi(a, b, et * kcat1, 1.0, 1.0)).reshape({-1}).select(0, 0).item<double>(), "  (too large by the factor ", (et * kcat1) / (et * kcat1 * kcat2 / (kcat1 + kcat2)), ")");
   // a step whose species index points past the concentration vector (here species 1, with a vector that holds only the substrate)
   const enzymes::Mechanism bad{2, {step(0, 1, 10.0, 1), step(1, 0, 1.0), step(1, 0, 0.5, -1, 1.0)}};
   try {
-    out.writeln("turnover: ", flat(enzymes::turnover(bad, vec({0.5}).unsqueeze(0)))[0]);
+    out.writeln("turnover: ", (enzymes::turnover(bad, vec({0.5}).unsqueeze(0))).reshape({-1}).select(0, 0).item<double>());
   } catch (const pluss::Error &e) { out.writeln("error: ", e.message()); }
 }
 ```

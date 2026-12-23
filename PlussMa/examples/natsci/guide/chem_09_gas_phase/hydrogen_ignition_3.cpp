@@ -11,7 +11,6 @@ using chemistry::thermo::SpeciesData;
 namespace common = pluss::ma::natsci::common;
 static double gas_constant() { return common::constants::codata2022::molar_gas_constant.measurement.value().si_value(); }  // J/(mol K)
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 static SpeciesData species(const char *name, std::vector<std::pair<std::string, double>> atoms, double mass, double t_min, double t_mid, double t_max,
                            std::array<double, 7> low, std::array<double, 7> high) {
@@ -72,11 +71,11 @@ int main() {
   const auto path = reactor::trajectory(mech, y0, times);
   const auto c = reactor::concentrations(path);  // [times, 1, 7]
   out.writeln("time (s)        ", times);
-  out.writeln("[H]  (mol/m^3)  ", flat(c.select(-1, 1)));
-  out.writeln("[O]  (mol/m^3)  ", flat(c.select(-1, 2)));
-  out.writeln("[OH] (mol/m^3)  ", flat(c.select(-1, 4)));
-  out.writeln("T (K)           ", flat(reactor::temperature(path)));
+  out.writeln("[H]  (mol/m^3)  ", c.select(-1, 1));
+  out.writeln("[O]  (mol/m^3)  ", c.select(-1, 2));
+  out.writeln("[OH] (mol/m^3)  ", c.select(-1, 4));
+  out.writeln("T (K)           ", reactor::temperature(path));
   // the growth rate of the radical pool, from the last two samples of [OH]
-  const auto oh = flat(c.select(-1, 4));
+  const auto oh = c.select(-1, 4).reshape({-1}).items<double>();
   out.writeln("growth rate of [OH] (1/s) ", std::log(oh[6] / oh[5]) / 5e-6);
 }

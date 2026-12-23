@@ -7,7 +7,6 @@ using namespace pluss::tils;
 namespace biology = pluss::ma::natsci::biology;
 namespace parasitoid = biology::population::parasitoid;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -18,6 +17,6 @@ int main() {
     const auto eq = parasitoid::negative_binomial_equilibrium(lambda, a, c, k, vec({0.0}));
     const auto f = [&](const pluss::Series &s) { return parasitoid::negative_binomial(s, lambda, a, c, k); };
     const auto rho = parasitoid::spectral_radius(parasitoid::jacobian(f, eq));
-    out.writeln("k = ", k, ": equilibrium ", flat(eq), ", spectral radius ", flat(rho)[0], flat(rho)[0] < 1.0 ? "  stable" : "  unstable");
+    out.writeln("k = ", k, ": equilibrium ", eq, ", spectral radius ", (rho).reshape({-1}).select(0, 0).item<double>(), (rho).reshape({-1}).select(0, 0).item<double>() < 1.0 ? "  stable" : "  unstable");
   }
 }

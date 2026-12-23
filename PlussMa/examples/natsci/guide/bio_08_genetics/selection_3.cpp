@@ -7,7 +7,6 @@ using namespace pluss::tils;
 namespace biology = pluss::ma::natsci::biology;
 namespace dynamics = biology::dynamics;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 namespace genetics = biology::genetics;
 int main() {
@@ -18,7 +17,7 @@ int main() {
   auto p = vec({1.0});      // start with only the normal allele
   for (int g = 1; g <= 600; ++g) {
     p = genetics::expected_next(p, w, 1.0e-3, 0.0);
-    if (g == 10 || g == 50 || g == 200 || g == 600) out.writeln("generation ", g, ": frequency of the harmful allele = ", 1.0 - flat(p)[0]);
+    if (g == 10 || g == 50 || g == 200 || g == 600) out.writeln("generation ", g, ": frequency of the harmful allele = ", 1.0 - (p).reshape({-1}).select(0, 0).item<double>());
   }
   out.writeln("balance predicted by sqrt(mu / s) = ", std::sqrt(1.0e-3 / 0.5));
 }

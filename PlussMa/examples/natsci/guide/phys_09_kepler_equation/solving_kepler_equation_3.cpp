@@ -8,7 +8,6 @@ namespace natsci = pluss::ma::natsci;
 namespace astro = natsci::physics::astro;
 namespace common = natsci::common;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -22,12 +21,12 @@ int main() {
                                       common::SeriesQuantity<common::Dimensionless>::from_si(vec({0.0})),
                                       common::SeriesQuantity<common::Dimensionless>::from_si(vec({0.0})),
                                       common::SeriesQuantity<common::Dimensionless>::from_si(vec({0.0})));
-  const double period = flat(astro::period(start, mu).si_value())[0];
-  const double rate = flat(astro::mean_rate(start, mu).si_value())[0];
+  const double period = (astro::period(start, mu).si_value()).reshape({-1}).select(0, 0).item<double>();
+  const double rate = (astro::mean_rate(start, mu).si_value()).reshape({-1}).select(0, 0).item<double>();
   out.writeln("period (h) = ", period / 3600.0, ", mean rate x period / (2 pi) = ", rate * period / (2.0 * std::numbers::pi));
   // advance the elements: the true anomaly changes quickly near perigee and slowly near apogee
   for (double fraction : {0.05, 0.1, 0.25, 0.5, 0.75, 0.95}) {
     const auto later = astro::advance(start, common::ScalarQuantity<common::Time>::from_si(period * fraction), mu);
-    out.writeln(fraction, " of a period: true anomaly (deg) = ", flat(later.elements.phase().si_value().div(deg)), ", eccentric anomaly (deg) = ", flat(later.solve.anomaly.div(deg)));
+    out.writeln(fraction, " of a period: true anomaly (deg) = ", later.elements.phase().si_value().div(deg), ", eccentric anomaly (deg) = ", later.solve.anomaly.div(deg));
   }
 }

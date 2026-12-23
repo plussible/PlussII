@@ -7,7 +7,6 @@ using namespace pluss::tils;
 namespace biology = pluss::ma::natsci::biology;
 namespace community = biology::population::community;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 // the trait x is, say, beak size. Resources are richest at x = 0: carrying capacity K(x) = exp(-x^2 / 2 sk^2).
 // Competition is strongest between similar individuals: alpha(y, x) = exp(-(y - x)^2 / 2 sa^2). The invasion fitness of a mutant y in a resident x is 1 - alpha K(x) / K(y).
@@ -25,9 +24,9 @@ int main() {
   // the direction of selection: the selection gradient is the slope of the invasion fitness at a resident. Residents on both sides of the optimum x = 0, with sk = 1 and sa = 1.5
   const auto fitness = landscape(1.0, 1.5);
   const auto x = vec({-1.5, -0.5, 0.0, 0.5, 1.5});
-  out.writeln("resident trait x            ", flat(x));
-  out.writeln("selection gradient          ", flat(community::selection_gradient(fitness, x)));
+  out.writeln("resident trait x            ", x);
+  out.writeln("selection gradient          ", community::selection_gradient(fitness, x));
   // evolution moves the trait up the gradient until it vanishes: the singular strategy
-  out.writeln("singular strategy from x = 1.0  ", flat(community::singular_strategy(fitness, vec({1.0}))));
-  out.writeln("distance of the singular strategy from x = -2.0 to 0 = ", std::abs(flat(community::singular_strategy(fitness, vec({-2.0})))[0]));
+  out.writeln("singular strategy from x = 1.0  ", community::singular_strategy(fitness, vec({1.0})));
+  out.writeln("distance of the singular strategy from x = -2.0 to 0 = ", std::abs((community::singular_strategy(fitness, vec({-2.0}))).reshape({-1}).select(0, 0).item<double>()));
 }

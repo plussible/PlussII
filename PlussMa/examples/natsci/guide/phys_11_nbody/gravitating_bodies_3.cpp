@@ -8,7 +8,6 @@ namespace natsci = pluss::ma::natsci;
 namespace mechanics = natsci::physics::mechanics;
 namespace common = natsci::common;
 static pluss::Series vec(std::vector<double> v, std::vector<std::int64_t> shape = {}) { auto s = shape.empty() ? pluss::series::make(v) : pluss::series::make(v, shape); return s.to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 using Mass = common::SeriesQuantity<common::Mass>;
 using Len = common::SeriesQuantity<common::Length>;
 using Spd = common::SeriesQuantity<common::Speed>;
@@ -32,10 +31,10 @@ int main() {
     v.insert(v.end(), {0.0, 0.0, 0.0, 0.0, factor * v0, 0.0});
   }
   auto bodies = mechanics::shift_to_center(mechanics::make(sun_and_earth, Len::from_si(vec(x, {3, 2, 3})), Spd::from_si(vec(v, {3, 2, 3}))));
-  out.writeln("energy per system (J)      = ", flat(mechanics::total_energy(bodies).si_value().div(1e33)), " x 1e33");
+  out.writeln("energy per system (J)      = ", mechanics::total_energy(bodies).si_value().div(1e33), " x 1e33");
   const auto day = common::ScalarQuantity<common::Time>::from_si(3600.0);
   for (int i = 0; i < 100 * 24; ++i) bodies = mechanics::gravity_step(bodies, day);
   const auto separation = bodies.position().si_value().select(-2, 1).sub(bodies.position().si_value().select(-2, 0)).norm(2.0, -1, false);
-  out.writeln("separation after 100 days (au) = ", flat(separation.div(au)));
-  out.writeln("energy per system now (J)  = ", flat(mechanics::total_energy(bodies).si_value().div(1e33)), " x 1e33");
+  out.writeln("separation after 100 days (au) = ", separation.div(au));
+  out.writeln("energy per system now (J)  = ", mechanics::total_energy(bodies).si_value().div(1e33), " x 1e33");
 }

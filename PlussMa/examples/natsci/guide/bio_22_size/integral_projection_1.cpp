@@ -9,7 +9,6 @@ namespace biology = pluss::ma::natsci::biology;
 namespace dynamics = biology::dynamics;
 namespace population = biology::population;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 namespace ipm = population::ipm;
 int main() {
@@ -25,8 +24,8 @@ int main() {
   };
   const auto a = ipm::discretize(kernel, m);
   const auto result = ipm::analyze(a, m.h);
-  out.writeln("growth rate lambda        = ", flat(result.lambda));
-  out.writeln("mean size of the stable population = ", flat(ipm::mean_size(result.w, m)));
-  out.writeln("variance of the stable sizes       = ", flat(ipm::variance_size(result.w, m)));
+  out.writeln("growth rate lambda        = ", result.lambda);
+  out.writeln("mean size of the stable population = ", ipm::mean_size(result.w, m));
+  out.writeln("variance of the stable sizes       = ", ipm::variance_size(result.w, m));
   out.writeln("converged = ", result.converged ? "yes" : "no");
 }

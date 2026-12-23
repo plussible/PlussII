@@ -39,7 +39,6 @@ using chemistry::thermo::SpeciesData;
 namespace common = pluss::ma::natsci::common;
 static double gas_constant() { return common::constants::codata2022::molar_gas_constant.measurement.value().si_value(); }  // J/(mol K)
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 static SpeciesData species(const char *name, std::vector<std::pair<std::string, double>> atoms, double mass, double t_min, double t_mid, double t_max,
                            std::array<double, 7> low, std::array<double, 7> high) {
@@ -102,8 +101,8 @@ int main() {
   const auto path = reactor::trajectory(mech, y0, times);
   const auto temperature = reactor::temperature(path);  // [times, 1]
   out.writeln("time (s)        ", std::vector<double>{times[0], times[40], times[60], times[80], times[100], times[120]});
-  out.writeln("temperature (K) ", std::vector<double>{flat(temperature)[0], flat(temperature)[40], flat(temperature)[60], flat(temperature)[80], flat(temperature)[100], flat(temperature)[120]});
-  out.writeln("ignition delay  ", flat(reactor::max_slope_time(times, temperature)));
+  out.writeln("temperature (K) ", std::vector<double>{(temperature).reshape({-1}).select(0, 0).item<double>(), (temperature).reshape({-1}).select(0, 40).item<double>(), (temperature).reshape({-1}).select(0, 60).item<double>(), (temperature).reshape({-1}).select(0, 80).item<double>(), (temperature).reshape({-1}).select(0, 100).item<double>(), (temperature).reshape({-1}).select(0, 120).item<double>()});
+  out.writeln("ignition delay  ", reactor::max_slope_time(times, temperature));
 }
 ```
 
@@ -138,7 +137,6 @@ using chemistry::thermo::SpeciesData;
 namespace common = pluss::ma::natsci::common;
 static double gas_constant() { return common::constants::codata2022::molar_gas_constant.measurement.value().si_value(); }  // J/(mol K)
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 static SpeciesData species(const char *name, std::vector<std::pair<std::string, double>> atoms, double mass, double t_min, double t_mid, double t_max,
                            std::array<double, 7> low, std::array<double, 7> high) {
@@ -205,10 +203,10 @@ int main() {
   const auto path = reactor::trajectory(mech, y0, times);  // [times, lanes, 8]
   const auto temperature = reactor::temperature(path);       // [times, lanes]
   out.writeln("start (K)           ", starts);
-  out.writeln("ignition delay (s)  ", flat(reactor::max_slope_time(times, temperature)));
-  out.writeln("final T (K)         ", flat(temperature.select(0, 240)));
+  out.writeln("ignition delay (s)  ", reactor::max_slope_time(times, temperature));
+  out.writeln("final T (K)         ", temperature.select(0, 240));
   // the heat released: the final temperature rise above the start
-  out.writeln("temperature rise (K)", flat(temperature.select(0, 240).sub(vec(starts))));
+  out.writeln("temperature rise (K)", temperature.select(0, 240).sub(vec(starts)));
 }
 ```
 
@@ -243,7 +241,6 @@ using chemistry::thermo::SpeciesData;
 namespace common = pluss::ma::natsci::common;
 static double gas_constant() { return common::constants::codata2022::molar_gas_constant.measurement.value().si_value(); }  // J/(mol K)
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 static SpeciesData species(const char *name, std::vector<std::pair<std::string, double>> atoms, double mass, double t_min, double t_mid, double t_max,
                            std::array<double, 7> low, std::array<double, 7> high) {
@@ -304,12 +301,12 @@ int main() {
   const auto path = reactor::trajectory(mech, y0, times);
   const auto c = reactor::concentrations(path);  // [times, 1, 7]
   out.writeln("time (s)        ", times);
-  out.writeln("[H]  (mol/m^3)  ", flat(c.select(-1, 1)));
-  out.writeln("[O]  (mol/m^3)  ", flat(c.select(-1, 2)));
-  out.writeln("[OH] (mol/m^3)  ", flat(c.select(-1, 4)));
-  out.writeln("T (K)           ", flat(reactor::temperature(path)));
+  out.writeln("[H]  (mol/m^3)  ", c.select(-1, 1));
+  out.writeln("[O]  (mol/m^3)  ", c.select(-1, 2));
+  out.writeln("[OH] (mol/m^3)  ", c.select(-1, 4));
+  out.writeln("T (K)           ", reactor::temperature(path));
   // the growth rate of the radical pool, from the last two samples of [OH]
-  const auto oh = flat(c.select(-1, 4));
+  const auto oh = c.select(-1, 4).reshape({-1}).items<double>();
   out.writeln("growth rate of [OH] (1/s) ", std::log(oh[6] / oh[5]) / 5e-6);
 }
 ```
@@ -318,10 +315,10 @@ Output
 
 ```text
 time (s)        [0.0000e+00, 5.0000e-06, 1.0000e-05, 1.5000e-05, 2.0000e-05, 2.5000e-05, 3.0000e-05]
-[H]  (mol/m^3)  [1.0155e-07, 3.2186e-07, 1.2850e-06, 5.1278e-06, 2.0459e-05, 8.1615e-05, 3.2555e-04]
-[O]  (mol/m^3)  [0.0000e+00, 4.0519e-08, 1.6179e-07, 6.4562e-07, 2.5759e-06, 1.0276e-05, 4.0990e-05]
-[OH] (mol/m^3)  [0.0000e+00, 2.1582e-08, 8.6172e-08, 3.4387e-07, 1.3720e-06, 5.4732e-06, 2.1832e-05]
-T (K)           [1.2000e+03, 1.2000e+03, 1.2000e+03, 1.2000e+03, 1.2000e+03, 1.2000e+03, 1.2000e+03]
+[H]  (mol/m^3)  [[1.0155e-07], [3.2186e-07], [1.2850e-06], [5.1278e-06], [2.0459e-05], [8.1615e-05], [3.2555e-04]]
+[O]  (mol/m^3)  [[0.0000e+00], [4.0519e-08], [1.6179e-07], [6.4562e-07], [2.5759e-06], [1.0276e-05], [4.0990e-05]]
+[OH] (mol/m^3)  [[0.0000e+00], [2.1582e-08], [8.6172e-08], [3.4387e-07], [1.3720e-06], [5.4732e-06], [2.1832e-05]]
+T (K)           [[1.2000e+03], [1.2000e+03], [1.2000e+03], [1.2000e+03], [1.2000e+03], [1.2000e+03], [1.2000e+03]]
 growth rate of [OH] (1/s) 2.7670e+05
 ```
 <!-- /example -->
@@ -354,7 +351,6 @@ using chemistry::thermo::SpeciesData;
 namespace common = pluss::ma::natsci::common;
 static double gas_constant() { return common::constants::codata2022::molar_gas_constant.measurement.value().si_value(); }  // J/(mol K)
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 static SpeciesData species(const char *name, std::vector<std::pair<std::string, double>> atoms, double mass, double t_min, double t_mid, double t_max,
                            std::array<double, 7> low, std::array<double, 7> high) {
@@ -419,7 +415,7 @@ int main() {
   };
   const auto delay = [&](double seed, const std::vector<double> &times) {
     const auto t = reactor::temperature(reactor::trajectory(mech, state(seed), times));
-    return std::make_pair(flat(reactor::max_slope_time(times, t))[0], flat(t.select(0, static_cast<std::int64_t>(times.size()) - 1))[0] - 1200.0);
+    return std::make_pair(reactor::max_slope_time(times, t).reshape({-1}).select(0, 0).item<double>(), (t.select(0, static_cast<std::int64_t>(times.size()) - 1)).reshape({-1}).select(0, 0).item<double>() - 1200.0);
   };
   // 1. the delay is read from a sampled path, so it is only as fine as the grid
   for (const int points : {20, 80, 320}) out.writeln(points, " points:   ignition delay = ", delay(1e-8, grid(points, 1e-3)).first, " s");

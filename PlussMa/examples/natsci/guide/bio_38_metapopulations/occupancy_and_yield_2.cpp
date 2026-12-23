@@ -10,7 +10,6 @@ namespace dynamics = natsci::common::dynamics;
 namespace ecology = biology::population::ecology;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::initializer_list<std::initializer_list<double>> m) { return pluss::series::make(m).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -18,9 +17,9 @@ int main() {
   // four patches on a line; connectivity[i][j] says how strongly occupied patch j seeds patch i. Patch 3 is isolated from the rest
   const auto near = mat({{0.0, 0.8, 0.2, 0.0}, {0.8, 0.0, 0.8, 0.0}, {0.2, 0.8, 0.0, 0.05}, {0.0, 0.0, 0.05, 0.0}});
   const auto capacity = ecology::metapopulation_capacity(near);
-  out.writeln("metapopulation capacity (largest eigenvalue) = ", flat(capacity)[0]);
+  out.writeln("metapopulation capacity (largest eigenvalue) = ", (capacity).reshape({-1}).select(0, 0).item<double>());
   for (double e : {0.6, 1.2, 2.0}) {
     const auto rate = [&](const pluss::Series &p) { return ecology::patch_occupancy_rate(p, near, e); };
-    out.writeln("extinction ", e, ": occupancy after 300 time units ", flat(dynamics::simulate(rate, vec({0.5, 0.5, 0.5, 0.5}), 0.0, 300.0, 6000)));
+    out.writeln("extinction ", e, ": occupancy after 300 time units ", dynamics::simulate(rate, vec({0.5, 0.5, 0.5, 0.5}), 0.0, 300.0, 6000));
   }
 }

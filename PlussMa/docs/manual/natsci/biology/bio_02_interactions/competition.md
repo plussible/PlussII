@@ -24,7 +24,6 @@ namespace community = biology::population::community;
 
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::initializer_list<std::initializer_list<double>> m) { return pluss::series::make(m).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -33,21 +32,21 @@ int main() {
   const auto r = vec({1.0, 0.8, 0.6});
   const auto a = mat({{-1.0, -0.4, -0.2}, {-0.3, -1.0, -0.3}, {-0.2, -0.5, -1.0}});
   const auto n_star = inter::glv_equilibrium(r, a);
-  out.writeln("interior equilibrium       = ", flat(n_star));
-  out.writeln("all positive (1 = yes)    = ", flat(inter::is_feasible(n_star).to(pluss::ScalarType::Float64)));
-  out.writeln("rate at the equilibrium    = ", flat(inter::glv_rate(n_star, r, a)));
+  out.writeln("interior equilibrium       = ", n_star);
+  out.writeln("all positive (1 = yes)    = ", inter::is_feasible(n_star).to(pluss::ScalarType::Float64));
+  out.writeln("rate at the equilibrium    = ", inter::glv_rate(n_star, r, a));
   const auto jac = inter::glv_jacobian_at(n_star, a);
-  out.writeln("spectral abscissa of J     = ", flat(community::spectral_abscissa(jac)));
+  out.writeln("spectral abscissa of J     = ", community::spectral_abscissa(jac));
 
   // a second community whose strong competition makes the interior equilibrium infeasible
   const auto harsh = mat({{-1.0, -0.4, -0.2}, {-0.3, -1.0, -0.3}, {-1.5, -1.5, -1.0}});
   const auto n_harsh = inter::glv_equilibrium(r, harsh);
-  out.writeln("harsh equilibrium          = ", flat(n_harsh));
-  out.writeln("all positive (1 = yes)    = ", flat(inter::is_feasible(n_harsh).to(pluss::ScalarType::Float64)));
+  out.writeln("harsh equilibrium          = ", n_harsh);
+  out.writeln("all positive (1 = yes)    = ", inter::is_feasible(n_harsh).to(pluss::ScalarType::Float64));
 
   // can species 3 invade when only species 1 and 2 are resident?
   const auto resident = vec({1.0, 1.0, 0.0});
-  out.writeln("invasion growth rates      = ", flat(community::invasion_growth_rate(r, a, resident)));
+  out.writeln("invasion growth rates      = ", community::invasion_growth_rate(r, a, resident));
 }
 ```
 
@@ -55,11 +54,11 @@ Output
 
 ```text
 interior equilibrium       = [0.7554, 0.5161, 0.1909]
-all positive (1 = yes)    = [1.0000]
+all positive (1 = yes)    = 1.0000
 rate at the equilibrium    = [0.0000, 0.0000, 0.0000]
-spectral abscissa of J     = [-0.1506]
+spectral abscissa of J     = -0.1506
 harsh equilibrium          = [1.0550, 1.4150, -3.1050]
-all positive (1 = yes)    = [0.0000]
+all positive (1 = yes)    = 0.0000
 invasion growth rates      = [0.0000, 0.0000, 0.1614]
 ```
 <!-- /example -->
@@ -82,7 +81,6 @@ namespace population = biology::population;
 namespace dynamics = biology::dynamics;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::initializer_list<std::initializer_list<double>> m) { return pluss::series::make(m).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 namespace inter = population::interaction;
 int main() {
@@ -93,7 +91,7 @@ int main() {
   const auto start = vec({10.0, 12.0});
   const auto run = [&](const char *label, const pluss::Series &alpha) {
     const auto rate = [&](const pluss::Series &n) { return inter::competitive_rate(n, r, k, alpha); };
-    out.writeln(label, flat(dynamics::simulate(rate, start, 0.0, 60.0, 3000)));
+    out.writeln(label, dynamics::simulate(rate, start, 0.0, 60.0, 3000));
   };
   run("weak competition  (alpha = 0.5): ", mat({{1.0, 0.5}, {0.5, 1.0}}));
   run("strong competition (alpha = 1.5): ", mat({{1.0, 1.5}, {1.5, 1.0}}));
@@ -127,7 +125,6 @@ namespace population = biology::population;
 namespace dynamics = biology::dynamics;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::initializer_list<std::initializer_list<double>> m) { return pluss::series::make(m).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 namespace community = population::community;
 int main() {
@@ -139,12 +136,12 @@ int main() {
   const auto loss = vec({0.3, 0.3, 0.3});
   // R*: the nutrient level at which a species just breaks even; the species with the lowest R* wins
   const auto r_star = community::r_star(mu_max, half, loss);
-  out.writeln("break-even nutrient R*       ", flat(r_star));
+  out.writeln("break-even nutrient R*       ", r_star);
   // follow the nutrient and the three populations in a chemostat with dilution 0.3 and supply 10 (all yields 1)
   const auto yield = vec({1.0, 1.0, 1.0});
   const auto rate = [&](const pluss::Series &s) { return community::chemostat_rate(s, 0.3, 10.0, mu_max, half, loss, yield); };
   const auto start = vec({10.0, 0.5, 0.5, 0.5});
-  for (double t : {10.0, 50.0, 200.0}) out.writeln("day ", t, "  (nutrient, populations) = ", flat(dynamics::simulate(rate, start, 0.0, t, 8000)));
+  for (double t : {10.0, 50.0, 200.0}) out.writeln("day ", t, "  (nutrient, populations) = ", dynamics::simulate(rate, start, 0.0, t, 8000));
 }
 ```
 
@@ -175,7 +172,6 @@ namespace population = biology::population;
 namespace dynamics = biology::dynamics;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::initializer_list<std::initializer_list<double>> m) { return pluss::series::make(m).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 namespace inter = population::interaction;
 namespace community = population::community;
@@ -188,7 +184,7 @@ int main() {
   for (double c : strengths) {
     const auto a = mat({{-1.0, -c, -0.2}, {-c, -1.0, -0.3}, {-0.2, -0.5, -1.0}});
     const auto n = inter::glv_equilibrium(r, a);
-    out.writeln("competition ", c, ": equilibrium = ", flat(n), ", feasible = ", flat(inter::is_feasible(n).to(pluss::ScalarType::Float64))[0] > 0.5 ? "yes" : "no");
+    out.writeln("competition ", c, ": equilibrium = ", n, ", feasible = ", (inter::is_feasible(n).to(pluss::ScalarType::Float64)).reshape({-1}).select(0, 0).item<double>() > 0.5 ? "yes" : "no");
   }
 }
 ```
@@ -229,7 +225,6 @@ namespace inter = biology::population::interaction;
 namespace community = biology::population::community;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::initializer_list<std::initializer_list<double>> m) { return pluss::series::make(m).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -240,7 +235,7 @@ int main() {
   const auto wrong = mat({{1.0, 0.4, 0.2}, {0.3, 1.0, 0.3}, {0.2, 0.5, 1.0}});
   for (const auto &a : {right, wrong}) {
     const auto n = inter::glv_equilibrium(r, a);
-    out.writeln("equilibrium ", flat(n), ", feasible ", flat(inter::is_feasible(n).to(pluss::ScalarType::Float64)), ", spectral abscissa ", flat(community::spectral_abscissa(inter::glv_jacobian_at(n, a))));
+    out.writeln("equilibrium ", n, ", feasible ", inter::is_feasible(n).to(pluss::ScalarType::Float64), ", spectral abscissa ", community::spectral_abscissa(inter::glv_jacobian_at(n, a)));
   }
 }
 ```
@@ -248,8 +243,8 @@ int main() {
 Output
 
 ```text
-equilibrium [0.7554, 0.5161, 0.1909], feasible [1.0000], spectral abscissa [-0.1506]
-equilibrium [-0.7554, -0.5161, -0.1909], feasible [0.0000], spectral abscissa [-0.1506]
+equilibrium [0.7554, 0.5161, 0.1909], feasible 1.0000, spectral abscissa -0.1506
+equilibrium [-0.7554, -0.5161, -0.1909], feasible 0.0000, spectral abscissa -0.1506
 ```
 <!-- /example -->
 

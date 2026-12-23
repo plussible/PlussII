@@ -22,7 +22,6 @@ namespace biology = pluss::ma::natsci::biology;
 namespace genetics = biology::genetics;
 
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -32,13 +31,13 @@ int main() {
   const auto start = vec({1.0, 10.0, 25.0});
   for (double r : {1.0, 1.1, 1.5}) {
     const auto exact = genetics::absorption(genetics::moran_transition(n, r));
-    out.writeln("r = ", r, ":  chance a lone mutant takes over = ", flat(exact.fixation)[1],
-                ", closed form = ", flat(genetics::moran_fixation(r, n, vec({1.0})))[0]);
+    out.writeln("r = ", r, ":  chance a lone mutant takes over = ", (exact.fixation).reshape({-1}).select(0, 1).item<double>(),
+                ", closed form = ", (genetics::moran_fixation(r, n, vec({1.0}))).reshape({-1}).select(0, 0).item<double>());
   }
   const auto chain = genetics::absorption(genetics::moran_transition(n, 1.1));
-  out.writeln("r = 1.1: takeover chance from 1, 10, 25 mutants = ", flat(genetics::moran_fixation(1.1, n, start)));
+  out.writeln("r = 1.1: takeover chance from 1, 10, 25 mutants = ", genetics::moran_fixation(1.1, n, start));
   out.writeln("r = 1.1: expected steps until one type is left, from 1, 10, 25 mutants = ",
-              std::vector<double>{flat(chain.time)[1], flat(chain.time)[10], flat(chain.time)[25]});
+              std::vector<double>{(chain.time).reshape({-1}).select(0, 1).item<double>(), (chain.time).reshape({-1}).select(0, 10).item<double>(), (chain.time).reshape({-1}).select(0, 25).item<double>()});
 
   // finite populations with random drift: Wright-Fisher, 200 replicate populations of 100 individuals
   const auto p0 = vec(std::vector<double>(200, 0.5));
@@ -78,7 +77,6 @@ using namespace pluss::tils;
 namespace biology = pluss::ma::natsci::biology;
 namespace dynamics = biology::dynamics;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 namespace genetics = biology::genetics;
 int main() {
@@ -120,7 +118,6 @@ using namespace pluss::tils;
 namespace biology = pluss::ma::natsci::biology;
 namespace dynamics = biology::dynamics;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 namespace genetics = biology::genetics;
 int main() {
@@ -162,7 +159,6 @@ using namespace pluss::tils;
 namespace biology = pluss::ma::natsci::biology;
 namespace dynamics = biology::dynamics;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 namespace genetics = biology::genetics;
 int main() {
@@ -172,7 +168,7 @@ int main() {
   for (std::int64_t n : {10, 20, 40, 80}) {
     const auto chain = genetics::absorption(genetics::moran_transition(n, 1.1));
     const auto neutral = genetics::absorption(genetics::moran_transition(n, 1.0));
-    out.writeln("N = ", n, ": takeover chance ", flat(chain.fixation)[1], " (neutral ", 1.0 / n, "), steps to absorption ", flat(chain.time)[1], " (neutral ", flat(neutral.time)[1], ")");
+    out.writeln("N = ", n, ": takeover chance ", (chain.fixation).reshape({-1}).select(0, 1).item<double>(), " (neutral ", 1.0 / n, "), steps to absorption ", (chain.time).reshape({-1}).select(0, 1).item<double>(), " (neutral ", (neutral.time).reshape({-1}).select(0, 1).item<double>(), ")");
   }
 }
 ```
@@ -210,7 +206,6 @@ namespace biology = pluss::ma::natsci::biology;
 namespace genetics = biology::genetics;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::initializer_list<std::initializer_list<double>> m) { return pluss::series::make(m).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;

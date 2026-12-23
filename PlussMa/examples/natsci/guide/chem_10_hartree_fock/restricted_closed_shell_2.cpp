@@ -3,7 +3,6 @@
 
 using namespace pluss::tils;
 namespace quantum = pluss::ma::natsci::chemistry::quantum;
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 // a lopsided two-orbital model, such as a heteronuclear diatomic: the two basis functions have different core energies, so the
 // converged orbitals are not fixed by symmetry and the iteration has real work to do
@@ -24,12 +23,12 @@ int main() {
   const auto r = quantum::rhf(ints, 2, options);
   out.writeln("converged        ", r.converged.item<bool>() ? "yes" : "no", "   iterations = ", r.iterations, "   DIIS steps = ", r.diis_steps);
   out.writeln("total energy     ", r.total_energy.item<double>());
-  out.writeln("orbital energies ", flat(r.orbital_energy));
+  out.writeln("orbital energies ", r.orbital_energy);
   out.writeln("gradient rms     ", r.gradient_rms.item<double>());
   // the density matrix P = 2 C_occ C_occ^T counts the electrons through tr(P S) and satisfies P S P = 2 P
   const auto ps = r.density.matmul(ints.overlap);
   out.writeln("electrons tr(PS) ", ps.diagonal(0, -2, -1).sum().item<double>());
   out.writeln("|PSP - 2P| max   ", ps.matmul(r.density).sub(r.density.mul(2.0)).abs().max().item<double>());
   // the orbitals are orthonormal in the overlap metric: C^T S C = 1
-  out.writeln("C^T S C          ", flat(r.coefficients.transpose(-2, -1).matmul(ints.overlap).matmul(r.coefficients)));
+  out.writeln("C^T S C          ", r.coefficients.transpose(-2, -1).matmul(ints.overlap).matmul(r.coefficients));
 }

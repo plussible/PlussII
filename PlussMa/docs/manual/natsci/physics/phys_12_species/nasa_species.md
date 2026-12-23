@@ -40,7 +40,6 @@ namespace natsci = pluss::ma::natsci;
 namespace thermo = natsci::physics::thermo;
 namespace common = natsci::common;
 static pluss::Series vec(std::vector<double> v, std::vector<std::int64_t> shape = {}) { auto s = shape.empty() ? pluss::series::make(v) : pluss::series::make(v, shape); return s.to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 // NASA seven-coefficient polynomials: cp/R = a0 + a1 T + a2 T^2 + a3 T^3 + a4 T^4, with the enthalpy and entropy constants a5, a6
 static thermo::SpeciesData nitrogen() {
   thermo::SpeciesData s; s.name = "N2"; s.composition = {{"N", 2.0}}; s.molar_mass = 0.0280134; s.t_min = 300.0; s.t_mid = 1000.0; s.t_max = 5000.0;
@@ -70,7 +69,7 @@ int main() {
   const auto temperature = common::TemperaturePoint<pluss::Series>::from_si(vec({300.0, 1000.0, 2000.0}));
   const auto p = thermo::props(model, temperature);
   // one row per temperature, one column per species: N2, O2, H2O
-  const auto cp = flat(p.cp.si_value()), h = flat(p.h.si_value()), s = flat(p.s.si_value()), g = flat(p.g.si_value());
+  const auto cp = p.cp.si_value().reshape({-1}).items<double>(), h = p.h.si_value().reshape({-1}).items<double>(), s = p.s.si_value().reshape({-1}).items<double>(), g = p.g.si_value().reshape({-1}).items<double>();
   const double T[3] = {300.0, 1000.0, 2000.0};
   for (int i = 0; i < 3; ++i) {
     out.writeln("T = ", T[i], " K");
@@ -124,7 +123,6 @@ namespace natsci = pluss::ma::natsci;
 namespace thermo = natsci::physics::thermo;
 namespace common = natsci::common;
 static pluss::Series vec(std::vector<double> v, std::vector<std::int64_t> shape = {}) { auto s = shape.empty() ? pluss::series::make(v) : pluss::series::make(v, shape); return s.to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 // NASA seven-coefficient polynomials: cp/R = a0 + a1 T + a2 T^2 + a3 T^3 + a4 T^4, with the enthalpy and entropy constants a5, a6
 static thermo::SpeciesData nitrogen() {
   thermo::SpeciesData s; s.name = "N2"; s.composition = {{"N", 2.0}}; s.molar_mass = 0.0280134; s.t_min = 300.0; s.t_mid = 1000.0; s.t_max = 5000.0;
@@ -154,20 +152,20 @@ int main() {
   // the same properties per kilogram: one molar mass for each species
   const auto masses = common::SeriesQuantity<thermo::MolarMass>::from_si(vec({0.0280134, 0.0319988, 0.01801528}));
   const auto m = thermo::mass_props(model, temperature, masses);
-  const auto cp = flat(m.cp.si_value());
+  const auto cp = m.cp.si_value().reshape({-1}).items<double>();
   out.writeln("temperature (K)       = ", std::vector<double>{300.0, 800.0, 1500.0, 2500.0});
   const auto cps = m.cp.si_value().reshape({4, 3});
-  out.writeln("cp of N2 (J/kg/K)     = ", flat(cps.select(1, 0)));
-  out.writeln("cp of O2 (J/kg/K)     = ", flat(cps.select(1, 1)));
-  out.writeln("cp of H2O (J/kg/K)    = ", flat(cps.select(1, 2)));
+  out.writeln("cp of N2 (J/kg/K)     = ", cps.select(1, 0));
+  out.writeln("cp of O2 (J/kg/K)     = ", cps.select(1, 1));
+  out.writeln("cp of H2O (J/kg/K)    = ", cps.select(1, 2));
   // air is about 79 % N2 and 21 % O2 by mole; its heat ratio falls as it gets hot, where a constant 1.4 would be wrong
   const auto molar = thermo::props(model, temperature);
   const auto mc = molar.cp.si_value().reshape({4, 3});
   const double r = 8.31446261815324;
   const auto cp_air = mc.select(1, 0).mul(0.79).add(mc.select(1, 1).mul(0.21));
   const auto gamma = cp_air.div(cp_air.sub(r));
-  out.writeln("heat ratio of air     = ", flat(gamma));
-  out.writeln("speed of sound (m/s)  = ", flat(gamma.mul(r / 0.02884).mul(vec({300.0, 800.0, 1500.0, 2500.0})).sqrt()));
+  out.writeln("heat ratio of air     = ", gamma);
+  out.writeln("speed of sound (m/s)  = ", gamma.mul(r / 0.02884).mul(vec({300.0, 800.0, 1500.0, 2500.0})).sqrt());
 }
 ```
 
@@ -201,7 +199,6 @@ namespace natsci = pluss::ma::natsci;
 namespace thermo = natsci::physics::thermo;
 namespace common = natsci::common;
 static pluss::Series vec(std::vector<double> v, std::vector<std::int64_t> shape = {}) { auto s = shape.empty() ? pluss::series::make(v) : pluss::series::make(v, shape); return s.to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 // NASA seven-coefficient polynomials: cp/R = a0 + a1 T + a2 T^2 + a3 T^3 + a4 T^4, with the enthalpy and entropy constants a5, a6
 static thermo::SpeciesData nitrogen() {
   thermo::SpeciesData s; s.name = "N2"; s.composition = {{"N", 2.0}}; s.molar_mass = 0.0280134; s.t_min = 300.0; s.t_mid = 1000.0; s.t_max = 5000.0;
@@ -230,14 +227,14 @@ int main() {
   // the polynomial changes at 1000 K; the two pieces fit each other to the digits of the coefficients
   const auto below = model.eval(vec({999.999}));
   const auto above = model.eval(vec({1000.001}));
-  out.writeln("cp/R just below and above 1000 K, water: ", flat(below.cp_r)[2], " and ", flat(above.cp_r)[2]);
-  out.writeln("h/RT just below and above 1000 K, water: ", flat(below.h_rt)[2], " and ", flat(above.h_rt)[2]);
+  out.writeln("cp/R just below and above 1000 K, water: ", (below.cp_r).reshape({-1}).select(0, 2).item<double>(), " and ", (above.cp_r).reshape({-1}).select(0, 2).item<double>());
+  out.writeln("h/RT just below and above 1000 K, water: ", (below.h_rt).reshape({-1}).select(0, 2).item<double>(), " and ", (above.h_rt).reshape({-1}).select(0, 2).item<double>());
   // a field of temperatures keeps its shape; the species axis is appended
   const auto field = model.eval(vec({400.0, 600.0, 800.0, 1200.0, 1600.0, 2000.0}, {2, 3}));
   out.writeln("shape of cp/R for a [2, 3] temperature field = ", field.cp_r.sizes());
-  out.writeln("g/RT from the model for N2 at 400 K: ", flat(model.g_rt(vec({400.0})))[0], ", from h/RT - s/R: ", flat(model.h_rt(vec({400.0})))[0] - flat(model.s_r(vec({400.0})))[0]);
+  out.writeln("g/RT from the model for N2 at 400 K: ", (model.g_rt(vec({400.0}))).reshape({-1}).select(0, 0).item<double>(), ", from h/RT - s/R: ", (model.h_rt(vec({400.0}))).reshape({-1}).select(0, 0).item<double>() - (model.s_r(vec({400.0}))).reshape({-1}).select(0, 0).item<double>());
   // heat capacity of water vapour across the range: it grows as vibrations are excited
-  out.writeln("cp of water vapour (J/mol/K) at 300, 600, 1200, 2400 K = ", flat(model.cp_r(vec({300.0, 600.0, 1200.0, 2400.0})).select(-1, 2).mul(8.31446261815324)));
+  out.writeln("cp of water vapour (J/mol/K) at 300, 600, 1200, 2400 K = ", model.cp_r(vec({300.0, 600.0, 1200.0, 2400.0})).select(-1, 2).mul(8.31446261815324));
 }
 ```
 
@@ -277,7 +274,6 @@ namespace natsci = pluss::ma::natsci;
 namespace thermo = natsci::physics::thermo;
 namespace common = natsci::common;
 static pluss::Series vec(std::vector<double> v, std::vector<std::int64_t> shape = {}) { auto s = shape.empty() ? pluss::series::make(v) : pluss::series::make(v, shape); return s.to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 // NASA seven-coefficient polynomials: cp/R = a0 + a1 T + a2 T^2 + a3 T^3 + a4 T^4, with the enthalpy and entropy constants a5, a6
 static thermo::SpeciesData nitrogen() {
   pluss::ma::natsci::physics::thermo::SpeciesData s; s.name = "N2"; s.composition = {{"N", 2.0}}; s.molar_mass = 0.0280134; s.t_min = 300.0; s.t_mid = 1000.0; s.t_max = 5000.0;
@@ -304,12 +300,12 @@ int main() {
   out.print_defaults(PrintOptions{}.fixed(4).with_sep(""));
   const auto model = gases();
   // outside the declared range the polynomial is still evaluated, silently: check() is what enforces the range
-  out.writeln("cp of N2 at 6000 K, no check: ", flat(model.cp_r(vec({6000.0})))[0] * 8.314, " J/mol/K");
+  out.writeln("cp of N2 at 6000 K, no check: ", (model.cp_r(vec({6000.0}))).reshape({-1}).select(0, 0).item<double>() * 8.314, " J/mol/K");
   try { model.check(vec({6000.0})); } catch (const pluss::Error &e) { out.writeln("check at 6000 K: ", e.message()); }
   try { model.check(vec({-5.0})); } catch (const pluss::Error &e) { out.writeln("check at -5 K: ", e.message()); }
   // a value meant as 25 degrees Celsius but typed as kelvin is far outside the fitted range, and props accepts it
   const auto cold = common::TemperaturePoint<pluss::Series>::from_si(vec({25.0}));
-  out.writeln("25 K accepted: cp of N2 = ", flat(pluss::ma::natsci::physics::thermo::props(model, cold).cp.si_value())[0], " J/mol/K");
+  out.writeln("25 K accepted: cp of N2 = ", (pluss::ma::natsci::physics::thermo::props(model, cold).cp.si_value()).reshape({-1}).select(0, 0).item<double>(), " J/mol/K");
   // a model built in double precision with a single-precision temperature
   try { (void)model.cp_r(vec({300.0}).to(pluss::ScalarType::Float32)); } catch (const pluss::Error &e) { out.writeln("dtype: ", e.message()); }
   // two species of the same name, and a molar mass in g/mol instead of kg/mol
@@ -317,7 +313,7 @@ int main() {
   const auto grams = common::ScalarQuantity<pluss::ma::natsci::physics::thermo::MolarMass>::from_si(28.0134);
   const auto temperature = common::TemperaturePoint<pluss::Series>::from_si(vec({300.0}));
   const auto one = pluss::ma::natsci::physics::thermo::Nasa7({nitrogen()}, vec({300.0}));
-  out.writeln("cp of N2 per mass with the molar mass in g/mol (J/kg/K): ", flat(pluss::ma::natsci::physics::thermo::mass_props(one, temperature, grams).cp.si_value())[0], " instead of ", flat(pluss::ma::natsci::physics::thermo::mass_props(one, temperature, common::ScalarQuantity<pluss::ma::natsci::physics::thermo::MolarMass>::from_si(0.0280134)).cp.si_value())[0]);
+  out.writeln("cp of N2 per mass with the molar mass in g/mol (J/kg/K): ", (pluss::ma::natsci::physics::thermo::mass_props(one, temperature, grams).cp.si_value()).reshape({-1}).select(0, 0).item<double>(), " instead of ", (pluss::ma::natsci::physics::thermo::mass_props(one, temperature, common::ScalarQuantity<pluss::ma::natsci::physics::thermo::MolarMass>::from_si(0.0280134)).cp.si_value()).reshape({-1}).select(0, 0).item<double>());
 }
 ```
 

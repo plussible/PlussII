@@ -23,7 +23,6 @@ namespace pk = biology::pharmacokinetics;
 
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::initializer_list<std::initializer_list<double>> m) { return pluss::series::make(m).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -35,20 +34,20 @@ int main() {
   const auto dose = vec({100.0, 0.0});
   const auto times = vec({0.0, 1.0, 2.0, 4.0, 8.0, 24.0});
   const auto amounts = pk::response(k, dose, times);   // [times, compartments]
-  out.writeln("hours   ", flat(times));
-  out.writeln("blood   ", flat(amounts.select(-1, 0)));
-  out.writeln("tissue  ", flat(amounts.select(-1, 1)));
-  out.writeln("total exposure (amount x hours), blood and tissue = ", flat(pk::auc_infinity(k, dose)));
+  out.writeln("hours   ", times);
+  out.writeln("blood   ", amounts.select(-1, 0));
+  out.writeln("tissue  ", amounts.select(-1, 1));
+  out.writeln("total exposure (amount x hours), blood and tissue = ", pk::auc_infinity(k, dose));
 
   // the two disposition rates and the terminal half-life
   const auto macro = pk::two_compartment_macro(vec({0.3}), vec({0.4}), vec({0.2}));
-  out.writeln("fast rate alpha = ", flat(macro.alpha), ", slow rate beta = ", flat(macro.beta));
-  out.writeln("terminal half-life (h) = ", flat(pk::half_life(macro.beta)));
+  out.writeln("fast rate alpha = ", macro.alpha, ", slow rate beta = ", macro.beta);
+  out.writeln("terminal half-life (h) = ", pk::half_life(macro.beta));
 
   // repeated doses: the lowest amount just before each dose once the pattern has settled
-  out.writeln("trough with a 100 dose every 12 h = ", flat(pk::steady_state_trough(k, dose, 12.0)));
+  out.writeln("trough with a 100 dose every 12 h = ", pk::steady_state_trough(k, dose, 12.0));
   // a single oral dose absorbed at 1.5/h and eliminated at 0.3/h
-  out.writeln("oral dose, central amount at 1, 2, 4, 8 h = ", flat(pk::bateman(vec({1.0, 2.0, 4.0, 8.0}), 100.0, 1.5, 0.3)));
+  out.writeln("oral dose, central amount at 1, 2, 4, 8 h = ", pk::bateman(vec({1.0, 2.0, 4.0, 8.0}), 100.0, 1.5, 0.3));
 }
 ```
 
@@ -83,7 +82,6 @@ namespace biology = pluss::ma::natsci::biology;
 namespace dynamics = biology::dynamics;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::initializer_list<std::initializer_list<double>> m) { return pluss::series::make(m).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 namespace pk = biology::pharmacokinetics;
 int main() {
@@ -93,11 +91,11 @@ int main() {
   const auto k = pk::rate_matrix(mat({{0.0, 0.4}, {0.2, 0.0}}), vec({0.3, 0.0}));
   const auto times = vec({0.0, 2.0, 6.0, 12.0, 24.0, 72.0});
   const auto drip = pk::infusion_response(k, vec({0.0, 0.0}), vec({10.0, 0.0}), times);
-  out.writeln("hours   ", flat(times));
-  out.writeln("blood   ", flat(drip.select(-1, 0)));
-  out.writeln("tissue  ", flat(drip.select(-1, 1)));
+  out.writeln("hours   ", times);
+  out.writeln("blood   ", drip.select(-1, 0));
+  out.writeln("tissue  ", drip.select(-1, 1));
   // the plateau of a constant infusion solves K x + u = 0
-  out.writeln("long-run amounts (blood, tissue) = ", flat(dynamics::solve(k.neg(), vec({10.0, 0.0}))));
+  out.writeln("long-run amounts (blood, tissue) = ", dynamics::solve(k.neg(), vec({10.0, 0.0})));
 }
 ```
 
@@ -127,7 +125,6 @@ namespace biology = pluss::ma::natsci::biology;
 namespace dynamics = biology::dynamics;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::initializer_list<std::initializer_list<double>> m) { return pluss::series::make(m).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 namespace pk = biology::pharmacokinetics;
 int main() {
@@ -135,11 +132,11 @@ int main() {
   out.print_defaults(PrintOptions{}.fixed(3).with_sep(""));
   // oral doses of 100 with three absorption rates ka, all eliminated at ke = 0.3 per hour: the concentration curve for each, at once
   const auto t = vec({0.5, 1.0, 2.0, 3.0, 4.0, 6.0, 10.0, 16.0});
-  out.writeln("hours       ", flat(t));
-  for (double ka : {0.5, 1.5, 6.0}) out.writeln("ka = ", ka, "   ", flat(pk::bateman(t, 100.0, ka, 0.3)));
+  out.writeln("hours       ", t);
+  for (double ka : {0.5, 1.5, 6.0}) out.writeln("ka = ", ka, "   ", pk::bateman(t, 100.0, ka, 0.3));
   // the special case ka = ke has its own formula, dose ka t exp(-ka t)
-  out.writeln("ka = ke = 0.3 ", flat(pk::bateman(t, 100.0, 0.3, 0.3)));
-  out.writeln("elimination half-life for ke = 0.3 (hours) = ", flat(pk::half_life(vec({0.3}))));
+  out.writeln("ka = ke = 0.3 ", pk::bateman(t, 100.0, 0.3, 0.3));
+  out.writeln("elimination half-life for ke = 0.3 (hours) = ", pk::half_life(vec({0.3})));
 }
 ```
 
@@ -171,7 +168,6 @@ namespace biology = pluss::ma::natsci::biology;
 namespace dynamics = biology::dynamics;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::initializer_list<std::initializer_list<double>> m) { return pluss::series::make(m).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 namespace pk = biology::pharmacokinetics;
 int main() {
@@ -180,9 +176,9 @@ int main() {
   const auto k = pk::rate_matrix(mat({{0.0, 0.4}, {0.2, 0.0}}), vec({0.3, 0.0}));
   const auto dose = vec({100.0, 0.0});
   // the lowest amount reached under a repeated dose depends on the dosing interval
-  for (double tau : {6.0, 12.0, 24.0}) out.writeln("dose every ", tau, " h: trough (blood, tissue) = ", flat(pk::steady_state_trough(k, dose, tau)));
+  for (double tau : {6.0, 12.0, 24.0}) out.writeln("dose every ", tau, " h: trough (blood, tissue) = ", pk::steady_state_trough(k, dose, tau));
   // one dose: the total exposure and where it ends up
-  out.writeln("total exposure of one dose (blood, tissue) = ", flat(pk::auc_infinity(k, dose)));
+  out.writeln("total exposure of one dose (blood, tissue) = ", pk::auc_infinity(k, dose));
 }
 ```
 
@@ -220,7 +216,6 @@ namespace biology = pluss::ma::natsci::biology;
 namespace pk = biology::pharmacokinetics;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::initializer_list<std::initializer_list<double>> m) { return pluss::series::make(m).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -230,7 +225,7 @@ int main() {
   for (const auto &transfer : {mat({{0.0, 0.4}, {0.2, 0.0}}), mat({{0.0, 0.2}, {0.4, 0.0}})}) {
     const auto k = pk::rate_matrix(transfer, vec({0.3, 0.0}));
     const auto amounts = pk::response(k, vec({100.0, 0.0}), times);
-    out.writeln("blood ", flat(amounts.select(-1, 0)), ", tissue ", flat(amounts.select(-1, 1)), ", exposure ", flat(pk::auc_infinity(k, vec({100.0, 0.0}))));
+    out.writeln("blood ", amounts.select(-1, 0), ", tissue ", amounts.select(-1, 1), ", exposure ", pk::auc_infinity(k, vec({100.0, 0.0})));
   }
 }
 ```

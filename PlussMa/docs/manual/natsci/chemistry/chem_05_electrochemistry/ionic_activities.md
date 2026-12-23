@@ -33,25 +33,24 @@ using namespace pluss::tils;
 namespace ec = pluss::ma::natsci::common::electrochem;
 
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
   out.print_defaults(PrintOptions{}.fixed(4).with_sep(""));
   // ionic strength of 0.01 mol/kg NaCl (charges +1, -1) and of 0.01 mol/kg CaCl2 (charges +2, -1, molalities 0.01 and 0.02)
-  out.writeln("I(NaCl 0.01 m)  ", flat(ec::ionic_strength(vec({0.01, 0.01}), vec({1.0, -1.0}))));
-  out.writeln("I(CaCl2 0.01 m) ", flat(ec::ionic_strength(vec({0.01, 0.02}), vec({2.0, -1.0}))));
+  out.writeln("I(NaCl 0.01 m)  ", ec::ionic_strength(vec({0.01, 0.01}), vec({1.0, -1.0})));
+  out.writeln("I(CaCl2 0.01 m) ", ec::ionic_strength(vec({0.01, 0.02}), vec({2.0, -1.0})));
   // a mixed solution on a leading axis: three solutions of NaCl + Na2SO4 (species Na+, Cl-, SO4 2-)
   const auto m = pluss::series::make({{0.1, 0.1, 0.0}, {0.1, 0.0, 0.05}, {0.2, 0.1, 0.05}}).to(pluss::ScalarType::Float64);
-  out.writeln("I for three mixtures ", flat(ec::ionic_strength(m, vec({1.0, -1.0, -2.0}))));
+  out.writeln("I for three mixtures ", ec::ionic_strength(m, vec({1.0, -1.0, -2.0})));
 }
 ```
 
 Output
 
 ```text
-I(NaCl 0.01 m)  [0.0100]
-I(CaCl2 0.01 m) [0.0300]
+I(NaCl 0.01 m)  0.0100
+I(CaCl2 0.01 m) 0.0300
 I for three mixtures [0.1000, 0.1500, 0.2500]
 ```
 <!-- /example -->
@@ -71,18 +70,17 @@ using namespace pluss::tils;
 namespace ec = pluss::ma::natsci::common::electrochem;
 
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
   out.print_defaults(PrintOptions{}.fixed(4).with_sep(""));
   const auto ionic = vec({0.0001, 0.001, 0.01, 0.1, 0.5});
-  out.writeln("ionic strength              ", flat(ionic));
+  out.writeln("ionic strength              ", ionic);
   // gamma for a singly charged ion in the limiting law and in the Davies equation
-  out.writeln("gamma+ limiting (z = 1)     ", flat(ec::log10_gamma_limiting(ionic, 1.0).mul(std::log(10.0)).exp()));
-  out.writeln("gamma+ Davies   (z = 1)     ", flat(ec::log10_gamma_davies(ionic, 1.0).mul(std::log(10.0)).exp()));
+  out.writeln("gamma+ limiting (z = 1)     ", ec::log10_gamma_limiting(ionic, 1.0).mul(std::log(10.0)).exp());
+  out.writeln("gamma+ Davies   (z = 1)     ", ec::log10_gamma_davies(ionic, 1.0).mul(std::log(10.0)).exp());
   // a doubly charged ion is pulled in much harder
-  out.writeln("gamma Davies    (z = 2)     ", flat(ec::log10_gamma_davies(ionic, 2.0).mul(std::log(10.0)).exp()));
+  out.writeln("gamma Davies    (z = 2)     ", ec::log10_gamma_davies(ionic, 2.0).mul(std::log(10.0)).exp());
 }
 ```
 
@@ -111,22 +109,21 @@ using namespace pluss::tils;
 namespace ec = pluss::ma::natsci::common::electrochem;
 
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
   out.print_defaults(PrintOptions{}.fixed(4).with_sep(""));
   // mean activity coefficient of a 1:1 salt (z+ = 1, z- = -1) and of a 2:1 salt (z+ = 2, z- = -1)
   const auto ionic = vec({0.01, 0.05, 0.1, 0.3});
-  out.writeln("ionic strength     ", flat(ionic));
-  out.writeln("1:1 salt           ", flat(ec::mean_activity_davies(ionic, 1.0, -1.0)));
-  out.writeln("2:1 salt           ", flat(ec::mean_activity_davies(ionic, 2.0, -1.0)));
+  out.writeln("ionic strength     ", ionic);
+  out.writeln("1:1 salt           ", ec::mean_activity_davies(ionic, 1.0, -1.0));
+  out.writeln("2:1 salt           ", ec::mean_activity_davies(ionic, 2.0, -1.0));
   // effect on a cell potential: Ag+ at 0.001 and 0.1 mol/kg, activity replaces concentration in the Nernst quotient
   const auto m = vec({0.001, 0.1});
   const auto gam = ec::mean_activity_davies(m, 1.0, -1.0);
   const auto t = vec({298.15, 298.15});
-  out.writeln("potential (V), ideal    ", flat(ec::nernst(vec({0.80, 0.80}), t, 1.0, m.reciprocal())));
-  out.writeln("potential (V), activity ", flat(ec::nernst(vec({0.80, 0.80}), t, 1.0, m.mul(gam).reciprocal())));
+  out.writeln("potential (V), ideal    ", ec::nernst(vec({0.80, 0.80}), t, 1.0, m.reciprocal()));
+  out.writeln("potential (V), activity ", ec::nernst(vec({0.80, 0.80}), t, 1.0, m.mul(gam).reciprocal()));
 }
 ```
 
@@ -163,7 +160,6 @@ using namespace pluss::tils;
 namespace ec = pluss::ma::natsci::common::electrochem;
 
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -176,9 +172,9 @@ int main() {
   }
   // the Davies equation at ionic strength 2 mol/kg: the limiting law keeps falling, Davies turns up
   const auto ionic = vec({0.5, 1.0, 2.0, 4.0});
-  out.writeln("ionic strength           ", flat(ionic));
-  out.writeln("gamma limiting law       ", flat(ec::log10_gamma_limiting(ionic, 1.0).mul(std::log(10.0)).exp()));
-  out.writeln("gamma Davies             ", flat(ec::log10_gamma_davies(ionic, 1.0).mul(std::log(10.0)).exp()));
+  out.writeln("ionic strength           ", ionic);
+  out.writeln("gamma limiting law       ", ec::log10_gamma_limiting(ionic, 1.0).mul(std::log(10.0)).exp());
+  out.writeln("gamma Davies             ", ec::log10_gamma_davies(ionic, 1.0).mul(std::log(10.0)).exp());
 }
 ```
 

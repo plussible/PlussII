@@ -32,7 +32,6 @@ namespace biology = pluss::ma::natsci::biology;
 namespace dynamics = biology::dynamics;
 namespace systems = biology::systems;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 namespace binding = systems::binding;
 int main() {
@@ -41,10 +40,10 @@ int main() {
   // how much receptor is bound when the ligand is not in great excess? The exact quadratic solution, for a receptor total of 1 and Kd = 1, over a range of ligand totals
   const auto ligand = vec({0.1, 0.5, 1.0, 2.0, 5.0, 20.0});
   const auto bound = systems::binding::receptor_ligand(vec({1.0, 1.0, 1.0, 1.0, 1.0, 1.0}), ligand, 1.0);
-  out.writeln("total ligand                  ", flat(ligand));
-  out.writeln("fraction of receptor bound    ", flat(bound));
+  out.writeln("total ligand                  ", ligand);
+  out.writeln("fraction of receptor bound    ", bound);
   // the simple hyperbola L / (Kd + L) overestimates binding because it ignores the ligand used up
-  out.writeln("hyperbola ignoring depletion  ", flat(ligand.div(ligand.add(1.0))));
+  out.writeln("hyperbola ignoring depletion  ", ligand.div(ligand.add(1.0)));
 }
 ```
 
@@ -76,7 +75,6 @@ namespace biology = pluss::ma::natsci::biology;
 namespace dynamics = biology::dynamics;
 namespace systems = biology::systems;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -84,7 +82,7 @@ int main() {
   // two ligands compete for one receptor, with Kd 1 and 10: total receptor 1, ligand 1 at 2 and ligand 2 at 0.5, 5 and 20 (every total must be positive)
   for (double second : {0.5, 5.0, 20.0}) {
     const auto r = systems::binding::competitive(vec({1.0}), vec({2.0, second}).reshape({1, 2}), vec({1.0, 10.0}));
-    out.writeln("second ligand total ", second, ": occupancy by each = ", flat(r.occupancy), ", free receptor = ", flat(r.free_receptor), ", free ligands = ", flat(r.free_ligand));
+    out.writeln("second ligand total ", second, ": occupancy by each = ", r.occupancy, ", free receptor = ", r.free_receptor, ", free ligands = ", r.free_ligand);
   }
 }
 ```
@@ -92,9 +90,9 @@ int main() {
 Output
 
 ```text
-second ligand total 0.5000: occupancy by each = [0.5760, 0.0194], free receptor = [0.4045], free ligands = [1.4240, 0.4806]
-second ligand total 5.0000: occupancy by each = [0.5023, 0.1623], free receptor = [0.3354], free ligands = [1.4977, 4.8377]
-second ligand total 20.0000: occupancy by each = [0.3571, 0.4255], free receptor = [0.2174], free ligands = [1.6429, 19.5745]
+second ligand total 0.5000: occupancy by each = [[0.5760, 0.0194]], free receptor = [0.4045], free ligands = [[1.4240, 0.4806]]
+second ligand total 5.0000: occupancy by each = [[0.5023, 0.1623]], free receptor = [0.3354], free ligands = [[1.4977, 4.8377]]
+second ligand total 20.0000: occupancy by each = [[0.3571, 0.4255]], free receptor = [0.2174], free ligands = [[1.6429, 19.5745]]
 ```
 <!-- /example -->
 
@@ -117,7 +115,6 @@ namespace biology = pluss::ma::natsci::biology;
 namespace dynamics = biology::dynamics;
 namespace systems = biology::systems;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 namespace binding = systems::binding;
 int main() {
@@ -125,12 +122,12 @@ int main() {
   out.print_defaults(PrintOptions{}.fixed(4).with_sep(""));
   // cooperative binding to a four-site protein (hemoglobin-like): MWC with n = 4 against four independent sites
   const auto ligand = vec({0.1, 0.5, 1.0, 2.0, 5.0, 10.0, 30.0});
-  out.writeln("ligand                       ", flat(ligand));
-  out.writeln("MWC, L = 1000, c = 0.01, n=4 ", flat(binding::mwc(ligand, 1.0, 0.01, 1000.0, 4)));
-  out.writeln("independent sites (L = 0)    ", flat(binding::mwc(ligand, 1.0, 0.01, 0.0, 4)));
+  out.writeln("ligand                       ", ligand);
+  out.writeln("MWC, L = 1000, c = 0.01, n=4 ", binding::mwc(ligand, 1.0, 0.01, 1000.0, 4));
+  out.writeln("independent sites (L = 0)    ", binding::mwc(ligand, 1.0, 0.01, 0.0, 4));
   // the Adair equation with cumulative constants beta_k: ln beta for 4 sites, receptor 1e-3 and the same ligand totals
   const auto ln_beta = vec({std::log(4.0), std::log(6.0 * 4.0), std::log(4.0 * 80.0), std::log(2000.0)});
-  out.writeln("Adair mean occupancy         ", flat(binding::adair(vec({1e-3, 1e-3, 1e-3, 1e-3, 1e-3, 1e-3, 1e-3}), ligand, ln_beta.unsqueeze(0).expand({7, 4}).contiguous())));
+  out.writeln("Adair mean occupancy         ", binding::adair(vec({1e-3, 1e-3, 1e-3, 1e-3, 1e-3, 1e-3, 1e-3}), ligand, ln_beta.unsqueeze(0).expand({7, 4}).contiguous()));
 }
 ```
 
@@ -168,27 +165,26 @@ namespace biology = pluss::ma::natsci::biology;
 namespace dynamics = biology::dynamics;
 namespace systems = biology::systems;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 namespace binding = systems::binding;
 int main() {
   OutputEngine out;
   out.print_defaults(PrintOptions{}.fixed(4).with_sep(""));
   // every total must be positive
-  try { out.writeln("zero second ligand: ", flat(binding::competitive(vec({1.0}), vec({2.0, 0.0}).reshape({1, 2}), vec({1.0, 10.0})).occupancy)); }
+  try { out.writeln("zero second ligand: ", binding::competitive(vec({1.0}), vec({2.0, 0.0}).reshape({1, 2}), vec({1.0, 10.0})).occupancy); }
   catch (const pluss::Error &e) { out.writeln("zero second ligand: ", e.message()); }
   // the number of dissociation constants must match the number of ligands
-  try { out.writeln("two ligands, three Kd: ", flat(binding::competitive(vec({1.0}), vec({2.0, 1.0}).reshape({1, 2}), vec({1.0, 10.0, 5.0})).occupancy)); }
+  try { out.writeln("two ligands, three Kd: ", binding::competitive(vec({1.0}), vec({2.0, 1.0}).reshape({1, 2}), vec({1.0, 10.0, 5.0})).occupancy); }
   catch (const pluss::Error &e) { out.writeln("two ligands, three Kd: ", e.message()); }
   // a hyperbola is only right when the receptor is much smaller than Kd: at 100 times Kd the error is large
   const auto exact = binding::receptor_ligand(vec({100.0}), vec({100.0}), 1.0);
-  out.writeln("receptor 100 Kd, ligand 100 Kd: exact bound fraction ", flat(exact.div(100.0)), ", hyperbola ", 100.0 / 101.0);
+  out.writeln("receptor 100 Kd, ligand 100 Kd: exact bound fraction ", exact.div(100.0), ", hyperbola ", 100.0 / 101.0);
 }
 ```
 
 Output
 
 ```text
-zero second ligand: [0.5858, 0.0000]
+zero second ligand: [[0.5858, 0.0000]]
 two ligands, three Kd: broadcast: incompatible shapes
 receptor 100 Kd, ligand 100 Kd: exact bound fraction [0.9049], hyperbola 0.9901
 ```

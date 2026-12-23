@@ -3,7 +3,6 @@
 
 using namespace pluss::tils;
 namespace quantum = pluss::ma::natsci::chemistry::quantum;
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 // H2 in a minimal basis at a bond length of 1.4 bohr: the two 1s functions on the two nuclei.
 // overlap S, core Hamiltonian h = T + V, and the repulsion integrals (mu nu | lambda sigma) with axes (mu, nu, lambda, sigma).
@@ -27,7 +26,7 @@ int main() {
   out.writeln("converged               ", result.converged.item<bool>() ? "yes" : "no", " after ", result.iterations, " iterations");
   out.writeln("total energy (hartree)  ", result.total_energy.item<double>());
   out.writeln("electronic energy       ", result.electronic_energy.item<double>());
-  out.writeln("orbital energies        ", flat(result.orbital_energy));
-  out.writeln("bonding orbital C[:,0]  ", flat(result.coefficients.select(1, 0)));
-  out.writeln("antibonding C[:,1]      ", flat(result.coefficients.select(1, 1)));
+  out.writeln("orbital energies        ", result.orbital_energy);
+  out.writeln("bonding orbital C[:,0]  ", result.coefficients.select(1, 0));
+  out.writeln("antibonding C[:,1]      ", result.coefficients.select(1, 1));
 }

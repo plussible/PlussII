@@ -8,7 +8,6 @@ namespace natsci = pluss::ma::natsci;
 namespace thermo = natsci::physics::thermo;
 namespace common = natsci::common;
 static pluss::Series vec(std::vector<double> v, std::vector<std::int64_t> shape = {}) { auto s = shape.empty() ? pluss::series::make(v) : pluss::series::make(v, shape); return s.to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 // NASA seven-coefficient polynomials: cp/R = a0 + a1 T + a2 T^2 + a3 T^3 + a4 T^4, with the enthalpy and entropy constants a5, a6
 static thermo::SpeciesData nitrogen() {
   pluss::ma::natsci::physics::thermo::SpeciesData s; s.name = "N2"; s.composition = {{"N", 2.0}}; s.molar_mass = 0.0280134; s.t_min = 300.0; s.t_mid = 1000.0; s.t_max = 5000.0;
@@ -35,12 +34,12 @@ int main() {
   out.print_defaults(PrintOptions{}.fixed(4).with_sep(""));
   const auto model = gases();
   // outside the declared range the polynomial is still evaluated, silently: check() is what enforces the range
-  out.writeln("cp of N2 at 6000 K, no check: ", flat(model.cp_r(vec({6000.0})))[0] * 8.314, " J/mol/K");
+  out.writeln("cp of N2 at 6000 K, no check: ", (model.cp_r(vec({6000.0}))).reshape({-1}).select(0, 0).item<double>() * 8.314, " J/mol/K");
   try { model.check(vec({6000.0})); } catch (const pluss::Error &e) { out.writeln("check at 6000 K: ", e.message()); }
   try { model.check(vec({-5.0})); } catch (const pluss::Error &e) { out.writeln("check at -5 K: ", e.message()); }
   // a value meant as 25 degrees Celsius but typed as kelvin is far outside the fitted range, and props accepts it
   const auto cold = common::TemperaturePoint<pluss::Series>::from_si(vec({25.0}));
-  out.writeln("25 K accepted: cp of N2 = ", flat(pluss::ma::natsci::physics::thermo::props(model, cold).cp.si_value())[0], " J/mol/K");
+  out.writeln("25 K accepted: cp of N2 = ", (pluss::ma::natsci::physics::thermo::props(model, cold).cp.si_value()).reshape({-1}).select(0, 0).item<double>(), " J/mol/K");
   // a model built in double precision with a single-precision temperature
   try { (void)model.cp_r(vec({300.0}).to(pluss::ScalarType::Float32)); } catch (const pluss::Error &e) { out.writeln("dtype: ", e.message()); }
   // two species of the same name, and a molar mass in g/mol instead of kg/mol
@@ -48,5 +47,5 @@ int main() {
   const auto grams = common::ScalarQuantity<pluss::ma::natsci::physics::thermo::MolarMass>::from_si(28.0134);
   const auto temperature = common::TemperaturePoint<pluss::Series>::from_si(vec({300.0}));
   const auto one = pluss::ma::natsci::physics::thermo::Nasa7({nitrogen()}, vec({300.0}));
-  out.writeln("cp of N2 per mass with the molar mass in g/mol (J/kg/K): ", flat(pluss::ma::natsci::physics::thermo::mass_props(one, temperature, grams).cp.si_value())[0], " instead of ", flat(pluss::ma::natsci::physics::thermo::mass_props(one, temperature, common::ScalarQuantity<pluss::ma::natsci::physics::thermo::MolarMass>::from_si(0.0280134)).cp.si_value())[0]);
+  out.writeln("cp of N2 per mass with the molar mass in g/mol (J/kg/K): ", (pluss::ma::natsci::physics::thermo::mass_props(one, temperature, grams).cp.si_value()).reshape({-1}).select(0, 0).item<double>(), " instead of ", (pluss::ma::natsci::physics::thermo::mass_props(one, temperature, common::ScalarQuantity<pluss::ma::natsci::physics::thermo::MolarMass>::from_si(0.0280134)).cp.si_value()).reshape({-1}).select(0, 0).item<double>());
 }

@@ -8,7 +8,6 @@ namespace chemistry = pluss::ma::natsci::chemistry;
 namespace kinetics = chemistry::kinetics;
 using chemistry::thermo::SpeciesData;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 // one species: name, atoms, molar mass (kg/mol), NASA-7 validity range, and the low- and high-temperature coefficient sets
 static SpeciesData species(const char *name, std::vector<std::pair<std::string, double>> atoms, double mass, double t_min, double t_mid, double t_max,
@@ -46,16 +45,16 @@ int main() {
   const auto both = build(true), forward_only = build(false);
   const auto t = vec({3000.0});
   const auto c = vec({4.0, 8.0, 20.0}).reshape({1, 3});
-  out.writeln("reversible:   forward ", flat(both.rates_of_progress(t, c).forward), "  reverse ", flat(both.rates_of_progress(t, c).reverse));
-  out.writeln("irreversible: forward ", flat(forward_only.rates_of_progress(t, c).forward), "  reverse ", flat(forward_only.rates_of_progress(t, c).reverse));
+  out.writeln("reversible:   forward ", both.rates_of_progress(t, c).forward, "  reverse ", both.rates_of_progress(t, c).reverse);
+  out.writeln("irreversible: forward ", forward_only.rates_of_progress(t, c).forward, "  reverse ", forward_only.rates_of_progress(t, c).reverse);
   // reading the mechanism back: the names in order, the elements, and the matrices that connect species to reactions and atoms
   out.print_defaults(PrintOptions{}.fixed(0).with_sep(""));
   for (const auto &name : both.names()) out.write(name, " ");
   out.writeln("  (index of O = ", both.index("O"), ")");
   for (const auto &element : both.elements()) out.write(element, " ");
   out.writeln("  elements");
-  out.writeln("stoichiometry [reaction x species]  ", flat(both.stoichiometry()));
-  out.writeln("composition   [species x element]   ", flat(both.composition()));
+  out.writeln("stoichiometry [reaction x species]  ", both.stoichiometry());
+  out.writeln("composition   [species x element]   ", both.composition());
   out.print_defaults(PrintOptions{}.sci(4).with_sep(""));
-  out.writeln("has molar masses: ", both.has_molar_masses() ? "yes" : "no", "   molar masses (kg/mol) ", std::vector<double>{flat(both.molar_masses())[0], flat(both.molar_masses())[1], flat(both.molar_masses())[2]});
+  out.writeln("has molar masses: ", both.has_molar_masses() ? "yes" : "no", "   molar masses (kg/mol) ", std::vector<double>{(both.molar_masses()).reshape({-1}).select(0, 0).item<double>(), (both.molar_masses()).reshape({-1}).select(0, 1).item<double>(), (both.molar_masses()).reshape({-1}).select(0, 2).item<double>()});
 }

@@ -8,7 +8,6 @@ namespace natsci = pluss::ma::natsci;
 namespace mechanics = natsci::physics::mechanics;
 namespace common = natsci::common;
 static pluss::Series vec(std::vector<double> v, std::vector<std::int64_t> shape = {}) { auto s = shape.empty() ? pluss::series::make(v) : pluss::series::make(v, shape); return s.to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 using Mass = common::SeriesQuantity<common::Mass>;
 using Len = common::SeriesQuantity<common::Length>;
 using Spd = common::SeriesQuantity<common::Speed>;
@@ -40,10 +39,10 @@ int main() {
   catch (const pluss::Error &e) { out.writeln("negative softening: ", e.message()); }
   // a step that is too large for a close pair: energy grows instead of staying put
   auto pair = pluss::ma::natsci::physics::mechanics::make(Mass::from_si(vec({1.0, 1.0})), Len::from_si(vec({-0.5, 0, 0, 0.5, 0, 0}, {2, 3})), Spd::from_si(vec({0, -0.3, 0, 0, 0.3, 0}, {2, 3})));
-  const double e0 = flat(pluss::ma::natsci::physics::mechanics::total_energy(pair, G).si_value())[0];
+  const double e0 = (pluss::ma::natsci::physics::mechanics::total_energy(pair, G).si_value()).reshape({-1}).select(0, 0).item<double>();
   for (double dt : {0.001, 0.05, 0.25}) {
     auto b = pair;
     for (int i = 0; i < static_cast<int>(40.0 / dt); ++i) b = pluss::ma::natsci::physics::mechanics::gravity_step(b, common::ScalarQuantity<common::Time>::from_si(dt), G);
-    out.writeln("step ", dt, ": energy changed from ", e0, " to ", flat(pluss::ma::natsci::physics::mechanics::total_energy(b, G).si_value())[0]);
+    out.writeln("step ", dt, ": energy changed from ", e0, " to ", (pluss::ma::natsci::physics::mechanics::total_energy(b, G).si_value()).reshape({-1}).select(0, 0).item<double>());
   }
 }

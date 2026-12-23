@@ -31,7 +31,6 @@ namespace dynamics = biology::dynamics;
 namespace control = biology::metabolism::control;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::initializer_list<std::initializer_list<double>> m) { return pluss::series::make(m).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 // an adenylate-like pair of species: A (charged) and B (discharged), A + B = T always. Reaction 1 charges B -> A at rate k1 B, reactions 2 and 3
 // discharge A -> B at rates k2 A and k3 A. Stoichiometry [species, reactions]
 static pluss::Series stoich() { return mat({{1.0, -1.0, -1.0}, {-1.0, 1.0, 1.0}}); }
@@ -49,12 +48,12 @@ int main() {
   // the conservation laws are the left null space of N: combinations of species that never change
   const auto gamma = control::conservation_laws(n);
   out.writeln("number of conservation laws ", std::vector<double>{static_cast<double>(gamma.size(0))});
-  out.writeln("Gamma (one row, normalised, sign arbitrary) ", flat(gamma.abs()));
-  out.writeln("Gamma N (should be 0)       ", flat(gamma.matmul(n).abs()));
+  out.writeln("Gamma (one row, normalised, sign arbitrary) ", gamma.abs());
+  out.writeln("Gamma N (should be 0)       ", gamma.matmul(n).abs());
   // the free directions are the species changes that the conservation laws allow
   const auto free = control::free_directions(gamma);
-  out.writeln("free directions (one column) ", flat(free.abs()));
-  out.writeln("Gamma times free directions  ", flat(gamma.matmul(free).abs()));
+  out.writeln("free directions (one column) ", free.abs());
+  out.writeln("Gamma times free directions  ", gamma.matmul(free).abs());
   // a pathway with no conservation: S -> X1 -> X2 -> P has no moiety conserved, so Gamma has no rows
   const auto open = control::conservation_laws(mat({{1.0, -1.0, 0.0}, {0.0, 1.0, -1.0}}));
   out.writeln("laws of the open chain      ", std::vector<double>{static_cast<double>(open.size(0))});
@@ -65,10 +64,10 @@ Output
 
 ```text
 number of conservation laws [1.0000]
-Gamma (one row, normalised, sign arbitrary) [0.7071, 0.7071]
-Gamma N (should be 0)       [0.0000, 0.0000, 0.0000]
-free directions (one column) [0.7071, 0.7071]
-Gamma times free directions  [0.0000]
+Gamma (one row, normalised, sign arbitrary) [[0.7071, 0.7071]]
+Gamma N (should be 0)       [[0.0000, 0.0000, 0.0000]]
+free directions (one column) [[0.7071], [0.7071]]
+Gamma times free directions  [[0.0000]]
 laws of the open chain      [0.0000]
 ```
 <!-- /example -->
@@ -92,7 +91,6 @@ namespace dynamics = biology::dynamics;
 namespace control = biology::metabolism::control;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::initializer_list<std::initializer_list<double>> m) { return pluss::series::make(m).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 // an adenylate-like pair of species: A (charged) and B (discharged), A + B = T always. Reaction 1 charges B -> A at rate k1 B, reactions 2 and 3
 // discharge A -> B at rates k2 A and k3 A. Stoichiometry [species, reactions]
 static pluss::Series stoich() { return mat({{1.0, -1.0, -1.0}, {-1.0, 1.0, 1.0}}); }
@@ -111,9 +109,9 @@ int main() {
   const auto gamma = control::conservation_laws(n);
   // the steady state with the total A + B = 10 as the conservation constraint
   const auto steady = control::steady_state(v, n, vec({5.0, 5.0}), gamma, vec({10.0 / std::sqrt(2.0)}));
-  out.writeln("steady state (A, B) ", flat(steady.state), "  converged ", steady.converged ? "yes" : "no");
-  out.writeln("sum A + B           ", std::vector<double>{flat(steady.state)[0] + flat(steady.state)[1]});
-  out.writeln("fluxes (v1, v2, v3) ", flat(v(steady.state)));
+  out.writeln("steady state (A, B) ", steady.state, "  converged ", steady.converged ? "yes" : "no");
+  out.writeln("sum A + B           ", std::vector<double>{(steady.state).reshape({-1}).select(0, 0).item<double>() + (steady.state).reshape({-1}).select(0, 1).item<double>()});
+  out.writeln("fluxes (v1, v2, v3) ", v(steady.state));
 }
 ```
 
@@ -145,7 +143,6 @@ namespace dynamics = biology::dynamics;
 namespace control = biology::metabolism::control;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::initializer_list<std::initializer_list<double>> m) { return pluss::series::make(m).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 // an adenylate-like pair of species: A (charged) and B (discharged), A + B = T always. Reaction 1 charges B -> A at rate k1 B, reactions 2 and 3
 // discharge A -> B at rates k2 A and k3 A. Stoichiometry [species, reactions]
 static pluss::Series stoich() { return mat({{1.0, -1.0, -1.0}, {-1.0, 1.0, 1.0}}); }
@@ -169,13 +166,13 @@ int main() {
   const auto c = control::coefficients(n, e, gamma);
   const auto cj = control::scale_flux(c.flux, flux);
   const auto cs = control::scale_concentration(c.concentration, x, flux);
-  out.writeln("scaled flux control of reaction 1 (rows: fluxes, columns: reactions) ", flat(cj.select(0, 0)));
-  out.writeln("scaled concentration control of A (columns: reactions)            ", flat(cs.select(0, 0)));
-  out.writeln("scaled elasticities (reactions x species) ", flat(control::scale_elasticities(e, x, flux)));
+  out.writeln("scaled flux control of reaction 1 (rows: fluxes, columns: reactions) ", cj.select(0, 0));
+  out.writeln("scaled concentration control of A (columns: reactions)            ", cs.select(0, 0));
+  out.writeln("scaled elasticities (reactions x species) ", control::scale_elasticities(e, x, flux));
   // the summation theorem: scaled flux coefficients add to 1 and scaled concentration coefficients to 0
-  out.writeln("summation defect  ", flat(control::summation_defect(cj, cs)));
+  out.writeln("summation defect  ", control::summation_defect(cj, cs));
   // the connectivity theorem on the free directions
-  out.writeln("connectivity defect ", flat(control::connectivity_defect(c, e, control::free_directions(gamma))));
+  out.writeln("connectivity defect ", control::connectivity_defect(c, e, control::free_directions(gamma)));
 }
 ```
 
@@ -184,9 +181,9 @@ Output
 ```text
 scaled flux control of reaction 1 (rows: fluxes, columns: reactions) [0.4000, 0.3000, 0.3000]
 scaled concentration control of A (columns: reactions)            [0.4000, -0.2000, -0.2000]
-scaled elasticities (reactions x species) [0.0000, 1.0000, 1.0000, 0.0000, 1.0000, 0.0000]
-summation defect  [0.0000]
-connectivity defect [0.0000]
+scaled elasticities (reactions x species) [[0.0000, 1.0000], [1.0000, 0.0000], [1.0000, 0.0000]]
+summation defect  0.0000
+connectivity defect 0.0000
 ```
 <!-- /example -->
 
@@ -209,7 +206,6 @@ namespace dynamics = biology::dynamics;
 namespace control = biology::metabolism::control;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::initializer_list<std::initializer_list<double>> m) { return pluss::series::make(m).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 // an adenylate-like pair of species: A (charged) and B (discharged), A + B = T always. Reaction 1 charges B -> A at rate k1 B, reactions 2 and 3
 // discharge A -> B at rates k2 A and k3 A. Stoichiometry [species, reactions]
 static pluss::Series stoich() { return mat({{1.0, -1.0, -1.0}, {-1.0, 1.0, 1.0}}); }
@@ -236,23 +232,23 @@ int main() {
   const auto steady = control::steady_state(v, n, vec({5.0, 5.0}), gamma, vec({total}));
   const auto x = steady.state;
   const auto dvdp = control::parameter_derivatives(vp, x, p);
-  out.writeln("dv/dp (rows: reactions, columns: k1, k2, k3) ", flat(dvdp));
+  out.writeln("dv/dp (rows: reactions, columns: k1, k2, k3) ", dvdp);
   const auto c = control::coefficients(n, control::elasticities(v, x), gamma);
   // the response of the steady state to each parameter: R = C dv/dp
   const auto response = control::response(c.concentration, dvdp);
-  out.writeln("d(A, B) / d(k1, k2, k3) (rows A and B) ", flat(response));
+  out.writeln("d(A, B) / d(k1, k2, k3) (rows A and B) ", response);
   // check by changing k1 by a little and solving again
   const auto v2 = rates(3.0 + 1e-5, 1.0, 1.0);
   const auto again = control::steady_state(v2, n, vec({5.0, 5.0}), gamma, vec({total}));
-  out.writeln("finite-difference dA/dk1 ", std::vector<double>{(flat(again.state)[0] - flat(x)[0]) / 1e-5});
+  out.writeln("finite-difference dA/dk1 ", std::vector<double>{((again.state).reshape({-1}).select(0, 0).item<double>() - (x).reshape({-1}).select(0, 0).item<double>()) / 1e-5});
 }
 ```
 
 Output
 
 ```text
-dv/dp (rows: reactions, columns: k1, k2, k3) [4.0000, 0.0000, 0.0000, 0.0000, 6.0000, 0.0000, 0.0000, 0.0000, 6.0000]
-d(A, B) / d(k1, k2, k3) (rows A and B) [0.8000, -1.2000, -1.2000, -0.8000, 1.2000, 1.2000]
+dv/dp (rows: reactions, columns: k1, k2, k3) [[4.0000, 0.0000, 0.0000], [0.0000, 6.0000, 0.0000], [0.0000, 0.0000, 6.0000]]
+d(A, B) / d(k1, k2, k3) (rows A and B) [[0.8000, -1.2000, -1.2000], [-0.8000, 1.2000, 1.2000]]
 finite-difference dA/dk1 [0.8000]
 ```
 <!-- /example -->
@@ -283,7 +279,6 @@ namespace dynamics = biology::dynamics;
 namespace control = biology::metabolism::control;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::initializer_list<std::initializer_list<double>> m) { return pluss::series::make(m).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 // an adenylate-like pair of species: A (charged) and B (discharged), A + B = T always. Reaction 1 charges B -> A at rate k1 B, reactions 2 and 3
 // discharge A -> B at rates k2 A and k3 A. Stoichiometry [species, reactions]
 static pluss::Series stoich() { return mat({{1.0, -1.0, -1.0}, {-1.0, 1.0, 1.0}}); }

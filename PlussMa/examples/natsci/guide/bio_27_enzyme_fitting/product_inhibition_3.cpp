@@ -9,11 +9,10 @@ namespace fitting = biology::systems::enzyme_fitting;
 namespace enzymes = biology::systems::enzymes;
 namespace dynamics = biology::dynamics;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 static pluss::Series inhibited(const pluss::Series &times, const pluss::Series &s0, double noise, std::uint64_t seed) {
   const double vmax = 1.1, km = 1.8, kp = 0.6;
-  const auto t = flat(times);
+  const auto t = times.items<double>();
   std::vector<pluss::Series> columns;
   pluss::Series s = s0;
   double now = 0.0;
@@ -35,7 +34,7 @@ int main() {
   data.initial = vec({0.4, 1.0, 2.5, 6.0});
   data.substrate = inhibited(data.times, data.initial, 0.01, 11);
   const auto result = fitting::fit_product_inhibition(data, fitting::initial_guess(data, true));
-  const auto beta = flat(result.fit.beta);
+  const auto beta = result.fit.beta.reshape({-1}).items<double>();
 
   // a held-out experiment: starting concentration 4, new noise. Predict it from the fit and compare with the measurements
   const auto s0 = vec({4.0});
@@ -44,12 +43,12 @@ int main() {
   std::vector<double> predicted;
   double now = 0.0;
   pluss::Series s = s0;
-  for (double next : flat(data.times)) {
+  for (double next : data.times.items<double>()) {
     s = dynamics::simulate(rate, s, now, next, 200);
     now = next;
-    predicted.push_back(flat(s)[0]);
+    predicted.push_back(s.reshape({-1}).select(0, 0).item<double>());
   }
-  out.writeln("held-out measurements  ", flat(held));
+  out.writeln("held-out measurements  ", held);
   out.writeln("predicted by the fit   ", predicted);
   const auto residual = held.reshape({held.numel()}).sub(vec(predicted));
   out.writeln("rms prediction error   ", std::vector<double>{residual.square().mean().sqrt().item<double>()});

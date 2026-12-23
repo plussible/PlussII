@@ -33,7 +33,6 @@ namespace tr = pluss::ma::natsci::chemistry::transport;
 
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::vector<double> v, std::int64_t r, std::int64_t c) { return pluss::make_series(v, {r, c}).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 // Lennard-Jones data: geometry (0 atom, 1 linear), well depth / k_B in K, diameter in angstrom, dipole, rotational relaxation, molar mass in kg/mol
 static std::vector<tr::SpeciesData> gases() {
@@ -51,12 +50,12 @@ int main() {
   const auto p = model.species_properties(vec({300.0}), cp);
   out.print_defaults(PrintOptions{}.fixed(3).with_sep(""));
   out.writeln("species                      N2, O2, Ar, He, H2");
-  out.writeln("viscosity (micro Pa s)       ", flat(p.viscosity.mul(1e6)));
-  out.writeln("conductivity (mW / m / K)    ", flat(p.conductivity.mul(1e3)));
+  out.writeln("viscosity (micro Pa s)       ", p.viscosity.mul(1e6));
+  out.writeln("conductivity (mW / m / K)    ", p.conductivity.mul(1e3));
   // the same properties at three temperatures: a leading axis of temperatures gives [3, S]
   const auto q = model.species_properties(vec({300.0, 600.0, 1200.0}), mat({3.5, 3.5, 2.5, 2.5, 3.5, 3.5, 3.5, 2.5, 2.5, 3.5, 3.5, 3.5, 2.5, 2.5, 3.5}, 3, 5));
-  out.writeln("N2 viscosity at 300, 600, 1200 K (micro Pa s) ", flat(q.viscosity.select(-1, 0).mul(1e6)));
-  out.writeln("Ar viscosity at 300, 600, 1200 K (micro Pa s) ", flat(q.viscosity.select(-1, 2).mul(1e6)));
+  out.writeln("N2 viscosity at 300, 600, 1200 K (micro Pa s) ", q.viscosity.select(-1, 0).mul(1e6));
+  out.writeln("Ar viscosity at 300, 600, 1200 K (micro Pa s) ", q.viscosity.select(-1, 2).mul(1e6));
 }
 ```
 
@@ -64,8 +63,8 @@ Output
 
 ```text
 species                      N2, O2, Ar, He, H2
-viscosity (micro Pa s)       [18.081, 20.650, 23.142, 19.858, 9.006]
-conductivity (mW / m / K)    [26.354, 26.319, 18.062, 154.689, 188.504]
+viscosity (micro Pa s)       [[18.081, 20.650, 23.142, 19.858, 9.006]]
+conductivity (mW / m / K)    [[26.354, 26.319, 18.062, 154.689, 188.504]]
 N2 viscosity at 300, 600, 1200 K (micro Pa s) [18.081, 29.619, 46.739]
 Ar viscosity at 300, 600, 1200 K (micro Pa s) [23.142, 39.222, 62.707]
 ```
@@ -89,7 +88,6 @@ namespace tr = pluss::ma::natsci::chemistry::transport;
 
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::vector<double> v, std::int64_t r, std::int64_t c) { return pluss::make_series(v, {r, c}).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 // Lennard-Jones data: geometry (0 atom, 1 linear), well depth / k_B in K, diameter in angstrom, dipole, rotational relaxation, molar mass in kg/mol
 static std::vector<tr::SpeciesData> gases() {
@@ -103,16 +101,16 @@ int main() {
   out.print_defaults(PrintOptions{}.fixed(4).with_sep(""));
   // the collision integrals depend only on the reduced temperature T* = T / (epsilon / k_B)
   const auto tstar = vec({0.5, 1.0, 2.0, 5.0, 10.0, 50.0});
-  out.writeln("reduced temperature  ", flat(tstar));
-  out.writeln("omega(2,2)*          ", flat(tr::omega22(tstar)));
-  out.writeln("omega(1,1)*          ", flat(tr::omega11(tstar)));
+  out.writeln("reduced temperature  ", tstar);
+  out.writeln("omega(2,2)*          ", tr::omega22(tstar));
+  out.writeln("omega(1,1)*          ", tr::omega11(tstar));
   // viscosity of argon over temperature, and the exponent in eta ~ T^n between neighbours
   const tr::GasTransport model(gases(), vec({300.0}));
   const auto t = vec({200.0, 400.0, 800.0, 1600.0});
   const auto cp = mat({2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5}, 4, 5);
   const auto eta = model.species_properties(t, cp).viscosity.select(-1, 2);
-  out.writeln("argon viscosity at 200, 400, 800, 1600 K (micro Pa s) ", flat(eta.mul(1e6)));
-  const auto v = flat(eta);
+  out.writeln("argon viscosity at 200, 400, 800, 1600 K (micro Pa s) ", eta.mul(1e6));
+  const auto v = eta.items<double>();
   out.writeln("local exponent between neighbours                      ", std::vector<double>{std::log2(v[1] / v[0]), std::log2(v[2] / v[1]), std::log2(v[3] / v[2])});
 }
 ```
@@ -146,7 +144,6 @@ namespace tr = pluss::ma::natsci::chemistry::transport;
 
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::vector<double> v, std::int64_t r, std::int64_t c) { return pluss::make_series(v, {r, c}).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 // Lennard-Jones data: geometry (0 atom, 1 linear), well depth / k_B in K, diameter in angstrom, dipole, rotational relaxation, molar mass in kg/mol
 static std::vector<tr::SpeciesData> gases() {
@@ -165,12 +162,12 @@ int main() {
   const double r = 8.31446261815324;
   const auto eucken = sp.viscosity.mul(3.75 * r).div(model.molar_masses());
   out.writeln("species                     N2, O2, Ar, He, H2");
-  out.writeln("conductivity (mW / m / K)   ", flat(sp.conductivity.mul(1e3)));
-  out.writeln("monatomic estimate          ", flat(eucken.mul(1e3)));
-  out.writeln("ratio                       ", flat(sp.conductivity.div(eucken)));
+  out.writeln("conductivity (mW / m / K)   ", sp.conductivity.mul(1e3));
+  out.writeln("monatomic estimate          ", eucken.mul(1e3));
+  out.writeln("ratio                       ", sp.conductivity.div(eucken));
   // the effect of the heat capacity: giving N2 extra internal degrees of freedom (cp/R = 4.5 at high temperature)
   const auto hot = model.species_properties(vec({300.0}), vec({4.5, 3.5, 2.5, 2.5, 3.5}));
-  out.writeln("N2 conductivity with cp/R = 3.5 and 4.5 (mW / m / K) ", std::vector<double>{flat(sp.conductivity)[0] * 1e3, flat(hot.conductivity)[0] * 1e3});
+  out.writeln("N2 conductivity with cp/R = 3.5 and 4.5 (mW / m / K) ", std::vector<double>{(sp.conductivity).reshape({-1}).select(0, 0).item<double>() * 1e3, (hot.conductivity).reshape({-1}).select(0, 0).item<double>() * 1e3});
 }
 ```
 
@@ -178,9 +175,9 @@ Output
 
 ```text
 species                     N2, O2, Ar, He, H2
-conductivity (mW / m / K)   [26.354, 26.319, 18.062, 154.689, 188.504]
-monatomic estimate          [20.124, 20.122, 18.062, 154.689, 139.291]
-ratio                       [1.310, 1.308, 1.000, 1.000, 1.353]
+conductivity (mW / m / K)   [[26.354, 26.319, 18.062, 154.689, 188.504]]
+monatomic estimate          [[20.124, 20.122, 18.062, 154.689, 139.291]]
+ratio                       [[1.310, 1.308, 1.000, 1.000, 1.353]]
 N2 conductivity with cp/R = 3.5 and 4.5 (mW / m / K) [26.354, 33.398]
 ```
 <!-- /example -->
@@ -210,7 +207,6 @@ namespace tr = pluss::ma::natsci::chemistry::transport;
 
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::vector<double> v, std::int64_t r, std::int64_t c) { return pluss::make_series(v, {r, c}).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 // Lennard-Jones data: geometry (0 atom, 1 linear), well depth / k_B in K, diameter in angstrom, dipole, rotational relaxation, molar mass in kg/mol
 static std::vector<tr::SpeciesData> gases() {

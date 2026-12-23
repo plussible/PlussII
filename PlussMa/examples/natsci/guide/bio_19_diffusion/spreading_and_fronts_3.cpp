@@ -10,7 +10,6 @@ namespace dynamics = biology::dynamics;
 namespace diffusion = biology::biophysics::diffusion;
 namespace spatial = biology::spatial;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -20,7 +19,7 @@ int main() {
   auto u = pluss::series::arange(0, 400, 1, pluss::ScalarType::Float64).lt(40.0).to(pluss::ScalarType::Float64).reshape({1, 400});    // one species, 400 cells
   const auto reaction = [](const pluss::Series &v) { return diffusion::fisher_kpp_reaction(v, 1.0); };
   const auto position = [&](const pluss::Series &field) {
-    const auto f = flat(field);
+    const auto f = field.reshape({-1}).items<double>();
     for (std::size_t i = 1; i < f.size(); ++i) if (f[i] < 0.5) return 0.25 * (i - 1 + (f[i - 1] - 0.5) / (f[i - 1] - f[i]));
     return 100.0;
   };

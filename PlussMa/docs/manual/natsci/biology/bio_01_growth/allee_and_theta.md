@@ -23,25 +23,24 @@ namespace growth = biology::population::growth;
 namespace dynamics = biology::dynamics;
 
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
   out.print_defaults(PrintOptions{}.fixed(4).with_sep(""));
   // strong Allee effect: r = 1, threshold A = 2, capacity K = 10
   const auto sizes = vec({1.0, 2.0, 5.0, 10.0});
-  out.writeln("size          ", flat(sizes));
-  out.writeln("Allee rate    ", flat(growth::strong_allee_rate(sizes, 1.0, 2.0, 10.0)));
+  out.writeln("size          ", sizes);
+  out.writeln("Allee rate    ", growth::strong_allee_rate(sizes, 1.0, 2.0, 10.0));
   // start just below and just above the threshold, integrate to t = 10
   const auto start = vec({1.9, 2.1});
   const auto rate = [](const pluss::Series &n) { return growth::strong_allee_rate(n, 1.0, 2.0, 10.0); };
-  out.writeln("start         ", flat(start));
-  out.writeln("size at t=10  ", flat(dynamics::simulate(rate, start, 0.0, 10.0, 400)));
+  out.writeln("start         ", start);
+  out.writeln("size at t=10  ", dynamics::simulate(rate, start, 0.0, 10.0, 400));
   // theta-logistic: theta below 1 slows growth near zero, above 1 delays the slowdown
   const auto n = vec({5.0, 5.0, 5.0});
   const auto theta = vec({0.5, 1.0, 2.0});
-  out.writeln("theta         ", flat(theta));
-  out.writeln("rate at n=5   ", flat(growth::theta_logistic_rate(n, 0.7, 10.0, theta)));
+  out.writeln("theta         ", theta);
+  out.writeln("rate at n=5   ", growth::theta_logistic_rate(n, 0.7, 10.0, theta));
 }
 ```
 
@@ -72,7 +71,6 @@ The threshold can be watched in a batch. The program starts five populations at 
 using namespace pluss::tils;
 namespace biology = pluss::ma::natsci::biology;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 namespace growth = biology::population::growth;
 namespace dynamics = biology::dynamics;
@@ -83,8 +81,8 @@ int main() {
   // a strong Allee effect with threshold 2 and capacity 10: a population on either side of 2, in one batch
   const auto start = vec({1.0, 1.9, 2.1, 4.0, 12.0});
   const auto rate = [](const pluss::Series &n) { return growth::strong_allee_rate(n, 1.0, 2.0, 10.0); };
-  out.writeln("start      ", flat(start));
-  for (double t : {2.0, 5.0, 10.0}) out.writeln("time ", t, "  ", flat(dynamics::simulate(rate, start, 0.0, t, 800)));
+  out.writeln("start      ", start);
+  for (double t : {2.0, 5.0, 10.0}) out.writeln("time ", t, "  ", dynamics::simulate(rate, start, 0.0, t, 800));
 }
 ```
 
@@ -112,7 +110,6 @@ The Allee effect can also be written with explicit births {math}`b_0 n/(b_1 + n)
 using namespace pluss::tils;
 namespace biology = pluss::ma::natsci::biology;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 namespace growth = biology::population::growth;
 
@@ -121,12 +118,12 @@ int main() {
   out.print_defaults(PrintOptions{}.fixed(4).with_sep(""));
   // the birth-death form of the Allee effect: births b0 n / (b1 + n), deaths d + c n; the rate is negative when the population is too sparse and again when it is overcrowded
   const auto n = vec({0.2, 0.5, 1.0, 2.0, 5.0, 10.0, 20.0, 40.0});
-  out.writeln("size                  ", flat(n));
-  out.writeln("rate dn/dt             ", flat(growth::allee_birth_death_rate(n, 4.0, 2.0, 0.5, 0.15)));
+  out.writeln("size                  ", n);
+  out.writeln("rate dn/dt             ", growth::allee_birth_death_rate(n, 4.0, 2.0, 0.5, 0.15));
   // the theta-logistic rate for a population at half capacity as theta increases
   const auto half = vec({5.0, 5.0, 5.0, 5.0});
-  out.writeln("theta                 ", flat(vec({0.25, 0.5, 1.0, 4.0})));
-  out.writeln("theta-logistic rate   ", flat(growth::theta_logistic_rate(half, 0.7, 10.0, vec({0.25, 0.5, 1.0, 4.0}))));
+  out.writeln("theta                 ", vec({0.25, 0.5, 1.0, 4.0}));
+  out.writeln("theta-logistic rate   ", growth::theta_logistic_rate(half, 0.7, 10.0, vec({0.25, 0.5, 1.0, 4.0})));
 }
 ```
 
@@ -154,7 +151,6 @@ The Allee threshold must lie below the carrying capacity, and the shape paramete
 using namespace pluss::tils;
 namespace biology = pluss::ma::natsci::biology;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 namespace growth = biology::population::growth;
 
@@ -206,7 +202,6 @@ namespace growth = biology::population::growth;
 namespace dynamics = biology::dynamics;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::initializer_list<std::initializer_list<double>> m) { return pluss::series::make(m).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -214,7 +209,7 @@ int main() {
   // a population exactly at the Allee threshold is in balance, but the balance is unstable
   const auto rate = [](const pluss::Series &n) { return growth::strong_allee_rate(n, 0.5, 2.0, 10.0); };
   const auto start = vec({2.0, 2.000001, 1.999999});
-  for (double t : {10.0, 30.0, 50.0}) out.writeln("time ", t, ": ", flat(dynamics::simulate(rate, start, 0.0, t, 5000)));
+  for (double t : {10.0, 30.0, 50.0}) out.writeln("time ", t, ": ", dynamics::simulate(rate, start, 0.0, t, 5000));
 }
 ```
 

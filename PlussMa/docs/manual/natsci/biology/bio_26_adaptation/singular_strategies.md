@@ -29,7 +29,6 @@ using namespace pluss::tils;
 namespace biology = pluss::ma::natsci::biology;
 namespace community = biology::population::community;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 // the trait x is, say, beak size. Resources are richest at x = 0: carrying capacity K(x) = exp(-x^2 / 2 sk^2).
 // Competition is strongest between similar individuals: alpha(y, x) = exp(-(y - x)^2 / 2 sa^2). The invasion fitness of a mutant y in a resident x is 1 - alpha K(x) / K(y).
@@ -47,11 +46,11 @@ int main() {
   // the direction of selection: the selection gradient is the slope of the invasion fitness at a resident. Residents on both sides of the optimum x = 0, with sk = 1 and sa = 1.5
   const auto fitness = landscape(1.0, 1.5);
   const auto x = vec({-1.5, -0.5, 0.0, 0.5, 1.5});
-  out.writeln("resident trait x            ", flat(x));
-  out.writeln("selection gradient          ", flat(community::selection_gradient(fitness, x)));
+  out.writeln("resident trait x            ", x);
+  out.writeln("selection gradient          ", community::selection_gradient(fitness, x));
   // evolution moves the trait up the gradient until it vanishes: the singular strategy
-  out.writeln("singular strategy from x = 1.0  ", flat(community::singular_strategy(fitness, vec({1.0}))));
-  out.writeln("distance of the singular strategy from x = -2.0 to 0 = ", std::abs(flat(community::singular_strategy(fitness, vec({-2.0})))[0]));
+  out.writeln("singular strategy from x = 1.0  ", community::singular_strategy(fitness, vec({1.0})));
+  out.writeln("distance of the singular strategy from x = -2.0 to 0 = ", std::abs((community::singular_strategy(fitness, vec({-2.0}))).reshape({-1}).select(0, 0).item<double>()));
 }
 ```
 
@@ -82,7 +81,6 @@ using namespace pluss::tils;
 namespace biology = pluss::ma::natsci::biology;
 namespace community = biology::population::community;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 // the trait x is, say, beak size. Resources are richest at x = 0: carrying capacity K(x) = exp(-x^2 / 2 sk^2).
 // Competition is strongest between similar individuals: alpha(y, x) = exp(-(y - x)^2 / 2 sa^2). The invasion fitness of a mutant y in a resident x is 1 - alpha K(x) / K(y).
@@ -102,7 +100,7 @@ int main() {
   for (double sa : {0.5, 0.8, 1.0, 1.2, 2.0}) {
     const auto fitness = landscape(1.0, sa);
     const auto c = community::classify(fitness, x_star);
-    const auto yes = [](const pluss::Series &b) { return flat(b.to(pluss::ScalarType::Float64))[0] > 0.5 ? "yes" : "no"; };
+    const auto yes = [](const pluss::Series &b) { return b.to(pluss::ScalarType::Float64).reshape({-1}).select(0, 0).item<double>() > 0.5 ? "yes" : "no"; };
     out.writeln("competition width ", sa, ": convergence stable ", yes(c.convergence_stable), ", evolutionarily stable ", yes(c.evolutionarily_stable), ", branching point ", yes(c.branching), ", end point of evolution ", yes(c.css));
   }
 }
@@ -136,7 +134,6 @@ using namespace pluss::tils;
 namespace biology = pluss::ma::natsci::biology;
 namespace community = biology::population::community;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 // the trait x is, say, beak size. Resources are richest at x = 0: carrying capacity K(x) = exp(-x^2 / 2 sk^2).
 // Competition is strongest between similar individuals: alpha(y, x) = exp(-(y - x)^2 / 2 sa^2). The invasion fitness of a mutant y in a resident x is 1 - alpha K(x) / K(y).
@@ -156,7 +153,7 @@ int main() {
   out.writeln("sa      f_yy (curvature in the mutant)   f_xy (mixed)    f_xy + f_yy");
   for (double sa : {0.5, 1.0, 1.5}) {
     const auto d = community::second_derivatives(landscape(1.0, sa), x_star);
-    out.writeln(sa, "   ", flat(d.fyy)[0], "   ", flat(d.fxy)[0], "   ", flat(d.fxy)[0] + flat(d.fyy)[0]);
+    out.writeln(sa, "   ", (d.fyy).reshape({-1}).select(0, 0).item<double>(), "   ", (d.fxy).reshape({-1}).select(0, 0).item<double>(), "   ", (d.fxy).reshape({-1}).select(0, 0).item<double>() + (d.fyy).reshape({-1}).select(0, 0).item<double>());
   }
 }
 ```
@@ -194,7 +191,6 @@ using namespace pluss::tils;
 namespace biology = pluss::ma::natsci::biology;
 namespace community = biology::population::community;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 // the trait x is, say, beak size. Resources are richest at x = 0: carrying capacity K(x) = exp(-x^2 / 2 sk^2).
 // Competition is strongest between similar individuals: alpha(y, x) = exp(-(y - x)^2 / 2 sa^2). The invasion fitness of a mutant y in a resident x is 1 - alpha K(x) / K(y).
@@ -216,7 +212,7 @@ int main() {
     std::vector<double> path;
     for (int step = 1; step <= 60; ++step) {
       x = x.add(community::selection_gradient(fitness, x).mul(0.5));
-      if (step == 10 || step == 30 || step == 60) path.push_back(std::abs(flat(x)[0]));
+      if (step == 10 || step == 30 || step == 60) path.push_back(std::abs(x.reshape({-1}).select(0, 0).item<double>()));
     }
     out.writeln("competition width ", sa, ": distance of the trait from x = 0 after 10, 30, 60 steps = ", path);
   }

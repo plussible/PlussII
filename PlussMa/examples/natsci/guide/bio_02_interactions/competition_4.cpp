@@ -7,7 +7,6 @@ namespace population = biology::population;
 namespace dynamics = biology::dynamics;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::initializer_list<std::initializer_list<double>> m) { return pluss::series::make(m).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 namespace inter = population::interaction;
 namespace community = population::community;
@@ -20,6 +19,6 @@ int main() {
   for (double c : strengths) {
     const auto a = mat({{-1.0, -c, -0.2}, {-c, -1.0, -0.3}, {-0.2, -0.5, -1.0}});
     const auto n = inter::glv_equilibrium(r, a);
-    out.writeln("competition ", c, ": equilibrium = ", flat(n), ", feasible = ", flat(inter::is_feasible(n).to(pluss::ScalarType::Float64))[0] > 0.5 ? "yes" : "no");
+    out.writeln("competition ", c, ": equilibrium = ", n, ", feasible = ", (inter::is_feasible(n).to(pluss::ScalarType::Float64)).reshape({-1}).select(0, 0).item<double>() > 0.5 ? "yes" : "no");
   }
 }

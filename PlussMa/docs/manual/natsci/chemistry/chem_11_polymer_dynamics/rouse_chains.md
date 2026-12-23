@@ -44,19 +44,18 @@ using namespace pluss::tils;
 namespace chemistry = pluss::ma::natsci::chemistry;
 namespace pd = chemistry::polymer_dynamics;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
   out.print_defaults(PrintOptions{}.fixed(6).with_sep(""));
   // a chain of 8 beads: the connectivity matrix and its eigenvalues a_p = 4 sin^2(p pi / 16)
-  out.writeln("connectivity row 0 ", flat(pd::rouse_matrix(8).select(0, 0)));
-  out.writeln("connectivity row 3 ", flat(pd::rouse_matrix(8).select(0, 3)));
+  out.writeln("connectivity row 0 ", pd::rouse_matrix(8).select(0, 0));
+  out.writeln("connectivity row 3 ", pd::rouse_matrix(8).select(0, 3));
   const auto a = pd::rouse_eigenvalues(8);
-  out.writeln("eigenvalues        ", flat(a));
+  out.writeln("eigenvalues        ", a);
   // the spectrum of the matrix itself agrees with the formula
   const auto numeric = pluss::ma::math::linalg::eigh(pd::rouse_matrix(8)).eigenvalues;
-  out.writeln("numeric spectrum   ", flat(numeric));
+  out.writeln("numeric spectrum   ", numeric);
 }
 ```
 
@@ -88,7 +87,6 @@ using namespace pluss::tils;
 namespace chemistry = pluss::ma::natsci::chemistry;
 namespace pd = chemistry::polymer_dynamics;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -98,21 +96,21 @@ int main() {
   const std::int64_t n = 50;
   const auto zeta = vec({1e-12});
   const auto tau = pd::rouse_relaxation_times(n, zeta, b, kt);  // [1, N-1]
-  out.writeln("tau_1 .. tau_4 (s)       ", flat(tau.slice(-1, 0, 4, 1)));
+  out.writeln("tau_1 .. tau_4 (s)       ", tau.slice(-1, 0, 4, 1));
   // the long-chain formula tau_p = zeta N^2 b^2 / (3 pi^2 kT p^2) for the slowest modes
   const auto p = pluss::series::arange(1, 5, 1, pluss::ScalarType::Float64);
-  out.writeln("long-chain formula (s)   ", flat(p.square().mul(3.0 * std::numbers::pi * std::numbers::pi * kt).reciprocal().mul(1e-12 * n * n * b * b)));
+  out.writeln("long-chain formula (s)   ", p.square().mul(3.0 * std::numbers::pi * std::numbers::pi * kt).reciprocal().mul(1e-12 * n * n * b * b));
   // diffusion of the whole chain: kT / (N zeta)
-  out.writeln("D (m^2/s)                ", flat(pd::rouse_diffusion(n, zeta, kt)));
+  out.writeln("D (m^2/s)                ", pd::rouse_diffusion(n, zeta, kt));
   // the zero-shear viscosity contribution of one chain per cubic metre
-  out.writeln("eta / (c kT)  (s)        ", flat(pd::rouse_viscosity(tau, 1.0, kt).div(kt)));
+  out.writeln("eta / (c kT)  (s)        ", pd::rouse_viscosity(tau, 1.0, kt).div(kt));
 }
 ```
 
 Output
 
 ```text
-tau_1 .. tau_4 (s)       [2.0530e-08, 5.1377e-09, 2.2872e-09, 1.2895e-09]
+tau_1 .. tau_4 (s)       [[2.0530e-08, 5.1377e-09, 2.2872e-09, 1.2895e-09]]
 long-chain formula (s)   [2.0524e-08, 5.1309e-09, 2.2804e-09, 1.2827e-09]
 D (m^2/s)                [8.2280e-11]
 eta / (c kT)  (s)        [1.6873e-08]
@@ -136,7 +134,6 @@ using namespace pluss::tils;
 namespace chemistry = pluss::ma::natsci::chemistry;
 namespace pd = chemistry::polymer_dynamics;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -147,14 +144,14 @@ int main() {
   const auto tau = pd::rouse_relaxation_times(50, zeta, b, kt);
   const auto t = vec({1e-10, 1e-9, 1e-8, 1e-7, 1e-6});
   const auto g = pd::rouse_modulus(t, tau, c, kt);  // [1, T]
-  out.writeln("t (s)      ", flat(t));
-  out.writeln("G(t) (Pa)  ", flat(g));
+  out.writeln("t (s)      ", t);
+  out.writeln("G(t) (Pa)  ", g);
   // doubling the chain length: diffusion halves and the viscosity quadruples
   out.print_defaults(PrintOptions{}.fixed(4).with_sep(""));
   for (const std::int64_t n : {20, 40, 80}) {
     const auto tn = pd::rouse_relaxation_times(n, zeta, b, kt);
-    const double d = flat(pd::rouse_diffusion(n, zeta, kt))[0];
-    const double eta = flat(pd::rouse_viscosity(tn, c, kt))[0];
+    const double d = pd::rouse_diffusion(n, zeta, kt).reshape({-1}).select(0, 0).item<double>();
+    const double eta = pd::rouse_viscosity(tn, c, kt).reshape({-1}).select(0, 0).item<double>();
     out.writeln("N = ", n, "   D N / (kT/zeta) = ", d * n * 1e-12 / kt, "   eta / (c zeta b^2 N^2) = ", eta / (c * 1e-12 * b * b * n * n));
   }
 }
@@ -164,7 +161,7 @@ Output
 
 ```text
 t (s)      [1.0000e-10, 1.0000e-09, 1.0000e-08, 1.0000e-07, 1.0000e-06]
-G(t) (Pa)  [3.5954e+04, 9.6523e+03, 1.6376e+03, 2.4184e-01, 2.0269e-39]
+G(t) (Pa)  [[3.5954e+04, 9.6523e+03, 1.6376e+03, 2.4184e-01, 2.0269e-39]]
 N = 20   D N / (kT/zeta) = 1.0000   eta / (c zeta b^2 N^2) = 0.0277
 N = 40   D N / (kT/zeta) = 1.0000   eta / (c zeta b^2 N^2) = 0.0278
 N = 80   D N / (kT/zeta) = 1.0000   eta / (c zeta b^2 N^2) = 0.0278
@@ -193,7 +190,6 @@ using namespace pluss::tils;
 namespace chemistry = pluss::ma::natsci::chemistry;
 namespace pd = chemistry::polymer_dynamics;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -233,7 +229,6 @@ using namespace pluss::tils;
 namespace chemistry = pluss::ma::natsci::chemistry;
 namespace pd = chemistry::polymer_dynamics;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -243,10 +238,10 @@ int main() {
   const auto zeta = vec({1.0});
   const auto tau = pd::rouse_relaxation_times(50, zeta, 1.0, 1.0);
   out.writeln("number of relaxation times  ", tau.size(-1));
-  out.writeln("G(0) / (c kT)               ", flat(pd::rouse_modulus(vec({0.0}), tau, 1.0, 1.0)));
+  out.writeln("G(0) / (c kT)               ", pd::rouse_modulus(vec({0.0}), tau, 1.0, 1.0));
   // the same chain described by 49 bonds instead of 50 beads has one mode fewer
   const auto tau49 = pd::rouse_relaxation_times(49, zeta, 1.0, 1.0);
-  out.writeln("G(0) / (c kT), 49 beads     ", flat(pd::rouse_modulus(vec({0.0}), tau49, 1.0, 1.0)));
+  out.writeln("G(0) / (c kT), 49 beads     ", pd::rouse_modulus(vec({0.0}), tau49, 1.0, 1.0));
 }
 ```
 
@@ -254,8 +249,8 @@ Output
 
 ```text
 number of relaxation times  49
-G(0) / (c kT)               [49.00]
-G(0) / (c kT), 49 beads     [48.00]
+G(0) / (c kT)               [[49.00]]
+G(0) / (c kT), 49 beads     [[48.00]]
 ```
 <!-- /example -->
 

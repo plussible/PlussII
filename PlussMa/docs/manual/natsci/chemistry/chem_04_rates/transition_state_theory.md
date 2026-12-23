@@ -22,7 +22,6 @@ namespace chemistry = pluss::ma::natsci::chemistry;
 namespace rate = chemistry::rate_theory;
 
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -31,19 +30,19 @@ int main() {
   const auto temperature = vec({280.0, 300.0, 320.0, 340.0});
   const auto barrier = temperature.mul(0.0).add(80000.0);
   const auto k = rate::eyring_rate(barrier, temperature);
-  out.writeln("temperature (K)         ", flat(temperature));
-  out.writeln("rate constant (1/s)     ", flat(k));
+  out.writeln("temperature (K)         ", temperature);
+  out.writeln("rate constant (1/s)     ", k);
 
   // recover the enthalpy and entropy of activation from those rates
   const auto fit = rate::eyring_fit(temperature, k);
-  out.writeln("activation enthalpy (kJ/mol) = ", flat(fit.enthalpy.div(1000.0)));
-  out.writeln("activation entropy (J/mol/K) = ", flat(fit.entropy));
+  out.writeln("activation enthalpy (kJ/mol) = ", fit.enthalpy.div(1000.0));
+  out.writeln("activation entropy (J/mol/K) = ", fit.entropy);
 
   // tunnelling raises the rate of a hydrogen transfer: Wigner and Eckart corrections for an imaginary frequency of 1500 cm^-1
   const auto imaginary = temperature.mul(0.0).add(1500.0);
-  out.writeln("Wigner correction at those temperatures = ", flat(rate::wigner(imaginary, temperature)));
+  out.writeln("Wigner correction at those temperatures = ", rate::wigner(imaginary, temperature));
   const auto forward = temperature.mul(0.0).add(40000.0), backward = temperature.mul(0.0).add(20000.0);
-  out.writeln("Eckart correction (barriers 40 and 20 kJ/mol) = ", flat(rate::eckart(forward, backward, imaginary, temperature)));
+  out.writeln("Eckart correction (barriers 40 and 20 kJ/mol) = ", rate::eckart(forward, backward, imaginary, temperature));
 }
 ```
 
@@ -52,8 +51,8 @@ Output
 ```text
 temperature (K)         [280.0000, 300.0000, 320.0000, 340.0000]
 rate constant (1/s)     [0.0070, 0.0736, 0.5829, 3.6311]
-activation enthalpy (kJ/mol) = [80.0000]
-activation entropy (J/mol/K) = [0.0000]
+activation enthalpy (kJ/mol) = 80.0000
+activation entropy (J/mol/K) = 0.0000
 Wigner correction at those temperatures = [3.4754, 3.1563, 2.8952, 2.6788]
 Eckart correction (barriers 40 and 20 kJ/mol) = [11.1325, 8.2344, 6.4305, 5.2380]
 ```
@@ -76,7 +75,6 @@ Collision theory builds the rate from the frequency of collisions with enough en
 using namespace pluss::tils;
 namespace chemistry = pluss::ma::natsci::chemistry;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 namespace rate = chemistry::rate_theory;
 int main() {
@@ -84,9 +82,9 @@ int main() {
   out.print_defaults(PrintOptions{}.fixed(4).with_sep(""));
   // collision theory: the rate constant (m^3 / (mol s)) of a bimolecular reaction, cross-section 0.4 nm^2, reduced mass 3e-26 kg, activation energy 50 kJ/mol, at four temperatures
   const auto temperature = vec({300.0, 400.0, 500.0, 700.0});
-  out.writeln("temperature (K)                  ", flat(temperature));
-  out.writeln("rate constant (m^3/mol/s)        ", flat(rate::collision_rate(0.4e-18, 3.0e-26, 50000.0, temperature)));
-  out.writeln("with steric factor 0.1           ", flat(rate::collision_rate(0.4e-18, 3.0e-26, 50000.0, temperature, 0.1)));
+  out.writeln("temperature (K)                  ", temperature);
+  out.writeln("rate constant (m^3/mol/s)        ", rate::collision_rate(0.4e-18, 3.0e-26, 50000.0, temperature));
+  out.writeln("with steric factor 0.1           ", rate::collision_rate(0.4e-18, 3.0e-26, 50000.0, temperature, 0.1));
 }
 ```
 
@@ -115,7 +113,6 @@ The Eyring plot of {math}`\ln(k/T)` against {math}`1/T` is a straight line whose
 using namespace pluss::tils;
 namespace chemistry = pluss::ma::natsci::chemistry;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 namespace rate = chemistry::rate_theory;
 int main() {
@@ -125,13 +122,13 @@ int main() {
   const auto temperature = vec({290.0, 300.0, 310.0, 320.0, 330.0});
   const auto dg = temperature.mul(-1.0).mul(-40.0).add(70000.0);   // dG = dH - T dS
   const auto k = rate::eyring_rate(dg, temperature);
-  out.writeln("rate constants (1/s)             ", flat(k));
+  out.writeln("rate constants (1/s)             ", k);
   const auto fit = rate::eyring_fit(temperature, k);
-  out.writeln("activation enthalpy (kJ/mol)     = ", flat(fit.enthalpy.div(1000.0)));
-  out.writeln("activation entropy (J/mol/K)     = ", flat(fit.entropy));
-  out.writeln("standard errors                  = ", flat(fit.enthalpy_error), " and ", flat(fit.entropy_error));
+  out.writeln("activation enthalpy (kJ/mol)     = ", fit.enthalpy.div(1000.0));
+  out.writeln("activation entropy (J/mol/K)     = ", fit.entropy);
+  out.writeln("standard errors                  = ", fit.enthalpy_error, " and ", fit.entropy_error);
   // a transmission coefficient kappa of 0.5 halves every rate constant
-  out.writeln("with kappa = 0.5                 ", flat(rate::eyring_rate(dg, temperature, 0.5)));
+  out.writeln("with kappa = 0.5                 ", rate::eyring_rate(dg, temperature, 0.5));
 }
 ```
 
@@ -139,9 +136,9 @@ Output
 
 ```text
 rate constants (1/s)             [0.0121, 0.0330, 0.0844, 0.2035, 0.4657]
-activation enthalpy (kJ/mol)     = [70.0000]
-activation entropy (J/mol/K)     = [-40.0000]
-standard errors                  = [0.0000] and [0.0000]
+activation enthalpy (kJ/mol)     = 70.0000
+activation entropy (J/mol/K)     = -40.0000
+standard errors                  = 0.0000 and 0.0000
 with kappa = 0.5                 [0.0061, 0.0165, 0.0422, 0.1017, 0.2329]
 ```
 <!-- /example -->
@@ -170,15 +167,14 @@ namespace chemistry = pluss::ma::natsci::chemistry;
 
 namespace rate = chemistry::rate_theory;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
   out.print_defaults(PrintOptions{}.fixed(4).with_sep(""));
   // the barrier is in J/mol; typing it in kJ/mol is a thousandfold error in the exponent
   const auto temperature = vec({300.0});
-  out.writeln("80000 J/mol     ", flat(rate::eyring_rate(vec({80000.0}), temperature)));
-  out.writeln("80 (kJ typed)   ", flat(rate::eyring_rate(vec({80.0}), temperature)));
+  out.writeln("80000 J/mol     ", rate::eyring_rate(vec({80000.0}), temperature));
+  out.writeln("80 (kJ typed)   ", rate::eyring_rate(vec({80.0}), temperature));
 }
 ```
 
@@ -204,7 +200,6 @@ namespace chemistry = pluss::ma::natsci::chemistry;
 
 namespace rate = chemistry::rate_theory;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -217,7 +212,7 @@ int main() {
     // 1 percent alternating scatter in the measured constants
     const auto noise = vec({1.01, 0.99, 1.01, 0.99, 1.01}).slice(0, 0, (int64_t)temps.size());
     const auto fit = rate::eyring_fit(temperature, k.mul(noise));
-    out.writeln("window ", temps.front(), " to ", temps.back(), " K: enthalpy ", flat(fit.enthalpy.div(1000.0)), " +/- ", flat(fit.enthalpy_error.div(1000.0)), " kJ/mol, entropy ", flat(fit.entropy), " +/- ", flat(fit.entropy_error), " J/mol/K");
+    out.writeln("window ", temps.front(), " to ", temps.back(), " K: enthalpy ", fit.enthalpy.div(1000.0), " +/- ", fit.enthalpy_error.div(1000.0), " kJ/mol, entropy ", fit.entropy, " +/- ", fit.entropy_error, " J/mol/K");
   };
   run({290.0, 300.0, 310.0, 320.0, 330.0});
   run({298.0, 299.0, 300.0, 301.0, 302.0});
@@ -227,8 +222,8 @@ int main() {
 Output
 
 ```text
-window 290.0000 to 330.0000 K: enthalpy [69.9897] +/- [0.3182] kJ/mol, entropy [-40.0170] +/- [1.0297] J/mol/K
-window 298.0000 to 302.0000 K: enthalpy [69.9900] +/- [2.9932] kJ/mol, entropy [-40.0170] +/- [9.9775] J/mol/K
+window 290.0000 to 330.0000 K: enthalpy 69.9897 +/- 0.3182 kJ/mol, entropy -40.0170 +/- 1.0297 J/mol/K
+window 298.0000 to 302.0000 K: enthalpy 69.9900 +/- 2.9932 kJ/mol, entropy -40.0170 +/- 9.9775 J/mol/K
 ```
 <!-- /example -->
 

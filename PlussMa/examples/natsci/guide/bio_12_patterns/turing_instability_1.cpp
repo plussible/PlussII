@@ -6,7 +6,6 @@ namespace biology = pluss::ma::natsci::biology;
 namespace turing = biology::spatial::turing;
 
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -18,12 +17,12 @@ int main() {
     const turing::Brusselator model{.a = 1.0, .b = b};
     const auto jacobian = model.jacobian(like);
     const auto c = turing::turing_conditions(jacobian, da, db);
-    out.writeln("b = ", b, ": stable without diffusion = ", flat(c.stable_without_diffusion.to(pluss::ScalarType::Float64)),
-                ", pattern forms = ", flat(c.turing_unstable.to(pluss::ScalarType::Float64)));
-    if (flat(c.turing_unstable)[0] > 0.0) {
-      out.writeln("    unstable band in k^2: ", flat(c.k2_lower), " to ", flat(c.k2_upper), ", centre of the band k^2 = ", flat(c.k2_critical));
+    out.writeln("b = ", b, ": stable without diffusion = ", c.stable_without_diffusion.to(pluss::ScalarType::Float64),
+                ", pattern forms = ", c.turing_unstable.to(pluss::ScalarType::Float64));
+    if (c.turing_unstable.reshape({-1}).select(0, 0).item<double>() > 0.0) {
+      out.writeln("    unstable band in k^2: ", c.k2_lower, " to ", c.k2_upper, ", centre of the band k^2 = ", c.k2_critical);
       const auto k2 = vec({0.0, 0.5, 2.0, 4.0, 8.0});
-      out.writeln("    growth rate at k^2 = 0, 0.5, 2, 4, 8: ", flat(turing::growth_rate(jacobian, da, db, k2)));
+      out.writeln("    growth rate at k^2 = 0, 0.5, 2, 4, 8: ", turing::growth_rate(jacobian, da, db, k2));
     }
   }
 }

@@ -7,7 +7,6 @@ using namespace pluss::tils;
 namespace common = pluss::ma::natsci::common;
 namespace sensitivity = common::sensitivity;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 // logistic growth  y' = r y (1 - y / K)  with p = (r, K): read each parameter as p.select(-1, i).unsqueeze(-1) so it broadcasts against y
 static pluss::Series logistic(const pluss::Series &y, const pluss::Series &p) {
@@ -24,6 +23,6 @@ int main() {
   for (std::int64_t k = 1; k <= 8; k += 1) {
     const auto yk = s.states.select(0, k), sk = s.dydp.select(0, k);
     const auto rel = sensitivity::normalized(sk, yk, p);
-    out.writeln("t = ", k, "   y = ", flat(yk), "   d ln y/d ln r, d ln y/d ln K = ", flat(rel));
+    out.writeln("t = ", k, "   y = ", yk, "   d ln y/d ln r, d ln y/d ln K = ", rel);
   }
 }

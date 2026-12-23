@@ -31,7 +31,6 @@ namespace natsci = pluss::ma::natsci;
 namespace biology = natsci::biology;
 namespace spatial = biology::spatial;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -94,7 +93,6 @@ namespace natsci = pluss::ma::natsci;
 namespace biology = natsci::biology;
 namespace spatial = biology::spatial;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -108,7 +106,7 @@ int main() {
     std::vector<double> u0(cells, 0.0);
     for (std::int64_t i = 0; i < 200; ++i) u0[i] = 1.0;              // the left half starts at u = 1
     auto u = vec(u0).unsqueeze(0);
-    const auto front = [&](const pluss::Series &s) { const auto v = flat(s); std::int64_t i = 0; while (i < cells && v[i] > 0.5) ++i; return i * h; };
+    const auto front = [&](const pluss::Series &s) { const auto v = s.reshape({-1}).items<double>(); std::int64_t i = 0; while (i < cells && v[i] > 0.5) ++i; return i * h; };
     const double x0 = front(u);
     u = spatial::integrate(u, vec({D}), grid, reaction, 0.0, 10.0, 1000);
     const double x1 = front(u);
@@ -147,7 +145,6 @@ namespace natsci = pluss::ma::natsci;
 namespace biology = natsci::biology;
 namespace spatial = biology::spatial;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -166,12 +163,12 @@ int main() {
   const auto position = pluss::series::arange(0, cells, 1, pluss::ScalarType::Float64).mul(2 * M_PI / cells);
   const auto ripple = position.mul(7.0).sin().mul(0.01).add(position.mul(3.0).cos().mul(0.005)).add(a);
   auto s = ripple.unsqueeze(0).unite(std::vector<pluss::Series>{ripple.mul(0.0).add(b / a).unsqueeze(0)}, 0);
-  const auto peaks = [&](const pluss::Series &state) { const auto u = flat(state.select(0, 0)); int n = 0; for (std::int64_t i = 0; i < cells; ++i) if (u[i] > u[(i + cells - 1) % cells] && u[i] >= u[(i + 1) % cells] && u[i] > a * 1.3) ++n; return n; };
+  const auto peaks = [&](const pluss::Series &state) { const auto u = state.select(0, 0).items<double>(); int n = 0; for (std::int64_t i = 0; i < cells; ++i) if (u[i] > u[(i + cells - 1) % cells] && u[i] >= u[(i + 1) % cells] && u[i] > a * 1.3) ++n; return n; };
   double t = 0.0;
   for (double target : {5.0, 50.0, 150.0}) {
     s = spatial::integrate(s, vec({1.0, 10.0}), grid, reaction, t, target, static_cast<std::int64_t>((target - t) / 0.002));
     t = target;
-    const auto u = flat(s.select(0, 0));
+    const auto u = s.select(0, 0).items<double>();
     out.writeln("time ", t, ": u ranges over [", *std::min_element(u.begin(), u.end()), ", ", *std::max_element(u.begin(), u.end()), "], peaks of u: ", peaks(s));
   }
 }
@@ -211,7 +208,6 @@ namespace natsci = pluss::ma::natsci;
 namespace biology = natsci::biology;
 namespace spatial = biology::spatial;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;

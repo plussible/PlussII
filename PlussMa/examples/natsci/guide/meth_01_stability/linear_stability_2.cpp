@@ -8,7 +8,6 @@ namespace common = pluss::ma::natsci::common;
 namespace stability = common::stability;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::initializer_list<std::initializer_list<double>> m) { return pluss::series::make(m).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 // the Brusselator  u' = A - (B + 1) u + u^2 v,  v' = B u - u^2 v  with A = 1; its steady state is (A, B / A)
 static auto brusselator(double b) {
@@ -26,6 +25,6 @@ int main() {
   // sweep the parameter B: at each value, evaluate the stability of the steady state (1, B)
   for (const double b : {0.5, 1.5, 1.9, 2.1, 3.0, 5.0}) {
     const auto r = stability::local_stability(brusselator(b), vec({1.0, b}));
-    out.writeln("B = ", b, "   unstable eigenvalues = ", flat(r.unstable), "   marginal = ", flat(r.marginal));
+    out.writeln("B = ", b, "   unstable eigenvalues = ", r.unstable, "   marginal = ", r.marginal);
   }
 }

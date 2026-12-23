@@ -12,7 +12,6 @@ namespace spatial = common::spatial;
 namespace dynamics = common::dynamics;
 namespace membrane = natsci::biology::biophysics::membrane;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 // a ring of n nodes, dx centimetres apart (the grid stores the spacing as a plain number, so the length unit is whatever the model uses: here cm)
 static spatial::PeriodicGrid ring(std::int64_t n, double dx) { const auto h = common::ScalarQuantity<common::Length>::from_si(dx); return spatial::make_periodic_grid({n}, {h}); }
 // the resting state of every node, with the first few nodes depolarised to start a pulse
@@ -37,7 +36,7 @@ int main() {
   out.writeln("largest stable step = ", membrane::axon_max_stable_dt(radius, ra, grid), " ms");
   const auto s = start_state(n, 20);
   const auto fine = membrane::simulate_axon(s, radius, ra, grid, 0.0, 1.0, 2000);        // step 0.0005 ms
-  out.writeln("step 0.0005 ms: voltage at node 50 after 1 ms = ", flat(fine.select(0, 0))[50]);
+  out.writeln("step 0.0005 ms: voltage at node 50 after 1 ms = ", (fine.select(0, 0)).reshape({-1}).select(0, 50).item<double>());
   try {
     membrane::simulate_axon(s, radius, ra, grid, 0.0, 1.0, 200);                          // step 0.005 ms
   } catch (const pluss::Error &e) { out.writeln("step 0.005 ms: error: ", e.message()); }

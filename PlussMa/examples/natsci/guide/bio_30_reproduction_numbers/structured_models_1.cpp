@@ -8,7 +8,6 @@ namespace biology = pluss::ma::natsci::biology;
 namespace epi = biology::epidemiology;
 namespace dynamics = biology::dynamics;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -19,8 +18,8 @@ int main() {
   const auto dfe = vec({0.0, 0.0, 0.0, 0.0, 1.0});
   out.writeln("infected compartments    ", std::vector<double>{static_cast<double>(split.infected)});
   const auto k = epi::next_generation(split, dfe);
-  out.writeln("first row of F V^-1       ", flat(k.select(0, 0)));
-  out.writeln("reproduction number       ", flat(epi::reproduction_number(split, dfe)));
+  out.writeln("first row of F V^-1       ", k.select(0, 0));
+  out.writeln("reproduction number       ", epi::reproduction_number(split, dfe));
   // by hand: infectiousness accumulated over the stages, each stage weighted by the chance of reaching it and the time spent in it
   const double s1 = 0.4 + 0.1, s2 = 0.3 + 0.15, s3 = 0.2 + 0.2;
   const double hand = 0.5 / s1 + 0.4 / s1 * 0.3 / s2 + 0.4 / s1 * 0.3 / s2 * 0.2 / s3;

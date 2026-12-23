@@ -8,7 +8,6 @@ namespace tr = pluss::ma::natsci::chemistry::transport;
 
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::vector<double> v, std::int64_t r, std::int64_t c) { return pluss::make_series(v, {r, c}).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 // Lennard-Jones data: geometry (0 atom, 1 linear), well depth / k_B in K, diameter in angstrom, dipole, rotational relaxation, molar mass in kg/mol
 static std::vector<tr::SpeciesData> gases() {
@@ -27,10 +26,10 @@ int main() {
   const double r = 8.31446261815324;
   const auto eucken = sp.viscosity.mul(3.75 * r).div(model.molar_masses());
   out.writeln("species                     N2, O2, Ar, He, H2");
-  out.writeln("conductivity (mW / m / K)   ", flat(sp.conductivity.mul(1e3)));
-  out.writeln("monatomic estimate          ", flat(eucken.mul(1e3)));
-  out.writeln("ratio                       ", flat(sp.conductivity.div(eucken)));
+  out.writeln("conductivity (mW / m / K)   ", sp.conductivity.mul(1e3));
+  out.writeln("monatomic estimate          ", eucken.mul(1e3));
+  out.writeln("ratio                       ", sp.conductivity.div(eucken));
   // the effect of the heat capacity: giving N2 extra internal degrees of freedom (cp/R = 4.5 at high temperature)
   const auto hot = model.species_properties(vec({300.0}), vec({4.5, 3.5, 2.5, 2.5, 3.5}));
-  out.writeln("N2 conductivity with cp/R = 3.5 and 4.5 (mW / m / K) ", std::vector<double>{flat(sp.conductivity)[0] * 1e3, flat(hot.conductivity)[0] * 1e3});
+  out.writeln("N2 conductivity with cp/R = 3.5 and 4.5 (mW / m / K) ", std::vector<double>{(sp.conductivity).reshape({-1}).select(0, 0).item<double>() * 1e3, (hot.conductivity).reshape({-1}).select(0, 0).item<double>() * 1e3});
 }

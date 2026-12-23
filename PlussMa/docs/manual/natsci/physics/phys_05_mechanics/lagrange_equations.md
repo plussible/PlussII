@@ -36,7 +36,6 @@ using Coordinate = common::Length;
 using Velocity = mechanics::CoordinateRate<Coordinate>;
 
 static pluss::Series col(std::vector<double> v) { const auto n = static_cast<std::int64_t>(v.size()); return pluss::series::make(v).to(pluss::ScalarType::Float64).reshape({n, 1}); }  // one coordinate per state
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -49,22 +48,22 @@ int main() {
   const auto state = mechanics::make_tangent(common::SeriesQuantity<Coordinate>::from_si(col({0.0, 1.0, 2.0})),
                                              common::SeriesQuantity<Velocity>::from_si(col({1.0, 1.0, 1.0})));
   const auto result = mechanics::lagrange(bead, state);
-  out.writeln("position q              = ", flat(state.coordinate().si_value()));
-  out.writeln("Lagrangian L            = ", flat(result.value.si_value()));
-  out.writeln("momentum p = dL/dv      = ", flat(result.momentum.si_value()));
-  out.writeln("mass d2L/dv2 = 1 + q^2  = ", flat(result.mass.si_value()));
-  out.writeln("acceleration (Euler-Lagrange) = ", flat(result.flow.velocity.si_value()));
+  out.writeln("position q              = ", state.coordinate().si_value());
+  out.writeln("Lagrangian L            = ", result.value.si_value());
+  out.writeln("momentum p = dL/dv      = ", result.momentum.si_value());
+  out.writeln("mass d2L/dv2 = 1 + q^2  = ", result.mass.si_value());
+  out.writeln("acceleration (Euler-Lagrange) = ", result.flow.velocity.si_value());
 }
 ```
 
 Output
 
 ```text
-position q              = [0.0000, 1.0000, 2.0000]
+position q              = [[0.0000], [1.0000], [2.0000]]
 Lagrangian L            = [0.5000, 0.5000, 0.5000]
-momentum p = dL/dv      = [1.0000, 2.0000, 5.0000]
-mass d2L/dv2 = 1 + q^2  = [1.0000, 2.0000, 5.0000]
-acceleration (Euler-Lagrange) = [0.0000, -1.0000, -0.8000]
+momentum p = dL/dv      = [[1.0000], [2.0000], [5.0000]]
+mass d2L/dv2 = 1 + q^2  = [[[1.0000]], [[2.0000]], [[5.0000]]]
+acceleration (Euler-Lagrange) = [[0.0000], [-1.0000], [-0.8000]]
 ```
 <!-- /example -->
 
@@ -91,7 +90,6 @@ using Momentum = mechanics::CanonicalMomentum<Coordinate>;
 using Velocity = mechanics::CoordinateRate<Coordinate>;
 
 static pluss::Series col(std::vector<double> v) { const auto n = static_cast<std::int64_t>(v.size()); return pluss::series::make(v).to(pluss::ScalarType::Float64).reshape({n, 1}); }  // one coordinate per state
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -103,10 +101,10 @@ int main() {
   const auto angles = std::vector<double>{0.2, 1.0, 2.0, 3.0};
   const auto state = mechanics::make_tangent(common::SeriesQuantity<Coordinate>::from_si(col(angles)), common::SeriesQuantity<Velocity>::from_si(col({0.7, 0.7, 0.7, 0.7})));
   const auto result = mechanics::lagrange(pendulum, state);
-  const auto analytic = flat(col(angles).sin().neg());
+  const auto analytic = (col(angles).sin().neg()).reshape({-1}).items<double>();
   out.writeln("angle q                 = ", angles);
-  out.writeln("momentum p = dL/dv      = ", flat(result.momentum.si_value()));
-  out.writeln("acceleration            = ", flat(result.flow.velocity.si_value()));
+  out.writeln("momentum p = dL/dv      = ", result.momentum.si_value());
+  out.writeln("acceleration            = ", result.flow.velocity.si_value());
   out.writeln("analytic -sin q         = ", analytic);
 }
 ```
@@ -115,8 +113,8 @@ Output
 
 ```text
 angle q                 = [0.20000, 1.00000, 2.00000, 3.00000]
-momentum p = dL/dv      = [0.70000, 0.70000, 0.70000, 0.70000]
-acceleration            = [-0.19867, -0.84147, -0.90930, -0.14112]
+momentum p = dL/dv      = [[0.70000], [0.70000], [0.70000], [0.70000]]
+acceleration            = [[-0.19867], [-0.84147], [-0.90930], [-0.14112]]
 analytic -sin q         = [-0.19867, -0.84147, -0.90930, -0.14112]
 ```
 <!-- /example -->
@@ -144,7 +142,6 @@ using Momentum = mechanics::CanonicalMomentum<Coordinate>;
 using Velocity = mechanics::CoordinateRate<Coordinate>;
 
 static pluss::Series col(std::vector<double> v) { const auto n = static_cast<std::int64_t>(v.size()); return pluss::series::make(v).to(pluss::ScalarType::Float64).reshape({n, 1}); }  // one coordinate per state
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -157,10 +154,10 @@ int main() {
   const auto state = mechanics::make_tangent(common::SeriesQuantity<Coordinate>::from_si(pluss::series::make({{1.0, 0.5}, {2.0, -1.0}})),
                                              common::SeriesQuantity<Velocity>::from_si(pluss::series::make({{0.0, 1.0}, {1.0, 1.0}})));
   const auto result = mechanics::lagrange(plane, state);
-  out.writeln("Lagrangian for two states   = ", flat(result.value.si_value()));
-  out.writeln("momenta (px, py per state)  = ", flat(result.momentum.si_value()));
-  out.writeln("mass matrices (2x2 per state) = ", flat(result.mass.si_value()));
-  out.writeln("accelerations (ax, ay)      = ", flat(result.flow.velocity.si_value()));
+  out.writeln("Lagrangian for two states   = ", result.value.si_value());
+  out.writeln("momenta (px, py per state)  = ", result.momentum.si_value());
+  out.writeln("mass matrices (2x2 per state) = ", result.mass.si_value());
+  out.writeln("accelerations (ax, ay)      = ", result.flow.velocity.si_value());
 }
 ```
 
@@ -168,9 +165,9 @@ Output
 
 ```text
 Lagrangian for two states   = [-0.5000, -3.0000]
-momenta (px, py per state)  = [0.0000, 1.0000, 1.0000, 1.0000]
-mass matrices (2x2 per state) = [1.0000, 0.0000, 0.0000, 1.0000, 1.0000, 0.0000, 0.0000, 1.0000]
-accelerations (ax, ay)      = [-1.0000, -2.0000, -2.0000, 4.0000]
+momenta (px, py per state)  = [[0.0000, 1.0000], [1.0000, 1.0000]]
+mass matrices (2x2 per state) = [[[1.0000, 0.0000], [0.0000, 1.0000]], [[1.0000, 0.0000], [0.0000, 1.0000]]]
+accelerations (ax, ay)      = [[-1.0000, -2.0000], [-2.0000, 4.0000]]
 ```
 <!-- /example -->
 
@@ -201,7 +198,6 @@ using Coordinate = common::Length;
 using Velocity = mechanics::CoordinateRate<Coordinate>;
 
 static pluss::Series col(std::vector<double> v) { const auto n = static_cast<std::int64_t>(v.size()); return pluss::series::make(v).to(pluss::ScalarType::Float64).reshape({n, 1}); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -214,18 +210,18 @@ int main() {
   const auto q = common::SeriesQuantity<Coordinate>::from_si(col({2.0}));
   const auto moving = mechanics::make_tangent(q, common::SeriesQuantity<Velocity>::from_si(col({1.0})));
   const auto result = mechanics::lagrange(bead, moving);
-  out.writeln("velocity 1: momentum ", flat(result.momentum.si_value()), ", acceleration ", flat(result.flow.velocity.si_value()));
-  const double p = flat(result.momentum.si_value())[0];
+  out.writeln("velocity 1: momentum ", result.momentum.si_value(), ", acceleration ", result.flow.velocity.si_value());
+  const double p = result.momentum.si_value().reshape({-1}).select(0, 0).item<double>();
   const auto mistaken = mechanics::make_tangent(q, common::SeriesQuantity<Velocity>::from_si(col({p})));
-  out.writeln("momentum ", p, " used as the velocity: acceleration ", flat(mechanics::lagrange(bead, mistaken).flow.velocity.si_value()));
+  out.writeln("momentum ", p, " used as the velocity: acceleration ", mechanics::lagrange(bead, mistaken).flow.velocity.si_value());
 }
 ```
 
 Output
 
 ```text
-velocity 1: momentum [5.0000], acceleration [-0.8000]
-momentum 5.0000 used as the velocity: acceleration [-10.4000]
+velocity 1: momentum [[5.0000]], acceleration [[-0.8000]]
+momentum 5.0000 used as the velocity: acceleration [[-10.4000]]
 ```
 <!-- /example -->
 

@@ -9,7 +9,6 @@ namespace natsci = pluss::ma::natsci;
 namespace biology = natsci::biology;
 namespace spatial = biology::spatial;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;

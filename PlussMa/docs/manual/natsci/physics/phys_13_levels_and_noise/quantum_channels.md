@@ -33,7 +33,6 @@ static pluss::Series cx(const std::vector<double> &re, const std::vector<double>
   return pluss::series::complex(pluss::make_series(re, shape).to(f64), pluss::make_series(im, shape).to(f64));
 }
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 static quantum::Op pauli_x() { return quantum::op(cx({0, 1, 1, 0}, {0, 0, 0, 0}, {2, 2})); }
 static quantum::Op pauli_y() { return quantum::op(cx({0, 0, 0, 0}, {0, -1, 1, 0}, {2, 2})); }
 static quantum::Op pauli_z() { return quantum::op(cx({1, 0, 0, -1}, {0, 0, 0, 0}, {2, 2})); }
@@ -54,8 +53,8 @@ int main() {
     const auto a = quantum::apply(bit_flip(p), zero), b = quantum::apply(bit_flip(p), plus_state);
     const auto c = quantum::apply(phase_flip(p), zero), d = quantum::apply(phase_flip(p), plus_state);
     out.writeln("p = ", p);
-    out.writeln("  bit flip,   |0>: population of |0> ", flat(quantum::expect(p0, a)), ", purity ", flat(quantum::purity(a)), "   |+>: fidelity ", flat(quantum::fidelity(plus_state, b)), ", purity ", flat(quantum::purity(b)));
-    out.writeln("  phase flip, |0>: population of |0> ", flat(quantum::expect(p0, c)), ", purity ", flat(quantum::purity(c)), "   |+>: fidelity ", flat(quantum::fidelity(plus_state, d)), ", purity ", flat(quantum::purity(d)));
+    out.writeln("  bit flip,   |0>: population of |0> ", quantum::expect(p0, a).real(), ", purity ", quantum::purity(a).real(), "   |+>: fidelity ", quantum::fidelity(plus_state, b), ", purity ", quantum::purity(b).real());
+    out.writeln("  phase flip, |0>: population of |0> ", quantum::expect(p0, c).real(), ", purity ", quantum::purity(c).real(), "   |+>: fidelity ", quantum::fidelity(plus_state, d), ", purity ", quantum::purity(d).real());
   }
 }
 ```
@@ -64,17 +63,17 @@ Output
 
 ```text
 p = 0.0000
-  bit flip,   |0>: population of |0> [1.0000], purity [1.0000]   |+>: fidelity [1.0000], purity [1.0000]
-  phase flip, |0>: population of |0> [1.0000], purity [1.0000]   |+>: fidelity [1.0000], purity [1.0000]
+  bit flip,   |0>: population of |0> 1.0000, purity 1.0000   |+>: fidelity 1.0000, purity 1.0000
+  phase flip, |0>: population of |0> 1.0000, purity 1.0000   |+>: fidelity 1.0000, purity 1.0000
 p = 0.1000
-  bit flip,   |0>: population of |0> [0.9000], purity [0.8200]   |+>: fidelity [1.0000], purity [1.0000]
-  phase flip, |0>: population of |0> [1.0000], purity [1.0000]   |+>: fidelity [0.9000], purity [0.8200]
+  bit flip,   |0>: population of |0> 0.9000, purity 0.8200   |+>: fidelity 1.0000, purity 1.0000
+  phase flip, |0>: population of |0> 1.0000, purity 1.0000   |+>: fidelity 0.9000, purity 0.8200
 p = 0.3000
-  bit flip,   |0>: population of |0> [0.7000], purity [0.5800]   |+>: fidelity [1.0000], purity [1.0000]
-  phase flip, |0>: population of |0> [1.0000], purity [1.0000]   |+>: fidelity [0.7000], purity [0.5800]
+  bit flip,   |0>: population of |0> 0.7000, purity 0.5800   |+>: fidelity 1.0000, purity 1.0000
+  phase flip, |0>: population of |0> 1.0000, purity 1.0000   |+>: fidelity 0.7000, purity 0.5800
 p = 0.5000
-  bit flip,   |0>: population of |0> [0.5000], purity [0.5000]   |+>: fidelity [1.0000], purity [1.0000]
-  phase flip, |0>: population of |0> [1.0000], purity [1.0000]   |+>: fidelity [0.5000], purity [0.5000]
+  bit flip,   |0>: population of |0> 0.5000, purity 0.5000   |+>: fidelity 1.0000, purity 1.0000
+  phase flip, |0>: population of |0> 1.0000, purity 1.0000   |+>: fidelity 0.5000, purity 0.5000
 ```
 <!-- /example -->
 
@@ -99,7 +98,6 @@ static pluss::Series cx(const std::vector<double> &re, const std::vector<double>
   return pluss::series::complex(pluss::make_series(re, shape).to(f64), pluss::make_series(im, shape).to(f64));
 }
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 static quantum::Op pauli_x() { return quantum::op(cx({0, 1, 1, 0}, {0, 0, 0, 0}, {2, 2})); }
 static quantum::Op pauli_y() { return quantum::op(cx({0, 0, 0, 0}, {0, -1, 1, 0}, {2, 2})); }
 static quantum::Op pauli_z() { return quantum::op(cx({1, 0, 0, -1}, {0, 0, 0, 0}, {2, 2})); }
@@ -114,31 +112,31 @@ int main() {
   const auto one = quantum::ket(cx({0, 1}, {0, 0}, {2}));
   const auto plus_state = quantum::normalize(quantum::ket(cx({1, 1}, {0, 0}, {2})));
   // fidelity measures how alike two states are: 1 for equal states, 0 for orthogonal ones
-  out.writeln("fidelity(|0>, |0>) = ", flat(quantum::fidelity(zero, zero)), ", (|0>, |1>) = ", flat(quantum::fidelity(zero, one)), ", (|0>, |+>) = ", flat(quantum::fidelity(zero, plus_state)));
-  out.writeln("root fidelity (|0>, |+>) = ", flat(quantum::root_fidelity(zero, plus_state)), " = |<0|+>|");
+  out.writeln("fidelity(|0>, |0>) = ", quantum::fidelity(zero, zero), ", (|0>, |1>) = ", quantum::fidelity(zero, one), ", (|0>, |+>) = ", quantum::fidelity(zero, plus_state));
+  out.writeln("root fidelity (|0>, |+>) = ", quantum::root_fidelity(zero, plus_state), " = |<0|+>|");
   // for a mixed state, compare a pure state and a density matrix; a completely mixed spin is 1/2 alike to any pure state
   const auto mixed = quantum::op(cx({0.5, 0, 0, 0.5}, {0, 0, 0, 0}, {2, 2}));
-  out.writeln("fidelity(|0>, maximally mixed) = ", flat(quantum::fidelity(zero, mixed)), ", purity = ", flat(quantum::purity(mixed)), ", entropy = ", flat(quantum::entropy(mixed)), " bit");
+  out.writeln("fidelity(|0>, maximally mixed) = ", quantum::fidelity(zero, mixed), ", purity = ", quantum::purity(mixed).real(), ", entropy = ", quantum::entropy(mixed), " bit");
   // U = exp(-i H t) for H = X / 2 and t = pi is -i X: it takes |0> to |1> up to a phase
   const auto u = quantum::unitary(times(0.5, pauli_x()), std::numbers::pi);
-  out.writeln("real part of U      = ", flat(u.value().real()));
-  out.writeln("imaginary part of U = ", flat(u.value().imag()));
+  out.writeln("real part of U      = ", u.value().real());
+  out.writeln("imaginary part of U = ", u.value().imag());
   // as a channel with this one Kraus operator, the unitary acts on any state and gives a density matrix
   const auto p1 = quantum::op(cx({0, 0, 0, 1}, {0, 0, 0, 0}, {2, 2}));
   const auto turned = quantum::apply(quantum::channel({u}), zero);
-  out.writeln("population of |1> after the pulse = ", flat(quantum::expect(p1, turned)), ", purity = ", flat(quantum::purity(turned)));
+  out.writeln("population of |1> after the pulse = ", quantum::expect(p1, turned).real(), ", purity = ", quantum::purity(turned).real());
 }
 ```
 
 Output
 
 ```text
-fidelity(|0>, |0>) = [1.0000], (|0>, |1>) = [0.0000], (|0>, |+>) = [0.5000]
-root fidelity (|0>, |+>) = [0.7071] = |<0|+>|
-fidelity(|0>, maximally mixed) = [0.5000], purity = [0.5000], entropy = [1.0000] bit
-real part of U      = [0.0000, 0.0000, 0.0000, 0.0000]
-imaginary part of U = [0.0000, -1.0000, -1.0000, 0.0000]
-population of |1> after the pulse = [1.0000], purity = [1.0000]
+fidelity(|0>, |0>) = 1.0000, (|0>, |1>) = 0.0000, (|0>, |+>) = 0.5000
+root fidelity (|0>, |+>) = 0.7071 = |<0|+>|
+fidelity(|0>, maximally mixed) = 0.5000, purity = 0.5000, entropy = 1.0000 bit
+real part of U      = [[0.0000, 0.0000], [0.0000, 0.0000]]
+imaginary part of U = [[0.0000, -1.0000], [-1.0000, 0.0000]]
+population of |1> after the pulse = 1.0000, purity = 1.0000
 ```
 <!-- /example -->
 
@@ -163,7 +161,6 @@ static pluss::Series cx(const std::vector<double> &re, const std::vector<double>
   return pluss::series::complex(pluss::make_series(re, shape).to(f64), pluss::make_series(im, shape).to(f64));
 }
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 static quantum::Op pauli_x() { return quantum::op(cx({0, 1, 1, 0}, {0, 0, 0, 0}, {2, 2})); }
 static quantum::Op pauli_y() { return quantum::op(cx({0, 0, 0, 0}, {0, -1, 1, 0}, {2, 2})); }
 static quantum::Op pauli_z() { return quantum::op(cx({1, 0, 0, -1}, {0, 0, 0, 0}, {2, 2})); }
@@ -181,26 +178,26 @@ int main() {
   // applying the same channel again and again: the excited population falls as (1 - g)^n
   auto state = upper;
   for (int n = 0; n <= 6; ++n) {
-    out.writeln("after ", n, " applications: population ", flat(quantum::expect(p1, state)), " (formula ", std::pow(1.0 - g, n), "), purity ", flat(quantum::purity(state)), ", entropy ", flat(quantum::entropy(state)), " bit");
+    out.writeln("after ", n, " applications: population ", quantum::expect(p1, state).real(), " (formula ", std::pow(1.0 - g, n), "), purity ", quantum::purity(state).real(), ", entropy ", quantum::entropy(state), " bit");
     state = quantum::apply(damping, state);
   }
   // a superposition loses its coherence at the slower rate sqrt(1 - g) per step
   const auto plus_state = quantum::density(quantum::normalize(quantum::ket(cx({1, 1}, {0, 0}, {2}))));
   const auto after = quantum::apply(damping, plus_state);
-  out.writeln("off-diagonal element of |+><+| before and after one application: ", flat(plus_state.value().real())[1], " and ", flat(after.value().real())[1], " (sqrt(1 - g) / 2 = ", std::sqrt(1.0 - g) / 2.0, ")");
+  out.writeln("off-diagonal element of |+><+| before and after one application: ", (plus_state.value().real()).reshape({-1}).select(0, 1).item<double>(), " and ", (after.value().real()).reshape({-1}).select(0, 1).item<double>(), " (sqrt(1 - g) / 2 = ", std::sqrt(1.0 - g) / 2.0, ")");
 }
 ```
 
 Output
 
 ```text
-after 0 applications: population [1.0000] (formula 1.0000), purity [1.0000], entropy [0.0000] bit
-after 1 applications: population [0.8000] (formula 0.8000), purity [0.6800], entropy [0.7219] bit
-after 2 applications: population [0.6400] (formula 0.6400), purity [0.5392], entropy [0.9427] bit
-after 3 applications: population [0.5120] (formula 0.5120), purity [0.5003], entropy [0.9996] bit
-after 4 applications: population [0.4096] (formula 0.4096), purity [0.5163], entropy [0.9763] bit
-after 5 applications: population [0.3277] (formula 0.3277), purity [0.5594], entropy [0.9125] bit
-after 6 applications: population [0.2621] (formula 0.2621), purity [0.6132], entropy [0.8300] bit
+after 0 applications: population 1.0000 (formula 1.0000), purity 1.0000, entropy 0.0000 bit
+after 1 applications: population 0.8000 (formula 0.8000), purity 0.6800, entropy 0.7219 bit
+after 2 applications: population 0.6400 (formula 0.6400), purity 0.5392, entropy 0.9427 bit
+after 3 applications: population 0.5120 (formula 0.5120), purity 0.5003, entropy 0.9996 bit
+after 4 applications: population 0.4096 (formula 0.4096), purity 0.5163, entropy 0.9763 bit
+after 5 applications: population 0.3277 (formula 0.3277), purity 0.5594, entropy 0.9125 bit
+after 6 applications: population 0.2621 (formula 0.2621), purity 0.6132, entropy 0.8300 bit
 off-diagonal element of |+><+| before and after one application: 0.5000 and 0.4472 (sqrt(1 - g) / 2 = 0.4472)
 ```
 <!-- /example -->
@@ -233,7 +230,6 @@ static pluss::Series cx(const std::vector<double> &re, const std::vector<double>
   return pluss::series::complex(pluss::make_series(re, shape).to(f64), pluss::make_series(im, shape).to(f64));
 }
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 static quantum::Op pauli_x() { return quantum::op(cx({0, 1, 1, 0}, {0, 0, 0, 0}, {2, 2})); }
 static quantum::Op pauli_y() { return quantum::op(cx({0, 0, 0, 0}, {0, -1, 1, 0}, {2, 2})); }
 static quantum::Op pauli_z() { return quantum::op(cx({1, 0, 0, -1}, {0, 0, 0, 0}, {2, 2})); }
@@ -251,7 +247,7 @@ int main() {
   try { (void)quantum::ground(skew); } catch (const pluss::Error &e) { out.writeln("ground state of it: ", e.message()); }
   // an unnormalised state is not a state
   const auto big = quantum::ket(cx({2, 0}, {0, 0}, {2}));
-  out.writeln("norm of the ket (2, 0) = ", flat(quantum::norm(big)));
+  out.writeln("norm of the ket (2, 0) = ", quantum::norm(big));
   try { (void)quantum::fidelity(big, quantum::ket(cx({1, 0}, {0, 0}, {2}))); } catch (const pluss::Error &e) { out.writeln("fidelity of it with |0>: ", e.message()); }
   // a spin and a pair of spins are different Hilbert spaces: the sizes are given when the ket is built
   const auto pair = quantum::ket(cx({1, 0, 0, 0}, {0, 0, 0, 0}, {4}), {2, 2});
@@ -269,7 +265,7 @@ Output
 amplitudes 0.9 and 0.1: natsci::common::quantum::channel: Kraus operators are not trace preserving
 spectrum of a non-Hermitian operator: natsci::common::quantum::spectrum: expected a Hermitian operator
 ground state of it: natsci::common::quantum::spectrum: expected a Hermitian operator
-norm of the ket (2, 0) = [2.0000]
+norm of the ket (2, 0) = 2.0000
 fidelity of it with |0>: natsci::common::quantum::root_fidelity: states must be normalised (see normalize)
 fidelity of a spin and a pair: natsci::common::quantum::inner: states must describe the same Hilbert space
 one-spin channel on a pair: natsci::common::quantum::apply: channel and state must describe the same Hilbert space

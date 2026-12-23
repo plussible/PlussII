@@ -30,7 +30,6 @@ namespace common = pluss::ma::natsci::common;
 namespace estimation = common::estimation;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::initializer_list<std::initializer_list<double>> m) { return pluss::series::make(m).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 // initial rates of an enzyme measured at six substrate concentrations (mM -> umol/min)
 static pluss::Series substrate() { return vec({0.5, 1.0, 2.0, 4.0, 8.0, 16.0}); }
@@ -47,30 +46,30 @@ int main() {
   const auto fit = estimation::levenberg_marquardt(michaelis_menten, rate(), mat({{1.0, 1.0}}));
   // the covariance of the estimates: sigma^2 (J^T J)^{-1}, with sigma^2 = SSE / (n - p)
   const auto jtj = fit.jacobian.select(0, 0).transpose(0, 1).matmul(fit.jacobian.select(0, 0));
-  const auto cov = jtj.linearalg.inverse().mul(flat(fit.sse)[0] / 4.0);
-  out.writeln("estimates (Vmax, Km)      = ", flat(fit.beta));
-  out.writeln("covariance                = ", flat(cov));
-  const auto c = flat(cov);
+  const auto cov = jtj.linearalg.inverse().mul(fit.sse.reshape({-1}).select(0, 0).item<double>() / 4.0);
+  out.writeln("estimates (Vmax, Km)      = ", fit.beta);
+  out.writeln("covariance                = ", cov);
+  const auto c = cov.reshape({-1}).items<double>();
   out.writeln("correlation of the estimates = ", c[1] / std::sqrt(c[0] * c[3]));
   const common::CorrelatedMeasurement<Number> estimate(common::SeriesQuantity<Number>::from_si(fit.beta.select(0, 0)), common::SeriesQuantity<Number>::from_si(cov));
   // the initial slope Vmax / Km: its gradient (1/Km, -Vmax/Km^2) is a 1 x 2 matrix, and map() applies  C_y = A C A^T
-  const double vmax = flat(fit.beta)[0], km = flat(fit.beta)[1];
+  const double vmax = fit.beta.reshape({-1}).select(0, 0).item<double>(), km = fit.beta.reshape({-1}).select(0, 1).item<double>();
   const auto gradient = mat({{1.0 / km, -vmax / (km * km)}});
   const auto slope = estimate.map(gradient);
   out.writeln("initial slope Vmax / Km       = ", vmax / km);
-  out.writeln("its standard uncertainty     = ", std::sqrt(flat(slope.covariance().si_value())[0]));
+  out.writeln("its standard uncertainty     = ", std::sqrt((slope.covariance().si_value()).reshape({-1}).select(0, 0).item<double>()));
   // ignoring the correlation: only the diagonal of the covariance
   const auto naive = mat({{c[0], 0.0}, {0.0, c[3]}});
   const common::CorrelatedMeasurement<Number> independent(common::SeriesQuantity<Number>::from_si(fit.beta.select(0, 0)), common::SeriesQuantity<Number>::from_si(naive));
-  out.writeln("treating them as independent = ", std::sqrt(flat(independent.map(gradient).covariance().si_value())[0]));
+  out.writeln("treating them as independent = ", std::sqrt((independent.map(gradient).covariance().si_value()).reshape({-1}).select(0, 0).item<double>()));
 }
 ```
 
 Output
 
 ```text
-estimates (Vmax, Km)      = [1.91246, 2.74971]
-covariance                = [0.00062, 0.00224, 0.00224, 0.01084]
+estimates (Vmax, Km)      = [[1.91246, 2.74971]]
+covariance                = [[0.00062, 0.00224], [0.00224, 0.01084]]
 correlation of the estimates = 0.86539
 initial slope Vmax / Km       = 0.69551
 its standard uncertainty     = 0.01905
@@ -95,7 +94,6 @@ using namespace pluss::tils;
 namespace common = pluss::ma::natsci::common;
 namespace units = common::units;
 using pluss::Series;
-static std::vector<double> flat(const Series &s) { return s.reshape({s.numel()}).items<double>(); }
 int main() {
   OutputEngine out;
   out.print_defaults(PrintOptions{}.fixed(4).with_sep(""));
@@ -104,20 +102,20 @@ int main() {
   const common::CorrelatedMeasurement<common::Length> pair(common::SeriesQuantity<common::Length>::from_si(pluss::series::make({0.020, 0.050})), common::SeriesQuantity<Cov>::from_si(pluss::series::make({{1.0e-6, 0.5e-6}, {0.5e-6, 4.0e-6}})));
   const auto sum = pair.map(pluss::series::make({{1.0, 1.0}}));
   const auto diff = pair.map(pluss::series::make({{1.0, -1.0}}));
-  out.writeln("a + b = ", flat(sum.values().si_value()), " m, variance ", flat(sum.covariance().si_value().mul(1.0e6)), " mm^2  (independent: 5)");
-  out.writeln("a - b = ", flat(diff.values().si_value()), " m, variance ", flat(diff.covariance().si_value().mul(1.0e6)), " mm^2  (independent: 5)");
+  out.writeln("a + b = ", sum.values().si_value(), " m, variance ", sum.covariance().si_value().mul(1.0e6), " mm^2  (independent: 5)");
+  out.writeln("a - b = ", diff.values().si_value(), " m, variance ", diff.covariance().si_value().mul(1.0e6), " mm^2  (independent: 5)");
   // a whole matrix at once: both combinations, and the full 2 x 2 covariance of the pair of results
   const auto both = pair.map(pluss::series::make({{1.0, 1.0}, {1.0, -1.0}}));
-  out.writeln("(sum, difference) covariance = ", flat(both.covariance().si_value().mul(1.0e6)), " mm^2");
+  out.writeln("(sum, difference) covariance = ", both.covariance().si_value().mul(1.0e6), " mm^2");
 }
 ```
 
 Output
 
 ```text
-a + b = [0.0700] m, variance [6.0000] mm^2  (independent: 5)
-a - b = [-0.0300] m, variance [4.0000] mm^2  (independent: 5)
-(sum, difference) covariance = [6.0000, -3.0000, -3.0000, 4.0000] mm^2
+a + b = [0.0700] m, variance [[6.0000]] mm^2  (independent: 5)
+a - b = [-0.0300] m, variance [[4.0000]] mm^2  (independent: 5)
+(sum, difference) covariance = [[6.0000, -3.0000], [-3.0000, 4.0000]] mm^2
 ```
 <!-- /example -->
 
@@ -138,7 +136,6 @@ using namespace pluss::tils;
 namespace common = pluss::ma::natsci::common;
 namespace units = common::units;
 using pluss::Series;
-static std::vector<double> flat(const Series &s) { return s.reshape({s.numel()}).items<double>(); }
 int main() {
   OutputEngine out;
   out.print_defaults(PrintOptions{}.fixed(4).with_sep(""));
@@ -148,8 +145,8 @@ int main() {
   const auto cov = common::SeriesQuantity<Cov>::from_si(pluss::series::make(std::vector<double>{1, 0.5, 0.5, 4,   2, 0, 0, 3,   1, -0.5, -0.5, 1}, {3, 2, 2}));
   const common::CorrelatedMeasurement<common::Length> stations(values, cov, common::CovarianceCheck::PositiveDefinite);
   const auto mean = stations.map(pluss::series::make({{0.5, 0.5}}));
-  out.writeln("station means          = ", flat(mean.values().si_value()), "  shape ", mean.values().si_value().sizes());
-  out.writeln("variance of each mean  = ", flat(mean.covariance().si_value()), "  shape ", mean.covariance().si_value().sizes());
+  out.writeln("station means          = ", mean.values().si_value(), "  shape ", mean.values().si_value().sizes());
+  out.writeln("variance of each mean  = ", mean.covariance().si_value(), "  shape ", mean.covariance().si_value().sizes());
   out.writeln("check level kept       = ", mean.check() == common::CovarianceCheck::PositiveSemidefinite ? "positive semidefinite" : "other");
 }
 ```
@@ -157,8 +154,8 @@ int main() {
 Output
 
 ```text
-station means          = [1.5000, 3.5000, 5.5000]  shape [3, 1]
-variance of each mean  = [1.5000, 1.2500, 0.2500]  shape [3, 1, 1]
+station means          = [[1.5000], [3.5000], [5.5000]]  shape [3, 1]
+variance of each mean  = [[[1.5000]], [[1.2500]], [[0.2500]]]  shape [3, 1, 1]
 check level kept       = positive semidefinite
 ```
 <!-- /example -->
@@ -187,7 +184,6 @@ using namespace pluss::tils;
 namespace common = pluss::ma::natsci::common;
 namespace units = common::units;
 using pluss::Series;
-static std::vector<double> flat(const Series &s) { return s.reshape({s.numel()}).items<double>(); }
 int main() {
   OutputEngine out;
   using Cov = common::DimensionPower<common::Length, 2>;
@@ -238,7 +234,6 @@ using namespace pluss::tils;
 namespace common = pluss::ma::natsci::common;
 namespace units = common::units;
 using pluss::Series;
-static std::vector<double> flat(const Series &s) { return s.reshape({s.numel()}).items<double>(); }
 int main() {
   OutputEngine out;
   out.print_defaults(PrintOptions{}.fixed(4).with_sep(""));
@@ -248,8 +243,8 @@ int main() {
   const auto row = pluss::series::make({{0.5, 0.5}});
   const common::CorrelatedMeasurement<common::Length> right(values, common::SeriesQuantity<Cov>::from_si(pluss::series::make({{0.09, 0.0}, {0.0, 0.09}})));
   const common::CorrelatedMeasurement<common::Length> wrong(values, common::SeriesQuantity<Cov>::from_si(pluss::series::make({{0.3, 0.0}, {0.0, 0.3}})));
-  out.writeln("mean of the pair, standard uncertainty with 0.09 on the diagonal: ", std::sqrt(flat(right.map(row).covariance().si_value())[0]), " m");
-  out.writeln("with 0.3 on the diagonal (std. dev. typed as variance):          ", std::sqrt(flat(wrong.map(row).covariance().si_value())[0]), " m");
+  out.writeln("mean of the pair, standard uncertainty with 0.09 on the diagonal: ", std::sqrt((right.map(row).covariance().si_value()).reshape({-1}).select(0, 0).item<double>()), " m");
+  out.writeln("with 0.3 on the diagonal (std. dev. typed as variance):          ", std::sqrt((wrong.map(row).covariance().si_value()).reshape({-1}).select(0, 0).item<double>()), " m");
 }
 ```
 
@@ -276,7 +271,6 @@ using namespace pluss::tils;
 namespace common = pluss::ma::natsci::common;
 namespace units = common::units;
 using pluss::Series;
-static std::vector<double> flat(const Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 
 int main() {
@@ -289,8 +283,8 @@ int main() {
                                                                        common::SeriesQuantity<Cov>::from_si(pluss::series::make({{0.00062, 0.00224}, {0.00224, 0.01084}})));
   const auto product = estimate.map(pluss::series::make({{km, vmax}}));   // gradient of g = Vmax * Km
   out.writeln("g(x) = Vmax Km                  = ", vmax * km);
-  out.writeln("value returned by map(gradient) = ", flat(product.values().si_value()), "   (that is A x = 2 g here, not g)");
-  out.writeln("variance from map(gradient)     = ", flat(product.covariance().si_value()), "   (this part is what the delta method needs)");
+  out.writeln("value returned by map(gradient) = ", product.values().si_value(), "   (that is A x = 2 g here, not g)");
+  out.writeln("variance from map(gradient)     = ", product.covariance().si_value(), "   (this part is what the delta method needs)");
 }
 ```
 
@@ -299,7 +293,7 @@ Output
 ```text
 g(x) = Vmax Km                  = 5.2588
 value returned by map(gradient) = [10.5176]   (that is A x = 2 g here, not g)
-variance from map(gradient)     = [0.0679]   (this part is what the delta method needs)
+variance from map(gradient)     = [[0.0679]]   (this part is what the delta method needs)
 ```
 <!-- /example -->
 
@@ -318,7 +312,6 @@ using namespace pluss::tils;
 namespace common = pluss::ma::natsci::common;
 namespace units = common::units;
 using pluss::Series;
-static std::vector<double> flat(const Series &s) { return s.reshape({s.numel()}).items<double>(); }
 int main() {
   OutputEngine out;
   using Cov = common::DimensionPower<common::Length, 2>;

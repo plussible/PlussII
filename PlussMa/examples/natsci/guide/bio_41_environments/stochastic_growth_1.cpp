@@ -9,7 +9,6 @@ namespace biology = natsci::biology;
 namespace demography = biology::population::demography;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series cube(std::vector<double> v, std::vector<std::int64_t> shape) { return pluss::make_series(v, shape).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 // two environments for a two-stage population (juveniles, adults): a good year and a bad year
 static demography::Environment years(const std::vector<double> &prob, bool markov, double stay) {
   const auto matrices = cube({0.3, 2.0, 0.4, 0.8,     0.2, 0.5, 0.3, 0.6}, {2, 2, 2});
@@ -26,10 +25,10 @@ int main() {
   const auto env = years({0.5, 0.5}, false, 0.0);
   const auto mean = env.matrices.mul(env.prob.unsqueeze(-1).unsqueeze(-1)).sum(0, false);
   const auto approx = demography::tuljapurkar(env.matrices, env.prob);
-  out.writeln("ln lambda of the average matrix        = ", flat(approx.log_lambda_mean)[0]);
-  out.writeln("variance term tau^2                    = ", flat(approx.tau2)[0]);
-  out.writeln("small-noise ln lambda_s (Tuljapurkar)  = ", flat(approx.log_lambda_s)[0]);
+  out.writeln("ln lambda of the average matrix        = ", (approx.log_lambda_mean).reshape({-1}).select(0, 0).item<double>());
+  out.writeln("variance term tau^2                    = ", (approx.tau2).reshape({-1}).select(0, 0).item<double>());
+  out.writeln("small-noise ln lambda_s (Tuljapurkar)  = ", (approx.log_lambda_s).reshape({-1}).select(0, 0).item<double>());
   const auto sim = demography::simulate_growth(env, 2000, 400, 7);
   out.writeln("simulated ln lambda_s                  = ", sim.mean, " +- ", sim.standard_error, " (400 replicates of 2000 years)");
-  out.writeln("growth rate of the good year alone     = ", flat(demography::spectral_radius(env.matrices.select(0, 0)))[0], ", bad year alone = ", flat(demography::spectral_radius(env.matrices.select(0, 1)))[0]);
+  out.writeln("growth rate of the good year alone     = ", (demography::spectral_radius(env.matrices.select(0, 0))).reshape({-1}).select(0, 0).item<double>(), ", bad year alone = ", (demography::spectral_radius(env.matrices.select(0, 1))).reshape({-1}).select(0, 0).item<double>());
 }

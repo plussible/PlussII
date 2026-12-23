@@ -11,7 +11,6 @@ using chemistry::thermo::SpeciesData;
 namespace common = pluss::ma::natsci::common;
 static double gas_constant() { return common::constants::codata2022::molar_gas_constant.measurement.value().si_value(); }  // J/(mol K)
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 // one species: name, atoms, molar mass (kg/mol), NASA-7 validity range, and the low- and high-temperature coefficient sets
 static SpeciesData species(const char *name, std::vector<std::pair<std::string, double>> atoms, double mass, double t_min, double t_mid, double t_max,
@@ -51,12 +50,12 @@ int main() {
   const double total = 101325.0 / (gas_constant() * 3400.0);
   const auto y0 = reactor::make_state(vec({3400.0}), vec({0.2 * total, 0.0, 0.8 * total}).reshape({1, 3}));
   out.writeln("initial total concentration (mol/m^3) ", total);
-  out.writeln("initial pressure (Pa)                 ", flat(reactor::pressure(y0)));
+  out.writeln("initial pressure (Pa)                 ", reactor::pressure(y0));
   // follow the closed, adiabatic vessel over a range of times
   const std::vector<double> times = {0.0, 1e-5, 1e-4, 1e-3, 1e-2, 1e-1};
   const auto path = reactor::trajectory(mech, y0, times);  // [times, 1, 1 + 3]
   out.writeln("time (s)        ", times);
-  out.writeln("temperature (K) ", flat(reactor::temperature(path)));
-  out.writeln("[O2] (mol/m^3)  ", flat(reactor::concentrations(path).select(-1, 0)));
-  out.writeln("[O]  (mol/m^3)  ", flat(reactor::concentrations(path).select(-1, 1)));
+  out.writeln("temperature (K) ", reactor::temperature(path));
+  out.writeln("[O2] (mol/m^3)  ", reactor::concentrations(path).select(-1, 0));
+  out.writeln("[O]  (mol/m^3)  ", reactor::concentrations(path).select(-1, 1));
 }

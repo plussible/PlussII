@@ -9,7 +9,6 @@ namespace units = common::units;
 namespace dynamics = common::dynamics;
 using pluss::Series;
 using Energy2 = common::DimensionPower<common::Speed, 2>;   // energy per unit mass, (m/s)^2
-static std::vector<double> flat(const Series &s) { return s.reshape({s.numel()}).items<double>(); }
 static Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 
 // a mass on a spring, omega = 2: x' = v, v' = -omega^2 x, integrated with the shared RK4 engine and recorded every 0.25 s

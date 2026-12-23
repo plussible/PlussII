@@ -11,7 +11,6 @@ namespace spatial = common::spatial;
 namespace dynamics = common::dynamics;
 namespace membrane = natsci::biology::biophysics::membrane;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 // a ring of n nodes, dx centimetres apart (the grid stores the spacing as a plain number, so the length unit is whatever the model uses: here cm)
 static spatial::PeriodicGrid ring(std::int64_t n, double dx) { const auto h = common::ScalarQuantity<common::Length>::from_si(dx); return spatial::make_periodic_grid({n}, {h}); }
 // the resting state of every node, with the first few nodes depolarised to start a pulse
@@ -38,7 +37,7 @@ int main() {
   const auto input = vec(drive);
   const auto rate = [&](const pluss::Series &v) { return membrane::cable_rate(v, lambda, tau, grid, input); };
   const auto v = dynamics::simulate(rate, vec(std::vector<double>(n, 0.0)), 0.0, 40.0, 8000);
-  const auto vv = flat(v);
+  const auto vv = v.items<double>();
   const double v0 = vv[n / 2];
   out.writeln("voltage at the injection site = ", v0);
   for (double d : {0.05, 0.1, 0.2, 0.3}) {

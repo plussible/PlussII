@@ -8,7 +8,6 @@ namespace common = pluss::ma::natsci::common;
 namespace estimation = common::estimation;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::initializer_list<std::initializer_list<double>> m) { return pluss::series::make(m).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 // initial rates of an enzyme measured at six substrate concentrations (mM -> umol/min)
 static pluss::Series substrate() { return vec({0.5, 1.0, 2.0, 4.0, 8.0, 16.0}); }
@@ -28,10 +27,10 @@ int main() {
     return ab.mul(substrate()).div(substrate().add(3.0));
   };
   const auto fit = estimation::levenberg_marquardt(product, rate(), mat({{1.0, 1.0}}));
-  out.writeln("(a, b) = ", flat(fit.beta), ", a b = ", flat(fit.beta)[0] * flat(fit.beta)[1]);
+  out.writeln("(a, b) = ", fit.beta, ", a b = ", (fit.beta).reshape({-1}).select(0, 0).item<double>() * (fit.beta).reshape({-1}).select(0, 1).item<double>());
   try {
     const auto ci = estimation::confidence_intervals(fit);
-    out.writeln("standard errors = ", flat(ci.standard_error));
+    out.writeln("standard errors = ", ci.standard_error);
   } catch (const pluss::Error &e) {
     out.writeln("intervals refused: ", e.message());
   }

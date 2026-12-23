@@ -9,7 +9,6 @@ namespace dynamics = biology::dynamics;
 namespace control = biology::metabolism::control;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::initializer_list<std::initializer_list<double>> m) { return pluss::series::make(m).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 // a chain  S -> X1 -> X2 -> P  with reversible mass-action steps: v1 = k1 S - r1 X1, v2 = k2 X1 - r2 X2, v3 = k3 X2   (S = 1 is held fixed)
 static auto chain(double k1, double r1, double k2, double r2, double k3) {
@@ -30,6 +29,6 @@ int main() {
     const auto v = chain(2.0, 1.0, k2, 1.0, 1.0);
     const auto steady = control::steady_state(v, stoich(), vec({1.0, 1.0}), pluss::series::undefined(), pluss::series::undefined());
     const auto c = control::coefficients(stoich(), control::elasticities(v, steady.state));
-    out.writeln("k2 = ", k2, ": the flux J = ", flat(v(steady.state))[2], ", control of J by steps 1, 2, 3 = ", flat(c.flux.select(0, 2)));
+    out.writeln("k2 = ", k2, ": the flux J = ", (v(steady.state)).reshape({-1}).select(0, 2).item<double>(), ", control of J by steps 1, 2, 3 = ", c.flux.select(0, 2));
   }
 }

@@ -9,7 +9,6 @@ namespace biology = pluss::ma::natsci::biology;
 namespace dynamics = biology::dynamics;
 namespace population = biology::population;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 namespace delay = population::delay;
 int main() {
@@ -23,5 +22,5 @@ int main() {
   // a history of zero density never grows: the delayed logistic has n = 0 as a steady state
   const auto zero = [](double) { return vec({0.0}); };
   const auto path = delay::integrate(f, zero, 1.0, 20.0, 50);
-  out.writeln("history 0: density at the end = ", flat(path.states.back())[0], " (extinction is a steady state)");
+  out.writeln("history 0: density at the end = ", (path.states.back()).reshape({-1}).select(0, 0).item<double>(), " (extinction is a steady state)");
 }

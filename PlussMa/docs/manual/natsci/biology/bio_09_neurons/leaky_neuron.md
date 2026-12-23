@@ -22,7 +22,6 @@ namespace biology = pluss::ma::natsci::biology;
 namespace neuro = biology::neuroscience;
 
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -33,16 +32,16 @@ int main() {
   const auto current = vec({1.0, 1.6, 2.0, 3.0});
   const auto like = current;
   const auto isi = neuro::lif_interspike_interval(tau, rest, resistance, current, threshold, reset, like);
-  out.writeln("current (nA)                  ", flat(current));
-  out.writeln("exact interspike interval (ms) ", flat(isi));
+  out.writeln("current (nA)                  ", current);
+  out.writeln("exact interspike interval (ms) ", isi);
 
   // the same neurons simulated for 200 ms, all four at once
   neuro::SpikeOptions options;
   options.dt = 0.05;
   options.t_end = 200.0;
   const auto run = neuro::simulate_lif(vec({rest, rest, rest, rest}), tau, rest, resistance, current, threshold, reset, options);
-  out.writeln("spikes in 200 ms               ", flat(run.count));
-  out.writeln("first three spike times (ms), 2.0 nA neuron: ", std::vector<double>{flat(run.times.select(0, 2))[0], flat(run.times.select(0, 2))[1], flat(run.times.select(0, 2))[2]});
+  out.writeln("spikes in 200 ms               ", run.count);
+  out.writeln("first three spike times (ms), 2.0 nA neuron: ", std::vector<double>{(run.times.select(0, 2)).reshape({-1}).select(0, 0).item<double>(), (run.times.select(0, 2)).reshape({-1}).select(0, 1).item<double>(), (run.times.select(0, 2)).reshape({-1}).select(0, 2).item<double>()});
 }
 ```
 
@@ -74,7 +73,6 @@ using namespace pluss::tils;
 namespace biology = pluss::ma::natsci::biology;
 namespace dynamics = biology::dynamics;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 namespace neuro = biology::neuroscience;
 int main() {
@@ -83,11 +81,11 @@ int main() {
   // the current-frequency curve of a leaky neuron: the firing rate is 1000 / (interspike interval in ms) spikes per second
   const auto current = vec({1.4, 1.5, 1.6, 2.0, 3.0, 5.0, 10.0});
   const auto isi = neuro::lif_interspike_interval(10.0, -65.0, 10.0, current, -50.0, -65.0, current);
-  out.writeln("current (nA)       ", flat(current));
-  out.writeln("interval (ms)      ", flat(isi));
-  out.writeln("rate (spikes/s)    ", flat(isi.reciprocal().mul(1000.0)));
+  out.writeln("current (nA)       ", current);
+  out.writeln("interval (ms)      ", isi);
+  out.writeln("rate (spikes/s)    ", isi.reciprocal().mul(1000.0));
   // the voltage the neuron relaxes to for each current, drive = rest + R I, against the threshold of -50 mV
-  out.writeln("drive voltage (mV) ", flat(current.mul(10.0).add(-65.0)));
+  out.writeln("drive voltage (mV) ", current.mul(10.0).add(-65.0));
 }
 ```
 
@@ -118,7 +116,6 @@ using namespace pluss::tils;
 namespace biology = pluss::ma::natsci::biology;
 namespace dynamics = biology::dynamics;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 namespace neuro = biology::neuroscience;
 int main() {
@@ -127,12 +124,12 @@ int main() {
   // three membrane time constants in one batch, all driven with 2 nA: the exact interval and the simulated spike count in 100 ms
   const auto tau = vec({5.0, 10.0, 20.0});
   const auto isi = neuro::lif_interspike_interval(tau, -65.0, 10.0, 2.0, -50.0, -65.0, tau);
-  out.writeln("time constant (ms)       ", flat(tau));
-  out.writeln("exact interval (ms)      ", flat(isi));
+  out.writeln("time constant (ms)       ", tau);
+  out.writeln("exact interval (ms)      ", isi);
   neuro::SpikeOptions options; options.dt = 0.05; options.t_end = 100.0;
   const auto run = neuro::simulate_lif(vec({-65.0, -65.0, -65.0}), tau, -65.0, 10.0, 2.0, -50.0, -65.0, options);
-  out.writeln("spikes in 100 ms         ", flat(run.count));
-  out.writeln("exact count (100 / interval) ", flat(isi.reciprocal().mul(100.0)));
+  out.writeln("spikes in 100 ms         ", run.count);
+  out.writeln("exact count (100 / interval) ", isi.reciprocal().mul(100.0));
 }
 ```
 
@@ -163,7 +160,6 @@ using namespace pluss::tils;
 namespace biology = pluss::ma::natsci::biology;
 namespace dynamics = biology::dynamics;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 namespace neuro = biology::neuroscience;
 int main() {
@@ -178,7 +174,7 @@ int main() {
   // a subthreshold drive never fires, and the interval is reported as infinity rather than as an error
   const auto isi = neuro::lif_interspike_interval(10.0, -65.0, 10.0, vec({1.0, 1.5, 1.51}), -50.0, -65.0, vec({1.0, 1.5, 1.51}));
   out.print_defaults(PrintOptions{}.fixed(3).with_sep(""));
-  out.writeln("interval at 1.0, 1.5, 1.51 nA = ", flat(isi));
+  out.writeln("interval at 1.0, 1.5, 1.51 nA = ", isi);
 }
 ```
 
@@ -213,7 +209,6 @@ namespace biology = pluss::ma::natsci::biology;
 namespace neuro = biology::neuroscience;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::initializer_list<std::initializer_list<double>> m) { return pluss::series::make(m).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -225,7 +220,7 @@ int main() {
     options.dt = dt;
     options.t_end = 200.0;
     const auto run = neuro::simulate_lif(vec({-65.0}), 10.0, -65.0, 10.0, current, -50.0, -65.0, options);
-    out.writeln("dt = ", dt, ": spikes in 200 ms = ", flat(run.count));
+    out.writeln("dt = ", dt, ": spikes in 200 ms = ", run.count);
   }
   out.writeln("exact count = 200 / 13.8629 = ", 200.0 / 13.8629);
 }

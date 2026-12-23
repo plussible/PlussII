@@ -10,7 +10,6 @@ namespace dynamics = biology::dynamics;
 namespace diffusion = biology::biophysics::diffusion;
 namespace spatial = biology::spatial;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -20,6 +19,6 @@ int main() {
     out.writeln("D = ", d, ", r = ", r, ": minimum speed 2 sqrt(D r) = ", diffusion::fisher_kpp_min_speed(d, r), ", speed of the exact front = ", diffusion::fisher_kpp_exact_speed(d, r));
   // the exact front (Ablowitz-Zeppetella) for D = 1, r = 1 at times 0, 5 and 10: positions where u = 0.5
   const auto x = vec({-10.0, 0.0, 5.0, 10.0, 15.0, 20.0, 30.0});
-  out.writeln("x                        ", flat(x));
-  for (double t : {0.0, 5.0, 10.0}) out.writeln("front at t = ", t, "        ", flat(diffusion::fisher_kpp_exact(x, t, 1.0, 1.0)));
+  out.writeln("x                        ", x);
+  for (double t : {0.0, 5.0, 10.0}) out.writeln("front at t = ", t, "        ", diffusion::fisher_kpp_exact(x, t, 1.0, 1.0));
 }

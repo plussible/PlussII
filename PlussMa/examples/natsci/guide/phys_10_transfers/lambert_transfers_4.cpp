@@ -9,7 +9,6 @@ namespace natsci = pluss::ma::natsci;
 namespace astro = natsci::physics::astro;
 namespace common = natsci::common;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 using Len = common::SeriesQuantity<common::Length>;
 using Spd = common::SeriesQuantity<common::Speed>;
 

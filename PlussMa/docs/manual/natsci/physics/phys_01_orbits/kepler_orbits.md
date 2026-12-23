@@ -22,7 +22,6 @@ namespace natsci = pluss::ma::natsci;
 namespace astro = natsci::physics::astro;
 namespace common = natsci::common;
 
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -36,41 +35,41 @@ int main() {
       common::SeriesQuantity<common::Speed>::from_si(pluss::series::make({0.0, 7.5 * km, 1.0 * km})));
 
   const auto elements = astro::to_elem(start, mu);
-  out.writeln("semi-major axis (km)  = ", flat(elements.axis().si_value().div(km)));
-  out.writeln("eccentricity          = ", flat(elements.ecc().si_value()));
-  out.writeln("inclination (deg)     = ", flat(elements.tilt().si_value().mul(180.0 / 3.141592653589793)));
-  out.writeln("period (min)          = ", flat(astro::period(elements, mu).si_value().div(60.0)));
-  out.writeln("closest approach (km) = ", flat(astro::peri(elements).si_value().div(km)));
-  out.writeln("farthest point (km)   = ", flat(astro::apo(elements).si_value().div(km)));
-  out.writeln("energy (MJ/kg)        = ", flat(astro::energy(start, mu).si_value().div(1e6)));
+  out.writeln("semi-major axis (km)  = ", elements.axis().si_value().div(km));
+  out.writeln("eccentricity          = ", elements.ecc().si_value());
+  out.writeln("inclination (deg)     = ", elements.tilt().si_value().mul(180.0 / 3.141592653589793));
+  out.writeln("period (min)          = ", astro::period(elements, mu).si_value().div(60.0));
+  out.writeln("closest approach (km) = ", astro::peri(elements).si_value().div(km));
+  out.writeln("farthest point (km)   = ", astro::apo(elements).si_value().div(km));
+  out.writeln("energy (MJ/kg)        = ", astro::energy(start, mu).si_value().div(1e6));
 
   // fly the satellite for a quarter, half and one full period
-  const double period = flat(astro::period(elements, mu).si_value())[0];
+  const double period = (astro::period(elements, mu).si_value()).reshape({-1}).select(0, 0).item<double>();
   for (double fraction : {0.25, 0.5, 1.0}) {
     const auto later = astro::advance(start, common::ScalarQuantity<common::Time>::from_si(period * fraction), mu);
     const auto radius = later.state.position().si_value().norm(2.0, -1, false);
-    out.writeln(fraction, " of a period: distance (km) = ", flat(radius.div(km)),
-                ", energy (MJ/kg) = ", flat(astro::energy(later.state, mu).si_value().div(1e6)));
+    out.writeln(fraction, " of a period: distance (km) = ", radius.div(km),
+                ", energy (MJ/kg) = ", astro::energy(later.state, mu).si_value().div(1e6));
   }
   const auto round = astro::advance(start, common::ScalarQuantity<common::Time>::from_si(period), mu);
-  out.writeln("distance from the start after one period (m) = ", flat(round.state.position().si_value().sub(start.position().si_value()).norm(2.0, -1, false)));
+  out.writeln("distance from the start after one period (m) = ", round.state.position().si_value().sub(start.position().si_value()).norm(2.0, -1, false));
 }
 ```
 
 Output
 
 ```text
-semi-major axis (km)  = [7037.9540]
-eccentricity          = [0.0054]
-inclination (deg)     = [7.5946]
-period (min)          = [97.9331]
-closest approach (km) = [7000.0000]
-farthest point (km)   = [7075.9081]
-energy (MJ/kg)        = [-28.3179]
-0.2500 of a period: distance (km) = [7038.1587], energy (MJ/kg) = [-28.3179]
-0.5000 of a period: distance (km) = [7075.9081], energy (MJ/kg) = [-28.3179]
-1.0000 of a period: distance (km) = [7000.0000], energy (MJ/kg) = [-28.3179]
-distance from the start after one period (m) = [0.0000]
+semi-major axis (km)  = 7037.9540
+eccentricity          = 0.0054
+inclination (deg)     = 7.5946
+period (min)          = 97.9331
+closest approach (km) = 7000.0000
+farthest point (km)   = 7075.9081
+energy (MJ/kg)        = -28.3179
+0.2500 of a period: distance (km) = 7038.1587, energy (MJ/kg) = -28.3179
+0.5000 of a period: distance (km) = 7075.9081, energy (MJ/kg) = -28.3179
+1.0000 of a period: distance (km) = 7000.0000, energy (MJ/kg) = -28.3179
+distance from the start after one period (m) = 0.0000
 ```
 <!-- /example -->
 
@@ -93,7 +92,6 @@ using namespace pluss::tils;
 namespace natsci = pluss::ma::natsci;
 namespace astro = natsci::physics::astro;
 namespace common = natsci::common;
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -104,30 +102,30 @@ int main() {
   const auto state = astro::make_state(common::SeriesQuantity<common::Length>::from_si(pluss::series::make({6524.834 * km, 6862.875 * km, 6448.296 * km})),
                                        common::SeriesQuantity<common::Speed>::from_si(pluss::series::make({4.901327 * km, 5.533756 * km, -1.976341 * km})));
   const auto e = astro::to_elem(state, mu);
-  out.writeln("semi-major axis (km) = ", flat(e.axis().si_value().div(km)));
-  out.writeln("eccentricity         = ", flat(e.ecc().si_value()));
-  out.writeln("inclination (deg)    = ", flat(e.tilt().si_value().div(deg)));
-  out.writeln("node longitude (deg) = ", flat(e.node().si_value().div(deg)));
-  out.writeln("periapsis angle (deg) = ", flat(e.peri().si_value().div(deg)));
-  out.writeln("true anomaly (deg)   = ", flat(e.phase().si_value().div(deg)));
+  out.writeln("semi-major axis (km) = ", e.axis().si_value().div(km));
+  out.writeln("eccentricity         = ", e.ecc().si_value());
+  out.writeln("inclination (deg)    = ", e.tilt().si_value().div(deg));
+  out.writeln("node longitude (deg) = ", e.node().si_value().div(deg));
+  out.writeln("periapsis angle (deg) = ", e.peri().si_value().div(deg));
+  out.writeln("true anomaly (deg)   = ", e.phase().si_value().div(deg));
   // and back: the elements rebuild the same position
   const auto back = astro::from_elem(e, mu);
-  out.writeln("position error after the round trip (m) = ", flat(back.position().si_value().sub(state.position().si_value()).norm(2.0, -1, false)));
-  out.writeln("closest and farthest distance (km) = ", flat(astro::peri(e).si_value().div(km)), " and ", flat(astro::apo(e).si_value().div(km)));
+  out.writeln("position error after the round trip (m) = ", back.position().si_value().sub(state.position().si_value()).norm(2.0, -1, false));
+  out.writeln("closest and farthest distance (km) = ", astro::peri(e).si_value().div(km), " and ", astro::apo(e).si_value().div(km));
 }
 ```
 
 Output
 
 ```text
-semi-major axis (km) = [36127.3376]
-eccentricity         = [0.8329]
-inclination (deg)    = [87.8691]
-node longitude (deg) = [227.8983]
-periapsis angle (deg) = [53.3849]
-true anomaly (deg)   = [92.3352]
-position error after the round trip (m) = [0.0000]
-closest and farthest distance (km) = [6038.5617] and [66216.1135]
+semi-major axis (km) = 36127.3376
+eccentricity         = 0.8329
+inclination (deg)    = 87.8691
+node longitude (deg) = 227.8983
+periapsis angle (deg) = 53.3849
+true anomaly (deg)   = 92.3352
+position error after the round trip (m) = 0.0000
+closest and farthest distance (km) = 6038.5617 and 66216.1135
 ```
 <!-- /example -->
 
@@ -149,7 +147,6 @@ using namespace pluss::tils;
 namespace natsci = pluss::ma::natsci;
 namespace astro = natsci::physics::astro;
 namespace common = natsci::common;
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -159,11 +156,11 @@ int main() {
   // an eccentric orbit launched from 6578 km at 10.2 km/s: distance and speed every eighth of a period. The speed is highest at the closest point (Kepler second law).
   const auto start = astro::make_state(common::SeriesQuantity<common::Length>::from_si(pluss::series::make({6578.0 * km, 0.0, 0.0})),
                                        common::SeriesQuantity<common::Speed>::from_si(pluss::series::make({0.0, 10.2 * km, 0.0})));
-  const double period = flat(astro::period(astro::to_elem(start, mu), mu).si_value())[0];
+  const double period = (astro::period(astro::to_elem(start, mu), mu).si_value()).reshape({-1}).select(0, 0).item<double>();
   out.writeln("period (hours) = ", period / 3600.0);
   for (int k = 0; k <= 8; k += 1) {
     const auto later = astro::advance(start, common::ScalarQuantity<common::Time>::from_si(period * k / 8.0), mu).state;
-    out.writeln("t = ", k, "/8 of a period: distance ", flat(later.position().si_value().norm(2.0, -1, false).div(km))[0], " km, speed ", flat(later.velocity().si_value().norm(2.0, -1, false).div(km))[0], " km/s");
+    out.writeln("t = ", k, "/8 of a period: distance ", (later.position().si_value().norm(2.0, -1, false).div(km)).reshape({-1}).select(0, 0).item<double>(), " km, speed ", (later.velocity().si_value().norm(2.0, -1, false).div(km)).reshape({-1}).select(0, 0).item<double>(), " km/s");
   }
 }
 ```
@@ -202,7 +199,6 @@ using namespace pluss::tils;
 namespace natsci = pluss::ma::natsci;
 namespace astro = natsci::physics::astro;
 namespace common = natsci::common;
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -215,10 +211,10 @@ int main() {
   const auto v = pluss::series::make({0.0, circular, 0.0, 0.0, 1.2 * circular, 0.0, 0.0, 1.5 * circular, 0.0}).reshape({3, 3});
   const auto state = astro::make_state(common::SeriesQuantity<common::Length>::from_si(r), common::SeriesQuantity<common::Speed>::from_si(v));
   out.writeln("speed / circular speed          = 1.0000, 1.2000, 1.5000");
-  out.writeln("specific energy (MJ/kg)         = ", flat(astro::energy(state, mu).si_value().div(1e6)));
+  out.writeln("specific energy (MJ/kg)         = ", astro::energy(state, mu).si_value().div(1e6));
   const auto e = astro::to_elem(state, mu);
-  out.writeln("eccentricity                    = ", flat(e.ecc().si_value()));
-  out.writeln("bound orbit? (energy below zero) = ", flat(astro::energy(state, mu).si_value().lt(0.0).to(pluss::ScalarType::Float64)));
+  out.writeln("eccentricity                    = ", e.ecc().si_value());
+  out.writeln("bound orbit? (energy below zero) = ", astro::energy(state, mu).si_value().lt(0.0).to(pluss::ScalarType::Float64));
 }
 ```
 
@@ -256,7 +252,6 @@ using namespace pluss::tils;
 namespace natsci = pluss::ma::natsci;
 namespace astro = natsci::physics::astro;
 namespace common = natsci::common;
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -267,7 +262,7 @@ int main() {
     const auto state = astro::make_state(common::SeriesQuantity<common::Length>::from_si(pluss::series::make({radius, 0.0, 0.0})),
                                          common::SeriesQuantity<common::Speed>::from_si(pluss::series::make({0.0, speed, 0.0})));
     const auto elements = astro::to_elem(state, mu);
-    out.writeln(label, ": semi-major axis (km) = ", flat(elements.axis().si_value().div(1000.0)), ", eccentricity = ", flat(elements.ecc().si_value()), ", period (min) = ", flat(astro::period(elements, mu).si_value().div(60.0)));
+    out.writeln(label, ": semi-major axis (km) = ", elements.axis().si_value().div(1000.0), ", eccentricity = ", elements.ecc().si_value(), ", period (min) = ", astro::period(elements, mu).si_value().div(60.0));
   };
   describe("in metres and m/s     ", 7000.0e3, 7.5e3);
   describe("km typed as metres    ", 7000.0, 7.5);
@@ -277,8 +272,8 @@ int main() {
 Output
 
 ```text
-in metres and m/s     : semi-major axis (km) = [6915.8433], eccentricity = [0.0122], period (min) = [95.3954]
-km typed as metres    : semi-major axis (km) = [3.5000], eccentricity = [1.0000], period (min) = [0.0011]
+in metres and m/s     : semi-major axis (km) = 6915.8433, eccentricity = 0.0122, period (min) = 95.3954
+km typed as metres    : semi-major axis (km) = 3.5000, eccentricity = 1.0000, period (min) = 0.0011
 ```
 <!-- /example -->
 
@@ -297,7 +292,6 @@ using namespace pluss::tils;
 namespace natsci = pluss::ma::natsci;
 namespace astro = natsci::physics::astro;
 namespace common = natsci::common;
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -309,9 +303,9 @@ int main() {
     const auto state = astro::make_state(common::SeriesQuantity<common::Length>::from_si(pluss::series::make({r0, 0.0, 0.0})),
                                          common::SeriesQuantity<common::Speed>::from_si(pluss::series::make({0.0, factor * circular, 0.0})));
     const auto elements = astro::to_elem(state, mu);
-    out.writeln("speed ", factor, " x circular: energy (MJ/kg) = ", flat(astro::energy(state, mu).si_value().div(1e6)), ", eccentricity = ", flat(elements.ecc().si_value()));
+    out.writeln("speed ", factor, " x circular: energy (MJ/kg) = ", astro::energy(state, mu).si_value().div(1e6), ", eccentricity = ", elements.ecc().si_value());
     try {
-      out.writeln("    period (min) = ", flat(astro::period(elements, mu).si_value().div(60.0)));
+      out.writeln("    period (min) = ", astro::period(elements, mu).si_value().div(60.0));
     } catch (const pluss::Error &e) {
       out.writeln("    ", e.message());
     }
@@ -322,11 +316,11 @@ int main() {
 Output
 
 ```text
-speed 1.2000 x circular: energy (MJ/kg) = [-15.9440], eccentricity = [0.4400]
-    period (min) = [231.8060]
-speed 1.4000 x circular: energy (MJ/kg) = [-1.1389], eccentricity = [0.9600]
-    period (min) = [12142.7430]
-speed 1.5000 x circular: energy (MJ/kg) = [7.1179], eccentricity = [1.2500]
+speed 1.2000 x circular: energy (MJ/kg) = -15.9440, eccentricity = 0.4400
+    period (min) = 231.8060
+speed 1.4000 x circular: energy (MJ/kg) = -1.1389, eccentricity = 0.9600
+    period (min) = 12142.7430
+speed 1.5000 x circular: energy (MJ/kg) = 7.1179, eccentricity = 1.2500
     natsci::astro::period: every orbit must be elliptic
 ```
 <!-- /example -->

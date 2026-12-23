@@ -10,7 +10,6 @@ namespace eq = chem::equilibrium;
 namespace rx = chem::reactor;
 
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 // A toy dissociation X2 -> 2 X with constant heat capacities. Thermodynamic data in the seven-coefficient polynomial form:
 // cp/R = a1, h/RT = a1 + a6/T, s/R = a1 ln T + a7 (the other coefficients are zero).
@@ -39,14 +38,14 @@ int main() {
   const kin::Mechanism m(species(), reactions(), vec({300.0}));
   // check the mass-action law against the equilibrium solver: K_p = (x_X^2 / x_X2) (p / p0) at 3000 K, 1 atm
   const auto r = eq::tp(m, vec({3000.0}), vec({101325.0}), pluss::make_series(std::vector<double>{2.0}, {1, 1}).to(pluss::ScalarType::Float64));
-  const double n2 = flat(r.moles.select(-1, 0))[0], n1 = flat(r.moles.select(-1, 1))[0];
+  const double n2 = r.moles.select(-1, 0).reshape({-1}).select(0, 0).item<double>(), n1 = r.moles.select(-1, 1).reshape({-1}).select(0, 0).item<double>();
   const double ntot = n1 + n2;
   const double kp_solver = (n1 / ntot) * (n1 / ntot) / (n2 / ntot);
   const auto g = m.thermo().g_rt(vec({3000.0}));
-  const double dg = 2.0 * flat(g.select(-1, 1))[0] - flat(g.select(-1, 0))[0];
+  const double dg = 2.0 * g.select(-1, 1).reshape({-1}).select(0, 0).item<double>() - g.select(-1, 0).reshape({-1}).select(0, 0).item<double>();
   out.writeln("K_p from the solution   ", std::vector<double>{kp_solver});
   out.writeln("K_p from exp(-dG/RT)    ", std::vector<double>{std::exp(-dg)});
   // constant-volume problem: 1 mol of X2 in a 0.5 m^3 vessel at 3000 K
   const auto rv = eq::tv(m, vec({3000.0}), vec({0.5}), pluss::make_series(std::vector<double>{2.0}, {1, 1}).to(pluss::ScalarType::Float64));
-  out.writeln("TV problem: moles X2, X ", flat(rv.moles), ", pressure (atm) ", flat(rv.pressure.div(101325.0)));
+  out.writeln("TV problem: moles X2, X ", rv.moles, ", pressure (atm) ", rv.pressure.div(101325.0));
 }

@@ -11,7 +11,6 @@ using chemistry::thermo::SpeciesData;
 namespace common = pluss::ma::natsci::common;
 static double gas_constant() { return common::constants::codata2022::molar_gas_constant.measurement.value().si_value(); }  // J/(mol K)
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 static SpeciesData species(const char *name, std::vector<std::pair<std::string, double>> atoms, double mass, double t_min, double t_mid, double t_max,
                            std::array<double, 7> low, std::array<double, 7> high) {
@@ -76,7 +75,7 @@ int main() {
   };
   const auto delay = [&](double seed, const std::vector<double> &times) {
     const auto t = reactor::temperature(reactor::trajectory(mech, state(seed), times));
-    return std::make_pair(flat(reactor::max_slope_time(times, t))[0], flat(t.select(0, static_cast<std::int64_t>(times.size()) - 1))[0] - 1200.0);
+    return std::make_pair(reactor::max_slope_time(times, t).reshape({-1}).select(0, 0).item<double>(), (t.select(0, static_cast<std::int64_t>(times.size()) - 1)).reshape({-1}).select(0, 0).item<double>() - 1200.0);
   };
   // 1. the delay is read from a sampled path, so it is only as fine as the grid
   for (const int points : {20, 80, 320}) out.writeln(points, " points:   ignition delay = ", delay(1e-8, grid(points, 1e-3)).first, " s");

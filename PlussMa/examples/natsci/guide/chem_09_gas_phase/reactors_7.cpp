@@ -12,7 +12,6 @@ using chemistry::thermo::SpeciesData;
 namespace common = pluss::ma::natsci::common;
 static double gas_constant() { return common::constants::codata2022::molar_gas_constant.measurement.value().si_value(); }  // J/(mol K)
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 // one species: name, atoms, molar mass (kg/mol), NASA-7 validity range, and the low- and high-temperature coefficient sets
 static SpeciesData species(const char *name, std::vector<std::pair<std::string, double>> atoms, double mass, double t_min, double t_mid, double t_max,
@@ -64,7 +63,7 @@ int main() {
   // the same gas written per cubic centimetre instead of per cubic metre looks almost inert: the rates scale with the concentrations
   const auto per_cm3 = reactor::make_state(vec({3400.0}), vec({0.2 * total * 1e-6, 0.0, 0.8 * total * 1e-6}).reshape({1, 3}));
   const auto stalled = reactor::integrate(mech, per_cm3, 1e-3);
-  out.writeln("per-cm^3 concentrations: pressure ", flat(reactor::pressure(per_cm3))[0], " Pa, [O] after 1 ms = ", flat(reactor::concentrations(stalled.y).select(-1, 1))[0]);
+  out.writeln("per-cm^3 concentrations: pressure ", (reactor::pressure(per_cm3)).reshape({-1}).select(0, 0).item<double>(), " Pa, [O] after 1 ms = ", (reactor::concentrations(stalled.y).select(-1, 1)).reshape({-1}).select(0, 0).item<double>());
   // an ignition-delay search needs a sampled temperature path of at least three points
   attempt(out, "two sampled points:     ", [&] { (void)reactor::max_slope_time({0.0, 1.0}, vec({1000.0, 1100.0})); });
 }

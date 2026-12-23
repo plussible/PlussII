@@ -9,7 +9,6 @@ namespace fitting = biology::systems::enzyme_fitting;
 namespace enzymes = biology::systems::enzymes;
 namespace dynamics = biology::dynamics;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 // data with NO product inhibition (the plain integrated law, Vmax = 0.9, Km = 1.4), fitted with the three-parameter model
 static pluss::Series curves(const pluss::Series &t, const pluss::Series &s0, double vmax, double km, double noise) {
@@ -25,9 +24,9 @@ int main() {
   data.initial = vec({0.4, 1.0, 2.5, 6.0});
   data.substrate = curves(data.times, data.initial, 0.9, 1.4, 0.01);
   const auto result = fitting::fit_product_inhibition(data, fitting::initial_guess(data, true));
-  out.writeln("fitted (Vmax, Km, Kp)    ", flat(result.fit.beta));
-  out.writeln("standard errors          ", flat(result.intervals.standard_error));
-  out.writeln("95% interval, lower      ", flat(result.intervals.lower));
-  out.writeln("95% interval, upper      ", flat(result.intervals.upper));
-  out.writeln("converged                ", flat(result.fit.converged));
+  out.writeln("fitted (Vmax, Km, Kp)    ", result.fit.beta);
+  out.writeln("standard errors          ", result.intervals.standard_error);
+  out.writeln("95% interval, lower      ", result.intervals.lower);
+  out.writeln("95% interval, upper      ", result.intervals.upper);
+  out.writeln("converged                ", result.fit.converged);
 }

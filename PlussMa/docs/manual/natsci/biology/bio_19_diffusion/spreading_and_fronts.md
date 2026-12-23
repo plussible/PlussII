@@ -32,7 +32,6 @@ namespace dynamics = biology::dynamics;
 namespace diffusion = biology::biophysics::diffusion;
 namespace spatial = biology::spatial;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -40,8 +39,8 @@ int main() {
   // a puff of molecules released at one point spreads as a Gaussian. Concentration (per unit volume, one molecule released) at distances from the release point, D = 1, in 1, 2 and 3 dimensions
   const auto r2 = vec({0.0, 1.0, 4.0, 9.0});
   for (double t : {0.5, 2.0}) {
-    out.writeln("time ", t, ": distance^2 ", flat(r2));
-    for (int dims = 1; dims <= 3; ++dims) out.writeln("    ", dims, " dimension(s): ", flat(diffusion::heat_kernel(r2, 1.0, t, dims)));
+    out.writeln("time ", t, ": distance^2 ", r2);
+    for (int dims = 1; dims <= 3; ++dims) out.writeln("    ", dims, " dimension(s): ", diffusion::heat_kernel(r2, 1.0, t, dims));
   }
 }
 ```
@@ -80,7 +79,6 @@ namespace dynamics = biology::dynamics;
 namespace diffusion = biology::biophysics::diffusion;
 namespace spatial = biology::spatial;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -90,8 +88,8 @@ int main() {
     out.writeln("D = ", d, ", r = ", r, ": minimum speed 2 sqrt(D r) = ", diffusion::fisher_kpp_min_speed(d, r), ", speed of the exact front = ", diffusion::fisher_kpp_exact_speed(d, r));
   // the exact front (Ablowitz-Zeppetella) for D = 1, r = 1 at times 0, 5 and 10: positions where u = 0.5
   const auto x = vec({-10.0, 0.0, 5.0, 10.0, 15.0, 20.0, 30.0});
-  out.writeln("x                        ", flat(x));
-  for (double t : {0.0, 5.0, 10.0}) out.writeln("front at t = ", t, "        ", flat(diffusion::fisher_kpp_exact(x, t, 1.0, 1.0)));
+  out.writeln("x                        ", x);
+  for (double t : {0.0, 5.0, 10.0}) out.writeln("front at t = ", t, "        ", diffusion::fisher_kpp_exact(x, t, 1.0, 1.0));
 }
 ```
 
@@ -131,7 +129,6 @@ namespace dynamics = biology::dynamics;
 namespace diffusion = biology::biophysics::diffusion;
 namespace spatial = biology::spatial;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -141,7 +138,7 @@ int main() {
   auto u = pluss::series::arange(0, 400, 1, pluss::ScalarType::Float64).lt(40.0).to(pluss::ScalarType::Float64).reshape({1, 400});    // one species, 400 cells
   const auto reaction = [](const pluss::Series &v) { return diffusion::fisher_kpp_reaction(v, 1.0); };
   const auto position = [&](const pluss::Series &field) {
-    const auto f = flat(field);
+    const auto f = field.reshape({-1}).items<double>();
     for (std::size_t i = 1; i < f.size(); ++i) if (f[i] < 0.5) return 0.25 * (i - 1 + (f[i - 1] - 0.5) / (f[i - 1] - f[i]));
     return 100.0;
   };
@@ -193,7 +190,6 @@ namespace dynamics = biology::dynamics;
 namespace diffusion = biology::biophysics::diffusion;
 namespace spatial = biology::spatial;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -210,7 +206,7 @@ int main() {
   for (std::int64_t steps : {5, 500}) {
     try {
       const auto u = spatial::integrate(vec(bump).reshape({1, 50}), vec({1.0}), grid, no_growth, 0.0, 5.0, steps);
-      out.writeln(steps, " steps over 5 time units: largest density ", flat(u.max())[0]);
+      out.writeln(steps, " steps over 5 time units: largest density ", (u.max()).reshape({-1}).select(0, 0).item<double>());
     } catch (const pluss::Error &e) { out.writeln(steps, " steps over 5 time units: ", e.message()); }
   }
 }

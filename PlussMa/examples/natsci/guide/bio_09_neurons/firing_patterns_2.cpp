@@ -7,7 +7,6 @@ using namespace pluss::tils;
 namespace biology = pluss::ma::natsci::biology;
 namespace dynamics = biology::dynamics;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 namespace neuro = biology::neuroscience;
 int main() {
@@ -19,7 +18,7 @@ int main() {
   const auto state0 = v0.unsqueeze(-1).unite(std::vector<pluss::Series>{v0.mul(0.2).unsqueeze(-1)}, -1);
   neuro::SpikeOptions options; options.dt = 0.1; options.t_end = 500.0; options.max_spikes = 200;
   const auto run = neuro::simulate_izhikevich(state0, current, {}, options);
-  out.writeln("input current      ", flat(current));
-  out.writeln("spikes in 500 ms   ", flat(run.count));
-  out.writeln("first spike (ms)   ", std::vector<double>{flat(run.times)[0], flat(run.times)[200], flat(run.times)[400], flat(run.times)[600], flat(run.times)[800]});
+  out.writeln("input current      ", current);
+  out.writeln("spikes in 500 ms   ", run.count);
+  out.writeln("first spike (ms)   ", std::vector<double>{(run.times).reshape({-1}).select(0, 0).item<double>(), (run.times).reshape({-1}).select(0, 200).item<double>(), (run.times).reshape({-1}).select(0, 400).item<double>(), (run.times).reshape({-1}).select(0, 600).item<double>(), (run.times).reshape({-1}).select(0, 800).item<double>()});
 }

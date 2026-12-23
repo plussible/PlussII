@@ -8,7 +8,6 @@ namespace sp = pluss::ma::natsci::chemistry::spectroscopy;
 
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::vector<double> v, std::int64_t r, std::int64_t c) { return pluss::make_series(v, {r, c}).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -23,9 +22,9 @@ int main() {
   // the Voigt full width against the common approximation, for several Lorentzian widths with a Gaussian FWHM of 2.355
   const auto lor = vec({0.0, 0.5, 1.0, 2.0, 5.0});
   const auto gau = lor.mul(0.0).add(2.3548);
-  out.writeln("Lorentzian FWHM        ", flat(lor));
-  out.writeln("approximate Voigt FWHM ", flat(sp::voigt_fwhm_approx(lor, gau)));
+  out.writeln("Lorentzian FWHM        ", lor);
+  out.writeln("approximate Voigt FWHM ", sp::voigt_fwhm_approx(lor, gau));
   // Doppler broadening of a line at 6000 cm^-1 for a molecule of 28 g/mol at three temperatures
   const auto nu0 = vec({6000.0, 6000.0, 6000.0});
-  out.writeln("Doppler sigma (cm^-1)  ", flat(sp::doppler_sigma(nu0, vec({100.0, 300.0, 1000.0}), 0.028)));
+  out.writeln("Doppler sigma (cm^-1)  ", sp::doppler_sigma(nu0, vec({100.0, 300.0, 1000.0}), 0.028));
 }

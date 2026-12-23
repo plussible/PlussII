@@ -22,7 +22,6 @@ namespace chemistry = pluss::ma::natsci::chemistry;
 namespace crystallization = chemistry::crystallization;
 
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -30,18 +29,18 @@ int main() {
   // a salt crystal growing from solution at 298 K: interfacial energy 0.03 J/m^2, molecular volume 3e-29 m^3
   const double gamma = 0.03, molecular_volume = 3.0e-29, temperature = 298.0;
   const auto supersaturation = vec({1.5, 2.0, 4.0, 8.0});   // concentration divided by the saturation concentration
-  out.writeln("supersaturation S               ", flat(supersaturation));
-  out.writeln("critical radius (nm)            ", flat(crystallization::critical_radius(supersaturation, gamma, molecular_volume, temperature).mul(1e9)));
-  out.writeln("nucleation barrier (units kT)   ", flat(crystallization::nucleation_barrier(supersaturation, gamma, molecular_volume, temperature).div(1.380649e-23 * temperature)));
-  out.writeln("log10 nucleation rate (prefactor 1e30) ", flat(crystallization::nucleation_rate(supersaturation, 1.0e30, gamma, molecular_volume, temperature).log10()));
+  out.writeln("supersaturation S               ", supersaturation);
+  out.writeln("critical radius (nm)            ", crystallization::critical_radius(supersaturation, gamma, molecular_volume, temperature).mul(1e9));
+  out.writeln("nucleation barrier (units kT)   ", crystallization::nucleation_barrier(supersaturation, gamma, molecular_volume, temperature).div(1.380649e-23 * temperature));
+  out.writeln("log10 nucleation rate (prefactor 1e30) ", crystallization::nucleation_rate(supersaturation, 1.0e30, gamma, molecular_volume, temperature).log10());
 
   // how fast the solid forms once nucleated: Avrami (JMAK) kinetics with exponent 3
   const auto time = vec({1.0, 2.0, 3.0, 4.0, 5.0, 6.0});
   const auto fraction = crystallization::jmak_fraction(time, 0.02, 3.0);
-  out.writeln("time                  ", flat(time));
-  out.writeln("fraction crystallised ", flat(fraction));
+  out.writeln("time                  ", time);
+  out.writeln("fraction crystallised ", fraction);
   const auto fit = crystallization::avrami_fit(time, fraction);
-  out.writeln("recovered exponent n = ", flat(fit.exponent), ", rate constant k = ", flat(fit.rate));
+  out.writeln("recovered exponent n = ", fit.exponent, ", rate constant k = ", fit.rate);
 }
 ```
 
@@ -54,7 +53,7 @@ nucleation barrier (units kT)   [35.5590, 12.1676, 3.0419, 1.3520]
 log10 nucleation rate (prefactor 1e30) [14.5569, 24.7157, 28.6789, 29.4129]
 time                  [1.0000, 2.0000, 3.0000, 4.0000, 5.0000, 6.0000]
 fraction crystallised [0.0198, 0.1479, 0.4173, 0.7220, 0.9179, 0.9867]
-recovered exponent n = [3.0000], rate constant k = [0.0200]
+recovered exponent n = 3.0000, rate constant k = 0.0200
 ```
 <!-- /example -->
 
@@ -75,7 +74,6 @@ Temperature enters the nucleation barrier through {math}`kT`. The program evalua
 using namespace pluss::tils;
 namespace chemistry = pluss::ma::natsci::chemistry;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 namespace crystallization = chemistry::crystallization;
 int main() {
@@ -85,10 +83,10 @@ int main() {
   const auto temperature = vec({280.0, 300.0, 320.0});
   const auto s = vec({3.0, 3.0, 3.0});
   const double gamma = 0.03, vm = 3.0e-29;
-  out.writeln("temperature (K)         ", flat(temperature));
-  out.writeln("critical radius (nm)    ", flat(crystallization::critical_radius(s, gamma, vm, temperature).mul(1e9)));
-  out.writeln("barrier / kT            ", flat(crystallization::nucleation_barrier(s, gamma, vm, temperature).div(temperature.mul(1.380649e-23))));
-  out.writeln("log10 rate              ", flat(crystallization::nucleation_rate(s, 1.0e30, gamma, vm, temperature).log10()));
+  out.writeln("temperature (K)         ", temperature);
+  out.writeln("critical radius (nm)    ", crystallization::critical_radius(s, gamma, vm, temperature).mul(1e9));
+  out.writeln("barrier / kT            ", crystallization::nucleation_barrier(s, gamma, vm, temperature).div(temperature.mul(1.380649e-23)));
+  out.writeln("log10 rate              ", crystallization::nucleation_rate(s, 1.0e30, gamma, vm, temperature).log10());
 }
 ```
 
@@ -118,7 +116,6 @@ The Avrami exponent {math}`n` depends on the shape and on how the nuclei appear.
 using namespace pluss::tils;
 namespace chemistry = pluss::ma::natsci::chemistry;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 namespace crystallization = chemistry::crystallization;
 int main() {
@@ -126,11 +123,11 @@ int main() {
   out.print_defaults(PrintOptions{}.fixed(4).with_sep(""));
   // the Avrami exponent tells how the crystals grow: n = 1 (needles), 2 (discs), 3 (spheres), 4 (spheres with steady nucleation). Same rate constant, same times
   const auto t = vec({1.0, 2.0, 4.0, 6.0, 8.0});
-  out.writeln("time                  ", flat(t));
-  for (double n : {1.0, 2.0, 3.0, 4.0}) out.writeln("n = ", n, ", k = 0.05      ", flat(crystallization::jmak_fraction(t, 0.05, n)));
+  out.writeln("time                  ", t);
+  for (double n : {1.0, 2.0, 3.0, 4.0}) out.writeln("n = ", n, ", k = 0.05      ", crystallization::jmak_fraction(t, 0.05, n));
   // recover the exponent from a noisy-looking curve of 3 numbers
   const auto fit = crystallization::avrami_fit(t, crystallization::jmak_fraction(t, 0.05, 2.5));
-  out.writeln("fit of an n = 2.5 curve: exponent ", flat(fit.exponent), ", rate ", flat(fit.rate));
+  out.writeln("fit of an n = 2.5 curve: exponent ", fit.exponent, ", rate ", fit.rate);
 }
 ```
 
@@ -142,7 +139,7 @@ n = 1.0000, k = 0.05      [0.0488, 0.0952, 0.1813, 0.2592, 0.3297]
 n = 2.0000, k = 0.05      [0.0488, 0.1813, 0.5507, 0.8347, 0.9592]
 n = 3.0000, k = 0.05      [0.0488, 0.3297, 0.9592, 1.0000, 1.0000]
 n = 4.0000, k = 0.05      [0.0488, 0.5507, 1.0000, 1.0000, 1.0000]
-fit of an n = 2.5 curve: exponent [2.5000], rate [0.0500]
+fit of an n = 2.5 curve: exponent 2.5000, rate 0.0500
 ```
 <!-- /example -->
 
@@ -170,7 +167,6 @@ namespace chemistry = pluss::ma::natsci::chemistry;
 
 namespace crystallization = chemistry::crystallization;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -178,8 +174,8 @@ int main() {
   // nucleation theory is for a supersaturated solution, S > 1; at S = 1 or below there is nothing to nucleate
   for (double s : {0.8, 1.0, 1.2}) {
     try {
-      out.writeln("S = ", s, ": critical radius (nm) ", flat(crystallization::critical_radius(vec({s}), 0.03, 3.0e-29, 298.0).mul(1e9)),
-                  ", log10 nucleation rate ", flat(crystallization::nucleation_rate(vec({s}), 1.0e30, 0.03, 3.0e-29, 298.0).log10()));
+      out.writeln("S = ", s, ": critical radius (nm) ", crystallization::critical_radius(vec({s}), 0.03, 3.0e-29, 298.0).mul(1e9),
+                  ", log10 nucleation rate ", crystallization::nucleation_rate(vec({s}), 1.0e30, 0.03, 3.0e-29, 298.0).log10());
     } catch (const pluss::Error &e) {
       out.writeln("S = ", s, ": ", e.message());
     }
@@ -210,7 +206,6 @@ namespace chemistry = pluss::ma::natsci::chemistry;
 
 namespace crystallization = chemistry::crystallization;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -219,12 +214,12 @@ int main() {
   const auto t = vec({1.0, 2.0, 3.0, 4.0, 5.0});
   const auto f = crystallization::jmak_fraction(t, 0.05, 2.0);
   const auto fit = crystallization::avrami_fit(t, f);
-  out.writeln("fractions               ", flat(f));
-  out.writeln("exponent ", flat(fit.exponent), ", rate ", flat(fit.rate));
+  out.writeln("fractions               ", f);
+  out.writeln("exponent ", fit.exponent, ", rate ", fit.rate);
   const auto done = vec({0.05, 0.3, 0.8, 1.0, 1.0});
   try {
     const auto fit2 = crystallization::avrami_fit(t, done);
-    out.writeln("with two points at 1.0: exponent ", flat(fit2.exponent), ", rate ", flat(fit2.rate));
+    out.writeln("with two points at 1.0: exponent ", fit2.exponent, ", rate ", fit2.rate);
   } catch (const pluss::Error &e) {
     out.writeln("with two points at 1.0: ", e.message());
   }
@@ -235,7 +230,7 @@ Output
 
 ```text
 fractions               [0.0488, 0.1813, 0.3624, 0.5507, 0.7135]
-exponent [2.0000], rate [0.0500]
+exponent 2.0000, rate 0.0500
 with two points at 1.0: natsci::crystallization::avrami_fit: every crystallized fraction must lie strictly between 0 and 1 (drop the points at 0 and at 1)
 ```
 <!-- /example -->

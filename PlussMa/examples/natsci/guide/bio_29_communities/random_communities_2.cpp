@@ -7,7 +7,6 @@ using namespace pluss::tils;
 namespace biology = pluss::ma::natsci::biology;
 namespace community = biology::population::community;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;

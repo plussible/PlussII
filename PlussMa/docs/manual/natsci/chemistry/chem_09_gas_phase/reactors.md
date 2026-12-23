@@ -57,7 +57,6 @@ namespace eq = chem::equilibrium;
 namespace rx = chem::reactor;
 
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 // A toy dissociation X2 -> 2 X with constant heat capacities. Thermodynamic data in the seven-coefficient polynomial form:
 // cp/R = a1, h/RT = a1 + a6/T, s/R = a1 ln T + a7 (the other coefficients are zero).
@@ -91,11 +90,11 @@ int main() {
   const std::vector<double> times{0.0, 1e-6, 1e-5, 1e-4, 1e-3};
   const auto path = rx::trajectory(m, y0, times, false);
   out.writeln("time (microseconds) ", std::vector<double>{0.0, 1.0, 10.0, 100.0, 1000.0});
-  out.writeln("c(X2) (mol/m^3)      ", flat(path.select(-1, 1)));
-  out.writeln("c(X)  (mol/m^3)      ", flat(path.select(-1, 2)));
-  out.writeln("temperature (K)      ", flat(path.select(-1, 0)));
+  out.writeln("c(X2) (mol/m^3)      ", path.select(-1, 1));
+  out.writeln("c(X)  (mol/m^3)      ", path.select(-1, 2));
+  out.writeln("temperature (K)      ", path.select(-1, 0));
   const auto last = path.select(0, 4);
-  out.writeln("element X per m^3 at start and end ", flat(rx::element_totals(m, y0)), flat(rx::element_totals(m, last)));
+  out.writeln("element X per m^3 at start and end ", rx::element_totals(m, y0), rx::element_totals(m, last));
 }
 ```
 
@@ -103,10 +102,10 @@ Output
 
 ```text
 time (microseconds) [0.0000, 1.0000, 10.0000, 100.0000, 1000.0000]
-c(X2) (mol/m^3)      [6.0933, 4.7716, 0.5334, 0.0090, 0.0090]
-c(X)  (mol/m^3)      [0.0000, 2.6435, 11.1197, 12.1686, 12.1686]
-temperature (K)      [2000.0000, 2000.0000, 2000.0000, 2000.0000, 2000.0000]
-element X per m^3 at start and end [12.1866][12.1866]
+c(X2) (mol/m^3)      [[6.0933], [4.7716], [0.5334], [0.0090], [0.0090]]
+c(X)  (mol/m^3)      [[0.0000], [2.6435], [11.1197], [12.1686], [12.1686]]
+temperature (K)      [[2000.0000], [2000.0000], [2000.0000], [2000.0000], [2000.0000]]
+element X per m^3 at start and end [[12.1866]][[12.1866]]
 ```
 <!-- /example -->
 
@@ -131,7 +130,6 @@ using chemistry::thermo::SpeciesData;
 namespace common = pluss::ma::natsci::common;
 static double gas_constant() { return common::constants::codata2022::molar_gas_constant.measurement.value().si_value(); }  // J/(mol K)
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 // one species: name, atoms, molar mass (kg/mol), NASA-7 validity range, and the low- and high-temperature coefficient sets
 static SpeciesData species(const char *name, std::vector<std::pair<std::string, double>> atoms, double mass, double t_min, double t_mid, double t_max,
@@ -171,14 +169,14 @@ int main() {
   const double total = 101325.0 / (gas_constant() * 3400.0);
   const auto y0 = reactor::make_state(vec({3400.0}), vec({0.2 * total, 0.0, 0.8 * total}).reshape({1, 3}));
   out.writeln("initial total concentration (mol/m^3) ", total);
-  out.writeln("initial pressure (Pa)                 ", flat(reactor::pressure(y0)));
+  out.writeln("initial pressure (Pa)                 ", reactor::pressure(y0));
   // follow the closed, adiabatic vessel over a range of times
   const std::vector<double> times = {0.0, 1e-5, 1e-4, 1e-3, 1e-2, 1e-1};
   const auto path = reactor::trajectory(mech, y0, times);  // [times, 1, 1 + 3]
   out.writeln("time (s)        ", times);
-  out.writeln("temperature (K) ", flat(reactor::temperature(path)));
-  out.writeln("[O2] (mol/m^3)  ", flat(reactor::concentrations(path).select(-1, 0)));
-  out.writeln("[O]  (mol/m^3)  ", flat(reactor::concentrations(path).select(-1, 1)));
+  out.writeln("temperature (K) ", reactor::temperature(path));
+  out.writeln("[O2] (mol/m^3)  ", reactor::concentrations(path).select(-1, 0));
+  out.writeln("[O]  (mol/m^3)  ", reactor::concentrations(path).select(-1, 1));
 }
 ```
 
@@ -188,9 +186,9 @@ Output
 initial total concentration (mol/m^3) 3.5843e+00
 initial pressure (Pa)                 [1.0132e+05]
 time (s)        [0.0000e+00, 1.0000e-05, 1.0000e-04, 1.0000e-03, 1.0000e-02, 1.0000e-01]
-temperature (K) [3.4000e+03, 3.3967e+03, 3.3691e+03, 3.2052e+03, 2.9210e+03, 2.8830e+03]
-[O2] (mol/m^3)  [7.1686e-01, 7.1646e-01, 7.1310e-01, 6.9331e-01, 6.5935e-01, 6.5486e-01]
-[O]  (mol/m^3)  [0.0000e+00, 8.0442e-04, 7.5079e-03, 4.7092e-02, 1.1501e-01, 1.2400e-01]
+temperature (K) [[3.4000e+03], [3.3967e+03], [3.3691e+03], [3.2052e+03], [2.9210e+03], [2.8830e+03]]
+[O2] (mol/m^3)  [[7.1686e-01], [7.1646e-01], [7.1310e-01], [6.9331e-01], [6.5935e-01], [6.5486e-01]]
+[O]  (mol/m^3)  [[0.0000e+00], [8.0442e-04], [7.5079e-03], [4.7092e-02], [1.1501e-01], [1.2400e-01]]
 ```
 <!-- /example -->
 
@@ -215,7 +213,6 @@ using chemistry::thermo::SpeciesData;
 namespace common = pluss::ma::natsci::common;
 static double gas_constant() { return common::constants::codata2022::molar_gas_constant.measurement.value().si_value(); }  // J/(mol K)
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 // one species: name, atoms, molar mass (kg/mol), NASA-7 validity range, and the low- and high-temperature coefficient sets
 static SpeciesData species(const char *name, std::vector<std::pair<std::string, double>> atoms, double mass, double t_min, double t_mid, double t_max,
@@ -258,27 +255,27 @@ int main() {
   // an adiabatic, rigid vessel conserves the internal energy density and the number of atoms of each element, while the pressure follows the temperature and the mole count
   for (std::size_t i = 0; i < times.size(); ++i) {
     const auto state = path.select(0, static_cast<std::int64_t>(i));
-    out.writeln("t = ", times[i], "  energy density ", flat(reactor::internal_energy_density(mech, state))[0], "  atoms O, Ar ", flat(reactor::element_totals(mech, state)), "  p ", flat(reactor::pressure(state))[0]);
+    out.writeln("t = ", times[i], "  energy density ", reactor::internal_energy_density(mech, state).reshape({-1}).select(0, 0).item<double>(), "  atoms O, Ar ", reactor::element_totals(mech, state), "  p ", reactor::pressure(state).reshape({-1}).select(0, 0).item<double>());
   }
   // at the end of the run the reaction has relaxed to equilibrium: [O2] = K_c [O]^2 at the final temperature
   const auto last = path.select(0, static_cast<std::int64_t>(times.size() - 1));
-  const double t_end = flat(reactor::temperature(last))[0];
+  const double t_end = reactor::temperature(last).reshape({-1}).select(0, 0).item<double>();
   const auto c = reactor::concentrations(last);
-  const double kc = flat(mech.equilibrium_constants(vec({t_end})))[0];
+  const double kc = (mech.equilibrium_constants(vec({t_end}))).reshape({-1}).select(0, 0).item<double>();
   out.writeln("final temperature   ", t_end);
-  out.writeln("[O2]                ", flat(c.select(-1, 0))[0]);
-  out.writeln("K_c [O]^2           ", kc * std::pow(flat(c.select(-1, 1))[0], 2.0));
+  out.writeln("[O2]                ", c.select(-1, 0).reshape({-1}).select(0, 0).item<double>());
+  out.writeln("K_c [O]^2           ", kc * std::pow(c.select(-1, 1).reshape({-1}).select(0, 0).item<double>(), 2.0));
 }
 ```
 
 Output
 
 ```text
-t = 0.00000e+00  energy density 1.65465e+05  atoms O, Ar [1.43372e+00, 2.86743e+00]  p 1.01325e+05
-t = 1.00000e-04  energy density 1.65465e+05  atoms O, Ar [1.43372e+00, 2.86743e+00]  p 1.00508e+05
-t = 1.00000e-03  energy density 1.65465e+05  atoms O, Ar [1.43372e+00, 2.86743e+00]  p 9.61485e+04
-t = 1.00000e-02  energy density 1.65465e+05  atoms O, Ar [1.43372e+00, 2.86743e+00]  p 8.84454e+04
-t = 1.00000e+00  energy density 1.65465e+05  atoms O, Ar [1.43372e+00, 2.86743e+00]  p 8.74048e+04
+t = 0.00000e+00  energy density 1.65465e+05  atoms O, Ar [[1.43372e+00, 2.86743e+00]]  p 1.01325e+05
+t = 1.00000e-04  energy density 1.65465e+05  atoms O, Ar [[1.43372e+00, 2.86743e+00]]  p 1.00508e+05
+t = 1.00000e-03  energy density 1.65465e+05  atoms O, Ar [[1.43372e+00, 2.86743e+00]]  p 9.61485e+04
+t = 1.00000e-02  energy density 1.65465e+05  atoms O, Ar [[1.43372e+00, 2.86743e+00]]  p 8.84454e+04
+t = 1.00000e+00  energy density 1.65465e+05  atoms O, Ar [[1.43372e+00, 2.86743e+00]]  p 8.74048e+04
 final temperature   2.88303e+03
 [O2]                6.54858e-01
 K_c [O]^2           6.54858e-01
@@ -306,7 +303,6 @@ using chemistry::thermo::SpeciesData;
 namespace common = pluss::ma::natsci::common;
 static double gas_constant() { return common::constants::codata2022::molar_gas_constant.measurement.value().si_value(); }  // J/(mol K)
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 // one species: name, atoms, molar mass (kg/mol), NASA-7 validity range, and the low- and high-temperature coefficient sets
 static SpeciesData species(const char *name, std::vector<std::pair<std::string, double>> atoms, double mass, double t_min, double t_mid, double t_max,
@@ -349,7 +345,7 @@ int main() {
   const auto isothermal = reactor::integrate(mech, y0, 1.0, false);
   const auto show = [&](const char *label, const auto &result) {
     const auto y = result.y;
-    out.writeln(label, " T = ", flat(reactor::temperature(y))[0], " K   [O] = ", flat(reactor::concentrations(y).select(-1, 1))[0], " mol/m^3   p = ", flat(reactor::pressure(y))[0], " Pa");
+    out.writeln(label, " T = ", reactor::temperature(y), " K   [O] = ", reactor::concentrations(y).select(-1, 1), " mol/m^3   p = ", reactor::pressure(y), " Pa");
   };
   show("adiabatic ", adiabatic);
   show("isothermal", isothermal);
@@ -359,8 +355,8 @@ int main() {
 Output
 
 ```text
-adiabatic  T = 2883.0329 K   [O] = 0.1240 mol/m^3   p = 87404.8218 Pa
-isothermal T = 3400.0000 K   [O] = 0.4933 mol/m^3   p = 108297.5483 Pa
+adiabatic  T = [2883.0329] K   [O] = [0.1240] mol/m^3   p = [87404.8218] Pa
+isothermal T = [3400.0000] K   [O] = [0.4933] mol/m^3   p = [108297.5483] Pa
 ```
 <!-- /example -->
 
@@ -384,7 +380,6 @@ namespace eq = chem::equilibrium;
 namespace rx = chem::reactor;
 
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 // A toy dissociation X2 -> 2 X with constant heat capacities. Thermodynamic data in the seven-coefficient polynomial form:
 // cp/R = a1, h/RT = a1 + a6/T, s/R = a1 ln T + a7 (the other coefficients are zero).
@@ -420,9 +415,9 @@ int main() {
   const std::vector<double> times{0.0, 1e-5, 1e-4, 1e-3, 1e-2};
   const auto path = rx::trajectory(m, y0, times, false);
   out.writeln("shape [times, vessels, 1 + species] ", path.sizes()[0], " x ", path.sizes()[1], " x ", path.sizes()[2]);
-  out.writeln("fraction of X2 left at 10, 100, 1000, 10000 microseconds, vessel at 1400 K ", flat(path.slice(0, 1, 5, 1).select(-1, 1).select(-1, 0).div(c[0])));
-  out.writeln("1700 K ", flat(path.slice(0, 1, 5, 1).select(-1, 1).select(-1, 1).div(c[2])));
-  out.writeln("2000 K ", flat(path.slice(0, 1, 5, 1).select(-1, 1).select(-1, 2).div(c[4])));
+  out.writeln("fraction of X2 left at 10, 100, 1000, 10000 microseconds, vessel at 1400 K ", path.slice(0, 1, 5, 1).select(-1, 1).select(-1, 0).div(c[0]));
+  out.writeln("1700 K ", path.slice(0, 1, 5, 1).select(-1, 1).select(-1, 1).div(c[2]));
+  out.writeln("2000 K ", path.slice(0, 1, 5, 1).select(-1, 1).select(-1, 2).div(c[4]));
 }
 ```
 
@@ -457,7 +452,6 @@ using chemistry::thermo::SpeciesData;
 namespace common = pluss::ma::natsci::common;
 static double gas_constant() { return common::constants::codata2022::molar_gas_constant.measurement.value().si_value(); }  // J/(mol K)
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 // one species: name, atoms, molar mass (kg/mol), NASA-7 validity range, and the low- and high-temperature coefficient sets
 static SpeciesData species(const char *name, std::vector<std::pair<std::string, double>> atoms, double mass, double t_min, double t_mid, double t_max,
@@ -497,7 +491,7 @@ int main() {
   const auto y0 = reactor::make_state(vec({3400.0}), vec({0.2 * total, 0.0, 0.8 * total}).reshape({1, 3}));
   const auto show = [&](const char *label, const reactor::stiff::Result &r) {
     out.writeln(label, " converged = ", r.converged ? "yes" : "no", "  steps = ", r.steps, "  rejected = ", r.rejected, "  rhs evaluations = ", r.rhs_evaluations, "  Jacobians = ", r.jacobian_evaluations,
-                "  [O] = ", flat(reactor::concentrations(r.y).select(-1, 1))[0]);
+                "  [O] = ", (reactor::concentrations(r.y).select(-1, 1)).reshape({-1}).select(0, 0).item<double>());
   };
   reactor::stiff::Options tight;
   tight.rtol = 1e-9;
@@ -553,7 +547,6 @@ using chemistry::thermo::SpeciesData;
 namespace common = pluss::ma::natsci::common;
 static double gas_constant() { return common::constants::codata2022::molar_gas_constant.measurement.value().si_value(); }  // J/(mol K)
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 // one species: name, atoms, molar mass (kg/mol), NASA-7 validity range, and the low- and high-temperature coefficient sets
 static SpeciesData species(const char *name, std::vector<std::pair<std::string, double>> atoms, double mass, double t_min, double t_mid, double t_max,
@@ -605,7 +598,7 @@ int main() {
   // the same gas written per cubic centimetre instead of per cubic metre looks almost inert: the rates scale with the concentrations
   const auto per_cm3 = reactor::make_state(vec({3400.0}), vec({0.2 * total * 1e-6, 0.0, 0.8 * total * 1e-6}).reshape({1, 3}));
   const auto stalled = reactor::integrate(mech, per_cm3, 1e-3);
-  out.writeln("per-cm^3 concentrations: pressure ", flat(reactor::pressure(per_cm3))[0], " Pa, [O] after 1 ms = ", flat(reactor::concentrations(stalled.y).select(-1, 1))[0]);
+  out.writeln("per-cm^3 concentrations: pressure ", (reactor::pressure(per_cm3)).reshape({-1}).select(0, 0).item<double>(), " Pa, [O] after 1 ms = ", (reactor::concentrations(stalled.y).select(-1, 1)).reshape({-1}).select(0, 0).item<double>());
   // an ignition-delay search needs a sampled temperature path of at least three points
   attempt(out, "two sampled points:     ", [&] { (void)reactor::max_slope_time({0.0, 1.0}, vec({1000.0, 1100.0})); });
 }
@@ -639,7 +632,6 @@ namespace eq = chem::equilibrium;
 namespace rx = chem::reactor;
 
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 // A toy dissociation X2 -> 2 X with constant heat capacities. Thermodynamic data in the seven-coefficient polynomial form:
 // cp/R = a1, h/RT = a1 + a6/T, s/R = a1 ln T + a7 (the other coefficients are zero).
@@ -679,8 +671,8 @@ int main() {
   // a sampling grid that is too coarse puts the steepest-change time at the middle of an interval
   const std::vector<double> coarse{0.0, 1e-3, 1e-2};
   const std::vector<double> fine{0.0, 2e-7, 5e-7, 1e-6, 2e-6, 5e-6, 1e-5, 1e-4};
-  out.writeln("steepest cooling, coarse grid (microseconds) ", flat(rx::max_slope_time(coarse, rx::trajectory(m, y0, coarse, true).select(-1, 0).neg()).mul(1e6)));
-  out.writeln("steepest cooling, fine grid (microseconds)   ", flat(rx::max_slope_time(fine, rx::trajectory(m, y0, fine, true).select(-1, 0).neg()).mul(1e6)));
+  out.writeln("steepest cooling, coarse grid (microseconds) ", rx::max_slope_time(coarse, rx::trajectory(m, y0, coarse, true).select(-1, 0).neg()).mul(1e6));
+  out.writeln("steepest cooling, fine grid (microseconds)   ", rx::max_slope_time(fine, rx::trajectory(m, y0, fine, true).select(-1, 0).neg()).mul(1e6));
 }
 ```
 

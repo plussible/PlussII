@@ -10,7 +10,6 @@ namespace eq = chem::equilibrium;
 namespace rx = chem::reactor;
 
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 // A toy dissociation X2 -> 2 X with constant heat capacities. Thermodynamic data in the seven-coefficient polynomial form:
 // cp/R = a1, h/RT = a1 + a6/T, s/R = a1 ln T + a7 (the other coefficients are zero).
@@ -44,9 +43,9 @@ int main() {
   const std::vector<double> times{0.0, 1e-6, 1e-5, 1e-4, 1e-3};
   const auto path = rx::trajectory(m, y0, times, false);
   out.writeln("time (microseconds) ", std::vector<double>{0.0, 1.0, 10.0, 100.0, 1000.0});
-  out.writeln("c(X2) (mol/m^3)      ", flat(path.select(-1, 1)));
-  out.writeln("c(X)  (mol/m^3)      ", flat(path.select(-1, 2)));
-  out.writeln("temperature (K)      ", flat(path.select(-1, 0)));
+  out.writeln("c(X2) (mol/m^3)      ", path.select(-1, 1));
+  out.writeln("c(X)  (mol/m^3)      ", path.select(-1, 2));
+  out.writeln("temperature (K)      ", path.select(-1, 0));
   const auto last = path.select(0, 4);
-  out.writeln("element X per m^3 at start and end ", flat(rx::element_totals(m, y0)), flat(rx::element_totals(m, last)));
+  out.writeln("element X per m^3 at start and end ", rx::element_totals(m, y0), rx::element_totals(m, last));
 }

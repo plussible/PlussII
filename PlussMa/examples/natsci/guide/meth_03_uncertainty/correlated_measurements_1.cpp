@@ -8,7 +8,6 @@ namespace common = pluss::ma::natsci::common;
 namespace estimation = common::estimation;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::initializer_list<std::initializer_list<double>> m) { return pluss::series::make(m).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 // initial rates of an enzyme measured at six substrate concentrations (mM -> umol/min)
 static pluss::Series substrate() { return vec({0.5, 1.0, 2.0, 4.0, 8.0, 16.0}); }
@@ -25,20 +24,20 @@ int main() {
   const auto fit = estimation::levenberg_marquardt(michaelis_menten, rate(), mat({{1.0, 1.0}}));
   // the covariance of the estimates: sigma^2 (J^T J)^{-1}, with sigma^2 = SSE / (n - p)
   const auto jtj = fit.jacobian.select(0, 0).transpose(0, 1).matmul(fit.jacobian.select(0, 0));
-  const auto cov = jtj.linearalg.inverse().mul(flat(fit.sse)[0] / 4.0);
-  out.writeln("estimates (Vmax, Km)      = ", flat(fit.beta));
-  out.writeln("covariance                = ", flat(cov));
-  const auto c = flat(cov);
+  const auto cov = jtj.linearalg.inverse().mul(fit.sse.reshape({-1}).select(0, 0).item<double>() / 4.0);
+  out.writeln("estimates (Vmax, Km)      = ", fit.beta);
+  out.writeln("covariance                = ", cov);
+  const auto c = cov.reshape({-1}).items<double>();
   out.writeln("correlation of the estimates = ", c[1] / std::sqrt(c[0] * c[3]));
   const common::CorrelatedMeasurement<Number> estimate(common::SeriesQuantity<Number>::from_si(fit.beta.select(0, 0)), common::SeriesQuantity<Number>::from_si(cov));
   // the initial slope Vmax / Km: its gradient (1/Km, -Vmax/Km^2) is a 1 x 2 matrix, and map() applies  C_y = A C A^T
-  const double vmax = flat(fit.beta)[0], km = flat(fit.beta)[1];
+  const double vmax = fit.beta.reshape({-1}).select(0, 0).item<double>(), km = fit.beta.reshape({-1}).select(0, 1).item<double>();
   const auto gradient = mat({{1.0 / km, -vmax / (km * km)}});
   const auto slope = estimate.map(gradient);
   out.writeln("initial slope Vmax / Km       = ", vmax / km);
-  out.writeln("its standard uncertainty     = ", std::sqrt(flat(slope.covariance().si_value())[0]));
+  out.writeln("its standard uncertainty     = ", std::sqrt((slope.covariance().si_value()).reshape({-1}).select(0, 0).item<double>()));
   // ignoring the correlation: only the diagonal of the covariance
   const auto naive = mat({{c[0], 0.0}, {0.0, c[3]}});
   const common::CorrelatedMeasurement<Number> independent(common::SeriesQuantity<Number>::from_si(fit.beta.select(0, 0)), common::SeriesQuantity<Number>::from_si(naive));
-  out.writeln("treating them as independent = ", std::sqrt(flat(independent.map(gradient).covariance().si_value())[0]));
+  out.writeln("treating them as independent = ", std::sqrt((independent.map(gradient).covariance().si_value()).reshape({-1}).select(0, 0).item<double>()));
 }

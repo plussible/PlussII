@@ -36,7 +36,6 @@ namespace biology = pluss::ma::natsci::biology;
 namespace epi = biology::epidemiology;
 namespace dynamics = biology::dynamics;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -47,8 +46,8 @@ int main() {
   const auto dfe = vec({0.0, 0.0, 0.0, 0.0, 1.0});
   out.writeln("infected compartments    ", std::vector<double>{static_cast<double>(split.infected)});
   const auto k = epi::next_generation(split, dfe);
-  out.writeln("first row of F V^-1       ", flat(k.select(0, 0)));
-  out.writeln("reproduction number       ", flat(epi::reproduction_number(split, dfe)));
+  out.writeln("first row of F V^-1       ", k.select(0, 0));
+  out.writeln("reproduction number       ", epi::reproduction_number(split, dfe));
   // by hand: infectiousness accumulated over the stages, each stage weighted by the chance of reaching it and the time spent in it
   const double s1 = 0.4 + 0.1, s2 = 0.3 + 0.15, s3 = 0.2 + 0.2;
   const double hand = 0.5 / s1 + 0.4 / s1 * 0.3 / s2 + 0.4 / s1 * 0.3 / s2 * 0.2 / s3;
@@ -61,7 +60,7 @@ Output
 ```text
 infected compartments    [4.0000]
 first row of F V^-1       [1.8000, 1.0000, 0.5000, 0.0000]
-reproduction number       [1.8000]
+reproduction number       1.8000
 by hand                   [1.8000]
 ```
 <!-- /example -->
@@ -84,7 +83,6 @@ namespace biology = pluss::ma::natsci::biology;
 namespace epi = biology::epidemiology;
 namespace dynamics = biology::dynamics;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -94,11 +92,11 @@ int main() {
   p.beta1 = 0.9; p.beta2 = 1.4; p.b = 0.2; p.gamma1 = 0.3; p.gamma2 = 0.5; p.nu = 0.0;
   const auto dfe = vec({0.0, 0.0, 1.0});
   out.writeln("R0 of the two strains by hand ", std::vector<double>{0.9 / 0.5, 1.4 / 0.7});
-  out.writeln("R0 of the model               ", flat(epi::reproduction_number(epi::multistrain_split(p), dfe)));
+  out.writeln("R0 of the model               ", epi::reproduction_number(epi::multistrain_split(p), dfe));
   // both strains introduced at a tiny level: the one with the higher R0 takes over
   const auto rate = [&](const pluss::Series &x) { return epi::multistrain_rate(x, p); };
   for (double t : {50.0, 200.0, 1000.0})
-    out.writeln("t = ", std::vector<double>{t}, "  (I1, I2, S) ", flat(dynamics::simulate(rate, vec({0.001, 0.001, 0.998}), 0.0, t, 20000)));
+    out.writeln("t = ", std::vector<double>{t}, "  (I1, I2, S) ", dynamics::simulate(rate, vec({0.001, 0.001, 0.998}), 0.0, t, 20000));
 }
 ```
 
@@ -106,7 +104,7 @@ Output
 
 ```text
 R0 of the two strains by hand [1.8000, 2.0000]
-R0 of the model               [2.0000]
+R0 of the model               2.0000
 t = [50.0000]  (I1, I2, S) [0.0044, 0.4952, 0.5003]
 t = [200.0000]  (I1, I2, S) [0.0000, 0.5000, 0.5000]
 t = [1000.0000]  (I1, I2, S) [0.0000, 0.5000, 0.5000]
@@ -131,7 +129,6 @@ namespace biology = pluss::ma::natsci::biology;
 namespace epi = biology::epidemiology;
 namespace dynamics = biology::dynamics;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -140,30 +137,30 @@ int main() {
   epi::VectorHostParams p;
   p.beta_s = 0.8; p.beta_m = 0.6; p.b = 0.1; p.c = 0.4; p.gamma = 0.2;
   const auto dfe = vec({0.0, 0.0, 1.0, 1.0});
-  out.writeln("R0 from the next-generation matrix ", flat(epi::reproduction_number(epi::vector_host_split(p), dfe)));
+  out.writeln("R0 from the next-generation matrix ", epi::reproduction_number(epi::vector_host_split(p), dfe));
   out.writeln("closed form sqrt(bs bm / ((b + g) c)) ", std::vector<double>{std::sqrt(0.8 * 0.6 / ((0.1 + 0.2) * 0.4))});
   // introduce a few infected hosts and follow the epidemic
   const auto rate = [&](const pluss::Series &x) { return epi::vector_host_rate(x, p); };
   for (double t : {0.0, 20.0, 60.0, 200.0})
-    out.writeln("t = ", std::vector<double>{t}, "  (I, V, S, M) ", flat(t == 0.0 ? vec({0.01, 0.0, 0.99, 1.0}) : dynamics::simulate(rate, vec({0.01, 0.0, 0.99, 1.0}), 0.0, t, 8000)));
+    out.writeln("t = ", std::vector<double>{t}, "  (I, V, S, M) ", t == 0.0 ? vec({0.01, 0.0, 0.99, 1.0}) : dynamics::simulate(rate, vec({0.01, 0.0, 0.99, 1.0}), 0.0, t, 8000));
   // below threshold: halve the vector biting rate and the infection dies out
   epi::VectorHostParams weak = p;
   weak.beta_s = 0.2;
   weak.beta_m = 0.15;
-  out.writeln("R0 with weaker biting      ", flat(epi::reproduction_number(epi::vector_host_split(weak), dfe)));
+  out.writeln("R0 with weaker biting      ", epi::reproduction_number(epi::vector_host_split(weak), dfe));
 }
 ```
 
 Output
 
 ```text
-R0 from the next-generation matrix [2.0000]
+R0 from the next-generation matrix 2.0000
 closed form sqrt(bs bm / ((b + g) c)) [2.0000]
 t = [0.0000]  (I, V, S, M) [0.0100, 0.0000, 0.9900, 1.0000]
 t = [20.0000]  (I, V, S, M) [0.4955, 0.4072, 0.5045, 0.5928]
 t = [60.0000]  (I, V, S, M) [0.5455, 0.4500, 0.4545, 0.5500]
 t = [200.0000]  (I, V, S, M) [0.5455, 0.4500, 0.4545, 0.5500]
-R0 with weaker biting      [0.5000]
+R0 with weaker biting      0.5000
 ```
 <!-- /example -->
 
@@ -192,7 +189,6 @@ namespace biology = pluss::ma::natsci::biology;
 namespace epi = biology::epidemiology;
 namespace dynamics = biology::dynamics;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -209,7 +205,7 @@ int main() {
     out.writeln("one stage: ", e.message());
   }
   // the correct sizes work: three stages, R0 from the next-generation matrix
-  out.writeln("R0 with three stages ", flat(epi::reproduction_number(epi::staged_split(vec({0.5, 0.3}), vec({0.4, 0.3}), vec({0.1, 0.15, 0.2}), 0.1), vec({0.0, 0.0, 0.0, 1.0}))));
+  out.writeln("R0 with three stages ", epi::reproduction_number(epi::staged_split(vec({0.5, 0.3}), vec({0.4, 0.3}), vec({0.1, 0.15, 0.2}), 0.1), vec({0.0, 0.0, 0.0, 1.0})));
 }
 ```
 
@@ -218,7 +214,7 @@ Output
 ```text
 wrong rate lengths: natsci: staged: beta/nu need m-1 entries and d needs m
 one stage: natsci: staged: need at least two infectious stages
-R0 with three stages [1.5333]
+R0 with three stages 1.5333
 ```
 <!-- /example -->
 

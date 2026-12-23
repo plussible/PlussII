@@ -9,7 +9,6 @@ namespace fitting = biology::systems::enzyme_fitting;
 namespace enzymes = biology::systems::enzymes;
 namespace dynamics = biology::dynamics;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 static pluss::Series curves(const pluss::Series &t, const pluss::Series &s0, double vmax, double km, double noise) {
   const pluss::Series clean = enzymes::integrated_michaelis_menten(t.unsqueeze(0), s0.unsqueeze(-1), vmax, km);
@@ -27,13 +26,13 @@ int main() {
   // five starting guesses, from far too small to far too large, in one call: one row of the guess per fit
   const auto starts = pluss::series::make({{0.2, 0.3}, {1.5, 3.0}, {0.5, 0.7}, {3.0, 0.2}, {0.1, 8.0}}).to(pluss::ScalarType::Float64);
   const auto many = fitting::fit_integrated(data, starts);
-  out.writeln("fitted Vmax from five starts ", flat(many.fit.beta.select(1, 0)));
-  out.writeln("fitted Km from five starts   ", flat(many.fit.beta.select(1, 1)));
-  out.writeln("converged                    ", flat(many.fit.converged));
-  out.writeln("iterations                   ", flat(many.fit.iterations));
+  out.writeln("fitted Vmax from five starts ", many.fit.beta.select(1, 0));
+  out.writeln("fitted Km from five starts   ", many.fit.beta.select(1, 1));
+  out.writeln("converged                    ", many.fit.converged);
+  out.writeln("iterations                   ", many.fit.iterations);
 
   // the residuals of one fit, curve by curve: root mean square of what the model leaves unexplained
   const auto resid = many.fit.residuals.select(0, 0).reshape({4, 10});
-  out.writeln("rms residual per curve       ", flat(resid.square().mean(1).sqrt()));
+  out.writeln("rms residual per curve       ", resid.square().mean(1).sqrt());
   out.writeln("largest residual (any curve) ", resid.abs().max().item<double>());
 }

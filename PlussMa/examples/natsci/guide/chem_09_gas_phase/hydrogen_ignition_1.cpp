@@ -11,7 +11,6 @@ using chemistry::thermo::SpeciesData;
 namespace common = pluss::ma::natsci::common;
 static double gas_constant() { return common::constants::codata2022::molar_gas_constant.measurement.value().si_value(); }  // J/(mol K)
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 static SpeciesData species(const char *name, std::vector<std::pair<std::string, double>> atoms, double mass, double t_min, double t_mid, double t_max,
                            std::array<double, 7> low, std::array<double, 7> high) {
@@ -74,6 +73,6 @@ int main() {
   const auto path = reactor::trajectory(mech, y0, times);
   const auto temperature = reactor::temperature(path);  // [times, 1]
   out.writeln("time (s)        ", std::vector<double>{times[0], times[40], times[60], times[80], times[100], times[120]});
-  out.writeln("temperature (K) ", std::vector<double>{flat(temperature)[0], flat(temperature)[40], flat(temperature)[60], flat(temperature)[80], flat(temperature)[100], flat(temperature)[120]});
-  out.writeln("ignition delay  ", flat(reactor::max_slope_time(times, temperature)));
+  out.writeln("temperature (K) ", std::vector<double>{(temperature).reshape({-1}).select(0, 0).item<double>(), (temperature).reshape({-1}).select(0, 40).item<double>(), (temperature).reshape({-1}).select(0, 60).item<double>(), (temperature).reshape({-1}).select(0, 80).item<double>(), (temperature).reshape({-1}).select(0, 100).item<double>(), (temperature).reshape({-1}).select(0, 120).item<double>()});
+  out.writeln("ignition delay  ", reactor::max_slope_time(times, temperature));
 }

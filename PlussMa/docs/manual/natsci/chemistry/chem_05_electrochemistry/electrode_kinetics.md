@@ -33,7 +33,6 @@ using namespace pluss::tils;
 namespace ec = pluss::ma::natsci::common::electrochem;
 
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -42,14 +41,14 @@ int main() {
   const auto eta = vec({-0.20, -0.10, -0.01, 0.0, 0.01, 0.10, 0.20});
   const auto t = vec({298.15, 298.15, 298.15, 298.15, 298.15, 298.15, 298.15});
   const auto i = ec::butler_volmer(eta, 10.0, 0.5, 0.5, t);
-  out.writeln("overpotential (V)     ", flat(eta));
-  out.writeln("current density       ", flat(i));
+  out.writeln("overpotential (V)     ", eta);
+  out.writeln("current density       ", i);
   // asymmetric transfer coefficients: anodic 0.7, cathodic 0.3 bends the curve
   const auto j = ec::butler_volmer(eta, 10.0, 0.7, 0.3, t);
-  out.writeln("asymmetric (0.7/0.3)  ", flat(j));
+  out.writeln("asymmetric (0.7/0.3)  ", j);
   // an exchange current that varies with the lane: three electrodes at the same overpotential
   const auto k = ec::butler_volmer(vec({0.05, 0.05, 0.05}), vec({0.001, 1.0, 1000.0}), 0.5, 0.5, vec({298.15, 298.15, 298.15}));
-  out.writeln("i0 = 0.001, 1, 1000   ", flat(k));
+  out.writeln("i0 = 0.001, 1, 1000   ", k);
 }
 ```
 
@@ -78,7 +77,6 @@ using namespace pluss::tils;
 namespace ec = pluss::ma::natsci::common::electrochem;
 
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -86,15 +84,15 @@ int main() {
   const auto t = vec({298.15});
   // Tafel slope in V per decade for three transfer coefficients
   out.writeln("Tafel slope (mV/decade), alpha = 0.3, 0.5, 0.7  ",
-              std::vector<double>{flat(ec::tafel_slope(0.3, t))[0] * 1000.0, flat(ec::tafel_slope(0.5, t))[0] * 1000.0,
-                                  flat(ec::tafel_slope(0.7, t))[0] * 1000.0});
+              std::vector<double>{(ec::tafel_slope(0.3, t)).reshape({-1}).select(0, 0).item<double>() * 1000.0, (ec::tafel_slope(0.5, t)).reshape({-1}).select(0, 0).item<double>() * 1000.0,
+                                  (ec::tafel_slope(0.7, t)).reshape({-1}).select(0, 0).item<double>() * 1000.0});
   // measured slope from two points on the high-overpotential branch
   const auto i1 = ec::butler_volmer(vec({0.30}), 1e-3, 0.5, 0.5, t);
   const auto i2 = ec::butler_volmer(vec({0.35}), 1e-3, 0.5, 0.5, t);
-  out.writeln("currents at 0.30 and 0.35 V   ", std::vector<double>{flat(i1)[0], flat(i2)[0]});
-  out.writeln("measured slope (mV/decade)    ", std::vector<double>{50.0 / std::log10(flat(i2)[0] / flat(i1)[0])});
+  out.writeln("currents at 0.30 and 0.35 V   ", std::vector<double>{(i1).reshape({-1}).select(0, 0).item<double>(), (i2).reshape({-1}).select(0, 0).item<double>()});
+  out.writeln("measured slope (mV/decade)    ", std::vector<double>{50.0 / std::log10((i2).reshape({-1}).select(0, 0).item<double>() / (i1).reshape({-1}).select(0, 0).item<double>())});
   // the slope grows with temperature
-  out.writeln("slope at 280, 300, 340 K (mV) ", flat(ec::tafel_slope(0.5, vec({280.0, 300.0, 340.0})).mul(1000.0)));
+  out.writeln("slope at 280, 300, 340 K (mV) ", ec::tafel_slope(0.5, vec({280.0, 300.0, 340.0})).mul(1000.0));
 }
 ```
 
@@ -123,7 +121,6 @@ using namespace pluss::tils;
 namespace ec = pluss::ma::natsci::common::electrochem;
 
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -132,15 +129,15 @@ int main() {
   const auto i = vec({1e-3, 1e-1, 1.0, 10.0, 1e2, 1e3, 1e4});
   const auto t = vec({333.15, 333.15, 333.15, 333.15, 333.15, 333.15, 333.15});
   const auto eta = ec::overpotential(i, 2.0, 0.55, 0.45, t);
-  out.writeln("current (A/m^2)     ", flat(i));
-  out.writeln("overpotential (V)   ", flat(eta));
+  out.writeln("current (A/m^2)     ", i);
+  out.writeln("overpotential (V)   ", eta);
   // check by going forward again
-  out.writeln("round trip current  ", flat(ec::butler_volmer(eta, 2.0, 0.55, 0.45, t)));
+  out.writeln("round trip current  ", ec::butler_volmer(eta, 2.0, 0.55, 0.45, t));
   // heating the electrode raises the exchange current (activation energy 50 kJ/mol) and lowers the overpotential
   const auto temp = vec({298.15, 318.15, 338.15});
   const auto i0 = ec::exchange_current_arrhenius(vec({1.0, 1.0, 1.0}), 50e3, temp, 298.15);
-  out.writeln("exchange current at 25/45/65 C  ", flat(i0));
-  out.writeln("overpotential for 100 A/m^2 (V) ", flat(ec::overpotential(vec({100.0, 100.0, 100.0}), i0, 0.5, 0.5, temp)));
+  out.writeln("exchange current at 25/45/65 C  ", i0);
+  out.writeln("overpotential for 100 A/m^2 (V) ", ec::overpotential(vec({100.0, 100.0, 100.0}), i0, 0.5, 0.5, temp));
 }
 ```
 
@@ -170,7 +167,6 @@ using namespace pluss::tils;
 namespace ec = pluss::ma::natsci::common::electrochem;
 
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -179,9 +175,9 @@ int main() {
   const auto i = vec({1.0, 1e2, 1e3, 5e3, 1e4, 1.15e4});
   const auto t = vec({333.15, 333.15, 333.15, 333.15, 333.15, 333.15});
   const auto v = ec::polarisation_voltage(i, vec({1.18, 1.18, 1.18, 1.18, 1.18, 1.18}), 1.0, 0.5, 5e-5, 1.2e4, 2.0, t);
-  out.writeln("current (A/m^2)  ", flat(i));
-  out.writeln("voltage (V)      ", flat(v));
-  out.writeln("power (W/m^2)    ", flat(v.mul(i)));
+  out.writeln("current (A/m^2)  ", i);
+  out.writeln("voltage (V)      ", v);
+  out.writeln("power (W/m^2)    ", v.mul(i));
 }
 ```
 
@@ -216,7 +212,6 @@ using namespace pluss::tils;
 namespace ec = pluss::ma::natsci::common::electrochem;
 
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -231,11 +226,11 @@ int main() {
   // the symmetric curve has i(-eta) = -i(eta); an asymmetric one does not
   const auto s = ec::butler_volmer(vec({0.1, -0.1}), 1.0, 0.5, 0.5, vec({298.15, 298.15}));
   const auto a = ec::butler_volmer(vec({0.1, -0.1}), 1.0, 0.8, 0.2, vec({298.15, 298.15}));
-  out.writeln("symmetric  +0.1 / -0.1 V : ", flat(s));
-  out.writeln("asymmetric +0.1 / -0.1 V : ", flat(a));
+  out.writeln("symmetric  +0.1 / -0.1 V : ", s);
+  out.writeln("asymmetric +0.1 / -0.1 V : ", a);
   // the Tafel slope at one overpotential is not the slope at low overpotential, where the curve is still linear
   const auto low = ec::butler_volmer(vec({0.005, 0.01}), 10.0, 0.5, 0.5, vec({298.15, 298.15}));
-  out.writeln("ratio of currents at 0.005 and 0.010 V : ", std::vector<double>{flat(low)[1] / flat(low)[0]});
+  out.writeln("ratio of currents at 0.005 and 0.010 V : ", std::vector<double>{(low).reshape({-1}).select(0, 1).item<double>() / (low).reshape({-1}).select(0, 0).item<double>()});
 }
 ```
 

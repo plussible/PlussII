@@ -13,7 +13,6 @@ using Momentum = mechanics::CanonicalMomentum<Coordinate>;
 using Velocity = mechanics::CoordinateRate<Coordinate>;
 
 static pluss::Series col(std::vector<double> v) { const auto n = static_cast<std::int64_t>(v.size()); return pluss::series::make(v).to(pluss::ScalarType::Float64).reshape({n, 1}); }  // one coordinate per state
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -25,8 +24,8 @@ int main() {
   const auto angles = std::vector<double>{0.2, 1.0, 2.0, 3.0};
   const auto state = mechanics::make_phase(common::SeriesQuantity<Coordinate>::from_si(col(angles)), common::SeriesQuantity<Momentum>::from_si(col({0.0, 0.0, 0.0, 0.0})));
   const auto h = mechanics::hamiltonian(energy, state);
-  const auto analytic = flat(col(angles).sin().neg());
+  const auto analytic = (col(angles).sin().neg()).reshape({-1}).items<double>();
   out.writeln("angle q                    = ", angles);
-  out.writeln("dp/dt from the Hamiltonian = ", flat(h.flow.momentum.si_value()));
+  out.writeln("dp/dt from the Hamiltonian = ", h.flow.momentum.si_value());
   out.writeln("analytic -sin q            = ", analytic);
 }

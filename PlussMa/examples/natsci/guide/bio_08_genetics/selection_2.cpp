@@ -7,7 +7,6 @@ using namespace pluss::tils;
 namespace biology = pluss::ma::natsci::biology;
 namespace dynamics = biology::dynamics;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 namespace genetics = biology::genetics;
 int main() {
@@ -22,7 +21,7 @@ int main() {
     std::vector<double> at;
     for (int g = 1; g <= 150; ++g) {
       p = genetics::expected_next(p, w);
-      if (g == 25 || g == 50 || g == 100 || g == 150) at.push_back(flat(p)[0]);
+      if (g == 25 || g == 50 || g == 100 || g == 150) at.push_back(p.reshape({-1}).select(0, 0).item<double>());
     }
     out.writeln(label, at);
   };

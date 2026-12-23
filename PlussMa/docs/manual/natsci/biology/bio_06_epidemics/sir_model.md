@@ -23,7 +23,6 @@ namespace epi = biology::epidemiology;
 namespace dynamics = biology::dynamics;
 
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -36,21 +35,21 @@ int main() {
 
   // closed-form final size and peak
   const auto sigma = vec({contact_number}), s0 = vec({0.99}), i0 = vec({0.01});
-  out.writeln("susceptible left at the end  = ", flat(epi::final_susceptible(sigma, s0, i0)));
-  out.writeln("peak infective fraction      = ", flat(epi::peak_infective(sigma, s0, i0)));
+  out.writeln("susceptible left at the end  = ", epi::final_susceptible(sigma, s0, i0));
+  out.writeln("peak infective fraction      = ", epi::peak_infective(sigma, s0, i0));
 
   // integrate the model and compare
   const auto rate = [&](const pluss::Series &x) { return epi::sir_rate(x, beta, gamma); };
   const auto start = vec({0.99, 0.01, 0.0});
   for (double t : {10.0, 20.0, 40.0, 200.0})
-    out.writeln("day ", t, ": (S, I, R) = ", flat(dynamics::simulate(rate, start, 0.0, t, 4000)));
+    out.writeln("day ", t, ": (S, I, R) = ", dynamics::simulate(rate, start, 0.0, t, 4000));
 
   // the same epidemic under three contact rates in one batch
   const auto batch = vec({0.99, 0.01, 0.0, 0.99, 0.01, 0.0, 0.99, 0.01, 0.0}).reshape({3, 3});
   const auto betas = vec({0.3, 0.5, 0.8});
   const auto batch_rate = [&](const pluss::Series &x) { return epi::sir_rate(x, betas, gamma); };
   const auto end = dynamics::simulate(batch_rate, batch, 0.0, 300.0, 6000);
-  out.writeln("recovered fraction at day 300 for beta = 0.3, 0.5, 0.8: ", flat(end.select(-1, 2)));
+  out.writeln("recovered fraction at day 300 for beta = 0.3, 0.5, 0.8: ", end.select(-1, 2));
 }
 ```
 
@@ -85,7 +84,6 @@ namespace biology = pluss::ma::natsci::biology;
 namespace dynamics = biology::dynamics;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::initializer_list<std::initializer_list<double>> m) { return pluss::series::make(m).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 namespace epi = biology::epidemiology;
 int main() {
@@ -93,10 +91,10 @@ int main() {
   out.print_defaults(PrintOptions{}.fixed(4).with_sep(""));
   // SEIR: infected people are not infectious for an average of 1/sigma = 4 days (exposed), then recover at gamma = 0.2 per day
   const double beta = 0.6, sigma = 0.25, gamma = 0.2, mu = 0.0;
-  out.writeln("basic reproduction number R0 = ", flat(epi::seir_r0(vec({beta}), vec({sigma}), vec({gamma}), vec({mu}))));
+  out.writeln("basic reproduction number R0 = ", epi::seir_r0(vec({beta}), vec({sigma}), vec({gamma}), vec({mu})));
   const auto rate = [&](const pluss::Series &x) { return epi::seir_rate(x, beta, sigma, gamma); };
   const auto start = vec({0.99, 0.0, 0.01, 0.0});   // (S, E, I, R)
-  for (double t : {20.0, 40.0, 60.0, 150.0}) out.writeln("day ", t, ": (S, E, I, R) = ", flat(dynamics::simulate(rate, start, 0.0, t, 6000)));
+  for (double t : {20.0, 40.0, 60.0, 150.0}) out.writeln("day ", t, ": (S, E, I, R) = ", dynamics::simulate(rate, start, 0.0, t, 6000));
 }
 ```
 
@@ -127,7 +125,6 @@ namespace biology = pluss::ma::natsci::biology;
 namespace dynamics = biology::dynamics;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::initializer_list<std::initializer_list<double>> m) { return pluss::series::make(m).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 namespace epi = biology::epidemiology;
 int main() {
@@ -136,10 +133,10 @@ int main() {
   // contact numbers from just above 1 to 5 in one call: closed-form final size and peak
   const auto sigma = vec({1.2, 1.5, 2.0, 3.0, 5.0});
   const auto s0 = vec({0.99, 0.99, 0.99, 0.99, 0.99}), i0 = vec({0.01, 0.01, 0.01, 0.01, 0.01});
-  out.writeln("contact number          ", flat(sigma));
-  out.writeln("susceptible at the end  ", flat(epi::final_susceptible(sigma, s0, i0)));
-  out.writeln("fraction ever infected  ", flat(s0.add(i0).sub(epi::final_susceptible(sigma, s0, i0))));
-  out.writeln("peak infective fraction ", flat(epi::peak_infective(sigma, s0, i0)));
+  out.writeln("contact number          ", sigma);
+  out.writeln("susceptible at the end  ", epi::final_susceptible(sigma, s0, i0));
+  out.writeln("fraction ever infected  ", s0.add(i0).sub(epi::final_susceptible(sigma, s0, i0)));
+  out.writeln("peak infective fraction ", epi::peak_infective(sigma, s0, i0));
 }
 ```
 
@@ -169,7 +166,6 @@ namespace biology = pluss::ma::natsci::biology;
 namespace dynamics = biology::dynamics;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::initializer_list<std::initializer_list<double>> m) { return pluss::series::make(m).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 namespace epi = biology::epidemiology;
 int main() {
@@ -179,7 +175,7 @@ int main() {
   const double gamma = 0.2;
   for (double beta : {0.15, 0.4, 0.8}) {
     const auto rate = [&](const pluss::Series &x) { return epi::sis_rate(x, beta, gamma); };
-    const auto end = flat(dynamics::simulate(rate, vec({0.95, 0.05}), 0.0, 400.0, 8000));
+    const auto end = (dynamics::simulate(rate, vec({0.95, 0.05}), 0.0, 400.0, 8000)).items<double>();
     out.writeln("beta = ", beta, ": infected fraction after 400 days = ", end[1], ", predicted ", beta > gamma ? 1.0 - gamma / beta : 0.0);
   }
 }
@@ -210,7 +206,6 @@ namespace biology = pluss::ma::natsci::biology;
 namespace dynamics = biology::dynamics;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::initializer_list<std::initializer_list<double>> m) { return pluss::series::make(m).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 namespace epi = biology::epidemiology;
 int main() {
@@ -262,7 +257,6 @@ namespace epi = biology::epidemiology;
 namespace dynamics = biology::dynamics;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::initializer_list<std::initializer_list<double>> m) { return pluss::series::make(m).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -271,10 +265,10 @@ int main() {
   const auto s0 = vec({0.99}), i0 = vec({0.01});
   for (double gamma : {0.2, 5.0}) {
     const double sigma = 0.5 / gamma;
-    out.writeln("gamma = ", gamma, ": contact number ", sigma, ", susceptible left ", flat(epi::final_susceptible(vec({sigma}), s0, i0)));
+    out.writeln("gamma = ", gamma, ": contact number ", sigma, ", susceptible left ", epi::final_susceptible(vec({sigma}), s0, i0));
   }
   // below the threshold no epidemic takes off
-  out.writeln("sigma = 0.8, peak infective ", flat(epi::peak_infective(vec({0.8}), s0, i0)));
+  out.writeln("sigma = 0.8, peak infective ", epi::peak_infective(vec({0.8}), s0, i0));
 }
 ```
 

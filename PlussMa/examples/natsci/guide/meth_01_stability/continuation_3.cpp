@@ -8,7 +8,6 @@ namespace common = pluss::ma::natsci::common;
 namespace continuation = common::continuation;
 using pluss::Series;
 static Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 // the residual G(u, p) of an equilibrium problem is called with u [K, n] and p [K]: K independent lanes, the last axis the species
 static Series stack2(const Series &a, const Series &b) { return a.unsqueeze(-1).unite(std::vector<Series>{b.unsqueeze(-1)}, -1); }
@@ -26,7 +25,7 @@ int main() {
   opt.p_max = 6.0;
   const auto symmetric = continuation::continue_branch(g, vec({0.1, 0.1}), 0.1, opt);
   const auto &bp = symmetric.special.front();
-  out.writeln("symmetric branch: unstable modes at a = 0.1: ", flat(symmetric.unstable.select(0, 0)), ", at the end (a = ", flat(symmetric.p.select(0, symmetric.points - 1)), "): ", flat(symmetric.unstable.select(0, symmetric.points - 1)));
+  out.writeln("symmetric branch: unstable modes at a = 0.1: ", symmetric.unstable.select(0, 0), ", at the end (a = ", symmetric.p.select(0, symmetric.points - 1), "): ", symmetric.unstable.select(0, symmetric.points - 1));
   out.writeln(continuation::to_string(bp.kind), " at a = ", bp.p, ", u = ", bp.u);
   // at a branch point the tangent of the branch we came along is known: here (x, y, a) moves along the symmetric line
   const auto dirs = continuation::branch_directions(g, vec(bp.u), bp.p, {0.7, 0.7, 0.1});

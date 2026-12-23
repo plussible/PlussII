@@ -58,7 +58,6 @@ Two hydrogen atoms `1.4` bohr apart, each carrying one `1s` function, so that `n
 
 using namespace pluss::tils;
 namespace quantum = pluss::ma::natsci::chemistry::quantum;
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 // H2 in a minimal basis at a bond length of 1.4 bohr: the two 1s functions on the two nuclei.
 // overlap S, core Hamiltonian h = T + V, and the repulsion integrals (mu nu | lambda sigma) with axes (mu, nu, lambda, sigma).
@@ -82,9 +81,9 @@ int main() {
   out.writeln("converged               ", result.converged.item<bool>() ? "yes" : "no", " after ", result.iterations, " iterations");
   out.writeln("total energy (hartree)  ", result.total_energy.item<double>());
   out.writeln("electronic energy       ", result.electronic_energy.item<double>());
-  out.writeln("orbital energies        ", flat(result.orbital_energy));
-  out.writeln("bonding orbital C[:,0]  ", flat(result.coefficients.select(1, 0)));
-  out.writeln("antibonding C[:,1]      ", flat(result.coefficients.select(1, 1)));
+  out.writeln("orbital energies        ", result.orbital_energy);
+  out.writeln("bonding orbital C[:,0]  ", result.coefficients.select(1, 0));
+  out.writeln("antibonding C[:,1]      ", result.coefficients.select(1, 1));
 }
 ```
 
@@ -113,7 +112,6 @@ A model with two different basis functions, as in a diatomic of two different at
 
 using namespace pluss::tils;
 namespace quantum = pluss::ma::natsci::chemistry::quantum;
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 // a lopsided two-orbital model, such as a heteronuclear diatomic: the two basis functions have different core energies, so the
 // converged orbitals are not fixed by symmetry and the iteration has real work to do
@@ -134,14 +132,14 @@ int main() {
   const auto r = quantum::rhf(ints, 2, options);
   out.writeln("converged        ", r.converged.item<bool>() ? "yes" : "no", "   iterations = ", r.iterations, "   DIIS steps = ", r.diis_steps);
   out.writeln("total energy     ", r.total_energy.item<double>());
-  out.writeln("orbital energies ", flat(r.orbital_energy));
+  out.writeln("orbital energies ", r.orbital_energy);
   out.writeln("gradient rms     ", r.gradient_rms.item<double>());
   // the density matrix P = 2 C_occ C_occ^T counts the electrons through tr(P S) and satisfies P S P = 2 P
   const auto ps = r.density.matmul(ints.overlap);
   out.writeln("electrons tr(PS) ", ps.diagonal(0, -2, -1).sum().item<double>());
   out.writeln("|PSP - 2P| max   ", ps.matmul(r.density).sub(r.density.mul(2.0)).abs().max().item<double>());
   // the orbitals are orthonormal in the overlap metric: C^T S C = 1
-  out.writeln("C^T S C          ", flat(r.coefficients.transpose(-2, -1).matmul(ints.overlap).matmul(r.coefficients)));
+  out.writeln("C^T S C          ", r.coefficients.transpose(-2, -1).matmul(ints.overlap).matmul(r.coefficients));
 }
 ```
 
@@ -154,7 +152,7 @@ orbital energies [-0.68530923, 0.22110878]
 gradient rms     0.00000000
 electrons tr(PS) 2.00000000
 |PSP - 2P| max   0.00000000
-C^T S C          [1.00000000, 0.00000000, 0.00000000, 1.00000000]
+C^T S C          [[1.00000000, 0.00000000], [0.00000000, 1.00000000]]
 ```
 <!-- /example -->
 
@@ -171,7 +169,6 @@ The same lopsided model under five different regimes: the default, DIIS switched
 
 using namespace pluss::tils;
 namespace quantum = pluss::ma::natsci::chemistry::quantum;
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 // a lopsided two-orbital model, such as a heteronuclear diatomic: the two basis functions have different core energies, so the
 // converged orbitals are not fixed by symmetry and the iteration has real work to do
@@ -239,7 +236,6 @@ The lopsided two-orbital model of the previous sections can be solved for many g
 using namespace pluss::tils;
 namespace qc = pluss::ma::natsci::chemistry::quantum;
 
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 // A model molecule with two atomic orbitals. S is the overlap of the orbitals, h the one-electron (kinetic + nuclear attraction)
 // matrix, eri[p][q][r][s] the two-electron repulsion integrals (pq|rs), and e_nuc the repulsion of the nuclei.
@@ -261,9 +257,9 @@ int main() {
   auto m = model();
   m.nuclear_energy = pluss::series::make(std::vector<double>{0.5, 0.7, 1.2}, {3});
   const auto r = qc::rhf(m, 2);
-  out.writeln("nuclear energy ", flat(m.nuclear_energy));
-  out.writeln("total energy   ", flat(r.total_energy));
-  out.writeln("converged      ", flat(r.converged.to(pluss::ScalarType::Float64)));
+  out.writeln("nuclear energy ", m.nuclear_energy);
+  out.writeln("total energy   ", r.total_energy);
+  out.writeln("converged      ", r.converged.to(pluss::ScalarType::Float64));
   // three different one-electron matrices (the nuclei moved): the lanes are solved independently
   const auto h0 = model().core;
   const auto shift = pluss::series::make({{0.08, -0.03}, {-0.03, 0.04}});
@@ -271,8 +267,8 @@ int main() {
   auto m2 = model();
   m2.core = cores;
   const auto r2 = qc::rhf(m2, 2);
-  out.writeln("energies for three cores ", flat(r2.total_energy));
-  out.writeln("lowest orbital energies  ", flat(r2.orbital_energy.select(-1, 0)));
+  out.writeln("energies for three cores ", r2.total_energy);
+  out.writeln("lowest orbital energies  ", r2.orbital_energy.select(-1, 0));
 }
 ```
 
@@ -303,7 +299,6 @@ A one-orbital problem with two electrons has the closed form {math}`E = 2h + (pp
 using namespace pluss::tils;
 namespace qc = pluss::ma::natsci::chemistry::quantum;
 
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 // A model molecule with two atomic orbitals. S is the overlap of the orbitals, h the one-electron (kinetic + nuclear attraction)
 // matrix, eri[p][q][r][s] the two-electron repulsion integrals (pq|rs), and e_nuc the repulsion of the nuclei.
@@ -331,23 +326,23 @@ int main() {
   eri.tracks_slope_(true);
   nuclear.tracks_slope_(true);
   const auto r = qc::rhf({overlap, core, eri, nuclear}, 2);
-  out.writeln("total energy ", flat(r.total_energy));
+  out.writeln("total energy ", r.total_energy);
   r.total_energy.reverse();
-  out.writeln("dE/dh          ", flat(core.sensitivity()));
-  out.writeln("dE/d(pp|pp)    ", flat(eri.sensitivity()));
-  out.writeln("dE/dE_nuc      ", flat(nuclear.sensitivity()));
-  out.writeln("dE/dS          ", flat(overlap.sensitivity()));
+  out.writeln("dE/dh          ", core.sensitivity());
+  out.writeln("dE/d(pp|pp)    ", eri.sensitivity());
+  out.writeln("dE/dE_nuc      ", nuclear.sensitivity());
+  out.writeln("dE/dS          ", overlap.sensitivity());
 }
 ```
 
 Output
 
 ```text
-total energy [-1.300000]
-dE/dh          [2.000000]
-dE/d(pp|pp)    [1.000000]
-dE/dE_nuc      [1.000000]
-dE/dS          [1.100000]
+total energy -1.300000
+dE/dh          [[2.000000]]
+dE/d(pp|pp)    [[[[1.000000]]]]
+dE/dE_nuc      1.000000
+dE/dS          [[1.100000]]
 ```
 <!-- /example -->
 

@@ -31,7 +31,6 @@ using namespace pluss::tils;
 namespace common = pluss::ma::natsci::common;
 namespace sensitivity = common::sensitivity;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 // logistic growth  y' = r y (1 - y / K)  with p = (r, K): read each parameter as p.select(-1, i).unsqueeze(-1) so it broadcasts against y
 static pluss::Series logistic(const pluss::Series &y, const pluss::Series &p) {
@@ -44,10 +43,10 @@ int main() {
   out.print_defaults(PrintOptions{}.fixed(4).with_sep(""));
   // y(0) = 1, r = 0.8, K = 10, observed at t = 0, 1, 2, 3
   const auto s = sensitivity::trajectory(logistic, vec({1.0}), vec({0.8, 10.0}), 0.0, 3.0, 3);
-  out.writeln("times        ", flat(s.times));
-  out.writeln("y(t)         ", flat(s.states));
-  out.writeln("dy/dr  (t)   ", flat(s.dydp.select(-1, 0)));
-  out.writeln("dy/dK  (t)   ", flat(s.dydp.select(-1, 1)));
+  out.writeln("times        ", s.times);
+  out.writeln("y(t)         ", s.states);
+  out.writeln("dy/dr  (t)   ", s.dydp.select(-1, 0));
+  out.writeln("dy/dK  (t)   ", s.dydp.select(-1, 1));
   // the closed form at t = 3: with E = exp(r t), D = K + y0 (E - 1)   dy/dr = K y0 t E (K - y0) / D^2,  dy/dK = y0^2 E (E - 1) / D^2
   const double r = 0.8, k = 10.0, t = 3.0, e = std::exp(r * t), d = k + (e - 1.0);
   out.writeln("closed form at t = 3: dy/dr = ", k * t * e * (k - 1.0) / (d * d), ", dy/dK = ", e * (e - 1.0) / (d * d));
@@ -58,9 +57,9 @@ Output
 
 ```text
 times        [0.0000, 1.0000, 2.0000, 3.0000]
-y(t)         [1.0000, 1.9826, 3.5498, 5.5052]
-dy/dr  (t)   [0.0000, 1.5895, 4.5794, 7.4234]
-dy/dK  (t)   [0.0000, 0.0216, 0.1006, 0.2756]
+y(t)         [[1.0000], [1.9826], [3.5498], [5.5052]]
+dy/dr  (t)   [[0.0000], [1.5895], [4.5794], [7.4234]]
+dy/dK  (t)   [[0.0000], [0.0216], [0.1006], [0.2756]]
 closed form at t = 3: dy/dr = 7.4234, dy/dK = 0.2756
 ```
 <!-- /example -->
@@ -82,7 +81,6 @@ using namespace pluss::tils;
 namespace common = pluss::ma::natsci::common;
 namespace sensitivity = common::sensitivity;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 // logistic growth  y' = r y (1 - y / K)  with p = (r, K): read each parameter as p.select(-1, i).unsqueeze(-1) so it broadcasts against y
 static pluss::Series logistic(const pluss::Series &y, const pluss::Series &p) {
@@ -99,7 +97,7 @@ int main() {
   for (std::int64_t k = 1; k <= 8; k += 1) {
     const auto yk = s.states.select(0, k), sk = s.dydp.select(0, k);
     const auto rel = sensitivity::normalized(sk, yk, p);
-    out.writeln("t = ", k, "   y = ", flat(yk), "   d ln y/d ln r, d ln y/d ln K = ", flat(rel));
+    out.writeln("t = ", k, "   y = ", yk, "   d ln y/d ln r, d ln y/d ln K = ", rel);
   }
 }
 ```
@@ -107,14 +105,14 @@ int main() {
 Output
 
 ```text
-t = 1   y = [1.9826]   d ln y/d ln r, d ln y/d ln K = [0.6414, 0.1092]
-t = 2   y = [3.5498]   d ln y/d ln r, d ln y/d ln K = [1.0320, 0.2833]
-t = 3   y = [5.5052]   d ln y/d ln r, d ln y/d ln K = [1.0787, 0.5006]
-t = 4   y = [7.3160]   d ln y/d ln r, d ln y/d ln K = [0.8589, 0.7018]
-t = 5   y = [8.5849]   d ln y/d ln r, d ln y/d ln K = [0.5661, 0.8428]
-t = 6   y = [9.3104]   d ln y/d ln r, d ln y/d ln K = [0.3310, 0.9234]
-t = 7   y = [9.6779]   d ln y/d ln r, d ln y/d ln K = [0.1804, 0.9642]
-t = 8   y = [9.8527]   d ln y/d ln r, d ln y/d ln K = [0.0943, 0.9836]
+t = 1   y = [1.9826]   d ln y/d ln r, d ln y/d ln K = [[0.6414, 0.1092]]
+t = 2   y = [3.5498]   d ln y/d ln r, d ln y/d ln K = [[1.0320, 0.2833]]
+t = 3   y = [5.5052]   d ln y/d ln r, d ln y/d ln K = [[1.0787, 0.5006]]
+t = 4   y = [7.3160]   d ln y/d ln r, d ln y/d ln K = [[0.8589, 0.7018]]
+t = 5   y = [8.5849]   d ln y/d ln r, d ln y/d ln K = [[0.5661, 0.8428]]
+t = 6   y = [9.3104]   d ln y/d ln r, d ln y/d ln K = [[0.3310, 0.9234]]
+t = 7   y = [9.6779]   d ln y/d ln r, d ln y/d ln K = [[0.1804, 0.9642]]
+t = 8   y = [9.8527]   d ln y/d ln r, d ln y/d ln K = [[0.0943, 0.9836]]
 ```
 <!-- /example -->
 
@@ -135,7 +133,6 @@ using namespace pluss::tils;
 namespace common = pluss::ma::natsci::common;
 namespace sensitivity = common::sensitivity;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 // logistic growth  y' = r y (1 - y / K)  with p = (r, K): read each parameter as p.select(-1, i).unsqueeze(-1) so it broadcasts against y
 static pluss::Series logistic(const pluss::Series &y, const pluss::Series &p) {
@@ -155,9 +152,9 @@ static void report(OutputEngine &out, const char *label, const std::vector<doubl
   const auto fim = sensitivity::fisher_information(stacked);
   const auto spectrum = sensitivity::fisher_spectrum(fim);
   out.writeln(label);
-  out.writeln("  Fisher information = ", flat(fim));
-  out.writeln("  eigenvalues        = ", flat(spectrum), ", numerical rank = ", flat(sensitivity::numerical_rank(spectrum)));
-  out.writeln("  Cramer-Rao std (r, K) = ", flat(sensitivity::cramer_rao_std(fim)));
+  out.writeln("  Fisher information = ", fim);
+  out.writeln("  eigenvalues        = ", spectrum, ", numerical rank = ", sensitivity::numerical_rank(spectrum));
+  out.writeln("  Cramer-Rao std (r, K) = ", sensitivity::cramer_rao_std(fim));
 }
 int main() {
   OutputEngine out;
@@ -170,8 +167,8 @@ Output
 
 ```text
 six readings through the growth phase (t = 1 .. 6)
-  Fisher information = [192.0339, 14.2800, 14.2800, 1.6127]
-  eigenvalues        = [193.0988, 0.5478], numerical rank = [2.0000]
+  Fisher information = [[192.0339, 14.2800], [14.2800, 1.6127]]
+  eigenvalues        = [193.0988, 0.5478], numerical rank = 2.0000
   Cramer-Rao std (r, K) = [0.1235, 1.3474]
 ```
 <!-- /example -->
@@ -199,7 +196,6 @@ using namespace pluss::tils;
 namespace common = pluss::ma::natsci::common;
 namespace sensitivity = common::sensitivity;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 // logistic growth  y' = r y (1 - y / K)  with p = (r, K): read each parameter as p.select(-1, i).unsqueeze(-1) so it broadcasts against y
 static pluss::Series logistic(const pluss::Series &y, const pluss::Series &p) {
@@ -215,7 +211,7 @@ static void report(OutputEngine &out, const char *label, const std::vector<doubl
     rows.push_back(s.dydp.select(0, static_cast<std::int64_t>(t * 4)).unsqueeze(0));
   const auto fim = sensitivity::fisher_information(rows.front().unite(std::vector<pluss::Series>(rows.begin() + 1, rows.end()), 0));
   const auto spectrum = sensitivity::fisher_spectrum(fim);
-  out.writeln(label, ":  eigenvalues = ", flat(spectrum), "  Cramer-Rao std (r, K) = ", flat(sensitivity::cramer_rao_std(fim)));
+  out.writeln(label, ":  eigenvalues = ", spectrum, "  Cramer-Rao std (r, K) = ", sensitivity::cramer_rao_std(fim));
 }
 int main() {
   OutputEngine out;
@@ -249,7 +245,6 @@ using namespace pluss::tils;
 namespace common = pluss::ma::natsci::common;
 namespace sensitivity = common::sensitivity;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 // logistic growth  y' = r y (1 - y / K)  with p = (r, K): read each parameter as p.select(-1, i).unsqueeze(-1) so it broadcasts against y
 static pluss::Series logistic(const pluss::Series &y, const pluss::Series &p) {
@@ -265,9 +260,9 @@ int main() {
   const auto s = sensitivity::trajectory(decay, vec({1.0}), vec({0.3, 0.2}), 0.0, 4.0, 4);
   const auto fim = sensitivity::fisher_information(s.dydp);
   const auto spectrum = sensitivity::fisher_spectrum(fim);
-  out.writeln("eigenvalues = ", flat(spectrum), ", numerical rank = ", flat(sensitivity::numerical_rank(spectrum)));
+  out.writeln("eigenvalues = ", spectrum, ", numerical rank = ", sensitivity::numerical_rank(spectrum));
   try {
-    out.writeln("Cramer-Rao std = ", flat(sensitivity::cramer_rao_std(fim)));
+    out.writeln("Cramer-Rao std = ", sensitivity::cramer_rao_std(fim));
   } catch (const pluss::Error &e) {
     out.writeln("Cramer-Rao bound refused: ", e.message());
   }
@@ -277,7 +272,7 @@ int main() {
 Output
 
 ```text
-eigenvalues = [3.3007, 0.0000], numerical rank = [1.0000]
+eigenvalues = [3.3007, 0.0000], numerical rank = 1.0000
 Cramer-Rao bound refused: natsci: cramer_rao_std: the Fisher information is singular (a parameter combination is not identifiable); inspect fisher_spectrum
 ```
 <!-- /example -->
@@ -297,7 +292,6 @@ using namespace pluss::tils;
 namespace common = pluss::ma::natsci::common;
 namespace sensitivity = common::sensitivity;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 // logistic growth  y' = r y (1 - y / K)  with p = (r, K): read each parameter as p.select(-1, i).unsqueeze(-1) so it broadcasts against y
 static pluss::Series logistic(const pluss::Series &y, const pluss::Series &p) {

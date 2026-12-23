@@ -7,7 +7,6 @@ namespace population = biology::population;
 namespace dynamics = biology::dynamics;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::initializer_list<std::initializer_list<double>> m) { return pluss::series::make(m).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 namespace community = population::community;
 int main() {
@@ -19,10 +18,10 @@ int main() {
   const auto loss = vec({0.3, 0.3, 0.3});
   // R*: the nutrient level at which a species just breaks even; the species with the lowest R* wins
   const auto r_star = community::r_star(mu_max, half, loss);
-  out.writeln("break-even nutrient R*       ", flat(r_star));
+  out.writeln("break-even nutrient R*       ", r_star);
   // follow the nutrient and the three populations in a chemostat with dilution 0.3 and supply 10 (all yields 1)
   const auto yield = vec({1.0, 1.0, 1.0});
   const auto rate = [&](const pluss::Series &s) { return community::chemostat_rate(s, 0.3, 10.0, mu_max, half, loss, yield); };
   const auto start = vec({10.0, 0.5, 0.5, 0.5});
-  for (double t : {10.0, 50.0, 200.0}) out.writeln("day ", t, "  (nutrient, populations) = ", flat(dynamics::simulate(rate, start, 0.0, t, 8000)));
+  for (double t : {10.0, 50.0, 200.0}) out.writeln("day ", t, "  (nutrient, populations) = ", dynamics::simulate(rate, start, 0.0, t, 8000));
 }

@@ -6,7 +6,6 @@ namespace natsci = pluss::ma::natsci;
 namespace astro = natsci::physics::astro;
 namespace common = natsci::common;
 
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -20,22 +19,22 @@ int main() {
       common::SeriesQuantity<common::Speed>::from_si(pluss::series::make({0.0, 7.5 * km, 1.0 * km})));
 
   const auto elements = astro::to_elem(start, mu);
-  out.writeln("semi-major axis (km)  = ", flat(elements.axis().si_value().div(km)));
-  out.writeln("eccentricity          = ", flat(elements.ecc().si_value()));
-  out.writeln("inclination (deg)     = ", flat(elements.tilt().si_value().mul(180.0 / 3.141592653589793)));
-  out.writeln("period (min)          = ", flat(astro::period(elements, mu).si_value().div(60.0)));
-  out.writeln("closest approach (km) = ", flat(astro::peri(elements).si_value().div(km)));
-  out.writeln("farthest point (km)   = ", flat(astro::apo(elements).si_value().div(km)));
-  out.writeln("energy (MJ/kg)        = ", flat(astro::energy(start, mu).si_value().div(1e6)));
+  out.writeln("semi-major axis (km)  = ", elements.axis().si_value().div(km));
+  out.writeln("eccentricity          = ", elements.ecc().si_value());
+  out.writeln("inclination (deg)     = ", elements.tilt().si_value().mul(180.0 / 3.141592653589793));
+  out.writeln("period (min)          = ", astro::period(elements, mu).si_value().div(60.0));
+  out.writeln("closest approach (km) = ", astro::peri(elements).si_value().div(km));
+  out.writeln("farthest point (km)   = ", astro::apo(elements).si_value().div(km));
+  out.writeln("energy (MJ/kg)        = ", astro::energy(start, mu).si_value().div(1e6));
 
   // fly the satellite for a quarter, half and one full period
-  const double period = flat(astro::period(elements, mu).si_value())[0];
+  const double period = (astro::period(elements, mu).si_value()).reshape({-1}).select(0, 0).item<double>();
   for (double fraction : {0.25, 0.5, 1.0}) {
     const auto later = astro::advance(start, common::ScalarQuantity<common::Time>::from_si(period * fraction), mu);
     const auto radius = later.state.position().si_value().norm(2.0, -1, false);
-    out.writeln(fraction, " of a period: distance (km) = ", flat(radius.div(km)),
-                ", energy (MJ/kg) = ", flat(astro::energy(later.state, mu).si_value().div(1e6)));
+    out.writeln(fraction, " of a period: distance (km) = ", radius.div(km),
+                ", energy (MJ/kg) = ", astro::energy(later.state, mu).si_value().div(1e6));
   }
   const auto round = astro::advance(start, common::ScalarQuantity<common::Time>::from_si(period), mu);
-  out.writeln("distance from the start after one period (m) = ", flat(round.state.position().si_value().sub(start.position().si_value()).norm(2.0, -1, false)));
+  out.writeln("distance from the start after one period (m) = ", round.state.position().si_value().sub(start.position().si_value()).norm(2.0, -1, false));
 }

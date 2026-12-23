@@ -34,7 +34,6 @@ namespace biology = pluss::ma::natsci::biology;
 namespace dynamics = biology::dynamics;
 namespace population = biology::population;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 namespace ipm = population::ipm;
 int main() {
@@ -50,9 +49,9 @@ int main() {
   };
   const auto a = ipm::discretize(kernel, m);
   const auto result = ipm::analyze(a, m.h);
-  out.writeln("growth rate lambda        = ", flat(result.lambda));
-  out.writeln("mean size of the stable population = ", flat(ipm::mean_size(result.w, m)));
-  out.writeln("variance of the stable sizes       = ", flat(ipm::variance_size(result.w, m)));
+  out.writeln("growth rate lambda        = ", result.lambda);
+  out.writeln("mean size of the stable population = ", ipm::mean_size(result.w, m));
+  out.writeln("variance of the stable sizes       = ", ipm::variance_size(result.w, m));
   out.writeln("converged = ", result.converged ? "yes" : "no");
 }
 ```
@@ -60,9 +59,9 @@ int main() {
 Output
 
 ```text
-growth rate lambda        = [0.9515]
-mean size of the stable population = [3.3806]
-variance of the stable sizes       = [8.8178]
+growth rate lambda        = 0.9515
+mean size of the stable population = 3.3806
+variance of the stable sizes       = 8.8178
 converged = yes
 ```
 <!-- /example -->
@@ -86,7 +85,6 @@ namespace biology = pluss::ma::natsci::biology;
 namespace dynamics = biology::dynamics;
 namespace population = biology::population;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 namespace ipm = population::ipm;
 int main() {
@@ -101,15 +99,15 @@ int main() {
   };
   const auto p = ipm::discretize(survival_growth, m), f = ipm::discretize(fecundity, m);
   // how long a plant of each size is expected to live (in years), and the net reproductive rate
-  const auto life = flat(ipm::life_expectancy(p));
+  const auto life = ipm::life_expectancy(p).items<double>();
   out.writeln("life expectancy of a plant of size 0.5, 2.5, 5, 7.5, 9.5 = ", std::vector<double>{life[5], life[25], life[50], life[75], life[95]});
-  out.writeln("net reproductive rate R0 = ", flat(ipm::net_reproductive_rate(p, f)));
+  out.writeln("net reproductive rate R0 = ", ipm::net_reproductive_rate(p, f));
   // lambda of the full model and the elasticity of lambda to survival-growth versus fecundity
   const auto a = p.add(f);
   const auto result = ipm::analyze(a, m.h);
   const auto el = result.elasticity;
-  out.writeln("lambda = ", flat(result.lambda));
-  out.writeln("total elasticity (should be 1) = ", flat(el.sum().mul(m.h * m.h)));
+  out.writeln("lambda = ", result.lambda);
+  out.writeln("total elasticity (should be 1) = ", el.sum().mul(m.h * m.h));
 }
 ```
 
@@ -117,9 +115,9 @@ Output
 
 ```text
 life expectancy of a plant of size 0.5, 2.5, 5, 7.5, 9.5 = [1.1133, 2.7612, 13.1891, 20.1283, 14.5659]
-net reproductive rate R0 = [0.3012]
-lambda = [0.9515]
-total elasticity (should be 1) = [1.0000]
+net reproductive rate R0 = 0.3012
+lambda = 0.9515
+total elasticity (should be 1) = 1.0000
 ```
 <!-- /example -->
 
@@ -142,7 +140,6 @@ namespace biology = pluss::ma::natsci::biology;
 namespace dynamics = biology::dynamics;
 namespace population = biology::population;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 namespace ipm = population::ipm;
 int main() {
@@ -152,7 +149,7 @@ int main() {
   // Gaussian dispersal with standard deviation 2: M(s) = exp(s^2 sd^2 / 2); R0 = 1.5, 3 and 10
   const auto ln_r0 = vec({std::log(1.5), std::log(3.0), std::log(10.0)});
   const auto mgf = [](const pluss::Series &s) { return s.square().mul(2.0).exp(); };
-  out.writeln("spreading speed (distance per generation) = ", flat(ipm::spreading_speed(ln_r0, mgf, 5.0)));
+  out.writeln("spreading speed (distance per generation) = ", ipm::spreading_speed(ln_r0, mgf, 5.0));
   out.writeln("closed form sd sqrt(2 ln R0)              = ", std::vector<double>{2.0 * std::sqrt(2.0 * std::log(1.5)), 2.0 * std::sqrt(2.0 * std::log(3.0)), 2.0 * std::sqrt(2.0 * std::log(10.0))});
 }
 ```
@@ -190,7 +187,6 @@ namespace biology = pluss::ma::natsci::biology;
 namespace dynamics = biology::dynamics;
 namespace population = biology::population;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 namespace ipm = population::ipm;
 int main() {
@@ -205,7 +201,7 @@ int main() {
   for (double upper : {4.0, 10.0}) {
     const auto m = ipm::mesh(0.0, upper, 100);
     const auto a = ipm::discretize(growth, m);
-    const auto kept = flat(a.sum(0));          // the share of each column's offspring that lands on the mesh
+    const auto kept = a.sum(0).items<double>();          // the share of each column's offspring that lands on the mesh
     out.writeln("mesh up to ", upper, ": a plant of size 0.5 keeps ", kept[std::int64_t(0.5 / upper * 100)], " of its offspring on the mesh, a plant of size 3 keeps ", kept[std::int64_t(3.0 / upper * 100)]);
   }
   // a population with R0 of one or less does not spread, and the speed formula has no minimum to find

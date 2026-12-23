@@ -12,7 +12,6 @@ using Momentum = mechanics::CanonicalMomentum<Coordinate>;
 using Velocity = mechanics::CoordinateRate<Coordinate>;
 
 static pluss::Series col(std::vector<double> v) { const auto n = static_cast<std::int64_t>(v.size()); return pluss::series::make(v).to(pluss::ScalarType::Float64).reshape({n, 1}); }  // one coordinate per state
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;

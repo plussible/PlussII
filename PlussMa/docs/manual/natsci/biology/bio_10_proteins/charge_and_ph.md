@@ -22,7 +22,6 @@ namespace biology = pluss::ma::natsci::biology;
 namespace ionization = biology::biophysics::ionization;
 
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -30,10 +29,10 @@ int main() {
   // three short peptides: one rich in lysine and arginine, one rich in aspartate and glutamate, one balanced
   const std::vector<std::string> sequences = {"KKRKRHK", "DDEEDEY", "AGKDEGA"};
   const auto groups = ionization::protein_groups(sequences);
-  out.writeln("isoelectric point  ", flat(ionization::isoelectric_point(groups.counts, groups.pka, groups.sign)));
+  out.writeln("isoelectric point  ", ionization::isoelectric_point(groups.counts, groups.pka, groups.sign));
   for (double ph : {2.0, 7.0, 12.0})
-    out.writeln("net charge at pH ", ph, "  ", flat(ionization::charge(groups.counts, groups.pka, groups.sign, vec({ph, ph, ph}))));
-  out.writeln("buffer capacity at pH 7  ", flat(ionization::buffer_capacity(groups.counts, groups.pka, groups.sign, vec({7.0, 7.0, 7.0}))));
+    out.writeln("net charge at pH ", ph, "  ", ionization::charge(groups.counts, groups.pka, groups.sign, vec({ph, ph, ph})));
+  out.writeln("buffer capacity at pH 7  ", ionization::buffer_capacity(groups.counts, groups.pka, groups.sign, vec({7.0, 7.0, 7.0})));
 }
 ```
 
@@ -65,7 +64,6 @@ using namespace pluss::tils;
 namespace biology = pluss::ma::natsci::biology;
 namespace dynamics = biology::dynamics;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 namespace ionization = biology::biophysics::ionization;
 int main() {
@@ -74,9 +72,9 @@ int main() {
   // a titration curve: the net charge of one peptide from acidic to basic pH, and its isoelectric point
   const auto groups = ionization::protein_groups({"KDEHCYAGK"});
   const auto ph = pluss::series::arange(0, 7, 1, pluss::ScalarType::Float64).mul(2.0).add(1.0);
-  out.writeln("pH            ", flat(ph));
-  out.writeln("net charge    ", flat(ionization::charge(groups.counts, groups.pka, groups.sign, ph)));
-  out.writeln("isoelectric point = ", flat(ionization::isoelectric_point(groups.counts, groups.pka, groups.sign)));
+  out.writeln("pH            ", ph);
+  out.writeln("net charge    ", ionization::charge(groups.counts, groups.pka, groups.sign, ph));
+  out.writeln("isoelectric point = ", ionization::isoelectric_point(groups.counts, groups.pka, groups.sign));
 }
 ```
 
@@ -106,7 +104,6 @@ using namespace pluss::tils;
 namespace biology = pluss::ma::natsci::biology;
 namespace dynamics = biology::dynamics;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 namespace ionization = biology::biophysics::ionization;
 int main() {
@@ -115,7 +112,7 @@ int main() {
   // a buffer works best near the pKa of its groups: histidine side chains have pKa about 6
   const auto groups = ionization::protein_groups({"HHHHHH", "DDDDDD", "KKKKKK"});
   for (double p : {3.0, 4.5, 6.0, 7.5, 9.0, 10.5, 12.0})
-    out.writeln("pH ", p, ": buffer capacity (His6, Asp6, Lys6) = ", flat(ionization::buffer_capacity(groups.counts, groups.pka, groups.sign, vec({p, p, p}))));
+    out.writeln("pH ", p, ": buffer capacity (His6, Asp6, Lys6) = ", ionization::buffer_capacity(groups.counts, groups.pka, groups.sign, vec({p, p, p})));
 }
 ```
 
@@ -156,7 +153,6 @@ namespace biology = pluss::ma::natsci::biology;
 namespace dynamics = biology::dynamics;
 namespace systems = biology::systems;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 namespace ionization = biology::biophysics::ionization;
 int main() {
@@ -164,7 +160,7 @@ int main() {
   out.print_defaults(PrintOptions{}.fixed(3).with_sep(""));
   // the residues are the twenty one-letter codes; lower case is read as upper case, anything else is an error
   const auto upper = ionization::protein_groups({"KKRKRHK"}), lower = ionization::protein_groups({"kkrkrhk"});
-  out.writeln("pI of KKRKRHK and kkrkrhk: ", flat(ionization::isoelectric_point(upper.counts, upper.pka, upper.sign)), flat(ionization::isoelectric_point(lower.counts, lower.pka, lower.sign)));
+  out.writeln("pI of KKRKRHK and kkrkrhk: ", ionization::isoelectric_point(upper.counts, upper.pka, upper.sign), ionization::isoelectric_point(lower.counts, lower.pka, lower.sign));
   try { (void)ionization::protein_groups({"KKXRK"}); }
   catch (const pluss::Error &e) { out.writeln("a sequence with X: ", e.message()); }
   try { (void)ionization::protein_groups({"KK RK"}); }
@@ -174,7 +170,7 @@ int main() {
   // the isoelectric point lies where the net charge is zero: check it
   const auto g = ionization::protein_groups({"KKRKRHK", "DDEEDEY"});
   const auto pi = ionization::isoelectric_point(g.counts, g.pka, g.sign);
-  out.writeln("net charge at the isoelectric points: ", flat(ionization::charge(g.counts, g.pka, g.sign, pi).abs()));
+  out.writeln("net charge at the isoelectric points: ", ionization::charge(g.counts, g.pka, g.sign, pi).abs());
 }
 ```
 

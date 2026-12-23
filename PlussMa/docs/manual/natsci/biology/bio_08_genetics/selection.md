@@ -22,7 +22,6 @@ namespace biology = pluss::ma::natsci::biology;
 namespace genetics = biology::genetics;
 
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -30,16 +29,16 @@ int main() {
   // allele A starts at 1% and is favoured: AA 1.2, Aa 1.1, aa 1.0 (additive, s = 0.1)
   const auto w = genetics::additive(0.1);
   auto p = vec({0.01, 0.01, 0.01}).mul(vec({1.0, 5.0, 20.0}));  // three starting frequencies, 1%, 5%, 20%
-  out.writeln("generation 0   ", flat(p));
+  out.writeln("generation 0   ", p);
   for (int g = 1; g <= 100; ++g) {
     p = genetics::expected_next(p, w);
-    if (g == 25 || g == 50 || g == 100) out.writeln("generation ", g, "   ", flat(p));
+    if (g == 25 || g == 50 || g == 100) out.writeln("generation ", g, "   ", p);
   }
-  out.writeln("mean fitness at 50% A = ", flat(genetics::mean_fitness(vec({0.5}), w)));
-  out.writeln("genotype shares at 30% A (AA, Aa, aa) = ", flat(genetics::hardy_weinberg(vec({0.3}))));
+  out.writeln("mean fitness at 50% A = ", genetics::mean_fitness(vec({0.5}), w));
+  out.writeln("genotype shares at 30% A (AA, Aa, aa) = ", genetics::hardy_weinberg(vec({0.3})));
 
   // heterozygote advantage: AA 0.9, Aa 1.0, aa 0.7 keeps both alleles
-  out.writeln("polymorphic equilibrium frequency of A = ", flat(genetics::heterozygote_advantage_equilibrium(vec({0.1}), vec({0.3}))));
+  out.writeln("polymorphic equilibrium frequency of A = ", genetics::heterozygote_advantage_equilibrium(vec({0.1}), vec({0.3})));
 }
 ```
 
@@ -51,7 +50,7 @@ generation 25   [0.0979, 0.3550, 0.7113]
 generation 50   [0.5256, 0.8395, 0.9570]
 generation 100   [0.9891, 0.9976, 0.9994]
 mean fitness at 50% A = [1.1000]
-genotype shares at 30% A (AA, Aa, aa) = [0.0900, 0.4200, 0.4900]
+genotype shares at 30% A (AA, Aa, aa) = [[0.0900, 0.4200, 0.4900]]
 polymorphic equilibrium frequency of A = [0.7500]
 ```
 <!-- /example -->
@@ -74,7 +73,6 @@ using namespace pluss::tils;
 namespace biology = pluss::ma::natsci::biology;
 namespace dynamics = biology::dynamics;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 namespace genetics = biology::genetics;
 int main() {
@@ -89,7 +87,7 @@ int main() {
     std::vector<double> at;
     for (int g = 1; g <= 150; ++g) {
       p = genetics::expected_next(p, w);
-      if (g == 25 || g == 50 || g == 100 || g == 150) at.push_back(flat(p)[0]);
+      if (g == 25 || g == 50 || g == 100 || g == 150) at.push_back(p.reshape({-1}).select(0, 0).item<double>());
     }
     out.writeln(label, at);
   };
@@ -127,7 +125,6 @@ using namespace pluss::tils;
 namespace biology = pluss::ma::natsci::biology;
 namespace dynamics = biology::dynamics;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 namespace genetics = biology::genetics;
 int main() {
@@ -138,7 +135,7 @@ int main() {
   auto p = vec({1.0});      // start with only the normal allele
   for (int g = 1; g <= 600; ++g) {
     p = genetics::expected_next(p, w, 1.0e-3, 0.0);
-    if (g == 10 || g == 50 || g == 200 || g == 600) out.writeln("generation ", g, ": frequency of the harmful allele = ", 1.0 - flat(p)[0]);
+    if (g == 10 || g == 50 || g == 200 || g == 600) out.writeln("generation ", g, ": frequency of the harmful allele = ", 1.0 - (p).reshape({-1}).select(0, 0).item<double>());
   }
   out.writeln("balance predicted by sqrt(mu / s) = ", std::sqrt(1.0e-3 / 0.5));
 }
@@ -172,7 +169,6 @@ using namespace pluss::tils;
 namespace biology = pluss::ma::natsci::biology;
 namespace dynamics = biology::dynamics;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 namespace genetics = biology::genetics;
 int main() {
@@ -183,10 +179,10 @@ int main() {
   genetics::Fitness w; w.aa = s.neg().add(1.0); w.ab = 1.0; w.bb = t.neg().add(1.0);
   auto low = vec({0.05, 0.05, 0.05}), high = vec({0.95, 0.95, 0.95});
   for (int g = 0; g < 300; ++g) { low = genetics::expected_next(low, w); high = genetics::expected_next(high, w); }
-  out.writeln("predicted equilibrium t/(s + t) = ", flat(genetics::heterozygote_advantage_equilibrium(s, t)));
-  out.writeln("from a rare start after 300 generations   = ", flat(low));
-  out.writeln("from a common start after 300 generations = ", flat(high));
-  out.writeln("mean fitness at the equilibrium = ", flat(genetics::mean_fitness(low, w)));
+  out.writeln("predicted equilibrium t/(s + t) = ", genetics::heterozygote_advantage_equilibrium(s, t));
+  out.writeln("from a rare start after 300 generations   = ", low);
+  out.writeln("from a common start after 300 generations = ", high);
+  out.writeln("mean fitness at the equilibrium = ", genetics::mean_fitness(low, w));
 }
 ```
 
@@ -224,18 +220,17 @@ namespace biology = pluss::ma::natsci::biology;
 namespace genetics = biology::genetics;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::initializer_list<std::initializer_list<double>> m) { return pluss::series::make(m).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
   out.print_defaults(PrintOptions{}.fixed(4).with_sep(""));
   // heterozygote_advantage_equilibrium(s, t) is for fitnesses 1 - s, 1, 1 - t: the order of the two arguments matters
-  out.writeln("AA 0.9, Aa 1.0, aa 0.7 (s = 0.1, t = 0.3): ", flat(genetics::heterozygote_advantage_equilibrium(vec({0.1}), vec({0.3}))));
-  out.writeln("arguments swapped:                          ", flat(genetics::heterozygote_advantage_equilibrium(vec({0.3}), vec({0.1}))));
+  out.writeln("AA 0.9, Aa 1.0, aa 0.7 (s = 0.1, t = 0.3): ", genetics::heterozygote_advantage_equilibrium(vec({0.1}), vec({0.3})));
+  out.writeln("arguments swapped:                          ", genetics::heterozygote_advantage_equilibrium(vec({0.3}), vec({0.1})));
   // the frequency is for allele A: starting a favoured allele at 99% instead of 1% reverses the story
   auto p = vec({0.01, 0.99});
   for (int g = 0; g < 20; ++g) p = genetics::expected_next(p, genetics::additive(0.1));
-  out.writeln("after 20 generations from 1% and 99%: ", flat(p));
+  out.writeln("after 20 generations from 1% and 99%: ", p);
 }
 ```
 

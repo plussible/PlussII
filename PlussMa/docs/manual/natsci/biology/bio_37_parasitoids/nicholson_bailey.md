@@ -32,7 +32,6 @@ using namespace pluss::tils;
 namespace biology = pluss::ma::natsci::biology;
 namespace parasitoid = biology::population::parasitoid;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -40,14 +39,14 @@ int main() {
   // Nicholson-Bailey: hosts reproduce at rate lambda, parasitoids search with area a and lay c eggs per host found
   const double lambda = 2.0, a = 0.05, c = 1.0;
   const auto eq = parasitoid::nicholson_bailey_equilibrium(lambda, a, c, vec({0.0}));
-  out.writeln("coexistence point (hosts, parasitoids) = ", flat(eq));
+  out.writeln("coexistence point (hosts, parasitoids) = ", eq);
   const auto f = [&](const pluss::Series &s) { return parasitoid::nicholson_bailey(s, lambda, a, c); };
   const auto J = parasitoid::jacobian(f, eq);
-  out.writeln("spectral radius of the Jacobian = ", flat(parasitoid::spectral_radius(J))[0]);
+  out.writeln("spectral radius of the Jacobian = ", (parasitoid::spectral_radius(J)).reshape({-1}).select(0, 0).item<double>());
   // start 1% away from the point and follow the host density
   auto s = eq.mul(vec({1.01, 1.0}));
   for (int t = 0; t <= 60; ++t) {
-    if (t % 10 == 0) out.writeln("generation ", t, ": hosts ", flat(s)[0], ", parasitoids ", flat(s)[1]);
+    if (t % 10 == 0) out.writeln("generation ", t, ": hosts ", (s).reshape({-1}).select(0, 0).item<double>(), ", parasitoids ", (s).reshape({-1}).select(0, 1).item<double>());
     s = f(s);
   }
 }
@@ -56,7 +55,7 @@ int main() {
 Output
 
 ```text
-coexistence point (hosts, parasitoids) = [27.7259, 13.8629]
+coexistence point (hosts, parasitoids) = [[27.7259, 13.8629]]
 spectral radius of the Jacobian = 1.1774
 generation 0: hosts 28.0031, parasitoids 13.8629
 generation 10: hosts 28.2307, parasitoids 14.7326
@@ -85,7 +84,6 @@ using namespace pluss::tils;
 namespace biology = pluss::ma::natsci::biology;
 namespace parasitoid = biology::population::parasitoid;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -96,7 +94,7 @@ int main() {
     const auto eq = parasitoid::negative_binomial_equilibrium(lambda, a, c, k, vec({0.0}));
     const auto f = [&](const pluss::Series &s) { return parasitoid::negative_binomial(s, lambda, a, c, k); };
     const auto rho = parasitoid::spectral_radius(parasitoid::jacobian(f, eq));
-    out.writeln("k = ", k, ": equilibrium ", flat(eq), ", spectral radius ", flat(rho)[0], flat(rho)[0] < 1.0 ? "  stable" : "  unstable");
+    out.writeln("k = ", k, ": equilibrium ", eq, ", spectral radius ", (rho).reshape({-1}).select(0, 0).item<double>(), (rho).reshape({-1}).select(0, 0).item<double>() < 1.0 ? "  stable" : "  unstable");
   }
 }
 ```
@@ -104,12 +102,12 @@ int main() {
 Output
 
 ```text
-k = 100.0000: equilibrium [27.8222, 13.9111], spectral radius 1.1754  unstable
-k = 2.0000: equilibrium [33.1371, 16.5685], spectral radius 1.0824  unstable
-k = 1.2000: equilibrium [37.5263, 18.7631], spectral radius 1.0262  unstable
-k = 0.8000: equilibrium [44.1093, 22.0546], spectral radius 0.9630  stable
-k = 0.5000: equilibrium [60.0000, 30.0000], spectral radius 0.8660  stable
-k = 0.2000: equilibrium [248.0000, 124.0000], spectral radius 0.6225  stable
+k = 100.0000: equilibrium [[27.8222, 13.9111]], spectral radius 1.1754  unstable
+k = 2.0000: equilibrium [[33.1371, 16.5685]], spectral radius 1.0824  unstable
+k = 1.2000: equilibrium [[37.5263, 18.7631]], spectral radius 1.0262  unstable
+k = 0.8000: equilibrium [[44.1093, 22.0546]], spectral radius 0.9630  stable
+k = 0.5000: equilibrium [[60.0000, 30.0000]], spectral radius 0.8660  stable
+k = 0.2000: equilibrium [[248.0000, 124.0000]], spectral radius 0.6225  stable
 ```
 <!-- /example -->
 
@@ -131,7 +129,6 @@ namespace biology = pluss::ma::natsci::biology;
 namespace maps = biology::population::maps;
 namespace parasitoid = biology::population::parasitoid;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 int main() {
   OutputEngine out;
   out.print_defaults(PrintOptions{}.fixed(4).with_sep(""));
@@ -141,7 +138,7 @@ int main() {
   for (double d : {0.02, 0.5}) {
     auto n = start;
     for (int t = 0; t < 600; ++t) n = parasitoid::ring_step(local, n, d);
-    out.writeln("dispersal ", d, ": spread across patches ", flat(parasitoid::synchrony(n))[0], ", patch densities ", flat(n));
+    out.writeln("dispersal ", d, ": spread across patches ", (parasitoid::synchrony(n)).reshape({-1}).select(0, 0).item<double>(), ", patch densities ", n);
   }
 }
 ```
@@ -177,7 +174,6 @@ using namespace pluss::tils;
 namespace biology = pluss::ma::natsci::biology;
 namespace parasitoid = biology::population::parasitoid;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -186,13 +182,13 @@ int main() {
   const double lambda = 2.0, a = 0.05, c = 1.0;
   const auto eq = parasitoid::nicholson_bailey_equilibrium(lambda, a, c, vec({0.0}));
   const auto good = parasitoid::nicholson_bailey(eq, lambda, a, c);
-  const auto swapped = parasitoid::nicholson_bailey(vec({flat(eq)[1], flat(eq)[0]}), lambda, a, c);
-  out.writeln("equilibrium (hosts, parasitoids) = ", flat(eq), "; one step later ", flat(good));
-  out.writeln("same numbers entered as (parasitoids, hosts); one step later ", flat(swapped));
+  const auto swapped = parasitoid::nicholson_bailey(vec({eq.reshape({-1}).select(0, 1).item<double>(), eq.reshape({-1}).select(0, 0).item<double>()}), lambda, a, c);
+  out.writeln("equilibrium (hosts, parasitoids) = ", eq, "; one step later ", good);
+  out.writeln("same numbers entered as (parasitoids, hosts); one step later ", swapped);
   // a state with the wrong number of components is not a pair at all
   try {
     parasitoid::nicholson_bailey(vec({1.0, 2.0, 3.0}), lambda, a, c);
-    out.writeln("three components accepted, result ", flat(parasitoid::nicholson_bailey(vec({1.0, 2.0, 3.0}), lambda, a, c)));
+    out.writeln("three components accepted, result ", parasitoid::nicholson_bailey(vec({1.0, 2.0, 3.0}), lambda, a, c));
   } catch (const pluss::Error &e) { out.writeln("error: ", e.message()); }
 }
 ```
@@ -200,7 +196,7 @@ int main() {
 Output
 
 ```text
-equilibrium (hosts, parasitoids) = [27.7259, 13.8629]; one step later [27.7259, 13.8629]
+equilibrium (hosts, parasitoids) = [[27.7259, 13.8629]]; one step later [[27.7259, 13.8629]]
 same numbers entered as (parasitoids, hosts); one step later [6.9315, 10.3972]
 error: natsci: parasitoid::nicholson_bailey: state (hosts, parasitoids) must have 2 species on its last axis
 ```

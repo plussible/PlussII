@@ -8,7 +8,6 @@ namespace natsci = pluss::ma::natsci;
 namespace thermo = natsci::physics::thermo;
 namespace common = natsci::common;
 static pluss::Series vec(std::vector<double> v, std::vector<std::int64_t> shape = {}) { auto s = shape.empty() ? pluss::series::make(v) : pluss::series::make(v, shape); return s.to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 // NASA seven-coefficient polynomials: cp/R = a0 + a1 T + a2 T^2 + a3 T^3 + a4 T^4, with the enthalpy and entropy constants a5, a6
 static thermo::SpeciesData nitrogen() {
   thermo::SpeciesData s; s.name = "N2"; s.composition = {{"N", 2.0}}; s.molar_mass = 0.0280134; s.t_min = 300.0; s.t_mid = 1000.0; s.t_max = 5000.0;
@@ -37,12 +36,12 @@ int main() {
   // the polynomial changes at 1000 K; the two pieces fit each other to the digits of the coefficients
   const auto below = model.eval(vec({999.999}));
   const auto above = model.eval(vec({1000.001}));
-  out.writeln("cp/R just below and above 1000 K, water: ", flat(below.cp_r)[2], " and ", flat(above.cp_r)[2]);
-  out.writeln("h/RT just below and above 1000 K, water: ", flat(below.h_rt)[2], " and ", flat(above.h_rt)[2]);
+  out.writeln("cp/R just below and above 1000 K, water: ", (below.cp_r).reshape({-1}).select(0, 2).item<double>(), " and ", (above.cp_r).reshape({-1}).select(0, 2).item<double>());
+  out.writeln("h/RT just below and above 1000 K, water: ", (below.h_rt).reshape({-1}).select(0, 2).item<double>(), " and ", (above.h_rt).reshape({-1}).select(0, 2).item<double>());
   // a field of temperatures keeps its shape; the species axis is appended
   const auto field = model.eval(vec({400.0, 600.0, 800.0, 1200.0, 1600.0, 2000.0}, {2, 3}));
   out.writeln("shape of cp/R for a [2, 3] temperature field = ", field.cp_r.sizes());
-  out.writeln("g/RT from the model for N2 at 400 K: ", flat(model.g_rt(vec({400.0})))[0], ", from h/RT - s/R: ", flat(model.h_rt(vec({400.0})))[0] - flat(model.s_r(vec({400.0})))[0]);
+  out.writeln("g/RT from the model for N2 at 400 K: ", (model.g_rt(vec({400.0}))).reshape({-1}).select(0, 0).item<double>(), ", from h/RT - s/R: ", (model.h_rt(vec({400.0}))).reshape({-1}).select(0, 0).item<double>() - (model.s_r(vec({400.0}))).reshape({-1}).select(0, 0).item<double>());
   // heat capacity of water vapour across the range: it grows as vibrations are excited
-  out.writeln("cp of water vapour (J/mol/K) at 300, 600, 1200, 2400 K = ", flat(model.cp_r(vec({300.0, 600.0, 1200.0, 2400.0})).select(-1, 2).mul(8.31446261815324)));
+  out.writeln("cp of water vapour (J/mol/K) at 300, 600, 1200, 2400 K = ", model.cp_r(vec({300.0, 600.0, 1200.0, 2400.0})).select(-1, 2).mul(8.31446261815324));
 }

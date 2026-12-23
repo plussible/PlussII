@@ -8,7 +8,6 @@ namespace spec = pluss::ma::natsci::common::speciation;
 
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::vector<double> v, std::int64_t r, std::int64_t c) { return pluss::make_series(v, {r, c}).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -22,8 +21,8 @@ int main() {
   const auto r = spec::solve(n, ln_k, totals);
   const auto h = r.free.select(-1, 0);
   out.writeln("acid added (mol/L) ", acid);
-  out.writeln("pH                 ", flat(h.log10().neg()));
-  out.writeln("HCO3- (mol/L)      ", flat(r.complexes.select(-1, 1)));
-  out.writeln("H2CO3 (mol/L)      ", flat(r.complexes.select(-1, 2)));
-  out.writeln("largest residual   ", flat(r.residual.max()));
+  out.writeln("pH                 ", h.log10().neg());
+  out.writeln("HCO3- (mol/L)      ", r.complexes.select(-1, 1));
+  out.writeln("H2CO3 (mol/L)      ", r.complexes.select(-1, 2));
+  out.writeln("largest residual   ", r.residual.max());
 }

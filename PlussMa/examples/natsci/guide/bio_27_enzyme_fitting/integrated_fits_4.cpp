@@ -9,7 +9,6 @@ namespace fitting = biology::systems::enzyme_fitting;
 namespace enzymes = biology::systems::enzymes;
 namespace dynamics = biology::dynamics;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 static pluss::Series curves(const pluss::Series &t, const pluss::Series &s0, double vmax, double km, double noise) {
   const pluss::Series clean = enzymes::integrated_michaelis_menten(t.unsqueeze(0), s0.unsqueeze(-1), vmax, km);
@@ -30,9 +29,9 @@ int main() {
   single.initial = data.initial.slice(0, 3, 4, 1);
   single.substrate = data.substrate.slice(0, 3, 4, 1);
   const auto one = fitting::fit_integrated(single, fitting::initial_guess(single));
-  out.writeln("all four curves: (Vmax, Km)  ", flat(all.fit.beta));
-  out.writeln("                 standard errors ", flat(all.intervals.standard_error));
-  out.writeln("one curve:       (Vmax, Km)  ", flat(one.fit.beta));
-  out.writeln("                 standard errors ", flat(one.intervals.standard_error));
-  out.writeln("ratio of the Km standard errors ", std::vector<double>{flat(one.intervals.standard_error)[1] / flat(all.intervals.standard_error)[1]});
+  out.writeln("all four curves: (Vmax, Km)  ", all.fit.beta);
+  out.writeln("                 standard errors ", all.intervals.standard_error);
+  out.writeln("one curve:       (Vmax, Km)  ", one.fit.beta);
+  out.writeln("                 standard errors ", one.intervals.standard_error);
+  out.writeln("ratio of the Km standard errors ", std::vector<double>{(one.intervals.standard_error).reshape({-1}).select(0, 1).item<double>() / (all.intervals.standard_error).reshape({-1}).select(0, 1).item<double>()});
 }

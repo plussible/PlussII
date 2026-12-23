@@ -13,7 +13,6 @@ using Momentum = mechanics::CanonicalMomentum<Coordinate>;
 using Velocity = mechanics::CoordinateRate<Coordinate>;
 
 static pluss::Series col(std::vector<double> v) { const auto n = static_cast<std::int64_t>(v.size()); return pluss::series::make(v).to(pluss::ScalarType::Float64).reshape({n, 1}); }  // one coordinate per state
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -26,8 +25,8 @@ int main() {
   const auto state = mechanics::make_tangent(common::SeriesQuantity<Coordinate>::from_si(pluss::series::make({{1.0, 0.5}, {2.0, -1.0}})),
                                              common::SeriesQuantity<Velocity>::from_si(pluss::series::make({{0.0, 1.0}, {1.0, 1.0}})));
   const auto result = mechanics::lagrange(plane, state);
-  out.writeln("Lagrangian for two states   = ", flat(result.value.si_value()));
-  out.writeln("momenta (px, py per state)  = ", flat(result.momentum.si_value()));
-  out.writeln("mass matrices (2x2 per state) = ", flat(result.mass.si_value()));
-  out.writeln("accelerations (ax, ay)      = ", flat(result.flow.velocity.si_value()));
+  out.writeln("Lagrangian for two states   = ", result.value.si_value());
+  out.writeln("momenta (px, py per state)  = ", result.momentum.si_value());
+  out.writeln("mass matrices (2x2 per state) = ", result.mass.si_value());
+  out.writeln("accelerations (ax, ay)      = ", result.flow.velocity.si_value());
 }

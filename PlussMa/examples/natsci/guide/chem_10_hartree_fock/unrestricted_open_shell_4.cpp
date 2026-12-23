@@ -3,7 +3,6 @@
 
 using namespace pluss::tils;
 namespace quantum = pluss::ma::natsci::chemistry::quantum;
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 // H2 in a minimal basis at a bond length of 1.4 bohr: the two 1s functions on the two nuclei.
 // overlap S, core Hamiltonian h = T + V, and the repulsion integrals (mu nu | lambda sigma) with axes (mu, nu, lambda, sigma).
@@ -33,10 +32,10 @@ int main() {
   batch.nuclear_energy = pluss::series::make(std::vector<double>{0.5, 1.0 / 1.4, 1.2}, {3});
   const auto s3 = quantum::uhf(batch, 1, 1);
   const auto t3 = quantum::uhf(batch, 2, 0);
-  out.writeln("nuclear energy      ", flat(batch.nuclear_energy));
-  out.writeln("singlet energy      ", flat(s3.total_energy));
-  out.writeln("triplet energy      ", flat(t3.total_energy));
-  out.writeln("triplet - singlet   ", flat(t3.total_energy.sub(s3.total_energy)));
+  out.writeln("nuclear energy      ", batch.nuclear_energy);
+  out.writeln("singlet energy      ", s3.total_energy);
+  out.writeln("triplet energy      ", t3.total_energy);
+  out.writeln("triplet - singlet   ", t3.total_energy.sub(s3.total_energy));
   // the electron-electron part does move the gap: scale every repulsion integral by 0.8
   auto weak = ints;
   weak.eri = ints.eri.mul(0.8);

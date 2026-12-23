@@ -7,7 +7,6 @@ using namespace pluss::tils;
 namespace biology = pluss::ma::natsci::biology;
 namespace dynamics = biology::dynamics;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 namespace neuro = biology::neuroscience;
 int main() {
@@ -22,5 +21,5 @@ int main() {
   // a subthreshold drive never fires, and the interval is reported as infinity rather than as an error
   const auto isi = neuro::lif_interspike_interval(10.0, -65.0, 10.0, vec({1.0, 1.5, 1.51}), -50.0, -65.0, vec({1.0, 1.5, 1.51}));
   out.print_defaults(PrintOptions{}.fixed(3).with_sep(""));
-  out.writeln("interval at 1.0, 1.5, 1.51 nA = ", flat(isi));
+  out.writeln("interval at 1.0, 1.5, 1.51 nA = ", isi);
 }

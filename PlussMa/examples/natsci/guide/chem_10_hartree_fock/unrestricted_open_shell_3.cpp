@@ -3,7 +3,6 @@
 
 using namespace pluss::tils;
 namespace quantum = pluss::ma::natsci::chemistry::quantum;
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 // H2 in a minimal basis at a bond length of 1.4 bohr: the two 1s functions on the two nuclei.
 // overlap S, core Hamiltonian h = T + V, and the repulsion integrals (mu nu | lambda sigma) with axes (mu, nu, lambda, sigma).
@@ -30,8 +29,8 @@ int main() {
   const auto result = quantum::uhf(ints, 1, 1);
   result.total_energy.reverse();
   // Hellmann-Feynman: the slope of the energy with respect to each core-Hamiltonian element is the total density matrix
-  out.writeln("dE / d(core)       ", flat(ints.core.sensitivity()));
-  out.writeln("total density      ", flat(result.alpha_density.add(result.beta_density)));
+  out.writeln("dE / d(core)       ", ints.core.sensitivity());
+  out.writeln("total density      ", result.alpha_density.add(result.beta_density));
   // the nuclear repulsion enters the energy with coefficient one
   out.writeln("dE / d(nuclear)    ", ints.nuclear_energy.sensitivity().item<double>());
 }

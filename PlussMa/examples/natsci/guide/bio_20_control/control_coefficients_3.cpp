@@ -9,7 +9,6 @@ namespace dynamics = biology::dynamics;
 namespace control = biology::metabolism::control;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::initializer_list<std::initializer_list<double>> m) { return pluss::series::make(m).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 // a chain  S -> X1 -> X2 -> P  with reversible mass-action steps: v1 = k1 S - r1 X1, v2 = k2 X1 - r2 X2, v3 = k3 X2   (S = 1 is held fixed)
 static auto chain(double k1, double r1, double k2, double r2, double k3) {
@@ -29,13 +28,13 @@ int main() {
   const auto base = chain(2.0, 1.0, 3.0, 1.0, 1.0);
   const auto s0 = control::steady_state(base, stoich(), vec({1.0, 1.0}), pluss::series::undefined(), pluss::series::undefined());
   const auto c = control::coefficients(stoich(), control::elasticities(base, s0.state));
-  const double j0 = flat(base(s0.state))[2];
+  const double j0 = base(s0.state).reshape({-1}).select(0, 2).item<double>();
   // scaled coefficient: relative change of the flux per relative change of the step (here v1 is proportional to k1 for fixed X1 only through the supply term)
   const auto scaled = control::scale_flux(c.flux, base(s0.state));
-  out.writeln("scaled flux control coefficients of the flux J = ", flat(scaled.select(0, 2)));
-  out.writeln("sum of them (the summation theorem says 1)      = ", flat(scaled.select(0, 2).sum()));
+  out.writeln("scaled flux control coefficients of the flux J = ", scaled.select(0, 2));
+  out.writeln("sum of them (the summation theorem says 1)      = ", scaled.select(0, 2).sum());
   // the response when all three catalytic constants are raised together by 1 percent: the flux rises by 1 percent
   const auto raised = chain(2.0 * 1.01, 1.0 * 1.01, 3.0 * 1.01, 1.0 * 1.01, 1.0 * 1.01);
   const auto s1 = control::steady_state(raised, stoich(), vec({1.0, 1.0}), pluss::series::undefined(), pluss::series::undefined());
-  out.writeln("relative flux change for a 1% rise of every rate constant = ", flat(raised(s1.state))[2] / j0 - 1.0);
+  out.writeln("relative flux change for a 1% rise of every rate constant = ", raised(s1.state).reshape({-1}).select(0, 2).item<double>() / j0 - 1.0);
 }

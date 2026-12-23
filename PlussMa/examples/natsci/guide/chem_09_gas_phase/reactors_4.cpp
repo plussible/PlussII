@@ -11,7 +11,6 @@ using chemistry::thermo::SpeciesData;
 namespace common = pluss::ma::natsci::common;
 static double gas_constant() { return common::constants::codata2022::molar_gas_constant.measurement.value().si_value(); }  // J/(mol K)
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 // one species: name, atoms, molar mass (kg/mol), NASA-7 validity range, and the low- and high-temperature coefficient sets
 static SpeciesData species(const char *name, std::vector<std::pair<std::string, double>> atoms, double mass, double t_min, double t_mid, double t_max,
@@ -54,7 +53,7 @@ int main() {
   const auto isothermal = reactor::integrate(mech, y0, 1.0, false);
   const auto show = [&](const char *label, const auto &result) {
     const auto y = result.y;
-    out.writeln(label, " T = ", flat(reactor::temperature(y))[0], " K   [O] = ", flat(reactor::concentrations(y).select(-1, 1))[0], " mol/m^3   p = ", flat(reactor::pressure(y))[0], " Pa");
+    out.writeln(label, " T = ", reactor::temperature(y), " K   [O] = ", reactor::concentrations(y).select(-1, 1), " mol/m^3   p = ", reactor::pressure(y), " Pa");
   };
   show("adiabatic ", adiabatic);
   show("isothermal", isothermal);

@@ -34,7 +34,6 @@ namespace biology = pluss::ma::natsci::biology;
 namespace dynamics = biology::dynamics;
 namespace population = biology::population;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 namespace pva = population::count_pva;
 int main() {
@@ -81,7 +80,6 @@ namespace biology = pluss::ma::natsci::biology;
 namespace dynamics = biology::dynamics;
 namespace population = biology::population;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 namespace pva = population::count_pva;
 int main() {
@@ -92,7 +90,7 @@ int main() {
   // risk of falling below 150 or 200 within 10, 25, 50 and 100 years, and in the long run
   const auto horizons = vec({10.0, 25.0, 50.0, 100.0});
   for (double threshold : {150.0, 200.0, 230.0, 260.0})
-    out.writeln("threshold ", threshold, ": risk by 10, 25, 50, 100 years = ", flat(pva::extinction_risk(fit, threshold, horizons)), ", ultimate risk ", pva::ultimate_extinction_risk(fit, threshold));
+    out.writeln("threshold ", threshold, ": risk by 10, 25, 50, 100 years = ", pva::extinction_risk(fit, threshold, horizons), ", ultimate risk ", pva::ultimate_extinction_risk(fit, threshold));
 }
 ```
 
@@ -125,7 +123,6 @@ namespace biology = pluss::ma::natsci::biology;
 namespace dynamics = biology::dynamics;
 namespace population = biology::population;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 namespace pva = population::count_pva;
 int main() {
@@ -140,8 +137,8 @@ int main() {
   }
   // the smoothed abundance, which removes the observation error, at the first and last five census times
   const auto smooth = fit.smoothed_mean.reshape({fit.smoothed_mean.numel()}).exp();
-  out.writeln("smoothed abundance, first five after the first census: ", flat(smooth.slice(0, 0, 5, 1)));
-  out.writeln("smoothed abundance, last five: ", flat(smooth.slice(0, smooth.numel() - 5, smooth.numel(), 1)));
+  out.writeln("smoothed abundance, first five after the first census: ", smooth.slice(0, 0, 5, 1));
+  out.writeln("smoothed abundance, last five: ", smooth.slice(0, smooth.numel() - 5, smooth.numel(), 1));
 }
 ```
 
@@ -183,7 +180,6 @@ namespace biology = pluss::ma::natsci::biology;
 namespace dynamics = biology::dynamics;
 namespace population = biology::population;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 namespace pva = population::count_pva;
 int main() {

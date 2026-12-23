@@ -8,7 +8,6 @@ namespace common = pluss::ma::natsci::common;
 namespace continuation = common::continuation;
 using pluss::Series;
 static Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 // the residual G(u, p) of an equilibrium problem is called with u [K, n] and p [K]: K independent lanes, the last axis the species
 static Series stack2(const Series &a, const Series &b) { return a.unsqueeze(-1).unite(std::vector<Series>{b.unsqueeze(-1)}, -1); }
@@ -27,6 +26,6 @@ int main() {
   opt.p_max = 4.0;
   for (const double sign : {1.0, -1.0}) {
     const auto b = continuation::continue_branch([sign](const Series &u, const Series &p) { return brusselator(u, p, sign); }, vec({1.0, 0.5}), 0.5, opt);
-    out.writeln(sign > 0 ? "production - consumption:" : "consumption - production:", "  unstable at B = 0.5: ", flat(b.unstable.select(0, 0)), ", at the end: ", flat(b.unstable.select(0, b.points - 1)), ", Hopf points found: ", b.special.size());
+    out.writeln(sign > 0 ? "production - consumption:" : "consumption - production:", "  unstable at B = 0.5: ", b.unstable.select(0, 0), ", at the end: ", b.unstable.select(0, b.points - 1), ", Hopf points found: ", b.special.size());
   }
 }

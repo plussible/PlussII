@@ -8,7 +8,6 @@ namespace natsci = pluss::ma::natsci;
 namespace thermo = natsci::physics::thermo;
 namespace common = natsci::common;
 static pluss::Series vec(std::vector<double> v, std::vector<std::int64_t> shape = {}) { auto s = shape.empty() ? pluss::series::make(v) : pluss::series::make(v, shape); return s.to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 // NASA seven-coefficient polynomials: cp/R = a0 + a1 T + a2 T^2 + a3 T^3 + a4 T^4, with the enthalpy and entropy constants a5, a6
 static thermo::SpeciesData nitrogen() {
   thermo::SpeciesData s; s.name = "N2"; s.composition = {{"N", 2.0}}; s.molar_mass = 0.0280134; s.t_min = 300.0; s.t_mid = 1000.0; s.t_max = 5000.0;
@@ -38,18 +37,18 @@ int main() {
   // the same properties per kilogram: one molar mass for each species
   const auto masses = common::SeriesQuantity<thermo::MolarMass>::from_si(vec({0.0280134, 0.0319988, 0.01801528}));
   const auto m = thermo::mass_props(model, temperature, masses);
-  const auto cp = flat(m.cp.si_value());
+  const auto cp = m.cp.si_value().reshape({-1}).items<double>();
   out.writeln("temperature (K)       = ", std::vector<double>{300.0, 800.0, 1500.0, 2500.0});
   const auto cps = m.cp.si_value().reshape({4, 3});
-  out.writeln("cp of N2 (J/kg/K)     = ", flat(cps.select(1, 0)));
-  out.writeln("cp of O2 (J/kg/K)     = ", flat(cps.select(1, 1)));
-  out.writeln("cp of H2O (J/kg/K)    = ", flat(cps.select(1, 2)));
+  out.writeln("cp of N2 (J/kg/K)     = ", cps.select(1, 0));
+  out.writeln("cp of O2 (J/kg/K)     = ", cps.select(1, 1));
+  out.writeln("cp of H2O (J/kg/K)    = ", cps.select(1, 2));
   // air is about 79 % N2 and 21 % O2 by mole; its heat ratio falls as it gets hot, where a constant 1.4 would be wrong
   const auto molar = thermo::props(model, temperature);
   const auto mc = molar.cp.si_value().reshape({4, 3});
   const double r = 8.31446261815324;
   const auto cp_air = mc.select(1, 0).mul(0.79).add(mc.select(1, 1).mul(0.21));
   const auto gamma = cp_air.div(cp_air.sub(r));
-  out.writeln("heat ratio of air     = ", flat(gamma));
-  out.writeln("speed of sound (m/s)  = ", flat(gamma.mul(r / 0.02884).mul(vec({300.0, 800.0, 1500.0, 2500.0})).sqrt()));
+  out.writeln("heat ratio of air     = ", gamma);
+  out.writeln("speed of sound (m/s)  = ", gamma.mul(r / 0.02884).mul(vec({300.0, 800.0, 1500.0, 2500.0})).sqrt());
 }

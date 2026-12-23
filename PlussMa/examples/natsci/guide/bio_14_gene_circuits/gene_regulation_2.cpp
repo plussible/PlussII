@@ -9,7 +9,6 @@ namespace biology = pluss::ma::natsci::biology;
 namespace dynamics = biology::dynamics;
 namespace systems = biology::systems;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 namespace gene = systems::gene_networks;
 int main() {
@@ -23,7 +22,7 @@ int main() {
   double previous = 0.0, before = 0.0, t = 0.0;
   for (int k = 0; k < 600; ++k) {
     s = dynamics::simulate(rate, s, 0.0, 0.1, 20); t += 0.1;
-    const double x = flat(s)[3];
+    const double x = s.reshape({-1}).select(0, 3).item<double>();
     lo = std::min(lo, x); hi = std::max(hi, x);
     if (k >= 2 && previous > before && previous > x) peaks.push_back(t - 0.1);
     before = previous; previous = x;

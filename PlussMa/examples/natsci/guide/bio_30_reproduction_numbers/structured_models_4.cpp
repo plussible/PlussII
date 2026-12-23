@@ -8,7 +8,6 @@ namespace biology = pluss::ma::natsci::biology;
 namespace epi = biology::epidemiology;
 namespace dynamics = biology::dynamics;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -25,5 +24,5 @@ int main() {
     out.writeln("one stage: ", e.message());
   }
   // the correct sizes work: three stages, R0 from the next-generation matrix
-  out.writeln("R0 with three stages ", flat(epi::reproduction_number(epi::staged_split(vec({0.5, 0.3}), vec({0.4, 0.3}), vec({0.1, 0.15, 0.2}), 0.1), vec({0.0, 0.0, 0.0, 1.0}))));
+  out.writeln("R0 with three stages ", epi::reproduction_number(epi::staged_split(vec({0.5, 0.3}), vec({0.4, 0.3}), vec({0.1, 0.15, 0.2}), 0.1), vec({0.0, 0.0, 0.0, 1.0})));
 }

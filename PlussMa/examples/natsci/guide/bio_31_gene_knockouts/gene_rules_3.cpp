@@ -8,7 +8,6 @@ namespace biology = pluss::ma::natsci::biology;
 namespace metabolism = biology::metabolism;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::initializer_list<std::initializer_list<double>> m) { return pluss::series::make(m).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 // metabolites A, B, C; reactions: 0 uptake -> A, 1 A -> B, 2 A -> C, 3 C -> B, 4 B -> biomass
 static metabolism::Network bypass() {
   metabolism::Network net;
@@ -31,5 +30,5 @@ int main() {
   const auto present = pluss::make_series(rows, {8, 3}).to(pluss::ScalarType::Float64);
   const auto active = rules.active(present);
   for (int bits = 0; bits < 8; ++bits)
-    out.writeln("a,b,c present = ", std::vector<double>{static_cast<double>(bits & 1), static_cast<double>((bits >> 1) & 1), static_cast<double>((bits >> 2) & 1)}, "  active reactions ", flat(active.select(0, bits)));
+    out.writeln("a,b,c present = ", std::vector<double>{static_cast<double>(bits & 1), static_cast<double>((bits >> 1) & 1), static_cast<double>((bits >> 2) & 1)}, "  active reactions ", active.select(0, bits));
 }

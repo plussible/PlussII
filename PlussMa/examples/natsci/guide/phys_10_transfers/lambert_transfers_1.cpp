@@ -9,7 +9,6 @@ namespace natsci = pluss::ma::natsci;
 namespace astro = natsci::physics::astro;
 namespace common = natsci::common;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 using Len = common::SeriesQuantity<common::Length>;
 using Spd = common::SeriesQuantity<common::Speed>;
 
@@ -23,11 +22,11 @@ int main() {
   const auto finish = Len::from_si(vec({-14600.0 * km, 2500.0 * km, 7000.0 * km}));
   const auto flight = common::ScalarQuantity<common::Time>::from_si(3600.0);
   const auto transfer = astro::lambert(start, finish, flight, mu);
-  out.writeln("departure velocity (km/s) = ", flat(transfer.depart.si_value().div(km)));
-  out.writeln("arrival velocity (km/s)   = ", flat(transfer.arrive.si_value().div(km)));
-  out.writeln("iterations = ", transfer.steps, ", residual = ", flat(transfer.residual), ", converged = ", transfer.converged.item<bool>() ? "yes" : "no");
+  out.writeln("departure velocity (km/s) = ", transfer.depart.si_value().div(km));
+  out.writeln("arrival velocity (km/s)   = ", transfer.arrive.si_value().div(km));
+  out.writeln("iterations = ", transfer.steps, ", residual = ", transfer.residual, ", converged = ", transfer.converged.item<bool>() ? "yes" : "no");
   // check by flying the departure state for one hour with the Kepler propagator
   const auto reached = astro::advance(astro::make_state(start, transfer.depart), flight, mu);
-  out.writeln("distance from the requested end point (m) = ", flat(reached.state.position().si_value().sub(finish.si_value()).norm(2.0, -1, false)));
-  out.writeln("arrival velocity mismatch (m/s)           = ", flat(reached.state.velocity().si_value().sub(transfer.arrive.si_value()).norm(2.0, -1, false)));
+  out.writeln("distance from the requested end point (m) = ", reached.state.position().si_value().sub(finish.si_value()).norm(2.0, -1, false));
+  out.writeln("arrival velocity mismatch (m/s)           = ", reached.state.velocity().si_value().sub(transfer.arrive.si_value()).norm(2.0, -1, false));
 }

@@ -8,7 +8,6 @@ namespace common = pluss::ma::natsci::common;
 namespace continuation = common::continuation;
 using pluss::Series;
 static Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 // the residual G(u, p) of an equilibrium problem is called with u [K, n] and p [K]: K independent lanes, the last axis the species
 static Series stack2(const Series &a, const Series &b) { return a.unsqueeze(-1).unite(std::vector<Series>{b.unsqueeze(-1)}, -1); }

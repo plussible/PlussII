@@ -22,7 +22,6 @@ namespace chemistry = pluss::ma::natsci::chemistry;
 namespace polymers = chemistry::polymers;
 
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -31,28 +30,28 @@ int main() {
   const auto length = vec({100.0, 200.0, 400.0, 800.0});
   const auto count = vec({400.0, 300.0, 200.0, 100.0});
   const auto w = polymers::molecular_weights(length, count, 104.0);   // 104 g/mol per styrene unit
-  out.writeln("number-average molar mass Mn = ", flat(w.mn));
-  out.writeln("weight-average molar mass Mw = ", flat(w.mw));
-  out.writeln("dispersity Mw/Mn             = ", flat(w.dispersity));
+  out.writeln("number-average molar mass Mn = ", w.mn);
+  out.writeln("weight-average molar mass Mw = ", w.mw);
+  out.writeln("dispersity Mw/Mn             = ", w.dispersity);
 
   // the chains from an ideal step-growth reaction at conversion p have the most probable distribution
   const auto p = vec({0.5, 0.9, 0.99});
-  out.writeln("conversion p                  ", flat(p));
-  out.writeln("Carothers degree of polymerization 1/(1-p) = ", flat(polymers::carothers_degree_of_polymerization(p)));
+  out.writeln("conversion p                  ", p);
+  out.writeln("Carothers degree of polymerization 1/(1-p) = ", polymers::carothers_degree_of_polymerization(p));
 
   // copolymerization: two monomers with reactivity ratios r1 = 0.5, r2 = 2
   const auto feed = vec({0.1, 0.3, 0.5, 0.7, 0.9});
-  out.writeln("monomer 1 in the feed          ", flat(feed));
-  out.writeln("monomer 1 in the copolymer     ", flat(polymers::mayo_lewis(feed, 0.5, 2.0)));
+  out.writeln("monomer 1 in the feed          ", feed);
+  out.writeln("monomer 1 in the copolymer     ", polymers::mayo_lewis(feed, 0.5, 2.0));
 }
 ```
 
 Output
 
 ```text
-number-average molar mass Mn = [27040.0000]
-weight-average molar mass Mw = [44800.0000]
-dispersity Mw/Mn             = [1.6568]
+number-average molar mass Mn = 27040.0000
+weight-average molar mass Mw = 44800.0000
+dispersity Mw/Mn             = 1.6568
 conversion p                  [0.5000, 0.9000, 0.9900]
 Carothers degree of polymerization 1/(1-p) = [2.0000, 10.0000, 100.0000]
 monomer 1 in the feed          [0.1000, 0.3000, 0.5000, 0.7000, 0.9000]
@@ -77,7 +76,6 @@ A chain in solution is a random coil. For a freely jointed chain of {math}`N` bo
 using namespace pluss::tils;
 namespace chemistry = pluss::ma::natsci::chemistry;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 namespace polymers = chemistry::polymers;
 int main() {
@@ -85,11 +83,11 @@ int main() {
   out.print_defaults(PrintOptions{}.fixed(4).with_sep(""));
   // how big is one chain? mean square end-to-end distance (nm^2) of a freely jointed chain of N bonds of 0.15 nm, and of a worm-like chain of contour length 1 um
   const auto n = vec({10.0, 100.0, 1000.0, 10000.0});
-  out.writeln("number of bonds                       ", flat(n));
-  out.writeln("freely jointed chain, <R^2> (nm^2)    ", flat(polymers::fjc_mean_square_end_to_end(n, 0.15)));
+  out.writeln("number of bonds                       ", n);
+  out.writeln("freely jointed chain, <R^2> (nm^2)    ", polymers::fjc_mean_square_end_to_end(n, 0.15));
   const auto contour = vec({10.0, 50.0, 100.0, 1000.0});
-  out.writeln("contour length (nm)                   ", flat(contour));
-  out.writeln("worm-like chain, persistence 50 nm    ", flat(polymers::wlc_mean_square_end_to_end(contour, 50.0)));
+  out.writeln("contour length (nm)                   ", contour);
+  out.writeln("worm-like chain, persistence 50 nm    ", polymers::wlc_mean_square_end_to_end(contour, 50.0));
 }
 ```
 
@@ -119,7 +117,6 @@ Chains made by an ideal step-growth reaction follow the Flory distribution: at c
 using namespace pluss::tils;
 namespace chemistry = pluss::ma::natsci::chemistry;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 namespace polymers = chemistry::polymers;
 int main() {
@@ -127,10 +124,10 @@ int main() {
   out.print_defaults(PrintOptions{}.fixed(5).with_sep(""));
   // the most probable (Flory) distribution of chain lengths at conversions 0.5, 0.8 and 0.95: number fraction of x-mers
   const auto x = vec({1.0, 2.0, 5.0, 10.0, 20.0, 50.0});
-  out.writeln("chain length x                    ", flat(x));
+  out.writeln("chain length x                    ", x);
   for (double p : {0.5, 0.8, 0.95}) {
-    out.writeln("number fraction at p = ", p, "     ", flat(polymers::flory_number_fraction(x, p)));
-    out.writeln("weight fraction at p = ", p, "     ", flat(polymers::flory_weight_fraction(x, p)));
+    out.writeln("number fraction at p = ", p, "     ", polymers::flory_number_fraction(x, p));
+    out.writeln("weight fraction at p = ", p, "     ", polymers::flory_weight_fraction(x, p));
   }
 }
 ```
@@ -173,16 +170,15 @@ namespace chemistry = pluss::ma::natsci::chemistry;
 
 namespace polymers = chemistry::polymers;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
   out.print_defaults(PrintOptions{}.fixed(4).with_sep(""));
   // the degree of polymerization 1/(1 - p) needs the conversion p as a fraction, and it grows without bound as p approaches 1
-  out.writeln("p = 0.9, 0.99, 0.999, 0.9999    ", flat(polymers::carothers_degree_of_polymerization(vec({0.9, 0.99, 0.999, 0.9999}))));
+  out.writeln("p = 0.9, 0.99, 0.999, 0.9999    ", polymers::carothers_degree_of_polymerization(vec({0.9, 0.99, 0.999, 0.9999})));
   for (double p : {1.0, 95.0}) {
     try {
-      out.writeln("p = ", p, "   ", flat(polymers::carothers_degree_of_polymerization(vec({p}))));
+      out.writeln("p = ", p, "   ", polymers::carothers_degree_of_polymerization(vec({p})));
     } catch (const pluss::Error &e) {
       out.writeln("p = ", p, ": ", e.message());
     }
@@ -213,7 +209,6 @@ namespace chemistry = pluss::ma::natsci::chemistry;
 
 namespace polymers = chemistry::polymers;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -224,16 +219,16 @@ int main() {
   const auto counts = masses.div(length);
   const auto right = polymers::molecular_weights(length, counts, 0.104);
   const auto wrong = polymers::molecular_weights(length, masses, 0.104);
-  out.writeln("counts = mass / length : Mn ", flat(right.mn), ", Mw ", flat(right.mw), ", dispersity ", flat(right.dispersity));
-  out.writeln("masses passed as counts: Mn ", flat(wrong.mn), ", Mw ", flat(wrong.mw), ", dispersity ", flat(wrong.dispersity));
+  out.writeln("counts = mass / length : Mn ", right.mn, ", Mw ", right.mw, ", dispersity ", right.dispersity);
+  out.writeln("masses passed as counts: Mn ", wrong.mn, ", Mw ", wrong.mw, ", dispersity ", wrong.dispersity);
 }
 ```
 
 Output
 
 ```text
-counts = mass / length : Mn [11.4286], Mw [19.7600], dispersity [1.7290]
-masses passed as counts: Mn [19.7600], Mw [59.6632], dispersity [3.0194]
+counts = mass / length : Mn 11.4286, Mw 19.7600, dispersity 1.7290
+masses passed as counts: Mn 19.7600, Mw 59.6632, dispersity 3.0194
 ```
 <!-- /example -->
 

@@ -25,7 +25,6 @@ namespace growth = biology::population::growth;
 namespace dynamics = biology::dynamics;
 
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -34,11 +33,11 @@ int main() {
   const auto exact = growth::logistic(n0, 0.7, 10.0, 2.0);
   const auto rate = [](const pluss::Series &n) { return growth::logistic_rate(n, 0.7, 10.0); };
   const auto numeric = dynamics::simulate(rate, n0, 0.0, 2.0, 200);
-  out.writeln("closed form n(2) = ", flat(exact));
-  out.writeln("RK4 n(2)         = ", flat(numeric));
-  out.writeln("Gompertz n(2)    = ", flat(growth::gompertz(n0, 0.7, 10.0, 2.0)));
+  out.writeln("closed form n(2) = ", exact);
+  out.writeln("RK4 n(2)         = ", numeric);
+  out.writeln("Gompertz n(2)    = ", growth::gompertz(n0, 0.7, 10.0, 2.0));
   const auto lanes = vec({1.5, 1.5, 1.5});
-  out.writeln("three growth rates, one call: ", flat(growth::logistic(lanes, vec({0.1, 0.7, 1.0}), 10.0, 2.0)));
+  out.writeln("three growth rates, one call: ", growth::logistic(lanes, vec({0.1, 0.7, 1.0}), 10.0, 2.0));
 }
 ```
 
@@ -67,7 +66,6 @@ At small sizes the population has all the room it needs, so the logistic law is 
 using namespace pluss::tils;
 namespace biology = pluss::ma::natsci::biology;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 namespace growth = biology::population::growth;
 namespace dynamics = biology::dynamics;
@@ -78,12 +76,12 @@ int main() {
   // early growth is exponential: with n0 = 0.5 far below the capacity 100, the logistic and exponential curves agree at first
   const auto n0 = vec({0.5, 0.5, 0.5, 0.5});
   const auto t = vec({0.0, 1.0, 3.0, 6.0});
-  out.writeln("time                ", flat(t));
-  out.writeln("exponential growth  ", flat(growth::exponential(n0, 0.4, t)));
-  out.writeln("logistic growth     ", flat(growth::logistic(n0, 0.4, 100.0, t)));
+  out.writeln("time                ", t);
+  out.writeln("exponential growth  ", growth::exponential(n0, 0.4, t));
+  out.writeln("logistic growth     ", growth::logistic(n0, 0.4, 100.0, t));
   // the rate functions are what an integrator needs: the logistic rate at the same sizes
-  out.writeln("logistic rate at n0 ", flat(growth::logistic_rate(n0, 0.4, 100.0)));
-  out.writeln("exponential rate    ", flat(growth::exponential_rate(n0, 0.4)));
+  out.writeln("logistic rate at n0 ", growth::logistic_rate(n0, 0.4, 100.0));
+  out.writeln("exponential rate    ", growth::exponential_rate(n0, 0.4));
 }
 ```
 
@@ -112,7 +110,6 @@ The laws are defined only for positive sizes and capacities, and the functions s
 using namespace pluss::tils;
 namespace biology = pluss::ma::natsci::biology;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 namespace growth = biology::population::growth;
 
@@ -170,7 +167,6 @@ namespace growth = biology::population::growth;
 namespace dynamics = biology::dynamics;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::initializer_list<std::initializer_list<double>> m) { return pluss::series::make(m).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -178,11 +174,11 @@ int main() {
   // the integrator needs enough steps: with a fast growth rate r = 3, compare 1, 2, 8 and 200 steps with the closed form at time 2
   const auto n0 = vec({1.5});
   const auto rate = [](const pluss::Series &n) { return growth::logistic_rate(n, 3.0, 10.0); };
-  out.writeln("closed form      = ", flat(growth::logistic(n0, 3.0, 10.0, 2.0)));
-  for (int steps : {1, 2, 8, 200}) out.writeln(steps, " steps         = ", flat(dynamics::simulate(rate, n0, 0.0, 2.0, steps)));
+  out.writeln("closed form      = ", growth::logistic(n0, 3.0, 10.0, 2.0));
+  for (int steps : {1, 2, 8, 200}) out.writeln(steps, " steps         = ", dynamics::simulate(rate, n0, 0.0, 2.0, steps));
   // and the rate r is per unit time: the same curve in days and in weeks differs by the factor 7
-  out.writeln("r = 0.1 per day, 14 days  = ", flat(growth::logistic(n0, 0.1, 10.0, 14.0)));
-  out.writeln("r = 0.1 per week, 2 weeks = ", flat(growth::logistic(n0, 0.1, 10.0, 2.0)));
+  out.writeln("r = 0.1 per day, 14 days  = ", growth::logistic(n0, 0.1, 10.0, 14.0));
+  out.writeln("r = 0.1 per week, 2 weeks = ", growth::logistic(n0, 0.1, 10.0, 2.0));
 }
 ```
 

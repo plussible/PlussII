@@ -34,7 +34,6 @@ using namespace pluss::tils;
 namespace biology = pluss::ma::natsci::biology;
 namespace dynamics = biology::dynamics;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 namespace folding = biology::biophysics::protein_folding;
 int main() {
@@ -43,9 +42,9 @@ int main() {
   // chemical unfolding of a two-state protein: free energy of unfolding dG = m (d50 - [denaturant]), m = 2 kcal/mol/M, midpoint 3 M, at 25 C
   const double rt = (0.0019872 * 298.15);
   const auto d = vec({0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0});
-  out.writeln("denaturant (M)           ", flat(d));
-  out.writeln("free energy of unfolding (kcal/mol) ", flat(folding::unfolding_free_energy(d, 2.0, 3.0)));
-  out.writeln("fraction unfolded        ", flat(folding::two_state_fraction_unfolded(d, 2.0, 3.0, rt)));
+  out.writeln("denaturant (M)           ", d);
+  out.writeln("free energy of unfolding (kcal/mol) ", folding::unfolding_free_energy(d, 2.0, 3.0));
+  out.writeln("fraction unfolded        ", folding::two_state_fraction_unfolded(d, 2.0, 3.0, rt));
 }
 ```
 
@@ -76,7 +75,6 @@ using namespace pluss::tils;
 namespace biology = pluss::ma::natsci::biology;
 namespace dynamics = biology::dynamics;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 namespace folding = biology::biophysics::protein_folding;
 int main() {
@@ -85,9 +83,9 @@ int main() {
   // a spectroscopic signal follows the populations: native baseline 10 - 0.5 x, unfolded baseline 2 + 0.1 x
   const double rt = (0.0019872 * 298.15);
   const auto d = vec({0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0});
-  out.writeln("signal  ", flat(folding::two_state_signal(d, 10.0, -0.5, 2.0, 0.1, 2.0, 3.0, rt)));
+  out.writeln("signal  ", folding::two_state_signal(d, 10.0, -0.5, 2.0, 0.1, 2.0, 3.0, rt));
   // a stiffer transition (larger m-value) is sharper: the fraction unfolded for m = 1, 2, 4
-  for (double m : {1.0, 2.0, 4.0}) out.writeln("m = ", m, ": fraction unfolded ", flat(folding::two_state_fraction_unfolded(d, m, 3.0, rt)));
+  for (double m : {1.0, 2.0, 4.0}) out.writeln("m = ", m, ": fraction unfolded ", folding::two_state_fraction_unfolded(d, m, 3.0, rt));
 }
 ```
 
@@ -125,7 +123,6 @@ using namespace pluss::tils;
 namespace biology = pluss::ma::natsci::biology;
 namespace dynamics = biology::dynamics;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 namespace folding = biology::biophysics::protein_folding;
 int main() {
@@ -134,14 +131,14 @@ int main() {
   // thermal stability: dG(T) of unfolding from the melting temperature, the enthalpy there and the heat-capacity change
   folding::Thermal p; p.dh_m = 100.0; p.tm = 340.0; p.dcp = 1.5;
   const auto t = vec({260.0, 280.0, 300.0, 320.0, 340.0, 360.0});
-  out.writeln("temperature (K)                    ", flat(t));
-  out.writeln("enthalpy of unfolding (kcal/mol)   ", flat(folding::thermal_enthalpy(t, p)));
-  out.writeln("free energy of unfolding (kcal/mol) ", flat(folding::thermal_gibbs(t, p)));
+  out.writeln("temperature (K)                    ", t);
+  out.writeln("enthalpy of unfolding (kcal/mol)   ", folding::thermal_enthalpy(t, p));
+  out.writeln("free energy of unfolding (kcal/mol) ", folding::thermal_gibbs(t, p));
   // the protein is most stable where dG is largest; scan a fine grid
   const auto grid = pluss::series::arange(0, 201, 1, pluss::ScalarType::Float64).mul(0.5).add(250.0);
-  const auto g = flat(folding::thermal_gibbs(grid, p));
+  const auto g = folding::thermal_gibbs(grid, p).items<double>();
   const auto best = std::max_element(g.begin(), g.end()) - g.begin();
-  out.writeln("maximum stability ", g[best], " kcal/mol at ", flat(grid)[best], " K");
+  out.writeln("maximum stability ", g[best], " kcal/mol at ", grid.reshape({-1}).select(0, best).item<double>(), " K");
 }
 ```
 
@@ -179,7 +176,6 @@ namespace biology = pluss::ma::natsci::biology;
 namespace dynamics = biology::dynamics;
 namespace systems = biology::systems;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 namespace folding = biology::biophysics::protein_folding;
 int main() {
   OutputEngine out;
@@ -188,14 +184,14 @@ int main() {
   out.writeln("RT in kcal/mol at 298.15 K and at 25 (Celsius by mistake): ", std::vector<double>{(0.0019872 * 298.15), (0.0019872 * 25.0)});
   // the m-value has the units kcal/mol per molar, and a negative one turns the transition upside down
   const double rt = (0.0019872 * 298.15);
-  out.writeln("fraction unfolded at 0, 3, 6 M with m = 2:  ", flat(folding::two_state_fraction_unfolded(vec({0.0, 3.0, 6.0}), 2.0, 3.0, rt)));
-  out.writeln("fraction unfolded at 0, 3, 6 M with m = -2: ", flat(folding::two_state_fraction_unfolded(vec({0.0, 3.0, 6.0}), -2.0, 3.0, rt)));
+  out.writeln("fraction unfolded at 0, 3, 6 M with m = 2:  ", folding::two_state_fraction_unfolded(vec({0.0, 3.0, 6.0}), 2.0, 3.0, rt));
+  out.writeln("fraction unfolded at 0, 3, 6 M with m = -2: ", folding::two_state_fraction_unfolded(vec({0.0, 3.0, 6.0}), -2.0, 3.0, rt));
   // the thermal curve is only defined for positive temperatures and a positive melting temperature
   folding::Thermal p; p.dh_m = 100.0; p.tm = 340.0; p.dcp = 1.5;
-  try { out.writeln("dG at 0 K: ", flat(folding::thermal_gibbs(vec({0.0}), p))); }
+  try { out.writeln("dG at 0 K: ", folding::thermal_gibbs(vec({0.0}), p)); }
   catch (const pluss::Error &e) { out.writeln("dG at 0 K: ", e.message()); }
   // the fraction unfolded is not the signal: a signal needs its baselines
-  out.writeln("signal at the midpoint without baselines (native 1, unfolded 0): ", flat(folding::two_state_signal(vec({3.0}), 1.0, 0.0, 0.0, 0.0, 2.0, 3.0, rt)));
+  out.writeln("signal at the midpoint without baselines (native 1, unfolded 0): ", folding::two_state_signal(vec({3.0}), 1.0, 0.0, 0.0, 0.0, 2.0, 3.0, rt));
 }
 ```
 

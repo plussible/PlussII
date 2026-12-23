@@ -3,7 +3,6 @@
 
 using namespace pluss::tils;
 namespace quantum = pluss::ma::natsci::chemistry::quantum;
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 // a lopsided two-orbital model, such as a heteronuclear diatomic: the two basis functions have different core energies, so the
 // converged orbitals are not fixed by symmetry and the iteration has real work to do

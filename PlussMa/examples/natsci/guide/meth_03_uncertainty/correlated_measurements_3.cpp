@@ -7,7 +7,6 @@ using namespace pluss::tils;
 namespace common = pluss::ma::natsci::common;
 namespace units = common::units;
 using pluss::Series;
-static std::vector<double> flat(const Series &s) { return s.reshape({s.numel()}).items<double>(); }
 int main() {
   OutputEngine out;
   out.print_defaults(PrintOptions{}.fixed(4).with_sep(""));
@@ -17,7 +16,7 @@ int main() {
   const auto cov = common::SeriesQuantity<Cov>::from_si(pluss::series::make(std::vector<double>{1, 0.5, 0.5, 4,   2, 0, 0, 3,   1, -0.5, -0.5, 1}, {3, 2, 2}));
   const common::CorrelatedMeasurement<common::Length> stations(values, cov, common::CovarianceCheck::PositiveDefinite);
   const auto mean = stations.map(pluss::series::make({{0.5, 0.5}}));
-  out.writeln("station means          = ", flat(mean.values().si_value()), "  shape ", mean.values().si_value().sizes());
-  out.writeln("variance of each mean  = ", flat(mean.covariance().si_value()), "  shape ", mean.covariance().si_value().sizes());
+  out.writeln("station means          = ", mean.values().si_value(), "  shape ", mean.values().si_value().sizes());
+  out.writeln("variance of each mean  = ", mean.covariance().si_value(), "  shape ", mean.covariance().si_value().sizes());
   out.writeln("check level kept       = ", mean.check() == common::CovarianceCheck::PositiveSemidefinite ? "positive semidefinite" : "other");
 }

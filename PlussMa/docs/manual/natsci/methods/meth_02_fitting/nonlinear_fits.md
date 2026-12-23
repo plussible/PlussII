@@ -32,7 +32,6 @@ namespace common = pluss::ma::natsci::common;
 namespace estimation = common::estimation;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::initializer_list<std::initializer_list<double>> m) { return pluss::series::make(m).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 // initial rates of an enzyme measured at six substrate concentrations (mM -> umol/min)
 static pluss::Series substrate() { return vec({0.5, 1.0, 2.0, 4.0, 8.0, 16.0}); }
@@ -47,19 +46,19 @@ int main() {
   OutputEngine out;
   out.print_defaults(PrintOptions{}.fixed(4).with_sep(""));
   const auto fit = estimation::levenberg_marquardt(michaelis_menten, rate(), mat({{1.0, 1.0}}));
-  out.writeln("(Vmax, Km)        = ", flat(fit.beta));
-  out.writeln("sum of squares    = ", flat(fit.sse));
-  out.writeln("residuals         = ", flat(fit.residuals));
-  out.writeln("iterations        = ", flat(fit.iterations), ", converged = ", flat(fit.converged)[0] > 0.5 ? "yes" : "no");
+  out.writeln("(Vmax, Km)        = ", fit.beta);
+  out.writeln("sum of squares    = ", fit.sse);
+  out.writeln("residuals         = ", fit.residuals);
+  out.writeln("iterations        = ", fit.iterations, ", converged = ", (fit.converged).reshape({-1}).select(0, 0).item<double>() > 0.5 ? "yes" : "no");
 }
 ```
 
 Output
 
 ```text
-(Vmax, Km)        = [1.9125, 2.7497]
+(Vmax, Km)        = [[1.9125, 2.7497]]
 sum of squares    = [0.0012]
-residuals         = [0.0258, -0.0220, -0.0001, 0.0022, 0.0041, -0.0029]
+residuals         = [[0.0258, -0.0220, -0.0001, 0.0022, 0.0041, -0.0029]]
 iterations        = [4.0000], converged = yes
 ```
 <!-- /example -->
@@ -82,7 +81,6 @@ namespace common = pluss::ma::natsci::common;
 namespace estimation = common::estimation;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::initializer_list<std::initializer_list<double>> m) { return pluss::series::make(m).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 // initial rates of an enzyme measured at six substrate concentrations (mM -> umol/min)
 static pluss::Series substrate() { return vec({0.5, 1.0, 2.0, 4.0, 8.0, 16.0}); }
@@ -98,13 +96,13 @@ int main() {
   out.print_defaults(PrintOptions{}.fixed(4).with_sep(""));
   const auto fit = estimation::levenberg_marquardt(michaelis_menten, rate(), mat({{1.0, 1.0}}));
   const auto ci = estimation::confidence_intervals(fit);   // 95 % by default
-  out.writeln("(Vmax, Km)  = ", flat(fit.beta));
-  out.writeln("std. errors = ", flat(ci.standard_error));
-  out.writeln("lower 95 %  = ", flat(ci.lower));
-  out.writeln("upper 95 %  = ", flat(ci.upper));
+  out.writeln("(Vmax, Km)  = ", fit.beta);
+  out.writeln("std. errors = ", ci.standard_error);
+  out.writeln("lower 95 %  = ", ci.lower);
+  out.writeln("upper 95 %  = ", ci.upper);
   const auto wide = estimation::confidence_intervals(fit, 0.01);
-  out.writeln("lower 99 %  = ", flat(wide.lower));
-  out.writeln("upper 99 %  = ", flat(wide.upper));
+  out.writeln("lower 99 %  = ", wide.lower);
+  out.writeln("upper 99 %  = ", wide.upper);
   out.writeln("t quantile (0.975, 4 dof) = ", estimation::student_t_quantile(0.975, 4.0));
 }
 ```
@@ -112,12 +110,12 @@ int main() {
 Output
 
 ```text
-(Vmax, Km)  = [1.9125, 2.7497]
-std. errors = [0.0249, 0.1041]
-lower 95 %  = [1.8434, 2.4606]
-upper 95 %  = [1.9815, 3.0388]
-lower 99 %  = [1.7979, 2.2704]
-upper 99 %  = [2.0270, 3.2290]
+(Vmax, Km)  = [[1.9125, 2.7497]]
+std. errors = [[0.0249, 0.1041]]
+lower 95 %  = [[1.8434, 2.4606]]
+upper 95 %  = [[1.9815, 3.0388]]
+lower 99 %  = [[1.7979, 2.2704]]
+upper 99 %  = [[2.0270, 3.2290]]
 t quantile (0.975, 4 dof) = 2.7764
 ```
 <!-- /example -->
@@ -140,7 +138,6 @@ namespace common = pluss::ma::natsci::common;
 namespace estimation = common::estimation;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::initializer_list<std::initializer_list<double>> m) { return pluss::series::make(m).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 // initial rates of an enzyme measured at six substrate concentrations (mM -> umol/min)
 static pluss::Series substrate() { return vec({0.5, 1.0, 2.0, 4.0, 8.0, 16.0}); }
@@ -156,15 +153,15 @@ int main() {
   out.print_defaults(PrintOptions{}.fixed(4).with_sep(""));
   // three starting points fitted in ONE call: each row of beta0 is a lane
   const auto fit = estimation::levenberg_marquardt(michaelis_menten, rate(), mat({{1.0, 1.0}, {10.0, 0.1}, {0.5, 20.0}}));
-  out.writeln("beta (Vmax, Km per lane) = ", flat(fit.beta));
-  out.writeln("sum of squares per lane  = ", flat(fit.sse));
-  out.writeln("iterations per lane      = ", flat(fit.iterations));
-  out.writeln("converged per lane       = ", flat(fit.converged));
+  out.writeln("beta (Vmax, Km per lane) = ", fit.beta);
+  out.writeln("sum of squares per lane  = ", fit.sse);
+  out.writeln("iterations per lane      = ", fit.iterations);
+  out.writeln("converged per lane       = ", fit.converged);
   // two data sets against one start: y may be [lanes, observations]
   const auto second = vec({0.30, 0.50, 0.80, 1.15, 1.40, 1.65});
   const auto both = pluss::series::make(std::vector<double>{0.3201, 0.4880, 0.8052, 1.1356, 1.4274, 1.6291, 0.30, 0.50, 0.80, 1.15, 1.40, 1.65}, {2, 6}).to(pluss::ScalarType::Float64);
   const auto pair = estimation::levenberg_marquardt(michaelis_menten, both, mat({{1.0, 1.0}, {1.0, 1.0}}));
-  out.writeln("two data sets, beta      = ", flat(pair.beta));
+  out.writeln("two data sets, beta      = ", pair.beta);
   (void)second;
 }
 ```
@@ -172,11 +169,11 @@ int main() {
 Output
 
 ```text
-beta (Vmax, Km per lane) = [1.9125, 2.7497, 1.9125, 2.7497, 1.9125, 2.7497]
+beta (Vmax, Km per lane) = [[1.9125, 2.7497], [1.9125, 2.7497], [1.9125, 2.7497]]
 sum of squares per lane  = [0.0012, 0.0012, 0.0012]
 iterations per lane      = [4.0000, 8.0000, 10.0000]
 converged per lane       = [1.0000, 1.0000, 1.0000]
-two data sets, beta      = [1.9125, 2.7497, 1.9242, 2.7966]
+two data sets, beta      = [[1.9125, 2.7497], [1.9242, 2.7966]]
 ```
 <!-- /example -->
 
@@ -205,7 +202,6 @@ namespace common = pluss::ma::natsci::common;
 namespace estimation = common::estimation;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::initializer_list<std::initializer_list<double>> m) { return pluss::series::make(m).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 // initial rates of an enzyme measured at six substrate concentrations (mM -> umol/min)
 static pluss::Series substrate() { return vec({0.5, 1.0, 2.0, 4.0, 8.0, 16.0}); }
@@ -223,17 +219,17 @@ int main() {
   estimation::Options opt;
   opt.max_iterations = 3;
   const auto fit = estimation::levenberg_marquardt(michaelis_menten, rate(), mat({{50.0, 100.0}}), opt);
-  out.writeln("beta after 3 iterations = ", flat(fit.beta), "  converged = ", flat(fit.converged)[0] > 0.5 ? "yes" : "no");
+  out.writeln("beta after 3 iterations = ", fit.beta, "  converged = ", (fit.converged).reshape({-1}).select(0, 0).item<double>() > 0.5 ? "yes" : "no");
   const auto full = estimation::levenberg_marquardt(michaelis_menten, rate(), mat({{50.0, 100.0}}));
-  out.writeln("beta with the default cap = ", flat(full.beta), "  converged = ", flat(full.converged)[0] > 0.5 ? "yes" : "no", "  iterations = ", flat(full.iterations));
+  out.writeln("beta with the default cap = ", full.beta, "  converged = ", (full.converged).reshape({-1}).select(0, 0).item<double>() > 0.5 ? "yes" : "no", "  iterations = ", full.iterations);
 }
 ```
 
 Output
 
 ```text
-beta after 3 iterations = [7.3726, 38.5738]  converged = no
-beta with the default cap = [1.9125, 2.7497]  converged = yes  iterations = [14.0000]
+beta after 3 iterations = [[7.3726, 38.5738]]  converged = no
+beta with the default cap = [[1.9125, 2.7497]]  converged = yes  iterations = [14.0000]
 ```
 <!-- /example -->
 
@@ -253,7 +249,6 @@ namespace common = pluss::ma::natsci::common;
 namespace estimation = common::estimation;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::initializer_list<std::initializer_list<double>> m) { return pluss::series::make(m).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 // initial rates of an enzyme measured at six substrate concentrations (mM -> umol/min)
 static pluss::Series substrate() { return vec({0.5, 1.0, 2.0, 4.0, 8.0, 16.0}); }
@@ -273,10 +268,10 @@ int main() {
     return ab.mul(substrate()).div(substrate().add(3.0));
   };
   const auto fit = estimation::levenberg_marquardt(product, rate(), mat({{1.0, 1.0}}));
-  out.writeln("(a, b) = ", flat(fit.beta), ", a b = ", flat(fit.beta)[0] * flat(fit.beta)[1]);
+  out.writeln("(a, b) = ", fit.beta, ", a b = ", (fit.beta).reshape({-1}).select(0, 0).item<double>() * (fit.beta).reshape({-1}).select(0, 1).item<double>());
   try {
     const auto ci = estimation::confidence_intervals(fit);
-    out.writeln("standard errors = ", flat(ci.standard_error));
+    out.writeln("standard errors = ", ci.standard_error);
   } catch (const pluss::Error &e) {
     out.writeln("intervals refused: ", e.message());
   }
@@ -286,7 +281,7 @@ int main() {
 Output
 
 ```text
-(a, b) = [1.4012, 1.4012], a b = 1.9633
+(a, b) = [[1.4012, 1.4012]], a b = 1.9633
 intervals refused: natsci: estimation: J^T J is singular at the solution (some parameter combination is not identifiable); inspect the profile likelihood
 ```
 <!-- /example -->
@@ -307,7 +302,6 @@ namespace common = pluss::ma::natsci::common;
 namespace estimation = common::estimation;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::initializer_list<std::initializer_list<double>> m) { return pluss::series::make(m).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 // initial rates of an enzyme measured at six substrate concentrations (mM -> umol/min)
 static pluss::Series substrate() { return vec({0.5, 1.0, 2.0, 4.0, 8.0, 16.0}); }

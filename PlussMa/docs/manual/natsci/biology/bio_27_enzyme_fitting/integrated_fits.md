@@ -37,7 +37,6 @@ namespace fitting = biology::systems::enzyme_fitting;
 namespace enzymes = biology::systems::enzymes;
 namespace dynamics = biology::dynamics;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 // four progress curves measured at ten times, generated from Vmax = 0.9 and Km = 1.4 with a little noise (seeded, so the program is repeatable)
 static pluss::Series curves(const pluss::Series &t, const pluss::Series &s0, double vmax, double km, double noise) {
@@ -53,15 +52,15 @@ int main() {
   data.initial = vec({0.4, 1.0, 2.5, 6.0});
   data.substrate = curves(data.times, data.initial, 0.9, 1.4, 0.01);
   out.writeln("curves and times            ", std::vector<double>{static_cast<double>(data.substrate.size(0)), static_cast<double>(data.substrate.size(1))});
-  out.writeln("starting guess (Vmax, Km) ", flat(fitting::initial_guess(data)));
+  out.writeln("starting guess (Vmax, Km) ", fitting::initial_guess(data));
 
   const auto result = fitting::fit_integrated(data, fitting::initial_guess(data));
-  out.writeln("fitted (Vmax, Km)         ", flat(result.fit.beta));
-  out.writeln("standard errors           ", flat(result.intervals.standard_error));
-  out.writeln("95% lower                 ", flat(result.intervals.lower));
-  out.writeln("95% upper                 ", flat(result.intervals.upper));
-  out.writeln("converged, iterations     ", flat(result.fit.converged), flat(result.fit.iterations));
-  out.writeln("sum of squares            ", flat(result.fit.sse));
+  out.writeln("fitted (Vmax, Km)         ", result.fit.beta);
+  out.writeln("standard errors           ", result.intervals.standard_error);
+  out.writeln("95% lower                 ", result.intervals.lower);
+  out.writeln("95% upper                 ", result.intervals.upper);
+  out.writeln("converged, iterations     ", result.fit.converged, result.fit.iterations);
+  out.writeln("sum of squares            ", result.fit.sse);
 }
 ```
 
@@ -69,11 +68,11 @@ Output
 
 ```text
 curves and times            [4.0000, 10.0000]
-starting guess (Vmax, Km) [1.0813, 2.5000]
-fitted (Vmax, Km)         [0.8987, 1.3989]
-standard errors           [0.0038, 0.0180]
-95% lower                 [0.8910, 1.3625]
-95% upper                 [0.9063, 1.4353]
+starting guess (Vmax, Km) [[1.0813, 2.5000]]
+fitted (Vmax, Km)         [[0.8987, 1.3989]]
+standard errors           [[0.0038, 0.0180]]
+95% lower                 [[0.8910, 1.3625]]
+95% upper                 [[0.9063, 1.4353]]
 converged, iterations     [1.0000][4.0000]
 sum of squares            [0.0034]
 ```
@@ -98,7 +97,6 @@ namespace fitting = biology::systems::enzyme_fitting;
 namespace enzymes = biology::systems::enzymes;
 namespace dynamics = biology::dynamics;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 static pluss::Series curves(const pluss::Series &t, const pluss::Series &s0, double vmax, double km, double noise) {
   const pluss::Series clean = enzymes::integrated_michaelis_menten(t.unsqueeze(0), s0.unsqueeze(-1), vmax, km);
@@ -116,14 +114,14 @@ int main() {
   // five starting guesses, from far too small to far too large, in one call: one row of the guess per fit
   const auto starts = pluss::series::make({{0.2, 0.3}, {1.5, 3.0}, {0.5, 0.7}, {3.0, 0.2}, {0.1, 8.0}}).to(pluss::ScalarType::Float64);
   const auto many = fitting::fit_integrated(data, starts);
-  out.writeln("fitted Vmax from five starts ", flat(many.fit.beta.select(1, 0)));
-  out.writeln("fitted Km from five starts   ", flat(many.fit.beta.select(1, 1)));
-  out.writeln("converged                    ", flat(many.fit.converged));
-  out.writeln("iterations                   ", flat(many.fit.iterations));
+  out.writeln("fitted Vmax from five starts ", many.fit.beta.select(1, 0));
+  out.writeln("fitted Km from five starts   ", many.fit.beta.select(1, 1));
+  out.writeln("converged                    ", many.fit.converged);
+  out.writeln("iterations                   ", many.fit.iterations);
 
   // the residuals of one fit, curve by curve: root mean square of what the model leaves unexplained
   const auto resid = many.fit.residuals.select(0, 0).reshape({4, 10});
-  out.writeln("rms residual per curve       ", flat(resid.square().mean(1).sqrt()));
+  out.writeln("rms residual per curve       ", resid.square().mean(1).sqrt());
   out.writeln("largest residual (any curve) ", resid.abs().max().item<double>());
 }
 ```
@@ -159,7 +157,6 @@ namespace fitting = biology::systems::enzyme_fitting;
 namespace enzymes = biology::systems::enzymes;
 namespace dynamics = biology::dynamics;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 static pluss::Series curves(const pluss::Series &t, const pluss::Series &s0, double vmax, double km, double noise) {
   const pluss::Series clean = enzymes::integrated_michaelis_menten(t.unsqueeze(0), s0.unsqueeze(-1), vmax, km);
@@ -174,13 +171,13 @@ int main() {
   data.initial = vec({0.4, 1.0, 2.5, 6.0});
   data.substrate = curves(data.times, data.initial, 0.9, 1.4, 0.01);
   const auto result = fitting::fit_integrated(data, fitting::initial_guess(data));
-  const auto beta = flat(result.fit.beta), lo = flat(result.intervals.lower), hi = flat(result.intervals.upper);
+  const auto beta = result.fit.beta.reshape({-1}).items<double>(), lo = result.intervals.lower.reshape({-1}).items<double>(), hi = result.intervals.upper.reshape({-1}).items<double>();
 
   // use the fit to predict a curve that was never measured: starting concentration 10, at times 2, 5, 10
   const auto t = vec({2.0, 5.0, 10.0});
   const auto s0 = vec({10.0}).select(0, 0);
-  const auto predict = [&](double vmax, double km) { return flat(enzymes::integrated_michaelis_menten(t, s0, vec({vmax}), vec({km}))); };
-  out.writeln("times                          ", flat(t));
+  const auto predict = [&](double vmax, double km) { return (enzymes::integrated_michaelis_menten(t, s0, vec({vmax}), vec({km}))).reshape({-1}).items<double>(); };
+  out.writeln("times                          ", t);
   out.writeln("prediction at the best fit     ", predict(beta[0], beta[1]));
   out.writeln("prediction, Vmax low, Km high  ", predict(lo[0], hi[1]));
   out.writeln("prediction, Vmax high, Km low  ", predict(hi[0], lo[1]));
@@ -225,7 +222,6 @@ namespace fitting = biology::systems::enzyme_fitting;
 namespace enzymes = biology::systems::enzymes;
 namespace dynamics = biology::dynamics;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 static pluss::Series curves(const pluss::Series &t, const pluss::Series &s0, double vmax, double km, double noise) {
   const pluss::Series clean = enzymes::integrated_michaelis_menten(t.unsqueeze(0), s0.unsqueeze(-1), vmax, km);
@@ -246,21 +242,21 @@ int main() {
   single.initial = data.initial.slice(0, 3, 4, 1);
   single.substrate = data.substrate.slice(0, 3, 4, 1);
   const auto one = fitting::fit_integrated(single, fitting::initial_guess(single));
-  out.writeln("all four curves: (Vmax, Km)  ", flat(all.fit.beta));
-  out.writeln("                 standard errors ", flat(all.intervals.standard_error));
-  out.writeln("one curve:       (Vmax, Km)  ", flat(one.fit.beta));
-  out.writeln("                 standard errors ", flat(one.intervals.standard_error));
-  out.writeln("ratio of the Km standard errors ", std::vector<double>{flat(one.intervals.standard_error)[1] / flat(all.intervals.standard_error)[1]});
+  out.writeln("all four curves: (Vmax, Km)  ", all.fit.beta);
+  out.writeln("                 standard errors ", all.intervals.standard_error);
+  out.writeln("one curve:       (Vmax, Km)  ", one.fit.beta);
+  out.writeln("                 standard errors ", one.intervals.standard_error);
+  out.writeln("ratio of the Km standard errors ", std::vector<double>{(one.intervals.standard_error).reshape({-1}).select(0, 1).item<double>() / (all.intervals.standard_error).reshape({-1}).select(0, 1).item<double>()});
 }
 ```
 
 Output
 
 ```text
-all four curves: (Vmax, Km)  [0.8987, 1.3989]
-                 standard errors [0.0038, 0.0180]
-one curve:       (Vmax, Km)  [0.9056, 1.4388]
-                 standard errors [0.0077, 0.0420]
+all four curves: (Vmax, Km)  [[0.8987, 1.3989]]
+                 standard errors [[0.0038, 0.0180]]
+one curve:       (Vmax, Km)  [[0.9056, 1.4388]]
+                 standard errors [[0.0077, 0.0420]]
 ratio of the Km standard errors [2.3381]
 ```
 <!-- /example -->
@@ -282,7 +278,6 @@ namespace fitting = biology::systems::enzyme_fitting;
 namespace enzymes = biology::systems::enzymes;
 namespace dynamics = biology::dynamics;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;

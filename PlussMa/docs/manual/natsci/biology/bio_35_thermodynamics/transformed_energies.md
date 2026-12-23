@@ -37,19 +37,18 @@ namespace thermo = biology::metabolism::thermodynamics;
 namespace pathway = biology::metabolism::pathway_thermodynamics;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::initializer_list<std::initializer_list<double>> m) { return pluss::series::make(m).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
   out.print_defaults(PrintOptions{}.fixed(4).with_sep(""));
   // an acid with one dissociable proton and pKa = 6.5: the binding polynomial P = 1 + 10^(pH - pKa) counts the species at a given pH
   const auto ph = vec({4.5, 5.5, 6.5, 7.5, 8.5});
-  out.writeln("pH          ", flat(ph));
-  out.writeln("P (pKa 6.5) ", flat(thermo::proton_binding_polynomial(ph, vec({6.5}))));
+  out.writeln("pH          ", ph);
+  out.writeln("P (pKa 6.5) ", thermo::proton_binding_polynomial(ph, vec({6.5})));
   // a diprotic acid (pKa 2.2 and 7.2, like phosphate's second and third steps shifted): P = 1 + 10^(pH - 2.2) + 10^(2 pH - 9.4)
-  out.writeln("P (pKa 2.2, 7.2) ", flat(thermo::proton_binding_polynomial(ph, vec({2.2, 7.2}))));
+  out.writeln("P (pKa 2.2, 7.2) ", thermo::proton_binding_polynomial(ph, vec({2.2, 7.2})));
   // the fraction of the fully protonated form is 1 / P
-  out.writeln("fraction protonated, pKa 6.5 ", flat(thermo::proton_binding_polynomial(ph, vec({6.5})).reciprocal()));
+  out.writeln("fraction protonated, pKa 6.5 ", thermo::proton_binding_polynomial(ph, vec({6.5})).reciprocal());
 }
 ```
 
@@ -82,7 +81,6 @@ namespace thermo = biology::metabolism::thermodynamics;
 namespace pathway = biology::metabolism::pathway_thermodynamics;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::initializer_list<std::initializer_list<double>> m) { return pluss::series::make(m).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -92,13 +90,13 @@ int main() {
   // a monoprotic acid HA with formation energy -500 kJ/mol (an illustrative number), pKa 6.5, one hydrogen in the protonated form
   const auto ph = vec({5.0, 6.0, 6.5, 7.0, 8.0, 9.0});
   const auto group = thermo::transformed_formation_gibbs(vec({-500000.0}), 1.0, vec({6.5}), ph, 298.15);
-  out.writeln("pH                                    ", flat(ph));
-  out.writeln("transformed formation energy, kJ/mol  ", flat(group.div(1000.0)));
+  out.writeln("pH                                    ", ph);
+  out.writeln("transformed formation energy, kJ/mol  ", group.div(1000.0));
   // a species that cannot lose its proton in this range has only the Legendre term N_H R T ln10 pH: a straight line in pH
   const auto fixed = thermo::transformed_formation_gibbs_fixed(vec({-500000.0}), 1.0, ph, 298.15);
-  out.writeln("same, fixed protonation, kJ/mol       ", flat(fixed.div(1000.0)));
-  out.writeln("difference group - fixed, kJ/mol      ", flat(group.sub(fixed).div(1000.0)));
-  out.writeln("-RT ln P, kJ/mol (the same thing)     ", flat(thermo::proton_binding_polynomial(ph, vec({6.5})).log().mul(-rt_kj)));
+  out.writeln("same, fixed protonation, kJ/mol       ", fixed.div(1000.0));
+  out.writeln("difference group - fixed, kJ/mol      ", group.sub(fixed).div(1000.0));
+  out.writeln("-RT ln P, kJ/mol (the same thing)     ", thermo::proton_binding_polynomial(ph, vec({6.5})).log().mul(-rt_kj));
 }
 ```
 
@@ -133,7 +131,6 @@ namespace thermo = biology::metabolism::thermodynamics;
 namespace pathway = biology::metabolism::pathway_thermodynamics;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::initializer_list<std::initializer_list<double>> m) { return pluss::series::make(m).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -145,12 +142,12 @@ int main() {
   const auto gb = thermo::transformed_formation_gibbs(vec({-498000.0}), 1.0, vec({8.0}), ph, t);
   const auto g = ga.unsqueeze(-1).unite(std::vector<pluss::Series>{gb.unsqueeze(-1)}, 1);   // [pH, 2]
   const auto dg = thermo::reaction_gibbs(g, vec({-1.0, 1.0}));                              // formation energy of B minus that of A
-  out.writeln("pH                              ", flat(ph));
-  out.writeln("transformed Delta_r G'o, kJ/mol ", flat(dg.div(1000.0)));
-  out.writeln("apparent equilibrium constant   ", flat(thermo::apparent_equilibrium_constant(dg, t)));
+  out.writeln("pH                              ", ph);
+  out.writeln("transformed Delta_r G'o, kJ/mol ", dg.div(1000.0));
+  out.writeln("apparent equilibrium constant   ", thermo::apparent_equilibrium_constant(dg, t));
   // away from equilibrium: with [B]/[A] = 0.01 the reaction energy Delta_r G' = Delta_r G'o + R T ln Q
   const auto ln_q = vec({std::log(0.01)}).select(0, 0);
-  out.writeln("Delta_r G' at Q = 0.01, kJ/mol  ", flat(thermo::reaction_gibbs_at(dg, ln_q, t).div(1000.0)));
+  out.writeln("Delta_r G' at Q = 0.01, kJ/mol  ", thermo::reaction_gibbs_at(dg, ln_q, t).div(1000.0));
 }
 ```
 
@@ -183,7 +180,6 @@ namespace thermo = biology::metabolism::thermodynamics;
 namespace pathway = biology::metabolism::pathway_thermodynamics;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::initializer_list<std::initializer_list<double>> m) { return pluss::series::make(m).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -191,14 +187,14 @@ int main() {
   // extended Debye-Hueckel: ln gamma = -alpha z^2 sqrt(I) / (1 + B sqrt(I)), here with alpha = 1.17582 and B = 1.6
   const auto charge = vec({1.0, 2.0, 3.0});
   const auto ionic = vec({0.1});
-  out.writeln("ln gamma for charges 1, 2, 3 at I = 0.1 M ", flat(thermo::debye_huckel_ln_gamma(charge, ionic, 1.17582)));
+  out.writeln("ln gamma for charges 1, 2, 3 at I = 0.1 M ", thermo::debye_huckel_ln_gamma(charge, ionic, 1.17582));
   // ionic strength dependence of the correction term DH(I, T), in J/mol, at 298.15 K
   const auto strengths = vec({0.0, 0.05, 0.1, 0.25, 0.5});
-  out.writeln("ionic strength, M     ", flat(strengths));
-  out.writeln("DH(I, 298.15 K), J/mol ", flat(thermo::debye_huckel_factor(strengths, 298.15)));
+  out.writeln("ionic strength, M     ", strengths);
+  out.writeln("DH(I, 298.15 K), J/mol ", thermo::debye_huckel_factor(strengths, 298.15));
   // temperature dependence at I = 0.1 M
   for (double t : {278.15, 298.15, 318.15})
-    out.writeln("T = ", std::vector<double>{t}, " K   DH(0.1 M) ", flat(thermo::debye_huckel_factor(vec({0.1}), t)));
+    out.writeln("T = ", std::vector<double>{t}, " K   DH(0.1 M) ", thermo::debye_huckel_factor(vec({0.1}), t));
   // the formation energy of Mg2+ at three temperatures, kJ/mol
   out.writeln("Delta_f G(Mg2+), kJ/mol at 278.15, 298.15, 318.15 K ", std::vector<double>{thermo::magnesium_formation_gibbs(278.15) / 1000.0, thermo::magnesium_formation_gibbs(298.15) / 1000.0, thermo::magnesium_formation_gibbs(318.15) / 1000.0});
 }
@@ -236,7 +232,6 @@ namespace thermo = biology::metabolism::thermodynamics;
 namespace pathway = biology::metabolism::pathway_thermodynamics;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::initializer_list<std::initializer_list<double>> m) { return pluss::series::make(m).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -249,13 +244,13 @@ int main() {
   group.push_back({0.0, 1.0, 0.0, 0.0});
   group.push_back({-1.0, 0.0, 0.0, 5.0});
   const auto both = thermo::transformed_group_gibbs(group, ph, 3.0, ionic, t);
-  out.writeln("pH                                            ", flat(ph));
-  out.writeln("group energy relative to the major form, kJ/mol ", flat(both.div(1000.0)));
+  out.writeln("pH                                            ", ph);
+  out.writeln("group energy relative to the major form, kJ/mol ", both.div(1000.0));
   // the major microspecies alone
   const auto major = thermo::transformed_group_gibbs({group[0]}, ph, 3.0, ionic, t);
-  out.writeln("major microspecies alone, kJ/mol               ", flat(major.div(1000.0)));
+  out.writeln("major microspecies alone, kJ/mol               ", major.div(1000.0));
   // the contribution of the Legendre transform of the second microspecies at the three pH
-  out.writeln("Legendre term of the charged species, kJ/mol   ", flat(thermo::microspecies_legendre_transform(-1.0, 0.0, 0.0, ph, 3.0, ionic, t).div(1000.0)));
+  out.writeln("Legendre term of the charged species, kJ/mol   ", thermo::microspecies_legendre_transform(-1.0, 0.0, 0.0, ph, 3.0, ionic, t).div(1000.0));
 }
 ```
 
@@ -295,7 +290,6 @@ namespace thermo = biology::metabolism::thermodynamics;
 namespace pathway = biology::metabolism::pathway_thermodynamics;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::initializer_list<std::initializer_list<double>> m) { return pluss::series::make(m).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -305,13 +299,13 @@ int main() {
   // a temperature given in degrees Celsius instead of kelvin: R T is a tenth of what it should be, and every energy in the group term is wrong
   const auto right = thermo::transformed_formation_gibbs(vec({-500000.0}), 1.0, pka, ph, 298.15);
   const auto wrong = thermo::transformed_formation_gibbs(vec({-500000.0}), 1.0, pka, ph, 25.0);
-  out.writeln("at 298.15 K, kJ/mol ", flat(right.div(1000.0)));
-  out.writeln("at 25 (Celsius given as kelvin), kJ/mol ", flat(wrong.div(1000.0)));
+  out.writeln("at 298.15 K, kJ/mol ", right.div(1000.0));
+  out.writeln("at 25 (Celsius given as kelvin), kJ/mol ", wrong.div(1000.0));
   // the number of protons enters twice: as n in the Legendre term and as the number of pKa values; they must be consistent
   const auto one_pka = thermo::transformed_formation_gibbs(vec({-500000.0}), 1.0, vec({6.5}), ph, 298.15);
   const auto two_h = thermo::transformed_formation_gibbs(vec({-500000.0}), 2.0, vec({6.5}), ph, 298.15);
-  out.writeln("n = 1, one pKa, kJ/mol ", flat(one_pka.div(1000.0)));
-  out.writeln("n = 2, one pKa, kJ/mol ", flat(two_h.div(1000.0)));
+  out.writeln("n = 1, one pKa, kJ/mol ", one_pka.div(1000.0));
+  out.writeln("n = 2, one pKa, kJ/mol ", two_h.div(1000.0));
   // a group with no microspecies
   try {
     thermo::transformed_group_gibbs({}, ph, 3.0, vec({0.1}), 298.15);

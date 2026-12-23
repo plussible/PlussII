@@ -22,7 +22,6 @@ namespace chemistry = pluss::ma::natsci::chemistry;
 namespace step_growth = chemistry::step_growth;
 
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -30,15 +29,15 @@ int main() {
   // a network polymer from a three-armed monomer (functionality 3) and a two-armed one (functionality 2), mixed in equal amounts
   const double f = 3.0, g = 2.0;
   const auto ratio = vec({1.0});
-  out.writeln("conversion at the gel point (equal amounts)  = ", flat(step_growth::critical_conversion(f, g, ratio)));
-  out.writeln("conversion at the gel point (r = 0.8)        = ", flat(step_growth::critical_conversion(f, g, vec({0.8}))));
+  out.writeln("conversion at the gel point (equal amounts)  = ", step_growth::critical_conversion(f, g, ratio));
+  out.writeln("conversion at the gel point (r = 0.8)        = ", step_growth::critical_conversion(f, g, vec({0.8})));
 
   // how much of the sample is still free (soluble) as the reaction proceeds
   const auto conversion = vec({0.5, 0.7, 0.75, 0.8, 0.9, 1.0});
   const auto gel = step_growth::sol_gel(conversion, ratio.expand({6}), f, g);
-  out.writeln("conversion of A groups   ", flat(conversion));
-  out.writeln("weight fraction soluble  ", flat(gel.sol_fraction));
-  out.writeln("weight fraction in gel   ", flat(gel.gel_fraction));
+  out.writeln("conversion of A groups   ", conversion);
+  out.writeln("weight fraction soluble  ", gel.sol_fraction);
+  out.writeln("weight fraction in gel   ", gel.gel_fraction);
 }
 ```
 
@@ -70,7 +69,6 @@ For a second-order reaction the conversion grows with time, {math}`p = kc_0t/(1 
 using namespace pluss::tils;
 namespace chemistry = pluss::ma::natsci::chemistry;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 namespace step_growth = chemistry::step_growth;
 int main() {
@@ -79,11 +77,11 @@ int main() {
   // second-order step growth with rate constant k and initial concentration c0: conversion against time, and the degree of polymerization 1/(1-p)
   const auto t = vec({1.0, 10.0, 100.0, 1000.0});
   const auto p = step_growth::conversion_second_order(t, 0.01, 1.0);
-  out.writeln("time                          ", flat(t));
-  out.writeln("conversion p = k c0 t/(1+k c0 t) ", flat(p));
-  out.writeln("degree of polymerization 1/(1-p) ", flat(p.neg().add(1.0).reciprocal()));
+  out.writeln("time                          ", t);
+  out.writeln("conversion p = k c0 t/(1+k c0 t) ", p);
+  out.writeln("degree of polymerization 1/(1-p) ", p.neg().add(1.0).reciprocal());
   // an imbalance of the two groups limits the conversion: r = 0.9, i.e. 10 percent too few A groups
-  out.writeln("conversion with imbalance r = 0.9 ", flat(step_growth::conversion_imbalanced(t, 0.01, 1.0, 0.9)));
+  out.writeln("conversion with imbalance r = 0.9 ", step_growth::conversion_imbalanced(t, 0.01, 1.0, 0.9));
 }
 ```
 
@@ -113,7 +111,6 @@ For a monomer with {math}`f` reactive groups the average size grows without limi
 using namespace pluss::tils;
 namespace chemistry = pluss::ma::natsci::chemistry;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 namespace step_growth = chemistry::step_growth;
 int main() {
@@ -122,12 +119,12 @@ int main() {
   // branched products from a monomer with f = 3, 4, 6 reactive groups: the gel point and the average sizes just before it
   // the averages are valid up to the gel point: evaluate at 50%, 80% and 95% of it
   for (double f : {3.0, 4.0, 6.0}) {
-    const double gel = flat(step_growth::afb_critical_conversion(f, vec({0.0})))[0];
+    const double gel = (step_growth::afb_critical_conversion(f, vec({0.0}))).reshape({-1}).select(0, 0).item<double>();
     const auto p = vec({0.5 * gel, 0.8 * gel, 0.95 * gel});
     out.writeln("functionality ", f, ": gel point at p = ", gel);
-    out.writeln("    conversion               ", flat(p));
-    out.writeln("    number-average size      ", flat(step_growth::afb_number_average(p, f)));
-    out.writeln("    weight-average size      ", flat(step_growth::afb_weight_average(p, f)));
+    out.writeln("    conversion               ", p);
+    out.writeln("    number-average size      ", step_growth::afb_number_average(p, f));
+    out.writeln("    weight-average size      ", step_growth::afb_weight_average(p, f));
   }
 }
 ```
@@ -174,18 +171,17 @@ namespace chemistry = pluss::ma::natsci::chemistry;
 
 namespace step_growth = chemistry::step_growth;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
   out.print_defaults(PrintOptions{}.fixed(4).with_sep(""));
   // the branched-product averages hold only up to the gel point; past it they no longer describe a finite size
   const double f = 3.0;
-  const double gel = flat(step_growth::afb_critical_conversion(f, vec({0.0})))[0];
+  const double gel = (step_growth::afb_critical_conversion(f, vec({0.0}))).reshape({-1}).select(0, 0).item<double>();
   const auto p = vec({0.9 * gel, 0.99 * gel, 1.01 * gel, 1.2 * gel});
   out.writeln("gel point ", gel);
-  out.writeln("conversion            ", flat(p));
-  out.writeln("weight-average size   ", flat(step_growth::afb_weight_average(p, f)));
+  out.writeln("conversion            ", p);
+  out.writeln("weight-average size   ", step_growth::afb_weight_average(p, f));
 }
 ```
 

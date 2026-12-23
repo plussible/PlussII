@@ -33,7 +33,6 @@ namespace sp = pluss::ma::natsci::chemistry::spectroscopy;
 
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::vector<double> v, std::int64_t r, std::int64_t c) { return pluss::make_series(v, {r, c}).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -41,18 +40,18 @@ int main() {
   // one absorber, molar absorptivity 1.2e4 L/(mol cm), 1 cm cell: five concentrations, one per lane
   const auto conc = mat({2e-6, 5e-6, 1e-5, 2e-5, 5e-5}, 5, 1);
   const auto a = sp::absorbance(vec({1.2e4}), conc, 1.0);
-  out.writeln("concentration (mol/L)  ", flat(conc));
-  out.writeln("absorbance             ", flat(a));
-  out.writeln("transmittance          ", flat(sp::transmittance(a)));
+  out.writeln("concentration (mol/L)  ", conc);
+  out.writeln("absorbance             ", a);
+  out.writeln("transmittance          ", sp::transmittance(a));
   // doubling the path length doubles the absorbance
-  out.writeln("absorbance, 2 cm cell  ", flat(sp::absorbance(vec({1.2e4}), conc, 2.0)));
+  out.writeln("absorbance, 2 cm cell  ", sp::absorbance(vec({1.2e4}), conc, 2.0));
 }
 ```
 
 Output
 
 ```text
-concentration (mol/L)  [0.000002, 0.000005, 0.000010, 0.000020, 0.000050]
+concentration (mol/L)  [[0.000002], [0.000005], [0.000010], [0.000020], [0.000050]]
 absorbance             [0.024000, 0.060000, 0.120000, 0.240000, 0.600000]
 transmittance          [0.946237, 0.870964, 0.758578, 0.575440, 0.251189]
 absorbance, 2 cm cell  [0.048000, 0.120000, 0.240000, 0.480000, 1.200000]
@@ -77,7 +76,6 @@ namespace sp = pluss::ma::natsci::chemistry::spectroscopy;
 
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::vector<double> v, std::int64_t r, std::int64_t c) { return pluss::make_series(v, {r, c}).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -90,12 +88,12 @@ int main() {
   // a mixture of 3e-5 mol/L X and 1e-5 mol/L Y in a 1 cm cell: absorbance is additive
   const auto c = vec({3e-5, 1e-5});
   const auto a = sp::absorbance(eps, c, 1.0);
-  out.writeln("absorbance at 400, 500, 600 nm  ", flat(a));
+  out.writeln("absorbance at 400, 500, 600 nm  ", a);
   // recover the concentrations from two of the wavelengths by solving the 2x2 linear system
   const auto e2 = mat({1.0e4, 2.0e3, 500.0, 1.5e4}, 2, 2);
-  const auto a2 = vec({flat(a)[0], flat(a)[2]});
+  const auto a2 = vec({a.reshape({-1}).select(0, 0).item<double>(), a.reshape({-1}).select(0, 2).item<double>()});
   const auto back = pluss::ma::natsci::common::dynamics::solve(e2, a2);
-  out.writeln("recovered concentrations (mol/L) ", flat(back));
+  out.writeln("recovered concentrations (mol/L) ", back);
 }
 ```
 
@@ -131,7 +129,6 @@ namespace sp = pluss::ma::natsci::chemistry::spectroscopy;
 
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::vector<double> v, std::int64_t r, std::int64_t c) { return pluss::make_series(v, {r, c}).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -143,10 +140,10 @@ int main() {
     out.writeln("mismatched species axes: ", e.message());
   }
   // a single species written with an explicit trailing axis is fine
-  out.writeln("one species, one absorptivity: ", flat(sp::absorbance(vec({1.0e4}), mat({3e-5}, 1, 1), 1.0)));
+  out.writeln("one species, one absorptivity: ", sp::absorbance(vec({1.0e4}), mat({3e-5}, 1, 1), 1.0));
   // a strongly absorbing sample: the law is exact but the transmitted light is below any detector's range
   const auto strong = sp::absorbance(vec({1.2e4}), mat({1e-3}, 1, 1), 1.0);
-  out.writeln("absorbance ", flat(strong), " transmittance ", flat(sp::transmittance(strong)));
+  out.writeln("absorbance ", strong, " transmittance ", sp::transmittance(strong));
 }
 ```
 

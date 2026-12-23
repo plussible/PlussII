@@ -31,7 +31,6 @@ using namespace pluss::tils;
 namespace biology = pluss::ma::natsci::biology;
 namespace dynamics = biology::dynamics;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 namespace membrane = biology::biophysics::membrane;
 int main() {
@@ -42,7 +41,7 @@ int main() {
   const auto inside = vec({12.0, 140.0, 10.0, 0.0001});
   const auto valence = std::vector<double>{1.0, 1.0, -1.0, 2.0};
   std::vector<double> e;
-  for (int i = 0; i < 4; ++i) e.push_back(flat(membrane::nernst(outside.select(0, i), inside.select(0, i), valence[i], 26.7))[0]);
+  for (int i = 0; i < 4; ++i) e.push_back((membrane::nernst(outside.select(0, i), inside.select(0, i), valence[i], 26.7)).reshape({-1}).select(0, 0).item<double>());
   out.writeln("equilibrium voltages (mV) for Na, K, Cl, Ca = ", e);
 }
 ```
@@ -72,7 +71,6 @@ using namespace pluss::tils;
 namespace biology = pluss::ma::natsci::biology;
 namespace dynamics = biology::dynamics;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 namespace membrane = biology::biophysics::membrane;
 int main() {
@@ -83,7 +81,7 @@ int main() {
   const auto sign = vec({1.0, 1.0, -1.0});
   for (double p_na : {0.01, 0.05, 0.5, 5.0}) {
     const auto perm = vec({1.0, p_na, 0.45});
-    out.writeln("Na permeability ", p_na, " relative to K: resting voltage = ", flat(membrane::ghk_voltage(perm, outside, inside, sign, 26.7))[0], " mV");
+    out.writeln("Na permeability ", p_na, " relative to K: resting voltage = ", (membrane::ghk_voltage(perm, outside, inside, sign, 26.7)).reshape({-1}).select(0, 0).item<double>(), " mV");
   }
 }
 ```
@@ -116,7 +114,6 @@ using namespace pluss::tils;
 namespace biology = pluss::ma::natsci::biology;
 namespace dynamics = biology::dynamics;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 namespace membrane = biology::biophysics::membrane;
 int main() {
@@ -131,10 +128,10 @@ int main() {
     double peak = -1e9, t_peak = 0.0;
     for (int k = 0; k < 200; ++k) {
       s = dynamics::simulate(k < 10 ? pulse : rest, s, 0.0, 0.1, 10);     // current on for the first millisecond
-      const double v = flat(s)[0];
+      const double v = s.reshape({-1}).select(0, 0).item<double>();
       if (v > peak) { peak = v; t_peak = 0.1 * (k + 1); }
     }
-    out.writeln("pulse of ", current, " uA/cm^2 for 1 ms: peak voltage ", peak, " mV at ", t_peak, " ms, voltage after 20 ms ", flat(s)[0], " mV");
+    out.writeln("pulse of ", current, " uA/cm^2 for 1 ms: peak voltage ", peak, " mV at ", t_peak, " ms, voltage after 20 ms ", s.reshape({-1}).select(0, 0).item<double>(), " mV");
   }
 }
 ```
@@ -172,18 +169,17 @@ namespace biology = pluss::ma::natsci::biology;
 namespace dynamics = biology::dynamics;
 namespace systems = biology::systems;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 namespace membrane = biology::biophysics::membrane;
 int main() {
   OutputEngine out;
   out.print_defaults(PrintOptions{}.fixed(2).with_sep(""));
   // a concentration of zero makes the Nernst voltage infinite
-  try { out.writeln("zero inside: ", flat(membrane::nernst(vec({4.0}), vec({0.0}), 1.0, 26.7))); }
+  try { out.writeln("zero inside: ", membrane::nernst(vec({4.0}), vec({0.0}), 1.0, 26.7)); }
   catch (const pluss::Error &e) { out.writeln("zero inside: ", e.message()); }
   // the valence carries the sign: chloride is -1, and the same call with +1 gives the opposite voltage
-  out.writeln("chloride with valence -1 and +1: ", std::vector<double>{flat(membrane::nernst(vec({110.0}), vec({10.0}), -1.0, 26.7))[0], flat(membrane::nernst(vec({110.0}), vec({10.0}), 1.0, 26.7))[0]});
+  out.writeln("chloride with valence -1 and +1: ", std::vector<double>{(membrane::nernst(vec({110.0}), vec({10.0}), -1.0, 26.7)).reshape({-1}).select(0, 0).item<double>(), (membrane::nernst(vec({110.0}), vec({10.0}), 1.0, 26.7)).reshape({-1}).select(0, 0).item<double>()});
   // the thermal voltage is in millivolts here: 0.0267 (volts) gives a voltage a thousand times too small
-  out.writeln("potassium with RT/F = 26.7 and 0.0267: ", std::vector<double>{flat(membrane::nernst(vec({4.0}), vec({140.0}), 1.0, 26.7))[0], flat(membrane::nernst(vec({4.0}), vec({140.0}), 1.0, 0.0267))[0]});
+  out.writeln("potassium with RT/F = 26.7 and 0.0267: ", std::vector<double>{(membrane::nernst(vec({4.0}), vec({140.0}), 1.0, 26.7)).reshape({-1}).select(0, 0).item<double>(), (membrane::nernst(vec({4.0}), vec({140.0}), 1.0, 0.0267)).reshape({-1}).select(0, 0).item<double>()});
   // the Hodgkin-Huxley state is (V, m, h, n): four numbers
   try { (void)membrane::hodgkin_huxley_rate(vec({0.0, 0.05}), 0.0); out.writeln("two numbers accepted"); }
   catch (const pluss::Error &e) { out.writeln("two numbers: ", e.message()); }

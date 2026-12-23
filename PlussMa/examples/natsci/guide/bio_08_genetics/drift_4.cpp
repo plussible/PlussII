@@ -7,7 +7,6 @@ using namespace pluss::tils;
 namespace biology = pluss::ma::natsci::biology;
 namespace dynamics = biology::dynamics;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 namespace genetics = biology::genetics;
 int main() {
@@ -17,6 +16,6 @@ int main() {
   for (std::int64_t n : {10, 20, 40, 80}) {
     const auto chain = genetics::absorption(genetics::moran_transition(n, 1.1));
     const auto neutral = genetics::absorption(genetics::moran_transition(n, 1.0));
-    out.writeln("N = ", n, ": takeover chance ", flat(chain.fixation)[1], " (neutral ", 1.0 / n, "), steps to absorption ", flat(chain.time)[1], " (neutral ", flat(neutral.time)[1], ")");
+    out.writeln("N = ", n, ": takeover chance ", (chain.fixation).reshape({-1}).select(0, 1).item<double>(), " (neutral ", 1.0 / n, "), steps to absorption ", (chain.time).reshape({-1}).select(0, 1).item<double>(), " (neutral ", (neutral.time).reshape({-1}).select(0, 1).item<double>(), ")");
   }
 }

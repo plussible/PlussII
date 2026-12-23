@@ -10,7 +10,6 @@ namespace eq = chem::equilibrium;
 namespace rx = chem::reactor;
 
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 // A toy dissociation X2 -> 2 X with constant heat capacities. Thermodynamic data in the seven-coefficient polynomial form:
 // cp/R = a1, h/RT = a1 + a6/T, s/R = a1 ln T + a7 (the other coefficients are zero).
@@ -47,7 +46,7 @@ int main() {
   out.writeln("shape of the result ", w.sizes()[0], " x ", w.sizes()[1], " x ", w.sizes()[2]);
   out.writeln("net production of X (mol/m^3/s), rows 1000..2500 K, columns x(X2) = 0.9, 0.5, 0.1");
   const auto wx = w.select(-1, 1);
-  for (int i = 0; i < 4; ++i) out.writeln(flat(wx.select(0, i)));
+  for (int i = 0; i < 4; ++i) out.writeln(wx.select(0, i));
   // the rate vanishes where the composition is at equilibrium: find the ratio c_X^2 / c_X2 that equals Kc at 1500 K
-  out.writeln("Kc at 1500 K (mol/m^3) ", flat(m.equilibrium_constants(vec({1500.0}))));
+  out.writeln("Kc at 1500 K (mol/m^3) ", m.equilibrium_constants(vec({1500.0})));
 }

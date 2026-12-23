@@ -24,7 +24,6 @@ namespace biology = pluss::ma::natsci::biology;
 namespace metabolism = biology::metabolism;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::initializer_list<std::initializer_list<double>> m) { return pluss::series::make(m).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 // metabolites A, B, C; reactions: 0 uptake -> A, 1 A -> B, 2 A -> C, 3 C -> B, 4 B -> biomass
 static metabolism::Network bypass() {
   metabolism::Network net;
@@ -42,7 +41,7 @@ int main() {
   const auto modes = metabolism::elementary_modes(net);
   out.writeln("number of modes ", std::vector<double>{static_cast<double>(modes.size(0))});
   for (std::int64_t i = 0; i < modes.size(0); ++i)
-    out.writeln("mode ", std::vector<double>{static_cast<double>(i + 1)}, " (uptake, A->B, A->C, C->B, biomass) ", flat(modes.select(0, i)));
+    out.writeln("mode ", std::vector<double>{static_cast<double>(i + 1)}, " (uptake, A->B, A->C, C->B, biomass) ", modes.select(0, i));
   // each mode satisfies the steady state S v = 0
   out.writeln("largest |S v| over the modes ", std::vector<double>{net.stoichiometry.matmul(modes.transpose(0, 1)).abs().max().item<double>()});
 }
@@ -76,7 +75,6 @@ namespace biology = pluss::ma::natsci::biology;
 namespace metabolism = biology::metabolism;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::initializer_list<std::initializer_list<double>> m) { return pluss::series::make(m).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 // metabolites A, B, C; reactions: 0 uptake -> A, 1 A -> B, 2 A -> C, 3 C -> B, 4 B -> biomass
 static metabolism::Network bypass() {
   metabolism::Network net;
@@ -97,7 +95,7 @@ int main() {
   const auto modes = metabolism::elementary_modes(net);
   out.writeln("modes ", std::vector<double>{static_cast<double>(modes.size(0))});
   for (std::int64_t i = 0; i < modes.size(0); ++i)
-    out.writeln("mode ", std::vector<double>{static_cast<double>(i + 1)}, " ", flat(modes.select(0, i)));
+    out.writeln("mode ", std::vector<double>{static_cast<double>(i + 1)}, " ", modes.select(0, i));
   // the reversible reaction appears once with its natural sign: positive means A -> B, negative B -> A
   const auto bypass_modes = metabolism::elementary_modes(bypass());
   out.writeln("for comparison, the bypass network has ", std::vector<double>{static_cast<double>(bypass_modes.size(0))}, " modes");
@@ -134,7 +132,6 @@ namespace biology = pluss::ma::natsci::biology;
 namespace metabolism = biology::metabolism;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::initializer_list<std::initializer_list<double>> m) { return pluss::series::make(m).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 // metabolites A, B, C; reactions: 0 uptake -> A, 1 A -> B, 2 A -> C, 3 C -> B, 4 B -> biomass
 static metabolism::Network bypass() {
   metabolism::Network net;
@@ -159,7 +156,7 @@ int main() {
   const auto three = metabolism::elementary_modes(net);
   out.writeln("with a second A -> B enzyme: modes ", std::vector<double>{static_cast<double>(three.size(0))});
   for (std::int64_t i = 0; i < three.size(0); ++i)
-    out.writeln("   mode ", std::vector<double>{static_cast<double>(i + 1)}, " ", flat(three.select(0, i)));
+    out.writeln("   mode ", std::vector<double>{static_cast<double>(i + 1)}, " ", three.select(0, i));
 }
 ```
 
@@ -201,7 +198,6 @@ namespace biology = pluss::ma::natsci::biology;
 namespace metabolism = biology::metabolism;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::initializer_list<std::initializer_list<double>> m) { return pluss::series::make(m).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 // metabolites A, B, C; reactions: 0 uptake -> A, 1 A -> B, 2 A -> C, 3 C -> B, 4 B -> biomass
 static metabolism::Network bypass() {
   metabolism::Network net;
@@ -218,13 +214,13 @@ int main() {
   const auto modes = metabolism::elementary_modes(net);
   // a flux built from the two modes with weights 4 and 6: it is a steady state and inside the bounds
   const auto v = modes.select(0, 0).mul(4.0).add(modes.select(0, 1).mul(6.0));
-  out.writeln("4 x mode 1 + 6 x mode 2 ", flat(v));
-  out.writeln("steady state (S v)      ", flat(net.stoichiometry.matmul(v.unsqueeze(-1))));
+  out.writeln("4 x mode 1 + 6 x mode 2 ", v);
+  out.writeln("steady state (S v)      ", net.stoichiometry.matmul(v.unsqueeze(-1)));
   out.writeln("within the bounds       ", std::vector<double>{v.le(net.upper).all().item<bool>() && v.ge(net.lower).all().item<bool>() ? 1.0 : 0.0});
   // weights 7 and 3: a steady state, but the direct route A -> B would carry 7, above its bound of 6
   const auto w = modes.select(0, 0).mul(7.0).add(modes.select(0, 1).mul(3.0));
-  out.writeln("7 x mode 1 + 3 x mode 2 ", flat(w));
-  out.writeln("steady state (S v)      ", flat(net.stoichiometry.matmul(w.unsqueeze(-1))));
+  out.writeln("7 x mode 1 + 3 x mode 2 ", w);
+  out.writeln("steady state (S v)      ", net.stoichiometry.matmul(w.unsqueeze(-1)));
   out.writeln("within the bounds       ", std::vector<double>{w.le(net.upper).all().item<bool>() && w.ge(net.lower).all().item<bool>() ? 1.0 : 0.0});
 }
 ```
@@ -233,10 +229,10 @@ Output
 
 ```text
 4 x mode 1 + 6 x mode 2 [10.0000, 4.0000, 6.0000, 6.0000, 10.0000]
-steady state (S v)      [0.0000, 0.0000, 0.0000]
+steady state (S v)      [[0.0000], [0.0000], [0.0000]]
 within the bounds       [1.0000]
 7 x mode 1 + 3 x mode 2 [10.0000, 7.0000, 3.0000, 3.0000, 10.0000]
-steady state (S v)      [0.0000, 0.0000, 0.0000]
+steady state (S v)      [[0.0000], [0.0000], [0.0000]]
 within the bounds       [0.0000]
 ```
 <!-- /example -->

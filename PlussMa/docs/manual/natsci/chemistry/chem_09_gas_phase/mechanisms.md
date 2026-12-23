@@ -58,7 +58,6 @@ namespace eq = chem::equilibrium;
 namespace rx = chem::reactor;
 
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 // A toy dissociation X2 -> 2 X with constant heat capacities. Thermodynamic data in the seven-coefficient polynomial form:
 // cp/R = a1, h/RT = a1 + a6/T, s/R = a1 ln T + a7 (the other coefficients are zero).
@@ -86,17 +85,17 @@ int main() {
   out.print_defaults(PrintOptions{}.fixed(4).with_sep(""));
   const kin::Mechanism m(species(), reactions(), vec({300.0}));
   out.writeln("species ", m.names().size(), ", reactions ", m.reactions(), ", elements ", m.elements().size());
-  out.writeln("stoichiometry (reaction x species)  ", flat(m.stoichiometry()));
+  out.writeln("stoichiometry (reaction x species)  ", m.stoichiometry());
   // equilibrium constants (in mol/m^3) over temperature, and the forward and reverse rates at a given state
   const auto t = vec({1000.0, 1500.0, 2000.0, 3000.0});
-  out.writeln("temperature (K)          ", flat(t));
-  out.writeln("log10 Kc (mol/m^3)       ", flat(m.equilibrium_constants(t).log10()));
+  out.writeln("temperature (K)          ", t);
+  out.writeln("log10 Kc (mol/m^3)       ", m.equilibrium_constants(t).log10());
   // concentrations at 2000 K and 1 atm: 90 % X2 by mole
   const double c_total = 101325.0 / (pluss::ma::natsci::common::constants::codata2022::molar_gas_constant.measurement.value().si_value() * 2000.0);
   const auto c = pluss::make_series(std::vector<double>{0.9 * c_total, 0.1 * c_total}, {1, 2}).to(pluss::ScalarType::Float64);
   const auto q = m.rates_of_progress(vec({2000.0}), c);
-  out.writeln("forward / reverse rate of progress (mol/m^3/s) ", flat(q.forward), " / ", flat(q.reverse));
-  out.writeln("net production of X2, X (mol/m^3/s)            ", flat(m.net_production_rates(vec({2000.0}), c)));
+  out.writeln("forward / reverse rate of progress (mol/m^3/s) ", q.forward, " / ", q.reverse);
+  out.writeln("net production of X2, X (mol/m^3/s)            ", m.net_production_rates(vec({2000.0}), c));
 }
 ```
 
@@ -104,11 +103,11 @@ Output
 
 ```text
 species 2, reactions 1, elements 1
-stoichiometry (reaction x species)  [-1.0000, 2.0000]
+stoichiometry (reaction x species)  [[-1.0000, 2.0000]]
 temperature (K)          [1000.0000, 1500.0000, 2000.0000, 3000.0000]
-log10 Kc (mol/m^3)       [1.4601, 3.2853, 4.2164, 5.1730]
-forward / reverse rate of progress (mol/m^3/s) [1340954.1698] / [5.5164]
-net production of X2, X (mol/m^3/s)            [-1340948.6534, 2681897.3068]
+log10 Kc (mol/m^3)       [[1.4601], [3.2853], [4.2164], [5.1730]]
+forward / reverse rate of progress (mol/m^3/s) [[1340954.1698]] / [[5.5164]]
+net production of X2, X (mol/m^3/s)            [[-1340948.6534, 2681897.3068]]
 ```
 <!-- /example -->
 
@@ -132,7 +131,6 @@ namespace eq = chem::equilibrium;
 namespace rx = chem::reactor;
 
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 // A toy dissociation X2 -> 2 X with constant heat capacities. Thermodynamic data in the seven-coefficient polynomial form:
 // cp/R = a1, h/RT = a1 + a6/T, s/R = a1 ln T + a7 (the other coefficients are zero).
@@ -169,9 +167,9 @@ int main() {
   out.writeln("shape of the result ", w.sizes()[0], " x ", w.sizes()[1], " x ", w.sizes()[2]);
   out.writeln("net production of X (mol/m^3/s), rows 1000..2500 K, columns x(X2) = 0.9, 0.5, 0.1");
   const auto wx = w.select(-1, 1);
-  for (int i = 0; i < 4; ++i) out.writeln(flat(wx.select(0, i)));
+  for (int i = 0; i < 4; ++i) out.writeln(wx.select(0, i));
   // the rate vanishes where the composition is at equilibrium: find the ratio c_X^2 / c_X2 that equals Kc at 1500 K
-  out.writeln("Kc at 1500 K (mol/m^3) ", flat(m.equilibrium_constants(vec({1500.0}))));
+  out.writeln("Kc at 1500 K (mol/m^3) ", m.equilibrium_constants(vec({1500.0})));
 }
 ```
 
@@ -184,7 +182,7 @@ net production of X (mol/m^3/s), rows 1000..2500 K, columns x(X2) = 0.9, 0.5, 0.
 [59296.4457, 32934.1203, 6560.8647]
 [440140.3717, 244515.1649, 48880.4492]
 [1465303.6158, 814051.0497, 162789.9553]
-Kc at 1500 K (mol/m^3) [1928.8942]
+Kc at 1500 K (mol/m^3) [[1928.8942]]
 ```
 <!-- /example -->
 
@@ -206,7 +204,6 @@ namespace chemistry = pluss::ma::natsci::chemistry;
 namespace kinetics = chemistry::kinetics;
 using chemistry::thermo::SpeciesData;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 // one species: name, atoms, molar mass (kg/mol), NASA-7 validity range, and the low- and high-temperature coefficient sets
 static SpeciesData species(const char *name, std::vector<std::pair<std::string, double>> atoms, double mass, double t_min, double t_mid, double t_max,
@@ -241,33 +238,33 @@ int main() {
   const auto t = vec({3000.0});
   const auto c = vec({4.0, 8.0, 20.0}).reshape({1, 3});
   const auto q = mech.rates_of_progress(t, c);
-  out.writeln("forward progress  (mol/m^3/s) ", flat(q.forward));
-  out.writeln("reverse progress  (mol/m^3/s) ", flat(q.reverse));
+  out.writeln("forward progress  (mol/m^3/s) ", q.forward);
+  out.writeln("reverse progress  (mol/m^3/s) ", q.reverse);
   const auto omega = mech.net_production_rates(t, c);
-  out.writeln("net production O2, O, Ar      ", flat(omega));
+  out.writeln("net production O2, O, Ar      ", omega);
   // atoms are conserved: the production rate times the composition matrix gives the rate of change of each element
-  out.writeln("element rates (O, Ar)         ", flat(omega.matmul(mech.composition())));
+  out.writeln("element rates (O, Ar)         ", omega.matmul(mech.composition()));
   // evaluating the thermodynamic polynomials once and passing them in gives the same rates: this is what a reactor does at every step
   const auto props = mech.thermo().eval(t);
-  out.writeln("with shared thermo            ", flat(mech.net_production_rates(t, c, props)));
+  out.writeln("with shared thermo            ", mech.net_production_rates(t, c, props));
   // choose [O2] = K_c [O]^2 and the two directions cancel exactly
-  const double kc = flat(mech.equilibrium_constants(t))[0];
+  const double kc = mech.equilibrium_constants(t).reshape({-1}).select(0, 0).item<double>();
   const auto balanced = vec({kc * 64.0, 8.0, 20.0}).reshape({1, 3});
   out.writeln("at equilibrium [O2] = Kc [O]^2 = ", kc * 64.0);
-  out.writeln("net production at that state   ", flat(mech.net_production_rates(t, balanced)));
+  out.writeln("net production at that state   ", mech.net_production_rates(t, balanced));
 }
 ```
 
 Output
 
 ```text
-forward progress  (mol/m^3/s) [7.3216e+04]
-reverse progress  (mol/m^3/s) [2.3795e+02]
-net production O2, O, Ar      [7.2978e+04, -1.4596e+05, 0.0000e+00]
-element rates (O, Ar)         [0.0000e+00, 0.0000e+00]
-with shared thermo            [7.2978e+04, -1.4596e+05, 0.0000e+00]
+forward progress  (mol/m^3/s) [[7.3216e+04]]
+reverse progress  (mol/m^3/s) [[2.3795e+02]]
+net production O2, O, Ar      [[7.2978e+04, -1.4596e+05, 0.0000e+00]]
+element rates (O, Ar)         [[0.0000e+00, 0.0000e+00]]
+with shared thermo            [[7.2978e+04, -1.4596e+05, 0.0000e+00]]
 at equilibrium [O2] = Kc [O]^2 = 1.2308e+03
-net production at that state   [-1.3970e-09, 2.7940e-09, 0.0000e+00]
+net production at that state   [[-1.3970e-09, 2.7940e-09, 0.0000e+00]]
 ```
 <!-- /example -->
 
@@ -289,7 +286,6 @@ namespace chemistry = pluss::ma::natsci::chemistry;
 namespace kinetics = chemistry::kinetics;
 using chemistry::thermo::SpeciesData;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 // one species: name, atoms, molar mass (kg/mol), NASA-7 validity range, and the low- and high-temperature coefficient sets
 static SpeciesData species(const char *name, std::vector<std::pair<std::string, double>> atoms, double mass, double t_min, double t_mid, double t_max,
@@ -323,24 +319,24 @@ int main() {
   const auto c = vec({1.0, 2.0, 30.0}).reshape({1, 3});
   // the third-body concentration [M] = sum_k eff_k [k]: argon at 0.83 counts as 24.9 of its 30 mol/m^3
   const auto mech = build(1.2e17, 0.83, kinetics::Units::cgs_cal());
-  out.writeln("[M]               ", flat(mech.third_body(c)));
+  out.writeln("[M]               ", mech.third_body(c));
   // the same rate constant written in SI units (1.2e17 cm^6 mol^-2 s^-1 = 1.2e5 m^6 mol^-2 s^-1) gives the same result
   const auto si = build(1.2e5, 0.83, kinetics::Units::si());
-  out.writeln("k_f  cgs units   ", flat(mech.forward_rate_constants(t, c)));
-  out.writeln("k_f  SI units    ", flat(si.forward_rate_constants(t, c)));
+  out.writeln("k_f  cgs units   ", mech.forward_rate_constants(t, c));
+  out.writeln("k_f  SI units    ", si.forward_rate_constants(t, c));
   // a weaker third body slows the reaction in proportion
   const auto inert = build(1.2e17, 0.0, kinetics::Units::cgs_cal());
-  out.writeln("k_f  argon inert ", flat(inert.forward_rate_constants(t, c)));
+  out.writeln("k_f  argon inert ", inert.forward_rate_constants(t, c));
 }
 ```
 
 Output
 
 ```text
-[M]               [2.7900e+01]
-k_f  cgs units   [1.6740e+03]
-k_f  SI units    [1.6740e+03]
-k_f  argon inert [1.8000e+02]
+[M]               [[2.7900e+01]]
+k_f  cgs units   [[1.6740e+03]]
+k_f  SI units    [[1.6740e+03]]
+k_f  argon inert [[1.8000e+02]]
 ```
 <!-- /example -->
 
@@ -362,7 +358,6 @@ namespace chemistry = pluss::ma::natsci::chemistry;
 namespace kinetics = chemistry::kinetics;
 using chemistry::thermo::SpeciesData;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 // one species: name, atoms, molar mass (kg/mol), NASA-7 validity range, and the low- and high-temperature coefficient sets
 static SpeciesData species(const char *name, std::vector<std::pair<std::string, double>> atoms, double mass, double t_min, double t_mid, double t_max,
@@ -407,8 +402,8 @@ int main() {
   const auto c = vec(rows).reshape({5, 3});
   const auto t = vec(std::vector<double>(5, 1000.0));
   out.writeln("[AR] (mol/m^3)         ", argon);
-  out.writeln("Lindemann k (m^3/mol/s) ", flat(lindemann.forward_rate_constants(t, c)));
-  out.writeln("Troe k      (m^3/mol/s) ", flat(troe.forward_rate_constants(t, c)));
+  out.writeln("Lindemann k (m^3/mol/s) ", lindemann.forward_rate_constants(t, c));
+  out.writeln("Troe k      (m^3/mol/s) ", troe.forward_rate_constants(t, c));
   out.writeln("high-pressure limit     ", 1e10 * 1e-6);
 }
 ```
@@ -417,8 +412,8 @@ Output
 
 ```text
 [AR] (mol/m^3)         [1.0000e-02, 1.0000e+00, 1.0000e+02, 1.0000e+04, 1.0000e+06]
-Lindemann k (m^3/mol/s) [1.4398e+00, 1.1881e+02, 5.4546e+03, 9.9174e+03, 9.9992e+03]
-Troe k      (m^3/mol/s) [1.1377e+00, 7.2497e+01, 1.6768e+03, 7.5254e+03, 9.5207e+03]
+Lindemann k (m^3/mol/s) [[1.4398e+00], [1.1881e+02], [5.4546e+03], [9.9174e+03], [9.9992e+03]]
+Troe k      (m^3/mol/s) [[1.1377e+00], [7.2497e+01], [1.6768e+03], [7.5254e+03], [9.5207e+03]]
 high-pressure limit     1.0000e+04
 ```
 <!-- /example -->
@@ -441,7 +436,6 @@ namespace chemistry = pluss::ma::natsci::chemistry;
 namespace kinetics = chemistry::kinetics;
 using chemistry::thermo::SpeciesData;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 // one species: name, atoms, molar mass (kg/mol), NASA-7 validity range, and the low- and high-temperature coefficient sets
 static SpeciesData species(const char *name, std::vector<std::pair<std::string, double>> atoms, double mass, double t_min, double t_mid, double t_max,
@@ -479,30 +473,30 @@ int main() {
   const auto both = build(true), forward_only = build(false);
   const auto t = vec({3000.0});
   const auto c = vec({4.0, 8.0, 20.0}).reshape({1, 3});
-  out.writeln("reversible:   forward ", flat(both.rates_of_progress(t, c).forward), "  reverse ", flat(both.rates_of_progress(t, c).reverse));
-  out.writeln("irreversible: forward ", flat(forward_only.rates_of_progress(t, c).forward), "  reverse ", flat(forward_only.rates_of_progress(t, c).reverse));
+  out.writeln("reversible:   forward ", both.rates_of_progress(t, c).forward, "  reverse ", both.rates_of_progress(t, c).reverse);
+  out.writeln("irreversible: forward ", forward_only.rates_of_progress(t, c).forward, "  reverse ", forward_only.rates_of_progress(t, c).reverse);
   // reading the mechanism back: the names in order, the elements, and the matrices that connect species to reactions and atoms
   out.print_defaults(PrintOptions{}.fixed(0).with_sep(""));
   for (const auto &name : both.names()) out.write(name, " ");
   out.writeln("  (index of O = ", both.index("O"), ")");
   for (const auto &element : both.elements()) out.write(element, " ");
   out.writeln("  elements");
-  out.writeln("stoichiometry [reaction x species]  ", flat(both.stoichiometry()));
-  out.writeln("composition   [species x element]   ", flat(both.composition()));
+  out.writeln("stoichiometry [reaction x species]  ", both.stoichiometry());
+  out.writeln("composition   [species x element]   ", both.composition());
   out.print_defaults(PrintOptions{}.sci(4).with_sep(""));
-  out.writeln("has molar masses: ", both.has_molar_masses() ? "yes" : "no", "   molar masses (kg/mol) ", std::vector<double>{flat(both.molar_masses())[0], flat(both.molar_masses())[1], flat(both.molar_masses())[2]});
+  out.writeln("has molar masses: ", both.has_molar_masses() ? "yes" : "no", "   molar masses (kg/mol) ", std::vector<double>{(both.molar_masses()).reshape({-1}).select(0, 0).item<double>(), (both.molar_masses()).reshape({-1}).select(0, 1).item<double>(), (both.molar_masses()).reshape({-1}).select(0, 2).item<double>()});
 }
 ```
 
 Output
 
 ```text
-reversible:   forward [8.1920e+04]  reverse [2.6624e+02]
-irreversible: forward [8.1920e+04]  reverse [0.0000e+00]
+reversible:   forward [[8.1920e+04]]  reverse [[2.6624e+02]]
+irreversible: forward [[8.1920e+04]]  reverse [[0.0000e+00]]
 O2 O AR   (index of O = 1)
 O Ar   elements
-stoichiometry [reaction x species]  [1, -2, 0]
-composition   [species x element]   [2, 0, 1, 0, 0, 1]
+stoichiometry [reaction x species]  [[1, -2, 0]]
+composition   [species x element]   [[2, 0], [1, 0], [0, 1]]
 has molar masses: yes   molar masses (kg/mol) [3.1998e-02, 1.5999e-02, 3.9950e-02]
 ```
 <!-- /example -->
@@ -534,7 +528,6 @@ namespace chemistry = pluss::ma::natsci::chemistry;
 namespace kinetics = chemistry::kinetics;
 using chemistry::thermo::SpeciesData;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 // one species: name, atoms, molar mass (kg/mol), NASA-7 validity range, and the low- and high-temperature coefficient sets
 static SpeciesData species(const char *name, std::vector<std::pair<std::string, double>> atoms, double mass, double t_min, double t_mid, double t_max,
@@ -576,8 +569,8 @@ int main() {
   // 1.2e17 is a centimetre-mole-second number: given with the default SI units it is read as 1.2e17 m^6 mol^-2 s^-1
   const kinetics::Mechanism right(gases(), {recombination(1.2e17)}, vec({300.0}), kinetics::Units::cgs_cal());
   const kinetics::Mechanism wrong(gases(), {recombination(1.2e17)}, vec({300.0}));
-  out.writeln("k_f with the right units  ", flat(right.forward_rate_constants(t, c)));
-  out.writeln("k_f with SI units assumed ", flat(wrong.forward_rate_constants(t, c)));
+  out.writeln("k_f with the right units  ", right.forward_rate_constants(t, c));
+  out.writeln("k_f with SI units assumed ", wrong.forward_rate_constants(t, c));
   // a reaction may only name species the mechanism contains, with a positive pre-exponential factor
   attempt(out, "unknown product:      ", [&] { kinetics::Mechanism(gases(), {recombination(1.2e17, "O3")}, vec({300.0}), kinetics::Units::cgs_cal()); });
   attempt(out, "negative A:           ", [&] { kinetics::Mechanism(gases(), {recombination(-1.0)}, vec({300.0}), kinetics::Units::cgs_cal()); });
@@ -590,8 +583,8 @@ int main() {
 Output
 
 ```text
-k_f with the right units  [1.9800e+03]
-k_f with SI units assumed [1.9800e+15]
+k_f with the right units  [[1.9800e+03]]
+k_f with SI units assumed [[1.9800e+15]]
 unknown product:        natsci: kinetics: unknown species 'O3'
 negative A:             natsci: kinetics: pre-exponential must be positive (reaction 0)
 5000 K:                 natsci::thermo: temperature must be inside the common NASA validity range [300.000000, 3500.000000] K

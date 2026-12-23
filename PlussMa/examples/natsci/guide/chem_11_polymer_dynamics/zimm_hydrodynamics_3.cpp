@@ -8,7 +8,6 @@ using namespace pluss::tils;
 namespace chemistry = pluss::ma::natsci::chemistry;
 namespace pd = chemistry::polymer_dynamics;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -22,7 +21,7 @@ int main() {
   // diffusion of the whole chain with and without hydrodynamic interaction, and the hydrodynamic radius kT / (6 pi eta_s D)
   for (const std::int64_t n : {20, 80, 320}) {
     const double d_zimm = pd::zimm_diffusion(n, h_star, zeta, kt);
-    const double d_rouse = flat(pd::rouse_diffusion(n, vec({zeta}), kt))[0];
+    const double d_rouse = (pd::rouse_diffusion(n, vec({zeta}), kt)).reshape({-1}).select(0, 0).item<double>();
     out.writeln("N = ", n, "   D Rouse = ", d_rouse, "   D Zimm = ", d_zimm, "   R_h (nm) = ", kt / (6.0 * std::numbers::pi * eta_s * d_zimm) * 1e9);
   }
 }

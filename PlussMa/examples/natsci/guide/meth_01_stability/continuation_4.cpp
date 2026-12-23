@@ -8,7 +8,6 @@ namespace common = pluss::ma::natsci::common;
 namespace continuation = common::continuation;
 using pluss::Series;
 static Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 // the residual G(u, p) of an equilibrium problem is called with u [K, n] and p [K]: K independent lanes, the last axis the species
 static Series stack2(const Series &a, const Series &b) { return a.unsqueeze(-1).unite(std::vector<Series>{b.unsqueeze(-1)}, -1); }
@@ -36,7 +35,7 @@ int main() {
       const auto branch = continuation::continue_branch(g, vec({bp.u[0] + 1e-4 * t[0], bp.u[1] + 1e-4 * t[1]}), bp.p + 1e-4 * t[2], opt, 1.0, t);
       const auto last = branch.points - 1;
       out.writeln("start direction (dx, dy) = ", std::vector<double>{t[0], t[1]}, ": ", branch.points, " points, stopped: ", branch.stopped);
-      out.writeln("  at the end a = ", flat(branch.p.select(0, last)), ", (x, y) = ", flat(branch.u.select(0, last)), ", unstable = ", flat(branch.unstable.select(0, last)));
+      out.writeln("  at the end a = ", branch.p.select(0, last), ", (x, y) = ", branch.u.select(0, last), ", unstable = ", branch.unstable.select(0, last));
     }
   }
 }

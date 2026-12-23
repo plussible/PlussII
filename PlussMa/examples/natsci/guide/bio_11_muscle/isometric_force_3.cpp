@@ -7,7 +7,6 @@ using namespace pluss::tils;
 namespace biology = pluss::ma::natsci::biology;
 namespace dynamics = biology::dynamics;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 namespace muscle = biology::biomechanics::muscle;
 int main() {
@@ -19,8 +18,8 @@ int main() {
   muscle::Params p; p.max_isometric_force = 1000.0; p.optimal_fiber_length = 0.10;
   p.tendon_slack_length = vec({0.15, 0.20, 0.25});
   const auto eq = muscle::isometric_equilibrium(activation, length, p);
-  out.writeln("tendon slack length (m)   ", flat(vec({0.15, 0.20, 0.25})));
-  out.writeln("force (N)                 ", flat(eq.force));
-  out.writeln("fiber length / optimal    ", flat(eq.norm_fiber_length));
-  out.writeln("tendon length (m)         ", flat(eq.tendon_length));
+  out.writeln("tendon slack length (m)   ", vec({0.15, 0.20, 0.25}));
+  out.writeln("force (N)                 ", eq.force);
+  out.writeln("fiber length / optimal    ", eq.norm_fiber_length);
+  out.writeln("tendon length (m)         ", eq.tendon_length);
 }

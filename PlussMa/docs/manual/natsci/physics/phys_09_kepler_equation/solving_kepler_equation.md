@@ -33,7 +33,6 @@ namespace natsci = pluss::ma::natsci;
 namespace astro = natsci::physics::astro;
 namespace common = natsci::common;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -43,15 +42,15 @@ int main() {
   const auto nu = vec({0.0, 45.0 * deg, 90.0 * deg, 135.0 * deg, 180.0 * deg});
   const auto ecc = vec({0.5, 0.5, 0.5, 0.5, 0.5});
   const auto mean = astro::to_mean(ecc, nu);
-  out.writeln("true anomaly (deg) = ", flat(nu.div(deg)));
-  out.writeln("mean anomaly (deg) = ", flat(mean.div(deg)));
+  out.writeln("true anomaly (deg) = ", nu.div(deg));
+  out.writeln("mean anomaly (deg) = ", mean.div(deg));
   // the same angles for a nearly circular orbit: the two anomalies hardly differ
   const auto round = astro::to_mean(vec({0.01, 0.01, 0.01, 0.01, 0.01}), nu);
-  out.writeln("mean anomaly, e = 0.01 (deg) = ", flat(round.div(deg)));
+  out.writeln("mean anomaly, e = 0.01 (deg) = ", round.div(deg));
   // and back: solve Kepler's equation for the eccentric anomaly, then convert to the true anomaly
   const auto solved = astro::solve_mean(ecc, mean);
-  out.writeln("eccentric anomaly (deg) = ", flat(solved.anomaly.div(deg)));
-  out.writeln("true anomaly again (deg) = ", flat(astro::to_true(ecc, solved.anomaly).div(deg)));
+  out.writeln("eccentric anomaly (deg) = ", solved.anomaly.div(deg));
+  out.writeln("true anomaly again (deg) = ", astro::to_true(ecc, solved.anomaly).div(deg));
   out.writeln("Newton steps = ", solved.steps, ", all converged = ", solved.converged.all().item<bool>() ? "yes" : "no");
 }
 ```
@@ -86,7 +85,6 @@ namespace natsci = pluss::ma::natsci;
 namespace astro = natsci::physics::astro;
 namespace common = natsci::common;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -95,10 +93,10 @@ int main() {
   const auto ecc = vec({0.0, 0.5, 0.9, 0.99, 0.999});
   const auto mean = vec({0.1, 0.1, 0.1, 0.1, 0.1});
   const auto solved = astro::solve_mean(ecc, mean);
-  out.writeln("eccentricity       = ", flat(ecc));
-  out.writeln("eccentric anomaly  = ", flat(solved.anomaly));
-  out.writeln("residual           = ", flat(solved.residual));
-  out.writeln("converged          = ", flat(solved.converged.to(pluss::ScalarType::Float64)));
+  out.writeln("eccentricity       = ", ecc);
+  out.writeln("eccentric anomaly  = ", solved.anomaly);
+  out.writeln("residual           = ", solved.residual);
+  out.writeln("converged          = ", solved.converged.to(pluss::ScalarType::Float64));
   // a loose tolerance and a small step budget make the solver stop earlier
   astro::KeplerOptions loose;
   loose.tolerance = 1e-4;
@@ -107,7 +105,7 @@ int main() {
   out.writeln("steps with tolerance 1e-13 / 1e-4 = ", solved.steps, " / ", quick.steps);
   // a mean anomaly one full turn further gives an eccentric anomaly one full turn further
   const auto turned = astro::solve_mean(vec({0.5}), vec({0.1 + 2.0 * std::numbers::pi}));
-  out.writeln("eccentric anomaly after one extra turn (e = 0.5) = ", flat(turned.anomaly), " (compare ", flat(astro::solve_mean(vec({0.5}), vec({0.1})).anomaly), ")");
+  out.writeln("eccentric anomaly after one extra turn (e = 0.5) = ", turned.anomaly, " (compare ", astro::solve_mean(vec({0.5}), vec({0.1})).anomaly, ")");
 }
 ```
 
@@ -141,7 +139,6 @@ namespace natsci = pluss::ma::natsci;
 namespace astro = natsci::physics::astro;
 namespace common = natsci::common;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -155,13 +152,13 @@ int main() {
                                       common::SeriesQuantity<common::Dimensionless>::from_si(vec({0.0})),
                                       common::SeriesQuantity<common::Dimensionless>::from_si(vec({0.0})),
                                       common::SeriesQuantity<common::Dimensionless>::from_si(vec({0.0})));
-  const double period = flat(astro::period(start, mu).si_value())[0];
-  const double rate = flat(astro::mean_rate(start, mu).si_value())[0];
+  const double period = (astro::period(start, mu).si_value()).reshape({-1}).select(0, 0).item<double>();
+  const double rate = (astro::mean_rate(start, mu).si_value()).reshape({-1}).select(0, 0).item<double>();
   out.writeln("period (h) = ", period / 3600.0, ", mean rate x period / (2 pi) = ", rate * period / (2.0 * std::numbers::pi));
   // advance the elements: the true anomaly changes quickly near perigee and slowly near apogee
   for (double fraction : {0.05, 0.1, 0.25, 0.5, 0.75, 0.95}) {
     const auto later = astro::advance(start, common::ScalarQuantity<common::Time>::from_si(period * fraction), mu);
-    out.writeln(fraction, " of a period: true anomaly (deg) = ", flat(later.elements.phase().si_value().div(deg)), ", eccentric anomaly (deg) = ", flat(later.solve.anomaly.div(deg)));
+    out.writeln(fraction, " of a period: true anomaly (deg) = ", later.elements.phase().si_value().div(deg), ", eccentric anomaly (deg) = ", later.solve.anomaly.div(deg));
   }
 }
 ```
@@ -204,14 +201,13 @@ namespace natsci = pluss::ma::natsci;
 namespace astro = natsci::physics::astro;
 namespace common = natsci::common;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
   out.print_defaults(PrintOptions{}.fixed(4).with_sep(""));
   // the hyperbolic branch of Kepler's equation works, but a hyperbola has no period
   const auto h = pluss::ma::natsci::physics::astro::solve_mean(vec({1.5}), vec({3.0}));
-  out.writeln("hyperbolic anomaly for e = 1.5, M = 3: ", flat(h.anomaly), ", true anomaly (deg): ", flat(pluss::ma::natsci::physics::astro::to_true(vec({1.5}), h.anomaly).mul(180.0 / std::numbers::pi)));
+  out.writeln("hyperbolic anomaly for e = 1.5, M = 3: ", h.anomaly, ", true anomaly (deg): ", pluss::ma::natsci::physics::astro::to_true(vec({1.5}), h.anomaly).mul(180.0 / std::numbers::pi));
   const auto mu = common::ScalarQuantity<pluss::ma::natsci::physics::astro::GravParam>::from_si(3.986004418e14);
   const auto open = pluss::ma::natsci::physics::astro::make_elem(common::SeriesQuantity<common::Length>::from_si(vec({-20000e3})),
                                      common::SeriesQuantity<common::Dimensionless>::from_si(vec({1.5})),
@@ -228,7 +224,7 @@ int main() {
   try { (void)pluss::ma::natsci::physics::astro::solve_mean(vec({0.999}), vec({0.001}), tight); } catch (const pluss::Error &e) { out.writeln("one step: ", e.message()); }
   tight.strict = false;
   const auto lax = pluss::ma::natsci::physics::astro::solve_mean(vec({0.999}), vec({0.001}), tight);
-  out.writeln("with strict = false: converged = ", lax.converged.all().item<bool>() ? "yes" : "no", ", residual ", flat(lax.residual));
+  out.writeln("with strict = false: converged = ", lax.converged.all().item<bool>() ? "yes" : "no", ", residual ", lax.residual);
 }
 ```
 

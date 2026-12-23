@@ -12,7 +12,6 @@ namespace spatial = common::spatial;
 namespace dynamics = common::dynamics;
 namespace membrane = natsci::biology::biophysics::membrane;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 // a ring of n nodes, dx centimetres apart (the grid stores the spacing as a plain number, so the length unit is whatever the model uses: here cm)
 static spatial::PeriodicGrid ring(std::int64_t n, double dx) { const auto h = common::ScalarQuantity<common::Length>::from_si(dx); return spatial::make_periodic_grid({n}, {h}); }
 // the resting state of every node, with the first few nodes depolarised to start a pulse
@@ -34,7 +33,7 @@ static std::pair<double, double> crossing_times(double radius, double ra, const 
   while (t < 12.0 && t_second < 0.0) {
     s = membrane::simulate_axon(s, radius, ra, grid, t, t + 0.05, static_cast<std::int64_t>(0.05 / dt) + 1);
     t += 0.05;
-    const auto v = flat(s.select(0, 0));
+    const auto v = s.select(0, 0).items<double>();
     if (t_first < 0.0 && v[first] > 50.0) t_first = t;
     if (t_second < 0.0 && v[second] > 50.0) t_second = t;
   }

@@ -9,11 +9,10 @@ namespace fitting = biology::systems::enzyme_fitting;
 namespace enzymes = biology::systems::enzymes;
 namespace dynamics = biology::dynamics;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 static pluss::Series inhibited(const pluss::Series &times, const pluss::Series &s0, double noise) {
   const double vmax = 1.1, km = 1.8, kp = 0.6;
-  const auto t = flat(times);
+  const auto t = times.items<double>();
   std::vector<pluss::Series> columns;
   pluss::Series s = s0;
   double now = 0.0;
@@ -38,9 +37,9 @@ int main() {
   // the same inhibited data fitted two ways: without product inhibition (two parameters) and with it (three)
   const auto plain = fitting::fit_integrated(data, fitting::initial_guess(data));
   const auto full = fitting::fit_product_inhibition(data, fitting::initial_guess(data, true));
-  out.writeln("two-parameter fit (Vmax, Km)    ", flat(plain.fit.beta));
-  out.writeln("three-parameter fit (Vmax, Km, Kp) ", flat(full.fit.beta));
-  const double s2 = flat(plain.fit.sse)[0], s3 = flat(full.fit.sse)[0];
+  out.writeln("two-parameter fit (Vmax, Km)    ", plain.fit.beta);
+  out.writeln("three-parameter fit (Vmax, Km, Kp) ", full.fit.beta);
+  const double s2 = plain.fit.sse.reshape({-1}).select(0, 0).item<double>(), s3 = full.fit.sse.reshape({-1}).select(0, 0).item<double>();
   out.writeln("sum of squares, two vs three  ", std::vector<double>{s2, s3});
   out.writeln("ratio                         ", std::vector<double>{s2 / s3});
   // the F statistic for one extra parameter: how much better per degree of freedom the larger model fits

@@ -35,7 +35,6 @@ namespace biology = pluss::ma::natsci::biology;
 namespace dynamics = biology::dynamics;
 namespace systems = biology::systems;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 namespace gene = systems::gene_networks;
 int main() {
@@ -45,16 +44,16 @@ int main() {
   const auto start = vec({0.1, 3.0, 2.0, 2.0, 3.0, 0.1, 1.0, 1.1, 1.1, 1.0}).reshape({5, 2});
   const auto rate = [](const pluss::Series &s) { return gene::toggle_switch_rate(s, 5.0, 5.0, 2.0, 2.0); };
   const auto end = dynamics::simulate(rate, start, 0.0, 60.0, 3000);
-  out.writeln("start (u, v) per row = ", flat(start));
-  out.writeln("end   (u, v) per row = ", flat(end));
+  out.writeln("start (u, v) per row = ", start);
+  out.writeln("end   (u, v) per row = ", end);
 }
 ```
 
 Output
 
 ```text
-start (u, v) per row = [0.1000, 3.0000, 2.0000, 2.0000, 3.0000, 0.1000, 1.0000, 1.1000, 1.1000, 1.0000]
-end   (u, v) per row = [0.2087, 4.7913, 1.5160, 1.5160, 4.7913, 0.2087, 0.2087, 4.7913, 4.7913, 0.2087]
+start (u, v) per row = [[0.1000, 3.0000], [2.0000, 2.0000], [3.0000, 0.1000], [1.0000, 1.1000], [1.1000, 1.0000]]
+end   (u, v) per row = [[0.2087, 4.7913], [1.5160, 1.5160], [4.7913, 0.2087], [0.2087, 4.7913], [4.7913, 0.2087]]
 ```
 <!-- /example -->
 
@@ -77,7 +76,6 @@ namespace biology = pluss::ma::natsci::biology;
 namespace dynamics = biology::dynamics;
 namespace systems = biology::systems;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 namespace gene = systems::gene_networks;
 int main() {
@@ -91,7 +89,7 @@ int main() {
   double previous = 0.0, before = 0.0, t = 0.0;
   for (int k = 0; k < 600; ++k) {
     s = dynamics::simulate(rate, s, 0.0, 0.1, 20); t += 0.1;
-    const double x = flat(s)[3];
+    const double x = s.reshape({-1}).select(0, 3).item<double>();
     lo = std::min(lo, x); hi = std::max(hi, x);
     if (k >= 2 && previous > before && previous > x) peaks.push_back(t - 0.1);
     before = previous; previous = x;
@@ -130,7 +128,6 @@ namespace biology = pluss::ma::natsci::biology;
 namespace dynamics = biology::dynamics;
 namespace systems = biology::systems;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 namespace gene = systems::gene_networks;
 int main() {
@@ -142,7 +139,7 @@ int main() {
     auto s = vec({0.5, 0.5, 0.5});
     s = dynamics::simulate(rate, s, 0.0, 600.0, 12000);
     double lo = 1e9, hi = -1e9;
-    for (int k = 0; k < 300; ++k) { s = dynamics::simulate(rate, s, 0.0, 1.0, 20); const double z = flat(s)[2]; lo = std::min(lo, z); hi = std::max(hi, z); }
+    for (int k = 0; k < 300; ++k) { s = dynamics::simulate(rate, s, 0.0, 1.0, 20); const double z = s.reshape({-1}).select(0, 2).item<double>(); lo = std::min(lo, z); hi = std::max(hi, z); }
     out.writeln("Hill coefficient ", n, ": the repressor settles to the range [", lo, ", ", hi, "]");
   }
 }
@@ -181,7 +178,6 @@ namespace biology = pluss::ma::natsci::biology;
 namespace dynamics = biology::dynamics;
 namespace systems = biology::systems;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 namespace gene = systems::gene_networks;
 int main() {
   OutputEngine out;
@@ -192,12 +188,12 @@ int main() {
   catch (const pluss::Error &e) { out.writeln("three numbers: ", e.message()); }
   // a toggle switch started exactly on the diagonal stays there, even though that state is unstable
   const auto toggle = [](const pluss::Series &s) { return gene::toggle_switch_rate(s, 5.0, 5.0, 2.0, 2.0); };
-  out.writeln("start (2, 2):            ", flat(dynamics::simulate(toggle, vec({2.0, 2.0}), 0.0, 60.0, 3000)));
-  out.writeln("start (2, 2.000001):     ", flat(dynamics::simulate(toggle, vec({2.0, 2.000001}), 0.0, 60.0, 3000)));
+  out.writeln("start (2, 2):            ", dynamics::simulate(toggle, vec({2.0, 2.0}), 0.0, 60.0, 3000));
+  out.writeln("start (2, 2.000001):     ", dynamics::simulate(toggle, vec({2.0, 2.000001}), 0.0, 60.0, 3000));
   // with steps that are too coarse the integration is not trustworthy; compare two step counts
   const auto fast = [](const pluss::Series &s) { return gene::goodwin_rate(s, 1.0, 0.1, 0.1, 12.0); };
-  out.writeln("Goodwin, n = 12, 300 steps:   ", flat(dynamics::simulate(fast, vec({0.5, 0.5, 0.5}), 0.0, 600.0, 300)));
-  out.writeln("Goodwin, n = 12, 12000 steps: ", flat(dynamics::simulate(fast, vec({0.5, 0.5, 0.5}), 0.0, 600.0, 12000)));
+  out.writeln("Goodwin, n = 12, 300 steps:   ", dynamics::simulate(fast, vec({0.5, 0.5, 0.5}), 0.0, 600.0, 300));
+  out.writeln("Goodwin, n = 12, 12000 steps: ", dynamics::simulate(fast, vec({0.5, 0.5, 0.5}), 0.0, 600.0, 12000));
 }
 ```
 

@@ -8,7 +8,6 @@ namespace natsci = pluss::ma::natsci;
 namespace mechanics = natsci::physics::mechanics;
 namespace common = natsci::common;
 static pluss::Series vec(std::vector<double> v, std::vector<std::int64_t> shape = {}) { auto s = shape.empty() ? pluss::series::make(v) : pluss::series::make(v, shape); return s.to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 using Mass = common::SeriesQuantity<common::Mass>;
 using Len = common::SeriesQuantity<common::Length>;
 using Spd = common::SeriesQuantity<common::Speed>;
@@ -29,11 +28,11 @@ int main() {
     return common::SeriesQuantity<common::Acceleration>::from_si(b.position().si_value().mul(-4.0));
   };
   const auto dt = common::ScalarQuantity<common::Time>::from_si(0.001);
-  const double e0 = flat(mechanics::kinetic_energy(particle).si_value())[0] + 0.5 * 4.0 * 1.0;
+  const double e0 = (mechanics::kinetic_energy(particle).si_value()).reshape({-1}).select(0, 0).item<double>() + 0.5 * 4.0 * 1.0;
   // after a quarter period, pi/4, the particle has reached the centre moving at speed omega
   for (int i = 0; i < 785; ++i) particle = mechanics::leapfrog(particle, dt, spring);
-  out.writeln("position after 0.785 = ", flat(particle.position().si_value()));
-  out.writeln("velocity after 0.785 = ", flat(particle.velocity().si_value()));
-  const double x = flat(particle.position().si_value())[0];
-  out.writeln("energy: start ", e0, ", now ", flat(mechanics::total_kinetic(particle).si_value())[0] + 0.5 * 4.0 * x * x);
+  out.writeln("position after 0.785 = ", particle.position().si_value());
+  out.writeln("velocity after 0.785 = ", particle.velocity().si_value());
+  const double x = (particle.position().si_value()).reshape({-1}).select(0, 0).item<double>();
+  out.writeln("energy: start ", e0, ", now ", (mechanics::total_kinetic(particle).si_value()).reshape({-1}).select(0, 0).item<double>() + 0.5 * 4.0 * x * x);
 }

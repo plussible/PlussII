@@ -36,7 +36,6 @@ namespace tr = pluss::ma::natsci::chemistry::transport;
 
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::vector<double> v, std::int64_t r, std::int64_t c) { return pluss::make_series(v, {r, c}).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 // Lennard-Jones data: geometry (0 atom, 1 linear), well depth / k_B in K, diameter in angstrom, dipole, rotational relaxation, molar mass in kg/mol
 static std::vector<tr::SpeciesData> gases() {
@@ -52,23 +51,23 @@ int main() {
   // binary diffusion coefficients at 300 K, per pascal: matrix [S, S]; divide by the pressure to get m^2/s
   const auto d1 = model.binary_diffusion(vec({300.0}));          // [1, S, S] at 1 Pa
   const auto d = d1.div(101325.0).mul(1e4);                       // cm^2/s at 1 atm
-  out.writeln("species N2, O2, Ar, He, H2; D (cm^2/s) at 1 atm and 300 K, row N2: ", flat(d.select(-2, 0)));
-  out.writeln("row He:                                                            ", flat(d.select(-2, 3)));
+  out.writeln("species N2, O2, Ar, He, H2; D (cm^2/s) at 1 atm and 300 K, row N2: ", d.select(-2, 0));
+  out.writeln("row He:                                                            ", d.select(-2, 3));
   // the matrix is symmetric, and the temperature exponent is close to 3/2 over the exponent of the collision integral
-  out.writeln("D(N2, O2) = D(O2, N2): ", std::vector<double>{flat(d.select(-2, 0).select(-1, 1))[0], flat(d.select(-2, 1).select(-1, 0))[0]});
+  out.writeln("D(N2, O2) = D(O2, N2): ", std::vector<double>{(d.select(-2, 0).select(-1, 1)).reshape({-1}).select(0, 0).item<double>(), (d.select(-2, 1).select(-1, 0)).reshape({-1}).select(0, 0).item<double>()});
   const auto t = vec({300.0, 600.0, 1200.0});
   const auto dt = model.binary_diffusion(t).div(101325.0).mul(1e4);
-  out.writeln("D(N2, O2) at 300, 600, 1200 K (cm^2/s): ", flat(dt.select(-2, 0).select(-1, 1)));
+  out.writeln("D(N2, O2) at 300, 600, 1200 K (cm^2/s): ", dt.select(-2, 0).select(-1, 1));
   // pressure scaling: the same pair at 1, 10 and 100 atm
-  out.writeln("D(N2, O2) at 1, 10, 100 atm, 300 K (cm^2/s): ", flat(d1.select(-2, 0).select(-1, 1).div(vec({1.0, 10.0, 100.0}).mul(101325.0)).mul(1e4)));
+  out.writeln("D(N2, O2) at 1, 10, 100 atm, 300 K (cm^2/s): ", d1.select(-2, 0).select(-1, 1).div(vec({1.0, 10.0, 100.0}).mul(101325.0)).mul(1e4));
 }
 ```
 
 Output
 
 ```text
-species N2, O2, Ar, He, H2; D (cm^2/s) at 1 atm and 300 K, row N2: [0.2086, 0.2087, 0.1993, 0.7186, 0.7786]
-row He:                                                            [0.7186, 0.7459, 0.7541, 1.6449, 1.5934]
+species N2, O2, Ar, He, H2; D (cm^2/s) at 1 atm and 300 K, row N2: [[0.2086, 0.2087, 0.1993, 0.7186, 0.7786]]
+row He:                                                            [[0.7186, 0.7459, 0.7541, 1.6449, 1.5934]]
 D(N2, O2) = D(O2, N2): [0.2087, 0.2087]
 D(N2, O2) at 300, 600, 1200 K (cm^2/s): [0.2087, 0.6910, 2.2079]
 D(N2, O2) at 1, 10, 100 atm, 300 K (cm^2/s): [0.2087, 0.0209, 0.0021]
@@ -93,7 +92,6 @@ namespace tr = pluss::ma::natsci::chemistry::transport;
 
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::vector<double> v, std::int64_t r, std::int64_t c) { return pluss::make_series(v, {r, c}).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 // Lennard-Jones data: geometry (0 atom, 1 linear), well depth / k_B in K, diameter in angstrom, dipole, rotational relaxation, molar mass in kg/mol
 static std::vector<tr::SpeciesData> gases() {
@@ -110,16 +108,16 @@ int main() {
   const auto sp = model.species_properties(vec({300.0}), cp);
   // air as 78 % N2, 21 % O2 and 1 % Ar by mole; helium and hydrogen are absent
   const auto air = vec({0.78, 0.21, 0.01, 0.0, 0.0});
-  out.writeln("air viscosity (micro Pa s)        ", flat(model.mixture_viscosity(sp, air).mul(1e6)));
-  out.writeln("air conductivity (mW / m / K)     ", flat(model.mixture_conductivity(sp, air).mul(1e3)));
+  out.writeln("air viscosity (micro Pa s)        ", model.mixture_viscosity(sp, air).mul(1e6));
+  out.writeln("air conductivity (mW / m / K)     ", model.mixture_conductivity(sp, air).mul(1e3));
   // a hydrogen-nitrogen mixture across composition: x_H2 = 0.1 ... 0.9 on a leading axis
   std::vector<double> rows;
   for (double x : {0.1, 0.3, 0.5, 0.7, 0.9}) { rows.push_back(1.0 - x); rows.push_back(0.0); rows.push_back(0.0); rows.push_back(0.0); rows.push_back(x); }
   const auto mix = mat(rows, 5, 5);
   const auto sp5 = model.species_properties(vec({300.0, 300.0, 300.0, 300.0, 300.0}), mat(std::vector<double>{3.5, 3.5, 2.5, 2.5, 3.5, 3.5, 3.5, 2.5, 2.5, 3.5, 3.5, 3.5, 2.5, 2.5, 3.5, 3.5, 3.5, 2.5, 2.5, 3.5, 3.5, 3.5, 2.5, 2.5, 3.5}, 5, 5));
   out.writeln("x(H2)                        ", std::vector<double>{0.1, 0.3, 0.5, 0.7, 0.9});
-  out.writeln("viscosity (micro Pa s)       ", flat(model.mixture_viscosity(sp5, mix).mul(1e6)));
-  out.writeln("conductivity (mW / m / K)    ", flat(model.mixture_conductivity(sp5, mix).mul(1e3)));
+  out.writeln("viscosity (micro Pa s)       ", model.mixture_viscosity(sp5, mix).mul(1e6));
+  out.writeln("conductivity (mW / m / K)    ", model.mixture_conductivity(sp5, mix).mul(1e3));
 }
 ```
 
@@ -152,7 +150,6 @@ namespace tr = pluss::ma::natsci::chemistry::transport;
 
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::vector<double> v, std::int64_t r, std::int64_t c) { return pluss::make_series(v, {r, c}).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 // Lennard-Jones data: geometry (0 atom, 1 linear), well depth / k_B in K, diameter in angstrom, dipole, rotational relaxation, molar mass in kg/mol
 static std::vector<tr::SpeciesData> gases() {
@@ -172,11 +169,11 @@ int main() {
   // diffusion of each species through a mixture of N2 (x = 0.7), O2, and a small amount of H2 at three H2 levels
   const auto x = mat({0.70, 0.30, 0.0, 0.0, 1e-6, 0.69, 0.30, 0.0, 0.0, 0.01, 0.65, 0.30, 0.0, 0.0, 0.05}, 3, 5);
   const auto dm = model.mixture_diffusion(sp, x, p);
-  out.writeln("H2 in the mixture, x(H2) = 1e-6, 0.01, 0.05 (cm^2/s) ", flat(dm.select(-1, 4).mul(1e4)));
-  out.writeln("N2 in the mixture (cm^2/s)                           ", flat(dm.select(-1, 0).mul(1e4)));
+  out.writeln("H2 in the mixture, x(H2) = 1e-6, 0.01, 0.05 (cm^2/s) ", dm.select(-1, 4).mul(1e4));
+  out.writeln("N2 in the mixture (cm^2/s)                           ", dm.select(-1, 0).mul(1e4));
   const auto dc = model.mixture_diffusion_chemkin(sp, x, p);
-  out.writeln("H2, chemkin-weighted form (cm^2/s)                   ", flat(dc.select(-1, 4).mul(1e4)));
-  out.writeln("N2, chemkin-weighted form (cm^2/s)                   ", flat(dc.select(-1, 0).mul(1e4)));
+  out.writeln("H2, chemkin-weighted form (cm^2/s)                   ", dc.select(-1, 4).mul(1e4));
+  out.writeln("N2, chemkin-weighted form (cm^2/s)                   ", dc.select(-1, 0).mul(1e4));
 }
 ```
 
@@ -215,7 +212,6 @@ namespace tr = pluss::ma::natsci::chemistry::transport;
 
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::vector<double> v, std::int64_t r, std::int64_t c) { return pluss::make_series(v, {r, c}).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 // Lennard-Jones data: geometry (0 atom, 1 linear), well depth / k_B in K, diameter in angstrom, dipole, rotational relaxation, molar mass in kg/mol
 static std::vector<tr::SpeciesData> gases() {
@@ -233,11 +229,11 @@ int main() {
   // mass fractions of a hydrogen-nitrogen mixture (10 % H2 by mass) fed as if they were mole fractions
   const auto mass = vec({0.9, 0.0, 0.0, 0.0, 0.1});
   const auto mole = model.mole_fractions(mass);
-  out.writeln("mole fractions from mass fractions : ", flat(mole));
-  out.writeln("viscosity with the right fractions : ", flat(model.mixture_viscosity(sp, mole).mul(1e6)));
-  out.writeln("viscosity with mass used as mole   : ", flat(model.mixture_viscosity(sp, mass).mul(1e6)));
+  out.writeln("mole fractions from mass fractions : ", mole);
+  out.writeln("viscosity with the right fractions : ", model.mixture_viscosity(sp, mole).mul(1e6));
+  out.writeln("viscosity with mass used as mole   : ", model.mixture_viscosity(sp, mass).mul(1e6));
   // the stored binary diffusion is at one pascal: it is large until divided by the pressure
-  out.writeln("D(N2, O2) stored (m^2/s)           : ", flat(model.binary_diffusion(vec({300.0})).select(-2, 0).select(-1, 1)));
+  out.writeln("D(N2, O2) stored (m^2/s)           : ", model.binary_diffusion(vec({300.0})).select(-2, 0).select(-1, 1));
 }
 ```
 

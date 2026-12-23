@@ -10,7 +10,6 @@ static pluss::Series cx(const std::vector<double> &re, const std::vector<double>
   return pluss::series::complex(pluss::make_series(re, shape).to(f64), pluss::make_series(im, shape).to(f64));
 }
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -19,9 +18,9 @@ int main() {
   const double r = 1.0 / std::sqrt(2.0);
   const auto amplitudes = cx({r, 0.0, 0.0, r}, {0.0, 0.0, 0.0, 0.0}, {4});
   const auto one_system = quantum::density(quantum::ket(amplitudes));
-  out.writeln("no subsystem sizes: purity of what is kept ", flat(quantum::purity(quantum::partial_trace(one_system, {0}))));
+  out.writeln("no subsystem sizes: purity of what is kept ", quantum::purity(quantum::partial_trace(one_system, {0})).real());
   const auto two_atoms = quantum::density(quantum::ket(amplitudes, {2, 2}));
-  out.writeln("sizes {2, 2}: purity of atom 0 ", flat(quantum::purity(quantum::partial_trace(two_atoms, {0}))));
+  out.writeln("sizes {2, 2}: purity of atom 0 ", quantum::purity(quantum::partial_trace(two_atoms, {0})).real());
   try {
     quantum::partial_trace(one_system, {1});
   } catch (const pluss::Error &e) {

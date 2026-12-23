@@ -28,7 +28,6 @@ static pluss::Series cx(const std::vector<double> &re, const std::vector<double>
   return pluss::series::complex(pluss::make_series(re, shape).to(f64), pluss::make_series(im, shape).to(f64));
 }
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -43,10 +42,10 @@ int main() {
   const auto times = vec({0.0, 0.5, 1.0, 1.5, std::numbers::pi / 2.0, std::numbers::pi});
   const auto states = quantum::schrod(hamiltonian, lower, times);
   const auto upper_probability = quantum::prob(states).select(-1, 1);
-  out.writeln("time                          ", flat(times));
-  out.writeln("probability of the upper level ", flat(upper_probability));
-  out.writeln("exact sin^2(omega t / 2)       ", flat(times.mul(omega / 2.0).sin().square()));
-  out.writeln("norm of the state              ", flat(quantum::norm(states)));
+  out.writeln("time                          ", times);
+  out.writeln("probability of the upper level ", upper_probability);
+  out.writeln("exact sin^2(omega t / 2)       ", times.mul(omega / 2.0).sin().square());
+  out.writeln("norm of the state              ", quantum::norm(states));
 }
 ```
 
@@ -83,7 +82,6 @@ static pluss::Series cx(const std::vector<double> &re, const std::vector<double>
   return pluss::series::complex(pluss::make_series(re, shape).to(f64), pluss::make_series(im, shape).to(f64));
 }
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -96,7 +94,7 @@ int main() {
   const auto t = pluss::series::arange(0, 401, 1, pluss::ScalarType::Float64).mul(0.02);
   for (double delta : {0.0, 1.0, 2.0, 4.0}) {
     const auto h = quantum::op(sx.mul(omega / 2.0).add(sz.mul(delta / 2.0)));
-    const auto p = flat(quantum::prob(quantum::schrod(h, lower, t)).select(-1, 1));
+    const auto p = (quantum::prob(quantum::schrod(h, lower, t)).select(-1, 1)).items<double>();
     out.writeln("detuning ", delta, ": peak probability of the upper level = ", *std::max_element(p.begin(), p.end()), ", predicted ", omega * omega / (omega * omega + delta * delta));
   }
 }
@@ -134,7 +132,6 @@ static pluss::Series cx(const std::vector<double> &re, const std::vector<double>
   return pluss::series::complex(pluss::make_series(re, shape).to(f64), pluss::make_series(im, shape).to(f64));
 }
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -144,27 +141,27 @@ int main() {
   // the second argument says the four amplitudes describe two two-level systems, so that one of them can be traced out
   const auto bell = quantum::ket(cx({r, 0.0, 0.0, r}, {0.0, 0.0, 0.0, 0.0}, {4}), {2, 2});
   const auto pair = quantum::density(bell);
-  out.writeln("purity of the pair                = ", flat(quantum::purity(pair)));
+  out.writeln("purity of the pair                = ", quantum::purity(pair).real());
   const auto first = quantum::partial_trace(pair, {0});
-  out.writeln("purity of one atom                = ", flat(quantum::purity(first)));
-  out.writeln("entropy of one atom (bits)        = ", flat(quantum::entropy(first)));
+  out.writeln("purity of one atom                = ", quantum::purity(first).real());
+  out.writeln("entropy of one atom (bits)        = ", quantum::entropy(first));
   // a product state has no entanglement
   const auto zero = quantum::ket(cx({1.0, 0.0}, {0.0, 0.0}, {2}));
   const auto product = quantum::density(quantum::tensor(zero, zero));
-  out.writeln("entropy of one atom of |00>       = ", flat(quantum::entropy(quantum::partial_trace(product, {0}))));
+  out.writeln("entropy of one atom of |00>       = ", quantum::entropy(quantum::partial_trace(product, {0})));
   // the overlap between the entangled pair and the product state
-  out.writeln("fidelity of the pair with |00>    = ", flat(quantum::fidelity(quantum::tensor(zero, zero), pair)));
+  out.writeln("fidelity of the pair with |00>    = ", quantum::fidelity(quantum::tensor(zero, zero), pair));
 }
 ```
 
 Output
 
 ```text
-purity of the pair                = [1.0000]
-purity of one atom                = [0.5000]
-entropy of one atom (bits)        = [1.0000]
-entropy of one atom of |00>       = [0.0000]
-fidelity of the pair with |00>    = [0.5000]
+purity of the pair                = 1.0000
+purity of one atom                = 0.5000
+entropy of one atom (bits)        = 1.0000
+entropy of one atom of |00>       = 0.0000
+fidelity of the pair with |00>    = 0.5000
 ```
 <!-- /example -->
 
@@ -196,7 +193,6 @@ static pluss::Series cx(const std::vector<double> &re, const std::vector<double>
   return pluss::series::complex(pluss::make_series(re, shape).to(f64), pluss::make_series(im, shape).to(f64));
 }
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -206,9 +202,9 @@ int main() {
   const auto times = vec({0.0, 1.0, 2.0, 3.0});
   const auto good = quantum::op(cx({0.0, 1.0, 1.0, 0.0}, {0.0, 0.0, 0.0, 0.0}, {2, 2}));
   const auto bad = quantum::op(cx({0.0, 1.0, 0.5, 0.0}, {0.0, 0.0, 0.0, 0.0}, {2, 2}));
-  out.writeln("norm, Hermitian Hamiltonian     ", flat(quantum::norm(quantum::schrod(good, lower, times))));
+  out.writeln("norm, Hermitian Hamiltonian     ", quantum::norm(quantum::schrod(good, lower, times)));
   try {
-    out.writeln("norm, non-Hermitian Hamiltonian ", flat(quantum::norm(quantum::schrod(bad, lower, times))));
+    out.writeln("norm, non-Hermitian Hamiltonian ", quantum::norm(quantum::schrod(bad, lower, times)));
   } catch (const pluss::Error &e) {
     out.writeln("non-Hermitian Hamiltonian: ", e.message());
   }
@@ -241,7 +237,6 @@ static pluss::Series cx(const std::vector<double> &re, const std::vector<double>
   return pluss::series::complex(pluss::make_series(re, shape).to(f64), pluss::make_series(im, shape).to(f64));
 }
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -250,9 +245,9 @@ int main() {
   const double r = 1.0 / std::sqrt(2.0);
   const auto amplitudes = cx({r, 0.0, 0.0, r}, {0.0, 0.0, 0.0, 0.0}, {4});
   const auto one_system = quantum::density(quantum::ket(amplitudes));
-  out.writeln("no subsystem sizes: purity of what is kept ", flat(quantum::purity(quantum::partial_trace(one_system, {0}))));
+  out.writeln("no subsystem sizes: purity of what is kept ", quantum::purity(quantum::partial_trace(one_system, {0})).real());
   const auto two_atoms = quantum::density(quantum::ket(amplitudes, {2, 2}));
-  out.writeln("sizes {2, 2}: purity of atom 0 ", flat(quantum::purity(quantum::partial_trace(two_atoms, {0}))));
+  out.writeln("sizes {2, 2}: purity of atom 0 ", quantum::purity(quantum::partial_trace(two_atoms, {0})).real());
   try {
     quantum::partial_trace(one_system, {1});
   } catch (const pluss::Error &e) {
@@ -264,8 +259,8 @@ int main() {
 Output
 
 ```text
-no subsystem sizes: purity of what is kept [1.0000]
-sizes {2, 2}: purity of atom 0 [0.5000]
+no subsystem sizes: purity of what is kept 1.0000
+sizes {2, 2}: purity of atom 0 0.5000
 asking for atom 1 of the single system: natsci::common::quantum::partial_trace: kept subsystem index is out of range
 ```
 <!-- /example -->

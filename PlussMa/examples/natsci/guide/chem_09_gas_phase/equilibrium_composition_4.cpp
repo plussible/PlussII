@@ -10,7 +10,6 @@ namespace eq = chem::equilibrium;
 namespace rx = chem::reactor;
 
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 // A toy dissociation X2 -> 2 X with constant heat capacities. Thermodynamic data in the seven-coefficient polynomial form:
 // cp/R = a1, h/RT = a1 + a6/T, s/R = a1 ln T + a7 (the other coefficients are zero).
@@ -54,7 +53,7 @@ int main() {
   eq::Options few;
   few.max_iterations = 2;
   const auto r = eq::tp(m, vec({1000.0}), vec({101325.0}), b0, few);
-  out.writeln("2 iterations : converged ", r.converged ? "yes" : "no", ", moles X2, X ", flat(r.moles));
+  out.writeln("2 iterations : converged ", r.converged ? "yes" : "no", ", moles X2, X ", r.moles);
   const auto ok = eq::tp(m, vec({1000.0}), vec({101325.0}), b0);
-  out.writeln("default      : converged ", ok.converged ? "yes" : "no", ", moles X2, X ", flat(ok.moles));
+  out.writeln("default      : converged ", ok.converged ? "yes" : "no", ", moles X2, X ", ok.moles);
 }

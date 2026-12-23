@@ -22,7 +22,6 @@ namespace biology = pluss::ma::natsci::biology;
 namespace neuro = biology::neuroscience;
 
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -41,8 +40,8 @@ int main() {
   options.t_end = 500.0;
   options.max_spikes = 200;
   const auto run = neuro::simulate_izhikevich(state0, 10.0, p, options);
-  out.writeln("regular spiking, chattering, low-threshold spiking, fast spiking: spikes in 500 ms = ", flat(run.count));
-  const auto t = flat(run.times);
+  out.writeln("regular spiking, chattering, low-threshold spiking, fast spiking: spikes in 500 ms = ", run.count);
+  const auto t = run.times.reshape({-1}).items<double>();
   const std::vector<std::string> names = {"regular spiking", "chattering", "low-threshold spiking", "fast spiking"};
   for (int lane = 0; lane < 4; ++lane) {
     std::vector<double> first;
@@ -81,7 +80,6 @@ using namespace pluss::tils;
 namespace biology = pluss::ma::natsci::biology;
 namespace dynamics = biology::dynamics;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 namespace neuro = biology::neuroscience;
 int main() {
@@ -93,9 +91,9 @@ int main() {
   const auto state0 = v0.unsqueeze(-1).unite(std::vector<pluss::Series>{v0.mul(0.2).unsqueeze(-1)}, -1);
   neuro::SpikeOptions options; options.dt = 0.1; options.t_end = 500.0; options.max_spikes = 200;
   const auto run = neuro::simulate_izhikevich(state0, current, {}, options);
-  out.writeln("input current      ", flat(current));
-  out.writeln("spikes in 500 ms   ", flat(run.count));
-  out.writeln("first spike (ms)   ", std::vector<double>{flat(run.times)[0], flat(run.times)[200], flat(run.times)[400], flat(run.times)[600], flat(run.times)[800]});
+  out.writeln("input current      ", current);
+  out.writeln("spikes in 500 ms   ", run.count);
+  out.writeln("first spike (ms)   ", std::vector<double>{(run.times).reshape({-1}).select(0, 0).item<double>(), (run.times).reshape({-1}).select(0, 200).item<double>(), (run.times).reshape({-1}).select(0, 400).item<double>(), (run.times).reshape({-1}).select(0, 600).item<double>(), (run.times).reshape({-1}).select(0, 800).item<double>()});
 }
 ```
 
@@ -125,7 +123,6 @@ using namespace pluss::tils;
 namespace biology = pluss::ma::natsci::biology;
 namespace dynamics = biology::dynamics;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 namespace neuro = biology::neuroscience;
 int main() {
@@ -133,13 +130,13 @@ int main() {
   out.print_defaults(PrintOptions{}.fixed(4).with_sep(""));
   // FitzHugh-Nagumo: below a first threshold current the neuron rests, between the two Hopf currents it oscillates, above the second it rests again
   const auto hopf = neuro::fitzhugh_nagumo_hopf_currents(0.7, 0.8, 0.08, vec({0.0}));
-  out.writeln("Hopf currents = ", flat(hopf));
+  out.writeln("Hopf currents = ", hopf);
   for (double current : {0.0, 0.5, 1.0, 2.0}) {
     const auto rate = [&](const pluss::Series &s) { return neuro::fitzhugh_nagumo_rate(s, current); };
     auto s = vec({-1.0, 1.0});
     s = dynamics::simulate(rate, s, 0.0, 200.0, 8000);      // let the transient pass
     double lo = 1e9, hi = -1e9;
-    for (int k = 0; k < 100; ++k) { s = dynamics::simulate(rate, s, 0.0, 1.0, 50); const double v = flat(s)[0]; lo = std::min(lo, v); hi = std::max(hi, v); }
+    for (int k = 0; k < 100; ++k) { s = dynamics::simulate(rate, s, 0.0, 1.0, 50); const double v = s.reshape({-1}).select(0, 0).item<double>(); lo = std::min(lo, v); hi = std::max(hi, v); }
     out.writeln("current ", current, ": voltage range over the next 100 time units = [", lo, ", ", hi, "]");
   }
 }
@@ -180,7 +177,6 @@ namespace biology = pluss::ma::natsci::biology;
 namespace neuro = biology::neuroscience;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::initializer_list<std::initializer_list<double>> m) { return pluss::series::make(m).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -198,8 +194,8 @@ int main() {
   options.t_end = 100.0;
   options.max_spikes = 20;
   const auto run = neuro::simulate_izhikevich(state0, 10.0, p, options);
-  const auto t = flat(run.times);
-  const int count = static_cast<int>(flat(run.count)[0]);
+  const auto t = run.times.reshape({-1}).items<double>();
+  const int count = static_cast<int>(run.count.reshape({-1}).select(0, 0).item<double>());
   const auto slots = run.times.reshape({run.times.numel()});
   const double all = slots.slice(0, 0, 20, 1).sum().item<double>(), real = slots.slice(0, 0, count, 1).sum().item<double>();
   out.writeln("spikes ", count, ", slots ", 20, ", mean of all slots ", all / 20, ", mean of the real spikes ", real / count);

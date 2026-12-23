@@ -33,7 +33,6 @@ using namespace pluss::tils;
 namespace ec = pluss::ma::natsci::common::electrochem;
 
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -42,15 +41,15 @@ int main() {
   const auto temperature = vec({298.15, 298.15, 298.15, 298.15});
   const auto q = vec({0.01, 0.1, 1.0, 10.0});
   const auto e = ec::nernst(vec({0.77, 0.77, 0.77, 0.77}), temperature, 1.0, q);
-  out.writeln("reaction quotient  ", flat(q));
-  out.writeln("potential (V)      ", flat(e));
+  out.writeln("reaction quotient  ", q);
+  out.writeln("potential (V)      ", e);
   // the same quotients for a two-electron couple: the slope halves
   const auto e2 = ec::nernst(vec({0.34, 0.34, 0.34, 0.34}), temperature, 2.0, q);
-  out.writeln("two-electron (V)   ", flat(e2));
+  out.writeln("two-electron (V)   ", e2);
   // temperature changes the slope: Q = 10 at three temperatures
   const auto t3 = vec({278.15, 298.15, 318.15});
   const auto e3 = ec::nernst(vec({0.0, 0.0, 0.0}), t3, 1.0, vec({10.0, 10.0, 10.0}));
-  out.writeln("potential at Q = 10 (mV), 5/25/45 C  ", flat(e3.mul(1000.0)));
+  out.writeln("potential at Q = 10 (mV), 5/25/45 C  ", e3.mul(1000.0));
 }
 ```
 
@@ -79,21 +78,20 @@ using namespace pluss::tils;
 namespace ec = pluss::ma::natsci::common::electrochem;
 
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
   out.print_defaults(PrintOptions{}.fixed(4).with_sep(""));
   // equilibrium potentials of K+ across a membrane at body temperature: outside 5 mM, inside 140 mM
   const auto t = vec({310.0});
-  out.writeln("K+  (mV)  ", flat(ec::ion_potential(vec({5.0}), vec({140.0}), 1.0, t).mul(1000.0)));
+  out.writeln("K+  (mV)  ", ec::ion_potential(vec({5.0}), vec({140.0}), 1.0, t).mul(1000.0));
   // Na+ outside 145 mM, inside 12 mM; Cl- (valence -1) outside 110 mM, inside 10 mM; Ca2+ outside 2 mM, inside 0.0001 mM
-  out.writeln("Na+ (mV)  ", flat(ec::ion_potential(vec({145.0}), vec({12.0}), 1.0, t).mul(1000.0)));
-  out.writeln("Cl- (mV)  ", flat(ec::ion_potential(vec({110.0}), vec({10.0}), -1.0, t).mul(1000.0)));
-  out.writeln("Ca2+ (mV) ", flat(ec::ion_potential(vec({2.0}), vec({0.0001}), 2.0, t).mul(1000.0)));
+  out.writeln("Na+ (mV)  ", ec::ion_potential(vec({145.0}), vec({12.0}), 1.0, t).mul(1000.0));
+  out.writeln("Cl- (mV)  ", ec::ion_potential(vec({110.0}), vec({10.0}), -1.0, t).mul(1000.0));
+  out.writeln("Ca2+ (mV) ", ec::ion_potential(vec({2.0}), vec({0.0001}), 2.0, t).mul(1000.0));
   // the ratio of concentrations decides, not their size: ten-fold ratio at four temperatures
   const auto tt = vec({273.15, 293.15, 310.0, 330.0});
-  out.writeln("ten-fold K+ ratio (mV)  ", flat(ec::ion_potential(vec({1.0, 1.0, 1.0, 1.0}), vec({0.1, 0.1, 0.1, 0.1}), 1.0, tt).mul(1000.0)));
+  out.writeln("ten-fold K+ ratio (mV)  ", ec::ion_potential(vec({1.0, 1.0, 1.0, 1.0}), vec({0.1, 0.1, 0.1, 0.1}), 1.0, tt).mul(1000.0));
 }
 ```
 
@@ -123,7 +121,6 @@ using namespace pluss::tils;
 namespace ec = pluss::ma::natsci::common::electrochem;
 
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -131,12 +128,12 @@ int main() {
   // reaction Gibbs energies in kJ/mol for 2-electron cells: Daniell cell (-212.3), hydrogen-oxygen to liquid water (-237.1)
   const auto dg = vec({-212.3e3, -237.1e3, -150.0e3});
   const auto e0 = ec::standard_cell_potential(dg, 2.0);
-  out.writeln("standard cell potential (V)  ", flat(e0));
+  out.writeln("standard cell potential (V)  ", e0);
   // a cell with E0 = 1.10 V, n = 2, at 298.15 K, run from the Nernst equation to equilibrium
   const auto q = vec({1e-4, 1e-2, 1.0, 1e2, 1e4});
   const auto e = ec::nernst(vec({1.10, 1.10, 1.10, 1.10, 1.10}), vec({298.15, 298.15, 298.15, 298.15, 298.15}), 2.0, q);
-  out.writeln("Q                       ", flat(q));
-  out.writeln("cell potential (V)      ", flat(e));
+  out.writeln("Q                       ", q);
+  out.writeln("cell potential (V)      ", e);
   // the equilibrium constant follows from E0: ln K = n F E0 / (R T)
   const double lnk = 2.0 * ec::faraday() * 1.10 / (ec::gas_constant() * 298.15);
   out.writeln("log10 K for E0 = 1.10 V = ", std::vector<double>{lnk / std::log(10.0)});
@@ -175,7 +172,6 @@ using namespace pluss::tils;
 namespace ec = pluss::ma::natsci::common::electrochem;
 
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -194,8 +190,8 @@ int main() {
   // a mistake that does not throw: the electron number in the wrong place changes the answer silently
   const auto good = ec::nernst(vec({0.0}), vec({298.15}), 2.0, vec({10.0}));
   const auto wrong = ec::nernst(vec({0.0}), vec({298.15}), 1.0, vec({10.0}));
-  out.writeln("n = 2 (mV): ", flat(good.mul(1000.0)));
-  out.writeln("n = 1 (mV): ", flat(wrong.mul(1000.0)));
+  out.writeln("n = 2 (mV): ", good.mul(1000.0));
+  out.writeln("n = 1 (mV): ", wrong.mul(1000.0));
 }
 ```
 

@@ -7,7 +7,6 @@ namespace population = biology::population;
 namespace dynamics = biology::dynamics;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::initializer_list<std::initializer_list<double>> m) { return pluss::series::make(m).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 namespace demography = population::demography;
 namespace structured = population::structured;
@@ -23,9 +22,9 @@ int main() {
   };
   const auto theta = vec({0.4, 0.8});
   const auto grad = demography::lambda_gradient(matrix_of, theta);
-  out.writeln("lambda at (s_j = 0.4, s_a = 0.8) = ", flat(structured::dominant(matrix_of(theta)).lambda));
-  out.writeln("d lambda / d s_j, d lambda / d s_a = ", flat(grad));
+  out.writeln("lambda at (s_j = 0.4, s_a = 0.8) = ", structured::dominant(matrix_of(theta)).lambda);
+  out.writeln("d lambda / d s_j, d lambda / d s_a = ", grad);
   // the same gradient for several adult survivals in one batch
   const auto batch = vec({0.4, 0.5, 0.4, 0.8, 0.4, 0.95}).reshape({3, 2});
-  out.writeln("batched gradients (s_j, s_a per row) = ", flat(demography::lambda_gradient(matrix_of, batch)));
+  out.writeln("batched gradients (s_j, s_a per row) = ", demography::lambda_gradient(matrix_of, batch));
 }

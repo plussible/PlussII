@@ -6,7 +6,6 @@ namespace biology = pluss::ma::natsci::biology;
 namespace neuro = biology::neuroscience;
 
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -25,8 +24,8 @@ int main() {
   options.t_end = 500.0;
   options.max_spikes = 200;
   const auto run = neuro::simulate_izhikevich(state0, 10.0, p, options);
-  out.writeln("regular spiking, chattering, low-threshold spiking, fast spiking: spikes in 500 ms = ", flat(run.count));
-  const auto t = flat(run.times);
+  out.writeln("regular spiking, chattering, low-threshold spiking, fast spiking: spikes in 500 ms = ", run.count);
+  const auto t = run.times.reshape({-1}).items<double>();
   const std::vector<std::string> names = {"regular spiking", "chattering", "low-threshold spiking", "fast spiking"};
   for (int lane = 0; lane < 4; ++lane) {
     std::vector<double> first;

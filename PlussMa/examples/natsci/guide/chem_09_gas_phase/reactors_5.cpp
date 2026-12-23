@@ -10,7 +10,6 @@ namespace eq = chem::equilibrium;
 namespace rx = chem::reactor;
 
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 // A toy dissociation X2 -> 2 X with constant heat capacities. Thermodynamic data in the seven-coefficient polynomial form:
 // cp/R = a1, h/RT = a1 + a6/T, s/R = a1 ln T + a7 (the other coefficients are zero).
@@ -46,7 +45,7 @@ int main() {
   const std::vector<double> times{0.0, 1e-5, 1e-4, 1e-3, 1e-2};
   const auto path = rx::trajectory(m, y0, times, false);
   out.writeln("shape [times, vessels, 1 + species] ", path.sizes()[0], " x ", path.sizes()[1], " x ", path.sizes()[2]);
-  out.writeln("fraction of X2 left at 10, 100, 1000, 10000 microseconds, vessel at 1400 K ", flat(path.slice(0, 1, 5, 1).select(-1, 1).select(-1, 0).div(c[0])));
-  out.writeln("1700 K ", flat(path.slice(0, 1, 5, 1).select(-1, 1).select(-1, 1).div(c[2])));
-  out.writeln("2000 K ", flat(path.slice(0, 1, 5, 1).select(-1, 1).select(-1, 2).div(c[4])));
+  out.writeln("fraction of X2 left at 10, 100, 1000, 10000 microseconds, vessel at 1400 K ", path.slice(0, 1, 5, 1).select(-1, 1).select(-1, 0).div(c[0]));
+  out.writeln("1700 K ", path.slice(0, 1, 5, 1).select(-1, 1).select(-1, 1).div(c[2]));
+  out.writeln("2000 K ", path.slice(0, 1, 5, 1).select(-1, 1).select(-1, 2).div(c[4]));
 }

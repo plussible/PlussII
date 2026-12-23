@@ -9,7 +9,6 @@ namespace thermo = biology::metabolism::thermodynamics;
 namespace pathway = biology::metabolism::pathway_thermodynamics;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::initializer_list<std::initializer_list<double>> m) { return pluss::series::make(m).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -22,11 +21,11 @@ int main() {
   group.push_back({0.0, 1.0, 0.0, 0.0});
   group.push_back({-1.0, 0.0, 0.0, 5.0});
   const auto both = thermo::transformed_group_gibbs(group, ph, 3.0, ionic, t);
-  out.writeln("pH                                            ", flat(ph));
-  out.writeln("group energy relative to the major form, kJ/mol ", flat(both.div(1000.0)));
+  out.writeln("pH                                            ", ph);
+  out.writeln("group energy relative to the major form, kJ/mol ", both.div(1000.0));
   // the major microspecies alone
   const auto major = thermo::transformed_group_gibbs({group[0]}, ph, 3.0, ionic, t);
-  out.writeln("major microspecies alone, kJ/mol               ", flat(major.div(1000.0)));
+  out.writeln("major microspecies alone, kJ/mol               ", major.div(1000.0));
   // the contribution of the Legendre transform of the second microspecies at the three pH
-  out.writeln("Legendre term of the charged species, kJ/mol   ", flat(thermo::microspecies_legendre_transform(-1.0, 0.0, 0.0, ph, 3.0, ionic, t).div(1000.0)));
+  out.writeln("Legendre term of the charged species, kJ/mol   ", thermo::microspecies_legendre_transform(-1.0, 0.0, 0.0, ph, 3.0, ionic, t).div(1000.0));
 }

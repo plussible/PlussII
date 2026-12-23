@@ -25,7 +25,6 @@ using namespace pluss::tils;
 namespace biology = pluss::ma::natsci::biology;
 namespace dynamics = biology::dynamics;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 namespace tissue = biology::biomechanics::tissue;
 int main() {
@@ -33,10 +32,10 @@ int main() {
   out.print_defaults(PrintOptions{}.fixed(4).with_sep(""));
   // stress in a rubber-like solid pulled to stretch ratios 1 to 3 (Cauchy stress in units of the shear modulus 1): the neo-Hookean and Mooney-Rivlin models
   const auto lambda = vec({1.0, 1.2, 1.5, 2.0, 2.5, 3.0});
-  out.writeln("stretch                      ", flat(lambda));
-  out.writeln("neo-Hookean, uniaxial        ", flat(tissue::uniaxial_stress(tissue::neo_hookean(1.0), lambda)));
-  out.writeln("Mooney-Rivlin, uniaxial      ", flat(tissue::uniaxial_stress(tissue::mooney_rivlin(0.3, 0.2), lambda)));
-  out.writeln("neo-Hookean, equibiaxial     ", flat(tissue::equibiaxial_stress(tissue::neo_hookean(1.0), lambda)));
+  out.writeln("stretch                      ", lambda);
+  out.writeln("neo-Hookean, uniaxial        ", tissue::uniaxial_stress(tissue::neo_hookean(1.0), lambda));
+  out.writeln("Mooney-Rivlin, uniaxial      ", tissue::uniaxial_stress(tissue::mooney_rivlin(0.3, 0.2), lambda));
+  out.writeln("neo-Hookean, equibiaxial     ", tissue::equibiaxial_stress(tissue::neo_hookean(1.0), lambda));
 }
 ```
 
@@ -68,7 +67,6 @@ using namespace pluss::tils;
 namespace biology = pluss::ma::natsci::biology;
 namespace dynamics = biology::dynamics;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 namespace tissue = biology::biomechanics::tissue;
 int main() {
@@ -77,11 +75,11 @@ int main() {
   // soft tissue stiffens sharply: the exponential Fung model and the limiting-chain Gent model, with their small-strain shear moduli printed first
   const auto fung = tissue::fung(0.5, 5.0), gent = tissue::gent(1.0, 2.0), neo = tissue::neo_hookean(1.0);
   const auto like = vec({0.0});
-  out.writeln("initial shear modulus: Fung ", flat(tissue::initial_shear_modulus(fung, like)), ", Gent ", flat(tissue::initial_shear_modulus(gent, like)), ", neo-Hookean ", flat(tissue::initial_shear_modulus(neo, like)));
+  out.writeln("initial shear modulus: Fung ", tissue::initial_shear_modulus(fung, like), ", Gent ", tissue::initial_shear_modulus(gent, like), ", neo-Hookean ", tissue::initial_shear_modulus(neo, like));
   const auto lambda = vec({1.0, 1.1, 1.2, 1.3, 1.4});
-  out.writeln("stretch             ", flat(lambda));
-  out.writeln("Fung                ", flat(tissue::uniaxial_stress(fung, lambda)));
-  out.writeln("Gent                ", flat(tissue::uniaxial_stress(gent, lambda)));
+  out.writeln("stretch             ", lambda);
+  out.writeln("Fung                ", tissue::uniaxial_stress(fung, lambda));
+  out.writeln("Gent                ", tissue::uniaxial_stress(gent, lambda));
 }
 ```
 
@@ -113,7 +111,6 @@ using namespace pluss::tils;
 namespace biology = pluss::ma::natsci::biology;
 namespace dynamics = biology::dynamics;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 namespace tissue = biology::biomechanics::tissue;
 int main() {
@@ -122,14 +119,14 @@ int main() {
   // simple shear: shear stress and the normal-stress difference (the Poynting effect) against the amount of shear, for a neo-Hookean solid with modulus 1
   const auto gamma = vec({0.1, 0.25, 0.5, 1.0, 2.0});
   const auto s = tissue::simple_shear(tissue::neo_hookean(1.0), gamma);
-  out.writeln("amount of shear              ", flat(gamma));
-  out.writeln("shear stress                 ", flat(s.shear_stress));
-  out.writeln("normal stress difference     ", flat(s.normal_difference));
+  out.writeln("amount of shear              ", gamma);
+  out.writeln("shear stress                 ", s.shear_stress);
+  out.writeln("normal stress difference     ", s.normal_difference);
   // the Ogden model with three terms in uniaxial and equibiaxial tension
   const auto mu = vec({1.2, 0.02, -0.01}), alpha = vec({2.0, 8.0, -2.0});
   const auto lam = vec({1.2, 1.5, 2.0});
-  out.writeln("Ogden uniaxial at stretch 1.2, 1.5, 2   ", flat(tissue::ogden_uniaxial(lam, mu, alpha)));
-  out.writeln("Ogden small-strain shear modulus        ", flat(tissue::ogden_shear_modulus(mu, alpha)));
+  out.writeln("Ogden uniaxial at stretch 1.2, 1.5, 2   ", tissue::ogden_uniaxial(lam, mu, alpha));
+  out.writeln("Ogden small-strain shear modulus        ", tissue::ogden_shear_modulus(mu, alpha));
 }
 ```
 
@@ -140,7 +137,7 @@ amount of shear              [0.1000, 0.2500, 0.5000, 1.0000, 2.0000]
 shear stress                 [0.1000, 0.2500, 0.5000, 1.0000, 2.0000]
 normal stress difference     [0.0100, 0.0625, 0.2500, 1.0000, 4.0000]
 Ogden uniaxial at stretch 1.2, 1.5, 2   [0.8094, 2.4192, 9.3363]
-Ogden small-strain shear modulus        [1.2900]
+Ogden small-strain shear modulus        1.2900
 ```
 <!-- /example -->
 
@@ -168,24 +165,23 @@ namespace biology = pluss::ma::natsci::biology;
 namespace dynamics = biology::dynamics;
 namespace systems = biology::systems;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 namespace tissue = biology::biomechanics::tissue;
 int main() {
   OutputEngine out;
   out.print_defaults(PrintOptions{}.fixed(4).with_sep(""));
   // a stretch ratio is the new length over the old one: 1.2, not 20 (percent) and not 0.2 (strain)
   const auto neo = tissue::neo_hookean(1.0);
-  out.writeln("stress at stretch 1.2, 0.2 (strain by mistake), 20 (percent by mistake): ", flat(tissue::uniaxial_stress(neo, vec({1.2, 0.2, 20.0}))));
+  out.writeln("stress at stretch 1.2, 0.2 (strain by mistake), 20 (percent by mistake): ", tissue::uniaxial_stress(neo, vec({1.2, 0.2, 20.0})));
   // a stretch of zero or less has no meaning
-  try { out.writeln("stretch 0 and -1: ", flat(tissue::uniaxial_stress(neo, vec({0.0, -1.0})))); }
+  try { out.writeln("stretch 0 and -1: ", tissue::uniaxial_stress(neo, vec({0.0, -1.0}))); }
   catch (const pluss::Error &e) { out.writeln("stretch 0 and -1: ", e.message()); }
   // the Gent model has a limiting stretch: beyond it no stress is defined
   const auto gent = tissue::gent(1.0, 2.0);
-  out.writeln("Gent stress at stretch 1.5: ", flat(tissue::uniaxial_stress(gent, vec({1.5}))));
-  try { out.writeln("Gent stress at stretch 2.5: ", flat(tissue::uniaxial_stress(gent, vec({2.5})))); }
+  out.writeln("Gent stress at stretch 1.5: ", tissue::uniaxial_stress(gent, vec({1.5})));
+  try { out.writeln("Gent stress at stretch 2.5: ", tissue::uniaxial_stress(gent, vec({2.5}))); }
   catch (const pluss::Error &e) { out.writeln("Gent stress at stretch 2.5: ", e.message()); }
   // uniaxial and equibiaxial pulls are not interchangeable
-  out.writeln("stretch 2: uniaxial, equibiaxial = ", std::vector<double>{flat(tissue::uniaxial_stress(neo, vec({2.0})))[0], flat(tissue::equibiaxial_stress(neo, vec({2.0})))[0]});
+  out.writeln("stretch 2: uniaxial, equibiaxial = ", std::vector<double>{(tissue::uniaxial_stress(neo, vec({2.0}))).reshape({-1}).select(0, 0).item<double>(), (tissue::equibiaxial_stress(neo, vec({2.0}))).reshape({-1}).select(0, 0).item<double>()});
 }
 ```
 

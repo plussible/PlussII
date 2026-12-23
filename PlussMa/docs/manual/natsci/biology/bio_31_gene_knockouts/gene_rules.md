@@ -24,7 +24,6 @@ namespace biology = pluss::ma::natsci::biology;
 namespace metabolism = biology::metabolism;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::initializer_list<std::initializer_list<double>> m) { return pluss::series::make(m).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 // metabolites A, B, C; reactions: 0 uptake -> A, 1 A -> B, 2 A -> C, 3 C -> B, 4 B -> biomass
 static metabolism::Network bypass() {
   metabolism::Network net;
@@ -45,11 +44,11 @@ int main() {
   // which reactions work when one gene is deleted? present = 1 means the gene is there
   const auto present = pluss::series::make({{1.0, 1.0, 1.0, 1.0, 1.0}, {1.0, 1.0, 0.0, 1.0, 1.0}, {1.0, 1.0, 1.0, 0.0, 1.0}, {1.0, 1.0, 1.0, 1.0, 0.0}}).to(pluss::ScalarType::Float64);
   const auto active = rules.active(present);
-  out.writeln("activity of the five reactions, wild type          ", flat(active.select(0, 0)));
-  out.writeln("activity with g3 deleted (complex and isozyme)     ", flat(active.select(0, 1)));
-  out.writeln("activity with g4 deleted (the complex fails)       ", flat(active.select(0, 2)));
-  out.writeln("activity with g5 deleted (the isozyme is covered)  ", flat(active.select(0, 3)));
-  out.writeln("reaction mask for g3 deleted (1 = forced to zero)  ", flat(rules.reaction_mask(pluss::series::make({{0.0, 0.0, 1.0, 0.0, 0.0}}).to(pluss::ScalarType::Float64))));
+  out.writeln("activity of the five reactions, wild type          ", active.select(0, 0));
+  out.writeln("activity with g3 deleted (complex and isozyme)     ", active.select(0, 1));
+  out.writeln("activity with g4 deleted (the complex fails)       ", active.select(0, 2));
+  out.writeln("activity with g5 deleted (the isozyme is covered)  ", active.select(0, 3));
+  out.writeln("reaction mask for g3 deleted (1 = forced to zero)  ", rules.reaction_mask(pluss::series::make({{0.0, 0.0, 1.0, 0.0, 0.0}}).to(pluss::ScalarType::Float64)));
 }
 ```
 
@@ -66,7 +65,7 @@ activity of the five reactions, wild type          [1.0000, 1.0000, 1.0000, 1.00
 activity with g3 deleted (complex and isozyme)     [1.0000, 1.0000, 0.0000, 1.0000, 1.0000]
 activity with g4 deleted (the complex fails)       [1.0000, 1.0000, 0.0000, 1.0000, 1.0000]
 activity with g5 deleted (the isozyme is covered)  [1.0000, 1.0000, 1.0000, 1.0000, 1.0000]
-reaction mask for g3 deleted (1 = forced to zero)  [0.0000, 0.0000, 1.0000, 0.0000, 0.0000]
+reaction mask for g3 deleted (1 = forced to zero)  [[0.0000, 0.0000, 1.0000, 0.0000, 0.0000]]
 ```
 <!-- /example -->
 
@@ -88,7 +87,6 @@ namespace biology = pluss::ma::natsci::biology;
 namespace metabolism = biology::metabolism;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::initializer_list<std::initializer_list<double>> m) { return pluss::series::make(m).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 // metabolites A, B, C; reactions: 0 uptake -> A, 1 A -> B, 2 A -> C, 3 C -> B, 4 B -> biomass
 static metabolism::Network bypass() {
   metabolism::Network net;
@@ -107,12 +105,12 @@ int main() {
   // all single-gene deletions in one batched call: one lane per gene
   const auto single = metabolism::single_gene_knockouts(net, rules, biomass);
   for (std::size_t i = 0; i < rules.genes().size(); ++i)
-    out.writeln("delete ", rules.genes()[i], "   biomass ", std::vector<double>{flat(single.objective)[i]}, "  fraction ", std::vector<double>{flat(single.ratio)[i]});
+    out.writeln("delete ", rules.genes()[i], "   biomass ", std::vector<double>{(single.objective).reshape({-1}).select(0, i).item<double>()}, "  fraction ", std::vector<double>{(single.ratio).reshape({-1}).select(0, i).item<double>()});
   // chosen sets of genes: g2 + g3 together, and g3 + g5 together (the two bypass enzymes and their backup)
   const auto sets = pluss::series::make({{0.0, 1.0, 1.0, 0.0, 0.0}, {0.0, 0.0, 1.0, 0.0, 1.0}}).to(pluss::ScalarType::Float64);
   const auto pair = metabolism::gene_knockouts(net, rules, biomass, sets);
-  out.writeln("delete g2 and g3 together, biomass ", std::vector<double>{flat(pair.objective)[0]}, "  fraction ", std::vector<double>{flat(pair.ratio)[0]});
-  out.writeln("delete g3 and g5 together, biomass ", std::vector<double>{flat(pair.objective)[1]}, "  fraction ", std::vector<double>{flat(pair.ratio)[1]});
+  out.writeln("delete g2 and g3 together, biomass ", std::vector<double>{(pair.objective).reshape({-1}).select(0, 0).item<double>()}, "  fraction ", std::vector<double>{(pair.ratio).reshape({-1}).select(0, 0).item<double>()});
+  out.writeln("delete g3 and g5 together, biomass ", std::vector<double>{(pair.objective).reshape({-1}).select(0, 1).item<double>()}, "  fraction ", std::vector<double>{(pair.ratio).reshape({-1}).select(0, 1).item<double>()});
 }
 ```
 
@@ -147,7 +145,6 @@ namespace biology = pluss::ma::natsci::biology;
 namespace metabolism = biology::metabolism;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::initializer_list<std::initializer_list<double>> m) { return pluss::series::make(m).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 // metabolites A, B, C; reactions: 0 uptake -> A, 1 A -> B, 2 A -> C, 3 C -> B, 4 B -> biomass
 static metabolism::Network bypass() {
   metabolism::Network net;
@@ -170,7 +167,7 @@ int main() {
   const auto present = pluss::make_series(rows, {8, 3}).to(pluss::ScalarType::Float64);
   const auto active = rules.active(present);
   for (int bits = 0; bits < 8; ++bits)
-    out.writeln("a,b,c present = ", std::vector<double>{static_cast<double>(bits & 1), static_cast<double>((bits >> 1) & 1), static_cast<double>((bits >> 2) & 1)}, "  active reactions ", flat(active.select(0, bits)));
+    out.writeln("a,b,c present = ", std::vector<double>{static_cast<double>(bits & 1), static_cast<double>((bits >> 1) & 1), static_cast<double>((bits >> 2) & 1)}, "  active reactions ", active.select(0, bits));
 }
 ```
 
@@ -214,7 +211,6 @@ namespace biology = pluss::ma::natsci::biology;
 namespace metabolism = biology::metabolism;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::initializer_list<std::initializer_list<double>> m) { return pluss::series::make(m).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 // metabolites A, B, C; reactions: 0 uptake -> A, 1 A -> B, 2 A -> C, 3 C -> B, 4 B -> biomass
 static metabolism::Network bypass() {
   metabolism::Network net;

@@ -12,7 +12,6 @@ static pluss::Series cx(const std::vector<double> &re, const std::vector<double>
   return pluss::series::complex(pluss::make_series(re, shape).to(f64), pluss::make_series(im, shape).to(f64));
 }
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -27,8 +26,8 @@ int main() {
   const auto times = vec({0.0, 0.5, 1.0, 1.5, std::numbers::pi / 2.0, std::numbers::pi});
   const auto states = quantum::schrod(hamiltonian, lower, times);
   const auto upper_probability = quantum::prob(states).select(-1, 1);
-  out.writeln("time                          ", flat(times));
-  out.writeln("probability of the upper level ", flat(upper_probability));
-  out.writeln("exact sin^2(omega t / 2)       ", flat(times.mul(omega / 2.0).sin().square()));
-  out.writeln("norm of the state              ", flat(quantum::norm(states)));
+  out.writeln("time                          ", times);
+  out.writeln("probability of the upper level ", upper_probability);
+  out.writeln("exact sin^2(omega t / 2)       ", times.mul(omega / 2.0).sin().square());
+  out.writeln("norm of the state              ", quantum::norm(states));
 }

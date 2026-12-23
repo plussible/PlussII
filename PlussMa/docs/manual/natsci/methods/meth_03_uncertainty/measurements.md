@@ -32,7 +32,6 @@ using namespace pluss::tils;
 namespace common = pluss::ma::natsci::common;
 namespace units = common::units;
 using pluss::Series;
-static std::vector<double> flat(const Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 
 int main() {
@@ -81,7 +80,6 @@ using namespace pluss::tils;
 namespace common = pluss::ma::natsci::common;
 namespace units = common::units;
 using pluss::Series;
-static std::vector<double> flat(const Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -92,11 +90,11 @@ int main() {
   const common::Measurement<common::Length, Series> b(Lengths::from_si(pluss::series::make({0.5, 0.5, 0.5, 0.5, 0.5})), Lengths::from_si(pluss::series::make({0.1, 0.2, 0.1, 0.2, 0.1})));
   const auto sum = a + b;
   const auto diff = a - b;
-  out.writeln("a + b      = ", flat(sum.value().si_value()), " +- ", flat(sum.standard_uncertainty().si_value()));
-  out.writeln("a - b      = ", flat(diff.value().si_value()), " +- ", flat(diff.standard_uncertainty().si_value()));
+  out.writeln("a + b      = ", sum.value().si_value(), " +- ", sum.standard_uncertainty().si_value());
+  out.writeln("a - b      = ", diff.value().si_value(), " +- ", diff.standard_uncertainty().si_value());
   const auto area = a * b;
-  out.writeln("a * b      = ", flat(area.value().si_value()), " +- ", flat(area.standard_uncertainty().si_value()), " m^2");
-  out.writeln("relative   = ", flat(a.relative_standard_uncertainty()));
+  out.writeln("a * b      = ", area.value().si_value(), " +- ", area.standard_uncertainty().si_value(), " m^2");
+  out.writeln("relative   = ", a.relative_standard_uncertainty());
 }
 ```
 
@@ -127,7 +125,6 @@ using namespace pluss::tils;
 namespace common = pluss::ma::natsci::common;
 namespace units = common::units;
 using pluss::Series;
-static std::vector<double> flat(const Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -139,9 +136,9 @@ int main() {
   const common::Measurement<common::Length, Series> x(Lengths::from_si(raw), Lengths::from_si(pluss::series::make({0.3, 0.4})));
   const common::Measurement<common::Length, Series> y(Lengths::from_si(pluss::series::make({1.0, 2.0})), Lengths::from_si(pluss::series::make({0.4, 0.3})));
   const auto sum = x + y;
-  out.writeln("sum = ", flat(sum.value().si_value()), " +- ", flat(sum.standard_uncertainty().si_value()));
+  out.writeln("sum = ", sum.value().si_value(), " +- ", sum.standard_uncertainty().si_value());
   sum.value().si_value().sum().reverse();
-  out.writeln("d(sum of values)/d(raw reading) = ", flat(raw.sensitivity()));
+  out.writeln("d(sum of values)/d(raw reading) = ", raw.sensitivity());
 }
 ```
 
@@ -177,7 +174,6 @@ using namespace pluss::tils;
 namespace common = pluss::ma::natsci::common;
 namespace units = common::units;
 using pluss::Series;
-static std::vector<double> flat(const Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -214,7 +210,6 @@ using namespace pluss::tils;
 namespace common = pluss::ma::natsci::common;
 namespace units = common::units;
 using pluss::Series;
-static std::vector<double> flat(const Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;

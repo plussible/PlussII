@@ -32,7 +32,6 @@ namespace dynamics = natsci::common::dynamics;
 namespace ecology = biology::population::ecology;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::initializer_list<std::initializer_list<double>> m) { return pluss::series::make(m).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -42,12 +41,12 @@ int main() {
   for (double e : {0.1, 0.3, 0.5}) {
     const auto rate = [&](const pluss::Series &p) { return ecology::levins_rate(p, c, e); };
     const auto settled = dynamics::simulate(rate, vec({0.05}), 0.0, 200.0, 4000);
-    out.writeln("extinction ", e, ": formula 1 - e/c = ", flat(ecology::levins_equilibrium(c, e, vec({0.0})))[0], ", simulated ", flat(settled)[0]);
+    out.writeln("extinction ", e, ": formula 1 - e/c = ", (ecology::levins_equilibrium(c, e, vec({0.0}))).reshape({-1}).select(0, 0).item<double>(), ", simulated ", (settled).reshape({-1}).select(0, 0).item<double>());
   }
   // with the rescue effect extinction falls as more patches are occupied (rate e p (1 - p)): the net rate is (c - e) p (1 - p), so the metapopulation fills up or dies out
   for (double e : {0.3, 0.5}) {
     const auto rescue = [&](const pluss::Series &p) { return ecology::levins_rate(p, c, e, true); };
-    out.writeln("rescue effect, extinction ", e, ": p after 200 time units ", flat(dynamics::simulate(rescue, vec({0.05}), 0.0, 200.0, 4000))[0]);
+    out.writeln("rescue effect, extinction ", e, ": p after 200 time units ", (dynamics::simulate(rescue, vec({0.05}), 0.0, 200.0, 4000)).reshape({-1}).select(0, 0).item<double>());
   }
 }
 ```
@@ -83,7 +82,6 @@ namespace dynamics = natsci::common::dynamics;
 namespace ecology = biology::population::ecology;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::initializer_list<std::initializer_list<double>> m) { return pluss::series::make(m).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -91,10 +89,10 @@ int main() {
   // four patches on a line; connectivity[i][j] says how strongly occupied patch j seeds patch i. Patch 3 is isolated from the rest
   const auto near = mat({{0.0, 0.8, 0.2, 0.0}, {0.8, 0.0, 0.8, 0.0}, {0.2, 0.8, 0.0, 0.05}, {0.0, 0.0, 0.05, 0.0}});
   const auto capacity = ecology::metapopulation_capacity(near);
-  out.writeln("metapopulation capacity (largest eigenvalue) = ", flat(capacity)[0]);
+  out.writeln("metapopulation capacity (largest eigenvalue) = ", (capacity).reshape({-1}).select(0, 0).item<double>());
   for (double e : {0.6, 1.2, 2.0}) {
     const auto rate = [&](const pluss::Series &p) { return ecology::patch_occupancy_rate(p, near, e); };
-    out.writeln("extinction ", e, ": occupancy after 300 time units ", flat(dynamics::simulate(rate, vec({0.5, 0.5, 0.5, 0.5}), 0.0, 300.0, 6000)));
+    out.writeln("extinction ", e, ": occupancy after 300 time units ", dynamics::simulate(rate, vec({0.5, 0.5, 0.5, 0.5}), 0.0, 300.0, 6000));
   }
 }
 ```
@@ -129,18 +127,17 @@ namespace dynamics = natsci::common::dynamics;
 namespace ecology = biology::population::ecology;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::initializer_list<std::initializer_list<double>> m) { return pluss::series::make(m).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
   out.print_defaults(PrintOptions{}.fixed(4).with_sep(""));
   // a logistic stock (r = 0.5, K = 100) fished with effort E at catchability q = 0.01: dN/dt = r N (1 - N/K) - q E N
   const double r = 0.5, K = 100.0, q = 0.01;
-  out.writeln("maximum sustainable yield r K / 4 = ", flat(ecology::maximum_sustainable_yield(r, K, vec({0.0})))[0]);
+  out.writeln("maximum sustainable yield r K / 4 = ", (ecology::maximum_sustainable_yield(r, K, vec({0.0}))).reshape({-1}).select(0, 0).item<double>());
   for (double effort : {5.0, 12.5, 25.0, 40.0, 60.0}) {
     const auto n = ecology::effort_equilibrium(r, K, q, effort, vec({0.0}));
     const auto y = ecology::effort_yield(r, K, q, effort, vec({0.0}));
-    out.writeln("effort ", effort, ": stock ", flat(n)[0], ", yield ", flat(y)[0]);
+    out.writeln("effort ", effort, ": stock ", (n).reshape({-1}).select(0, 0).item<double>(), ", yield ", (y).reshape({-1}).select(0, 0).item<double>());
   }
 }
 ```
@@ -183,7 +180,6 @@ namespace dynamics = natsci::common::dynamics;
 namespace ecology = biology::population::ecology;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::initializer_list<std::initializer_list<double>> m) { return pluss::series::make(m).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -192,13 +188,13 @@ int main() {
   const double r = 0.5, K = 100.0;
   for (double h : {5.0, 10.0, 12.5, 15.0}) {
     const auto eq = ecology::constant_yield_equilibria(r, K, h, vec({0.0}));
-    out.writeln("quota ", h, ": exists ", flat(eq.exists)[0], ", stable stock ", flat(eq.stable)[0], ", unstable stock ", flat(eq.unstable)[0]);
+    out.writeln("quota ", h, ": exists ", (eq.exists).reshape({-1}).select(0, 0).item<double>(), ", stable stock ", (eq.stable).reshape({-1}).select(0, 0).item<double>(), ", unstable stock ", (eq.unstable).reshape({-1}).select(0, 0).item<double>());
   }
   // a population started below the unstable equilibrium (27.6393) collapses even though the quota is below the maximum
   const auto rate = [&](const pluss::Series &n) { return ecology::constant_yield_rate(n, r, K, 10.0); };
   for (double n0 : {30.0, 27.0}) {
-    out.writeln("quota 10, start ", n0, ": stock at times 5, 10, 14 = ", flat(dynamics::simulate(rate, vec({n0}), 0.0, 5.0, 500))[0], ", ",
-                flat(dynamics::simulate(rate, vec({n0}), 0.0, 10.0, 1000))[0], ", ", flat(dynamics::simulate(rate, vec({n0}), 0.0, 14.0, 1400))[0]);
+    out.writeln("quota 10, start ", n0, ": stock at times 5, 10, 14 = ", (dynamics::simulate(rate, vec({n0}), 0.0, 5.0, 500)).reshape({-1}).select(0, 0).item<double>(), ", ",
+                (dynamics::simulate(rate, vec({n0}), 0.0, 10.0, 1000)).reshape({-1}).select(0, 0).item<double>(), ", ", (dynamics::simulate(rate, vec({n0}), 0.0, 14.0, 1400)).reshape({-1}).select(0, 0).item<double>());
   }
 }
 ```
@@ -233,17 +229,16 @@ namespace dynamics = natsci::common::dynamics;
 namespace ecology = biology::population::ecology;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::initializer_list<std::initializer_list<double>> m) { return pluss::series::make(m).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
   out.print_defaults(PrintOptions{}.fixed(4).with_sep(""));
   // fishing harder than r/q leaves a negative stock; asking for an unsustainable quota has no equilibrium to report
   const double r = 0.5, K = 100.0, q = 0.01;
-  out.writeln("effort 40 (r/q = 50): stock ", flat(ecology::effort_equilibrium(r, K, q, 40.0, vec({0.0})))[0]);
-  out.writeln("effort 80 (r/q = 50): stock ", flat(ecology::effort_equilibrium(r, K, q, 80.0, vec({0.0})))[0], ", yield ", flat(ecology::effort_yield(r, K, q, 80.0, vec({0.0})))[0]);
+  out.writeln("effort 40 (r/q = 50): stock ", (ecology::effort_equilibrium(r, K, q, 40.0, vec({0.0}))).reshape({-1}).select(0, 0).item<double>());
+  out.writeln("effort 80 (r/q = 50): stock ", (ecology::effort_equilibrium(r, K, q, 80.0, vec({0.0}))).reshape({-1}).select(0, 0).item<double>(), ", yield ", (ecology::effort_yield(r, K, q, 80.0, vec({0.0}))).reshape({-1}).select(0, 0).item<double>());
   const auto eq = ecology::constant_yield_equilibria(r, K, 20.0, vec({0.0}));
-  out.writeln("quota 20 > r K / 4: exists ", flat(eq.exists)[0], ", stable stock ", flat(eq.stable)[0], ", unstable stock ", flat(eq.unstable)[0]);
+  out.writeln("quota 20 > r K / 4: exists ", (eq.exists).reshape({-1}).select(0, 0).item<double>(), ", stable stock ", (eq.stable).reshape({-1}).select(0, 0).item<double>(), ", unstable stock ", (eq.unstable).reshape({-1}).select(0, 0).item<double>());
 }
 ```
 

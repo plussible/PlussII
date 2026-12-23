@@ -6,7 +6,6 @@ namespace chemistry = pluss::ma::natsci::chemistry;
 
 namespace crystallization = chemistry::crystallization;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -15,12 +14,12 @@ int main() {
   const auto t = vec({1.0, 2.0, 3.0, 4.0, 5.0});
   const auto f = crystallization::jmak_fraction(t, 0.05, 2.0);
   const auto fit = crystallization::avrami_fit(t, f);
-  out.writeln("fractions               ", flat(f));
-  out.writeln("exponent ", flat(fit.exponent), ", rate ", flat(fit.rate));
+  out.writeln("fractions               ", f);
+  out.writeln("exponent ", fit.exponent, ", rate ", fit.rate);
   const auto done = vec({0.05, 0.3, 0.8, 1.0, 1.0});
   try {
     const auto fit2 = crystallization::avrami_fit(t, done);
-    out.writeln("with two points at 1.0: exponent ", flat(fit2.exponent), ", rate ", flat(fit2.rate));
+    out.writeln("with two points at 1.0: exponent ", fit2.exponent, ", rate ", fit2.rate);
   } catch (const pluss::Error &e) {
     out.writeln("with two points at 1.0: ", e.message());
   }

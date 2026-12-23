@@ -22,7 +22,6 @@ namespace biology = pluss::ma::natsci::biology;
 namespace turing = biology::spatial::turing;
 
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -34,12 +33,12 @@ int main() {
     const turing::Brusselator model{.a = 1.0, .b = b};
     const auto jacobian = model.jacobian(like);
     const auto c = turing::turing_conditions(jacobian, da, db);
-    out.writeln("b = ", b, ": stable without diffusion = ", flat(c.stable_without_diffusion.to(pluss::ScalarType::Float64)),
-                ", pattern forms = ", flat(c.turing_unstable.to(pluss::ScalarType::Float64)));
-    if (flat(c.turing_unstable)[0] > 0.0) {
-      out.writeln("    unstable band in k^2: ", flat(c.k2_lower), " to ", flat(c.k2_upper), ", centre of the band k^2 = ", flat(c.k2_critical));
+    out.writeln("b = ", b, ": stable without diffusion = ", c.stable_without_diffusion.to(pluss::ScalarType::Float64),
+                ", pattern forms = ", c.turing_unstable.to(pluss::ScalarType::Float64));
+    if (c.turing_unstable.reshape({-1}).select(0, 0).item<double>() > 0.0) {
+      out.writeln("    unstable band in k^2: ", c.k2_lower, " to ", c.k2_upper, ", centre of the band k^2 = ", c.k2_critical);
       const auto k2 = vec({0.0, 0.5, 2.0, 4.0, 8.0});
-      out.writeln("    growth rate at k^2 = 0, 0.5, 2, 4, 8: ", flat(turing::growth_rate(jacobian, da, db, k2)));
+      out.writeln("    growth rate at k^2 = 0, 0.5, 2, 4, 8: ", turing::growth_rate(jacobian, da, db, k2));
     }
   }
 }
@@ -73,7 +72,6 @@ using namespace pluss::tils;
 namespace biology = pluss::ma::natsci::biology;
 namespace dynamics = biology::dynamics;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 namespace turing = biology::spatial::turing;
 int main() {
@@ -86,8 +84,8 @@ int main() {
   out.writeln("uniform state (u, v) = (", steady.first, ", ", steady.second, ")");
   for (double ratio : {2.0, 5.0, 10.0, 20.0, 40.0}) {
     const auto c = turing::turing_conditions(model.jacobian(like), vec({1.0}), vec({ratio}));
-    const bool pattern = flat(c.turing_unstable.to(pluss::ScalarType::Float64))[0] > 0.5;
-    if (pattern) out.writeln("inhibitor ", ratio, " times faster: pattern forms, unstable band k^2 in [", flat(c.k2_lower)[0], ", ", flat(c.k2_upper)[0], "]");
+    const bool pattern = c.turing_unstable.to(pluss::ScalarType::Float64).reshape({-1}).select(0, 0).item<double>() > 0.5;
+    if (pattern) out.writeln("inhibitor ", ratio, " times faster: pattern forms, unstable band k^2 in [", c.k2_lower.reshape({-1}).select(0, 0).item<double>(), ", ", c.k2_upper.reshape({-1}).select(0, 0).item<double>(), "]");
     else out.writeln("inhibitor ", ratio, " times faster: no pattern");
   }
 }
@@ -122,7 +120,6 @@ using namespace pluss::tils;
 namespace biology = pluss::ma::natsci::biology;
 namespace dynamics = biology::dynamics;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 namespace turing = biology::spatial::turing;
 int main() {
@@ -133,14 +130,14 @@ int main() {
   const auto jac = model.jacobian(vec({0.0}));
   const auto k2 = vec({0.0, 0.1, 0.25, 0.5, 1.0, 2.0, 4.0, 8.0});
   const auto da = vec({1.0}), db = vec({20.0});
-  out.writeln("k^2                   ", flat(k2));
-  out.writeln("growth rate           ", flat(turing::growth_rate(jac, da, db, k2)));
-  out.writeln("det(J - k^2 D)        ", flat(turing::determinant_of_perturbation(jac, da, db, k2)));
+  out.writeln("k^2                   ", k2);
+  out.writeln("growth rate           ", turing::growth_rate(jac, da, db, k2));
+  out.writeln("det(J - k^2 D)        ", turing::determinant_of_perturbation(jac, da, db, k2));
   // for three or more species: how many eigenvalues of J - k^2 D have a positive real part. The third species is inert.
   const auto three = vec({0.8, 1.0, 0.0, -2.0, -1.2, 0.0, 0.0, 0.0, -1.0}).reshape({3, 3});
   const auto diffusion = vec({1.0, 20.0, 1.0});
   for (double k2 : {0.0, 0.3, 3.0})
-    out.writeln("k^2 = ", k2, ": unstable modes = ", flat(turing::unstable_modes(three, diffusion, vec({k2}))));
+    out.writeln("k^2 = ", k2, ": unstable modes = ", turing::unstable_modes(three, diffusion, vec({k2})));
 }
 ```
 
@@ -180,7 +177,6 @@ namespace biology = pluss::ma::natsci::biology;
 namespace dynamics = biology::dynamics;
 namespace systems = biology::systems;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 namespace turing = biology::spatial::turing;
 int main() {
@@ -192,15 +188,15 @@ int main() {
   // swapping the diffusion coefficients (activator faster than inhibitor) removes the pattern
   for (auto [da, db] : std::vector<std::pair<double, double>>{{0.05, 1.0}, {1.0, 0.05}}) {
     const auto c = turing::turing_conditions(jac, vec({da}), vec({db}));
-    out.writeln("activator ", da, ", inhibitor ", db, ": pattern forms = ", flat(c.turing_unstable.to(pluss::ScalarType::Float64)));
+    out.writeln("activator ", da, ", inhibitor ", db, ": pattern forms = ", c.turing_unstable.to(pluss::ScalarType::Float64));
   }
   // growth_rate takes k squared: a wavelength 2 pi / k = 2 pi / 1.5 is k^2 = 2.1, not k = 1.5
   const double k = 1.5;
-  out.writeln("growth rate with k^2 = k (wrong) and k^2 = k*k: ", flat(turing::growth_rate(jac, vec({0.05}), vec({1.0}), vec({k, k * k}))));
+  out.writeln("growth rate with k^2 = k (wrong) and k^2 = k*k: ", turing::growth_rate(jac, vec({0.05}), vec({1.0}), vec({k, k * k})));
   // a Hopf-unstable state (trace of J positive) is not a Turing instability
   const turing::Brusselator hopf{.a = 1.0, .b = 3.0};
   const auto c = turing::turing_conditions(hopf.jacobian(like), vec({0.05}), vec({1.0}));
-  out.writeln("b = 3: stable without diffusion = ", flat(c.stable_without_diffusion.to(pluss::ScalarType::Float64)), ", pattern forms = ", flat(c.turing_unstable.to(pluss::ScalarType::Float64)));
+  out.writeln("b = 3: stable without diffusion = ", c.stable_without_diffusion.to(pluss::ScalarType::Float64), ", pattern forms = ", c.turing_unstable.to(pluss::ScalarType::Float64));
 }
 ```
 

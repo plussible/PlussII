@@ -24,7 +24,6 @@ namespace biology = pluss::ma::natsci::biology;
 namespace metabolism = biology::metabolism;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::initializer_list<std::initializer_list<double>> m) { return pluss::series::make(m).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 // metabolites A, B, C; reactions: 0 uptake -> A, 1 A -> B, 2 A -> C, 3 C -> B, 4 B -> biomass
 static metabolism::Network bypass() {
   metabolism::Network net;
@@ -47,14 +46,14 @@ int main() {
   out.print_defaults(PrintOptions{}.fixed(4).with_sep(""));
   const auto net = looped();
   // boundary reactions exchange matter with the outside: exactly one metabolite is touched
-  out.writeln("boundary reactions (1 = boundary) ", flat(metabolism::boundary_reactions(net)));
+  out.writeln("boundary reactions (1 = boundary) ", metabolism::boundary_reactions(net));
   // the objective is the biomass flux. The best flux is 10, but the cycle can carry any amount of extra flux without costing anything
   const auto biomass = vec({0.0, 0.0, 0.0, 0.0, 1.0});
   const auto best = metabolism::flux_balance(net, biomass);
-  out.writeln("optimal biomass ", flat(best.objective));
+  out.writeln("optimal biomass ", best.objective);
   const auto range = metabolism::flux_variability(net, biomass);
-  out.writeln("lowest flux of each reaction  ", flat(range.minimum));
-  out.writeln("highest flux of each reaction ", flat(range.maximum));
+  out.writeln("lowest flux of each reaction  ", range.minimum);
+  out.writeln("highest flux of each reaction ", range.maximum);
 }
 ```
 
@@ -62,7 +61,7 @@ Output
 
 ```text
 boundary reactions (1 = boundary) [1.0000, 0.0000, 0.0000, 0.0000, 1.0000]
-optimal biomass [10.0000]
+optimal biomass 10.0000
 lowest flux of each reaction  [10.0000, 10.0000, 0.0000, 0.0000, 10.0000]
 highest flux of each reaction [10.0000, 1000.0000, 990.0000, 990.0000, 10.0000]
 ```
@@ -86,7 +85,6 @@ namespace biology = pluss::ma::natsci::biology;
 namespace metabolism = biology::metabolism;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::initializer_list<std::initializer_list<double>> m) { return pluss::series::make(m).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 // metabolites A, B, C; reactions: 0 uptake -> A, 1 A -> B, 2 A -> C, 3 C -> B, 4 B -> biomass
 static metabolism::Network bypass() {
   metabolism::Network net;
@@ -111,22 +109,22 @@ int main() {
   const auto biomass = vec({0.0, 0.0, 0.0, 0.0, 1.0});
   // a flux vector with a loop: 10 units go from uptake to biomass, and 7 units circulate through A -> B -> C -> A
   const auto looping = vec({10.0, 17.0, 7.0, 7.0, 10.0});
-  out.writeln("steady state S v (should be 0) ", flat(net.stoichiometry.matmul(looping.unsqueeze(-1))));
+  out.writeln("steady state S v (should be 0) ", net.stoichiometry.matmul(looping.unsqueeze(-1)));
   const auto clean = metabolism::loopless_solution(net, biomass, looping);
-  out.writeln("flux vector with a loop     ", flat(looping));
-  out.writeln("after removing the loop     ", flat(clean));
+  out.writeln("flux vector with a loop     ", looping);
+  out.writeln("after removing the loop     ", clean);
   // a batch: three flux vectors cleaned in one call
   const auto many = pluss::series::make({{10.0, 17.0, 7.0, 7.0, 10.0}, {10.0, 12.0, 2.0, 2.0, 10.0}, {10.0, 10.0, 0.0, 0.0, 10.0}}).to(pluss::ScalarType::Float64);
   const auto cleaned = metabolism::loopless_solution(net, biomass, many);
-  out.writeln("three vectors, cycle flux before ", flat(many.select(1, 2)));
-  out.writeln("three vectors, cycle flux after  ", flat(cleaned.select(1, 2)));
+  out.writeln("three vectors, cycle flux before ", many.select(1, 2));
+  out.writeln("three vectors, cycle flux after  ", cleaned.select(1, 2));
 }
 ```
 
 Output
 
 ```text
-steady state S v (should be 0) [0.0000, 0.0000, 0.0000]
+steady state S v (should be 0) [[0.0000], [0.0000], [0.0000]]
 flux vector with a loop     [10.0000, 17.0000, 7.0000, 7.0000, 10.0000]
 after removing the loop     [10.0000, 10.0000, 0.0000, 0.0000, 10.0000]
 three vectors, cycle flux before [7.0000, 2.0000, 0.0000]
@@ -152,7 +150,6 @@ namespace biology = pluss::ma::natsci::biology;
 namespace metabolism = biology::metabolism;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::initializer_list<std::initializer_list<double>> m) { return pluss::series::make(m).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 // metabolites A, B, C; reactions: 0 uptake -> A, 1 A -> B, 2 A -> C, 3 C -> B, 4 B -> biomass
 static metabolism::Network bypass() {
   metabolism::Network net;
@@ -177,15 +174,15 @@ int main() {
   const auto biomass = vec({0.0, 0.0, 0.0, 0.0, 1.0});
   const auto plain = metabolism::flux_variability(net, biomass);
   const auto clean = metabolism::loopless_flux_variability(net, biomass);
-  out.writeln("ordinary range, lowest   ", flat(plain.minimum));
-  out.writeln("ordinary range, highest  ", flat(plain.maximum));
-  out.writeln("loopless range, lowest   ", flat(clean.minimum));
-  out.writeln("loopless range, highest  ", flat(clean.maximum));
-  out.writeln("optimum                  ", flat(clean.optimum));
+  out.writeln("ordinary range, lowest   ", plain.minimum);
+  out.writeln("ordinary range, highest  ", plain.maximum);
+  out.writeln("loopless range, lowest   ", clean.minimum);
+  out.writeln("loopless range, highest  ", clean.maximum);
+  out.writeln("optimum                  ", clean.optimum);
   // allow the cell to give up some biomass: 90% of the optimum is enough
   const auto relaxed = metabolism::loopless_flux_variability(net, biomass, 0.9);
-  out.writeln("loopless, 90% of optimum, lowest  ", flat(relaxed.minimum));
-  out.writeln("loopless, 90% of optimum, highest ", flat(relaxed.maximum));
+  out.writeln("loopless, 90% of optimum, lowest  ", relaxed.minimum);
+  out.writeln("loopless, 90% of optimum, highest ", relaxed.maximum);
 }
 ```
 
@@ -196,7 +193,7 @@ ordinary range, lowest   [10.0000, 10.0000, 0.0000, 0.0000, 10.0000]
 ordinary range, highest  [10.0000, 1000.0000, 990.0000, 990.0000, 10.0000]
 loopless range, lowest   [10.0000, 10.0000, 0.0000, 0.0000, 10.0000]
 loopless range, highest  [10.0000, 10.0000, 0.0000, 0.0000, 10.0000]
-optimum                  [10.0000]
+optimum                  10.0000
 loopless, 90% of optimum, lowest  [9.0000, 9.0000, 0.0000, 0.0000, 9.0000]
 loopless, 90% of optimum, highest [10.0000, 10.0000, 0.0000, 0.0000, 10.0000]
 ```
@@ -220,7 +217,6 @@ namespace biology = pluss::ma::natsci::biology;
 namespace metabolism = biology::metabolism;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::initializer_list<std::initializer_list<double>> m) { return pluss::series::make(m).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 // metabolites A, B, C; reactions: 0 uptake -> A, 1 A -> B, 2 A -> C, 3 C -> B, 4 B -> biomass
 static metabolism::Network bypass() {
   metabolism::Network net;
@@ -249,7 +245,7 @@ int main() {
     out.writeln("reaction ", std::vector<double>{static_cast<double>(reaction)}, " loopless range ", std::vector<double>{range.first, range.second});
   }
   const auto fast = metabolism::loopless_flux_variability(net, biomass);
-  out.writeln("loopless_flux_variability for reactions 1, 2, 4 ", std::vector<double>{flat(fast.minimum)[1], flat(fast.maximum)[1], flat(fast.minimum)[2], flat(fast.maximum)[2], flat(fast.minimum)[4], flat(fast.maximum)[4]});
+  out.writeln("loopless_flux_variability for reactions 1, 2, 4 ", std::vector<double>{(fast.minimum).reshape({-1}).select(0, 1).item<double>(), (fast.maximum).reshape({-1}).select(0, 1).item<double>(), (fast.minimum).reshape({-1}).select(0, 2).item<double>(), (fast.maximum).reshape({-1}).select(0, 2).item<double>(), (fast.minimum).reshape({-1}).select(0, 4).item<double>(), (fast.maximum).reshape({-1}).select(0, 4).item<double>()});
 }
 ```
 
@@ -288,7 +284,6 @@ namespace biology = pluss::ma::natsci::biology;
 namespace metabolism = biology::metabolism;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::initializer_list<std::initializer_list<double>> m) { return pluss::series::make(m).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 // metabolites A, B, C; reactions: 0 uptake -> A, 1 A -> B, 2 A -> C, 3 C -> B, 4 B -> biomass
 static metabolism::Network bypass() {
   metabolism::Network net;
@@ -314,10 +309,10 @@ int main() {
   const auto biomass = vec({0.0, 0.0, 0.0, 0.0, 1.0});
   const auto plain = metabolism::flux_variability(net, biomass);
   const auto clean = metabolism::loopless_flux_variability(net, biomass);
-  out.writeln("ordinary lowest ", flat(plain.minimum));
-  out.writeln("loopless lowest ", flat(clean.minimum));
-  out.writeln("ordinary highest ", flat(plain.maximum));
-  out.writeln("loopless highest ", flat(clean.maximum));
+  out.writeln("ordinary lowest ", plain.minimum);
+  out.writeln("loopless lowest ", clean.minimum);
+  out.writeln("ordinary highest ", plain.maximum);
+  out.writeln("loopless highest ", clean.maximum);
   // a network whose reference optimum cannot be found is refused
   auto bad = looped();
   bad.lower = vec({0.0, 0.0, 0.0, 0.0, 20.0});

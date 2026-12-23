@@ -7,7 +7,6 @@ using namespace pluss::tils;
 namespace natsci = pluss::ma::natsci;
 namespace astro = natsci::physics::astro;
 namespace common = natsci::common;
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -19,9 +18,9 @@ int main() {
     const auto state = astro::make_state(common::SeriesQuantity<common::Length>::from_si(pluss::series::make({r0, 0.0, 0.0})),
                                          common::SeriesQuantity<common::Speed>::from_si(pluss::series::make({0.0, factor * circular, 0.0})));
     const auto elements = astro::to_elem(state, mu);
-    out.writeln("speed ", factor, " x circular: energy (MJ/kg) = ", flat(astro::energy(state, mu).si_value().div(1e6)), ", eccentricity = ", flat(elements.ecc().si_value()));
+    out.writeln("speed ", factor, " x circular: energy (MJ/kg) = ", astro::energy(state, mu).si_value().div(1e6), ", eccentricity = ", elements.ecc().si_value());
     try {
-      out.writeln("    period (min) = ", flat(astro::period(elements, mu).si_value().div(60.0)));
+      out.writeln("    period (min) = ", astro::period(elements, mu).si_value().div(60.0));
     } catch (const pluss::Error &e) {
       out.writeln("    ", e.message());
     }

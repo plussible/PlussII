@@ -7,7 +7,6 @@ namespace inter = biology::population::interaction;
 namespace community = biology::population::community;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::initializer_list<std::initializer_list<double>> m) { return pluss::series::make(m).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -18,6 +17,6 @@ int main() {
   const auto wrong = mat({{1.0, 0.4, 0.2}, {0.3, 1.0, 0.3}, {0.2, 0.5, 1.0}});
   for (const auto &a : {right, wrong}) {
     const auto n = inter::glv_equilibrium(r, a);
-    out.writeln("equilibrium ", flat(n), ", feasible ", flat(inter::is_feasible(n).to(pluss::ScalarType::Float64)), ", spectral abscissa ", flat(community::spectral_abscissa(inter::glv_jacobian_at(n, a))));
+    out.writeln("equilibrium ", n, ", feasible ", inter::is_feasible(n).to(pluss::ScalarType::Float64), ", spectral abscissa ", community::spectral_abscissa(inter::glv_jacobian_at(n, a)));
   }
 }

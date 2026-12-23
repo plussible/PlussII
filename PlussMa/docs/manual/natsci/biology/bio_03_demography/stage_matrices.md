@@ -25,7 +25,6 @@ namespace demography = population::demography;
 
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::initializer_list<std::initializer_list<double>> m) { return pluss::series::make(m).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -33,18 +32,18 @@ int main() {
   // three stages: juvenile, subadult, adult. Column j holds what a stage-j individual becomes in one year.
   const auto a = mat({{0.0, 0.0, 4.0}, {0.4, 0.3, 0.0}, {0.0, 0.5, 0.8}});
   const auto e = structured::dominant(a);
-  out.writeln("growth rate lambda    = ", flat(e.lambda));
-  out.writeln("stable stage mix      = ", flat(e.right));
-  out.writeln("reproductive value    = ", flat(e.left));
-  out.writeln("elasticities (rows):  ", flat(structured::elasticity(a, e)));
-  out.writeln("damping ratio         = ", flat(demography::damping_ratio(a)));
+  out.writeln("growth rate lambda    = ", e.lambda);
+  out.writeln("stable stage mix      = ", e.right);
+  out.writeln("reproductive value    = ", e.left);
+  out.writeln("elasticities (rows):  ", structured::elasticity(a, e));
+  out.writeln("damping ratio         = ", demography::damping_ratio(a));
 
   // lifetime quantities: split A into fertilities F and transitions T
   const auto fertility = mat({{0.0, 0.0, 1.0}, {0.0, 0.0, 0.0}, {0.0, 0.0, 0.0}});
-  out.writeln("net reproductive rate = ", flat(demography::net_reproductive_rate(a, fertility)));
+  out.writeln("net reproductive rate = ", demography::net_reproductive_rate(a, fertility));
   const auto transitions = a.sub(a.mul(fertility));
   const auto fundamental = demography::fundamental_matrix(transitions);
-  out.writeln("expected lifetime (years, from each stage) = ", flat(fundamental.expected_lifetime));
+  out.writeln("expected lifetime (years, from each stage) = ", fundamental.expected_lifetime);
 
   // how does lambda respond to adult survival? the parameter is the adult-to-adult entry
   const auto matrix_of = [&](const pluss::Series &theta) {
@@ -52,19 +51,19 @@ int main() {
     const auto adult = mat({{0.0, 0.0, 0.0}, {0.0, 0.0, 0.0}, {0.0, 0.0, 1.0}}).to(theta.scalar_type());
     return base.add(adult.mul(theta.select(-1, 0).unsqueeze(-1).unsqueeze(-1)));
   };
-  out.writeln("d lambda / d adult survival = ", flat(demography::lambda_gradient(matrix_of, vec({0.8}))));
+  out.writeln("d lambda / d adult survival = ", demography::lambda_gradient(matrix_of, vec({0.8})));
 }
 ```
 
 Output
 
 ```text
-growth rate lambda    = [1.3574]
+growth rate lambda    = 1.3574
 stable stage mix      = [0.5822, 0.2202, 0.1976]
 reproductive value    = [0.3640, 1.2352, 2.6121]
-elasticities (rows):  [0.0000, 0.0000, 0.2119, 0.2119, 0.0601, 0.0000, 0.0000, 0.2119, 0.3041]
-damping ratio         = [1.7681]
-net reproductive rate = [5.7143]
+elasticities (rows):  [[0.0000, 0.0000, 0.2119], [0.2119, 0.0601, 0.0000], [0.0000, 0.2119, 0.3041]]
+damping ratio         = 1.7681
+net reproductive rate = 5.7143
 expected lifetime (years, from each stage) = [3.0000, 5.0000, 5.0000]
 d lambda / d adult survival = [0.5161]
 ```
@@ -88,7 +87,6 @@ namespace population = biology::population;
 namespace dynamics = biology::dynamics;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::initializer_list<std::initializer_list<double>> m) { return pluss::series::make(m).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 namespace structured = population::structured;
 int main() {
@@ -98,15 +96,15 @@ int main() {
   const auto fertility = vec({0.0, 1.2, 2.5, 1.0});
   const auto survival = vec({0.6, 0.7, 0.4});
   const auto leslie = structured::leslie(fertility, survival);
-  out.writeln("Leslie matrix rows (flattened) = ", flat(leslie));
+  out.writeln("Leslie matrix rows (flattened) = ", leslie);
   const auto e = structured::dominant(leslie);
-  out.writeln("long-run growth rate lambda    = ", flat(e.lambda));
+  out.writeln("long-run growth rate lambda    = ", e.lambda);
   // project 100 individuals, all newborn, forward and watch the yearly growth ratio approach lambda
   auto n = vec({100.0, 0.0, 0.0, 0.0});
   double previous = 100.0;
   for (int year = 1; year <= 12; ++year) {
     n = structured::project(leslie, n, 1);
-    const double total = flat(n.sum())[0];
+    const double total = n.sum().reshape({-1}).select(0, 0).item<double>();
     if (year == 1 || year == 4 || year == 8 || year == 12) out.writeln("year ", year, ": total = ", total, ", growth over the year = ", total / previous);
     previous = total;
   }
@@ -116,8 +114,8 @@ int main() {
 Output
 
 ```text
-Leslie matrix rows (flattened) = [0.0000, 1.2000, 2.5000, 1.0000, 0.6000, 0.0000, 0.0000, 0.0000, 0.0000, 0.7000, 0.0000, 0.0000, 0.0000, 0.0000, 0.4000, 0.0000]
-long-run growth rate lambda    = [1.2813]
+Leslie matrix rows (flattened) = [[0.0000, 1.2000, 2.5000, 1.0000], [0.6000, 0.0000, 0.0000, 0.0000], [0.0000, 0.7000, 0.0000, 0.0000], [0.0000, 0.0000, 0.4000, 0.0000]]
+long-run growth rate lambda    = 1.2813
 year 1: total = 60.0000, growth over the year = 0.6000
 year 4: total = 161.8800, growth over the year = 0.9811
 year 8: total = 510.6529, growth over the year = 1.3557
@@ -142,7 +140,6 @@ namespace population = biology::population;
 namespace dynamics = biology::dynamics;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::initializer_list<std::initializer_list<double>> m) { return pluss::series::make(m).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 namespace demography = population::demography;
 namespace structured = population::structured;
@@ -152,24 +149,24 @@ int main() {
   // a population can first grow or shrink faster than lambda before it settles: transient amplification
   const auto matrix = mat({{0.0, 6.0}, {0.05, 0.0}});   // newborns are produced by adults, but few survive to be adults
   const auto big = mat({{0.0, 0.0, 12.0}, {0.9, 0.0, 0.0}, {0.0, 0.95, 0.0}});
-  out.writeln("lambda, matrix 1 = ", flat(structured::dominant(matrix).lambda));
+  out.writeln("lambda, matrix 1 = ", structured::dominant(matrix).lambda);
   const auto a1 = demography::amplification(matrix, 10);
-  out.writeln("first-step amplification = ", flat(a1.first_step), ", largest within 10 years = ", flat(a1.maximum), " at year ", flat(a1.time_of_maximum));
-  out.writeln("lambda, matrix 2 = ", flat(structured::dominant(big).lambda));
+  out.writeln("first-step amplification = ", a1.first_step, ", largest within 10 years = ", a1.maximum, " at year ", a1.time_of_maximum);
+  out.writeln("lambda, matrix 2 = ", structured::dominant(big).lambda);
   const auto a2 = demography::amplification(big, 10);
-  out.writeln("first-step amplification = ", flat(a2.first_step), ", largest within 10 years = ", flat(a2.maximum), " at year ", flat(a2.time_of_maximum));
-  out.writeln("damping ratio of matrix 2 = ", flat(demography::damping_ratio(big)));
+  out.writeln("first-step amplification = ", a2.first_step, ", largest within 10 years = ", a2.maximum, " at year ", a2.time_of_maximum);
+  out.writeln("damping ratio of matrix 2 = ", demography::damping_ratio(big));
 }
 ```
 
 Output
 
 ```text
-lambda, matrix 1 = [0.5477]
-first-step amplification = [10.9545], largest within 10 years = [10.9545] at year [1.0000]
-lambda, matrix 2 = [2.1729]
-first-step amplification = [5.5225], largest within 10 years = [5.5225] at year [10.0000]
-damping ratio of matrix 2 = [1.0000]
+lambda, matrix 1 = 0.5477
+first-step amplification = 10.9545, largest within 10 years = 10.9545 at year 1.0000
+lambda, matrix 2 = 2.1729
+first-step amplification = 5.5225, largest within 10 years = 5.5225 at year 10.0000
+damping ratio of matrix 2 = 1.0000
 ```
 <!-- /example -->
 
@@ -190,7 +187,6 @@ namespace population = biology::population;
 namespace dynamics = biology::dynamics;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::initializer_list<std::initializer_list<double>> m) { return pluss::series::make(m).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 namespace demography = population::demography;
 namespace structured = population::structured;
@@ -206,20 +202,20 @@ int main() {
   };
   const auto theta = vec({0.4, 0.8});
   const auto grad = demography::lambda_gradient(matrix_of, theta);
-  out.writeln("lambda at (s_j = 0.4, s_a = 0.8) = ", flat(structured::dominant(matrix_of(theta)).lambda));
-  out.writeln("d lambda / d s_j, d lambda / d s_a = ", flat(grad));
+  out.writeln("lambda at (s_j = 0.4, s_a = 0.8) = ", structured::dominant(matrix_of(theta)).lambda);
+  out.writeln("d lambda / d s_j, d lambda / d s_a = ", grad);
   // the same gradient for several adult survivals in one batch
   const auto batch = vec({0.4, 0.5, 0.4, 0.8, 0.4, 0.95}).reshape({3, 2});
-  out.writeln("batched gradients (s_j, s_a per row) = ", flat(demography::lambda_gradient(matrix_of, batch)));
+  out.writeln("batched gradients (s_j, s_a per row) = ", demography::lambda_gradient(matrix_of, batch));
 }
 ```
 
 Output
 
 ```text
-lambda at (s_j = 0.4, s_a = 0.8) = [1.2718]
+lambda at (s_j = 0.4, s_a = 0.8) = 1.2718
 d lambda / d s_j, d lambda / d s_a = [0.8603, 0.7294]
-batched gradients (s_j, s_a per row) = [0.9214, 0.6536, 0.8603, 0.7294, 0.8254, 0.7614]
+batched gradients (s_j, s_a per row) = [[0.9214, 0.6536], [0.8603, 0.7294], [0.8254, 0.7614]]
 ```
 <!-- /example -->
 
@@ -247,7 +243,6 @@ namespace biology = pluss::ma::natsci::biology;
 namespace structured = biology::population::structured;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::initializer_list<std::initializer_list<double>> m) { return pluss::series::make(m).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -256,7 +251,7 @@ int main() {
   const auto a = mat({{0.0, 0.0, 4.0}, {0.4, 0.3, 0.0}, {0.0, 0.5, 0.8}});
   for (const auto &m : {a, a.t()}) {
     const auto e = structured::dominant(m);
-    out.writeln("lambda ", flat(e.lambda), ", stable mix ", flat(e.right), ", reproductive value ", flat(e.left));
+    out.writeln("lambda ", e.lambda, ", stable mix ", e.right, ", reproductive value ", e.left);
   }
 }
 ```
@@ -264,8 +259,8 @@ int main() {
 Output
 
 ```text
-lambda [1.3574], stable mix [0.5822, 0.2202, 0.1976], reproductive value [0.3640, 1.2352, 2.6121]
-lambda [1.3574], stable mix [0.0864, 0.2933, 0.6203], reproductive value [2.4518, 0.9275, 0.8320]
+lambda 1.3574, stable mix [0.5822, 0.2202, 0.1976], reproductive value [0.3640, 1.2352, 2.6121]
+lambda 1.3574, stable mix [0.0864, 0.2933, 0.6203], reproductive value [2.4518, 0.9275, 0.8320]
 ```
 <!-- /example -->
 

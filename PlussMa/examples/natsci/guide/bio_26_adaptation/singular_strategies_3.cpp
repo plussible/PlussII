@@ -7,7 +7,6 @@ using namespace pluss::tils;
 namespace biology = pluss::ma::natsci::biology;
 namespace community = biology::population::community;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 // the trait x is, say, beak size. Resources are richest at x = 0: carrying capacity K(x) = exp(-x^2 / 2 sk^2).
 // Competition is strongest between similar individuals: alpha(y, x) = exp(-(y - x)^2 / 2 sa^2). The invasion fitness of a mutant y in a resident x is 1 - alpha K(x) / K(y).
@@ -27,6 +26,6 @@ int main() {
   out.writeln("sa      f_yy (curvature in the mutant)   f_xy (mixed)    f_xy + f_yy");
   for (double sa : {0.5, 1.0, 1.5}) {
     const auto d = community::second_derivatives(landscape(1.0, sa), x_star);
-    out.writeln(sa, "   ", flat(d.fyy)[0], "   ", flat(d.fxy)[0], "   ", flat(d.fxy)[0] + flat(d.fyy)[0]);
+    out.writeln(sa, "   ", (d.fyy).reshape({-1}).select(0, 0).item<double>(), "   ", (d.fxy).reshape({-1}).select(0, 0).item<double>(), "   ", (d.fxy).reshape({-1}).select(0, 0).item<double>() + (d.fyy).reshape({-1}).select(0, 0).item<double>());
   }
 }

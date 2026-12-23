@@ -25,6 +25,6 @@ int main() {
   };
   const auto r = stiff::integrate(forced, state({0.0, 0.0}), 0.0, 10.0);
   const double exact = 0.5 * (std::sin(10.0) - std::cos(10.0) + std::exp(-10.0));
-  out.writeln("y(10) = ", r.y.select(-1, 0).item<double>(), ", exact ", exact);
-  out.writeln("the clock variable ends at ", r.y.select(-1, 1).item<double>());
+  out.writeln("y(10) = ", r.y.reshape({-1}).select(0, 0).item<double>(), ", exact ", exact);
+  out.writeln("the clock variable ends at ", r.y.reshape({-1}).select(0, 1).item<double>());
 }

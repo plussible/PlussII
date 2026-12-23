@@ -8,7 +8,6 @@ namespace spec = pluss::ma::natsci::common::speciation;
 
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::vector<double> v, std::int64_t r, std::int64_t c) { return pluss::make_series(v, {r, c}).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -23,12 +22,12 @@ int main() {
   const auto totals = vec(ammonia).mul(0.0).add(0.001).unsqueeze(-1).unite(std::vector<pluss::Series>{vec(ammonia).unsqueeze(-1)}, 1);
   const auto r = spec::solve(n, ln_k, totals);
   out.writeln("total NH3         ", ammonia);
-  out.writeln("log10 free Cu2+  ", flat(r.free.select(-1, 0).log10()));
-  out.writeln("free NH3 (mol/L) ", flat(r.free.select(-1, 1)));
+  out.writeln("log10 free Cu2+  ", r.free.select(-1, 0).log10());
+  out.writeln("free NH3 (mol/L) ", r.free.select(-1, 1));
   // fraction of copper in each complex
   const auto frac = r.complexes.div(pluss::series::full({1}, 0.001, pluss::ScalarType::Float64));
-  out.writeln("fraction as Cu(NH3)  ", flat(frac.select(-1, 0)));
-  out.writeln("fraction as Cu(NH3)2 ", flat(frac.select(-1, 1)));
-  out.writeln("fraction as Cu(NH3)3 ", flat(frac.select(-1, 2)));
-  out.writeln("fraction as Cu(NH3)4 ", flat(frac.select(-1, 3)));
+  out.writeln("fraction as Cu(NH3)  ", frac.select(-1, 0));
+  out.writeln("fraction as Cu(NH3)2 ", frac.select(-1, 1));
+  out.writeln("fraction as Cu(NH3)3 ", frac.select(-1, 2));
+  out.writeln("fraction as Cu(NH3)4 ", frac.select(-1, 3));
 }

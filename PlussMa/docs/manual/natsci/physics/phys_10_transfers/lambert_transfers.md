@@ -31,7 +31,6 @@ namespace natsci = pluss::ma::natsci;
 namespace astro = natsci::physics::astro;
 namespace common = natsci::common;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 using Len = common::SeriesQuantity<common::Length>;
 using Spd = common::SeriesQuantity<common::Speed>;
 
@@ -45,13 +44,13 @@ int main() {
   const auto finish = Len::from_si(vec({-14600.0 * km, 2500.0 * km, 7000.0 * km}));
   const auto flight = common::ScalarQuantity<common::Time>::from_si(3600.0);
   const auto transfer = astro::lambert(start, finish, flight, mu);
-  out.writeln("departure velocity (km/s) = ", flat(transfer.depart.si_value().div(km)));
-  out.writeln("arrival velocity (km/s)   = ", flat(transfer.arrive.si_value().div(km)));
-  out.writeln("iterations = ", transfer.steps, ", residual = ", flat(transfer.residual), ", converged = ", transfer.converged.item<bool>() ? "yes" : "no");
+  out.writeln("departure velocity (km/s) = ", transfer.depart.si_value().div(km));
+  out.writeln("arrival velocity (km/s)   = ", transfer.arrive.si_value().div(km));
+  out.writeln("iterations = ", transfer.steps, ", residual = ", transfer.residual, ", converged = ", transfer.converged.item<bool>() ? "yes" : "no");
   // check by flying the departure state for one hour with the Kepler propagator
   const auto reached = astro::advance(astro::make_state(start, transfer.depart), flight, mu);
-  out.writeln("distance from the requested end point (m) = ", flat(reached.state.position().si_value().sub(finish.si_value()).norm(2.0, -1, false)));
-  out.writeln("arrival velocity mismatch (m/s)           = ", flat(reached.state.velocity().si_value().sub(transfer.arrive.si_value()).norm(2.0, -1, false)));
+  out.writeln("distance from the requested end point (m) = ", reached.state.position().si_value().sub(finish.si_value()).norm(2.0, -1, false));
+  out.writeln("arrival velocity mismatch (m/s)           = ", reached.state.velocity().si_value().sub(transfer.arrive.si_value()).norm(2.0, -1, false));
 }
 ```
 
@@ -60,9 +59,9 @@ Output
 ```text
 departure velocity (km/s) = [-5.9925, 1.9254, 3.2456]
 arrival velocity (km/s)   = [-3.3125, -4.1966, -0.3853]
-iterations = 3, residual = [0.0000], converged = yes
-distance from the requested end point (m) = [0.0000]
-arrival velocity mismatch (m/s)           = [0.0000]
+iterations = 3, residual = 0.0000, converged = yes
+distance from the requested end point (m) = 0.0000
+arrival velocity mismatch (m/s)           = 0.0000
 ```
 <!-- /example -->
 
@@ -85,7 +84,6 @@ namespace natsci = pluss::ma::natsci;
 namespace astro = natsci::physics::astro;
 namespace common = natsci::common;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 using Len = common::SeriesQuantity<common::Length>;
 using Spd = common::SeriesQuantity<common::Speed>;
 
@@ -107,10 +105,10 @@ int main() {
   const double circular = std::sqrt(398600.4418 * km * km * km / r1);
   const auto speed = transfer.depart.si_value().norm(2.0, -1, false);
   const auto burn = transfer.depart.si_value().sub(vec({0.0, circular, 0.0})).norm(2.0, -1, false);
-  out.writeln("flight time (min)       = ", flat(vec(minutes)));
-  out.writeln("departure speed (km/s)  = ", flat(speed.div(km)));
-  out.writeln("velocity change (km/s)  = ", flat(burn.div(km)));
-  out.writeln("converged               = ", flat(transfer.converged.to(pluss::ScalarType::Float64)));
+  out.writeln("flight time (min)       = ", vec(minutes));
+  out.writeln("departure speed (km/s)  = ", speed.div(km));
+  out.writeln("velocity change (km/s)  = ", burn.div(km));
+  out.writeln("converged               = ", transfer.converged.to(pluss::ScalarType::Float64));
   out.writeln("circular speed at 7000 km (km/s) = ", circular / km);
 }
 ```
@@ -145,7 +143,6 @@ namespace natsci = pluss::ma::natsci;
 namespace astro = natsci::physics::astro;
 namespace common = natsci::common;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 using Len = common::SeriesQuantity<common::Length>;
 using Spd = common::SeriesQuantity<common::Speed>;
 
@@ -159,18 +156,18 @@ int main() {
   const auto quarter = common::ScalarQuantity<common::Time>::from_si(std::numbers::pi / 2.0);
   // a quarter of a circle counter-clockwise takes a quarter of the period
   const auto pro = astro::lambert(start, finish, quarter, mu);
-  out.writeln("prograde, pi/2:   depart = ", flat(pro.depart.si_value()), ", arrive = ", flat(pro.arrive.si_value()));
+  out.writeln("prograde, pi/2:   depart = ", pro.depart.si_value(), ", arrive = ", pro.arrive.si_value());
   // the long way round, clockwise, to the same point takes three quarters of the period
   astro::LambertOptions clockwise;
   clockwise.sense = astro::OrbitSense::Retrograde;
   const auto retro = astro::lambert(start, finish, common::ScalarQuantity<common::Time>::from_si(3.0 * std::numbers::pi / 2.0), mu, clockwise);
-  out.writeln("retrograde, 3pi/2: depart = ", flat(retro.depart.si_value()), ", arrive = ", flat(retro.arrive.si_value()));
-  out.writeln("angular momentum, z component: prograde ", flat(start.si_value().cross(pro.depart.si_value(), -1))[2], ", retrograde ", flat(start.si_value().cross(retro.depart.si_value(), -1))[2]);
+  out.writeln("retrograde, 3pi/2: depart = ", retro.depart.si_value(), ", arrive = ", retro.arrive.si_value());
+  out.writeln("angular momentum, z component: prograde ", (start.si_value().cross(pro.depart.si_value(), -1)).reshape({-1}).select(0, 2).item<double>(), ", retrograde ", (start.si_value().cross(retro.depart.si_value(), -1)).reshape({-1}).select(0, 2).item<double>());
   // a target out of the plane: the sense is then decided by a reference normal, here pointing along -y
   const auto up = Len::from_si(vec({0.0, 0.0, 1.0}));
   const auto normal = common::SeriesQuantity<common::Dimensionless>::from_si(vec({0.0, -1.0, 0.0}));
   const auto tilted = astro::lambert(start, up, quarter, mu, normal);
-  out.writeln("out of the plane: depart = ", flat(tilted.depart.si_value()), ", arrive = ", flat(tilted.arrive.si_value()));
+  out.writeln("out of the plane: depart = ", tilted.depart.si_value(), ", arrive = ", tilted.arrive.si_value());
 }
 ```
 
@@ -210,7 +207,6 @@ namespace natsci = pluss::ma::natsci;
 namespace astro = natsci::physics::astro;
 namespace common = natsci::common;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 using Len = common::SeriesQuantity<common::Length>;
 using Spd = common::SeriesQuantity<common::Speed>;
 

@@ -29,7 +29,6 @@ using namespace pluss::tils;
 namespace biology = pluss::ma::natsci::biology;
 namespace chain = biology::biomechanics::chain;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 static const double deg = M_PI / 180.0;
 // an arm of two links: upper arm (2.0 kg, 0.30 m) and forearm with hand (1.5 kg, 0.25 m); the centre of mass of each lies a little short of the middle
 static chain::Chain arm() { return chain::make(vec({2.0, 1.5}), vec({0.30, 0.25}), vec({0.13, 0.11}), vec({0.02, 0.01})); }
@@ -41,24 +40,24 @@ int main() {
   // the mass matrix M(q): how hard it is to accelerate each joint, and how the joints couple. Elbow straight, bent to 90 degrees, and folded back to 150 degrees
   for (double elbow : {0.0, 90.0, 150.0}) {
     const auto m = chain::mass_matrix(limb, vec({0.0, elbow * deg}));
-    out.writeln("elbow ", std::vector<double>{elbow}, " degrees   M = ", flat(m));
+    out.writeln("elbow ", std::vector<double>{elbow}, " degrees   M = ", m);
   }
   // M is symmetric and positive definite for every pose: check on a batch of poses
   const auto elbow = pluss::series::linspace(0.0, 150.0 * deg, 6, pluss::ScalarType::Float64);
   const auto q = elbow.mul(0.0).unsqueeze(-1).unite(std::vector<pluss::Series>{elbow.unsqueeze(-1)}, 1);
   const auto m = chain::mass_matrix(limb, q);
   out.writeln("largest asymmetry over the batch ", m.sub(m.transpose(-1, -2)).abs().max().item<double>());
-  out.writeln("shoulder inertia M11 along the batch ", flat(m.select(-2, 0).select(-1, 0)));
-  out.writeln("determinant along the batch          ", flat(m.select(-2, 0).select(-1, 0).mul(m.select(-2, 1).select(-1, 1)).sub(m.select(-2, 0).select(-1, 1).square())));
+  out.writeln("shoulder inertia M11 along the batch ", m.select(-2, 0).select(-1, 0));
+  out.writeln("determinant along the batch          ", m.select(-2, 0).select(-1, 0).mul(m.select(-2, 1).select(-1, 1)).sub(m.select(-2, 0).select(-1, 1).square()));
 }
 ```
 
 Output
 
 ```text
-elbow [0.0000] degrees   M = [0.3159, 0.0776, 0.0776, 0.0281]
-elbow [90.0000] degrees   M = [0.2169, 0.0282, 0.0282, 0.0282]
-elbow [150.0000] degrees   M = [0.1312, -0.0147, -0.0147, 0.0281]
+elbow [0.0000] degrees   M = [[0.3159, 0.0776], [0.0776, 0.0281]]
+elbow [90.0000] degrees   M = [[0.2169, 0.0282], [0.0282, 0.0282]]
+elbow [150.0000] degrees   M = [[0.1312, -0.0147], [-0.0147, 0.0281]]
 largest asymmetry over the batch 0.0000
 shoulder inertia M11 along the batch [0.3159, 0.3027, 0.2664, 0.2169, 0.1674, 0.1312]
 determinant along the batch          [0.0029, 0.0035, 0.0047, 0.0053, 0.0047, 0.0035]
@@ -82,7 +81,6 @@ using namespace pluss::tils;
 namespace biology = pluss::ma::natsci::biology;
 namespace chain = biology::biomechanics::chain;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 static const double deg = M_PI / 180.0;
 // an arm of two links: upper arm (2.0 kg, 0.30 m) and forearm with hand (1.5 kg, 0.25 m); the centre of mass of each lies a little short of the middle
 static chain::Chain arm() { return chain::make(vec({2.0, 1.5}), vec({0.30, 0.25}), vec({0.13, 0.11}), vec({0.02, 0.01})); }
@@ -94,19 +92,19 @@ int main() {
   // release the arm from rest, held out horizontally, with no muscle torque: forward dynamics gives the accelerations
   const auto q = vec({0.0, 0.0}), zero = vec({0.0, 0.0});
   const auto accel = chain::forward_dynamics(limb, q, zero, zero);
-  out.writeln("released from rest: (shoulder, elbow) acceleration [rad/s^2] ", flat(accel));
+  out.writeln("released from rest: (shoulder, elbow) acceleration [rad/s^2] ", accel);
   // check: M qddot + h = tau with tau = 0
   const auto m = chain::mass_matrix(limb, q);
-  out.writeln("M qddot + h (should be 0)                                     ", flat(m.matmul(accel.unsqueeze(-1)).squeeze(-1).add(chain::bias_forces(limb, q, zero))));
+  out.writeln("M qddot + h (should be 0)                                     ", m.matmul(accel.unsqueeze(-1)).squeeze(-1).add(chain::bias_forces(limb, q, zero)));
   // apply only the shoulder part of the holding torque and leave the elbow without a muscle torque
   const auto hold = chain::inverse_dynamics(limb, q, zero, zero);
-  const auto tau = vec({flat(hold)[0], 0.0});
-  out.writeln("shoulder torque only: accelerations                          ", flat(chain::forward_dynamics(limb, q, zero, tau)));
+  const auto tau = vec({hold.reshape({-1}).select(0, 0).item<double>(), 0.0});
+  out.writeln("shoulder torque only: accelerations                          ", chain::forward_dynamics(limb, q, zero, tau));
   // inverse and forward are each other's inverse: take the torques needed for chosen accelerations and ask for the accelerations back
   const auto wanted = vec({2.0, -1.0});
   const auto need = chain::inverse_dynamics(limb, q, zero, wanted);
-  out.writeln("torque needed for accelerations (2, -1)                       ", flat(need));
-  out.writeln("accelerations that torque produces                            ", flat(chain::forward_dynamics(limb, q, zero, need)));
+  out.writeln("torque needed for accelerations (2, -1)                       ", need);
+  out.writeln("accelerations that torque produces                            ", chain::forward_dynamics(limb, q, zero, need));
 }
 ```
 
@@ -138,7 +136,6 @@ using namespace pluss::tils;
 namespace biology = pluss::ma::natsci::biology;
 namespace chain = biology::biomechanics::chain;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 static const double deg = M_PI / 180.0;
 // an arm of two links: upper arm (2.0 kg, 0.30 m) and forearm with hand (1.5 kg, 0.25 m); the centre of mass of each lies a little short of the middle
 static chain::Chain arm() { return chain::make(vec({2.0, 1.5}), vec({0.30, 0.25}), vec({0.13, 0.11}), vec({0.02, 0.01})); }
@@ -150,11 +147,11 @@ int main() {
   // Coriolis and centrifugal forces: bias_forces h(q, qdot) at one pose for three joint speeds. With zero speed only gravity is left
   const auto q = vec({0.0, 60.0 * deg});
   for (double speed : {0.0, 2.0, 4.0})
-    out.writeln("shoulder speed ", std::vector<double>{speed}, " rad/s   h = ", flat(chain::bias_forces(limb, q, vec({speed, 0.0}))));
+    out.writeln("shoulder speed ", std::vector<double>{speed}, " rad/s   h = ", chain::bias_forces(limb, q, vec({speed, 0.0})));
   // the speed-dependent part is quadratic in the speeds: remove gravity (the speed-0 value) and divide by speed squared
-  const auto h0 = flat(chain::bias_forces(limb, q, vec({0.0, 0.0})));
+  const auto h0 = (chain::bias_forces(limb, q, vec({0.0, 0.0}))).items<double>();
   for (double speed : {2.0, 4.0}) {
-    const auto h = flat(chain::bias_forces(limb, q, vec({speed, 0.0})));
+    const auto h = (chain::bias_forces(limb, q, vec({speed, 0.0}))).items<double>();
     out.writeln("(h - h0) / speed^2 at ", std::vector<double>{speed}, " ", std::vector<double>{(h[0] - h0[0]) / (speed * speed), (h[1] - h0[1]) / (speed * speed)});
   }
 }
@@ -188,7 +185,6 @@ using namespace pluss::tils;
 namespace biology = pluss::ma::natsci::biology;
 namespace chain = biology::biomechanics::chain;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 static const double deg = M_PI / 180.0;
 // an arm of two links: upper arm (2.0 kg, 0.30 m) and forearm with hand (1.5 kg, 0.25 m); the centre of mass of each lies a little short of the middle
 static chain::Chain arm() { return chain::make(vec({2.0, 1.5}), vec({0.30, 0.25}), vec({0.13, 0.11}), vec({0.02, 0.01})); }
@@ -203,7 +199,7 @@ int main() {
   const auto path = chain::simulate(limb, torque, q0, qd0, 0.0, 1.0, 200);
   for (std::size_t i : {0, 50, 100, 150, 200}) {
     const auto e = chain::energy(limb, path.q[i], path.qd[i]);
-    out.writeln("t = ", std::vector<double>{path.times[i]}, " q ", flat(path.q[i]), "  kinetic ", flat(e.kinetic), "  potential ", flat(e.potential), "  total ", flat(e.total()));
+    out.writeln("t = ", std::vector<double>{path.times[i]}, " q ", path.q[i], "  kinetic ", e.kinetic, "  potential ", e.potential, "  total ", e.total());
   }
 }
 ```
@@ -211,11 +207,11 @@ int main() {
 Output
 
 ```text
-t = [0.000000] q [0.000000, 0.000000]  kinetic [0.000000]  potential [0.000000]  total [0.000000]
-t = [0.250000] q [-1.030830, 0.700441]  kinetic [6.497039]  potential [-6.497039]  total [0.000000]
-t = [0.500000] q [-2.518298, -0.176730]  kinetic [4.763044]  potential [-4.763044]  total [0.000000]
-t = [0.750000] q [-3.118020, 0.141682]  kinetic [0.430298]  potential [-0.430298]  total [-0.000000]
-t = [1.000000] q [-1.749241, -0.608778]  kinetic [7.994238]  potential [-7.994237]  total [0.000001]
+t = [0.000000] q [0.000000, 0.000000]  kinetic 0.000000  potential 0.000000  total 0.000000
+t = [0.250000] q [-1.030830, 0.700441]  kinetic 6.497039  potential -6.497039  total 0.000000
+t = [0.500000] q [-2.518298, -0.176730]  kinetic 4.763044  potential -4.763044  total 0.000000
+t = [0.750000] q [-3.118020, 0.141682]  kinetic 0.430298  potential -0.430298  total -0.000000
+t = [1.000000] q [-1.749241, -0.608778]  kinetic 7.994238  potential -7.994237  total 0.000001
 ```
 <!-- /example -->
 
@@ -236,7 +232,6 @@ using namespace pluss::tils;
 namespace biology = pluss::ma::natsci::biology;
 namespace chain = biology::biomechanics::chain;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 static const double deg = M_PI / 180.0;
 // an arm of two links: upper arm (2.0 kg, 0.30 m) and forearm with hand (1.5 kg, 0.25 m); the centre of mass of each lies a little short of the middle
 static chain::Chain arm() { return chain::make(vec({2.0, 1.5}), vec({0.30, 0.25}), vec({0.13, 0.11}), vec({0.02, 0.01})); }
@@ -253,8 +248,8 @@ int main() {
   const auto torque = [&](double, const pluss::Series &q, const pluss::Series &qd) { return hold.add(target.sub(q).mul(kp)).sub(qd.mul(kd)); };
   const auto path = chain::simulate(limb, torque, vec({20.0 * deg, 0.0}), zero, 0.0, 2.0, 1000);
   for (std::size_t i : {0, 50, 125, 250, 500, 1000})
-    out.writeln("t = ", std::vector<double>{path.times[i]}, "  joint angles (degrees) ", flat(path.q[i].div(deg)));
-  out.writeln("final error (degrees)    ", flat(target.sub(path.q.back()).div(deg)));
+    out.writeln("t = ", std::vector<double>{path.times[i]}, "  joint angles (degrees) ", path.q[i].div(deg));
+  out.writeln("final error (degrees)    ", target.sub(path.q.back()).div(deg));
 }
 ```
 
@@ -295,7 +290,6 @@ using namespace pluss::tils;
 namespace biology = pluss::ma::natsci::biology;
 namespace chain = biology::biomechanics::chain;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 static const double deg = M_PI / 180.0;
 // an arm of two links: upper arm (2.0 kg, 0.30 m) and forearm with hand (1.5 kg, 0.25 m); the centre of mass of each lies a little short of the middle
 static chain::Chain arm() { return chain::make(vec({2.0, 1.5}), vec({0.30, 0.25}), vec({0.13, 0.11}), vec({0.02, 0.01})); }
@@ -307,10 +301,10 @@ int main() {
   // the same passive swing with too few steps: energy is not conserved when the step is too coarse
   const auto torque = [](double, const pluss::Series &, const pluss::Series &) { return vec({0.0, 0.0}); };
   const auto q0 = vec({0.0, 0.0}), qd0 = vec({0.0, 0.0});
-  const double e0 = flat(chain::energy(limb, q0, qd0).total())[0];
+  const double e0 = (chain::energy(limb, q0, qd0).total()).reshape({-1}).select(0, 0).item<double>();
   for (std::int64_t steps : {4, 10, 50, 200}) {
     const auto path = chain::simulate(limb, torque, q0, qd0, 0.0, 1.0, steps);
-    const double e = flat(chain::energy(limb, path.q.back(), path.qd.back()).total())[0];
+    const double e = (chain::energy(limb, path.q.back(), path.qd.back()).total()).reshape({-1}).select(0, 0).item<double>();
     out.writeln("steps ", std::vector<double>{static_cast<double>(steps)}, " energy drift after one second ", std::vector<double>{e - e0});
   }
 }

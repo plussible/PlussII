@@ -11,7 +11,6 @@ namespace reactor = chemistry::reactor;
 namespace thermo = chemistry::thermo;
 using chemistry::thermo::SpeciesData;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 static SpeciesData species(const char *name, std::vector<std::pair<std::string, double>> atoms, double mass, double t_min, double t_mid, double t_max,
                            std::array<double, 7> low, std::array<double, 7> high) {
@@ -74,11 +73,11 @@ int main() {
   // mass fractions of 2 H2 + O2 + 7 Ar (species order H2, H, O, O2, OH, H2O, AR) next to the percentages and mole fractions a user may type by mistake
   const auto good = vec({0.0128, 0.0, 0.0, 0.1014, 0.0, 0.0, 0.8858}).reshape({1, 7});
   const auto percent = vec({20.0, 0.0, 0.0, 10.0, 0.0, 0.0, 70.0}).reshape({1, 7});
-  out.writeln("mean molar mass from mass fractions    ", flat(gas.mean_molar_mass(good)));
+  out.writeln("mean molar mass from mass fractions    ", gas.mean_molar_mass(good));
   attempt(out, "percentages instead of fractions: ", [&] { (void)gas.mean_molar_mass(percent); });
   // mole fractions are not mass fractions: this sums to one, so it is accepted, and describes a different gas
   const auto mole = vec({0.2, 0.0, 0.0, 0.1, 0.0, 0.0, 0.7}).reshape({1, 7});
-  out.writeln("mole fractions read as mass fractions  ", flat(gas.mean_molar_mass(mole)), "  (the mixture itself has 0.0316)");
+  out.writeln("mole fractions read as mass fractions  ", gas.mean_molar_mass(mole), "  (the mixture itself has 0.0316)");
   attempt(out, "temperature below the data:      ", [&] { (void)gas.properties(vec({250.0}), good); });
   attempt(out, "one temperature, two mixtures:   ", [&] { (void)gas.properties(vec({800.0}), good.unite(std::vector<pluss::Series>{good}, 0)); });
   attempt(out, "float32 against a float64 model: ", [&] { (void)gas.properties(t.to(pluss::ScalarType::Float32), good.to(pluss::ScalarType::Float32)); });

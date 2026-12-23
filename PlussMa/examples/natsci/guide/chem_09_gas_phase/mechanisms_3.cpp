@@ -8,7 +8,6 @@ namespace chemistry = pluss::ma::natsci::chemistry;
 namespace kinetics = chemistry::kinetics;
 using chemistry::thermo::SpeciesData;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 // one species: name, atoms, molar mass (kg/mol), NASA-7 validity range, and the low- and high-temperature coefficient sets
 static SpeciesData species(const char *name, std::vector<std::pair<std::string, double>> atoms, double mass, double t_min, double t_mid, double t_max,
@@ -43,18 +42,18 @@ int main() {
   const auto t = vec({3000.0});
   const auto c = vec({4.0, 8.0, 20.0}).reshape({1, 3});
   const auto q = mech.rates_of_progress(t, c);
-  out.writeln("forward progress  (mol/m^3/s) ", flat(q.forward));
-  out.writeln("reverse progress  (mol/m^3/s) ", flat(q.reverse));
+  out.writeln("forward progress  (mol/m^3/s) ", q.forward);
+  out.writeln("reverse progress  (mol/m^3/s) ", q.reverse);
   const auto omega = mech.net_production_rates(t, c);
-  out.writeln("net production O2, O, Ar      ", flat(omega));
+  out.writeln("net production O2, O, Ar      ", omega);
   // atoms are conserved: the production rate times the composition matrix gives the rate of change of each element
-  out.writeln("element rates (O, Ar)         ", flat(omega.matmul(mech.composition())));
+  out.writeln("element rates (O, Ar)         ", omega.matmul(mech.composition()));
   // evaluating the thermodynamic polynomials once and passing them in gives the same rates: this is what a reactor does at every step
   const auto props = mech.thermo().eval(t);
-  out.writeln("with shared thermo            ", flat(mech.net_production_rates(t, c, props)));
+  out.writeln("with shared thermo            ", mech.net_production_rates(t, c, props));
   // choose [O2] = K_c [O]^2 and the two directions cancel exactly
-  const double kc = flat(mech.equilibrium_constants(t))[0];
+  const double kc = mech.equilibrium_constants(t).reshape({-1}).select(0, 0).item<double>();
   const auto balanced = vec({kc * 64.0, 8.0, 20.0}).reshape({1, 3});
   out.writeln("at equilibrium [O2] = Kc [O]^2 = ", kc * 64.0);
-  out.writeln("net production at that state   ", flat(mech.net_production_rates(t, balanced)));
+  out.writeln("net production at that state   ", mech.net_production_rates(t, balanced));
 }

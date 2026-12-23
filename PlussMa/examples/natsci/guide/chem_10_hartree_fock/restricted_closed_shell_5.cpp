@@ -6,7 +6,6 @@
 using namespace pluss::tils;
 namespace qc = pluss::ma::natsci::chemistry::quantum;
 
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 // A model molecule with two atomic orbitals. S is the overlap of the orbitals, h the one-electron (kinetic + nuclear attraction)
 // matrix, eri[p][q][r][s] the two-electron repulsion integrals (pq|rs), and e_nuc the repulsion of the nuclei.
@@ -34,10 +33,10 @@ int main() {
   eri.tracks_slope_(true);
   nuclear.tracks_slope_(true);
   const auto r = qc::rhf({overlap, core, eri, nuclear}, 2);
-  out.writeln("total energy ", flat(r.total_energy));
+  out.writeln("total energy ", r.total_energy);
   r.total_energy.reverse();
-  out.writeln("dE/dh          ", flat(core.sensitivity()));
-  out.writeln("dE/d(pp|pp)    ", flat(eri.sensitivity()));
-  out.writeln("dE/dE_nuc      ", flat(nuclear.sensitivity()));
-  out.writeln("dE/dS          ", flat(overlap.sensitivity()));
+  out.writeln("dE/dh          ", core.sensitivity());
+  out.writeln("dE/d(pp|pp)    ", eri.sensitivity());
+  out.writeln("dE/dE_nuc      ", nuclear.sensitivity());
+  out.writeln("dE/dS          ", overlap.sensitivity());
 }

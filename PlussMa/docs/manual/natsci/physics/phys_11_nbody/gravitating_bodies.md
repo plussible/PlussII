@@ -30,7 +30,6 @@ namespace natsci = pluss::ma::natsci;
 namespace mechanics = natsci::physics::mechanics;
 namespace common = natsci::common;
 static pluss::Series vec(std::vector<double> v, std::vector<std::int64_t> shape = {}) { auto s = shape.empty() ? pluss::series::make(v) : pluss::series::make(v, shape); return s.to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 using Mass = common::SeriesQuantity<common::Mass>;
 using Len = common::SeriesQuantity<common::Length>;
 using Spd = common::SeriesQuantity<common::Speed>;
@@ -47,16 +46,16 @@ int main() {
   out.print_defaults(PrintOptions{}.fixed(5).with_sep(""));
   const auto bodies = figure_eight();
   out.writeln("bodies = ", bodies.count(), ", axes = ", bodies.axes());
-  out.writeln("total mass         = ", flat(mechanics::total_mass(bodies).si_value()));
-  out.writeln("total momentum     = ", flat(mechanics::total_momentum(bodies).si_value()));
-  out.writeln("centre of mass     = ", flat(mechanics::center(bodies).si_value()));
-  out.writeln("kinetic energy     = ", flat(mechanics::total_kinetic(bodies).si_value()));
-  out.writeln("potential energy   = ", flat(mechanics::potential_energy(bodies, G).si_value()));
-  out.writeln("total energy       = ", flat(mechanics::total_energy(bodies, G).si_value()));
-  out.writeln("angular momentum   = ", flat(mechanics::angular_momentum(bodies).si_value()));
+  out.writeln("total mass         = ", mechanics::total_mass(bodies).si_value());
+  out.writeln("total momentum     = ", mechanics::total_momentum(bodies).si_value());
+  out.writeln("centre of mass     = ", mechanics::center(bodies).si_value());
+  out.writeln("kinetic energy     = ", mechanics::total_kinetic(bodies).si_value());
+  out.writeln("potential energy   = ", mechanics::potential_energy(bodies, G).si_value());
+  out.writeln("total energy       = ", mechanics::total_energy(bodies, G).si_value());
+  out.writeln("angular momentum   = ", mechanics::angular_momentum(bodies).si_value());
   // the acceleration of each body: the pull of the other two
   out.writeln("acceleration (one row per body):");
-  const auto a = flat(mechanics::gravity(bodies, G).si_value());
+  const auto a = (mechanics::gravity(bodies, G).si_value()).reshape({-1}).items<double>();
   for (int i = 0; i < 3; ++i) out.writeln("  ", std::vector<double>{a[3 * i], a[3 * i + 1], a[3 * i + 2]});
 }
 ```
@@ -65,12 +64,12 @@ Output
 
 ```text
 bodies = 3, axes = 3
-total mass         = [3.00000]
+total mass         = 3.00000
 total momentum     = [0.00000, 0.00000, 0.00000]
 centre of mass     = [0.00000, 0.00000, 0.00000]
-kinetic energy     = [1.21286]
-potential energy   = [-2.50000]
-total energy       = [-1.28714]
+kinetic energy     = 1.21286
+potential energy   = -2.50000
+total energy       = -1.28714
 angular momentum   = [0.00000, 0.00000, 0.00000]
 acceleration (one row per body):
   [-1.21251, 0.30386, 0.00000]
@@ -97,7 +96,6 @@ namespace natsci = pluss::ma::natsci;
 namespace mechanics = natsci::physics::mechanics;
 namespace common = natsci::common;
 static pluss::Series vec(std::vector<double> v, std::vector<std::int64_t> shape = {}) { auto s = shape.empty() ? pluss::series::make(v) : pluss::series::make(v, shape); return s.to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 using Mass = common::SeriesQuantity<common::Mass>;
 using Len = common::SeriesQuantity<common::Length>;
 using Spd = common::SeriesQuantity<common::Speed>;
@@ -113,16 +111,16 @@ int main() {
   OutputEngine out;
   out.print_defaults(PrintOptions{}.fixed(6).with_sep(""));
   const double period = 6.32591398;
-  const double e0 = flat(mechanics::total_energy(figure_eight(), G).si_value())[0];
+  const double e0 = (mechanics::total_energy(figure_eight(), G).si_value()).reshape({-1}).select(0, 0).item<double>();
   for (int steps : {200, 800, 3200}) {
     auto bodies = figure_eight();
     const auto dt = common::ScalarQuantity<common::Time>::from_si(period / steps);
     double worst = 0.0;
     for (int i = 0; i < steps; ++i) {
       bodies = mechanics::gravity_step(bodies, dt, G);
-      worst = std::max(worst, std::abs(flat(mechanics::total_energy(bodies, G).si_value())[0] - e0));
+      worst = std::max(worst, std::abs((mechanics::total_energy(bodies, G).si_value()).reshape({-1}).select(0, 0).item<double>() - e0));
     }
-    const auto first = flat(bodies.position().si_value());
+    const auto first = (bodies.position().si_value()).reshape({-1}).items<double>();
     out.writeln(steps, " steps: body 1 after one period = ", std::vector<double>{first[0], first[1]}, " (started at 0.970004, -0.243088), largest energy error = ", worst);
   }
 }
@@ -155,7 +153,6 @@ namespace natsci = pluss::ma::natsci;
 namespace mechanics = natsci::physics::mechanics;
 namespace common = natsci::common;
 static pluss::Series vec(std::vector<double> v, std::vector<std::int64_t> shape = {}) { auto s = shape.empty() ? pluss::series::make(v) : pluss::series::make(v, shape); return s.to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 using Mass = common::SeriesQuantity<common::Mass>;
 using Len = common::SeriesQuantity<common::Length>;
 using Spd = common::SeriesQuantity<common::Speed>;
@@ -179,12 +176,12 @@ int main() {
     v.insert(v.end(), {0.0, 0.0, 0.0, 0.0, factor * v0, 0.0});
   }
   auto bodies = mechanics::shift_to_center(mechanics::make(sun_and_earth, Len::from_si(vec(x, {3, 2, 3})), Spd::from_si(vec(v, {3, 2, 3}))));
-  out.writeln("energy per system (J)      = ", flat(mechanics::total_energy(bodies).si_value().div(1e33)), " x 1e33");
+  out.writeln("energy per system (J)      = ", mechanics::total_energy(bodies).si_value().div(1e33), " x 1e33");
   const auto day = common::ScalarQuantity<common::Time>::from_si(3600.0);
   for (int i = 0; i < 100 * 24; ++i) bodies = mechanics::gravity_step(bodies, day);
   const auto separation = bodies.position().si_value().select(-2, 1).sub(bodies.position().si_value().select(-2, 0)).norm(2.0, -1, false);
-  out.writeln("separation after 100 days (au) = ", flat(separation.div(au)));
-  out.writeln("energy per system now (J)  = ", flat(mechanics::total_energy(bodies).si_value().div(1e33)), " x 1e33");
+  out.writeln("separation after 100 days (au) = ", separation.div(au));
+  out.writeln("energy per system now (J)  = ", mechanics::total_energy(bodies).si_value().div(1e33), " x 1e33");
 }
 ```
 
@@ -215,7 +212,6 @@ namespace natsci = pluss::ma::natsci;
 namespace mechanics = natsci::physics::mechanics;
 namespace common = natsci::common;
 static pluss::Series vec(std::vector<double> v, std::vector<std::int64_t> shape = {}) { auto s = shape.empty() ? pluss::series::make(v) : pluss::series::make(v, shape); return s.to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 using Mass = common::SeriesQuantity<common::Mass>;
 using Len = common::SeriesQuantity<common::Length>;
 using Spd = common::SeriesQuantity<common::Speed>;
@@ -236,21 +232,21 @@ int main() {
     return common::SeriesQuantity<common::Acceleration>::from_si(b.position().si_value().mul(-4.0));
   };
   const auto dt = common::ScalarQuantity<common::Time>::from_si(0.001);
-  const double e0 = flat(mechanics::kinetic_energy(particle).si_value())[0] + 0.5 * 4.0 * 1.0;
+  const double e0 = (mechanics::kinetic_energy(particle).si_value()).reshape({-1}).select(0, 0).item<double>() + 0.5 * 4.0 * 1.0;
   // after a quarter period, pi/4, the particle has reached the centre moving at speed omega
   for (int i = 0; i < 785; ++i) particle = mechanics::leapfrog(particle, dt, spring);
-  out.writeln("position after 0.785 = ", flat(particle.position().si_value()));
-  out.writeln("velocity after 0.785 = ", flat(particle.velocity().si_value()));
-  const double x = flat(particle.position().si_value())[0];
-  out.writeln("energy: start ", e0, ", now ", flat(mechanics::total_kinetic(particle).si_value())[0] + 0.5 * 4.0 * x * x);
+  out.writeln("position after 0.785 = ", particle.position().si_value());
+  out.writeln("velocity after 0.785 = ", particle.velocity().si_value());
+  const double x = (particle.position().si_value()).reshape({-1}).select(0, 0).item<double>();
+  out.writeln("energy: start ", e0, ", now ", (mechanics::total_kinetic(particle).si_value()).reshape({-1}).select(0, 0).item<double>() + 0.5 * 4.0 * x * x);
 }
 ```
 
 Output
 
 ```text
-position after 0.785 = [0.000796, 0.000000, 0.000000]
-velocity after 0.785 = [-2.000000, 0.000000, 0.000000]
+position after 0.785 = [[0.000796, 0.000000, 0.000000]]
+velocity after 0.785 = [[-2.000000, 0.000000, 0.000000]]
 energy: start 2.000000, now 2.000002
 ```
 <!-- /example -->
@@ -280,7 +276,6 @@ namespace natsci = pluss::ma::natsci;
 namespace mechanics = natsci::physics::mechanics;
 namespace common = natsci::common;
 static pluss::Series vec(std::vector<double> v, std::vector<std::int64_t> shape = {}) { auto s = shape.empty() ? pluss::series::make(v) : pluss::series::make(v, shape); return s.to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 using Mass = common::SeriesQuantity<common::Mass>;
 using Len = common::SeriesQuantity<common::Length>;
 using Spd = common::SeriesQuantity<common::Speed>;
@@ -312,11 +307,11 @@ int main() {
   catch (const pluss::Error &e) { out.writeln("negative softening: ", e.message()); }
   // a step that is too large for a close pair: energy grows instead of staying put
   auto pair = pluss::ma::natsci::physics::mechanics::make(Mass::from_si(vec({1.0, 1.0})), Len::from_si(vec({-0.5, 0, 0, 0.5, 0, 0}, {2, 3})), Spd::from_si(vec({0, -0.3, 0, 0, 0.3, 0}, {2, 3})));
-  const double e0 = flat(pluss::ma::natsci::physics::mechanics::total_energy(pair, G).si_value())[0];
+  const double e0 = (pluss::ma::natsci::physics::mechanics::total_energy(pair, G).si_value()).reshape({-1}).select(0, 0).item<double>();
   for (double dt : {0.001, 0.05, 0.25}) {
     auto b = pair;
     for (int i = 0; i < static_cast<int>(40.0 / dt); ++i) b = pluss::ma::natsci::physics::mechanics::gravity_step(b, common::ScalarQuantity<common::Time>::from_si(dt), G);
-    out.writeln("step ", dt, ": energy changed from ", e0, " to ", flat(pluss::ma::natsci::physics::mechanics::total_energy(b, G).si_value())[0]);
+    out.writeln("step ", dt, ": energy changed from ", e0, " to ", (pluss::ma::natsci::physics::mechanics::total_energy(b, G).si_value()).reshape({-1}).select(0, 0).item<double>());
   }
 }
 ```

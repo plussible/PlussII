@@ -23,7 +23,6 @@ namespace inter = biology::population::interaction;
 namespace dynamics = biology::dynamics;
 
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -32,14 +31,14 @@ int main() {
   const double alpha = 1.0, beta = 0.5, gamma = 0.75, delta = 0.25;
   const auto start = vec({4.0, 1.0});
   const auto equilibrium = inter::predator_prey_equilibrium(alpha, beta, gamma, delta, start.select(-1, 0));
-  out.writeln("equilibrium (prey, predators) = ", flat(equilibrium));
-  out.writeln("rate at the equilibrium       = ", flat(inter::predator_prey_rate(equilibrium, alpha, beta, gamma, delta)));
+  out.writeln("equilibrium (prey, predators) = ", equilibrium);
+  out.writeln("rate at the equilibrium       = ", inter::predator_prey_rate(equilibrium, alpha, beta, gamma, delta));
 
   const auto rate = [&](const pluss::Series &s) { return inter::predator_prey_rate(s, alpha, beta, gamma, delta); };
-  out.writeln("invariant at t = 0            = ", flat(inter::predator_prey_invariant(start, alpha, beta, gamma, delta)));
+  out.writeln("invariant at t = 0            = ", inter::predator_prey_invariant(start, alpha, beta, gamma, delta));
   for (double t : {5.0, 10.0, 20.0}) {
     const auto s = dynamics::simulate(rate, start, 0.0, t, 4000);
-    out.writeln("t = ", t, ": state ", flat(s), ", invariant ", flat(inter::predator_prey_invariant(s, alpha, beta, gamma, delta)));
+    out.writeln("t = ", t, ": state ", s, ", invariant ", inter::predator_prey_invariant(s, alpha, beta, gamma, delta));
   }
 }
 ```
@@ -49,10 +48,10 @@ Output
 ```text
 equilibrium (prey, predators) = [3.0000, 2.0000]
 rate at the equilibrium       = [0.0000, 0.0000]
-invariant at t = 0            = [0.4603]
-t = 5.0000: state [1.2857, 1.6222], invariant [0.4603]
-t = 10.0000: state [3.5387, 3.6195], invariant [0.4603]
-t = 20.0000: state [1.2533, 1.7376], invariant [0.4603]
+invariant at t = 0            = 0.4603
+t = 5.0000: state [1.2857, 1.6222], invariant 0.4603
+t = 10.0000: state [3.5387, 3.6195], invariant 0.4603
+t = 20.0000: state [1.2533, 1.7376], invariant 0.4603
 ```
 <!-- /example -->
 
@@ -74,7 +73,6 @@ namespace population = biology::population;
 namespace dynamics = biology::dynamics;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::initializer_list<std::initializer_list<double>> m) { return pluss::series::make(m).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 namespace inter = population::interaction;
 int main() {
@@ -82,10 +80,10 @@ int main() {
   out.print_defaults(PrintOptions{}.fixed(4).with_sep(""));
   // how many prey one predator eats per unit time at prey densities from 0.5 to 40: the three Holling responses
   const auto prey = vec({0.5, 1.0, 2.0, 5.0, 10.0, 20.0, 40.0});
-  out.writeln("prey density        ", flat(prey));
-  out.writeln("Holling I   (a = 0.5)            ", flat(inter::holling1(prey, 0.5)));
-  out.writeln("Holling II  (a = 0.5, h = 1)     ", flat(inter::holling2(prey, 0.5, 1.0)));
-  out.writeln("Holling III (a = 0.1, h = 1, n=2)", flat(inter::holling3(prey, 0.1, 1.0)));
+  out.writeln("prey density        ", prey);
+  out.writeln("Holling I   (a = 0.5)            ", inter::holling1(prey, 0.5));
+  out.writeln("Holling II  (a = 0.5, h = 1)     ", inter::holling2(prey, 0.5, 1.0));
+  out.writeln("Holling III (a = 0.1, h = 1, n=2)", inter::holling3(prey, 0.1, 1.0));
 }
 ```
 
@@ -116,7 +114,6 @@ namespace population = biology::population;
 namespace dynamics = biology::dynamics;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::initializer_list<std::initializer_list<double>> m) { return pluss::series::make(m).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 namespace inter = population::interaction;
 int main() {
@@ -126,7 +123,7 @@ int main() {
   const auto rate = [](const pluss::Series &s) { return inter::rosenzweig_macarthur_rate(s, 1.0, 1.5, 1.0, 0.5, 0.5, 0.2); };
   // the same community started with few and with many predators
   const auto start = vec({1.5, 0.1, 1.5, 2.0}).reshape({2, 2});
-  for (double t : {5.0, 20.0, 60.0}) out.writeln("time ", t, "  (prey, predators) per start = ", flat(dynamics::simulate(rate, start, 0.0, t, 6000)));
+  for (double t : {5.0, 20.0, 60.0}) out.writeln("time ", t, "  (prey, predators) per start = ", dynamics::simulate(rate, start, 0.0, t, 6000));
   // the coexistence point where both rates vanish: handling time 0.5 gives prey x* = m / (a (e - m h)) = 0.2 / (0.5 - 0.1)
   out.writeln("coexistence point: prey x* = ", 0.2 / (1.0 * (0.5 - 0.2 * 0.5)), ", predators y* = ", 1.0 * (1.0 - 0.5 / 1.5) * (1.0 + 1.0 * 0.5 * 0.5) / 1.0);
 }
@@ -135,9 +132,9 @@ int main() {
 Output
 
 ```text
-time 5.000  (prey, predators) per start = [1.291, 0.285, 0.025, 1.244]
-time 20.000  (prey, predators) per start = [0.408, 0.885, 0.971, 0.606]
-time 60.000  (prey, predators) per start = [0.498, 0.835, 0.504, 0.830]
+time 5.000  (prey, predators) per start = [[1.291, 0.285], [0.025, 1.244]]
+time 20.000  (prey, predators) per start = [[0.408, 0.885], [0.971, 0.606]]
+time 60.000  (prey, predators) per start = [[0.498, 0.835], [0.504, 0.830]]
 coexistence point: prey x* = 0.500, predators y* = 0.833
 ```
 <!-- /example -->
@@ -159,7 +156,6 @@ namespace population = biology::population;
 namespace dynamics = biology::dynamics;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::initializer_list<std::initializer_list<double>> m) { return pluss::series::make(m).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 namespace inter = population::interaction;
 int main() {
@@ -169,14 +165,14 @@ int main() {
   const auto gamma = vec({0.5, 0.75, 1.0, 1.5});
   const auto like = gamma;
   const auto eq = inter::predator_prey_equilibrium(1.0, 0.5, gamma, 0.25, like);
-  out.writeln("predator death rate         ", flat(gamma));
-  out.writeln("equilibrium (prey, predator)  ", flat(eq));
+  out.writeln("predator death rate         ", gamma);
+  out.writeln("equilibrium (prey, predator)  ", eq);
   const auto start = vec({4.0, 1.0, 4.0, 1.0, 4.0, 1.0, 4.0, 1.0}).reshape({4, 2});
   const auto rate = [&](const pluss::Series &s) { return inter::predator_prey_rate(s, 1.0, 0.5, gamma, 0.25); };
   const auto later = dynamics::simulate(rate, start, 0.0, 15.0, 3000);
-  out.writeln("state at time 15            ", flat(later));
-  out.writeln("invariant at time 0         ", flat(inter::predator_prey_invariant(start, 1.0, 0.5, gamma, 0.25)));
-  out.writeln("invariant at time 15        ", flat(inter::predator_prey_invariant(later, 1.0, 0.5, gamma, 0.25)));
+  out.writeln("state at time 15            ", later);
+  out.writeln("invariant at time 0         ", inter::predator_prey_invariant(start, 1.0, 0.5, gamma, 0.25));
+  out.writeln("invariant at time 15        ", inter::predator_prey_invariant(later, 1.0, 0.5, gamma, 0.25));
 }
 ```
 
@@ -184,8 +180,8 @@ Output
 
 ```text
 predator death rate         [0.5000, 0.7500, 1.0000, 1.5000]
-equilibrium (prey, predator)  [2.0000, 2.0000, 3.0000, 2.0000, 4.0000, 2.0000, 6.0000, 2.0000]
-state at time 15            [0.4744, 1.7502, 3.6895, 0.9671, 6.5233, 2.7116, 2.9543, 2.0170]
+equilibrium (prey, predator)  [[2.0000, 2.0000], [3.0000, 2.0000], [4.0000, 2.0000], [6.0000, 2.0000]]
+state at time 15            [[0.4744, 1.7502], [3.6895, 0.9671], [6.5233, 2.7116], [2.9543, 2.0170]]
 invariant at time 0         [0.8069, 0.4603, 0.1137, -0.5794]
 invariant at time 15        [0.8069, 0.4603, 0.1137, -0.5794]
 ```
@@ -216,7 +212,6 @@ namespace inter = biology::population::interaction;
 namespace dynamics = biology::dynamics;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::initializer_list<std::initializer_list<double>> m) { return pluss::series::make(m).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -225,10 +220,10 @@ int main() {
   const double alpha = 1.0, beta = 0.5, gamma = 0.75, delta = 0.25;
   const auto start = vec({4.0, 1.0});
   const auto rate = [&](const pluss::Series &s) { return inter::predator_prey_rate(s, alpha, beta, gamma, delta); };
-  out.writeln("invariant at t = 0 = ", flat(inter::predator_prey_invariant(start, alpha, beta, gamma, delta)));
+  out.writeln("invariant at t = 0 = ", inter::predator_prey_invariant(start, alpha, beta, gamma, delta));
   for (int steps : {20, 100, 4000}) {
     const auto s = dynamics::simulate(rate, start, 0.0, 20.0, steps);
-    out.writeln(steps, " steps: invariant at t = 20 = ", flat(inter::predator_prey_invariant(s, alpha, beta, gamma, delta)));
+    out.writeln(steps, " steps: invariant at t = 20 = ", inter::predator_prey_invariant(s, alpha, beta, gamma, delta));
   }
 }
 ```
@@ -236,10 +231,10 @@ int main() {
 Output
 
 ```text
-invariant at t = 0 = [0.4603]
-20 steps: invariant at t = 20 = [0.4412]
-100 steps: invariant at t = 20 = [0.4603]
-4000 steps: invariant at t = 20 = [0.4603]
+invariant at t = 0 = 0.4603
+20 steps: invariant at t = 20 = 0.4412
+100 steps: invariant at t = 20 = 0.4603
+4000 steps: invariant at t = 20 = 0.4603
 ```
 <!-- /example -->
 

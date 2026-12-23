@@ -12,7 +12,6 @@ using Coordinate = common::Length;
 using Momentum = mechanics::CanonicalMomentum<Coordinate>;
 
 static pluss::Series col(std::vector<double> v) { const auto n = static_cast<std::int64_t>(v.size()); return pluss::series::make(v).to(pluss::ScalarType::Float64).reshape({n, 1}); }  // one coordinate per state
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -24,9 +23,9 @@ int main() {
   const auto state = mechanics::make_phase(common::SeriesQuantity<Coordinate>::from_si(col({1.0, 3.0})),
                                            common::SeriesQuantity<Momentum>::from_si(col({0.5, -2.0})));
   const auto h = mechanics::hamiltonian(spring, state);
-  out.writeln("position q                = ", flat(state.coordinate().si_value()));
-  out.writeln("momentum p                = ", flat(state.momentum().si_value()));
-  out.writeln("energy H                  = ", flat(h.value.si_value()));
-  out.writeln("dq/dt = dH/dp             = ", flat(h.flow.coordinate.si_value()));
-  out.writeln("dp/dt = -dH/dq            = ", flat(h.flow.momentum.si_value()));
+  out.writeln("position q                = ", state.coordinate().si_value());
+  out.writeln("momentum p                = ", state.momentum().si_value());
+  out.writeln("energy H                  = ", h.value.si_value());
+  out.writeln("dq/dt = dH/dp             = ", h.flow.coordinate.si_value());
+  out.writeln("dp/dt = -dH/dq            = ", h.flow.momentum.si_value());
 }

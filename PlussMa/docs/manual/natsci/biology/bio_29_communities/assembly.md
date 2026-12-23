@@ -35,7 +35,6 @@ using namespace pluss::tils;
 namespace biology = pluss::ma::natsci::biology;
 namespace community = biology::population::community;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -45,12 +44,12 @@ int main() {
   const auto a = pluss::series::make({{-1.0, -0.4, -0.2, -0.3}, {-0.3, -1.0, -0.3, -0.2}, {-0.2, -0.5, -1.0, -0.4}, {-0.6, -0.6, -0.5, -1.0}}).to(pluss::ScalarType::Float64);
   // equilibrium of the community that consists of species 1 and 2 only: the entries of absent species stay zero
   const auto both = vec({1.0, 1.0, 0.0, 0.0});
-  out.writeln("equilibrium of {1,2}          ", flat(community::resident_equilibrium(r, a, both)));
-  out.writeln("growth rates of all four there ", flat(community::invasion_growth_rate(r, a, both)));
+  out.writeln("equilibrium of {1,2}          ", community::resident_equilibrium(r, a, both));
+  out.writeln("growth rates of all four there ", community::invasion_growth_rate(r, a, both));
   // the same for {1} alone and for {1,2,3}
-  out.writeln("equilibrium of {1}            ", flat(community::resident_equilibrium(r, a, vec({1.0, 0.0, 0.0, 0.0}))));
-  out.writeln("equilibrium of {1,2,3}        ", flat(community::resident_equilibrium(r, a, vec({1.0, 1.0, 1.0, 0.0}))));
-  out.writeln("growth rate of species 4 in {1,2,3} ", std::vector<double>{flat(community::invasion_growth_rate(r, a, vec({1.0, 1.0, 1.0, 0.0})))[3]});
+  out.writeln("equilibrium of {1}            ", community::resident_equilibrium(r, a, vec({1.0, 0.0, 0.0, 0.0})));
+  out.writeln("equilibrium of {1,2,3}        ", community::resident_equilibrium(r, a, vec({1.0, 1.0, 1.0, 0.0})));
+  out.writeln("growth rate of species 4 in {1,2,3} ", std::vector<double>{(community::invasion_growth_rate(r, a, vec({1.0, 1.0, 1.0, 0.0}))).reshape({-1}).select(0, 3).item<double>()});
 }
 ```
 
@@ -82,7 +81,6 @@ using namespace pluss::tils;
 namespace biology = pluss::ma::natsci::biology;
 namespace community = biology::population::community;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -92,10 +90,10 @@ int main() {
   const auto a = pluss::series::make({{-1.0, -0.4, -0.2, -0.3}, {-0.3, -1.0, -0.3, -0.2}, {-0.2, -0.5, -1.0, -0.4}, {-0.6, -0.6, -0.5, -1.0}}).to(pluss::ScalarType::Float64);
   std::vector<double> mask{0.0, 0.0, 0.0, 0.0};
   for (int s : {0, 1, 2, 3}) {
-    const double growth = flat(community::invasion_growth_rate(r, a, vec(mask)))[s];
+    const double growth = (community::invasion_growth_rate(r, a, vec(mask))).reshape({-1}).select(0, s).item<double>();
     out.writeln("species ", std::vector<double>{static_cast<double>(s + 1)}, " arrives, growth rate when rare ", std::vector<double>{growth}, growth > 0.0 ? "  joins" : "  fails");
     if (growth > 0.0) mask[s] = 1.0;
-    out.writeln("   residents ", mask, " equilibrium ", flat(community::resident_equilibrium(r, a, vec(mask))));
+    out.writeln("   residents ", mask, " equilibrium ", community::resident_equilibrium(r, a, vec(mask)));
   }
 }
 ```
@@ -131,7 +129,6 @@ using namespace pluss::tils;
 namespace biology = pluss::ma::natsci::biology;
 namespace community = biology::population::community;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -139,16 +136,16 @@ int main() {
   // one consumer on one nutrient in a chemostat: dilution D = 0.3 equals the mortality, supply S0 = 10, yield 1
   const auto mu_max = vec({1.0}), half = vec({2.0}), mortality = vec({0.3}), yield = vec({1.0});
   const auto rstar = community::r_star(mu_max, half, mortality);
-  out.writeln("break-even nutrient R*        ", flat(rstar));
-  out.writeln("uptake at R* (equals mortality) ", flat(community::monod(rstar, mu_max, half)));
-  out.writeln("equilibrium consumer N*       ", flat(community::single_species_density(0.3, 10.0, rstar, mortality, yield)));
+  out.writeln("break-even nutrient R*        ", rstar);
+  out.writeln("uptake at R* (equals mortality) ", community::monod(rstar, mu_max, half));
+  out.writeln("equilibrium consumer N*       ", community::single_species_density(0.3, 10.0, rstar, mortality, yield));
   // confirm by following the state (nutrient, consumer) for a long time
   const auto rate = [&](const pluss::Series &s) { return community::chemostat_rate(s, 0.3, 10.0, mu_max, half, mortality, yield); };
   const auto end = biology::dynamics::simulate(rate, vec({10.0, 0.1}), 0.0, 200.0, 4000);
-  out.writeln("state after 200 time units    ", flat(end));
+  out.writeln("state after 200 time units    ", end);
   // richer supply: the consumer density rises, the nutrient level stays at R*
   for (double supply : {5.0, 10.0, 20.0})
-    out.writeln("supply ", std::vector<double>{supply}, " N* ", flat(community::single_species_density(0.3, supply, rstar, mortality, yield)));
+    out.writeln("supply ", std::vector<double>{supply}, " N* ", community::single_species_density(0.3, supply, rstar, mortality, yield));
 }
 ```
 
@@ -189,7 +186,6 @@ using namespace pluss::tils;
 namespace biology = pluss::ma::natsci::biology;
 namespace community = biology::population::community;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -197,10 +193,10 @@ int main() {
   // the yield matters: the same break-even level supports more consumers when each unit of nutrient makes more of them
   const auto mu_max = vec({1.0, 1.0}), half = vec({2.0, 2.0}), mortality = vec({0.3, 0.3});
   const auto rstar = community::r_star(mu_max, half, mortality);
-  out.writeln("break-even levels             ", flat(rstar));
-  out.writeln("N* for yields (1, 2)          ", flat(community::single_species_density(0.3, 10.0, rstar, mortality, vec({1.0, 2.0}))));
+  out.writeln("break-even levels             ", rstar);
+  out.writeln("N* for yields (1, 2)          ", community::single_species_density(0.3, 10.0, rstar, mortality, vec({1.0, 2.0})));
   // a nutrient supply below R* cannot support the consumer: the formula returns a negative density, which means no population
-  out.writeln("supply 0.5 (below R* = 0.857) ", flat(community::single_species_density(0.3, 0.5, rstar, mortality, vec({1.0, 1.0}))));
+  out.writeln("supply 0.5 (below R* = 0.857) ", community::single_species_density(0.3, 0.5, rstar, mortality, vec({1.0, 1.0})));
 }
 ```
 

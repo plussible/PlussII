@@ -8,7 +8,6 @@ namespace tr = pluss::ma::natsci::chemistry::transport;
 
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::vector<double> v, std::int64_t r, std::int64_t c) { return pluss::make_series(v, {r, c}).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 // Lennard-Jones data: geometry (0 atom, 1 linear), well depth / k_B in K, diameter in angstrom, dipole, rotational relaxation, molar mass in kg/mol
 static std::vector<tr::SpeciesData> gases() {
@@ -28,9 +27,9 @@ int main() {
   // diffusion of each species through a mixture of N2 (x = 0.7), O2, and a small amount of H2 at three H2 levels
   const auto x = mat({0.70, 0.30, 0.0, 0.0, 1e-6, 0.69, 0.30, 0.0, 0.0, 0.01, 0.65, 0.30, 0.0, 0.0, 0.05}, 3, 5);
   const auto dm = model.mixture_diffusion(sp, x, p);
-  out.writeln("H2 in the mixture, x(H2) = 1e-6, 0.01, 0.05 (cm^2/s) ", flat(dm.select(-1, 4).mul(1e4)));
-  out.writeln("N2 in the mixture (cm^2/s)                           ", flat(dm.select(-1, 0).mul(1e4)));
+  out.writeln("H2 in the mixture, x(H2) = 1e-6, 0.01, 0.05 (cm^2/s) ", dm.select(-1, 4).mul(1e4));
+  out.writeln("N2 in the mixture (cm^2/s)                           ", dm.select(-1, 0).mul(1e4));
   const auto dc = model.mixture_diffusion_chemkin(sp, x, p);
-  out.writeln("H2, chemkin-weighted form (cm^2/s)                   ", flat(dc.select(-1, 4).mul(1e4)));
-  out.writeln("N2, chemkin-weighted form (cm^2/s)                   ", flat(dc.select(-1, 0).mul(1e4)));
+  out.writeln("H2, chemkin-weighted form (cm^2/s)                   ", dc.select(-1, 4).mul(1e4));
+  out.writeln("N2, chemkin-weighted form (cm^2/s)                   ", dc.select(-1, 0).mul(1e4));
 }

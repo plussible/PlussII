@@ -11,7 +11,6 @@ static pluss::Series cx(const std::vector<double> &re, const std::vector<double>
   return pluss::series::complex(pluss::make_series(re, shape).to(f64), pluss::make_series(im, shape).to(f64));
 }
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 static quantum::Op pauli_x() { return quantum::op(cx({0, 1, 1, 0}, {0, 0, 0, 0}, {2, 2})); }
 static quantum::Op pauli_y() { return quantum::op(cx({0, 0, 0, 0}, {0, -1, 1, 0}, {2, 2})); }
 static quantum::Op pauli_z() { return quantum::op(cx({1, 0, 0, -1}, {0, 0, 0, 0}, {2, 2})); }
@@ -29,11 +28,11 @@ int main() {
   // applying the same channel again and again: the excited population falls as (1 - g)^n
   auto state = upper;
   for (int n = 0; n <= 6; ++n) {
-    out.writeln("after ", n, " applications: population ", flat(quantum::expect(p1, state)), " (formula ", std::pow(1.0 - g, n), "), purity ", flat(quantum::purity(state)), ", entropy ", flat(quantum::entropy(state)), " bit");
+    out.writeln("after ", n, " applications: population ", quantum::expect(p1, state).real(), " (formula ", std::pow(1.0 - g, n), "), purity ", quantum::purity(state).real(), ", entropy ", quantum::entropy(state), " bit");
     state = quantum::apply(damping, state);
   }
   // a superposition loses its coherence at the slower rate sqrt(1 - g) per step
   const auto plus_state = quantum::density(quantum::normalize(quantum::ket(cx({1, 1}, {0, 0}, {2}))));
   const auto after = quantum::apply(damping, plus_state);
-  out.writeln("off-diagonal element of |+><+| before and after one application: ", flat(plus_state.value().real())[1], " and ", flat(after.value().real())[1], " (sqrt(1 - g) / 2 = ", std::sqrt(1.0 - g) / 2.0, ")");
+  out.writeln("off-diagonal element of |+><+| before and after one application: ", (plus_state.value().real()).reshape({-1}).select(0, 1).item<double>(), " and ", (after.value().real()).reshape({-1}).select(0, 1).item<double>(), " (sqrt(1 - g) / 2 = ", std::sqrt(1.0 - g) / 2.0, ")");
 }

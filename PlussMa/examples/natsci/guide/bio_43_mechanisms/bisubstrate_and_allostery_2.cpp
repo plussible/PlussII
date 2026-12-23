@@ -7,7 +7,6 @@ using namespace pluss::tils;
 namespace natsci = pluss::ma::natsci;
 namespace enzymes = natsci::biology::systems::enzymes;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 static enzymes::Step step(int from, int to, double k, int species = -1, double sign = 0.0) { enzymes::Step s; s.from = from; s.to = to; s.k = k; s.species = species; s.product_sign = sign; return s; }
 
 int main() {
@@ -18,9 +17,9 @@ int main() {
   const enzymes::Mechanism mm{2, {step(0, 1, 10.0, 0), step(1, 0, 1.0), step(1, 0, 0.5, -1, 1.0)}};
   const auto s = vec({0.02, 0.05, 0.15, 0.5, 2.0, 10.0}).unsqueeze(-1);            // substrate concentrations, one lane each
   const auto pi = enzymes::steady_state(mm, s);
-  out.writeln("substrate               ", flat(s));
-  out.writeln("fraction of enzyme as ES ", flat(pi.select(-1, 1)));
-  out.writeln("turnover per enzyme     ", flat(enzymes::turnover(mm, s)));
+  out.writeln("substrate               ", s);
+  out.writeln("fraction of enzyme as ES ", pi.select(-1, 1));
+  out.writeln("turnover per enzyme     ", enzymes::turnover(mm, s));
   const double km = (1.0 + 0.5) / 10.0;
-  out.writeln("kcat S / (Km + S)       ", flat(s.mul(0.5).div(s.add(km))), "   with Km = (k-1 + kcat) / k1 = ", km);
+  out.writeln("kcat S / (Km + S)       ", s.mul(0.5).div(s.add(km)), "   with Km = (k-1 + kcat) / k1 = ", km);
 }

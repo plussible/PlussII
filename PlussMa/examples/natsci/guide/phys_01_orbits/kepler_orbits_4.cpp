@@ -8,7 +8,6 @@ using namespace pluss::tils;
 namespace natsci = pluss::ma::natsci;
 namespace astro = natsci::physics::astro;
 namespace common = natsci::common;
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -21,8 +20,8 @@ int main() {
   const auto v = pluss::series::make({0.0, circular, 0.0, 0.0, 1.2 * circular, 0.0, 0.0, 1.5 * circular, 0.0}).reshape({3, 3});
   const auto state = astro::make_state(common::SeriesQuantity<common::Length>::from_si(r), common::SeriesQuantity<common::Speed>::from_si(v));
   out.writeln("speed / circular speed          = 1.0000, 1.2000, 1.5000");
-  out.writeln("specific energy (MJ/kg)         = ", flat(astro::energy(state, mu).si_value().div(1e6)));
+  out.writeln("specific energy (MJ/kg)         = ", astro::energy(state, mu).si_value().div(1e6));
   const auto e = astro::to_elem(state, mu);
-  out.writeln("eccentricity                    = ", flat(e.ecc().si_value()));
-  out.writeln("bound orbit? (energy below zero) = ", flat(astro::energy(state, mu).si_value().lt(0.0).to(pluss::ScalarType::Float64)));
+  out.writeln("eccentricity                    = ", e.ecc().si_value());
+  out.writeln("bound orbit? (energy below zero) = ", astro::energy(state, mu).si_value().lt(0.0).to(pluss::ScalarType::Float64));
 }

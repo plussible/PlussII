@@ -37,12 +37,11 @@ namespace fitting = biology::systems::enzyme_fitting;
 namespace enzymes = biology::systems::enzymes;
 namespace dynamics = biology::dynamics;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 // Data with competitive product inhibition, generated with Vmax = 1.1, Km = 1.8, Kp = 0.6: dS/dt = -Vmax S / (Km (1 + (S0 - S)/Kp) + S)
 static pluss::Series inhibited(const pluss::Series &times, const pluss::Series &s0, double noise) {
   const double vmax = 1.1, km = 1.8, kp = 0.6;
-  const auto t = flat(times);
+  const auto t = times.items<double>();
   std::vector<pluss::Series> columns;
   pluss::Series s = s0;
   double now = 0.0;
@@ -65,25 +64,25 @@ int main() {
   data.substrate = inhibited(data.times, data.initial, 0.01);
 
   const auto guess = fitting::initial_guess(data, true);
-  out.writeln("starting guess (Vmax, Km, Kp) ", flat(guess));
+  out.writeln("starting guess (Vmax, Km, Kp) ", guess);
   const auto result = fitting::fit_product_inhibition(data, guess);
-  out.writeln("fitted (Vmax, Km, Kp)         ", flat(result.fit.beta));
-  out.writeln("standard errors               ", flat(result.intervals.standard_error));
-  out.writeln("95% interval, lower           ", flat(result.intervals.lower));
-  out.writeln("95% interval, upper           ", flat(result.intervals.upper));
-  out.writeln("converged                     ", flat(result.fit.converged));
-  out.writeln("sum of squares                ", flat(result.fit.sse));
+  out.writeln("fitted (Vmax, Km, Kp)         ", result.fit.beta);
+  out.writeln("standard errors               ", result.intervals.standard_error);
+  out.writeln("95% interval, lower           ", result.intervals.lower);
+  out.writeln("95% interval, upper           ", result.intervals.upper);
+  out.writeln("converged                     ", result.fit.converged);
+  out.writeln("sum of squares                ", result.fit.sse);
 }
 ```
 
 Output
 
 ```text
-starting guess (Vmax, Km, Kp) [1.1602, 2.5000, 2.5000]
-fitted (Vmax, Km, Kp)         [1.1003, 1.7809, 0.5865]
-standard errors               [0.0119, 0.0450, 0.0151]
-95% interval, lower           [1.0763, 1.6897, 0.5559]
-95% interval, upper           [1.1243, 1.8721, 0.6171]
+starting guess (Vmax, Km, Kp) [[1.1602, 2.5000, 2.5000]]
+fitted (Vmax, Km, Kp)         [[1.1003, 1.7809, 0.5865]]
+standard errors               [[0.0119, 0.0450, 0.0151]]
+95% interval, lower           [[1.0763, 1.6897, 0.5559]]
+95% interval, upper           [[1.1243, 1.8721, 0.6171]]
 converged                     [1.0000]
 sum of squares                [0.0033]
 ```
@@ -108,11 +107,10 @@ namespace fitting = biology::systems::enzyme_fitting;
 namespace enzymes = biology::systems::enzymes;
 namespace dynamics = biology::dynamics;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 static pluss::Series inhibited(const pluss::Series &times, const pluss::Series &s0, double noise) {
   const double vmax = 1.1, km = 1.8, kp = 0.6;
-  const auto t = flat(times);
+  const auto t = times.items<double>();
   std::vector<pluss::Series> columns;
   pluss::Series s = s0;
   double now = 0.0;
@@ -137,9 +135,9 @@ int main() {
   // the same inhibited data fitted two ways: without product inhibition (two parameters) and with it (three)
   const auto plain = fitting::fit_integrated(data, fitting::initial_guess(data));
   const auto full = fitting::fit_product_inhibition(data, fitting::initial_guess(data, true));
-  out.writeln("two-parameter fit (Vmax, Km)    ", flat(plain.fit.beta));
-  out.writeln("three-parameter fit (Vmax, Km, Kp) ", flat(full.fit.beta));
-  const double s2 = flat(plain.fit.sse)[0], s3 = flat(full.fit.sse)[0];
+  out.writeln("two-parameter fit (Vmax, Km)    ", plain.fit.beta);
+  out.writeln("three-parameter fit (Vmax, Km, Kp) ", full.fit.beta);
+  const double s2 = plain.fit.sse.reshape({-1}).select(0, 0).item<double>(), s3 = full.fit.sse.reshape({-1}).select(0, 0).item<double>();
   out.writeln("sum of squares, two vs three  ", std::vector<double>{s2, s3});
   out.writeln("ratio                         ", std::vector<double>{s2 / s3});
   // the F statistic for one extra parameter: how much better per degree of freedom the larger model fits
@@ -152,8 +150,8 @@ int main() {
 Output
 
 ```text
-two-parameter fit (Vmax, Km)    [0.6882, 2.3538]
-three-parameter fit (Vmax, Km, Kp) [1.1003, 1.7809, 0.5865]
+two-parameter fit (Vmax, Km)    [[0.6882, 2.3538]]
+three-parameter fit (Vmax, Km, Kp) [[1.1003, 1.7809, 0.5865]]
 sum of squares, two vs three  [1.1262, 0.0033]
 ratio                         [346.5197]
 F statistic (1, n - 3)        [12784.2272]
@@ -180,11 +178,10 @@ namespace fitting = biology::systems::enzyme_fitting;
 namespace enzymes = biology::systems::enzymes;
 namespace dynamics = biology::dynamics;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 static pluss::Series inhibited(const pluss::Series &times, const pluss::Series &s0, double noise, std::uint64_t seed) {
   const double vmax = 1.1, km = 1.8, kp = 0.6;
-  const auto t = flat(times);
+  const auto t = times.items<double>();
   std::vector<pluss::Series> columns;
   pluss::Series s = s0;
   double now = 0.0;
@@ -206,7 +203,7 @@ int main() {
   data.initial = vec({0.4, 1.0, 2.5, 6.0});
   data.substrate = inhibited(data.times, data.initial, 0.01, 11);
   const auto result = fitting::fit_product_inhibition(data, fitting::initial_guess(data, true));
-  const auto beta = flat(result.fit.beta);
+  const auto beta = result.fit.beta.reshape({-1}).items<double>();
 
   // a held-out experiment: starting concentration 4, new noise. Predict it from the fit and compare with the measurements
   const auto s0 = vec({4.0});
@@ -215,12 +212,12 @@ int main() {
   std::vector<double> predicted;
   double now = 0.0;
   pluss::Series s = s0;
-  for (double next : flat(data.times)) {
+  for (double next : data.times.items<double>()) {
     s = dynamics::simulate(rate, s, now, next, 200);
     now = next;
-    predicted.push_back(flat(s)[0]);
+    predicted.push_back(s.reshape({-1}).select(0, 0).item<double>());
   }
-  out.writeln("held-out measurements  ", flat(held));
+  out.writeln("held-out measurements  ", held);
   out.writeln("predicted by the fit   ", predicted);
   const auto residual = held.reshape({held.numel()}).sub(vec(predicted));
   out.writeln("rms prediction error   ", std::vector<double>{residual.square().mean().sqrt().item<double>()});
@@ -231,7 +228,7 @@ int main() {
 Output
 
 ```text
-held-out measurements  [3.6737, 3.3757, 3.1326, 2.9174, 2.5556, 2.2785, 2.0122, 1.7007, 1.4530, 1.1979]
+held-out measurements  [[3.6737, 3.3757, 3.1326, 2.9174, 2.5556, 2.2785, 2.0122, 1.7007, 1.4530, 1.1979]]
 predicted by the fit   [3.6569, 3.3717, 3.1273, 2.9138, 2.5547, 2.2616, 2.0161, 1.7132, 1.4682, 1.2066]
 rms prediction error   [0.0105]
 size of the noise      [0.0100]
@@ -264,7 +261,6 @@ namespace fitting = biology::systems::enzyme_fitting;
 namespace enzymes = biology::systems::enzymes;
 namespace dynamics = biology::dynamics;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 // data with NO product inhibition (the plain integrated law, Vmax = 0.9, Km = 1.4), fitted with the three-parameter model
 static pluss::Series curves(const pluss::Series &t, const pluss::Series &s0, double vmax, double km, double noise) {
@@ -280,21 +276,21 @@ int main() {
   data.initial = vec({0.4, 1.0, 2.5, 6.0});
   data.substrate = curves(data.times, data.initial, 0.9, 1.4, 0.01);
   const auto result = fitting::fit_product_inhibition(data, fitting::initial_guess(data, true));
-  out.writeln("fitted (Vmax, Km, Kp)    ", flat(result.fit.beta));
-  out.writeln("standard errors          ", flat(result.intervals.standard_error));
-  out.writeln("95% interval, lower      ", flat(result.intervals.lower));
-  out.writeln("95% interval, upper      ", flat(result.intervals.upper));
-  out.writeln("converged                ", flat(result.fit.converged));
+  out.writeln("fitted (Vmax, Km, Kp)    ", result.fit.beta);
+  out.writeln("standard errors          ", result.intervals.standard_error);
+  out.writeln("95% interval, lower      ", result.intervals.lower);
+  out.writeln("95% interval, upper      ", result.intervals.upper);
+  out.writeln("converged                ", result.fit.converged);
 }
 ```
 
 Output
 
 ```text
-fitted (Vmax, Km, Kp)    [0.8995, 1.3915, 252.6111]
-standard errors          [0.0039, 0.0191, 230.8011]
-95% interval, lower      [0.8917, 1.3527, -215.0364]
-95% interval, upper      [0.9073, 1.4302, 720.2587]
+fitted (Vmax, Km, Kp)    [[0.8995, 1.3915, 252.6111]]
+standard errors          [[0.0039, 0.0191, 230.8011]]
+95% interval, lower      [[0.8917, 1.3527, -215.0364]]
+95% interval, upper      [[0.9073, 1.4302, 720.2587]]
 converged                [1.0000]
 ```
 <!-- /example -->
@@ -316,11 +312,10 @@ namespace fitting = biology::systems::enzyme_fitting;
 namespace enzymes = biology::systems::enzymes;
 namespace dynamics = biology::dynamics;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 static pluss::Series inhibited(const pluss::Series &times, const pluss::Series &s0, double noise, std::uint64_t seed) {
   const double vmax = 1.1, km = 1.8, kp = 0.6;
-  const auto t = flat(times);
+  const auto t = times.items<double>();
   std::vector<pluss::Series> columns;
   pluss::Series s = s0;
   double now = 0.0;
@@ -346,7 +341,7 @@ int main() {
   for (const auto &g : guesses) {
     try {
       const auto r = fitting::fit_product_inhibition(data, vec(g).reshape({1, 3}));
-      out.writeln("guess ", g, " -> ", flat(r.fit.beta.slice(1, 0, 2, 1)), " (Vmax, Km) converged ", flat(r.fit.converged), " sum of squares ", flat(r.fit.sse), " standard errors ", flat(r.intervals.standard_error));
+      out.writeln("guess ", g, " -> ", r.fit.beta.slice(1, 0, 2, 1), " (Vmax, Km) converged ", r.fit.converged, " sum of squares ", r.fit.sse, " standard errors ", r.intervals.standard_error);
     } catch (const pluss::Error &e) {
       out.writeln("guess ", g, " -> ", e.message());
     }
@@ -357,8 +352,8 @@ int main() {
 Output
 
 ```text
-guess [1.0000, 2.0000, 1.0000] -> [1.1003, 1.7809] (Vmax, Km) converged [1.0000] sum of squares [0.0033] standard errors [0.0119, 0.0450, 0.0151]
-guess [5.0000, 0.2000, 20.0000] -> [86.4093, 745.5110] (Vmax, Km) converged [0.0000] sum of squares [2.6195] standard errors [nan, nan, nan]
+guess [1.0000, 2.0000, 1.0000] -> [[1.1003, 1.7809]] (Vmax, Km) converged [1.0000] sum of squares [0.0033] standard errors [[0.0119, 0.0450, 0.0151]]
+guess [5.0000, 0.2000, 20.0000] -> [[86.4093, 745.5110]] (Vmax, Km) converged [0.0000] sum of squares [2.6195] standard errors [[nan, nan, nan]]
 guess [1.0000, 2.0000, 0.0000] -> natsci: fit_product_inhibition: every starting value must be non-zero and finite (a zero constant makes the rate law undefined)
 ```
 <!-- /example -->

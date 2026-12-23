@@ -10,7 +10,6 @@ namespace eq = chem::equilibrium;
 namespace rx = chem::reactor;
 
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 // A toy dissociation X2 -> 2 X with constant heat capacities. Thermodynamic data in the seven-coefficient polynomial form:
 // cp/R = a1, h/RT = a1 + a6/T, s/R = a1 ln T + a7 (the other coefficients are zero).
@@ -43,16 +42,16 @@ int main() {
   const auto b0 = pluss::make_series(std::vector<double>{2, 2, 2, 2, 2, 2}, {6, 1}).to(pluss::ScalarType::Float64);
   const auto r = eq::tp(m, t, p, b0);
   out.writeln("converged ", r.converged ? "yes" : "no", ", iterations ", std::to_string(r.iterations));
-  out.writeln("temperature (K)      ", flat(t));
-  out.writeln("moles of X2          ", flat(r.moles.select(-1, 0)));
-  out.writeln("moles of X           ", flat(r.moles.select(-1, 1)));
-  out.writeln("element X conserved  ", flat(r.moles.select(-1, 0).mul(2.0).add(r.moles.select(-1, 1))));
+  out.writeln("temperature (K)      ", t);
+  out.writeln("moles of X2          ", r.moles.select(-1, 0));
+  out.writeln("moles of X           ", r.moles.select(-1, 1));
+  out.writeln("element X conserved  ", r.moles.select(-1, 0).mul(2.0).add(r.moles.select(-1, 1)));
   // pressure: the same cell at 1200 K and 0.01, 0.1, 1, 10 atm; dissociation is favoured at low pressure
   const auto t2 = vec({1200.0, 1200.0, 1200.0, 1200.0});
   const auto p2 = vec({1013.25, 10132.5, 101325.0, 1013250.0});
   const auto b2 = pluss::make_series(std::vector<double>{2, 2, 2, 2}, {4, 1}).to(pluss::ScalarType::Float64);
   const auto r2 = eq::tp(m, t2, p2, b2);
   out.writeln("pressure (atm)       ", std::vector<double>{0.01, 0.1, 1.0, 10.0});
-  out.writeln("moles of X2          ", flat(r2.moles.select(-1, 0)));
-  out.writeln("moles of X           ", flat(r2.moles.select(-1, 1)));
+  out.writeln("moles of X2          ", r2.moles.select(-1, 0));
+  out.writeln("moles of X           ", r2.moles.select(-1, 1));
 }

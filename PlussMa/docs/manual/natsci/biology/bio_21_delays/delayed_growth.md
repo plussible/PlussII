@@ -31,7 +31,6 @@ namespace biology = pluss::ma::natsci::biology;
 namespace dynamics = biology::dynamics;
 namespace population = biology::population;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 namespace delay = population::delay;
 int main() {
@@ -45,7 +44,7 @@ int main() {
     const auto history = [](double) { return vec({0.5}); };
     const auto path = delay::integrate(f, history, tau, 120.0, 50);
     double lo = 1e9, hi = -1e9;
-    for (std::size_t i = path.states.size() * 2 / 3; i < path.states.size(); ++i) { const double x = flat(path.states[i])[0]; lo = std::min(lo, x); hi = std::max(hi, x); }
+    for (std::size_t i = path.states.size() * 2 / 3; i < path.states.size(); ++i) { const double x = (path.states[i]).reshape({-1}).select(0, 0).item<double>(); lo = std::min(lo, x); hi = std::max(hi, x); }
     out.writeln("delay ", tau, ": density over the last third of the run ranges over [", lo, ", ", hi, "]");
   }
 }
@@ -81,7 +80,6 @@ namespace biology = pluss::ma::natsci::biology;
 namespace dynamics = biology::dynamics;
 namespace population = biology::population;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 namespace delay = population::delay;
 int main() {
@@ -90,10 +88,10 @@ int main() {
   // the linearised equation x' = -a x - b x(t - tau): the rightmost root of lambda + a + b e^{-lambda tau} = 0 decides stability (negative real part: stable)
   const auto tau = vec({0.5, 1.0, 1.5, 1.6, 2.0, 3.0});
   const auto root = delay::rightmost_root(tau.mul(0.0), tau.mul(0.0).add(1.0), tau);   // a = 0, b = 1: the delayed logistic around its steady state
-  out.writeln("delay                    ", flat(tau));
-  out.writeln("real part of the root    ", flat(root.re));
-  out.writeln("imaginary part (angular frequency) ", flat(root.im));
-  out.writeln("period of the oscillation (2 pi / frequency) ", flat(root.im.reciprocal().mul(6.283185307179586)));
+  out.writeln("delay                    ", tau);
+  out.writeln("real part of the root    ", root.re);
+  out.writeln("imaginary part (angular frequency) ", root.im);
+  out.writeln("period of the oscillation (2 pi / frequency) ", root.im.reciprocal().mul(6.283185307179586));
 }
 ```
 
@@ -126,7 +124,6 @@ namespace biology = pluss::ma::natsci::biology;
 namespace dynamics = biology::dynamics;
 namespace population = biology::population;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 namespace delay = population::delay;
 int main() {
@@ -140,7 +137,7 @@ int main() {
     const auto history = [](double) { return vec({1.0}); };
     const auto path = delay::integrate(f, history, tau, 300.0, 60);
     double lo = 1e9, hi = -1e9;
-    for (std::size_t i = path.states.size() * 2 / 3; i < path.states.size(); ++i) { const double x = flat(path.states[i])[0]; lo = std::min(lo, x); hi = std::max(hi, x); }
+    for (std::size_t i = path.states.size() * 2 / 3; i < path.states.size(); ++i) { const double x = (path.states[i]).reshape({-1}).select(0, 0).item<double>(); lo = std::min(lo, x); hi = std::max(hi, x); }
     out.writeln("delay ", tau, ": population ranges over [", lo, ", ", hi, "]");
   }
 }
@@ -181,7 +178,6 @@ namespace biology = pluss::ma::natsci::biology;
 namespace dynamics = biology::dynamics;
 namespace population = biology::population;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 namespace delay = population::delay;
 int main() {
@@ -195,7 +191,7 @@ int main() {
   // a history of zero density never grows: the delayed logistic has n = 0 as a steady state
   const auto zero = [](double) { return vec({0.0}); };
   const auto path = delay::integrate(f, zero, 1.0, 20.0, 50);
-  out.writeln("history 0: density at the end = ", flat(path.states.back())[0], " (extinction is a steady state)");
+  out.writeln("history 0: density at the end = ", (path.states.back()).reshape({-1}).select(0, 0).item<double>(), " (extinction is a steady state)");
 }
 ```
 

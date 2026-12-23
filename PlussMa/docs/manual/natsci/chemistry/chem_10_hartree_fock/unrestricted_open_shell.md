@@ -30,7 +30,6 @@ The hydrogen molecule at `1.4` bohr, with the integrals of the previous page. Th
 
 using namespace pluss::tils;
 namespace quantum = pluss::ma::natsci::chemistry::quantum;
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 // H2 in a minimal basis at a bond length of 1.4 bohr: the two 1s functions on the two nuclei.
 // overlap S, core Hamiltonian h = T + V, and the repulsion integrals (mu nu | lambda sigma) with axes (mu, nu, lambda, sigma).
@@ -87,7 +86,6 @@ By symmetry the two orbitals of the molecule are the bonding and the antibonding
 
 using namespace pluss::tils;
 namespace quantum = pluss::ma::natsci::chemistry::quantum;
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 // H2 in a minimal basis at a bond length of 1.4 bohr: the two 1s functions on the two nuclei.
 // overlap S, core Hamiltonian h = T + V, and the repulsion integrals (mu nu | lambda sigma) with axes (mu, nu, lambda, sigma).
@@ -149,7 +147,6 @@ Asking the core Hamiltonian and the nuclear repulsion to record their influence 
 
 using namespace pluss::tils;
 namespace quantum = pluss::ma::natsci::chemistry::quantum;
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 // H2 in a minimal basis at a bond length of 1.4 bohr: the two 1s functions on the two nuclei.
 // overlap S, core Hamiltonian h = T + V, and the repulsion integrals (mu nu | lambda sigma) with axes (mu, nu, lambda, sigma).
@@ -176,8 +173,8 @@ int main() {
   const auto result = quantum::uhf(ints, 1, 1);
   result.total_energy.reverse();
   // Hellmann-Feynman: the slope of the energy with respect to each core-Hamiltonian element is the total density matrix
-  out.writeln("dE / d(core)       ", flat(ints.core.sensitivity()));
-  out.writeln("total density      ", flat(result.alpha_density.add(result.beta_density)));
+  out.writeln("dE / d(core)       ", ints.core.sensitivity());
+  out.writeln("total density      ", result.alpha_density.add(result.beta_density));
   // the nuclear repulsion enters the energy with coefficient one
   out.writeln("dE / d(nuclear)    ", ints.nuclear_energy.sensitivity().item<double>());
 }
@@ -186,8 +183,8 @@ int main() {
 Output
 
 ```text
-dE / d(core)       [0.60266, 0.60266, 0.60266, 0.60266]
-total density      [0.60266, 0.60266, 0.60266, 0.60266]
+dE / d(core)       [[0.60266, 0.60266], [0.60266, 0.60266]]
+total density      [[0.60266, 0.60266], [0.60266, 0.60266]]
 dE / d(nuclear)    1.00000
 ```
 <!-- /example -->
@@ -205,7 +202,6 @@ The singlet and the triplet of the same integrals differ in the spin of the elec
 
 using namespace pluss::tils;
 namespace quantum = pluss::ma::natsci::chemistry::quantum;
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 // H2 in a minimal basis at a bond length of 1.4 bohr: the two 1s functions on the two nuclei.
 // overlap S, core Hamiltonian h = T + V, and the repulsion integrals (mu nu | lambda sigma) with axes (mu, nu, lambda, sigma).
@@ -235,10 +231,10 @@ int main() {
   batch.nuclear_energy = pluss::series::make(std::vector<double>{0.5, 1.0 / 1.4, 1.2}, {3});
   const auto s3 = quantum::uhf(batch, 1, 1);
   const auto t3 = quantum::uhf(batch, 2, 0);
-  out.writeln("nuclear energy      ", flat(batch.nuclear_energy));
-  out.writeln("singlet energy      ", flat(s3.total_energy));
-  out.writeln("triplet energy      ", flat(t3.total_energy));
-  out.writeln("triplet - singlet   ", flat(t3.total_energy.sub(s3.total_energy)));
+  out.writeln("nuclear energy      ", batch.nuclear_energy);
+  out.writeln("singlet energy      ", s3.total_energy);
+  out.writeln("triplet energy      ", t3.total_energy);
+  out.writeln("triplet - singlet   ", t3.total_energy.sub(s3.total_energy));
   // the electron-electron part does move the gap: scale every repulsion integral by 0.8
   auto weak = ints;
   weak.eri = ints.eri.mul(0.8);
@@ -279,7 +275,6 @@ The electron counts are per spin, and a restart density has to be symmetric. `uh
 
 using namespace pluss::tils;
 namespace quantum = pluss::ma::natsci::chemistry::quantum;
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 #include <functional>
 

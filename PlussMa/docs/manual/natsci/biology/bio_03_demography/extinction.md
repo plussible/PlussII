@@ -22,7 +22,6 @@ namespace biology = pluss::ma::natsci::biology;
 namespace bd = biology::population::birth_death;
 
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -32,18 +31,18 @@ int main() {
   const auto size = pluss::series::arange(0, capacity + 1, 1, pluss::ScalarType::Float64);
   const auto births = pluss::series::where(size.eq(static_cast<double>(capacity)), size.mul(0.0), size.mul(0.6)), deaths = size.mul(0.5);
   const auto q = bd::generator(births, deaths);
-  const auto tau = flat(bd::mean_time_to_extinction(q));
+  const auto tau = bd::mean_time_to_extinction(q).items<double>();
   out.writeln("expected time to extinction from 1, 5, 10, 20 animals: ", std::vector<double>{tau[0], tau[4], tau[9], tau[19]});
   const auto qsd = bd::quasi_stationary(q);
-  out.writeln("quasi-stationary extinction rate = ", flat(qsd.decay_rate));
-  const auto mode = flat(qsd.distribution);
+  out.writeln("quasi-stationary extinction rate = ", qsd.decay_rate);
+  const auto mode = qsd.distribution.items<double>();
   out.writeln("probability of 1, 10, 20 animals in the quasi-stationary state: ", std::vector<double>{mode[0], mode[9], mode[19]});
 
   // the unbounded linear process: extinction chance for a founder group of 1 and of 5
   out.writeln("ultimate extinction, birth 0.6 death 0.5, from 1 and from 5 = ",
               std::vector<double>{bd::linear_ultimate_extinction(1, 0.6, 0.5), bd::linear_ultimate_extinction(5, 0.6, 0.5)});
   // extinction chance by time t for 5 founders
-  out.writeln("extinct by t = 5, 20, 100: ", flat(bd::linear_extinction_probability(vec({5.0, 5.0, 5.0}), 0.6, 0.5, vec({5.0, 20.0, 100.0}))));
+  out.writeln("extinct by t = 5, 20, 100: ", bd::linear_extinction_probability(vec({5.0, 5.0, 5.0}), 0.6, 0.5, vec({5.0, 20.0, 100.0})));
 }
 ```
 
@@ -51,7 +50,7 @@ Output
 
 ```text
 expected time to extinction from 1, 5, 10, 20 animals: [29.9588, 98.7952, 131.5289, 143.7757]
-quasi-stationary extinction rate = [0.0075]
+quasi-stationary extinction rate = 0.0075
 probability of 1, 10, 20 animals in the quasi-stationary state: [0.0151, 0.0369, 0.1258]
 ultimate extinction, birth 0.6 death 0.5, from 1 and from 5 = [0.8333, 0.4019]
 extinct by t = 5, 20, 100: [0.1281, 0.3533, 0.4019]
@@ -76,7 +75,6 @@ namespace population = biology::population;
 namespace dynamics = biology::dynamics;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::initializer_list<std::initializer_list<double>> m) { return pluss::series::make(m).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 namespace birth_death = population::birth_death;
 int main() {
@@ -84,21 +82,21 @@ int main() {
   out.print_defaults(PrintOptions{}.fixed(4).with_sep(""));
   // a branching process: each individual leaves 0, 1, 2 or 3 offspring with probabilities 0.2, 0.3, 0.3, 0.2
   const auto offspring = vec({0.2, 0.3, 0.3, 0.2});
-  out.writeln("mean offspring per individual     = ", flat(birth_death::offspring_mean(offspring)));
-  out.writeln("probability of ultimate extinction = ", flat(birth_death::ultimate_extinction(offspring)));
-  out.writeln("extinct by generation 0 to 8      = ", flat(birth_death::extinction_by_generation(offspring, 8)));
+  out.writeln("mean offspring per individual     = ", birth_death::offspring_mean(offspring));
+  out.writeln("probability of ultimate extinction = ", birth_death::ultimate_extinction(offspring));
+  out.writeln("extinct by generation 0 to 8      = ", birth_death::extinction_by_generation(offspring, 8));
   // a harsher offspring distribution with mean below one dies out for certain
-  out.writeln("mean 0.8: ultimate extinction     = ", flat(birth_death::ultimate_extinction(vec({0.5, 0.2, 0.3}))));
+  out.writeln("mean 0.8: ultimate extinction     = ", birth_death::ultimate_extinction(vec({0.5, 0.2, 0.3})));
 }
 ```
 
 Output
 
 ```text
-mean offspring per individual     = [1.5000]
-probability of ultimate extinction = [0.3508]
+mean offspring per individual     = 1.5000
+probability of ultimate extinction = 0.3508
 extinct by generation 0 to 8      = [0.0000, 0.2000, 0.2736, 0.3086, 0.3270, 0.3372, 0.3429, 0.3462, 0.3481]
-mean 0.8: ultimate extinction     = [1.0000]
+mean 0.8: ultimate extinction     = 1.0000
 ```
 <!-- /example -->
 
@@ -119,7 +117,6 @@ namespace population = biology::population;
 namespace dynamics = biology::dynamics;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::initializer_list<std::initializer_list<double>> m) { return pluss::series::make(m).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 namespace birth_death = population::birth_death;
 int main() {
@@ -130,8 +127,8 @@ int main() {
   for (double mu : {0.0, 0.02, -0.02}) {
     const auto horizons = vec({10.0, 25.0, 50.0, 100.0});
     out.writeln("mu = ", mu, ": risk by 10, 25, 50, 100 years = ",
-                flat(birth_death::quasi_extinction_cdf(vec({mu, mu, mu, mu}), vec({0.04, 0.04, 0.04, 0.04}), vec({std::log(10.0), std::log(10.0), std::log(10.0), std::log(10.0)}), horizons)),
-                ", ultimate = ", flat(birth_death::ultimate_quasi_extinction(vec({mu}), vec({0.04}), x_d)));
+                birth_death::quasi_extinction_cdf(vec({mu, mu, mu, mu}), vec({0.04, 0.04, 0.04, 0.04}), vec({std::log(10.0), std::log(10.0), std::log(10.0), std::log(10.0)}), horizons),
+                ", ultimate = ", birth_death::ultimate_quasi_extinction(vec({mu}), vec({0.04}), x_d));
   }
 }
 ```
@@ -162,7 +159,6 @@ namespace population = biology::population;
 namespace dynamics = biology::dynamics;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::initializer_list<std::initializer_list<double>> m) { return pluss::series::make(m).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 namespace birth_death = population::birth_death;
 int main() {
@@ -172,19 +168,19 @@ int main() {
   const auto counts = vec({200.0, 214.0, 196.0, 230.0, 247.0, 221.0, 256.0, 268.0, 249.0, 281.0});
   const auto years = vec({0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0});
   const auto fit = birth_death::dennis_estimate(counts, years);
-  out.writeln("drift mu          = ", flat(fit.mu), " (standard error ", flat(fit.mu_standard_error), ")");
-  out.writeln("variance sigma^2  = ", flat(fit.sigma2));
+  out.writeln("drift mu          = ", fit.mu, " (standard error ", fit.mu_standard_error, ")");
+  out.writeln("variance sigma^2  = ", fit.sigma2);
   // risk that the population falls to 100 within 20 and 50 years
   const auto xd = vec({std::log(281.0 / 100.0), std::log(281.0 / 100.0)});
-  out.writeln("risk of falling below 100 in 20 and 50 years = ", flat(birth_death::quasi_extinction_cdf(vec({flat(fit.mu)[0], flat(fit.mu)[0]}), vec({flat(fit.sigma2)[0], flat(fit.sigma2)[0]}), xd, vec({20.0, 50.0}))));
+  out.writeln("risk of falling below 100 in 20 and 50 years = ", birth_death::quasi_extinction_cdf(vec({(fit.mu).reshape({-1}).select(0, 0).item<double>(), (fit.mu).reshape({-1}).select(0, 0).item<double>()}), vec({(fit.sigma2).reshape({-1}).select(0, 0).item<double>(), (fit.sigma2).reshape({-1}).select(0, 0).item<double>()}), xd, vec({20.0, 50.0})));
 }
 ```
 
 Output
 
 ```text
-drift mu          = [0.0378] (standard error [0.0346])
-variance sigma^2  = [0.0108]
+drift mu          = 0.0378 (standard error 0.0346)
+variance sigma^2  = 0.0108
 risk of falling below 100 in 20 and 50 years = [0.0003, 0.0007]
 ```
 <!-- /example -->
@@ -213,7 +209,6 @@ namespace biology = pluss::ma::natsci::biology;
 namespace bd = biology::population::birth_death;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::initializer_list<std::initializer_list<double>> m) { return pluss::series::make(m).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -222,7 +217,7 @@ int main() {
   for (double immigration : {0.0, 0.05}) {
     const auto size = pluss::series::arange(0, 21, 1, pluss::ScalarType::Float64);
     const auto births = pluss::series::where(size.eq(20.0), size.mul(0.0), pluss::series::where(size.eq(0.0), size.mul(0.0).add(immigration), size.mul(0.6)));
-    const auto tau = flat(bd::mean_time_to_extinction(bd::generator(births, size.mul(0.5))));
+    const auto tau = (bd::mean_time_to_extinction(bd::generator(births, size.mul(0.5)))).items<double>();
     out.writeln("birth rate at size 0 = ", immigration, ": ", tau.size(), " values, from 1 animal ", tau[0], ", from 20 animals ", tau[19]);
   }
   // a risk from a single threshold: the horizon must be positive

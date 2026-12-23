@@ -34,7 +34,6 @@ namespace reaction = natsci::common::reaction;
 namespace dynamics = natsci::common::dynamics;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::initializer_list<std::initializer_list<double>> m) { return pluss::series::make(m).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 // species (E, S, C, P). Reactions: 1 E + S -> C, 2 C -> E + S, 3 C -> E + P, 4 -> S (supply), 5 P -> (removal)
 static reaction::Network enzyme_network() {
@@ -50,11 +49,11 @@ int main() {
   const auto k = vec({10.0, 5.0, 5.0, 2.0, 1.0});       // rate constants of the five reactions
   const auto x = vec({1.0, 0.5, 0.0, 0.0});             // enzyme 1, substrate 0.5, no complex, no product
   out.writeln("species = ", network.species(), ", reactions = ", network.reactions());
-  out.writeln("reaction fluxes v = ", flat(reaction::flux(network, x, k)));
-  out.writeln("rates of change dx/dt = ", flat(reaction::rate(network, x, k)));
+  out.writeln("reaction fluxes v = ", reaction::flux(network, x, k));
+  out.writeln("rates of change dx/dt = ", reaction::rate(network, x, k));
   // many states at once: the same network, three different substrate levels in one call
   const auto states = mat({{1.0, 0.1, 0.0, 0.0}, {1.0, 0.5, 0.0, 0.0}, {1.0, 2.0, 0.0, 0.0}});
-  out.writeln("dS/dt for substrate 0.1, 0.5, 2 = ", flat(reaction::rate(network, states, k).select(-1, 1)));
+  out.writeln("dS/dt for substrate 0.1, 0.5, 2 = ", reaction::rate(network, states, k).select(-1, 1));
 }
 ```
 
@@ -87,7 +86,6 @@ namespace reaction = natsci::common::reaction;
 namespace dynamics = natsci::common::dynamics;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::initializer_list<std::initializer_list<double>> m) { return pluss::series::make(m).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 // species (E, S, C, P). Reactions: 1 E + S -> C, 2 C -> E + S, 3 C -> E + P, 4 -> S (supply), 5 P -> (removal)
 static reaction::Network enzyme_network() {
@@ -105,16 +103,16 @@ int main() {
   const auto conservation = mat({{1.0, 0.0, 1.0, 0.0}});
   const auto totals = vec({1.0});
   const auto steady = reaction::steady_state(network, k, vec({1.0, 1.0, 0.1, 1.0}), conservation, totals);
-  out.writeln("steady state (E, S, C, P) = ", flat(steady.state));
-  out.writeln("converged = ", steady.converged ? "yes" : "no", " after ", steady.iterations, " iterations, largest rate ", flat(steady.residual)[0]);
-  const auto s = flat(steady.state);
+  out.writeln("steady state (E, S, C, P) = ", steady.state);
+  out.writeln("converged = ", steady.converged ? "yes" : "no", " after ", steady.iterations, " iterations, largest rate ", steady.residual.reshape({-1}).select(0, 0).item<double>());
+  const auto s = steady.state.items<double>();
   out.writeln("flux through the enzyme (kcat C) = ", 5.0 * s[2], ", product removal (k5 P) = ", 1.0 * s[3], ", substrate supply = 2");
   // several parameter sets at once: three supply rates, three steady states from one call (the enzyme can pass at most kcat * 1 = 5 per unit time)
   const auto supply = vec({0.5, 2.0, 4.0});
   const auto ks = vec({10.0, 5.0, 5.0, 0.5, 1.0, 10.0, 5.0, 5.0, 2.0, 1.0, 10.0, 5.0, 5.0, 4.0, 1.0}).reshape({3, 5});
   const auto starts = vec({1.0, 1.0, 0.1, 1.0, 1.0, 1.0, 0.1, 1.0, 1.0, 1.0, 0.1, 1.0}).reshape({3, 4});
-  out.writeln("substrate supply                       ", flat(supply));
-  out.writeln("steady substrate level, three supplies ", flat(reaction::steady_state(network, ks, starts, conservation, totals).state.select(-1, 1)));
+  out.writeln("substrate supply                       ", supply);
+  out.writeln("steady substrate level, three supplies ", reaction::steady_state(network, ks, starts, conservation, totals).state.select(-1, 1));
 }
 ```
 
@@ -148,7 +146,6 @@ namespace reaction = natsci::common::reaction;
 namespace dynamics = natsci::common::dynamics;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::initializer_list<std::initializer_list<double>> m) { return pluss::series::make(m).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 // species (E, S, C, P). Reactions: 1 E + S -> C, 2 C -> E + S, 3 C -> E + P, 4 -> S (supply), 5 P -> (removal)
 static reaction::Network enzyme_network() {
@@ -164,10 +161,10 @@ int main() {
   const auto k = vec({10.0, 5.0, 5.0, 2.0, 1.0});
   // the approach to the steady state, from an empty cell
   const auto rate = [&](const pluss::Series &x) { return reaction::rate(network, x, k); };
-  for (double t : {0.5, 2.0, 8.0, 30.0}) out.writeln("time ", t, ": (E, S, C, P) = ", flat(dynamics::simulate(rate, vec({1.0, 0.0, 0.0, 0.0}), 0.0, t, 4000)));
+  for (double t : {0.5, 2.0, 8.0, 30.0}) out.writeln("time ", t, ": (E, S, C, P) = ", dynamics::simulate(rate, vec({1.0, 0.0, 0.0, 0.0}), 0.0, t, 4000));
   // the Jacobian of the rates at the steady state decides stability: all its eigenvalues must have negative real part
   const auto steady = reaction::steady_state(network, k, vec({1.0, 1.0, 0.1, 1.0}), mat({{1.0, 0.0, 1.0, 0.0}}), vec({1.0}));
-  out.writeln("Jacobian at the steady state (4 x 4) = ", flat(reaction::jacobian(network, steady.state, k)));
+  out.writeln("Jacobian at the steady state (4 x 4) = ", reaction::jacobian(network, steady.state, k));
 }
 ```
 
@@ -178,7 +175,7 @@ time 0.5000: (E, S, C, P) = [0.7423, 0.3852, 0.2577, 0.3036]
 time 2.0000: (E, S, C, P) = [0.6127, 0.6352, 0.3873, 1.4744]
 time 8.0000: (E, S, C, P) = [0.6000, 0.6667, 0.4000, 1.9984]
 time 30.0000: (E, S, C, P) = [0.6000, 0.6667, 0.4000, 2.0000]
-Jacobian at the steady state (4 x 4) = [-6.6667, -6.0000, 10.0000, 0.0000, -6.6667, -6.0000, 5.0000, 0.0000, 6.6667, 6.0000, -10.0000, 0.0000, 0.0000, 0.0000, 5.0000, -1.0000]
+Jacobian at the steady state (4 x 4) = [[-6.6667, -6.0000, 10.0000, 0.0000], [-6.6667, -6.0000, 5.0000, 0.0000], [6.6667, 6.0000, -10.0000, 0.0000], [0.0000, 0.0000, 5.0000, -1.0000]]
 ```
 <!-- /example -->
 
@@ -207,7 +204,6 @@ namespace reaction = natsci::common::reaction;
 namespace dynamics = natsci::common::dynamics;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::initializer_list<std::initializer_list<double>> m) { return pluss::series::make(m).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 // species (E, S, C, P). Reactions: 1 E + S -> C, 2 C -> E + S, 3 C -> E + P, 4 -> S (supply), 5 P -> (removal)
 static reaction::Network enzyme_network() {

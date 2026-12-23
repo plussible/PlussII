@@ -23,21 +23,20 @@ namespace kinetics = biology::systems::kinetics;
 namespace enzymes = biology::systems::enzymes;
 
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
   out.print_defaults(PrintOptions{}.fixed(4).with_sep(""));
   const auto s = vec({0.1, 0.5, 1.0, 5.0, 20.0});
   const double vmax = 10.0, km = 1.0;
-  out.writeln("substrate                   ", flat(s));
-  out.writeln("Michaelis-Menten            ", flat(kinetics::michaelis_menten(s, vmax, km)));
+  out.writeln("substrate                   ", s);
+  out.writeln("Michaelis-Menten            ", kinetics::michaelis_menten(s, vmax, km));
   const auto inhibitor = s.mul(0.0).add(2.0);
-  out.writeln("competitive (I = 2, Ki = 1) ", flat(kinetics::competitive_inhibition(s, inhibitor, vmax, km, 1.0)));
-  out.writeln("uncompetitive               ", flat(enzymes::uncompetitive_inhibition(s, inhibitor, vmax, km, 1.0)));
-  out.writeln("mixed (Ki = 1, Ki' = 4)     ", flat(enzymes::mixed_inhibition(s, inhibitor, vmax, km, 1.0, 4.0)));
-  out.writeln("substrate inhibition        ", flat(enzymes::substrate_inhibition(s, vmax, km, 10.0)));
-  out.writeln("Hill activation, n = 3      ", flat(kinetics::hill_activation(s, vmax, 1.0, 3.0)));
+  out.writeln("competitive (I = 2, Ki = 1) ", kinetics::competitive_inhibition(s, inhibitor, vmax, km, 1.0));
+  out.writeln("uncompetitive               ", enzymes::uncompetitive_inhibition(s, inhibitor, vmax, km, 1.0));
+  out.writeln("mixed (Ki = 1, Ki' = 4)     ", enzymes::mixed_inhibition(s, inhibitor, vmax, km, 1.0, 4.0));
+  out.writeln("substrate inhibition        ", enzymes::substrate_inhibition(s, vmax, km, 10.0));
+  out.writeln("Hill activation, n = 3      ", kinetics::hill_activation(s, vmax, 1.0, 3.0));
 }
 ```
 
@@ -71,7 +70,6 @@ namespace biology = pluss::ma::natsci::biology;
 namespace dynamics = biology::dynamics;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::initializer_list<std::initializer_list<double>> m) { return pluss::series::make(m).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 namespace kinetics = biology::systems::kinetics;
 namespace enzymes = biology::systems::enzymes;
@@ -80,14 +78,14 @@ int main() {
   out.print_defaults(PrintOptions{}.fixed(4).with_sep(""));
   // a batch of three enzymes with different Vmax and Km, all at substrate 2: the coefficients are arrays too
   const auto s = vec({2.0, 2.0, 2.0});
-  out.writeln("rate of three enzymes (Vmax 10, 20, 5; Km 1, 4, 0.5) = ", flat(kinetics::michaelis_menten(s, vec({10.0, 20.0, 5.0}), vec({1.0, 4.0, 0.5}))));
+  out.writeln("rate of three enzymes (Vmax 10, 20, 5; Km 1, 4, 0.5) = ", kinetics::michaelis_menten(s, vec({10.0, 20.0, 5.0}), vec({1.0, 4.0, 0.5})));
   // a reversible reaction: the rate changes sign as product builds up (Haldane: Keq = Vf Kp / (Vr Ks))
   const auto substrate = vec({5.0, 5.0, 5.0, 5.0});
   const auto product = vec({0.0, 5.0, 20.0, 50.0});
-  out.writeln("product concentration                  ", flat(product));
-  out.writeln("reversible Michaelis-Menten rate        ", flat(enzymes::reversible_michaelis_menten(substrate, product, 10.0, 2.0, 4.0, 4.0)));
+  out.writeln("product concentration                  ", product);
+  out.writeln("reversible Michaelis-Menten rate        ", enzymes::reversible_michaelis_menten(substrate, product, 10.0, 2.0, 4.0, 4.0));
   // tight-binding inhibition (Morrison): the fraction of the enzyme activity left when the inhibitor is comparable to the enzyme concentration
-  out.writeln("fractional activity left (E = 1, I = 0.5, 1, 2, Ki = 0.1) = ", flat(enzymes::morrison(vec({1.0, 1.0, 1.0}), vec({0.5, 1.0, 2.0}), 0.1)));
+  out.writeln("fractional activity left (E = 1, I = 0.5, 1, 2, Ki = 0.1) = ", enzymes::morrison(vec({1.0, 1.0, 1.0}), vec({0.5, 1.0, 2.0}), 0.1));
 }
 ```
 
@@ -117,7 +115,6 @@ namespace biology = pluss::ma::natsci::biology;
 namespace dynamics = biology::dynamics;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::initializer_list<std::initializer_list<double>> m) { return pluss::series::make(m).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 namespace kinetics = biology::systems::kinetics;
 int main() {
@@ -125,13 +122,13 @@ int main() {
   out.print_defaults(PrintOptions{}.fixed(4).with_sep(""));
   // the Hill coefficient sets how switch-like the response is: activation and repression at ligand 0.25 ... 4 for K = 1
   const auto ligand = vec({0.25, 0.5, 1.0, 2.0, 4.0});
-  out.writeln("ligand               ", flat(ligand));
+  out.writeln("ligand               ", ligand);
   for (double n : {1.0, 2.0, 4.0}) {
-    out.writeln("activation, n = ", n, "  ", flat(kinetics::hill_activation(ligand, 1.0, 1.0, n)));
-    out.writeln("repression, n = ", n, "  ", flat(kinetics::hill_repression(ligand, 1.0, 1.0, n)));
+    out.writeln("activation, n = ", n, "  ", kinetics::hill_activation(ligand, 1.0, 1.0, n));
+    out.writeln("repression, n = ", n, "  ", kinetics::hill_repression(ligand, 1.0, 1.0, n));
   }
   // the Michaelis constant from the elementary rate constants: Km = (k_-1 + kcat) / k_1
-  out.writeln("Km from k1 = 10, k-1 = 5, kcat = 5 = ", flat(kinetics::michaelis_constant(vec({5.0}), vec({5.0}), vec({10.0}))));
+  out.writeln("Km from k1 = 10, k-1 = 5, kcat = 5 = ", kinetics::michaelis_constant(vec({5.0}), vec({5.0}), vec({10.0})));
 }
 ```
 
@@ -165,7 +162,6 @@ namespace biology = pluss::ma::natsci::biology;
 namespace dynamics = biology::dynamics;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::initializer_list<std::initializer_list<double>> m) { return pluss::series::make(m).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 namespace kinetics = biology::systems::kinetics;
 int main() {
@@ -222,16 +218,15 @@ namespace enzymes = biology::systems::enzymes;
 namespace kinetics = biology::systems::kinetics;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::initializer_list<std::initializer_list<double>> m) { return pluss::series::make(m).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
   out.print_defaults(PrintOptions{}.fixed(4).with_sep(""));
   // a rate law sampled only at low substrate looks like it saturates; substrate inhibition shows itself later
   const auto s = vec({1.0, 3.0, 10.0, 30.0, 100.0, 300.0});
-  out.writeln("substrate            ", flat(s));
-  out.writeln("Michaelis-Menten     ", flat(kinetics::michaelis_menten(s, 10.0, 1.0)));
-  out.writeln("substrate inhibition ", flat(enzymes::substrate_inhibition(s, 10.0, 1.0, 20.0)));
+  out.writeln("substrate            ", s);
+  out.writeln("Michaelis-Menten     ", kinetics::michaelis_menten(s, 10.0, 1.0));
+  out.writeln("substrate inhibition ", enzymes::substrate_inhibition(s, 10.0, 1.0, 20.0));
 }
 ```
 

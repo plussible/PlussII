@@ -8,7 +8,6 @@ namespace common = pluss::ma::natsci::common;
 namespace estimation = common::estimation;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::initializer_list<std::initializer_list<double>> m) { return pluss::series::make(m).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 // initial rates of an enzyme measured at six substrate concentrations (mM -> umol/min)
 static pluss::Series substrate() { return vec({0.5, 1.0, 2.0, 4.0, 8.0, 16.0}); }
@@ -24,7 +23,7 @@ int main() {
   OutputEngine out;
   out.print_defaults(PrintOptions{}.fixed(4).with_sep(""));
   const auto fit = estimation::levenberg_marquardt(michaelis_menten, rate(), mat({{1.0, 1.0}}));
-  const double sse_min = flat(fit.sse)[0], sigma2 = sse_min / 4.0;
+  const double sse_min = fit.sse.reshape({-1}).select(0, 0).item<double>(), sigma2 = sse_min / 4.0;
   const auto g = pluss::series::arange(0, 41, 1, pluss::ScalarType::Float64).mul(0.075).add(1.5);
   const auto profile = estimation::profile_likelihood(michaelis_menten, rate(), vec({1.9, 2.7}), 1, g);
   const auto pointwise = estimation::profile_interval(profile, sse_min, sigma2, 0.05, 1);
@@ -33,5 +32,5 @@ int main() {
   out.writeln("threshold  chi2(0.95, 1) = ", estimation::chi2_quantile(0.95, 1), ",  chi2(0.95, 2) = ", estimation::chi2_quantile(0.95, 2));
   out.writeln("Km, profile interval (pointwise)   = [", pointwise.first, ", ", pointwise.second, "]");
   out.writeln("Km, profile interval (simultaneous) = [", joint.first, ", ", joint.second, "]");
-  out.writeln("Km, Wald interval from the Jacobian = [", flat(wald.lower)[1], ", ", flat(wald.upper)[1], "]");
+  out.writeln("Km, Wald interval from the Jacobian = [", wald.lower.reshape({-1}).select(0, 1).item<double>(), ", ", wald.upper.reshape({-1}).select(0, 1).item<double>(), "]");
 }

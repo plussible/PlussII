@@ -9,7 +9,6 @@ namespace fitting = biology::systems::enzyme_fitting;
 namespace enzymes = biology::systems::enzymes;
 namespace dynamics = biology::dynamics;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 static pluss::Series curves(const pluss::Series &t, const pluss::Series &s0, double vmax, double km, double noise) {
   const pluss::Series clean = enzymes::integrated_michaelis_menten(t.unsqueeze(0), s0.unsqueeze(-1), vmax, km);
@@ -24,13 +23,13 @@ int main() {
   data.initial = vec({0.4, 1.0, 2.5, 6.0});
   data.substrate = curves(data.times, data.initial, 0.9, 1.4, 0.01);
   const auto result = fitting::fit_integrated(data, fitting::initial_guess(data));
-  const auto beta = flat(result.fit.beta), lo = flat(result.intervals.lower), hi = flat(result.intervals.upper);
+  const auto beta = result.fit.beta.reshape({-1}).items<double>(), lo = result.intervals.lower.reshape({-1}).items<double>(), hi = result.intervals.upper.reshape({-1}).items<double>();
 
   // use the fit to predict a curve that was never measured: starting concentration 10, at times 2, 5, 10
   const auto t = vec({2.0, 5.0, 10.0});
   const auto s0 = vec({10.0}).select(0, 0);
-  const auto predict = [&](double vmax, double km) { return flat(enzymes::integrated_michaelis_menten(t, s0, vec({vmax}), vec({km}))); };
-  out.writeln("times                          ", flat(t));
+  const auto predict = [&](double vmax, double km) { return (enzymes::integrated_michaelis_menten(t, s0, vec({vmax}), vec({km}))).reshape({-1}).items<double>(); };
+  out.writeln("times                          ", t);
   out.writeln("prediction at the best fit     ", predict(beta[0], beta[1]));
   out.writeln("prediction, Vmax low, Km high  ", predict(lo[0], hi[1]));
   out.writeln("prediction, Vmax high, Km low  ", predict(hi[0], lo[1]));

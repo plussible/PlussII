@@ -8,7 +8,6 @@ namespace spec = pluss::ma::natsci::common::speciation;
 
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::vector<double> v, std::int64_t r, std::int64_t c) { return pluss::make_series(v, {r, c}).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -21,9 +20,9 @@ int main() {
   // 0.010 mol/L of carbonate with 0.005 mol/L of strong acid added: totals are [acid, carbonate]
   const auto totals = vec({0.005, 0.010});
   const auto r = spec::solve(n, ln_k, totals);
-  const auto h = flat(r.free)[0];
-  out.writeln("log10 free H+, CO3 2-  ", flat(r.free.log10()));
-  out.writeln("OH-, HCO3-, H2CO3 (mol/L) ", flat(r.complexes));
+  const auto h = r.free.reshape({-1}).select(0, 0).item<double>();
+  out.writeln("log10 free H+, CO3 2-  ", r.free.log10());
+  out.writeln("OH-, HCO3-, H2CO3 (mol/L) ", r.complexes);
   out.writeln("pH = ", std::vector<double>{-std::log10(h)});
-  out.writeln("largest relative residual ", flat(r.residual), ", iterations ", std::to_string(r.iterations));
+  out.writeln("largest relative residual ", r.residual, ", iterations ", std::to_string(r.iterations));
 }

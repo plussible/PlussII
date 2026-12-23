@@ -34,7 +34,6 @@ namespace natsci = pluss::ma::natsci;
 namespace biology = natsci::biology;
 namespace linkage = biology::biophysics::linkage;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -43,11 +42,11 @@ int main() {
   const auto log10_beta = vec({12.35, 19.55, 21.70});
   const auto ph = vec({1.0, 2.15, 4.5, 7.2, 9.0, 12.35});
   const auto f = linkage::polyprotic_fractions(log10_beta, ph);       // [pH, species]: PO4, HPO4, H2PO4, H3PO4
-  out.writeln("pH                         ", flat(ph));
+  out.writeln("pH                         ", ph);
   const char *names[] = {"PO4^3-", "HPO4^2-", "H2PO4^-", "H3PO4"};
-  for (int s = 0; s < 4; ++s) out.writeln(names[s], std::string(26 - std::string(names[s]).size(), ' '), flat(f.select(-1, s)));
-  out.writeln("mean protons bound         ", flat(linkage::mean_protons_polyprotic(log10_beta, ph)));
-  out.writeln("sum of fractions           ", flat(f.sum(-1, false)));
+  for (int s = 0; s < 4; ++s) out.writeln(names[s], std::string(26 - std::string(names[s]).size(), ' '), f.select(-1, s));
+  out.writeln("mean protons bound         ", linkage::mean_protons_polyprotic(log10_beta, ph));
+  out.writeln("sum of fractions           ", f.sum(-1, false));
 }
 ```
 
@@ -82,7 +81,6 @@ namespace natsci = pluss::ma::natsci;
 namespace biology = natsci::biology;
 namespace linkage = biology::biophysics::linkage;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -91,12 +89,12 @@ int main() {
   const auto counts = vec({12.0, 4.0, 8.0});
   const auto pka = vec({4.0, 6.5, 10.5});
   const auto ph = vec({3.0, 5.0, 6.5, 7.4, 9.0, 11.0});
-  out.writeln("pH                  ", flat(ph));
-  out.writeln("protons bound       ", flat(linkage::mean_protons_independent(counts, pka, ph)));
-  out.writeln("ln partition fn.    ", flat(linkage::ln_partition_independent(counts, pka, ph)));
+  out.writeln("pH                  ", ph);
+  out.writeln("protons bound       ", linkage::mean_protons_independent(counts, pka, ph));
+  out.writeln("ln partition fn.    ", linkage::ln_partition_independent(counts, pka, ph));
   // the slope of ln Z against pH is minus the number of bound protons (Wyman linkage): check it by a central difference
   const auto up = linkage::ln_partition_independent(counts, pka, ph.add(1e-5)), down = linkage::ln_partition_independent(counts, pka, ph.sub(1e-5));
-  out.writeln("-d log10 Z / d pH   ", flat(up.sub(down).neg().div(2e-5).div(std::log(10.0))));
+  out.writeln("-d log10 Z / d pH   ", up.sub(down).neg().div(2e-5).div(std::log(10.0)));
 }
 ```
 
@@ -128,7 +126,6 @@ namespace natsci = pluss::ma::natsci;
 namespace biology = natsci::biology;
 namespace linkage = biology::biophysics::linkage;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -139,15 +136,15 @@ int main() {
   const auto free_ln_z = linkage::ln_partition_polyprotic(vec({7.0}), ph);          // free receptor: log10 beta_1 = pKa = 7.0
   const auto bound_ln_z = linkage::ln_partition_polyprotic(vec({8.0}), ph);         // complex: pKa = 8.0
   const auto log10_kapp = linkage::log10_apparent_constant(vec({log10_k_ref}), bound_ln_z, free_ln_z);
-  out.writeln("pH                          ", flat(ph));
-  out.writeln("log10 apparent constant     ", flat(log10_kapp));
+  out.writeln("pH                          ", ph);
+  out.writeln("log10 apparent constant     ", log10_kapp);
   // fraction of the receptor that is complexed with 1 micromolar receptor and 1 micromolar ligand (concentrations in mol/L)
   const auto complex = linkage::bound_complex(vec({1e-6}), vec({1e-6}), log10_kapp);
-  out.writeln("complex at 1 uM + 1 uM, uM  ", flat(complex.mul(1e6)));
+  out.writeln("complex at 1 uM + 1 uM, uM  ", complex.mul(1e6));
   // observed enthalpy depends on the buffer, because the proton released or taken up goes to or from the buffer
   const auto dh_int = vec({-40.0});
   for (const auto &[name, dh_buffer] : {std::pair<const char *, double>{"phosphate", 5.1}, {"HEPES", 21.0}, {"Tris", 47.5}})
-    out.writeln("observed enthalpy in ", name, ": ", flat(linkage::observed_enthalpy(dh_int, vec({0.6}), vec({dh_buffer})))[0], " kJ/mol (0.6 protons taken up)");
+    out.writeln("observed enthalpy in ", name, ": ", (linkage::observed_enthalpy(dh_int, vec({0.6}), vec({dh_buffer}))).reshape({-1}).select(0, 0).item<double>(), " kJ/mol (0.6 protons taken up)");
 }
 ```
 
@@ -187,7 +184,6 @@ namespace natsci = pluss::ma::natsci;
 namespace biology = natsci::biology;
 namespace linkage = biology::biophysics::linkage;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -196,10 +192,10 @@ int main() {
   const auto ph = vec({2.15, 7.2, 12.35});
   const auto right = linkage::polyprotic_fractions(vec({12.35, 19.55, 21.70}), ph);
   const auto wrong = linkage::polyprotic_fractions(vec({12.35, 7.20, 2.15}), ph);
-  out.writeln("cumulative constants (12.35, 19.55, 21.70): mean protons ", flat(linkage::mean_protons_polyprotic(vec({12.35, 19.55, 21.70}), ph)));
-  out.writeln("stepwise values entered by mistake        : mean protons ", flat(linkage::mean_protons_polyprotic(vec({12.35, 7.20, 2.15}), ph)));
-  out.writeln("fractions at pH 7.2, right: ", flat(right.select(0, 1)));
-  out.writeln("fractions at pH 7.2, wrong: ", flat(wrong.select(0, 1)));
+  out.writeln("cumulative constants (12.35, 19.55, 21.70): mean protons ", linkage::mean_protons_polyprotic(vec({12.35, 19.55, 21.70}), ph));
+  out.writeln("stepwise values entered by mistake        : mean protons ", linkage::mean_protons_polyprotic(vec({12.35, 7.20, 2.15}), ph));
+  out.writeln("fractions at pH 7.2, right: ", right.select(0, 1));
+  out.writeln("fractions at pH 7.2, wrong: ", wrong.select(0, 1));
 }
 ```
 

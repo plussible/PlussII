@@ -8,7 +8,6 @@ namespace chemistry = pluss::ma::natsci::chemistry;
 namespace kinetics = chemistry::kinetics;
 using chemistry::thermo::SpeciesData;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 // one species: name, atoms, molar mass (kg/mol), NASA-7 validity range, and the low- and high-temperature coefficient sets
 static SpeciesData species(const char *name, std::vector<std::pair<std::string, double>> atoms, double mass, double t_min, double t_mid, double t_max,
@@ -42,12 +41,12 @@ int main() {
   const auto c = vec({1.0, 2.0, 30.0}).reshape({1, 3});
   // the third-body concentration [M] = sum_k eff_k [k]: argon at 0.83 counts as 24.9 of its 30 mol/m^3
   const auto mech = build(1.2e17, 0.83, kinetics::Units::cgs_cal());
-  out.writeln("[M]               ", flat(mech.third_body(c)));
+  out.writeln("[M]               ", mech.third_body(c));
   // the same rate constant written in SI units (1.2e17 cm^6 mol^-2 s^-1 = 1.2e5 m^6 mol^-2 s^-1) gives the same result
   const auto si = build(1.2e5, 0.83, kinetics::Units::si());
-  out.writeln("k_f  cgs units   ", flat(mech.forward_rate_constants(t, c)));
-  out.writeln("k_f  SI units    ", flat(si.forward_rate_constants(t, c)));
+  out.writeln("k_f  cgs units   ", mech.forward_rate_constants(t, c));
+  out.writeln("k_f  SI units    ", si.forward_rate_constants(t, c));
   // a weaker third body slows the reaction in proportion
   const auto inert = build(1.2e17, 0.0, kinetics::Units::cgs_cal());
-  out.writeln("k_f  argon inert ", flat(inert.forward_rate_constants(t, c)));
+  out.writeln("k_f  argon inert ", inert.forward_rate_constants(t, c));
 }

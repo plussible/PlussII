@@ -22,22 +22,21 @@ namespace biology = pluss::ma::natsci::biology;
 namespace muscle = biology::biomechanics::muscle;
 
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
   out.print_defaults(PrintOptions{}.fixed(4).with_sep(""));
   // all lengths are in units of the optimal fiber length, all forces in units of the maximum isometric force
   const auto length = vec({0.6, 0.8, 1.0, 1.2, 1.4});
-  out.writeln("fiber length            ", flat(length));
-  out.writeln("active force-length     ", flat(muscle::active_force_length(length)));
-  out.writeln("passive force-length    ", flat(muscle::passive_force_length(length)));
+  out.writeln("fiber length            ", length);
+  out.writeln("active force-length     ", muscle::active_force_length(length));
+  out.writeln("passive force-length    ", muscle::passive_force_length(length));
   const auto velocity = vec({-1.0, -0.5, 0.0, 0.5, 1.0});
-  out.writeln("fiber velocity          ", flat(velocity));
-  out.writeln("force-velocity          ", flat(muscle::force_velocity(velocity)));
+  out.writeln("fiber velocity          ", velocity);
+  out.writeln("force-velocity          ", muscle::force_velocity(velocity));
   const auto tendon = vec({1.00, 1.02, 1.04, 1.05});
-  out.writeln("tendon length           ", flat(tendon));
-  out.writeln("tendon force            ", flat(muscle::tendon_force_length(tendon)));
+  out.writeln("tendon length           ", tendon);
+  out.writeln("tendon force            ", muscle::tendon_force_length(tendon));
 }
 ```
 
@@ -71,7 +70,6 @@ using namespace pluss::tils;
 namespace biology = pluss::ma::natsci::biology;
 namespace dynamics = biology::dynamics;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 namespace muscle = biology::biomechanics::muscle;
 int main() {
@@ -80,14 +78,14 @@ int main() {
   // the curves can be inverted: the fiber velocity that produces a given force multiplier, and the tendon length that carries a given force
   const auto velocity = vec({-0.8, -0.4, 0.0, 0.4, 0.8});
   const auto multiplier = muscle::force_velocity(velocity);
-  out.writeln("velocity                 ", flat(velocity));
-  out.writeln("force multiplier         ", flat(multiplier));
-  out.writeln("recovered velocity       ", flat(muscle::force_velocity_inverse(multiplier)));
+  out.writeln("velocity                 ", velocity);
+  out.writeln("force multiplier         ", multiplier);
+  out.writeln("recovered velocity       ", muscle::force_velocity_inverse(multiplier));
   const auto force = vec({0.0, 0.25, 0.5, 1.0});
   const auto length = muscle::tendon_length_from_force(force);
-  out.writeln("tendon force             ", flat(force));
-  out.writeln("tendon length            ", flat(length));
-  out.writeln("force from that length   ", flat(muscle::tendon_force_length(length)));
+  out.writeln("tendon force             ", force);
+  out.writeln("tendon length            ", length);
+  out.writeln("force from that length   ", muscle::tendon_force_length(length));
 }
 ```
 
@@ -120,7 +118,6 @@ using namespace pluss::tils;
 namespace biology = pluss::ma::natsci::biology;
 namespace dynamics = biology::dynamics;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 namespace muscle = biology::biomechanics::muscle;
 int main() {
@@ -128,9 +125,9 @@ int main() {
   out.print_defaults(PrintOptions{}.fixed(4).with_sep(""));
   // a narrower or wider active force-length curve (width_scale), and a stiffer or softer passive curve (strain at unit force)
   const auto length = vec({0.6, 0.8, 1.0, 1.2, 1.4});
-  out.writeln("fiber length               ", flat(length));
-  for (double w : {0.7, 1.0, 1.4}) out.writeln("active, width scale ", w, "      ", flat(muscle::active_force_length(length, w)));
-  for (double e : {0.4, 0.6, 0.9}) out.writeln("passive, strain at unit ", e, "  ", flat(muscle::passive_force_length(length, e)));
+  out.writeln("fiber length               ", length);
+  for (double w : {0.7, 1.0, 1.4}) out.writeln("active, width scale ", w, "      ", muscle::active_force_length(length, w));
+  for (double e : {0.4, 0.6, 0.9}) out.writeln("passive, strain at unit ", e, "  ", muscle::passive_force_length(length, e));
 }
 ```
 
@@ -164,7 +161,6 @@ using namespace pluss::tils;
 namespace biology = pluss::ma::natsci::biology;
 namespace dynamics = biology::dynamics;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 namespace muscle = biology::biomechanics::muscle;
 int main() {
@@ -173,14 +169,14 @@ int main() {
   // activation follows the neural excitation with a different speed up and down: the rate at activation 0.2, 0.5, 0.8 for full excitation and for none
   muscle::Params p;
   const auto activation = vec({0.2, 0.5, 0.8});
-  out.writeln("activation                    ", flat(activation));
-  out.writeln("rate with full excitation     ", flat(muscle::activation_rate(activation, vec({1.0, 1.0, 1.0}), p)));
-  out.writeln("rate with no excitation       ", flat(muscle::activation_rate(activation, vec({0.0, 0.0, 0.0}), p)));
+  out.writeln("activation                    ", activation);
+  out.writeln("rate with full excitation     ", muscle::activation_rate(activation, vec({1.0, 1.0, 1.0}), p));
+  out.writeln("rate with no excitation       ", muscle::activation_rate(activation, vec({0.0, 0.0, 0.0}), p));
   // an activation pulse followed through time by explicit Euler steps of 1 ms
   double a = 0.0;
   for (int ms = 1; ms <= 200; ++ms) {
     const double e = ms <= 100 ? 1.0 : 0.0;
-    a += 0.001 * flat(muscle::activation_rate(vec({a}), vec({e}), p))[0];
+    a += 0.001 * (muscle::activation_rate(vec({a}), vec({e}), p)).reshape({-1}).select(0, 0).item<double>();
     if (ms == 20 || ms == 50 || ms == 100 || ms == 150 || ms == 200) out.writeln("t = ", ms, " ms: excitation ", e, ", activation ", a);
   }
 }
@@ -224,16 +220,15 @@ namespace biology = pluss::ma::natsci::biology;
 namespace dynamics = biology::dynamics;
 namespace systems = biology::systems;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 namespace muscle = biology::biomechanics::muscle;
 int main() {
   OutputEngine out;
   out.print_defaults(PrintOptions{}.fixed(4).with_sep(""));
   // lengths are in units of the optimal fiber length: 0.12 m of fiber is 1.2, not 0.12
-  out.writeln("active force at 0.12 (metres by mistake) = ", flat(muscle::active_force_length(vec({0.12}))), ", at 1.2 (normalised) = ", flat(muscle::active_force_length(vec({1.2}))));
+  out.writeln("active force at 0.12 (metres by mistake) = ", muscle::active_force_length(vec({0.12})), ", at 1.2 (normalised) = ", muscle::active_force_length(vec({1.2})));
   // beyond the maximum shortening speed the force factor is clamped at zero
-  out.writeln("force-velocity at -1, -1.5, -3 = ", flat(muscle::force_velocity(vec({-1.0, -1.5, -3.0}))));
+  out.writeln("force-velocity at -1, -1.5, -3 = ", muscle::force_velocity(vec({-1.0, -1.5, -3.0})));
 }
 ```
 

@@ -11,7 +11,6 @@ namespace spatial = common::spatial;
 namespace dynamics = common::dynamics;
 namespace membrane = natsci::biology::biophysics::membrane;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 // a ring of n nodes, dx centimetres apart (the grid stores the spacing as a plain number, so the length unit is whatever the model uses: here cm)
 static spatial::PeriodicGrid ring(std::int64_t n, double dx) { const auto h = common::ScalarQuantity<common::Length>::from_si(dx); return spatial::make_periodic_grid({n}, {h}); }
 // the resting state of every node, with the first few nodes depolarised to start a pulse
@@ -40,7 +39,7 @@ int main() {
     s = membrane::simulate_axon(s, radius, ra, grid, t, target, static_cast<std::int64_t>((target - t) / 0.0005));
     t = target;
     const double x = front(s, n, dx);
-    out.writeln("time ", t, " ms: pulse peak at x = ", x, " cm, voltage there ", flat(s.select(0, 0))[static_cast<std::int64_t>(x / dx + 0.5)], " mV");
+    out.writeln("time ", t, " ms: pulse peak at x = ", x, " cm, voltage there ", (s.select(0, 0)).select(-1, static_cast<std::int64_t>(x / dx + 0.5)).item<double>(), " mV");
     if (target > 1.0) out.writeln("   speed since the last row = ", (x - last) / 1.0 * 10.0, " m/s");
     last = x;
   }

@@ -7,7 +7,6 @@ using namespace pluss::tils;
 namespace common = pluss::ma::natsci::common;
 namespace units = common::units;
 using pluss::Series;
-static std::vector<double> flat(const Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;

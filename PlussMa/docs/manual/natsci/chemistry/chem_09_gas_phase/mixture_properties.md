@@ -38,7 +38,6 @@ namespace reactor = chemistry::reactor;
 namespace thermo = chemistry::thermo;
 using chemistry::thermo::SpeciesData;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 static SpeciesData species(const char *name, std::vector<std::pair<std::string, double>> atoms, double mass, double t_min, double t_mid, double t_max,
                            std::array<double, 7> low, std::array<double, 7> high) {
@@ -96,20 +95,20 @@ int main() {
   // species order H2, H, O, O2, OH, H2O, AR. Mass fractions of a mixture made of 2 mol H2, 1 mol O2 and 7 mol argon
   const double m_h2 = 2.0 * 2.016e-3, m_o2 = 31.998e-3, m_ar = 7.0 * 39.95e-3, m = m_h2 + m_o2 + m_ar;
   const auto y = vec({m_h2 / m, 0.0, 0.0, m_o2 / m, 0.0, 0.0, m_ar / m});
-  out.writeln("mass fractions            ", flat(y));
-  out.writeln("mean molar mass (kg/mol)  ", flat(gas.mean_molar_mass(y)));
+  out.writeln("mass fractions            ", y);
+  out.writeln("mean molar mass (kg/mol)  ", gas.mean_molar_mass(y));
   // density at 1 atm for three temperatures: rho = p M / (R T); lanes are [temperature]
   const auto t = vec({400.0, 800.0, 1600.0});
   const auto yy = y.unsqueeze(0).expand({3, 7}, true).contiguous();
   const auto rho = gas.density(vec({101325.0, 101325.0, 101325.0}), t, yy);
-  out.writeln("density (kg/m^3)          ", flat(rho));
-  out.writeln("pressure back (Pa)        ", flat(gas.pressure(rho, t, yy)));
+  out.writeln("density (kg/m^3)          ", rho);
+  out.writeln("pressure back (Pa)        ", gas.pressure(rho, t, yy));
   // heat capacities per kilogram and the ratio of specific heats
   const auto p = gas.properties(t, yy);
-  out.writeln("cv (J/kg/K)               ", flat(p.cv));
-  out.writeln("cp (J/kg/K)               ", flat(p.cp));
-  out.writeln("gamma                     ", flat(p.gamma()));
-  out.writeln("sound speed (m/s)         ", flat(gas.sound_speed(t, yy)));
+  out.writeln("cv (J/kg/K)               ", p.cv);
+  out.writeln("cp (J/kg/K)               ", p.cp);
+  out.writeln("gamma                     ", p.gamma());
+  out.writeln("sound speed (m/s)         ", gas.sound_speed(t, yy));
 }
 ```
 
@@ -117,7 +116,7 @@ Output
 
 ```text
 mass fractions            [0.0128, 0.0000, 0.0000, 0.1014, 0.0000, 0.0000, 0.8859]
-mean molar mass (kg/mol)  [0.0316]
+mean molar mass (kg/mol)  0.0316
 density (kg/m^3)          [0.9618, 0.4809, 0.2404]
 pressure back (Pa)        [101325.0000, 101325.0000, 101325.0000]
 cv (J/kg/K)               [478.4425, 492.0798, 521.3977]
@@ -149,7 +148,6 @@ using chemistry::thermo::SpeciesData;
 namespace common = pluss::ma::natsci::common;
 static double gas_constant() { return common::constants::codata2022::molar_gas_constant.measurement.value().si_value(); }  // J/(mol K)
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 static SpeciesData species(const char *name, std::vector<std::pair<std::string, double>> atoms, double mass, double t_min, double t_mid, double t_max,
                            std::array<double, 7> low, std::array<double, 7> high) {
@@ -211,18 +209,18 @@ int main() {
   const auto rho = c0.mul(masses).sum(-1, false);                  // kg/m^3
   const auto y0 = c0.mul(masses).div(rho.unsqueeze(-1));           // mass fractions
   const auto e0 = gas.internal_energy(vec({1200.0}), y0);          // J/kg
-  out.writeln("density (kg/m^3)               ", flat(rho));
-  out.writeln("internal energy (J/kg)          ", flat(e0));
+  out.writeln("density (kg/m^3)               ", rho);
+  out.writeln("internal energy (J/kg)          ", e0);
   // burn the mixture in the reactor and convert the burnt concentrations back to mass fractions
   const auto burnt = reactor::integrate(mech, reactor::make_state(vec({1200.0}), c0), 1e-2);
   const auto c1 = reactor::concentrations(burnt.y);
   const auto y1 = c1.mul(masses).div(c1.mul(masses).sum(-1, false).unsqueeze(-1));
-  out.writeln("burnt mass fractions H2O, OH    ", std::vector<double>{flat(y1.select(-1, 5))[0], flat(y1.select(-1, 4))[0]});
-  out.writeln("reactor temperature (K)         ", flat(reactor::temperature(burnt.y)));
+  out.writeln("burnt mass fractions H2O, OH    ", std::vector<double>{(y1.select(-1, 5)).reshape({-1}).select(0, 0).item<double>(), (y1.select(-1, 4)).reshape({-1}).select(0, 0).item<double>()});
+  out.writeln("reactor temperature (K)         ", reactor::temperature(burnt.y));
   // a rigid adiabatic vessel keeps e fixed: the temperature recovered from e0 and the burnt composition is the reactor's
-  out.writeln("temperature from e0 and burnt Y ", flat(gas.temperature(e0, y1)));
+  out.writeln("temperature from e0 and burnt Y ", gas.temperature(e0, y1));
   // the mass density is unchanged, so is the mass: only the pressure moves
-  out.writeln("pressure before / after (Pa)    ", std::vector<double>{flat(gas.pressure(rho, vec({1200.0}), y0))[0], flat(gas.pressure(rho, gas.temperature(e0, y1), y1))[0]});
+  out.writeln("pressure before / after (Pa)    ", std::vector<double>{(gas.pressure(rho, vec({1200.0}), y0)).reshape({-1}).select(0, 0).item<double>(), (gas.pressure(rho, gas.temperature(e0, y1), y1)).reshape({-1}).select(0, 0).item<double>()});
 }
 ```
 
@@ -258,7 +256,6 @@ namespace reactor = chemistry::reactor;
 namespace thermo = chemistry::thermo;
 using chemistry::thermo::SpeciesData;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 static SpeciesData species(const char *name, std::vector<std::pair<std::string, double>> atoms, double mass, double t_min, double t_mid, double t_max,
                            std::array<double, 7> low, std::array<double, 7> high) {
@@ -322,11 +319,11 @@ int main() {
   const auto y = weighted.div(weighted.sum(-1, false).unsqueeze(-1));
   const auto t = x_h2.mul(0.0).add(500.0);
   const auto p = gas.properties(t, y);
-  out.writeln("x(H2)               ", flat(x_h2));
-  out.writeln("mean molar mass     ", flat(gas.mean_molar_mass(y)));
-  out.writeln("gamma               ", flat(p.gamma()));
-  out.writeln("sound speed (m/s)   ", flat(gas.sound_speed(t, y)));
-  out.writeln("density at 1 atm    ", flat(gas.density(x_h2.mul(0.0).add(101325.0), t, y)));
+  out.writeln("x(H2)               ", x_h2);
+  out.writeln("mean molar mass     ", gas.mean_molar_mass(y));
+  out.writeln("gamma               ", p.gamma());
+  out.writeln("sound speed (m/s)   ", gas.sound_speed(t, y));
+  out.writeln("density at 1 atm    ", gas.density(x_h2.mul(0.0).add(101325.0), t, y));
 }
 ```
 
@@ -369,7 +366,6 @@ namespace reactor = chemistry::reactor;
 namespace thermo = chemistry::thermo;
 using chemistry::thermo::SpeciesData;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 static SpeciesData species(const char *name, std::vector<std::pair<std::string, double>> atoms, double mass, double t_min, double t_mid, double t_max,
                            std::array<double, 7> low, std::array<double, 7> high) {
@@ -432,11 +428,11 @@ int main() {
   // mass fractions of 2 H2 + O2 + 7 Ar (species order H2, H, O, O2, OH, H2O, AR) next to the percentages and mole fractions a user may type by mistake
   const auto good = vec({0.0128, 0.0, 0.0, 0.1014, 0.0, 0.0, 0.8858}).reshape({1, 7});
   const auto percent = vec({20.0, 0.0, 0.0, 10.0, 0.0, 0.0, 70.0}).reshape({1, 7});
-  out.writeln("mean molar mass from mass fractions    ", flat(gas.mean_molar_mass(good)));
+  out.writeln("mean molar mass from mass fractions    ", gas.mean_molar_mass(good));
   attempt(out, "percentages instead of fractions: ", [&] { (void)gas.mean_molar_mass(percent); });
   // mole fractions are not mass fractions: this sums to one, so it is accepted, and describes a different gas
   const auto mole = vec({0.2, 0.0, 0.0, 0.1, 0.0, 0.0, 0.7}).reshape({1, 7});
-  out.writeln("mole fractions read as mass fractions  ", flat(gas.mean_molar_mass(mole)), "  (the mixture itself has 0.0316)");
+  out.writeln("mole fractions read as mass fractions  ", gas.mean_molar_mass(mole), "  (the mixture itself has 0.0316)");
   attempt(out, "temperature below the data:      ", [&] { (void)gas.properties(vec({250.0}), good); });
   attempt(out, "one temperature, two mixtures:   ", [&] { (void)gas.properties(vec({800.0}), good.unite(std::vector<pluss::Series>{good}, 0)); });
   attempt(out, "float32 against a float64 model: ", [&] { (void)gas.properties(t.to(pluss::ScalarType::Float32), good.to(pluss::ScalarType::Float32)); });

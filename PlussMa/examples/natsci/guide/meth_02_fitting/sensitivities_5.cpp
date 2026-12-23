@@ -7,7 +7,6 @@ using namespace pluss::tils;
 namespace common = pluss::ma::natsci::common;
 namespace sensitivity = common::sensitivity;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 // logistic growth  y' = r y (1 - y / K)  with p = (r, K): read each parameter as p.select(-1, i).unsqueeze(-1) so it broadcasts against y
 static pluss::Series logistic(const pluss::Series &y, const pluss::Series &p) {
@@ -23,9 +22,9 @@ int main() {
   const auto s = sensitivity::trajectory(decay, vec({1.0}), vec({0.3, 0.2}), 0.0, 4.0, 4);
   const auto fim = sensitivity::fisher_information(s.dydp);
   const auto spectrum = sensitivity::fisher_spectrum(fim);
-  out.writeln("eigenvalues = ", flat(spectrum), ", numerical rank = ", flat(sensitivity::numerical_rank(spectrum)));
+  out.writeln("eigenvalues = ", spectrum, ", numerical rank = ", sensitivity::numerical_rank(spectrum));
   try {
-    out.writeln("Cramer-Rao std = ", flat(sensitivity::cramer_rao_std(fim)));
+    out.writeln("Cramer-Rao std = ", sensitivity::cramer_rao_std(fim));
   } catch (const pluss::Error &e) {
     out.writeln("Cramer-Rao bound refused: ", e.message());
   }

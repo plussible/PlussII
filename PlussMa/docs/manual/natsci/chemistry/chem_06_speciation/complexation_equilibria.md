@@ -33,7 +33,6 @@ namespace spec = pluss::ma::natsci::common::speciation;
 
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::vector<double> v, std::int64_t r, std::int64_t c) { return pluss::make_series(v, {r, c}).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -46,11 +45,11 @@ int main() {
   // 0.010 mol/L of carbonate with 0.005 mol/L of strong acid added: totals are [acid, carbonate]
   const auto totals = vec({0.005, 0.010});
   const auto r = spec::solve(n, ln_k, totals);
-  const auto h = flat(r.free)[0];
-  out.writeln("log10 free H+, CO3 2-  ", flat(r.free.log10()));
-  out.writeln("OH-, HCO3-, H2CO3 (mol/L) ", flat(r.complexes));
+  const auto h = r.free.reshape({-1}).select(0, 0).item<double>();
+  out.writeln("log10 free H+, CO3 2-  ", r.free.log10());
+  out.writeln("OH-, HCO3-, H2CO3 (mol/L) ", r.complexes);
   out.writeln("pH = ", std::vector<double>{-std::log10(h)});
-  out.writeln("largest relative residual ", flat(r.residual), ", iterations ", std::to_string(r.iterations));
+  out.writeln("largest relative residual ", r.residual, ", iterations ", std::to_string(r.iterations));
 }
 ```
 
@@ -60,7 +59,7 @@ Output
 log10 free H+, CO3 2-  [-10.295806, -2.318489]
 OH-, HCO3-, H2CO3 (mol/L) [0.000198, 0.005196, 0.000001]
 pH = [10.295806]
-largest relative residual [0.000000], iterations 37
+largest relative residual 0.000000, iterations 37
 ```
 <!-- /example -->
 
@@ -82,7 +81,6 @@ namespace spec = pluss::ma::natsci::common::speciation;
 
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::vector<double> v, std::int64_t r, std::int64_t c) { return pluss::make_series(v, {r, c}).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -96,10 +94,10 @@ int main() {
   const auto r = spec::solve(n, ln_k, totals);
   const auto h = r.free.select(-1, 0);
   out.writeln("acid added (mol/L) ", acid);
-  out.writeln("pH                 ", flat(h.log10().neg()));
-  out.writeln("HCO3- (mol/L)      ", flat(r.complexes.select(-1, 1)));
-  out.writeln("H2CO3 (mol/L)      ", flat(r.complexes.select(-1, 2)));
-  out.writeln("largest residual   ", flat(r.residual.max()));
+  out.writeln("pH                 ", h.log10().neg());
+  out.writeln("HCO3- (mol/L)      ", r.complexes.select(-1, 1));
+  out.writeln("H2CO3 (mol/L)      ", r.complexes.select(-1, 2));
+  out.writeln("largest residual   ", r.residual.max());
 }
 ```
 
@@ -110,7 +108,7 @@ acid added (mol/L) [0.0010, 0.0040, 0.0095, 0.0100, 0.0105, 0.0150, 0.0190]
 pH                 [10.9577, 10.4551, 9.0585, 8.3353, 7.6113, 6.3499, 5.3977]
 HCO3- (mol/L)      [0.0019, 0.0043, 0.0095, 0.0098, 0.0095, 0.0050, 0.0010]
 H2CO3 (mol/L)      [0.0000, 0.0000, 0.0000, 0.0001, 0.0005, 0.0050, 0.0090]
-largest residual   [0.0000]
+largest residual   0.0000
 ```
 <!-- /example -->
 
@@ -132,7 +130,6 @@ namespace spec = pluss::ma::natsci::common::speciation;
 
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::vector<double> v, std::int64_t r, std::int64_t c) { return pluss::make_series(v, {r, c}).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -147,14 +144,14 @@ int main() {
   const auto totals = vec(ammonia).mul(0.0).add(0.001).unsqueeze(-1).unite(std::vector<pluss::Series>{vec(ammonia).unsqueeze(-1)}, 1);
   const auto r = spec::solve(n, ln_k, totals);
   out.writeln("total NH3         ", ammonia);
-  out.writeln("log10 free Cu2+  ", flat(r.free.select(-1, 0).log10()));
-  out.writeln("free NH3 (mol/L) ", flat(r.free.select(-1, 1)));
+  out.writeln("log10 free Cu2+  ", r.free.select(-1, 0).log10());
+  out.writeln("free NH3 (mol/L) ", r.free.select(-1, 1));
   // fraction of copper in each complex
   const auto frac = r.complexes.div(pluss::series::full({1}, 0.001, pluss::ScalarType::Float64));
-  out.writeln("fraction as Cu(NH3)  ", flat(frac.select(-1, 0)));
-  out.writeln("fraction as Cu(NH3)2 ", flat(frac.select(-1, 1)));
-  out.writeln("fraction as Cu(NH3)3 ", flat(frac.select(-1, 2)));
-  out.writeln("fraction as Cu(NH3)4 ", flat(frac.select(-1, 3)));
+  out.writeln("fraction as Cu(NH3)  ", frac.select(-1, 0));
+  out.writeln("fraction as Cu(NH3)2 ", frac.select(-1, 1));
+  out.writeln("fraction as Cu(NH3)3 ", frac.select(-1, 2));
+  out.writeln("fraction as Cu(NH3)4 ", frac.select(-1, 3));
 }
 ```
 
@@ -196,7 +193,6 @@ namespace spec = pluss::ma::natsci::common::speciation;
 
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::vector<double> v, std::int64_t r, std::int64_t c) { return pluss::make_series(v, {r, c}).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -206,10 +202,10 @@ int main() {
   const auto ln_k = vec({-14.0 * ln10, 10.33 * ln10, (10.33 + 6.35) * ln10});
   // a pure carbonate solution has no proton excess: the total of H+ is zero, and the solution is still well defined
   const auto pure = spec::solve(n, ln_k, vec({0.0, 0.010}));
-  out.writeln("zero proton excess : converged ", pure.converged ? "yes" : "no", ", pH ", flat(pure.free.select(-1, 0).log10().neg()));
+  out.writeln("zero proton excess : converged ", pure.converged ? "yes" : "no", ", pH ", pure.free.select(-1, 0).log10().neg());
   // an excess of base is a negative proton total
   const auto base = spec::solve(n, ln_k, vec({-0.004, 0.010}));
-  out.writeln("excess base        : converged ", base.converged ? "yes" : "no", ", pH ", flat(base.free.select(-1, 0).log10().neg()));
+  out.writeln("excess base        : converged ", base.converged ? "yes" : "no", ", pH ", base.free.select(-1, 0).log10().neg());
   // a component that is a true amount of substance cannot be negative: no solution exists and converged says so
   const auto copper = spec::solve(mat({1.0, 1.0}, 1, 2), vec({1.0, 2.0}), vec({-1.0}));
   out.writeln("negative metal total: converged ", copper.converged ? "yes" : "no");
@@ -223,21 +219,21 @@ int main() {
   spec::Options few;
   few.max_iterations = 5;
   const auto r = spec::solve(n, ln_k, vec({0.005, 0.010}), few);
-  out.writeln("5 iterations : converged ", r.converged ? "yes" : "no", ", residual ", flat(r.residual), ", pH ", flat(r.free.select(-1, 0).log10().neg()));
+  out.writeln("5 iterations : converged ", r.converged ? "yes" : "no", ", residual ", r.residual, ", pH ", r.free.select(-1, 0).log10().neg());
   const auto ok = spec::solve(n, ln_k, vec({0.005, 0.010}));
-  out.writeln("default      : converged ", ok.converged ? "yes" : "no", ", residual ", flat(ok.residual), ", pH ", flat(ok.free.select(-1, 0).log10().neg()));
+  out.writeln("default      : converged ", ok.converged ? "yes" : "no", ", residual ", ok.residual, ", pH ", ok.free.select(-1, 0).log10().neg());
 }
 ```
 
 Output
 
 ```text
-zero proton excess : converged yes, pH [11.133285]
-excess base        : converged yes, pH [11.649108]
+zero proton excess : converged yes, pH 11.133285
+excess base        : converged yes, pH 11.649108
 negative metal total: converged no
 short ln_k         : natsci: speciation: ln_k must have one entry per complex
-5 iterations : converged no, residual [87668075136.522964], pH [2.301030]
-default      : converged yes, residual [0.000000], pH [10.295806]
+5 iterations : converged no, residual 87668075136.522964, pH 2.301030
+default      : converged yes, residual 0.000000, pH 10.295806
 ```
 <!-- /example -->
 

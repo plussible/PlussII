@@ -32,7 +32,6 @@ using namespace pluss::tils;
 namespace common = pluss::ma::natsci::common;
 namespace stability = common::stability;
 static pluss::Series mat(std::initializer_list<std::initializer_list<double>> m) { return pluss::series::make(m).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -40,12 +39,12 @@ int main() {
   // Brusselator with A = 1, B = 3 at its steady state (A, B/A): the Jacobian is [[B - 1, A^2], [-B, -A^2]]
   const auto jac = mat({{2.0, 1.0}, {-3.0, -1.0}});
   const auto poly = stability::characteristic_polynomial(jac);
-  out.writeln("det(lambda I - J) coefficients c0..c2 = ", flat(poly));
+  out.writeln("det(lambda I - J) coefficients c0..c2 = ", poly);
   const auto r = stability::routh(poly);
-  out.writeln("first column of the Routh array        = ", flat(r.first_column));
-  out.writeln("eigenvalues with Re > 0                = ", flat(r.unstable), ", marginal = ", flat(r.marginal));
+  out.writeln("first column of the Routh array        = ", r.first_column);
+  out.writeln("eigenvalues with Re > 0                = ", r.unstable, ", marginal = ", r.marginal);
   const auto direct = stability::unstable_modes(jac);
-  out.writeln("unstable_modes(J) gives the same count = ", flat(direct.unstable));
+  out.writeln("unstable_modes(J) gives the same count = ", direct.unstable);
 }
 ```
 
@@ -54,8 +53,8 @@ Output
 ```text
 det(lambda I - J) coefficients c0..c2 = [1.0000, -1.0000, 1.0000]
 first column of the Routh array        = [1.0000, -1.0000, 1.0000]
-eigenvalues with Re > 0                = [2.0000], marginal = [0.0000]
-unstable_modes(J) gives the same count = [2.0000]
+eigenvalues with Re > 0                = 2.0000, marginal = 0.0000
+unstable_modes(J) gives the same count = 2.0000
 ```
 <!-- /example -->
 
@@ -77,7 +76,6 @@ namespace common = pluss::ma::natsci::common;
 namespace stability = common::stability;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::initializer_list<std::initializer_list<double>> m) { return pluss::series::make(m).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 // the Brusselator  u' = A - (B + 1) u + u^2 v,  v' = B u - u^2 v  with A = 1; its steady state is (A, B / A)
 static auto brusselator(double b) {
@@ -95,7 +93,7 @@ int main() {
   // sweep the parameter B: at each value, evaluate the stability of the steady state (1, B)
   for (const double b : {0.5, 1.5, 1.9, 2.1, 3.0, 5.0}) {
     const auto r = stability::local_stability(brusselator(b), vec({1.0, b}));
-    out.writeln("B = ", b, "   unstable eigenvalues = ", flat(r.unstable), "   marginal = ", flat(r.marginal));
+    out.writeln("B = ", b, "   unstable eigenvalues = ", r.unstable, "   marginal = ", r.marginal);
   }
 }
 ```
@@ -103,12 +101,12 @@ int main() {
 Output
 
 ```text
-B = 0.5000   unstable eigenvalues = [0.0000]   marginal = [0.0000]
-B = 1.5000   unstable eigenvalues = [0.0000]   marginal = [0.0000]
-B = 1.9000   unstable eigenvalues = [0.0000]   marginal = [0.0000]
-B = 2.1000   unstable eigenvalues = [2.0000]   marginal = [0.0000]
-B = 3.0000   unstable eigenvalues = [2.0000]   marginal = [0.0000]
-B = 5.0000   unstable eigenvalues = [2.0000]   marginal = [0.0000]
+B = 0.5000   unstable eigenvalues = 0.0000   marginal = 0.0000
+B = 1.5000   unstable eigenvalues = 0.0000   marginal = 0.0000
+B = 1.9000   unstable eigenvalues = 0.0000   marginal = 0.0000
+B = 2.1000   unstable eigenvalues = 2.0000   marginal = 0.0000
+B = 3.0000   unstable eigenvalues = 2.0000   marginal = 0.0000
+B = 5.0000   unstable eigenvalues = 2.0000   marginal = 0.0000
 ```
 <!-- /example -->
 
@@ -130,30 +128,29 @@ namespace common = pluss::ma::natsci::common;
 namespace stability = common::stability;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::initializer_list<std::initializer_list<double>> m) { return pluss::series::make(m).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
   out.print_defaults(PrintOptions{}.fixed(4).with_sep(""));
   // the predator-prey centre: the Jacobian at the coexistence point of Lotka-Volterra has eigenvalues +-i sqrt(a c)
   const auto centre = stability::unstable_modes(mat({{0.0, -1.0}, {1.0, 0.0}}));
-  out.writeln("predator-prey centre:   unstable = ", flat(centre.unstable), "  marginal = ", flat(centre.marginal));
+  out.writeln("predator-prey centre:   unstable = ", centre.unstable, "  marginal = ", centre.marginal);
   // Lorenz at the origin with s = 10, r = 28, b = 8/3
   const double s = 10.0, r = 28.0, b = 8.0 / 3.0;
   const auto lorenz = stability::unstable_modes(mat({{-s, s, 0.0}, {r, -1.0, 0.0}, {0.0, 0.0, -b}}));
-  out.writeln("Lorenz origin, r = 28:  unstable = ", flat(lorenz.unstable), "  marginal = ", flat(lorenz.marginal));
+  out.writeln("Lorenz origin, r = 28:  unstable = ", lorenz.unstable, "  marginal = ", lorenz.marginal);
   // a whole batch of Jacobians in one call: [3, 2, 2]
   const auto batch = pluss::series::make(std::vector<double>{-1, 0, 0, -2,   1, 0, 0, 2,   0, 1, -1, 0}, {3, 2, 2}).to(pluss::ScalarType::Float64);
   const auto many = stability::unstable_modes(batch);
-  out.writeln("sink, source, centre:   unstable = ", flat(many.unstable), "  marginal = ", flat(many.marginal));
+  out.writeln("sink, source, centre:   unstable = ", many.unstable, "  marginal = ", many.marginal);
 }
 ```
 
 Output
 
 ```text
-predator-prey centre:   unstable = [0.0000]  marginal = [1.0000]
-Lorenz origin, r = 28:  unstable = [1.0000]  marginal = [0.0000]
+predator-prey centre:   unstable = 0.0000  marginal = 1.0000
+Lorenz origin, r = 28:  unstable = 1.0000  marginal = 0.0000
 sink, source, centre:   unstable = [0.0000, 2.0000, 0.0000]  marginal = [0.0000, 0.0000, 1.0000]
 ```
 <!-- /example -->
@@ -183,7 +180,6 @@ namespace common = pluss::ma::natsci::common;
 namespace stability = common::stability;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::initializer_list<std::initializer_list<double>> m) { return pluss::series::make(m).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 // the Brusselator  u' = A - (B + 1) u + u^2 v,  v' = B u - u^2 v  with A = 1; its steady state is (A, B / A)
 static auto brusselator(double b) {
@@ -202,16 +198,16 @@ int main() {
   const auto f = brusselator(3.0);
   const auto at_steady = stability::local_stability(f, vec({1.0, 3.0}));
   const auto elsewhere = stability::local_stability(f, vec({0.2, 0.2}));
-  out.writeln("at the steady state (1, 3):   unstable = ", flat(at_steady.unstable), "   rate there = ", flat(f(vec({1.0, 3.0}))));
-  out.writeln("at (0.2, 0.2):                unstable = ", flat(elsewhere.unstable), "   rate there = ", flat(f(vec({0.2, 0.2}))));
+  out.writeln("at the steady state (1, 3):   unstable = ", at_steady.unstable, "   rate there = ", f(vec({1.0, 3.0})));
+  out.writeln("at (0.2, 0.2):                unstable = ", elsewhere.unstable, "   rate there = ", f(vec({0.2, 0.2})));
 }
 ```
 
 Output
 
 ```text
-at the steady state (1, 3):   unstable = [2.0000]   rate there = [0.0000, 0.0000]
-at (0.2, 0.2):                unstable = [0.0000]   rate there = [0.2080, 0.5920]
+at the steady state (1, 3):   unstable = 2.0000   rate there = [0.0000, 0.0000]
+at (0.2, 0.2):                unstable = 0.0000   rate there = [0.2080, 0.5920]
 ```
 <!-- /example -->
 
@@ -231,7 +227,6 @@ namespace common = pluss::ma::natsci::common;
 namespace stability = common::stability;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::initializer_list<std::initializer_list<double>> m) { return pluss::series::make(m).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -239,9 +234,9 @@ int main() {
   // an eigenvalue pair ON the imaginary axis is not "unstable", and not asymptotically stable either
   const auto centre = stability::unstable_modes(mat({{0.0, -1.0}, {1.0, 0.0}}));
   const auto damped = stability::unstable_modes(mat({{-0.1, -1.0}, {1.0, -0.1}}));
-  out.writeln("centre:       unstable = ", flat(centre.unstable), "  marginal = ", flat(centre.marginal));
-  out.writeln("damped spiral: unstable = ", flat(damped.unstable), "  marginal = ", flat(damped.marginal));
-  const bool centre_attracts = flat(centre.unstable)[0] == 0.0 && flat(centre.marginal)[0] == 0.0;
+  out.writeln("centre:       unstable = ", centre.unstable, "  marginal = ", centre.marginal);
+  out.writeln("damped spiral: unstable = ", damped.unstable, "  marginal = ", damped.marginal);
+  const bool centre_attracts = centre.unstable.reshape({-1}).select(0, 0).item<double>() == 0.0 && centre.marginal.reshape({-1}).select(0, 0).item<double>() == 0.0;
   out.writeln("unstable == 0 alone says the centre attracts: ", centre_attracts ? "yes" : "no", " (marginal has to be 0 as well)");
 }
 ```
@@ -249,8 +244,8 @@ int main() {
 Output
 
 ```text
-centre:       unstable = [0.0000]  marginal = [1.0000]
-damped spiral: unstable = [0.0000]  marginal = [0.0000]
+centre:       unstable = 0.0000  marginal = 1.0000
+damped spiral: unstable = 0.0000  marginal = 0.0000
 unstable == 0 alone says the centre attracts: no (marginal has to be 0 as well)
 ```
 <!-- /example -->
@@ -271,7 +266,6 @@ namespace common = pluss::ma::natsci::common;
 namespace stability = common::stability;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::initializer_list<std::initializer_list<double>> m) { return pluss::series::make(m).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;

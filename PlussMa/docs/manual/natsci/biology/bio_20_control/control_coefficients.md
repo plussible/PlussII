@@ -31,7 +31,6 @@ namespace dynamics = biology::dynamics;
 namespace control = biology::metabolism::control;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::initializer_list<std::initializer_list<double>> m) { return pluss::series::make(m).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 // a chain  S -> X1 -> X2 -> P  with reversible mass-action steps: v1 = k1 S - r1 X1, v2 = k2 X1 - r2 X2, v3 = k3 X2   (S = 1 is held fixed)
 static auto chain(double k1, double r1, double k2, double r2, double k3) {
@@ -49,16 +48,16 @@ int main() {
   out.print_defaults(PrintOptions{}.fixed(4).with_sep(""));
   const auto v = chain(2.0, 1.0, 3.0, 1.0, 1.0);
   const auto steady = control::steady_state(v, stoich(), vec({1.0, 1.0}), pluss::series::undefined(), pluss::series::undefined());
-  out.writeln("steady state (X1, X2)         = ", flat(steady.state), ", converged = ", steady.converged ? "yes" : "no");
+  out.writeln("steady state (X1, X2)         = ", steady.state, ", converged = ", steady.converged ? "yes" : "no");
   const auto fluxes = v(steady.state);
-  out.writeln("steady fluxes (v1, v2, v3)    = ", flat(fluxes));
+  out.writeln("steady fluxes (v1, v2, v3)    = ", fluxes);
   // elasticities: how each rate changes with each species (rows: reactions, columns: X1, X2)
   const auto e = control::elasticities(v, steady.state);
-  out.writeln("elasticities (3 x 2)          = ", flat(e));
+  out.writeln("elasticities (3 x 2)          = ", e);
   // control coefficients: how the steady flux and the steady concentrations respond to a change in each step's rate
   const auto c = control::coefficients(stoich(), e);
-  out.writeln("flux control C^J (row = flux, column = step) = ", flat(c.flux));
-  out.writeln("concentration control C^S (row = X1, X2)     = ", flat(c.concentration));
+  out.writeln("flux control C^J (row = flux, column = step) = ", c.flux);
+  out.writeln("concentration control C^S (row = X1, X2)     = ", c.concentration);
 }
 ```
 
@@ -67,9 +66,9 @@ Output
 ```text
 steady state (X1, X2)         = [0.8000, 1.2000], converged = yes
 steady fluxes (v1, v2, v3)    = [1.2000, 1.2000, 1.2000]
-elasticities (3 x 2)          = [-1.0000, 0.0000, 3.0000, -1.0000, 0.0000, 1.0000]
-flux control C^J (row = flux, column = step) = [0.6000, 0.2000, 0.2000, 0.6000, 0.2000, 0.2000, 0.6000, 0.2000, 0.2000]
-concentration control C^S (row = X1, X2)     = [0.4000, -0.2000, -0.2000, 0.6000, 0.2000, -0.8000]
+elasticities (3 x 2)          = [[-1.0000, 0.0000], [3.0000, -1.0000], [0.0000, 1.0000]]
+flux control C^J (row = flux, column = step) = [[0.6000, 0.2000, 0.2000], [0.6000, 0.2000, 0.2000], [0.6000, 0.2000, 0.2000]]
+concentration control C^S (row = X1, X2)     = [[0.4000, -0.2000, -0.2000], [0.6000, 0.2000, -0.8000]]
 ```
 <!-- /example -->
 
@@ -92,7 +91,6 @@ namespace dynamics = biology::dynamics;
 namespace control = biology::metabolism::control;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::initializer_list<std::initializer_list<double>> m) { return pluss::series::make(m).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 // a chain  S -> X1 -> X2 -> P  with reversible mass-action steps: v1 = k1 S - r1 X1, v2 = k2 X1 - r2 X2, v3 = k3 X2   (S = 1 is held fixed)
 static auto chain(double k1, double r1, double k2, double r2, double k3) {
@@ -113,7 +111,7 @@ int main() {
     const auto v = chain(2.0, 1.0, k2, 1.0, 1.0);
     const auto steady = control::steady_state(v, stoich(), vec({1.0, 1.0}), pluss::series::undefined(), pluss::series::undefined());
     const auto c = control::coefficients(stoich(), control::elasticities(v, steady.state));
-    out.writeln("k2 = ", k2, ": the flux J = ", flat(v(steady.state))[2], ", control of J by steps 1, 2, 3 = ", flat(c.flux.select(0, 2)));
+    out.writeln("k2 = ", k2, ": the flux J = ", (v(steady.state)).reshape({-1}).select(0, 2).item<double>(), ", control of J by steps 1, 2, 3 = ", c.flux.select(0, 2));
   }
 }
 ```
@@ -147,7 +145,6 @@ namespace dynamics = biology::dynamics;
 namespace control = biology::metabolism::control;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::initializer_list<std::initializer_list<double>> m) { return pluss::series::make(m).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 // a chain  S -> X1 -> X2 -> P  with reversible mass-action steps: v1 = k1 S - r1 X1, v2 = k2 X1 - r2 X2, v3 = k3 X2   (S = 1 is held fixed)
 static auto chain(double k1, double r1, double k2, double r2, double k3) {
@@ -167,15 +164,15 @@ int main() {
   const auto base = chain(2.0, 1.0, 3.0, 1.0, 1.0);
   const auto s0 = control::steady_state(base, stoich(), vec({1.0, 1.0}), pluss::series::undefined(), pluss::series::undefined());
   const auto c = control::coefficients(stoich(), control::elasticities(base, s0.state));
-  const double j0 = flat(base(s0.state))[2];
+  const double j0 = base(s0.state).reshape({-1}).select(0, 2).item<double>();
   // scaled coefficient: relative change of the flux per relative change of the step (here v1 is proportional to k1 for fixed X1 only through the supply term)
   const auto scaled = control::scale_flux(c.flux, base(s0.state));
-  out.writeln("scaled flux control coefficients of the flux J = ", flat(scaled.select(0, 2)));
-  out.writeln("sum of them (the summation theorem says 1)      = ", flat(scaled.select(0, 2).sum()));
+  out.writeln("scaled flux control coefficients of the flux J = ", scaled.select(0, 2));
+  out.writeln("sum of them (the summation theorem says 1)      = ", scaled.select(0, 2).sum());
   // the response when all three catalytic constants are raised together by 1 percent: the flux rises by 1 percent
   const auto raised = chain(2.0 * 1.01, 1.0 * 1.01, 3.0 * 1.01, 1.0 * 1.01, 1.0 * 1.01);
   const auto s1 = control::steady_state(raised, stoich(), vec({1.0, 1.0}), pluss::series::undefined(), pluss::series::undefined());
-  out.writeln("relative flux change for a 1% rise of every rate constant = ", flat(raised(s1.state))[2] / j0 - 1.0);
+  out.writeln("relative flux change for a 1% rise of every rate constant = ", raised(s1.state).reshape({-1}).select(0, 2).item<double>() / j0 - 1.0);
 }
 ```
 
@@ -183,7 +180,7 @@ Output
 
 ```text
 scaled flux control coefficients of the flux J = [0.60000, 0.20000, 0.20000]
-sum of them (the summation theorem says 1)      = [1.00000]
+sum of them (the summation theorem says 1)      = 1.00000
 relative flux change for a 1% rise of every rate constant = 0.01000
 ```
 <!-- /example -->
@@ -213,7 +210,6 @@ namespace dynamics = biology::dynamics;
 namespace control = biology::metabolism::control;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::initializer_list<std::initializer_list<double>> m) { return pluss::series::make(m).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 // a chain  S -> X1 -> X2 -> P  with reversible mass-action steps: v1 = k1 S - r1 X1, v2 = k2 X1 - r2 X2, v3 = k3 X2   (S = 1 is held fixed)
 static auto chain(double k1, double r1, double k2, double r2, double k3) {
@@ -237,9 +233,9 @@ int main() {
   // coefficients of a single run are not a recipe for another: they hold only near the steady state they were computed at
   const auto v2 = chain(2.0, 1.0, 0.3, 1.0, 1.0);
   const auto c = control::coefficients(stoich(), e);
-  out.writeln("control of J by step 2 computed at k2 = 3, used at k2 = 0.3: ", flat(c.flux.select(0, 2))[1]);
+  out.writeln("control of J by step 2 computed at k2 = 3, used at k2 = 0.3: ", (c.flux.select(0, 2)).reshape({-1}).select(0, 1).item<double>());
   const auto s2 = control::steady_state(v2, stoich(), vec({1.0, 1.0}), pluss::series::undefined(), pluss::series::undefined());
-  out.writeln("control of J by step 2 recomputed at k2 = 0.3:               ", flat(control::coefficients(stoich(), control::elasticities(v2, s2.state)).flux.select(0, 2))[1]);
+  out.writeln("control of J by step 2 recomputed at k2 = 0.3:               ", (control::coefficients(stoich(), control::elasticities(v2, s2.state)).flux.select(0, 2)).reshape({-1}).select(0, 1).item<double>());
 }
 ```
 

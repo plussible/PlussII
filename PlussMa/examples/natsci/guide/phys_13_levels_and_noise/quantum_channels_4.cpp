@@ -11,7 +11,6 @@ static pluss::Series cx(const std::vector<double> &re, const std::vector<double>
   return pluss::series::complex(pluss::make_series(re, shape).to(f64), pluss::make_series(im, shape).to(f64));
 }
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 static quantum::Op pauli_x() { return quantum::op(cx({0, 1, 1, 0}, {0, 0, 0, 0}, {2, 2})); }
 static quantum::Op pauli_y() { return quantum::op(cx({0, 0, 0, 0}, {0, -1, 1, 0}, {2, 2})); }
 static quantum::Op pauli_z() { return quantum::op(cx({1, 0, 0, -1}, {0, 0, 0, 0}, {2, 2})); }
@@ -29,7 +28,7 @@ int main() {
   try { (void)quantum::ground(skew); } catch (const pluss::Error &e) { out.writeln("ground state of it: ", e.message()); }
   // an unnormalised state is not a state
   const auto big = quantum::ket(cx({2, 0}, {0, 0}, {2}));
-  out.writeln("norm of the ket (2, 0) = ", flat(quantum::norm(big)));
+  out.writeln("norm of the ket (2, 0) = ", quantum::norm(big));
   try { (void)quantum::fidelity(big, quantum::ket(cx({1, 0}, {0, 0}, {2}))); } catch (const pluss::Error &e) { out.writeln("fidelity of it with |0>: ", e.message()); }
   // a spin and a pair of spins are different Hilbert spaces: the sizes are given when the ket is built
   const auto pair = quantum::ket(cx({1, 0, 0, 0}, {0, 0, 0, 0}, {4}), {2, 2});

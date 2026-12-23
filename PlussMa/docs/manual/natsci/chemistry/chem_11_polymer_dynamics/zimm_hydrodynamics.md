@@ -41,18 +41,17 @@ using namespace pluss::tils;
 namespace chemistry = pluss::ma::natsci::chemistry;
 namespace pd = chemistry::polymer_dynamics;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
   out.print_defaults(PrintOptions{}.fixed(5).with_sep(""));
   // the hydrodynamic-interaction matrix of a four-bead chain at h* = 0.2: ones on the diagonal, sqrt(2) h* / sqrt|n - m| off it
   const auto h = pd::zimm_hydrodynamic_matrix(4, 0.2);
-  for (int i = 0; i < 4; ++i) out.writeln("H row ", i, "  ", flat(h.select(0, i)));
+  for (int i = 0; i < 4; ++i) out.writeln("H row ", i, "  ", h.select(0, i));
   // the smallest eigenvalues of H A for a chain of 50 beads, in units zeta b^2 / (3 kT) = 1, at three interaction strengths
-  for (const double hs : {0.0, 0.15, 0.25}) out.writeln("h* = ", hs, "   lambda_1..4 ", flat(pd::zimm_eigenvalues(50, hs).slice(-1, 1, 5, 1)));
+  for (const double hs : {0.0, 0.15, 0.25}) out.writeln("h* = ", hs, "   lambda_1..4 ", pd::zimm_eigenvalues(50, hs).slice(-1, 1, 5, 1));
   // with hs = 0 the spectrum is the Rouse spectrum
-  out.writeln("Rouse            lambda_1..4 ", flat(pd::rouse_eigenvalues(50).slice(-1, 1, 5, 1)));
+  out.writeln("Rouse            lambda_1..4 ", pd::rouse_eigenvalues(50).slice(-1, 1, 5, 1));
 }
 ```
 
@@ -87,7 +86,6 @@ using namespace pluss::tils;
 namespace chemistry = pluss::ma::natsci::chemistry;
 namespace pd = chemistry::polymer_dynamics;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -95,13 +93,13 @@ int main() {
   // relaxation times of the slowest mode in units zeta b^2 / (3 kT): Rouse against Zimm (h* = 0.25) as the chain grows
   const auto zeta = vec({3.0});  // so that zeta b^2 / (3 kT) = 1 with b = kT = 1
   for (const std::int64_t n : {25, 50, 100, 200}) {
-    const double rouse = flat(pd::rouse_relaxation_times(n, zeta, 1.0, 1.0))[0];
-    const double zimm = flat(pd::zimm_relaxation_times(n, 0.25, 3.0, 1.0, 1.0))[0];
+    const double rouse = pd::rouse_relaxation_times(n, zeta, 1.0, 1.0).reshape({-1}).select(0, 0).item<double>();
+    const double zimm = pd::zimm_relaxation_times(n, 0.25, 3.0, 1.0, 1.0).reshape({-1}).select(0, 0).item<double>();
     out.writeln("N = ", n, "   tau_1 Rouse = ", rouse, "   Zimm = ", zimm, "   ratio = ", rouse / zimm);
   }
   // the exponent of the growth of tau_1 with chain length: 2 for Rouse, about 3/2 for Zimm
   const auto exponent = [&](bool zimm) {
-    const auto t = [&](std::int64_t n) { return zimm ? flat(pd::zimm_relaxation_times(n, 0.25, 3.0, 1.0, 1.0))[0] : flat(pd::rouse_relaxation_times(n, zeta, 1.0, 1.0))[0]; };
+    const auto t = [&](std::int64_t n) { return zimm ? pd::zimm_relaxation_times(n, 0.25, 3.0, 1.0, 1.0).reshape({-1}).select(0, 0).item<double>() : pd::rouse_relaxation_times(n, zeta, 1.0, 1.0).reshape({-1}).select(0, 0).item<double>(); };
     return std::log(t(400) / t(200)) / std::log(2.0);
   };
   out.writeln("exponent of tau_1 between N = 200 and 400:  Rouse ", exponent(false), "   Zimm ", exponent(true));
@@ -137,7 +135,6 @@ using namespace pluss::tils;
 namespace chemistry = pluss::ma::natsci::chemistry;
 namespace pd = chemistry::polymer_dynamics;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -151,7 +148,7 @@ int main() {
   // diffusion of the whole chain with and without hydrodynamic interaction, and the hydrodynamic radius kT / (6 pi eta_s D)
   for (const std::int64_t n : {20, 80, 320}) {
     const double d_zimm = pd::zimm_diffusion(n, h_star, zeta, kt);
-    const double d_rouse = flat(pd::rouse_diffusion(n, vec({zeta}), kt))[0];
+    const double d_rouse = (pd::rouse_diffusion(n, vec({zeta}), kt)).reshape({-1}).select(0, 0).item<double>();
     out.writeln("N = ", n, "   D Rouse = ", d_rouse, "   D Zimm = ", d_zimm, "   R_h (nm) = ", kt / (6.0 * std::numbers::pi * eta_s * d_zimm) * 1e9);
   }
 }

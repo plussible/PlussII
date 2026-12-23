@@ -22,28 +22,27 @@ namespace chemistry = pluss::ma::natsci::chemistry;
 namespace surface = chemistry::surface;
 
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
   out.print_defaults(PrintOptions{}.fixed(4).with_sep(""));
   // fraction of surface sites covered by gas at pressures from 0.1 to 100 (units of 1/K)
   const auto pressure = vec({0.1, 1.0, 10.0, 100.0});
-  out.writeln("pressure                    ", flat(pressure));
-  out.writeln("Langmuir, K = 1             ", flat(surface::langmuir(pressure, 1.0)));
-  out.writeln("Langmuir, molecule splits   ", flat(surface::langmuir_dissociative(pressure, 1.0)));
-  out.writeln("Freundlich, K = 1, n = 2    ", flat(surface::freundlich(pressure, 1.0, 2.0)));
+  out.writeln("pressure                    ", pressure);
+  out.writeln("Langmuir, K = 1             ", surface::langmuir(pressure, 1.0));
+  out.writeln("Langmuir, molecule splits   ", surface::langmuir_dissociative(pressure, 1.0));
+  out.writeln("Freundlich, K = 1, n = 2    ", surface::freundlich(pressure, 1.0, 2.0));
 
   // two gases competing for the same sites
   const auto both = vec({1.0, 1.0});
-  out.writeln("two gases at pressure 1, K = 1 and 3: coverage of each = ", flat(surface::langmuir_competitive(both, vec({1.0, 3.0}))));
+  out.writeln("two gases at pressure 1, K = 1 and 3: coverage of each = ", surface::langmuir_competitive(both, vec({1.0, 3.0})));
 
   // a measured nitrogen isotherm: relative pressure x and uptake q (mol/kg)
   const auto x = vec({0.05, 0.10, 0.15, 0.20, 0.25, 0.30});
   const auto q = surface::bet(x, 100.0).mul(2.0);   // synthetic data with a monolayer of 2 mol/kg and C = 100
   const auto fit = surface::bet_fit(x, q);
-  out.writeln("BET fit: monolayer (mol/kg) = ", flat(fit.monolayer), ", C = ", flat(fit.c), ", R^2 = ", flat(fit.r_squared));
-  out.writeln("specific surface area (m^2/kg) for N2 at 0.162 nm^2 = ", flat(surface::specific_surface_area(fit.monolayer, 0.162e-18)));
+  out.writeln("BET fit: monolayer (mol/kg) = ", fit.monolayer, ", C = ", fit.c, ", R^2 = ", fit.r_squared);
+  out.writeln("specific surface area (m^2/kg) for N2 at 0.162 nm^2 = ", surface::specific_surface_area(fit.monolayer, 0.162e-18));
 }
 ```
 
@@ -55,8 +54,8 @@ Langmuir, K = 1             [0.0909, 0.5000, 0.9091, 0.9901]
 Langmuir, molecule splits   [0.2403, 0.5000, 0.7597, 0.9091]
 Freundlich, K = 1, n = 2    [0.3162, 1.0000, 3.1623, 10.0000]
 two gases at pressure 1, K = 1 and 3: coverage of each = [0.2000, 0.6000]
-BET fit: monolayer (mol/kg) = [2.0000], C = [100.0000], R^2 = [1.0000]
-specific surface area (m^2/kg) for N2 at 0.162 nm^2 = [195117.3606]
+BET fit: monolayer (mol/kg) = 2.0000, C = 100.0000, R^2 = 1.0000
+specific surface area (m^2/kg) for N2 at 0.162 nm^2 = 195117.3606
 ```
 <!-- /example -->
 
@@ -77,7 +76,6 @@ Molecules that stick to a surface can react there. When both reactants are adsor
 using namespace pluss::tils;
 namespace chemistry = pluss::ma::natsci::chemistry;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 namespace surface = chemistry::surface;
 int main() {
@@ -86,9 +84,9 @@ int main() {
   // surface reactions: two gases adsorbed side by side (Langmuir-Hinshelwood), or one adsorbed and one from the gas phase (Eley-Rideal). Rate against the pressure of B
   const auto pb = vec({0.01, 0.1, 1.0, 10.0, 100.0});
   const auto pa = vec({1.0, 1.0, 1.0, 1.0, 1.0});
-  out.writeln("pressure of B                         ", flat(pb));
-  out.writeln("Langmuir-Hinshelwood rate             ", flat(surface::langmuir_hinshelwood_rate(pa, pb, 1.0, 1.0, 1.0)));
-  out.writeln("Eley-Rideal rate                      ", flat(surface::eley_rideal_rate(pa, pb, 1.0, 1.0)));
+  out.writeln("pressure of B                         ", pb);
+  out.writeln("Langmuir-Hinshelwood rate             ", surface::langmuir_hinshelwood_rate(pa, pb, 1.0, 1.0, 1.0));
+  out.writeln("Eley-Rideal rate                      ", surface::eley_rideal_rate(pa, pb, 1.0, 1.0));
 }
 ```
 
@@ -117,7 +115,6 @@ At a fixed coverage the pressure needed grows with the temperature, because the 
 using namespace pluss::tils;
 namespace chemistry = pluss::ma::natsci::chemistry;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 namespace surface = chemistry::surface;
 int main() {
@@ -126,11 +123,11 @@ int main() {
   // temperature changes how much sticks: for a given coverage, the pressure needed rises with temperature (heat of adsorption 30 kJ/mol)
   const auto theta = vec({0.5, 0.5, 0.5});
   const auto temperature = vec({250.0, 300.0, 350.0});
-  out.writeln("temperature (K)                      ", flat(temperature));
-  out.writeln("pressure for half coverage           ", flat(surface::langmuir_pressure(theta, temperature, 1.0e-6, 30000.0)));
+  out.writeln("temperature (K)                      ", temperature);
+  out.writeln("pressure for half coverage           ", surface::langmuir_pressure(theta, temperature, 1.0e-6, 30000.0));
   // the Sips isotherm (a Langmuir-Freundlich hybrid with maximum uptake qm and heterogeneity n)
   const auto p = vec({0.1, 1.0, 10.0});
-  out.writeln("Sips (qm = 2, K = 1, n = 2)           ", flat(surface::sips(p, 2.0, 1.0, 2.0)));
+  out.writeln("Sips (qm = 2, K = 1, n = 2)           ", surface::sips(p, 2.0, 1.0, 2.0));
 }
 ```
 
@@ -168,7 +165,6 @@ namespace chemistry = pluss::ma::natsci::chemistry;
 
 namespace surface = chemistry::surface;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -179,16 +175,16 @@ int main() {
   const auto low_x = vec({0.05, 0.10, 0.15, 0.20, 0.25, 0.30});
   const auto low = surface::bet_fit(low_x, surface::langmuir(low_x, 50.0).mul(2.0));
   const auto wide = surface::bet_fit(x, q);
-  out.writeln("range 0.05 to 0.30: monolayer ", flat(low.monolayer), ", C ", flat(low.c), ", R^2 ", flat(low.r_squared));
-  out.writeln("range 0.05 to 0.90: monolayer ", flat(wide.monolayer), ", C ", flat(wide.c), ", R^2 ", flat(wide.r_squared));
+  out.writeln("range 0.05 to 0.30: monolayer ", low.monolayer, ", C ", low.c, ", R^2 ", low.r_squared);
+  out.writeln("range 0.05 to 0.90: monolayer ", wide.monolayer, ", C ", wide.c, ", R^2 ", wide.r_squared);
 }
 ```
 
 Output
 
 ```text
-range 0.05 to 0.30: monolayer [1.3248], C [-86.9154], R^2 [0.9921]
-range 0.05 to 0.90: monolayer [0.2772], C [-4.9153], R^2 [0.7295]
+range 0.05 to 0.30: monolayer 1.3248, C -86.9154, R^2 0.9921
+range 0.05 to 0.90: monolayer 0.2772, C -4.9153, R^2 0.7295
 ```
 <!-- /example -->
 
@@ -206,17 +202,16 @@ namespace chemistry = pluss::ma::natsci::chemistry;
 
 namespace surface = chemistry::surface;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
   out.print_defaults(PrintOptions{}.fixed(4).with_sep(""));
   // the same gas at 1 bar, with K = 2 per bar, once with the pressure in bar and once (wrongly) in pascal
-  out.writeln("pressure in bar, K per bar     ", flat(surface::langmuir(vec({1.0}), 2.0)));
-  out.writeln("pressure in Pa,  K per bar     ", flat(surface::langmuir(vec({1.0e5}), 2.0)));
-  out.writeln("pressure in Pa,  K per pascal  ", flat(surface::langmuir(vec({1.0e5}), 2.0e-5)));
+  out.writeln("pressure in bar, K per bar     ", surface::langmuir(vec({1.0}), 2.0));
+  out.writeln("pressure in Pa,  K per bar     ", surface::langmuir(vec({1.0e5}), 2.0));
+  out.writeln("pressure in Pa,  K per pascal  ", surface::langmuir(vec({1.0e5}), 2.0e-5));
   try {
-    out.writeln("negative pressure              ", flat(surface::langmuir(vec({-1.0}), 2.0)));
+    out.writeln("negative pressure              ", surface::langmuir(vec({-1.0}), 2.0));
   } catch (const pluss::Error &e) {
     out.writeln("negative pressure: ", e.message());
   }

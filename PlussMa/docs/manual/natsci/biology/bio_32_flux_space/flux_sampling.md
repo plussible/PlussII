@@ -24,7 +24,6 @@ namespace biology = pluss::ma::natsci::biology;
 namespace metabolism = biology::metabolism;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::initializer_list<std::initializer_list<double>> m) { return pluss::series::make(m).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 // metabolites A, B, C; reactions: 0 uptake -> A, 1 A -> B, 2 A -> C, 3 C -> B, 4 B -> biomass
 static metabolism::Network bypass() {
   metabolism::Network net;
@@ -41,14 +40,14 @@ int main() {
   // sample the flux space: 4 chains of 500 samples each, 10 steps apart, from a fixed seed
   const auto sample = metabolism::sample_fluxes(net, 4, 500, 10, 3);
   out.writeln("shape [chains, samples, reactions] ", std::vector<double>{static_cast<double>(sample.fluxes.size(0)), static_cast<double>(sample.fluxes.size(1)), static_cast<double>(sample.fluxes.size(2))});
-  out.writeln("Chebyshev centre (the start) ", flat(sample.chebyshev_centre));
+  out.writeln("Chebyshev centre (the start) ", sample.chebyshev_centre);
   out.writeln("Chebyshev radius              ", std::vector<double>{sample.chebyshev_radius});
   out.writeln("reactions held at one value   ", std::vector<double>{static_cast<double>(sample.fixed_reactions.size())});
   out.writeln("bounds that were truncated    ", std::vector<double>{static_cast<double>(sample.truncated_bounds)});
   const auto flux = sample.fluxes.reshape({2000, 5});
-  out.writeln("mean flux of each reaction    ", flat(flux.mean(0)));
-  out.writeln("smallest sampled flux         ", flat(flux.amin(0, false)));
-  out.writeln("largest sampled flux          ", flat(flux.amax(0, false)));
+  out.writeln("mean flux of each reaction    ", flux.mean(0));
+  out.writeln("smallest sampled flux         ", flux.amin(0, false));
+  out.writeln("largest sampled flux          ", flux.amax(0, false));
   out.writeln("largest |S v| over all samples ", std::vector<double>{net.stoichiometry.matmul(flux.transpose(0, 1)).abs().max().item<double>()});
 }
 ```
@@ -86,7 +85,6 @@ namespace biology = pluss::ma::natsci::biology;
 namespace metabolism = biology::metabolism;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::initializer_list<std::initializer_list<double>> m) { return pluss::series::make(m).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 // metabolites A, B, C; reactions: 0 uptake -> A, 1 A -> B, 2 A -> C, 3 C -> B, 4 B -> biomass
 static metabolism::Network bypass() {
   metabolism::Network net;
@@ -105,13 +103,13 @@ int main() {
   fixed.lower = vec({10.0, 0.0, 0.0, 0.0, 10.0});
   const auto sample = metabolism::sample_fluxes(fixed, 4, 500, 10, 3);
   const auto flux = sample.fluxes.reshape({2000, 5});
-  out.writeln("mean fluxes          ", flat(flux.mean(0)));
-  out.writeln("smallest fluxes      ", flat(flux.amin(0, false)));
-  out.writeln("largest fluxes       ", flat(flux.amax(0, false)));
+  out.writeln("mean fluxes          ", flux.mean(0));
+  out.writeln("smallest fluxes      ", flux.amin(0, false));
+  out.writeln("largest fluxes       ", flux.amax(0, false));
   out.writeln("reactions held fixed ", std::vector<double>{static_cast<double>(sample.fixed_reactions.size())});
   // the flux through A->B can be anywhere between 2 and 6 (the range of flux variability at the optimum); its mean shows how the sampler spreads
   const auto fba = metabolism::flux_variability(fixed, vec({0.0, 0.0, 0.0, 0.0, 1.0}));
-  out.writeln("variability range of A->B ", std::vector<double>{flat(fba.minimum)[1], flat(fba.maximum)[1]});
+  out.writeln("variability range of A->B ", std::vector<double>{(fba.minimum).reshape({-1}).select(0, 1).item<double>(), (fba.maximum).reshape({-1}).select(0, 1).item<double>()});
 }
 ```
 
@@ -144,7 +142,6 @@ namespace biology = pluss::ma::natsci::biology;
 namespace metabolism = biology::metabolism;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::initializer_list<std::initializer_list<double>> m) { return pluss::series::make(m).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 // metabolites A, B, C; reactions: 0 uptake -> A, 1 A -> B, 2 A -> C, 3 C -> B, 4 B -> biomass
 static metabolism::Network bypass() {
   metabolism::Network net;
@@ -206,7 +203,6 @@ namespace biology = pluss::ma::natsci::biology;
 namespace metabolism = biology::metabolism;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::initializer_list<std::initializer_list<double>> m) { return pluss::series::make(m).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 // metabolites A, B, C; reactions: 0 uptake -> A, 1 A -> B, 2 A -> C, 3 C -> B, 4 B -> biomass
 static metabolism::Network bypass() {
   metabolism::Network net;
@@ -225,11 +221,11 @@ int main() {
   const auto sample = metabolism::sample_fluxes(net, 4, 500, 10, 3);
   out.writeln("truncated bounds ", std::vector<double>{static_cast<double>(sample.truncated_bounds)});
   const auto flux = sample.fluxes.reshape({2000, 5});
-  out.writeln("mean flux of C -> B        ", flat(flux.select(1, 3).mean()));
+  out.writeln("mean flux of C -> B        ", flux.select(1, 3).mean());
   out.writeln("largest sampled flux of C -> B ", std::vector<double>{flux.select(1, 3).amax(0, false).item<double>()});
   // with a bound of 8 the same reaction is limited by the network itself
   const auto bounded = metabolism::sample_fluxes(bypass(), 4, 500, 10, 3);
-  out.writeln("with the bound 8: mean     ", flat(bounded.fluxes.reshape({2000, 5}).select(1, 3).mean()));
+  out.writeln("with the bound 8: mean     ", bounded.fluxes.reshape({2000, 5}).select(1, 3).mean());
 }
 ```
 
@@ -237,9 +233,9 @@ Output
 
 ```text
 truncated bounds [1.0000]
-mean flux of C -> B        [3.7256]
+mean flux of C -> B        3.7256
 largest sampled flux of C -> B [9.8003]
-with the bound 8: mean     [3.4822]
+with the bound 8: mean     3.4822
 ```
 <!-- /example -->
 

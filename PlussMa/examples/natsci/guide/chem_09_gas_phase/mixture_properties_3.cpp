@@ -10,7 +10,6 @@ namespace reactor = chemistry::reactor;
 namespace thermo = chemistry::thermo;
 using chemistry::thermo::SpeciesData;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 static SpeciesData species(const char *name, std::vector<std::pair<std::string, double>> atoms, double mass, double t_min, double t_mid, double t_max,
                            std::array<double, 7> low, std::array<double, 7> high) {
@@ -74,9 +73,9 @@ int main() {
   const auto y = weighted.div(weighted.sum(-1, false).unsqueeze(-1));
   const auto t = x_h2.mul(0.0).add(500.0);
   const auto p = gas.properties(t, y);
-  out.writeln("x(H2)               ", flat(x_h2));
-  out.writeln("mean molar mass     ", flat(gas.mean_molar_mass(y)));
-  out.writeln("gamma               ", flat(p.gamma()));
-  out.writeln("sound speed (m/s)   ", flat(gas.sound_speed(t, y)));
-  out.writeln("density at 1 atm    ", flat(gas.density(x_h2.mul(0.0).add(101325.0), t, y)));
+  out.writeln("x(H2)               ", x_h2);
+  out.writeln("mean molar mass     ", gas.mean_molar_mass(y));
+  out.writeln("gamma               ", p.gamma());
+  out.writeln("sound speed (m/s)   ", gas.sound_speed(t, y));
+  out.writeln("density at 1 atm    ", gas.density(x_h2.mul(0.0).add(101325.0), t, y));
 }

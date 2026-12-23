@@ -8,7 +8,6 @@ using namespace pluss::tils;
 namespace biology = pluss::ma::natsci::biology;
 namespace dynamics = biology::dynamics;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 namespace membrane = biology::biophysics::membrane;
 int main() {
@@ -23,9 +22,9 @@ int main() {
     double peak = -1e9, t_peak = 0.0;
     for (int k = 0; k < 200; ++k) {
       s = dynamics::simulate(k < 10 ? pulse : rest, s, 0.0, 0.1, 10);     // current on for the first millisecond
-      const double v = flat(s)[0];
+      const double v = s.reshape({-1}).select(0, 0).item<double>();
       if (v > peak) { peak = v; t_peak = 0.1 * (k + 1); }
     }
-    out.writeln("pulse of ", current, " uA/cm^2 for 1 ms: peak voltage ", peak, " mV at ", t_peak, " ms, voltage after 20 ms ", flat(s)[0], " mV");
+    out.writeln("pulse of ", current, " uA/cm^2 for 1 ms: peak voltage ", peak, " mV at ", t_peak, " ms, voltage after 20 ms ", s.reshape({-1}).select(0, 0).item<double>(), " mV");
   }
 }

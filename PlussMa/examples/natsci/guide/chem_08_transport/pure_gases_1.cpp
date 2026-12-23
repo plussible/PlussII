@@ -8,7 +8,6 @@ namespace tr = pluss::ma::natsci::chemistry::transport;
 
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::vector<double> v, std::int64_t r, std::int64_t c) { return pluss::make_series(v, {r, c}).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 // Lennard-Jones data: geometry (0 atom, 1 linear), well depth / k_B in K, diameter in angstrom, dipole, rotational relaxation, molar mass in kg/mol
 static std::vector<tr::SpeciesData> gases() {
@@ -26,10 +25,10 @@ int main() {
   const auto p = model.species_properties(vec({300.0}), cp);
   out.print_defaults(PrintOptions{}.fixed(3).with_sep(""));
   out.writeln("species                      N2, O2, Ar, He, H2");
-  out.writeln("viscosity (micro Pa s)       ", flat(p.viscosity.mul(1e6)));
-  out.writeln("conductivity (mW / m / K)    ", flat(p.conductivity.mul(1e3)));
+  out.writeln("viscosity (micro Pa s)       ", p.viscosity.mul(1e6));
+  out.writeln("conductivity (mW / m / K)    ", p.conductivity.mul(1e3));
   // the same properties at three temperatures: a leading axis of temperatures gives [3, S]
   const auto q = model.species_properties(vec({300.0, 600.0, 1200.0}), mat({3.5, 3.5, 2.5, 2.5, 3.5, 3.5, 3.5, 2.5, 2.5, 3.5, 3.5, 3.5, 2.5, 2.5, 3.5}, 3, 5));
-  out.writeln("N2 viscosity at 300, 600, 1200 K (micro Pa s) ", flat(q.viscosity.select(-1, 0).mul(1e6)));
-  out.writeln("Ar viscosity at 300, 600, 1200 K (micro Pa s) ", flat(q.viscosity.select(-1, 2).mul(1e6)));
+  out.writeln("N2 viscosity at 300, 600, 1200 K (micro Pa s) ", q.viscosity.select(-1, 0).mul(1e6));
+  out.writeln("Ar viscosity at 300, 600, 1200 K (micro Pa s) ", q.viscosity.select(-1, 2).mul(1e6));
 }

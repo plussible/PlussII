@@ -9,7 +9,6 @@ namespace natsci = pluss::ma::natsci;
 namespace astro = natsci::physics::astro;
 namespace common = natsci::common;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 using Len = common::SeriesQuantity<common::Length>;
 using Spd = common::SeriesQuantity<common::Speed>;
 
@@ -31,9 +30,9 @@ int main() {
   const double circular = std::sqrt(398600.4418 * km * km * km / r1);
   const auto speed = transfer.depart.si_value().norm(2.0, -1, false);
   const auto burn = transfer.depart.si_value().sub(vec({0.0, circular, 0.0})).norm(2.0, -1, false);
-  out.writeln("flight time (min)       = ", flat(vec(minutes)));
-  out.writeln("departure speed (km/s)  = ", flat(speed.div(km)));
-  out.writeln("velocity change (km/s)  = ", flat(burn.div(km)));
-  out.writeln("converged               = ", flat(transfer.converged.to(pluss::ScalarType::Float64)));
+  out.writeln("flight time (min)       = ", vec(minutes));
+  out.writeln("departure speed (km/s)  = ", speed.div(km));
+  out.writeln("velocity change (km/s)  = ", burn.div(km));
+  out.writeln("converged               = ", transfer.converged.to(pluss::ScalarType::Float64));
   out.writeln("circular speed at 7000 km (km/s) = ", circular / km);
 }

@@ -9,7 +9,6 @@ namespace chemistry = pluss::ma::natsci::chemistry;
 namespace kinetics = chemistry::kinetics;
 using chemistry::thermo::SpeciesData;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 // one species: name, atoms, molar mass (kg/mol), NASA-7 validity range, and the low- and high-temperature coefficient sets
 static SpeciesData species(const char *name, std::vector<std::pair<std::string, double>> atoms, double mass, double t_min, double t_mid, double t_max,
@@ -51,8 +50,8 @@ int main() {
   // 1.2e17 is a centimetre-mole-second number: given with the default SI units it is read as 1.2e17 m^6 mol^-2 s^-1
   const kinetics::Mechanism right(gases(), {recombination(1.2e17)}, vec({300.0}), kinetics::Units::cgs_cal());
   const kinetics::Mechanism wrong(gases(), {recombination(1.2e17)}, vec({300.0}));
-  out.writeln("k_f with the right units  ", flat(right.forward_rate_constants(t, c)));
-  out.writeln("k_f with SI units assumed ", flat(wrong.forward_rate_constants(t, c)));
+  out.writeln("k_f with the right units  ", right.forward_rate_constants(t, c));
+  out.writeln("k_f with SI units assumed ", wrong.forward_rate_constants(t, c));
   // a reaction may only name species the mechanism contains, with a positive pre-exponential factor
   attempt(out, "unknown product:      ", [&] { kinetics::Mechanism(gases(), {recombination(1.2e17, "O3")}, vec({300.0}), kinetics::Units::cgs_cal()); });
   attempt(out, "negative A:           ", [&] { kinetics::Mechanism(gases(), {recombination(-1.0)}, vec({300.0}), kinetics::Units::cgs_cal()); });

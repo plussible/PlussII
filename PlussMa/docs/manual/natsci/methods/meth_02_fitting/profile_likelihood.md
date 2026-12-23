@@ -32,7 +32,6 @@ namespace common = pluss::ma::natsci::common;
 namespace estimation = common::estimation;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::initializer_list<std::initializer_list<double>> m) { return pluss::series::make(m).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 // initial rates of an enzyme measured at six substrate concentrations (mM -> umol/min)
 static pluss::Series substrate() { return vec({0.5, 1.0, 2.0, 4.0, 8.0, 16.0}); }
@@ -48,14 +47,14 @@ int main() {
   OutputEngine out;
   out.print_defaults(PrintOptions{}.fixed(4).with_sep(""));
   const auto fit = estimation::levenberg_marquardt(michaelis_menten, rate(), mat({{1.0, 1.0}}));
-  const double sse_min = flat(fit.sse)[0], sigma2 = sse_min / 4.0;   // 6 readings - 2 parameters
+  const double sse_min = fit.sse.reshape({-1}).select(0, 0).item<double>(), sigma2 = sse_min / 4.0;   // 6 readings - 2 parameters
   // the profile of Km: for every Km on the grid, Vmax is re-fitted
   const auto grid = vec({1.5, 2.0, 2.5, 2.75, 3.0, 3.5, 4.0});
   const auto profile = estimation::profile_likelihood(michaelis_menten, rate(), vec({1.9, 2.7}), 1, grid);
-  out.writeln("Km grid            ", flat(profile.values));
-  out.writeln("re-fitted Vmax     ", flat(profile.beta.select(-1, 0)));
-  out.writeln("sum of squares     ", flat(profile.sse));
-  out.writeln("(SSE - SSE_min) / sigma^2  ", flat(profile.sse.sub(sse_min).div(sigma2)));
+  out.writeln("Km grid            ", profile.values);
+  out.writeln("re-fitted Vmax     ", profile.beta.select(-1, 0));
+  out.writeln("sum of squares     ", profile.sse);
+  out.writeln("(SSE - SSE_min) / sigma^2  ", profile.sse.sub(sse_min).div(sigma2));
 }
 ```
 
@@ -87,7 +86,6 @@ namespace common = pluss::ma::natsci::common;
 namespace estimation = common::estimation;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::initializer_list<std::initializer_list<double>> m) { return pluss::series::make(m).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 // initial rates of an enzyme measured at six substrate concentrations (mM -> umol/min)
 static pluss::Series substrate() { return vec({0.5, 1.0, 2.0, 4.0, 8.0, 16.0}); }
@@ -103,7 +101,7 @@ int main() {
   OutputEngine out;
   out.print_defaults(PrintOptions{}.fixed(4).with_sep(""));
   const auto fit = estimation::levenberg_marquardt(michaelis_menten, rate(), mat({{1.0, 1.0}}));
-  const double sse_min = flat(fit.sse)[0], sigma2 = sse_min / 4.0;
+  const double sse_min = fit.sse.reshape({-1}).select(0, 0).item<double>(), sigma2 = sse_min / 4.0;
   const auto g = pluss::series::arange(0, 41, 1, pluss::ScalarType::Float64).mul(0.075).add(1.5);
   const auto profile = estimation::profile_likelihood(michaelis_menten, rate(), vec({1.9, 2.7}), 1, g);
   const auto pointwise = estimation::profile_interval(profile, sse_min, sigma2, 0.05, 1);
@@ -112,7 +110,7 @@ int main() {
   out.writeln("threshold  chi2(0.95, 1) = ", estimation::chi2_quantile(0.95, 1), ",  chi2(0.95, 2) = ", estimation::chi2_quantile(0.95, 2));
   out.writeln("Km, profile interval (pointwise)   = [", pointwise.first, ", ", pointwise.second, "]");
   out.writeln("Km, profile interval (simultaneous) = [", joint.first, ", ", joint.second, "]");
-  out.writeln("Km, Wald interval from the Jacobian = [", flat(wald.lower)[1], ", ", flat(wald.upper)[1], "]");
+  out.writeln("Km, Wald interval from the Jacobian = [", wald.lower.reshape({-1}).select(0, 1).item<double>(), ", ", wald.upper.reshape({-1}).select(0, 1).item<double>(), "]");
 }
 ```
 
@@ -144,7 +142,6 @@ namespace common = pluss::ma::natsci::common;
 namespace estimation = common::estimation;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::initializer_list<std::initializer_list<double>> m) { return pluss::series::make(m).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 // initial rates of an enzyme measured at six substrate concentrations (mM -> umol/min)
 static pluss::Series substrate() { return vec({0.5, 1.0, 2.0, 4.0, 8.0, 16.0}); }
@@ -166,26 +163,26 @@ int main() {
   out.print_defaults(PrintOptions{}.fixed(4).with_sep(""));
   const auto y = vec({0.3201, 0.4880, 0.8052});
   const auto fit = estimation::levenberg_marquardt(low_model, y, mat({{1.0, 1.0}}));
-  out.writeln("fit on the low end: (Vmax, Km) = ", flat(fit.beta), ", sum of squares = ", flat(fit.sse));
-  const double sse_min = flat(fit.sse)[0], sigma2 = 0.05 * 0.05;   // the instrument's stated standard deviation, 0.05
+  out.writeln("fit on the low end: (Vmax, Km) = ", fit.beta, ", sum of squares = ", fit.sse);
+  const double sse_min = fit.sse.reshape({-1}).select(0, 0).item<double>(), sigma2 = 0.05 * 0.05;   // the instrument's stated standard deviation, 0.05
   const auto g = pluss::series::arange(0, 61, 1, pluss::ScalarType::Float64).mul(0.5).add(1.0);
   const auto profile = estimation::profile_likelihood(low_model, y, vec({2.0, 3.0}), 0, g);
   const auto interval = estimation::profile_interval(profile, sse_min, sigma2, 0.05, 1);
   out.writeln("Vmax grid 1 .. 31, profile interval = [", interval.first, ", ", interval.second, "]");
   const auto full = estimation::levenberg_marquardt(michaelis_menten, vec({0.3201, 0.4880, 0.8052, 1.1356, 1.4274, 1.6291}), mat({{1.0, 1.0}}));
   const auto wald = estimation::confidence_intervals(full);
-  out.writeln("for comparison, the Wald interval for Vmax from all six readings = [", flat(wald.lower)[0], ", ", flat(wald.upper)[0], "]");
-  out.writeln("excess chi2 at Vmax = 10, 20, 31    = ", flat(profile.sse.sub(sse_min).div(sigma2).select(0, 18)), " ", flat(profile.sse.sub(sse_min).div(sigma2).select(0, 38)), " ", flat(profile.sse.sub(sse_min).div(sigma2).select(0, 60)));
+  out.writeln("for comparison, the Wald interval for Vmax from all six readings = [", wald.lower.reshape({-1}).select(0, 0).item<double>(), ", ", wald.upper.reshape({-1}).select(0, 0).item<double>(), "]");
+  out.writeln("excess chi2 at Vmax = 10, 20, 31    = ", profile.sse.sub(sse_min).div(sigma2).select(0, 18), " ", profile.sse.sub(sse_min).div(sigma2).select(0, 38), " ", profile.sse.sub(sse_min).div(sigma2).select(0, 60));
 }
 ```
 
 Output
 
 ```text
-fit on the low end: (Vmax, Km) = [1.8266, 2.5731], sum of squares = [0.0011]
+fit on the low end: (Vmax, Km) = [[1.8266, 2.5731]], sum of squares = [0.0011]
 Vmax grid 1 .. 31, profile interval = [1.1890, 6.9898]
 for comparison, the Wald interval for Vmax from all six readings = [1.8434, 1.9815]
-excess chi2 at Vmax = 10, 20, 31    = [4.5999] [5.5359] [5.8809]
+excess chi2 at Vmax = 10, 20, 31    = 4.5999 5.5359 5.8809
 ```
 <!-- /example -->
 
@@ -214,7 +211,6 @@ namespace common = pluss::ma::natsci::common;
 namespace estimation = common::estimation;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::initializer_list<std::initializer_list<double>> m) { return pluss::series::make(m).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 // initial rates of an enzyme measured at six substrate concentrations (mM -> umol/min)
 static pluss::Series substrate() { return vec({0.5, 1.0, 2.0, 4.0, 8.0, 16.0}); }
@@ -230,7 +226,7 @@ int main() {
   OutputEngine out;
   out.print_defaults(PrintOptions{}.fixed(4).with_sep(""));
   const auto fit = estimation::levenberg_marquardt(michaelis_menten, rate(), mat({{1.0, 1.0}}));
-  const double sse_min = flat(fit.sse)[0], sigma2 = sse_min / 4.0;
+  const double sse_min = fit.sse.reshape({-1}).select(0, 0).item<double>(), sigma2 = sse_min / 4.0;
   const auto fine = pluss::series::arange(0, 41, 1, pluss::ScalarType::Float64).mul(0.075).add(1.5);
   const auto interval = [&](const pluss::Series &grid) {
     return estimation::profile_interval(estimation::profile_likelihood(michaelis_menten, rate(), vec({1.9, 2.7}), 1, grid), sse_min, sigma2, 0.05, 1);
@@ -269,7 +265,6 @@ namespace common = pluss::ma::natsci::common;
 namespace estimation = common::estimation;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::initializer_list<std::initializer_list<double>> m) { return pluss::series::make(m).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 // initial rates of an enzyme measured at six substrate concentrations (mM -> umol/min)
 static pluss::Series substrate() { return vec({0.5, 1.0, 2.0, 4.0, 8.0, 16.0}); }
@@ -285,7 +280,7 @@ int main() {
   OutputEngine out;
   out.print_defaults(PrintOptions{}.fixed(4).with_sep(""));
   const auto fit = estimation::levenberg_marquardt(michaelis_menten, rate(), mat({{1.0, 1.0}}));
-  const double sse_min = flat(fit.sse)[0];
+  const double sse_min = fit.sse.reshape({-1}).select(0, 0).item<double>();
   const auto g = pluss::series::arange(0, 61, 1, pluss::ScalarType::Float64).mul(0.1).add(1.0);
   const auto profile = estimation::profile_likelihood(michaelis_menten, rate(), vec({1.9, 2.7}), 1, g);
   // sigma^2 is the residual variance SSE / (n - p), not the raw sum of squares
@@ -320,7 +315,6 @@ namespace common = pluss::ma::natsci::common;
 namespace estimation = common::estimation;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::initializer_list<std::initializer_list<double>> m) { return pluss::series::make(m).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 // initial rates of an enzyme measured at six substrate concentrations (mM -> umol/min)
 static pluss::Series substrate() { return vec({0.5, 1.0, 2.0, 4.0, 8.0, 16.0}); }

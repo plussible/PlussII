@@ -8,7 +8,6 @@ using namespace pluss::tils;
 namespace natsci = pluss::ma::natsci;
 namespace astro = natsci::physics::astro;
 namespace common = natsci::common;
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -18,10 +17,10 @@ int main() {
   // an eccentric orbit launched from 6578 km at 10.2 km/s: distance and speed every eighth of a period. The speed is highest at the closest point (Kepler second law).
   const auto start = astro::make_state(common::SeriesQuantity<common::Length>::from_si(pluss::series::make({6578.0 * km, 0.0, 0.0})),
                                        common::SeriesQuantity<common::Speed>::from_si(pluss::series::make({0.0, 10.2 * km, 0.0})));
-  const double period = flat(astro::period(astro::to_elem(start, mu), mu).si_value())[0];
+  const double period = (astro::period(astro::to_elem(start, mu), mu).si_value()).reshape({-1}).select(0, 0).item<double>();
   out.writeln("period (hours) = ", period / 3600.0);
   for (int k = 0; k <= 8; k += 1) {
     const auto later = astro::advance(start, common::ScalarQuantity<common::Time>::from_si(period * k / 8.0), mu).state;
-    out.writeln("t = ", k, "/8 of a period: distance ", flat(later.position().si_value().norm(2.0, -1, false).div(km))[0], " km, speed ", flat(later.velocity().si_value().norm(2.0, -1, false).div(km))[0], " km/s");
+    out.writeln("t = ", k, "/8 of a period: distance ", (later.position().si_value().norm(2.0, -1, false).div(km)).reshape({-1}).select(0, 0).item<double>(), " km, speed ", (later.velocity().si_value().norm(2.0, -1, false).div(km)).reshape({-1}).select(0, 0).item<double>(), " km/s");
   }
 }

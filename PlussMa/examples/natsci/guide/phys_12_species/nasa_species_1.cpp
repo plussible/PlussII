@@ -8,7 +8,6 @@ namespace natsci = pluss::ma::natsci;
 namespace thermo = natsci::physics::thermo;
 namespace common = natsci::common;
 static pluss::Series vec(std::vector<double> v, std::vector<std::int64_t> shape = {}) { auto s = shape.empty() ? pluss::series::make(v) : pluss::series::make(v, shape); return s.to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 // NASA seven-coefficient polynomials: cp/R = a0 + a1 T + a2 T^2 + a3 T^3 + a4 T^4, with the enthalpy and entropy constants a5, a6
 static thermo::SpeciesData nitrogen() {
   thermo::SpeciesData s; s.name = "N2"; s.composition = {{"N", 2.0}}; s.molar_mass = 0.0280134; s.t_min = 300.0; s.t_mid = 1000.0; s.t_max = 5000.0;
@@ -38,7 +37,7 @@ int main() {
   const auto temperature = common::TemperaturePoint<pluss::Series>::from_si(vec({300.0, 1000.0, 2000.0}));
   const auto p = thermo::props(model, temperature);
   // one row per temperature, one column per species: N2, O2, H2O
-  const auto cp = flat(p.cp.si_value()), h = flat(p.h.si_value()), s = flat(p.s.si_value()), g = flat(p.g.si_value());
+  const auto cp = p.cp.si_value().reshape({-1}).items<double>(), h = p.h.si_value().reshape({-1}).items<double>(), s = p.s.si_value().reshape({-1}).items<double>(), g = p.g.si_value().reshape({-1}).items<double>();
   const double T[3] = {300.0, 1000.0, 2000.0};
   for (int i = 0; i < 3; ++i) {
     out.writeln("T = ", T[i], " K");

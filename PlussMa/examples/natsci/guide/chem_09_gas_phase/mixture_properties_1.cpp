@@ -10,7 +10,6 @@ namespace reactor = chemistry::reactor;
 namespace thermo = chemistry::thermo;
 using chemistry::thermo::SpeciesData;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 static SpeciesData species(const char *name, std::vector<std::pair<std::string, double>> atoms, double mass, double t_min, double t_mid, double t_max,
                            std::array<double, 7> low, std::array<double, 7> high) {
@@ -68,18 +67,18 @@ int main() {
   // species order H2, H, O, O2, OH, H2O, AR. Mass fractions of a mixture made of 2 mol H2, 1 mol O2 and 7 mol argon
   const double m_h2 = 2.0 * 2.016e-3, m_o2 = 31.998e-3, m_ar = 7.0 * 39.95e-3, m = m_h2 + m_o2 + m_ar;
   const auto y = vec({m_h2 / m, 0.0, 0.0, m_o2 / m, 0.0, 0.0, m_ar / m});
-  out.writeln("mass fractions            ", flat(y));
-  out.writeln("mean molar mass (kg/mol)  ", flat(gas.mean_molar_mass(y)));
+  out.writeln("mass fractions            ", y);
+  out.writeln("mean molar mass (kg/mol)  ", gas.mean_molar_mass(y));
   // density at 1 atm for three temperatures: rho = p M / (R T); lanes are [temperature]
   const auto t = vec({400.0, 800.0, 1600.0});
   const auto yy = y.unsqueeze(0).expand({3, 7}, true).contiguous();
   const auto rho = gas.density(vec({101325.0, 101325.0, 101325.0}), t, yy);
-  out.writeln("density (kg/m^3)          ", flat(rho));
-  out.writeln("pressure back (Pa)        ", flat(gas.pressure(rho, t, yy)));
+  out.writeln("density (kg/m^3)          ", rho);
+  out.writeln("pressure back (Pa)        ", gas.pressure(rho, t, yy));
   // heat capacities per kilogram and the ratio of specific heats
   const auto p = gas.properties(t, yy);
-  out.writeln("cv (J/kg/K)               ", flat(p.cv));
-  out.writeln("cp (J/kg/K)               ", flat(p.cp));
-  out.writeln("gamma                     ", flat(p.gamma()));
-  out.writeln("sound speed (m/s)         ", flat(gas.sound_speed(t, yy)));
+  out.writeln("cv (J/kg/K)               ", p.cv);
+  out.writeln("cp (J/kg/K)               ", p.cp);
+  out.writeln("gamma                     ", p.gamma());
+  out.writeln("sound speed (m/s)         ", gas.sound_speed(t, yy));
 }

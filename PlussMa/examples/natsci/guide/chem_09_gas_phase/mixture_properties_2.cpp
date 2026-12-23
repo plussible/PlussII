@@ -12,7 +12,6 @@ using chemistry::thermo::SpeciesData;
 namespace common = pluss::ma::natsci::common;
 static double gas_constant() { return common::constants::codata2022::molar_gas_constant.measurement.value().si_value(); }  // J/(mol K)
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 static SpeciesData species(const char *name, std::vector<std::pair<std::string, double>> atoms, double mass, double t_min, double t_mid, double t_max,
                            std::array<double, 7> low, std::array<double, 7> high) {
@@ -74,16 +73,16 @@ int main() {
   const auto rho = c0.mul(masses).sum(-1, false);                  // kg/m^3
   const auto y0 = c0.mul(masses).div(rho.unsqueeze(-1));           // mass fractions
   const auto e0 = gas.internal_energy(vec({1200.0}), y0);          // J/kg
-  out.writeln("density (kg/m^3)               ", flat(rho));
-  out.writeln("internal energy (J/kg)          ", flat(e0));
+  out.writeln("density (kg/m^3)               ", rho);
+  out.writeln("internal energy (J/kg)          ", e0);
   // burn the mixture in the reactor and convert the burnt concentrations back to mass fractions
   const auto burnt = reactor::integrate(mech, reactor::make_state(vec({1200.0}), c0), 1e-2);
   const auto c1 = reactor::concentrations(burnt.y);
   const auto y1 = c1.mul(masses).div(c1.mul(masses).sum(-1, false).unsqueeze(-1));
-  out.writeln("burnt mass fractions H2O, OH    ", std::vector<double>{flat(y1.select(-1, 5))[0], flat(y1.select(-1, 4))[0]});
-  out.writeln("reactor temperature (K)         ", flat(reactor::temperature(burnt.y)));
+  out.writeln("burnt mass fractions H2O, OH    ", std::vector<double>{(y1.select(-1, 5)).reshape({-1}).select(0, 0).item<double>(), (y1.select(-1, 4)).reshape({-1}).select(0, 0).item<double>()});
+  out.writeln("reactor temperature (K)         ", reactor::temperature(burnt.y));
   // a rigid adiabatic vessel keeps e fixed: the temperature recovered from e0 and the burnt composition is the reactor's
-  out.writeln("temperature from e0 and burnt Y ", flat(gas.temperature(e0, y1)));
+  out.writeln("temperature from e0 and burnt Y ", gas.temperature(e0, y1));
   // the mass density is unchanged, so is the mass: only the pressure moves
-  out.writeln("pressure before / after (Pa)    ", std::vector<double>{flat(gas.pressure(rho, vec({1200.0}), y0))[0], flat(gas.pressure(rho, gas.temperature(e0, y1), y1))[0]});
+  out.writeln("pressure before / after (Pa)    ", std::vector<double>{(gas.pressure(rho, vec({1200.0}), y0)).reshape({-1}).select(0, 0).item<double>(), (gas.pressure(rho, gas.temperature(e0, y1), y1)).reshape({-1}).select(0, 0).item<double>()});
 }

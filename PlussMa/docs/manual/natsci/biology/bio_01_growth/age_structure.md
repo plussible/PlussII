@@ -22,7 +22,6 @@ namespace biology = pluss::ma::natsci::biology;
 namespace age = biology::population::age_structured;
 
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -33,18 +32,18 @@ int main() {
   const auto mu = ages.mul(0.0).add(0.5);
   const auto beta = ages.ge(2.0).logical_and(ages.le(10.0)).to(pluss::ScalarType::Float64).mul(2.5);
   const auto table = age::euler_lotka(mu, beta, grid);
-  out.writeln("net reproductive rate R0 = ", flat(table.r0));
-  out.writeln("intrinsic rate r         = ", flat(table.r));
+  out.writeln("net reproductive rate R0 = ", table.r0);
+  out.writeln("intrinsic rate r         = ", table.r);
   // simulate from an arbitrary age distribution and watch the total settle onto exp(r t)
   const age::Model model{.mortality = [&](const pluss::Series &a, const pluss::Series &) { return a.mul(0.0).add(0.5); },
                          .fecundity = [&](const pluss::Series &a, const pluss::Series &) {
                            return a.ge(2.0).logical_and(a.le(10.0)).to(pluss::ScalarType::Float64).mul(2.5);
                          }};
   auto n = ages.mul(-0.5).exp();
-  double previous = flat(age::total(n, grid))[0];
+  double previous = age::total(n, grid).reshape({-1}).select(0, 0).item<double>();
   for (int year = 1; year <= 20; ++year) {
     n = age::simulate(n, model, grid, 10);
-    const double now = flat(age::total(n, grid))[0];
+    const double now = age::total(n, grid).reshape({-1}).select(0, 0).item<double>();
     if (year % 5 == 0) out.writeln("year ", year, ": growth rate over the last year = ", std::log(now / previous));
     previous = now;
   }
@@ -54,8 +53,8 @@ int main() {
 Output
 
 ```text
-net reproductive rate R0 = [1.8529]
-intrinsic rate r         = [0.1717]
+net reproductive rate R0 = 1.8529
+intrinsic rate r         = 0.1717
 year 5: growth rate over the last year = 0.1630
 year 10: growth rate over the last year = 0.1715
 year 15: growth rate over the last year = 0.1717
@@ -78,7 +77,6 @@ The survivorship {math}`l(a) = \exp(-\int_0^a \mu)` is the fraction of a cohort 
 using namespace pluss::tils;
 namespace biology = pluss::ma::natsci::biology;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 namespace age = biology::population::age_structured;
 
@@ -90,9 +88,9 @@ int main() {
   // senescent mortality that rises with age, mu(a) = 0.05 + 0.002 a^2, and the survivorship it gives
   const auto mu = ages.square().mul(0.002).add(0.05);
   const auto survival = age::survivorship(mu, grid);
-  for (double a : {0.0, 2.0, 5.0, 10.0, 15.0, 20.0}) out.writeln("age ", a, ": survivorship = ", flat(survival.select(-1, static_cast<std::int64_t>(a / 0.5)))[0]);
+  for (double a : {0.0, 2.0, 5.0, 10.0, 15.0, 20.0}) out.writeln("age ", a, ": survivorship = ", (survival.select(-1, static_cast<std::int64_t>(a / 0.5))).reshape({-1}).select(0, 0).item<double>());
   // life expectancy is the area under the survivorship curve
-  out.writeln("expected years lived up to age 20 = ", flat(survival.antidiff().trapezoid(0.5, -1))[0]);
+  out.writeln("expected years lived up to age 20 = ", (survival.antidiff().trapezoid(0.5, -1)).reshape({-1}).select(0, 0).item<double>());
 }
 ```
 
@@ -123,7 +121,6 @@ When the rates depend on the total population {math}`N`, the model is nonlinear 
 using namespace pluss::tils;
 namespace biology = pluss::ma::natsci::biology;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 namespace age = biology::population::age_structured;
 
@@ -142,7 +139,7 @@ int main() {
       .density_dependent = true};
   auto n = ages.mul(-0.5).exp();
   for (int year = 0; year <= 40; year += 10) {
-    out.writeln("year ", year, ": total population = ", flat(age::total(n, grid))[0]);
+    out.writeln("year ", year, ": total population = ", (age::total(n, grid)).reshape({-1}).select(0, 0).item<double>());
     n = age::simulate(n, model, grid, 100);
   }
 }
@@ -183,7 +180,6 @@ namespace biology = pluss::ma::natsci::biology;
 namespace age = biology::population::age_structured;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::initializer_list<std::initializer_list<double>> m) { return pluss::series::make(m).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -195,22 +191,22 @@ int main() {
   for (double b : {2.5, 0.4}) {
     const auto beta = ages.ge(2.0).logical_and(ages.le(10.0)).to(pluss::ScalarType::Float64).mul(b);
     const auto table = age::euler_lotka(mu, beta, grid);
-    out.writeln("fecundity ", b, ": R0 = ", flat(table.r0), ", r = ", flat(table.r));
+    out.writeln("fecundity ", b, ": R0 = ", table.r0, ", r = ", table.r);
   }
   // a grid that ends before breeding starts cannot see any births at all
   const age::Grid short_grid{.step = 0.1, .nodes = 15};
   const auto short_ages = short_grid.ages();
   const auto short_beta = short_ages.ge(2.0).to(pluss::ScalarType::Float64).mul(2.5);
-  out.writeln("grid ending at age 1.4: R0 = ", flat(age::euler_lotka(short_ages.mul(0.0).add(0.5), short_beta, short_grid).r0));
+  out.writeln("grid ending at age 1.4: R0 = ", age::euler_lotka(short_ages.mul(0.0).add(0.5), short_beta, short_grid).r0);
 }
 ```
 
 Output
 
 ```text
-fecundity 2.5000: R0 = [1.8529], r = [0.1717]
-fecundity 0.4000: R0 = [0.2965], r = [-0.2832]
-grid ending at age 1.4: R0 = [0.0000]
+fecundity 2.5000: R0 = 1.8529, r = 0.1717
+fecundity 0.4000: R0 = 0.2965, r = -0.2832
+grid ending at age 1.4: R0 = 0.0000
 ```
 <!-- /example -->
 

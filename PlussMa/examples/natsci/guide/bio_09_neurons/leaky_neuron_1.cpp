@@ -6,7 +6,6 @@ namespace biology = pluss::ma::natsci::biology;
 namespace neuro = biology::neuroscience;
 
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -17,14 +16,14 @@ int main() {
   const auto current = vec({1.0, 1.6, 2.0, 3.0});
   const auto like = current;
   const auto isi = neuro::lif_interspike_interval(tau, rest, resistance, current, threshold, reset, like);
-  out.writeln("current (nA)                  ", flat(current));
-  out.writeln("exact interspike interval (ms) ", flat(isi));
+  out.writeln("current (nA)                  ", current);
+  out.writeln("exact interspike interval (ms) ", isi);
 
   // the same neurons simulated for 200 ms, all four at once
   neuro::SpikeOptions options;
   options.dt = 0.05;
   options.t_end = 200.0;
   const auto run = neuro::simulate_lif(vec({rest, rest, rest, rest}), tau, rest, resistance, current, threshold, reset, options);
-  out.writeln("spikes in 200 ms               ", flat(run.count));
-  out.writeln("first three spike times (ms), 2.0 nA neuron: ", std::vector<double>{flat(run.times.select(0, 2))[0], flat(run.times.select(0, 2))[1], flat(run.times.select(0, 2))[2]});
+  out.writeln("spikes in 200 ms               ", run.count);
+  out.writeln("first three spike times (ms), 2.0 nA neuron: ", std::vector<double>{(run.times.select(0, 2)).reshape({-1}).select(0, 0).item<double>(), (run.times.select(0, 2)).reshape({-1}).select(0, 1).item<double>(), (run.times.select(0, 2)).reshape({-1}).select(0, 2).item<double>()});
 }

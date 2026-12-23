@@ -22,7 +22,6 @@ namespace biology = pluss::ma::natsci::biology;
 namespace muscle = biology::biomechanics::muscle;
 
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -34,15 +33,15 @@ int main() {
   muscle_params.tendon_slack_length = 0.20;
   // muscle-tendon lengths from 0.28 m to 0.34 m, at three activations: 20%, 50% and 100%
   const auto length = vec({0.28, 0.29, 0.30, 0.31, 0.32, 0.33, 0.34});
-  out.writeln("muscle-tendon length (m)   ", flat(length));
+  out.writeln("muscle-tendon length (m)   ", length);
   for (double a : {0.2, 0.5, 1.0}) {
     const auto activation = length.mul(0.0).add(a);
     const auto eq = muscle::isometric_equilibrium(activation, length, muscle_params);
-    out.writeln("force (N), activation ", a, "  ", flat(eq.force));
+    out.writeln("force (N), activation ", a, "  ", eq.force);
   }
   const auto full = muscle::isometric_equilibrium(length.mul(0.0).add(1.0), length, muscle_params);
-  out.writeln("fiber length / optimal, full activation ", flat(full.norm_fiber_length));
-  out.writeln("tendon length (m), full activation      ", flat(full.tendon_length));
+  out.writeln("fiber length / optimal, full activation ", full.norm_fiber_length);
+  out.writeln("tendon length (m), full activation      ", full.tendon_length);
 }
 ```
 
@@ -75,7 +74,6 @@ using namespace pluss::tils;
 namespace biology = pluss::ma::natsci::biology;
 namespace dynamics = biology::dynamics;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 namespace muscle = biology::biomechanics::muscle;
 int main() {
@@ -83,12 +81,12 @@ int main() {
   out.print_defaults(PrintOptions{}.fixed(2).with_sep(""));
   // muscles that differ only in pennation angle (0, 20 and 40 degrees at the optimal length): isometric force at full activation over five lengths
   const auto length = vec({0.27, 0.29, 0.31, 0.33, 0.35});
-  out.writeln("muscle-tendon length (m)  ", flat(length));
+  out.writeln("muscle-tendon length (m)  ", length);
   for (double degrees : {0.0, 20.0, 40.0}) {
     muscle::Params p; p.max_isometric_force = 1000.0; p.optimal_fiber_length = 0.10; p.tendon_slack_length = 0.20;
     p.pennation_at_optimal = degrees * 3.141592653589793 / 180.0;
     const auto eq = muscle::isometric_equilibrium(length.mul(0.0).add(1.0), length, p);
-    out.writeln("pennation ", degrees, " deg: force (N) ", flat(eq.force));
+    out.writeln("pennation ", degrees, " deg: force (N) ", eq.force);
   }
 }
 ```
@@ -120,7 +118,6 @@ using namespace pluss::tils;
 namespace biology = pluss::ma::natsci::biology;
 namespace dynamics = biology::dynamics;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 namespace muscle = biology::biomechanics::muscle;
 int main() {
@@ -132,10 +129,10 @@ int main() {
   muscle::Params p; p.max_isometric_force = 1000.0; p.optimal_fiber_length = 0.10;
   p.tendon_slack_length = vec({0.15, 0.20, 0.25});
   const auto eq = muscle::isometric_equilibrium(activation, length, p);
-  out.writeln("tendon slack length (m)   ", flat(vec({0.15, 0.20, 0.25})));
-  out.writeln("force (N)                 ", flat(eq.force));
-  out.writeln("fiber length / optimal    ", flat(eq.norm_fiber_length));
-  out.writeln("tendon length (m)         ", flat(eq.tendon_length));
+  out.writeln("tendon slack length (m)   ", vec({0.15, 0.20, 0.25}));
+  out.writeln("force (N)                 ", eq.force);
+  out.writeln("fiber length / optimal    ", eq.norm_fiber_length);
+  out.writeln("tendon length (m)         ", eq.tendon_length);
 }
 ```
 
@@ -173,7 +170,6 @@ namespace biology = pluss::ma::natsci::biology;
 namespace dynamics = biology::dynamics;
 namespace systems = biology::systems;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 namespace muscle = biology::biomechanics::muscle;
 int main() {
@@ -182,11 +178,11 @@ int main() {
   muscle::Params p; p.max_isometric_force = 1000.0; p.optimal_fiber_length = 0.10; p.tendon_slack_length = 0.20;
   const auto length = vec({0.31, 0.31, 0.31});
   // activation is a fraction between 0 and 1: 50 (percent) is rejected, 0.5 is half
-  try { out.writeln("activation 50: ", flat(muscle::isometric_equilibrium(vec({50.0}), vec({0.31}), p).force)); }
+  try { out.writeln("activation 50: ", muscle::isometric_equilibrium(vec({50.0}), vec({0.31}), p).force); }
   catch (const pluss::Error &e) { out.writeln("activation 50: ", e.message()); }
-  out.writeln("activation 0.5: ", flat(muscle::isometric_equilibrium(vec({0.5}), vec({0.31}), p).force), " N");
+  out.writeln("activation 0.5: ", muscle::isometric_equilibrium(vec({0.5}), vec({0.31}), p).force, " N");
   // the length is the whole muscle-tendon unit in metres: 31 (centimetres by mistake) leaves the fibers absurdly long and the force is only the passive pull
-  out.writeln("force at 0.31 m and at 31 (cm by mistake): ", flat(muscle::isometric_equilibrium(vec({1.0, 1.0}), vec({0.31, 31.0}), p).force), " N");
+  out.writeln("force at 0.31 m and at 31 (cm by mistake): ", muscle::isometric_equilibrium(vec({1.0, 1.0}), vec({0.31, 31.0}), p).force, " N");
 }
 ```
 

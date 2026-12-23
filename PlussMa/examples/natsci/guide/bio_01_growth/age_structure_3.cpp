@@ -4,7 +4,6 @@
 using namespace pluss::tils;
 namespace biology = pluss::ma::natsci::biology;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 namespace age = biology::population::age_structured;
 
@@ -23,7 +22,7 @@ int main() {
       .density_dependent = true};
   auto n = ages.mul(-0.5).exp();
   for (int year = 0; year <= 40; year += 10) {
-    out.writeln("year ", year, ": total population = ", flat(age::total(n, grid))[0]);
+    out.writeln("year ", year, ": total population = ", (age::total(n, grid)).reshape({-1}).select(0, 0).item<double>());
     n = age::simulate(n, model, grid, 100);
   }
 }

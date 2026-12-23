@@ -13,7 +13,6 @@ using Momentum = mechanics::CanonicalMomentum<Coordinate>;
 using Velocity = mechanics::CoordinateRate<Coordinate>;
 
 static pluss::Series col(std::vector<double> v) { const auto n = static_cast<std::int64_t>(v.size()); return pluss::series::make(v).to(pluss::ScalarType::Float64).reshape({n, 1}); }  // one coordinate per state
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -29,8 +28,8 @@ int main() {
   auto state = start;
   double t = 0.0;
   for (int k = 0; k < 100; ++k) { state = mechanics::symplectic_step(state, common::ScalarQuantity<common::Time>::from_si(0.05), potential, kinetic, common::ScalarQuantity<common::Time>::from_si(t)); t += 0.05; }
-  out.writeln("after 100 steps forward:  q = ", flat(state.coordinate().si_value())[0], ", p = ", flat(state.momentum().si_value())[0]);
+  out.writeln("after 100 steps forward:  q = ", (state.coordinate().si_value()).reshape({-1}).select(0, 0).item<double>(), ", p = ", (state.momentum().si_value()).reshape({-1}).select(0, 0).item<double>());
   for (int k = 0; k < 100; ++k) { state = mechanics::symplectic_step(state, common::ScalarQuantity<common::Time>::from_si(-0.05), potential, kinetic, common::ScalarQuantity<common::Time>::from_si(t)); t -= 0.05; }
-  out.writeln("after 100 steps backward: q = ", flat(state.coordinate().si_value())[0], ", p = ", flat(state.momentum().si_value())[0]);
-  out.writeln("started at:               q = ", flat(start.coordinate().si_value())[0], ", p = ", flat(start.momentum().si_value())[0]);
+  out.writeln("after 100 steps backward: q = ", (state.coordinate().si_value()).reshape({-1}).select(0, 0).item<double>(), ", p = ", (state.momentum().si_value()).reshape({-1}).select(0, 0).item<double>());
+  out.writeln("started at:               q = ", (start.coordinate().si_value()).reshape({-1}).select(0, 0).item<double>(), ", p = ", (start.momentum().si_value()).reshape({-1}).select(0, 0).item<double>());
 }

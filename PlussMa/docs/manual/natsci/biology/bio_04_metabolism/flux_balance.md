@@ -23,7 +23,6 @@ namespace metabolism = biology::metabolism;
 
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::initializer_list<std::initializer_list<double>> m) { return pluss::series::make(m).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -38,23 +37,23 @@ int main() {
   const auto biomass = vec({0.0, 0.0, 0.0, 0.0, 1.0});
 
   const auto best = metabolism::flux_balance(net, biomass);
-  out.writeln("maximum biomass flux = ", flat(best.objective));
-  out.writeln("fluxes (uptake, A->B, A->C, C->B, biomass) = ", flat(best.flux));
+  out.writeln("maximum biomass flux = ", best.objective);
+  out.writeln("fluxes (uptake, A->B, A->C, C->B, biomass) = ", best.flux);
 
   const auto range = metabolism::flux_variability(net, biomass);
-  out.writeln("lowest flux of each reaction at the optimum  = ", flat(range.minimum));
-  out.writeln("highest flux of each reaction at the optimum = ", flat(range.maximum));
+  out.writeln("lowest flux of each reaction at the optimum  = ", range.minimum);
+  out.writeln("highest flux of each reaction at the optimum = ", range.maximum);
 
   const auto ko = metabolism::single_knockouts(net, biomass);
-  out.writeln("biomass as each reaction is knocked out      = ", flat(ko.objective));
-  out.writeln("fraction of the wild-type biomass            = ", flat(ko.ratio));
+  out.writeln("biomass as each reaction is knocked out      = ", ko.objective);
+  out.writeln("fraction of the wild-type biomass            = ", ko.ratio);
 }
 ```
 
 Output
 
 ```text
-maximum biomass flux = [10.0000]
+maximum biomass flux = 10.0000
 fluxes (uptake, A->B, A->C, C->B, biomass) = [10.0000, 6.0000, 4.0000, 4.0000, 10.0000]
 lowest flux of each reaction at the optimum  = [10.0000, 2.0000, 4.0000, 4.0000, 10.0000]
 highest flux of each reaction at the optimum = [10.0000, 6.0000, 8.0000, 8.0000, 10.0000]
@@ -80,7 +79,6 @@ namespace biology = pluss::ma::natsci::biology;
 namespace dynamics = biology::dynamics;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::initializer_list<std::initializer_list<double>> m) { return pluss::series::make(m).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 namespace metabolism = biology::metabolism;
 int main() {
@@ -95,9 +93,9 @@ int main() {
   // how does the best biomass depend on the uptake? the sweep replaces the bounds of reaction 0 by each value in one batched solve
   const auto uptake = vec({0.0, 4.0, 8.0, 12.0, 14.0, 16.0, 20.0});
   const auto sweep = metabolism::sweep_flux(net, biomass, 0, uptake);
-  out.writeln("uptake limit      ", flat(uptake));
-  out.writeln("best biomass      ", flat(sweep.objective));
-  out.writeln("solver status     ", flat(sweep.status.to(pluss::ScalarType::Float64)), "   (0 = optimal, anything else = no solution)");
+  out.writeln("uptake limit      ", uptake);
+  out.writeln("best biomass      ", sweep.objective);
+  out.writeln("solver status     ", sweep.status.to(pluss::ScalarType::Float64), "   (0 = optimal, anything else = no solution)");
 }
 ```
 
@@ -126,7 +124,6 @@ namespace biology = pluss::ma::natsci::biology;
 namespace dynamics = biology::dynamics;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::initializer_list<std::initializer_list<double>> m) { return pluss::series::make(m).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 namespace metabolism = biology::metabolism;
 int main() {
@@ -139,25 +136,25 @@ int main() {
   const auto biomass = vec({0.0, 0.0, 0.0, 0.0, 1.0});
   // the dual of the problem: how much would one more unit of each metabolite be worth?
   const auto best = metabolism::flux_balance(net, biomass);
-  out.writeln("best biomass                    = ", flat(best.objective));
-  out.writeln("shadow prices of A, B, C        = ", flat(best.shadow_price));
+  out.writeln("best biomass                    = ", best.objective);
+  out.writeln("shadow prices of A, B, C        = ", best.shadow_price);
   // loosening the direct step A -> B from 6 to 7 raises the optimum only if that step is the bottleneck
   auto looser = net;
   looser.upper = vec({10.0, 7.0, 100.0, 8.0, 100.0});
-  out.writeln("best biomass with A -> B up to 7 = ", flat(metabolism::flux_balance(looser, biomass).objective));
+  out.writeln("best biomass with A -> B up to 7 = ", metabolism::flux_balance(looser, biomass).objective);
   auto more = net;
   more.upper = vec({12.0, 6.0, 100.0, 8.0, 100.0});
-  out.writeln("best biomass with uptake up to 12 = ", flat(metabolism::flux_balance(more, biomass).objective));
+  out.writeln("best biomass with uptake up to 12 = ", metabolism::flux_balance(more, biomass).objective);
 }
 ```
 
 Output
 
 ```text
-best biomass                    = [10.0000]
+best biomass                    = 10.0000
 shadow prices of A, B, C        = [-1.0000, -1.0000, -1.0000]
-best biomass with A -> B up to 7 = [10.0000]
-best biomass with uptake up to 12 = [12.0000]
+best biomass with A -> B up to 7 = 10.0000
+best biomass with uptake up to 12 = 12.0000
 ```
 <!-- /example -->
 
@@ -177,7 +174,6 @@ namespace biology = pluss::ma::natsci::biology;
 namespace dynamics = biology::dynamics;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::initializer_list<std::initializer_list<double>> m) { return pluss::series::make(m).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 namespace metabolism = biology::metabolism;
 int main() {
@@ -191,7 +187,7 @@ int main() {
   // flux variability allowing the cell to run below its optimum: at 100%, 90% and 50% of the best biomass
   for (double fraction : {1.0, 0.9, 0.5}) {
     const auto range = metabolism::flux_variability(net, biomass, fraction);
-    out.writeln("at ", fraction * 100.0, "% of the optimum: lowest = ", flat(range.minimum), ", highest = ", flat(range.maximum));
+    out.writeln("at ", fraction * 100.0, "% of the optimum: lowest = ", range.minimum, ", highest = ", range.maximum);
   }
 }
 ```
@@ -229,7 +225,6 @@ namespace biology = pluss::ma::natsci::biology;
 namespace metabolism = biology::metabolism;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::initializer_list<std::initializer_list<double>> m) { return pluss::series::make(m).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -241,7 +236,7 @@ int main() {
     net.lower = vec({0.0, 0.0, 0.0, 0.0, 0.0});
     net.upper = vec({10.0, 6.0, 100.0, 8.0, 100.0});
     const auto best = metabolism::flux_balance(net, vec({0.0, 0.0, 0.0, 0.0, 1.0}));
-    out.writeln("uptake coefficient ", sign, ": biomass ", flat(best.objective), ", fluxes ", flat(best.flux));
+    out.writeln("uptake coefficient ", sign, ": biomass ", best.objective, ", fluxes ", best.flux);
   }
 }
 ```
@@ -249,8 +244,8 @@ int main() {
 Output
 
 ```text
-uptake coefficient 1.0000: biomass [10.0000], fluxes [10.0000, 6.0000, 4.0000, 4.0000, 10.0000]
-uptake coefficient -1.0000: biomass [0.0000], fluxes [0.0000, 0.0000, 0.0000, 0.0000, 0.0000]
+uptake coefficient 1.0000: biomass 10.0000, fluxes [10.0000, 6.0000, 4.0000, 4.0000, 10.0000]
+uptake coefficient -1.0000: biomass 0.0000, fluxes [0.0000, 0.0000, 0.0000, 0.0000, 0.0000]
 ```
 <!-- /example -->
 

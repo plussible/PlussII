@@ -9,7 +9,6 @@ namespace fitting = biology::systems::enzyme_fitting;
 namespace enzymes = biology::systems::enzymes;
 namespace dynamics = biology::dynamics;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 // four progress curves measured at ten times, generated from Vmax = 0.9 and Km = 1.4 with a little noise (seeded, so the program is repeatable)
 static pluss::Series curves(const pluss::Series &t, const pluss::Series &s0, double vmax, double km, double noise) {
@@ -25,13 +24,13 @@ int main() {
   data.initial = vec({0.4, 1.0, 2.5, 6.0});
   data.substrate = curves(data.times, data.initial, 0.9, 1.4, 0.01);
   out.writeln("curves and times            ", std::vector<double>{static_cast<double>(data.substrate.size(0)), static_cast<double>(data.substrate.size(1))});
-  out.writeln("starting guess (Vmax, Km) ", flat(fitting::initial_guess(data)));
+  out.writeln("starting guess (Vmax, Km) ", fitting::initial_guess(data));
 
   const auto result = fitting::fit_integrated(data, fitting::initial_guess(data));
-  out.writeln("fitted (Vmax, Km)         ", flat(result.fit.beta));
-  out.writeln("standard errors           ", flat(result.intervals.standard_error));
-  out.writeln("95% lower                 ", flat(result.intervals.lower));
-  out.writeln("95% upper                 ", flat(result.intervals.upper));
-  out.writeln("converged, iterations     ", flat(result.fit.converged), flat(result.fit.iterations));
-  out.writeln("sum of squares            ", flat(result.fit.sse));
+  out.writeln("fitted (Vmax, Km)         ", result.fit.beta);
+  out.writeln("standard errors           ", result.intervals.standard_error);
+  out.writeln("95% lower                 ", result.intervals.lower);
+  out.writeln("95% upper                 ", result.intervals.upper);
+  out.writeln("converged, iterations     ", result.fit.converged, result.fit.iterations);
+  out.writeln("sum of squares            ", result.fit.sse);
 }

@@ -9,7 +9,6 @@ namespace natsci = pluss::ma::natsci;
 namespace biology = natsci::biology;
 namespace spatial = biology::spatial;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -23,7 +22,7 @@ int main() {
     std::vector<double> u0(cells, 0.0);
     for (std::int64_t i = 0; i < 200; ++i) u0[i] = 1.0;              // the left half starts at u = 1
     auto u = vec(u0).unsqueeze(0);
-    const auto front = [&](const pluss::Series &s) { const auto v = flat(s); std::int64_t i = 0; while (i < cells && v[i] > 0.5) ++i; return i * h; };
+    const auto front = [&](const pluss::Series &s) { const auto v = s.reshape({-1}).items<double>(); std::int64_t i = 0; while (i < cells && v[i] > 0.5) ++i; return i * h; };
     const double x0 = front(u);
     u = spatial::integrate(u, vec({D}), grid, reaction, 0.0, 10.0, 1000);
     const double x1 = front(u);

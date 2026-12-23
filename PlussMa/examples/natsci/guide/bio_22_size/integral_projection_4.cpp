@@ -9,7 +9,6 @@ namespace biology = pluss::ma::natsci::biology;
 namespace dynamics = biology::dynamics;
 namespace population = biology::population;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 namespace ipm = population::ipm;
 int main() {
@@ -24,7 +23,7 @@ int main() {
   for (double upper : {4.0, 10.0}) {
     const auto m = ipm::mesh(0.0, upper, 100);
     const auto a = ipm::discretize(growth, m);
-    const auto kept = flat(a.sum(0));          // the share of each column's offspring that lands on the mesh
+    const auto kept = a.sum(0).items<double>();          // the share of each column's offspring that lands on the mesh
     out.writeln("mesh up to ", upper, ": a plant of size 0.5 keeps ", kept[std::int64_t(0.5 / upper * 100)], " of its offspring on the mesh, a plant of size 3 keeps ", kept[std::int64_t(3.0 / upper * 100)]);
   }
   // a population with R0 of one or less does not spread, and the speed formula has no minimum to find

@@ -9,12 +9,11 @@ namespace fitting = biology::systems::enzyme_fitting;
 namespace enzymes = biology::systems::enzymes;
 namespace dynamics = biology::dynamics;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 // Data with competitive product inhibition, generated with Vmax = 1.1, Km = 1.8, Kp = 0.6: dS/dt = -Vmax S / (Km (1 + (S0 - S)/Kp) + S)
 static pluss::Series inhibited(const pluss::Series &times, const pluss::Series &s0, double noise) {
   const double vmax = 1.1, km = 1.8, kp = 0.6;
-  const auto t = flat(times);
+  const auto t = times.items<double>();
   std::vector<pluss::Series> columns;
   pluss::Series s = s0;
   double now = 0.0;
@@ -37,12 +36,12 @@ int main() {
   data.substrate = inhibited(data.times, data.initial, 0.01);
 
   const auto guess = fitting::initial_guess(data, true);
-  out.writeln("starting guess (Vmax, Km, Kp) ", flat(guess));
+  out.writeln("starting guess (Vmax, Km, Kp) ", guess);
   const auto result = fitting::fit_product_inhibition(data, guess);
-  out.writeln("fitted (Vmax, Km, Kp)         ", flat(result.fit.beta));
-  out.writeln("standard errors               ", flat(result.intervals.standard_error));
-  out.writeln("95% interval, lower           ", flat(result.intervals.lower));
-  out.writeln("95% interval, upper           ", flat(result.intervals.upper));
-  out.writeln("converged                     ", flat(result.fit.converged));
-  out.writeln("sum of squares                ", flat(result.fit.sse));
+  out.writeln("fitted (Vmax, Km, Kp)         ", result.fit.beta);
+  out.writeln("standard errors               ", result.intervals.standard_error);
+  out.writeln("95% interval, lower           ", result.intervals.lower);
+  out.writeln("95% interval, upper           ", result.intervals.upper);
+  out.writeln("converged                     ", result.fit.converged);
+  out.writeln("sum of squares                ", result.fit.sse);
 }

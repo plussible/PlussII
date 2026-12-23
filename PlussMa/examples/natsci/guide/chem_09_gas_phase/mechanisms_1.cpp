@@ -10,7 +10,6 @@ namespace eq = chem::equilibrium;
 namespace rx = chem::reactor;
 
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 // A toy dissociation X2 -> 2 X with constant heat capacities. Thermodynamic data in the seven-coefficient polynomial form:
 // cp/R = a1, h/RT = a1 + a6/T, s/R = a1 ln T + a7 (the other coefficients are zero).
@@ -38,15 +37,15 @@ int main() {
   out.print_defaults(PrintOptions{}.fixed(4).with_sep(""));
   const kin::Mechanism m(species(), reactions(), vec({300.0}));
   out.writeln("species ", m.names().size(), ", reactions ", m.reactions(), ", elements ", m.elements().size());
-  out.writeln("stoichiometry (reaction x species)  ", flat(m.stoichiometry()));
+  out.writeln("stoichiometry (reaction x species)  ", m.stoichiometry());
   // equilibrium constants (in mol/m^3) over temperature, and the forward and reverse rates at a given state
   const auto t = vec({1000.0, 1500.0, 2000.0, 3000.0});
-  out.writeln("temperature (K)          ", flat(t));
-  out.writeln("log10 Kc (mol/m^3)       ", flat(m.equilibrium_constants(t).log10()));
+  out.writeln("temperature (K)          ", t);
+  out.writeln("log10 Kc (mol/m^3)       ", m.equilibrium_constants(t).log10());
   // concentrations at 2000 K and 1 atm: 90 % X2 by mole
   const double c_total = 101325.0 / (pluss::ma::natsci::common::constants::codata2022::molar_gas_constant.measurement.value().si_value() * 2000.0);
   const auto c = pluss::make_series(std::vector<double>{0.9 * c_total, 0.1 * c_total}, {1, 2}).to(pluss::ScalarType::Float64);
   const auto q = m.rates_of_progress(vec({2000.0}), c);
-  out.writeln("forward / reverse rate of progress (mol/m^3/s) ", flat(q.forward), " / ", flat(q.reverse));
-  out.writeln("net production of X2, X (mol/m^3/s)            ", flat(m.net_production_rates(vec({2000.0}), c)));
+  out.writeln("forward / reverse rate of progress (mol/m^3/s) ", q.forward, " / ", q.reverse);
+  out.writeln("net production of X2, X (mol/m^3/s)            ", m.net_production_rates(vec({2000.0}), c));
 }

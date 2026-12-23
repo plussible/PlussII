@@ -10,7 +10,6 @@ namespace dynamics = biology::dynamics;
 namespace diffusion = biology::biophysics::diffusion;
 namespace spatial = biology::spatial;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -27,7 +26,7 @@ int main() {
   for (std::int64_t steps : {5, 500}) {
     try {
       const auto u = spatial::integrate(vec(bump).reshape({1, 50}), vec({1.0}), grid, no_growth, 0.0, 5.0, steps);
-      out.writeln(steps, " steps over 5 time units: largest density ", flat(u.max())[0]);
+      out.writeln(steps, " steps over 5 time units: largest density ", (u.max()).reshape({-1}).select(0, 0).item<double>());
     } catch (const pluss::Error &e) { out.writeln(steps, " steps over 5 time units: ", e.message()); }
   }
 }

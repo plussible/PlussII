@@ -7,7 +7,6 @@ namespace enzymes = biology::systems::enzymes;
 namespace dynamics = biology::dynamics;
 
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -16,15 +15,15 @@ int main() {
   const double k1 = 10.0, k_minus = 5.0, kcat = 5.0, e0 = 0.05, s0 = 2.0;
   const double km = (k_minus + kcat) / k1, vmax = kcat * e0;
   const auto times = vec({0.5, 1.0, 2.0, 4.0, 6.0});
-  out.writeln("time                                 ", flat(times));
-  out.writeln("closed-form substrate (Lambert W)    ", flat(enzymes::integrated_michaelis_menten(times, s0, vmax, km)));
+  out.writeln("time                                 ", times);
+  out.writeln("closed-form substrate (Lambert W)    ", enzymes::integrated_michaelis_menten(times, s0, vmax, km));
 
   // the full mass-action model, integrated to each of those times
   const auto y0 = vec({s0, e0, 0.0, 0.0});
   const auto rate = enzymes::mass_action_rates(k1, k_minus, kcat);
   std::vector<double> full;
-  for (double t : flat(times)) {
-    const auto y = flat(dynamics::simulate(rate, y0, 0.0, t, 4000));
+  for (double t : times.items<double>()) {
+    const auto y = dynamics::simulate(rate, y0, 0.0, t, 4000).items<double>();
     full.push_back(y[0] + y[2]);   // free substrate plus the substrate held in the complex
   }
   out.writeln("mass-action substrate (free + bound) ", full);

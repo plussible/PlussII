@@ -30,7 +30,6 @@ namespace biology = pluss::ma::natsci::biology;
 namespace epi = biology::epidemiology;
 namespace dynamics = biology::dynamics;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -41,14 +40,14 @@ int main() {
   p.beta1 = 1.5; p.beta2 = 0.4; p.d = 0.05; p.nu = 0.3; p.r1 = 0.2; p.r2 = 0.35; p.q = 0.7;
   const auto dfe = vec({0.0, 0.0, 1.0, 0.0});   // nobody infected, everybody susceptible
   const auto split = epi::treatment_split(p);
-  out.writeln("R0 with treatment                  ", flat(epi::reproduction_number(split, dfe)));
+  out.writeln("R0 with treatment                  ", epi::reproduction_number(split, dfe));
   // the closed form: beta1 nu / ((d + nu + r1)(d + r2) - nu (1 - q) r2)
   out.writeln("closed form                        ", std::vector<double>{1.5 * 0.3 / ((0.05 + 0.3 + 0.2) * (0.05 + 0.35) - 0.3 * 0.3 * 0.35)});
   // switch the treatment off: R0 = beta1 nu / (d (d + nu))
   epi::TreatmentParams none = p;
   none.r1 = 0.0;
   none.r2 = 0.0;
-  out.writeln("R0 without treatment               ", flat(epi::reproduction_number(epi::treatment_split(none), dfe)));
+  out.writeln("R0 without treatment               ", epi::reproduction_number(epi::treatment_split(none), dfe));
   out.writeln("closed form                        ", std::vector<double>{1.5 * 0.3 / (0.05 * 0.35)});
   // the DFE is an equilibrium: the rates there are zero
   out.writeln("largest rate at the disease-free state ", std::vector<double>{epi::treatment_rate(dfe, p).abs().max().item<double>()});
@@ -58,9 +57,9 @@ int main() {
 Output
 
 ```text
-R0 with treatment                  [2.3873]
+R0 with treatment                  2.3873
 closed form                        [2.3873]
-R0 without treatment               [25.7143]
+R0 without treatment               25.7143
 closed form                        [25.7143]
 largest rate at the disease-free state [0.0000]
 ```
@@ -84,7 +83,6 @@ namespace biology = pluss::ma::natsci::biology;
 namespace epi = biology::epidemiology;
 namespace dynamics = biology::dynamics;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -94,21 +92,21 @@ int main() {
   p.beta1 = 1.5; p.beta2 = 0.4; p.d = 0.05; p.nu = 0.3; p.r1 = 0.2; p.r2 = 0.35; p.q = 0.7;
   const auto dfe = vec({0.0, 0.0, 1.0, 0.0});
   const auto k = epi::next_generation(epi::treatment_split(p), dfe);
-  out.writeln("next-generation matrix (E, I rows) ", flat(k));
+  out.writeln("next-generation matrix (E, I rows) ", k);
   // new infections appear only as exposed people (row E); the second row is zero. The dominant eigenvalue of K is R0
-  const auto a = flat(k);
+  const auto a = k.reshape({-1}).items<double>();
   const double trace = a[0] + a[3], det = a[0] * a[3] - a[1] * a[2];
   out.writeln("dominant eigenvalue from the 2x2 formula ", std::vector<double>{0.5 * (trace + std::sqrt(trace * trace - 4.0 * det))});
-  out.writeln("reproduction_number                   ", flat(epi::reproduction_number(epi::treatment_split(p), dfe)));
+  out.writeln("reproduction_number                   ", epi::reproduction_number(epi::treatment_split(p), dfe));
 }
 ```
 
 Output
 
 ```text
-next-generation matrix (E, I rows) [2.3873, 4.3767, 0.0000, 0.0000]
+next-generation matrix (E, I rows) [[2.3873, 4.3767], [0.0000, 0.0000]]
 dominant eigenvalue from the 2x2 formula [2.3873]
-reproduction_number                   [2.3873]
+reproduction_number                   2.3873
 ```
 <!-- /example -->
 
@@ -130,7 +128,6 @@ namespace biology = pluss::ma::natsci::biology;
 namespace epi = biology::epidemiology;
 namespace dynamics = biology::dynamics;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -143,12 +140,12 @@ int main() {
   sweep.beta1 = vec({0.5, 1.0, 1.5, 2.0}).unsqueeze(-1);   // shape [4, 1] broadcasts against the [4, 4] states
   const auto lanes = dfe.unsqueeze(0).unite(std::vector<pluss::Series>{dfe.unsqueeze(0), dfe.unsqueeze(0), dfe.unsqueeze(0)}, 0);
   out.writeln("beta1                    ", std::vector<double>{0.5, 1.0, 1.5, 2.0});
-  out.writeln("R0                       ", flat(epi::reproduction_number(epi::treatment_split(sweep), lanes)));
+  out.writeln("R0                       ", epi::reproduction_number(epi::treatment_split(sweep), lanes));
   epi::TreatmentParams rates = p;
   rates.r2 = vec({0.0, 0.2, 0.5, 1.0, 2.0}).unsqueeze(-1);
   const auto lanes5 = dfe.unsqueeze(0).unite(std::vector<pluss::Series>{dfe.unsqueeze(0), dfe.unsqueeze(0), dfe.unsqueeze(0), dfe.unsqueeze(0)}, 0);
   out.writeln("treatment rate r2        ", std::vector<double>{0.0, 0.2, 0.5, 1.0, 2.0});
-  out.writeln("R0                       ", flat(epi::reproduction_number(epi::treatment_split(rates), lanes5)));
+  out.writeln("R0                       ", epi::reproduction_number(epi::treatment_split(rates), lanes5));
 }
 ```
 
@@ -187,7 +184,6 @@ namespace biology = pluss::ma::natsci::biology;
 namespace epi = biology::epidemiology;
 namespace dynamics = biology::dynamics;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -213,9 +209,9 @@ int main() {
   // the matrix is only meaningful at the disease-free state; elsewhere the sign checks may refuse it
   epi::TreatmentParams p;
   p.beta1 = 1.5; p.beta2 = 0.4; p.d = 0.05; p.nu = 0.3; p.r1 = 0.2; p.r2 = 0.35; p.q = 0.7;
-  out.writeln("R0 at the disease-free state  ", flat(epi::reproduction_number(epi::treatment_split(p), vec({0.0, 0.0, 1.0, 0.0}))));
+  out.writeln("R0 at the disease-free state  ", epi::reproduction_number(epi::treatment_split(p), vec({0.0, 0.0, 1.0, 0.0})));
   try {
-    out.writeln("R0 at a state with infection present ", flat(epi::reproduction_number(epi::treatment_split(p), vec({0.1, 0.1, 0.7, 0.1}))));
+    out.writeln("R0 at a state with infection present ", epi::reproduction_number(epi::treatment_split(p), vec({0.1, 0.1, 0.7, 0.1})));
   } catch (const pluss::Error &e) {
     out.writeln("state with infection present: ", e.message());
   }
@@ -227,7 +223,7 @@ Output
 ```text
 negative infections: natsci: epidemiology: F must be non-negative at the DFE
 too many infected compartments: natsci: epidemiology: m exceeds compartments
-R0 at the disease-free state  [2.3873]
+R0 at the disease-free state  2.3873
 state with infection present: natsci: epidemiology: F must be non-negative at the DFE
 ```
 <!-- /example -->

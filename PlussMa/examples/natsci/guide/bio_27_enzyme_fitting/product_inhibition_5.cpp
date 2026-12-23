@@ -9,11 +9,10 @@ namespace fitting = biology::systems::enzyme_fitting;
 namespace enzymes = biology::systems::enzymes;
 namespace dynamics = biology::dynamics;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 static pluss::Series inhibited(const pluss::Series &times, const pluss::Series &s0, double noise, std::uint64_t seed) {
   const double vmax = 1.1, km = 1.8, kp = 0.6;
-  const auto t = flat(times);
+  const auto t = times.items<double>();
   std::vector<pluss::Series> columns;
   pluss::Series s = s0;
   double now = 0.0;
@@ -39,7 +38,7 @@ int main() {
   for (const auto &g : guesses) {
     try {
       const auto r = fitting::fit_product_inhibition(data, vec(g).reshape({1, 3}));
-      out.writeln("guess ", g, " -> ", flat(r.fit.beta.slice(1, 0, 2, 1)), " (Vmax, Km) converged ", flat(r.fit.converged), " sum of squares ", flat(r.fit.sse), " standard errors ", flat(r.intervals.standard_error));
+      out.writeln("guess ", g, " -> ", r.fit.beta.slice(1, 0, 2, 1), " (Vmax, Km) converged ", r.fit.converged, " sum of squares ", r.fit.sse, " standard errors ", r.intervals.standard_error);
     } catch (const pluss::Error &e) {
       out.writeln("guess ", g, " -> ", e.message());
     }

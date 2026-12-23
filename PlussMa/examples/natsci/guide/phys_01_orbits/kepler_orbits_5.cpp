@@ -5,7 +5,6 @@ using namespace pluss::tils;
 namespace natsci = pluss::ma::natsci;
 namespace astro = natsci::physics::astro;
 namespace common = natsci::common;
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -16,7 +15,7 @@ int main() {
     const auto state = astro::make_state(common::SeriesQuantity<common::Length>::from_si(pluss::series::make({radius, 0.0, 0.0})),
                                          common::SeriesQuantity<common::Speed>::from_si(pluss::series::make({0.0, speed, 0.0})));
     const auto elements = astro::to_elem(state, mu);
-    out.writeln(label, ": semi-major axis (km) = ", flat(elements.axis().si_value().div(1000.0)), ", eccentricity = ", flat(elements.ecc().si_value()), ", period (min) = ", flat(astro::period(elements, mu).si_value().div(60.0)));
+    out.writeln(label, ": semi-major axis (km) = ", elements.axis().si_value().div(1000.0), ", eccentricity = ", elements.ecc().si_value(), ", period (min) = ", astro::period(elements, mu).si_value().div(60.0));
   };
   describe("in metres and m/s     ", 7000.0e3, 7.5e3);
   describe("km typed as metres    ", 7000.0, 7.5);

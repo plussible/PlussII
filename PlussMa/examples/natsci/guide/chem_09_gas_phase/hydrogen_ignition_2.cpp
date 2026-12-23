@@ -11,7 +11,6 @@ using chemistry::thermo::SpeciesData;
 namespace common = pluss::ma::natsci::common;
 static double gas_constant() { return common::constants::codata2022::molar_gas_constant.measurement.value().si_value(); }  // J/(mol K)
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 static SpeciesData species(const char *name, std::vector<std::pair<std::string, double>> atoms, double mass, double t_min, double t_mid, double t_max,
                            std::array<double, 7> low, std::array<double, 7> high) {
@@ -78,8 +77,8 @@ int main() {
   const auto path = reactor::trajectory(mech, y0, times);  // [times, lanes, 8]
   const auto temperature = reactor::temperature(path);       // [times, lanes]
   out.writeln("start (K)           ", starts);
-  out.writeln("ignition delay (s)  ", flat(reactor::max_slope_time(times, temperature)));
-  out.writeln("final T (K)         ", flat(temperature.select(0, 240)));
+  out.writeln("ignition delay (s)  ", reactor::max_slope_time(times, temperature));
+  out.writeln("final T (K)         ", temperature.select(0, 240));
   // the heat released: the final temperature rise above the start
-  out.writeln("temperature rise (K)", flat(temperature.select(0, 240).sub(vec(starts))));
+  out.writeln("temperature rise (K)", temperature.select(0, 240).sub(vec(starts)));
 }

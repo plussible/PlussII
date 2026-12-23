@@ -7,7 +7,6 @@ using namespace pluss::tils;
 namespace biology = pluss::ma::natsci::biology;
 namespace dynamics = biology::dynamics;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 namespace genetics = biology::genetics;
 int main() {
@@ -18,8 +17,8 @@ int main() {
   genetics::Fitness w; w.aa = s.neg().add(1.0); w.ab = 1.0; w.bb = t.neg().add(1.0);
   auto low = vec({0.05, 0.05, 0.05}), high = vec({0.95, 0.95, 0.95});
   for (int g = 0; g < 300; ++g) { low = genetics::expected_next(low, w); high = genetics::expected_next(high, w); }
-  out.writeln("predicted equilibrium t/(s + t) = ", flat(genetics::heterozygote_advantage_equilibrium(s, t)));
-  out.writeln("from a rare start after 300 generations   = ", flat(low));
-  out.writeln("from a common start after 300 generations = ", flat(high));
-  out.writeln("mean fitness at the equilibrium = ", flat(genetics::mean_fitness(low, w)));
+  out.writeln("predicted equilibrium t/(s + t) = ", genetics::heterozygote_advantage_equilibrium(s, t));
+  out.writeln("from a rare start after 300 generations   = ", low);
+  out.writeln("from a common start after 300 generations = ", high);
+  out.writeln("mean fitness at the equilibrium = ", genetics::mean_fitness(low, w));
 }

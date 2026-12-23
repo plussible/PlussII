@@ -23,7 +23,6 @@ namespace enzymes = biology::systems::enzymes;
 namespace dynamics = biology::dynamics;
 
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -32,15 +31,15 @@ int main() {
   const double k1 = 10.0, k_minus = 5.0, kcat = 5.0, e0 = 0.05, s0 = 2.0;
   const double km = (k_minus + kcat) / k1, vmax = kcat * e0;
   const auto times = vec({0.5, 1.0, 2.0, 4.0, 6.0});
-  out.writeln("time                                 ", flat(times));
-  out.writeln("closed-form substrate (Lambert W)    ", flat(enzymes::integrated_michaelis_menten(times, s0, vmax, km)));
+  out.writeln("time                                 ", times);
+  out.writeln("closed-form substrate (Lambert W)    ", enzymes::integrated_michaelis_menten(times, s0, vmax, km));
 
   // the full mass-action model, integrated to each of those times
   const auto y0 = vec({s0, e0, 0.0, 0.0});
   const auto rate = enzymes::mass_action_rates(k1, k_minus, kcat);
   std::vector<double> full;
-  for (double t : flat(times)) {
-    const auto y = flat(dynamics::simulate(rate, y0, 0.0, t, 4000));
+  for (double t : times.items<double>()) {
+    const auto y = dynamics::simulate(rate, y0, 0.0, t, 4000).items<double>();
     full.push_back(y[0] + y[2]);   // free substrate plus the substrate held in the complex
   }
   out.writeln("mass-action substrate (free + bound) ", full);
@@ -73,7 +72,6 @@ namespace biology = pluss::ma::natsci::biology;
 namespace dynamics = biology::dynamics;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::initializer_list<std::initializer_list<double>> m) { return pluss::series::make(m).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 namespace enzymes = biology::systems::enzymes;
 int main() {
@@ -83,10 +81,10 @@ int main() {
   const auto t = vec({1.0, 2.0, 4.0, 8.0});
   const double vmax = 0.25, km = 1.0;
   for (double s0 : {0.5, 2.0, 5.0, 10.0}) {
-    out.writeln("S0 = ", s0, ": substrate left at t = 1, 2, 4, 8 is ", flat(enzymes::integrated_michaelis_menten(t, s0, vmax, km)));
+    out.writeln("S0 = ", s0, ": substrate left at t = 1, 2, 4, 8 is ", enzymes::integrated_michaelis_menten(t, s0, vmax, km));
   }
   // lanes of S0 and time together
-  out.writeln("S0 = 1, 3, 9 at t = 4 each: ", flat(enzymes::integrated_michaelis_menten(vec({4.0, 4.0, 4.0}), vec({1.0, 3.0, 9.0}), vmax, km)));
+  out.writeln("S0 = 1, 3, 9 at t = 4 each: ", enzymes::integrated_michaelis_menten(vec({4.0, 4.0, 4.0}), vec({1.0, 3.0, 9.0}), vmax, km));
 }
 ```
 
@@ -117,7 +115,6 @@ namespace biology = pluss::ma::natsci::biology;
 namespace dynamics = biology::dynamics;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::initializer_list<std::initializer_list<double>> m) { return pluss::series::make(m).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 namespace enzymes = biology::systems::enzymes;
 int main() {
@@ -127,8 +124,8 @@ int main() {
   const double k1 = 10.0, k_minus = 5.0, kcat = 5.0, s0 = 2.0, km = (k_minus + kcat) / k1;
   for (double e0 : {0.02, 0.1, 0.4}) {
     const auto y0 = vec({s0, e0, 0.0, 0.0});
-    const auto y = flat(dynamics::simulate(enzymes::mass_action_rates(k1, k_minus, kcat), y0, 0.0, 4.0, 4000));
-    const auto closed = flat(enzymes::integrated_michaelis_menten(vec({4.0}), s0, kcat * e0, km))[0];
+    const auto y = (dynamics::simulate(enzymes::mass_action_rates(k1, k_minus, kcat), y0, 0.0, 4.0, 4000)).items<double>();
+    const auto closed = (enzymes::integrated_michaelis_menten(vec({4.0}), s0, kcat * e0, km)).reshape({-1}).select(0, 0).item<double>();
     out.writeln("enzyme ", e0, ": substrate at t = 4: mass action (free + bound) = ", y[0] + y[2], ", closed form = ", closed);
   }
 }
@@ -166,7 +163,6 @@ namespace biology = pluss::ma::natsci::biology;
 namespace enzymes = biology::systems::enzymes;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::initializer_list<std::initializer_list<double>> m) { return pluss::series::make(m).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -174,8 +170,8 @@ int main() {
   // the Michaelis constant is (k-1 + kcat)/k1, not the dissociation constant k-1/k1
   const double k1 = 10.0, k_minus = 5.0, kcat = 5.0, e0 = 0.05, s0 = 2.0;
   const auto times = vec({0.5, 2.0, 6.0});
-  out.writeln("km = (k-1 + kcat)/k1 = ", (k_minus + kcat) / k1, ": ", flat(enzymes::integrated_michaelis_menten(times, s0, kcat * e0, (k_minus + kcat) / k1)));
-  out.writeln("km = k-1/k1 (wrong)  = ", k_minus / k1, ": ", flat(enzymes::integrated_michaelis_menten(times, s0, kcat * e0, k_minus / k1)));
+  out.writeln("km = (k-1 + kcat)/k1 = ", (k_minus + kcat) / k1, ": ", enzymes::integrated_michaelis_menten(times, s0, kcat * e0, (k_minus + kcat) / k1));
+  out.writeln("km = k-1/k1 (wrong)  = ", k_minus / k1, ": ", enzymes::integrated_michaelis_menten(times, s0, kcat * e0, k_minus / k1));
 }
 ```
 

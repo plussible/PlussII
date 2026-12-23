@@ -8,7 +8,6 @@ namespace common = pluss::ma::natsci::common;
 namespace estimation = common::estimation;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::initializer_list<std::initializer_list<double>> m) { return pluss::series::make(m).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 // initial rates of an enzyme measured at six substrate concentrations (mM -> umol/min)
 static pluss::Series substrate() { return vec({0.5, 1.0, 2.0, 4.0, 8.0, 16.0}); }
@@ -24,12 +23,12 @@ int main() {
   out.print_defaults(PrintOptions{}.fixed(4).with_sep(""));
   const auto fit = estimation::levenberg_marquardt(michaelis_menten, rate(), mat({{1.0, 1.0}}));
   const auto ci = estimation::confidence_intervals(fit);   // 95 % by default
-  out.writeln("(Vmax, Km)  = ", flat(fit.beta));
-  out.writeln("std. errors = ", flat(ci.standard_error));
-  out.writeln("lower 95 %  = ", flat(ci.lower));
-  out.writeln("upper 95 %  = ", flat(ci.upper));
+  out.writeln("(Vmax, Km)  = ", fit.beta);
+  out.writeln("std. errors = ", ci.standard_error);
+  out.writeln("lower 95 %  = ", ci.lower);
+  out.writeln("upper 95 %  = ", ci.upper);
   const auto wide = estimation::confidence_intervals(fit, 0.01);
-  out.writeln("lower 99 %  = ", flat(wide.lower));
-  out.writeln("upper 99 %  = ", flat(wide.upper));
+  out.writeln("lower 99 %  = ", wide.lower);
+  out.writeln("upper 99 %  = ", wide.upper);
   out.writeln("t quantile (0.975, 4 dof) = ", estimation::student_t_quantile(0.975, 4.0));
 }

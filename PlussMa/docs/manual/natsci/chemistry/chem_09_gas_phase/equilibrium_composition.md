@@ -32,7 +32,6 @@ namespace eq = chem::equilibrium;
 namespace rx = chem::reactor;
 
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 // A toy dissociation X2 -> 2 X with constant heat capacities. Thermodynamic data in the seven-coefficient polynomial form:
 // cp/R = a1, h/RT = a1 + a6/T, s/R = a1 ln T + a7 (the other coefficients are zero).
@@ -65,18 +64,18 @@ int main() {
   const auto b0 = pluss::make_series(std::vector<double>{2, 2, 2, 2, 2, 2}, {6, 1}).to(pluss::ScalarType::Float64);
   const auto r = eq::tp(m, t, p, b0);
   out.writeln("converged ", r.converged ? "yes" : "no", ", iterations ", std::to_string(r.iterations));
-  out.writeln("temperature (K)      ", flat(t));
-  out.writeln("moles of X2          ", flat(r.moles.select(-1, 0)));
-  out.writeln("moles of X           ", flat(r.moles.select(-1, 1)));
-  out.writeln("element X conserved  ", flat(r.moles.select(-1, 0).mul(2.0).add(r.moles.select(-1, 1))));
+  out.writeln("temperature (K)      ", t);
+  out.writeln("moles of X2          ", r.moles.select(-1, 0));
+  out.writeln("moles of X           ", r.moles.select(-1, 1));
+  out.writeln("element X conserved  ", r.moles.select(-1, 0).mul(2.0).add(r.moles.select(-1, 1)));
   // pressure: the same cell at 1200 K and 0.01, 0.1, 1, 10 atm; dissociation is favoured at low pressure
   const auto t2 = vec({1200.0, 1200.0, 1200.0, 1200.0});
   const auto p2 = vec({1013.25, 10132.5, 101325.0, 1013250.0});
   const auto b2 = pluss::make_series(std::vector<double>{2, 2, 2, 2}, {4, 1}).to(pluss::ScalarType::Float64);
   const auto r2 = eq::tp(m, t2, p2, b2);
   out.writeln("pressure (atm)       ", std::vector<double>{0.01, 0.1, 1.0, 10.0});
-  out.writeln("moles of X2          ", flat(r2.moles.select(-1, 0)));
-  out.writeln("moles of X           ", flat(r2.moles.select(-1, 1)));
+  out.writeln("moles of X2          ", r2.moles.select(-1, 0));
+  out.writeln("moles of X           ", r2.moles.select(-1, 1));
 }
 ```
 
@@ -114,7 +113,6 @@ namespace eq = chem::equilibrium;
 namespace rx = chem::reactor;
 
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 // A toy dissociation X2 -> 2 X with constant heat capacities. Thermodynamic data in the seven-coefficient polynomial form:
 // cp/R = a1, h/RT = a1 + a6/T, s/R = a1 ln T + a7 (the other coefficients are zero).
@@ -143,16 +141,16 @@ int main() {
   const kin::Mechanism m(species(), reactions(), vec({300.0}));
   // check the mass-action law against the equilibrium solver: K_p = (x_X^2 / x_X2) (p / p0) at 3000 K, 1 atm
   const auto r = eq::tp(m, vec({3000.0}), vec({101325.0}), pluss::make_series(std::vector<double>{2.0}, {1, 1}).to(pluss::ScalarType::Float64));
-  const double n2 = flat(r.moles.select(-1, 0))[0], n1 = flat(r.moles.select(-1, 1))[0];
+  const double n2 = r.moles.select(-1, 0).reshape({-1}).select(0, 0).item<double>(), n1 = r.moles.select(-1, 1).reshape({-1}).select(0, 0).item<double>();
   const double ntot = n1 + n2;
   const double kp_solver = (n1 / ntot) * (n1 / ntot) / (n2 / ntot);
   const auto g = m.thermo().g_rt(vec({3000.0}));
-  const double dg = 2.0 * flat(g.select(-1, 1))[0] - flat(g.select(-1, 0))[0];
+  const double dg = 2.0 * g.select(-1, 1).reshape({-1}).select(0, 0).item<double>() - g.select(-1, 0).reshape({-1}).select(0, 0).item<double>();
   out.writeln("K_p from the solution   ", std::vector<double>{kp_solver});
   out.writeln("K_p from exp(-dG/RT)    ", std::vector<double>{std::exp(-dg)});
   // constant-volume problem: 1 mol of X2 in a 0.5 m^3 vessel at 3000 K
   const auto rv = eq::tv(m, vec({3000.0}), vec({0.5}), pluss::make_series(std::vector<double>{2.0}, {1, 1}).to(pluss::ScalarType::Float64));
-  out.writeln("TV problem: moles X2, X ", flat(rv.moles), ", pressure (atm) ", flat(rv.pressure.div(101325.0)));
+  out.writeln("TV problem: moles X2, X ", rv.moles, ", pressure (atm) ", rv.pressure.div(101325.0));
 }
 ```
 
@@ -161,7 +159,7 @@ Output
 ```text
 K_p from the solution   [36664.0266]
 K_p from exp(-dG/RT)    [36664.0266]
-TV problem: moles X2, X [0.0001, 1.9999], pressure (atm) [0.9847]
+TV problem: moles X2, X [[0.0001, 1.9999]], pressure (atm) [0.9847]
 ```
 <!-- /example -->
 
@@ -185,7 +183,6 @@ namespace eq = chem::equilibrium;
 namespace rx = chem::reactor;
 
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 // A toy dissociation X2 -> 2 X with constant heat capacities. Thermodynamic data in the seven-coefficient polynomial form:
 // cp/R = a1, h/RT = a1 + a6/T, s/R = a1 ln T + a7 (the other coefficients are zero).
@@ -217,16 +214,16 @@ int main() {
   const auto at3000 = eq::tp(m, vec({3000.0}), vec({101325.0}), b0);
   const auto h_rt = m.thermo().h_rt(vec({3000.0}));            // [1, 2] species enthalpy / RT
   const double rt = pluss::ma::natsci::common::constants::codata2022::molar_gas_constant.measurement.value().si_value() * 3000.0;
-  const double h = (flat(at3000.moles.mul(h_rt))[0] + flat(at3000.moles.mul(h_rt))[1]) * rt;
+  const double h = (at3000.moles.mul(h_rt).reshape({-1}).select(0, 0).item<double>() + at3000.moles.mul(h_rt).reshape({-1}).select(0, 1).item<double>()) * rt;
   out.writeln("enthalpy of the equilibrium mixture at 3000 K (J) ", std::vector<double>{h});
   // given that enthalpy and the pressure, the solver finds the temperature back
   const auto hp = eq::hp(m, vec({101325.0}), vec({h}), b0);
   out.writeln("converged ", hp.converged ? "yes" : "no", ", iterations ", std::to_string(hp.iterations));
-  out.writeln("temperature (K)  ", flat(hp.temperature));
-  out.writeln("moles of X2, X   ", flat(hp.moles));
+  out.writeln("temperature (K)  ", hp.temperature);
+  out.writeln("moles of X2, X   ", hp.moles);
   // the same enthalpy at ten times the pressure gives a lower temperature
   const auto hp10 = eq::hp(m, vec({1013250.0}), vec({h}), b0);
-  out.writeln("temperature at 10 atm (K) ", flat(hp10.temperature));
+  out.writeln("temperature at 10 atm (K) ", hp10.temperature);
 }
 ```
 
@@ -236,7 +233,7 @@ Output
 enthalpy of the equilibrium mixture at 3000 K (J) [224483.0077]
 converged yes, iterations 10
 temperature (K)  [3000.0000]
-moles of X2, X   [0.0001, 1.9999]
+moles of X2, X   [[0.0001, 1.9999]]
 temperature at 10 atm (K) [3001.6136]
 ```
 <!-- /example -->
@@ -268,7 +265,6 @@ namespace eq = chem::equilibrium;
 namespace rx = chem::reactor;
 
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 // A toy dissociation X2 -> 2 X with constant heat capacities. Thermodynamic data in the seven-coefficient polynomial form:
 // cp/R = a1, h/RT = a1 + a6/T, s/R = a1 ln T + a7 (the other coefficients are zero).
@@ -312,9 +308,9 @@ int main() {
   eq::Options few;
   few.max_iterations = 2;
   const auto r = eq::tp(m, vec({1000.0}), vec({101325.0}), b0, few);
-  out.writeln("2 iterations : converged ", r.converged ? "yes" : "no", ", moles X2, X ", flat(r.moles));
+  out.writeln("2 iterations : converged ", r.converged ? "yes" : "no", ", moles X2, X ", r.moles);
   const auto ok = eq::tp(m, vec({1000.0}), vec({101325.0}), b0);
-  out.writeln("default      : converged ", ok.converged ? "yes" : "no", ", moles X2, X ", flat(ok.moles));
+  out.writeln("default      : converged ", ok.converged ? "yes" : "no", ", moles X2, X ", ok.moles);
 }
 ```
 
@@ -323,8 +319,8 @@ Output
 ```text
 no atoms        : natsci: equilibrium: no species can form from these elements
 two elements    : natsci: equilibrium: element totals need one entry per element
-2 iterations : converged no, moles X2, X [0.4011, 1.2379]
-default      : converged yes, moles X2, X [0.3903, 1.2194]
+2 iterations : converged no, moles X2, X [[0.4011, 1.2379]]
+default      : converged yes, moles X2, X [[0.3903, 1.2194]]
 ```
 <!-- /example -->
 

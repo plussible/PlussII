@@ -11,7 +11,6 @@ using Coordinate = common::Length;
 using Velocity = mechanics::CoordinateRate<Coordinate>;
 
 static pluss::Series col(std::vector<double> v) { const auto n = static_cast<std::int64_t>(v.size()); return pluss::series::make(v).to(pluss::ScalarType::Float64).reshape({n, 1}); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -24,8 +23,8 @@ int main() {
   const auto q = common::SeriesQuantity<Coordinate>::from_si(col({2.0}));
   const auto moving = mechanics::make_tangent(q, common::SeriesQuantity<Velocity>::from_si(col({1.0})));
   const auto result = mechanics::lagrange(bead, moving);
-  out.writeln("velocity 1: momentum ", flat(result.momentum.si_value()), ", acceleration ", flat(result.flow.velocity.si_value()));
-  const double p = flat(result.momentum.si_value())[0];
+  out.writeln("velocity 1: momentum ", result.momentum.si_value(), ", acceleration ", result.flow.velocity.si_value());
+  const double p = result.momentum.si_value().reshape({-1}).select(0, 0).item<double>();
   const auto mistaken = mechanics::make_tangent(q, common::SeriesQuantity<Velocity>::from_si(col({p})));
-  out.writeln("momentum ", p, " used as the velocity: acceleration ", flat(mechanics::lagrange(bead, mistaken).flow.velocity.si_value()));
+  out.writeln("momentum ", p, " used as the velocity: acceleration ", mechanics::lagrange(bead, mistaken).flow.velocity.si_value());
 }

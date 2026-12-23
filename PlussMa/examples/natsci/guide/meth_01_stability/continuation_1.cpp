@@ -8,7 +8,6 @@ namespace common = pluss::ma::natsci::common;
 namespace continuation = common::continuation;
 using pluss::Series;
 static Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 // the residual G(u, p) of an equilibrium problem is called with u [K, n] and p [K]: K independent lanes, the last axis the species
 static Series stack2(const Series &a, const Series &b) { return a.unsqueeze(-1).unite(std::vector<Series>{b.unsqueeze(-1)}, -1); }
@@ -26,8 +25,8 @@ int main() {
   opt.p_max = 4.0;
   const auto branch = continuation::continue_branch(g, vec({1.0, 0.5}), 0.5, opt);
   out.writeln("points on the branch: ", branch.points, ", stopped: ", branch.stopped);
-  out.writeln("B at the first and last point: ", flat(branch.p.select(0, 0)), " ", flat(branch.p.select(0, branch.points - 1)));
-  out.writeln("unstable eigenvalues there:    ", flat(branch.unstable.select(0, 0)), " ", flat(branch.unstable.select(0, branch.points - 1)));
+  out.writeln("B at the first and last point: ", branch.p.select(0, 0), " ", branch.p.select(0, branch.points - 1));
+  out.writeln("unstable eigenvalues there:    ", branch.unstable.select(0, 0), " ", branch.unstable.select(0, branch.points - 1));
   for (const auto &s : branch.special)
     out.writeln(continuation::to_string(s.kind), " at B = ", s.p, ", u = ", s.u, ", frequency omega = ", s.omega);
 }

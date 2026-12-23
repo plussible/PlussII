@@ -6,7 +6,6 @@ namespace biology = pluss::ma::natsci::biology;
 namespace dynamics = biology::dynamics;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::initializer_list<std::initializer_list<double>> m) { return pluss::series::make(m).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 namespace metabolism = biology::metabolism;
 int main() {
@@ -21,7 +20,7 @@ int main() {
   // how does the best biomass depend on the uptake? the sweep replaces the bounds of reaction 0 by each value in one batched solve
   const auto uptake = vec({0.0, 4.0, 8.0, 12.0, 14.0, 16.0, 20.0});
   const auto sweep = metabolism::sweep_flux(net, biomass, 0, uptake);
-  out.writeln("uptake limit      ", flat(uptake));
-  out.writeln("best biomass      ", flat(sweep.objective));
-  out.writeln("solver status     ", flat(sweep.status.to(pluss::ScalarType::Float64)), "   (0 = optimal, anything else = no solution)");
+  out.writeln("uptake limit      ", uptake);
+  out.writeln("best biomass      ", sweep.objective);
+  out.writeln("solver status     ", sweep.status.to(pluss::ScalarType::Float64), "   (0 = optimal, anything else = no solution)");
 }

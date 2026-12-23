@@ -10,7 +10,6 @@ static pluss::Series cx(const std::vector<double> &re, const std::vector<double>
   return pluss::series::complex(pluss::make_series(re, shape).to(f64), pluss::make_series(im, shape).to(f64));
 }
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -20,9 +19,9 @@ int main() {
   const auto times = vec({0.0, 1.0, 2.0, 3.0});
   const auto good = quantum::op(cx({0.0, 1.0, 1.0, 0.0}, {0.0, 0.0, 0.0, 0.0}, {2, 2}));
   const auto bad = quantum::op(cx({0.0, 1.0, 0.5, 0.0}, {0.0, 0.0, 0.0, 0.0}, {2, 2}));
-  out.writeln("norm, Hermitian Hamiltonian     ", flat(quantum::norm(quantum::schrod(good, lower, times))));
+  out.writeln("norm, Hermitian Hamiltonian     ", quantum::norm(quantum::schrod(good, lower, times)));
   try {
-    out.writeln("norm, non-Hermitian Hamiltonian ", flat(quantum::norm(quantum::schrod(bad, lower, times))));
+    out.writeln("norm, non-Hermitian Hamiltonian ", quantum::norm(quantum::schrod(bad, lower, times)));
   } catch (const pluss::Error &e) {
     out.writeln("non-Hermitian Hamiltonian: ", e.message());
   }

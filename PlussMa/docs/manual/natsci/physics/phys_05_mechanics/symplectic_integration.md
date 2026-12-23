@@ -37,7 +37,6 @@ using Coordinate = common::Length;
 using Momentum = mechanics::CanonicalMomentum<Coordinate>;
 
 static pluss::Series col(std::vector<double> v) { const auto n = static_cast<std::int64_t>(v.size()); return pluss::series::make(v).to(pluss::ScalarType::Float64).reshape({n, 1}); }  // one coordinate per state
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -55,7 +54,7 @@ int main() {
 
   const auto start = mechanics::make_phase(common::SeriesQuantity<Coordinate>::from_si(col({2.5})),
                                            common::SeriesQuantity<Momentum>::from_si(col({0.0})));
-  const double e0 = flat(mechanics::hamiltonian(energy, start).value.si_value())[0];
+  const double e0 = (mechanics::hamiltonian(energy, start).value.si_value()).reshape({-1}).select(0, 0).item<double>();
   out.writeln("starting energy = ", e0);
 
   // leapfrog (symplectic) against forward Euler, about three swings in 20 time units
@@ -69,15 +68,15 @@ int main() {
       euler = mechanics::make_phase(common::SeriesQuantity<Coordinate>::from_si(euler.coordinate().si_value().add(h.flow.coordinate.si_value().mul(dt))),
                                     common::SeriesQuantity<Momentum>::from_si(euler.momentum().si_value().add(h.flow.momentum.si_value().mul(dt))));
     }
-    const double e_leap = flat(mechanics::hamiltonian(energy, leapfrog).value.si_value())[0];
-    const double e_euler = flat(mechanics::hamiltonian(energy, euler).value.si_value())[0];
+    const double e_leap = (mechanics::hamiltonian(energy, leapfrog).value.si_value()).reshape({-1}).select(0, 0).item<double>();
+    const double e_euler = (mechanics::hamiltonian(energy, euler).value.si_value()).reshape({-1}).select(0, 0).item<double>();
     out.writeln("step ", dt, ", after time 20: leapfrog energy error = ", e_leap - e0, ", Euler energy error = ", e_euler - e0);
   }
 
   // a negative step runs the motion backwards and returns to the start
   auto there = mechanics::symplectic_step(start, common::ScalarQuantity<common::Time>::from_si(0.5), potential, kinetic);
   auto back = mechanics::symplectic_step(there, common::ScalarQuantity<common::Time>::from_si(-0.5), potential, kinetic, common::ScalarQuantity<common::Time>::from_si(0.5));
-  out.writeln("after +0.5 then -0.5: q = ", flat(back.coordinate().si_value())[0], ", p = ", flat(back.momentum().si_value())[0]);
+  out.writeln("after +0.5 then -0.5: q = ", (back.coordinate().si_value()).reshape({-1}).select(0, 0).item<double>(), ", p = ", (back.momentum().si_value()).reshape({-1}).select(0, 0).item<double>());
 }
 ```
 
@@ -114,7 +113,6 @@ using Momentum = mechanics::CanonicalMomentum<Coordinate>;
 using Velocity = mechanics::CoordinateRate<Coordinate>;
 
 static pluss::Series col(std::vector<double> v) { const auto n = static_cast<std::int64_t>(v.size()); return pluss::series::make(v).to(pluss::ScalarType::Float64).reshape({n, 1}); }  // one coordinate per state
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -130,12 +128,12 @@ int main() {
   };
   // three pendulums released from rest at different heights, advanced together by one call per step
   auto state = mechanics::make_phase(common::SeriesQuantity<Coordinate>::from_si(col({0.5, 1.5, 2.5})), common::SeriesQuantity<Momentum>::from_si(col({0.0, 0.0, 0.0})));
-  const auto start_energy = flat(mechanics::hamiltonian(energy, state).value.si_value());
+  const auto start_energy = (mechanics::hamiltonian(energy, state).value.si_value()).items<double>();
   const auto step = common::ScalarQuantity<common::Time>::from_si(0.05);
   for (int k = 0; k < 200; ++k) state = mechanics::symplectic_step(state, step, potential, kinetic);
-  out.writeln("after time 10:  angle    = ", flat(state.coordinate().si_value()));
-  out.writeln("                momentum = ", flat(state.momentum().si_value()));
-  const auto end_energy = flat(mechanics::hamiltonian(energy, state).value.si_value());
+  out.writeln("after time 10:  angle    = ", state.coordinate().si_value());
+  out.writeln("                momentum = ", state.momentum().si_value());
+  const auto end_energy = (mechanics::hamiltonian(energy, state).value.si_value()).items<double>();
   out.writeln("energy at the start      = ", start_energy);
   out.writeln("energy at time 10        = ", end_energy);
 }
@@ -144,8 +142,8 @@ int main() {
 Output
 
 ```text
-after time 10:  angle    = [-0.45691, -1.05477, 2.46858]
-                momentum = [0.19913, -0.91932, 0.19600]
+after time 10:  angle    = [[-0.45691], [-1.05477], [2.46858]]
+                momentum = [[0.19913], [-0.91932], [0.19600]]
 energy at the start      = [0.12242, 0.92926, 1.80114]
 energy at time 10        = [0.12241, 0.92915, 1.80115]
 ```
@@ -174,7 +172,6 @@ using Momentum = mechanics::CanonicalMomentum<Coordinate>;
 using Velocity = mechanics::CoordinateRate<Coordinate>;
 
 static pluss::Series col(std::vector<double> v) { const auto n = static_cast<std::int64_t>(v.size()); return pluss::series::make(v).to(pluss::ScalarType::Float64).reshape({n, 1}); }  // one coordinate per state
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -190,10 +187,10 @@ int main() {
   auto state = start;
   double t = 0.0;
   for (int k = 0; k < 100; ++k) { state = mechanics::symplectic_step(state, common::ScalarQuantity<common::Time>::from_si(0.05), potential, kinetic, common::ScalarQuantity<common::Time>::from_si(t)); t += 0.05; }
-  out.writeln("after 100 steps forward:  q = ", flat(state.coordinate().si_value())[0], ", p = ", flat(state.momentum().si_value())[0]);
+  out.writeln("after 100 steps forward:  q = ", (state.coordinate().si_value()).reshape({-1}).select(0, 0).item<double>(), ", p = ", (state.momentum().si_value()).reshape({-1}).select(0, 0).item<double>());
   for (int k = 0; k < 100; ++k) { state = mechanics::symplectic_step(state, common::ScalarQuantity<common::Time>::from_si(-0.05), potential, kinetic, common::ScalarQuantity<common::Time>::from_si(t)); t -= 0.05; }
-  out.writeln("after 100 steps backward: q = ", flat(state.coordinate().si_value())[0], ", p = ", flat(state.momentum().si_value())[0]);
-  out.writeln("started at:               q = ", flat(start.coordinate().si_value())[0], ", p = ", flat(start.momentum().si_value())[0]);
+  out.writeln("after 100 steps backward: q = ", (state.coordinate().si_value()).reshape({-1}).select(0, 0).item<double>(), ", p = ", (state.momentum().si_value()).reshape({-1}).select(0, 0).item<double>());
+  out.writeln("started at:               q = ", (start.coordinate().si_value()).reshape({-1}).select(0, 0).item<double>(), ", p = ", (start.momentum().si_value()).reshape({-1}).select(0, 0).item<double>());
 }
 ```
 
@@ -233,7 +230,6 @@ using Coordinate = common::Length;
 using Momentum = mechanics::CanonicalMomentum<Coordinate>;
 
 static pluss::Series col(std::vector<double> v) { const auto n = static_cast<std::int64_t>(v.size()); return pluss::series::make(v).to(pluss::ScalarType::Float64).reshape({n, 1}); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -249,15 +245,15 @@ int main() {
     return common::SeriesQuantity<common::Energy>::from_si(p.si_value().square().mul(0.5).sum(-1, false));
   };
   const auto start = mechanics::make_phase(common::SeriesQuantity<Coordinate>::from_si(col({0.3})), common::SeriesQuantity<Momentum>::from_si(col({0.0})));
-  const double e0 = flat(mechanics::hamiltonian(energy, start).value.si_value())[0];
+  const double e0 = (mechanics::hamiltonian(energy, start).value.si_value()).reshape({-1}).select(0, 0).item<double>();
   for (double dt : {0.1, 1.0, 1.9, 2.1}) {
     auto state = start;
     double worst = 0.0;
     for (int k = 0; k < 200; ++k) {
       state = mechanics::symplectic_step(state, common::ScalarQuantity<common::Time>::from_si(dt), potential, kinetic);
-      worst = std::max(worst, std::abs(flat(mechanics::hamiltonian(energy, state).value.si_value())[0] - e0));
+      worst = std::max(worst, std::abs((mechanics::hamiltonian(energy, state).value.si_value()).reshape({-1}).select(0, 0).item<double>() - e0));
     }
-    out.writeln("step ", dt, ": largest energy error in 200 steps = ", worst, ", final angle = ", flat(state.coordinate().si_value())[0]);
+    out.writeln("step ", dt, ": largest energy error in 200 steps = ", worst, ", final angle = ", (state.coordinate().si_value()).reshape({-1}).select(0, 0).item<double>());
   }
 }
 ```

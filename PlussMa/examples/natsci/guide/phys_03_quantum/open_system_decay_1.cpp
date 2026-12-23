@@ -11,7 +11,6 @@ static pluss::Series cx(const std::vector<double> &re, const std::vector<double>
   return pluss::series::complex(pluss::make_series(re, shape).to(f64), pluss::make_series(im, shape).to(f64));
 }
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -27,8 +26,8 @@ int main() {
   const auto states = quantum::lindblad(no_field, rho, times, {fall});
   const auto in_upper = quantum::op(cx({0.0, 0.0, 0.0, 1.0}, {0.0, 0.0, 0.0, 0.0}, {2, 2}));   // projector onto the upper level
   const auto population = quantum::expect(in_upper, states).real();
-  out.writeln("time                          ", flat(times));
-  out.writeln("probability of the upper level ", flat(population));
-  out.writeln("exact exp(-gamma t)            ", flat(times.mul(-gamma).exp()));
-  out.writeln("purity (1 = a definite state)  ", flat(quantum::purity(states)));
+  out.writeln("time                          ", times);
+  out.writeln("probability of the upper level ", population);
+  out.writeln("exact exp(-gamma t)            ", times.mul(-gamma).exp());
+  out.writeln("purity (1 = a definite state)  ", quantum::purity(states).real());
 }

@@ -12,7 +12,6 @@ static pluss::Series cx(const std::vector<double> &re, const std::vector<double>
   return pluss::series::complex(pluss::make_series(re, shape).to(f64), pluss::make_series(im, shape).to(f64));
 }
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -25,8 +24,8 @@ int main() {
   const auto sx = quantum::op(cx({0.0, 1.0, 1.0, 0.0}, {0.0, 0.0, 0.0, 0.0}, {2, 2}));
   const auto times = vec({0.0, 1.0, 2.0, 4.0, 8.0});
   const auto states = quantum::lindblad(no_field, quantum::density(plus), times, {sz});
-  out.writeln("time                           ", flat(times));
-  out.writeln("<sigma_x> (the coherence)      ", flat(quantum::expect(sx, states).real()));
+  out.writeln("time                           ", times);
+  out.writeln("<sigma_x> (the coherence)      ", quantum::expect(sx, states).real());
   out.writeln("exact exp(-gamma t)            ", std::vector<double>{1.0, std::exp(-gamma), std::exp(-2 * gamma), std::exp(-4 * gamma), std::exp(-8 * gamma)});
-  out.writeln("purity                         ", flat(quantum::purity(states)));
+  out.writeln("purity                         ", quantum::purity(states).real());
 }

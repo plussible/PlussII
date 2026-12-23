@@ -7,7 +7,6 @@ namespace metabolism = biology::metabolism;
 
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 static pluss::Series mat(std::initializer_list<std::initializer_list<double>> m) { return pluss::series::make(m).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 int main() {
   OutputEngine out;
@@ -22,14 +21,14 @@ int main() {
   const auto biomass = vec({0.0, 0.0, 0.0, 0.0, 1.0});
 
   const auto best = metabolism::flux_balance(net, biomass);
-  out.writeln("maximum biomass flux = ", flat(best.objective));
-  out.writeln("fluxes (uptake, A->B, A->C, C->B, biomass) = ", flat(best.flux));
+  out.writeln("maximum biomass flux = ", best.objective);
+  out.writeln("fluxes (uptake, A->B, A->C, C->B, biomass) = ", best.flux);
 
   const auto range = metabolism::flux_variability(net, biomass);
-  out.writeln("lowest flux of each reaction at the optimum  = ", flat(range.minimum));
-  out.writeln("highest flux of each reaction at the optimum = ", flat(range.maximum));
+  out.writeln("lowest flux of each reaction at the optimum  = ", range.minimum);
+  out.writeln("highest flux of each reaction at the optimum = ", range.maximum);
 
   const auto ko = metabolism::single_knockouts(net, biomass);
-  out.writeln("biomass as each reaction is knocked out      = ", flat(ko.objective));
-  out.writeln("fraction of the wild-type biomass            = ", flat(ko.ratio));
+  out.writeln("biomass as each reaction is knocked out      = ", ko.objective);
+  out.writeln("fraction of the wild-type biomass            = ", ko.ratio);
 }

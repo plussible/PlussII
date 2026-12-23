@@ -9,7 +9,6 @@ namespace biology = pluss::ma::natsci::biology;
 namespace dynamics = biology::dynamics;
 namespace systems = biology::systems;
 static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
-static std::vector<double> flat(const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); }
 
 namespace gene = systems::gene_networks;
 int main() {
@@ -21,7 +20,7 @@ int main() {
     auto s = vec({0.5, 0.5, 0.5});
     s = dynamics::simulate(rate, s, 0.0, 600.0, 12000);
     double lo = 1e9, hi = -1e9;
-    for (int k = 0; k < 300; ++k) { s = dynamics::simulate(rate, s, 0.0, 1.0, 20); const double z = flat(s)[2]; lo = std::min(lo, z); hi = std::max(hi, z); }
+    for (int k = 0; k < 300; ++k) { s = dynamics::simulate(rate, s, 0.0, 1.0, 20); const double z = s.reshape({-1}).select(0, 2).item<double>(); lo = std::min(lo, z); hi = std::max(hi, z); }
     out.writeln("Hill coefficient ", n, ": the repressor settles to the range [", lo, ", ", hi, "]");
   }
 }

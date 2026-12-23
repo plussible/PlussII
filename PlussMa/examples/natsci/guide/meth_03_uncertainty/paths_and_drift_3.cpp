@@ -9,7 +9,6 @@ namespace units = common::units;
 namespace dynamics = common::dynamics;
 using pluss::Series;
 using Energy2 = common::DimensionPower<common::Speed, 2>;   // energy per unit mass, (m/s)^2
-static std::vector<double> flat(const Series &s) { return s.reshape({s.numel()}).items<double>(); }
 static Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
 
 // a mass on a spring, omega = 2: x' = v, v' = -omega^2 x, integrated with the shared RK4 engine and recorded every 0.25 s
@@ -35,7 +34,7 @@ int main() {
   const auto orbit = oscillator(2, 10.0);
   const Series e = energy(orbit);
   const auto d = common::drift(common::SeriesQuantity<Energy2>::from_si(e.mul(0.0).add(e.select(0, 0))), common::SeriesQuantity<Energy2>::from_si(e), common::ScalarQuantity<Energy2>::from_si(2.0));
-  const auto scaled = flat(d.scaled.si_value());
+  const auto scaled = d.scaled.si_value().items<double>();
   for (const std::size_t i : {std::size_t{0}, std::size_t{8}, std::size_t{16}, std::size_t{24}, std::size_t{32}, std::size_t{40}})
-    out.writeln("t = ", flat(orbit.coordinate().si_value())[i], "   scaled drift = ", scaled[i]);
+    out.writeln("t = ", (orbit.coordinate().si_value()).reshape({-1}).select(0, i).item<double>(), "   scaled drift = ", scaled[i]);
 }
