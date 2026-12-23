@@ -29,10 +29,10 @@ ok
 
 | Case | Reference | Reference (ms) | pluss (ms) | Ratio (reference / pluss) |
 |---|---|---|---|---|
-| ideal gas pressure, 1e6 states | numpy | 1.38 | 5.91 | 0.23 |
-| NASA polynomials of N2, 4 properties, 1e6 temperatures | numpy | 108.04 | 54.67 | 1.98 |
-| Kepler's equation, 1e6 cases | numpy bisection then Newton | 480.08 | 116.58 | 4.12 |
-| elements to state, 1e5 orbits | numpy | 14.11 | 6.30 | 2.24 |
-| state to elements, 1e5 orbits | numpy | 15.25 | 43.46 | 0.35 |
-| propagation of 500 orbits | scipy DOP853, one orbit at a time | 1556.08 | 2.12 | 733.38 |
-| Lambert transfers, 1e5 | none (no comparable routine in numpy or scipy) | - | 114.63 | - |
+| ideal gas pressure, 1e6 states | numpy | 1.28 | 2.53 | 0.51 |
+| NASA polynomials of N2, 4 properties, 1e6 temperatures | numpy | 112.21 | 61.61 | 1.82 |
+| Kepler's equation, 1e6 cases | numpy bisection then Newton | 584.30 | 108.13 | 5.40 |
+| elements to state, 1e5 orbits | numpy | 16.40 | 6.19 | 2.65 |
+| state to elements, 1e5 orbits | numpy | 17.12 | 42.78 | 0.40 |
+| propagation of 500 orbits | scipy DOP853, one orbit at a time | 1772.03 | 2.14 | 828.22 |
+| Lambert transfers, 1e5 | none (no comparable routine in numpy or scipy) | - | 116.43 | - |

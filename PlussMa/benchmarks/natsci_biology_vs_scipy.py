@@ -82,6 +82,7 @@ def solve_all():
 ms, ref = timed(solve_all, 3)
 acc.append(("flux balance, 20 random networks of 40 metabolites x 80 reactions", "scipy.optimize.linprog (HiGHS)", "max relative difference of the objective", float(np.max(np.abs(got - ref) / np.maximum(np.abs(ref), 1e-12)))))
 perf.append(("flux balance, 20 random networks of 40 x 80", "scipy.optimize.linprog (HiGHS)", ms, pt["flux_balance_20x40x80"]))
+perf.append(("flux balance, 20 random networks of 40 x 80, one network per core (parfor)", "scipy.optimize.linprog (HiGHS), one core", ms, pt["flux_balance_20x40x80_parfor"]))
 
 print("**Table 1. Accuracy: biology routines against independent computations**\n")
 print("| Case | Reference | Measure | Value |\n|---|---|---|---|")

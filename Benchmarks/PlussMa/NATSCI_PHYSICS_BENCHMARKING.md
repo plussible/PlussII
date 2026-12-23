@@ -66,21 +66,21 @@ ok
 
 | Case | Reference | Reference (ms) | pluss (ms) | Ratio (reference / pluss) |
 |---|---|---|---|---|
-| ideal gas pressure, 1e6 states | numpy | 1.38 | 5.91 | 0.23 |
-| NASA polynomials of N2, 4 properties, 1e6 temperatures | numpy | 108.04 | 54.67 | 1.98 |
-| Kepler's equation, 1e6 cases | numpy bisection then Newton | 480.08 | 116.58 | 4.12 |
-| elements to state, 1e5 orbits | numpy | 14.11 | 6.30 | 2.24 |
-| state to elements, 1e5 orbits | numpy | 15.25 | 43.46 | 0.35 |
-| propagation of 500 orbits | scipy DOP853, one orbit at a time | 1556.08 | 2.12 | 733.38 |
-| Lambert transfers, 1e5 | none (no comparable routine in numpy or scipy) | - | 114.63 | - |
+| ideal gas pressure, 1e6 states | numpy | 1.28 | 2.53 | 0.51 |
+| NASA polynomials of N2, 4 properties, 1e6 temperatures | numpy | 112.21 | 61.61 | 1.82 |
+| Kepler's equation, 1e6 cases | numpy bisection then Newton | 584.30 | 108.13 | 5.40 |
+| elements to state, 1e5 orbits | numpy | 16.40 | 6.19 | 2.65 |
+| state to elements, 1e5 orbits | numpy | 17.12 | 42.78 | 0.40 |
+| propagation of 500 orbits | scipy DOP853, one orbit at a time | 1772.03 | 2.14 | 828.22 |
+| Lambert transfers, 1e5 | none (no comparable routine in numpy or scipy) | - | 116.43 | - |
 
 Table 1 shows agreement to rounding for the closed-form routines and to a few millimetres for the propagation, where the
 numerical reference itself carries the error (3.7 mm in 1e7 m after thousands of steps of the reference integrator).
 
 Where pluss is slower than numpy, plainly:
 
-- **Ideal gas pressure** (0.23 of numpy). The work is three elementwise operations over 1e6 numbers. numpy finishes it in 1.4 ms; the Series chain with its quantity wrappers takes 5.9 ms. We have not profiled the cause further.
-- **State to elements** (0.35 of numpy). The routine is a chain of short cross and dot products on 1e5 three-vectors, where each step is a separate Series operation that reads and writes the whole array; the numpy reference does the same with fewer temporaries.
+- **Ideal gas pressure** (0.51 of numpy; 0.23 before). The work is three elementwise operations over 1e6 numbers, about 0.8 ms as plain Series operations. The rest of the 2.5 ms is the validation of the three inputs (finite and positive), which reads each input twice. It was 5.9 ms when the check built a mask of the size of the data for every test; it now reads the smallest and largest value of each input, and `amax` and `amin` over a long run take blocks on several cores (2.4 ms down to 0.36 ms for 1e6 numbers). A single fused pass would remove most of the rest.
+- **State to elements** (0.40 of numpy). The routine is a chain of short cross and dot products on 1e5 three-vectors, where each step is a separate Series operation that reads and writes the whole array; the numpy reference does the same with fewer temporaries.
 
 Everywhere else the Series routines are level with or faster than numpy: the polynomials (2.0), Kepler (4.1), elements to state (2.2) and the propagation (733, a closed-form universal-variable step against 500 separate adaptive integrations).
 

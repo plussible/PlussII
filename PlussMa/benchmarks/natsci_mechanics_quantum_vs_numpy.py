@@ -126,9 +126,9 @@ perf.append(("Lindblad equation of a qubit, 41 times", "scipy DOP853 (Python cal
 
 # 7. spectrum, entropy, fidelity
 Hs = cld("sp_h").reshape(200, 200)
-ms, w = timed(lambda: np.linalg.eigvalsh(Hs))
-acc.append(("spectrum of a 200 x 200 Hermitian matrix", "numpy.linalg.eigvalsh", "max eigenvalue difference", float(np.max(np.abs(np.sort(ld("sp_values")) - w)))))
-perf.append(("spectrum of a 200 x 200 Hermitian matrix", "numpy.linalg.eigvalsh", ms, pt["spectrum_200"]))
+ms, (w, _vecs) = timed(lambda: np.linalg.eigh(Hs))  # spectrum returns the eigenvectors too, so the reference computes them too
+acc.append(("spectrum of a 200 x 200 Hermitian matrix", "numpy.linalg.eigh (values and vectors)", "max eigenvalue difference", float(np.max(np.abs(np.sort(ld("sp_values")) - w)))))
+perf.append(("spectrum of a 200 x 200 Hermitian matrix", "numpy.linalg.eigh (values and vectors)", ms, pt["spectrum_200"]))
 d = 12
 M = cld("en_psi").reshape(d, d)
 def reduced_entropy():

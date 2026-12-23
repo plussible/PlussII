@@ -1,6 +1,7 @@
 // Biology benchmark: runs the pluss side of natsci_biology_vs_scipy.py.
 // Writes inputs, results and timings to a work folder; the Python side recomputes every result independently and compares.
 #include <pluss/ma.h>
+#include <pluss/tils/kit/parallel.h>
 
 #include <algorithm>
 #include <chrono>
@@ -136,6 +137,12 @@ int main(int argc, char **argv) {
     }
     dump("fb_all", all); dump("fb_objective", objective); dump("fb_status", status);
     record("flux_balance_20x40x80", median_ms([&] { for (std::int64_t k = 0; k < count; ++k) (void)met::flux_balance(nets[static_cast<std::size_t>(k)], objs[static_cast<std::size_t>(k)]); }, 3));
+    // the same twenty networks with one network on each core (parfor): independent LPs, no shared state
+    record("flux_balance_20x40x80_parfor", median_ms([&] {
+      (void)pluss::tils::parfor(count, [&](std::int64_t k) {
+        return met::flux_balance(nets[static_cast<std::size_t>(k)], objs[static_cast<std::size_t>(k)]).objective.item<double>();
+      });
+    }, 3));
   }
   return 0;
 }
