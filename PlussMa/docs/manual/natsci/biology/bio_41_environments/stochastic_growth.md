@@ -163,9 +163,9 @@ int main() {
   const auto paths = demography::simulate_paths(env, vec({10.0, 10.0}), 50, 2000, 3);
   const auto risk = demography::quasi_extinction_probability(paths, 5.0);
   for (int t : {0, 10, 20, 30, 40, 50}) out.writeln("year ", t, ": probability of having fallen to 5 or fewer = ", risk.reshape({-1}).select(0, t).item<double>());
-  const auto last = paths.select(1, 50).items<double>();
-  std::vector<double> sorted = last; std::sort(sorted.begin(), sorted.end());
-  out.writeln("total size in year 50: median ", sorted[sorted.size() / 2], ", 10th percentile ", sorted[sorted.size() / 10], ", 90th percentile ", sorted[9 * sorted.size() / 10]);
+  const auto sorted = paths.select(1, 50).sort(0);
+  const auto count = sorted.numel();
+  out.writeln("total size in year 50: median, 10th and 90th percentile ", sorted.take(pluss::series::make(std::vector<std::int64_t>{count / 2, count / 10, 9 * count / 10})));
 }
 ```
 
@@ -178,7 +178,7 @@ year 20: probability of having fallen to 5 or fewer = 0.0080
 year 30: probability of having fallen to 5 or fewer = 0.0100
 year 40: probability of having fallen to 5 or fewer = 0.0110
 year 50: probability of having fallen to 5 or fewer = 0.0110
-total size in year 50: median 9470.0684, 10th percentile 604.3032, 90th percentile 150632.2572
+total size in year 50: median, 10th and 90th percentile [9470.0684, 604.3032, 150632.2572]
 ```
 <!-- /example -->
 

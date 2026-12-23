@@ -18,10 +18,9 @@ int main() {
     const auto grid = pb::geometric_grid(1.0, ratio, bins);
     const pluss::Series kernel = pluss::series::ones({bins, bins}, cfg);
     const auto op = pb::build_aggregation_operator(grid, kernel);
-    std::vector<double> start(static_cast<std::size_t>(bins), 0.0);
-    start[0] = 1.0;
+    const auto start = pluss::series::arange(0, bins, 1, pluss::ScalarType::Float64).eq(0.0).to(pluss::ScalarType::Float64);
     const auto rhs = [&](const pluss::Series &n) { return pb::aggregation_rhs(n, op, kernel); };
-    const pluss::Series n = pb::ssprk3(rhs, pluss::make_series(start, {bins}).to(pluss::ScalarType::Float64), 0.0, t, 400);
+    const pluss::Series n = pb::ssprk3(rhs, start, 0.0, t, 400);
     out.writeln("ratio ", ratio, " (", bins, " bins): clusters ", pb::pivot_moment(n, grid, 0).item<double>(), ", mass ", pb::pivot_moment(n, grid, 1).item<double>(), ", second moment ", pb::pivot_moment(n, grid, 2).item<double>());
   }
 }

@@ -33,15 +33,13 @@ int main() {
   const std::int64_t n = 200;
   const double dx = 0.01, lambda = 0.1, tau = 2.0;
   const auto grid = ring(n, dx);
-  std::vector<double> drive(n, 0.0); drive[n / 2] = 1.0 / dx;   // unit current spread over one node
-  const auto input = vec(drive);
+  const auto input = pluss::series::arange(0, n, 1, pluss::ScalarType::Float64).eq(static_cast<double>(n / 2)).to(pluss::ScalarType::Float64).mul(1.0 / dx);   // unit current spread over the middle node
   const auto rate = [&](const pluss::Series &v) { return membrane::cable_rate(v, lambda, tau, grid, input); };
-  const auto v = dynamics::simulate(rate, vec(std::vector<double>(n, 0.0)), 0.0, 40.0, 8000);
-  const auto vv = v.items<double>();
-  const double v0 = vv[n / 2];
+  const auto v = dynamics::simulate(rate, pluss::series::zeros({n}, pluss::Config{}.with_dtype(pluss::ScalarType::Float64)), 0.0, 40.0, 8000);
+  const auto v0 = v.select(0, n / 2);
   out.writeln("voltage at the injection site = ", v0);
   for (double d : {0.05, 0.1, 0.2, 0.3}) {
     const auto k = static_cast<std::int64_t>(std::llround(d / dx));
-    out.writeln("distance ", d, " cm (", d / lambda, " lambda): relative voltage ", vv[n / 2 + k] / v0, ", exp(-x/lambda) = ", std::exp(-d / lambda));
+    out.writeln("distance ", d, " cm (", d / lambda, " lambda): relative voltage ", v.select(0, n / 2 + k).div(v0), ", exp(-x/lambda) = ", std::exp(-d / lambda));
   }
 }

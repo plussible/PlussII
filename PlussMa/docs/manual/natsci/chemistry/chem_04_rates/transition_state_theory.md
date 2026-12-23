@@ -52,7 +52,7 @@ Output
 temperature (K)         [280.0000, 300.0000, 320.0000, 340.0000]
 rate constant (1/s)     [0.0070, 0.0736, 0.5829, 3.6311]
 activation enthalpy (kJ/mol) = 80.0000
-activation entropy (J/mol/K) = 0.0000
+activation entropy (J/mol/K) = -0.0000
 Wigner correction at those temperatures = [3.4754, 3.1563, 2.8952, 2.6788]
 Eckart correction (barriers 40 and 20 kJ/mol) = [11.1325, 8.2344, 6.4305, 5.2380]
 ```
@@ -138,7 +138,7 @@ Output
 rate constants (1/s)             [0.0121, 0.0330, 0.0844, 0.2035, 0.4657]
 activation enthalpy (kJ/mol)     = 70.0000
 activation entropy (J/mol/K)     = -40.0000
-standard errors                  = 0.0000 and 0.0000
+standard errors                  = 0.0005 and 0.0000
 with kappa = 0.5                 [0.0061, 0.0165, 0.0422, 0.1017, 0.2329]
 ```
 <!-- /example -->

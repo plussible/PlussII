@@ -18,12 +18,12 @@ int main() {
   genetics::Fitness recessive; recessive.aa = 1.1; recessive.ab = 1.0;  recessive.bb = 1.0;
   const auto run = [&](const char *label, const genetics::Fitness &w) {
     auto p = vec({0.1});
-    std::vector<double> at;
+    std::vector<pluss::Series> at;   // the frequency at the generations asked for
     for (int g = 1; g <= 150; ++g) {
       p = genetics::expected_next(p, w);
-      if (g == 25 || g == 50 || g == 100 || g == 150) at.push_back(p.reshape({-1}).select(0, 0).item<double>());
+      if (g == 25 || g == 50 || g == 100 || g == 150) at.push_back(p.reshape({-1}).slice(0, 0, 1, 1));
     }
-    out.writeln(label, at);
+    out.writeln(label, at.front().unite(std::vector<pluss::Series>(at.begin() + 1, at.end()), 0));
   };
   out.writeln("frequency of A at generations 25, 50, 100, 150, starting from 0.1");
   run("additive          ", additive);

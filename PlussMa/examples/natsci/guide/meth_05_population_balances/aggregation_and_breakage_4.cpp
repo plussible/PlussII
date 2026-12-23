@@ -13,9 +13,7 @@ int main() {
   out.print_defaults(PrintOptions{}.fixed(4).with_sep(""));
   // a monodisperse start on the geometric grid 1, 2, 4, 8, 16: one particle of size 1, stored as a COUNT per pivot bin
   const auto grid = pb::geometric_grid(1.0, 2.0, 5);
-  std::vector<double> counts(5, 0.0);
-  counts[0] = 1.0;
-  const pluss::Series n = vec(counts);
+  const pluss::Series n = vec({1.0, 0.0, 0.0, 0.0, 0.0});
   out.writeln("pivot_moment(counts, 1) = ", pb::pivot_moment(n, grid, 1).item<double>(), "   <- the mass: one particle of size 1");
   out.writeln("moment(counts, 1)       = ", pb::moment(n, grid, 1).item<double>(), "   <- reads the count as a density and multiplies by the bin width");
 }

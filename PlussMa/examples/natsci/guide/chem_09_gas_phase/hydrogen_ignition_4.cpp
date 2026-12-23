@@ -69,13 +69,11 @@ int main() {
     return reactor::make_state(vec({1200.0}), vec({0.2 * total, h_fraction * total, 0.0, 0.1 * total, 0.0, 0.0, 0.7 * total}).reshape({1, 7}));
   };
   const auto grid = [](int points, double end) {
-    std::vector<double> times;
-    for (int i = 0; i <= points; ++i) times.push_back(1e-7 * std::pow(end / 1e-7, static_cast<double>(i) / points));
-    return times;
+    return pluss::series::linspace(0.0, std::log(end / 1e-7), points + 1, pluss::ScalarType::Float64).exp().mul(1e-7);   // points + 1 times, equal ratios
   };
-  const auto delay = [&](double seed, const std::vector<double> &times) {
+  const auto delay = [&](double seed, const pluss::Series &times) {
     const auto t = reactor::temperature(reactor::trajectory(mech, state(seed), times));
-    return std::make_pair(reactor::max_slope_time(times, t).reshape({-1}).select(0, 0).item<double>(), (t.select(0, static_cast<std::int64_t>(times.size()) - 1)).reshape({-1}).select(0, 0).item<double>() - 1200.0);
+    return std::make_pair(reactor::max_slope_time(times, t).reshape({-1}).select(0, 0).item<double>(), (t.select(0, times.numel() - 1)).reshape({-1}).select(0, 0).item<double>() - 1200.0);
   };
   // 1. the delay is read from a sampled path, so it is only as fine as the grid
   for (const int points : {20, 80, 320}) out.writeln(points, " points:   ignition delay = ", delay(1e-8, grid(points, 1e-3)).first, " s");

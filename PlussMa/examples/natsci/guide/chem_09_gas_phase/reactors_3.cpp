@@ -48,15 +48,15 @@ int main() {
   const auto mech = oxygen();
   const double total = 101325.0 / (gas_constant() * 3400.0);
   const auto y0 = reactor::make_state(vec({3400.0}), vec({0.2 * total, 0.0, 0.8 * total}).reshape({1, 3}));
-  const std::vector<double> times = {0.0, 1e-4, 1e-3, 1e-2, 1.0};
+  const auto times = vec({0.0, 1e-4, 1e-3, 1e-2, 1.0});
   const auto path = reactor::trajectory(mech, y0, times);
   // an adiabatic, rigid vessel conserves the internal energy density and the number of atoms of each element, while the pressure follows the temperature and the mole count
-  for (std::size_t i = 0; i < times.size(); ++i) {
-    const auto state = path.select(0, static_cast<std::int64_t>(i));
-    out.writeln("t = ", times[i], "  energy density ", reactor::internal_energy_density(mech, state).reshape({-1}).select(0, 0).item<double>(), "  atoms O, Ar ", reactor::element_totals(mech, state), "  p ", reactor::pressure(state).reshape({-1}).select(0, 0).item<double>());
+  for (std::int64_t i = 0; i < times.numel(); ++i) {
+    const auto state = path.select(0, i);
+    out.writeln("t = ", times.select(0, i), "  energy density ", reactor::internal_energy_density(mech, state).reshape({-1}).select(0, 0), "  atoms O, Ar ", reactor::element_totals(mech, state), "  p ", reactor::pressure(state).reshape({-1}).select(0, 0));
   }
   // at the end of the run the reaction has relaxed to equilibrium: [O2] = K_c [O]^2 at the final temperature
-  const auto last = path.select(0, static_cast<std::int64_t>(times.size() - 1));
+  const auto last = path.select(0, times.numel() - 1);
   const double t_end = reactor::temperature(last).reshape({-1}).select(0, 0).item<double>();
   const auto c = reactor::concentrations(last);
   const double kc = (mech.equilibrium_constants(vec({t_end}))).reshape({-1}).select(0, 0).item<double>();

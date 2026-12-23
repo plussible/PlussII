@@ -37,11 +37,11 @@ int main() {
   // the full mass-action model, integrated to each of those times
   const auto y0 = vec({s0, e0, 0.0, 0.0});
   const auto rate = enzymes::mass_action_rates(k1, k_minus, kcat);
-  std::vector<double> full;
-  for (double t : times.items<double>()) {
-    const auto y = dynamics::simulate(rate, y0, 0.0, t, 4000).items<double>();
-    full.push_back(y[0] + y[2]);   // free substrate plus the substrate held in the complex
-  }
+  // each end time is its own integration from 0, so the times run side by side on the cores
+  const auto full = parfor(times, [&](double t) {
+    const auto y = dynamics::simulate(rate, y0, 0.0, t, 4000);
+    return y.select(-1, 0).add(y.select(-1, 2));   // free substrate plus the substrate held in the complex
+  });
   out.writeln("mass-action substrate (free + bound) ", full);
 }
 ```
@@ -124,9 +124,9 @@ int main() {
   const double k1 = 10.0, k_minus = 5.0, kcat = 5.0, s0 = 2.0, km = (k_minus + kcat) / k1;
   for (double e0 : {0.02, 0.1, 0.4}) {
     const auto y0 = vec({s0, e0, 0.0, 0.0});
-    const auto y = (dynamics::simulate(enzymes::mass_action_rates(k1, k_minus, kcat), y0, 0.0, 4.0, 4000)).items<double>();
-    const auto closed = (enzymes::integrated_michaelis_menten(vec({4.0}), s0, kcat * e0, km)).reshape({-1}).select(0, 0).item<double>();
-    out.writeln("enzyme ", e0, ": substrate at t = 4: mass action (free + bound) = ", y[0] + y[2], ", closed form = ", closed);
+    const auto y = dynamics::simulate(enzymes::mass_action_rates(k1, k_minus, kcat), y0, 0.0, 4.0, 4000);
+    const auto closed = enzymes::integrated_michaelis_menten(vec({4.0}), s0, kcat * e0, km);
+    out.writeln("enzyme ", e0, ": substrate at t = 4: mass action (free + bound) = ", y.select(-1, 0).add(y.select(-1, 2)), ", closed form = ", closed);
   }
 }
 ```
@@ -134,9 +134,9 @@ int main() {
 Output
 
 ```text
-enzyme 0.0200: substrate at t = 4: mass action (free + bound) = 1.7422, closed form = 1.7395
-enzyme 0.1000: substrate at t = 4: mass action (free + bound) = 0.8735, closed form = 0.8526
-enzyme 0.4000: substrate at t = 4: mass action (free + bound) = 0.0146, closed form = 0.0049
+enzyme 0.0200: substrate at t = 4: mass action (free + bound) = 1.7422, closed form = [1.7395]
+enzyme 0.1000: substrate at t = 4: mass action (free + bound) = 0.8735, closed form = [0.8526]
+enzyme 0.4000: substrate at t = 4: mass action (free + bound) = 0.0146, closed form = [0.0049]
 ```
 <!-- /example -->
 

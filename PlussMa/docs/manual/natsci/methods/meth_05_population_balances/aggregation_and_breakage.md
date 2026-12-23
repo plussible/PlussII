@@ -96,10 +96,9 @@ int main() {
     const auto grid = pb::geometric_grid(1.0, ratio, bins);
     const pluss::Series kernel = pluss::series::ones({bins, bins}, cfg);
     const auto op = pb::build_aggregation_operator(grid, kernel);
-    std::vector<double> start(static_cast<std::size_t>(bins), 0.0);
-    start[0] = 1.0;
+    const auto start = pluss::series::arange(0, bins, 1, pluss::ScalarType::Float64).eq(0.0).to(pluss::ScalarType::Float64);
     const auto rhs = [&](const pluss::Series &n) { return pb::aggregation_rhs(n, op, kernel); };
-    const pluss::Series n = pb::ssprk3(rhs, pluss::make_series(start, {bins}).to(pluss::ScalarType::Float64), 0.0, t, 400);
+    const pluss::Series n = pb::ssprk3(rhs, start, 0.0, t, 400);
     out.writeln("ratio ", ratio, " (", bins, " bins): clusters ", pb::pivot_moment(n, grid, 0).item<double>(), ", mass ", pb::pivot_moment(n, grid, 1).item<double>(), ", second moment ", pb::pivot_moment(n, grid, 2).item<double>());
   }
 }
@@ -143,10 +142,9 @@ int main() {
     const auto grid = pb::geometric_grid(floor_size, std::sqrt(2.0), bins);
     const auto op = pb::build_breakage_operator(grid, [](double, double y) { return 2.0 / y; }, pluss::series::zeros({1}, cfg));
     const pluss::Series selection = pluss::series::ones({bins}, cfg);
-    std::vector<double> start(static_cast<std::size_t>(bins), 0.0);
-    start.back() = 1.0;
+    const auto start = pluss::series::arange(0, bins, 1, pluss::ScalarType::Float64).eq(static_cast<double>(bins - 1)).to(pluss::ScalarType::Float64);
     const auto rhs = [&](const pluss::Series &n) { return pb::breakage_rhs(n, op, selection); };
-    const pluss::Series n = pb::ssprk3(rhs, pluss::make_series(start, {bins}).to(pluss::ScalarType::Float64), 0.0, 1.0, 400);
+    const pluss::Series n = pb::ssprk3(rhs, start, 0.0, 1.0, 400);
     out.writeln("floor 1/", std::llround(1.0 / floor_size), " (", bins, " bins): particles ", pb::pivot_moment(n, grid, 0).item<double>(), ", mass ", pb::pivot_moment(n, grid, 1).item<double>());
   }
 }
@@ -193,9 +191,7 @@ int main() {
   out.print_defaults(PrintOptions{}.fixed(4).with_sep(""));
   // a monodisperse start on the geometric grid 1, 2, 4, 8, 16: one particle of size 1, stored as a COUNT per pivot bin
   const auto grid = pb::geometric_grid(1.0, 2.0, 5);
-  std::vector<double> counts(5, 0.0);
-  counts[0] = 1.0;
-  const pluss::Series n = vec(counts);
+  const pluss::Series n = vec({1.0, 0.0, 0.0, 0.0, 0.0});
   out.writeln("pivot_moment(counts, 1) = ", pb::pivot_moment(n, grid, 1).item<double>(), "   <- the mass: one particle of size 1");
   out.writeln("moment(counts, 1)       = ", pb::moment(n, grid, 1).item<double>(), "   <- reads the count as a density and multiplies by the bin width");
 }

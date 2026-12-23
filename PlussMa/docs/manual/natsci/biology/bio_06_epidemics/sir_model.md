@@ -175,8 +175,8 @@ int main() {
   const double gamma = 0.2;
   for (double beta : {0.15, 0.4, 0.8}) {
     const auto rate = [&](const pluss::Series &x) { return epi::sis_rate(x, beta, gamma); };
-    const auto end = (dynamics::simulate(rate, vec({0.95, 0.05}), 0.0, 400.0, 8000)).items<double>();
-    out.writeln("beta = ", beta, ": infected fraction after 400 days = ", end[1], ", predicted ", beta > gamma ? 1.0 - gamma / beta : 0.0);
+    const auto end = dynamics::simulate(rate, vec({0.95, 0.05}), 0.0, 400.0, 8000);
+    out.writeln("beta = ", beta, ": infected fraction after 400 days = ", end.select(-1, 1), ", predicted ", beta > gamma ? 1.0 - gamma / beta : 0.0);
   }
 }
 ```

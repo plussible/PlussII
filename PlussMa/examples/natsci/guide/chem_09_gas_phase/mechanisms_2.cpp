@@ -37,11 +37,9 @@ int main() {
   out.print_defaults(PrintOptions{}.fixed(4).with_sep(""));
   const kin::Mechanism m(species(), reactions(), vec({300.0}));
   // net production of X2 and X on a grid of 4 temperatures and 3 compositions at once: shape [4, 3, 2]
-  const auto t = pluss::make_series(std::vector<double>{1000, 1000, 1000, 1500, 1500, 1500, 2000, 2000, 2000, 2500, 2500, 2500}, {4, 3}).to(pluss::ScalarType::Float64);
-  std::vector<double> cs;
-  for (int i = 0; i < 4; ++i)
-    for (double x : {0.9, 0.5, 0.1}) { cs.push_back(x); cs.push_back(1.0 - x); }
-  const auto c = pluss::make_series(cs, {4, 3, 2}).to(pluss::ScalarType::Float64);
+  const auto t = vec({1000.0, 1500.0, 2000.0, 2500.0}).unsqueeze(-1).expand({4, 3}).contiguous();
+  const auto x = vec({0.9, 0.5, 0.1});
+  const auto c = x.unsqueeze(-1).unite(std::vector<pluss::Series>{x.neg().add(1.0).unsqueeze(-1)}, -1).unsqueeze(0).expand({4, 3, 2}).contiguous();
   const auto w = m.net_production_rates(t, c);
   out.writeln("shape of the result ", w.sizes()[0], " x ", w.sizes()[1], " x ", w.sizes()[2]);
   out.writeln("net production of X (mol/m^3/s), rows 1000..2500 K, columns x(X2) = 0.9, 0.5, 0.1");

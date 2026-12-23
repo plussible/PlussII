@@ -23,16 +23,16 @@ int main() {
   OutputEngine out;
   out.print_defaults(PrintOptions{}.fixed(6).with_sep(""));
   const double period = 6.32591398;
-  const double e0 = (mechanics::total_energy(figure_eight(), G).si_value()).reshape({-1}).select(0, 0).item<double>();
+  const auto e0 = mechanics::total_energy(figure_eight(), G).si_value().reshape({-1}).select(0, 0);
   for (int steps : {200, 800, 3200}) {
     auto bodies = figure_eight();
     const auto dt = common::ScalarQuantity<common::Time>::from_si(period / steps);
-    double worst = 0.0;
+    auto worst = e0.mul(0.0);
     for (int i = 0; i < steps; ++i) {
       bodies = mechanics::gravity_step(bodies, dt, G);
-      worst = std::max(worst, std::abs((mechanics::total_energy(bodies, G).si_value()).reshape({-1}).select(0, 0).item<double>() - e0));
+      worst = worst.maximum(mechanics::total_energy(bodies, G).si_value().reshape({-1}).select(0, 0).sub(e0).abs());
     }
-    const auto first = (bodies.position().si_value()).reshape({-1}).items<double>();
-    out.writeln(steps, " steps: body 1 after one period = ", std::vector<double>{first[0], first[1]}, " (started at 0.970004, -0.243088), largest energy error = ", worst);
+    const auto first = bodies.position().si_value().reshape({-1}).slice(0, 0, 2, 1);
+    out.writeln(steps, " steps: body 1 after one period = ", first, " (started at 0.970004, -0.243088), largest energy error = ", worst);
   }
 }

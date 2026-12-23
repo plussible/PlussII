@@ -37,8 +37,7 @@ int main() {
   // the same properties per kilogram: one molar mass for each species
   const auto masses = common::SeriesQuantity<thermo::MolarMass>::from_si(vec({0.0280134, 0.0319988, 0.01801528}));
   const auto m = thermo::mass_props(model, temperature, masses);
-  const auto cp = m.cp.si_value().reshape({-1}).items<double>();
-  out.writeln("temperature (K)       = ", std::vector<double>{300.0, 800.0, 1500.0, 2500.0});
+  out.writeln("temperature (K)       = ", vec({300.0, 800.0, 1500.0, 2500.0}));
   const auto cps = m.cp.si_value().reshape({4, 3});
   out.writeln("cp of N2 (J/kg/K)     = ", cps.select(1, 0));
   out.writeln("cp of O2 (J/kg/K)     = ", cps.select(1, 1));

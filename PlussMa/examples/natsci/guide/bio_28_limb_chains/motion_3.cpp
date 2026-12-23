@@ -18,11 +18,11 @@ int main() {
   // Coriolis and centrifugal forces: bias_forces h(q, qdot) at one pose for three joint speeds. With zero speed only gravity is left
   const auto q = vec({0.0, 60.0 * deg});
   for (double speed : {0.0, 2.0, 4.0})
-    out.writeln("shoulder speed ", std::vector<double>{speed}, " rad/s   h = ", chain::bias_forces(limb, q, vec({speed, 0.0})));
+    out.writeln("shoulder speed ", speed, " rad/s   h = ", chain::bias_forces(limb, q, vec({speed, 0.0})));
   // the speed-dependent part is quadratic in the speeds: remove gravity (the speed-0 value) and divide by speed squared
-  const auto h0 = (chain::bias_forces(limb, q, vec({0.0, 0.0}))).items<double>();
+  const auto h0 = chain::bias_forces(limb, q, vec({0.0, 0.0}));
   for (double speed : {2.0, 4.0}) {
-    const auto h = (chain::bias_forces(limb, q, vec({speed, 0.0}))).items<double>();
-    out.writeln("(h - h0) / speed^2 at ", std::vector<double>{speed}, " ", std::vector<double>{(h[0] - h0[0]) / (speed * speed), (h[1] - h0[1]) / (speed * speed)});
+    const auto h = chain::bias_forces(limb, q, vec({speed, 0.0}));
+    out.writeln("(h - h0) / speed^2 at ", speed, " ", h.sub(h0).div(speed * speed));
   }
 }

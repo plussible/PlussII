@@ -34,23 +34,24 @@ int main() {
   data.initial = vec({0.4, 1.0, 2.5, 6.0});
   data.substrate = inhibited(data.times, data.initial, 0.01, 11);
   const auto result = fitting::fit_product_inhibition(data, fitting::initial_guess(data, true));
-  const auto beta = result.fit.beta.reshape({-1}).items<double>();
+  const auto beta = result.fit.beta.reshape({-1});
 
   // a held-out experiment: starting concentration 4, new noise. Predict it from the fit and compare with the measurements
   const auto s0 = vec({4.0});
   const auto held = inhibited(data.times, s0, 0.01, 99);
-  const auto rate = [&](const pluss::Series &x) { return x.mul(-beta[0]).div(x.sub(4.0).neg().div(beta[2]).add(1.0).mul(beta[1]).add(x)); };
-  std::vector<double> predicted;
+  const auto rate = [&](const pluss::Series &x) { return x.mul(beta.select(0, 0).neg()).div(x.sub(4.0).neg().div(beta.select(0, 2)).add(1.0).mul(beta.select(0, 1)).add(x)); };
+  std::vector<pluss::Series> frames;
   double now = 0.0;
   pluss::Series s = s0;
   for (double next : data.times.items<double>()) {
     s = dynamics::simulate(rate, s, now, next, 200);
     now = next;
-    predicted.push_back(s.reshape({-1}).select(0, 0).item<double>());
+    frames.push_back(s);
   }
+  const auto predicted = frames.front().unite(std::vector<pluss::Series>(frames.begin() + 1, frames.end()), 0);
   out.writeln("held-out measurements  ", held);
   out.writeln("predicted by the fit   ", predicted);
-  const auto residual = held.reshape({held.numel()}).sub(vec(predicted));
-  out.writeln("rms prediction error   ", std::vector<double>{residual.square().mean().sqrt().item<double>()});
-  out.writeln("size of the noise      ", std::vector<double>{0.01});
+  const auto residual = held.reshape({held.numel()}).sub(predicted);
+  out.writeln("rms prediction error   ", residual.square().mean().sqrt());
+  out.writeln("size of the noise      ", 0.01);
 }

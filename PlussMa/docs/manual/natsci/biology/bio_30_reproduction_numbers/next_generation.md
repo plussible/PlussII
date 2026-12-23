@@ -94,9 +94,9 @@ int main() {
   const auto k = epi::next_generation(epi::treatment_split(p), dfe);
   out.writeln("next-generation matrix (E, I rows) ", k);
   // new infections appear only as exposed people (row E); the second row is zero. The dominant eigenvalue of K is R0
-  const auto a = k.reshape({-1}).items<double>();
-  const double trace = a[0] + a[3], det = a[0] * a[3] - a[1] * a[2];
-  out.writeln("dominant eigenvalue from the 2x2 formula ", std::vector<double>{0.5 * (trace + std::sqrt(trace * trace - 4.0 * det))});
+  const auto a = k.reshape({-1});
+  const auto trace = a.select(0, 0).add(a.select(0, 3)), det = a.select(0, 0).mul(a.select(0, 3)).sub(a.select(0, 1).mul(a.select(0, 2)));
+  out.writeln("dominant eigenvalue from the 2x2 formula ", trace.add(trace.square().sub(det.mul(4.0)).sqrt()).mul(0.5));
   out.writeln("reproduction_number                   ", epi::reproduction_number(epi::treatment_split(p), dfe));
 }
 ```
@@ -105,7 +105,7 @@ Output
 
 ```text
 next-generation matrix (E, I rows) [[2.3873, 4.3767], [0.0000, 0.0000]]
-dominant eigenvalue from the 2x2 formula [2.3873]
+dominant eigenvalue from the 2x2 formula 2.3873
 reproduction_number                   2.3873
 ```
 <!-- /example -->

@@ -69,16 +69,16 @@ int main() {
   const auto temperature = common::TemperaturePoint<pluss::Series>::from_si(vec({300.0, 1000.0, 2000.0}));
   const auto p = thermo::props(model, temperature);
   // one row per temperature, one column per species: N2, O2, H2O
-  const auto cp = p.cp.si_value().reshape({-1}).items<double>(), h = p.h.si_value().reshape({-1}).items<double>(), s = p.s.si_value().reshape({-1}).items<double>(), g = p.g.si_value().reshape({-1}).items<double>();
+  const auto cp = p.cp.si_value(), h = p.h.si_value(), s = p.s.si_value(), g = p.g.si_value();
   const double T[3] = {300.0, 1000.0, 2000.0};
   for (int i = 0; i < 3; ++i) {
     out.writeln("T = ", T[i], " K");
-    out.writeln("  cp (J/mol/K) = ", std::vector<double>{cp[3 * i], cp[3 * i + 1], cp[3 * i + 2]});
-    out.writeln("  h (kJ/mol)   = ", std::vector<double>{h[3 * i] / 1e3, h[3 * i + 1] / 1e3, h[3 * i + 2] / 1e3});
-    out.writeln("  s (J/mol/K)  = ", std::vector<double>{s[3 * i], s[3 * i + 1], s[3 * i + 2]});
-    out.writeln("  g (kJ/mol)   = ", std::vector<double>{g[3 * i] / 1e3, g[3 * i + 1] / 1e3, g[3 * i + 2] / 1e3});
+    out.writeln("  cp (J/mol/K) = ", cp.select(0, i));
+    out.writeln("  h (kJ/mol)   = ", h.select(0, i).div(1e3));
+    out.writeln("  s (J/mol/K)  = ", s.select(0, i));
+    out.writeln("  g (kJ/mol)   = ", g.select(0, i).div(1e3));
   }
-  out.writeln("g - (h - T s) for water at 2000 K = ", g[8] - (h[8] - 2000.0 * s[8]));
+  out.writeln("g - (h - T s) for water at 2000 K = ", g.select(0, 2).select(0, 2).sub(h.select(0, 2).select(0, 2).sub(s.select(0, 2).select(0, 2).mul(2000.0))));
 }
 ```
 
@@ -101,7 +101,7 @@ T = 2000.000 K
   h (kJ/mol)   = [56.132, 59.205, -168.788]
   s (J/mol/K)  = [251.985, 268.770, 264.916]
   g (kJ/mol)   = [-447.839, -478.335, -698.619]
-g - (h - T s) for water at 2000 K = 0.000
+g - (h - T s) for water at 2000 K = -0.000
 ```
 <!-- /example -->
 
@@ -152,8 +152,7 @@ int main() {
   // the same properties per kilogram: one molar mass for each species
   const auto masses = common::SeriesQuantity<thermo::MolarMass>::from_si(vec({0.0280134, 0.0319988, 0.01801528}));
   const auto m = thermo::mass_props(model, temperature, masses);
-  const auto cp = m.cp.si_value().reshape({-1}).items<double>();
-  out.writeln("temperature (K)       = ", std::vector<double>{300.0, 800.0, 1500.0, 2500.0});
+  out.writeln("temperature (K)       = ", vec({300.0, 800.0, 1500.0, 2500.0}));
   const auto cps = m.cp.si_value().reshape({4, 3});
   out.writeln("cp of N2 (J/kg/K)     = ", cps.select(1, 0));
   out.writeln("cp of O2 (J/kg/K)     = ", cps.select(1, 1));

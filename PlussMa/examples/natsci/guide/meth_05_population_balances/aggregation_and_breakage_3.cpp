@@ -18,10 +18,9 @@ int main() {
     const auto grid = pb::geometric_grid(floor_size, std::sqrt(2.0), bins);
     const auto op = pb::build_breakage_operator(grid, [](double, double y) { return 2.0 / y; }, pluss::series::zeros({1}, cfg));
     const pluss::Series selection = pluss::series::ones({bins}, cfg);
-    std::vector<double> start(static_cast<std::size_t>(bins), 0.0);
-    start.back() = 1.0;
+    const auto start = pluss::series::arange(0, bins, 1, pluss::ScalarType::Float64).eq(static_cast<double>(bins - 1)).to(pluss::ScalarType::Float64);
     const auto rhs = [&](const pluss::Series &n) { return pb::breakage_rhs(n, op, selection); };
-    const pluss::Series n = pb::ssprk3(rhs, pluss::make_series(start, {bins}).to(pluss::ScalarType::Float64), 0.0, 1.0, 400);
+    const pluss::Series n = pb::ssprk3(rhs, start, 0.0, 1.0, 400);
     out.writeln("floor 1/", std::llround(1.0 / floor_size), " (", bins, " bins): particles ", pb::pivot_moment(n, grid, 0).item<double>(), ", mass ", pb::pivot_moment(n, grid, 1).item<double>());
   }
 }

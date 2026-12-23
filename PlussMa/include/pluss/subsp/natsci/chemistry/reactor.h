@@ -107,6 +107,15 @@ integrate(const kinetics::Mechanism &m, const Series &y0, double t_end,
       options);
 }
 
+// The same with the times as a rank-one Series.
+[[nodiscard]] inline Series trajectory(const kinetics::Mechanism &m,
+                                       const Series &y0, const Series &times,
+                                       bool adiabatic = true,
+                                       const stiff::Options &options = {}) {
+  dynamics::require(times.dim() == 1, "reactor::trajectory: times must be a rank-one Series");
+  return trajectory(m, y0, times.items<double>(), adiabatic, options);
+}
+
 // Time of the steepest temperature rise on a sampled grid (ignition delay by
 // the maximum-dT/dt definition); T is [len(times), ...] and the result [...].
 [[nodiscard]] inline Series max_slope_time(const std::vector<double> &times,
@@ -134,6 +143,11 @@ integrate(const kinetics::Mechanism &m, const Series &y0, double t_end,
       .mul(mid)
       .sum(0, false)
       .div(is_best.to(slope.scalar_type()).sum(0, false));
+}
+[[nodiscard]] inline Series max_slope_time(const Series &times,
+                                           const Series &temperature_path) {
+  dynamics::require(times.dim() == 1, "reactor::max_slope_time: times must be a rank-one Series");
+  return max_slope_time(times.items<double>(), temperature_path);
 }
 
 } // namespace pluss::subsp::natsci::chemistry::reactor

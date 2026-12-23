@@ -138,9 +138,12 @@ int main() {
   auto u = pluss::series::arange(0, 400, 1, pluss::ScalarType::Float64).lt(40.0).to(pluss::ScalarType::Float64).reshape({1, 400});    // one species, 400 cells
   const auto reaction = [](const pluss::Series &v) { return diffusion::fisher_kpp_reaction(v, 1.0); };
   const auto position = [&](const pluss::Series &field) {
-    const auto f = field.reshape({-1}).items<double>();
-    for (std::size_t i = 1; i < f.size(); ++i) if (f[i] < 0.5) return 0.25 * (i - 1 + (f[i - 1] - 0.5) / (f[i - 1] - f[i]));
-    return 100.0;
+    const auto f = field.reshape({-1});
+    const auto below = f.lt(0.5);
+    if (!below.any().item<bool>()) return 100.0;
+    const auto i = below.to(pluss::ScalarType::Float64).argmax().item<std::int64_t>();   // the first cell under one half
+    const auto left = f.select(0, i - 1), right = f.select(0, i);
+    return left.sub(0.5).div(left.sub(right)).add(static_cast<double>(i - 1)).mul(0.25).item<double>();
   };
   double previous_time = 0.0, previous_x = position(u);
   for (double t : {10.0, 20.0, 30.0, 40.0}) {
@@ -201,11 +204,11 @@ int main() {
   // the explicit stepper needs steps small enough for the grid: 50 cells of width 0.2, D = 1
   const auto grid = spatial::box({50}, {10.0});
   out.writeln("largest stable step for D = 1: ", spatial::max_stable_dt(grid, 1.0), " (RK4 tolerates about 1.39 times that)");
-  std::vector<double> bump(50, 0.0); bump[25] = 1.0;
+  const auto bump = pluss::series::arange(0, 50, 1, pluss::ScalarType::Float64).eq(25.0).to(pluss::ScalarType::Float64);
   const auto no_growth = [](const pluss::Series &v) { return diffusion::fisher_kpp_reaction(v, 0.0); };
   for (std::int64_t steps : {5, 500}) {
     try {
-      const auto u = spatial::integrate(vec(bump).reshape({1, 50}), vec({1.0}), grid, no_growth, 0.0, 5.0, steps);
+      const auto u = spatial::integrate(bump.reshape({1, 50}), vec({1.0}), grid, no_growth, 0.0, 5.0, steps);
       out.writeln(steps, " steps over 5 time units: largest density ", (u.max()).reshape({-1}).select(0, 0).item<double>());
     } catch (const pluss::Error &e) { out.writeln(steps, " steps over 5 time units: ", e.message()); }
   }

@@ -94,8 +94,8 @@ int main() {
   const auto t = pluss::series::arange(0, 401, 1, pluss::ScalarType::Float64).mul(0.02);
   for (double delta : {0.0, 1.0, 2.0, 4.0}) {
     const auto h = quantum::op(sx.mul(omega / 2.0).add(sz.mul(delta / 2.0)));
-    const auto p = (quantum::prob(quantum::schrod(h, lower, t)).select(-1, 1)).items<double>();
-    out.writeln("detuning ", delta, ": peak probability of the upper level = ", *std::max_element(p.begin(), p.end()), ", predicted ", omega * omega / (omega * omega + delta * delta));
+    const auto p = quantum::prob(quantum::schrod(h, lower, t)).select(-1, 1);
+    out.writeln("detuning ", delta, ": peak probability of the upper level = ", p.amax(), ", predicted ", omega * omega / (omega * omega + delta * delta));
   }
 }
 ```

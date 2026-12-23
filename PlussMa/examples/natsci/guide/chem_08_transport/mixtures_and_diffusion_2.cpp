@@ -27,11 +27,11 @@ int main() {
   out.writeln("air viscosity (micro Pa s)        ", model.mixture_viscosity(sp, air).mul(1e6));
   out.writeln("air conductivity (mW / m / K)     ", model.mixture_conductivity(sp, air).mul(1e3));
   // a hydrogen-nitrogen mixture across composition: x_H2 = 0.1 ... 0.9 on a leading axis
-  std::vector<double> rows;
-  for (double x : {0.1, 0.3, 0.5, 0.7, 0.9}) { rows.push_back(1.0 - x); rows.push_back(0.0); rows.push_back(0.0); rows.push_back(0.0); rows.push_back(x); }
-  const auto mix = mat(rows, 5, 5);
+  const auto xh = vec({0.1, 0.3, 0.5, 0.7, 0.9});
+  const auto zeros3 = xh.mul(0.0).unsqueeze(-1).expand({5, 3}).contiguous();
+  const auto mix = xh.neg().add(1.0).unsqueeze(-1).unite(std::vector<pluss::Series>{zeros3, xh.unsqueeze(-1)}, -1);
   const auto sp5 = model.species_properties(vec({300.0, 300.0, 300.0, 300.0, 300.0}), mat(std::vector<double>{3.5, 3.5, 2.5, 2.5, 3.5, 3.5, 3.5, 2.5, 2.5, 3.5, 3.5, 3.5, 2.5, 2.5, 3.5, 3.5, 3.5, 2.5, 2.5, 3.5, 3.5, 3.5, 2.5, 2.5, 3.5}, 5, 5));
-  out.writeln("x(H2)                        ", std::vector<double>{0.1, 0.3, 0.5, 0.7, 0.9});
+  out.writeln("x(H2)                        ", xh);
   out.writeln("viscosity (micro Pa s)       ", model.mixture_viscosity(sp5, mix).mul(1e6));
   out.writeln("conductivity (mW / m / K)    ", model.mixture_conductivity(sp5, mix).mul(1e3));
 }

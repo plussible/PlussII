@@ -30,6 +30,5 @@ int main() {
   const auto cp = mat({2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5}, 4, 5);
   const auto eta = model.species_properties(t, cp).viscosity.select(-1, 2);
   out.writeln("argon viscosity at 200, 400, 800, 1600 K (micro Pa s) ", eta.mul(1e6));
-  const auto v = eta.items<double>();
-  out.writeln("local exponent between neighbours                      ", std::vector<double>{std::log2(v[1] / v[0]), std::log2(v[2] / v[1]), std::log2(v[3] / v[2])});
+  out.writeln("local exponent between neighbours                      ", eta.slice(0, 1, 4, 1).div(eta.slice(0, 0, 3, 1)).log2());
 }

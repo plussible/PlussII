@@ -23,7 +23,6 @@ int main() {
   options.t_end = 100.0;
   options.max_spikes = 20;
   const auto run = neuro::simulate_izhikevich(state0, 10.0, p, options);
-  const auto t = run.times.reshape({-1}).items<double>();
   const int count = static_cast<int>(run.count.reshape({-1}).select(0, 0).item<double>());
   const auto slots = run.times.reshape({run.times.numel()});
   const double all = slots.slice(0, 0, 20, 1).sum().item<double>(), real = slots.slice(0, 0, count, 1).sum().item<double>();

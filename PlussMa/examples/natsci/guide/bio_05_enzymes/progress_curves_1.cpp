@@ -21,10 +21,10 @@ int main() {
   // the full mass-action model, integrated to each of those times
   const auto y0 = vec({s0, e0, 0.0, 0.0});
   const auto rate = enzymes::mass_action_rates(k1, k_minus, kcat);
-  std::vector<double> full;
-  for (double t : times.items<double>()) {
-    const auto y = dynamics::simulate(rate, y0, 0.0, t, 4000).items<double>();
-    full.push_back(y[0] + y[2]);   // free substrate plus the substrate held in the complex
-  }
+  // each end time is its own integration from 0, so the times run side by side on the cores
+  const auto full = parfor(times, [&](double t) {
+    const auto y = dynamics::simulate(rate, y0, 0.0, t, 4000);
+    return y.select(-1, 0).add(y.select(-1, 2));   // free substrate plus the substrate held in the complex
+  });
   out.writeln("mass-action substrate (free + bound) ", full);
 }

@@ -33,6 +33,6 @@ int main() {
   out.writeln("angular momentum   = ", mechanics::angular_momentum(bodies).si_value());
   // the acceleration of each body: the pull of the other two
   out.writeln("acceleration (one row per body):");
-  const auto a = (mechanics::gravity(bodies, G).si_value()).reshape({-1}).items<double>();
-  for (int i = 0; i < 3; ++i) out.writeln("  ", std::vector<double>{a[3 * i], a[3 * i + 1], a[3 * i + 2]});
+  const auto a = mechanics::gravity(bodies, G).si_value();
+  for (int i = 0; i < 3; ++i) out.writeln("  ", a.select(0, i));
 }

@@ -29,18 +29,18 @@ int main() {
   const auto grid = spatial::make_box_grid({5}, {Len::from_si(0.25)});
   const pluss::Series x = centres(grid, 0);
   const auto u = common::SeriesQuantity<Field>::from_si(x.mul(2.0));
-  out.writeln("cell values: ", u.si_value().host<double>()[0], " ", u.si_value().host<double>()[1], " ", u.si_value().host<double>()[2], " ", u.si_value().host<double>()[3], " ", u.si_value().host<double>()[4]);
+  out.writeln("cell values: ", u.si_value());
 
   // value rules (u fixed on the wall) and flux rules (du/dx fixed on the wall)
   const auto walls = spatial::make_bounds<Field>(grid, {spatial::value_bc(spatial::Face{0, spatial::Side::Low}, Value::from_si(0.0)),
                                                         spatial::value_bc(spatial::Face{0, spatial::Side::High}, Value::from_si(2.5))});
   const auto g1 = spatial::ghosts(u, grid, walls, 0);
-  out.writeln("value rules u = 0 and u = 2.5: ghost cells ", g1.low.si_value().item<double>(), " and ", g1.high.si_value().item<double>(), "  (2 * wall value - nearest cell)");
-  out.writeln("   derivative at every cell: ", spatial::partial(u, grid, walls, 0).si_value().host<double>()[0], " ... ", spatial::partial(u, grid, walls, 0).si_value().host<double>()[4], "   (exact 2)");
+  out.writeln("value rules u = 0 and u = 2.5: ghost cells ", g1.low.si_value(), " and ", g1.high.si_value(), "  (2 * wall value - nearest cell)");
+  out.writeln("   derivative at every cell: ", spatial::partial(u, grid, walls, 0).si_value().select(0, 0), " ... ", spatial::partial(u, grid, walls, 0).si_value().select(0, 4), "   (exact 2)");
 
   const auto slopes = spatial::make_bounds<Field>(grid, {spatial::flux_bc(spatial::Face{0, spatial::Side::Low}, Slope::from_si(-2.0)),
                                                          spatial::flux_bc(spatial::Face{0, spatial::Side::High}, Slope::from_si(2.0))});
   const auto g2 = spatial::ghosts(u, grid, slopes, 0);
-  out.writeln("flux rules -2 (low wall) and +2 (high wall), the derivative along the outward normal: ghost cells ", g2.low.si_value().item<double>(), " and ", g2.high.si_value().item<double>(), "  (nearest cell + flux * cell width)");
-  out.writeln("   second derivative with these rules, largest value: ", spatial::second_partial(u, grid, slopes, 0).si_value().abs().max().item<double>());
+  out.writeln("flux rules -2 (low wall) and +2 (high wall), the derivative along the outward normal: ghost cells ", g2.low.si_value(), " and ", g2.high.si_value(), "  (nearest cell + flux * cell width)");
+  out.writeln("   second derivative with these rules, largest value: ", spatial::second_partial(u, grid, slopes, 0).si_value().abs().max());
 }

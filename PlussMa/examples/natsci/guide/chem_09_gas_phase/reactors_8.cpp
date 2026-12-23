@@ -43,12 +43,12 @@ int main() {
   chem::reactor::stiff::Options tight;
   tight.max_steps = 5;
   const auto short_run = rx::integrate(m, y0, 1e-2, true, tight);
-  out.writeln("5 steps allowed: converged ", short_run.converged ? "yes" : "no", ", reached time (microseconds) ", std::vector<double>{short_run.t * 1e6});
+  out.writeln("5 steps allowed: converged ", short_run.converged ? "yes" : "no", ", reached time (microseconds) ", short_run.t * 1e6);
   const auto full = rx::integrate(m, y0, 1e-2, true);
-  out.writeln("default budget : converged ", full.converged ? "yes" : "no", ", reached time (microseconds) ", std::vector<double>{full.t * 1e6});
+  out.writeln("default budget : converged ", full.converged ? "yes" : "no", ", reached time (microseconds) ", full.t * 1e6);
   // a sampling grid that is too coarse puts the steepest-change time at the middle of an interval
-  const std::vector<double> coarse{0.0, 1e-3, 1e-2};
-  const std::vector<double> fine{0.0, 2e-7, 5e-7, 1e-6, 2e-6, 5e-6, 1e-5, 1e-4};
+  const auto coarse = vec({0.0, 1e-3, 1e-2});
+  const auto fine = vec({0.0, 2e-7, 5e-7, 1e-6, 2e-6, 5e-6, 1e-5, 1e-4});
   out.writeln("steepest cooling, coarse grid (microseconds) ", rx::max_slope_time(coarse, rx::trajectory(m, y0, coarse, true).select(-1, 0).neg()).mul(1e6));
   out.writeln("steepest cooling, fine grid (microseconds)   ", rx::max_slope_time(fine, rx::trajectory(m, y0, fine, true).select(-1, 0).neg()).mul(1e6));
 }

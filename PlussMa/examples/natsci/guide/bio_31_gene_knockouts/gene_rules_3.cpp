@@ -22,13 +22,11 @@ int main() {
   out.print_defaults(PrintOptions{}.fixed(4).with_sep(""));
   // the rule grammar: "and", "or", parentheses and the symbols & && | ||, any capitalisation; "and" binds tighter than "or"
   const metabolism::GeneRules rules({"a & b", "a && (b || c)", "a AND b OR c", "(a or b) and c", "a | b and c"}, {"a", "b", "c"});
-  out.writeln("genes ", std::vector<double>{static_cast<double>(rules.gene_count())});
+  out.writeln("genes ", rules.gene_count());
   // all eight combinations of three genes present/absent
-  std::vector<double> rows;
-  for (int bits = 0; bits < 8; ++bits)
-    for (int g = 0; g < 3; ++g) rows.push_back((bits >> g) & 1 ? 1.0 : 0.0);
-  const auto present = pluss::make_series(rows, {8, 3}).to(pluss::ScalarType::Float64);
+  const auto combination = pluss::series::arange(0, 8, 1, pluss::ScalarType::Float64).unsqueeze(-1);
+  const auto present = combination.div(pluss::series::make({1.0, 2.0, 4.0}).to(pluss::ScalarType::Float64)).floor().remainder(2.0);   // bit g of the row number
   const auto active = rules.active(present);
   for (int bits = 0; bits < 8; ++bits)
-    out.writeln("a,b,c present = ", std::vector<double>{static_cast<double>(bits & 1), static_cast<double>((bits >> 1) & 1), static_cast<double>((bits >> 2) & 1)}, "  active reactions ", active.select(0, bits));
+    out.writeln("a,b,c present = ", present.select(0, bits), "  active reactions ", active.select(0, bits));
 }

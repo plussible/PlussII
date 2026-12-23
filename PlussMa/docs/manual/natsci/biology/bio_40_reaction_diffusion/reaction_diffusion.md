@@ -103,10 +103,11 @@ int main() {
   const auto grid = spatial::box({cells}, {length});
   for (double a : {0.1, 0.3, 0.5, 0.7}) {
     const auto reaction = [&](const pluss::Series &u) { return u.mul(u.neg().add(1.0)).mul(u.sub(a)).mul(r); };
-    std::vector<double> u0(cells, 0.0);
-    for (std::int64_t i = 0; i < 200; ++i) u0[i] = 1.0;              // the left half starts at u = 1
-    auto u = vec(u0).unsqueeze(0);
-    const auto front = [&](const pluss::Series &s) { const auto v = s.reshape({-1}).items<double>(); std::int64_t i = 0; while (i < cells && v[i] > 0.5) ++i; return i * h; };
+    auto u = pluss::series::arange(0, cells, 1, pluss::ScalarType::Float64).lt(200.0).to(pluss::ScalarType::Float64).unsqueeze(0);   // the left half starts at u = 1
+    const auto front = [&](const pluss::Series &s) {   // the first cell at or under one half
+      const auto low = s.reshape({-1}).le(0.5);
+      return (low.any().item<bool>() ? low.to(pluss::ScalarType::Float64).argmax().item<std::int64_t>() : cells) * h;
+    };
     const double x0 = front(u);
     u = spatial::integrate(u, vec({D}), grid, reaction, 0.0, 10.0, 1000);
     const double x1 = front(u);
@@ -163,13 +164,16 @@ int main() {
   const auto position = pluss::series::arange(0, cells, 1, pluss::ScalarType::Float64).mul(2 * M_PI / cells);
   const auto ripple = position.mul(7.0).sin().mul(0.01).add(position.mul(3.0).cos().mul(0.005)).add(a);
   auto s = ripple.unsqueeze(0).unite(std::vector<pluss::Series>{ripple.mul(0.0).add(b / a).unsqueeze(0)}, 0);
-  const auto peaks = [&](const pluss::Series &state) { const auto u = state.select(0, 0).items<double>(); int n = 0; for (std::int64_t i = 0; i < cells; ++i) if (u[i] > u[(i + cells - 1) % cells] && u[i] >= u[(i + 1) % cells] && u[i] > a * 1.3) ++n; return n; };
+  const auto peaks = [&](const pluss::Series &state) {   // cells above both neighbours (the ends are joined) and above 1.3 a
+    const auto u = state.select(0, 0);
+    return u.gt(u.roll(1, 0)).logical_and(u.ge(u.roll(-1, 0))).logical_and(u.gt(a * 1.3)).sum();
+  };
   double t = 0.0;
   for (double target : {5.0, 50.0, 150.0}) {
     s = spatial::integrate(s, vec({1.0, 10.0}), grid, reaction, t, target, static_cast<std::int64_t>((target - t) / 0.002));
     t = target;
-    const auto u = s.select(0, 0).items<double>();
-    out.writeln("time ", t, ": u ranges over [", *std::min_element(u.begin(), u.end()), ", ", *std::max_element(u.begin(), u.end()), "], peaks of u: ", peaks(s));
+    const auto u = s.select(0, 0);
+    out.writeln("time ", t, ": u ranges over [", u.amin(), ", ", u.amax(), "], peaks of u: ", peaks(s));
   }
 }
 ```

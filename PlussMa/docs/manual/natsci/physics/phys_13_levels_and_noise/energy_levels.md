@@ -115,9 +115,9 @@ int main() {
   const auto x_total = plus(plus(quantum::tensor(quantum::tensor(pauli_x(), identity2()), identity2()), quantum::tensor(quantum::tensor(identity2(), pauli_x()), identity2())), quantum::tensor(quantum::tensor(identity2(), identity2()), pauli_x()));
   for (double field : {0.0, 0.5, 1.0, 2.0, 5.0}) {
     const auto h = chain(field);
-    const auto levels = (quantum::spectrum(h).values).items<double>();
+    const auto levels = quantum::spectrum(h).values;
     const auto g = quantum::ground(h);
-    out.writeln("field ", field, ": ground energy ", levels[0], ", gap to the next level ", levels[1] - levels[0], ", mean X per spin ", quantum::expect(x_total, g).real().reshape({-1}).select(0, 0).item<double>() / 3.0);
+    out.writeln("field ", field, ": ground energy ", levels.select(0, 0), ", gap to the next level ", levels.select(0, 1).sub(levels.select(0, 0)), ", mean X per spin ", quantum::expect(x_total, g).real().reshape({-1}).select(0, 0).div(3.0));
   }
 }
 ```
@@ -171,20 +171,20 @@ int main() {
   out.print_defaults(PrintOptions{}.fixed(4).with_sep(""));
   const auto h = chain(1.0);
   const auto levels = quantum::spectrum(h);
-  const auto e = levels.values.items<double>();
+  const auto e = levels.values;
   // the columns of the eigenvector matrix are the energy eigenstates; a state in one level only is stationary
   const auto first = quantum::ket(levels.vectors.value().select(-1, 0), h.spaces());
   const auto second = quantum::ket(levels.vectors.value().select(-1, 1), h.spaces());
   const auto times_ = vec({0.0, 1.0, 2.0, 5.0});
   out.writeln("overlap with the ground state at t = 0, 1, 2, 5, starting in it: ", quantum::fidelity(first, quantum::schrod(h, first, times_)));
   // a superposition of the two lowest levels beats at their gap: it returns to itself after 2 pi / gap
-  const double gap = e[1] - e[0], revival = 2.0 * std::numbers::pi / gap;
+  const auto gap = e.select(0, 1).sub(e.select(0, 0)), revival = gap.reciprocal().mul(2.0 * std::numbers::pi);
   const auto mixed = quantum::normalize(quantum::ket(first.value().add(second.value()), h.spaces()));
-  const auto t = vec({0.0, revival / 4.0, revival / 2.0, revival});
+  const auto t = revival.mul(vec({0.0, 0.25, 0.5, 1.0}));
   out.writeln("gap = ", gap, ", revival time 2 pi / gap = ", revival);
   out.writeln("t / revival time            = ", t.div(revival));
   out.writeln("overlap with the start      = ", quantum::fidelity(mixed, quantum::schrod(h, mixed, t)));
-  out.writeln("energy at every time        = ", quantum::expect(h, quantum::schrod(h, mixed, t)).real(), " (the mean of ", e[0], " and ", e[1], " is ", 0.5 * (e[0] + e[1]), ")");
+  out.writeln("energy at every time        = ", quantum::expect(h, quantum::schrod(h, mixed, t)).real(), " (the mean of ", e.select(0, 0), " and ", e.select(0, 1), " is ", e.select(0, 0).add(e.select(0, 1)).mul(0.5), ")");
 }
 ```
 

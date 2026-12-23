@@ -28,12 +28,12 @@ int main() {
   };
   // three pendulums released from rest at different heights, advanced together by one call per step
   auto state = mechanics::make_phase(common::SeriesQuantity<Coordinate>::from_si(col({0.5, 1.5, 2.5})), common::SeriesQuantity<Momentum>::from_si(col({0.0, 0.0, 0.0})));
-  const auto start_energy = (mechanics::hamiltonian(energy, state).value.si_value()).items<double>();
+  const auto start_energy = mechanics::hamiltonian(energy, state).value.si_value();
   const auto step = common::ScalarQuantity<common::Time>::from_si(0.05);
   for (int k = 0; k < 200; ++k) state = mechanics::symplectic_step(state, step, potential, kinetic);
   out.writeln("after time 10:  angle    = ", state.coordinate().si_value());
   out.writeln("                momentum = ", state.momentum().si_value());
-  const auto end_energy = (mechanics::hamiltonian(energy, state).value.si_value()).items<double>();
+  const auto end_energy = mechanics::hamiltonian(energy, state).value.si_value();
   out.writeln("energy at the start      = ", start_energy);
   out.writeln("energy at time 10        = ", end_energy);
 }

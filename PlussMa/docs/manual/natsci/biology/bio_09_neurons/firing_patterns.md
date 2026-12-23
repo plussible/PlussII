@@ -41,13 +41,9 @@ int main() {
   options.max_spikes = 200;
   const auto run = neuro::simulate_izhikevich(state0, 10.0, p, options);
   out.writeln("regular spiking, chattering, low-threshold spiking, fast spiking: spikes in 500 ms = ", run.count);
-  const auto t = run.times.reshape({-1}).items<double>();
   const std::vector<std::string> names = {"regular spiking", "chattering", "low-threshold spiking", "fast spiking"};
-  for (int lane = 0; lane < 4; ++lane) {
-    std::vector<double> first;
-    for (int k = 0; k < 6; ++k) first.push_back(t[lane * 200 + k]);
-    out.writeln(names[lane], ": first spike times (ms) ", first);
-  }
+  for (int lane = 0; lane < 4; ++lane)
+    out.writeln(names[lane], ": first spike times (ms) ", run.times.select(0, lane).slice(0, 0, 6, 1));
 }
 ```
 
@@ -194,7 +190,6 @@ int main() {
   options.t_end = 100.0;
   options.max_spikes = 20;
   const auto run = neuro::simulate_izhikevich(state0, 10.0, p, options);
-  const auto t = run.times.reshape({-1}).items<double>();
   const int count = static_cast<int>(run.count.reshape({-1}).select(0, 0).item<double>());
   const auto slots = run.times.reshape({run.times.numel()});
   const double all = slots.slice(0, 0, 20, 1).sum().item<double>(), real = slots.slice(0, 0, count, 1).sum().item<double>();

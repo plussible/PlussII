@@ -65,20 +65,15 @@ int main() {
   out.print_defaults(PrintOptions{}.sci(3).with_sep(""));
   const auto mech = hydrogen();
   // five starting temperatures run side by side as lanes: each is stoichiometric H2/O2/Ar at 1 atm, seeded with a trace of H atoms
-  const std::vector<double> starts = {1000.0, 1100.0, 1200.0, 1300.0, 1400.0};
-  std::vector<double> c;
-  for (const double t0 : starts) {
-    const double total = 101325.0 / (gas_constant() * t0);
-    for (const double x : {0.2, 1e-8, 0.0, 0.1, 0.0, 0.0, 0.7}) c.push_back(x * total);
-  }
-  const auto y0 = reactor::make_state(vec(starts), vec(c).reshape({5, 7}));
-  std::vector<double> times;
-  for (int i = 0; i <= 240; ++i) times.push_back(1e-7 * std::pow(10.0, 7.0 * i / 240.0));
+  const auto starts = vec({1000.0, 1100.0, 1200.0, 1300.0, 1400.0});
+  const auto total = starts.reciprocal().mul(101325.0 / gas_constant());                                         // mol/m^3 at 1 atm, one per start
+  const auto y0 = reactor::make_state(starts, total.unsqueeze(-1).mul(vec({0.2, 1e-8, 0.0, 0.1, 0.0, 0.0, 0.7}).unsqueeze(0)));   // [5, 7]
+  const auto times = pluss::series::linspace(0.0, 7.0, 241, pluss::ScalarType::Float64).mul(std::log(10.0)).exp().mul(1e-7);
   const auto path = reactor::trajectory(mech, y0, times);  // [times, lanes, 8]
   const auto temperature = reactor::temperature(path);       // [times, lanes]
   out.writeln("start (K)           ", starts);
   out.writeln("ignition delay (s)  ", reactor::max_slope_time(times, temperature));
   out.writeln("final T (K)         ", temperature.select(0, 240));
   // the heat released: the final temperature rise above the start
-  out.writeln("temperature rise (K)", temperature.select(0, 240).sub(vec(starts)));
+  out.writeln("temperature rise (K)", temperature.select(0, 240).sub(starts));
 }

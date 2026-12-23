@@ -39,10 +39,8 @@ int main() {
   // the voltage at which an ion is in balance (Nernst): concentrations in mM, RT/F = 26.7 mV at body temperature
   const auto outside = vec({145.0, 4.0, 110.0, 2.0});     // Na+, K+, Cl-, Ca2+
   const auto inside = vec({12.0, 140.0, 10.0, 0.0001});
-  const auto valence = std::vector<double>{1.0, 1.0, -1.0, 2.0};
-  std::vector<double> e;
-  for (int i = 0; i < 4; ++i) e.push_back((membrane::nernst(outside.select(0, i), inside.select(0, i), valence[i], 26.7)).reshape({-1}).select(0, 0).item<double>());
-  out.writeln("equilibrium voltages (mV) for Na, K, Cl, Ca = ", e);
+  const auto valence = vec({1.0, 1.0, -1.0, 2.0});
+  out.writeln("equilibrium voltages (mV) for Na, K, Cl, Ca = ", membrane::nernst(outside, inside, valence, 26.7));
 }
 ```
 

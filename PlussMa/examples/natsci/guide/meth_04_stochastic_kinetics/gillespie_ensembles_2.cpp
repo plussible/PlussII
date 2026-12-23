@@ -17,9 +17,7 @@ int main() {
     return s.mul(i).mul(beta / n).unsqueeze(-1).unite(std::vector<pluss::Series>{i.mul(gamma).unsqueeze(-1)}, -1);
   };
   const std::int64_t replicates = 4000;
-  std::vector<double> start;
-  for (std::int64_t r = 0; r < replicates; ++r) start.insert(start.end(), {n - 1.0, 1.0, 0.0});
-  const pluss::Series x0 = pluss::series::make(start, {replicates, 3}).to(pluss::ScalarType::Float64);
+  const pluss::Series x0 = pluss::series::make({n - 1.0, 1.0, 0.0}).to(pluss::ScalarType::Float64).unsqueeze(0).expand({replicates, 3}).contiguous();
 
   common::ssa::SsaOptions options;
   options.seed = 7;

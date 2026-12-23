@@ -96,12 +96,11 @@ int main() {
   // 2 H2 + O2 diluted in argon at 1 atm and 1200 K, seeded with a trace of H atoms; concentrations in mol/m^3 in the order H2, H, O, O2, OH, H2O, AR
   const double total = 101325.0 / (gas_constant() * 1200.0);
   const auto y0 = reactor::make_state(vec({1200.0}), vec({0.2 * total, 1e-8 * total, 0.0, 0.1 * total, 0.0, 0.0, 0.7 * total}).reshape({1, 7}));
-  std::vector<double> times;
-  for (int i = 0; i <= 120; ++i) times.push_back(1e-7 * std::pow(10.0, 5.0 * i / 120.0));
+  const auto times = pluss::series::linspace(0.0, 5.0, 121, pluss::ScalarType::Float64).mul(std::log(10.0)).exp().mul(1e-7);   // 121 times from 1e-7 to 1e-2 s, equal ratios
   const auto path = reactor::trajectory(mech, y0, times);
   const auto temperature = reactor::temperature(path);  // [times, 1]
-  out.writeln("time (s)        ", std::vector<double>{times[0], times[40], times[60], times[80], times[100], times[120]});
-  out.writeln("temperature (K) ", std::vector<double>{(temperature).reshape({-1}).select(0, 0).item<double>(), (temperature).reshape({-1}).select(0, 40).item<double>(), (temperature).reshape({-1}).select(0, 60).item<double>(), (temperature).reshape({-1}).select(0, 80).item<double>(), (temperature).reshape({-1}).select(0, 100).item<double>(), (temperature).reshape({-1}).select(0, 120).item<double>()});
+  out.writeln("time (s)        ", times.take(pluss::series::make(std::vector<std::int64_t>{0, 40, 60, 80, 100, 120})));
+  out.writeln("temperature (K) ", temperature.reshape({-1}).take(pluss::series::make(std::vector<std::int64_t>{0, 40, 60, 80, 100, 120})));
   out.writeln("ignition delay  ", reactor::max_slope_time(times, temperature));
 }
 ```
@@ -191,22 +190,17 @@ int main() {
   out.print_defaults(PrintOptions{}.sci(3).with_sep(""));
   const auto mech = hydrogen();
   // five starting temperatures run side by side as lanes: each is stoichiometric H2/O2/Ar at 1 atm, seeded with a trace of H atoms
-  const std::vector<double> starts = {1000.0, 1100.0, 1200.0, 1300.0, 1400.0};
-  std::vector<double> c;
-  for (const double t0 : starts) {
-    const double total = 101325.0 / (gas_constant() * t0);
-    for (const double x : {0.2, 1e-8, 0.0, 0.1, 0.0, 0.0, 0.7}) c.push_back(x * total);
-  }
-  const auto y0 = reactor::make_state(vec(starts), vec(c).reshape({5, 7}));
-  std::vector<double> times;
-  for (int i = 0; i <= 240; ++i) times.push_back(1e-7 * std::pow(10.0, 7.0 * i / 240.0));
+  const auto starts = vec({1000.0, 1100.0, 1200.0, 1300.0, 1400.0});
+  const auto total = starts.reciprocal().mul(101325.0 / gas_constant());                                         // mol/m^3 at 1 atm, one per start
+  const auto y0 = reactor::make_state(starts, total.unsqueeze(-1).mul(vec({0.2, 1e-8, 0.0, 0.1, 0.0, 0.0, 0.7}).unsqueeze(0)));   // [5, 7]
+  const auto times = pluss::series::linspace(0.0, 7.0, 241, pluss::ScalarType::Float64).mul(std::log(10.0)).exp().mul(1e-7);
   const auto path = reactor::trajectory(mech, y0, times);  // [times, lanes, 8]
   const auto temperature = reactor::temperature(path);       // [times, lanes]
   out.writeln("start (K)           ", starts);
   out.writeln("ignition delay (s)  ", reactor::max_slope_time(times, temperature));
   out.writeln("final T (K)         ", temperature.select(0, 240));
   // the heat released: the final temperature rise above the start
-  out.writeln("temperature rise (K)", temperature.select(0, 240).sub(vec(starts)));
+  out.writeln("temperature rise (K)", temperature.select(0, 240).sub(starts));
 }
 ```
 
@@ -306,8 +300,8 @@ int main() {
   out.writeln("[OH] (mol/m^3)  ", c.select(-1, 4));
   out.writeln("T (K)           ", reactor::temperature(path));
   // the growth rate of the radical pool, from the last two samples of [OH]
-  const auto oh = c.select(-1, 4).reshape({-1}).items<double>();
-  out.writeln("growth rate of [OH] (1/s) ", std::log(oh[6] / oh[5]) / 5e-6);
+  const auto oh = c.select(-1, 4).reshape({-1});
+  out.writeln("growth rate of [OH] (1/s) ", oh.select(0, 6).div(oh.select(0, 5)).log().div(5e-6));
 }
 ```
 
@@ -409,13 +403,11 @@ int main() {
     return reactor::make_state(vec({1200.0}), vec({0.2 * total, h_fraction * total, 0.0, 0.1 * total, 0.0, 0.0, 0.7 * total}).reshape({1, 7}));
   };
   const auto grid = [](int points, double end) {
-    std::vector<double> times;
-    for (int i = 0; i <= points; ++i) times.push_back(1e-7 * std::pow(end / 1e-7, static_cast<double>(i) / points));
-    return times;
+    return pluss::series::linspace(0.0, std::log(end / 1e-7), points + 1, pluss::ScalarType::Float64).exp().mul(1e-7);   // points + 1 times, equal ratios
   };
-  const auto delay = [&](double seed, const std::vector<double> &times) {
+  const auto delay = [&](double seed, const pluss::Series &times) {
     const auto t = reactor::temperature(reactor::trajectory(mech, state(seed), times));
-    return std::make_pair(reactor::max_slope_time(times, t).reshape({-1}).select(0, 0).item<double>(), (t.select(0, static_cast<std::int64_t>(times.size()) - 1)).reshape({-1}).select(0, 0).item<double>() - 1200.0);
+    return std::make_pair(reactor::max_slope_time(times, t).reshape({-1}).select(0, 0).item<double>(), (t.select(0, times.numel() - 1)).reshape({-1}).select(0, 0).item<double>() - 1200.0);
   };
   // 1. the delay is read from a sampled path, so it is only as fine as the grid
   for (const int points : {20, 80, 320}) out.writeln(points, " points:   ignition delay = ", delay(1e-8, grid(points, 1e-3)).first, " s");

@@ -17,8 +17,8 @@ int main() {
   const double vmax = 10.0;
   const auto slope = [&](auto v, double b) {                    // slope of 1/v against 1/A between A = 1 and A = 2, at substrate B = b
     const auto a = vec({1.0, 2.0});
-    const auto inv = v(a, vec({b, b})).reciprocal().template items<double>();
-    return (inv[0] - inv[1]) / (1.0 / 1.0 - 1.0 / 2.0);
+    const auto inv = v(a, vec({b, b})).reciprocal();
+    return inv.select(0, 0).sub(inv.select(0, 1)).div(1.0 / 1.0 - 1.0 / 2.0);
   };
   const auto ordered = [&](const pluss::Series &a, const pluss::Series &b) { return enzymes::ordered_bibi_rapid(a, b, vmax, 2.0, 3.0); };
   const auto random = [&](const pluss::Series &a, const pluss::Series &b) { return enzymes::random_bibi_rapid(a, b, vmax, 2.0, 3.0, 0.5); };

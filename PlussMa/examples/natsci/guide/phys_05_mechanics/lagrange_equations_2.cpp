@@ -24,7 +24,7 @@ int main() {
   const auto angles = std::vector<double>{0.2, 1.0, 2.0, 3.0};
   const auto state = mechanics::make_tangent(common::SeriesQuantity<Coordinate>::from_si(col(angles)), common::SeriesQuantity<Velocity>::from_si(col({0.7, 0.7, 0.7, 0.7})));
   const auto result = mechanics::lagrange(pendulum, state);
-  const auto analytic = (col(angles).sin().neg()).reshape({-1}).items<double>();
+  const auto analytic = col(angles).sin().neg().reshape({-1});
   out.writeln("angle q                 = ", angles);
   out.writeln("momentum p = dL/dv      = ", result.momentum.si_value());
   out.writeln("acceleration            = ", result.flow.velocity.si_value());

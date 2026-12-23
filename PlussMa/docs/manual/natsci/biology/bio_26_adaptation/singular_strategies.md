@@ -209,12 +209,12 @@ int main() {
   for (double sa : {1.5, 0.5}) {
     const auto fitness = landscape(1.0, sa);
     auto x = vec({1.5});
-    std::vector<double> path;
+    std::vector<pluss::Series> path;   // the distance at the steps asked for
     for (int step = 1; step <= 60; ++step) {
       x = x.add(community::selection_gradient(fitness, x).mul(0.5));
-      if (step == 10 || step == 30 || step == 60) path.push_back(std::abs(x.reshape({-1}).select(0, 0).item<double>()));
+      if (step == 10 || step == 30 || step == 60) path.push_back(x.reshape({-1}).slice(0, 0, 1, 1).abs());
     }
-    out.writeln("competition width ", sa, ": distance of the trait from x = 0 after 10, 30, 60 steps = ", path);
+    out.writeln("competition width ", sa, ": distance of the trait from x = 0 after 10, 30, 60 steps = ", path.front().unite(std::vector<pluss::Series>(path.begin() + 1, path.end()), 0));
   }
 }
 ```

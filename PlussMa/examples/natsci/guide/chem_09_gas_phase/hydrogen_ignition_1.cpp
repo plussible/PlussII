@@ -68,11 +68,10 @@ int main() {
   // 2 H2 + O2 diluted in argon at 1 atm and 1200 K, seeded with a trace of H atoms; concentrations in mol/m^3 in the order H2, H, O, O2, OH, H2O, AR
   const double total = 101325.0 / (gas_constant() * 1200.0);
   const auto y0 = reactor::make_state(vec({1200.0}), vec({0.2 * total, 1e-8 * total, 0.0, 0.1 * total, 0.0, 0.0, 0.7 * total}).reshape({1, 7}));
-  std::vector<double> times;
-  for (int i = 0; i <= 120; ++i) times.push_back(1e-7 * std::pow(10.0, 5.0 * i / 120.0));
+  const auto times = pluss::series::linspace(0.0, 5.0, 121, pluss::ScalarType::Float64).mul(std::log(10.0)).exp().mul(1e-7);   // 121 times from 1e-7 to 1e-2 s, equal ratios
   const auto path = reactor::trajectory(mech, y0, times);
   const auto temperature = reactor::temperature(path);  // [times, 1]
-  out.writeln("time (s)        ", std::vector<double>{times[0], times[40], times[60], times[80], times[100], times[120]});
-  out.writeln("temperature (K) ", std::vector<double>{(temperature).reshape({-1}).select(0, 0).item<double>(), (temperature).reshape({-1}).select(0, 40).item<double>(), (temperature).reshape({-1}).select(0, 60).item<double>(), (temperature).reshape({-1}).select(0, 80).item<double>(), (temperature).reshape({-1}).select(0, 100).item<double>(), (temperature).reshape({-1}).select(0, 120).item<double>()});
+  out.writeln("time (s)        ", times.take(pluss::series::make(std::vector<std::int64_t>{0, 40, 60, 80, 100, 120})));
+  out.writeln("temperature (K) ", temperature.reshape({-1}).take(pluss::series::make(std::vector<std::int64_t>{0, 40, 60, 80, 100, 120})));
   out.writeln("ignition delay  ", reactor::max_slope_time(times, temperature));
 }

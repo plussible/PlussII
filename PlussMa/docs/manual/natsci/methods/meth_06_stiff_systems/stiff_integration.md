@@ -46,10 +46,9 @@ int main() {
   out.print_defaults(PrintOptions{}.sci(5).with_sep(""));
   const pluss::Series y0 = pluss::make_series(std::vector<double>{1.0, 0.0, 0.0}, {3}).to(pluss::ScalarType::Float64);
   const auto r = stiff::integrate(robertson, y0, 0.0, 40.0);
-  const auto y = r.y.host<double>();
-  out.writeln("y(40) = [", y[0], ", ", y[1], ", ", y[2], "]   (reference 7.158e-01, 9.185e-06, 2.842e-01)");
+  out.writeln("y(40) = ", r.y, "   (reference 7.158e-01, 9.185e-06, 2.842e-01)");
   out.print_defaults(PrintOptions{}.fixed(10).with_sep(""));
-  out.writeln("mass balance y1 + y2 + y3 - 1 = ", y[0] + y[1] + y[2] - 1.0);
+  out.writeln("mass balance y1 + y2 + y3 - 1 = ", r.y.sum().sub(1.0));
   out.writeln("converged: ", r.converged ? "yes" : "no", ", accepted steps ", r.steps, ", rejected steps ", r.rejected);
   out.writeln("rate evaluations ", r.rhs_evaluations, ", Jacobian evaluations ", r.jacobian_evaluations);
 }
@@ -102,10 +101,9 @@ int main() {
   const pluss::Series y0 = pluss::make_series(std::vector<double>{2.0, 0.0}, {2}).to(pluss::ScalarType::Float64);
   const auto numeric = stiff::integrate(vdp, y0, 0.0, 200.0);
   const auto analytic = stiff::integrate(vdp, y0, 0.0, 200.0, stiff::Options{}, vdp_jacobian);
-  const auto a = numeric.y.host<double>(), b = analytic.y.host<double>();
-  out.writeln("finite-difference Jacobian: y(200) = [", a[0], ", ", a[1], "], ", numeric.steps, " steps, ", numeric.rhs_evaluations, " rate evaluations, ", numeric.jacobian_evaluations, " Jacobians");
-  out.writeln("analytic Jacobian:         y(200) = [", b[0], ", ", b[1], "], ", analytic.steps, " steps, ", analytic.rhs_evaluations, " rate evaluations, ", analytic.jacobian_evaluations, " Jacobians");
-  out.writeln("largest difference between the two answers: ", numeric.y.sub(analytic.y).abs().max().item<double>());
+  out.writeln("finite-difference Jacobian: y(200) = ", numeric.y, ", ", numeric.steps, " steps, ", numeric.rhs_evaluations, " rate evaluations, ", numeric.jacobian_evaluations, " Jacobians");
+  out.writeln("analytic Jacobian:         y(200) = ", analytic.y, ", ", analytic.steps, " steps, ", analytic.rhs_evaluations, " rate evaluations, ", analytic.jacobian_evaluations, " Jacobians");
+  out.writeln("largest difference between the two answers: ", numeric.y.sub(analytic.y).abs().max());
 }
 ```
 

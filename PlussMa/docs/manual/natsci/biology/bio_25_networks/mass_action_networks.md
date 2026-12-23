@@ -105,8 +105,7 @@ int main() {
   const auto steady = reaction::steady_state(network, k, vec({1.0, 1.0, 0.1, 1.0}), conservation, totals);
   out.writeln("steady state (E, S, C, P) = ", steady.state);
   out.writeln("converged = ", steady.converged ? "yes" : "no", " after ", steady.iterations, " iterations, largest rate ", steady.residual.reshape({-1}).select(0, 0).item<double>());
-  const auto s = steady.state.items<double>();
-  out.writeln("flux through the enzyme (kcat C) = ", 5.0 * s[2], ", product removal (k5 P) = ", 1.0 * s[3], ", substrate supply = 2");
+  out.writeln("flux through the enzyme (kcat C) = ", steady.state.select(-1, 2).mul(5.0), ", product removal (k5 P) = ", steady.state.select(-1, 3).mul(1.0), ", substrate supply = 2");
   // several parameter sets at once: three supply rates, three steady states from one call (the enzyme can pass at most kcat * 1 = 5 per unit time)
   const auto supply = vec({0.5, 2.0, 4.0});
   const auto ks = vec({10.0, 5.0, 5.0, 0.5, 1.0, 10.0, 5.0, 5.0, 2.0, 1.0, 10.0, 5.0, 5.0, 4.0, 1.0}).reshape({3, 5});

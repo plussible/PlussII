@@ -31,8 +31,8 @@ int main() {
   const auto x_total = plus(plus(quantum::tensor(quantum::tensor(pauli_x(), identity2()), identity2()), quantum::tensor(quantum::tensor(identity2(), pauli_x()), identity2())), quantum::tensor(quantum::tensor(identity2(), identity2()), pauli_x()));
   for (double field : {0.0, 0.5, 1.0, 2.0, 5.0}) {
     const auto h = chain(field);
-    const auto levels = (quantum::spectrum(h).values).items<double>();
+    const auto levels = quantum::spectrum(h).values;
     const auto g = quantum::ground(h);
-    out.writeln("field ", field, ": ground energy ", levels[0], ", gap to the next level ", levels[1] - levels[0], ", mean X per spin ", quantum::expect(x_total, g).real().reshape({-1}).select(0, 0).item<double>() / 3.0);
+    out.writeln("field ", field, ": ground energy ", levels.select(0, 0), ", gap to the next level ", levels.select(0, 1).sub(levels.select(0, 0)), ", mean X per spin ", quantum::expect(x_total, g).real().reshape({-1}).select(0, 0).div(3.0));
   }
 }

@@ -99,8 +99,8 @@ int main() {
   };
   const auto p = ipm::discretize(survival_growth, m), f = ipm::discretize(fecundity, m);
   // how long a plant of each size is expected to live (in years), and the net reproductive rate
-  const auto life = ipm::life_expectancy(p).items<double>();
-  out.writeln("life expectancy of a plant of size 0.5, 2.5, 5, 7.5, 9.5 = ", std::vector<double>{life[5], life[25], life[50], life[75], life[95]});
+  const auto life = ipm::life_expectancy(p);
+  out.writeln("life expectancy of a plant of size 0.5, 2.5, 5, 7.5, 9.5 = ", life.take(pluss::series::make(std::vector<std::int64_t>{5, 25, 50, 75, 95})));
   out.writeln("net reproductive rate R0 = ", ipm::net_reproductive_rate(p, f));
   // lambda of the full model and the elasticity of lambda to survival-growth versus fecundity
   const auto a = p.add(f);
@@ -201,8 +201,8 @@ int main() {
   for (double upper : {4.0, 10.0}) {
     const auto m = ipm::mesh(0.0, upper, 100);
     const auto a = ipm::discretize(growth, m);
-    const auto kept = a.sum(0).items<double>();          // the share of each column's offspring that lands on the mesh
-    out.writeln("mesh up to ", upper, ": a plant of size 0.5 keeps ", kept[std::int64_t(0.5 / upper * 100)], " of its offspring on the mesh, a plant of size 3 keeps ", kept[std::int64_t(3.0 / upper * 100)]);
+    const auto kept = a.sum(0);          // the share of each column's offspring that lands on the mesh
+    out.writeln("mesh up to ", upper, ": a plant of size 0.5 keeps ", kept.select(0, std::int64_t(0.5 / upper * 100)), " of its offspring on the mesh, a plant of size 3 keeps ", kept.select(0, std::int64_t(3.0 / upper * 100)));
   }
   // a population with R0 of one or less does not spread, and the speed formula has no minimum to find
   const auto mgf = [](const pluss::Series &s) { return s.square().mul(2.0).exp(); };

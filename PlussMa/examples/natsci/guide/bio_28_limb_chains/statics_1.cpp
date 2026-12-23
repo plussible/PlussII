@@ -18,13 +18,13 @@ int main() {
   // joint angles are relative: the shoulder at 30 degrees above horizontal, the elbow bent a further 45 degrees
   const auto q = vec({30.0 * deg, 45.0 * deg});
   const auto k = chain::forward_kinematics(limb, q);
-  out.writeln("links                         ", std::vector<double>{static_cast<double>(limb.links())});
+  out.writeln("links                         ", limb.links());
   out.writeln("joint x (base, elbow, hand)   ", k.joint_x);
   out.writeln("joint y (base, elbow, hand)   ", k.joint_y);
   out.writeln("centre of mass x              ", k.com_x);
   out.writeln("centre of mass y              ", k.com_y);
   // absolute angle of the forearm is the sum of the two relative angles: 75 degrees, so the hand is 0.25 m from the elbow along that direction
-  const auto jx = k.joint_x.items<double>(), jy = k.joint_y.items<double>();
-  out.writeln("forearm length from the joints ", std::vector<double>{std::hypot(jx[2] - jx[1], jy[2] - jy[1])});
-  out.writeln("forearm direction (degrees)    ", std::vector<double>{std::atan2(jy[2] - jy[1], jx[2] - jx[1]) / deg});
+  const auto forearm_x = k.joint_x.select(0, 2).sub(k.joint_x.select(0, 1)), forearm_y = k.joint_y.select(0, 2).sub(k.joint_y.select(0, 1));
+  out.writeln("forearm length from the joints ", forearm_x.square().add(forearm_y.square()).sqrt());
+  out.writeln("forearm direction (degrees)    ", forearm_y.atan2(forearm_x).div(deg));
 }

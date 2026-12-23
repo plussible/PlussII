@@ -87,9 +87,9 @@ int main() {
   // an isothermal vessel at 2000 K, 1 atm, started with pure X2; concentration state y = [T, c_X2, c_X]
   const double c0 = 101325.0 / (r_gas * 2000.0);
   const auto y0 = rx::make_state(vec({2000.0}), pluss::make_series(std::vector<double>{c0, 0.0}, {1, 2}).to(pluss::ScalarType::Float64));
-  const std::vector<double> times{0.0, 1e-6, 1e-5, 1e-4, 1e-3};
+  const auto times = vec({0.0, 1e-6, 1e-5, 1e-4, 1e-3});
   const auto path = rx::trajectory(m, y0, times, false);
-  out.writeln("time (microseconds) ", std::vector<double>{0.0, 1.0, 10.0, 100.0, 1000.0});
+  out.writeln("time (microseconds) ", times.mul(1e6));
   out.writeln("c(X2) (mol/m^3)      ", path.select(-1, 1));
   out.writeln("c(X)  (mol/m^3)      ", path.select(-1, 2));
   out.writeln("temperature (K)      ", path.select(-1, 0));
@@ -171,7 +171,7 @@ int main() {
   out.writeln("initial total concentration (mol/m^3) ", total);
   out.writeln("initial pressure (Pa)                 ", reactor::pressure(y0));
   // follow the closed, adiabatic vessel over a range of times
-  const std::vector<double> times = {0.0, 1e-5, 1e-4, 1e-3, 1e-2, 1e-1};
+  const auto times = vec({0.0, 1e-5, 1e-4, 1e-3, 1e-2, 1e-1});
   const auto path = reactor::trajectory(mech, y0, times);  // [times, 1, 1 + 3]
   out.writeln("time (s)        ", times);
   out.writeln("temperature (K) ", reactor::temperature(path));
@@ -250,15 +250,15 @@ int main() {
   const auto mech = oxygen();
   const double total = 101325.0 / (gas_constant() * 3400.0);
   const auto y0 = reactor::make_state(vec({3400.0}), vec({0.2 * total, 0.0, 0.8 * total}).reshape({1, 3}));
-  const std::vector<double> times = {0.0, 1e-4, 1e-3, 1e-2, 1.0};
+  const auto times = vec({0.0, 1e-4, 1e-3, 1e-2, 1.0});
   const auto path = reactor::trajectory(mech, y0, times);
   // an adiabatic, rigid vessel conserves the internal energy density and the number of atoms of each element, while the pressure follows the temperature and the mole count
-  for (std::size_t i = 0; i < times.size(); ++i) {
-    const auto state = path.select(0, static_cast<std::int64_t>(i));
-    out.writeln("t = ", times[i], "  energy density ", reactor::internal_energy_density(mech, state).reshape({-1}).select(0, 0).item<double>(), "  atoms O, Ar ", reactor::element_totals(mech, state), "  p ", reactor::pressure(state).reshape({-1}).select(0, 0).item<double>());
+  for (std::int64_t i = 0; i < times.numel(); ++i) {
+    const auto state = path.select(0, i);
+    out.writeln("t = ", times.select(0, i), "  energy density ", reactor::internal_energy_density(mech, state).reshape({-1}).select(0, 0), "  atoms O, Ar ", reactor::element_totals(mech, state), "  p ", reactor::pressure(state).reshape({-1}).select(0, 0));
   }
   // at the end of the run the reaction has relaxed to equilibrium: [O2] = K_c [O]^2 at the final temperature
-  const auto last = path.select(0, static_cast<std::int64_t>(times.size() - 1));
+  const auto last = path.select(0, times.numel() - 1);
   const double t_end = reactor::temperature(last).reshape({-1}).select(0, 0).item<double>();
   const auto c = reactor::concentrations(last);
   const double kc = (mech.equilibrium_constants(vec({t_end}))).reshape({-1}).select(0, 0).item<double>();
@@ -409,15 +409,14 @@ int main() {
   const double r_gas = pluss::ma::natsci::common::constants::codata2022::molar_gas_constant.measurement.value().si_value();  // J/(mol K), read inside a function
   // three isothermal vessels at 1400, 1700 and 2000 K, each 1 atm of pure X2: one call, three lanes
   const auto t = vec({1400.0, 1700.0, 2000.0});
-  std::vector<double> c;
-  for (double tk : {1400.0, 1700.0, 2000.0}) { c.push_back(101325.0 / (r_gas * tk)); c.push_back(0.0); }
-  const auto y0 = rx::make_state(t, pluss::make_series(c, {3, 2}).to(pluss::ScalarType::Float64));
-  const std::vector<double> times{0.0, 1e-5, 1e-4, 1e-3, 1e-2};
+  const auto x2 = t.reciprocal().mul(101325.0 / r_gas);   // mol/m^3 of X2 at 1 atm
+  const auto y0 = rx::make_state(t, x2.unsqueeze(-1).unite(std::vector<pluss::Series>{x2.mul(0.0).unsqueeze(-1)}, -1));
+  const auto times = vec({0.0, 1e-5, 1e-4, 1e-3, 1e-2});
   const auto path = rx::trajectory(m, y0, times, false);
   out.writeln("shape [times, vessels, 1 + species] ", path.sizes()[0], " x ", path.sizes()[1], " x ", path.sizes()[2]);
-  out.writeln("fraction of X2 left at 10, 100, 1000, 10000 microseconds, vessel at 1400 K ", path.slice(0, 1, 5, 1).select(-1, 1).select(-1, 0).div(c[0]));
-  out.writeln("1700 K ", path.slice(0, 1, 5, 1).select(-1, 1).select(-1, 1).div(c[2]));
-  out.writeln("2000 K ", path.slice(0, 1, 5, 1).select(-1, 1).select(-1, 2).div(c[4]));
+  out.writeln("fraction of X2 left at 10, 100, 1000, 10000 microseconds, vessel at 1400 K ", path.slice(0, 1, 5, 1).select(-1, 1).select(-1, 0).div(x2.select(0, 0)));
+  out.writeln("1700 K ", path.slice(0, 1, 5, 1).select(-1, 1).select(-1, 1).div(x2.select(0, 1)));
+  out.writeln("2000 K ", path.slice(0, 1, 5, 1).select(-1, 1).select(-1, 2).div(x2.select(0, 2)));
 }
 ```
 
@@ -665,12 +664,12 @@ int main() {
   chem::reactor::stiff::Options tight;
   tight.max_steps = 5;
   const auto short_run = rx::integrate(m, y0, 1e-2, true, tight);
-  out.writeln("5 steps allowed: converged ", short_run.converged ? "yes" : "no", ", reached time (microseconds) ", std::vector<double>{short_run.t * 1e6});
+  out.writeln("5 steps allowed: converged ", short_run.converged ? "yes" : "no", ", reached time (microseconds) ", short_run.t * 1e6);
   const auto full = rx::integrate(m, y0, 1e-2, true);
-  out.writeln("default budget : converged ", full.converged ? "yes" : "no", ", reached time (microseconds) ", std::vector<double>{full.t * 1e6});
+  out.writeln("default budget : converged ", full.converged ? "yes" : "no", ", reached time (microseconds) ", full.t * 1e6);
   // a sampling grid that is too coarse puts the steepest-change time at the middle of an interval
-  const std::vector<double> coarse{0.0, 1e-3, 1e-2};
-  const std::vector<double> fine{0.0, 2e-7, 5e-7, 1e-6, 2e-6, 5e-6, 1e-5, 1e-4};
+  const auto coarse = vec({0.0, 1e-3, 1e-2});
+  const auto fine = vec({0.0, 2e-7, 5e-7, 1e-6, 2e-6, 5e-6, 1e-5, 1e-4});
   out.writeln("steepest cooling, coarse grid (microseconds) ", rx::max_slope_time(coarse, rx::trajectory(m, y0, coarse, true).select(-1, 0).neg()).mul(1e6));
   out.writeln("steepest cooling, fine grid (microseconds)   ", rx::max_slope_time(fine, rx::trajectory(m, y0, fine, true).select(-1, 0).neg()).mul(1e6));
 }
@@ -679,8 +678,8 @@ int main() {
 Output
 
 ```text
-5 steps allowed: converged no, reached time (microseconds) [0.0017]
-default budget : converged yes, reached time (microseconds) [10000.0000]
+5 steps allowed: converged no, reached time (microseconds) 0.0017
+default budget : converged yes, reached time (microseconds) 10000.0000
 steepest cooling, coarse grid (microseconds) [500.0000]
 steepest cooling, fine grid (microseconds)   [0.1000]
 ```

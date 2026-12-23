@@ -76,6 +76,6 @@ int main() {
   out.writeln("[OH] (mol/m^3)  ", c.select(-1, 4));
   out.writeln("T (K)           ", reactor::temperature(path));
   // the growth rate of the radical pool, from the last two samples of [OH]
-  const auto oh = c.select(-1, 4).reshape({-1}).items<double>();
-  out.writeln("growth rate of [OH] (1/s) ", std::log(oh[6] / oh[5]) / 5e-6);
+  const auto oh = c.select(-1, 4).reshape({-1});
+  out.writeln("growth rate of [OH] (1/s) ", oh.select(0, 6).div(oh.select(0, 5)).log().div(5e-6));
 }

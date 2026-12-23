@@ -29,6 +29,14 @@ inline Series nernst(const Series &outside, const Series &inside, double valence
   return outside.div(inside).log().mul(rt_over_f / valence);
 }
 
+// The same for several ions at once: valence has the shape of the concentrations (or broadcasts against them).
+inline Series nernst(const Series &outside, const Series &inside, const Series &valence, double rt_over_f) {
+  dynamics::require_positive(outside, "nernst: outside");
+  dynamics::require_positive(inside, "nernst: inside");
+  dynamics::require(!valence.eq(0.0).any().item<bool>(), "nernst: valence must be non-zero");
+  return outside.div(inside).log().mul(valence.reciprocal().mul(rt_over_f));
+}
+
 // GHK voltage for monovalent ions: cations enter as (P, out, in), anions as
 // (P, out, in) with their roles swapped inside the logarithm.
 // permeability/outside/inside: [..., n_ions]; sign: +1 cation, -1 anion [n_ions].

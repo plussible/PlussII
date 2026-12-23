@@ -203,25 +203,26 @@ int main() {
   data.initial = vec({0.4, 1.0, 2.5, 6.0});
   data.substrate = inhibited(data.times, data.initial, 0.01, 11);
   const auto result = fitting::fit_product_inhibition(data, fitting::initial_guess(data, true));
-  const auto beta = result.fit.beta.reshape({-1}).items<double>();
+  const auto beta = result.fit.beta.reshape({-1});
 
   // a held-out experiment: starting concentration 4, new noise. Predict it from the fit and compare with the measurements
   const auto s0 = vec({4.0});
   const auto held = inhibited(data.times, s0, 0.01, 99);
-  const auto rate = [&](const pluss::Series &x) { return x.mul(-beta[0]).div(x.sub(4.0).neg().div(beta[2]).add(1.0).mul(beta[1]).add(x)); };
-  std::vector<double> predicted;
+  const auto rate = [&](const pluss::Series &x) { return x.mul(beta.select(0, 0).neg()).div(x.sub(4.0).neg().div(beta.select(0, 2)).add(1.0).mul(beta.select(0, 1)).add(x)); };
+  std::vector<pluss::Series> frames;
   double now = 0.0;
   pluss::Series s = s0;
   for (double next : data.times.items<double>()) {
     s = dynamics::simulate(rate, s, now, next, 200);
     now = next;
-    predicted.push_back(s.reshape({-1}).select(0, 0).item<double>());
+    frames.push_back(s);
   }
+  const auto predicted = frames.front().unite(std::vector<pluss::Series>(frames.begin() + 1, frames.end()), 0);
   out.writeln("held-out measurements  ", held);
   out.writeln("predicted by the fit   ", predicted);
-  const auto residual = held.reshape({held.numel()}).sub(vec(predicted));
-  out.writeln("rms prediction error   ", std::vector<double>{residual.square().mean().sqrt().item<double>()});
-  out.writeln("size of the noise      ", std::vector<double>{0.01});
+  const auto residual = held.reshape({held.numel()}).sub(predicted);
+  out.writeln("rms prediction error   ", residual.square().mean().sqrt());
+  out.writeln("size of the noise      ", 0.01);
 }
 ```
 
@@ -230,8 +231,8 @@ Output
 ```text
 held-out measurements  [[3.6737, 3.3757, 3.1326, 2.9174, 2.5556, 2.2785, 2.0122, 1.7007, 1.4530, 1.1979]]
 predicted by the fit   [3.6569, 3.3717, 3.1273, 2.9138, 2.5547, 2.2616, 2.0161, 1.7132, 1.4682, 1.2066]
-rms prediction error   [0.0105]
-size of the noise      [0.0100]
+rms prediction error   0.0105
+size of the noise      0.0100
 ```
 <!-- /example -->
 
@@ -288,8 +289,8 @@ Output
 
 ```text
 fitted (Vmax, Km, Kp)    [[0.8995, 1.3915, 252.6111]]
-standard errors          [[0.0039, 0.0191, 230.8011]]
-95% interval, lower      [[0.8917, 1.3527, -215.0364]]
+standard errors          [[0.0039, 0.0191, 230.8012]]
+95% interval, lower      [[0.8917, 1.3527, -215.0365]]
 95% interval, upper      [[0.9073, 1.4302, 720.2587]]
 converged                [1.0000]
 ```

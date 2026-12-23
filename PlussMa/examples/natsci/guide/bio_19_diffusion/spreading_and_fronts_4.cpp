@@ -21,11 +21,11 @@ int main() {
   // the explicit stepper needs steps small enough for the grid: 50 cells of width 0.2, D = 1
   const auto grid = spatial::box({50}, {10.0});
   out.writeln("largest stable step for D = 1: ", spatial::max_stable_dt(grid, 1.0), " (RK4 tolerates about 1.39 times that)");
-  std::vector<double> bump(50, 0.0); bump[25] = 1.0;
+  const auto bump = pluss::series::arange(0, 50, 1, pluss::ScalarType::Float64).eq(25.0).to(pluss::ScalarType::Float64);
   const auto no_growth = [](const pluss::Series &v) { return diffusion::fisher_kpp_reaction(v, 0.0); };
   for (std::int64_t steps : {5, 500}) {
     try {
-      const auto u = spatial::integrate(vec(bump).reshape({1, 50}), vec({1.0}), grid, no_growth, 0.0, 5.0, steps);
+      const auto u = spatial::integrate(bump.reshape({1, 50}), vec({1.0}), grid, no_growth, 0.0, 5.0, steps);
       out.writeln(steps, " steps over 5 time units: largest density ", (u.max()).reshape({-1}).select(0, 0).item<double>());
     } catch (const pluss::Error &e) { out.writeln(steps, " steps over 5 time units: ", e.message()); }
   }

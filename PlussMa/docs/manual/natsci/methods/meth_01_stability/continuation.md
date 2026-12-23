@@ -107,9 +107,8 @@ int main() {
   for (const auto &s : branch.special)
     out.writeln(continuation::to_string(s.kind), " at K = ", s.p, ", u = ", s.u);
   // the folds bracket a window of bistability; the unstable count labels each piece of the branch
-  const auto p = branch.p.items<double>(), n = branch.unstable.items<double>();
   for (const std::int64_t i : {std::int64_t{0}, branch.points / 4, branch.points / 2, 3 * branch.points / 4, branch.points - 1})
-    out.writeln("K = ", p[static_cast<std::size_t>(i)], "  u = ", branch.u.select(0, i), "  unstable = ", n[static_cast<std::size_t>(i)]);
+    out.writeln("K = ", branch.p.select(0, i), "  u = ", branch.u.select(0, i), "  unstable = ", branch.unstable.select(0, i));
 }
 ```
 

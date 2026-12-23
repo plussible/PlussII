@@ -101,7 +101,7 @@ int main() {
   const auto angles = std::vector<double>{0.2, 1.0, 2.0, 3.0};
   const auto state = mechanics::make_phase(common::SeriesQuantity<Coordinate>::from_si(col(angles)), common::SeriesQuantity<Momentum>::from_si(col({0.0, 0.0, 0.0, 0.0})));
   const auto h = mechanics::hamiltonian(energy, state);
-  const auto analytic = (col(angles).sin().neg()).reshape({-1}).items<double>();
+  const auto analytic = col(angles).sin().neg().reshape({-1});
   out.writeln("angle q                    = ", angles);
   out.writeln("dp/dt from the Hamiltonian = ", h.flow.momentum.si_value());
   out.writeln("analytic -sin q            = ", analytic);

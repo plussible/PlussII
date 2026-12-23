@@ -27,8 +27,7 @@ int main() {
   const pluss::Series y0 = pluss::make_series(std::vector<double>{2.0, 0.0}, {2}).to(pluss::ScalarType::Float64);
   const auto numeric = stiff::integrate(vdp, y0, 0.0, 200.0);
   const auto analytic = stiff::integrate(vdp, y0, 0.0, 200.0, stiff::Options{}, vdp_jacobian);
-  const auto a = numeric.y.host<double>(), b = analytic.y.host<double>();
-  out.writeln("finite-difference Jacobian: y(200) = [", a[0], ", ", a[1], "], ", numeric.steps, " steps, ", numeric.rhs_evaluations, " rate evaluations, ", numeric.jacobian_evaluations, " Jacobians");
-  out.writeln("analytic Jacobian:         y(200) = [", b[0], ", ", b[1], "], ", analytic.steps, " steps, ", analytic.rhs_evaluations, " rate evaluations, ", analytic.jacobian_evaluations, " Jacobians");
-  out.writeln("largest difference between the two answers: ", numeric.y.sub(analytic.y).abs().max().item<double>());
+  out.writeln("finite-difference Jacobian: y(200) = ", numeric.y, ", ", numeric.steps, " steps, ", numeric.rhs_evaluations, " rate evaluations, ", numeric.jacobian_evaluations, " Jacobians");
+  out.writeln("analytic Jacobian:         y(200) = ", analytic.y, ", ", analytic.steps, " steps, ", analytic.rhs_evaluations, " rate evaluations, ", analytic.jacobian_evaluations, " Jacobians");
+  out.writeln("largest difference between the two answers: ", numeric.y.sub(analytic.y).abs().max());
 }

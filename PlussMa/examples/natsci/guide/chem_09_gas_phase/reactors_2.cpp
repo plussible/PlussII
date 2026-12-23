@@ -52,7 +52,7 @@ int main() {
   out.writeln("initial total concentration (mol/m^3) ", total);
   out.writeln("initial pressure (Pa)                 ", reactor::pressure(y0));
   // follow the closed, adiabatic vessel over a range of times
-  const std::vector<double> times = {0.0, 1e-5, 1e-4, 1e-3, 1e-2, 1e-1};
+  const auto times = vec({0.0, 1e-5, 1e-4, 1e-3, 1e-2, 1e-1});
   const auto path = reactor::trajectory(mech, y0, times);  // [times, 1, 1 + 3]
   out.writeln("time (s)        ", times);
   out.writeln("temperature (K) ", reactor::temperature(path));

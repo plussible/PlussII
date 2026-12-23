@@ -21,7 +21,6 @@ int main() {
   out.writeln("free energy of unfolding (kcal/mol) ", folding::thermal_gibbs(t, p));
   // the protein is most stable where dG is largest; scan a fine grid
   const auto grid = pluss::series::arange(0, 201, 1, pluss::ScalarType::Float64).mul(0.5).add(250.0);
-  const auto g = folding::thermal_gibbs(grid, p).items<double>();
-  const auto best = std::max_element(g.begin(), g.end()) - g.begin();
-  out.writeln("maximum stability ", g[best], " kcal/mol at ", grid.reshape({-1}).select(0, best).item<double>(), " K");
+  const auto g = folding::thermal_gibbs(grid, p);
+  out.writeln("maximum stability ", g.amax(), " kcal/mol at ", grid.select(0, g.argmax().item<std::int64_t>()), " K");
 }

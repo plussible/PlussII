@@ -23,8 +23,8 @@ int main() {
   };
   const auto p = ipm::discretize(survival_growth, m), f = ipm::discretize(fecundity, m);
   // how long a plant of each size is expected to live (in years), and the net reproductive rate
-  const auto life = ipm::life_expectancy(p).items<double>();
-  out.writeln("life expectancy of a plant of size 0.5, 2.5, 5, 7.5, 9.5 = ", std::vector<double>{life[5], life[25], life[50], life[75], life[95]});
+  const auto life = ipm::life_expectancy(p);
+  out.writeln("life expectancy of a plant of size 0.5, 2.5, 5, 7.5, 9.5 = ", life.take(pluss::series::make(std::vector<std::int64_t>{5, 25, 50, 75, 95})));
   out.writeln("net reproductive rate R0 = ", ipm::net_reproductive_rate(p, f));
   // lambda of the full model and the elasticity of lambda to survival-growth versus fecundity
   const auto a = p.add(f);

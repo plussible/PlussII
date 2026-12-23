@@ -19,9 +19,12 @@ int main() {
   auto u = pluss::series::arange(0, 400, 1, pluss::ScalarType::Float64).lt(40.0).to(pluss::ScalarType::Float64).reshape({1, 400});    // one species, 400 cells
   const auto reaction = [](const pluss::Series &v) { return diffusion::fisher_kpp_reaction(v, 1.0); };
   const auto position = [&](const pluss::Series &field) {
-    const auto f = field.reshape({-1}).items<double>();
-    for (std::size_t i = 1; i < f.size(); ++i) if (f[i] < 0.5) return 0.25 * (i - 1 + (f[i - 1] - 0.5) / (f[i - 1] - f[i]));
-    return 100.0;
+    const auto f = field.reshape({-1});
+    const auto below = f.lt(0.5);
+    if (!below.any().item<bool>()) return 100.0;
+    const auto i = below.to(pluss::ScalarType::Float64).argmax().item<std::int64_t>();   // the first cell under one half
+    const auto left = f.select(0, i - 1), right = f.select(0, i);
+    return left.sub(0.5).div(left.sub(right)).add(static_cast<double>(i - 1)).mul(0.25).item<double>();
   };
   double previous_time = 0.0, previous_x = position(u);
   for (double t : {10.0, 20.0, 30.0, 40.0}) {

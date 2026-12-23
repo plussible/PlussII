@@ -85,18 +85,19 @@ int main() {
   const auto rate = [](const pluss::Series &s) { return gene::repressilator_rate(s, 216.0, 0.216, 5.0, 2.0); };
   auto s = vec({0.0, 0.0, 0.0, 5.0, 0.0, 15.0});
   s = dynamics::simulate(rate, s, 0.0, 100.0, 10000);          // pass the transient
-  double lo = 1e9, hi = -1e9; std::vector<double> peaks;
-  double previous = 0.0, before = 0.0, t = 0.0;
+  std::vector<pluss::Series> frames;   // each step needs the one before, so the run is a loop; what it records is read with Series operations
   for (int k = 0; k < 600; ++k) {
-    s = dynamics::simulate(rate, s, 0.0, 0.1, 20); t += 0.1;
-    const double x = s.reshape({-1}).select(0, 3).item<double>();
-    lo = std::min(lo, x); hi = std::max(hi, x);
-    if (k >= 2 && previous > before && previous > x) peaks.push_back(t - 0.1);
-    before = previous; previous = x;
+    s = dynamics::simulate(rate, s, 0.0, 0.1, 20);
+    frames.push_back(s.reshape({-1}).slice(0, 3, 4, 1));
   }
-  out.writeln("protein 1 oscillates between ", lo, " and ", hi);
+  const auto x = frames.front().unite(std::vector<pluss::Series>(frames.begin() + 1, frames.end()), 0);   // protein 1 after every 0.1
+  out.writeln("protein 1 oscillates between ", x.amin(), " and ", x.amax());
+  // a peak is a sample above both neighbours; the sample m was taken at time 0.1 (m + 1)
+  const auto middle = x.slice(0, 1, 599, 1);
+  const auto is_peak = middle.gt(x.slice(0, 0, 598, 1)).logical_and(middle.gt(x.slice(0, 2, 600, 1)));
+  const auto peaks = pluss::series::arange(1, 599, 1, pluss::ScalarType::Float64).add(1.0).mul(0.1).masked_select(is_peak);
   out.writeln("times of its peaks: ", peaks);
-  if (peaks.size() > 1) out.writeln("period = ", (peaks.back() - peaks.front()) / (peaks.size() - 1));
+  if (peaks.numel() > 1) out.writeln("period = ", peaks.select(0, peaks.numel() - 1).sub(peaks.select(0, 0)).div(static_cast<double>(peaks.numel() - 1)));
 }
 ```
 

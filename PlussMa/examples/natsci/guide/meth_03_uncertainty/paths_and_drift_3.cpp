@@ -34,7 +34,7 @@ int main() {
   const auto orbit = oscillator(2, 10.0);
   const Series e = energy(orbit);
   const auto d = common::drift(common::SeriesQuantity<Energy2>::from_si(e.mul(0.0).add(e.select(0, 0))), common::SeriesQuantity<Energy2>::from_si(e), common::ScalarQuantity<Energy2>::from_si(2.0));
-  const auto scaled = d.scaled.si_value().items<double>();
+  const auto scaled = d.scaled.si_value();
   for (const std::size_t i : {std::size_t{0}, std::size_t{8}, std::size_t{16}, std::size_t{24}, std::size_t{32}, std::size_t{40}})
-    out.writeln("t = ", (orbit.coordinate().si_value()).reshape({-1}).select(0, i).item<double>(), "   scaled drift = ", scaled[i]);
+    out.writeln("t = ", orbit.coordinate().si_value().reshape({-1}).select(0, static_cast<std::int64_t>(i)), "   scaled drift = ", scaled.select(0, static_cast<std::int64_t>(i)));
 }

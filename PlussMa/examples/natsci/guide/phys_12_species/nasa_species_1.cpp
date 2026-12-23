@@ -37,14 +37,14 @@ int main() {
   const auto temperature = common::TemperaturePoint<pluss::Series>::from_si(vec({300.0, 1000.0, 2000.0}));
   const auto p = thermo::props(model, temperature);
   // one row per temperature, one column per species: N2, O2, H2O
-  const auto cp = p.cp.si_value().reshape({-1}).items<double>(), h = p.h.si_value().reshape({-1}).items<double>(), s = p.s.si_value().reshape({-1}).items<double>(), g = p.g.si_value().reshape({-1}).items<double>();
+  const auto cp = p.cp.si_value(), h = p.h.si_value(), s = p.s.si_value(), g = p.g.si_value();
   const double T[3] = {300.0, 1000.0, 2000.0};
   for (int i = 0; i < 3; ++i) {
     out.writeln("T = ", T[i], " K");
-    out.writeln("  cp (J/mol/K) = ", std::vector<double>{cp[3 * i], cp[3 * i + 1], cp[3 * i + 2]});
-    out.writeln("  h (kJ/mol)   = ", std::vector<double>{h[3 * i] / 1e3, h[3 * i + 1] / 1e3, h[3 * i + 2] / 1e3});
-    out.writeln("  s (J/mol/K)  = ", std::vector<double>{s[3 * i], s[3 * i + 1], s[3 * i + 2]});
-    out.writeln("  g (kJ/mol)   = ", std::vector<double>{g[3 * i] / 1e3, g[3 * i + 1] / 1e3, g[3 * i + 2] / 1e3});
+    out.writeln("  cp (J/mol/K) = ", cp.select(0, i));
+    out.writeln("  h (kJ/mol)   = ", h.select(0, i).div(1e3));
+    out.writeln("  s (J/mol/K)  = ", s.select(0, i));
+    out.writeln("  g (kJ/mol)   = ", g.select(0, i).div(1e3));
   }
-  out.writeln("g - (h - T s) for water at 2000 K = ", g[8] - (h[8] - 2000.0 * s[8]));
+  out.writeln("g - (h - T s) for water at 2000 K = ", g.select(0, 2).select(0, 2).sub(h.select(0, 2).select(0, 2).sub(s.select(0, 2).select(0, 2).mul(2000.0))));
 }

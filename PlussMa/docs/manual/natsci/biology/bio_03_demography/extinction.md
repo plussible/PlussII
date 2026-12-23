@@ -31,12 +31,11 @@ int main() {
   const auto size = pluss::series::arange(0, capacity + 1, 1, pluss::ScalarType::Float64);
   const auto births = pluss::series::where(size.eq(static_cast<double>(capacity)), size.mul(0.0), size.mul(0.6)), deaths = size.mul(0.5);
   const auto q = bd::generator(births, deaths);
-  const auto tau = bd::mean_time_to_extinction(q).items<double>();
-  out.writeln("expected time to extinction from 1, 5, 10, 20 animals: ", std::vector<double>{tau[0], tau[4], tau[9], tau[19]});
+  const auto tau = bd::mean_time_to_extinction(q);
+  out.writeln("expected time to extinction from 1, 5, 10, 20 animals: ", tau.take(pluss::series::make(std::vector<std::int64_t>{0, 4, 9, 19})));
   const auto qsd = bd::quasi_stationary(q);
   out.writeln("quasi-stationary extinction rate = ", qsd.decay_rate);
-  const auto mode = qsd.distribution.items<double>();
-  out.writeln("probability of 1, 10, 20 animals in the quasi-stationary state: ", std::vector<double>{mode[0], mode[9], mode[19]});
+  out.writeln("probability of 1, 10, 20 animals in the quasi-stationary state: ", qsd.distribution.take(pluss::series::make(std::vector<std::int64_t>{0, 9, 19})));
 
   // the unbounded linear process: extinction chance for a founder group of 1 and of 5
   out.writeln("ultimate extinction, birth 0.6 death 0.5, from 1 and from 5 = ",
@@ -217,8 +216,8 @@ int main() {
   for (double immigration : {0.0, 0.05}) {
     const auto size = pluss::series::arange(0, 21, 1, pluss::ScalarType::Float64);
     const auto births = pluss::series::where(size.eq(20.0), size.mul(0.0), pluss::series::where(size.eq(0.0), size.mul(0.0).add(immigration), size.mul(0.6)));
-    const auto tau = (bd::mean_time_to_extinction(bd::generator(births, size.mul(0.5)))).items<double>();
-    out.writeln("birth rate at size 0 = ", immigration, ": ", tau.size(), " values, from 1 animal ", tau[0], ", from 20 animals ", tau[19]);
+    const auto tau = bd::mean_time_to_extinction(bd::generator(births, size.mul(0.5)));
+    out.writeln("birth rate at size 0 = ", immigration, ": ", tau.numel(), " values, from 1 animal ", tau.select(0, 0), ", from 20 animals ", tau.select(0, 19));
   }
   // a risk from a single threshold: the horizon must be positive
   try {

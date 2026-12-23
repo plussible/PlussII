@@ -19,10 +19,11 @@ int main() {
   const auto grid = spatial::box({cells}, {length});
   for (double a : {0.1, 0.3, 0.5, 0.7}) {
     const auto reaction = [&](const pluss::Series &u) { return u.mul(u.neg().add(1.0)).mul(u.sub(a)).mul(r); };
-    std::vector<double> u0(cells, 0.0);
-    for (std::int64_t i = 0; i < 200; ++i) u0[i] = 1.0;              // the left half starts at u = 1
-    auto u = vec(u0).unsqueeze(0);
-    const auto front = [&](const pluss::Series &s) { const auto v = s.reshape({-1}).items<double>(); std::int64_t i = 0; while (i < cells && v[i] > 0.5) ++i; return i * h; };
+    auto u = pluss::series::arange(0, cells, 1, pluss::ScalarType::Float64).lt(200.0).to(pluss::ScalarType::Float64).unsqueeze(0);   // the left half starts at u = 1
+    const auto front = [&](const pluss::Series &s) {   // the first cell at or under one half
+      const auto low = s.reshape({-1}).le(0.5);
+      return (low.any().item<bool>() ? low.to(pluss::ScalarType::Float64).argmax().item<std::int64_t>() : cells) * h;
+    };
     const double x0 = front(u);
     u = spatial::integrate(u, vec({D}), grid, reaction, 0.0, 10.0, 1000);
     const double x1 = front(u);

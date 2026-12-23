@@ -46,11 +46,10 @@ int main() {
   };
   const auto lindemann = falloff(false), troe = falloff(true);
   // the effective bimolecular rate constant at 1000 K as the bath gets denser: [AR] from 0.01 to 10000 mol/m^3 with a little O and O2
-  const std::vector<double> argon = {0.01, 1.0, 100.0, 1e4, 1e6};
-  std::vector<double> rows;
-  for (const double ar : argon) for (const double x : {1e-3, 1e-3, ar}) rows.push_back(x);
-  const auto c = vec(rows).reshape({5, 3});
-  const auto t = vec(std::vector<double>(5, 1000.0));
+  const auto argon = vec({0.01, 1.0, 100.0, 1e4, 1e6});
+  const auto trace = argon.mul(0.0).add(1e-3).unsqueeze(-1);   // [O] and [O2], the same at every bath density
+  const auto c = trace.unite(std::vector<pluss::Series>{trace, argon.unsqueeze(-1)}, -1);
+  const auto t = argon.mul(0.0).add(1000.0);
   out.writeln("[AR] (mol/m^3)         ", argon);
   out.writeln("Lindemann k (m^3/mol/s) ", lindemann.forward_rate_constants(t, c));
   out.writeln("Troe k      (m^3/mol/s) ", troe.forward_rate_constants(t, c));

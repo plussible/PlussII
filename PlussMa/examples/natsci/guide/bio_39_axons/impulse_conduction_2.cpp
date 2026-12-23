@@ -33,9 +33,9 @@ static std::pair<double, double> crossing_times(double radius, double ra, const 
   while (t < 12.0 && t_second < 0.0) {
     s = membrane::simulate_axon(s, radius, ra, grid, t, t + 0.05, static_cast<std::int64_t>(0.05 / dt) + 1);
     t += 0.05;
-    const auto v = s.select(0, 0).items<double>();
-    if (t_first < 0.0 && v[first] > 50.0) t_first = t;
-    if (t_second < 0.0 && v[second] > 50.0) t_second = t;
+    const auto v = s.select(0, 0);   // an event test on the new state decides when to stop, so this is control flow
+    if (t_first < 0.0 && v.select(0, first).item<double>() > 50.0) t_first = t;
+    if (t_second < 0.0 && v.select(0, second).item<double>() > 50.0) t_second = t;
   }
   return {t_first, t_second};
 }

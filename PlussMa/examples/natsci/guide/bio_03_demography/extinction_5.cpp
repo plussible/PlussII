@@ -14,8 +14,8 @@ int main() {
   for (double immigration : {0.0, 0.05}) {
     const auto size = pluss::series::arange(0, 21, 1, pluss::ScalarType::Float64);
     const auto births = pluss::series::where(size.eq(20.0), size.mul(0.0), pluss::series::where(size.eq(0.0), size.mul(0.0).add(immigration), size.mul(0.6)));
-    const auto tau = (bd::mean_time_to_extinction(bd::generator(births, size.mul(0.5)))).items<double>();
-    out.writeln("birth rate at size 0 = ", immigration, ": ", tau.size(), " values, from 1 animal ", tau[0], ", from 20 animals ", tau[19]);
+    const auto tau = bd::mean_time_to_extinction(bd::generator(births, size.mul(0.5)));
+    out.writeln("birth rate at size 0 = ", immigration, ": ", tau.numel(), " values, from 1 animal ", tau.select(0, 0), ", from 20 animals ", tau.select(0, 19));
   }
   // a risk from a single threshold: the horizon must be positive
   try {
