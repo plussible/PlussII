@@ -85,7 +85,7 @@ lagrange(Fn &&fn, const TangentState<CoordinateDimension> &state,
   const Series t = hamiltonian_detail::batch_time(q, time);
   Series displayed = pluss::series::undefined();
 
-  const auto policy = hamiltonian_detail::derivative_policy(options);
+  const auto policy = hamiltonian_detail::derivative_policy(options, {&q, &v});
   auto objective = [&](const std::vector<Series> &variables) {
     return lagrangian_detail::invoke_energy<FnType, CoordinateDimension>(
                fn_copy, variables[0], variables[1], variables[2])
@@ -102,12 +102,12 @@ lagrange(Fn &&fn, const TangentState<CoordinateDimension> &state,
       };
 
   auto [total, gradients] = lagrangian_detail::math_diff::value_and_grad(
-      trace_objective, std::vector<Series>{q, v, t}, policy);
+      trace_objective, std::vector<Series>{hamiltonian_detail::isolated(q), hamiltonian_detail::isolated(v), t}, policy);
   (void)total;
   hamiltonian_detail::require_energy_layout(displayed, q,
                                             "natsci::mechanics::lagrange");
   const Series hessian = lagrangian_detail::math_diff::nth_diff(
-      objective, std::vector<Series>{q, v, t}, 2, {}, policy);
+      objective, std::vector<Series>{hamiltonian_detail::isolated(q), hamiltonian_detail::isolated(v), t}, 2, {}, policy);
 
   const std::int64_t dof = state.dof();
   const std::int64_t batches = q.numel() / dof;

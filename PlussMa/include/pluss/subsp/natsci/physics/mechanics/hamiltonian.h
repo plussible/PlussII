@@ -6,6 +6,7 @@
 #include "pluss/subsp/natsci/physics/mechanics/state.h"
 
 #include <cmath>
+#include <initializer_list>
 #include <concepts>
 #include <functional>
 #include <stdexcept>
@@ -31,16 +32,29 @@ struct quantity_result<common::Quantity<D, Rep>> final {
   using rep = Rep;
 };
 
+// Derivative history is kept only when the state itself tracks a slope: with
+// plain data there is no outer sensitivity calculation to feed.
 inline math_diff::DerivativePolicy
-derivative_policy(const VariationalOptions &options) {
+derivative_policy(const VariationalOptions &options,
+                  std::initializer_list<const Series *> inputs) {
+  bool tracked = false;
+  for (const Series *input : inputs)
+    tracked = tracked || input->tracks_slope();
   math_diff::DerivativePolicy policy;
   // A free Hamiltonian may be independent of q, while an autonomous
   // Lagrangian is independent of time. Those are mathematical zeros.
   policy.strict_dependency = false;
   policy.warn_on_disconnected = false;
-  policy.keep_graph = options.keep_graph;
-  policy.track_higher_order = options.track_higher_order;
+  policy.keep_graph = options.keep_graph && tracked;
+  policy.track_higher_order = options.track_higher_order && tracked;
   return policy;
+}
+
+// value_and_grad marks the variables it differentiates as tracked. Plain data
+// is handed over as an alias with its own flags, so the caller's state is not
+// changed by being differentiated.
+inline Series isolated(const Series &value) {
+  return value.tracks_slope() ? value : value.detach();
 }
 
 inline Series batch_time(const Series &coordinate,
@@ -124,7 +138,8 @@ energy_gradient(Fn &fn, const Series &input, const Series &time,
         displayed = result.si_value();
         return displayed.sum();
       },
-      std::vector<Series>{input}, derivative_policy(options));
+      std::vector<Series>{hamiltonian_detail::isolated(input)},
+      derivative_policy(options, {&input}));
   (void)value;
   require_energy_layout(displayed, input, operation);
   return gradients.front();
@@ -159,8 +174,9 @@ hamiltonian(Fn &&fn, const PhaseState<CoordinateDimension> &state,
         displayed = value.si_value();
         return displayed.sum();
       },
-      std::vector<Series>{q, p},
-      hamiltonian_detail::derivative_policy(options));
+      std::vector<Series>{hamiltonian_detail::isolated(q),
+                          hamiltonian_detail::isolated(p)},
+      hamiltonian_detail::derivative_policy(options, {&q, &p}));
   (void)total;
   hamiltonian_detail::require_energy_layout(displayed, q,
                                             "natsci::mechanics::hamiltonian");
@@ -194,6 +210,9 @@ symplectic_step(const PhaseState<CoordinateDimension> &state,
 
   const Series &q = state.coordinate().si_value();
   const Series &p = state.momentum().si_value();
+  // A state that carries no derivative history gets none back: the step
+  // runs lean and hands over plain data, so a long run does not grow a graph.
+  const bool tracked = q.tracks_slope() || p.tracks_slope();
   const double dt = step.si_value();
   const Series t0 = hamiltonian_detail::batch_time(q, time);
   const Series tmid = hamiltonian_detail::batch_time(
@@ -219,9 +238,10 @@ symplectic_step(const PhaseState<CoordinateDimension> &state,
   const Series next_p = half_p.sub(second_force.mul(0.5 * dt));
 
   return make_phase(
-      common::SeriesQuantity<CoordinateDimension>::from_si(next_q),
+      common::SeriesQuantity<CoordinateDimension>::from_si(
+          tracked ? next_q : next_q.detach()),
       common::SeriesQuantity<CanonicalMomentum<CoordinateDimension>>::from_si(
-          next_p));
+          tracked ? next_p : next_p.detach()));
 }
 
 } // namespace pluss::subsp::natsci::physics::mechanics

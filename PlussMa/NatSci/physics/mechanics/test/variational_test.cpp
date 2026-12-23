@@ -133,6 +133,21 @@ void test_symplectic_step_and_reverse_time() {
                  initial.momentum().si_value(), 1e-10, 1e-10),
          "negative symplectic step did not reverse the trajectory");
 
+  // plain data in, plain data out: no derivative history is built, and the
+  // caller's series are not marked as tracked by being differentiated
+  const auto plain_q = pluss::series::make({1.0});
+  const auto plain = mechanics::make_phase(
+      common::SeriesQuantity<Coordinate>::from_si(plain_q),
+      common::SeriesQuantity<Momentum>::from_si(pluss::series::make({0.0})));
+  const auto plain_next = mechanics::symplectic_step(
+      plain, step, harmonic_potential, harmonic_kinetic);
+  expect(!plain_q.tracks_slope() &&
+             !plain_next.coordinate().si_value().tracks_slope(),
+         "a step on plain data left derivative history behind");
+  expect(close(plain_next.coordinate().si_value().host<double>().front(),
+               0.995),
+         "symplectic step on plain data changed the value");
+
   const auto unchanged = mechanics::symplectic_step(
       initial, common::ScalarQuantity<common::Time>::from_si(0.0),
       harmonic_potential, harmonic_kinetic);
