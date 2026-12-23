@@ -72,5 +72,5 @@ flash::lineplot(pane, frame, {});   // throws: no columns named
 ```
 
 Misuse examples and their messages are shown on
-[`DataFramePlotAccessor::line`](../../../../PlussMic/docs/sphinx/api/dataframe-plot/line.md), which speaks the
+`DataFramePlotAccessor::line` in the PlussMic reference, which speaks the
 same rules in PlussMic's vocabulary (a column is a feature there).

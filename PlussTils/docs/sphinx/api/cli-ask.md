@@ -213,7 +213,7 @@ documentation instead of producing incomplete code.
 
 For example, given `monthly_sales.csv` containing:
 
-```csv
+```text
 month,sales
 1,100
 2,120
@@ -222,7 +222,7 @@ month,sales
 
 The generated program creates `sales_vs_target.svg` and writes:
 
-```csv
+```text
 month,sales,target
 1,100,110
 2,120,132
