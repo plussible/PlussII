@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <array>
+#include <charconv>
 #include <cmath>
 #include <cctype>
 #include <cstdint>
@@ -495,6 +496,40 @@ std::string shelf_scalar_string_at(const Shelf& t, std::int64_t row) {
   }
 }
 
+// Identity key of one cell: like shelf_scalar_string_at, except that a floating-point value is written with the shortest text that reads back
+// as the same double, so two different doubles never share a key (shelf_scalar_string_at keeps 12 digits, which is right for display).
+std::string shelf_key_at(const Shelf& t, std::int64_t row) {
+  if (t.kind() == ShelfKind::Series) {
+    const auto& series = t.as_series();
+    const auto* base = series.raw_data();
+    double value = 0.0;
+    bool floating = true;
+    switch (series.scalar_type()) {
+      case pluss::codem::ScalarType::Float64:
+        value = reinterpret_cast<const double*>(base)[row];
+        break;
+      case pluss::codem::ScalarType::Float32:
+        value = static_cast<double>(reinterpret_cast<const float*>(base)[row]);
+        break;
+      default:
+        floating = false;
+        break;
+    }
+    if (floating) {
+      if (std::isnan(value)) {
+        return "NaN";
+      }
+      if (value == 0.0) {
+        value = 0.0;
+      }
+      char buffer[40];
+      const auto result = std::to_chars(buffer, buffer + sizeof(buffer), value);
+      return std::string(buffer, result.ptr);
+    }
+  }
+  return shelf_scalar_string_at(t, row);
+}
+
 Shelf make_f64_shelf(const std::vector<double>& values) {
   const auto n = static_cast<std::int64_t>(values.size());
   auto s = pluss::series::empty({n}, pluss::codem::ScalarType::Float64);
@@ -643,7 +678,7 @@ std::int64_t distinct_non_null_count(const Shelf& t) {
     if (valid.has_value() && !(*valid)[static_cast<std::size_t>(i)]) {
       continue;
     }
-    seen.insert(shelf_scalar_string_at(t, i));
+    seen.insert(shelf_key_at(t, i));
   }
   return static_cast<std::int64_t>(seen.size());
 }

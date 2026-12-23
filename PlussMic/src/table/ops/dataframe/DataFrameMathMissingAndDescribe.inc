@@ -1607,7 +1607,7 @@ Shelf DataFrame::duplicated(pluss::msharp::RangeView::Of<std::string_view> featu
     for (const auto& name : scoped.features()) {
       const auto column = scoped.features(name);
       if (!key.empty()) key += "|";
-      key += detail::valid_at(column, row) ? shelf_scalar_string_at(column, row) : "NULL";
+      key += detail::valid_at(column, row) ? shelf_key_at(column, row) : "NULL";
     }
     rows_by_key[key].push_back(row);
   }
@@ -3058,7 +3058,7 @@ DataFrame DataFrame::copy() const {
 namespace {
 
 bool dataframe_scalar_equal_(const Shelf& lhs, const Shelf& rhs, std::int64_t row) {
-  return shelf_scalar_string_at(lhs, row) == shelf_scalar_string_at(rhs, row);
+  return shelf_key_at(lhs, row) == shelf_key_at(rhs, row);
 }
 
 bool dataframe_scalar_close_(const Shelf& lhs,

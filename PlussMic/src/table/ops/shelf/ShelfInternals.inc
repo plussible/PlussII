@@ -822,6 +822,40 @@ std::string shelf_scalar_string_at(const Shelf& t, std::int64_t row) {
   PLUSS_FAIL("Shelf: unsupported payload kind in scalar formatting");
 }
 
+// Identity key of one cell: like shelf_scalar_string_at, except that a floating-point value is written with the shortest text that reads back
+// as the same double, so two different doubles never share a key (shelf_scalar_string_at keeps 12 digits, which is right for display).
+std::string shelf_key_at(const Shelf& t, std::int64_t row) {
+  if (t.kind() == ShelfKind::Series) {
+    const auto& series = t.as_series();
+    const auto* base = series.raw_data();
+    double value = 0.0;
+    bool floating = true;
+    switch (series.scalar_type()) {
+      case pluss::codem::ScalarType::Float64:
+        value = reinterpret_cast<const double*>(base)[row];
+        break;
+      case pluss::codem::ScalarType::Float32:
+        value = static_cast<double>(reinterpret_cast<const float*>(base)[row]);
+        break;
+      default:
+        floating = false;
+        break;
+    }
+    if (floating) {
+      if (std::isnan(value)) {
+        return "NaN";
+      }
+      if (value == 0.0) {
+        value = 0.0;
+      }
+      char buffer[40];
+      const auto result = std::to_chars(buffer, buffer + sizeof(buffer), value);
+      return std::string(buffer, result.ptr);
+    }
+  }
+  return shelf_scalar_string_at(t, row);
+}
+
 bool compare_numbers(double lhs, double rhs, ShelfBinaryCompareOp op) {
   switch (op) {
     case ShelfBinaryCompareOp::Eq:

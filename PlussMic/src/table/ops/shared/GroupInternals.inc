@@ -880,7 +880,7 @@ Shelf group_note_mode_shelf_(const Shelf& value, const GroupState_& state) {
       continue;
     }
     const auto group_id = state.included_group_ids[i];
-    auto& bucket = buckets[static_cast<std::size_t>(group_id)][shelf_scalar_string_at(value, row)];
+    auto& bucket = buckets[static_cast<std::size_t>(group_id)][shelf_key_at(value, row)];
     if (bucket.count == 0) {
       bucket.first_row = row;
     }
@@ -938,7 +938,7 @@ std::vector<std::vector<std::string>> group_note_mode_ties_(const Shelf& value,
       continue;
     }
     const auto group_id = state.included_group_ids[i];
-    ++counts[static_cast<std::size_t>(group_id)][shelf_scalar_string_at(value, row)];
+    ++counts[static_cast<std::size_t>(group_id)][shelf_key_at(value, row)];
   }
 
   std::vector<std::vector<std::string>> out(static_cast<std::size_t>(state.ngroups));

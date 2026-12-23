@@ -1897,7 +1897,7 @@ Shelf Shelf::distinct(bool dropnull) const {
       continue;
     }
 
-    const auto key = shelf_scalar_string_at(*this, i);
+    const auto key = shelf_key_at(*this, i);
     if (seen.insert(key).second) {
       keep_indices.push_back(i);
     }
@@ -1933,7 +1933,7 @@ Shelf Shelf::freq(ShelfFreqOptions options) const {
     if (!is_valid && options.dropnull) {
       continue;
     }
-    const std::string key = is_valid ? shelf_scalar_string_at(*this, i) : "NULL";
+    const std::string key = is_valid ? shelf_key_at(*this, i) : "NULL";
     const auto [it, inserted] = index_by_key.emplace(key, rows.size());
     if (inserted) {
       rows.push_back(FreqRow{key, 1});
@@ -2013,7 +2013,7 @@ Shelf Shelf::duplicated(bool keep_first, bool keep_last) const {
   rows_by_key.reserve(static_cast<std::size_t>(size()));
   for (std::int64_t row = 0; row < size(); ++row) {
     const bool observed = !valid.has_value() || (*valid)[static_cast<std::size_t>(row)];
-    const auto key = observed ? shelf_scalar_string_at(*this, row) : std::string{"NULL"};
+    const auto key = observed ? shelf_key_at(*this, row) : std::string{"NULL"};
     rows_by_key[key].push_back(row);
   }
 
@@ -2041,7 +2041,7 @@ Shelf Shelf::repeated() const {
   rows_by_key.reserve(static_cast<std::size_t>(size()));
   for (std::int64_t row = 0; row < size(); ++row) {
     const bool observed = !valid.has_value() || (*valid)[static_cast<std::size_t>(row)];
-    const auto key = observed ? shelf_scalar_string_at(*this, row) : std::string{"NULL"};
+    const auto key = observed ? shelf_key_at(*this, row) : std::string{"NULL"};
     rows_by_key[key].push_back(row);
   }
 

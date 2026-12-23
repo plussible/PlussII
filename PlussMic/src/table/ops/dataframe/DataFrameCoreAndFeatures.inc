@@ -2516,7 +2516,7 @@ pluss::Series DataFrame::repeated_caselbl(pluss::msharp::RangeView::Of<std::stri
       if (!detail::valid_at(col, r)) {
         key.append("\x1D", 1);
       } else {
-        key += shelf_scalar_string_at(col, r);
+        key += shelf_key_at(col, r);
       }
       key.append("\x1E", 1);
     }

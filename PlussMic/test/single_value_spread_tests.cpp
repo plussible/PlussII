@@ -192,3 +192,21 @@ TEST_CASE("ewm over a long series stays finite and equals the running recursion"
   const auto spread = source.ts().ewm(alpha, WindowStatistic::Std).as_series().to(pluss::codem::ScalarType::Float64).host<double>();
   for (std::int64_t i = 1; i < n; ++i) CHECK(std::isfinite(spread[static_cast<std::size_t>(i)]));
 }
+
+TEST_CASE("distinct values that differ after the twelfth digit stay distinct", "[distinct][identity]") {
+  using pluss::table::Shelf;
+  const double base = 123456.789012345;
+  const double next = std::nextafter(base, 1.0e9);  // one step above, same twelve leading digits
+  const Shelf values(pluss::make_series(std::vector<double>{base, next, base, -0.0, 0.0}));
+
+  CHECK(values.ndistinct().to_int() == 3);
+  CHECK(values.distinct().size() == 3);
+  const auto duplicated = values.duplicated().as_series().host<bool>();
+  CHECK_FALSE(duplicated[1]);
+  CHECK(duplicated[2]);
+  CHECK(duplicated[4]);
+  const auto repeated = values.repeated().as_series().host<bool>();
+  CHECK(repeated[0]);
+  CHECK_FALSE(repeated[1]);
+  CHECK(repeated[3]);
+}
