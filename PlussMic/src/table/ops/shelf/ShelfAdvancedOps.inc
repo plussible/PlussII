@@ -547,19 +547,23 @@ std::int64_t count_literal_(
   if (needle.empty()) {
     return 0;
   }
-  const auto source = options.case_sensitive ? std::string(text) : ascii_fold_(text);
-  const auto target = options.case_sensitive ? std::string(needle) : ascii_fold_(needle);
-  std::int64_t count = 0;
-  std::size_t pos = 0;
-  while (options.limit < 0 || count < options.limit) {
-    const auto found = source.find(target, pos);
-    if (found == std::string::npos) {
-      break;
+  const auto count_in = [&](std::string_view source, std::string_view target) {
+    std::int64_t count = 0;
+    std::size_t pos = 0;
+    while (options.limit < 0 || count < options.limit) {
+      const auto found = source.find(target, pos);
+      if (found == std::string_view::npos) {
+        break;
+      }
+      ++count;
+      pos = found + target.size();
     }
-    ++count;
-    pos = found + target.size();
+    return count;
+  };
+  if (options.case_sensitive) {
+    return count_in(text, needle);  // searched where they are: no copy of the text or the needle
   }
-  return count;
+  return count_in(ascii_fold_(text), ascii_fold_(needle));
 }
 
 std::int64_t count_regex_(
@@ -1742,14 +1746,22 @@ Shelf note_count_(const Shelf& source,
   auto output = pluss::series::empty(
       {source.size()}, pluss::codem::ScalarType::Int64);
   auto* data = reinterpret_cast<std::int64_t*>(output.raw_data());
-  for (std::int64_t row = 0; row < source.size(); ++row) {
-    data[row] =
-        detail::valid_at(source, row)
-            ? (options.regex
-                   ? count_regex_(source.as_note().at(row), *expression, options.limit)
-                   : count_literal_(source.as_note().at(row), pattern, options))
-            : 0;
+  // Each row is counted on its own: runs of rows side by side (common/FanOut.h), the note and the validity read once.
+  const auto note = source.as_note();
+  pluss::Series valid_hold = pluss::series::undefined();
+  const bool* ok = nullptr;
+  if (detail::has_mask(source)) {
+    valid_hold = detail::validity_mask(source)->contiguous();
+    ok = reinterpret_cast<const bool*>(valid_hold.raw_data());
   }
+  pluss::mic::for_row_pieces(source.size(), pluss::mic::costly_row_pieces(source.size()), [&](std::int64_t begin, std::int64_t end) {
+    for (std::int64_t row = begin; row < end; ++row) {
+      data[row] = (ok == nullptr || ok[row])
+                      ? (options.regex ? count_regex_(note.at(row), *expression, options.limit)
+                                       : count_literal_(note.at(row), pattern, options))
+                      : 0;
+    }
+  });
   return Shelf(output, detail::validity_mask(source));
 }
 
@@ -1762,20 +1774,24 @@ DataFrame note_findall_(const Shelf& source,
   if (options.regex) {
     expression = compile_regex_(pattern, options, "Shelf::nt().findall");
   }
-  std::vector<std::vector<std::string>> rows;
-  rows.reserve(static_cast<std::size_t>(source.size()));
-  std::int64_t width = 0;
-  for (std::int64_t row = 0; row < source.size(); ++row) {
-    std::vector<std::string> matches;
-    if (detail::valid_at(source, row)) {
-      matches =
-          options.regex
-              ? findall_regex_(source.as_note().at(row), *expression, options.limit)
-              : findall_literal_(source.as_note().at(row), pattern, options);
-    }
-    width = std::max<std::int64_t>(width, static_cast<std::int64_t>(matches.size()));
-    rows.push_back(std::move(matches));
+  std::vector<std::vector<std::string>> rows(static_cast<std::size_t>(source.size()));
+  const auto note = source.as_note();
+  pluss::Series valid_hold = pluss::series::undefined();
+  const bool* ok = nullptr;
+  if (detail::has_mask(source)) {
+    valid_hold = detail::validity_mask(source)->contiguous();
+    ok = reinterpret_cast<const bool*>(valid_hold.raw_data());
   }
+  pluss::mic::for_row_pieces(source.size(), pluss::mic::costly_row_pieces(source.size()), [&](std::int64_t begin, std::int64_t end) {
+    for (std::int64_t row = begin; row < end; ++row) {
+      if (ok == nullptr || ok[row]) {
+        rows[static_cast<std::size_t>(row)] = options.regex ? findall_regex_(note.at(row), *expression, options.limit)
+                                                            : findall_literal_(note.at(row), pattern, options);
+      }
+    }
+  });
+  std::int64_t width = 0;
+  for (const auto& matches : rows) width = std::max<std::int64_t>(width, static_cast<std::int64_t>(matches.size()));
   std::vector<std::pair<std::string, Shelf>> output;
   output.reserve(static_cast<std::size_t>(width));
   for (std::int64_t match = 0; match < width; ++match) {
@@ -2022,6 +2038,22 @@ Shelf Shelf::pad(
   return Shelf(rebuild_note_like(as_note(), values), validity_mask());
 }
 
+namespace {
+
+// Length in bytes of the character that starts at byte i: a well-formed UTF-8 sequence, or one byte for anything else (the same rule
+// the text splitter applies).
+std::size_t utf8_char_bytes_(std::string_view s, std::size_t i) {
+  const auto at = [&](std::size_t k) { return static_cast<unsigned char>(s[k]); };
+  const unsigned char b0 = at(i);
+  if (b0 < 0x80) return 1;
+  if ((b0 & 0xE0) == 0xC0 && i + 1 < s.size() && (at(i + 1) & 0xC0) == 0x80) return 2;
+  if ((b0 & 0xF0) == 0xE0 && i + 2 < s.size() && (at(i + 1) & 0xC0) == 0x80 && (at(i + 2) & 0xC0) == 0x80) return 3;
+  if ((b0 & 0xF8) == 0xF0 && i + 3 < s.size() && (at(i + 1) & 0xC0) == 0x80 && (at(i + 2) & 0xC0) == 0x80 && (at(i + 3) & 0xC0) == 0x80) return 4;
+  return 1;
+}
+
+}  // namespace
+
 Shelf Shelf::chars(
     std::int64_t start,
     std::optional<std::int64_t> stop,
@@ -2029,37 +2061,44 @@ Shelf Shelf::chars(
   PLUSS_CHECK(kind() == ShelfKind::Note,
               "Shelf::chars: expected Note payload");
   PLUSS_CHECK(step != 0, "Shelf::chars: step cannot be zero");
-  const auto chars = as_note().split_chars();
-  const auto offsets = chars.offsets().integers();
-  const auto tokens = chars.tokens().vector();
-  std::vector<std::string> output;
-  output.reserve(static_cast<std::size_t>(size()));
-  for (std::int64_t row = 0; row < size(); ++row) {
-    const auto begin = offsets[static_cast<std::size_t>(row)];
-    const auto end = offsets[static_cast<std::size_t>(row + 1)];
-    const auto length = end - begin;
-    auto first = start < 0 ? length + start : start;
-    auto last = stop.value_or(step > 0 ? length : -1);
-    if (last < 0 && stop.has_value()) {
-      last += length;
-    }
-    std::string value;
-    if (step > 0) {
-      first = std::clamp<std::int64_t>(first, 0, length);
-      last = std::clamp<std::int64_t>(last, 0, length);
-      for (auto pos = first; pos < last; pos += step) {
-        value += tokens[static_cast<std::size_t>(begin + pos)];
+  const auto note = as_note();
+  std::vector<std::string> output(static_cast<std::size_t>(size()));
+  // Each row is cut on its own, from the bytes of the cell: runs of rows side by side (common/FanOut.h).
+  pluss::mic::for_row_pieces(size(), pluss::mic::costly_row_pieces(size()), [&](std::int64_t begin, std::int64_t end) {
+    std::vector<std::size_t> starts;  // the byte where each character begins, and at the end the size of the cell
+    for (std::int64_t row = begin; row < end; ++row) {
+      const std::string_view cell = note.at(row);
+      starts.clear();
+      for (std::size_t i = 0; i < cell.size(); i += utf8_char_bytes_(cell, i)) starts.push_back(i);
+      const auto length = static_cast<std::int64_t>(starts.size());
+      starts.push_back(cell.size());
+      auto first = start < 0 ? length + start : start;
+      auto last = stop.value_or(step > 0 ? length : -1);
+      if (last < 0 && stop.has_value()) {
+        last += length;
       }
-    } else {
-      first = std::clamp<std::int64_t>(first, -1, length - 1);
-      last = std::clamp<std::int64_t>(last, -1, length - 1);
-      for (auto pos = first; pos > last; pos += step) {
-        value += tokens[static_cast<std::size_t>(begin + pos)];
+      std::string value;
+      if (step > 0) {
+        first = std::clamp<std::int64_t>(first, 0, length);
+        last = std::clamp<std::int64_t>(last, 0, length);
+        if (step == 1) {
+          if (first < last) value.assign(cell.substr(starts[static_cast<std::size_t>(first)], starts[static_cast<std::size_t>(last)] - starts[static_cast<std::size_t>(first)]));
+        } else {
+          for (auto pos = first; pos < last; pos += step) {
+            value.append(cell.substr(starts[static_cast<std::size_t>(pos)], starts[static_cast<std::size_t>(pos) + 1] - starts[static_cast<std::size_t>(pos)]));
+          }
+        }
+      } else {
+        first = std::clamp<std::int64_t>(first, -1, length - 1);
+        last = std::clamp<std::int64_t>(last, -1, length - 1);
+        for (auto pos = first; pos > last; pos += step) {
+          value.append(cell.substr(starts[static_cast<std::size_t>(pos)], starts[static_cast<std::size_t>(pos) + 1] - starts[static_cast<std::size_t>(pos)]));
+        }
       }
+      output[static_cast<std::size_t>(row)] = std::move(value);
     }
-    output.push_back(std::move(value));
-  }
-  return Shelf(rebuild_note_like(as_note(), output), validity_mask());
+  });
+  return Shelf(rebuild_note_like(note, output), validity_mask());
 }
 
 Shelf Shelf::normalize(UnicodeForm form) const {

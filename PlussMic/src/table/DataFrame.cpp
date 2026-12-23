@@ -1,4 +1,5 @@
 #include "table/Spread.h"
+#include "table/KeyTable.h"
 #include "table/DataFrame.h"
 #include "common/ErrorName.h"
 #include "common/FanOut.h"

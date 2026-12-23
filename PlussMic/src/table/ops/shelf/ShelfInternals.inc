@@ -883,6 +883,98 @@ std::string shelf_key_at(const Shelf& t, std::int64_t row) {
   return shelf_scalar_string_at(t, row);
 }
 
+// Equal means the same value: two floating-point cells are equal when they are the same number (NaN equals NaN, and zero equals
+// negative zero).
+std::optional<detail::CellGroups> cell_groups(const Shelf& t) {
+  const auto n = t.size();
+  detail::CellGroups out;
+  out.code.assign(static_cast<std::size_t>(n), -1);
+  pluss::Series valid_cells = pluss::series::undefined();
+  const bool* ok = nullptr;
+  if (detail::has_mask(t)) {
+    valid_cells = detail::validity_mask(t)->contiguous();
+    ok = reinterpret_cast<const bool*>(valid_cells.raw_data());
+  }
+  out.first_rows.reserve(1024);
+  // key_at(row): the 64-bit identity of an observed cell; for text, text_at(row): the cell as a string.
+  const auto run = [&](auto&& id_of) {
+    for (std::int64_t row = 0; row < n; ++row) {
+      if (ok != nullptr && !ok[row]) {
+        if (out.null_group < 0) {
+          out.null_group = static_cast<std::int64_t>(out.first_rows.size());
+          out.first_rows.push_back(row);
+        }
+        out.code[static_cast<std::size_t>(row)] = out.null_group;
+        continue;
+      }
+      out.code[static_cast<std::size_t>(row)] = id_of(row);
+    }
+  };
+  const auto numeric = [&](auto&& key_at) {
+    detail::KeyTable table;
+    std::vector<std::int64_t> group_of;  // the group id of each id of the table
+    run([&](std::int64_t row) {
+      bool added = false;
+      const auto local = table.find_or_add(key_at(row), added);
+      if (added) {
+        group_of.push_back(static_cast<std::int64_t>(out.first_rows.size()));
+        out.first_rows.push_back(row);
+      }
+      return group_of[static_cast<std::size_t>(local)];
+    });
+  };
+  const auto float_key = [](double v) -> std::uint64_t {
+    if (std::isnan(v)) return 0x7ff8000000000000ULL;
+    if (v == 0.0) return 0;
+    std::uint64_t bits;
+    std::memcpy(&bits, &v, sizeof(bits));
+    return bits;
+  };
+  switch (t.kind()) {
+    case ShelfKind::Series: {
+      const auto series = t.as_series().contiguous();
+      const auto* base = series.raw_data();
+      using ST = pluss::codem::ScalarType;
+      switch (series.scalar_type()) {
+        case ST::Bool: numeric([&](std::int64_t r) { return std::uint64_t{reinterpret_cast<const bool*>(base)[r]}; }); break;
+        case ST::Int8: numeric([&](std::int64_t r) { return static_cast<std::uint64_t>(static_cast<std::int64_t>(reinterpret_cast<const std::int8_t*>(base)[r])); }); break;
+        case ST::Int16: numeric([&](std::int64_t r) { return static_cast<std::uint64_t>(static_cast<std::int64_t>(reinterpret_cast<const std::int16_t*>(base)[r])); }); break;
+        case ST::Int32: numeric([&](std::int64_t r) { return static_cast<std::uint64_t>(static_cast<std::int64_t>(reinterpret_cast<const std::int32_t*>(base)[r])); }); break;
+        case ST::Int64: numeric([&](std::int64_t r) { return static_cast<std::uint64_t>(reinterpret_cast<const std::int64_t*>(base)[r]); }); break;
+        case ST::UInt8: numeric([&](std::int64_t r) { return std::uint64_t{reinterpret_cast<const std::uint8_t*>(base)[r]}; }); break;
+        case ST::UInt16: numeric([&](std::int64_t r) { return std::uint64_t{reinterpret_cast<const std::uint16_t*>(base)[r]}; }); break;
+        case ST::UInt32: numeric([&](std::int64_t r) { return std::uint64_t{reinterpret_cast<const std::uint32_t*>(base)[r]}; }); break;
+        case ST::UInt64: numeric([&](std::int64_t r) { return reinterpret_cast<const std::uint64_t*>(base)[r]; }); break;
+        case ST::Float32: numeric([&](std::int64_t r) { return float_key(static_cast<double>(reinterpret_cast<const float*>(base)[r])); }); break;
+        case ST::Float64: numeric([&](std::int64_t r) { return float_key(reinterpret_cast<const double*>(base)[r]); }); break;
+        default: return std::nullopt;
+      }
+      return out;
+    }
+    case ShelfKind::Timeline: {
+      const auto& ticks = t.as_timeline().unsafe_ticks();
+      if (!ticks.is_contiguous()) return std::nullopt;
+      const auto* base = reinterpret_cast<const std::int64_t*>(ticks.raw_data());
+      numeric([&](std::int64_t r) { return static_cast<std::uint64_t>(base[r]); });
+      return out;
+    }
+    case ShelfKind::Note: {
+      const auto& note = t.as_note();
+      std::unordered_map<std::string_view, std::int64_t> seen;
+      seen.reserve(static_cast<std::size_t>(std::min<std::int64_t>(n, 1 << 16)));
+      run([&](std::int64_t row) {
+        const auto cell = note.at(row);
+        const auto [it, added] = seen.emplace(cell, static_cast<std::int64_t>(out.first_rows.size()));
+        if (added) out.first_rows.push_back(row);
+        return it->second;
+      });
+      return out;
+    }
+    default:
+      return std::nullopt;
+  }
+}
+
 bool compare_numbers(double lhs, double rhs, ShelfBinaryCompareOp op) {
   switch (op) {
     case ShelfBinaryCompareOp::Eq:

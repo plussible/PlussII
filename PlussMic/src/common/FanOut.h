@@ -53,4 +53,23 @@ inline void for_row_pieces(std::int64_t rows, std::int64_t pieces, Body&& body) 
   pluss::tils::parfor(pieces, [&](std::int64_t piece) { body(piece * per, std::min(rows, (piece + 1) * per)); });
 }
 
+// Runs body(i) for i in [0, count): side by side when fan_out_worth says so for pieces of `total` cells (the biggest `biggest`), else one
+// after another. The pieces must not share state that threads would race on.
+template <class Body>
+inline void for_each_piece(std::int64_t count, std::int64_t total, std::int64_t biggest, Body&& body) {
+  if (fan_out_worth(count, total, biggest)) {
+    pluss::tils::parfor(count, body);
+    return;
+  }
+  for (std::int64_t i = 0; i < count; ++i) body(i);
+}
+
+// Rows whose work costs about a microsecond or more each (a pattern match, a text transform): this many rows repay waking the pool
+// (about a millisecond of work), so a run of rows is cut into pieces of at least this size.
+inline constexpr std::int64_t kCostlyRowsPerPiece = std::int64_t{1} << 10;
+inline std::int64_t costly_row_pieces(std::int64_t rows) {
+  const auto threads = pluss::tils::threads();
+  return std::max<std::int64_t>(1, std::min(threads, rows / kCostlyRowsPerPiece));
+}
+
 }  // namespace pluss::mic

@@ -1,4 +1,5 @@
 #include "common/FanOut.h"
+#include "table/KeyTable.h"
 #include "table/Shelf.h"
 
 #include <algorithm>
@@ -49,5 +50,7 @@ namespace pluss::table {
 #include "table/ops/shelf/ShelfGroup.inc"
 #include "table/ops/shelf/ShelfAdvancedOps.inc"
 #include "table/ops/shelf/ShelfOperatorsAndValue.inc"
+
+std::optional<detail::CellGroups> detail::cell_groups_of(const Shelf& column) { return cell_groups(column); }
 
 } // namespace pluss::table

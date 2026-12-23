@@ -369,3 +369,173 @@ TEST_CASE("grouping many rows in pieces gives the groups of the plain loop", "[g
   const auto counts = frame.group().by({"k"}).count({"v"}).features("v_count").as_series().host<std::int64_t>();
   for (std::size_t g = 0; g < 997; ++g) CHECK(counts[g] == expect_count[static_cast<std::size_t>(got_key[g] + 300)]);
 }
+
+TEST_CASE("distinct values, duplicates and frequencies read the cells as typed values", "[distinct][duplicates]") {
+  using pluss::table::DataFrame;
+  using pluss::table::Shelf;
+  const double nan = std::nan("");
+  const Shelf x(pluss::make_series({1.0, nan, 0.0, -0.0, 1.0, nan, 2.0, 3.0, 2.0}),
+                pluss::make_series(std::vector<bool>{true, true, true, true, true, true, true, false, false}));
+  // 1, NaN, 0 (and -0 the same number), 1 again, NaN again, 2, then two missing cells
+  CHECK(x.ndistinct(true).shelf().as_series().host<std::int64_t>()[0] == 4);   // 1, NaN, 0, 2
+  CHECK(x.ndistinct(false).shelf().as_series().host<std::int64_t>()[0] == 5);  // and the missing cells as one
+  const auto first = x.distinct(false).as_series().host<double>();
+  REQUIRE(first.size() == 5);
+  CHECK(first[0] == 1.0);
+  CHECK(std::isnan(first[1]));
+  CHECK(first[2] == 0.0);
+  CHECK(first[3] == 2.0);
+  const auto dup = x.duplicated().as_series().host<bool>();
+  const std::vector<bool> expect_dup{false, false, false, true, true, true, false, false, true};
+  for (std::size_t i = 0; i < expect_dup.size(); ++i) CHECK(dup[i] == expect_dup[i]);
+  const auto dup_last = x.duplicated(false, true).as_series().host<bool>();
+  const std::vector<bool> expect_last{true, true, true, false, false, false, false, true, false};
+  for (std::size_t i = 0; i < expect_last.size(); ++i) CHECK(dup_last[i] == expect_last[i]);
+  const auto rep = x.repeated().as_series().host<bool>();
+  const std::vector<bool> expect_rep{true, true, true, true, true, true, false, true, true};
+  for (std::size_t i = 0; i < expect_rep.size(); ++i) CHECK(rep[i] == expect_rep[i]);
+  const auto counts = x.freq().as_series().host<std::int64_t>();
+  CHECK(counts.size() == 4);  // missing cells are left out by default
+  // text cells: a missing cell is not the text "NULL"
+  const Shelf words(pluss::make_note({"b", "a", "NULL", "b", "NULL", "c"}), pluss::make_series(std::vector<bool>{true, true, true, true, false, true}));
+  CHECK(words.ndistinct(false).shelf().as_series().host<std::int64_t>()[0] == 5);
+  CHECK(words.ndistinct(true).shelf().as_series().host<std::int64_t>()[0] == 4);
+  // several features: rows that agree in every feature
+  const DataFrame frame({{"p", Shelf(pluss::make_series({1.0, 1.0, 2.0, 1.0, 2.0}))}, {"q", Shelf(pluss::make_note({"u", "v", "u", "u", "u"}))}});
+  const auto framed = frame.duplicated().as_series().host<bool>();
+  const std::vector<bool> expect_frame{false, false, false, true, true};
+  for (std::size_t i = 0; i < expect_frame.size(); ++i) CHECK(framed[i] == expect_frame[i]);
+  CHECK(frame.drop_duplicates().ncases() == 3);
+}
+
+TEST_CASE("minimum, maximum, median and feature reductions of columns with missing cells", "[reduce][missing]") {
+  using pluss::table::DataFrame;
+  using pluss::table::Shelf;
+  const Shelf x(pluss::make_series({4.0, 9.0, 1.0, 7.0, 100.0, 3.0}), pluss::make_series(std::vector<bool>{true, true, true, true, false, true}));
+  CHECK(x.min().shelf().as_series().host<double>()[0] == 1.0);
+  CHECK(x.max().shelf().as_series().host<double>()[0] == 9.0);
+  CHECK(x.median().shelf().as_series().host<double>()[0] == Catch::Approx(4.0));  // 1 3 4 7 9
+  const Shelf even(pluss::make_series({4.0, 9.0, 1.0, 7.0}));
+  CHECK(even.median().shelf().as_series().host<double>()[0] == Catch::Approx(5.5));
+  const Shelf ints(pluss::make_series(std::vector<std::int64_t>{5, 2, 8, 1}), pluss::make_series(std::vector<bool>{true, true, true, false}));
+  CHECK(ints.max().shelf().as_series().host<std::int64_t>()[0] == 8);
+  CHECK(ints.min().shelf().as_series().host<std::int64_t>()[0] == 2);
+  const Shelf with_nan(pluss::make_series({1.0, std::nan(""), 3.0}));
+  CHECK(std::isnan(with_nan.max().shelf().as_series().host<double>()[0]));
+  const DataFrame frame({{"x", x}, {"y", Shelf(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0, 6.0}))}});
+  const auto med = frame.median();
+  CHECK(med.as_series().host<double>()[0] == Catch::Approx(4.0));
+  CHECK(med.as_series().host<double>()[1] == Catch::Approx(3.5));
+  CHECK(frame.sum().as_series().host<double>()[0] == Catch::Approx(24.0));
+  CHECK(frame.mean().as_series().host<double>()[0] == Catch::Approx(4.8));
+  CHECK(frame.var().as_series().host<double>()[0] == Catch::Approx(10.2));
+  CHECK(frame.std().as_series().host<double>()[1] == Catch::Approx(1.8708286933869707));
+  CHECK(frame.min().as_series().host<double>()[0] == 1.0);
+  CHECK(frame.max().as_series().host<double>()[1] == 6.0);
+  CHECK(frame.prod().as_series().host<double>()[1] == Catch::Approx(720.0));
+}
+
+TEST_CASE("NaN and infinity tests over a frame, one column at a time", "[nonfinite]") {
+  using pluss::table::DataFrame;
+  using pluss::table::Shelf;
+  const double nan = std::nan(""), inf = std::numeric_limits<double>::infinity();
+  const DataFrame frame({{"a", Shelf(pluss::make_series({1.0, nan, 3.0, inf}), pluss::make_series(std::vector<bool>{true, true, false, true}))},
+                         {"b", Shelf(pluss::make_series({nan, 2.0, 3.0, 4.0}))}});
+  const auto isnan = frame.isnan();
+  const auto a = isnan.features("a").as_series().host<bool>();
+  const auto b = isnan.features("b").as_series().host<bool>();
+  CHECK(!a[0]); CHECK(a[1]); CHECK(!a[2]); CHECK(!a[3]);
+  CHECK(b[0]); CHECK(!b[1]);
+  CHECK(frame.dropnan().ncases() == 2);          // rows 2 and 3 have no NaN
+  CHECK(frame.dropnan({}, true).ncases() == 4);  // no row is NaN in every feature
+  CHECK(frame.dropinf().ncases() == 3);
+  const auto filled = frame.fillnan(-1.0);
+  CHECK(filled.features("b").as_series().host<double>()[0] == -1.0);
+  CHECK(filled.features("a").as_series().host<double>()[1] == -1.0);
+  CHECK(frame.notnan().features("b").as_series().host<bool>()[0] == false);
+}
+
+TEST_CASE("text operations over many cells give the same cells as one at a time", "[text][pieces]") {
+  using pluss::table::Shelf;
+  std::vector<std::string> cells;
+  for (int i = 0; i < 20000; ++i) cells.push_back("  Item-" + std::to_string(i) + " Alpha_" + std::to_string(i % 7) + "  ");
+  const Shelf text(pluss::make_note(cells));
+  const auto lower = text.lower();
+  const auto upper = text.upper();
+  const auto stripped = text.strip();
+  const auto found = text.matches("Item-1[0-9]*");
+  const auto counted = text.nt().count("[0-9]+");
+  const auto replaced = text.nt().replace("[0-9]+", "#", pluss::table::TextOptions{true, true});
+  for (int i = 0; i < 20000; i += 997) {
+    const auto& s = cells[static_cast<std::size_t>(i)];
+    std::string lo = s, up = s;
+    for (auto& c : lo) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    for (auto& c : up) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+    CHECK(std::string(lower.as_note().at(i)) == lo);
+    CHECK(std::string(upper.as_note().at(i)) == up);
+    CHECK(std::string(stripped.as_note().at(i)) == s.substr(2, s.size() - 4));
+    CHECK(std::string(replaced.as_note().at(i)) == "  Item-# Alpha_#  ");
+  }
+  const auto flags = found.as_series().host<bool>();
+  CHECK(flags[1] == true);    // "Item-1" followed by no further digit
+  CHECK(counted.as_series().host<std::int64_t>()[12345] == 2);
+}
+
+TEST_CASE("characters of a text cell are counted as characters, not bytes", "[text][chars]") {
+  using pluss::table::Shelf;
+  const Shelf text(pluss::make_note({"caf\xC3\xA9 au lait", "abc", "", "\xE2\x82\xAC" "uro", "x"}));
+  const auto tail = text.chars(-3);
+  CHECK(std::string(tail.as_note().at(0)) == "ait");
+  CHECK(std::string(tail.as_note().at(1)) == "abc");
+  CHECK(std::string(tail.as_note().at(2)) == "");
+  CHECK(std::string(tail.as_note().at(3)) == "uro");
+  CHECK(std::string(tail.as_note().at(4)) == "x");
+  const auto window = text.chars(2, 5);
+  CHECK(std::string(window.as_note().at(0)) == "f\xC3\xA9 ");
+  CHECK(std::string(window.as_note().at(3)) == "ro");
+  const auto stepped = text.chars(0, std::nullopt, 2);
+  CHECK(std::string(stepped.as_note().at(0)) == "cf uli");
+  CHECK(std::string(stepped.as_note().at(3)) == "\xE2\x82\xAC" "r");
+  const auto reversed = text.chars(-1, std::nullopt, -1);
+  CHECK(std::string(reversed.as_note().at(1)) == "cba");
+  CHECK(std::string(reversed.as_note().at(3)) == "oru\xE2\x82\xAC");
+  // many cells: the same answer as one at a time
+  std::vector<std::string> cells;
+  for (int i = 0; i < 20000; ++i) cells.push_back("item-" + std::to_string(i) + " alpha");
+  const Shelf many(pluss::make_note(cells));
+  const auto cut = many.chars(1, 4);
+  for (int i = 0; i < 20000; i += 997) CHECK(std::string(cut.as_note().at(i)) == cells[static_cast<std::size_t>(i)].substr(1, 3));
+}
+
+TEST_CASE("top, bottom, case of the extreme, and difference read the cells in place", "[top][extreme][diff]") {
+  using pluss::table::Shelf;
+  const Shelf x(pluss::make_series({5.0, 9.0, 1.0, 9.0, 7.0, 3.0, 8.0}), pluss::make_series(std::vector<bool>{true, true, true, true, false, true, true}));
+  const auto top3 = x.top(3).as_series().host<double>();
+  CHECK(top3 == std::vector<double>{9.0, 9.0, 8.0});
+  const auto bottom2 = x.bottom(2).as_series().host<double>();
+  CHECK(bottom2 == std::vector<double>{1.0, 3.0});
+  const pluss::table::Shelf all = x.top(7);  // six observed cells, then the missing one
+  CHECK(all.size() == 7);
+  CHECK(all.as_series().host<double>()[5] == 1.0);
+  CHECK(all.nnull() == 1);
+  // ties keep their order: the first 9 comes first
+  const auto order = pluss::table::Shelf(x).arrange(false, true).as_series().host<double>();
+  CHECK(order[0] == 9.0);
+  CHECK(x.csmax().shelf().size() == 1);
+  CHECK(x.csmin().shelf().size() == 1);
+  const Shelf y(pluss::make_series({1.0, 4.0, 9.0, 16.0, 25.0}), pluss::make_series(std::vector<bool>{true, true, false, true, true}));
+  const auto d = y.ts().diff();
+  const auto dv = d.as_series().host<double>();
+  CHECK(std::isnan(dv[0]));
+  CHECK(dv[1] == 3.0);
+  CHECK(std::isnan(dv[2]));   // uses the missing cell
+  CHECK(std::isnan(dv[3]));
+  CHECK(dv[4] == 9.0);
+  CHECK(d.nnull() == 3);
+  const auto d2 = y.ts().diff(2).as_series().host<double>();
+  CHECK(std::isnan(d2[0]));
+  CHECK(std::isnan(d2[1]));
+  CHECK(std::isnan(d2[2]));
+  CHECK(d2[3] == 12.0);
+  CHECK(std::isnan(d2[4]));   // uses the missing cell
+}

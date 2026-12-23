@@ -1269,9 +1269,63 @@ ShelfView Shelf::view(std::int64_t start, std::int64_t stop, bool render) const 
   return ShelfView(std::move(out), render, "view");
 }
 
+// The rows of the n largest (or smallest) observed cells of a numeric column on the CPU, in the order a stable sort gives (equal cells
+// keep their order), followed by the missing cells in their order when fewer than n cells are observed: the same rows as sorting the
+// whole column and taking the first n, found by selection. Nothing for another kind of column or one that holds a NaN.
+std::optional<std::vector<std::int64_t>> top_rows_in_place(const Shelf& shelf, std::int64_t n, bool largest) {
+  if (shelf.kind() != ShelfKind::Series) return std::nullopt;
+  const auto series = shelf.as_series();
+  if (!series.is_cpu() || !series.is_contiguous() || series.dim() != 1) return std::nullopt;
+  const bool* ok = nullptr;
+  pluss::Series valid = pluss::series::undefined();
+  if (detail::has_mask(shelf)) {
+    valid = detail::validity_mask(shelf)->contiguous();
+    if (!valid.is_cpu()) return std::nullopt;
+    ok = reinterpret_cast<const bool*>(valid.raw_data());
+  }
+  const auto size = series.numel();
+  const auto pick = [&](auto sample) -> std::optional<std::vector<std::int64_t>> {
+    using T = decltype(sample);
+    const auto* v = reinterpret_cast<const T*>(series.raw_data());
+    std::vector<std::int64_t> rows, missing;
+    rows.reserve(static_cast<std::size_t>(size));
+    for (std::int64_t i = 0; i < size; ++i) {
+      if (ok != nullptr && !ok[i]) {
+        missing.push_back(i);
+        continue;
+      }
+      if constexpr (std::is_floating_point_v<T>) {
+        if (v[i] != v[i]) return std::nullopt;
+      }
+      rows.push_back(i);
+    }
+    const auto before = [&](std::int64_t a, std::int64_t b) {
+      return v[a] == v[b] ? a < b : (largest ? v[a] > v[b] : v[a] < v[b]);
+    };
+    const auto take = std::min<std::int64_t>(n, static_cast<std::int64_t>(rows.size()));
+    if (take > 0 && take < static_cast<std::int64_t>(rows.size())) {
+      std::nth_element(rows.begin(), rows.begin() + (take - 1), rows.end(), before);
+    }
+    std::sort(rows.begin(), rows.begin() + take, before);
+    rows.resize(static_cast<std::size_t>(take));
+    for (std::size_t k = 0; k < missing.size() && static_cast<std::int64_t>(rows.size()) < n; ++k) rows.push_back(missing[k]);
+    return rows;
+  };
+  switch (series.scalar_type()) {
+    case pluss::codem::ScalarType::Float64: return pick(double{});
+    case pluss::codem::ScalarType::Float32: return pick(float{});
+    case pluss::codem::ScalarType::Int64: return pick(std::int64_t{});
+    case pluss::codem::ScalarType::Int32: return pick(std::int32_t{});
+    default: return std::nullopt;
+  }
+}
+
 ShelfView Shelf::top(std::int64_t n, bool render) const {
   PLUSS_CHECK(n >= 0, "Shelf::top: n must be >= 0");
   const auto clipped = std::clamp<std::int64_t>(n, 0, size());
+  if (const auto rows = top_rows_in_place(*this, clipped, true)) {
+    return ShelfView(take(*rows), render, "top");
+  }
   auto out = arrange(false, true).slice(0, clipped);
   return ShelfView(std::move(out), render, "top");
 }
@@ -1279,6 +1333,9 @@ ShelfView Shelf::top(std::int64_t n, bool render) const {
 ShelfView Shelf::bottom(std::int64_t n, bool render) const {
   PLUSS_CHECK(n >= 0, "Shelf::bottom: n must be >= 0");
   const auto clipped = std::clamp<std::int64_t>(n, 0, size());
+  if (const auto rows = top_rows_in_place(*this, clipped, false)) {
+    return ShelfView(take(*rows), render, "bottom");
+  }
   auto out = arrange(true, true).slice(0, clipped);
   return ShelfView(std::move(out), render, "bottom");
 }
@@ -1902,6 +1959,16 @@ Shelf Shelf::bucketize(pluss::msharp::RangeView::Double bins,
 }
 
 Shelf Shelf::distinct(bool dropnull) const {
+  if (const auto groups = cell_groups(*this)) {
+    // The first row of each group, in the order the groups first appear; the group of missing cells only when asked for.
+    std::vector<std::int64_t> first;
+    first.reserve(groups->first_rows.size());
+    for (std::size_t g = 0; g < groups->first_rows.size(); ++g) {
+      if (dropnull && static_cast<std::int64_t>(g) == groups->null_group) continue;
+      first.push_back(groups->first_rows[g]);
+    }
+    return take(first);
+  }
   std::vector<std::int64_t> keep_indices;
   keep_indices.reserve(static_cast<std::size_t>(size()));
 
@@ -1946,10 +2013,18 @@ Shelf Shelf::freq(ShelfFreqOptions options) const {
   };
 
   std::vector<FreqRow> rows;
-  rows.reserve(static_cast<std::size_t>(std::max<std::int64_t>(16, size() / 8)));
   std::unordered_map<std::string, std::size_t> index_by_key;
-  index_by_key.reserve(rows.capacity());
 
+  if (const auto groups = cell_groups(*this)) {
+    std::vector<std::int64_t> count(groups->first_rows.size(), 0);
+    for (const auto code : groups->code) ++count[static_cast<std::size_t>(code)];
+    rows.clear();
+    for (std::size_t g = 0; g < count.size(); ++g) {
+      const bool is_null = static_cast<std::int64_t>(g) == groups->null_group;
+      if (is_null && options.dropnull) continue;
+      rows.push_back(FreqRow{is_null ? std::string("NULL") : shelf_key_at(*this, groups->first_rows[g]), count[g]});
+    }
+  } else {
   std::optional<std::vector<bool>> valid;
   if (has_mask()) {
     valid = validity_mask()->host<bool>();
@@ -1967,6 +2042,7 @@ Shelf Shelf::freq(ShelfFreqOptions options) const {
     } else {
       rows[it->second].count += 1;
     }
+  }
   }
 
   if (options.sort) {
@@ -2023,6 +2099,11 @@ Shelf detail::freq_count_shelf(const Shelf& shelf,
 
 ShelfValue Shelf::ndistinct(bool dropnull) const {
   auto value = pluss::series::empty({1}, pluss::codem::ScalarType::Int64);
+  if (const auto groups = cell_groups(*this)) {
+    reinterpret_cast<std::int64_t*>(value.raw_data())[0] =
+        static_cast<std::int64_t>(groups->first_rows.size()) - ((dropnull && groups->null_group >= 0) ? 1 : 0);
+    return ShelfValue(Shelf(value));
+  }
   reinterpret_cast<std::int64_t*>(value.raw_data())[0] = distinct(dropnull).size();
   return ShelfValue(Shelf(value));
 }
@@ -2030,6 +2111,19 @@ ShelfValue Shelf::ndistinct(bool dropnull) const {
 Shelf Shelf::duplicated(bool keep_first, bool keep_last) const {
   PLUSS_CHECK(!(keep_first && keep_last),
               "Shelf::duplicated: keep_first and keep_last cannot both be true");
+  if (const auto groups = cell_groups(*this)) {
+    std::vector<std::int64_t> count(groups->first_rows.size(), 0);
+    for (const auto code : groups->code) ++count[static_cast<std::size_t>(code)];
+    auto out = pluss::series::empty({size()}, pluss::codem::ScalarType::Bool);
+    auto* flag = reinterpret_cast<bool*>(out.raw_data());
+    std::vector<std::int64_t> seen(count.size(), 0);
+    for (std::int64_t row = 0; row < size(); ++row) {
+      const auto g = static_cast<std::size_t>(groups->code[static_cast<std::size_t>(row)]);
+      const auto at = seen[g]++;
+      flag[row] = count[g] > 1 && at >= (keep_first ? 1 : 0) && at < count[g] - (keep_last ? 1 : 0);
+    }
+    return Shelf(out);
+  }
   std::vector<bool> duplicated_mask(static_cast<std::size_t>(size()), false);
   std::optional<std::vector<bool>> valid;
   if (has_mask()) {
@@ -2058,6 +2152,16 @@ Shelf Shelf::duplicated(bool keep_first, bool keep_last) const {
 }
 
 Shelf Shelf::repeated() const {
+  if (const auto groups = cell_groups(*this)) {
+    std::vector<std::int64_t> count(groups->first_rows.size(), 0);
+    for (const auto code : groups->code) ++count[static_cast<std::size_t>(code)];
+    auto out = pluss::series::empty({size()}, pluss::codem::ScalarType::Bool);
+    auto* flag = reinterpret_cast<bool*>(out.raw_data());
+    for (std::int64_t row = 0; row < size(); ++row) {
+      flag[row] = count[static_cast<std::size_t>(groups->code[static_cast<std::size_t>(row)])] > 1;
+    }
+    return Shelf(out);
+  }
   std::vector<bool> repeated_mask(static_cast<std::size_t>(size()), false);
   std::optional<std::vector<bool>> valid;
   if (has_mask()) {
@@ -2230,8 +2334,101 @@ ShelfValue Shelf::mean() const {
   return ShelfValue(Shelf(s.mean().reshape({1})));
 }
 
+// The smallest or largest observed cell of a numeric column on the CPU, read where the cells are: no copy of the observed cells. A NaN
+// cell makes the answer NaN. Nothing when the column is of another kind, is not contiguous, or has no observed cell.
+std::optional<pluss::Series> observed_extreme_in_place(const Shelf& shelf, bool want_min) {
+  if (shelf.kind() != ShelfKind::Series || !detail::has_mask(shelf)) return std::nullopt;
+  const auto series = shelf.as_series();
+  if (!series.is_cpu() || !series.is_contiguous()) return std::nullopt;
+  const auto valid = detail::validity_mask(shelf)->contiguous();
+  if (!valid.is_cpu()) return std::nullopt;
+  const auto* ok = reinterpret_cast<const bool*>(valid.raw_data());
+  const auto n = series.numel();
+  const auto scan = [&](auto sample) -> std::optional<pluss::Series> {
+    using T = decltype(sample);
+    const auto* v = reinterpret_cast<const T*>(series.raw_data());
+    bool found = false;
+    T best{};
+    for (std::int64_t i = 0; i < n; ++i) {
+      if (!ok[i]) continue;
+      const T x = v[i];
+      if (!found) {
+        best = x;
+        found = true;
+      } else if constexpr (std::is_floating_point_v<T>) {
+        if (best == best && (x != x || (want_min ? x < best : x > best))) best = x;
+      } else if (want_min ? x < best : x > best) {
+        best = x;
+      }
+    }
+    if (!found) return std::nullopt;
+    auto out = pluss::series::empty({1}, series.scalar_type());
+    *reinterpret_cast<T*>(out.raw_data()) = best;
+    return out;
+  };
+  switch (series.scalar_type()) {
+    case pluss::codem::ScalarType::Float64: return scan(double{});
+    case pluss::codem::ScalarType::Float32: return scan(float{});
+    case pluss::codem::ScalarType::Int64: return scan(std::int64_t{});
+    case pluss::codem::ScalarType::Int32: return scan(std::int32_t{});
+    default: return std::nullopt;
+  }
+}
+
+// The median of the observed cells of a numeric column on the CPU: two selections instead of a sort of a copy. Nothing when the
+// column is of another kind, is not contiguous, has no observed cell, or holds a NaN (the general path answers those).
+std::optional<pluss::Series> observed_median_in_place(const Shelf& shelf) {
+  if (shelf.kind() != ShelfKind::Series) return std::nullopt;
+  const auto series = shelf.as_series();
+  if (!series.is_cpu() || !series.is_contiguous()) return std::nullopt;
+  const bool* ok = nullptr;
+  pluss::Series valid = pluss::series::undefined();
+  if (detail::has_mask(shelf)) {
+    valid = detail::validity_mask(shelf)->contiguous();
+    if (!valid.is_cpu()) return std::nullopt;
+    ok = reinterpret_cast<const bool*>(valid.raw_data());
+  }
+  const auto n = series.numel();
+  std::vector<double> kept;
+  kept.reserve(static_cast<std::size_t>(n));
+  const auto gather = [&](auto sample) {
+    using T = decltype(sample);
+    const auto* v = reinterpret_cast<const T*>(series.raw_data());
+    for (std::int64_t i = 0; i < n; ++i) {
+      if (ok != nullptr && !ok[i]) continue;
+      const auto x = static_cast<double>(v[i]);
+      if (x != x) return false;
+      kept.push_back(x);
+    }
+    return true;
+  };
+  bool clean = false;
+  switch (series.scalar_type()) {
+    case pluss::codem::ScalarType::Float64: clean = gather(double{}); break;
+    case pluss::codem::ScalarType::Float32: clean = gather(float{}); break;
+    case pluss::codem::ScalarType::Int64: clean = gather(std::int64_t{}); break;
+    case pluss::codem::ScalarType::Int32: clean = gather(std::int32_t{}); break;
+    default: return std::nullopt;
+  }
+  if (!clean || kept.empty()) return std::nullopt;
+  const auto count = static_cast<std::int64_t>(kept.size());
+  const auto upper = static_cast<std::size_t>(count / 2);
+  std::nth_element(kept.begin(), kept.begin() + static_cast<std::ptrdiff_t>(upper), kept.end());
+  double median = kept[upper];
+  if (count % 2 == 0) {
+    const double lower = *std::max_element(kept.begin(), kept.begin() + static_cast<std::ptrdiff_t>(upper));
+    median = lower + (median - lower) * 0.5;
+  }
+  auto out = pluss::series::empty({1}, pluss::codem::ScalarType::Float64);
+  *reinterpret_cast<double*>(out.raw_data()) = median;
+  return out;
+}
+
 ShelfValue Shelf::median() const {
   PLUSS_CHECK(kind() == ShelfKind::Series, "Shelf::median is only valid for Series payload");
+  if (const auto fast = observed_median_in_place(*this)) {
+    return ShelfValue(Shelf(*fast));
+  }
   auto s = as_series();
   if (has_mask()) {
     s = s.masked_select(notnull().as_series());
@@ -2248,6 +2445,9 @@ ShelfValue Shelf::median() const {
 }
 
 ShelfValue Shelf::min() const {
+  if (const auto fast = observed_extreme_in_place(*this, true)) {
+    return ShelfValue(Shelf(*fast));
+  }
   auto observed = has_mask() ? dropnull() : *this;
   PLUSS_CHECK(observed.size() > 0, "Shelf::min on an empty (all-null) selection");
   switch (observed.kind()) {
@@ -2272,6 +2472,9 @@ ShelfValue Shelf::min() const {
 }
 
 ShelfValue Shelf::max() const {
+  if (const auto fast = observed_extreme_in_place(*this, false)) {
+    return ShelfValue(Shelf(*fast));
+  }
   auto observed = has_mask() ? dropnull() : *this;
   PLUSS_CHECK(observed.size() > 0, "Shelf::max on an empty (all-null) selection");
   switch (observed.kind()) {
@@ -2295,8 +2498,50 @@ ShelfValue Shelf::max() const {
   PLUSS_FAIL("Shelf::max: unsupported payload kind");
 }
 
+// The row of the smallest or largest observed cell of a numeric column on the CPU (the first of equal cells), found in one pass where
+// the cells are. Nothing for another kind of column, a non-contiguous one, or one that holds a NaN (the general route answers those).
+std::optional<std::int64_t> observed_arg_extreme_in_place(const Shelf& shelf, bool want_min) {
+  if (shelf.kind() != ShelfKind::Series) return std::nullopt;
+  const auto series = shelf.as_series();
+  if (!series.is_cpu() || !series.is_contiguous() || series.dim() != 1) return std::nullopt;
+  const bool* ok = nullptr;
+  pluss::Series valid = pluss::series::undefined();
+  if (detail::has_mask(shelf)) {
+    valid = detail::validity_mask(shelf)->contiguous();
+    if (!valid.is_cpu()) return std::nullopt;
+    ok = reinterpret_cast<const bool*>(valid.raw_data());
+  }
+  const auto n = series.numel();
+  const auto scan = [&](auto sample) -> std::optional<std::int64_t> {
+    using T = decltype(sample);
+    const auto* v = reinterpret_cast<const T*>(series.raw_data());
+    std::int64_t best = -1;
+    for (std::int64_t i = 0; i < n; ++i) {
+      if (ok != nullptr && !ok[i]) continue;
+      const T x = v[i];
+      if constexpr (std::is_floating_point_v<T>) {
+        if (x != x) return std::nullopt;
+      }
+      if (best < 0 || (want_min ? x < v[best] : x > v[best])) best = i;
+    }
+    if (best < 0) return std::nullopt;
+    return best;
+  };
+  switch (series.scalar_type()) {
+    case pluss::codem::ScalarType::Float64: return scan(double{});
+    case pluss::codem::ScalarType::Float32: return scan(float{});
+    case pluss::codem::ScalarType::Int64: return scan(std::int64_t{});
+    case pluss::codem::ScalarType::Int32: return scan(std::int32_t{});
+    default: return std::nullopt;
+  }
+}
+
 ShelfValue Shelf::csmin() const {
   PLUSS_CHECK(size() > 0, "Shelf::csmin on an empty Shelf");
+  if (const auto fast = observed_arg_extreme_in_place(*this, true)) {
+    const std::array<std::int64_t, 1> index{*fast};
+    return ShelfValue(caselbl().take(std::span<const std::int64_t>(index.data(), index.size())));
+  }
   std::int64_t best = -1;
   for (std::int64_t row = 0; row < size(); ++row) {
     if (!is_valid(row)) {
@@ -2313,6 +2558,10 @@ ShelfValue Shelf::csmin() const {
 
 ShelfValue Shelf::csmax() const {
   PLUSS_CHECK(size() > 0, "Shelf::csmax on an empty Shelf");
+  if (const auto fast = observed_arg_extreme_in_place(*this, false)) {
+    const std::array<std::int64_t, 1> index{*fast};
+    return ShelfValue(caselbl().take(std::span<const std::int64_t>(index.data(), index.size())));
+  }
   std::int64_t best = -1;
   for (std::int64_t row = 0; row < size(); ++row) {
     if (!is_valid(row)) {
@@ -4097,6 +4346,37 @@ Shelf TimeSeriesAccessor::log_returns(std::int64_t periods) const {
 }
 
 Shelf TimeSeriesAccessor::diff(std::int64_t periods) const {
+  // A contiguous CPU column of doubles: the difference is taken in one pass, a missing cell making the cells that use it missing
+  // (a NaN cell, as before, makes them NaN).
+  if (const auto& raw = series_payload_("diff"); raw.is_cpu() && raw.is_contiguous() && raw.dim() == 1 &&
+                                                  raw.scalar_type() == pluss::codem::ScalarType::Float64 && periods != 0) {
+    const auto n = raw.numel();
+    const auto* x = reinterpret_cast<const double*>(raw.raw_data());
+    pluss::Series valid_hold = pluss::series::undefined();
+    const bool* ok = nullptr;
+    if (detail::has_mask(base_)) {
+      valid_hold = detail::validity_mask(base_)->contiguous();
+      if (valid_hold.is_cpu()) ok = reinterpret_cast<const bool*>(valid_hold.raw_data());
+    }
+    if (!detail::has_mask(base_) || ok != nullptr) {
+      auto out = pluss::series::empty({n}, pluss::codem::ScalarType::Float64);
+      auto* y = reinterpret_cast<double*>(out.raw_data());
+      const double nan = std::numeric_limits<double>::quiet_NaN();
+      bool any_nan = false;
+      for (std::int64_t i = 0; i < n; ++i) {
+        const auto j = i - periods;
+        double d = nan;
+        if (j >= 0 && j < n && (ok == nullptr || (ok[i] && ok[j]))) d = x[i] - x[j];
+        y[i] = d;
+        any_nan = any_nan || d != d;
+      }
+      if (!any_nan) return Shelf(out);
+      auto flags = pluss::series::empty({n}, pluss::codem::ScalarType::Bool);
+      auto* f = reinterpret_cast<bool*>(flags.raw_data());
+      for (std::int64_t i = 0; i < n; ++i) f[i] = y[i] == y[i];
+      return Shelf(out, flags);
+    }
+  }
   return ts_result_shelf_(pluss::subsp::stats::ts::diff(masked_series_payload_("diff"), periods));
 }
 

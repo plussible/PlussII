@@ -1160,9 +1160,141 @@ enum class NumericAxisOp_ : std::uint8_t {
   Prod,
 };
 
+// One feature reduced where its cells are, in one or two passes over them: the value and the number of observed cells. For a CPU
+// column of doubles, floats, or 64- or 32-bit integers; nothing for any other column, or for a median of a column that holds a NaN
+// (the general route answers those). A NaN cell makes a sum, a mean, a minimum, a maximum, a spread NaN.
+struct FeatureReduction_ {
+  double value{0.0};
+  std::int64_t count{0};
+};
+
+std::optional<FeatureReduction_> reduce_feature_in_place_(const Shelf& col, NumericAxisOp_ op) {
+  if (col.kind() != ShelfKind::Series) return std::nullopt;
+  const auto series = col.as_series();
+  if (!series.is_cpu() || !series.is_contiguous()) return std::nullopt;
+  const bool* ok = nullptr;
+  pluss::Series valid = pluss::series::undefined();
+  if (detail::has_mask(col)) {
+    valid = detail::validity_mask(col)->contiguous();
+    if (!valid.is_cpu()) return std::nullopt;
+    ok = reinterpret_cast<const bool*>(valid.raw_data());
+  }
+  const auto n = series.numel();
+  const auto run = [&](auto sample) -> std::optional<FeatureReduction_> {
+    using T = decltype(sample);
+    const auto* v = reinterpret_cast<const T*>(series.raw_data());
+    FeatureReduction_ out;
+    const auto each = [&](auto&& body) {
+      for (std::int64_t i = 0; i < n; ++i) {
+        if (ok == nullptr || ok[i]) body(static_cast<double>(v[i]));
+      }
+    };
+    switch (op) {
+      case NumericAxisOp_::Sum:
+      case NumericAxisOp_::Mean:
+      case NumericAxisOp_::Std:
+      case NumericAxisOp_::Var: {
+        // The sum is taken in blocks, so a long column does not lose its small terms against a large running total.
+        constexpr std::int64_t block = 1024;
+        double total = 0.0;
+        double partial = 0.0;
+        std::int64_t in_block = 0;
+        each([&](double x) {
+          partial += x;
+          ++out.count;
+          if (++in_block == block) {
+            total += partial;
+            partial = 0.0;
+            in_block = 0;
+          }
+        });
+        total += partial;
+        if (op == NumericAxisOp_::Sum) {
+          out.value = total;
+          return out;
+        }
+        const double mean = total / static_cast<double>(out.count);
+        if (op == NumericAxisOp_::Mean) {
+          out.value = mean;
+          return out;
+        }
+        double squares = 0.0;
+        double square_partial = 0.0;
+        in_block = 0;
+        each([&](double x) {
+          const double d = x - mean;
+          square_partial += d * d;
+          if (++in_block == block) {
+            squares += square_partial;
+            square_partial = 0.0;
+            in_block = 0;
+          }
+        });
+        squares += square_partial;
+        out.value = squares / (static_cast<double>(out.count) - 1.0);
+        if (op == NumericAxisOp_::Std) out.value = std::sqrt(out.value);
+        return out;
+      }
+      case NumericAxisOp_::Prod: {
+        double product = 1.0;
+        each([&](double x) { product *= x; ++out.count; });
+        out.value = product;
+        return out;
+      }
+      case NumericAxisOp_::Min:
+      case NumericAxisOp_::Max: {
+        const bool want_min = op == NumericAxisOp_::Min;
+        double best = 0.0;
+        each([&](double x) {
+          if (out.count++ == 0) {
+            best = x;
+          } else if (best == best && (x != x || (want_min ? x < best : x > best))) {
+            best = x;
+          }
+        });
+        out.value = out.count == 0 ? (want_min ? std::numeric_limits<double>::infinity() : -std::numeric_limits<double>::infinity()) : best;
+        return out;
+      }
+      case NumericAxisOp_::Median: {
+        std::vector<double> kept;
+        kept.reserve(static_cast<std::size_t>(n));
+        bool clean = true;
+        each([&](double x) {
+          if (x != x) clean = false;
+          kept.push_back(x);
+        });
+        if (!clean) return std::nullopt;
+        out.count = static_cast<std::int64_t>(kept.size());
+        if (kept.empty()) {
+          out.value = std::numeric_limits<double>::quiet_NaN();
+          return out;
+        }
+        const auto upper = static_cast<std::size_t>(out.count / 2);
+        std::nth_element(kept.begin(), kept.begin() + static_cast<std::ptrdiff_t>(upper), kept.end());
+        double median = kept[upper];
+        if (out.count % 2 == 0) {
+          const double lower = *std::max_element(kept.begin(), kept.begin() + static_cast<std::ptrdiff_t>(upper));
+          median = lower + (median - lower) * 0.5;
+        }
+        out.value = median;
+        return out;
+      }
+    }
+    return std::nullopt;
+  };
+  switch (series.scalar_type()) {
+    case pluss::codem::ScalarType::Float64: return run(double{});
+    case pluss::codem::ScalarType::Float32: return run(float{});
+    case pluss::codem::ScalarType::Int64: return run(std::int64_t{});
+    case pluss::codem::ScalarType::Int32: return run(std::int32_t{});
+    default: return std::nullopt;
+  }
+}
+
 // Per-feature reduction (axis 0) without packing the features into one matrix: each feature is reduced as it is, so the
 // values are not copied into a 2-D matrix, and a feature with no missing cells is not masked at all.
-Shelf reduce_numeric_by_feature_(
+// Nothing when the median of some feature has to go through the packed matrix.
+std::optional<Shelf> reduce_numeric_by_feature_(
     const detail::DataFrameImpl& src,
     bool skipnull,
     NumericAxisOp_ op,
@@ -1176,9 +1308,30 @@ Shelf reduce_numeric_by_feature_(
   std::vector<pluss::Series> value_cells, count_cells;
   value_cells.reserve(indices.size());
   count_cells.reserve(indices.size());
-  for (const auto idx : indices) {
+  // A feature on the CPU is reduced where its cells are (reduce_feature_in_place_), the features side by side when that pays.
+  std::vector<std::optional<FeatureReduction_>> in_place(indices.size());
+  if (platform == pluss::codem::Platform::CPU) {
+    const auto count = static_cast<std::int64_t>(indices.size());
+    pluss::mic::for_each_piece(count, count * src.nrows_, src.nrows_, [&](std::int64_t i) {
+      in_place[static_cast<std::size_t>(i)] = reduce_feature_in_place_(src.columns_[indices[static_cast<std::size_t>(i)]], op);
+    });
+  }
+  for (std::size_t position = 0; position < indices.size(); ++position) {
+    const auto idx = indices[position];
     const auto& col = src.columns_[idx];
     PLUSS_CHECK(col.as_series().platform() == platform, std::string(where) + ": numeric features must share a platform");
+    if (in_place[position].has_value()) {
+      auto cell = pluss::series::empty({1}, pluss::codem::ScalarType::Float64);
+      *reinterpret_cast<double*>(cell.raw_data()) = in_place[position]->value;
+      auto counted = pluss::series::empty({1}, pluss::codem::ScalarType::Int64);
+      *reinterpret_cast<std::int64_t*>(counted.raw_data()) = in_place[position]->count;
+      value_cells.push_back(cell);
+      count_cells.push_back(counted);
+      continue;
+    }
+    if (op == NumericAxisOp_::Median) {
+      return std::nullopt;
+    }
     const auto values = col.as_series().reshape({src.nrows_}).to(compute_type);
     const bool masked = detail::has_mask(col);
     const auto valid = masked ? col.notnull().as_series().reshape({src.nrows_}) : pluss::Series{};
@@ -1228,8 +1381,10 @@ Shelf reduce_numeric_(
     bool skipnull,
     NumericAxisOp_ op,
     std::string_view where) {
-  if (axis == 0 && op != NumericAxisOp_::Median && src.nrows_ > 0) {
-    return reduce_numeric_by_feature_(src, skipnull, op, where);
+  if (axis == 0 && src.nrows_ > 0) {
+    if (auto by_feature = reduce_numeric_by_feature_(src, skipnull, op, where)) {
+      return *by_feature;
+    }
   }
   const auto matrix = numeric_reduce_matrix_(src, where);
   const auto output_size =
@@ -1665,10 +1820,52 @@ Shelf DataFrame::duplicated(pluss::msharp::RangeView::Of<std::string_view> featu
         .name("duplicated");
   }
 
-  std::unordered_map<std::string, std::vector<std::int64_t>> rows_by_key;
-  rows_by_key.reserve(static_cast<std::size_t>(scoped.ncases()));
   std::vector<Shelf> key_columns;
   for (const auto& name : scoped.features()) key_columns.push_back(scoped.features(name));
+  {
+    // The rows sorted into groups of equal rows: the group of the first feature, then each next feature refines it.
+    const auto n = scoped.ncases();
+    std::vector<std::int64_t> row_code(static_cast<std::size_t>(n), 0);
+    std::int64_t row_groups = 1;
+    bool typed = true;
+    for (const auto& column : key_columns) {
+      const auto groups = detail::cell_groups_of(column);
+      if (!groups) {
+        typed = false;
+        break;
+      }
+      const auto width = static_cast<std::uint64_t>(groups->first_rows.size());
+      detail::KeyTable table;
+      std::int64_t next = 0;
+      std::vector<std::int64_t> refined(static_cast<std::size_t>(n));
+      std::vector<std::int64_t> id_of;
+      for (std::int64_t row = 0; row < n; ++row) {
+        bool added = false;
+        const auto local = table.find_or_add(static_cast<std::uint64_t>(row_code[static_cast<std::size_t>(row)]) * width +
+                                                 static_cast<std::uint64_t>(groups->code[static_cast<std::size_t>(row)]),
+                                             added);
+        if (added) id_of.push_back(next++);
+        refined[static_cast<std::size_t>(row)] = id_of[static_cast<std::size_t>(local)];
+      }
+      row_code.swap(refined);
+      row_groups = next;
+    }
+    if (typed) {
+      std::vector<std::int64_t> count(static_cast<std::size_t>(row_groups), 0);
+      for (const auto code : row_code) ++count[static_cast<std::size_t>(code)];
+      auto out = pluss::series::empty({n}, pluss::codem::ScalarType::Bool);
+      auto* flag = reinterpret_cast<bool*>(out.raw_data());
+      std::vector<std::int64_t> seen(count.size(), 0);
+      for (std::int64_t row = 0; row < n; ++row) {
+        const auto g = static_cast<std::size_t>(row_code[static_cast<std::size_t>(row)]);
+        const auto at = seen[g]++;
+        flag[row] = count[g] > 1 && at >= (keep_first ? 1 : 0) && at < count[g] - (keep_last ? 1 : 0);
+      }
+      return Shelf(out).label().set(scoped.labels().values()).name("duplicated");
+    }
+  }
+  std::unordered_map<std::string, std::vector<std::int64_t>> rows_by_key;
+  rows_by_key.reserve(static_cast<std::size_t>(scoped.ncases()));
   for (std::int64_t row = 0; row < scoped.ncases(); ++row) {
     std::string key;
     for (const auto& column : key_columns) {
@@ -1894,49 +2091,32 @@ DataFrame DataFrame::missing(const MissingSpec& spec) const {
   if (nonfinite_kind.has_value()) {
     const auto kind = *nonfinite_kind;
 
+    // One batch per column that can hold NaN or infinity: the operations below work cell by cell, so a column is used as it is
+    // (no copy into a matrix and back).
     struct Batch {
-      std::vector<std::size_t> columns;       // positions in the frame
-      pluss::Series values;                   // [rows, k]
-      std::optional<pluss::Series> present;   // [rows, k] validity; empty when none of the columns has a null
+      std::size_t column;                     // position in the frame
+      pluss::Series values;                   // [rows]
+      std::optional<pluss::Series> present;   // [rows] validity; empty when the column has no null
     };
-    std::map<NumericBatchKey_, std::vector<std::size_t>> groups;
+    std::vector<Batch> batches;
     for (const auto idx : target_indices) {
       const auto& col = src.columns_[idx];
       if (col.kind() == ShelfKind::Series && nonfinite::can_hold(col.as_series())) {
-        groups[NumericBatchKey_{col.as_series().scalar_type(), col.as_series().platform()}].push_back(idx);
+        batches.push_back(Batch{idx, col.as_series(),
+                                detail::has_mask(col)
+                                    ? std::optional<pluss::Series>(shelf_valid_on_platform_(col, col.as_series().platform()))
+                                    : std::nullopt});
       }
-    }
-    std::vector<Batch> batches;
-    batches.reserve(groups.size());
-    for (const auto& [key, members] : groups) {
-      std::vector<pluss::Series> values;
-      std::vector<pluss::Series> valids;
-      bool any_null = false;
-      for (const auto idx : members) {
-        values.push_back(src.columns_[idx].as_series());
-        any_null = any_null || detail::has_mask(src.columns_[idx]);
-      }
-      if (any_null) {
-        for (const auto idx : members) {
-          valids.push_back(shelf_valid_on_platform_(src.columns_[idx], key.platform));
-        }
-      }
-      batches.push_back(Batch{members,
-                              pack_series_columns(values, "DataFrame::nonfinite_batch", true),
-                              any_null ? std::optional<pluss::Series>(pack_series_columns(valids, "DataFrame::nonfinite_batch", true))
-                                       : std::nullopt});
     }
 
     if (mask_op) {
       std::vector<std::optional<pluss::Series>> column_flags(src.names_.size());
       for (const auto& batch : batches) {
-        auto matrix = nonfinite::flags(batch.values, kind, batch.present);
+        auto flagged = nonfinite::flags(batch.values, kind, batch.present);
         if (negate) {
-          matrix = matrix.logical_not();
+          flagged = flagged.logical_not();
         }
-        for (std::size_t pos = 0; pos < batch.columns.size(); ++pos) {
-          column_flags[batch.columns[pos]] = dataframe_column_from_matrix_(matrix, static_cast<std::int64_t>(pos));
-        }
+        column_flags[batch.column] = std::move(flagged);
       }
       std::vector<std::string> out_names;
       std::vector<Shelf> out_shelves;
@@ -1961,21 +2141,19 @@ DataFrame DataFrame::missing(const MissingSpec& spec) const {
         return *this;
       }
       const auto targets = static_cast<std::int64_t>(target_indices.size());
-      std::int64_t flaggable = 0;
-      std::optional<pluss::Series> counts;
+      // A row is flagged by the columns that hold NaN or infinity in it: any of them (for `any`), or every selected one (for `all`).
+      std::optional<pluss::Series> combined;
       for (const auto& batch : batches) {
-        flaggable += static_cast<std::int64_t>(batch.columns.size());
-        const auto per_row = nonfinite::flags(batch.values, kind, batch.present).to(pluss::codem::ScalarType::Int64).sum(1);
-        counts = counts.has_value() ? counts->add(per_row) : per_row;
+        const auto flagged = nonfinite::flags(batch.values, kind, batch.present);
+        combined = !combined.has_value() ? flagged : (drop_all ? combined->logical_and(flagged) : combined->logical_or(flagged));
       }
-      if (!counts.has_value()) {
+      if (!combined.has_value()) {
         return *this; // no selected column can hold NaN / infinity
       }
-      if (drop_all && flaggable < targets) {
+      if (drop_all && static_cast<std::int64_t>(batches.size()) < targets) {
         return *this; // a column that never holds one means "every selected column is flagged" never holds
       }
-      const auto keep = drop_all ? counts->lt(static_cast<double>(targets)) : counts->eq(0.0);
-      return filter(keep);
+      return filter(combined->logical_not());
     }
 
     if (fill_op) {
@@ -1983,14 +2161,11 @@ DataFrame DataFrame::missing(const MissingSpec& spec) const {
       std::vector<Shelf> out_cols = src.columns_;
       for (const auto& batch : batches) {
         const auto flagged = nonfinite::flags(batch.values, kind, batch.present);
-        const auto filled = nonfinite::fill(batch.values, flagged, *spec.value);
-        for (std::size_t pos = 0; pos < batch.columns.size(); ++pos) {
-          const auto idx = batch.columns[pos];
-          const auto column = dataframe_column_from_matrix_(filled, static_cast<std::int64_t>(pos));
-          out_cols[idx] = detail::has_mask(src.columns_[idx])
-                              ? Shelf(column, *detail::validity_mask(src.columns_[idx]))
-                              : Shelf(column);
-        }
+        const auto column = nonfinite::fill(batch.values, flagged, *spec.value);
+        const auto idx = batch.column;
+        out_cols[idx] = detail::has_mask(src.columns_[idx])
+                            ? Shelf(column, *detail::validity_mask(src.columns_[idx]))
+                            : Shelf(column);
       }
       return DataFrame(pluss::msharp::make_intrusive<detail::DataFrameImpl>(
           src.names_, std::move(out_cols), src.cases_, src.title_, src.case_axis_));

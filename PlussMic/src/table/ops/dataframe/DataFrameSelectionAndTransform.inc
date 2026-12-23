@@ -520,12 +520,20 @@ DataFrame DataFrame::filter(const pluss::Series& bool_mask) const {
   validate_bool_mask(bool_mask, ncases(), "DataFrame::filter");
   const auto& src = impl_ref_();
   const auto indices = detail::true_positions(bool_mask, src.nrows_);  // found once, shared by every feature
-  std::vector<Shelf> out_cols;
-  out_cols.reserve(src.columns_.size());
-  for (const auto& c : src.columns_) {
-    out_cols.push_back(c.take(indices));
+  if (static_cast<std::int64_t>(indices.size()) == src.nrows_) {
+    return *this;  // every case is kept: the frame as it is
   }
-  auto out_case = src.cases_.take(indices);
+  // The features and the case labels are picked independently of one another: side by side when that pays (common/FanOut.h).
+  const auto features = static_cast<std::int64_t>(src.columns_.size());
+  std::vector<Shelf> out_cols(src.columns_.size());
+  Shelf out_case;
+  pluss::mic::for_each_piece(features + 1, (features + 1) * src.nrows_, src.nrows_, [&](std::int64_t i) {
+    if (i < features) {
+      out_cols[static_cast<std::size_t>(i)] = src.columns_[static_cast<std::size_t>(i)].take(indices);
+    } else {
+      out_case = src.cases_.take(indices);
+    }
+  });
   auto out_axis = src.case_axis_.defined() ? filter_case_axis_(src.case_axis_, bool_mask) : detail::CaseAxis{};
   return DataFrame(pluss::msharp::make_intrusive<detail::DataFrameImpl>(
       src.names_, std::move(out_cols), std::move(out_case), src.title_, std::move(out_axis)));

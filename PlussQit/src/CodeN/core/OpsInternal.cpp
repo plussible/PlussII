@@ -1,3 +1,6 @@
+#include "MSharp/Parallel.h"
+#include <exception>
+#include <mutex>
 #include "CodeN/core/NlpTagger.h"
 #include "CodeN/core/OpsInternal.h"
 
@@ -5758,6 +5761,69 @@ static void require_text_note(const NoteImpl& impl, const char* op) {
               ::std::string(op) + " requires a Text Note");
 }
 
+// The cells of a Note handled side by side. A text operation here is one cell in, one cell out and shares nothing with the other
+// cells, so blocks of cells run on the parallel pool (MSharp/Parallel.h) from this many cells per block; a Note with no more cells than
+// one block runs on the calling thread. The first error a block raises is raised again here once every block has ended.
+static constexpr ::std::int64_t kNoteCellsPerBlock = 4096;
+
+template <class Body>
+static void for_each_note_block(::std::int64_t n, Body&& body) {
+  ::std::exception_ptr failure;
+  ::std::mutex failure_mutex;
+  ::pluss::msharp::parallel_for(0, n, kNoteCellsPerBlock, [&](::std::int64_t begin, ::std::int64_t end) {
+    try {
+      body(begin, end);
+    } catch (...) {
+      ::std::lock_guard<::std::mutex> lock(failure_mutex);
+      if (!failure) failure = ::std::current_exception();
+    }
+  });
+  if (failure) ::std::rethrow_exception(failure);
+}
+
+// A text Note whose cell i is make(i) (a string), the cells made side by side. Same result as appending the cells one after another.
+template <class Make>
+static Note note_from_cells_parallel(const NoteImpl& impl, Make&& make) {
+  const auto n = impl.numel();
+  const auto blocks = static_cast<::std::size_t>((n + kNoteCellsPerBlock - 1) / kNoteCellsPerBlock);
+  ::std::vector<::std::string> bytes(blocks);
+  ::std::vector<::std::size_t> lengths(static_cast<::std::size_t>(n));
+  for_each_note_block(n, [&](::std::int64_t begin, ::std::int64_t end) {
+    auto& out = bytes[static_cast<::std::size_t>(begin / kNoteCellsPerBlock)];
+    for (::std::int64_t i = begin; i < end; ++i) {
+      const auto cell = make(i);
+      lengths[static_cast<::std::size_t>(i)] = cell.size();
+      out += cell;
+    }
+  });
+  auto arena = ::pluss::flame::make_intrusive<TextArena>();
+  ::std::size_t total = 0;
+  for (const auto& block : bytes) total += block.size();
+  arena->reserve(total);
+  ::std::vector<NoteImpl::OffLen> spans;
+  spans.reserve(static_cast<::std::size_t>(n));
+  for (::std::size_t block = 0; block < blocks; ++block) {
+    const auto first = arena->append(bytes[block]).first;  // the block's bytes, in one copy
+    ::std::size_t at = first;
+    const auto begin = static_cast<::std::int64_t>(block) * kNoteCellsPerBlock;
+    const auto end = ::std::min(n, begin + kNoteCellsPerBlock);
+    for (::std::int64_t i = begin; i < end; ++i) {
+      spans.emplace_back(at, lengths[static_cast<::std::size_t>(i)]);
+      at += lengths[static_cast<::std::size_t>(i)];
+    }
+  }
+  return NoteFactoryAccess::wrap(::pluss::flame::make_intrusive<NoteImpl>(arena, ::std::move(spans), impl.sizes3(), impl.dim(), impl.dtype()));
+}
+
+// transform_note_text for a function of one cell that is safe to call from several threads at once.
+template <class Transform>
+static Note transform_note_text_parallel(const Note& x, const char* op, Transform&& fn) {
+  if (!x.defined()) return pluss::note::undefined();
+  const auto& impl = NoteAccess::impl(x);
+  require_text_note(*impl, op);
+  return note_from_cells_parallel(*impl, [&](::std::int64_t i) { return ::std::string(fn(impl->bytes_at(i))); });
+}
+
 template <class Transform>
 static Note transform_note_text(const Note& x, const char* op, Transform&& fn) {
   if (!x.defined()) return pluss::note::undefined();
@@ -5855,6 +5921,11 @@ static ::std::string unicode_case_map_(
     ::std::string_view input,
     UnicodeCaseMap_ operation,
     const char* where) {
+  // Plain ASCII text maps byte by byte: lower and upper case need no Unicode tables (title case does: it also marks word starts).
+  if (ascii_only_(input)) {
+    if (operation == u8_tolower) return ::pluss::coden::native::cpu::lower_ascii(input);
+    if (operation == u8_toupper) return ::pluss::coden::native::cpu::upper_ascii(input);
+  }
   size_t output_size = 0;
   auto* output = operation(
       reinterpret_cast<const uint8_t*>(input.data()), input.size(),
@@ -5870,14 +5941,14 @@ static ::std::string unicode_case_map_(
 
 Note lower(const Note& x) {
 #if defined(PLUSSQIT_HAS_LIBUNISTRING)
-  return transform_note_text(
+  return transform_note_text_parallel(
       x, "Note::lower",
       [](auto value) {
         return unicode_case_map_(
             value, u8_tolower, "Note::lower");
       });
 #else
-  return transform_note_text(x, "Note::lower", [](auto value) {
+  return transform_note_text_parallel(x, "Note::lower", [](auto value) {
     PLUSS_CHECK(
         ascii_only_(value),
         "Note::lower: non-ASCII text requires a Unicode backend");
@@ -5887,14 +5958,14 @@ Note lower(const Note& x) {
 }
 Note upper(const Note& x) {
 #if defined(PLUSSQIT_HAS_LIBUNISTRING)
-  return transform_note_text(
+  return transform_note_text_parallel(
       x, "Note::upper",
       [](auto value) {
         return unicode_case_map_(
             value, u8_toupper, "Note::upper");
       });
 #else
-  return transform_note_text(x, "Note::upper", [](auto value) {
+  return transform_note_text_parallel(x, "Note::upper", [](auto value) {
     PLUSS_CHECK(
         ascii_only_(value),
         "Note::upper: non-ASCII text requires a Unicode backend");
@@ -5904,14 +5975,14 @@ Note upper(const Note& x) {
 }
 Note title(const Note& x) {
 #if defined(PLUSSQIT_HAS_LIBUNISTRING)
-  return transform_note_text(
+  return transform_note_text_parallel(
       x, "Note::title",
       [](auto value) {
         return unicode_case_map_(
             value, u8_totitle, "Note::title");
       });
 #else
-  return transform_note_text(x, "Note::title", [](auto value) {
+  return transform_note_text_parallel(x, "Note::title", [](auto value) {
     PLUSS_CHECK(
         ascii_only_(value),
         "Note::title: non-ASCII text requires a Unicode backend");
@@ -5919,11 +5990,11 @@ Note title(const Note& x) {
   });
 #endif
 }
-Note capitalize(const Note& x) { return transform_note_text(x, "Note::capitalize", ::pluss::coden::native::cpu::capitalize_utf8); }
-Note swapcase(const Note& x) { return transform_note_text(x, "Note::swapcase", ::pluss::coden::native::cpu::swapcase_utf8); }
-Note strip(const Note& x) { return transform_note_text(x, "Note::strip", [](auto s) { return ::pluss::coden::native::cpu::strip_ascii(s); }); }
-Note lstrip(const Note& x) { return transform_note_text(x, "Note::lstrip", [](auto s) { return ::pluss::coden::native::cpu::lstrip_ascii(s); }); }
-Note rstrip(const Note& x) { return transform_note_text(x, "Note::rstrip", [](auto s) { return ::pluss::coden::native::cpu::rstrip_ascii(s); }); }
+Note capitalize(const Note& x) { return transform_note_text_parallel(x, "Note::capitalize", ::pluss::coden::native::cpu::capitalize_utf8); }
+Note swapcase(const Note& x) { return transform_note_text_parallel(x, "Note::swapcase", ::pluss::coden::native::cpu::swapcase_utf8); }
+Note strip(const Note& x) { return transform_note_text_parallel(x, "Note::strip", [](auto s) { return ::pluss::coden::native::cpu::strip_ascii(s); }); }
+Note lstrip(const Note& x) { return transform_note_text_parallel(x, "Note::lstrip", [](auto s) { return ::pluss::coden::native::cpu::lstrip_ascii(s); }); }
+Note rstrip(const Note& x) { return transform_note_text_parallel(x, "Note::rstrip", [](auto s) { return ::pluss::coden::native::cpu::rstrip_ascii(s); }); }
 Note collapse_whitespace(const Note& x) {
   return transform_note_text(x, "Note::collapse_whitespace", ::pluss::coden::native::cpu::collapse_whitespace_utf8);
 }
@@ -7512,7 +7583,7 @@ Note normalize(const Note& x, ::std::int64_t form) {
 #if defined(PLUSSQIT_HAS_LIBUNISTRING)
   const ::std::array<uninorm_t, 4> forms{
       UNINORM_NFC, UNINORM_NFD, UNINORM_NFKC, UNINORM_NFKD};
-  return transform_note_text(
+  return transform_note_text_parallel(
       x, "Note::normalize",
       [selected = forms[static_cast<::std::size_t>(form)]](
           ::std::string_view input) {
@@ -7544,9 +7615,10 @@ Note normalize(const Note& x, ::std::int64_t form) {
 Note casefold(const Note& x, ::std::string_view locale) {
 #if defined(PLUSSQIT_HAS_LIBUNISTRING)
   const auto language = ::std::string(locale);
-  return transform_note_text(
+  return transform_note_text_parallel(
       x, "Note::casefold",
       [&language](::std::string_view input) {
+        if (language.empty() && ascii_only_(input)) return ::pluss::coden::native::cpu::lower_ascii(input);  // folding ASCII text with no locale is lower case
         size_t output_size = 0;
         auto* output = u8_casefold(
             reinterpret_cast<const uint8_t*>(input.data()),
@@ -7580,9 +7652,11 @@ Note regex_match(const Note& x, ::std::string_view pattern) {
   const auto& impl = NoteAccess::impl(x);
   require_text_note(*impl, "regex().match");
   NoteImpl::BoolStorage out(static_cast<::std::size_t>(impl->numel()));
-  for (::std::int64_t i=0;i<impl->numel();++i) {
-    out[static_cast<::std::size_t>(i)] = ::std::regex_match(::std::string(impl->bytes_at(i)), re) ? 1 : 0;
-  }
+  for_each_note_block(impl->numel(), [&](::std::int64_t begin, ::std::int64_t end) {
+    for (::std::int64_t i = begin; i < end; ++i) {
+      out[static_cast<::std::size_t>(i)] = ::std::regex_match(::std::string(impl->bytes_at(i)), re) ? 1 : 0;
+    }
+  });
   return note_from_bool_storage(::std::move(out), x.sizes_view());
 }
 
@@ -7592,12 +7666,14 @@ Note regex_search(const Note& x, ::std::string_view pattern) {
   const auto& impl = NoteAccess::impl(x);
   require_text_note(*impl, "regex().search");
   NoteImpl::BoolStorage out(static_cast<::std::size_t>(impl->numel()));
-  for (::std::int64_t i=0;i<impl->numel();++i) {
-    ::std::string cell(impl->bytes_at(i));
-    bool found = false;
-    regex_scan(cell, re, [&](const ::std::smatch&, ::std::size_t, ::std::size_t) { found = true; });
-    out[static_cast<::std::size_t>(i)] = found ? 1 : 0;
-  }
+  for_each_note_block(impl->numel(), [&](::std::int64_t begin, ::std::int64_t end) {
+    for (::std::int64_t i = begin; i < end; ++i) {
+      ::std::string cell(impl->bytes_at(i));
+      bool found = false;
+      regex_scan(cell, re, [&](const ::std::smatch&, ::std::size_t, ::std::size_t) { found = true; });
+      out[static_cast<::std::size_t>(i)] = found ? 1 : 0;
+    }
+  });
   return note_from_bool_storage(::std::move(out), x.sizes_view());
 }
 
@@ -7607,12 +7683,14 @@ Note regex_count(const Note& x, ::std::string_view pattern) {
   const auto& impl = NoteAccess::impl(x);
   require_text_note(*impl, "regex().count");
   NoteImpl::Int64Storage out(static_cast<::std::size_t>(impl->numel()), 0);
-  for (::std::int64_t i=0;i<impl->numel();++i) {
-    ::std::string cell(impl->bytes_at(i));
-    ::std::int64_t n = 0;
-    regex_scan(cell, re, [&](const ::std::smatch&, ::std::size_t, ::std::size_t) { ++n; });
-    out[static_cast<::std::size_t>(i)] = n;
-  }
+  for_each_note_block(impl->numel(), [&](::std::int64_t begin, ::std::int64_t end) {
+    for (::std::int64_t i = begin; i < end; ++i) {
+      ::std::string cell(impl->bytes_at(i));
+      ::std::int64_t n = 0;
+      regex_scan(cell, re, [&](const ::std::smatch&, ::std::size_t, ::std::size_t) { ++n; });
+      out[static_cast<::std::size_t>(i)] = n;
+    }
+  });
   return note_from_int64_storage(::std::move(out), x.sizes_view());
 }
 
@@ -7628,12 +7706,8 @@ Note regex_replace(const Note& x, ::std::string_view pattern, ::std::string_view
   const auto& impl = NoteAccess::impl(x);
   require_text_note(*impl, "regex().replace");
 
-  auto arena = ::pluss::flame::make_intrusive<TextArena>();
-  ::std::vector<NoteImpl::OffLen> spans;
-  spans.reserve(static_cast<::std::size_t>(impl->numel()));
-
   const ::std::string format(repl);
-  for (::std::int64_t i=0;i<impl->numel();++i) {
+  return note_from_cells_parallel(*impl, [&](::std::int64_t i) {
     ::std::string cell(impl->bytes_at(i));
     ::std::string out;
     ::std::size_t last = 0;
@@ -7644,11 +7718,8 @@ Note regex_replace(const Note& x, ::std::string_view pattern, ::std::string_view
       last = mpos + mlen;
     });
     out.append(cell, last, ::std::string::npos);
-    spans.push_back(arena->append(out));
-  }
-
-  auto new_impl = ::pluss::flame::make_intrusive<NoteImpl>(arena, ::std::move(spans), impl->sizes3(), impl->dim(), impl->dtype());
-  return NoteFactoryAccess::wrap(::std::move(new_impl));
+    return out;
+  });
 }
 
 TokenBatch split(const Note& x, ::std::string_view delim) {

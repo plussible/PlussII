@@ -43,6 +43,16 @@ class ShelfImpl;
 struct GroupStateCache;
 bool has_mask(const Shelf& shelf);
 std::vector<std::int64_t> true_positions(const pluss::Series& mask, std::int64_t expected_size);
+
+// The cells of a column sorted into groups of equal cells: `code` gives each row the id of its group, ids in the order the groups first
+// appear, with all missing cells in one group of their own (`null_group`, or -1 when none is missing).
+struct CellGroups {
+  std::vector<std::int64_t> code;
+  std::vector<std::int64_t> first_rows;
+  std::int64_t null_group{-1};
+};
+// Nothing for a column of a kind with no such reading (complex numbers).
+std::optional<CellGroups> cell_groups_of(const Shelf& column);
 const std::optional<pluss::Series>& validity_mask(const Shelf& shelf);
 Shelf with_mask(const Shelf& shelf, const pluss::Series& validity_mask);
 Shelf& with_mask_(Shelf& shelf, const pluss::Series& validity_mask);

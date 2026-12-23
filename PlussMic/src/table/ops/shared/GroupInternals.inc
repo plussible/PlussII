@@ -590,47 +590,7 @@ GroupFactorization_ factor_group_keys_(std::span<const Shelf> keys,
   const bool single_plain_key = bytes_equal_is_key_equal && raw_keys.size() == 1;
   if (single_plain_key) {
     const auto [data, width] = raw_keys.front();
-    // Open addressing over the key values: one flat table, grown at load 0.5, placed by a multiplicative step.
-    struct KeyTable_ {
-      struct Slot_ {
-        std::uint64_t key{0};
-        std::int64_t group{-1};
-      };
-      std::size_t bits{10};
-      std::size_t count{0};
-      std::vector<Slot_> table = std::vector<Slot_>(std::size_t{1} << 10);
-      static std::size_t place(std::uint64_t key, std::size_t b) {
-        return static_cast<std::size_t>((key * 0x9E3779B97F4A7C15ULL) >> (64U - b));
-      }
-      // The group of `key`, and whether it was new (then it takes the next id).
-      std::int64_t find_or_add(std::uint64_t key, bool& added) {
-        const auto mask = table.size() - 1;
-        auto pos = place(key, bits);
-        while (table[pos].group >= 0) {
-          if (table[pos].key == key) {
-            added = false;
-            return table[pos].group;
-          }
-          pos = (pos + 1) & mask;
-        }
-        added = true;
-        const auto id = static_cast<std::int64_t>(count++);
-        table[pos] = Slot_{key, id};
-        if (count * 2 > table.size()) {
-          ++bits;
-          std::vector<Slot_> bigger(std::size_t{1} << bits);
-          const auto bigger_mask = bigger.size() - 1;
-          for (const auto& slot : table) {
-            if (slot.group < 0) continue;
-            auto at = place(slot.key, bits);
-            while (bigger[at].group >= 0) at = (at + 1) & bigger_mask;
-            bigger[at] = slot;
-          }
-          table.swap(bigger);
-        }
-        return id;
-      }
-    };
+    using KeyTable_ = detail::KeyTable;
     // What one run of rows found: the key and the first row of each group, in the order the groups first appear in it.
     struct Piece_ {
       std::vector<std::uint64_t> keys;
