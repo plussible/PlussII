@@ -2036,13 +2036,6 @@ each = ["PlussMa/examples/natsci/reference/*/*.cpp"]
 name = "natsci_ref_{folder}_{file}"
 deps = ["pluss"]
 
-# The natural-science guide programs, one folder per chapter, built when named: pluss run --target natsci_guide_bio_21_delays_delayed_growth_1
-[programs.natsci_guide_examples]
-default = false
-each = ["PlussMa/examples/natsci/guide/*/*.cpp"]
-name = "natsci_guide_{folder}_{file}"
-deps = ["pluss"]
-
 [programs.math_numerical_optimization_executables]
 default = false
 each = ["PlussMa/Math/examples/Numerical/optimization/*.cpp"]
