@@ -53,7 +53,7 @@ Cases:
 |---|---|---|---|---|
 | logistic growth, 1e6 times | numpy closed form | 8.96 | 4.50 | 1.99 |
 | Gompertz growth, 1e6 times | numpy closed form | 11.36 | 6.89 | 1.65 |
-| rightmost root, 1e5 triples | scipy.special.lambertw | 37.86 | 537.99 | 0.07 |
+| rightmost root, 1e5 triples | scipy.special.lambertw | 38.01 | 130.69 | 0.29 |
 | progress-curve fit, 4 x 10 points | scipy.optimize.least_squares | 1.50 | 18.91 | 0.08 |
 | flux balance, 20 random networks of 40 x 80 | scipy.optimize.linprog (HiGHS) | 34.78 | 80.07 | 0.43 |
 
@@ -63,7 +63,7 @@ Table 1 shows agreement to rounding for the closed forms, the Lambert W roots (2
 
 Where pluss is slower than the reference, plainly:
 
-- **Rightmost root of 1e5 triples** (0.07 of scipy). `scipy.special.lambertw` is a compiled scalar routine; the pluss root follows a path of 64 steps with five Newton iterations each, then polishes, and every iteration is a set of Series operations over the whole batch of complex numbers, about 400 passes over the data. It is the price of a method that handles the whole batch, the branch cut and the branch point with the same code.
+- **Rightmost root of 1e5 triples** (0.29 of scipy; 0.07 before the batch was cut into blocks of 4096 numbers that run side by side on the cores, which made it 4.1 times faster with the same values). `scipy.special.lambertw` is a compiled scalar routine; the pluss root follows a path of 64 steps with five Newton iterations each, then polishes, and every iteration is a set of Series operations over the whole batch of complex numbers, about 400 passes over the data. It is the price of a method that handles the whole batch, the branch cut and the branch point with the same code.
 - **Progress-curve fit** (0.08 of scipy). The problem is 40 numbers; scipy needs 1.5 ms and pluss 19 ms, and the pluss call also returns the confidence intervals and the convergence flag. The time is the per-operation cost of Series on tiny arrays over the iterations of the fit.
 - **Flux balance of 40 x 80 networks** (0.43 of scipy). HiGHS is a mature compiled solver; the objective values agree to rounding, so the difference is time only. We have not profiled where it goes.
 

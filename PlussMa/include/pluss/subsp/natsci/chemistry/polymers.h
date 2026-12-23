@@ -23,9 +23,12 @@
 
 #include "pluss/subsp/math/roots.h"
 #include "pluss/subsp/natsci/common/dynamics.h"
+#include "pluss/tils/kit/parallel.h"
 
+#include <algorithm>
 #include <cmath>
 #include <functional>
+#include <vector>
 
 namespace pluss::subsp::natsci::chemistry::polymers {
 
@@ -306,7 +309,39 @@ inline FloryHugginsPair fh_spinodal_compositions(const Series &chi, const Series
 //      A > 0 at the spinodal to A < 0 at b_max, so the coexisting b is the unique root, found by bisection.
 //   3. `newton_iterations` damped Newton steps on the equal-chemical-potential conditions, divided by the gap (so the trivial root a = b is not
 //      a root), polish the result to rounding; near the critical point the start is the Landau expansion about it instead.
+namespace detail {
+// Mixtures solved together by one block of the search and polish. A long batch is cut into blocks of this size that run side by side on
+// the cores; each block stays in cache, and the values equal those of one long call because every mixture is solved on its own.
+inline constexpr std::int64_t binodal_block = 2048;
+inline FloryHugginsPair fh_binodal_block(const Series &chi, const Series &n1, const Series &n2, int stages, int newton_iterations);
+} // namespace detail
+
 inline FloryHugginsPair fh_binodal(const Series &chi, const Series &n1, const Series &n2, int stages = 24, int newton_iterations = 40) {
+  const Series shape_source = chi.mul(0.0).add(n1.mul(0.0)).add(n2.mul(0.0));
+  const std::int64_t count = shape_source.numel();
+  if (count <= 2 * detail::binodal_block) return detail::fh_binodal_block(chi, n1, n2, stages, newton_iterations);
+  std::vector<std::int64_t> shape;
+  for (std::int64_t axis = 0; axis < shape_source.dim(); ++axis) shape.push_back(shape_source.size(axis));
+  const auto lanes = [&](const Series &x) { return x.expand(shape, true).contiguous().reshape({count}); };
+  const Series c = lanes(chi), a = lanes(n1), b = lanes(n2);
+  const std::int64_t blocks = (count + detail::binodal_block - 1) / detail::binodal_block;
+  const std::vector<FloryHugginsPair> parts = pluss::tils::parfor(blocks, [&](std::int64_t i) {
+    const std::int64_t first = i * detail::binodal_block, last = std::min(count, first + detail::binodal_block);
+    return detail::fh_binodal_block(c.slice(0, first, last, 1), a.slice(0, first, last, 1), b.slice(0, first, last, 1), stages, newton_iterations);
+  });
+  std::vector<Series> low, high;
+  for (const FloryHugginsPair &part : parts) { low.push_back(part.low); high.push_back(part.high); }
+  const auto join = [&](const std::vector<Series> &pieces) {
+    return pieces.front().unite(std::vector<Series>(pieces.begin() + 1, pieces.end()), 0).reshape(shape);
+  };
+  FloryHugginsPair out;
+  out.low = join(low);
+  out.high = join(high);
+  return out;
+}
+
+namespace detail {
+inline FloryHugginsPair fh_binodal_block(const Series &chi, const Series &n1, const Series &n2, int stages, int newton_iterations) {
   const Series swapped = n1.gt(n2);
   const Series m1 = pluss::series::where(swapped, n2, n1), m2 = pluss::series::where(swapped, n1, n2); // m1 <= m2
   const auto crit = fh_critical(m1, m2);
@@ -402,5 +437,6 @@ inline FloryHugginsPair fh_binodal(const Series &chi, const Series &n1, const Se
   out.high = pluss::series::where(swapped, lo_logit.mul(-1.0).sigmoid(), hi_logit.sigmoid());
   return out;
 }
+} // namespace detail
 
 } // namespace pluss::subsp::natsci::chemistry::polymers

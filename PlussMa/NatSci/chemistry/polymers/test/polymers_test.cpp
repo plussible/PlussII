@@ -168,6 +168,19 @@ int main() {
         if (std::getenv("POLY_DEBUG")) std::fprintf(stderr, "mu residuals %.3e %.3e\n", r1.abs().max().item<double>(), r2.abs().max().item<double>());
         expect(r1.abs().max().item<double>() < 1e-11 && r2.abs().max().item<double>() < 1e-11, "equal chemical potentials");
       }
+      // a batch longer than one block (cut into blocks that run in parallel) equals the same mixtures solved a block at a time; a scalar chain length broadcasts
+      {
+        const std::int64_t count = 3 * 2048 + 5;
+        const Series chi_long = pluss::series::arange(0, count, 1, pluss::ScalarType::Float64).mul(0.3 / static_cast<double>(count)).add(0.3);
+        const Series n_long = vec({20.0});
+        const auto whole = poly::fh_binodal(chi_long, n_long, n_long);
+        expect(whole.low.numel() == count && whole.high.numel() == count, "long binodal batch keeps its length");
+        const auto head = poly::fh_binodal(chi_long.slice(0, 0, 100, 1), n_long, n_long);
+        expect(whole.low.slice(0, 0, 100, 1).sub(head.low).abs().max().item<double>() == 0.0 && whole.high.slice(0, 0, 100, 1).sub(head.high).abs().max().item<double>() == 0.0, "long batch equals a short one at the same mixtures");
+        const Series chi_all = chi_long, n_all = n_long.expand({count}, true).contiguous();
+        const Series r1 = poly::fh_mu1_per_site(whole.low, n_all, n_all, chi_all).sub(poly::fh_mu1_per_site(whole.high, n_all, n_all, chi_all));
+        expect(r1.abs().max().item<double>() < 1e-9, "long batch: equal solvent potentials");
+      }
       // far above the critical point: a dilute phase of 1e-17 and below, a nearly pure one, and a dilute phase that underflows to 0
       {
         const Series fn1 = vec({1.0, 1.0, 1.0, 1.0}), fn2 = vec({100.0, 100.0, 1000.0, 1000.0}), fchi = vec({1.21, 2.42, 1.0642, 2.1285});
