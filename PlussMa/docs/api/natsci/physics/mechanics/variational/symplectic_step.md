@@ -39,7 +39,7 @@ Advances a state of a separable Hamiltonian {math}`H = T(p, t) + V(q, t)` by one
 : The time at the start of the step; matters only when the functions depend on `t`.
 
 `options`
-: The derivative options of [`mechanics::lagrange`](lagrange.md).
+: The derivative options of [`mechanics::lagrange`](lagrange.md). With the defaults every step keeps the history of its derivatives, so that the end of a run can be differentiated; the work and the memory then grow with the number of steps already taken. For a plain simulation of many steps set `keep_graph` and `track_higher_order` to `false`, which gives the same states.
 
 `CoordinateDimension`
 : The dimension of the coordinates, deduced from the arguments: a length, an angle, or any other dimension.
