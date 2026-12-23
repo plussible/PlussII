@@ -52,7 +52,7 @@ int main() {
   const auto limit = flat(gas::step_limit(initial, grid).si_value())[0];
   const auto width = ScalarQuantity<common::Time>::from_si(0.9 * limit);
   try {
-    gas::evolve(initial, grid, seconds(0.0), width, 0);
+    gas::evolve(initial, grid, seconds(0.0), width, -1);
   } catch (const pluss::Error &e) {
     out.writeln(e.message());
   }

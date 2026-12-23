@@ -2830,3 +2830,143 @@ kind = "function"
 family = "natsci/chemistry/rate_theory"
 page = "api/natsci/chemistry/rate_theory/weak_collision.md"
 summary = "The unimolecular rate constant with incomplete energy transfer at any pressure."
+
+[[family]]
+path = "natsci/physics/fluids/gasspecies"
+page = "api/natsci/physics/fluids/gasspecies.md"
+title = "Compressible flow of a mixture"
+maxdepth = 2
+children = ["gasspecies/make", "gasspecies/from_density", "gasspecies/mass_fractions", "gasspecies/diffusive_flux", "gasspecies/rate", "gasspecies/limits", "gasspecies/step", "gasspecies/evolve", "gasspecies/evolve_to"]
+
+[[symbol]]
+qualname = "species::make"
+kind = "function"
+family = "natsci/physics/fluids/gasspecies"
+page = "api/natsci/physics/fluids/gasspecies/make.md"
+summary = "A mixture state from the gas state and the mass fractions."
+
+[[symbol]]
+qualname = "species::from_density"
+kind = "function"
+family = "natsci/physics/fluids/gasspecies"
+page = "api/natsci/physics/fluids/gasspecies/from_density.md"
+summary = "A mixture state from the gas state and the partial densities."
+
+[[symbol]]
+qualname = "species::mass_fractions"
+kind = "function"
+family = "natsci/physics/fluids/gasspecies"
+page = "api/natsci/physics/fluids/gasspecies/mass_fractions.md"
+summary = "The mass fractions of the species."
+
+[[symbol]]
+qualname = "species::diffusive_flux"
+kind = "function"
+family = "natsci/physics/fluids/gasspecies"
+page = "api/natsci/physics/fluids/gasspecies/diffusive_flux.md"
+summary = "The diffusive mass flux of every species through the cell faces."
+
+[[symbol]]
+qualname = "species::rate"
+kind = "function"
+family = "natsci/physics/fluids/gasspecies"
+page = "api/natsci/physics/fluids/gasspecies/rate.md"
+summary = "The rate of change of the gas state and of the partial densities."
+
+[[symbol]]
+qualname = "species::limits"
+kind = "function"
+family = "natsci/physics/fluids/gasspecies"
+page = "api/natsci/physics/fluids/gasspecies/limits.md"
+summary = "The largest stable step of the flow and of the diffusion."
+
+[[symbol]]
+qualname = "species::step"
+kind = "function"
+family = "natsci/physics/fluids/gasspecies"
+page = "api/natsci/physics/fluids/gasspecies/step.md"
+summary = "One time step of the flow and the species."
+
+[[symbol]]
+qualname = "species::evolve"
+kind = "function"
+family = "natsci/physics/fluids/gasspecies"
+page = "api/natsci/physics/fluids/gasspecies/evolve.md"
+summary = "A fixed number of steps of the flow and the species."
+
+[[symbol]]
+qualname = "species::evolve_to"
+kind = "function"
+family = "natsci/physics/fluids/gasspecies"
+page = "api/natsci/physics/fluids/gasspecies/evolve_to.md"
+summary = "The flow and the species up to a time, with the step chosen by the stability limit."
+
+[[family]]
+path = "natsci/physics/fluids/gasreacting"
+page = "api/natsci/physics/fluids/gasreacting.md"
+title = "Compressible reacting flow"
+maxdepth = 2
+children = ["gasreacting/primitive", "gasreacting/from_conserved", "gasreacting/mass_fractions", "gasreacting/velocity", "gasreacting/temperature", "gasreacting/pressure", "gasreacting/sound", "gasreacting/source_rate", "gasreacting/react"]
+
+[[symbol]]
+qualname = "reacting::primitive"
+kind = "function"
+family = "natsci/physics/fluids/gasreacting"
+page = "api/natsci/physics/fluids/gasreacting/primitive.md"
+summary = "A reacting state from density, velocity, temperature and mass fractions."
+
+[[symbol]]
+qualname = "reacting::from_conserved"
+kind = "function"
+family = "natsci/physics/fluids/gasreacting"
+page = "api/natsci/physics/fluids/gasreacting/from_conserved.md"
+summary = "A reacting state from the conserved variables."
+
+[[symbol]]
+qualname = "reacting::mass_fractions"
+kind = "function"
+family = "natsci/physics/fluids/gasreacting"
+page = "api/natsci/physics/fluids/gasreacting/mass_fractions.md"
+summary = "The mass fractions of the species."
+
+[[symbol]]
+qualname = "reacting::velocity"
+kind = "function"
+family = "natsci/physics/fluids/gasreacting"
+page = "api/natsci/physics/fluids/gasreacting/velocity.md"
+summary = "The velocity of the gas."
+
+[[symbol]]
+qualname = "reacting::temperature"
+kind = "function"
+family = "natsci/physics/fluids/gasreacting"
+page = "api/natsci/physics/fluids/gasreacting/temperature.md"
+summary = "The temperature of the mixture."
+
+[[symbol]]
+qualname = "reacting::pressure"
+kind = "function"
+family = "natsci/physics/fluids/gasreacting"
+page = "api/natsci/physics/fluids/gasreacting/pressure.md"
+summary = "The pressure of the mixture."
+
+[[symbol]]
+qualname = "reacting::sound"
+kind = "function"
+family = "natsci/physics/fluids/gasreacting"
+page = "api/natsci/physics/fluids/gasreacting/sound.md"
+summary = "The speed of sound of the mixture."
+
+[[symbol]]
+qualname = "reacting::source_rate"
+kind = "function"
+family = "natsci/physics/fluids/gasreacting"
+page = "api/natsci/physics/fluids/gasreacting/source_rate.md"
+summary = "The rate of change of the state from the chemical reactions."
+
+[[symbol]]
+qualname = "reacting::react"
+kind = "function"
+family = "natsci/physics/fluids/gasreacting"
+page = "api/natsci/physics/fluids/gasreacting/react.md"
+summary = "The chemistry of one time step, at constant density and energy."

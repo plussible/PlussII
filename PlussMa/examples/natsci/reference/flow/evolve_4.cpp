@@ -47,7 +47,7 @@ int main() {
   };
   const auto grid = periodic(8);
   try {
-    fluids::evolve(start(grid, 0.1, 0.0), grid, density, viscosity, seconds(0.0), seconds(0.01), 0);
+    fluids::evolve(start(grid, 0.1, 0.0), grid, density, viscosity, seconds(0.0), seconds(0.01), -1);
   } catch (const pluss::Error &e) {
     out.writeln(e.message());
   }

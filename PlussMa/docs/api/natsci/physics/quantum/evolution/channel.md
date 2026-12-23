@@ -14,7 +14,7 @@ quantum::Channel quantum::channel(
 
 ## What It Does
 
-A quantum channel is a map of density matrices {math}`\rho \to \sum_k K_k \rho K_k^\dagger` given by its Kraus operators {math}`K_k`, which must satisfy {math}`\sum_k K_k^\dagger K_k = 1` so that the trace is kept. Use it for a single use of noise (a gate error, a transmission through a lossy line); for noise acting continuously in time use [`quantum::lindblad`](lindblad.md). Apply it with [`quantum::apply`](apply.md).
+A quantum channel is a map of density matrices {math}`\rho \to \sum_k K_k \rho K_k^\dagger` given by its Kraus operators {math}`K_k`, which must satisfy {math}`\sum_k K_k^\dagger K_k = 1` so that the trace is kept. Use it for a single use of noise (a gate error, a transmission through a lossy line); for noise acting continuously in time use [`quantum::lindblad`](lindblad.md). Apply it with [`quantum::apply`](../states/apply.md).
 
 `quantum::Channel` with the accessors:
 
@@ -231,7 +231,7 @@ natsci::common::quantum::channel: at least one Kraus operator is required
 
 ## See Also
 
-- [`quantum::apply`](apply.md) applies a channel to a state.
+- [`quantum::apply`](../states/apply.md) applies a channel to a state.
 - [`quantum::lindblad`](lindblad.md) is the continuous-time version.
 
 <!-- apiref:nav:start -->

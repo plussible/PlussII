@@ -59,6 +59,8 @@ namespace delay = pluss::subsp::natsci::biology::population::delay;
 | [Polymers](natsci/chemistry/polymers.md) | Polymers: the averages of a chain-length distribution, the composition of a copolymer, the coexisting phases of a polymer solution and the force-extension curve of a stiff chain |
 | [Step-growth polymerization](natsci/chemistry/step_growth.md) | Step-growth polymerization: the conversion of a second-order reaction, the rates of a reversible condensation that gives off a small molecule, and the sol and gel fractions of a branched polymer |
 | [Rate theory](natsci/chemistry/rate_theory.md) | Rate theories: the partition functions of translation, rotation and vibration, transition-state theory with its tunnelling corrections and the Eyring analysis, collision theory, and unimolecular reactions in RRKM theory with the strong-collision and weak-collision treatments of the pressure dependence, with the densities of states and the hindered internal rotor |
+| [Compressible flow of a mixture](natsci/physics/fluids/gasspecies.md) | Gas dynamics of a mixture of species on a periodic grid: the gas state joined to the partial density of every species, the diffusion of the species with the mixture-averaged coefficients of the transport data, and the time steppers that carry both, with the species kept between zero and one |
+| [Compressible reacting flow](natsci/physics/fluids/gasreacting.md) | Gas dynamics with chemical reactions on a periodic grid: the state of a reacting mixture built from the temperature and the composition or from the conserved variables, its temperature, pressure and speed of sound from the species' thermodynamic data, and the reaction source terms with a stiff integrator for the chemistry of a step |
 
 The reference is being expanded family by family; the user guide covers the rest of the natural sciences.
 
@@ -113,4 +115,6 @@ natsci/chemistry/crystallization
 natsci/chemistry/polymers
 natsci/chemistry/step_growth
 natsci/chemistry/rate_theory
+natsci/physics/fluids/gasspecies
+natsci/physics/fluids/gasreacting
 ```

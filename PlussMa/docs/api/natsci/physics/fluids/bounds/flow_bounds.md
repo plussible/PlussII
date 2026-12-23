@@ -253,7 +253,7 @@ natsci::fluids::flow_bounds: duplicate face rule
 ## See Also
 
 - [`fluids::no_slip`](no_slip.md), [`fluids::free_slip`](free_slip.md), [`fluids::inlet`](inlet.md), [`fluids::outlet`](outlet.md) make the rules.
-- [`fluids::advance`](advance.md) takes the result.
+- [`fluids::advance`](../flow/advance.md) takes the result.
 
 <!-- apiref:nav:start -->
 <div class="pluss-inline-prev-next">

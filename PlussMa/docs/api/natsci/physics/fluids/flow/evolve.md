@@ -91,7 +91,7 @@ Takes `steps` steps of equal size from `start` and keeps the state after every o
 : The size of every step, positive.
 
 `steps`
-: The number of steps, at least one.
+: The number of steps, zero or more; zero returns the initial state alone.
 
 `options`
 : The `fluids::StepOptions` of [`fluids::advance`](advance.md).
@@ -105,7 +105,7 @@ A `fluids::FlowPath`.
 
 ## Errors
 
-Raises `pluss::Error` (message beginning `natsci::fluids::`) when the step is not positive, the number of steps is less than one, or a step is refused.
+Raises `pluss::Error` (message beginning `natsci::fluids::`) when the step is not positive, the number of steps is negative (message `natsci::solve::march: steps must be non-negative`) (zero steps return the initial state alone), or a step is refused.
 
 ## Practical Examples
 
@@ -308,7 +308,7 @@ velocity shape = [4, 2, 10, 16]  steps = 3
 
 ### Example 4
 
-Fewer than one step is rejected.
+A negative number of steps is rejected.
 
 <!-- example: natsci/reference/flow/evolve_4.cpp -->
 ```cpp
@@ -361,7 +361,7 @@ int main() {
   };
   const auto grid = periodic(8);
   try {
-    fluids::evolve(start(grid, 0.1, 0.0), grid, density, viscosity, seconds(0.0), seconds(0.01), 0);
+    fluids::evolve(start(grid, 0.1, 0.0), grid, density, viscosity, seconds(0.0), seconds(0.01), -1);
   } catch (const pluss::Error &e) {
     out.writeln(e.message());
   }
@@ -371,7 +371,7 @@ int main() {
 Output
 
 ```text
-
+natsci::solve::march: steps must be non-negative
 ```
 <!-- /example -->
 

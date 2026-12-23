@@ -67,7 +67,7 @@ Takes `steps` steps of equal `width` from `start` and keeps the state after each
 : The size of every step, within the stability limit while `enforce` is set.
 
 `steps`
-: The number of steps, at least one.
+: The number of steps, zero or more; zero returns the initial state alone.
 
 `model`
 : `gas::Model` with fields:
@@ -100,7 +100,7 @@ A `gas::FlowPath`.
 
 ## Errors
 
-Raises `pluss::Error` (message beginning `natsci::fluids::gas::`) when the number of steps is less than one, a step is refused, or the options are invalid.
+Raises `pluss::Error` (message beginning `natsci::fluids::gas::`) when the number of steps is negative (message `natsci::solve::march: steps must be non-negative`) (zero steps return the initial state alone), a step is refused, or the options are invalid.
 
 ## Practical Examples
 
@@ -339,7 +339,7 @@ density shape = [21, 400]  mass change = 0.000000e+00
 
 ### Example 4
 
-Zero steps are rejected.
+A negative number of steps is rejected.
 
 <!-- example: natsci/reference/gas/evolve_4.cpp -->
 ```cpp
@@ -397,7 +397,7 @@ int main() {
   const auto limit = flat(gas::step_limit(initial, grid).si_value())[0];
   const auto width = ScalarQuantity<common::Time>::from_si(0.9 * limit);
   try {
-    gas::evolve(initial, grid, seconds(0.0), width, 0);
+    gas::evolve(initial, grid, seconds(0.0), width, -1);
   } catch (const pluss::Error &e) {
     out.writeln(e.message());
   }
@@ -407,7 +407,7 @@ int main() {
 Output
 
 ```text
-
+natsci::solve::march: steps must be non-negative
 ```
 <!-- /example -->
 
