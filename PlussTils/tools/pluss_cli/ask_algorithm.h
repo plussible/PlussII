@@ -2,6 +2,7 @@
 
 #include "cmake_file_api.h"
 
+#include <iostream>
 #include <algorithm>
 #include <cctype>
 #include <filesystem>
@@ -140,7 +141,7 @@ inline bool matches_algorithm(const AlgorithmContract& contract, const std::set<
 // The program of a checked algorithm with the numbers of the question filled in, when the contract says how: each argument of
 // its template is a number found after one of its words, one of a few choices, or a default. A question that leaves out an
 // argument with no default is not given a program.
-inline std::optional<std::string> algorithm_program(const fs::path& prefix, const std::string& question) {
+inline std::optional<std::string> algorithm_program_unguarded(const fs::path& prefix, const std::string& question) {
   const fs::path folder = prefix / "share/pluss/ask/algorithms";
   const auto index = JsonReader(algorithm_file(folder / "index.json")).parse();
   if (!index || index->kind != Json::Kind::Array || index->array.empty() || index->array.size() > 64) return std::nullopt;
@@ -259,4 +260,14 @@ inline std::optional<std::string> algorithm_contract_answer(const fs::path& pref
   for (const auto& reference : chosen->references) out << "  " << reference << '\n';
   return out.str();
 }
+
+inline std::optional<std::string> algorithm_program(const fs::path& prefix, const std::string& question) {
+  try {
+    return algorithm_program_unguarded(prefix, question);
+  } catch (const std::exception& problem) {
+    std::cerr << "pluss ask: the algorithm composer failed on \"" << question << "\": " << problem.what() << '\n';
+    return std::nullopt;
+  }
+}
+
 }  // namespace pluss_cli::ask

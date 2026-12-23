@@ -45,7 +45,7 @@ bool require(bool value, const char* message) {
   return value;
 }
 
-int main() {
+static int run_tests() {
   const fs::path root = fs::temp_directory_path() /
       ("pluss_ask_native_" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
   fs::create_directories(root / "share/pluss/docs");
@@ -364,4 +364,13 @@ int main() {
   fs::remove_all(root, ignored);
   if (okay) std::cout << "native ask index and composer: passed\n";
   return okay ? 0 : 1;
+}
+
+int main() {
+  try {
+    return run_tests();
+  } catch (const std::exception& problem) {
+    std::cerr << "native ask test stopped by an exception: " << problem.what() << '\n';
+    return 1;
+  }
 }

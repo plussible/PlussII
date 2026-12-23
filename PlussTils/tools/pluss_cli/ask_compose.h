@@ -3,6 +3,7 @@
 #include "cmake_file_api.h"
 #include "ask_search.h"
 
+#include <iostream>
 #include <algorithm>
 #include <cctype>
 #include <filesystem>
@@ -791,7 +792,7 @@ inline std::optional<Program> compose_series_core(const fs::path& prefix, const 
 
 // A question about where something is asks for a position. A program that prints the value instead answers another question,
 // so a request that asks for a position gets a program that finds one, or none.
-inline std::optional<Program> compose_series(const fs::path& prefix, const SearchIndex& index, const std::string& question) {
+inline std::optional<Program> compose_series_unguarded(const fs::path& prefix, const SearchIndex& index, const std::string& question) {
   auto program = compose_series_core(prefix, index, question);
   if (!program) return program;
   std::string lowered;
@@ -890,7 +891,7 @@ inline std::optional<Program> compose_dataframe_pattern(const fs::path& prefix, 
   return std::nullopt;
 }
 
-inline std::optional<Program> compose_dataframe(const fs::path& prefix, const SearchIndex& index, const std::string& asked) {
+inline std::optional<Program> compose_dataframe_unguarded(const fs::path& prefix, const SearchIndex& index, const std::string& asked) {
   const std::string question = normalize_request(prefix, asked);
   if (auto program = compose_dataframe_pattern(prefix, index, question)) return program;
   const auto knowledge = json_file(prefix / "share/pluss/docs/dataframe_knowledge.json");
@@ -1004,6 +1005,25 @@ inline std::optional<Program> compose_dataframe(const fs::path& prefix, const Se
   if (matched.count("output") && !emit("save_csv", {frame}, {{"path", cpp_quote(matched["output"].groups[0])}})) return std::nullopt;
   code << '}';
   return Program{code.str(), sources};
+}
+
+// A standard library that rejects or exhausts on a pattern must end as "not composed", saying which, and not end the program.
+inline std::optional<Program> compose_series(const fs::path& prefix, const SearchIndex& index, const std::string& question) {
+  try {
+    return compose_series_unguarded(prefix, index, question);
+  } catch (const std::exception& problem) {
+    std::cerr << "pluss ask: the Series composer failed on \"" << question << "\": " << problem.what() << '\n';
+    return std::nullopt;
+  }
+}
+
+inline std::optional<Program> compose_dataframe(const fs::path& prefix, const SearchIndex& index, const std::string& asked) {
+  try {
+    return compose_dataframe_unguarded(prefix, index, asked);
+  } catch (const std::exception& problem) {
+    std::cerr << "pluss ask: the CSV composer failed on \"" << asked << "\": " << problem.what() << '\n';
+    return std::nullopt;
+  }
 }
 
 }  // namespace pluss_cli::ask
