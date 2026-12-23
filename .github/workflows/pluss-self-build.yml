@@ -97,6 +97,13 @@ jobs:
           status=0
           tool/pluss test --release ${{ matrix.options }} plusstils_parallel_tests lymph_metrics_test plusstils_core_doc_tests pluss_ask_native_tests pluss_let_frontend_tests > tests.log 2>&1 || status=$?
           cat tests.log
+          # a composer that stopped on a pattern it could not run is written as a warning, with its reason
+          python - <<'PY'
+          text = open("tests.log", errors="replace").read().replace("\r", "")
+          lines = [l for l in text.split("\n") if "composer failed" in l]
+          if lines:
+              print("::warning::" + "%0A".join(l[:400].replace("%", "%25") for l in lines[:6]))
+          PY
           if [ "$status" -ne 0 ]; then
             python - <<'PY'
           text = open("tests.log", errors="replace").read().replace("\r", "")
