@@ -2200,3 +2200,38 @@ kind = "function"
 family = "natsci/physics/fluids/les"
 page = "api/natsci/physics/fluids/les/advance.md"
 summary = "One time step of a flow with a large-eddy closure."
+
+[[family]]
+path = "natsci/physics/fluids/rans"
+page = "api/natsci/physics/fluids/rans.md"
+title = "Reynolds-averaged turbulence models"
+maxdepth = 2
+children = ["rans/solve_channel", "rans/initial_transport", "rans/eddy_viscosity", "rans/advance"]
+
+[[symbol]]
+qualname = "rans::solve_channel"
+kind = "function"
+family = "natsci/physics/fluids/rans"
+page = "api/natsci/physics/fluids/rans/solve_channel.md"
+summary = "The mean flow of a fully developed turbulent channel."
+
+[[symbol]]
+qualname = "rans::initial_transport"
+kind = "function"
+family = "natsci/physics/fluids/rans"
+page = "api/natsci/physics/fluids/rans/initial_transport.md"
+summary = "Uniform starting values of the closure variables."
+
+[[symbol]]
+qualname = "rans::eddy_viscosity"
+kind = "function"
+family = "natsci/physics/fluids/rans"
+page = "api/natsci/physics/fluids/rans/eddy_viscosity.md"
+summary = "The eddy viscosity of a Reynolds-averaged model."
+
+[[symbol]]
+qualname = "rans::advance"
+kind = "function"
+family = "natsci/physics/fluids/rans"
+page = "api/natsci/physics/fluids/rans/advance.md"
+summary = "One time step of a flow with a Reynolds-averaged closure."
