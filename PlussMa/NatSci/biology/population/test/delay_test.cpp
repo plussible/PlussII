@@ -71,6 +71,25 @@ int main() {
       const std::complex<double> lambda(lr, li);
       expect(std::abs(lambda + 0.96265952 + 1.40147296 * std::exp(-lambda * 2.92751324)) < 1e-10, "rightmost root of a large argument: " + std::to_string(lr) + " + " + std::to_string(li) + "i");
     }
+    // ---- a batch longer than one block (cut into blocks that run in parallel) gives the values of the blocks solved one at a time, in the shape given
+    {
+      const std::int64_t count = 3 * 4096 + 17;
+      std::vector<double> xs(static_cast<std::size_t>(count));
+      for (std::int64_t i = 0; i < count; ++i) xs[static_cast<std::size_t>(i)] = -120.0 + 125.0 * static_cast<double>((i * 7919) % count) / static_cast<double>(count);
+      const auto flat_z = vec(xs), flat_zi = flat_z.mul(0.0);
+      const auto whole = dl::lambert_w0_complex(flat_z, flat_zi);
+      expect(whole.re.numel() == count, "batch result keeps its length");
+      const auto re = whole.re.contiguous().host<double>(), im = whole.im.contiguous().host<double>();
+      for (std::int64_t i = 0; i < count; i += 211) {
+        const std::complex<double> value(re[static_cast<std::size_t>(i)], im[static_cast<std::size_t>(i)]);
+        expect(std::abs(value * std::exp(value) - xs[static_cast<std::size_t>(i)]) <= 1e-12 * (1.0 + std::abs(xs[static_cast<std::size_t>(i)])), "residual of a long batch at index " + std::to_string(i));
+      }
+      const auto shaped = dl::lambert_w0_complex(flat_z.slice(0, 0, 3 * 4096, 1).reshape({3, 4096}), flat_zi.slice(0, 0, 3 * 4096, 1).reshape({3, 4096}));
+      expect(shaped.re.dim() == 2 && shaped.re.size(0) == 3 && shaped.re.size(1) == 4096, "batch result keeps its shape");
+      const auto head = dl::lambert_w0_complex(flat_z.slice(0, 0, 100, 1), flat_zi.slice(0, 0, 100, 1));
+      const auto h = head.re.contiguous().host<double>();
+      for (std::size_t i = 0; i < 100; ++i) expect(h[i] == re[i], "a short batch and the long batch agree exactly at index " + std::to_string(i));
+    }
     // ---- Hopf onset of Hutchinson's equation: Re lambda crosses 0 at r tau = pi / 2 with Im lambda = r
     {
       const double r = 1.3, tc = dl::hutchinson_critical_delay(r);
