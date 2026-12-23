@@ -240,6 +240,24 @@ SPEED_BEFORE = [  # (family, group, op, PlussMic ms, pandas ms) of the first run
     ("reductions", "frame", "corr_with__pearson", 137.684, 43.3344),
     ("reductions", "frame", "covar__ddof1", 39.657, 8.1738),
     ("reductions", "frame", "covar__complete", 39.623, 6.6697),
+    # fifth pass: the ratios of the run that came before it (the fourth pass)
+    ("core", "series", "filter", 2.929, 1.8908),
+    ("core", "series", "rolling_mean", 21.534, 10.5151),
+    ("reductions", "series", "matmul__plain", 1.317, 0.1765),
+    ("reductions", "series", "mode__tied", 13.631, 4.2102),
+    ("reductions", "series", "mode__single", 8.227, 4.7643),
+    ("reductions", "series", "rank__lowest", 182.079, 111.9557),
+    ("reductions", "series", "rank__nulls_bottom", 115.784, 76.5458),
+    ("reductions", "frame", "mode__single", 17.864, 11.5630),
+    ("reductions", "frame", "rank__lowest", 318.094, 138.3123),
+    ("reductions", "frame", "rank__dense", 277.116, 137.8697),
+    ("missing", "series", "nposinf__plain", 1.747, 1.0068),
+    ("missing", "series", "nneginf__plain", 1.684, 0.9590),
+    ("missing", "series", "fillinvalid__plain", 3.762, 1.9742),
+    ("missing", "series", "dropinvalid__plain", 8.314, 4.8131),
+    ("missing", "frame", "fillposinf__plain", 4.986, 2.8737),
+    ("missing", "frame", "dropneginf__any", 8.957, 5.4222),
+    ("group", "series", "transform__specs", 44.825, 20.8182),
 ]
 
 
@@ -465,13 +483,18 @@ table scan each numeric feature once for the row of its extreme; the covariance 
 passes where they are (the pairs of a table side by side) instead of packing a matrix and multiplying it; and an adjusted exponentially weighted mean is one
 pass of the recursion over the cells instead of building powers of the decay for every position.
 
-Still more than twice as slow as pandas after the fourth pass, with the cause found and no fix yet:
+A fifth pass took the 14 calls that were still more than twice as slow. The dot product of two columns is summed in blocks with four running totals, the
+blocks side by side; a grouped `transform` broadcasts the group values (and their validity) with one `take` of cell bytes instead of a loop over rows;
+`mode` finds each distinct value once in a flat table of the bits of the value and orders only the distinct values; `rank` sorts (value, row) pairs
+instead of a stable sort of row numbers behind a comparison through the values; a rolling sum or mean of a column builds the prefix sums in one pass; `dropnull`
+over cases adds the validity flags of the features case by case; and `corr_with` of two tables no longer builds the text of a million case labels when the
+two sets of labels hold the same numbers. The finishing steps shared by a Shelf and a DataFrame (covariance, Pearson correlation, the number of observed cells,
+the row of an extreme cell) are written once, on the Shelf side, and the DataFrame calls them per feature. All 497 comparisons still agree.
 
-- `matmul` of a column with itself (about 7 times): the product goes through the general matrix kernel for a vector pair, where a dot product would do.
-- Grouped `transform` of one column (4 times) and with several specs (2 times): the group values are broadcast back through a row-length gather.
-- `mode` with tied modes (3 times): the ties are ordered afterwards by a general sort of the groups.
-- `corr_with` of two tables (2 times), the table `sum` and `mean` with missing cells kept (2 times), `rank` with the lowest tie rule (2 times), `dropnull` with all
-  features required (3 times), the regex test `has` (2 times) and `rolling` mean (2 times).
+One call is still more than twice as slow as pandas:
+
+- The regex test `has`: the pattern is run by the standard regular-expression engine, once per cell, with the cells already split into runs of rows side by
+  side. A faster result needs a different regular-expression engine, not a change in how the cells are visited.
 
 ## Reproduce
 

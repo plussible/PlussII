@@ -277,6 +277,9 @@ ShelfPairAlignment_ align_shelf_pair_for_cases_(const Shelf& left,
     }
   }
 
+  if (left_labeled && right_labeled && detail::equal_plain_cells(detail::display_labels(left), detail::display_labels(right))) {
+    return {left, right, false};  // the same labels: the cases pair in order, and no label text is built
+  }
   const auto left_labels = shelf_case_label_strings_(left);
   const auto right_labels = shelf_case_label_strings_(right);
   if (left_labels == right_labels) {

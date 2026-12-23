@@ -298,19 +298,15 @@ DataFrameView DataFrame::covar(const StatisticOptions& options, bool render) con
       auto* cov_out = reinterpret_cast<double*>(covariance.raw_data());
       auto* known_out = reinterpret_cast<bool*>(known.raw_data());
       auto* read_out = reinterpret_cast<bool*>(read.raw_data());
-      const double ddof = static_cast<double>(options.ddof);
       const auto work = [&](std::int64_t p) {
         const auto [i, j] = pairs[static_cast<std::size_t>(p)];
-        const auto m = detail::pair_moments_of(src.columns_[picked[static_cast<std::size_t>(i)]], src.columns_[picked[static_cast<std::size_t>(j)]], false);
-        if (!m) return;
+        const auto c = detail::covariance_of(src.columns_[picked[static_cast<std::size_t>(i)]], src.columns_[picked[static_cast<std::size_t>(j)]],
+                                             options.ddof, options.min_count);
+        if (!c) return;
         read_out[p] = true;
-        const double count = static_cast<double>(m->n);
-        double value = m->n == 0 ? std::numeric_limits<double>::quiet_NaN() : m->sxy / (count - ddof);
-        if (m->n == 1) value = options.ddof > 0 ? std::numeric_limits<double>::quiet_NaN() : 0.0;
-        const bool ok = m->n >= options.min_count && (m->n == 1 || count > ddof);
         for (const auto at : {i * k + j, j * k + i}) {
-          cov_out[at] = value;
-          known_out[at] = ok;
+          cov_out[at] = c->value;
+          known_out[at] = c->known;
         }
       };
       const auto npairs = static_cast<std::int64_t>(pairs.size());

@@ -83,6 +83,28 @@ struct PairMoments {
   double sxy{0.0};
 };
 std::optional<PairMoments> pair_moments_of(const Shelf& x, const Shelf& y, bool finite_only);
+
+// The covariance of two numeric columns on the CPU (the pairs observed in both) with the divisor count - ddof, and whether it is defined: the one
+// place the covariance rule is written, used by Shelf::covar and by the covariance table of a DataFrame. Nothing when the pair cannot be read in place.
+struct Covariance {
+  double value{0.0};
+  bool known{false};
+};
+std::optional<Covariance> covariance_of(const Shelf& x, const Shelf& y, std::int64_t ddof, std::int64_t min_count);
+
+// The Pearson correlation from the moments of the pairs, and whether it is defined (at least min_count pairs and a spread in both columns).
+struct Correlation {
+  double value{0.0};
+  bool known{false};
+};
+Correlation pearson_from(const PairMoments& moments, std::int64_t min_count);
+
+// The number of observed cells of a column whose flags can be read in place (every cell when it has no mask). Nothing otherwise.
+std::optional<std::int64_t> observed_count_of(const Shelf& column);
+
+// Adds one to counts[i] for each case i that the column observes (counts has size() cells); false when the flags cannot be read in place.
+// A column with no mask adds nothing (it observes every case; the caller counts such columns once).
+bool add_observed_cases(const Shelf& column, std::int32_t* counts);
 const std::optional<pluss::Series>& validity_mask(const Shelf& shelf);
 Shelf with_mask(const Shelf& shelf, const pluss::Series& validity_mask);
 Shelf& with_mask_(Shelf& shelf, const pluss::Series& validity_mask);
@@ -103,6 +125,10 @@ int compare_rows(const Shelf& shelf,
                  std::int64_t rhs_row,
                  bool nulls_last = true);
 bool same_payload(const Shelf& left, const Shelf& right) noexcept;
+
+// True when the two shelves are the same object or two plain integer, Bool or Int columns on the CPU (no mask) holding equal cells: used to see that
+// two sets of case labels pair their cases in order without building their text.
+bool equal_plain_cells(const Shelf& left, const Shelf& right);
 Shelf math(const Shelf& shelf,
             double other,
             ShelfBinaryMathOp op,

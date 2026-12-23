@@ -141,6 +141,36 @@ Shelf indexed_numeric_window_(
         pluss::series::zeros(
             {0}, pluss::codem::ScalarType::Bool, platform));
   }
+  // Sum and mean of a Float64 column on the CPU: the prefix sums of the values and of the observed counts are built in one pass over
+  // the cells and each window is the difference of two prefixes, with no intermediate Series.
+  if ((statistic == WindowStatistic::Sum || statistic == WindowStatistic::Mean) && platform == pluss::codem::Platform::CPU &&
+      dtype == pluss::codem::ScalarType::Float64 && input.dim() == 1 && input.is_contiguous() &&
+      (!detail::has_mask(source) || (detail::validity_mask(source)->is_cpu() && detail::validity_mask(source)->is_contiguous()))) {
+    const auto cells = input.to(dtype).contiguous();
+    const auto* x = reinterpret_cast<const double*>(cells.raw_data());
+    pluss::Series flags = detail::has_mask(source) ? detail::validity_mask(source)->contiguous() : pluss::series::undefined();
+    const bool* ok = flags.defined() ? reinterpret_cast<const bool*>(flags.raw_data()) : nullptr;
+    std::vector<double> prefix(static_cast<std::size_t>(n) + 1, 0.0);
+    std::vector<std::int64_t> seen(static_cast<std::size_t>(n) + 1, 0);
+    for (std::int64_t i = 0; i < n; ++i) {
+      const bool present = ok == nullptr || ok[i];
+      prefix[static_cast<std::size_t>(i) + 1] = prefix[static_cast<std::size_t>(i)] + (present ? x[i] : 0.0);
+      seen[static_cast<std::size_t>(i) + 1] = seen[static_cast<std::size_t>(i)] + (present ? 1 : 0);
+    }
+    auto out = pluss::series::empty({n}, pluss::codem::ScalarType::Float64);
+    auto good = pluss::series::empty({n}, pluss::codem::ScalarType::Bool);
+    auto* y = reinterpret_cast<double*>(out.raw_data());
+    auto* g = reinterpret_cast<bool*>(good.raw_data());
+    for (std::int64_t i = 0; i < n; ++i) {
+      const auto lo = static_cast<std::size_t>(starts[static_cast<std::size_t>(i)]);
+      const auto hi = static_cast<std::size_t>(ends[static_cast<std::size_t>(i)]);
+      const double sum = prefix[hi] - prefix[lo];
+      const auto count = seen[hi] - seen[lo];
+      y[i] = statistic == WindowStatistic::Sum ? sum : sum / static_cast<double>(count);
+      g[i] = count >= options.min_count;
+    }
+    return Shelf(out, good);
+  }
   const auto values = input.to(dtype);
   const auto valid = shelf_valid_(source);
   const auto prepared = pluss::series::where(valid.logical_not(), 0.0, values);
@@ -637,15 +667,9 @@ ShelfValue Shelf::covar(
               "Shelf::covar: operands must share a platform");
   const auto dtype = shelf_compute_type_(as_series());
   if (platform == pluss::codem::Platform::CPU && dtype == pluss::codem::ScalarType::Float64) {
-    if (const auto m = detail::pair_moments_of(*this, other, false)) {
-      const double count = static_cast<double>(m->n);
-      const double ddof = static_cast<double>(options.ddof);
-      const bool defined = m->n == 1 || count > ddof;
-      double value = m->n == 0 ? std::numeric_limits<double>::quiet_NaN() : m->sxy / (count - ddof);
-      if (m->n == 1) value = options.ddof > 0 ? std::numeric_limits<double>::quiet_NaN() : 0.0;
-      const bool known = m->n >= options.min_count && defined;
-      return ShelfValue(Shelf(pluss::series::full({1}, value, pluss::codem::ScalarType::Float64, pluss::codem::Platform::CPU),
-                              pluss::series::full({1}, known ? 1.0 : 0.0, pluss::codem::ScalarType::Bool, pluss::codem::Platform::CPU)));
+    if (const auto c = detail::covariance_of(*this, other, options.ddof, options.min_count)) {
+      return ShelfValue(Shelf(pluss::series::full({1}, c->value, pluss::codem::ScalarType::Float64, pluss::codem::Platform::CPU),
+                              pluss::series::full({1}, c->known ? 1.0 : 0.0, pluss::codem::ScalarType::Bool, pluss::codem::Platform::CPU)));
     }
   }
   const auto left_valid = shelf_valid_(*this);
@@ -745,20 +769,39 @@ Shelf Shelf::mode(bool drop_nulls) const {
     const auto values =
         as_series().to(pluss::codem::Platform::CPU)
             .to(pluss::codem::ScalarType::Float64).host<double>();
-    std::map<double, std::int64_t> counts;
+    // Each distinct value is found once in a flat table of the bits of the value (-0 counted with 0), its cells are counted, and only
+    // the distinct values are ordered, instead of a tree insertion per cell.
+    detail::KeyTable ids;
+    std::vector<double> distinct_values;
+    std::vector<std::int64_t> tally;
     for (std::size_t i = 0; i < values.size(); ++i) {
-      validity[i] ? ++counts[values[i]] : ++null_count;
+      if (!validity[i]) {
+        ++null_count;
+        continue;
+      }
+      const double v = values[i] == 0.0 ? 0.0 : values[i];
+      std::uint64_t key;
+      std::memcpy(&key, &v, sizeof key);
+      bool added = false;
+      const auto id = ids.find_or_add(key, added);
+      if (added) {
+        distinct_values.push_back(v);
+        tally.push_back(0);
+      }
+      ++tally[static_cast<std::size_t>(id)];
     }
+    std::vector<std::size_t> by_value(distinct_values.size());
+    std::iota(by_value.begin(), by_value.end(), std::size_t{0});
+    std::sort(by_value.begin(), by_value.end(), [&](std::size_t l, std::size_t r) { return distinct_values[l] < distinct_values[r]; });
     std::int64_t best = drop_nulls ? 0 : null_count;
-    for (const auto& [value, count] : counts) {
-      (void)value;
+    for (const auto count : tally) {
       best = std::max(best, count);
     }
     PLUSS_CHECK(best > 0, "Shelf::mode: no values");
     std::vector<double> modes;
-    for (const auto& [value, count] : counts) {
-      if (count == best) {
-        modes.push_back(value);
+    for (const auto at : by_value) {
+      if (tally[at] == best) {
+        modes.push_back(distinct_values[at]);
         output_valid.push_back(true);
       }
     }
@@ -858,35 +901,35 @@ Shelf Shelf::rank(
   auto values = as_series().to(pluss::codem::Platform::CPU)
                     .to(pluss::codem::ScalarType::Float64).host<double>();
   auto valid = notnull().as_series().host<bool>();
-  std::vector<std::int64_t> order;
-  order.reserve(static_cast<std::size_t>(n));
-  for (std::int64_t i = 0; i < n; ++i) {
-    if (valid[static_cast<std::size_t>(i)] ||
-        nulls != RankNullRule::Keep) {
-      order.push_back(i);
-    }
-  }
   const auto null_fill =
       nulls == RankNullRule::Top
           ? (ascending ? -std::numeric_limits<double>::infinity()
                        : std::numeric_limits<double>::infinity())
           : (ascending ? std::numeric_limits<double>::infinity()
                        : -std::numeric_limits<double>::infinity());
+  // The cells to rank travel as (value, row) pairs, so the sort compares neighbouring memory and equal values keep their row order
+  // (the same result as a stable sort of the rows by value).
+  struct Cell {
+    double value;
+    std::int64_t row;
+  };
+  std::vector<Cell> order;
+  order.reserve(static_cast<std::size_t>(n));
   for (std::int64_t i = 0; i < n; ++i) {
-    if (!valid[static_cast<std::size_t>(i)]) {
-      values[static_cast<std::size_t>(i)] = null_fill;
+    const bool present = valid[static_cast<std::size_t>(i)];
+    if (present || nulls != RankNullRule::Keep) {
+      order.push_back({present ? values[static_cast<std::size_t>(i)] : null_fill, i});
     }
   }
-  std::stable_sort(order.begin(), order.end(), [&](auto left, auto right) {
-    return ascending ? values[left] < values[right]
-                     : values[left] > values[right];
+  std::sort(order.begin(), order.end(), [&](const Cell& left, const Cell& right) {
+    if (left.value != right.value) return ascending ? left.value < right.value : left.value > right.value;
+    return left.row < right.row;
   });
   std::vector<double> ranked(static_cast<std::size_t>(n), 0.0);
   std::int64_t dense = 1;
   for (std::size_t begin = 0; begin < order.size();) {
     std::size_t end = begin + 1;
-    while (end < order.size() &&
-           values[order[begin]] == values[order[end]]) {
+    while (end < order.size() && order[begin].value == order[end].value) {
       ++end;
     }
     for (std::size_t pos = begin; pos < end; ++pos) {
@@ -909,7 +952,7 @@ Shelf Shelf::rank(
           rank = static_cast<double>(dense);
           break;
       }
-      ranked[static_cast<std::size_t>(order[pos])] =
+      ranked[static_cast<std::size_t>(order[pos].row)] =
           percentage && !order.empty()
               ? rank / static_cast<double>(order.size())
               : rank;
@@ -1074,10 +1117,9 @@ ShelfValue Shelf::corr_with(
               "Shelf::corr_with: operands must share a platform");
   if (method == ShelfCorrMethod::Pearson && as_series().platform() == pluss::codem::Platform::CPU) {
     if (const auto m = detail::pair_moments_of(*this, other, false)) {
-      const bool defined = m->n >= min_count && m->n > 0 && m->sxx > 0.0 && m->syy > 0.0;
-      const double value = defined ? std::clamp(m->sxy / std::sqrt(m->sxx * m->syy), -1.0, 1.0) : std::numeric_limits<double>::quiet_NaN();
-      return ShelfValue(Shelf(pluss::series::full({1}, value, pluss::codem::ScalarType::Float64, pluss::codem::Platform::CPU),
-                              pluss::series::full({1}, defined ? 1.0 : 0.0, pluss::codem::ScalarType::Bool, pluss::codem::Platform::CPU)));
+      const auto c = detail::pearson_from(*m, min_count);
+      return ShelfValue(Shelf(pluss::series::full({1}, c.value, pluss::codem::ScalarType::Float64, pluss::codem::Platform::CPU),
+                              pluss::series::full({1}, c.known ? 1.0 : 0.0, pluss::codem::ScalarType::Bool, pluss::codem::Platform::CPU)));
     }
   }
   const auto valid =
@@ -1134,7 +1176,37 @@ ShelfValue Shelf::matmul(const Shelf& other) const {
   }
   PLUSS_CHECK(!has_mask() && !other.has_mask(),
               "Shelf::matmul: null values are not supported");
-  return ShelfValue(Shelf(as_series().matmul(other.as_series()).reshape({1})));
+  // Two Float64 columns on the CPU: the dot product is taken in blocks (each block summed with four running totals, the blocks side by side
+  // and then added in order) straight from the cells, with no general matrix kernel.
+  const auto lhs = as_series();
+  const auto rhs = other.as_series();
+  if (lhs.is_cpu() && rhs.is_cpu() && lhs.dim() == 1 && rhs.dim() == 1 && lhs.numel() == rhs.numel() && lhs.numel() > 0 &&
+      lhs.scalar_type() == pluss::codem::ScalarType::Float64 && rhs.scalar_type() == pluss::codem::ScalarType::Float64 &&
+      lhs.is_contiguous() && rhs.is_contiguous()) {
+    const auto n = lhs.numel();
+    const auto* a = reinterpret_cast<const double*>(lhs.raw_data());
+    const auto* b = reinterpret_cast<const double*>(rhs.raw_data());
+    const auto pieces = pluss::mic::row_pieces(n, 1);
+    auto partial = pluss::series::zeros({pieces}, pluss::codem::ScalarType::Float64);
+    auto* sums = reinterpret_cast<double*>(partial.raw_data());
+    const std::int64_t per = (n + pieces - 1) / pieces;
+    pluss::mic::for_row_pieces(n, pieces, [&](std::int64_t begin, std::int64_t end) {
+      double t0 = 0.0, t1 = 0.0, t2 = 0.0, t3 = 0.0;
+      std::int64_t i = begin;
+      for (; i + 4 <= end; i += 4) {
+        t0 += a[i] * b[i];
+        t1 += a[i + 1] * b[i + 1];
+        t2 += a[i + 2] * b[i + 2];
+        t3 += a[i + 3] * b[i + 3];
+      }
+      for (; i < end; ++i) t0 += a[i] * b[i];
+      sums[begin / per] = (t0 + t1) + (t2 + t3);
+    });
+    double total = 0.0;
+    for (std::int64_t k = 0; k < pieces; ++k) total += sums[k];
+    return ShelfValue(Shelf(pluss::series::full({1}, total, pluss::codem::ScalarType::Float64)));
+  }
+  return ShelfValue(Shelf(lhs.matmul(rhs).reshape({1})));
 }
 
 Shelf Shelf::bounded(

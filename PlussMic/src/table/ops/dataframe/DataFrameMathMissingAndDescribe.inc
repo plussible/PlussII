@@ -1197,18 +1197,40 @@ std::optional<FeatureReduction_> reduce_feature_in_place_(const Shelf& col, Nume
         // The sum is taken in blocks, so a long column does not lose its small terms against a large running total.
         constexpr std::int64_t block = 1024;
         double total = 0.0;
-        double partial = 0.0;
-        std::int64_t in_block = 0;
-        each([&](double x) {
-          partial += x;
-          ++out.count;
-          if (++in_block == block) {
-            total += partial;
-            partial = 0.0;
-            in_block = 0;
+        // Each block is added with no branch per cell (a missing cell adds 0 and counts 0), so the loop runs in vector registers.
+        for (std::int64_t begin = 0; begin < n; begin += block) {
+          const auto end = std::min(n, begin + block);
+          // Four running totals, so the additions do not wait on one another.
+          double p0 = 0.0, p1 = 0.0, p2 = 0.0, p3 = 0.0;
+          std::int64_t seen = 0;
+          std::int64_t i = begin;
+          if (ok == nullptr) {
+            for (; i + 4 <= end; i += 4) {
+              p0 += static_cast<double>(v[i]);
+              p1 += static_cast<double>(v[i + 1]);
+              p2 += static_cast<double>(v[i + 2]);
+              p3 += static_cast<double>(v[i + 3]);
+            }
+            for (; i < end; ++i) p0 += static_cast<double>(v[i]);
+            seen = end - begin;
+          } else {
+            for (; i + 4 <= end; i += 4) {
+              p0 += ok[i] ? static_cast<double>(v[i]) : 0.0;
+              p1 += ok[i + 1] ? static_cast<double>(v[i + 1]) : 0.0;
+              p2 += ok[i + 2] ? static_cast<double>(v[i + 2]) : 0.0;
+              p3 += ok[i + 3] ? static_cast<double>(v[i + 3]) : 0.0;
+              seen += ok[i] + ok[i + 1] + ok[i + 2] + ok[i + 3];
+            }
+            for (; i < end; ++i) {
+              p0 += ok[i] ? static_cast<double>(v[i]) : 0.0;
+              seen += ok[i];
+            }
           }
-        });
-        total += partial;
+          const double partial = (p0 + p1) + (p2 + p3);
+          total += partial;
+          out.count += seen;
+        }
+        std::int64_t in_block = 0;
         if (op == NumericAxisOp_::Sum) {
           out.value = total;
           return out;
@@ -1682,29 +1704,17 @@ Shelf DataFrame::count(Axis axis) const {
   std::vector<std::size_t> indices(src.columns_.size());
   std::iota(indices.begin(), indices.end(), std::size_t{0});
   const auto names = reduce_names_(src, indices);
-  // Counting down the cases: each feature's observed cells are counted where its validity flags are, with no matrix of flags packed first.
+  // Counting down the cases: each feature's observed cells are counted by the Shelf helper, with no matrix of flags packed first.
   if (normalized_axis == 0) {
+    auto counts = pluss::series::empty({static_cast<std::int64_t>(src.columns_.size())}, pluss::codem::ScalarType::Int64);
+    auto* out_counts = reinterpret_cast<std::int64_t*>(counts.raw_data());
     bool in_place = true;
-    for (const auto& col : src.columns_) {
-      if (detail::has_mask(col) && !(detail::validity_mask(col)->is_cpu() && detail::validity_mask(col)->is_contiguous())) {
-        in_place = false;
-      }
+    for (std::size_t i = 0; i < src.columns_.size() && in_place; ++i) {
+      const auto observed = detail::observed_count_of(src.columns_[i]);
+      in_place = observed.has_value();
+      if (in_place) out_counts[i] = *observed;
     }
-    if (in_place) {
-      auto counts = pluss::series::empty({static_cast<std::int64_t>(src.columns_.size())}, pluss::codem::ScalarType::Int64);
-      auto* out_counts = reinterpret_cast<std::int64_t*>(counts.raw_data());
-      for (std::size_t i = 0; i < src.columns_.size(); ++i) {
-        const auto& col = src.columns_[i];
-        if (!detail::has_mask(col)) {
-          out_counts[i] = src.nrows_;
-          continue;
-        }
-        const auto valid_flags = detail::validity_mask(col)->contiguous();
-        const auto* flags = reinterpret_cast<const bool*>(valid_flags.raw_data());
-        out_counts[i] = static_cast<std::int64_t>(std::count(flags, flags + src.nrows_, true));
-      }
-      return with_reduce_labels_(Shelf(counts), src, names, normalized_axis);
-    }
+    if (in_place) return with_reduce_labels_(Shelf(counts), src, names, normalized_axis);
   }
   const auto valid = validity_matrix_(src, indices, "DataFrame::count");
   auto out = Shelf(valid.to(pluss::codem::ScalarType::Int64).sum(normalized_axis));
@@ -2981,6 +2991,29 @@ DataFrame DataFrame::dropnull(const DropOptions& options) const {
   }
 
   if (options.axis == Axis::Case) {
+    // Each case counts its observed cells straight from the validity flags of the features (a feature with no mask adds one to every case),
+    // with no matrix of flags packed.
+    bool flags_in_place = src.nrows_ > 0;
+    const auto rows = src.nrows_;
+    auto counted = pluss::series::zeros({rows}, pluss::codem::ScalarType::Int32);
+    auto* counts_out = reinterpret_cast<std::int32_t*>(counted.raw_data());
+    std::int64_t always = 0;  // features with no mask observe every case
+    for (const auto idx : target_indices) {
+      if (!detail::has_mask(src.columns_[idx])) {
+        ++always;
+      } else if (flags_in_place) {
+        flags_in_place = detail::add_observed_cases(src.columns_[idx], counts_out);
+      }
+    }
+    if (flags_in_place) {
+      const auto needed = options.threshold >= 0 ? static_cast<std::int64_t>(options.threshold)
+                          : options.all           ? std::int64_t{1}
+                                                  : static_cast<std::int64_t>(target_indices.size());
+      auto keep_flags = pluss::series::empty({rows}, pluss::codem::ScalarType::Bool);
+      auto* keep_out = reinterpret_cast<bool*>(keep_flags.raw_data());
+      for (std::int64_t i = 0; i < rows; ++i) keep_out[i] = static_cast<std::int64_t>(counts_out[i]) + always >= needed;
+      return filter(keep_flags);
+    }
     const auto valid = validity_matrix_(src, target_indices, "DataFrame::dropnull");
     const auto counts = valid.to(pluss::codem::ScalarType::Int64).sum(1);
     pluss::Series keep = pluss::series::undefined();

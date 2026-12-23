@@ -650,7 +650,7 @@ FrameMatch DataFrame::match(
   PLUSS_CHECK(other.defined(), "DataFrame::match: right frame is undefined");
 
   if (options.repeated_cases == RepeatedCaseRule::PairInOrder &&
-      detail::same_payload(case_labels_(), other.labels().values()) &&
+      detail::equal_plain_cells(case_labels_(), other.labels().values()) &&
       features() == other.features()) {
     return FrameMatch{*this, other};
   }

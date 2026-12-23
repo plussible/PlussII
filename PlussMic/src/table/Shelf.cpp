@@ -58,6 +58,58 @@ std::optional<std::vector<std::int64_t>> detail::top_rows_of(const Shelf& column
   return top_rows_in_place(column, n, largest);
 }
 
+std::optional<detail::Covariance> detail::covariance_of(const Shelf& x, const Shelf& y, std::int64_t ddof, std::int64_t min_count) {
+  const auto m = detail::pair_moments_of(x, y, false);
+  if (!m) return std::nullopt;
+  const double count = static_cast<double>(m->n);
+  Covariance out;
+  out.value = m->n == 0 ? std::numeric_limits<double>::quiet_NaN() : m->sxy / (count - static_cast<double>(ddof));
+  if (m->n == 1) out.value = ddof > 0 ? std::numeric_limits<double>::quiet_NaN() : 0.0;
+  out.known = m->n >= min_count && (m->n == 1 || count > static_cast<double>(ddof));
+  return out;
+}
+
+detail::Correlation detail::pearson_from(const PairMoments& m, std::int64_t min_count) {
+  Correlation out;
+  out.known = m.n >= min_count && m.n > 0 && m.sxx > 0.0 && m.syy > 0.0;
+  out.value = out.known ? std::clamp(m.sxy / std::sqrt(m.sxx * m.syy), -1.0, 1.0) : std::numeric_limits<double>::quiet_NaN();
+  return out;
+}
+
+std::optional<std::int64_t> detail::observed_count_of(const Shelf& column) {
+  if (!detail::has_mask(column)) return column.size();
+  const auto flags = detail::validity_mask(column)->contiguous();
+  if (!flags.is_cpu()) return std::nullopt;
+  const auto* ok = reinterpret_cast<const bool*>(flags.raw_data());
+  return static_cast<std::int64_t>(std::count(ok, ok + flags.numel(), true));
+}
+
+bool detail::add_observed_cases(const Shelf& column, std::int32_t* counts) {
+  if (!detail::has_mask(column)) return true;  // observes every case: the caller counts those columns once, not per case
+  const auto flags = detail::validity_mask(column)->contiguous();
+  if (!flags.is_cpu()) return false;
+  const auto* ok = reinterpret_cast<const bool*>(flags.raw_data());
+  const auto rows = flags.numel();
+  pluss::mic::for_row_pieces(rows, pluss::mic::row_pieces(rows, 1), [&](std::int64_t begin, std::int64_t end) {
+    for (std::int64_t i = begin; i < end; ++i) counts[i] += ok[i];
+  });
+  return true;
+}
+
+bool detail::equal_plain_cells(const Shelf& left, const Shelf& right) {
+  if (detail::same_payload(left, right)) return true;
+  if (left.kind() != ShelfKind::Series || right.kind() != ShelfKind::Series || left.size() != right.size()) return false;
+  if (detail::has_mask(left) || detail::has_mask(right)) return false;
+  const auto l = left.as_series();
+  const auto r = right.as_series();
+  if (!l.is_cpu() || !r.is_cpu() || !l.is_contiguous() || !r.is_contiguous() || l.dim() != 1 || r.dim() != 1 ||
+      l.scalar_type() != r.scalar_type() || l.scalar_type() == pluss::codem::ScalarType::Float64 ||
+      l.scalar_type() == pluss::codem::ScalarType::Float32) {
+    return false;  // a floating label would compare NaN with itself as different; those take the general route
+  }
+  return std::memcmp(l.raw_data(), r.raw_data(), static_cast<std::size_t>(l.numel()) * static_cast<std::size_t>(l.dtype().itemsize)) == 0;
+}
+
 std::optional<detail::ArgExtreme> detail::arg_extreme_of(const Shelf& shelf, bool want_min) {
   if (shelf.kind() != ShelfKind::Series) return std::nullopt;
   const auto series = shelf.as_series();

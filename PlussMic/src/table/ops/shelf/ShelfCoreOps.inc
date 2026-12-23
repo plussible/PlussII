@@ -759,10 +759,55 @@ std::int64_t shelf_count_flags(const Shelf& flags) {
 }
 }  // namespace
 
-std::int64_t Shelf::nnull() const { return shelf_count_flags(isnull()); }
-std::int64_t Shelf::nnan() const { return shelf_count_flags(isnan()); }
-std::int64_t Shelf::nposinf() const { return shelf_count_flags(isposinf()); }
-std::int64_t Shelf::nneginf() const { return shelf_count_flags(isneginf()); }
+std::int64_t Shelf::nnull() const {
+  if (const auto observed = detail::observed_count_of(*this)) return size() - *observed;
+  return shelf_count_flags(isnull());
+}
+namespace {
+
+// The number of observed floating cells of a CPU column that satisfy `test`, counted where the cells are; nothing for another column.
+template <class Test>
+std::optional<std::int64_t> count_floating_cells_(const Shelf& shelf, Test test) {
+  if (shelf.kind() != ShelfKind::Series) return std::nullopt;
+  const auto series = shelf.as_series();
+  if (!series.is_cpu() || !series.is_contiguous() || series.dim() != 1) return std::nullopt;
+  const bool is64 = series.scalar_type() == pluss::codem::ScalarType::Float64;
+  if (!is64 && series.scalar_type() != pluss::codem::ScalarType::Float32) return std::nullopt;
+  pluss::Series flags = pluss::series::undefined();
+  const bool* ok = nullptr;
+  if (detail::has_mask(shelf)) {
+    flags = detail::validity_mask(shelf)->contiguous();
+    if (!flags.is_cpu()) return std::nullopt;
+    ok = reinterpret_cast<const bool*>(flags.raw_data());
+  }
+  const auto n = series.numel();
+  std::int64_t total = 0;
+  const auto scan = [&](const auto* v) {
+    if (ok == nullptr) {
+      for (std::int64_t i = 0; i < n; ++i) total += test(v[i]) ? 1 : 0;
+    } else {
+      for (std::int64_t i = 0; i < n; ++i) total += (test(v[i]) & ok[i]) ? 1 : 0;
+    }
+  };
+  if (is64) scan(reinterpret_cast<const double*>(series.raw_data()));
+  else scan(reinterpret_cast<const float*>(series.raw_data()));
+  return total;
+}
+
+}  // namespace
+
+std::int64_t Shelf::nnan() const {
+  if (const auto direct = count_floating_cells_(*this, [](auto x) { return x != x; })) return *direct;
+  return shelf_count_flags(isnan());
+}
+std::int64_t Shelf::nposinf() const {
+  if (const auto direct = count_floating_cells_(*this, [](auto x) { return x == std::numeric_limits<decltype(x)>::infinity(); })) return *direct;
+  return shelf_count_flags(isposinf());
+}
+std::int64_t Shelf::nneginf() const {
+  if (const auto direct = count_floating_cells_(*this, [](auto x) { return x == -std::numeric_limits<decltype(x)>::infinity(); })) return *direct;
+  return shelf_count_flags(isneginf());
+}
 
 Shelf Shelf::notnan() const { return shelf_nonfinite_mask(*this, nonfinite::Kind::Nan, true); }
 Shelf Shelf::isinf() const { return shelf_nonfinite_mask(*this, nonfinite::Kind::Inf, false); }
@@ -2321,10 +2366,8 @@ ShelfValue Shelf::count(bool count_true) const {
         } else {
           for (std::int64_t i = 0; i < n; ++i) total += static_cast<std::int64_t>((cells[i] == count_true) & ok[i]);
         }
-      } else if (ok == nullptr) {
-        total = n;
       } else {
-        total = static_cast<std::int64_t>(std::count(ok, ok + n, true));
+        total = *detail::observed_count_of(*this);
       }
       auto out = pluss::series::empty({1}, pluss::codem::ScalarType::Int64);
       reinterpret_cast<std::int64_t*>(out.raw_data())[0] = total;
@@ -2569,42 +2612,11 @@ ShelfValue Shelf::max() const {
   PLUSS_FAIL("Shelf::max: unsupported payload kind");
 }
 
-// The row of the smallest or largest observed cell of a numeric column on the CPU (the first of equal cells), found in one pass where
-// the cells are. Nothing for another kind of column, a non-contiguous one, or one that holds a NaN (the general route answers those).
+// The row of the smallest or largest observed cell (nothing when none is observed, or the column is not readable in place: the general route answers).
 std::optional<std::int64_t> observed_arg_extreme_in_place(const Shelf& shelf, bool want_min) {
-  if (shelf.kind() != ShelfKind::Series) return std::nullopt;
-  const auto series = shelf.as_series();
-  if (!series.is_cpu() || !series.is_contiguous() || series.dim() != 1) return std::nullopt;
-  const bool* ok = nullptr;
-  pluss::Series valid = pluss::series::undefined();
-  if (detail::has_mask(shelf)) {
-    valid = detail::validity_mask(shelf)->contiguous();
-    if (!valid.is_cpu()) return std::nullopt;
-    ok = reinterpret_cast<const bool*>(valid.raw_data());
-  }
-  const auto n = series.numel();
-  const auto scan = [&](auto sample) -> std::optional<std::int64_t> {
-    using T = decltype(sample);
-    const auto* v = reinterpret_cast<const T*>(series.raw_data());
-    std::int64_t best = -1;
-    for (std::int64_t i = 0; i < n; ++i) {
-      if (ok != nullptr && !ok[i]) continue;
-      const T x = v[i];
-      if constexpr (std::is_floating_point_v<T>) {
-        if (x != x) return std::nullopt;
-      }
-      if (best < 0 || (want_min ? x < v[best] : x > v[best])) best = i;
-    }
-    if (best < 0) return std::nullopt;
-    return best;
-  };
-  switch (series.scalar_type()) {
-    case pluss::codem::ScalarType::Float64: return scan(double{});
-    case pluss::codem::ScalarType::Float32: return scan(float{});
-    case pluss::codem::ScalarType::Int64: return scan(std::int64_t{});
-    case pluss::codem::ScalarType::Int32: return scan(std::int32_t{});
-    default: return std::nullopt;
-  }
+  const auto found = detail::arg_extreme_of(shelf, want_min);
+  if (!found || found->observed == 0) return std::nullopt;
+  return found->row;
 }
 
 ShelfValue Shelf::csmin() const {

@@ -853,3 +853,80 @@ TEST_CASE("an adjusted exponential mean is the weighted mean of the observed cel
     }
   }
 }
+
+TEST_CASE("mode, rank, rolling sums, dropnull, grouped transform and matmul keep their values", "[mode][rank][rolling][dropnull][transform][matmul]") {
+  using pluss::table::DataFrame;
+  using pluss::table::Shelf;
+  // mode: ties come out in ascending order, -0 counts with 0, a missing cell is not a value
+  const Shelf m(pluss::make_series(std::vector<double>{3.0, 1.0, 3.0, 1.0, -0.0, 0.0, 0.0, 9.0}),
+                pluss::make_series(std::vector<bool>{true, true, true, true, true, true, true, false}));
+  const auto modes = m.mode().as_series().host<double>();
+  REQUIRE(modes.size() == 1);
+  CHECK(modes[0] == 0.0);
+  const Shelf tied(pluss::make_series(std::vector<std::int64_t>{5, 2, 5, 2, 7}));
+  const auto tm = tied.mode().as_series().host<double>();
+  REQUIRE(tm.size() == 2);
+  CHECK(tm[0] == 2.0);
+  CHECK(tm[1] == 5.0);
+  // rank with every tie rule
+  const Shelf r(pluss::make_series(std::vector<double>{10.0, 20.0, 10.0, 30.0, 20.0}));
+  CHECK(r.rank(pluss::table::RankTieRule::Lowest).as_series().host<double>() == std::vector<double>{1, 3, 1, 5, 3});
+  CHECK(r.rank(pluss::table::RankTieRule::Highest).as_series().host<double>() == std::vector<double>{2, 4, 2, 5, 4});
+  CHECK(r.rank(pluss::table::RankTieRule::First).as_series().host<double>() == std::vector<double>{1, 3, 2, 5, 4});
+  CHECK(r.rank(pluss::table::RankTieRule::Dense).as_series().host<double>() == std::vector<double>{1, 2, 1, 3, 2});
+  CHECK(r.rank(pluss::table::RankTieRule::Average).as_series().host<double>() == std::vector<double>{1.5, 3.5, 1.5, 5, 3.5});
+  // rolling sum and mean with a missing cell
+  const Shelf w(pluss::make_series(std::vector<double>{1, 2, 3, 4, 5, 6}), pluss::make_series(std::vector<bool>{true, true, false, true, true, true}));
+  const auto rs = w.ts().rolling(3, pluss::table::WindowStatistic::Sum, pluss::table::WindowOptions{.min_count = 2});
+  const auto rv = rs.as_series().host<double>();
+  CHECK(rv[1] == 3.0);
+  CHECK(rv[2] == 3.0);   // 1 + 2, the missing cell adds nothing
+  CHECK(rv[3] == 6.0);   // 2 + 4
+  CHECK(rv[5] == 15.0);
+  CHECK(!pluss::table::detail::valid_at(rs, 0));
+  const auto rm = w.ts().rolling(3, pluss::table::WindowStatistic::Mean, pluss::table::WindowOptions{.min_count = 2}).as_series().host<double>();
+  CHECK(rm[3] == 3.0);
+  // dropnull over cases: all, any, threshold
+  const DataFrame f({{"a", Shelf(pluss::make_series(std::vector<double>{1, 2, 3, 4}), pluss::make_series(std::vector<bool>{true, false, false, true}))},
+                     {"b", Shelf(pluss::make_series(std::vector<double>{1, 2, 3, 4}), pluss::make_series(std::vector<bool>{true, true, false, true}))},
+                     {"c", Shelf(pluss::make_series(std::vector<double>{1, 2, 3, 4}))}});
+  DataFrame::DropOptions any_opts;
+  CHECK(f.dropnull(any_opts).ncases() == 2);
+  DataFrame::DropOptions all_opts;
+  all_opts.all = true;
+  CHECK(f.dropnull(all_opts).ncases() == 4);  // the unmasked feature c is observed in every case
+  DataFrame::DropOptions three;
+  three.threshold = 3;
+  CHECK(f.dropnull(three).ncases() == 2);  // rows 0 and 3 have three observed cells
+  // grouped transform: a missing group value gives a missing row, the others broadcast
+  const Shelf keys = Shelf(pluss::make_series(std::vector<std::int64_t>{1, 2, 1, 2, 3})).name("k");
+  const Shelf vals = Shelf(pluss::make_series(std::vector<double>{1, 10, 3, 20, 5})).name("v");
+  const auto means = vals.group().by(keys).transform(pluss::table::GroupOp::Mean).as_series().host<double>();
+  CHECK(means == std::vector<double>{2, 15, 2, 15, 5});
+  // matmul of two columns, long enough to run in pieces
+  std::vector<double> big(3000000, 0.5);
+  const Shelf bs(pluss::make_series(big));
+  CHECK(bs.matmul(bs).as_series().host<double>().front() == Catch::Approx(750000.0).epsilon(1e-12));
+}
+
+TEST_CASE("counts of NaN and infinite cells, and frames with equal case labels", "[nnan][match]") {
+  using pluss::table::DataFrame;
+  using pluss::table::Shelf;
+  const double nan = std::numeric_limits<double>::quiet_NaN();
+  const double inf = std::numeric_limits<double>::infinity();
+  const Shelf s(pluss::make_series(std::vector<double>{1.0, nan, inf, -inf, nan, -inf, inf, inf}),
+                pluss::make_series(std::vector<bool>{true, true, true, true, false, true, true, false}));
+  CHECK(s.nnan() == 1);     // the NaN under a missing cell is not counted
+  CHECK(s.nposinf() == 2);  // the +inf at the last position is missing
+  CHECK(s.nneginf() == 2);
+  const Shelf plain(pluss::make_series(std::vector<float>{1.0f, std::numeric_limits<float>::infinity(), -std::numeric_limits<float>::infinity()}));
+  CHECK(plain.nposinf() == 1);
+  CHECK(plain.nneginf() == 1);
+  CHECK(plain.nnan() == 0);
+  // two frames built apart with the same case labels pair their cases in order
+  const DataFrame left({{"a", Shelf(pluss::make_series(std::vector<double>{1, 2, 3, 4, 5}))}, {"b", Shelf(pluss::make_series(std::vector<double>{2, 4, 6, 8, 11}))}});
+  const DataFrame right({{"a", Shelf(pluss::make_series(std::vector<double>{5, 4, 3, 2, 1}))}, {"b", Shelf(pluss::make_series(std::vector<double>{1, 3, 2, 5, 4}))}});
+  const auto cw = left.corr_with(right).as_series().host<double>();
+  REQUIRE(cw.size() == 2);
+  CHECK(cw[0] == Catch::Approx(-1.0));
+}

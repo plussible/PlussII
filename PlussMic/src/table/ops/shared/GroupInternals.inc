@@ -976,8 +976,9 @@ Shelf group_broadcast_shelf_(const Shelf& grouped, const GroupState_& state) {
         group_bool_mask_(std::vector<bool>(state.group_ids.size(), false)));
   }
 
-  // Every row has a group and no group value is missing: the value of each row is taken straight by the group of its row.
-  if (state.included_rows.size() == state.group_ids.size() && !detail::has_mask(grouped)) {
+  // Every row has a group: the value of each row is taken straight by the group of its row.
+  // (take carries the validity of each group along with its value, so a group with a missing value gives a missing row.)
+  if (state.included_rows.size() == state.group_ids.size()) {
     return grouped.take(std::span<const std::int64_t>(state.broadcast_positions.data(), state.broadcast_positions.size()));
   }
 
