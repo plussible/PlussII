@@ -875,9 +875,50 @@ Op lindblad(const Op &hamiltonian, const Op &initial, const Series &times,
     return derivative;
   };
 
-  return detail::Access::op(
-      evolve(rhs, cast_to(initial.value(), dtype), t, 2, options),
-      initial.spaces());
+  const Series start = cast_to(initial.value(), dtype);
+  const std::int64_t n = start.size(-1);
+  if (options.method == SolveMethod::RK4 && n <= 16 && t.size() > 1) {
+    // Fixed-step RK4 on a constant generator is a polynomial in the Liouvillian L: one step is P = 1 + hL + (hL)^2/2 + (hL)^3/6 + (hL)^4/24,
+    // the same numbers as the four stages. P is built once per step length and raised to the number of steps by squaring, so a span costs one product.
+    const auto kron = [&](const Series &left, const Series &right) {
+      return left.unsqueeze(1).unsqueeze(3).mul(right.unsqueeze(0).unsqueeze(2)).reshape({n * n, n * n});
+    };
+    const Series unit = identity(generator, n);
+    Series liouville = kron(generator, unit).add(kron(unit, generator_adjoint.transpose(0, 1)));
+    for (std::size_t index = 0; index < collapse_values.size(); ++index)
+      liouville = liouville.add(kron(collapse_values[index], jump_adjoints[index].transpose(0, 1)));
+    const Series whole = identity(liouville, n * n);
+    std::map<double, Series> propagators;
+    const auto propagator = [&](double span) -> const Series & {
+      const auto found = propagators.find(span);
+      if (found != propagators.end())
+        return found->second;
+      const Series hl = liouville.mul(span / static_cast<double>(options.steps_per_span));
+      Series step = whole.add(hl.div(4.0));
+      for (const double order : {3.0, 2.0, 1.0})
+        step = whole.add(hl.div(order).matmul(step));
+      Series total = whole;
+      for (std::int64_t count = options.steps_per_span; count > 0; count >>= 1) {
+        if (count & 1)
+          total = total.matmul(step);
+        if (count > 1)
+          step = step.matmul(step);
+      }
+      return propagators.emplace(span, total.transpose(0, 1)).first->second;
+    };
+    std::vector<std::int64_t> flat_shape(start.sizes().begin(), start.sizes().end() - 2);
+    flat_shape.push_back(n * n);
+    Series current = start.reshape(flat_shape);
+    std::vector<Series> states{start};
+    states.reserve(t.size());
+    for (std::size_t index = 1; index < t.size(); ++index) {
+      current = current.matmul(propagator(t[index] - t[index - 1]));
+      states.push_back(current.reshape(start.sizes()));
+    }
+    return detail::Access::op(stack_states(states, 2), initial.spaces());
+  }
+  return detail::Access::op(evolve(rhs, start, t, 2, options),
+                            initial.spaces());
 }
 
 Op lindblad(const OpFn &hamiltonian, const Op &initial, const Series &times,

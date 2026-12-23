@@ -24,6 +24,9 @@ inline Series lambert_w0_from_log(const Series &z, int iterations = 40) {
     Series next = w.sub(step);
     next = pluss::series::where(next.gt(0.0), next, w.mul(0.5)); // safeguard (never triggered from a left start)
     w = next.clamp(1e-300, 1e300);
+    // Newton converges from the left to rounding in a handful of passes. The residual w + ln w - z is only known to about eps (|z| + 1), so the
+    // step is judged against that: stop once no lane moves by more than the rounding of its own equation
+    if (step.abs().div(w.mul(z.abs().add(1.0))).amax().item<double>() <= 2.0e-15) break;
   }
   return w;
 }

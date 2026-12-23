@@ -55,8 +55,8 @@ Cases:
 | symplectic step with keep_graph and track_higher_order off | the same steps with the defaults | max abs(q - q_default) | 0.000e+00 |
 | Schrodinger evolution, 48 levels, 40 times | scipy.linalg.expm(-iHt) psi | max amplitude difference | 5.546e-15 |
 | Schrodinger evolution, 48 levels, 40 times | the norm | max abs(norm - 1) | 7.550e-15 |
-| Lindblad amplitude damping of a qubit, 41 times to t = 8 | closed form | max density-matrix difference | 8.910e-15 |
-| Lindblad amplitude damping of a qubit, 41 times to t = 8 | the trace | max abs(trace - 1) | 2.442e-15 |
+| Lindblad amplitude damping of a qubit, 41 times to t = 8 | closed form | max density-matrix difference | 1.213e-14 |
+| Lindblad amplitude damping of a qubit, 41 times to t = 8 | the trace | max abs(trace - 1) | 7.994e-15 |
 | spectrum of a 200 x 200 Hermitian matrix | numpy.linalg.eigh (values and vectors) | max eigenvalue difference | 3.020e-14 |
 | partial trace of a pure 12 x 12 state | numpy M M^dagger | max difference of the reduced state | 2.777e-17 |
 | entropy of the reduced state (bits) | numpy eigenvalues | absolute difference | 1.776e-15 |
@@ -73,7 +73,7 @@ Cases:
 | symplectic step, 2e4 states x 100 steps | scipy DOP853 on all 4e4 equations | 138.96 | 77.03 | 1.80 |
 | symplectic step, 2e4 states x 100 steps, keep_graph and track_higher_order off | scipy DOP853 on all 4e4 equations | 138.96 | 77.10 | 1.80 |
 | Schrodinger evolution, 48 levels x 40 times | scipy.linalg.expm, one time at a time | 40.42 | 9.24 | 4.37 |
-| Lindblad equation of a qubit, 41 times | scipy DOP853 (Python callback) | 2.80 | 51.28 | 0.05 |
+| Lindblad equation of a qubit, 41 times | scipy DOP853 (Python callback) | 2.85 | 0.31 | 9.13 |
 | spectrum of a 200 x 200 Hermitian matrix | numpy.linalg.eigh (values and vectors) | 26.38 | 16.69 | 1.58 |
 | partial trace and entropy of a 12 x 12 pure state | numpy | 0.49 | 0.10 | 4.96 |
 | fidelity of two mixed 16 x 16 states | scipy.linalg.sqrtm | 0.14 | 0.18 | 0.76 |
@@ -82,9 +82,9 @@ Table 1 shows agreement to rounding (1e-14 to 1e-16) for the closed-form routine
 
 Where pluss is slower than the reference, plainly:
 
-- **Leapfrog and the Lindblad solver** (0.04 and 0.05 of scipy; the Lindblad call was 0.02 before its generator was built once, two products plus two per jump operator in place of eight). Both take thousands of fixed steps (8000 and 2560) on arrays of a few numbers, so every step is a handful of Series operations of about 1 microsecond each (a leapfrog step takes 22 microseconds, 36 before the repeated mass checks were dropped from the step: 0.03 became 0.04 of scipy), which is the per-operation cost of Series on tiny arrays; the scipy reference takes few adaptive steps and spends its time in Python callbacks over the same few numbers. Series is built for large arrays: with 1500 bodies the same call is faster than numpy (4.7 times for gravity).
+- **Leapfrog** (0.04 of scipy). It takes thousands of fixed steps (8000) on arrays of a few numbers, so every step is a handful of Series operations of about 1 microsecond each (a leapfrog step takes 22 microseconds, 36 before the repeated mass checks were dropped from the step: 0.03 became 0.04 of scipy), which is the per-operation cost of Series on tiny arrays; the scipy reference takes few adaptive steps and spends its time in Python callbacks over the same few numbers. Series is built for large arrays: with 1500 bodies the same call is faster than numpy (4.7 times for gravity).
 - **Fidelity of 16 x 16 states** (0.76) is within the factor of two that counts as a tie.
 
-Faster than the reference: the symplectic step of 2e4 states with the default options (1.8; it was 0.03 before a step on a state without derivative history ran without building one, and differentiating a state stopped marking the caller's series as tracked), Schrodinger evolution (4.4; it was 0.21 before the batch of matrix exponentials ran on the cores, with a complex product that skips the per-product NaN checks and a series that stops when a term is below rounding: 200 ms down to 9 ms, the same amplitudes to 6e-15), the spectrum of a 200 x 200 Hermitian matrix with its eigenvectors against `numpy.linalg.eigh` (1.6; the eigenvalues alone take less, and `entropy` and the unit-trace checks now ask for the eigenvalues alone), gravity (5.3), total energy (3.3), partial trace and entropy (5.0), Hamiltonian value and flow with differentiation against a closed form without it (1.3).
+Faster than the reference: the Lindblad equation of a qubit (9.1; it was 0.02 before the fixed-step RK4 of a constant generator was written as one propagator per step length, raised to the number of steps by squaring, so a span costs one product, with the same numbers as the four stages), the symplectic step of 2e4 states with the default options (1.8; it was 0.03 before a step on a state without derivative history ran without building one, and differentiating a state stopped marking the caller's series as tracked), Schrodinger evolution (4.4; it was 0.21 before the batch of matrix exponentials ran on the cores, with a complex product that skips the per-product NaN checks and a series that stops when a term is below rounding: 200 ms down to 9 ms, the same amplitudes to 6e-15), the spectrum of a 200 x 200 Hermitian matrix with its eigenvectors against `numpy.linalg.eigh` (1.6; the eigenvalues alone take less, and `entropy` and the unit-trace checks now ask for the eigenvalues alone), gravity (5.3), total energy (3.3), partial trace and entropy (5.0), Hamiltonian value and flow with differentiation against a closed form without it (1.3).
 
 Raw data: [`natsci_mechanics_quantum_results.txt`](../../PlussMa/benchmarks/natsci_mechanics_quantum_results.txt).

@@ -91,13 +91,9 @@ inline Series flatten_data(const Series &substrate) { return substrate.reshape({
   detail::validate(d, guess, 2, "fit_integrated");
   const std::int64_t k = d.initial.size(0);
   const est::ModelFn model = [&](const Series &beta) { // beta [L, 2]
-    const Series vmax = beta.select(1, 0).abs().unsqueeze(-1), km = beta.select(1, 1).abs().unsqueeze(-1); // [L, 1]
-    std::vector<Series> rows;
-    for (std::int64_t i = 0; i < k; ++i) { // curve i: [L, M]
-      const Series t = d.times.unsqueeze(0).expand({beta.size(0), d.times.size(0)});
-      rows.push_back(enzymes::integrated_michaelis_menten(t, d.initial.select(0, i), vmax, km).unsqueeze(1));
-    }
-    const Series all = rows.front().unite(std::vector<Series>(rows.begin() + 1, rows.end()), 1); // [L, K, M]
+    // every curve at once: lanes [L,1,1], starting levels [1,K,1], times [1,1,M]
+    const Series vmax = beta.select(1, 0).abs().reshape({-1, 1, 1}), km = beta.select(1, 1).abs().reshape({-1, 1, 1});
+    const Series all = enzymes::integrated_michaelis_menten(d.times.reshape({1, 1, -1}), d.initial.reshape({1, -1, 1}), vmax, km); // [L, K, M]
     return all.reshape({beta.size(0), k * d.times.size(0)});
   };
   return detail::finish(model, d, guess, opt);

@@ -43,8 +43,8 @@ Cases:
 | rightmost root of lambda + a + b e^(-lambda tau), 1e5 triples | the characteristic equation | max abs of the residual | 3.580e-15 |
 | Hutchinson critical delay, 5 growth rates | closed form pi / (2 r) | max relative difference | 0.000e+00 |
 | integrated Michaelis-Menten curves, 4 x 10 points | Lambert W closed form with Vmax = 2, Km = 5 | max difference | 3.553e-15 |
-| progress-curve fit, 4 curves x 10 points, noise 0.02 | scipy.optimize.least_squares from the same start | max difference of the fitted Vmax and Km | 2.982e-08 |
-| progress-curve fit, standard errors | (J^T J)^-1 s^2 from the scipy solution | max relative difference | 1.899e-06 |
+| progress-curve fit, 4 curves x 10 points, noise 0.02 | scipy.optimize.least_squares from the same start | max difference of the fitted Vmax and Km | 4.338e-08 |
+| progress-curve fit, standard errors | (J^T J)^-1 s^2 from the scipy solution | max relative difference | 1.930e-06 |
 | flux balance, 20 random networks of 40 metabolites x 80 reactions | scipy.optimize.linprog (HiGHS) | max relative difference of the objective | 3.364e-15 |
 
 **Table 2. Performance: median time of one call, milliseconds**
@@ -54,7 +54,7 @@ Cases:
 | logistic growth, 1e6 times | numpy closed form | 9.24 | 3.98 | 2.32 |
 | Gompertz growth, 1e6 times | numpy closed form | 11.48 | 6.43 | 1.79 |
 | rightmost root, 1e5 triples | scipy.special.lambertw | 38.60 | 130.30 | 0.30 |
-| progress-curve fit, 4 x 10 points | scipy.optimize.least_squares | 1.59 | 19.52 | 0.08 |
+| progress-curve fit, 4 x 10 points | scipy.optimize.least_squares | 1.26 | 3.58 | 0.35 |
 | flux balance, 20 random networks of 40 x 80 | scipy.optimize.linprog (HiGHS) | 34.57 | 80.11 | 0.43 |
 | flux balance, 20 random networks of 40 x 80, one network per core (parfor) | scipy.optimize.linprog (HiGHS), one core | 34.57 | 30.47 | 1.13 |
 
@@ -65,7 +65,7 @@ Table 1 shows agreement to rounding for the closed forms, the Lambert W roots (2
 Where pluss is slower than the reference, plainly:
 
 - **Rightmost root of 1e5 triples** (0.29 of scipy; 0.07 before the batch was cut into blocks of 4096 numbers that run side by side on the cores, which made it 4.1 times faster with the same values). `scipy.special.lambertw` is a compiled scalar routine; the pluss root follows a path of 64 steps with five Newton iterations each, then polishes, and every iteration is a set of Series operations over the whole batch of complex numbers, about 400 passes over the data. It is the price of a method that handles the whole batch, the branch cut and the branch point with the same code.
-- **Progress-curve fit** (0.08 of scipy). The problem is 40 numbers; scipy needs 1.5 ms and pluss 19 ms, and the pluss call also returns the confidence intervals and the convergence flag. The time is the per-operation cost of Series on tiny arrays over the iterations of the fit.
+- **Progress-curve fit** (0.35 of scipy; 0.08 before the model took all four curves in one call in place of a loop over them, and the Lambert W iteration stopped once no lane moved by more than the rounding of its equation, in place of 40 fixed passes). The problem is 40 numbers: scipy needs 1.3 ms and pluss 3.6 ms, and the pluss call also returns the confidence intervals and the convergence flag. What is left is the per-operation cost of Series on tiny arrays over the five iterations of the fit.
 - **Flux balance of 40 x 80 networks, one after another** (0.43 of scipy). HiGHS is a mature compiled solver; the objective values agree to rounding, so the difference is time only. Twenty independent networks are twenty independent solves, so with `pluss::tils::parfor` one network runs on each core: 30 ms against 35 ms for scipy on one core (1.13), with the same objectives. Table 2 lists both rows; the parallel row uses all the cores, the scipy row one.
 
 Faster than the reference: logistic growth (2.0) and Gompertz growth (1.7) on 1e6 points.
