@@ -146,7 +146,6 @@ plussma_regression_api_reference
 plussma_time_series_user_guide
 plussma_hypothesis_user_guide
 demo_catalog
-plussmic_docs_hub
 time_series_accessor_guide
 kit
 aux_tutorial
