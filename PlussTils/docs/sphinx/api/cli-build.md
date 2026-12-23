@@ -19,6 +19,7 @@ pluss build [target ...] [options]
 | `--platform name` | build for a [`[platform.name]`](cli-platforms.md) |
 | `--jobs N` | how many files to compile at once |
 | `-k`, `--keep-going` | carry on past a failure and report everything that fails |
+| `--unlisted` | build nothing; list the source files in an `examples`, `test` or `tests` folder that no target builds, and exit 1 if there are any |
 | `--build-dir path` | put the results in a folder of your choosing |
 | `--clean` | discard what was built and start again |
 | `--verbose` | show every command as it runs |

@@ -451,10 +451,8 @@ class ProjectReader {
     return project;
   }
 
-  // Files that look like tests, lie in a folder a test comes from, and belong to no target: nothing builds them.
-  static std::vector<std::string> unlisted_tests(const Project& project) {
-    std::set<std::string> folders, listed;
-    std::set<std::string> excluded;
+  // The files the targets build, and the patterns they leave out; the folders of the tests among them go to `folders` when it is given.
+  static void listed_files(const Project& project, std::set<std::string>& listed, std::set<std::string>& excluded, std::set<std::string>* folders) {
     std::map<std::string, std::vector<std::string>> found;  // a pattern is walked once, however many targets use it
     for (const Target& target : project.targets) {
       for (const auto& pattern : target.sources) {
@@ -466,11 +464,17 @@ class ProjectReader {
         }
         for (const auto& file : named) {
           listed.insert(file);
-          if (target.type == "test") folders.insert(fs::path(file).parent_path().generic_string());
+          if (folders != nullptr && target.type == "test") folders->insert(fs::path(file).parent_path().generic_string());
         }
       }
       excluded.insert(target.exclude.begin(), target.exclude.end());
     }
+  }
+
+  // Files that look like tests, lie in a folder a test comes from, and belong to no target: nothing builds them.
+  static std::vector<std::string> unlisted_tests(const Project& project) {
+    std::set<std::string> folders, listed, excluded;
+    listed_files(project, listed, excluded, &folders);
     std::vector<std::string> out;
     for (const auto& folder : folders) {
       std::error_code ec;
@@ -484,6 +488,28 @@ class ProjectReader {
         if (listed.count(file) != 0 || std::any_of(excluded.begin(), excluded.end(), [&](const std::string& e) { return matches(e, file); })) continue;
         out.push_back(file);
       }
+    }
+    std::sort(out.begin(), out.end());
+    return out;
+  }
+
+  // Source files in a folder called examples, test or tests, below the project, that no target builds: they are written but nothing compiles them.
+  static std::vector<std::string> unlisted_sources(const Project& project) {
+    std::set<std::string> listed, excluded;
+    listed_files(project, listed, excluded, nullptr);
+    std::vector<std::string> out;
+    std::error_code ec;
+    for (fs::recursive_directory_iterator it(project.root, fs::directory_options::skip_permission_denied, ec), end; !ec && it != end; it.increment(ec)) {
+      const std::string leaf = it->path().filename().string();
+      if (it->is_directory(ec)) {
+        if (leaf == ".git" || leaf == "ExLibs" || leaf == "third_party" || leaf == "node_modules" || leaf == "_build" || leaf.rfind("build", 0) == 0) it.disable_recursion_pending();
+        continue;
+      }
+      if (it->path().extension() != ".cpp") continue;
+      const std::string file = it->path().lexically_relative(project.root).generic_string();
+      const bool wanted = ("/" + file).find("/examples/") != std::string::npos || ("/" + file).find("/test/") != std::string::npos || ("/" + file).find("/tests/") != std::string::npos;
+      if (!wanted || listed.count(file) != 0 || std::any_of(excluded.begin(), excluded.end(), [&](const std::string& e) { return matches(e, file); })) continue;
+      out.push_back(file);
     }
     std::sort(out.begin(), out.end());
     return out;

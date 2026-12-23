@@ -1378,7 +1378,7 @@ int command_native_project(const fs::path& prefix, const fs::path& file, const s
   long long limit = 0;                // --timeout
   unsigned test_jobs = 0;             // --test-jobs; 0: as many as --jobs
   options.jobs = project_jobs();
-  bool clean = false, after_separator = false;
+  bool clean = false, after_separator = false, unlisted_only = false;
   for (std::size_t i = 0; i < args.size(); ++i) {
     const std::string& arg = args[i];
     std::error_code ec;
@@ -1418,6 +1418,7 @@ int command_native_project(const fs::path& prefix, const fs::path& file, const s
       test_jobs = static_cast<unsigned>(std::stoul(value));
     }
     else if (arg == "--clean") clean = true;
+    else if ((test || command == "build") && arg == "--unlisted") unlisted_only = true;
     else if (arg == "--verbose") options.verbose = true;
     else if (arg == "-k" || arg == "--keep-going") options.keep_going = true;
     else if (arg == "--jobs") {
@@ -1588,6 +1589,13 @@ int command_native_project(const fs::path& prefix, const fs::path& file, const s
       }
       for (const char* part : {"obj", "lib", "bin", "gen", "pch", "state"}) fs::remove_all(options.build / part, ec);
       fs::remove(options.build / "compile_commands.json", ec);
+    }
+    // --unlisted: the source files in an examples or test folder that no target builds; none is success, and nothing is built.
+    if (unlisted_only) {
+      const auto orphans = project::ProjectReader::unlisted_sources(loaded);
+      for (const auto& file : orphans) std::cerr << "pluss: " << file << " is in no target, so nothing builds it\n";
+      std::cerr << "pluss: " << orphans.size() << " source file" << (orphans.size() == 1 ? "" : "s") << " in no target\n";
+      return orphans.empty() ? 0 : 1;
     }
     // A group written before its files, or with a mistyped pattern, adds nothing: say so, once for each pattern.
     for (const auto& empty : loaded.empty_patterns) std::cerr << "pluss: note: " << empty << " matches no file yet\n";

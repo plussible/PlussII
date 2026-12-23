@@ -2760,6 +2760,28 @@ each = ["PlussTils/view/test/*.mm"]
 name = "plussview_{file}"
 
 # The reference pages' example programs, built when named: pluss run --target plussmic_ref_stream_abs_1
+# Every example program of every library, one target for each file, named ex_<path with _ for />. A new example is registered by being
+# written: nothing here changes for it. The earlier groups above keep their own names and settings for the programs they were made for.
+# Built when named, e.g. pluss run --target ex_PlussMic_examples_table_first.
+[programs.examples_everywhere]
+default = false
+each = [
+  "PlussMa/**/examples/**/*.cpp",
+  "PlussAI/examples/**/*.cpp",
+  "PlussTils/examples/**/*.cpp",
+  "PlussTils/view/examples/**/*.cpp",
+  "PlussPl/examples/**/*.cpp",
+  "PlussMic/examples/**/*.cpp",
+  "PlussQit/examples/**/*.cpp",
+]
+name = "ex_{path}"
+deps = ["PlussMic", "pluss_insight"]
+define = [
+  "PLUSSMIC_SOURCE_DIR=\"${project}/PlussMic\"",
+  "PLUSSAI_SOURCE_DIR=\"${project}/PlussAI\"",
+  "PLUSSPL_EXAMPLES_SOURCE_DIR=\"${project}/PlussPl/examples\"",
+]
+
 [programs.plussmic_ref]
 each = ["PlussMic/examples/*/reference/*/*.cpp"]
 name = "plussmic_ref_{folder}_{file}"

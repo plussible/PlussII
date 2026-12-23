@@ -124,6 +124,7 @@ OPTIONS
   --clean               discard what was built and start again
   --verbose             show every command as it runs
   -k, --keep-going      carry on past a failed step and report every failure
+  --unlisted            build nothing: list the source files in an examples, test or tests folder that no target builds (exit 1 if any)
 
   A CMake folder takes only --target, --build-dir, --jobs (1 to 256), --release, --debug, --clean and --verbose.
 
