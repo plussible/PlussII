@@ -86,12 +86,63 @@ def pandas_ops(an, b, k, family="core"):
         ("frame", "rank"): lambda: frm(ab.rank()), ("frame", "drop_duplicates"): lambda: frm(df.drop_duplicates(subset=["k"])),
     }
     return {"core": lambda: core, "elementwise": lambda: elementwise_ops(an, b, k), "reductions": lambda: reduction_ops(an, b, k),
-            "text": lambda: text_ops(an, b, k), "calendar": lambda: calendar_ops(an, b, k), "missing": lambda: missing_ops(an, b, k), "group": lambda: group_ops(an, b, k)}[family]()
+            "text": lambda: text_ops(an, b, k), "calendar": lambda: calendar_ops(an, b, k), "missing": lambda: missing_ops(an, b, k), "group": lambda: group_ops(an, b, k), "sort": lambda: sort_ops(an, b, k)}[family]()
 
 
 class Lazy:
     def __init__(self, resolve):
         self.resolve = resolve
+
+
+def sort_ops(an, b, k):
+    import zlib
+    rows = min(len(an), 200000)
+    names = pd.Series(["item-%d" % ((i * 7919) % 5000) for i in range(rows)], dtype=object)
+    tf = pd.DataFrame({"t": names, "row": np.arange(rows, dtype=np.float64)})
+    s, sb, sk = pd.Series(an), pd.Series(b), pd.Series(k)
+    df = pd.DataFrame({"a": an, "b": b, "k": k})
+    ab = df[["a", "b"]]
+    ser = lambda x: {"value": np.asarray(x, dtype=np.float64)}
+    frm = lambda d: {c: d[c].to_numpy(dtype=np.float64) for c in d.columns}
+    pos = lambda d: {"value": d.index.to_numpy(dtype=np.float64)}
+
+    def code(x):
+        raw = str(x).encode("utf-8")
+        return float(zlib.crc32(raw)) + 4294967296.0 * (len(raw) % 4096)
+
+    # The checksum of each string is computed after the clock stops: the call returns a Lazy and main() resolves it.
+    tvec = lambda series: Lazy(lambda: {"value": np.array([code(x) for x in series], dtype=np.float64)})
+    tcols = lambda d: Lazy(lambda: {str(c): (np.array([code(x) for x in d[c]], dtype=np.float64) if d[c].dtype == object else d[c].to_numpy(dtype=np.float64)) for c in d.columns})
+    ops = {}
+    S = lambda name, fn: ops.__setitem__(("series", name), fn)
+    F = lambda name, fn: ops.__setitem__(("frame", name), fn)
+    st = dict(kind="stable")
+    S("arrange__plain", lambda: ser(sb.sort_values(**st))); S("arrange__descending", lambda: ser(sb.sort_values(ascending=False, **st)))
+    S("arrange__ties", lambda: ser(sk.sort_values(**st))); S("arrange__ties_descending", lambda: ser(sk.sort_values(ascending=False, **st)))
+    S("arrange__nulls_last", lambda: ser(s.sort_values(na_position="last", **st))); S("arrange__nulls_first", lambda: ser(s.sort_values(na_position="first", **st)))
+    S("arrange__descending_nulls_last", lambda: ser(s.sort_values(ascending=False, na_position="last", **st)))
+    S("arrange__descending_nulls_first", lambda: ser(s.sort_values(ascending=False, na_position="first", **st)))
+    S("arrange__text", lambda: tvec(names.sort_values(**st))); S("arrange__text_descending", lambda: tvec(names.sort_values(ascending=False, **st)))
+    S("order__plain", lambda: pos(df.sort_values("b", **st))); S("order__ties", lambda: pos(df.sort_values("k", **st)))
+    S("order__nulls_first", lambda: pos(df.sort_values("a", na_position="first", **st)))
+    S("order__two_keys", lambda: pos(df.sort_values(["k", "b"], **st)))
+    F("sort__plain", lambda: frm(df.sort_values("b", **st))); F("sort__descending", lambda: frm(df.sort_values("b", ascending=False, **st)))
+    F("sort__ties", lambda: frm(df.sort_values("k", **st))); F("sort__ties_descending", lambda: frm(df.sort_values("k", ascending=False, **st)))
+    F("sort__nulls_last", lambda: frm(df.sort_values("a", na_position="last", **st)))
+    F("sort__ascending", lambda: frm(df.sort_values("b", **st)))
+    F("sort__nulls_first", lambda: frm(df.sort_values("a", na_position="first", **st)))
+    F("sort__descending_nulls_first", lambda: frm(df.sort_values("a", ascending=False, na_position="first", **st)))
+    F("sort__two_keys", lambda: frm(df.sort_values(["k", "b"], **st)))
+    F("sort__two_keys_descending", lambda: frm(df.sort_values(["k", "b"], ascending=False, **st)))
+    F("sort__then", lambda: frm(df.sort_values(["k", "b"], **st)))
+    F("sort__then_descending", lambda: frm(df.sort_values(["k", "b"], ascending=[True, False], **st)))
+    F("sort__head", lambda: frm(df.sort_values("b", **st).head(1000))); F("sort__tail", lambda: frm(df.sort_values("b", **st).tail(1000)))
+    F("sort__two_keys_head", lambda: frm(df.sort_values(["k", "b"], **st).head(1000)))
+    F("arrange__frame", lambda: frm(df.sort_values("b", **st))); F("arrange__frame_two", lambda: frm(df.sort_values(["k", "b"], **st)))
+    F("arrange__frame_specs", lambda: frm(df.sort_values(["k", "b"], ascending=[True, False], **st)))
+    F("arrange__frame_nulls_first", lambda: frm(ab.sort_values("a", na_position="first", **st)))
+    F("sort__text", lambda: tcols(tf.sort_values("t", **st))); F("sort__text_descending", lambda: tcols(tf.sort_values("t", ascending=False, **st)))
+    return ops
 
 
 def missing_ops(an, b, k):
@@ -308,7 +359,7 @@ def calendar_ops(an, b, k):
     F("year__plain", lambda: {c: ef[c].dt.year.to_numpy(dtype=np.float64) for c in ef}); F("month__plain", lambda: {c: ef[c].dt.month.to_numpy(dtype=np.float64) for c in ef})
     F("weekday__plain", lambda: {c: ef[c].dt.weekday.to_numpy(dtype=np.float64) for c in ef})
     F("floor__hour", lambda: {c: seconds(ef[c].dt.floor("h")) for c in ef})
-    F("fmt__plain", lambda: Lazy(lambda: {c: np.array([code(x) for x in ef[c].dt.strftime("%Y-%m-%d")], dtype=np.float64) for c in ef}))
+    F("fmt__plain", lambda: (lambda formatted: Lazy(lambda: {c: np.array([code(x) for x in v], dtype=np.float64) for c, v in formatted.items()}))({c: ef[c].dt.strftime("%Y-%m-%d") for c in ef}))
     F("shift__days", lambda: {c: seconds(ef[c] + pd.DateOffset(days=3)) for c in ef}); F("epoch__seconds", lambda: {c: seconds(ef[c]) for c in ef})
     return ops
 

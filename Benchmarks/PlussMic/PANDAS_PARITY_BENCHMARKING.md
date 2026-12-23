@@ -26,8 +26,8 @@ values sit in the same places. Group and join results are lined up by key before
 
 ## Coverage
 
-Table 1 counts the public methods of `Shelf`, `DataFrame` and their accessors that this comparison covers. 268 of the
-701 methods are compared and agree, 0 are compared and differ, 350 have a pandas counterpart and are
+Table 1 counts the public methods of `Shelf`, `DataFrame` and their accessors that this comparison covers. 331 of the
+701 methods are compared and agree, 0 are compared and differ, 287 have a pandas counterpart and are
 not compared yet, and 83 have no pandas counterpart (the full list, with the pandas call or the reason for each method, is in
 [`PANDAS_PARITY_COVERAGE.md`](PANDAS_PARITY_COVERAGE.md)).
 
@@ -35,12 +35,12 @@ not compared yet, and 83 have no pandas counterpart (the full list, with the pan
 
 | Family | Methods | Compared, agree | Compared, differ | Not yet compared | No pandas equivalent |
 | --- | --- | --- | --- | --- | --- |
-| Shelf | 175 | 129 | 0 | 18 | 28 |
-| DataFrame | 200 | 107 | 0 | 61 | 32 |
-| Shelf text | 24 | 0 | 0 | 23 | 1 |
-| DataFrame text | 24 | 0 | 0 | 23 | 1 |
-| Shelf calendar | 32 | 0 | 0 | 32 | 0 |
-| DataFrame calendar | 32 | 0 | 0 | 32 | 0 |
+| Shelf | 175 | 109 | 0 | 38 | 28 |
+| DataFrame | 200 | 105 | 0 | 63 | 32 |
+| Shelf text | 24 | 23 | 0 | 0 | 1 |
+| DataFrame text | 24 | 16 | 0 | 7 | 1 |
+| Shelf calendar | 32 | 31 | 0 | 1 | 0 |
+| DataFrame calendar | 32 | 7 | 0 | 25 | 0 |
 | Shelf time series | 28 | 3 | 0 | 20 | 5 |
 | DataFrame time series | 33 | 0 | 0 | 27 | 6 |
 | DataFrame resample | 11 | 0 | 0 | 11 | 0 |
@@ -48,7 +48,7 @@ not compared yet, and 83 have no pandas counterpart (the full list, with the pan
 | Shelf group | 14 | 13 | 0 | 1 | 0 |
 | DataFrame group | 16 | 15 | 0 | 0 | 1 |
 | Shelf sort | 3 | 0 | 0 | 2 | 1 |
-| DataFrame sort | 11 | 1 | 0 | 9 | 1 |
+| DataFrame sort | 11 | 9 | 0 | 1 | 1 |
 | Shelf labels | 24 | 0 | 0 | 23 | 1 |
 | DataFrame labels | 32 | 0 | 0 | 32 | 0 |
 | Shelf cast | 4 | 0 | 0 | 4 | 0 |
@@ -58,14 +58,14 @@ not compared yet, and 83 have no pandas counterpart (the full list, with the pan
 | DataFrame case selection | 7 | 0 | 0 | 6 | 1 |
 | DataFrame SQL | 2 | 0 | 0 | 0 | 2 |
 | DataFrame prepared SQL | 1 | 0 | 0 | 0 | 1 |
-| **All** | **701** | **268** | **0** | **350** | **83** |
+| **All** | **701** | **331** | **0** | **287** | **83** |
 
 ## Summary
 
-Across 462 calls, 462 agree and 0 do not. The largest relative difference among calls that have values to compare is 2.2e-09 (`rolling_mean`).
-PlussMic was faster in 353 calls, up to two times slower in 79, and more than two times slower in 30. The widest gap is
-`fmt plain` on a table, at 293619.5 times the pandas time, so it is the first call to examine.
-The slowest ten calls are `fmt plain` (293619.5 times), `matmul plain` (7.5 times), `count values` (6.1 times), `covar complete` (5.9 times), `ewm_mean` (5.2 times), `covar ddof1` (4.9 times), `dropnull all` (4.6 times), `csmin cases` (4.4 times), `csmax cases` (4.4 times), `transform op` (4.1 times).
+Across 497 calls, 497 agree and 0 do not. The largest relative difference among calls that have values to compare is 2.2e-09 (`rolling_mean`).
+PlussMic was faster in 389 calls, up to two times slower in 78, and more than two times slower in 30. The widest gap is
+`matmul plain` on a single column, at 7.5 times the pandas time, so it is the first call to examine.
+The slowest ten calls are `matmul plain` (7.5 times), `count values` (6.1 times), `covar complete` (5.9 times), `ewm_mean` (5.2 times), `covar ddof1` (4.9 times), `dropnull all` (4.6 times), `csmin cases` (4.4 times), `csmax cases` (4.4 times), `transform op` (4.1 times), `take plain` (4.0 times).
 
 ## Where the two libraries differ by design
 
@@ -781,55 +781,55 @@ pandas's time difference.
 
 | Call | Object | pandas (ms) | PlussMic (ms) | PlussMic divided by pandas |
 | --- | --- | --- | --- | --- |
-| `isnat plain` | single column | 0.45 | 0.67 | 1.50 |
-| `valid plain` | single column | 0.51 | 0.45 | 0.88 |
-| `year plain` | single column | 6.70 | 1.43 | 0.21 |
-| `month plain` | single column | 6.76 | 1.45 | 0.21 |
-| `day plain` | single column | 6.80 | 1.42 | 0.21 |
-| `hour plain` | single column | 6.80 | 1.46 | 0.22 |
-| `minute plain` | single column | 6.97 | 1.44 | 0.21 |
-| `second plain` | single column | 6.98 | 1.45 | 0.21 |
-| `weekday plain` | single column | 10.14 | 2.07 | 0.20 |
-| `yearday plain` | single column | 7.43 | 1.81 | 0.24 |
-| `quarter plain` | single column | 7.81 | 1.53 | 0.20 |
-| `week plain` | single column | 16.41 | 3.36 | 0.20 |
-| `weekend plain` | single column | 11.75 | 1.88 | 0.16 |
-| `month_start plain` | single column | 7.38 | 1.80 | 0.24 |
-| `month_end plain` | single column | 7.79 | 2.48 | 0.32 |
-| `leap plain` | single column | 10.22 | 1.95 | 0.19 |
-| `weekday_name plain` | single column | 57.00 | 36.28 | 0.64 |
-| `month_name plain` | single column | 51.22 | 34.93 | 0.68 |
-| `fmt plain` | single column | 432.09 | 73.37 | 0.17 |
-| `iso plain` | single column | 1,360.34 | 192.24 | 0.14 |
-| `epoch seconds` | single column | 2.72 | 1.41 | 0.52 |
-| `epoch millis` | single column | 1.92 | 1.38 | 0.72 |
-| `epoch days` | single column | 3.01 | 1.44 | 0.48 |
-| `span days` | single column | 7.07 | 1.46 | 0.21 |
-| `span seconds` | single column | 4.81 | 1.43 | 0.30 |
-| `floor hour` | single column | 3.66 | 0.68 | 0.19 |
-| `ceil hour` | single column | 4.16 | 0.69 | 0.16 |
-| `round hour` | single column | 46.97 | 0.78 | 0.02 |
-| `floor day` | single column | 3.35 | 0.71 | 0.21 |
-| `ceil day` | single column | 3.66 | 0.68 | 0.18 |
-| `round day` | single column | 45.04 | 0.78 | 0.02 |
-| `date plain` | single column | 5.47 | 0.67 | 0.12 |
-| `time plain` | single column | 21.54 | 0.77 | 0.04 |
-| `shift days` | single column | 2.61 | 1.48 | 0.57 |
-| `shift months` | single column | 20.36 | 3.18 | 0.16 |
-| `shift years` | single column | 19.85 | 3.17 | 0.16 |
-| `shift hours` | single column | 5.23 | 0.71 | 0.14 |
-| `period month` | single column | 31.49 | 1.17 | 0.04 |
-| `period year` | single column | 26.50 | 1.07 | 0.04 |
-| `tz hour` | single column | 187.68 | 4.60 | 0.02 |
-| `tz date` | single column | 2,177.30 | 2.97 | 0.00 |
-| `utc hour` | single column | 8.53 | 1.68 | 0.20 |
-| `year plain` | table | 14.49 | 2.90 | 0.20 |
-| `month plain` | table | 13.71 | 2.87 | 0.21 |
-| `weekday plain` | table | 19.98 | 3.99 | 0.20 |
-| `floor hour` | table | 7.13 | 1.52 | 0.21 |
-| `fmt plain` | table | 0.00 | 97.78 | 293619.51 |
-| `shift days` | table | 5.70 | 2.78 | 0.49 |
-| `epoch seconds` | table | 6.53 | 2.80 | 0.43 |
+| `isnat plain` | single column | 0.26 | 0.66 | 2.55 |
+| `valid plain` | single column | 0.52 | 0.47 | 0.90 |
+| `year plain` | single column | 6.93 | 1.44 | 0.21 |
+| `month plain` | single column | 6.75 | 1.41 | 0.21 |
+| `day plain` | single column | 6.97 | 1.52 | 0.22 |
+| `hour plain` | single column | 6.81 | 1.43 | 0.21 |
+| `minute plain` | single column | 7.23 | 1.41 | 0.19 |
+| `second plain` | single column | 7.01 | 1.54 | 0.22 |
+| `weekday plain` | single column | 10.02 | 1.97 | 0.20 |
+| `yearday plain` | single column | 7.81 | 1.78 | 0.23 |
+| `quarter plain` | single column | 7.84 | 1.52 | 0.19 |
+| `week plain` | single column | 17.42 | 3.37 | 0.19 |
+| `weekend plain` | single column | 11.74 | 1.84 | 0.16 |
+| `month_start plain` | single column | 7.66 | 1.79 | 0.23 |
+| `month_end plain` | single column | 8.26 | 2.51 | 0.30 |
+| `leap plain` | single column | 10.49 | 1.93 | 0.18 |
+| `weekday_name plain` | single column | 60.89 | 36.76 | 0.60 |
+| `month_name plain` | single column | 54.90 | 35.12 | 0.64 |
+| `fmt plain` | single column | 416.59 | 73.39 | 0.18 |
+| `iso plain` | single column | 1,392.99 | 194.23 | 0.14 |
+| `epoch seconds` | single column | 1.79 | 1.39 | 0.77 |
+| `epoch millis` | single column | 3.09 | 1.38 | 0.45 |
+| `epoch days` | single column | 1.92 | 1.44 | 0.75 |
+| `span days` | single column | 7.39 | 1.54 | 0.21 |
+| `span seconds` | single column | 4.44 | 1.65 | 0.37 |
+| `floor hour` | single column | 4.62 | 0.78 | 0.17 |
+| `ceil hour` | single column | 4.06 | 0.77 | 0.19 |
+| `round hour` | single column | 49.31 | 0.94 | 0.02 |
+| `floor day` | single column | 4.58 | 0.78 | 0.17 |
+| `ceil day` | single column | 4.88 | 0.80 | 0.16 |
+| `round day` | single column | 50.85 | 0.92 | 0.02 |
+| `date plain` | single column | 6.56 | 0.77 | 0.12 |
+| `time plain` | single column | 23.30 | 0.86 | 0.04 |
+| `shift days` | single column | 2.35 | 1.56 | 0.66 |
+| `shift months` | single column | 21.44 | 3.41 | 0.16 |
+| `shift years` | single column | 20.77 | 3.64 | 0.18 |
+| `shift hours` | single column | 5.76 | 0.72 | 0.12 |
+| `period month` | single column | 32.98 | 1.05 | 0.03 |
+| `period year` | single column | 27.17 | 1.06 | 0.04 |
+| `tz hour` | single column | 203.57 | 4.58 | 0.02 |
+| `tz date` | single column | 2,213.61 | 3.03 | 0.00 |
+| `utc hour` | single column | 8.67 | 1.61 | 0.19 |
+| `year plain` | table | 14.07 | 2.85 | 0.20 |
+| `month plain` | table | 13.81 | 2.87 | 0.21 |
+| `weekday plain` | table | 20.13 | 3.97 | 0.20 |
+| `floor hour` | table | 8.51 | 1.37 | 0.16 |
+| `fmt plain` | table | 382.98 | 98.65 | 0.26 |
+| `shift days` | table | 6.49 | 2.86 | 0.44 |
+| `epoch seconds` | table | 5.50 | 2.80 | 0.51 |
 
 ## Missing values, duplicates and row picking
 
@@ -1132,6 +1132,95 @@ order of the rows and are compared as they are). `filter` keeps two groups of ev
 | `transform specs` | single column | 20.82 | 44.83 | 2.15 |
 | `filter groups` | single column | 13.49 | 8.50 | 0.63 |
 
+## Sorting
+
+The sorting calls run on the columns `a` (a missing cell in one row of 31), `b` (all different) and `k` (1,000 values, so many rows tie), on `k` with `b` as two
+keys, and on 200,000 text values (5,000 distinct, so they tie). Both sides use a stable sort, so rows that tie keep their order and the whole result is
+compared row by row: the sorted columns, or for `order` the position of every row. `nulls_first` and `nulls_last` place the missing cells of `a`; pandas
+answers with its own `na_position`. `head` and `tail` take 1,000 rows of the sorted table. The text results are compared through a checksum of each string.
+
+35 of the 35 calls in this family agree. Table 16 gives the accuracy of each call and Table 17 its time.
+
+**Table 16. Accuracy: sorting, PlussMic against pandas**
+
+| Call | Object | Result length | Largest absolute difference | Largest relative difference | Result |
+| --- | --- | --- | --- | --- | --- |
+| `arrange plain` | single column | 1000000 | 0 | 0 | agree |
+| `arrange descending` | single column | 1000000 | 0 | 0 | agree |
+| `arrange ties` | single column | 1000000 | 0 | 0 | agree |
+| `arrange ties_descending` | single column | 1000000 | 0 | 0 | agree |
+| `arrange nulls_last` | single column | 1000000 | 0 | 0 | agree |
+| `arrange nulls_first` | single column | 1000000 | 0 | 0 | agree |
+| `arrange descending_nulls_last` | single column | 1000000 | 0 | 0 | agree |
+| `arrange descending_nulls_first` | single column | 1000000 | 0 | 0 | agree |
+| `arrange text` | single column | 200000 | 0 | 0 | agree |
+| `arrange text_descending` | single column | 200000 | 0 | 0 | agree |
+| `order plain` | single column | 1000000 | 0 | 0 | agree |
+| `order ties` | single column | 1000000 | 0 | 0 | agree |
+| `order nulls_first` | single column | 1000000 | 0 | 0 | agree |
+| `order two_keys` | single column | 1000000 | 0 | 0 | agree |
+| `sort plain` | table | 1000000 | 0 | 0 | agree |
+| `sort descending` | table | 1000000 | 0 | 0 | agree |
+| `sort ties` | table | 1000000 | 0 | 0 | agree |
+| `sort ties_descending` | table | 1000000 | 0 | 0 | agree |
+| `sort nulls_last` | table | 1000000 | 0 | 0 | agree |
+| `sort ascending` | table | 1000000 | 0 | 0 | agree |
+| `sort nulls_first` | table | 1000000 | 0 | 0 | agree |
+| `sort descending_nulls_first` | table | 1000000 | 0 | 0 | agree |
+| `sort two_keys` | table | 1000000 | 0 | 0 | agree |
+| `sort two_keys_descending` | table | 1000000 | 0 | 0 | agree |
+| `sort then` | table | 1000000 | 0 | 0 | agree |
+| `sort then_descending` | table | 1000000 | 0 | 0 | agree |
+| `sort head` | table | 1000 | 0 | 0 | agree |
+| `sort tail` | table | 1000 | 0 | 0 | agree |
+| `sort two_keys_head` | table | 1000 | 0 | 0 | agree |
+| `arrange frame` | table | 1000000 | 0 | 0 | agree |
+| `arrange frame_two` | table | 1000000 | 0 | 0 | agree |
+| `arrange frame_specs` | table | 1000000 | 0 | 0 | agree |
+| `arrange frame_nulls_first` | table | 1000000 | 0 | 0 | agree |
+| `sort text` | table | 200000 | 0 | 0 | agree |
+| `sort text_descending` | table | 200000 | 0 | 0 | agree |
+
+**Table 17. Performance: sorting, 1,000,000 values**
+
+| Call | Object | pandas (ms) | PlussMic (ms) | PlussMic divided by pandas |
+| --- | --- | --- | --- | --- |
+| `arrange plain` | single column | 92.20 | 30.70 | 0.33 |
+| `arrange descending` | single column | 91.76 | 31.54 | 0.34 |
+| `arrange ties` | single column | 158.78 | 80.11 | 0.50 |
+| `arrange ties_descending` | single column | 150.66 | 77.03 | 0.51 |
+| `arrange nulls_last` | single column | 78.23 | 40.21 | 0.51 |
+| `arrange nulls_first` | single column | 77.20 | 39.83 | 0.52 |
+| `arrange descending_nulls_last` | single column | 80.64 | 44.89 | 0.56 |
+| `arrange descending_nulls_first` | single column | 79.27 | 42.75 | 0.54 |
+| `arrange text` | single column | 117.04 | 58.63 | 0.50 |
+| `arrange text_descending` | single column | 111.82 | 61.11 | 0.55 |
+| `order plain` | single column | 100.11 | 46.57 | 0.47 |
+| `order ties` | single column | 163.55 | 70.30 | 0.43 |
+| `order nulls_first` | single column | 81.50 | 57.96 | 0.71 |
+| `order two_keys` | single column | 299.97 | 113.29 | 0.38 |
+| `sort plain` | table | 98.83 | 75.08 | 0.76 |
+| `sort descending` | table | 99.71 | 73.73 | 0.74 |
+| `sort ties` | table | 158.05 | 98.35 | 0.62 |
+| `sort ties_descending` | table | 170.80 | 97.55 | 0.57 |
+| `sort nulls_last` | table | 82.57 | 80.69 | 0.98 |
+| `sort ascending` | table | 97.90 | 74.43 | 0.76 |
+| `sort nulls_first` | table | 82.83 | 73.99 | 0.89 |
+| `sort descending_nulls_first` | table | 85.31 | 83.71 | 0.98 |
+| `sort two_keys` | table | 285.75 | 141.64 | 0.50 |
+| `sort two_keys_descending` | table | 286.37 | 144.15 | 0.50 |
+| `sort then` | table | 282.76 | 144.81 | 0.51 |
+| `sort then_descending` | table | 280.20 | 143.12 | 0.51 |
+| `sort head` | table | 92.57 | 17.02 | 0.18 |
+| `sort tail` | table | 95.22 | 17.49 | 0.18 |
+| `sort two_keys_head` | table | 280.78 | 18.28 | 0.07 |
+| `arrange frame` | table | 95.42 | 73.37 | 0.77 |
+| `arrange frame_two` | table | 278.52 | 141.62 | 0.51 |
+| `arrange frame_specs` | table | 281.90 | 138.20 | 0.49 |
+| `arrange frame_nulls_first` | table | 74.39 | 68.57 | 0.92 |
+| `sort text` | table | 98.35 | 65.26 | 0.66 |
+| `sort text_descending` | table | 99.52 | 70.49 | 0.71 |
+
 
 ## Differences found and fixed
 
@@ -1155,9 +1244,9 @@ against the running recursion. The rows in this report are from the run after th
 ## Speed fixes
 
 A first run showed calls that were many times slower than pandas. Each was traced to its cause and fixed in the library, with a test; the
-rows in this report are from the run after the fixes. Table 16 lists the ratio (PlussMic time over pandas time) before and after.
+rows in this report are from the run after the fixes. Table 18 lists the ratio (PlussMic time over pandas time) before and after.
 
-**Table 16. Performance: calls that were slower than pandas, before and after the fixes**
+**Table 18. Performance: calls that were slower than pandas, before and after the fixes**
 | Family | Group | Call | Ratio before | Ratio after | PlussMic ms before | PlussMic ms after |
 | --- | --- | --- | ---: | ---: | ---: | ---: |
 | core | frame | `filter` | 127.1 | 0.85 | 848.00 | 4.36 |

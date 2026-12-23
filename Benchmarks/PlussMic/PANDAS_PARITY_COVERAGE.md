@@ -11,7 +11,7 @@ reason there is none. This file is written by `report.py`; the statuses come fro
 | Shelf | `all` | `s.all()` | compared, agrees | `all mixed`, `all true` |
 | Shelf | `any` | `s.any()` | compared, agrees | `any mixed`, `any false` |
 | Shelf | `append` | `pd.concat([s, other])` | not yet compared |  |
-| Shelf | `arrange` | `s.sort_values()` | compared, agrees | `sort` |
+| Shelf | `arrange` | `s.sort_values()` | compared, agrees | `sort`, `arrange plain`, `arrange descending`, `arrange ties`, `arrange ties_descending`, `arrange nulls_last`, `arrange nulls_first`, `arrange descending_nulls_last`, `arrange descending_nulls_first`, `arrange text`, `arrange text_descending` |
 | Shelf | `as_duration` | exposes the stored payload, no counterpart | no pandas equivalent |  |
 | Shelf | `as_note` | exposes the stored payload, no counterpart | no pandas equivalent |  |
 | Shelf | `as_series` | exposes the stored payload, no counterpart | no pandas equivalent |  |
@@ -22,14 +22,14 @@ reason there is none. This file is written by `report.py`; the statuses come fro
 | Shelf | `bottom` | `s.nsmallest(n)` | compared, agrees | `bottom plain` |
 | Shelf | `bounded` | window with per-row bounds given by a function; pandas has no equivalent | no pandas equivalent |  |
 | Shelf | `bucketize` | `pd.cut(s, bins)` | not yet compared |  |
-| Shelf | `casefold` | `s.str.casefold()` | compared, agrees | `casefold plain` |
+| Shelf | `casefold` | `s.str.casefold()` | not yet compared |  |
 | Shelf | `cast` | entry to the cast accessor, compared under its own methods | no pandas equivalent |  |
-| Shelf | `chars` | `s.str.slice(a, b, c)` | compared, agrees | `chars window`, `chars tail`, `chars step` |
+| Shelf | `chars` | `s.str.slice(a, b, c)` | not yet compared |  |
 | Shelf | `clip` | `s.clip(lo, hi)` | compared, agrees | `clip`, `clip plain` |
 | Shelf | `compare` | `s.ne(x)` | compared, agrees | `compare scalar` |
 | Shelf | `corr` | `s.corr()` | compared, agrees | `corr`, `corr spearman`, `corr kendall` |
 | Shelf | `corr_with` | `s.corrwith(other)` | compared, agrees | `corr_with pearson` |
-| Shelf | `count` | `s.count()` | compared, agrees | `count values`, `count bool`, `count literal`, `count regex` |
+| Shelf | `count` | `s.count()` | compared, agrees | `count values`, `count bool` |
 | Shelf | `covar` | `s.cov()` | compared, agrees | `covar ddof1`, `covar ddof0` |
 | Shelf | `csmax` | `s.idxmax()` | compared, agrees | `csmax plain` |
 | Shelf | `csmin` | `s.idxmin()` | compared, agrees | `csmin plain` |
@@ -49,11 +49,11 @@ reason there is none. This file is written by `report.py`; the statuses come fro
 | Shelf | `dropposinf` | `rows kept where ~np.isposinf(s)` | compared, agrees | `dropposinf plain` |
 | Shelf | `dtype` | `s.dtype` | not yet compared |  |
 | Shelf | `duplicated` | `s.duplicated()` | compared, agrees | `duplicated first`, `duplicated last` |
-| Shelf | `encode` | base64 and hex text encodings; pandas str.encode gives bytes, not the same text | no pandas equivalent | `encode base64` |
-| Shelf | `ends` | `s.str.endswith(x)` | compared, agrees | `ends plain` |
+| Shelf | `encode` | base64 and hex text encodings; pandas str.encode gives bytes, not the same text | no pandas equivalent |  |
+| Shelf | `ends` | `s.str.endswith(x)` | not yet compared |  |
 | Shelf | `eq` | `s.eq(x)` | compared, agrees | `eq scalar`, `eq shelf`, `eq missing` |
 | Shelf | `exp` | `np.exp(s)` | compared, agrees | `exp plain` |
-| Shelf | `extract` | `s.str.extract(p)` | compared, agrees | `extract plain` |
+| Shelf | `extract` | `s.str.extract(p)` | not yet compared |  |
 | Shelf | `ffill` | `s.ffill()` | compared, agrees | `ffill plain`, `ffill limit`, `ffill run`, `ffill run_limit` |
 | Shelf | `fillinf` | `s.where(~np.isinf(s), v)` | compared, agrees | `fillinf plain` |
 | Shelf | `fillinvalid` | `s.where(~(s.isna() | np.isinf(s)), v)` | compared, agrees | `fillinvalid plain` |
@@ -68,13 +68,13 @@ reason there is none. This file is written by `report.py`; the statuses come fro
 | Shelf | `fold` | applies a user function once to the whole object, like flow | no pandas equivalent |  |
 | Shelf | `framerize` | `s.to_frame()` | not yet compared |  |
 | Shelf | `freq` | `s.value_counts()` | compared, agrees | `freq plain` |
-| Shelf | `fullmatch` | `s.str.fullmatch(p)` | compared, agrees | `fullmatch plain` |
+| Shelf | `fullmatch` | `s.str.fullmatch(p)` | not yet compared |  |
 | Shelf | `ge` | `s.ge(x)` | compared, agrees | `ge scalar`, `ge shelf` |
 | Shelf | `group` | entry to the group accessor, compared under its own methods | no pandas equivalent |  |
 | Shelf | `gt` | `s.gt(x)` | compared, agrees | `gt scalar`, `gt shelf` |
-| Shelf | `has` | `s.isin([v])` | compared, agrees | `has literal`, `has ignorecase`, `has regex` |
+| Shelf | `has` | `s.isin([v])` | not yet compared |  |
 | Shelf | `head` | `s.head(n)` | compared, agrees | `head plain` |
-| Shelf | `indicate` | `s.str.get_dummies(sep)` | compared, agrees | `indicate plain` |
+| Shelf | `indicate` | `s.str.get_dummies(sep)` | not yet compared |  |
 | Shelf | `info` | prints a summary to a stream, the layout differs by design | no pandas equivalent |  |
 | Shelf | `info_string` | the summary as text, the layout differs by design | no pandas equivalent |  |
 | Shelf | `interp` | `s.interpolate()` | compared, agrees | `interp plain`, `interp limit`, `interp run`, `interp run_limit` |
@@ -91,15 +91,15 @@ reason there is none. This file is written by `report.py`; the statuses come fro
 | Shelf | `label` | entry to the label accessor, compared under its own methods | no pandas equivalent |  |
 | Shelf | `land` | `s & other` | compared, agrees | `land shelf` |
 | Shelf | `le` | `s.le(x)` | compared, agrees | `le scalar`, `le shelf` |
-| Shelf | `length` | `s.str.len()` | compared, agrees | `length plain` |
+| Shelf | `length` | `s.str.len()` | not yet compared |  |
 | Shelf | `log` | `np.log(s)` | compared, agrees | `log plain` |
 | Shelf | `lor` | `s | other` | compared, agrees | `lor shelf` |
-| Shelf | `lower` | `s.str.lower()` | compared, agrees | `lower plain` |
-| Shelf | `lstrip` | `s.str.lstrip()` | compared, agrees | `lstrip plain`, `lstrip chars` |
+| Shelf | `lower` | `s.str.lower()` | not yet compared |  |
+| Shelf | `lstrip` | `s.str.lstrip()` | not yet compared |  |
 | Shelf | `lt` | `s.lt(x)` | compared, agrees | `lt scalar`, `lt shelf`, `lt missing` |
 | Shelf | `lxor` | `s ^ other` | compared, agrees | `lxor shelf` |
 | Shelf | `map` | `s.map(fn)` | not yet compared |  |
-| Shelf | `matches` | `s.str.match(p)` | compared, agrees | `matches search`, `matches full` |
+| Shelf | `matches` | `s.str.match(p)` | not yet compared |  |
 | Shelf | `matmul` | `s.dot(other)` | compared, agrees | `matmul plain` |
 | Shelf | `max` | `s.max()` | compared, agrees | `max` |
 | Shelf | `mean` | `s.mean()` | compared, agrees | `mean` |
@@ -116,14 +116,14 @@ reason there is none. This file is written by `report.py`; the statuses come fro
 | Shelf | `nnan` | `np.isnan(s).sum()` | compared, agrees | `nnan plain` |
 | Shelf | `nneginf` | `np.isneginf(s).sum()` | compared, agrees | `nneginf plain` |
 | Shelf | `nnull` | `s.isna().sum()` | compared, agrees | `nnull plain` |
-| Shelf | `normalize` | `s.str.normalize("NFC")` | compared, agrees | `normalize nfc`, `normalize nfd`, `normalize nfkc`, `normalize nfkd` |
+| Shelf | `normalize` | `s.str.normalize("NFC")` | not yet compared |  |
 | Shelf | `notinf` | `~np.isinf(s)` | compared, agrees | `notinf plain` |
 | Shelf | `notnan` | `~np.isnan(s)` | compared, agrees | `notnan plain` |
 | Shelf | `notnull` | `s.notna()` | compared, agrees | `notnull plain` |
 | Shelf | `nposinf` | `np.isposinf(s).sum()` | compared, agrees | `nposinf plain` |
 | Shelf | `nt` | entry to the text accessor, compared under its own methods | no pandas equivalent |  |
-| Shelf | `pad` | `s.str.pad(w)` | compared, agrees | `pad left`, `pad right`, `pad center` |
-| Shelf | `partition` | `s.str.partition(sep)` | compared, agrees | `partition plain` |
+| Shelf | `pad` | `s.str.pad(w)` | not yet compared |  |
+| Shelf | `partition` | `s.str.partition(sep)` | not yet compared |  |
 | Shelf | `percentiles` | `s.quantile([0.25, 0.5, 0.75])` | compared, agrees | `quantile`, `percentiles five` |
 | Shelf | `plot` | drawing, not a value | no pandas equivalent |  |
 | Shelf | `pow` | `s.pow(x)` | compared, agrees | `pow scalar`, `pow shelf` |
@@ -135,14 +135,14 @@ reason there is none. This file is written by `report.py`; the statuses come fro
 | Shelf | `rank` | `s.rank()` | compared, agrees | `rank`, `rank lowest`, `rank highest`, `rank first`, `rank dense`, `rank descending`, `rank percentage`, `rank nulls_top`, `rank nulls_bottom` |
 | Shelf | `rdiv` | `s.rdiv(x)` | compared, agrees | `rdiv scalar` |
 | Shelf | `repeated` | `s.duplicated(keep=False)` | compared, agrees | `repeated plain` |
-| Shelf | `replace` | `s.replace(a, b)` | compared, agrees | `replace literal`, `replace regex`, `replace number` |
+| Shelf | `replace` | `s.replace(a, b)` | compared, agrees | `replace number` |
 | Shelf | `rfloordiv` | `s.rfloordiv(x)` | compared, agrees | `rfloordiv scalar` |
 | Shelf | `rmod` | `s.rmod(x)` | compared, agrees | `rmod scalar` |
 | Shelf | `rmul` | `s.rmul(x)` | compared, agrees | `rmul scalar` |
 | Shelf | `ror` | `other | s` | compared, agrees | `ror shelf` |
-| Shelf | `round` | `s.round(d)` | compared, agrees | `round zero`, `round two`, `round negative`, `round hour`, `round day` |
+| Shelf | `round` | `s.round(d)` | compared, agrees | `round zero`, `round two`, `round negative` |
 | Shelf | `rpow` | `s.rpow(x)` | compared, agrees | `rpow scalar` |
-| Shelf | `rstrip` | `s.str.rstrip()` | compared, agrees | `rstrip plain`, `rstrip chars` |
+| Shelf | `rstrip` | `s.str.rstrip()` | not yet compared |  |
 | Shelf | `rsub` | `s.rsub(x)` | compared, agrees | `rsub scalar` |
 | Shelf | `rtruediv` | `s.rtruediv(x)` | compared, agrees | `rtruediv scalar` |
 | Shelf | `rxor` | `other ^ s` | compared, agrees | `rxor shelf` |
@@ -152,21 +152,21 @@ reason there is none. This file is written by `report.py`; the statuses come fro
 | Shelf | `se` | `s.sem()` | compared, agrees | `se mean` |
 | Shelf | `select` | `np.select(conditions, choices)` | not yet compared |  |
 | Shelf | `shape` | `s.shape` | not yet compared |  |
-| Shelf | `shift` | `s.shift(1)` | compared, agrees | `shift`, `shift days`, `shift months`, `shift years`, `shift hours` |
+| Shelf | `shift` | `s.shift(1)` | compared, agrees | `shift` |
 | Shelf | `shuffle` | random permutation, same reason as sample | no pandas equivalent |  |
 | Shelf | `size` | `s.size` | not yet compared |  |
 | Shelf | `skew` | `s.skew()` | compared, agrees | `skew plain` |
 | Shelf | `slice` | `s.iloc[a:b]` | compared, agrees | `slice plain` |
 | Shelf | `sort` | entry to the sort accessor, compared under its own methods | no pandas equivalent |  |
-| Shelf | `split` | `s.str.split(sep, expand=True)` | compared, agrees | `split delimiter`, `split limit`, `split regex` |
-| Shelf | `starts` | `s.str.startswith(x)` | compared, agrees | `starts plain` |
+| Shelf | `split` | `s.str.split(sep, expand=True)` | not yet compared |  |
+| Shelf | `starts` | `s.str.startswith(x)` | not yet compared |  |
 | Shelf | `std` | `s.std()` | compared, agrees | `std`, `std population`, `std ddof2` |
-| Shelf | `strip` | `s.str.strip()` | compared, agrees | `strip plain`, `strip chars` |
+| Shelf | `strip` | `s.str.strip()` | not yet compared |  |
 | Shelf | `sub` | `s.sub(x)` | compared, agrees | `sub scalar`, `sub shelf` |
 | Shelf | `sum` | `s.sum()` | compared, agrees | `sum` |
 | Shelf | `tail` | `s.tail(n)` | compared, agrees | `tail plain` |
 | Shelf | `take` | `s.take(idx)` | compared, agrees | `take plain` |
-| Shelf | `titlecase` | `s.str.title()` | compared, agrees | `titlecase plain` |
+| Shelf | `titlecase` | `s.str.title()` | not yet compared |  |
 | Shelf | `tl` | entry to the calendar accessor, compared under its own methods | no pandas equivalent |  |
 | Shelf | `to_string` | `s.to_string()` | not yet compared |  |
 | Shelf | `top` | `s.nlargest(n)` | compared, agrees | `top plain` |
@@ -174,7 +174,7 @@ reason there is none. This file is written by `report.py`; the statuses come fro
 | Shelf | `truediv` | `s.truediv(x)` | compared, agrees | `truediv scalar`, `truediv shelf` |
 | Shelf | `ts` | entry to the time-series accessor, compared under its own methods | no pandas equivalent |  |
 | Shelf | `unname` | `s.rename(None)` | not yet compared |  |
-| Shelf | `upper` | `s.str.upper()` | compared, agrees | `upper plain` |
+| Shelf | `upper` | `s.str.upper()` | not yet compared |  |
 | Shelf | `value` | wraps the shelf as a scalar holder; no counterpart | no pandas equivalent |  |
 | Shelf | `var` | `s.var()` | compared, agrees | `var`, `var population`, `var ddof2` |
 | Shelf | `view` | `s.iloc[a:b]` | compared, agrees | `view plain` |
@@ -186,7 +186,7 @@ reason there is none. This file is written by `report.py`; the statuses come fro
 | DataFrame | `align` | `df.align(other)` | not yet compared |  |
 | DataFrame | `all` | `df.all()` | compared, agrees | `all true` |
 | DataFrame | `any` | `df.any()` | compared, agrees | `any mixed` |
-| DataFrame | `arrange` | `df.sort_values(by)` | not yet compared |  |
+| DataFrame | `arrange` | `df.sort_values(by)` | compared, agrees | `arrange frame`, `arrange frame_two`, `arrange frame_specs`, `arrange frame_nulls_first` |
 | DataFrame | `assign` | `df.assign(...)` | not yet compared |  |
 | DataFrame | `astype` | `df.astype(t)` | not yet compared |  |
 | DataFrame | `bfill` | `df.bfill()` | compared, agrees | `bfill plain`, `bfill limit` |
@@ -202,7 +202,7 @@ reason there is none. This file is written by `report.py`; the statuses come fro
 | DataFrame | `copy` | `df.copy()` | not yet compared |  |
 | DataFrame | `corr` | `df.corr()` | compared, agrees | `corr` |
 | DataFrame | `corr_with` | `df.corrwith(other)` | compared, agrees | `corr_with pearson` |
-| DataFrame | `count` | `df.count()` | compared, agrees | `count cases`, `count features`, `count literal` |
+| DataFrame | `count` | `df.count()` | compared, agrees | `count cases`, `count features` |
 | DataFrame | `count_kinds` | counts missing, NaN and infinite cells per column; pandas has isna().sum() for missing only | no pandas equivalent |  |
 | DataFrame | `covar` | `df.cov()` | compared, agrees | `covar ddof1`, `covar complete` |
 | DataFrame | `csmax` | `df.idxmax()` | compared, agrees | `csmax cases` |
@@ -224,7 +224,7 @@ reason there is none. This file is written by `report.py`; the statuses come fro
 | DataFrame | `dropposinf` | `rows kept where ~np.isposinf(df)` | compared, agrees | `dropposinf any` |
 | DataFrame | `dtypes` | `df.dtypes` | not yet compared |  |
 | DataFrame | `duplicated` | `df.duplicated()` | compared, agrees | `duplicated first`, `duplicated last` |
-| DataFrame | `encode` | `pd.get_dummies(df[col])` | compared, agrees | `encode base64` |
+| DataFrame | `encode` | `pd.get_dummies(df[col])` | not yet compared |  |
 | DataFrame | `eq` | `df.eq(x)` | compared, agrees | `eq scalar` |
 | DataFrame | `equals` | `df.equals(other)` | not yet compared |  |
 | DataFrame | `exp` | `np.exp(df)` | compared, agrees | `exp plain` |
@@ -249,7 +249,7 @@ reason there is none. This file is written by `report.py`; the statuses come fro
 | DataFrame | `get` | `df.get(col)` | not yet compared |  |
 | DataFrame | `group` | entry to the group accessor, compared under its own methods | no pandas equivalent | `group_sum` |
 | DataFrame | `gt` | `df.gt(x)` | compared, agrees | `gt scalar`, `gt nonstrict` |
-| DataFrame | `has` | `df.isin([v])` | compared, agrees | `has literal` |
+| DataFrame | `has` | `df.isin([v])` | not yet compared |  |
 | DataFrame | `head` | `df.head(n)` | compared, agrees | `head plain` |
 | DataFrame | `height` | `len(df)` | not yet compared |  |
 | DataFrame | `info` | prints a summary to a stream, the layout differs by design | no pandas equivalent |  |
@@ -268,7 +268,7 @@ reason there is none. This file is written by `report.py`; the statuses come fro
 | DataFrame | `labels` | entry to the label accessor, compared under its own methods | no pandas equivalent |  |
 | DataFrame | `land` | `df & other` | compared, agrees | `land frame` |
 | DataFrame | `le` | `df.le(x)` | compared, agrees | `le scalar` |
-| DataFrame | `length` | `df.size` | compared, agrees | `length plain` |
+| DataFrame | `length` | `df.size` | not yet compared |  |
 | DataFrame | `lengthen` | `df.melt(id_vars=ids)` | not yet compared |  |
 | DataFrame | `load` | `pd.read_csv(path)` | not yet compared |  |
 | DataFrame | `load_csv` | `pd.read_csv(path)` | not yet compared |  |
@@ -321,7 +321,7 @@ reason there is none. This file is written by `report.py`; the statuses come fro
 | DataFrame | `rename_` | `df.rename(...) assigned back, the in-place form` | not yet compared |  |
 | DataFrame | `reorder` | `df.reindex(columns=names)` | not yet compared |  |
 | DataFrame | `repeated` | `df.duplicated(keep=False)` | compared, agrees | `repeated plain` |
-| DataFrame | `replace` | `df.replace(a, b)` | compared, agrees | `replace literal`, `replace number` |
+| DataFrame | `replace` | `df.replace(a, b)` | compared, agrees | `replace number` |
 | DataFrame | `reshuffle` | random permutation, same reason as sample | no pandas equivalent |  |
 | DataFrame | `rfloordiv` | `df.rfloordiv(x)` | compared, agrees | `rfloordiv scalar` |
 | DataFrame | `rmod` | `df.rmod(x)` | compared, agrees | `rmod scalar` |
@@ -346,13 +346,13 @@ reason there is none. This file is written by `report.py`; the statuses come fro
 | DataFrame | `set` | `df[name] = values` | not yet compared |  |
 | DataFrame | `set_` | `df[name] = values` | not yet compared |  |
 | DataFrame | `shape` | `df.shape` | not yet compared |  |
-| DataFrame | `shift` | `df.shift(1)` | compared, agrees | `shift`, `shift days` |
+| DataFrame | `shift` | `df.shift(1)` | compared, agrees | `shift` |
 | DataFrame | `show` | prints the rendered table, the layout differs by design | no pandas equivalent |  |
 | DataFrame | `shownull` | shows the rows or columns that hold missing cells; pandas needs isna().any() and a selection | no pandas equivalent |  |
 | DataFrame | `shuffle` | random permutation, same reason as sample | no pandas equivalent |  |
 | DataFrame | `skew` | `df.skew()` | compared, agrees | `skew cases` |
 | DataFrame | `slice` | `df.iloc[a:b]` | compared, agrees | `slice plain` |
-| DataFrame | `sort` | entry to the sort accessor, compared under its own methods | no pandas equivalent | `sort` |
+| DataFrame | `sort` | entry to the sort accessor, compared under its own methods | no pandas equivalent | `sort`, `sort plain`, `sort descending`, `sort ties`, `sort ties_descending`, `sort nulls_last`, `sort ascending`, `sort nulls_first`, `sort descending_nulls_first`, `sort two_keys`, `sort two_keys_descending`, `sort then`, `sort then_descending`, `sort head`, `sort tail`, `sort two_keys_head`, `sort text`, `sort text_descending` |
 | DataFrame | `split` | random train and test split; the draw differs between generators | no pandas equivalent |  |
 | DataFrame | `sql` | runs SQL on the frame; pandas needs a separate SQL engine | no pandas equivalent |  |
 | DataFrame | `stack` | `df.stack()` | not yet compared |  |
@@ -380,99 +380,99 @@ reason there is none. This file is written by `report.py`; the statuses come fro
 | DataFrame | `where` | `df[mask]` | not yet compared |  |
 | DataFrame | `width` | `df.shape[1]` | not yet compared |  |
 | DataFrame | `zoom` | `df.iloc[r0:r1, c0:c1]` | not yet compared |  |
-| Shelf text | `casefold` | `s.str.casefold()` | not yet compared |  |
-| Shelf text | `chars` | `s.str.slice(a, b, c)` | not yet compared |  |
-| Shelf text | `count` | `s.str.count(p)` | not yet compared |  |
-| Shelf text | `encode` | base64 and hex text encodings; pandas str.encode gives bytes, not the same text | no pandas equivalent |  |
-| Shelf text | `ends` | `s.str.endswith(x)` | not yet compared |  |
-| Shelf text | `extract` | `s.str.extract(p)` | not yet compared |  |
-| Shelf text | `findall` | `s.str.findall(p)` | not yet compared |  |
-| Shelf text | `fullmatch` | `s.str.fullmatch(p)` | not yet compared |  |
-| Shelf text | `has` | `s.str.contains(p)` | not yet compared |  |
-| Shelf text | `indicate` | `s.str.get_dummies(sep)` | not yet compared |  |
-| Shelf text | `length` | `s.str.len()` | not yet compared |  |
-| Shelf text | `lower` | `s.str.lower()` | not yet compared |  |
-| Shelf text | `lstrip` | `s.str.lstrip()` | not yet compared |  |
-| Shelf text | `matches` | `s.str.match(p)` | not yet compared |  |
-| Shelf text | `normalize` | `s.str.normalize(form)` | not yet compared |  |
-| Shelf text | `pad` | `s.str.pad(w)` | not yet compared |  |
-| Shelf text | `partition` | `s.str.partition(sep)` | not yet compared |  |
-| Shelf text | `replace` | `s.str.replace(a, b)` | not yet compared |  |
-| Shelf text | `rstrip` | `s.str.rstrip()` | not yet compared |  |
-| Shelf text | `split` | `s.str.split(sep, expand=True)` | not yet compared |  |
-| Shelf text | `starts` | `s.str.startswith(x)` | not yet compared |  |
-| Shelf text | `strip` | `s.str.strip()` | not yet compared |  |
-| Shelf text | `titlecase` | `s.str.title()` | not yet compared |  |
-| Shelf text | `upper` | `s.str.upper()` | not yet compared |  |
-| DataFrame text | `casefold` | `df.str.casefold()` | not yet compared |  |
-| DataFrame text | `chars` | `df.str.slice(a, b, c)` | not yet compared |  |
-| DataFrame text | `count` | `df.str.count(p)` | not yet compared |  |
-| DataFrame text | `encode` | base64 and hex text encodings; pandas str.encode gives bytes, not the same text | no pandas equivalent |  |
-| DataFrame text | `ends` | `df.str.endswith(x)` | not yet compared |  |
+| Shelf text | `casefold` | `s.str.casefold()` | compared, agrees | `casefold plain` |
+| Shelf text | `chars` | `s.str.slice(a, b, c)` | compared, agrees | `chars window`, `chars tail`, `chars step` |
+| Shelf text | `count` | `s.str.count(p)` | compared, agrees | `count literal`, `count regex` |
+| Shelf text | `encode` | base64 and hex text encodings; pandas str.encode gives bytes, not the same text | no pandas equivalent | `encode base64` |
+| Shelf text | `ends` | `s.str.endswith(x)` | compared, agrees | `ends plain` |
+| Shelf text | `extract` | `s.str.extract(p)` | compared, agrees | `extract plain` |
+| Shelf text | `findall` | `s.str.findall(p)` | compared, agrees | `findall plain` |
+| Shelf text | `fullmatch` | `s.str.fullmatch(p)` | compared, agrees | `fullmatch plain` |
+| Shelf text | `has` | `s.str.contains(p)` | compared, agrees | `has literal`, `has ignorecase`, `has regex` |
+| Shelf text | `indicate` | `s.str.get_dummies(sep)` | compared, agrees | `indicate plain` |
+| Shelf text | `length` | `s.str.len()` | compared, agrees | `length plain` |
+| Shelf text | `lower` | `s.str.lower()` | compared, agrees | `lower plain` |
+| Shelf text | `lstrip` | `s.str.lstrip()` | compared, agrees | `lstrip plain`, `lstrip chars` |
+| Shelf text | `matches` | `s.str.match(p)` | compared, agrees | `matches search`, `matches full` |
+| Shelf text | `normalize` | `s.str.normalize(form)` | compared, agrees | `normalize nfc`, `normalize nfd`, `normalize nfkc`, `normalize nfkd` |
+| Shelf text | `pad` | `s.str.pad(w)` | compared, agrees | `pad left`, `pad right`, `pad center` |
+| Shelf text | `partition` | `s.str.partition(sep)` | compared, agrees | `partition plain` |
+| Shelf text | `replace` | `s.str.replace(a, b)` | compared, agrees | `replace literal`, `replace regex` |
+| Shelf text | `rstrip` | `s.str.rstrip()` | compared, agrees | `rstrip plain`, `rstrip chars` |
+| Shelf text | `split` | `s.str.split(sep, expand=True)` | compared, agrees | `split delimiter`, `split limit`, `split regex` |
+| Shelf text | `starts` | `s.str.startswith(x)` | compared, agrees | `starts plain` |
+| Shelf text | `strip` | `s.str.strip()` | compared, agrees | `strip plain`, `strip chars` |
+| Shelf text | `titlecase` | `s.str.title()` | compared, agrees | `titlecase plain` |
+| Shelf text | `upper` | `s.str.upper()` | compared, agrees | `upper plain` |
+| DataFrame text | `casefold` | `df.str.casefold()` | compared, agrees | `casefold plain` |
+| DataFrame text | `chars` | `df.str.slice(a, b, c)` | compared, agrees | `chars window` |
+| DataFrame text | `count` | `df.str.count(p)` | compared, agrees | `count literal` |
+| DataFrame text | `encode` | base64 and hex text encodings; pandas str.encode gives bytes, not the same text | no pandas equivalent | `encode base64` |
+| DataFrame text | `ends` | `df.str.endswith(x)` | compared, agrees | `ends plain` |
 | DataFrame text | `extract` | `df.str.extract(p)` | not yet compared |  |
 | DataFrame text | `findall` | `df.str.findall(p)` | not yet compared |  |
 | DataFrame text | `fullmatch` | `df.str.fullmatch(p)` | not yet compared |  |
-| DataFrame text | `has` | `df.str.contains(p)` | not yet compared |  |
+| DataFrame text | `has` | `df.str.contains(p)` | compared, agrees | `has literal` |
 | DataFrame text | `indicate` | `df.str.get_dummies(sep)` | not yet compared |  |
-| DataFrame text | `length` | `df.str.len()` | not yet compared |  |
-| DataFrame text | `lower` | `df.str.lower()` | not yet compared |  |
-| DataFrame text | `lstrip` | `df.str.lstrip()` | not yet compared |  |
+| DataFrame text | `length` | `df.str.len()` | compared, agrees | `length plain` |
+| DataFrame text | `lower` | `df.str.lower()` | compared, agrees | `lower plain` |
+| DataFrame text | `lstrip` | `df.str.lstrip()` | compared, agrees | `lstrip plain` |
 | DataFrame text | `matches` | `df.str.match(p)` | not yet compared |  |
-| DataFrame text | `normalize` | `df.str.normalize(form)` | not yet compared |  |
-| DataFrame text | `pad` | `df.str.pad(w)` | not yet compared |  |
+| DataFrame text | `normalize` | `df.str.normalize(form)` | compared, agrees | `normalize nfd` |
+| DataFrame text | `pad` | `df.str.pad(w)` | compared, agrees | `pad left` |
 | DataFrame text | `partition` | `df.str.partition(sep)` | not yet compared |  |
-| DataFrame text | `replace` | `df.str.replace(a, b)` | not yet compared |  |
-| DataFrame text | `rstrip` | `df.str.rstrip()` | not yet compared |  |
+| DataFrame text | `replace` | `df.str.replace(a, b)` | compared, agrees | `replace literal` |
+| DataFrame text | `rstrip` | `df.str.rstrip()` | compared, agrees | `rstrip plain` |
 | DataFrame text | `split` | `df.str.split(sep, expand=True)` | not yet compared |  |
-| DataFrame text | `starts` | `df.str.startswith(x)` | not yet compared |  |
-| DataFrame text | `strip` | `df.str.strip()` | not yet compared |  |
-| DataFrame text | `titlecase` | `df.str.title()` | not yet compared |  |
-| DataFrame text | `upper` | `df.str.upper()` | not yet compared |  |
-| Shelf calendar | `ceil` | `s.dt.ceil(f)` | not yet compared |  |
-| Shelf calendar | `date` | `s.dt.normalize()` | not yet compared |  |
-| Shelf calendar | `day` | `s.dt.day` | not yet compared |  |
-| Shelf calendar | `epoch` | `s.astype("int64")` | not yet compared |  |
-| Shelf calendar | `floor` | `s.dt.floor(f)` | not yet compared |  |
-| Shelf calendar | `fmt` | `s.dt.strftime(f)` | not yet compared |  |
-| Shelf calendar | `hour` | `s.dt.hour` | not yet compared |  |
-| Shelf calendar | `isnat` | `s.isna()` | not yet compared |  |
-| Shelf calendar | `iso` | `s.dt.isocalendar()` | not yet compared |  |
-| Shelf calendar | `leap` | `s.dt.is_leap_year` | not yet compared |  |
+| DataFrame text | `starts` | `df.str.startswith(x)` | compared, agrees | `starts plain` |
+| DataFrame text | `strip` | `df.str.strip()` | compared, agrees | `strip plain` |
+| DataFrame text | `titlecase` | `df.str.title()` | compared, agrees | `titlecase plain` |
+| DataFrame text | `upper` | `df.str.upper()` | compared, agrees | `upper plain` |
+| Shelf calendar | `ceil` | `s.dt.ceil(f)` | compared, agrees | `ceil hour`, `ceil day` |
+| Shelf calendar | `date` | `s.dt.normalize()` | compared, agrees | `date plain` |
+| Shelf calendar | `day` | `s.dt.day` | compared, agrees | `day plain` |
+| Shelf calendar | `epoch` | `s.astype("int64")` | compared, agrees | `epoch seconds`, `epoch millis`, `epoch days` |
+| Shelf calendar | `floor` | `s.dt.floor(f)` | compared, agrees | `floor hour`, `floor day` |
+| Shelf calendar | `fmt` | `s.dt.strftime(f)` | compared, agrees | `fmt plain` |
+| Shelf calendar | `hour` | `s.dt.hour` | compared, agrees | `hour plain` |
+| Shelf calendar | `isnat` | `s.isna()` | compared, agrees | `isnat plain` |
+| Shelf calendar | `iso` | `s.dt.isocalendar()` | compared, agrees | `iso plain` |
+| Shelf calendar | `leap` | `s.dt.is_leap_year` | compared, agrees | `leap plain` |
 | Shelf calendar | `localize` | `s.dt.tz_localize(z)` | not yet compared |  |
-| Shelf calendar | `minute` | `s.dt.minute` | not yet compared |  |
-| Shelf calendar | `month` | `s.dt.month` | not yet compared |  |
-| Shelf calendar | `month_end` | `s.dt.is_month_end` | not yet compared |  |
-| Shelf calendar | `month_name` | `s.dt.month_name()` | not yet compared |  |
-| Shelf calendar | `month_start` | `s.dt.is_month_start` | not yet compared |  |
-| Shelf calendar | `period` | `s.dt.to_period(f)` | not yet compared |  |
-| Shelf calendar | `quarter` | `s.dt.quarter` | not yet compared |  |
-| Shelf calendar | `round` | `s.dt.round(f)` | not yet compared |  |
-| Shelf calendar | `second` | `s.dt.second` | not yet compared |  |
-| Shelf calendar | `shift` | `o + pd.Timedelta(d)` | not yet compared |  |
-| Shelf calendar | `span` | `s.max() - s.min()` | not yet compared |  |
-| Shelf calendar | `time` | `s.dt.time` | not yet compared |  |
-| Shelf calendar | `tz` | `s.dt.tz_convert(z)` | not yet compared |  |
-| Shelf calendar | `utc` | `s.dt.tz_convert("UTC")` | not yet compared |  |
-| Shelf calendar | `valid` | `s.notna()` | not yet compared |  |
-| Shelf calendar | `week` | `s.dt.isocalendar().week` | not yet compared |  |
-| Shelf calendar | `weekday` | `s.dt.weekday` | not yet compared |  |
-| Shelf calendar | `weekday_name` | `s.dt.day_name()` | not yet compared |  |
-| Shelf calendar | `weekend` | `s.dt.weekday >= 5` | not yet compared |  |
-| Shelf calendar | `year` | `s.dt.year` | not yet compared |  |
-| Shelf calendar | `yearday` | `s.dt.dayofyear` | not yet compared |  |
+| Shelf calendar | `minute` | `s.dt.minute` | compared, agrees | `minute plain` |
+| Shelf calendar | `month` | `s.dt.month` | compared, agrees | `month plain` |
+| Shelf calendar | `month_end` | `s.dt.is_month_end` | compared, agrees | `month_end plain` |
+| Shelf calendar | `month_name` | `s.dt.month_name()` | compared, agrees | `month_name plain` |
+| Shelf calendar | `month_start` | `s.dt.is_month_start` | compared, agrees | `month_start plain` |
+| Shelf calendar | `period` | `s.dt.to_period(f)` | compared, agrees | `period month`, `period year` |
+| Shelf calendar | `quarter` | `s.dt.quarter` | compared, agrees | `quarter plain` |
+| Shelf calendar | `round` | `s.dt.round(f)` | compared, agrees | `round hour`, `round day` |
+| Shelf calendar | `second` | `s.dt.second` | compared, agrees | `second plain` |
+| Shelf calendar | `shift` | `o + pd.Timedelta(d)` | compared, agrees | `shift days`, `shift months`, `shift years`, `shift hours` |
+| Shelf calendar | `span` | `s.max() - s.min()` | compared, agrees | `span days`, `span seconds` |
+| Shelf calendar | `time` | `s.dt.time` | compared, agrees | `time plain` |
+| Shelf calendar | `tz` | `s.dt.tz_convert(z)` | compared, agrees | `tz hour`, `tz date` |
+| Shelf calendar | `utc` | `s.dt.tz_convert("UTC")` | compared, agrees | `utc hour` |
+| Shelf calendar | `valid` | `s.notna()` | compared, agrees | `valid plain` |
+| Shelf calendar | `week` | `s.dt.isocalendar().week` | compared, agrees | `week plain` |
+| Shelf calendar | `weekday` | `s.dt.weekday` | compared, agrees | `weekday plain` |
+| Shelf calendar | `weekday_name` | `s.dt.day_name()` | compared, agrees | `weekday_name plain` |
+| Shelf calendar | `weekend` | `s.dt.weekday >= 5` | compared, agrees | `weekend plain` |
+| Shelf calendar | `year` | `s.dt.year` | compared, agrees | `year plain` |
+| Shelf calendar | `yearday` | `s.dt.dayofyear` | compared, agrees | `yearday plain` |
 | DataFrame calendar | `ceil` | `df.dt.ceil(f)` | not yet compared |  |
 | DataFrame calendar | `date` | `df.dt.normalize()` | not yet compared |  |
 | DataFrame calendar | `day` | `df.dt.day` | not yet compared |  |
-| DataFrame calendar | `epoch` | `df.astype("int64")` | not yet compared |  |
-| DataFrame calendar | `floor` | `df.dt.floor(f)` | not yet compared |  |
-| DataFrame calendar | `fmt` | `df.dt.strftime(f)` | not yet compared |  |
+| DataFrame calendar | `epoch` | `df.astype("int64")` | compared, agrees | `epoch seconds` |
+| DataFrame calendar | `floor` | `df.dt.floor(f)` | compared, agrees | `floor hour` |
+| DataFrame calendar | `fmt` | `df.dt.strftime(f)` | compared, agrees | `fmt plain` |
 | DataFrame calendar | `hour` | `df.dt.hour` | not yet compared |  |
 | DataFrame calendar | `isnat` | `df.isna()` | not yet compared |  |
 | DataFrame calendar | `iso` | `df.dt.isocalendar()` | not yet compared |  |
 | DataFrame calendar | `leap` | `df.dt.is_leap_year` | not yet compared |  |
 | DataFrame calendar | `localize` | `df.dt.tz_localize(z)` | not yet compared |  |
 | DataFrame calendar | `minute` | `df.dt.minute` | not yet compared |  |
-| DataFrame calendar | `month` | `df.dt.month` | not yet compared |  |
+| DataFrame calendar | `month` | `df.dt.month` | compared, agrees | `month plain` |
 | DataFrame calendar | `month_end` | `df.dt.is_month_end` | not yet compared |  |
 | DataFrame calendar | `month_name` | `df.dt.month_name()` | not yet compared |  |
 | DataFrame calendar | `month_start` | `df.dt.is_month_start` | not yet compared |  |
@@ -480,17 +480,17 @@ reason there is none. This file is written by `report.py`; the statuses come fro
 | DataFrame calendar | `quarter` | `df.dt.quarter` | not yet compared |  |
 | DataFrame calendar | `round` | `df.dt.round(f)` | not yet compared |  |
 | DataFrame calendar | `second` | `df.dt.second` | not yet compared |  |
-| DataFrame calendar | `shift` | `o + pd.Timedelta(d)` | not yet compared |  |
+| DataFrame calendar | `shift` | `o + pd.Timedelta(d)` | compared, agrees | `shift days` |
 | DataFrame calendar | `span` | `df.max() - df.min()` | not yet compared |  |
 | DataFrame calendar | `time` | `df.dt.time` | not yet compared |  |
 | DataFrame calendar | `tz` | `df.dt.tz_convert(z)` | not yet compared |  |
 | DataFrame calendar | `utc` | `df.dt.tz_convert("UTC")` | not yet compared |  |
 | DataFrame calendar | `valid` | `df.notna()` | not yet compared |  |
 | DataFrame calendar | `week` | `df.dt.isocalendar().week` | not yet compared |  |
-| DataFrame calendar | `weekday` | `df.dt.weekday` | not yet compared |  |
+| DataFrame calendar | `weekday` | `df.dt.weekday` | compared, agrees | `weekday plain` |
 | DataFrame calendar | `weekday_name` | `df.dt.day_name()` | not yet compared |  |
 | DataFrame calendar | `weekend` | `df.dt.weekday >= 5` | not yet compared |  |
-| DataFrame calendar | `year` | `df.dt.year` | not yet compared |  |
+| DataFrame calendar | `year` | `df.dt.year` | compared, agrees | `year plain` |
 | DataFrame calendar | `yearday` | `df.dt.dayofyear` | not yet compared |  |
 | Shelf time series | `add` | `s1.add(o2)` | not yet compared |  |
 | Shelf time series | `align_to` | `s.reindex(target, method=m)` | not yet compared |  |
@@ -602,17 +602,17 @@ reason there is none. This file is written by `report.py`; the statuses come fro
 | Shelf sort | `asc` | `s.sort_values(ascending=True)` | not yet compared |  |
 | Shelf sort | `desc` | `s.sort_values(ascending=False)` | not yet compared |  |
 | Shelf sort | `done` | ends the sort plan and returns the result; pandas sorts in one call | no pandas equivalent |  |
-| DataFrame sort | `asc` | `df.sort_values(ascending=True)` | not yet compared |  |
-| DataFrame sort | `by` | `df.sort_values(by)` | compared, agrees | `sort` |
-| DataFrame sort | `desc` | `df.sort_values(ascending=False)` | not yet compared |  |
-| DataFrame sort | `head` | `df.sort_values(by).head(n)` | not yet compared |  |
-| DataFrame sort | `nulls_first` | `df.sort_values(na_position="first")` | not yet compared |  |
-| DataFrame sort | `nulls_last` | `df.sort_values(na_position="last")` | not yet compared |  |
-| DataFrame sort | `order` | `df.sort_values(by, ascending=list)` | not yet compared |  |
-| DataFrame sort | `tail` | `df.sort_values(by).tail(n)` | not yet compared |  |
-| DataFrame sort | `then` | `df.sort_values([a, b])` | not yet compared |  |
+| DataFrame sort | `asc` | `df.sort_values(ascending=True)` | compared, agrees | `sort ascending` |
+| DataFrame sort | `by` | `df.sort_values(by)` | compared, agrees | `sort`, `order plain`, `order ties`, `order nulls_first`, `order two_keys`, `sort plain`, `sort descending`, `sort ties`, `sort ties_descending`, `sort nulls_last`, `sort ascending`, `sort nulls_first`, `sort descending_nulls_first`, `sort two_keys`, `sort two_keys_descending`, `sort then`, `sort then_descending`, `sort head`, `sort tail`, `sort two_keys_head`, `sort text`, `sort text_descending` |
+| DataFrame sort | `desc` | `df.sort_values(ascending=False)` | compared, agrees | `sort descending`, `sort ties_descending`, `sort descending_nulls_first`, `sort two_keys_descending`, `sort then_descending`, `sort text_descending` |
+| DataFrame sort | `head` | `df.sort_values(by).head(n)` | compared, agrees | `sort head`, `sort two_keys_head` |
+| DataFrame sort | `nulls_first` | `df.sort_values(na_position="first")` | compared, agrees | `order nulls_first`, `sort nulls_first`, `sort descending_nulls_first` |
+| DataFrame sort | `nulls_last` | `df.sort_values(na_position="last")` | compared, agrees | `sort nulls_last` |
+| DataFrame sort | `order` | `df.sort_values(by, ascending=list)` | compared, agrees | `order plain`, `order ties`, `order nulls_first`, `order two_keys` |
+| DataFrame sort | `tail` | `df.sort_values(by).tail(n)` | compared, agrees | `sort tail` |
+| DataFrame sort | `then` | `df.sort_values([a, b])` | compared, agrees | `sort then`, `sort then_descending` |
 | DataFrame sort | `within` | `df.groupby(k).apply(sort)` | not yet compared |  |
-| DataFrame sort | `yield` | ends the sort plan and returns the result; pandas sorts in one call | no pandas equivalent | `sort` |
+| DataFrame sort | `yield` | ends the sort plan and returns the result; pandas sorts in one call | no pandas equivalent | `sort`, `sort plain`, `sort descending`, `sort ties`, `sort ties_descending`, `sort nulls_last`, `sort ascending`, `sort nulls_first`, `sort descending_nulls_first`, `sort two_keys`, `sort two_keys_descending`, `sort then`, `sort then_descending`, `sort head`, `sort tail`, `sort two_keys_head`, `sort text`, `sort text_descending` |
 | Shelf labels | `align` | `s.align(other)` | not yet compared |  |
 | Shelf labels | `diff` | `s.index.difference(other)` | not yet compared |  |
 | Shelf labels | `distinct` | `s.index.unique()` | not yet compared |  |

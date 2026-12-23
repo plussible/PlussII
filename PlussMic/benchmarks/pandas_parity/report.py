@@ -40,6 +40,7 @@ FAMILY_TITLES = {
     "calendar": "Dates and times",
     "missing": "Missing values, duplicates and row picking",
     "group": "Group-by",
+    "sort": "Sorting",
 }
 
 # One paragraph of method for a family, written under its heading.
@@ -59,6 +60,10 @@ later. A result that is a timestamp is compared as whole seconds since the epoch
 side converts time zones with Python's `zoneinfo` rules: pandas's default time zone handling stops its daylight-saving table at the year 2037, and
 this data runs past it. `span` in days is a count of whole days in PlussMic (the reference says so), so it is compared with the whole days of
 pandas's time difference.""",
+    "sort": """The sorting calls run on the columns `a` (a missing cell in one row of 31), `b` (all different) and `k` (1,000 values, so many rows tie), on `k` with `b` as two
+keys, and on 200,000 text values (5,000 distinct, so they tie). Both sides use a stable sort, so rows that tie keep their order and the whole result is
+compared row by row: the sorted columns, or for `order` the position of every row. `nulls_first` and `nulls_last` place the missing cells of `a`; pandas
+answers with its own `na_position`. `head` and `tail` take 1,000 rows of the sorted table. The text results are compared through a checksum of each string.""",
     "text": """The text calls run on the first 200,000 rows of a text column built the same way on both sides: three spellings of "item", a number and a
 suffix, with spaces around them, and one row in 50 missing. The `normalize` and `encode` calls run on a second column that mixes the composed and
 the decomposed spelling of "café". The `indicate` call runs on a third column of two tags from a list of six, separated by a bar.
@@ -71,8 +76,26 @@ def methods_of(r):
     if r.get("family", "core") == "core":
         return CORE_METHODS[(r["group"], r["op"])]
     base = r["op"].split("__")[0]
+    if r.get("family") == "sort":
+        op = r["op"]
+        if r["group"] == "series":
+            if base == "arrange":
+                return ["shelf/arrange"]
+            return ["dataframe-sort/order", "dataframe-sort/by"] + (["dataframe-sort/nulls_first"] if "nulls_first" in op else [])
+        if base == "arrange":
+            return ["dataframe/arrange"]
+        out = ["dataframe-sort/by", "dataframe-sort/yield", "dataframe/sort"]
+        for word, method in (("descending", "desc"), ("ascending", "asc"), ("nulls_first", "nulls_first"), ("nulls_last", "nulls_last"),
+                             ("then", "then"), ("head", "head"), ("tail", "tail")):
+            if word in op:
+                out.append("dataframe-sort/" + method)
+        return out
     if r.get("family") == "group":
         return [("shelf-group/" if r["group"] == "series" else "dataframe-group/") + base]
+    if r.get("family") == "text":
+        return [("shelf-note/" if r["group"] == "series" else "dataframe-note/") + base]
+    if r.get("family") == "calendar":
+        return [("shelf-timeline/" if r["group"] == "series" else "dataframe-timeline/") + base]
     return [("shelf/" if r["group"] == "series" else "dataframe/") + base]
 
 
