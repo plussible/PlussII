@@ -1,6 +1,7 @@
 // Gradient tapes under parfor: many threads each build and reverse their own tapes, and some share one leaf.
 // A test is a program that ends with exit code 0.
 #include <pluss/pluss.h>
+#include <pluss/subsp/math/diff.h>
 #include <pluss/tils/kit/parallel.h>
 
 #include "CodeM/core/SeriesTape.h"
@@ -118,6 +119,57 @@ int main() {
     expect(st::sensitivity(w)->item<double>() == 27.0 * 48.0, "recording threads and reversing threads share a leaf safely");
   }
   expect(st::live_states() == states_before, "no tape state is left behind");
+
+  // 4. Graphs that are reversed on some threads while graphs hanging off the same leaf are destroyed on others.
+  for (int round = 0; round < 4; ++round) {
+    Series w = leaf(1.25);
+    std::vector<Series> to_reverse, to_destroy;
+    for (std::int64_t k = 0; k < n; ++k) {
+      Series a = w;
+      for (int t = 0; t < 60; ++t) a = a.mul(1.0).add(w.mul(0.0));
+      to_reverse.push_back(a.mul(static_cast<double>(k + 1)));
+      Series b = w;
+      for (int t = 0; t < 60; ++t) b = b.mul(1.0).add(w.mul(2.0));
+      to_destroy.push_back(b);
+    }
+    std::int64_t expected_sum = 0;
+    for (std::int64_t k = 0; k < n; ++k) expected_sum += k + 1;
+    pluss::tils::parfor(2 * n, [&](std::int64_t k) {
+      const auto at = static_cast<std::size_t>(k / 2);
+      if (k % 2 == 0) {
+        st::BackpropOptions options;
+        options.reset_sensitivity_before_run = false;
+        options.keep_source_links = (k % 4 == 0);
+        st::backpropagate(to_reverse[at], std::nullopt, options);
+      } else {
+        to_destroy[at] = Series();
+      }
+      return 0;
+    });
+    expect(st::sensitivity(w)->item<double>() == static_cast<double>(expected_sum),
+           "reversing and destroying graphs of one leaf at the same time");
+  }
+  expect(st::live_states() <= states_before + 1, "no tape state is left behind after the destroy rounds");
+
+  // 5. Second derivatives under parfor: each thread differentiates through its own gradient tape.
+  {
+    namespace diff = pluss::subsp::math::diff;
+    auto second = [](std::int64_t k) {
+      const Series x = pluss::make_series(0.5 + 0.01 * static_cast<double>(k)).to(ScalarType::Float64);
+      const auto f = [](const auto& z) { return z * z * z - 2.0 * (z * z) + 0.1 * z; };
+      const auto [value, h] = diff::hessian(f, x);
+      return std::array<std::uint64_t, 2>{bits(value.template item<double>()), bits(h.template host<double>().front())};
+    };
+    std::vector<std::array<std::uint64_t, 2>> one;
+    for (std::int64_t k = 0; k < n; ++k) one.push_back(second(k));
+    for (int round = 0; round < 4; ++round) {
+      const auto got = pluss::tils::parfor(n, [&](std::int64_t k) { return second(k); });
+      for (std::int64_t k = 0; k < n; ++k)
+        expect(got[static_cast<std::size_t>(k)] == one[static_cast<std::size_t>(k)],
+               "hessians under parfor equal the single-thread result");
+    }
+  }
+  expect(st::live_states() <= states_before + 1, "no tape state is left behind after the hessian rounds");
 
   if (failures == 0) std::printf("series tape threads: all passed\n");
   return failures == 0 ? 0 : 1;
