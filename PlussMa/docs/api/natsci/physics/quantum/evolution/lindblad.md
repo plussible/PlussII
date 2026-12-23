@@ -39,10 +39,10 @@ Solves the master equation {math}`\dot\rho = -\tfrac{i}{\hbar}[H, \rho] + \sum_k
 : A constant `quantum::Op`, a function `quantum::OpFn`, or a `quantum::SparseOp`.
 
 `initial`
-: The density matrix at time 0, from [`quantum::density`](../states/density.md).
+: The density matrix at the first of the `times`, from [`quantum::density`](../states/density.md).
 
 `times`
-: A real `Series` of times, rank one.
+: A real `Series` of times, rank one and not decreasing; the first is the time of `initial`.
 
 `collapse`
 : The collapse operators {math}`L_k`: a vector of operators, a function `quantum::CollapseFn` (`std::function<std::vector<quantum::Op>(double)>`), or a vector of sparse operators. Empty gives plain Schrodinger evolution.

@@ -28,7 +28,7 @@ quantum::Ket quantum::schrod(
 
 ## What It Does
 
-Solves {math}`i\hbar\,\partial_t|\psi\rangle = H|\psi\rangle` from `initial` and returns the state at every requested time. With a constant matrix the answer is exact (one unitary per time). With a function `H(t)` the equation is integrated numerically with the method of the options. With a sparse operator the state never leaves vector form, so the number of levels can be large. The times are measured from the time of `initial`, which is time 0, and must not decrease.
+Solves {math}`i\hbar\,\partial_t|\psi\rangle = H|\psi\rangle` from `initial` and returns the state at every requested time. With a constant matrix the answer is exact (one unitary per time). With a function `H(t)` the equation is integrated numerically with the method of the options. With a sparse operator the state never leaves vector form, so the number of levels can be large. `initial` is the state at the first of the `times`, so the first row of the result is `initial`; the others are evolved for the differences from the first time (for a function `H(t)` the Hamiltonian is evaluated at the times themselves). The times must not decrease.
 
 ## Parameters
 
@@ -36,10 +36,10 @@ Solves {math}`i\hbar\,\partial_t|\psi\rangle = H|\psi\rangle` from `initial` and
 : A constant `quantum::Op`; a function `quantum::OpFn` (`std::function<quantum::Op(double)>`) returning the Hamiltonian at a time; or a `quantum::SparseOp`.
 
 `initial`
-: The state at time 0.
+: The state at the first of the `times`.
 
 `times`
-: A real `Series` of times, rank one.
+: A real `Series` of times, rank one and not decreasing; the first is the time of `initial`.
 
 `hbar`
 : The reduced Planck constant, for the constant-matrix overload.
