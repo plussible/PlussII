@@ -47,3 +47,11 @@ Batch normalization is not covered: its statistics depend on the cut, so the def
 | conv 1->8 channels 3x3 on 16x16 | 4 | 2.52 | x0.73 | 0.65 | x1.58 |
 
 The machine was shared and loaded throughout: load average 40 to 90 on 10 cores during these runs, so ratios under about 3 are noise and these tables show no reliable speed-up. What they do show is that the step is correct and that replicas neither help nor hurt much once the model is large. Two reasons are expected. A single replica already spreads each Series operation over all cores, so replicas mostly trade that parallelism for parallelism between replicas; and a small model (the first model) pays the cost of the parallel loop, the combination and the copy back more than it gains. The tape lock was striped between A and B and B is a little better on the middle sizes, within the noise. A quiet machine and larger per-replica work (a model whose single-device step does not already use every core) are needed to say more.
+
+## Tests
+
+`PlussAI/test/nn_data_parallel_test.cpp`, 10 cases, all passing before and after the rebase onto the striped tape locks: equality with one device (MLP in float64 and float32, convolution, LSTM; 1, 2 and 4 replicas; SGD with momentum and Adam), unequal shards weighted by rows, bit-identical results with 1, 4 and all worker threads, the sum reduction, `average` and `total` on hand-made packs, errors (empty shard, mismatched architecture or type, bad weights, loss that is not one number), and the buffer policies on a model with batch normalization.
+
+## Not done
+
+Replicas on a GPU platform (not run), more than one GPU (needs a device-side all-reduce and device selection), more than one machine (needs a communicator and a launcher), and an Ice `ExecutionPolicy` replica count (Ice models cannot build their own replicas).
