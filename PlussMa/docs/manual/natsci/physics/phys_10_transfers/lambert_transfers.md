@@ -98,15 +98,12 @@ int main() {
   const double r1 = 7000.0 * km, r2 = 20000.0 * km, angle = 120.0 * deg;
   const std::vector<double> minutes = {40.0, 60.0, 90.0, 150.0, 300.0};
   const std::int64_t n = static_cast<std::int64_t>(minutes.size());
-  std::vector<double> a, b, t;
-  for (double m : minutes) {
-    a.insert(a.end(), {r1, 0.0, 0.0});
-    b.insert(b.end(), {r2 * std::cos(angle), r2 * std::sin(angle), 0.0});
-    t.push_back(m * 60.0);
-  }
+  const auto a = vec({r1, 0.0, 0.0}).unsqueeze(0).expand({n, 3}, true).contiguous();
+  const auto b = vec({r2 * std::cos(angle), r2 * std::sin(angle), 0.0}).unsqueeze(0).expand({n, 3}, true).contiguous();
+  const auto t = vec(minutes).mul(60.0);
   // one call solves all five flight times
-  const auto transfer = astro::lambert(Len::from_si(pluss::series::make(a, {n, 3})), Len::from_si(pluss::series::make(b, {n, 3})),
-                                       common::SeriesQuantity<common::Time>::from_si(vec(t)), mu);
+  const auto transfer = astro::lambert(Len::from_si(a), Len::from_si(b),
+                                       common::SeriesQuantity<common::Time>::from_si(t), mu);
   const double circular = std::sqrt(398600.4418 * km * km * km / r1);
   const auto speed = transfer.depart.si_value().norm(2.0, -1, false);
   const auto burn = transfer.depart.si_value().sub(vec({0.0, circular, 0.0})).norm(2.0, -1, false);

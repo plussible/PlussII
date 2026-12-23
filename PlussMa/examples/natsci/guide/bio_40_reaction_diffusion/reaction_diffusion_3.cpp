@@ -25,9 +25,9 @@ int main() {
     return du.unsqueeze(0).unite(std::vector<pluss::Series>{dv.unsqueeze(0)}, 0);
   };
   // start at the uniform state (a, b/a) with a small ripple
-  std::vector<double> ripple(cells), vbase(cells);
-  for (std::int64_t i = 0; i < cells; ++i) { ripple[i] = a + 0.01 * std::sin(2 * M_PI * 7 * i / cells) + 0.005 * std::cos(2 * M_PI * 3 * i / cells); vbase[i] = b / a; }
-  auto s = vec(ripple).unsqueeze(0).unite(std::vector<pluss::Series>{vec(vbase).unsqueeze(0)}, 0);
+  const auto position = pluss::series::arange(0, cells, 1, pluss::ScalarType::Float64).mul(2 * M_PI / cells);
+  const auto ripple = position.mul(7.0).sin().mul(0.01).add(position.mul(3.0).cos().mul(0.005)).add(a);
+  auto s = ripple.unsqueeze(0).unite(std::vector<pluss::Series>{ripple.mul(0.0).add(b / a).unsqueeze(0)}, 0);
   const auto peaks = [&](const pluss::Series &state) { const auto u = flat(state.select(0, 0)); int n = 0; for (std::int64_t i = 0; i < cells; ++i) if (u[i] > u[(i + cells - 1) % cells] && u[i] >= u[(i + 1) % cells] && u[i] > a * 1.3) ++n; return n; };
   double t = 0.0;
   for (double target : {5.0, 50.0, 150.0}) {

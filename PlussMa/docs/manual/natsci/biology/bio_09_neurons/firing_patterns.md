@@ -200,9 +200,8 @@ int main() {
   const auto run = neuro::simulate_izhikevich(state0, 10.0, p, options);
   const auto t = flat(run.times);
   const int count = static_cast<int>(flat(run.count)[0]);
-  double all = 0.0, real = 0.0;
-  for (int k = 0; k < 20; ++k) all += t[k];
-  for (int k = 0; k < count; ++k) real += t[k];
+  const auto slots = run.times.reshape({run.times.numel()});
+  const double all = slots.slice(0, 0, 20, 1).sum().item<double>(), real = slots.slice(0, 0, count, 1).sum().item<double>();
   out.writeln("spikes ", count, ", slots ", 20, ", mean of all slots ", all / 20, ", mean of the real spikes ", real / count);
 }
 ```
