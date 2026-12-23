@@ -2450,6 +2450,14 @@ std::string ask_page_json(const pluss_cli::ask::Page& page, const std::string& s
          ask_json_string("https://plussible.org/docs/" + page.slug) + ",\"signatures\":[" + signatures + "],\"summary\":" + ask_json_string(summary) + "}";
 }
 
+// The commit the bundled documents were built from, written beside them as share/pluss/docs/REVISION; "bundled" when the
+// file is missing or does not hold a full commit.
+std::string bundled_revision(const fs::path& prefix) {
+  std::string text = pluss_cli::ask::file_text(prefix / "share/pluss/docs/REVISION");
+  while (!text.empty() && std::isspace(static_cast<unsigned char>(text.back()))) text.pop_back();
+  return ask_safe_revision(text) ? text : std::string("bundled");
+}
+
 int ask_json_out(const std::string& route, const std::string& revision, const std::string& pages, const std::string* program, const std::string* message) {
   std::cout << "{\"route\":" << ask_json_string(route) << ",\"revision\":" << ask_json_string(revision) << ",\"pages\":[" << pages << "],\"program\":"
             << (program ? ask_json_string(*program) : "null")
@@ -2508,7 +2516,7 @@ int command_ask(const std::vector<std::string>& args) {
   bool other = false, related = question.find("C++") != std::string::npos;
   for (const auto& term : terms) { other |= outside.count(term) != 0; related |= project.count(term) != 0; }
   if (other && !related) {
-    if (json) { const std::string why = "The question is not about PlussII."; return ask_json_out("declined", "bundled", "", nullptr, &why); }
+    if (json) { const std::string why = "The question is not about PlussII."; return ask_json_out("declined", bundled_revision(prefix), "", nullptr, &why); }
     std::cout << "I can help with PlussII code, APIs, and workflows. For other topics, please use a general assistant or search online.\n";
     return 0;
   }
@@ -2530,7 +2538,7 @@ int command_ask(const std::vector<std::string>& args) {
       std::string used;
       for (const auto& slug : program->sources)
         if (const auto* page = bundled.page(slug)) used += (used.empty() ? "" : ",") + ask_page_json(*page, page->facts);
-      return ask_json_out("composed", "bundled", used, &program->code, nullptr);
+      return ask_json_out("composed", bundled_revision(prefix), used, &program->code, nullptr);
     }
     if (program) {
       std::cout << "pluss ask composed this program from documented operations (no model request):\n\n"
@@ -2540,13 +2548,13 @@ int command_ask(const std::vector<std::string>& args) {
       return 0;
     }
     if (const auto answer = pluss_cli::ask::algorithm_contract_answer(prefix, question)) {
-      if (json) return ask_json_out("search", "bundled", "", nullptr, &*answer);
+      if (json) return ask_json_out("search", bundled_revision(prefix), "", nullptr, &*answer);
       std::cout << *answer;
       return 0;
     }
   }
   pluss_cli::ask::SearchIndex published;
-  std::string revision = "bundled";
+  std::string revision = bundled_revision(prefix);
   bool use_published = false;
   const fs::path cache = cache_root() / "ask";
   std::error_code ec;

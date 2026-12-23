@@ -307,7 +307,7 @@ machine.
 | Field | Type | Meaning |
 |---|---|---|
 | `route` | string | `composed` when a program was written from the documented operations, `search` when matching pages were found, `declined` when the request was refused or needs something it does not have |
-| `revision` | string | `bundled` when the answer came from the documentation in this download, otherwise the first twelve characters of the published documentation revision it used |
+| `revision` | string | the full 40-character commit the documentation in this download was built from, written in `share/pluss/docs/REVISION`, or `bundled` when that file is absent; otherwise the first twelve characters of the published documentation revision it used |
 | `pages` | array | the pages the answer draws from, as many as `--top` allows; each has `slug`, `title`, `url`, `signatures` (an array of strings) and `summary` |
 | `program` | string or null | the C++ text when `route` is `composed`, otherwise `null` |
 | `checked` | object | what was verified for `program`: `signatures_matched`, `syntax_checked`, `compiled` and `executed`, each `true` or `false`. `pluss ask` does not compile its output, so all four are `false` |
