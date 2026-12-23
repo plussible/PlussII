@@ -1,34 +1,45 @@
 name: pluss ask Linux build
 
-# Builds the ask-only `pluss_ask` program on Linux x86_64, with the documentation bundle it reads, and keeps both as a run
-# artifact. Started by hand; it publishes nothing.
+# Builds the ask-only `pluss` program for Linux x86_64 with the documentation bundle it reads, in a Rocky Linux 8 container
+# (glibc 2.28), so it runs on Amazon Linux 2023 (glibc 2.34) and on newer systems. The archive keeps the folder's contents at
+# its top level: bin/pluss, include/pluss/pluss.h, share/pluss/docs/*, share/pluss/ask/algorithms/. Started by hand. It
+# publishes nothing unless "publish" is ticked, and then only a pre-release that is never taken for the latest release.
 on:
   workflow_dispatch:
+    inputs:
+      publish:
+        description: "Also publish the archive as a pre-release (tag pluss-ask-linux-<commit>)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
 
 jobs:
   build:
     runs-on: ubuntu-24.04
-    timeout-minutes: 90
+    container: rockylinux/rockylinux:8
+    timeout-minutes: 120
+    outputs:
+      tag: ${{ steps.pack.outputs.tag }}
     steps:
+      - name: Install git for the checkout
+        run: dnf install -y git
+
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.11"
-
-      - name: Install Linux development files
-        run: sudo apt-get update && sudo apt-get install -y libcurl4-openssl-dev libx11-dev libxi-dev libfreetype-dev libsqlite3-dev
+      - uses: ./.github/actions/rocky8
 
       - name: Build pluss, then pluss_ask
         run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
           python tools/bootstrap_pluss.py
-          ./tool/pluss build --build-dir build_ask --target pluss_ask
+          ./tool/pluss build --release --build-dir build_ask --target pluss_ask
 
       - name: Assemble the folder
         run: |
-          out=pluss-ask-linux-x86_64
+          out=bundle
           mkdir -p "$out/bin" "$out/include/pluss" "$out/share/pluss/docs" "$out/share/pluss/ask"
           bin="$(find build_ask -type f -name pluss_ask | head -1)"
           cp "$bin" "$out/bin/pluss"
@@ -39,23 +50,74 @@ jobs:
           cp PlussTils/docs/ask/*.json "$out/share/pluss/docs/"
           git rev-parse HEAD > "$out/share/pluss/docs/REVISION"
           cp -r PlussTils/docs/ask/algorithms "$out/share/pluss/ask/algorithms"
-          ls -lR "$out" | head -40
+          find "$out" -type f | sort | head -60
 
-      - name: Which glibc and libraries does it need
+      - name: What the program needs from the system
         run: |
-          out=pluss-ask-linux-x86_64
-          echo "newest glibc symbol version used:"
-          objdump -T "$out/bin/pluss" | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -1
-          echo "newest libstdc++ version used:"
-          objdump -T "$out/bin/pluss" | grep -o 'GLIBCXX_[0-9.]*' | sort -uV | tail -1
-          ldd "$out/bin/pluss"
+          out=bundle
+          echo "libraries it needs:"
+          readelf -d "$out/bin/pluss" | grep NEEDED || true
+          newest="$(objdump -T "$out/bin/pluss" | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -1)"
+          echo "newest glibc symbol version: $newest"
+          echo "newest GLIBCXX symbol version: $(objdump -T "$out/bin/pluss" | grep -o 'GLIBCXX_[0-9.]*' | sort -uV | tail -1 || true)"
+          # Amazon Linux 2023 has glibc 2.34
+          highest="$(printf '%s\nGLIBC_2.34\n' "$newest" | sort -V | tail -1)"
+          if [ "$highest" != "GLIBC_2.34" ]; then echo "::error::the program needs $newest, newer than glibc 2.34"; exit 1; fi
+          if readelf -d "$out/bin/pluss" | grep NEEDED | grep -vE 'libc\.so|libm\.so|libpthread|libdl|librt|ld-linux'; then
+            echo "::error::the program needs a library beyond the system C library"; exit 1
+          fi
 
       - name: Ask one question, with nothing but PATH set
         run: |
-          out=pluss-ask-linux-x86_64
-          env -i PATH="$PATH" "$out/bin/pluss" ask --json --offline "mean of the squares of [1, 4, 9]" | python -c "import json,sys; d=json.load(sys.stdin); print(d['route'], d['revision']); assert d['route']=='composed'; assert len(d['revision'])==40"
+          out=bundle
+          env -i PATH="$PATH" "$out/bin/pluss" ask --json --offline "mean of the squares of [1, 4, 9]" |
+            python -c "import json,sys; d=json.load(sys.stdin); print(d['route'], d['revision']); assert d['route']=='composed'; assert len(d['revision'])==40"
+          printf 'sum of [1, 2, 3]' | env -i PATH="$PATH" "$out/bin/pluss" ask --json --offline - |
+            python -c "import json,sys; d=json.load(sys.stdin); assert d['route']=='composed'; assert len(d['revision'])==40"
+
+      - name: Pack it
+        id: pack
+        run: |
+          short="$(git rev-parse --short=12 HEAD)"
+          archive="pluss-ask-linux-x86_64-$short.tar.gz"
+          tar -C bundle -czf "$archive" .
+          sha256sum "$archive" | tee "$archive.sha256"
+          echo "tag=pluss-ask-linux-$short" >> "$GITHUB_OUTPUT"
+          {
+            echo "### pluss ask for Linux x86_64"
+            echo "- archive: \`$archive\`"
+            echo "- sha256: \`$(cut -d' ' -f1 "$archive.sha256")\`"
+            echo "- bundle revision: \`$(cat bundle/share/pluss/docs/REVISION)\`"
+            echo "- newest glibc symbol: \`$(objdump -T bundle/bin/pluss | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -1)\`"
+            echo "- version: \`$(./tool/pluss --version 2>&1 | head -1)\`"
+            echo "- size: $(du -h "$archive" | cut -f1) packed, $(du -sh bundle | cut -f1) unpacked"
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/upload-artifact@v4
         with:
           name: pluss-ask-linux-x86_64
-          path: pluss-ask-linux-x86_64
+          path: pluss-ask-linux-x86_64-*
+          if-no-files-found: error
+
+  publish:
+    if: inputs.publish
+    needs: build
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: pluss-ask-linux-x86_64
+      - name: Publish the pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.build.outputs.tag }}
+        run: |
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "$TAG is already published" >&2
+            exit 1
+          fi
+          # A pre-release, so that it is never taken for the latest PlussII release.
+          gh release create "$TAG" pluss-ask-linux-x86_64-*.tar.gz pluss-ask-linux-x86_64-*.sha256 --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" --prerelease --latest=false --title "pluss ask for Linux ($TAG)" \
+            --notes "The documentation bundle and the ask-only pluss program for Linux x86_64 (glibc 2.34 or newer). Not a PlussII release."
+          ls pluss-ask-linux-x86_64-*.tar.gz

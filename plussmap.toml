@@ -1055,6 +1055,10 @@ include = ["${gen}", "${gen}/pluss/tils", "PlussQit/include"]
 define = ["PLUSS_ASK_ONLY=1"]
 needs = ["doc_index"]
 
+# On Linux the C++ runtime is linked in, so the program needs only the system C library and runs where no newer libstdc++ is installed.
+[target.pluss_ask.linux]
+link = ["-static-libstdc++", "-static-libgcc"]
+
 [target.pluss_let_frontend_tests]
 type = "test"
 sources = ["PlussTils/test/let_frontend_tests.cpp"]
