@@ -86,7 +86,7 @@ def pandas_ops(an, b, k, family="core"):
         ("frame", "rank"): lambda: frm(ab.rank()), ("frame", "drop_duplicates"): lambda: frm(df.drop_duplicates(subset=["k"])),
     }
     return {"core": lambda: core, "elementwise": lambda: elementwise_ops(an, b, k), "reductions": lambda: reduction_ops(an, b, k),
-            "text": lambda: text_ops(an, b, k), "calendar": lambda: calendar_ops(an, b, k), "missing": lambda: missing_ops(an, b, k)}[family]()
+            "text": lambda: text_ops(an, b, k), "calendar": lambda: calendar_ops(an, b, k), "missing": lambda: missing_ops(an, b, k), "group": lambda: group_ops(an, b, k)}[family]()
 
 
 class Lazy:
@@ -175,6 +175,77 @@ def missing_ops(an, b, k):
     F("slice__plain", lambda: frm(ab.iloc[1000:900000])); F("view__plain", lambda: frm(ab.iloc[1000:900000]))
     F("top__plain", lambda: frm(ab.nlargest(1000, "b"))); F("bottom__plain", lambda: frm(ab.nsmallest(1000, "b")))
     return ops
+
+
+GROUP_SORTED = set()
+
+
+def group_ops(an, b, k):
+    n = len(an)
+    idx = np.arange(n)
+    t = idx // 1000
+    mu = np.where(t % 2 == 0, 7, (t % 5) + 10).astype(np.int64)
+    r3 = (t % 2).astype(np.int64)
+    j = idx % 3
+    null = np.isnan(an)
+    kn = pd.array(np.where(null, np.nan, k.astype(np.float64)))
+    df = pd.DataFrame({"a": an, "b": b, "k": k, "j": j, "mu": mu, "r3": r3, "kn": kn})
+    gf_a = df[["a", "b", "k"]]
+    keep_flags = (np.arange(1000) % 3) != 0
+    frm = lambda d: {c: d[c].to_numpy(dtype=np.float64) for c in d.columns}
+    ops = {}
+    def G(name, fn, sort=True):
+        ops[("frame", name)] = fn
+        if sort: GROUP_SORTED.add(name)
+    def H(name, fn, sort=True):
+        ops[("series", name)] = fn
+        if sort: GROUP_SORTED.add(name)
+    gb = lambda keys="k", **kw: gf_a.groupby(keys, as_index=False, **kw)
+    cols = ["a", "b"]
+    G("count__plain", lambda: frm(gf_a.groupby("k", as_index=False)[cols].count()))
+    G("ndistinct__plain", lambda: frm(gf_a.groupby("k", as_index=False)[cols].nunique()))
+    G("sum__plain", lambda: frm(gf_a.groupby("k", as_index=False)[cols].sum()))
+    G("mean__plain", lambda: frm(gf_a.groupby("k", as_index=False)[cols].mean()))
+    G("median__plain", lambda: frm(gf_a.groupby("k", as_index=False)[cols].median()))
+    G("min__plain", lambda: frm(gf_a.groupby("k", as_index=False)[cols].min()))
+    G("max__plain", lambda: frm(gf_a.groupby("k", as_index=False)[cols].max()))
+    G("std__plain", lambda: frm(gf_a.groupby("k", as_index=False)[cols].std()))
+    G("var__plain", lambda: frm(gf_a.groupby("k", as_index=False)[cols].var()))
+    G("mode__plain", lambda: frm(df.groupby("k")["mu"].agg(lambda x: x.mode().iloc[0]).rename("mu_mode").reset_index()))
+    def ties():
+        vc = df.groupby("k")["r3"].value_counts()
+        mx = vc.groupby(level=0).transform("max")
+        out = vc[vc == mx].reset_index()
+        return frm(out[["k", "r3"]].rename(columns={"r3": "r3_mode_ties"}))
+    G("mode_ties__plain", ties)
+    G("sum__two_keys", lambda: frm(df.groupby(["k", "j"], as_index=False)[cols].sum()))
+    G("mean__sorted", lambda: frm(gf_a.groupby("k", as_index=False, sort=True)[cols].mean()))
+    G("sum__keepnull", lambda: frm(df.groupby("kn", as_index=False, dropna=False)[["a"]].sum()))
+    G("sum__dropnull", lambda: frm(df.groupby("kn", as_index=False, dropna=True)[["a"]].sum()))
+    G("agg__specs", lambda: frm(gf_a.groupby("k", as_index=False).agg(total=("a", "sum"), avg=("b", "mean"), n=("a", "count"))))
+    G("transform__specs", lambda: frm(pd.DataFrame({"a_mean": gf_a.groupby("k")["a"].transform("mean"), "b_max": gf_a.groupby("k")["b"].transform("max")})), sort=False)
+    def filt():
+        keys = np.unique(k)  # groups in first-seen order of k: k[0..999] covers every key once
+        first_seen = pd.unique(k)
+        keep_keys = first_seen[keep_flags]
+        return frm(gf_a[np.isin(k, keep_keys)])
+    G("filter__groups", filt, sort=False)
+    sa, sb, sm = df["a"], df["b"], df["mu"]
+    sg = lambda s: s.groupby(df["k"])
+    def _shelf_frame(fn, name):
+        r = fn().reset_index()
+        r.columns = ["k", name]
+        return {c: r[c].to_numpy(dtype=np.float64) for c in r.columns}
+    for name, op in [("count", "count"), ("ndistinct", "nunique"), ("sum", "sum"), ("mean", "mean"), ("median", "median"),
+                     ("min", "min"), ("max", "max"), ("std", "std"), ("var", "var")]:
+        H(name + "__plain", (lambda op=op: _shelf_frame(lambda: getattr(sg(sa), op)(), "a_" + name)))
+    H("mode__plain", lambda: _shelf_frame(lambda: sg(sm).agg(lambda x: x.mode().iloc[0]), "mu_mode"))
+    H("agg__specs", lambda: frm(sb.groupby(df["k"]).agg(total="sum", avg="mean").reset_index().rename(columns={"k": "key"})))
+    H("transform__op", lambda: {"value": sg(sb).transform("mean").to_numpy(dtype=np.float64)}, sort=False)
+    H("transform__specs", lambda: {"b_sum": sg(sb).transform("sum").to_numpy(dtype=np.float64), "b_n": sg(sb).transform("count").to_numpy(dtype=np.float64)}, sort=False)
+    H("filter__groups", lambda: {"value": sb[np.isin(k, pd.unique(k)[keep_flags])].to_numpy(dtype=np.float64)}, sort=False)
+    return ops
+
 
 
 def calendar_ops(an, b, k):
@@ -444,7 +515,7 @@ def compare(op, mine, theirs, input_null=None):
     """Returns (status, max_abs, max_rel, note)."""
     if mine is None:
         return "no result", None, None, "the PlussMic call raised an error"
-    if op in SORT_ROWS:
+    if op in SORT_ROWS or op in GROUP_SORTED:
         keys = list(theirs)
         def order(cols):
             ks = [cols[c] for c in keys if c in cols]
@@ -462,8 +533,8 @@ def compare(op, mine, theirs, input_null=None):
         return "no result", None, None, "no common columns: " + ",".join(mine)
     # merge/group: align rows by sorting on the key columns
     perm_t = perm_m = None
-    if op in SORT_ROWS:
-        kcols = [c for c, _ in common if c in ("k",)] or [common[0][0]]
+    if op in SORT_ROWS or op in GROUP_SORTED:
+        kcols = [c for c, _ in common if c in ("k", "kn", "key", "j", "r3_mode_ties")] or [common[0][0]]
         perm_t = np.lexsort(tuple(np.nan_to_num(theirs[c], nan=1e300) for c in reversed(kcols)))
         perm_m = np.lexsort(tuple(np.nan_to_num(mine[c], nan=1e300) for c in reversed(kcols)))
     worst_abs = worst_rel = 0.0

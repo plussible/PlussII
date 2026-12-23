@@ -209,5 +209,6 @@ int main(int argc, char** argv) {
   #include "family_text.inc"
   #include "family_calendar.inc"
   #include "family_missing.inc"
+  #include "family_group.inc"
   return 0;
 }

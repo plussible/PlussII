@@ -21,8 +21,8 @@ values sit in the same places. Group and join results are lined up by key before
 
 ## Coverage
 
-Table 1 counts the public methods of `Shelf`, `DataFrame` and their accessors that this comparison covers. 244 of the
-701 methods are compared and agree, 0 are compared and differ, 374 have a pandas counterpart and are
+Table 1 counts the public methods of `Shelf`, `DataFrame` and their accessors that this comparison covers. 268 of the
+701 methods are compared and agree, 0 are compared and differ, 350 have a pandas counterpart and are
 not compared yet, and 83 have no pandas counterpart (the full list, with the pandas call or the reason for each method, is in
 [`pandas_parity/coverage.md`](pandas_parity/coverage.md)).
 
@@ -40,8 +40,8 @@ not compared yet, and 83 have no pandas counterpart (the full list, with the pan
 | DataFrame time series | 33 | 0 | 0 | 27 | 6 |
 | DataFrame resample | 11 | 0 | 0 | 11 | 0 |
 | DataFrame window | 5 | 0 | 0 | 5 | 0 |
-| Shelf group | 14 | 0 | 0 | 14 | 0 |
-| DataFrame group | 16 | 4 | 0 | 11 | 1 |
+| Shelf group | 14 | 13 | 0 | 1 | 0 |
+| DataFrame group | 16 | 15 | 0 | 0 | 1 |
 | Shelf sort | 3 | 0 | 0 | 2 | 1 |
 | DataFrame sort | 11 | 1 | 0 | 9 | 1 |
 | Shelf labels | 24 | 0 | 0 | 23 | 1 |
@@ -53,12 +53,12 @@ not compared yet, and 83 have no pandas counterpart (the full list, with the pan
 | DataFrame case selection | 7 | 0 | 0 | 6 | 1 |
 | DataFrame SQL | 2 | 0 | 0 | 0 | 2 |
 | DataFrame prepared SQL | 1 | 0 | 0 | 0 | 1 |
-| **All** | **701** | **244** | **0** | **374** | **83** |
+| **All** | **701** | **268** | **0** | **350** | **83** |
 
 ## Summary
 
-Across 430 calls, 430 agree and 0 do not. The largest relative difference among calls that have values to compare is 2.2e-09 (`rolling_mean`).
-PlussMic was faster in 225 calls, up to two times slower in 55, and more than two times slower in 150. The widest gap is
+Across 462 calls, 462 agree and 0 do not. The largest relative difference among calls that have values to compare is 2.2e-09 (`rolling_mean`).
+PlussMic was faster in 226 calls, up to two times slower in 56, and more than two times slower in 180. The widest gap is
 `fmt plain` on a table, at 306755.2 times the pandas time, so it is the first call to examine.
 The slowest ten calls are `fmt plain` (306755.2 times), `any mixed` (820.6 times), `all mixed` (748.6 times), `slice plain` (592.4 times), `any false` (142.4 times), `filter` (127.2 times), `put scalar` (123.4 times), `all true` (118.9 times), `mask plain` (83.0 times), `dropinvalid any` (71.2 times).
 
@@ -1044,6 +1044,89 @@ row-picking calls take 100,000 rows, and `top` and `bottom` take 1,000.
 | `top plain` | table | 15.60 | 96.09 | 6.16 |
 | `bottom plain` | table | 13.12 | 89.89 | 6.85 |
 
+## Group-by
+
+Every key has 1,000 rows. The key `k` has 1,000 values, `j` has 3, and `kn` is `k` with the missing cells of `a`. The column `mu` has one value that
+is the most common in every key, so `mode` has one answer. In `r3` two values tie exactly in every key, so `mode_ties` returns two rows per key. The group
+tables are compared after sorting both sides on the key columns, because the two libraries order the groups differently (`transform` and `filter` keep the
+order of the rows and are compared as they are). `filter` keeps two groups of every three. The Shelf calls group one value column by a key Shelf.
+
+32 of the 32 calls in this family agree. Table 14 gives the accuracy of each call and Table 15 its time.
+
+**Table 14. Accuracy: group-by, PlussMic against pandas**
+
+| Call | Object | Result length | Largest absolute difference | Largest relative difference | Result |
+| --- | --- | --- | --- | --- | --- |
+| `count plain` | table | 1000 | 0 | 0 | agree |
+| `ndistinct plain` | table | 1000 | 0 | 0 | agree |
+| `sum plain` | table | 1000 | 0 | 0 | agree |
+| `mean plain` | table | 1000 | 0 | 0 | agree |
+| `median plain` | table | 1000 | 0 | 0 | agree |
+| `min plain` | table | 1000 | 0 | 0 | agree |
+| `max plain` | table | 1000 | 0 | 0 | agree |
+| `std plain` | table | 1000 | 0 | 0 | agree |
+| `var plain` | table | 1000 | 0 | 0 | agree |
+| `mode plain` | table | 1000 | 0 | 0 | agree |
+| `mode_ties plain` | table | 2000 | 0 | 0 | agree |
+| `sum two_keys` | table | 3000 | 0 | 0 | agree |
+| `mean sorted` | table | 1000 | 0 | 0 | agree |
+| `sum keepnull` | table | 1001 | 0 | 0 | agree |
+| `sum dropnull` | table | 1000 | 0 | 0 | agree |
+| `agg specs` | table | 1000 | 1.3e-10 | 2.8e-15 | agree |
+| `transform specs` | table | 1000000 | 1.4e-13 | 2.8e-15 | agree |
+| `filter groups` | table | 666000 | 0 | 0 | agree |
+| `count plain` | single column | 1000 | 0 | 0 | agree |
+| `ndistinct plain` | single column | 1000 | 0 | 0 | agree |
+| `sum plain` | single column | 1000 | 0 | 0 | agree |
+| `mean plain` | single column | 1000 | 0 | 0 | agree |
+| `median plain` | single column | 1000 | 0 | 0 | agree |
+| `min plain` | single column | 1000 | 0 | 0 | agree |
+| `max plain` | single column | 1000 | 0 | 0 | agree |
+| `std plain` | single column | 1000 | 0 | 0 | agree |
+| `var plain` | single column | 1000 | 2.6e-11 | 4.6e-15 | agree |
+| `mode plain` | single column | 1000 | 0 | 0 | agree |
+| `agg specs` | single column | 1000 | 1.5e-11 | 2.5e-15 | agree |
+| `transform op` | single column | 1000000 | 1.5e-14 | 2.5e-15 | agree |
+| `transform specs` | single column | 1000000 | 1.5e-11 | 2.4e-15 | agree |
+| `filter groups` | single column | 666000 | 0 | 0 | agree |
+
+**Table 15. Performance: group-by, 1,000,000 values**
+
+| Call | Object | pandas (ms) | PlussMic (ms) | PlussMic divided by pandas |
+| --- | --- | --- | --- | --- |
+| `count plain` | table | 12.59 | 59.60 | 4.73 |
+| `ndistinct plain` | table | 196.56 | 787.02 | 4.00 |
+| `sum plain` | table | 12.46 | 117.39 | 9.42 |
+| `mean plain` | table | 19.50 | 153.88 | 7.89 |
+| `median plain` | table | 42.12 | 130.14 | 3.09 |
+| `min plain` | table | 13.14 | 133.92 | 10.19 |
+| `max plain` | table | 14.83 | 103.52 | 6.98 |
+| `std plain` | table | 12.99 | 147.44 | 11.35 |
+| `var plain` | table | 13.44 | 152.36 | 11.34 |
+| `mode plain` | table | 76.21 | 102.84 | 1.35 |
+| `mode_ties plain` | table | 33.44 | 77.39 | 2.31 |
+| `sum two_keys` | table | 42.67 | 131.97 | 3.09 |
+| `mean sorted` | table | 15.69 | 131.53 | 8.38 |
+| `sum keepnull` | table | 19.90 | 202.78 | 10.19 |
+| `sum dropnull` | table | 15.24 | 235.22 | 15.44 |
+| `agg specs` | table | 18.30 | 130.71 | 7.14 |
+| `transform specs` | table | 33.95 | 244.14 | 7.19 |
+| `filter groups` | table | 34.49 | 106.15 | 3.08 |
+| `count plain` | single column | 12.54 | 53.74 | 4.28 |
+| `ndistinct plain` | single column | 91.11 | 528.38 | 5.80 |
+| `sum plain` | single column | 17.70 | 77.16 | 4.36 |
+| `mean plain` | single column | 13.65 | 82.11 | 6.01 |
+| `median plain` | single column | 33.92 | 82.60 | 2.43 |
+| `min plain` | single column | 21.75 | 69.73 | 3.21 |
+| `max plain` | single column | 13.12 | 80.07 | 6.10 |
+| `std plain` | single column | 21.05 | 101.52 | 4.82 |
+| `var plain` | single column | 14.50 | 95.28 | 6.57 |
+| `mode plain` | single column | 98.05 | 87.42 | 0.89 |
+| `agg specs` | single column | 15.90 | 81.92 | 5.15 |
+| `transform op` | single column | 11.76 | 128.97 | 10.97 |
+| `transform specs` | single column | 32.17 | 130.82 | 4.07 |
+| `filter groups` | single column | 18.53 | 45.23 | 2.44 |
+
 
 ## Differences found and fixed
 
@@ -1073,6 +1156,7 @@ env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family redu
 env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family text --rows 1000000 --repeats 5
 env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family calendar --rows 1000000 --repeats 5
 env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family missing --rows 1000000 --repeats 5
+env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family group --rows 1000000 --repeats 5
 python3 PlussMic/benchmarks/pandas_parity/report.py
 ```
 

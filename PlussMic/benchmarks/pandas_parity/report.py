@@ -39,10 +39,15 @@ FAMILY_TITLES = {
     "text": "Text",
     "calendar": "Dates and times",
     "missing": "Missing values, duplicates and row picking",
+    "group": "Group-by",
 }
 
 # One paragraph of method for a family, written under its heading.
 FAMILY_NOTES = {
+    "group": """Every key has 1,000 rows. The key `k` has 1,000 values, `j` has 3, and `kn` is `k` with the missing cells of `a`. The column `mu` has one value that
+is the most common in every key, so `mode` has one answer. In `r3` two values tie exactly in every key, so `mode_ties` returns two rows per key. The group
+tables are compared after sorting both sides on the key columns, because the two libraries order the groups differently (`transform` and `filter` keep the
+order of the rows and are compared as they are). `filter` keeps two groups of every three. The Shelf calls group one value column by a key Shelf.""",
     "missing": """The missing-value calls run on columns built the same way on both sides. `a` has a missing cell (NULL) in one row of 31, and `runs` has gaps five
 cells long, so the `limit` options of the gap-filling calls take effect. `cx` holds NaN, +inf and -inf values and no missing cells, `cy` holds more NaN,
 and `mixed` is `cx` with the missing cells of `a`. PlussMic keeps a NULL (no value) apart from a NaN (a value), and pandas does not, so each test
@@ -66,6 +71,8 @@ def methods_of(r):
     if r.get("family", "core") == "core":
         return CORE_METHODS[(r["group"], r["op"])]
     base = r["op"].split("__")[0]
+    if r.get("family") == "group":
+        return [("shelf-group/" if r["group"] == "series" else "dataframe-group/") + base]
     return [("shelf/" if r["group"] == "series" else "dataframe/") + base]
 
 
@@ -301,6 +308,7 @@ env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family redu
 env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family text --rows {meta['rows']} --repeats {meta['repeats']}
 env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family calendar --rows {meta['rows']} --repeats {meta['repeats']}
 env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family missing --rows {meta['rows']} --repeats {meta['repeats']}
+env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family group --rows {meta['rows']} --repeats {meta['repeats']}
 python3 PlussMic/benchmarks/pandas_parity/report.py
 ```
 

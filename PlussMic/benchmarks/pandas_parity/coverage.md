@@ -569,35 +569,35 @@ reason there is none. This file is written by `report.py`; the statuses come fro
 | DataFrame window | `mean` | `df.rolling(w).mean()` | not yet compared |  |
 | DataFrame window | `min` | `df.rolling(w).min()` | not yet compared |  |
 | DataFrame window | `sum` | `df.rolling(w).sum()` | not yet compared |  |
-| Shelf group | `agg` | `s.groupby(k).agg(spec)` | not yet compared |  |
+| Shelf group | `agg` | `s.groupby(k).agg(spec)` | compared, agrees | `agg specs` |
 | Shelf group | `by` | `s.groupby(k)` | not yet compared |  |
-| Shelf group | `count` | `s.groupby(k).count()` | not yet compared |  |
-| Shelf group | `filter` | `s.groupby(k).filter(fn)` | not yet compared |  |
-| Shelf group | `max` | `s.groupby(k).max()` | not yet compared |  |
-| Shelf group | `mean` | `s.groupby(k).mean()` | not yet compared |  |
-| Shelf group | `median` | `s.groupby(k).median()` | not yet compared |  |
-| Shelf group | `min` | `s.groupby(k).min()` | not yet compared |  |
-| Shelf group | `mode` | `s.groupby(k).agg(lambda x: x.mode())` | not yet compared |  |
-| Shelf group | `ndistinct` | `s.groupby(k).nunique()` | not yet compared |  |
-| Shelf group | `std` | `s.groupby(k).std()` | not yet compared |  |
-| Shelf group | `sum` | `s.groupby(k).sum()` | not yet compared |  |
-| Shelf group | `transform` | `s.groupby(k).transform(fn)` | not yet compared |  |
-| Shelf group | `var` | `s.groupby(k).var()` | not yet compared |  |
-| DataFrame group | `agg` | `df.groupby(k).agg(spec)` | not yet compared |  |
+| Shelf group | `count` | `s.groupby(k).count()` | compared, agrees | `count plain` |
+| Shelf group | `filter` | `s.groupby(k).filter(fn)` | compared, agrees | `filter groups` |
+| Shelf group | `max` | `s.groupby(k).max()` | compared, agrees | `max plain` |
+| Shelf group | `mean` | `s.groupby(k).mean()` | compared, agrees | `mean plain` |
+| Shelf group | `median` | `s.groupby(k).median()` | compared, agrees | `median plain` |
+| Shelf group | `min` | `s.groupby(k).min()` | compared, agrees | `min plain` |
+| Shelf group | `mode` | `s.groupby(k).agg(lambda x: x.mode())` | compared, agrees | `mode plain` |
+| Shelf group | `ndistinct` | `s.groupby(k).nunique()` | compared, agrees | `ndistinct plain` |
+| Shelf group | `std` | `s.groupby(k).std()` | compared, agrees | `std plain` |
+| Shelf group | `sum` | `s.groupby(k).sum()` | compared, agrees | `sum plain` |
+| Shelf group | `transform` | `s.groupby(k).transform(fn)` | compared, agrees | `transform op`, `transform specs` |
+| Shelf group | `var` | `s.groupby(k).var()` | compared, agrees | `var plain` |
+| DataFrame group | `agg` | `df.groupby(k).agg(spec)` | compared, agrees | `agg specs` |
 | DataFrame group | `by` | `df.groupby(k)` | compared, agrees | `group_sum` |
-| DataFrame group | `count` | `df.groupby(k).count()` | compared, agrees | `group_count` |
-| DataFrame group | `filter` | `df.groupby(k).filter(fn)` | not yet compared |  |
-| DataFrame group | `max` | `df.groupby(k).max()` | not yet compared |  |
-| DataFrame group | `mean` | `df.groupby(k).mean()` | compared, agrees | `group_mean` |
-| DataFrame group | `median` | `df.groupby(k).median()` | not yet compared |  |
-| DataFrame group | `min` | `df.groupby(k).min()` | not yet compared |  |
-| DataFrame group | `mode` | `df.groupby(k).agg(lambda x: x.mode())` | not yet compared |  |
-| DataFrame group | `mode_ties` | `df.groupby(k).agg(lambda x: x.mode())` | not yet compared |  |
-| DataFrame group | `ndistinct` | `df.groupby(k).nunique()` | not yet compared |  |
-| DataFrame group | `std` | `df.groupby(k).std()` | not yet compared |  |
-| DataFrame group | `sum` | `df.groupby(k).sum()` | compared, agrees | `group_sum` |
-| DataFrame group | `transform` | `df.groupby(k).transform(fn)` | not yet compared |  |
-| DataFrame group | `var` | `df.groupby(k).var()` | not yet compared |  |
+| DataFrame group | `count` | `df.groupby(k).count()` | compared, agrees | `group_count`, `count plain` |
+| DataFrame group | `filter` | `df.groupby(k).filter(fn)` | compared, agrees | `filter groups` |
+| DataFrame group | `max` | `df.groupby(k).max()` | compared, agrees | `max plain` |
+| DataFrame group | `mean` | `df.groupby(k).mean()` | compared, agrees | `group_mean`, `mean plain`, `mean sorted` |
+| DataFrame group | `median` | `df.groupby(k).median()` | compared, agrees | `median plain` |
+| DataFrame group | `min` | `df.groupby(k).min()` | compared, agrees | `min plain` |
+| DataFrame group | `mode` | `df.groupby(k).agg(lambda x: x.mode())` | compared, agrees | `mode plain` |
+| DataFrame group | `mode_ties` | `df.groupby(k).agg(lambda x: x.mode())` | compared, agrees | `mode_ties plain` |
+| DataFrame group | `ndistinct` | `df.groupby(k).nunique()` | compared, agrees | `ndistinct plain` |
+| DataFrame group | `std` | `df.groupby(k).std()` | compared, agrees | `std plain` |
+| DataFrame group | `sum` | `df.groupby(k).sum()` | compared, agrees | `group_sum`, `sum plain`, `sum two_keys`, `sum keepnull`, `sum dropnull` |
+| DataFrame group | `transform` | `df.groupby(k).transform(fn)` | compared, agrees | `transform specs` |
+| DataFrame group | `var` | `df.groupby(k).var()` | compared, agrees | `var plain` |
 | DataFrame group | `yield` | returns the grouped result as a frame; pandas returns it from each aggregation | no pandas equivalent |  |
 | Shelf sort | `asc` | `s.sort_values(ascending=True)` | not yet compared |  |
 | Shelf sort | `desc` | `s.sort_values(ascending=False)` | not yet compared |  |
