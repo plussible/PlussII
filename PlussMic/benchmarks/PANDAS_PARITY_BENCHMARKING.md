@@ -21,8 +21,8 @@ values sit in the same places. Group and join results are lined up by key before
 
 ## Coverage
 
-Table 1 counts the public methods of `Shelf`, `DataFrame` and their accessors that this comparison covers. 146 of the
-701 methods are compared and agree, 0 are compared and differ, 472 have a pandas counterpart and are
+Table 1 counts the public methods of `Shelf`, `DataFrame` and their accessors that this comparison covers. 171 of the
+701 methods are compared and agree, 0 are compared and differ, 447 have a pandas counterpart and are
 not compared yet, and 83 have no pandas counterpart (the full list, with the pandas call or the reason for each method, is in
 [`pandas_parity/coverage.md`](pandas_parity/coverage.md)).
 
@@ -30,8 +30,8 @@ not compared yet, and 83 have no pandas counterpart (the full list, with the pan
 
 | Family | Methods | Compared, agree | Compared, differ | Not yet compared | No pandas equivalent |
 | --- | --- | --- | --- | --- | --- |
-| Shelf | 175 | 69 | 0 | 78 | 28 |
-| DataFrame | 200 | 69 | 0 | 99 | 32 |
+| Shelf | 175 | 90 | 0 | 57 | 28 |
+| DataFrame | 200 | 73 | 0 | 95 | 32 |
 | Shelf text | 24 | 0 | 0 | 23 | 1 |
 | DataFrame text | 24 | 0 | 0 | 23 | 1 |
 | Shelf calendar | 32 | 0 | 0 | 32 | 0 |
@@ -53,12 +53,12 @@ not compared yet, and 83 have no pandas counterpart (the full list, with the pan
 | DataFrame case selection | 7 | 0 | 0 | 6 | 1 |
 | DataFrame SQL | 2 | 0 | 0 | 0 | 2 |
 | DataFrame prepared SQL | 1 | 0 | 0 | 0 | 1 |
-| **All** | **701** | **146** | **0** | **472** | **83** |
+| **All** | **701** | **171** | **0** | **447** | **83** |
 
 ## Summary
 
-Across 224 calls, 224 agree and 0 do not. The largest relative difference among calls that have values to compare is 2.2e-09 (`rolling_mean`).
-PlussMic was faster in 130 calls, up to two times slower in 30, and more than two times slower in 64. The widest gap is
+Across 282 calls, 282 agree and 0 do not. The largest relative difference among calls that have values to compare is 2.2e-09 (`rolling_mean`).
+PlussMic was faster in 161 calls, up to two times slower in 36, and more than two times slower in 85. The widest gap is
 `any mixed` on a single column, at 820.6 times the pandas time, so it is the first call to examine.
 The slowest ten calls are `any mixed` (820.6 times), `all mixed` (748.6 times), `any false` (142.4 times), `filter` (127.2 times), `all true` (118.9 times), `mean keepnull` (33.2 times), `sum keepnull` (29.3 times), `quantile` (20.8 times), `csmin plain` (18.6 times), `csmax plain` (18.4 times).
 
@@ -76,6 +76,8 @@ the table covariance with `ddof=0` is compared on two columns without missing va
 missing value, so that call is compared on the rows that have none.
 
 ## Everyday calls
+
+
 
 40 of the 40 calls in this family agree. Table 2 gives the accuracy of each call and Table 3 its time.
 
@@ -170,6 +172,8 @@ missing value, so that call is compared on the rows that have none.
 | `drop_duplicates` | table | 4.88 | 68.61 | 14.06 |
 
 ## Element-wise arithmetic, comparison, logic and mathematics
+
+
 
 96 of the 96 calls in this family agree. Table 4 gives the accuracy of each call and Table 5 its time.
 
@@ -377,6 +381,8 @@ missing value, so that call is compared on the rows that have none.
 
 ## Statistics, cumulative statistics, ranking, correlation
 
+
+
 88 of the 88 calls in this family agree. Table 6 gives the accuracy of each call and Table 7 its time.
 
 **Table 6. Accuracy: statistics, cumulative statistics, ranking, correlation, PlussMic against pandas**
@@ -565,6 +571,142 @@ missing value, so that call is compared on the rows that have none.
 | `rank percentage` | table | 198.38 | 258.24 | 1.30 |
 | `rank nulls_top` | table | 189.58 | 268.26 | 1.42 |
 
+## Text
+
+The text calls run on the first 200,000 rows of a text column built the same way on both sides: three spellings of "item", a number and a
+suffix, with spaces around them, and one row in 50 missing. The `normalize` and `encode` calls run on a second column that mixes the composed and
+the decomposed spelling of "café". The `indicate` call runs on a third column of two tags from a list of six, separated by a bar.
+A text result is compared through a checksum of each string (the crc32 of its bytes plus 2^32 times its length), which both sides compute after
+the clock stops, so a result agrees only when every string is the same.
+
+58 of the 58 calls in this family agree. Table 8 gives the accuracy of each call and Table 9 its time.
+
+**Table 8. Accuracy: text, PlussMic against pandas**
+
+| Call | Object | Result length | Largest absolute difference | Largest relative difference | Result |
+| --- | --- | --- | --- | --- | --- |
+| `strip plain` | single column | 200000 | 0 | 0 | agree |
+| `strip chars` | single column | 200000 | 0 | 0 | agree |
+| `lstrip plain` | single column | 200000 | 0 | 0 | agree |
+| `lstrip chars` | single column | 200000 | 0 | 0 | agree |
+| `rstrip plain` | single column | 200000 | 0 | 0 | agree |
+| `rstrip chars` | single column | 200000 | 0 | 0 | agree |
+| `lower plain` | single column | 200000 | 0 | 0 | agree |
+| `upper plain` | single column | 200000 | 0 | 0 | agree |
+| `casefold plain` | single column | 200000 | 0 | 0 | agree |
+| `titlecase plain` | single column | 200000 | 0 | 0 | agree |
+| `length plain` | single column | 200000 | 0 | 0 | agree |
+| `starts plain` | single column | 200000 | 0 | 0 | agree |
+| `ends plain` | single column | 200000 | 0 | 0 | agree |
+| `has literal` | single column | 200000 | 0 | 0 | agree |
+| `has ignorecase` | single column | 200000 | 0 | 0 | agree |
+| `has regex` | single column | 200000 | 0 | 0 | agree |
+| `count literal` | single column | 200000 | 0 | 0 | agree |
+| `count regex` | single column | 200000 | 0 | 0 | agree |
+| `matches search` | single column | 200000 | 0 | 0 | agree |
+| `matches full` | single column | 200000 | 0 | 0 | agree |
+| `fullmatch plain` | single column | 200000 | 0 | 0 | agree |
+| `replace literal` | single column | 200000 | 0 | 0 | agree |
+| `replace regex` | single column | 200000 | 0 | 0 | agree |
+| `pad left` | single column | 200000 | 0 | 0 | agree |
+| `pad right` | single column | 200000 | 0 | 0 | agree |
+| `pad center` | single column | 200000 | 0 | 0 | agree |
+| `chars window` | single column | 200000 | 0 | 0 | agree |
+| `chars tail` | single column | 200000 | 0 | 0 | agree |
+| `chars step` | single column | 200000 | 0 | 0 | agree |
+| `normalize nfc` | single column | 200000 | 0 | 0 | agree |
+| `normalize nfd` | single column | 200000 | 0 | 0 | agree |
+| `normalize nfkc` | single column | 200000 | 0 | 0 | agree |
+| `normalize nfkd` | single column | 200000 | 0 | 0 | agree |
+| `encode base64` | single column | 200000 | 0 | 0 | agree |
+| `split delimiter` | single column | 200000 | 0 | 0 | agree |
+| `split limit` | single column | 200000 | 0 | 0 | agree |
+| `split regex` | single column | 200000 | 0 | 0 | agree |
+| `partition plain` | single column | 200000 | 0 | 0 | agree |
+| `extract plain` | single column | 200000 | 0 | 0 | agree |
+| `findall plain` | single column | 200000 | 0 | 0 | agree |
+| `indicate plain` | single column | 200000 | 0 | 0 | agree |
+| `strip plain` | table | 200000 | 0 | 0 | agree |
+| `lstrip plain` | table | 200000 | 0 | 0 | agree |
+| `rstrip plain` | table | 200000 | 0 | 0 | agree |
+| `lower plain` | table | 200000 | 0 | 0 | agree |
+| `upper plain` | table | 200000 | 0 | 0 | agree |
+| `casefold plain` | table | 200000 | 0 | 0 | agree |
+| `titlecase plain` | table | 200000 | 0 | 0 | agree |
+| `length plain` | table | 200000 | 0 | 0 | agree |
+| `starts plain` | table | 200000 | 0 | 0 | agree |
+| `ends plain` | table | 200000 | 0 | 0 | agree |
+| `has literal` | table | 200000 | 0 | 0 | agree |
+| `count literal` | table | 200000 | 0 | 0 | agree |
+| `replace literal` | table | 200000 | 0 | 0 | agree |
+| `pad left` | table | 200000 | 0 | 0 | agree |
+| `chars window` | table | 200000 | 0 | 0 | agree |
+| `normalize nfd` | table | 200000 | 0 | 0 | agree |
+| `encode base64` | table | 200000 | 0 | 0 | agree |
+
+**Table 9. Performance: text, 1,000,000 values**
+
+| Call | Object | pandas (ms) | PlussMic (ms) | PlussMic divided by pandas |
+| --- | --- | --- | --- | --- |
+| `strip plain` | single column | 19.79 | 4.01 | 0.20 |
+| `strip chars` | single column | 55.26 | 4.65 | 0.08 |
+| `lstrip plain` | single column | 60.50 | 3.66 | 0.06 |
+| `lstrip chars` | single column | 47.79 | 15.84 | 0.33 |
+| `rstrip plain` | single column | 46.94 | 9.92 | 0.21 |
+| `rstrip chars` | single column | 58.94 | 4.37 | 0.07 |
+| `lower plain` | single column | 41.82 | 223.58 | 5.35 |
+| `upper plain` | single column | 59.36 | 196.69 | 3.31 |
+| `casefold plain` | single column | 18.76 | 218.34 | 11.64 |
+| `titlecase plain` | single column | 55.62 | 326.74 | 5.88 |
+| `length plain` | single column | 40.63 | 2.25 | 0.06 |
+| `starts plain` | single column | 77.92 | 1.72 | 0.02 |
+| `ends plain` | single column | 73.99 | 1.76 | 0.02 |
+| `has literal` | single column | 57.10 | 2.10 | 0.04 |
+| `has ignorecase` | single column | 63.83 | 92.27 | 1.45 |
+| `has regex` | single column | 118.39 | 395.36 | 3.34 |
+| `count literal` | single column | 101.43 | 763.00 | 7.52 |
+| `count regex` | single column | 278.56 | 1,417.93 | 5.09 |
+| `matches search` | single column | 101.19 | 535.27 | 5.29 |
+| `matches full` | single column | 112.24 | 137.68 | 1.23 |
+| `fullmatch plain` | single column | 130.11 | 643.59 | 4.95 |
+| `replace literal` | single column | 46.25 | 13.61 | 0.29 |
+| `replace regex` | single column | 375.68 | 1,151.45 | 3.06 |
+| `pad left` | single column | 63.64 | 32.85 | 0.52 |
+| `pad right` | single column | 64.07 | 36.29 | 0.57 |
+| `pad center` | single column | 25.68 | 17.03 | 0.66 |
+| `chars window` | single column | 47.83 | 256.98 | 5.37 |
+| `chars tail` | single column | 64.04 | 229.45 | 3.58 |
+| `chars step` | single column | 61.18 | 237.16 | 3.88 |
+| `normalize nfc` | single column | 59.84 | 108.07 | 1.81 |
+| `normalize nfd` | single column | 46.01 | 84.62 | 1.84 |
+| `normalize nfkc` | single column | 80.98 | 39.66 | 0.49 |
+| `normalize nfkd` | single column | 72.27 | 42.70 | 0.59 |
+| `encode base64` | single column | 143.13 | 29.44 | 0.21 |
+| `split delimiter` | single column | 408.22 | 90.74 | 0.22 |
+| `split limit` | single column | 446.92 | 105.47 | 0.24 |
+| `split regex` | single column | 534.86 | 697.94 | 1.30 |
+| `partition plain` | single column | 413.06 | 35.33 | 0.09 |
+| `extract plain` | single column | 373.07 | 654.27 | 1.75 |
+| `findall plain` | single column | 352.08 | 1,340.45 | 3.81 |
+| `indicate plain` | single column | 713.20 | 77.80 | 0.11 |
+| `strip plain` | table | 55.87 | 25.69 | 0.46 |
+| `lstrip plain` | table | 86.67 | 15.63 | 0.18 |
+| `rstrip plain` | table | 50.40 | 6.47 | 0.13 |
+| `lower plain` | table | 50.88 | 281.37 | 5.53 |
+| `upper plain` | table | 71.84 | 261.15 | 3.64 |
+| `casefold plain` | table | 36.73 | 212.39 | 5.78 |
+| `titlecase plain` | table | 74.73 | 384.93 | 5.15 |
+| `length plain` | table | 82.15 | 3.88 | 0.05 |
+| `starts plain` | table | 76.73 | 3.43 | 0.04 |
+| `ends plain` | table | 76.87 | 3.53 | 0.05 |
+| `has literal` | table | 54.26 | 4.99 | 0.09 |
+| `count literal` | table | 116.91 | 870.88 | 7.45 |
+| `replace literal` | table | 69.59 | 10.64 | 0.15 |
+| `pad left` | table | 72.62 | 59.12 | 0.81 |
+| `chars window` | table | 55.91 | 419.10 | 7.50 |
+| `normalize nfd` | table | 88.07 | 278.34 | 3.16 |
+| `encode base64` | table | 136.69 | 74.55 | 0.55 |
+
 
 ## Differences found and fixed
 
@@ -588,6 +730,7 @@ against the running recursion. The rows in this report are from the run after th
 env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family core --rows 1000000 --repeats 5
 env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family elementwise --rows 1000000 --repeats 5
 env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family reductions --rows 1000000 --repeats 5
+env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family text --rows 1000000 --repeats 5
 python3 PlussMic/benchmarks/pandas_parity/report.py
 ```
 

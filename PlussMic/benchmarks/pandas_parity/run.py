@@ -85,7 +85,93 @@ def pandas_ops(an, b, k, family="core"):
         ("frame", "cumsum"): lambda: frm(ab.cumsum()), ("frame", "shift"): lambda: frm(ab.shift(1)),
         ("frame", "rank"): lambda: frm(ab.rank()), ("frame", "drop_duplicates"): lambda: frm(df.drop_duplicates(subset=["k"])),
     }
-    return core if family == "core" else (elementwise_ops(an, b, k) if family == "elementwise" else reduction_ops(an, b, k))
+    return {"core": lambda: core, "elementwise": lambda: elementwise_ops(an, b, k), "reductions": lambda: reduction_ops(an, b, k),
+            "text": lambda: text_ops(an, b, k)}[family]()
+
+
+class Lazy:
+    def __init__(self, resolve):
+        self.resolve = resolve
+
+
+def text_ops(an, b, k):
+    import base64, zlib
+    rows = min(len(an), 200000)
+    forms = ["  Item-%d alpha_%d  ", "  ITEM-%d Alpha_%d  ", " item-%d ALPHA_%d "]
+    tv = [None if i % 50 == 49 else forms[i % 3] % ((i * 7919) % 1000, i % 7) for i in range(rows)]
+    uv = [("cafe\u0301 %d" if i % 2 == 0 else "caf\u00e9 %d") % ((i * 7919) % 1000) for i in range(rows)]
+    tags = ["red", "green", "blue", "cyan", "amber", "plum"]
+    gv = [tags[i % 6] + "|" + tags[(i * 7 + 3) % 6] for i in range(rows)]
+    t, u, g = pd.Series(tv, dtype=object), pd.Series(uv, dtype=object), pd.Series(gv, dtype=object)
+    tdf = pd.DataFrame({"t": t, "u": u})
+
+    def code(x):
+        if x is None or (isinstance(x, float) and np.isnan(x)):
+            return np.nan
+        raw = str(x).encode("utf-8")
+        return float(zlib.crc32(raw)) + 4294967296.0 * (len(raw) % 4096)
+
+    def tcode(series):
+        if series.dtype == object and series.dropna().map(lambda x: isinstance(x, (bool, np.bool_, int, float))).all():
+            return series.astype(np.float64).to_numpy()
+        if series.dtype == object:
+            return np.array([code(x) for x in series], dtype=np.float64)
+        return series.to_numpy(dtype=np.float64)
+
+    # The checksum of each string is computed after the clock stops: the call returns a Lazy and main() resolves it.
+    tvec = lambda series: Lazy(lambda: {"value": tcode(series)})
+    tcols = lambda d: Lazy(lambda: {str(c): tcode(d[c]) for c in d.columns})
+    parts = lambda d: d.rename(columns=lambda c: f"part_{c}")
+    ops = {}
+    S = lambda name, fn: ops.__setitem__(("series", name), fn)
+    F = lambda name, fn: ops.__setitem__(("frame", name), fn)
+    S("strip__plain", lambda: tvec(t.str.strip())); S("strip__chars", lambda: tvec(t.str.strip(" Ii")))
+    S("lstrip__plain", lambda: tvec(t.str.lstrip())); S("lstrip__chars", lambda: tvec(t.str.lstrip(" Ii")))
+    S("rstrip__plain", lambda: tvec(t.str.rstrip())); S("rstrip__chars", lambda: tvec(t.str.rstrip(" 3")))
+    S("lower__plain", lambda: tvec(t.str.lower())); S("upper__plain", lambda: tvec(t.str.upper()))
+    S("casefold__plain", lambda: tvec(t.str.casefold())); S("titlecase__plain", lambda: tvec(t.str.title()))
+    S("length__plain", lambda: tvec(t.str.len()))
+    S("starts__plain", lambda: tvec(t.str.startswith("  Item"))); S("ends__plain", lambda: tvec(t.str.endswith("  ")))
+    S("has__literal", lambda: tvec(t.str.contains("alpha", regex=False)))
+    S("has__ignorecase", lambda: tvec(t.str.contains("alpha", case=False, regex=False)))
+    S("has__regex", lambda: tvec(t.str.contains("item-[0-9]+ ", case=False, regex=True)))
+    S("count__literal", lambda: tvec(t.str.count("a"))); S("count__regex", lambda: tvec(t.str.count("[0-9]+")))
+    S("matches__search", lambda: tvec(t.str.match("  Item")))
+    S("matches__full", lambda: tvec(t.str.fullmatch("  Item-[0-9]+ alpha_[0-9]  ")))
+    S("fullmatch__plain", lambda: tvec(t.str.fullmatch(" *[Ii][Tt][Ee][Mm]-[0-9]+ [A-Za-z]+_[0-9] *")))
+    S("replace__literal", lambda: tvec(t.str.replace("Item", "Thing", regex=False)))
+    S("replace__regex", lambda: tvec(t.str.replace("[0-9]+", "#", regex=True)))
+    S("pad__left", lambda: tvec(t.str.pad(30, side="right"))); S("pad__right", lambda: tvec(t.str.pad(30, side="left", fillchar="*")))
+    S("pad__center", lambda: tvec(t.str.center(30, "*")))
+    S("chars__window", lambda: tvec(t.str.slice(2, 10))); S("chars__tail", lambda: tvec(t.str.slice(-5)))
+    S("chars__step", lambda: tvec(t.str.slice(0, None, 2)))
+    for form in ["NFC", "NFD", "NFKC", "NFKD"]:
+        S("normalize__" + form.lower(), (lambda form=form: tvec(u.str.normalize(form))))
+    S("encode__base64", lambda: tvec(u.map(lambda x: base64.b64encode(x.encode("utf-8")).decode("ascii"))))
+    S("split__delimiter", lambda: tcols(parts(t.str.strip().str.split("_", expand=True))))
+    S("split__limit", lambda: tcols(parts(t.str.strip().str.split("-", n=1, expand=True))))
+    S("split__regex", lambda: tcols(parts(t.str.strip().str.split("[-_ ]", regex=True, expand=True))))
+    S("partition__plain", lambda: tcols(parts(t.str.strip().str.partition("-"))))
+    S("extract__plain", lambda: tcols(t.str.extract("([A-Za-z]+)-([0-9]+)").set_axis(["name", "number"], axis=1)))
+    def findall():
+        lists = t.str.findall("[0-9]+")
+        frame = pd.DataFrame([x if isinstance(x, list) else [] for x in lists])
+        frame.loc[t.isna().to_numpy()] = np.nan
+        return tcols(frame.rename(columns=lambda c: f"match_{c}"))
+    S("findall__plain", findall)
+    S("indicate__plain", lambda: tcols(g.str.get_dummies("|").astype("float64")))
+    pairs = [("strip", lambda c: c.str.strip()), ("lstrip", lambda c: c.str.lstrip()), ("rstrip", lambda c: c.str.rstrip()),
+             ("lower", lambda c: c.str.lower()), ("upper", lambda c: c.str.upper()), ("casefold", lambda c: c.str.casefold()),
+             ("titlecase", lambda c: c.str.title()), ("length", lambda c: c.str.len())]
+    for name, fn in pairs:
+        F(name + "__plain", (lambda fn=fn: tcols(tdf.apply(fn))))
+    F("starts__plain", lambda: tcols(tdf.apply(lambda c: c.str.startswith("  Item")))); F("ends__plain", lambda: tcols(tdf.apply(lambda c: c.str.endswith("  "))))
+    F("has__literal", lambda: tcols(tdf.apply(lambda c: c.str.contains("alpha", regex=False)))); F("count__literal", lambda: tcols(tdf.apply(lambda c: c.str.count("a"))))
+    F("replace__literal", lambda: tcols(tdf.apply(lambda c: c.str.replace("Item", "Thing", regex=False))))
+    F("pad__left", lambda: tcols(tdf.apply(lambda c: c.str.pad(30, side="right")))); F("chars__window", lambda: tcols(tdf.apply(lambda c: c.str.slice(2, 10))))
+    F("normalize__nfd", lambda: tcols(tdf.apply(lambda c: c.str.normalize("NFD"))))
+    F("encode__base64", lambda: tcols(tdf.apply(lambda c: c.map(lambda x: None if x is None else base64.b64encode(x.encode("utf-8")).decode("ascii")))))
+    return ops
 
 
 def reduction_ops(an, b, k):
@@ -297,6 +383,8 @@ def main():
     rows = []
     for (g, op), fn in pandas_ops(an, b, k, args.family).items():
         theirs, t_pd = timed(fn, args.repeats)
+        if isinstance(theirs, Lazy):
+            theirs = theirs.resolve()
         mine = read_pluss(folder, g, op) if ptimes.get((g, op)) is not None else None
         status, mabs, mrel, note = compare(op, mine, theirs, np.isnan(an) if (g, op) in MISSING_PROPAGATES else None)
         if status == "match" and (g, op) in MISSING_PROPAGATES:

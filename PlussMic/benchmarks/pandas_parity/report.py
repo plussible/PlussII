@@ -36,6 +36,16 @@ FAMILY_TITLES = {
     "core": "Everyday calls",
     "elementwise": "Element-wise arithmetic, comparison, logic and mathematics",
     "reductions": "Statistics, cumulative statistics, ranking, correlation",
+    "text": "Text",
+}
+
+# One paragraph of method for a family, written under its heading.
+FAMILY_NOTES = {
+    "text": """The text calls run on the first 200,000 rows of a text column built the same way on both sides: three spellings of "item", a number and a
+suffix, with spaces around them, and one row in 50 missing. The `normalize` and `encode` calls run on a second column that mixes the composed and
+the decomposed spelling of "café". The `indicate` call runs on a third column of two tags from a list of six, separated by a bar.
+A text result is compared through a checksum of each string (the crc32 of its bytes plus 2^32 times its length), which both sides compute after
+the clock stops, so a result agrees only when every string is the same.""",
 }
 
 
@@ -176,6 +186,8 @@ def main():
         fm = sum(is_ok(r) for r in frows)
         body = f"""## {FAMILY_TITLES[f]}
 
+{FAMILY_NOTES.get(f, "")}
+
 {fm} of the {len(frows)} calls in this family agree. @@REF[acc_{f}] gives the accuracy of each call and @@REF[perf_{f}] its time.
 
 @@TABLE[acc_{f}] Accuracy: {FAMILY_TITLES[f].lower()}, PlussMic against pandas
@@ -270,6 +282,7 @@ against the running recursion. The rows in this report are from the run after th
 env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family core --rows {meta['rows']} --repeats {meta['repeats']}
 env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family elementwise --rows {meta['rows']} --repeats {meta['repeats']}
 env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family reductions --rows {meta['rows']} --repeats {meta['repeats']}
+env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family text --rows {meta['rows']} --repeats {meta['repeats']}
 python3 PlussMic/benchmarks/pandas_parity/report.py
 ```
 

@@ -3,6 +3,7 @@
 #include <pluss/pluss.h>
 
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cmath>
 #include <cstdint>
@@ -50,6 +51,40 @@ static Columns frame_cols(const DataFrame& df) {
   return out;
 }
 
+// Text results are compared through a checksum of each string (crc32 of its bytes plus 2^32 times its length modulo 4096), which both sides compute.
+static double text_code(std::string_view text) {
+  static const auto table = [] {
+    std::array<std::uint32_t, 256> t{};
+    for (std::uint32_t i = 0; i < 256; ++i) {
+      std::uint32_t c = i;
+      for (int k = 0; k < 8; ++k) c = (c & 1U) ? (0xEDB88320U ^ (c >> 1)) : (c >> 1);
+      t[i] = c;
+    }
+    return t;
+  }();
+  std::uint32_t crc = 0xFFFFFFFFU;
+  for (const unsigned char ch : text) crc = table[(crc ^ ch) & 0xFFU] ^ (crc >> 8);
+  crc ^= 0xFFFFFFFFU;
+  return static_cast<double>(crc) + 4294967296.0 * static_cast<double>(text.size() % 4096);
+}
+
+static std::vector<double> text_vec(const Shelf& s) {
+  if (s.kind() != pluss::table::ShelfKind::Note) return to_vec(s);
+  const auto& note = s.as_note();
+  const auto nulls = s.isnull().as_series().host<bool>();
+  std::vector<double> out(static_cast<std::size_t>(s.size()));
+  for (std::int64_t i = 0; i < s.size(); ++i) {
+    out[static_cast<std::size_t>(i)] = nulls[static_cast<std::size_t>(i)] ? std::nan("") : text_code(note.at(i));
+  }
+  return out;
+}
+
+static Columns text_cols(const DataFrame& df) {
+  Columns out;
+  for (const auto& name : df.features()) out.emplace_back(name, text_vec(df.features(name)));
+  return out;
+}
+
 static Columns per_feature(const Shelf& reduced) {
   const auto values = to_vec(reduced);
   return Columns{{"a", {values[0]}}, {"b", {values[1]}}};
@@ -94,6 +129,7 @@ static void run_with(const std::string& group, const std::string& op, Make make,
 
 static Columns scalar(double v) { return {{"value", {v}}}; }
 static Columns vec(const Shelf& s) { return {{"value", to_vec(s)}}; }
+static Columns tvec(const Shelf& s) { return {{"value", text_vec(s)}}; }
 #define SOP(name, expr) run_with("series", name, [&] { return expr; }, vec)
 #define FOP(name, expr) run_with("frame", name, [&] { return expr; }, frame_cols)
 
@@ -169,5 +205,6 @@ int main(int argc, char** argv) {
   }
   #include "family_elementwise.inc"
   #include "family_reductions.inc"
+  #include "family_text.inc"
   return 0;
 }
