@@ -8,6 +8,7 @@
 #include "CodeM/core/GpuFallback.h"
 
 #include <array>
+#include <utility>
 #include <cctype>
 #include <cstdlib>
 #include <mutex>
@@ -357,7 +358,126 @@ void note_host_access(const char*) {
 
 void synchronize() noexcept {
 #if PLUSSQIT_HAS_CUDA_RUNTIME_API
-  (void)cudaDeviceSynchronize();
+  // The host is about to read managed memory that kernels on any device may have written.
+  const int count = runtime_ctx_().device_count;
+  if (count <= 1) {
+    (void)cudaDeviceSynchronize();
+    return;
+  }
+  int previous = 0;
+  const bool know_previous = cudaGetDevice(&previous) == cudaSuccess;
+  for (int d = 0; d < count; ++d) {
+    if (cudaSetDevice(d) == cudaSuccess) (void)cudaDeviceSynchronize();
+  }
+  if (know_previous) (void)cudaSetDevice(previous);
+#endif
+}
+
+std::string device_name(std::int32_t index) {
+#if PLUSSQIT_HAS_CUDA_RUNTIME_API
+  cudaDeviceProp props{};
+  if (index >= 0 && index < runtime_ctx_().device_count && cudaGetDeviceProperties(&props, index) == cudaSuccess) {
+    return props.name;
+  }
+#else
+  (void)index;
+#endif
+  return {};
+}
+
+bool memory_info(std::int32_t index, std::size_t& free_bytes, std::size_t& total_bytes) noexcept {
+#if PLUSSQIT_HAS_CUDA_RUNTIME_API
+  if (!runtime_ctx_().ready || index < 0 || index >= runtime_ctx_().device_count) return false;
+  int previous = 0;
+  const bool know_previous = cudaGetDevice(&previous) == cudaSuccess;
+  bool ok = cudaSetDevice(index) == cudaSuccess && cudaMemGetInfo(&free_bytes, &total_bytes) == cudaSuccess;
+  if (know_previous) (void)cudaSetDevice(previous);
+  return ok;
+#else
+  (void)index; (void)free_bytes; (void)total_bytes;
+  return false;
+#endif
+}
+
+std::int32_t current_device() noexcept {
+#if PLUSSQIT_HAS_CUDA_RUNTIME_API
+  int device = 0;
+  if (runtime_ctx_().ready && cudaGetDevice(&device) == cudaSuccess) return static_cast<std::int32_t>(device);
+#endif
+  return 0;
+}
+
+bool set_device(std::int32_t index) noexcept {
+#if PLUSSQIT_HAS_CUDA_RUNTIME_API
+  if (!runtime_ctx_().ready || index < 0 || index >= runtime_ctx_().device_count) return false;
+  return cudaSetDevice(index) == cudaSuccess;
+#else
+  (void)index;
+  return false;
+#endif
+}
+
+DeviceGuard::DeviceGuard(std::int32_t index) {
+  PLUSS_CHECK(runtime_available(), std::string("pluss::cuda::DeviceGuard: CUDA is not available: ") + runtime_error_cstr());
+  PLUSS_CHECK(index >= 0 && index < device_count(),
+              "pluss::cuda::DeviceGuard: there is no CUDA device " + std::to_string(index) + "; this machine has " +
+                  std::to_string(device_count()));
+  previous_ = current_device();
+  if (previous_ != index) PLUSS_CHECK(set_device(index), "pluss::cuda::DeviceGuard: cudaSetDevice(" + std::to_string(index) + ") failed");
+}
+
+DeviceGuard::~DeviceGuard() {
+  if (previous_ >= 0 && current_device() != previous_) (void)set_device(previous_);
+}
+
+bool peer_access(std::int32_t to, std::int32_t from) noexcept {
+  if (to == from) return true;
+#if PLUSSQIT_HAS_CUDA_RUNTIME_API
+  const int count = runtime_ctx_().device_count;
+  if (!runtime_ctx_().ready || to < 0 || from < 0 || to >= count || from >= count) return false;
+  int can = 0;
+  return cudaDeviceCanAccessPeer(&can, to, from) == cudaSuccess && can != 0;
+#else
+  return false;
+#endif
+}
+
+bool copy_peer(void* dst, std::int32_t dst_device, const void* src, std::int32_t src_device, std::size_t nbytes) noexcept {
+  if (nbytes == 0) return true;
+  if (dst == nullptr || src == nullptr) return false;
+#if PLUSSQIT_HAS_CUDA_RUNTIME_API
+  if (!peer_access(dst_device, src_device) || !peer_access(src_device, dst_device)) return false;
+  // Peer access is switched on from the device that reads, once; asking again answers "already enabled".
+  const std::int32_t previous = current_device();
+  for (const auto& pair : {std::pair<int, int>{dst_device, src_device}, std::pair<int, int>{src_device, dst_device}}) {
+    if (dst_device == src_device) break;
+    if (cudaSetDevice(pair.first) != cudaSuccess) return false;
+    const cudaError_t status = cudaDeviceEnablePeerAccess(pair.second, 0);
+    if (status != cudaSuccess && status != cudaErrorPeerAccessAlreadyEnabled) {
+      (void)cudaGetLastError();
+      (void)cudaSetDevice(previous);
+      return false;
+    }
+    (void)cudaGetLastError();
+  }
+  (void)cudaSetDevice(previous);
+  // The source device may still be writing what is copied.
+  if (cudaSetDevice(src_device) == cudaSuccess) (void)cudaDeviceSynchronize();
+  (void)cudaSetDevice(previous);
+  bool ok = cudaMemcpyPeer(dst, dst_device, src, src_device, nbytes) == cudaSuccess;
+  if (!ok) {
+    // Managed memory is addressed uniformly, so the driver can also infer the direction from the two pointers; the peer
+    // link checked above is still what carries the bytes.
+    (void)cudaGetLastError();
+    if (cudaSetDevice(dst_device) == cudaSuccess) ok = cudaMemcpy(dst, src, nbytes, cudaMemcpyDefault) == cudaSuccess;
+    if (!ok) (void)cudaGetLastError();
+  }
+  if (cudaSetDevice(dst_device) == cudaSuccess) (void)cudaDeviceSynchronize();
+  (void)cudaSetDevice(previous);
+  return ok;
+#else
+  (void)dst_device; (void)src_device;
+  return false;
 #endif
 }
 
@@ -448,8 +568,10 @@ namespace {
 // fits any request of the same step.
 struct DevicePool {
   std::mutex guard;
-  std::map<std::size_t, std::vector<void*>> free_blocks;  // by block size
-  std::unordered_map<void*, std::size_t> sizes;           // every block handed out, by pointer
+  std::map<std::pair<int, std::size_t>, std::vector<void*>> free_blocks;  // by device, then block size: a block is
+                                                                          // reused only on the device it was placed on
+  std::unordered_map<void*, std::size_t> sizes;                           // every block handed out, by pointer
+  std::unordered_map<void*, int> devices;  // the device each block was placed on
   std::size_t cached_bytes{0};
 };
 
@@ -475,6 +597,7 @@ void release_cached_() {
   for (auto& entry : pool.free_blocks) {
     for (void* block : entry.second) {
       pool.sizes.erase(block);
+      pool.devices.erase(block);
       (void)cudaFree(block);
     }
   }
@@ -499,8 +622,10 @@ bool allocate_device(void** ptr, std::size_t nbytes) noexcept {
 #if defined(PLUSS_HAS_CUDA) && PLUSS_HAS_CUDA && defined(PLUSSQIT_HAS_CUDA_RUNTIME_API) && PLUSSQIT_HAS_CUDA_RUNTIME_API
   DevicePool& pool = device_pool_();
   const std::size_t size = block_size_(nbytes);
+  int device = 0;
+  if (cudaGetDevice(&device) != cudaSuccess) device = 0;
   const std::lock_guard<std::mutex> lock(pool.guard);
-  auto found = pool.free_blocks.find(size);
+  auto found = pool.free_blocks.find({device, size});
   if (found != pool.free_blocks.end() && !found->second.empty()) {
     *ptr = found->second.back();
     found->second.pop_back();
@@ -517,8 +642,7 @@ bool allocate_device(void** ptr, std::size_t nbytes) noexcept {
     }
   }
   // Have the pages on the device before the first kernel touches them, not faulted in one by one.
-  int device = 0;
-  if (cudaGetDevice(&device) == cudaSuccess) {
+  {
 #if defined(CUDART_VERSION) && CUDART_VERSION >= 13000
     cudaMemLocation where{};
     where.type = cudaMemLocationTypeDevice;
@@ -530,6 +654,7 @@ bool allocate_device(void** ptr, std::size_t nbytes) noexcept {
   }
   (void)cudaGetLastError();
   pool.sizes[fresh] = size;
+  pool.devices[fresh] = device;
   *ptr = fresh;
   return true;
 #else
@@ -572,9 +697,10 @@ bool free_device(void* ptr) noexcept {
   const std::size_t size = known->second;
   if (pool.cached_bytes + size > kMostCachedBytes) {
     pool.sizes.erase(known);
+    pool.devices.erase(ptr);
     return cudaFree(ptr) == cudaSuccess;
   }
-  pool.free_blocks[size].push_back(ptr);
+  pool.free_blocks[{pool.devices[ptr], size}].push_back(ptr);
   pool.cached_bytes += size;
   return true;
 #else

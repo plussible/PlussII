@@ -28,6 +28,8 @@ public:
   std::size_t nbytes() const noexcept { return nbytes_; }
   std::size_t alignment() const noexcept { return alignment_; }
   StorageLocation location() const noexcept { return location_; }
+  // The CUDA device the memory was allocated on (and is kept on); 0 for storage that is not CUDA.
+  std::int32_t device() const noexcept { return device_; }
   bool host_accessible() const noexcept { return location_ == StorageLocation::Host; }
   bool defined() const noexcept { return static_cast<bool>(data_); }
   std::shared_ptr<std::byte> handle() const noexcept { return data_; }
@@ -54,6 +56,7 @@ private:
   std::size_t nbytes_{0};
   std::size_t alignment_{64};
   StorageLocation location_{StorageLocation::Host};
+  std::int32_t device_{0};
 };
 
 } // namespace pluss::codem

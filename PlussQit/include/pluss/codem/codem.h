@@ -6,9 +6,15 @@
 #include "CodeM/core/SeriesTape.h"
 #include "pluss/error.h"
 #include "pluss/slicing.h"
+#include <algorithm>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <map>
+#include <mutex>
+#include <utility>
+#include <string>
 #include <span>
 #include <string_view>
 #include <vector>
@@ -39,6 +45,15 @@ CODEM_API bool cuda_cpu_bridge_enabled() noexcept;
 CODEM_API void cuda_note_cpu_fallback(std::string_view op);
 CODEM_API const char* cuda_transfer_policy_name(CudaTransferPolicy policy) noexcept;
 CODEM_API std::int32_t cuda_device_count() noexcept;
+CODEM_API std::int32_t cuda_current_device() noexcept;
+CODEM_API bool cuda_set_device(std::int32_t index) noexcept;
+CODEM_API std::string cuda_device_name(std::int32_t index);
+CODEM_API std::size_t cuda_free_memory(std::int32_t index) noexcept;
+CODEM_API std::size_t cuda_total_memory(std::int32_t index) noexcept;
+CODEM_API bool cuda_peer_access(std::int32_t to, std::int32_t from) noexcept;
+CODEM_API bool cuda_collective_available() noexcept;
+CODEM_API const char* cuda_collective_error() noexcept;
+CODEM_API void cuda_all_reduce(std::vector<Series>& parts);
 CODEM_API std::int32_t cuda_runtime_version() noexcept;
 CODEM_API std::int32_t cuda_driver_version() noexcept;
 CODEM_API const char* cuda_primary_device_name() noexcept;
@@ -461,6 +476,106 @@ inline const char* transfer_policy_name(TransferPolicy policy) noexcept {
 
 inline std::int32_t device_count() noexcept {
   return codem::cuda_device_count();
+}
+
+// The device this thread computes and allocates on (0 until it is changed).
+inline std::int32_t current_device() noexcept {
+  return codem::cuda_current_device();
+}
+
+// False when there is no such device.
+inline bool set_device(std::int32_t index) noexcept {
+  return codem::cuda_set_device(index);
+}
+
+inline std::string device_name(std::int32_t index) {
+  return codem::cuda_device_name(index);
+}
+
+// Bytes of device `index` that no process uses, and the bytes it has in all; 0 when there is no such device.
+inline std::size_t free_memory(std::int32_t index) noexcept { return codem::cuda_free_memory(index); }
+inline std::size_t total_memory(std::int32_t index) noexcept { return codem::cuda_total_memory(index); }
+
+// True when device `to` reads the memory of device `from` directly, which is what a copy between them needs.
+inline bool peer_access(std::int32_t to, std::int32_t from) noexcept {
+  return codem::cuda_peer_access(to, from);
+}
+
+// True when NCCL can be loaded (libnccl.so.2 on the library path, or the file PLUSS_NCCL_LIBRARY names).
+inline bool collective_available() noexcept { return codem::cuda_collective_available(); }
+inline const char* collective_error() noexcept { return codem::cuda_collective_error(); }
+
+// Replaces each Series of `parts` with the sum of all of them, over NCCL: one contiguous Series per device, of one shape
+// and floating type, on distinct devices.
+inline void all_reduce(std::vector<Series>& parts) { codem::cuda_all_reduce(parts); }
+
+// Makes `index` the device of this thread for a scope and puts the previous one back. A Series of one device is used
+// inside a guard for that device; a Series reaches another device only through to(pluss::pCUDA, device).
+class DeviceGuard {
+ public:
+  explicit DeviceGuard(std::int32_t index) : previous_(current_device()) {
+    PLUSS_CHECK(index >= 0 && index < device_count() && set_device(index),
+                "pluss::cuda::DeviceGuard: there is no CUDA device " + std::to_string(index) + "; this machine has " +
+                    std::to_string(device_count()));
+  }
+  ~DeviceGuard() { (void)set_device(previous_); }
+  DeviceGuard(const DeviceGuard&) = delete;
+  DeviceGuard& operator=(const DeviceGuard&) = delete;
+
+ private:
+  std::int32_t previous_;
+};
+
+// How fast device `index` multiplies matrices, in billions of float operations a second, measured once per device and
+// kept: a few timed 2048 by 2048 products after one that warms the device up. 0 when there is no such device.
+inline double speed(std::int32_t index) {
+  static std::mutex lock;
+  static std::map<std::int32_t, double> known;
+  if (index < 0 || index >= device_count()) return 0.0;
+  {
+    std::lock_guard<std::mutex> hold(lock);
+    const auto it = known.find(index);
+    if (it != known.end()) return it->second;
+  }
+  double rate = 0.0;
+  {
+    DeviceGuard guard(index);
+    const std::int64_t n = 2048;
+    auto x = codem::factory::full({n, n}, 0.5, ScalarType::Float32, Platform::CUDA);
+    (void)x.matmul(x).sum().to(pluss::pCPU).item<double>();
+    const int rounds = 8;
+    const auto begin = std::chrono::steady_clock::now();
+    Series last = x;
+    for (int i = 0; i < rounds; ++i) last = x.matmul(x);
+    (void)last.sum().to(pluss::pCPU).item<double>();
+    const double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - begin).count();
+    rate = seconds > 0.0 ? 2.0 * static_cast<double>(n) * n * n * rounds / seconds / 1e9 : 0.0;
+  }
+  std::lock_guard<std::mutex> hold(lock);
+  known[index] = rate;
+  return rate;
+}
+
+// The `count` devices that are the best to train on, best first: a device counts as free when nobody uses more than a
+// tenth of its memory, and the free ones are ranked by speed(device) times the share of memory that is free. Raises a
+// pluss::Error when fewer than `count` are free, naming how many are.
+inline std::vector<std::int32_t> best_devices(std::int64_t count) {
+  PLUSS_CHECK(count >= 1, "pluss::cuda::best_devices: count must be at least 1, got " + std::to_string(count));
+  std::vector<std::pair<double, std::int32_t>> ranked;
+  for (std::int32_t d = 0; d < device_count(); ++d) {
+    const double total = static_cast<double>(total_memory(d));
+    const double free_bytes = static_cast<double>(free_memory(d));
+    if (total <= 0.0 || free_bytes < 0.9 * total) continue;
+    ranked.emplace_back(speed(d) * (free_bytes / total), d);
+  }
+  PLUSS_CHECK(static_cast<std::int64_t>(ranked.size()) >= count,
+              "pluss::cuda::best_devices: " + std::to_string(count) + " free devices were asked for, but " +
+                  std::to_string(ranked.size()) + " of the " + std::to_string(device_count()) +
+                  " on this machine are free (a device is free when at least nine tenths of its memory is)");
+  std::stable_sort(ranked.begin(), ranked.end(), [](const auto& l, const auto& r) { return l.first > r.first; });
+  std::vector<std::int32_t> out;
+  for (std::int64_t i = 0; i < count; ++i) out.push_back(ranked[static_cast<std::size_t>(i)].second);
+  return out;
 }
 
 inline std::int32_t runtime_version() noexcept {

@@ -9,6 +9,7 @@
 #include "CodeM/native/cuda/LinalgOps.h"
 
 #include <algorithm>
+#include <map>
 #include <complex>
 #include <string>
 #include <type_traits>
@@ -245,21 +246,28 @@ auto dev(T* p) {
 
 bool library_ready_() { return cusolver_() != nullptr && cublas_() != nullptr; }
 
+// One handle per thread and device: a handle is bound to the device it was created on.
 cusolverDnHandle_t handle_() {
-  thread_local cusolverDnHandle_t handle = [] {
+  thread_local std::map<int, cusolverDnHandle_t> handles;
+  const int device = current_device();
+  auto found = handles.find(device);
+  if (found == handles.end()) {
     cusolverDnHandle_t made = nullptr;
     PLUSS_CHECK(PLUSS_SOLVER(cusolverDnCreate)(&made) == CUSOLVER_STATUS_SUCCESS, "CUDA linear algebra: no cuSOLVER handle");
-    return made;
-  }();
-  return handle;
+    found = handles.emplace(device, made).first;
+  }
+  return found->second;
 }
 cublasHandle_t blas_handle_() {
-  thread_local cublasHandle_t handle = [] {
+  thread_local std::map<int, cublasHandle_t> handles;
+  const int device = current_device();
+  auto found = handles.find(device);
+  if (found == handles.end()) {
     cublasHandle_t made = nullptr;
     PLUSS_CHECK(PLUSS_BLAS(cublasCreate)(&made) == CUBLAS_STATUS_SUCCESS, "CUDA linear algebra: no cuBLAS handle");
-    return made;
-  }();
-  return handle;
+    found = handles.emplace(device, made).first;
+  }
+  return found->second;
 }
 
 void ok_(cusolverStatus_t status, const char* what) {

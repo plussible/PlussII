@@ -596,7 +596,7 @@ bool on_device_(const Series& s) {
 
 } // namespace
 
-bool run_unary_elementwise(native::cpu::UnaryOpId op, const Series& a, Series& out) noexcept {
+bool run_unary_elementwise(native::cpu::UnaryOpId op, const Series& a, Series& out) {
   if (!on_device_(a) || !on_device_(out) || !out.is_contiguous() || a.scalar_type() != out.scalar_type()) return false;
   if (dtype_of(a.scalar_type()).is_complex()) {
     using U = native::cpu::UnaryOpId;
@@ -609,7 +609,7 @@ bool run_unary_elementwise(native::cpu::UnaryOpId op, const Series& a, Series& o
   return device::with_type(a.scalar_type(), [&](auto tag) { unary_<decltype(tag)>(op, a, out); });
 }
 
-bool run_binary_elementwise(native::cpu::BinaryOpId op, const Series& a, const Series& b, Series& out) noexcept {
+bool run_binary_elementwise(native::cpu::BinaryOpId op, const Series& a, const Series& b, Series& out) {
   const ScalarType result = is_compare_op_(op) ? ScalarType::Bool : a.scalar_type();
   if (!on_device_(a) || !on_device_(b) || !on_device_(out) || !out.is_contiguous() ||
       a.scalar_type() != b.scalar_type() || out.scalar_type() != result) {
@@ -622,7 +622,7 @@ bool run_binary_elementwise(native::cpu::BinaryOpId op, const Series& a, const S
   return device::with_type(a.scalar_type(), [&](auto tag) { binary_<decltype(tag)>(op, a, b, out); });
 }
 
-bool run_where_elementwise(const Series& cond, const Series& a, const Series& b, Series& out) noexcept {
+bool run_where_elementwise(const Series& cond, const Series& a, const Series& b, Series& out) {
   if (!on_device_(cond) || !on_device_(a) || !on_device_(b) || !on_device_(out) || !out.is_contiguous() ||
       cond.scalar_type() != ScalarType::Bool || a.scalar_type() != out.scalar_type() ||
       b.scalar_type() != out.scalar_type()) {
@@ -631,7 +631,7 @@ bool run_where_elementwise(const Series& cond, const Series& a, const Series& b,
   return device::with_item(out.scalar_type(), [&](auto tag) { where_<decltype(tag)>(cond, a, b, out); });
 }
 
-bool run_remainder(const Series& a, const Series& b, Series& out, bool truncated) noexcept {
+bool run_remainder(const Series& a, const Series& b, Series& out, bool truncated) {
   if (!on_device_(a) || !on_device_(b) || !on_device_(out) || !out.is_contiguous() ||
       a.scalar_type() != out.scalar_type() || b.scalar_type() != out.scalar_type() ||
       out.scalar_type() == ScalarType::Bool) {
@@ -642,7 +642,7 @@ bool run_remainder(const Series& a, const Series& b, Series& out, bool truncated
   });
 }
 
-bool run_bitwise(BitwiseOp op, const Series& a, const Series& b, Series& out) noexcept {
+bool run_bitwise(BitwiseOp op, const Series& a, const Series& b, Series& out) {
   if (!on_device_(a) || !on_device_(b) || !on_device_(out) || !out.is_contiguous() ||
       a.scalar_type() != out.scalar_type() || b.scalar_type() != out.scalar_type()) {
     return false;
@@ -657,12 +657,12 @@ bool run_bitwise(BitwiseOp op, const Series& a, const Series& b, Series& out) no
   return done;
 }
 
-bool run_clamp(const Series& a, double low, double high, Series& out) noexcept {
+bool run_clamp(const Series& a, double low, double high, Series& out) {
   if (!on_device_(a) || !on_device_(out) || !out.is_contiguous() || a.scalar_type() != out.scalar_type()) return false;
   return device::with_type(a.scalar_type(), [&](auto tag) { clamp_<decltype(tag)>(a, low, high, out); });
 }
 
-bool run_math(MathOp op, const Series& a, const Series& b, Series& out) noexcept {
+bool run_math(MathOp op, const Series& a, const Series& b, Series& out) {
   const ScalarType type = out.scalar_type();
   if (a.scalar_type() != type || b.scalar_type() != type || a.device_data() == nullptr || b.device_data() == nullptr ||
       out.device_data() == nullptr || !out.is_contiguous()) {
@@ -673,7 +673,7 @@ bool run_math(MathOp op, const Series& a, const Series& b, Series& out) noexcept
   return false;
 }
 
-bool run_cast(const Series& in, Series& out) noexcept {
+bool run_cast(const Series& in, Series& out) {
   if (!on_device_(in) || !on_device_(out) || !out.is_contiguous()) return false;
   if (is_half_(in.scalar_type()) || is_half_(out.scalar_type())) {
     // Through Float32 on the device: half -> Float32 -> target, or source -> Float32 -> half.
@@ -710,12 +710,12 @@ bool run_cast(const Series& in, Series& out) noexcept {
   return done;
 }
 
-bool run_complex_part(ComplexPart part, const Series& a, Series& out) noexcept {
+bool run_complex_part(ComplexPart part, const Series& a, Series& out) {
   if (!on_device_(a) || !on_device_(out) || !out.is_contiguous()) return false;
   return device::with_complex(a.scalar_type(), [&](auto tag) { complex_part_<decltype(tag.re)>(part, a, out); });
 }
 
-bool run_copy(const Series& in, Series& out) noexcept {
+bool run_copy(const Series& in, Series& out) {
   if (!on_device_(in) || !on_device_(out)) return false;
   switch (dtype_of(in.scalar_type()).itemsize) {
     case 1: copy_<std::uint8_t>(in, out); return true;

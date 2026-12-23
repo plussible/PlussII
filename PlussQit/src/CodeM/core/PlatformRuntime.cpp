@@ -1,6 +1,7 @@
 #include "pluss/codem/codem.h"
 #include "CodeM/native/mps/MPSRuntime.h"
 #include "CodeM/native/cuda/CUDARuntime.h"
+#include "CodeM/native/cuda/Collective.h"
 #include "CodeM/native/cuda/BaselineOps.h"
 #include "CodeM/native/cuda/ElementwiseOps.h"
 #include "CodeM/native/cuda/ReductionOps.h"
@@ -60,6 +61,21 @@ const char* cuda_transfer_policy_name(CudaTransferPolicy policy) noexcept {
 std::int32_t cuda_device_count() noexcept {
   return native::cuda::device_count();
 }
+std::int32_t cuda_current_device() noexcept { return native::cuda::current_device(); }
+bool cuda_set_device(std::int32_t index) noexcept { return native::cuda::set_device(index); }
+std::string cuda_device_name(std::int32_t index) { return native::cuda::device_name(index); }
+std::size_t cuda_free_memory(std::int32_t index) noexcept {
+  std::size_t free_bytes = 0, total_bytes = 0;
+  return native::cuda::memory_info(index, free_bytes, total_bytes) ? free_bytes : 0;
+}
+std::size_t cuda_total_memory(std::int32_t index) noexcept {
+  std::size_t free_bytes = 0, total_bytes = 0;
+  return native::cuda::memory_info(index, free_bytes, total_bytes) ? total_bytes : 0;
+}
+bool cuda_peer_access(std::int32_t to, std::int32_t from) noexcept { return native::cuda::peer_access(to, from); }
+bool cuda_collective_available() noexcept { return native::cuda::collective_available(); }
+const char* cuda_collective_error() noexcept { return native::cuda::collective_error_cstr(); }
+void cuda_all_reduce(std::vector<Series>& parts) { native::cuda::all_reduce(parts); }
 
 std::int32_t cuda_runtime_version() noexcept {
   return native::cuda::runtime_version();

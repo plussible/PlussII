@@ -1,4 +1,5 @@
 #include <pluss/detail/result_read.h>
+#include <optional>
 #include "MSharp/Parallel.h"
 #include "CodeM/core/Errors.h"
 #include "CodeM/native/cuda/SpecialOps.h"
@@ -914,7 +915,11 @@ static void maybe_link_transport_op_(const Series& out, const Series& input, std
   link->propagate = [input](const Series& out_sens) {
     Series grad = reduce_broadcasted_sensitivity_to_like_(out_sens, input, "transport");
     if (grad.scalar_type() != input.scalar_type()) grad = grad.to(input.scalar_type());
-    if (grad.platform() != input.platform()) grad = grad.to(input.platform());
+    if (input.platform() == Platform::CUDA && grad.platform() == Platform::CUDA && grad.device_index() != input.device_index()) {
+      grad = grad.to(Platform::CUDA, input.device_index());  // the gradient goes back to the device the input lives on
+    } else if (grad.platform() != input.platform()) {
+      grad = grad.to(input.platform());
+    }
     series_tape::accumulate_sensitivity(input, grad);
   };
   series_tape::bind_source_link(out, std::move(link));
@@ -8046,12 +8051,27 @@ Series Series::contiguous() const {
   return out;
 }
 
-static Series transfer_platform_(const Series& self, Platform target) {
+// `device` names the CUDA device the result lives on: -1 keeps the thread's current device for a Series that comes from
+// another platform, and leaves a CUDA Series where it is.
+static Series transfer_platform_(const Series& self, Platform target, std::int32_t device = -1) {
   if (!self.defined()) PLUSS_FAIL("to: undefined");
   const auto src_platform = self.platform();
-  if (src_platform == target) {
+  if (device >= 0) {
+    PLUSS_CHECK(target == Platform::CUDA, "Series::to: a device number belongs to CUDA only");
+    PLUSS_CHECK(native::cuda::runtime_available(),
+                std::string("Series::to(CUDA, ") + std::to_string(device) + "): CUDA runtime unavailable: " + native::cuda::runtime_error_cstr());
+    PLUSS_CHECK(device < native::cuda::device_count(),
+                "Series::to(CUDA, " + std::to_string(device) + "): there is no CUDA device " + std::to_string(device) +
+                    "; this machine has " + std::to_string(native::cuda::device_count()));
+  }
+  if (src_platform == target && (device < 0 || self.device_index() == device)) {
     return self;
   }
+  const bool between_devices = src_platform == Platform::CUDA && target == Platform::CUDA;
+  const std::int32_t source_device = self.device_index();
+  // The result is allocated on, and any kernel for the copy runs on, the device it is for.
+  std::optional<native::cuda::DeviceGuard> destination;
+  if (target == Platform::CUDA && native::cuda::runtime_available() && device >= 0) destination.emplace(device);
 
   switch (target) {
     case Platform::CPU:
@@ -8086,6 +8106,9 @@ static Series transfer_platform_(const Series& self, Platform target) {
   // The caller asked for the values elsewhere, so gathering a CUDA view on the host is not a hidden fallback.
   Series src = [&] {
     const native::cuda::HostScope scope;
+    // A view is gathered by a kernel, which runs on the device of its values.
+    std::optional<native::cuda::DeviceGuard> holder;
+    if (src_platform == Platform::CUDA && source_device != native::cuda::current_device()) holder.emplace(source_device);
     return self.contiguous();
   }();
   Series out = pluss::codem::factory::empty(src.sizes(), src.scalar_type(), target);
@@ -8098,9 +8121,19 @@ static Series transfer_platform_(const Series& self, Platform target) {
     const bool dst_cuda_device =
         out.storage().location() == StorageLocation::CudaDevice;
     bool copied = false;
-    const void* from = src_cuda_device ? src.device_data() : std::as_const(src).raw_data();
+    const void* from = src_cuda_device ? src.device_data_any() : std::as_const(src).raw_data();
     void* to = dst_cuda_device ? out.device_data() : out.raw_data();
-    if (src_cuda_device && dst_cuda_device) {
+    if (src_cuda_device && !dst_cuda_device && native::cuda::device_count() > 1) native::cuda::synchronize();
+    if (between_devices && src.device_index() != out.device_index()) {
+      // From one GPU to another: over the peer link, or not at all. Nothing is staged in host memory.
+      PLUSS_CHECK(native::cuda::peer_access(out.device_index(), src.device_index()) &&
+                      native::cuda::peer_access(src.device_index(), out.device_index()),
+                  "Series::to(CUDA, " + std::to_string(out.device_index()) + "): device " + std::to_string(src.device_index()) +
+                      " cannot reach device " + std::to_string(out.device_index()) +
+                      " directly (no peer access between them), and values are never copied through the host; "
+                      "use two devices that share a peer link");
+      copied = native::cuda::copy_peer(to, out.device_index(), from, src.device_index(), nbytes);
+    } else if (src_cuda_device && dst_cuda_device) {
       copied = native::cuda::copy_device_to_device(to, from, nbytes);
     } else if (src_cuda_device) {
       copied = native::cuda::copy_device_to_host(to, from, nbytes);
@@ -8125,6 +8158,10 @@ static Series transfer_platform_(const Series& self, Platform target) {
 
 Series Series::to(Platform target) const {
   return transfer_platform_(*this, target);
+}
+
+Series Series::to(Platform target, std::int32_t device) const {
+  return transfer_platform_(*this, target, device);
 }
 
 Series Series::to(Platform target, ScalarType dst) const {

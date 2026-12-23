@@ -10,7 +10,9 @@
 //
 // Replicas are ordinary modules built by the caller with the same architecture; DataParallel never builds them. Every
 // replica must live on the primary's platform and hold the primary's type: a gradient is never moved to the host to
-// be combined.
+// be combined. On CUDA each replica may live on its own device (replica r on cuda r, say): its shard is moved there,
+// its work runs inside a pluss::cuda::DeviceGuard for it, and the gradients come to the primary's device over the peer
+// link, where they are combined and the optimizer steps.
 
 #include "NodeK/NN/modules/Module.h"
 #include "NodeK/NN/modules/loss/Loss.h"
@@ -18,7 +20,10 @@
 #include "pluss/tils/kit/parallel.h"
 
 #include <cstdint>
+#include <algorithm>
+#include <cmath>
 #include <functional>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -33,7 +38,25 @@ enum class BufferPolicy : std::uint8_t {
   Average = 2,  // the buffers of all replicas are averaged by shard size, and the average goes to every replica
 };
 
+// How the gradients of replicas on different CUDA devices come together. Both give the same sums up to rounding.
+enum class Reduce : std::uint8_t {
+  Peer = 0,  // each replica's gradients are copied to the primary's device, over the peer link, and added there
+  Collective = 1,  // an all-reduce across the devices; an error when the collective library cannot be loaded
+  Auto = 2,  // Collective when it can be loaded and every replica has a device of its own, else Peer
+};
+
+// How the rows of a batch are shared among the replicas. The gradients are combined by shard size either way, so the
+// step does not change with the choice, only the time it takes.
+enum class Shards : std::uint8_t {
+  Equal = 0,  // row counts differ by at most one
+  Speed = 1,  // proportional to the speed of each replica's device times the share of its memory that is free
+  Given = 2,  // proportional to DataParallelOptions::weights
+};
+
 struct DataParallelOptions {
+  Reduce reduce = Reduce::Peer;
+  Shards shards = Shards::Equal;
+  std::vector<double> weights;  // one positive number per replica, read when shards is Given
   BufferPolicy buffers = BufferPolicy::Refuse;
   // How a shard's loss was reduced over its rows, which fixes the weight of a shard in the combined gradient: Mean
   // weighs a shard by its share of the rows, Sum counts every shard once. None is refused.
@@ -45,10 +68,66 @@ struct DataParallelOptions {
 // cut for that replica, in the order they were given to step().
 using ShardLoss = std::function<Series(std::int64_t replica, const std::vector<Series>& shard)>;
 
+// Cuts `batch` along dimension 0 into one shard per weight, with row counts proportional to the weights, every shard
+// holding at least one row and the counts adding up to the rows of the batch.
+inline std::vector<Series> split(const Series& batch, const std::vector<double>& weights) {
+  PLUSS_CHECK(batch.defined() && batch.dim() >= 1, "pluss::nn::parallel::split: the batch must have at least one dimension");
+  const std::int64_t parts = static_cast<std::int64_t>(weights.size());
+  PLUSS_CHECK(parts >= 1, "pluss::nn::parallel::split: at least one weight is needed");
+  double sum = 0.0;
+  for (double w : weights) {
+    PLUSS_CHECK(w > 0.0 && std::isfinite(w), "pluss::nn::parallel::split: every weight must be positive and finite");
+    sum += w;
+  }
+  const std::int64_t rows = batch.sizes()[0];
+  PLUSS_CHECK(rows >= parts,
+              "pluss::nn::parallel::split: " + std::to_string(rows) + " rows cannot fill " + std::to_string(parts) +
+                  " shards: a shard would be empty");
+  // One row each, then the rest by the largest remainder of the proportional shares.
+  std::vector<std::int64_t> count(static_cast<std::size_t>(parts), 1);
+  const std::int64_t rest = rows - parts;
+  std::vector<double> share(static_cast<std::size_t>(parts));
+  std::int64_t given = 0;
+  for (std::int64_t i = 0; i < parts; ++i) {
+    const double exact = static_cast<double>(rest) * weights[static_cast<std::size_t>(i)] / sum;
+    const auto whole = static_cast<std::int64_t>(std::floor(exact));
+    count[static_cast<std::size_t>(i)] += whole;
+    share[static_cast<std::size_t>(i)] = exact - static_cast<double>(whole);
+    given += whole;
+  }
+  std::vector<std::size_t> order(static_cast<std::size_t>(parts));
+  for (std::size_t i = 0; i < order.size(); ++i) order[i] = i;
+  std::stable_sort(order.begin(), order.end(), [&](std::size_t a, std::size_t b) { return share[a] > share[b]; });
+  for (std::int64_t k = 0; k < rest - given; ++k) ++count[order[static_cast<std::size_t>(k)]];
+  std::vector<Series> shards;
+  shards.reserve(static_cast<std::size_t>(parts));
+  std::int64_t at = 0;
+  for (std::int64_t i = 0; i < parts; ++i) {
+    shards.push_back(batch.slice(0, at, at + count[static_cast<std::size_t>(i)]));
+    at += count[static_cast<std::size_t>(i)];
+  }
+  return shards;
+}
+
 namespace detail {
 
 inline Series scalar_like(double value, const Series& like) {
   return pluss::make_series(value, Config{}.with_dtype(like.scalar_type()).with_platform(like.platform()));
+}
+
+// Holds the device of a CUDA Series for a scope; does nothing for any other.
+inline std::optional<pluss::cuda::DeviceGuard> guard_for(const Series& on) {
+  if (on.defined() && on.platform() == pluss::pCUDA) return std::optional<pluss::cuda::DeviceGuard>(std::in_place, on.device_index());
+  return std::nullopt;
+}
+
+// `value` where `like` lives: the same Series when it already is there, a copy over the peer link when only the device
+// differs.
+inline Series place_like(const Series& value, const Series& like) {
+  if (value.platform() == pluss::pCUDA && like.platform() == pluss::pCUDA && value.device_index() != like.device_index()) {
+    return value.to(pluss::pCUDA, like.device_index());
+  }
+  return value;
 }
 
 }  // namespace detail
@@ -85,6 +164,7 @@ inline std::vector<Series> combine(const std::vector<std::vector<Series>>& packs
   PLUSS_CHECK(weights.size() == packs.size(),
               name + ": " + std::to_string(weights.size()) + " weights for " + std::to_string(packs.size()) + " packs");
   const std::size_t count = packs.front().size();
+  // The sums are made on the device of the first pack (the primary's); the other packs come to it.
   for (std::size_t i = 0; i < packs.size(); ++i) {
     PLUSS_CHECK(packs[i].size() == count, name + ": pack " + std::to_string(i) + " holds " + std::to_string(packs[i].size()) +
                                               " gradients but pack 0 holds " + std::to_string(count));
@@ -93,8 +173,11 @@ inline std::vector<Series> combine(const std::vector<std::vector<Series>>& packs
   out.reserve(count);
   for (std::size_t k = 0; k < count; ++k) {
     Series sum = pluss::series::undefined();
+    Series home = pluss::series::undefined();  // the first gradient of the position: where the sum is made
+    for (std::size_t i = 0; i < packs.size(); ++i) if (packs[i][k].defined()) { home = packs[i][k]; break; }
+    const auto on_home = guard_for(home);
     for (std::size_t i = 0; i < packs.size(); ++i) {
-      const Series& g = packs[i][k];
+      const Series g = place_like(packs[i][k], home);
       if (!g.defined()) continue;
       PLUSS_CHECK(!sum.defined() || (g.sizes() == sum.sizes() && g.platform() == sum.platform() &&
                                      g.scalar_type() == sum.scalar_type()),
@@ -170,11 +253,12 @@ class DataParallel {
     PLUSS_CHECK(options_.reduction != LossReduction::None,
                 "pluss::nn::parallel::DataParallel::step: the reduction must be Mean or Sum, not None");
     const std::int64_t replicas = size();
+    const std::vector<double> shard_weights = shard_weights_();
     std::vector<std::vector<Series>> shards(static_cast<std::size_t>(replicas));
     for (std::size_t t = 0; t < batch.size(); ++t) {
       PLUSS_CHECK(batch[t].defined() && batch[t].dim() >= 1 && batch[t].sizes()[0] == batch.front().sizes()[0],
                   "pluss::nn::parallel::DataParallel::step: every tensor of the batch needs the same number of rows");
-      auto cut = split(batch[t], replicas);
+      auto cut = shard_weights.empty() ? split(batch[t], replicas) : split(batch[t], shard_weights);
       for (std::int64_t r = 0; r < replicas; ++r) shards[static_cast<std::size_t>(r)].push_back(std::move(cut[static_cast<std::size_t>(r)]));
     }
     std::vector<double> weights(static_cast<std::size_t>(replicas), 1.0);
@@ -194,10 +278,20 @@ class DataParallel {
 
     auto run = [&](std::int64_t r) {
       Module& model = *replicas_[static_cast<std::size_t>(r)];
-      model.train(training);
       auto params = model.parameters();
+      // A replica on a CUDA device computes on it, whichever thread runs it.
+      const auto on_device = detail::guard_for(anchor_(model));
+      auto& mine = shards[static_cast<std::size_t>(r)];
+      if (anchor_(model).platform() == pluss::pCUDA) {
+        for (Series& part : mine) {
+          if (part.platform() != pluss::pCUDA || part.device_index() != anchor_(model).device_index()) {
+            part = part.to(pluss::pCUDA, anchor_(model).device_index());
+          }
+        }
+      }
+      model.train(training);
       pluss::codem::series_tape::prepare_tracked_leaves(std::span<Series* const>(params.data(), params.size()));
-      Series value = loss(r, shards[static_cast<std::size_t>(r)]);
+      Series value = loss(r, mine);
       PLUSS_CHECK(value.defined() && value.numel() == 1,
                   "pluss::nn::parallel::DataParallel::step: the loss of replica " + std::to_string(r) + " must be one number");
       value.reverse();
@@ -217,17 +311,21 @@ class DataParallel {
     }
 
     const bool mean = options_.reduction == LossReduction::Mean;
-    const std::vector<Series> combined = mean ? average(grads, weights) : total(grads);
+    const std::vector<Series> combined = reduce_(grads, weights, mean);
     if (options_.buffers == BufferPolicy::Average && replicas > 1) average_buffers_(weights);
-    optimizer_->step(combined);
+    {
+      const auto on_primary = detail::guard_for(anchor_(*replicas_.front()));
+      optimizer_->step(combined);
+    }
 
     sync();
 
     double weight_sum = 0.0;
     for (const double w : weights) weight_sum += w;
     Series whole = pluss::series::undefined();
+    const auto on_home = detail::guard_for(anchor_(*replicas_.front()));
     for (std::int64_t r = 0; r < replicas; ++r) {
-      const Series& v = loss_values[static_cast<std::size_t>(r)];
+      const Series v = detail::place_like(loss_values[static_cast<std::size_t>(r)], anchor_(*replicas_.front()));
       const double w = mean ? weights[static_cast<std::size_t>(r)] / weight_sum : 1.0;
       const Series part = v.mul(detail::scalar_like(w, v));
       whole = whole.defined() ? whole.add(part) : part;
@@ -240,13 +338,98 @@ class DataParallel {
   }
 
  private:
+  // One parameter of the model, which says where the model lives; undefined when it has none.
+  static Series anchor_(Module& model) {
+    const auto params = model.parameters();
+    return params.empty() ? pluss::series::undefined() : *params.front();
+  }
+
+  // True when the replicas sit on distinct CUDA devices, which is what an all-reduce needs.
+  // The weights that cut a batch, or none for equal shards.
+  std::vector<double> shard_weights_() {
+    if (options_.shards == Shards::Equal) return {};
+    const std::size_t replicas = replicas_.size();
+    if (options_.shards == Shards::Given) {
+      PLUSS_CHECK(options_.weights.size() == replicas,
+                  "pluss::nn::parallel::DataParallel: " + std::to_string(options_.weights.size()) + " weights for " +
+                      std::to_string(replicas) + " replicas; Shards::Given needs one per replica");
+      return options_.weights;
+    }
+    if (speeds_.empty()) {
+      for (Module* model : replicas_) {
+        const Series& on = anchor_(*model);
+        PLUSS_CHECK(on.platform() == pluss::pCUDA,
+                    "pluss::nn::parallel::DataParallel: Shards::Speed measures CUDA devices, and a replica is on the CPU; "
+                    "use Shards::Given to weigh it");
+        const std::int32_t d = on.device_index();
+        const double total = static_cast<double>(pluss::cuda::total_memory(d));
+        speeds_.push_back(pluss::cuda::speed(d) * (total > 0.0 ? static_cast<double>(pluss::cuda::free_memory(d)) / total : 0.0));
+      }
+    }
+    return speeds_;
+  }
+
+  bool distinct_devices_() const {
+    std::vector<std::int32_t> seen;
+    for (Module* replica : replicas_) {
+      const Series a = anchor_(*replica);
+      if (!a.defined() || a.platform() != pluss::pCUDA) return false;
+      if (std::find(seen.begin(), seen.end(), a.device_index()) != seen.end()) return false;
+      seen.push_back(a.device_index());
+    }
+    return replicas_.size() > 1;
+  }
+
+  // The combined gradients, on the primary's device.
+  std::vector<Series> reduce_(std::vector<std::vector<Series>>& grads, const std::vector<double>& weights, bool mean) {
+    bool collective = options_.reduce == Reduce::Collective;
+    if (options_.reduce == Reduce::Auto) collective = distinct_devices_() && pluss::cuda::collective_available();
+    if (!collective) return mean ? average(grads, weights) : total(grads);
+    PLUSS_CHECK(distinct_devices_(),
+                "pluss::nn::parallel::DataParallel::step: Reduce::Collective needs every replica on a CUDA device of its own");
+    PLUSS_CHECK(pluss::cuda::collective_available(),
+                std::string("pluss::nn::parallel::DataParallel::step: Reduce::Collective was asked for but ") + pluss::cuda::collective_error());
+    double weight_sum = 0.0;
+    for (const double w : weights) weight_sum += w;
+    const std::size_t count = grads.front().size();
+    std::vector<Series> out;
+    out.reserve(count);
+    for (std::size_t k = 0; k < count; ++k) {
+      bool all_defined = true;
+      for (const auto& pack : grads) all_defined = all_defined && pack[k].defined();
+      if (!all_defined) {  // a gradient some replica never made: the peer path treats it as zero
+        std::vector<std::vector<Series>> one;
+        for (const auto& pack : grads) one.push_back({pack[k]});
+        out.push_back((mean ? average(one, weights) : total(one)).front());
+        continue;
+      }
+      // Each replica weighs its own gradient, then the sum over the devices is the weighted mean.
+      std::vector<Series> parts;
+      for (std::size_t r = 0; r < grads.size(); ++r) {
+        const auto on_device = detail::guard_for(grads[r][k]);
+        const double w = mean ? weights[r] / weight_sum : 1.0;
+        parts.push_back(grads[r][k].detach().mul(detail::scalar_like(w, grads[r][k])).contiguous());
+      }
+      pluss::cuda::all_reduce(parts);
+      out.push_back(parts.front());
+    }
+    return out;
+  }
+
   static void copy_(const Series& from, Series& to) {
     if (!from.defined()) {
       to = pluss::series::undefined();
       return;
     }
     const bool tracks = to.defined() ? to.tracks_slope() : from.tracks_slope();
-    Series fresh = from.detach().clone();
+    // A replica on another CUDA device gets the values over the peer link; on the same device it gets a copy.
+    Series fresh = to.defined() && to.platform() == pluss::pCUDA && from.platform() == pluss::pCUDA &&
+                           to.device_index() != from.device_index()
+                       ? from.detach().to(pluss::pCUDA, to.device_index())
+                       : [&] {
+                           const auto here = detail::guard_for(from);
+                           return from.detach().clone();
+                         }();
     fresh.tracks_slope_(tracks);
     to = std::move(fresh);
   }
@@ -286,6 +469,8 @@ class DataParallel {
                           "replicas must share one platform, and nothing is copied through the host");
         PLUSS_CHECK(a.scalar_type() == b.scalar_type(),
                     who + ": parameter " + params[k].name + " has a different type from the primary's");
+        PLUSS_CHECK(b.device_index() == params[0].series->device_index(),
+                    who + ": its parameters are spread over more than one CUDA device; one replica lives on one device");
       }
       const auto buffers = replicas_[r]->named_buffers();
       PLUSS_CHECK(buffers.size() == reference_buffers.size(),
@@ -301,6 +486,7 @@ class DataParallel {
   }
 
   std::vector<Module*> replicas_;
+  std::vector<double> speeds_;
   optim::Optimizer* optimizer_;
   DataParallelOptions options_;
 };

@@ -199,21 +199,21 @@ bool positions_(bool largest, const Series& a, std::int64_t dim, Series& out) {
 
 } // namespace
 
-bool run_sum_reduction(const Series& a, Series& out) noexcept { return numbers_(Fold::Sum, false, a, out); }
-bool run_sum_reduction(const Series& a, std::int64_t dim, Series& out) noexcept { return numbers_(Fold::Sum, false, a, dim, out); }
-bool run_prod_reduction(const Series& a, Series& out) noexcept { return numbers_(Fold::Prod, false, a, out); }
-bool run_prod_reduction(const Series& a, std::int64_t dim, Series& out) noexcept { return numbers_(Fold::Prod, false, a, dim, out); }
-bool run_mean_reduction(const Series& a, Series& out) noexcept { return numbers_(Fold::Sum, true, a, out); }
-bool run_mean_reduction(const Series& a, std::int64_t dim, Series& out) noexcept { return numbers_(Fold::Sum, true, a, dim, out); }
-bool run_amax_reduction(const Series& a, Series& out) noexcept { return numbers_(Fold::Max, false, a, out); }
-bool run_amax_reduction(const Series& a, std::int64_t dim, Series& out) noexcept { return numbers_(Fold::Max, false, a, dim, out); }
-bool run_amin_reduction(const Series& a, Series& out) noexcept { return numbers_(Fold::Min, false, a, out); }
-bool run_amin_reduction(const Series& a, std::int64_t dim, Series& out) noexcept { return numbers_(Fold::Min, false, a, dim, out); }
-bool run_all_reduction(const Series& a, Series& out) noexcept { return a.numel() > 0 && logical_(Fold::All, flat_(a), 0, out); }
-bool run_all_reduction(const Series& a, std::int64_t dim, Series& out) noexcept { return logical_(Fold::All, a, dim, out); }
-bool run_any_reduction(const Series& a, Series& out) noexcept { return a.numel() > 0 && logical_(Fold::Any, flat_(a), 0, out); }
-bool run_any_reduction(const Series& a, std::int64_t dim, Series& out) noexcept { return logical_(Fold::Any, a, dim, out); }
-bool run_argmax_reduction(const Series& a, std::int64_t dim, Series& out) noexcept { return positions_(true, a, dim, out); }
-bool run_argmin_reduction(const Series& a, std::int64_t dim, Series& out) noexcept { return positions_(false, a, dim, out); }
+bool run_sum_reduction(const Series& a, Series& out) { return numbers_(Fold::Sum, false, a, out); }
+bool run_sum_reduction(const Series& a, std::int64_t dim, Series& out) { return numbers_(Fold::Sum, false, a, dim, out); }
+bool run_prod_reduction(const Series& a, Series& out) { return numbers_(Fold::Prod, false, a, out); }
+bool run_prod_reduction(const Series& a, std::int64_t dim, Series& out) { return numbers_(Fold::Prod, false, a, dim, out); }
+bool run_mean_reduction(const Series& a, Series& out) { return numbers_(Fold::Sum, true, a, out); }
+bool run_mean_reduction(const Series& a, std::int64_t dim, Series& out) { return numbers_(Fold::Sum, true, a, dim, out); }
+bool run_amax_reduction(const Series& a, Series& out) { return numbers_(Fold::Max, false, a, out); }
+bool run_amax_reduction(const Series& a, std::int64_t dim, Series& out) { return numbers_(Fold::Max, false, a, dim, out); }
+bool run_amin_reduction(const Series& a, Series& out) { return numbers_(Fold::Min, false, a, out); }
+bool run_amin_reduction(const Series& a, std::int64_t dim, Series& out) { return numbers_(Fold::Min, false, a, dim, out); }
+bool run_all_reduction(const Series& a, Series& out) { return a.numel() > 0 && logical_(Fold::All, flat_(a), 0, out); }
+bool run_all_reduction(const Series& a, std::int64_t dim, Series& out) { return logical_(Fold::All, a, dim, out); }
+bool run_any_reduction(const Series& a, Series& out) { return a.numel() > 0 && logical_(Fold::Any, flat_(a), 0, out); }
+bool run_any_reduction(const Series& a, std::int64_t dim, Series& out) { return logical_(Fold::Any, a, dim, out); }
+bool run_argmax_reduction(const Series& a, std::int64_t dim, Series& out) { return positions_(true, a, dim, out); }
+bool run_argmin_reduction(const Series& a, std::int64_t dim, Series& out) { return positions_(false, a, dim, out); }
 
 } // namespace pluss::codem::native::cuda

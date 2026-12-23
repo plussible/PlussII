@@ -18,6 +18,33 @@ std::int32_t device_count() noexcept;
 std::int32_t runtime_version() noexcept;
 std::int32_t driver_version() noexcept;
 const char* primary_device_name() noexcept;
+// The name of device `index`, or an empty text when there is no such device.
+std::string device_name(std::int32_t index);
+// Bytes free and in all on device `index`, read without changing the current device; false when it cannot be read.
+bool memory_info(std::int32_t index, std::size_t& free_bytes, std::size_t& total_bytes) noexcept;
+
+// The device this thread computes on and allocates on, as cudaGetDevice reports it. Every CUDA allocation, kernel
+// launch and library handle of the thread belongs to it. A Series remembers the device it was allocated on, and a
+// kernel refuses a Series of another device (SeriesBase::device_data()), so work on device k runs inside a DeviceGuard(k).
+std::int32_t current_device() noexcept;
+// Makes `index` the thread's device. False when there is no such device.
+bool set_device(std::int32_t index) noexcept;
+// Sets the thread's device for a scope and puts the previous one back, as c10::cuda::CUDAGuard does.
+class DeviceGuard {
+ public:
+  explicit DeviceGuard(std::int32_t index);
+  ~DeviceGuard();
+  DeviceGuard(const DeviceGuard&) = delete;
+  DeviceGuard& operator=(const DeviceGuard&) = delete;
+ private:
+  std::int32_t previous_{-1};
+};
+// True when device `to` can read the memory of device `from` directly (peer access), which is what a copy between them
+// needs. A device always reaches itself.
+bool peer_access(std::int32_t to, std::int32_t from) noexcept;
+// Copies `nbytes` from device `src_device` to device `dst_device` over the peer link; the data never visits the host.
+// False when no peer link exists or the copy failed.
+bool copy_peer(void* dst, std::int32_t dst_device, const void* src, std::int32_t src_device, std::size_t nbytes) noexcept;
 std::int32_t primary_device_cc_major() noexcept;
 std::int32_t primary_device_cc_minor() noexcept;
 std::size_t primary_device_global_memory_bytes() noexcept;

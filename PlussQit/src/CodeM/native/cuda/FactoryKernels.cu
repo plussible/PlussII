@@ -346,7 +346,7 @@ bool valid_complex_args_(const Series& real, const Series& imag, const Series& o
 
 } // namespace
 
-bool run_fill_factory(Series& out, double value) noexcept {
+bool run_fill_factory(Series& out, double value) {
   if (!valid_output_(out)) {
     return false;
   }
@@ -365,7 +365,7 @@ bool run_fill_factory(Series& out, double value) noexcept {
   return dispatch_numeric_(out.scalar_type(), launcher);
 }
 
-bool run_arange_factory(Series& out, double start, double step) noexcept {
+bool run_arange_factory(Series& out, double start, double step) {
   if (!valid_output_(out)) {
     return false;
   }
@@ -376,7 +376,7 @@ bool run_arange_factory(Series& out, double start, double step) noexcept {
   return dispatch_numeric_(out.scalar_type(), launcher);
 }
 
-bool run_linspace_factory(Series& out, double start, double end) noexcept {
+bool run_linspace_factory(Series& out, double start, double end) {
   if (!valid_output_(out)) {
     return false;
   }
@@ -398,7 +398,7 @@ bool run_linspace_factory(Series& out, double start, double end) noexcept {
   }
 }
 
-bool run_eye_factory(Series& out, std::int64_t n, std::int64_t m) noexcept {
+bool run_eye_factory(Series& out, std::int64_t n, std::int64_t m) {
   if (!valid_output_(out) || n < 0 || m < 0 || out.dim() != 2 || out.size(0) != n || out.size(1) != m) {
     return false;
   }
@@ -410,7 +410,7 @@ bool run_eye_factory(Series& out, std::int64_t n, std::int64_t m) noexcept {
   return dispatch_numeric_(out.scalar_type(), launcher);
 }
 
-bool run_uniform_factory(Series& out, std::uint64_t seed, double lo, double hi) noexcept {
+bool run_uniform_factory(Series& out, std::uint64_t seed, double lo, double hi) {
   seed = pluss::tils::seed_or_next(seed);
   if (!valid_output_(out)) {
     return false;
@@ -429,7 +429,7 @@ bool run_uniform_factory(Series& out, std::uint64_t seed, double lo, double hi) 
   }
 }
 
-bool run_normal_factory(Series& out, std::uint64_t seed, double mean, double stddev) noexcept {
+bool run_normal_factory(Series& out, std::uint64_t seed, double mean, double stddev) {
   seed = pluss::tils::seed_or_next(seed);
   if (!valid_output_(out)) {
     return false;
@@ -448,7 +448,7 @@ bool run_normal_factory(Series& out, std::uint64_t seed, double mean, double std
   }
 }
 
-bool run_randint_factory(Series& out, std::uint64_t seed, std::int64_t lo, std::int64_t hi) noexcept {
+bool run_randint_factory(Series& out, std::uint64_t seed, std::int64_t lo, std::int64_t hi) {
   seed = pluss::tils::seed_or_next(seed);
   if (!valid_output_(out) || hi <= lo) {
     return false;
@@ -460,7 +460,7 @@ bool run_randint_factory(Series& out, std::uint64_t seed, std::int64_t lo, std::
   return dispatch_numeric_(out.scalar_type(), launcher);
 }
 
-bool run_bernoulli_factory(Series& out, std::uint64_t seed, double p) noexcept {
+bool run_bernoulli_factory(Series& out, std::uint64_t seed, double p) {
   seed = pluss::tils::seed_or_next(seed);
   if (!valid_output_(out) || !(p >= 0.0 && p <= 1.0)) {
     return false;
@@ -472,7 +472,7 @@ bool run_bernoulli_factory(Series& out, std::uint64_t seed, double p) noexcept {
   return dispatch_numeric_(out.scalar_type(), launcher);
 }
 
-bool run_randperm_factory(Series& out, std::uint64_t seed) noexcept {
+bool run_randperm_factory(Series& out, std::uint64_t seed) {
   if (!valid_output_(out) || out.dim() != 1) {
     return false;
   }
@@ -491,7 +491,7 @@ bool run_randperm_factory(Series& out, std::uint64_t seed) noexcept {
   return order.defined() && run_cast(order, out);
 }
 
-bool run_complex_factory(const Series& real, const Series& imag, Series& out) noexcept {
+bool run_complex_factory(const Series& real, const Series& imag, Series& out) {
   if (!valid_complex_args_(real, imag, out)) {
     return false;
   }
@@ -517,7 +517,7 @@ bool run_complex_factory(const Series& real, const Series& imag, Series& out) no
   return false;
 }
 
-bool run_polar_factory(const Series& abs, const Series& angle, Series& out) noexcept {
+bool run_polar_factory(const Series& abs, const Series& angle, Series& out) {
   if (!valid_complex_args_(abs, angle, out)) {
     return false;
   }

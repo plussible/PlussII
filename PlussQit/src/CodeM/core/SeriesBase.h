@@ -108,6 +108,10 @@ public:
   bool is_cuda() const noexcept { return platform() == Platform::CUDA; }
   bool is_mps() const noexcept { return platform() == Platform::MPS; }
   bool is_pinned() const noexcept { return false; }
+  // The CUDA device holding the values: 0, 1, ... on CUDA, -1 on any other platform.
+  std::int32_t device_index() const noexcept {
+    return defined() && impl_->storage().location() == StorageLocation::CudaDevice ? impl_->storage().device() : -1;
+  }
 
   // The reverse-mode node behind this value, if any -- std::nullopt for a
   // leaf or a value that never flowed through a tracked op. See
@@ -129,7 +133,11 @@ public:
   std::byte* raw_data(std::source_location from = std::source_location::current());
   const std::byte* raw_data(std::source_location from = std::source_location::current()) const;
   // The same pointer for code that hands it to the GPU (CUDA kernels and library calls only).
+  // On a machine with several GPUs a Series of another device than the thread's current one raises pluss::Error: run the
+  // work inside a pluss::cuda::DeviceGuard on the Series' device, or move the Series with to().
   std::byte* device_data() const;
+  // The pointer with no device check, for the code that moves values between devices.
+  std::byte* device_data_any() const;
 
 protected:
   pluss::msharp::intrusive_ptr<SeriesImpl> impl_{nullptr};

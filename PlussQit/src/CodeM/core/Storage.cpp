@@ -184,6 +184,7 @@ Storage Storage::cuda_device(std::size_t nbytes) {
   if (nbytes == 0) {
     return storage;
   }
+  storage.device_ = native::cuda::current_device();  // the allocation below lands on the thread's device
   void* p = nullptr;
   if (!native::cuda::allocate_device(&p, nbytes) || p == nullptr) {
     throw_error("Storage::cuda_device: " + native::cuda::describe_allocation_failure(nbytes));

@@ -95,28 +95,28 @@ bool supports_where_elementwise(const Series& cond, const Series& a, const Serie
 }
 
 #if !(defined(PLUSS_HAS_CUDA) && PLUSS_HAS_CUDA)
-bool run_complex_part(ComplexPart, const Series&, Series&) noexcept {
+bool run_complex_part(ComplexPart, const Series&, Series&) {
   return false;
 }
 
-bool run_unary_elementwise(native::cpu::UnaryOpId, const Series&, Series&) noexcept {
+bool run_unary_elementwise(native::cpu::UnaryOpId, const Series&, Series&) {
   return false;
 }
 
-bool run_binary_elementwise(native::cpu::BinaryOpId, const Series&, const Series&, Series&) noexcept {
+bool run_binary_elementwise(native::cpu::BinaryOpId, const Series&, const Series&, Series&) {
   return false;
 }
 
-bool run_where_elementwise(const Series&, const Series&, const Series&, Series&) noexcept {
+bool run_where_elementwise(const Series&, const Series&, const Series&, Series&) {
   return false;
 }
 
-bool run_clamp(const Series&, double, double, Series&) noexcept { return false; }
-bool run_bitwise(BitwiseOp, const Series&, const Series&, Series&) noexcept { return false; }
-bool run_math(MathOp, const Series&, const Series&, Series&) noexcept { return false; }
-bool run_cast(const Series&, Series&) noexcept { return false; }
-bool run_remainder(const Series&, const Series&, Series&, bool) noexcept { return false; }
-bool run_copy(const Series&, Series&) noexcept { return false; }
+bool run_clamp(const Series&, double, double, Series&) { return false; }
+bool run_bitwise(BitwiseOp, const Series&, const Series&, Series&) { return false; }
+bool run_math(MathOp, const Series&, const Series&, Series&) { return false; }
+bool run_cast(const Series&, Series&) { return false; }
+bool run_remainder(const Series&, const Series&, Series&, bool) { return false; }
+bool run_copy(const Series&, Series&) { return false; }
 #endif
 
 } // namespace pluss::codem::native::cuda

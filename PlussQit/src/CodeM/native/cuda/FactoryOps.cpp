@@ -200,34 +200,34 @@ bool supports_randn_factory_baseline(ScalarType dtype) noexcept {
 }
 
 #if !(defined(PLUSS_HAS_CUDA) && PLUSS_HAS_CUDA)
-bool run_fill_factory(Series& out, double value) noexcept {
+bool run_fill_factory(Series& out, double value) {
   (void)out;
   (void)value;
   return false;
 }
 
-bool run_arange_factory(Series& out, double start, double step) noexcept {
+bool run_arange_factory(Series& out, double start, double step) {
   (void)out;
   (void)start;
   (void)step;
   return false;
 }
 
-bool run_linspace_factory(Series& out, double start, double end) noexcept {
+bool run_linspace_factory(Series& out, double start, double end) {
   (void)out;
   (void)start;
   (void)end;
   return false;
 }
 
-bool run_eye_factory(Series& out, std::int64_t n, std::int64_t m) noexcept {
+bool run_eye_factory(Series& out, std::int64_t n, std::int64_t m) {
   (void)out;
   (void)n;
   (void)m;
   return false;
 }
 
-bool run_uniform_factory(Series& out, std::uint64_t seed, double lo, double hi) noexcept {
+bool run_uniform_factory(Series& out, std::uint64_t seed, double lo, double hi) {
   (void)out;
   (void)seed;
   (void)lo;
@@ -235,7 +235,7 @@ bool run_uniform_factory(Series& out, std::uint64_t seed, double lo, double hi) 
   return false;
 }
 
-bool run_normal_factory(Series& out, std::uint64_t seed, double mean, double stddev) noexcept {
+bool run_normal_factory(Series& out, std::uint64_t seed, double mean, double stddev) {
   (void)out;
   (void)seed;
   (void)mean;
@@ -243,7 +243,7 @@ bool run_normal_factory(Series& out, std::uint64_t seed, double mean, double std
   return false;
 }
 
-bool run_randint_factory(Series& out, std::uint64_t seed, std::int64_t lo, std::int64_t hi) noexcept {
+bool run_randint_factory(Series& out, std::uint64_t seed, std::int64_t lo, std::int64_t hi) {
   (void)out;
   (void)seed;
   (void)lo;
@@ -251,27 +251,27 @@ bool run_randint_factory(Series& out, std::uint64_t seed, std::int64_t lo, std::
   return false;
 }
 
-bool run_bernoulli_factory(Series& out, std::uint64_t seed, double p) noexcept {
+bool run_bernoulli_factory(Series& out, std::uint64_t seed, double p) {
   (void)out;
   (void)seed;
   (void)p;
   return false;
 }
 
-bool run_randperm_factory(Series& out, std::uint64_t seed) noexcept {
+bool run_randperm_factory(Series& out, std::uint64_t seed) {
   (void)out;
   (void)seed;
   return false;
 }
 
-bool run_complex_factory(const Series& real, const Series& imag, Series& out) noexcept {
+bool run_complex_factory(const Series& real, const Series& imag, Series& out) {
   (void)real;
   (void)imag;
   (void)out;
   return false;
 }
 
-bool run_polar_factory(const Series& abs, const Series& angle, Series& out) noexcept {
+bool run_polar_factory(const Series& abs, const Series& angle, Series& out) {
   (void)abs;
   (void)angle;
   (void)out;

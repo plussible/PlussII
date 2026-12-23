@@ -176,22 +176,22 @@ bool supports_arg_extrema_reduction(const Series& a, std::int64_t dim) noexcept 
 }
 
 #if !(defined(PLUSS_HAS_CUDA) && PLUSS_HAS_CUDA)
-bool run_sum_reduction(const Series&, Series&) noexcept { return false; }
-bool run_sum_reduction(const Series&, std::int64_t, Series&) noexcept { return false; }
-bool run_prod_reduction(const Series&, Series&) noexcept { return false; }
-bool run_prod_reduction(const Series&, std::int64_t, Series&) noexcept { return false; }
-bool run_mean_reduction(const Series&, Series&) noexcept { return false; }
-bool run_mean_reduction(const Series&, std::int64_t, Series&) noexcept { return false; }
-bool run_amax_reduction(const Series&, Series&) noexcept { return false; }
-bool run_amax_reduction(const Series&, std::int64_t, Series&) noexcept { return false; }
-bool run_amin_reduction(const Series&, Series&) noexcept { return false; }
-bool run_amin_reduction(const Series&, std::int64_t, Series&) noexcept { return false; }
-bool run_all_reduction(const Series&, Series&) noexcept { return false; }
-bool run_all_reduction(const Series&, std::int64_t, Series&) noexcept { return false; }
-bool run_any_reduction(const Series&, Series&) noexcept { return false; }
-bool run_any_reduction(const Series&, std::int64_t, Series&) noexcept { return false; }
-bool run_argmax_reduction(const Series&, std::int64_t, Series&) noexcept { return false; }
-bool run_argmin_reduction(const Series&, std::int64_t, Series&) noexcept { return false; }
+bool run_sum_reduction(const Series&, Series&) { return false; }
+bool run_sum_reduction(const Series&, std::int64_t, Series&) { return false; }
+bool run_prod_reduction(const Series&, Series&) { return false; }
+bool run_prod_reduction(const Series&, std::int64_t, Series&) { return false; }
+bool run_mean_reduction(const Series&, Series&) { return false; }
+bool run_mean_reduction(const Series&, std::int64_t, Series&) { return false; }
+bool run_amax_reduction(const Series&, Series&) { return false; }
+bool run_amax_reduction(const Series&, std::int64_t, Series&) { return false; }
+bool run_amin_reduction(const Series&, Series&) { return false; }
+bool run_amin_reduction(const Series&, std::int64_t, Series&) { return false; }
+bool run_all_reduction(const Series&, Series&) { return false; }
+bool run_all_reduction(const Series&, std::int64_t, Series&) { return false; }
+bool run_any_reduction(const Series&, Series&) { return false; }
+bool run_any_reduction(const Series&, std::int64_t, Series&) { return false; }
+bool run_argmax_reduction(const Series&, std::int64_t, Series&) { return false; }
+bool run_argmin_reduction(const Series&, std::int64_t, Series&) { return false; }
 #endif
 
 } // namespace pluss::codem::native::cuda

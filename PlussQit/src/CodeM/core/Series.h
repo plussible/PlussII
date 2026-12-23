@@ -1842,6 +1842,8 @@ public:
   // Torch-like transfer/cast entrypoints.
   // Non-CPU backend support is incremental (MPS currently supports a subset).
   Series to(Platform target) const;
+  // To CUDA device `device` (0, 1, ...): from the CPU, or from another GPU over the peer link (never through the host).
+  Series to(Platform target, std::int32_t device) const;
   Series to(Platform target, ScalarType st) const;
   Series clone() const;
   Series transpose(std::int64_t dim0, std::int64_t dim1) const;

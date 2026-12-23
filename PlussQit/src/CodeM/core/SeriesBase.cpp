@@ -122,6 +122,20 @@ std::byte* SeriesBase::raw_data(std::source_location from) {
 }
 std::byte* SeriesBase::device_data() const {
   if (!defined()) throw_error("SeriesBase: undefined");
+  if (impl_->storage().location() == StorageLocation::CudaDevice && native::cuda::device_count() > 1) {
+    const std::int32_t held = impl_->storage().device();
+    const std::int32_t current = native::cuda::current_device();
+    if (held != current) {
+      throw_error("a CUDA operation was given a Series that lives on device " + std::to_string(held) +
+                  " while this thread computes on device " + std::to_string(current) +
+                  ". Work on a device runs inside a pluss::cuda::DeviceGuard for it, and a Series reaches another device "
+                  "only through to(pluss::pCUDA, device); nothing is copied between devices on its own.");
+    }
+  }
+  return impl_->raw_data();
+}
+std::byte* SeriesBase::device_data_any() const {
+  if (!defined()) throw_error("SeriesBase: undefined");
   return impl_->raw_data();
 }
 const std::byte* SeriesBase::raw_data(std::source_location from) const {
