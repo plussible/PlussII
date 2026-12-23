@@ -35,6 +35,7 @@ CORE_METHODS = {
 FAMILY_TITLES = {
     "core": "Everyday calls",
     "elementwise": "Element-wise arithmetic, comparison, logic and mathematics",
+    "reductions": "Statistics, cumulative statistics, ranking, correlation",
 }
 
 
@@ -198,6 +199,12 @@ the cells that are not missing are compared with the 1e-8 rule, and the missing 
 of the input. The calls are: {", ".join(f"{name_of(r)} ({'table' if r['group'] == 'frame' else 'single column'})" for r in by_design)}.
 """
 
+    pandas_note = """Two pandas behaviours are not reproduced by PlussMic and are not counted as differences. `DataFrame.cov(ddof=0)` in pandas uses
+`ddof=1` whenever the frame holds a missing value, as its documentation says, while PlussMic's `DataFrame::covar` applies `ddof` always, so
+the table covariance with `ddof=0` is compared on two columns without missing values. `DataFrame::matmul` raises an error when the frame holds a
+missing value, so that call is compared on the rows that have none.
+"""
+
     text = f"""# PlussMic and pandas: accuracy and speed
 
 This report compares PlussMic's `Shelf` (one column of values) and `DataFrame` with the equivalent pandas `Series` and `DataFrame`
@@ -238,9 +245,19 @@ PlussMic was faster in {len(faster)} calls, up to two times slower in {len(close
 The slowest ten calls are {slow_list(rows, 10)}.
 
 {design_text}
+{pandas_note}
 {chr(10).join(sections)}
 
-An earlier run of the same comparison found a real difference in the adjusted exponential mean. PlussMic computed it from
+## Differences found and fixed
+
+The comparison found two real differences in PlussMic, and both are fixed with a test.
+
+Distinct values. `ndistinct`, `distinct`, `duplicated`, `repeated`, the distinct count of a table, `equals` and the group modes identified a
+floating-point value by its text with 12 significant digits, so two doubles that differ only after the twelfth digit counted as one value.
+On the 967,742 valid values of `a`, `ndistinct` was one lower than the pandas count. These calls now identify a value by the shortest text
+that reads back as the same double (and treat -0 and 0 as one value), and a test checks values one step apart, and the two zeros.
+
+Adjusted exponential mean. PlussMic computed it from
 weights that grow like one over (1 minus alpha) to the power of the row number. With alpha 0.1 those weights pass the largest
 double after about 6,700 rows, so every later value came out infinite and then missing, while pandas returned numbers. PlussMic now
 adds the weights up in blocks short enough to stay inside the double range and carries the running sums from one block to the next,
@@ -252,6 +269,7 @@ against the running recursion. The rows in this report are from the run after th
 ```bash
 env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family core --rows {meta['rows']} --repeats {meta['repeats']}
 env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family elementwise --rows {meta['rows']} --repeats {meta['repeats']}
+env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family reductions --rows {meta['rows']} --repeats {meta['repeats']}
 python3 PlussMic/benchmarks/pandas_parity/report.py
 ```
 

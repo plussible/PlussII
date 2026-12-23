@@ -21,8 +21,8 @@ values sit in the same places. Group and join results are lined up by key before
 
 ## Coverage
 
-Table 1 counts the public methods of `Shelf`, `DataFrame` and their accessors that this comparison covers. 106 of the
-701 methods are compared and agree, 0 are compared and differ, 512 have a pandas counterpart and are
+Table 1 counts the public methods of `Shelf`, `DataFrame` and their accessors that this comparison covers. 146 of the
+701 methods are compared and agree, 0 are compared and differ, 472 have a pandas counterpart and are
 not compared yet, and 83 have no pandas counterpart (the full list, with the pandas call or the reason for each method, is in
 [`pandas_parity/coverage.md`](pandas_parity/coverage.md)).
 
@@ -30,8 +30,8 @@ not compared yet, and 83 have no pandas counterpart (the full list, with the pan
 
 | Family | Methods | Compared, agree | Compared, differ | Not yet compared | No pandas equivalent |
 | --- | --- | --- | --- | --- | --- |
-| Shelf | 175 | 52 | 0 | 95 | 28 |
-| DataFrame | 200 | 46 | 0 | 122 | 32 |
+| Shelf | 175 | 69 | 0 | 78 | 28 |
+| DataFrame | 200 | 69 | 0 | 99 | 32 |
 | Shelf text | 24 | 0 | 0 | 23 | 1 |
 | DataFrame text | 24 | 0 | 0 | 23 | 1 |
 | Shelf calendar | 32 | 0 | 0 | 32 | 0 |
@@ -53,14 +53,14 @@ not compared yet, and 83 have no pandas counterpart (the full list, with the pan
 | DataFrame case selection | 7 | 0 | 0 | 6 | 1 |
 | DataFrame SQL | 2 | 0 | 0 | 0 | 2 |
 | DataFrame prepared SQL | 1 | 0 | 0 | 0 | 1 |
-| **All** | **701** | **106** | **0** | **512** | **83** |
+| **All** | **701** | **146** | **0** | **472** | **83** |
 
 ## Summary
 
-Across 136 calls, 136 agree and 0 do not. The largest relative difference among calls that have values to compare is 2.2e-09 (`rolling_mean`).
-PlussMic was faster in 95 calls, up to two times slower in 16, and more than two times slower in 25. The widest gap is
-`filter` on a table, at 127.2 times the pandas time, so it is the first call to examine.
-The slowest ten calls are `filter` (127.2 times), `quantile` (20.8 times), `shift` (16.7 times), `diff` (16.0 times), `shift` (15.3 times), `drop_duplicates` (14.1 times), `sum` (12.2 times), `ewm_mean` (9.3 times), `group_mean` (8.7 times), `group_sum` (7.1 times).
+Across 224 calls, 224 agree and 0 do not. The largest relative difference among calls that have values to compare is 2.2e-09 (`rolling_mean`).
+PlussMic was faster in 130 calls, up to two times slower in 30, and more than two times slower in 64. The widest gap is
+`any mixed` on a single column, at 820.6 times the pandas time, so it is the first call to examine.
+The slowest ten calls are `any mixed` (820.6 times), `all mixed` (748.6 times), `any false` (142.4 times), `filter` (127.2 times), `all true` (118.9 times), `mean keepnull` (33.2 times), `sum keepnull` (29.3 times), `quantile` (20.8 times), `csmin plain` (18.6 times), `csmax plain` (18.4 times).
 
 ## Where the two libraries differ by design
 
@@ -69,6 +69,11 @@ missing returns a missing cell in PlussMic, and returns false in pandas (true fo
 reference describe this: a missing value is never equal or unequal to anything, including another missing value. For these calls
 the cells that are not missing are compared with the 1e-8 rule, and the missing cells of the result must be exactly the missing cells
 of the input. The calls are: `eq scalar` (table), `ne scalar` (table), `lt scalar` (table), `le scalar` (table), `gt scalar` (table), `ge scalar` (table), `compare scalar` (table), `lt nonstrict` (table), `gt nonstrict` (table), `lt missing` (single column), `eq missing` (single column), `ne missing` (single column), `land frame` (table), `lor frame` (table), `lxor frame` (table), `rand frame` (table), `ror frame` (table), `rxor frame` (table).
+
+Two pandas behaviours are not reproduced by PlussMic and are not counted as differences. `DataFrame.cov(ddof=0)` in pandas uses
+`ddof=1` whenever the frame holds a missing value, as its documentation says, while PlussMic's `DataFrame::covar` applies `ddof` always, so
+the table covariance with `ddof=0` is compared on two columns without missing values. `DataFrame::matmul` raises an error when the frame holds a
+missing value, so that call is compared on the rows that have none.
 
 ## Everyday calls
 
@@ -370,8 +375,207 @@ of the input. The calls are: `eq scalar` (table), `ne scalar` (table), `lt scala
 | `between open` | single column | 2.88 | 1.92 | 0.67 |
 | `between closed` | single column | 2.62 | 1.98 | 0.76 |
 
+## Statistics, cumulative statistics, ranking, correlation
 
-An earlier run of the same comparison found a real difference in the adjusted exponential mean. PlussMic computed it from
+88 of the 88 calls in this family agree. Table 6 gives the accuracy of each call and Table 7 its time.
+
+**Table 6. Accuracy: statistics, cumulative statistics, ranking, correlation, PlussMic against pandas**
+
+| Call | Object | Result length | Largest absolute difference | Largest relative difference | Result |
+| --- | --- | --- | --- | --- | --- |
+| `prod plain` | single column | 1 | 0 | 0 | agree |
+| `skew plain` | single column | 1 | 1.1e-15 | 1.1e-15 | agree |
+| `kurtosis plain` | single column | 1 | 3.8e-15 | 3.3e-15 | agree |
+| `se mean` | single column | 1 | 5.6e-17 | 5.6e-17 | agree |
+| `std population` | single column | 1 | 5.7e-14 | 7.5e-16 | agree |
+| `var population` | single column | 1 | 8.2e-12 | 1.4e-15 | agree |
+| `std ddof2` | single column | 1 | 5.7e-14 | 7.5e-16 | agree |
+| `var ddof2` | single column | 1 | 7.3e-12 | 1.3e-15 | agree |
+| `count values` | single column | 1 | 0 | 0 | agree |
+| `count bool` | single column | 1 | 0 | 0 | agree |
+| `ndistinct dropnull` | single column | 1 | 0 | 0 | agree |
+| `ndistinct keepnull` | single column | 1 | 0 | 0 | agree |
+| `csmax plain` | single column | 1 | 0 | 0 | agree |
+| `csmin plain` | single column | 1 | 0 | 0 | agree |
+| `all mixed` | single column | 1 | 0 | 0 | agree |
+| `all true` | single column | 1 | 0 | 0 | agree |
+| `any mixed` | single column | 1 | 0 | 0 | agree |
+| `any false` | single column | 1 | 0 | 0 | agree |
+| `corr spearman` | single column | 1 | 8.2e-16 | 8.2e-16 | agree |
+| `corr kendall` | single column | 1 | 1.4e-17 | 1.4e-17 | agree |
+| `corr_with pearson` | single column | 1 | 1.3e-17 | 1.3e-17 | agree |
+| `covar ddof1` | single column | 1 | 3.5e-14 | 3.5e-14 | agree |
+| `covar ddof0` | single column | 1 | 3.5e-14 | 3.5e-14 | agree |
+| `matmul plain` | single column | 1 | 4.8e-07 | 3.7e-16 | agree |
+| `mode tied` | single column | 1000 | 0 | 0 | agree |
+| `mode single` | single column | 1 | 0 | 0 | agree |
+| `percentiles five` | single column | 5 | 1.4e-14 | 1.3e-16 | agree |
+| `describe plain` | single column | 8 | 4.3e-14 | 5.9e-16 | agree |
+| `cumprod plain` | single column | 1000000 | 0 | 0 | agree |
+| `cummax plain` | single column | 1000000 | 0 | 0 | agree |
+| `cummin plain` | single column | 1000000 | 0 | 0 | agree |
+| `cumsum keepnull` | single column | 1000000 | 0 | 0 | agree |
+| `cummax keepnull` | single column | 1000000 | 0 | 0 | agree |
+| `rank lowest` | single column | 1000000 | 0 | 0 | agree |
+| `rank highest` | single column | 1000000 | 0 | 0 | agree |
+| `rank first` | single column | 1000000 | 0 | 0 | agree |
+| `rank dense` | single column | 1000000 | 0 | 0 | agree |
+| `rank descending` | single column | 1000000 | 0 | 0 | agree |
+| `rank percentage` | single column | 1000000 | 0 | 0 | agree |
+| `rank nulls_top` | single column | 1000000 | 0 | 0 | agree |
+| `rank nulls_bottom` | single column | 1000000 | 0 | 0 | agree |
+| `sum cases` | table | 2 | 9.3e-08 | 1.5e-14 | agree |
+| `sum features` | table | 1000000 | 0 | 0 | agree |
+| `mean cases` | table | 2 | 9.3e-14 | 1.5e-14 | agree |
+| `mean features` | table | 1000000 | 0 | 0 | agree |
+| `std cases` | table | 2 | 1.3e-12 | 3.8e-14 | agree |
+| `std features` | table | 1000000 | 0 | 0 | agree |
+| `var cases` | table | 2 | 9.5e-11 | 7.5e-14 | agree |
+| `var features` | table | 1000000 | 0 | 0 | agree |
+| `min cases` | table | 2 | 0 | 0 | agree |
+| `min features` | table | 1000000 | 0 | 0 | agree |
+| `max cases` | table | 2 | 0 | 0 | agree |
+| `max features` | table | 1000000 | 0 | 0 | agree |
+| `median cases` | table | 2 | 0 | 0 | agree |
+| `median features` | table | 1000000 | 0 | 0 | agree |
+| `count cases` | table | 2 | 0 | 0 | agree |
+| `count features` | table | 1000000 | 0 | 0 | agree |
+| `prod cases` | table | 2 | 0 | 0 | agree |
+| `prod features` | table | 1000000 | 0 | 0 | agree |
+| `skew cases` | table | 2 | 1.1e-15 | 1.1e-15 | agree |
+| `kurtosis cases` | table | 2 | 3.8e-15 | 3.3e-15 | agree |
+| `se cases` | table | 2 | 5.6e-17 | 5.6e-17 | agree |
+| `se features` | table | 1000000 | 0 | 0 | agree |
+| `std ddof0` | table | 2 | 5.7e-14 | 7.5e-16 | agree |
+| `var ddof0` | table | 2 | 8.2e-12 | 1.4e-15 | agree |
+| `sum keepnull` | table | 2 | 9.3e-08 | 1.5e-14 | agree |
+| `mean keepnull` | table | 2 | 9.3e-14 | 1.5e-14 | agree |
+| `ndistinct cases` | table | 3 | 0 | 0 | agree |
+| `csmax cases` | table | 2 | 0 | 0 | agree |
+| `csmin cases` | table | 2 | 0 | 0 | agree |
+| `all true` | table | 2 | 0 | 0 | agree |
+| `any mixed` | table | 2 | 0 | 0 | agree |
+| `corr_with pearson` | table | 2 | 5.1e-18 | 5.1e-18 | agree |
+| `covar ddof1` | table | 2 | 7.8e-11 | 1.4e-13 | agree |
+| `covar complete` | table | 2 | 1.8e-12 | 1.4e-15 | agree |
+| `percentiles five` | table | 5 | 1.4e-14 | 1.7e-16 | agree |
+| `describe plain` | table | 8 | 4.3e-14 | 7.4e-16 | agree |
+| `mode single` | table | 1 | 0 | 0 | agree |
+| `matmul plain` | table | 967742 | 0 | 0 | agree |
+| `cumprod plain` | table | 1000000 | 0 | 0 | agree |
+| `cummax plain` | table | 1000000 | 0 | 0 | agree |
+| `cummin plain` | table | 1000000 | 0 | 0 | agree |
+| `cumsum keepnull` | table | 1000000 | 0 | 0 | agree |
+| `rank lowest` | table | 1000000 | 0 | 0 | agree |
+| `rank dense` | table | 1000000 | 0 | 0 | agree |
+| `rank descending` | table | 1000000 | 0 | 0 | agree |
+| `rank percentage` | table | 1000000 | 0 | 0 | agree |
+| `rank nulls_top` | table | 1000000 | 0 | 0 | agree |
+
+**Table 7. Performance: statistics, cumulative statistics, ranking, correlation, 1,000,000 values**
+
+| Call | Object | pandas (ms) | PlussMic (ms) | PlussMic divided by pandas |
+| --- | --- | --- | --- | --- |
+| `prod plain` | single column | 2.40 | 1.31 | 0.54 |
+| `skew plain` | single column | 6.71 | 4.54 | 0.68 |
+| `kurtosis plain` | single column | 6.00 | 4.49 | 0.75 |
+| `se mean` | single column | 8.43 | 3.96 | 0.47 |
+| `std population` | single column | 5.89 | 3.33 | 0.57 |
+| `var population` | single column | 4.84 | 3.28 | 0.68 |
+| `std ddof2` | single column | 7.93 | 3.77 | 0.48 |
+| `var ddof2` | single column | 5.39 | 4.04 | 0.75 |
+| `count values` | single column | 0.58 | 2.47 | 4.22 |
+| `count bool` | single column | 0.22 | 2.10 | 9.46 |
+| `ndistinct dropnull` | single column | 30.43 | 304.69 | 10.01 |
+| `ndistinct keepnull` | single column | 27.65 | 304.42 | 11.01 |
+| `csmax plain` | single column | 0.88 | 16.26 | 18.44 |
+| `csmin plain` | single column | 0.88 | 16.28 | 18.57 |
+| `all mixed` | single column | 0.00 | 2.15 | 748.64 |
+| `all true` | single column | 0.02 | 2.15 | 118.92 |
+| `any mixed` | single column | 0.00 | 2.15 | 820.61 |
+| `any false` | single column | 0.02 | 2.18 | 142.39 |
+| `corr spearman` | single column | 210.20 | 227.26 | 1.08 |
+| `corr kendall` | single column | 1.17 | 21.30 | 18.22 |
+| `corr_with pearson` | single column | 9.24 | 8.88 | 0.96 |
+| `covar ddof1` | single column | 10.66 | 7.79 | 0.73 |
+| `covar ddof0` | single column | 10.47 | 7.90 | 0.75 |
+| `matmul plain` | single column | 0.15 | 1.32 | 8.61 |
+| `mode tied` | single column | 5.21 | 11.40 | 2.19 |
+| `mode single` | single column | 5.41 | 8.08 | 1.49 |
+| `percentiles five` | single column | 9.68 | 175.47 | 18.13 |
+| `describe plain` | single column | 31.81 | 114.52 | 3.60 |
+| `cumprod plain` | single column | 11.20 | 2.48 | 0.22 |
+| `cummax plain` | single column | 6.73 | 2.44 | 0.36 |
+| `cummin plain` | single column | 6.25 | 2.46 | 0.39 |
+| `cumsum keepnull` | single column | 4.38 | 4.37 | 1.00 |
+| `cummax keepnull` | single column | 4.30 | 4.33 | 1.01 |
+| `rank lowest` | single column | 282.52 | 310.53 | 1.10 |
+| `rank highest` | single column | 271.04 | 324.55 | 1.20 |
+| `rank first` | single column | 259.05 | 312.36 | 1.21 |
+| `rank dense` | single column | 263.31 | 315.44 | 1.20 |
+| `rank descending` | single column | 278.40 | 293.55 | 1.05 |
+| `rank percentage` | single column | 259.65 | 275.32 | 1.06 |
+| `rank nulls_top` | single column | 86.30 | 121.14 | 1.40 |
+| `rank nulls_bottom` | single column | 87.65 | 127.65 | 1.46 |
+| `sum cases` | table | 2.98 | 17.77 | 5.96 |
+| `sum features` | table | 79.71 | 13.68 | 0.17 |
+| `mean cases` | table | 4.66 | 17.39 | 3.73 |
+| `mean features` | table | 74.64 | 14.82 | 0.20 |
+| `std cases` | table | 10.69 | 26.56 | 2.49 |
+| `std features` | table | 108.39 | 20.29 | 0.19 |
+| `var cases` | table | 7.06 | 26.83 | 3.80 |
+| `var features` | table | 91.57 | 20.04 | 0.22 |
+| `min cases` | table | 4.39 | 16.19 | 3.69 |
+| `min features` | table | 79.67 | 14.98 | 0.19 |
+| `max cases` | table | 4.42 | 15.97 | 3.61 |
+| `max features` | table | 74.69 | 14.89 | 0.20 |
+| `median cases` | table | 14.53 | 77.92 | 5.36 |
+| `median features` | table | 165.31 | 19.12 | 0.12 |
+| `count cases` | table | 1.60 | 4.42 | 2.77 |
+| `count features` | table | 58.71 | 4.88 | 0.08 |
+| `prod cases` | table | 6.20 | 14.59 | 2.35 |
+| `prod features` | table | 76.11 | 13.98 | 0.18 |
+| `skew cases` | table | 19.05 | 8.74 | 0.46 |
+| `kurtosis cases` | table | 23.00 | 8.06 | 0.35 |
+| `se cases` | table | 17.33 | 7.37 | 0.43 |
+| `se features` | table | 159.55 | 25.29 | 0.16 |
+| `std ddof0` | table | 19.94 | 7.48 | 0.38 |
+| `var ddof0` | table | 18.73 | 6.97 | 0.37 |
+| `sum keepnull` | table | 0.59 | 17.35 | 29.31 |
+| `mean keepnull` | table | 0.52 | 17.25 | 33.18 |
+| `ndistinct cases` | table | 68.56 | 631.63 | 9.21 |
+| `csmax cases` | table | 5.44 | 20.90 | 3.84 |
+| `csmin cases` | table | 5.18 | 20.83 | 4.02 |
+| `all true` | table | 1.49 | 9.63 | 6.47 |
+| `any mixed` | table | 1.44 | 7.82 | 5.43 |
+| `corr_with pearson` | table | 60.39 | 147.28 | 2.44 |
+| `covar ddof1` | table | 8.94 | 42.43 | 4.75 |
+| `covar complete` | table | 7.82 | 43.51 | 5.57 |
+| `percentiles five` | table | 20.28 | 349.04 | 17.21 |
+| `describe plain` | table | 56.28 | 242.82 | 4.31 |
+| `mode single` | table | 19.50 | 18.56 | 0.95 |
+| `matmul plain` | table | 22.65 | 48.46 | 2.14 |
+| `cumprod plain` | table | 17.63 | 5.22 | 0.30 |
+| `cummax plain` | table | 14.50 | 4.54 | 0.31 |
+| `cummin plain` | table | 15.44 | 4.52 | 0.29 |
+| `cumsum keepnull` | table | 13.49 | 8.27 | 0.61 |
+| `rank lowest` | table | 167.90 | 424.35 | 2.53 |
+| `rank dense` | table | 164.89 | 427.79 | 2.59 |
+| `rank descending` | table | 199.41 | 293.09 | 1.47 |
+| `rank percentage` | table | 198.38 | 258.24 | 1.30 |
+| `rank nulls_top` | table | 189.58 | 268.26 | 1.42 |
+
+
+## Differences found and fixed
+
+The comparison found two real differences in PlussMic, and both are fixed with a test.
+
+Distinct values. `ndistinct`, `distinct`, `duplicated`, `repeated`, the distinct count of a table, `equals` and the group modes identified a
+floating-point value by its text with 12 significant digits, so two doubles that differ only after the twelfth digit counted as one value.
+On the 967,742 valid values of `a`, `ndistinct` was one lower than the pandas count. These calls now identify a value by the shortest text
+that reads back as the same double (and treat -0 and 0 as one value), and a test checks values one step apart, and the two zeros.
+
+Adjusted exponential mean. PlussMic computed it from
 weights that grow like one over (1 minus alpha) to the power of the row number. With alpha 0.1 those weights pass the largest
 double after about 6,700 rows, so every later value came out infinite and then missing, while pandas returned numbers. PlussMic now
 adds the weights up in blocks short enough to stay inside the double range and carries the running sums from one block to the next,
@@ -383,6 +587,7 @@ against the running recursion. The rows in this report are from the run after th
 ```bash
 env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family core --rows 1000000 --repeats 5
 env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family elementwise --rows 1000000 --repeats 5
+env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family reductions --rows 1000000 --repeats 5
 python3 PlussMic/benchmarks/pandas_parity/report.py
 ```
 

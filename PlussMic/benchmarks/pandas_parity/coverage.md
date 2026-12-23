@@ -8,8 +8,8 @@ reason there is none. This file is written by `report.py`; the statuses come fro
 | Shelf | `abs` | `s.abs()` | compared, agrees | `abs`, `abs plain` |
 | Shelf | `add` | `s.add(x)` | compared, agrees | `add`, `add scalar`, `add shelf` |
 | Shelf | `align` | `s.align(other)` | not yet compared |  |
-| Shelf | `all` | `s.all()` | not yet compared |  |
-| Shelf | `any` | `s.any()` | not yet compared |  |
+| Shelf | `all` | `s.all()` | compared, agrees | `all mixed`, `all true` |
+| Shelf | `any` | `s.any()` | compared, agrees | `any mixed`, `any false` |
 | Shelf | `append` | `pd.concat([s, other])` | not yet compared |  |
 | Shelf | `arrange` | `s.sort_values()` | compared, agrees | `sort` |
 | Shelf | `as_duration` | exposes the stored payload, no counterpart | no pandas equivalent |  |
@@ -27,18 +27,18 @@ reason there is none. This file is written by `report.py`; the statuses come fro
 | Shelf | `chars` | `s.str.slice(a, b, c)` | not yet compared |  |
 | Shelf | `clip` | `s.clip(lo, hi)` | compared, agrees | `clip`, `clip plain` |
 | Shelf | `compare` | `s.ne(x)` | compared, agrees | `compare scalar` |
-| Shelf | `corr` | `s.corr()` | compared, agrees | `corr` |
-| Shelf | `corr_with` | `s.corrwith(other)` | not yet compared |  |
-| Shelf | `count` | `s.count()` | not yet compared |  |
-| Shelf | `covar` | `s.cov()` | not yet compared |  |
-| Shelf | `csmax` | `s.idxmax()` | not yet compared |  |
-| Shelf | `csmin` | `s.idxmin()` | not yet compared |  |
-| Shelf | `cummax` | `s.cummax()` | not yet compared |  |
-| Shelf | `cummin` | `s.cummin()` | not yet compared |  |
-| Shelf | `cumprod` | `s.cumprod()` | not yet compared |  |
-| Shelf | `cumsum` | `s.cumsum()` | compared, agrees | `cumsum` |
+| Shelf | `corr` | `s.corr()` | compared, agrees | `corr`, `corr spearman`, `corr kendall` |
+| Shelf | `corr_with` | `s.corrwith(other)` | compared, agrees | `corr_with pearson` |
+| Shelf | `count` | `s.count()` | compared, agrees | `count values`, `count bool` |
+| Shelf | `covar` | `s.cov()` | compared, agrees | `covar ddof1`, `covar ddof0` |
+| Shelf | `csmax` | `s.idxmax()` | compared, agrees | `csmax plain` |
+| Shelf | `csmin` | `s.idxmin()` | compared, agrees | `csmin plain` |
+| Shelf | `cummax` | `s.cummax()` | compared, agrees | `cummax plain`, `cummax keepnull` |
+| Shelf | `cummin` | `s.cummin()` | compared, agrees | `cummin plain` |
+| Shelf | `cumprod` | `s.cumprod()` | compared, agrees | `cumprod plain` |
+| Shelf | `cumsum` | `s.cumsum()` | compared, agrees | `cumsum`, `cumsum keepnull` |
 | Shelf | `defined` | whether the handle owns data; pandas objects always do | no pandas equivalent |  |
-| Shelf | `describe` | `s.describe()` | not yet compared |  |
+| Shelf | `describe` | `s.describe()` | compared, agrees | `describe plain` |
 | Shelf | `distinct` | `s.drop_duplicates()` | not yet compared |  |
 | Shelf | `div` | `s.div(x)` | compared, agrees | `div scalar`, `div shelf` |
 | Shelf | `dropinf` | `rows kept where ~np.isinf(s)` | not yet compared |  |
@@ -87,7 +87,7 @@ reason there is none. This file is written by `report.py`; the statuses come fro
 | Shelf | `isposinf` | `np.isposinf(s)` | not yet compared |  |
 | Shelf | `kind` | the stored payload kind; pandas has dtypes | no pandas equivalent |  |
 | Shelf | `kindelize` | conversion to another PlussMic type | no pandas equivalent |  |
-| Shelf | `kurtosis` | `s.kurt()` | not yet compared |  |
+| Shelf | `kurtosis` | `s.kurt()` | compared, agrees | `kurtosis plain` |
 | Shelf | `label` | entry to the label accessor, compared under its own methods | no pandas equivalent |  |
 | Shelf | `land` | `s & other` | compared, agrees | `land shelf` |
 | Shelf | `le` | `s.le(x)` | compared, agrees | `le scalar`, `le shelf` |
@@ -100,18 +100,18 @@ reason there is none. This file is written by `report.py`; the statuses come fro
 | Shelf | `lxor` | `s ^ other` | compared, agrees | `lxor shelf` |
 | Shelf | `map` | `s.map(fn)` | not yet compared |  |
 | Shelf | `matches` | `s.str.match(p)` | not yet compared |  |
-| Shelf | `matmul` | `s.dot(other)` | not yet compared |  |
+| Shelf | `matmul` | `s.dot(other)` | compared, agrees | `matmul plain` |
 | Shelf | `max` | `s.max()` | compared, agrees | `max` |
 | Shelf | `mean` | `s.mean()` | compared, agrees | `mean` |
 | Shelf | `median` | `s.median()` | compared, agrees | `median` |
 | Shelf | `min` | `s.min()` | compared, agrees | `min` |
 | Shelf | `mod` | `s.mod(x)` | compared, agrees | `mod scalar`, `mod shelf` |
-| Shelf | `mode` | `s.mode()` | not yet compared |  |
+| Shelf | `mode` | `s.mode()` | compared, agrees | `mode tied`, `mode single` |
 | Shelf | `mul` | `s.mul(x)` | compared, agrees | `mul_scalar`, `mul scalar`, `mul shelf` |
 | Shelf | `name` | `s.name` | not yet compared |  |
 | Shelf | `named` | whether a name is attached; pandas keeps None for no name | no pandas equivalent |  |
 | Shelf | `ncases` | `len(s)` | not yet compared |  |
-| Shelf | `ndistinct` | `s.nunique()` | compared, agrees | `nunique` |
+| Shelf | `ndistinct` | `s.nunique()` | compared, agrees | `nunique`, `ndistinct dropnull`, `ndistinct keepnull` |
 | Shelf | `ne` | `s.ne(x)` | compared, agrees | `ne scalar`, `ne shelf`, `ne missing` |
 | Shelf | `nnan` | `np.isnan(s).sum()` | not yet compared |  |
 | Shelf | `nneginf` | `np.isneginf(s).sum()` | not yet compared |  |
@@ -124,15 +124,15 @@ reason there is none. This file is written by `report.py`; the statuses come fro
 | Shelf | `nt` | entry to the text accessor, compared under its own methods | no pandas equivalent |  |
 | Shelf | `pad` | `s.str.pad(w)` | not yet compared |  |
 | Shelf | `partition` | `s.str.partition(sep)` | not yet compared |  |
-| Shelf | `percentiles` | `s.quantile([0.25, 0.5, 0.75])` | compared, agrees | `quantile` |
+| Shelf | `percentiles` | `s.quantile([0.25, 0.5, 0.75])` | compared, agrees | `quantile`, `percentiles five` |
 | Shelf | `plot` | drawing, not a value | no pandas equivalent |  |
 | Shelf | `pow` | `s.pow(x)` | compared, agrees | `pow scalar`, `pow shelf` |
-| Shelf | `prod` | `s.prod()` | not yet compared |  |
+| Shelf | `prod` | `s.prod()` | compared, agrees | `prod plain` |
 | Shelf | `ptype` | the payload family name; pandas has dtype | no pandas equivalent |  |
 | Shelf | `put` | `s.mask(m, value)` | not yet compared |  |
 | Shelf | `radd` | `s.radd(x)` | compared, agrees | `radd scalar` |
 | Shelf | `rand` | `other & s` | compared, agrees | `rand shelf` |
-| Shelf | `rank` | `s.rank()` | compared, agrees | `rank` |
+| Shelf | `rank` | `s.rank()` | compared, agrees | `rank`, `rank lowest`, `rank highest`, `rank first`, `rank dense`, `rank descending`, `rank percentage`, `rank nulls_top`, `rank nulls_bottom` |
 | Shelf | `rdiv` | `s.rdiv(x)` | compared, agrees | `rdiv scalar` |
 | Shelf | `repeated` | `s.duplicated(keep=False)` | not yet compared |  |
 | Shelf | `replace` | `s.replace(a, b)` | not yet compared |  |
@@ -149,18 +149,18 @@ reason there is none. This file is written by `report.py`; the statuses come fro
 | Shelf | `sample` | random draw; two generators give different draws, so values are not comparable (the count and membership are checked in the tests) | no pandas equivalent |  |
 | Shelf | `scan` | the engine behind cumsum, cumprod, cummax and cummin, which are compared one by one | no pandas equivalent |  |
 | Shelf | `scribbelize` | conversion to another PlussMic type | no pandas equivalent |  |
-| Shelf | `se` | `s.sem()` | not yet compared |  |
+| Shelf | `se` | `s.sem()` | compared, agrees | `se mean` |
 | Shelf | `select` | `np.select(conditions, choices)` | not yet compared |  |
 | Shelf | `shape` | `s.shape` | not yet compared |  |
 | Shelf | `shift` | `s.shift(1)` | compared, agrees | `shift` |
 | Shelf | `shuffle` | random permutation, same reason as sample | no pandas equivalent |  |
 | Shelf | `size` | `s.size` | not yet compared |  |
-| Shelf | `skew` | `s.skew()` | not yet compared |  |
+| Shelf | `skew` | `s.skew()` | compared, agrees | `skew plain` |
 | Shelf | `slice` | `s.iloc[a:b]` | not yet compared |  |
 | Shelf | `sort` | entry to the sort accessor, compared under its own methods | no pandas equivalent |  |
 | Shelf | `split` | `s.str.split(sep, expand=True)` | not yet compared |  |
 | Shelf | `starts` | `s.str.startswith(x)` | not yet compared |  |
-| Shelf | `std` | `s.std()` | compared, agrees | `std` |
+| Shelf | `std` | `s.std()` | compared, agrees | `std`, `std population`, `std ddof2` |
 | Shelf | `strip` | `s.str.strip()` | not yet compared |  |
 | Shelf | `sub` | `s.sub(x)` | compared, agrees | `sub scalar`, `sub shelf` |
 | Shelf | `sum` | `s.sum()` | compared, agrees | `sum` |
@@ -176,7 +176,7 @@ reason there is none. This file is written by `report.py`; the statuses come fro
 | Shelf | `unname` | `s.rename(None)` | not yet compared |  |
 | Shelf | `upper` | `s.str.upper()` | not yet compared |  |
 | Shelf | `value` | wraps the shelf as a scalar holder; no counterpart | no pandas equivalent |  |
-| Shelf | `var` | `s.var()` | compared, agrees | `var` |
+| Shelf | `var` | `s.var()` | compared, agrees | `var`, `var population`, `var ddof2` |
 | Shelf | `view` | `s.iloc[a:b]` | not yet compared |  |
 | Shelf | `weigh` | `s.rolling(n).apply(weighted mean)` | not yet compared |  |
 | Shelf | `window` | `s.rolling(n).agg(op)` | not yet compared |  |
@@ -184,8 +184,8 @@ reason there is none. This file is written by `report.py`; the statuses come fro
 | DataFrame | `add` | `df.add(x)` | compared, agrees | `add scalar`, `add frame` |
 | DataFrame | `aggregate` | `df.agg(spec)` | not yet compared |  |
 | DataFrame | `align` | `df.align(other)` | not yet compared |  |
-| DataFrame | `all` | `df.all()` | not yet compared |  |
-| DataFrame | `any` | `df.any()` | not yet compared |  |
+| DataFrame | `all` | `df.all()` | compared, agrees | `all true` |
+| DataFrame | `any` | `df.any()` | compared, agrees | `any mixed` |
 | DataFrame | `arrange` | `df.sort_values(by)` | not yet compared |  |
 | DataFrame | `assign` | `df.assign(...)` | not yet compared |  |
 | DataFrame | `astype` | `df.astype(t)` | not yet compared |  |
@@ -201,18 +201,18 @@ reason there is none. This file is written by `report.py`; the statuses come fro
 | DataFrame | `contingency` | `pd.crosstab(a, b)` | not yet compared |  |
 | DataFrame | `copy` | `df.copy()` | not yet compared |  |
 | DataFrame | `corr` | `df.corr()` | compared, agrees | `corr` |
-| DataFrame | `corr_with` | `df.corrwith(other)` | not yet compared |  |
-| DataFrame | `count` | `df.count()` | not yet compared |  |
+| DataFrame | `corr_with` | `df.corrwith(other)` | compared, agrees | `corr_with pearson` |
+| DataFrame | `count` | `df.count()` | compared, agrees | `count cases`, `count features` |
 | DataFrame | `count_kinds` | counts missing, NaN and infinite cells per column; pandas has isna().sum() for missing only | no pandas equivalent |  |
-| DataFrame | `covar` | `df.cov()` | not yet compared |  |
-| DataFrame | `csmax` | `df.idxmax()` | not yet compared |  |
-| DataFrame | `csmin` | `df.idxmin()` | not yet compared |  |
-| DataFrame | `cummax` | `df.cummax()` | not yet compared |  |
-| DataFrame | `cummin` | `df.cummin()` | not yet compared |  |
-| DataFrame | `cumprod` | `df.cumprod()` | not yet compared |  |
-| DataFrame | `cumsum` | `df.cumsum()` | compared, agrees | `cumsum` |
+| DataFrame | `covar` | `df.cov()` | compared, agrees | `covar ddof1`, `covar complete` |
+| DataFrame | `csmax` | `df.idxmax()` | compared, agrees | `csmax cases` |
+| DataFrame | `csmin` | `df.idxmin()` | compared, agrees | `csmin cases` |
+| DataFrame | `cummax` | `df.cummax()` | compared, agrees | `cummax plain` |
+| DataFrame | `cummin` | `df.cummin()` | compared, agrees | `cummin plain` |
+| DataFrame | `cumprod` | `df.cumprod()` | compared, agrees | `cumprod plain` |
+| DataFrame | `cumsum` | `df.cumsum()` | compared, agrees | `cumsum`, `cumsum keepnull` |
 | DataFrame | `defined` | whether the handle owns data; pandas objects always do | no pandas equivalent |  |
-| DataFrame | `describe` | `df.describe()` | not yet compared |  |
+| DataFrame | `describe` | `df.describe()` | compared, agrees | `describe plain` |
 | DataFrame | `div` | `df.div(x)` | compared, agrees | `div scalar`, `div frame` |
 | DataFrame | `drop` | `df.drop(columns=names)` | not yet compared |  |
 | DataFrame | `drop_duplicates` | `df.drop_duplicates()` | compared, agrees | `drop_duplicates` |
@@ -264,7 +264,7 @@ reason there is none. This file is written by `report.py`; the statuses come fro
 | DataFrame | `isposinf` | `np.isposinf(df)` | not yet compared |  |
 | DataFrame | `join` | `df.join(other, rsuffix="_right")` | not yet compared |  |
 | DataFrame | `kindelize` | conversion to another PlussMic type | no pandas equivalent |  |
-| DataFrame | `kurtosis` | `df.kurt()` | not yet compared |  |
+| DataFrame | `kurtosis` | `df.kurt()` | compared, agrees | `kurtosis cases` |
 | DataFrame | `labels` | entry to the label accessor, compared under its own methods | no pandas equivalent |  |
 | DataFrame | `land` | `df & other` | compared, agrees | `land frame` |
 | DataFrame | `le` | `df.le(x)` | compared, agrees | `le scalar` |
@@ -283,17 +283,17 @@ reason there is none. This file is written by `report.py`; the statuses come fro
 | DataFrame | `map` | `df.map(fn)` | not yet compared |  |
 | DataFrame | `mask` | `df.mask(m)` | not yet compared |  |
 | DataFrame | `match` | `df.align(other)` | not yet compared |  |
-| DataFrame | `matmul` | `df.dot(other)` | not yet compared |  |
+| DataFrame | `matmul` | `df.dot(other)` | compared, agrees | `matmul plain` |
 | DataFrame | `matrix` | `df.to_numpy()` | not yet compared |  |
-| DataFrame | `max` | `df.max()` | not yet compared |  |
-| DataFrame | `mean` | `df.mean()` | compared, agrees | `mean` |
-| DataFrame | `median` | `df.median()` | not yet compared |  |
-| DataFrame | `min` | `df.min()` | not yet compared |  |
+| DataFrame | `max` | `df.max()` | compared, agrees | `max cases`, `max features` |
+| DataFrame | `mean` | `df.mean()` | compared, agrees | `mean`, `mean cases`, `mean features`, `mean keepnull` |
+| DataFrame | `median` | `df.median()` | compared, agrees | `median cases`, `median features` |
+| DataFrame | `min` | `df.min()` | compared, agrees | `min cases`, `min features` |
 | DataFrame | `mod` | `df.mod(x)` | compared, agrees | `mod scalar` |
-| DataFrame | `mode` | `df.mode()` | not yet compared |  |
+| DataFrame | `mode` | `df.mode()` | compared, agrees | `mode single` |
 | DataFrame | `mul` | `df.mul(x)` | compared, agrees | `mul scalar`, `mul frame` |
 | DataFrame | `ncases` | `len(df)` | not yet compared |  |
-| DataFrame | `ndistinct` | `df.nunique()` | not yet compared |  |
+| DataFrame | `ndistinct` | `df.nunique()` | compared, agrees | `ndistinct cases` |
 | DataFrame | `ne` | `df.ne(x)` | compared, agrees | `ne scalar` |
 | DataFrame | `nfeatures` | `df.shape[1]` | not yet compared |  |
 | DataFrame | `notinf` | `~np.isinf(df)` | not yet compared |  |
@@ -301,21 +301,21 @@ reason there is none. This file is written by `report.py`; the statuses come fro
 | DataFrame | `notnull` | `df.notna()` | not yet compared |  |
 | DataFrame | `nt` | entry to the text accessor, compared under its own methods | no pandas equivalent |  |
 | DataFrame | `observe` | `df.iloc[row]` | not yet compared |  |
-| DataFrame | `percentiles` | `df.quantile([0.25, 0.5, 0.75])` | not yet compared |  |
+| DataFrame | `percentiles` | `df.quantile([0.25, 0.5, 0.75])` | compared, agrees | `percentiles five` |
 | DataFrame | `pivot` | `df.pivot(index=a, columns=b, values=v)` | not yet compared |  |
 | DataFrame | `pivot_table` | `df.pivot_table(index=a, columns=b, values=v, aggfunc=f)` | not yet compared |  |
 | DataFrame | `place` | moves a column next to another column; pandas has insert and reindex but no single call | no pandas equivalent |  |
 | DataFrame | `plot` | drawing, not a value | no pandas equivalent |  |
 | DataFrame | `plot3d` | drawing, not a value | no pandas equivalent |  |
 | DataFrame | `pow` | `df.pow(x)` | compared, agrees | `pow scalar` |
-| DataFrame | `prod` | `df.prod()` | not yet compared |  |
+| DataFrame | `prod` | `df.prod()` | compared, agrees | `prod cases`, `prod features` |
 | DataFrame | `ptypes` | payload family per column; pandas has dtypes | no pandas equivalent |  |
 | DataFrame | `put` | `df.mask(m, value)` | not yet compared |  |
 | DataFrame | `put_` | `df.loc[mask, col] = value` | not yet compared |  |
 | DataFrame | `query` | `df.query(expr)` | not yet compared |  |
 | DataFrame | `radd` | `df.radd(x)` | compared, agrees | `radd scalar` |
 | DataFrame | `rand` | `other & df` | compared, agrees | `rand frame` |
-| DataFrame | `rank` | `df.rank()` | compared, agrees | `rank` |
+| DataFrame | `rank` | `df.rank()` | compared, agrees | `rank`, `rank lowest`, `rank dense`, `rank descending`, `rank percentage`, `rank nulls_top` |
 | DataFrame | `rdiv` | `df.rdiv(x)` | compared, agrees | `rdiv scalar` |
 | DataFrame | `rename` | `df.rename(...)` | not yet compared |  |
 | DataFrame | `rename_` | `df.rename(...) assigned back, the in-place form` | not yet compared |  |
@@ -341,7 +341,7 @@ reason there is none. This file is written by `report.py`; the statuses come fro
 | DataFrame | `save_txt` | `df.to_csv(path, sep=...)` | not yet compared |  |
 | DataFrame | `scan` | the engine behind cumsum, cumprod, cummax and cummin, which are compared one by one | no pandas equivalent |  |
 | DataFrame | `scribbelize` | conversion to another PlussMic type | no pandas equivalent |  |
-| DataFrame | `se` | `df.sem()` | not yet compared |  |
+| DataFrame | `se` | `df.sem()` | compared, agrees | `se cases`, `se features` |
 | DataFrame | `select` | `np.select(conditions, choices)` | not yet compared |  |
 | DataFrame | `set` | `df[name] = values` | not yet compared |  |
 | DataFrame | `set_` | `df[name] = values` | not yet compared |  |
@@ -350,15 +350,15 @@ reason there is none. This file is written by `report.py`; the statuses come fro
 | DataFrame | `show` | prints the rendered table, the layout differs by design | no pandas equivalent |  |
 | DataFrame | `shownull` | shows the rows or columns that hold missing cells; pandas needs isna().any() and a selection | no pandas equivalent |  |
 | DataFrame | `shuffle` | random permutation, same reason as sample | no pandas equivalent |  |
-| DataFrame | `skew` | `df.skew()` | not yet compared |  |
+| DataFrame | `skew` | `df.skew()` | compared, agrees | `skew cases` |
 | DataFrame | `slice` | `df.iloc[a:b]` | not yet compared |  |
 | DataFrame | `sort` | entry to the sort accessor, compared under its own methods | no pandas equivalent | `sort` |
 | DataFrame | `split` | random train and test split; the draw differs between generators | no pandas equivalent |  |
 | DataFrame | `sql` | runs SQL on the frame; pandas needs a separate SQL engine | no pandas equivalent |  |
 | DataFrame | `stack` | `df.stack()` | not yet compared |  |
-| DataFrame | `std` | `df.std()` | compared, agrees | `std` |
+| DataFrame | `std` | `df.std()` | compared, agrees | `std`, `std cases`, `std features`, `std ddof0` |
 | DataFrame | `sub` | `df.sub(x)` | compared, agrees | `sub scalar`, `sub frame` |
-| DataFrame | `sum` | `df.sum()` | compared, agrees | `sum` |
+| DataFrame | `sum` | `df.sum()` | compared, agrees | `sum`, `sum cases`, `sum features`, `sum keepnull` |
 | DataFrame | `tail` | `df.tail(n)` | not yet compared |  |
 | DataFrame | `take` | `df.take(idx)` | not yet compared |  |
 | DataFrame | `tally` | `df.value_counts()` | not yet compared |  |
@@ -375,7 +375,7 @@ reason there is none. This file is written by `report.py`; the statuses come fro
 | DataFrame | `unsqueeze` | wraps the frame in an Atlas, a PlussMic type | no pandas equivalent |  |
 | DataFrame | `unstack` | `df.unstack(level)` | not yet compared |  |
 | DataFrame | `update` | `df.update(other)` | not yet compared |  |
-| DataFrame | `var` | `df.var()` | not yet compared |  |
+| DataFrame | `var` | `df.var()` | compared, agrees | `var cases`, `var features`, `var ddof0` |
 | DataFrame | `view` | `df.iloc[a:b]` | not yet compared |  |
 | DataFrame | `where` | `df[mask]` | not yet compared |  |
 | DataFrame | `width` | `df.shape[1]` | not yet compared |  |

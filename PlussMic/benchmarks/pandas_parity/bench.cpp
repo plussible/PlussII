@@ -168,5 +168,6 @@ int main(int argc, char** argv) {
   run_with("frame", "drop_duplicates", [&] { return df.drop_duplicates(std::vector<std::string_view>{"k"}); }, frame_cols);
   }
   #include "family_elementwise.inc"
+  #include "family_reductions.inc"
   return 0;
 }

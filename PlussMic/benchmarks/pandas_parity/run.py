@@ -85,7 +85,71 @@ def pandas_ops(an, b, k, family="core"):
         ("frame", "cumsum"): lambda: frm(ab.cumsum()), ("frame", "shift"): lambda: frm(ab.shift(1)),
         ("frame", "rank"): lambda: frm(ab.rank()), ("frame", "drop_duplicates"): lambda: frm(df.drop_duplicates(subset=["k"])),
     }
-    return {"core": core, "elementwise": None}[family] if family != "elementwise" else elementwise_ops(an, b, k)
+    return core if family == "core" else (elementwise_ops(an, b, k) if family == "elementwise" else reduction_ops(an, b, k))
+
+
+def reduction_ops(an, b, k):
+    s, sb, sk = pd.Series(an), pd.Series(b), pd.Series(k)
+    ab = pd.DataFrame({"a": an, "b": b})
+    df = pd.DataFrame({"a": an, "b": b, "k": k})
+    near_one, fnear = sb / 1e6 + 1.0, ab / 1e6 + 1.0
+    rounded = sb.round(0)
+    m_true, m_false, m_mixed = sb > -1000.0, sb < -1000.0, sb > 0.0
+    few_a, few_b = s.iloc[:5000], sb.iloc[:5000]
+    other = pd.DataFrame({"a": b, "b": an})
+    weights = np.array([[1.0, 3.0], [2.0, 4.0]])
+    one = lambda x: {"value": np.atleast_1d(np.asarray(x, dtype=np.float64))}
+    ser = lambda x: {"value": np.asarray(x, dtype=np.float64)}
+    frm = lambda d: {c: d[c].to_numpy(dtype=np.float64) for c in d.columns}
+    ops = {}
+    S = lambda name, fn: ops.__setitem__(("series", name), fn)
+    F = lambda name, fn: ops.__setitem__(("frame", name), fn)
+    S("prod__plain", lambda: one(near_one.prod())); S("skew__plain", lambda: one(s.skew()))
+    S("kurtosis__plain", lambda: one(s.kurt())); S("se__mean", lambda: one(s.sem()))
+    S("std__population", lambda: one(s.std(ddof=0))); S("var__population", lambda: one(s.var(ddof=0)))
+    S("std__ddof2", lambda: one(s.std(ddof=2))); S("var__ddof2", lambda: one(s.var(ddof=2)))
+    S("count__values", lambda: one(s.count())); S("count__bool", lambda: one(m_mixed.sum()))
+    S("ndistinct__dropnull", lambda: one(s.nunique())); S("ndistinct__keepnull", lambda: one(s.nunique(dropna=False)))
+    S("csmax__plain", lambda: one(sb.idxmax())); S("csmin__plain", lambda: one(sb.idxmin()))
+    S("all__mixed", lambda: one(m_mixed.all())); S("all__true", lambda: one(m_true.all()))
+    S("any__mixed", lambda: one(m_mixed.any())); S("any__false", lambda: one(m_false.any()))
+    S("corr__spearman", lambda: one(s.corr(sb, method="spearman"))); S("corr__kendall", lambda: one(few_a.corr(few_b, method="kendall")))
+    S("corr_with__pearson", lambda: one(s.corr(sb))); S("covar__ddof1", lambda: one(s.cov(sb)))
+    S("covar__ddof0", lambda: one(s.cov(sb, ddof=0))); S("matmul__plain", lambda: one(sb.dot(sb)))
+    S("mode__tied", lambda: ser(sk.mode().sort_values())); S("mode__single", lambda: ser(rounded.mode().sort_values()))
+    S("percentiles__five", lambda: ser(s.quantile([0.1, 0.25, 0.5, 0.75, 0.9])))
+    S("describe__plain", lambda: ser(s.describe()))
+    S("cumprod__plain", lambda: ser(near_one.cumprod())); S("cummax__plain", lambda: ser(s.cummax()))
+    S("cummin__plain", lambda: ser(s.cummin())); S("cumsum__keepnull", lambda: ser(s.cumsum(skipna=False)))
+    S("cummax__keepnull", lambda: ser(s.cummax(skipna=False)))
+    for name, method in [("lowest", "min"), ("highest", "max"), ("first", "first"), ("dense", "dense")]:
+        S("rank__" + name, (lambda method=method: ser(sk.rank(method=method))))
+    S("rank__descending", lambda: ser(sk.rank(ascending=False))); S("rank__percentage", lambda: ser(sk.rank(pct=True)))
+    S("rank__nulls_top", lambda: ser(s.rank(na_option="top"))); S("rank__nulls_bottom", lambda: ser(s.rank(na_option="bottom")))
+    for name in ["sum", "mean", "std", "var", "min", "max", "median", "count"]:
+        F(name + "__cases", (lambda name=name: ser(getattr(ab, name)(axis=0))))
+        F(name + "__features", (lambda name=name: ser(getattr(ab, name)(axis=1))))
+    F("prod__cases", lambda: ser(fnear.prod(axis=0))); F("prod__features", lambda: ser(fnear.prod(axis=1)))
+    F("skew__cases", lambda: ser(ab.skew())); F("kurtosis__cases", lambda: ser(ab.kurt()))
+    F("se__cases", lambda: ser(ab.sem())); F("se__features", lambda: ser(ab.sem(axis=1)))
+    F("std__ddof0", lambda: ser(ab.std(ddof=0))); F("var__ddof0", lambda: ser(ab.var(ddof=0)))
+    F("sum__keepnull", lambda: ser(ab.sum(skipna=False))); F("mean__keepnull", lambda: ser(ab.mean(skipna=False)))
+    F("ndistinct__cases", lambda: ser(df.nunique())); F("csmax__cases", lambda: ser(ab.idxmax())); F("csmin__cases", lambda: ser(ab.idxmin()))
+    bk = df[["b", "k"]]
+    F("all__true", lambda: ser((bk > -1000.0).all())); F("any__mixed", lambda: ser((bk > 0.0).any()))
+    F("corr_with__pearson", lambda: ser(ab.corrwith(other)))
+    F("covar__ddof1", lambda: frm(ab.cov()))
+    F("covar__complete", lambda: frm(bk.cov(ddof=0)))
+    F("percentiles__five", lambda: frm(ab.quantile([0.1, 0.25, 0.5, 0.75, 0.9]))); F("describe__plain", lambda: frm(ab.describe()))
+    F("mode__single", lambda: frm(ab.round(0).mode()))
+    F("matmul__plain", lambda: {"x": (ab.dropna().to_numpy() @ weights)[:, 0], "y": (ab.dropna().to_numpy() @ weights)[:, 1]})
+    F("cumprod__plain", lambda: frm(fnear.cumprod())); F("cummax__plain", lambda: frm(ab.cummax()))
+    F("cummin__plain", lambda: frm(ab.cummin())); F("cumsum__keepnull", lambda: frm(ab.cumsum(skipna=False)))
+    kb = df[["k", "b"]]
+    F("rank__lowest", lambda: frm(kb.rank(method="min"))); F("rank__dense", lambda: frm(kb.rank(method="dense")))
+    F("rank__descending", lambda: frm(ab.rank(ascending=False))); F("rank__percentage", lambda: frm(ab.rank(pct=True)))
+    F("rank__nulls_top", lambda: frm(ab.rank(na_option="top")))
+    return ops
 
 
 def elementwise_ops(an, b, k):
