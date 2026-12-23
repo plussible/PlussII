@@ -73,13 +73,9 @@ int main() {
   out.print_defaults(PrintOptions{}.fixed(3).with_sep(""));
   // a titration curve: the net charge of one peptide from acidic to basic pH, and its isoelectric point
   const auto groups = ionization::protein_groups({"KDEHCYAGK"});
-  std::vector<double> ph, charge;
-  for (double p = 1.0; p <= 13.0; p += 2.0) {
-    ph.push_back(p);
-    charge.push_back(flat(ionization::charge(groups.counts, groups.pka, groups.sign, vec({p})))[0]);
-  }
-  out.writeln("pH            ", ph);
-  out.writeln("net charge    ", charge);
+  const auto ph = pluss::series::arange(0, 7, 1, pluss::ScalarType::Float64).mul(2.0).add(1.0);
+  out.writeln("pH            ", flat(ph));
+  out.writeln("net charge    ", flat(ionization::charge(groups.counts, groups.pka, groups.sign, ph)));
   out.writeln("isoelectric point = ", flat(ionization::isoelectric_point(groups.counts, groups.pka, groups.sign)));
 }
 ```

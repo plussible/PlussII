@@ -17,16 +17,13 @@ int main() {
   // one species diffusing (D = 0.5) on a line of length 10 with 100 cells; start with a unit amount in the middle
   const std::int64_t cells = 100;
   const double length = 10.0, h = length / cells, D = 0.5;
-  std::vector<double> u0(cells, 0.0);
-  u0[cells / 2] = 1.0 / h;                                      // total amount 1
-  const auto start = vec(u0).unsqueeze(0);                      // species axis first: shape [1, cells]
+  const auto start = pluss::series::arange(0, cells, 1, pluss::ScalarType::Float64).eq(static_cast<double>(cells / 2)).to(pluss::ScalarType::Float64).mul(1.0 / h).unsqueeze(0);  // total amount 1; species axis first: shape [1, cells]
   const auto amount = [&](const pluss::Series &u) { return u.sum().item<double>() * h; };
   const auto spread = [&](const pluss::Series &u) {             // standard deviation of the distribution
-    const auto v = flat(u); double m = 0, s2 = 0, x0 = 0;
-    for (std::int64_t i = 0; i < cells; ++i) m += v[i] * h;
-    for (std::int64_t i = 0; i < cells; ++i) x0 += v[i] * h * (i + 0.5) * h / m;
-    for (std::int64_t i = 0; i < cells; ++i) s2 += v[i] * h * std::pow((i + 0.5) * h - x0, 2) / m;
-    return std::sqrt(s2);
+    const auto v = u.reshape({cells}), x = pluss::series::arange(0, cells, 1, pluss::ScalarType::Float64).add(0.5).mul(h);
+    const double m = v.mul(h).sum().item<double>();
+    const double x0 = v.mul(h).mul(x).sum().item<double>() / m;
+    return std::sqrt(v.mul(h).mul(x.sub(x0).square()).sum().item<double>() / m);
   };
   for (const auto &[name, kind] : {std::pair<const char *, spatial::Boundary>{"no-flux walls", spatial::Boundary::Neumann}, {"absorbing walls", spatial::Boundary::Dirichlet}}) {
     const auto grid = spatial::box({cells}, {length}, kind);

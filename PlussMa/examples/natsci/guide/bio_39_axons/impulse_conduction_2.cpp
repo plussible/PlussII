@@ -19,14 +19,13 @@ static spatial::PeriodicGrid ring(std::int64_t n, double dx) { const auto h = co
 static pluss::Series start_state(std::int64_t n, std::int64_t kick) {
   const auto rest = membrane::hodgkin_huxley_rest(vec({0.0}));                    // (V, m, h, n) at rest
   auto s = rest.reshape({4, 1}).expand({4, n}, true).contiguous();
-  auto v = flat(s.select(0, 0)); for (std::int64_t i = 0; i < kick; ++i) v[i] = 40.0;
-  return pluss::series::make(v).to(pluss::ScalarType::Float64).unsqueeze(0).unite(std::vector<pluss::Series>{s.slice(0, 1, 4, 1)}, 0);
+  const auto v0 = s.select(0, 0).contiguous();
+  const auto v = pluss::series::where(pluss::series::arange(0, n, 1, pluss::ScalarType::Float64).lt(static_cast<double>(kick)), v0.mul(0.0).add(40.0), v0);
+  return v.unsqueeze(0).unite(std::vector<pluss::Series>{s.slice(0, 1, 4, 1)}, 0);
 }
 // position (in cm) of the largest voltage on the right half of the ring
 static double front(const pluss::Series &s, std::int64_t n, double dx) {
-  const auto v = flat(s.select(0, 0)); std::int64_t best = n / 2; double top = -1e9;
-  for (std::int64_t i = 0; i < n / 2; ++i) if (v[i] > top) { top = v[i]; best = i; }
-  return best * dx;
+  return static_cast<double>(s.select(0, 0).slice(0, 0, n / 2, 1).argmax().item<std::int64_t>()) * dx;
 }
 
 // advance the axon 0.05 ms at a time and return the times at which the voltage first passes 50 mV at two nodes

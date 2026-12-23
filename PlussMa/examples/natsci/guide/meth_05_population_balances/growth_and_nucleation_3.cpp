@@ -6,6 +6,8 @@
 using namespace pluss::tils;
 namespace pb = pluss::ma::natsci::common::population_balance;
 
+static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
+
 int main() {
   OutputEngine out;
   out.print_defaults(PrintOptions{}.fixed(4).with_sep(""));
@@ -13,13 +15,8 @@ int main() {
   const std::int64_t bins = 200, lanes = 3;
   const auto grid = pb::uniform_grid(0.0, 20.0, bins);
   const std::vector<double> rates{0.5, 1.0, 2.0};
-  std::vector<double> n0, growth;
-  for (double rate : rates) {
-    for (double c : grid.centers) n0.push_back(std::exp(-(c - 3.0) * (c - 3.0) / 0.5));
-    for (std::int64_t i = 0; i <= bins; ++i) growth.push_back(rate);
-  }
-  const pluss::Series start = pluss::make_series(n0, {lanes, bins}).to(pluss::ScalarType::Float64);
-  const pluss::Series g_edges = pluss::make_series(growth, {lanes, bins + 1}).to(pluss::ScalarType::Float64);
+  const pluss::Series start = vec(grid.centers).sub(3.0).square().neg().div(0.5).exp().unsqueeze(0).expand({lanes, bins}, true).contiguous();
+  const pluss::Series g_edges = vec(rates).unsqueeze(-1).expand({lanes, bins + 1}, true).contiguous();
   const auto rhs = [&](const pluss::Series &n) { return pb::growth_rhs(n, grid, g_edges, 0.0); };
   const pluss::Series n = pb::ssprk3(rhs, start, 0.0, 4.0, 800);
   const pluss::Series number = pb::moment(n, grid, 0), length = pb::moment(n, grid, 1);

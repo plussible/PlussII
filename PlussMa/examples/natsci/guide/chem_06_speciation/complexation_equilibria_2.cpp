@@ -18,9 +18,8 @@ int main() {
   const auto ln_k = vec({-14.0 * ln10, 10.33 * ln10, (10.33 + 6.35) * ln10});
   // a titration: seven acid additions, each a lane, against 0.010 mol/L of carbonate
   const auto acid = std::vector<double>{0.001, 0.004, 0.0095, 0.010, 0.0105, 0.015, 0.019};
-  std::vector<double> t;
-  for (double a : acid) { t.push_back(a); t.push_back(0.010); }
-  const auto r = spec::solve(n, ln_k, mat(t, 7, 2));
+  const auto totals = vec(acid).unsqueeze(-1).unite(std::vector<pluss::Series>{vec(acid).mul(0.0).add(0.010).unsqueeze(-1)}, 1);
+  const auto r = spec::solve(n, ln_k, totals);
   const auto h = r.free.select(-1, 0);
   out.writeln("acid added (mol/L) ", acid);
   out.writeln("pH                 ", flat(h.log10().neg()));

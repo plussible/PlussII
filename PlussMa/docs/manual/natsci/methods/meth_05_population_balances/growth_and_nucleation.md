@@ -133,6 +133,8 @@ The leading axis of the density and of the growth rates is a lane. The program s
 using namespace pluss::tils;
 namespace pb = pluss::ma::natsci::common::population_balance;
 
+static pluss::Series vec(std::vector<double> v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); }
+
 int main() {
   OutputEngine out;
   out.print_defaults(PrintOptions{}.fixed(4).with_sep(""));
@@ -140,13 +142,8 @@ int main() {
   const std::int64_t bins = 200, lanes = 3;
   const auto grid = pb::uniform_grid(0.0, 20.0, bins);
   const std::vector<double> rates{0.5, 1.0, 2.0};
-  std::vector<double> n0, growth;
-  for (double rate : rates) {
-    for (double c : grid.centers) n0.push_back(std::exp(-(c - 3.0) * (c - 3.0) / 0.5));
-    for (std::int64_t i = 0; i <= bins; ++i) growth.push_back(rate);
-  }
-  const pluss::Series start = pluss::make_series(n0, {lanes, bins}).to(pluss::ScalarType::Float64);
-  const pluss::Series g_edges = pluss::make_series(growth, {lanes, bins + 1}).to(pluss::ScalarType::Float64);
+  const pluss::Series start = vec(grid.centers).sub(3.0).square().neg().div(0.5).exp().unsqueeze(0).expand({lanes, bins}, true).contiguous();
+  const pluss::Series g_edges = vec(rates).unsqueeze(-1).expand({lanes, bins + 1}, true).contiguous();
   const auto rhs = [&](const pluss::Series &n) { return pb::growth_rhs(n, grid, g_edges, 0.0); };
   const pluss::Series n = pb::ssprk3(rhs, start, 0.0, 4.0, 800);
   const pluss::Series number = pb::moment(n, grid, 0), length = pb::moment(n, grid, 1);
@@ -195,22 +192,20 @@ int main() {
   OutputEngine out;
   const std::int64_t bins = 100;
   const auto grid = pb::uniform_grid(0.0, 10.0, bins);
-  std::vector<double> n0;
-  for (double c : grid.centers) n0.push_back(std::exp(-(c - 3.0) * (c - 3.0) / 0.5));
+  const auto n0 = vec(grid.centers).sub(3.0).square().neg().div(0.5).exp();
   try {  // growth rates given at the 100 bin centres instead of the 101 bin edges
-    pb::growth_rhs(vec(n0), grid, vec(std::vector<double>(bins, 1.0)), 0.0);
+    pb::growth_rhs(n0, grid, vec(std::vector<double>(bins, 1.0)), 0.0);
   } catch (const pluss::Error &e) { out.writeln("growth at centres: ", e.message()); }
   try {  // a negative nucleation rate
-    pb::growth_rhs(vec(n0), grid, vec(std::vector<double>(bins + 1, 1.0)), -1.0);
+    pb::growth_rhs(n0, grid, vec(std::vector<double>(bins + 1, 1.0)), -1.0);
   } catch (const pluss::Error &e) { out.writeln("negative nucleation: ", e.message()); }
   try {  // an upper size below the lower one
     pb::uniform_grid(5.0, 1.0, 10);
   } catch (const pluss::Error &e) { out.writeln("reversed grid: ", e.message()); }
   try {  // a NaN in the starting density travels through every step and is reported when the run ends
-    std::vector<double> bad = n0;
-    bad[10] = std::nan("");
+    const auto bad = pluss::series::where(pluss::series::arange(0, bins, 1, pluss::ScalarType::Float64).eq(10.0), n0.mul(0.0).add(std::nan("")), n0);
     const pluss::Series g = vec(std::vector<double>(bins + 1, 1.0));
-    pb::ssprk3([&](const pluss::Series &n) { return pb::growth_rhs(n, grid, g, 0.0); }, vec(bad), 0.0, 1.0, 100);
+    pb::ssprk3([&](const pluss::Series &n) { return pb::growth_rhs(n, grid, g, 0.0); }, bad, 0.0, 1.0, 100);
   } catch (const pluss::Error &e) { out.writeln("NaN density: ", e.message()); }
 }
 ```
@@ -247,13 +242,12 @@ int main() {
   // growth G = 1 on 100 bins of width 0.1 over a time span of 2: the Courant number is G dt / dh
   const std::int64_t bins = 100;
   const auto grid = pb::uniform_grid(0.0, 10.0, bins);
-  std::vector<double> n0;
-  for (double c : grid.centers) n0.push_back(std::exp(-(c - 3.0) * (c - 3.0) / 0.5));
+  const auto n0 = vec(grid.centers).sub(3.0).square().neg().div(0.5).exp();
   const pluss::Series g = vec(std::vector<double>(bins + 1, 1.0));
   const auto rhs = [&](const pluss::Series &n) { return pb::growth_rhs(n, grid, g, 0.0); };
   for (std::int64_t steps : {4, 20, 200}) {
     const double dt = 2.0 / static_cast<double>(steps);
-    const pluss::Series n = pb::ssprk3(rhs, vec(n0), 0.0, 2.0, steps);
+    const pluss::Series n = pb::ssprk3(rhs, n0, 0.0, 2.0, steps);
     out.writeln(steps, " steps: Courant number ", dt / grid.width(0), ", density range [", n.min().item<double>(), ", ", n.max().item<double>(), "]");
   }
 }

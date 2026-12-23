@@ -100,9 +100,8 @@ int main() {
   const auto tau = pd::rouse_relaxation_times(n, zeta, b, kt);  // [1, N-1]
   out.writeln("tau_1 .. tau_4 (s)       ", flat(tau.slice(-1, 0, 4, 1)));
   // the long-chain formula tau_p = zeta N^2 b^2 / (3 pi^2 kT p^2) for the slowest modes
-  std::vector<double> approx;
-  for (int p = 1; p <= 4; ++p) approx.push_back(1e-12 * n * n * b * b / (3.0 * std::numbers::pi * std::numbers::pi * kt * p * p));
-  out.writeln("long-chain formula (s)   ", approx);
+  const auto p = pluss::series::arange(1, 5, 1, pluss::ScalarType::Float64);
+  out.writeln("long-chain formula (s)   ", flat(p.square().mul(3.0 * std::numbers::pi * std::numbers::pi * kt).reciprocal().mul(1e-12 * n * n * b * b)));
   // diffusion of the whole chain: kT / (N zeta)
   out.writeln("D (m^2/s)                ", flat(pd::rouse_diffusion(n, zeta, kt)));
   // the zero-shear viscosity contribution of one chain per cubic metre

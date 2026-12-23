@@ -13,12 +13,9 @@ int main() {
   out.print_defaults(PrintOptions{}.fixed(4).with_sep(""));
   // a population of at most 20 animals. Each breeds at rate 0.6 while there is room; each dies at rate 0.5.
   const int capacity = 20;
-  std::vector<double> births, deaths;
-  for (int n = 0; n <= capacity; ++n) {
-    births.push_back(n == capacity ? 0.0 : 0.6 * n);
-    deaths.push_back(0.5 * n);
-  }
-  const auto q = bd::generator(vec(births), vec(deaths));
+  const auto size = pluss::series::arange(0, capacity + 1, 1, pluss::ScalarType::Float64);
+  const auto births = pluss::series::where(size.eq(static_cast<double>(capacity)), size.mul(0.0), size.mul(0.6)), deaths = size.mul(0.5);
+  const auto q = bd::generator(births, deaths);
   const auto tau = flat(bd::mean_time_to_extinction(q));
   out.writeln("expected time to extinction from 1, 5, 10, 20 animals: ", std::vector<double>{tau[0], tau[4], tau[9], tau[19]});
   const auto qsd = bd::quasi_stationary(q);

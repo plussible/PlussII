@@ -95,10 +95,8 @@ int main() {
   out.writeln("protons bound       ", flat(linkage::mean_protons_independent(counts, pka, ph)));
   out.writeln("ln partition fn.    ", flat(linkage::ln_partition_independent(counts, pka, ph)));
   // the slope of ln Z against pH is minus the number of bound protons (Wyman linkage): check it by a central difference
-  const auto up = flat(linkage::ln_partition_independent(counts, pka, ph.add(1e-5))), down = flat(linkage::ln_partition_independent(counts, pka, ph.sub(1e-5)));
-  std::vector<double> slope;
-  for (std::size_t i = 0; i < up.size(); ++i) slope.push_back(-(up[i] - down[i]) / 2e-5 / std::log(10.0));
-  out.writeln("-d log10 Z / d pH   ", slope);
+  const auto up = linkage::ln_partition_independent(counts, pka, ph.add(1e-5)), down = linkage::ln_partition_independent(counts, pka, ph.sub(1e-5));
+  out.writeln("-d log10 Z / d pH   ", flat(up.sub(down).neg().div(2e-5).div(std::log(10.0))));
 }
 ```
 

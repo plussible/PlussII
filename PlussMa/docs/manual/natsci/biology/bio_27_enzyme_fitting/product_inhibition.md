@@ -222,10 +222,8 @@ int main() {
   }
   out.writeln("held-out measurements  ", flat(held));
   out.writeln("predicted by the fit   ", predicted);
-  const auto measured = flat(held);
-  double sum = 0.0;
-  for (std::size_t i = 0; i < measured.size(); ++i) sum += (measured[i] - predicted[i]) * (measured[i] - predicted[i]);
-  out.writeln("rms prediction error   ", std::vector<double>{std::sqrt(sum / static_cast<double>(measured.size()))});
+  const auto residual = held.reshape({held.numel()}).sub(vec(predicted));
+  out.writeln("rms prediction error   ", std::vector<double>{residual.square().mean().sqrt().item<double>()});
   out.writeln("size of the noise      ", std::vector<double>{0.01});
 }
 ```

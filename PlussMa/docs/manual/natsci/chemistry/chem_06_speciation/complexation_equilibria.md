@@ -92,9 +92,8 @@ int main() {
   const auto ln_k = vec({-14.0 * ln10, 10.33 * ln10, (10.33 + 6.35) * ln10});
   // a titration: seven acid additions, each a lane, against 0.010 mol/L of carbonate
   const auto acid = std::vector<double>{0.001, 0.004, 0.0095, 0.010, 0.0105, 0.015, 0.019};
-  std::vector<double> t;
-  for (double a : acid) { t.push_back(a); t.push_back(0.010); }
-  const auto r = spec::solve(n, ln_k, mat(t, 7, 2));
+  const auto totals = vec(acid).unsqueeze(-1).unite(std::vector<pluss::Series>{vec(acid).mul(0.0).add(0.010).unsqueeze(-1)}, 1);
+  const auto r = spec::solve(n, ln_k, totals);
   const auto h = r.free.select(-1, 0);
   out.writeln("acid added (mol/L) ", acid);
   out.writeln("pH                 ", flat(h.log10().neg()));
@@ -145,9 +144,8 @@ int main() {
   const auto ln_k = vec({4.04 * ln10, 7.47 * ln10, 10.27 * ln10, 11.75 * ln10});
   // copper fixed at 1e-3 mol/L, total ammonia from 1e-3 to 1e-1 mol/L (free ligand is the unknown)
   const auto ammonia = std::vector<double>{0.002, 0.005, 0.01, 0.02, 0.05, 0.1};
-  std::vector<double> t;
-  for (double a : ammonia) { t.push_back(0.001); t.push_back(a); }
-  const auto r = spec::solve(n, ln_k, mat(t, 6, 2));
+  const auto totals = vec(ammonia).mul(0.0).add(0.001).unsqueeze(-1).unite(std::vector<pluss::Series>{vec(ammonia).unsqueeze(-1)}, 1);
+  const auto r = spec::solve(n, ln_k, totals);
   out.writeln("total NH3         ", ammonia);
   out.writeln("log10 free Cu2+  ", flat(r.free.select(-1, 0).log10()));
   out.writeln("free NH3 (mol/L) ", flat(r.free.select(-1, 1)));

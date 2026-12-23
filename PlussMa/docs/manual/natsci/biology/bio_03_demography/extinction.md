@@ -29,12 +29,9 @@ int main() {
   out.print_defaults(PrintOptions{}.fixed(4).with_sep(""));
   // a population of at most 20 animals. Each breeds at rate 0.6 while there is room; each dies at rate 0.5.
   const int capacity = 20;
-  std::vector<double> births, deaths;
-  for (int n = 0; n <= capacity; ++n) {
-    births.push_back(n == capacity ? 0.0 : 0.6 * n);
-    deaths.push_back(0.5 * n);
-  }
-  const auto q = bd::generator(vec(births), vec(deaths));
+  const auto size = pluss::series::arange(0, capacity + 1, 1, pluss::ScalarType::Float64);
+  const auto births = pluss::series::where(size.eq(static_cast<double>(capacity)), size.mul(0.0), size.mul(0.6)), deaths = size.mul(0.5);
+  const auto q = bd::generator(births, deaths);
   const auto tau = flat(bd::mean_time_to_extinction(q));
   out.writeln("expected time to extinction from 1, 5, 10, 20 animals: ", std::vector<double>{tau[0], tau[4], tau[9], tau[19]});
   const auto qsd = bd::quasi_stationary(q);
@@ -223,12 +220,9 @@ int main() {
   out.print_defaults(PrintOptions{}.fixed(4).with_sep(""));
   // size 0 is absorbing: a birth rate entered for an empty population is not used, so immigration cannot be modelled this way
   for (double immigration : {0.0, 0.05}) {
-    std::vector<double> births, deaths;
-    for (int n = 0; n <= 20; ++n) {
-      births.push_back(n == 20 ? 0.0 : (n == 0 ? immigration : 0.6 * n));
-      deaths.push_back(0.5 * n);
-    }
-    const auto tau = flat(bd::mean_time_to_extinction(bd::generator(vec(births), vec(deaths))));
+    const auto size = pluss::series::arange(0, 21, 1, pluss::ScalarType::Float64);
+    const auto births = pluss::series::where(size.eq(20.0), size.mul(0.0), pluss::series::where(size.eq(0.0), size.mul(0.0).add(immigration), size.mul(0.6)));
+    const auto tau = flat(bd::mean_time_to_extinction(bd::generator(births, size.mul(0.5))));
     out.writeln("birth rate at size 0 = ", immigration, ": ", tau.size(), " values, from 1 animal ", tau[0], ", from 20 animals ", tau[19]);
   }
   // a risk from a single threshold: the horizon must be positive

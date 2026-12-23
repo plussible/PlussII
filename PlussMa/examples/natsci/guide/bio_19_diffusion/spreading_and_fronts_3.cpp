@@ -17,8 +17,7 @@ int main() {
   out.print_defaults(PrintOptions{}.fixed(3).with_sep(""));
   // simulate the front on a line of 400 cells, length 100, started from a step of u = 1 on the left; D = 1, r = 1. The front is where u crosses one half
   const auto grid = spatial::box({400}, {100.0});
-  std::vector<double> u0(400, 0.0); for (int i = 0; i < 40; ++i) u0[i] = 1.0;
-  auto u = vec(u0).reshape({1, 400});    // one species, 400 cells
+  auto u = pluss::series::arange(0, 400, 1, pluss::ScalarType::Float64).lt(40.0).to(pluss::ScalarType::Float64).reshape({1, 400});    // one species, 400 cells
   const auto reaction = [](const pluss::Series &v) { return diffusion::fisher_kpp_reaction(v, 1.0); };
   const auto position = [&](const pluss::Series &field) {
     const auto f = flat(field);

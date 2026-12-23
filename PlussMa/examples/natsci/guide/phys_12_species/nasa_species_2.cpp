@@ -40,23 +40,16 @@ int main() {
   const auto m = thermo::mass_props(model, temperature, masses);
   const auto cp = flat(m.cp.si_value());
   out.writeln("temperature (K)       = ", std::vector<double>{300.0, 800.0, 1500.0, 2500.0});
-  std::vector<double> n2, o2, h2o;
-  for (int i = 0; i < 4; ++i) { n2.push_back(cp[3 * i]); o2.push_back(cp[3 * i + 1]); h2o.push_back(cp[3 * i + 2]); }
-  out.writeln("cp of N2 (J/kg/K)     = ", n2);
-  out.writeln("cp of O2 (J/kg/K)     = ", o2);
-  out.writeln("cp of H2O (J/kg/K)    = ", h2o);
+  const auto cps = m.cp.si_value().reshape({4, 3});
+  out.writeln("cp of N2 (J/kg/K)     = ", flat(cps.select(1, 0)));
+  out.writeln("cp of O2 (J/kg/K)     = ", flat(cps.select(1, 1)));
+  out.writeln("cp of H2O (J/kg/K)    = ", flat(cps.select(1, 2)));
   // air is about 79 % N2 and 21 % O2 by mole; its heat ratio falls as it gets hot, where a constant 1.4 would be wrong
   const auto molar = thermo::props(model, temperature);
-  const auto mc = flat(molar.cp.si_value());
+  const auto mc = molar.cp.si_value().reshape({4, 3});
   const double r = 8.31446261815324;
-  std::vector<double> gamma, sound;
-  const double T[4] = {300.0, 800.0, 1500.0, 2500.0};
-  for (int i = 0; i < 4; ++i) {
-    const double cp_air = 0.79 * mc[3 * i] + 0.21 * mc[3 * i + 1];
-    const double g = cp_air / (cp_air - r);
-    gamma.push_back(g);
-    sound.push_back(std::sqrt(g * (r / 0.02884) * T[i]));
-  }
-  out.writeln("heat ratio of air     = ", gamma);
-  out.writeln("speed of sound (m/s)  = ", sound);
+  const auto cp_air = mc.select(1, 0).mul(0.79).add(mc.select(1, 1).mul(0.21));
+  const auto gamma = cp_air.div(cp_air.sub(r));
+  out.writeln("heat ratio of air     = ", flat(gamma));
+  out.writeln("speed of sound (m/s)  = ", flat(gamma.mul(r / 0.02884).mul(vec({300.0, 800.0, 1500.0, 2500.0})).sqrt()));
 }
