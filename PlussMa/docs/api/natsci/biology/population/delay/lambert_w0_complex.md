@@ -27,7 +27,7 @@ Solves `w e^w = z` for the principal branch `W0`, for real and imaginary parts h
 : Imaginary part, same shape as `z_re`.
 
 `path_steps`
-: Number of points on the path from `0` to `z`. More steps are safer for arguments far from `0` or near the cut; the default of 64 suits all the arguments in this reference.
+: Number of points on the path from `0` to `z`. More steps are safer for arguments near the cut; the default of 64 suits all the arguments in this reference. An argument of modulus above 30 follows the path only as far as the point of modulus 30 in its direction and then starts from the asymptotic expansion, so the length of the path does not limit how large the argument can be.
 
 `newton_per_step`
 : Newton steps applied at each point on the path. Raise it only if a case fails to converge.

@@ -1,0 +1,24 @@
+**Table 1. Accuracy: biology routines against independent computations**
+
+| Case | Reference | Measure | Value |
+|---|---|---|---|
+| logistic growth, 1e6 times | closed form N0 K e^(rt) / (K + N0 (e^(rt) - 1)) | max relative difference | 6.041e-16 |
+| Gompertz growth, 1e6 times | closed form K exp(ln(N0 / K) e^(-rt)) | max relative difference | 1.398e-15 |
+| rightmost root of lambda + a + b e^(-lambda tau), 1e5 triples | scipy.special.lambertw, principal branch | max difference of the real part | 1.954e-14 |
+| rightmost root of lambda + a + b e^(-lambda tau), 1e5 triples | scipy.special.lambertw, principal branch | max difference of the imaginary part | 1.302e-13 |
+| rightmost root of lambda + a + b e^(-lambda tau), 1e5 triples | the characteristic equation | max abs of the residual | 3.580e-15 |
+| Hutchinson critical delay, 5 growth rates | closed form pi / (2 r) | max relative difference | 0.000e+00 |
+| integrated Michaelis-Menten curves, 4 x 10 points | Lambert W closed form with Vmax = 2, Km = 5 | max difference | 3.553e-15 |
+| progress-curve fit, 4 curves x 10 points, noise 0.02 | scipy.optimize.least_squares from the same start | max difference of the fitted Vmax and Km | 2.982e-08 |
+| progress-curve fit, standard errors | (J^T J)^-1 s^2 from the scipy solution | max relative difference | 1.899e-06 |
+| flux balance, 20 random networks of 40 metabolites x 80 reactions | scipy.optimize.linprog (HiGHS) | max relative difference of the objective | 3.364e-15 |
+
+**Table 2. Performance: median time of one call, milliseconds**
+
+| Case | Reference | Reference (ms) | pluss (ms) | Ratio (reference / pluss) |
+|---|---|---|---|---|
+| logistic growth, 1e6 times | numpy closed form | 8.96 | 4.50 | 1.99 |
+| Gompertz growth, 1e6 times | numpy closed form | 11.36 | 6.89 | 1.65 |
+| rightmost root, 1e5 triples | scipy.special.lambertw | 37.86 | 537.99 | 0.07 |
+| progress-curve fit, 4 x 10 points | scipy.optimize.least_squares | 1.50 | 18.91 | 0.08 |
+| flux balance, 20 random networks of 40 x 80 | scipy.optimize.linprog (HiGHS) | 34.78 | 80.07 | 0.43 |

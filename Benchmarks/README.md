@@ -53,6 +53,7 @@ How to read them:
 | [Physics against numpy and scipy](PlussMa/NATSCI_PHYSICS_BENCHMARKING.md) | Thermodynamics, orbital elements, Kepler, propagation and Lambert routines |
 | [Mechanics and quantum against numpy and scipy](PlussMa/NATSCI_MECHANICS_QUANTUM_BENCHMARKING.md) | N-body, leapfrog, Hamiltonian flow, Schrodinger and Lindblad evolution, spectrum, entropy and fidelity |
 | [Fluids and spectral solvers](PlussMa/NATSCI_FLUIDS_BENCHMARKING.md) | Spectral transform and Poisson solve, Taylor-Green vortex, Sod shock tube, reacting step |
+| [Biology against numpy and scipy](PlussMa/NATSCI_BIOLOGY_BENCHMARKING.md) | Growth laws, delayed-growth roots, enzyme progress-curve fits, flux balance |
 
 ## PlussAI: machine learning
 

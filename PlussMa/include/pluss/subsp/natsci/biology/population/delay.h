@@ -40,11 +40,19 @@ struct Complex final {
 inline Complex lambert_w0_complex(const Series &z_re, const Series &z_im, int path_steps = 64, int newton_per_step = 5) {
   // Homotopy W0(z_t) along z_t = t z + i H sin(pi t) from W0(0) = 0 with Newton warm starts; the small arc above the real axis puts real
   // z < -1/e on the upper side of the cut (the principal branch convention Im W0 >= 0 there) and avoids passing through the branch point.
-  const Series height = z_re.square().add(z_im.square()).sqrt().mul(0.3).clamp(0.05, 1e300);
+  // Newton follows the path only while one step moves w by less than about one, which holds up to |z| of about 0.9 times the number of steps. A point beyond
+  // `reach` is therefore carried along the path as the point of modulus `reach` in its direction, and then started from the asymptotic expansion
+  // W0(z) = L1 - L2 + L2 / L1 (L1 = ln z, L2 = ln L1, both on the principal branch) and polished below.
+  constexpr double reach = 30.0;
+  const Series modulus = z_re.square().add(z_im.square()).sqrt();
+  const Series large = modulus.gt(reach);
+  const Series shrink = modulus.mul(0.0).add(reach).div(modulus.clamp(reach, 1e300));
+  const Series path_re = z_re.mul(shrink), path_im = z_im.mul(shrink);
+  const Series height = path_re.square().add(path_im.square()).sqrt().mul(0.3).clamp(0.05, 1e300);
   Series wr = z_re.mul(0.0), wi = z_re.mul(0.0);
   for (int j = 1; j <= path_steps; ++j) {
     const double t = static_cast<double>(j) / path_steps;
-    const Series tr = z_re.mul(t), ti = z_im.mul(t).add(height.mul(std::sin(std::numbers::pi_v<double> * t)));
+    const Series tr = path_re.mul(t), ti = path_im.mul(t).add(height.mul(std::sin(std::numbers::pi_v<double> * t)));
     for (int i = 0; i < newton_per_step; ++i) {
       const Series e = wr.exp(), c = wi.cos(), s = wi.sin();
       const Series er = e.mul(c), ei = e.mul(s);                                                       // e^w
@@ -54,6 +62,15 @@ inline Complex lambert_w0_complex(const Series &z_re, const Series &z_im, int pa
       wr = wr.sub(fr.mul(dr).add(fi.mul(di)).div(den));
       wi = wi.sub(fi.mul(dr).sub(fr.mul(di)).div(den));
     }
+  }
+  {
+    const Series big_re = modulus.clamp(reach, 1e300).log(), big_im = z_im.atan2(z_re);             // L1 = ln z
+    const Series mod1 = big_re.square().add(big_im.square()).sqrt();
+    const Series l2_re = mod1.log(), l2_im = big_im.atan2(big_re);                                 // L2 = ln L1
+    const Series den1 = big_re.square().add(big_im.square());
+    const Series q_re = l2_re.mul(big_re).add(l2_im.mul(big_im)).div(den1), q_im = l2_im.mul(big_re).sub(l2_re.mul(big_im)).div(den1); // L2 / L1
+    wr = pluss::series::where(large, big_re.sub(l2_re).add(q_re), wr);
+    wi = pluss::series::where(large, big_im.sub(l2_im).add(q_im), wi);
   }
   // the last point of the path has z_t = z (sin(pi) = 0 up to rounding): a final polish removes the O(1e-16 H) offset. Newton converges only
   // linearly at the double root z = -1/e (the branch point), so the polish continues, a few steps at a time, until the residual is at rounding level.

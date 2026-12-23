@@ -55,6 +55,22 @@ int main() {
         expect(std::abs(value * std::exp(value) - x) < 1e-13, "residual of w e^w - z near the branch point, case " + std::to_string(i));
       }
     }
+    // ---- large and mixed arguments: the residual of w e^w - z at rounding level, and the principal branch (Im W0 >= 0 for real z < -1/e)
+    {
+      const std::vector<double> xs{-1e-3, -0.5, -5.0, -29.9, -30.1, -58.0, -60.0, -107.2, -250.0, -1e3, -1e6, 20.0, 400.0};
+      const auto w = dl::lambert_w0_complex(vec(xs), vec(std::vector<double>(xs.size(), 0.0)));
+      const auto re = w.re.contiguous().host<double>(), im = w.im.contiguous().host<double>();
+      for (std::size_t i = 0; i < xs.size(); ++i) {
+        const std::complex<double> value(re[i], im[i]);
+        expect(std::abs(value * std::exp(value) - xs[i]) <= 1e-12 * (1.0 + std::abs(xs[i])), "residual of w e^w - z at z = " + std::to_string(xs[i]) + ": " + std::to_string(re[i]) + " + " + std::to_string(im[i]) + "i");
+        if (xs[i] < -std::exp(-1.0)) expect(im[i] >= 0.0 && im[i] < 3.2, "principal branch at z = " + std::to_string(xs[i]));
+      }
+      // the rightmost root of lambda + a + b e^{-lambda tau} with -b tau e^{a tau} = -68: the real part is -a + Re W0 / tau, found before as NaN
+      const auto root = dl::rightmost_root(vec({0.96265952}), vec({1.40147296}), vec({2.92751324}));
+      const double lr = root.re.contiguous().host<double>()[0], li = root.im.contiguous().host<double>()[0];
+      const std::complex<double> lambda(lr, li);
+      expect(std::abs(lambda + 0.96265952 + 1.40147296 * std::exp(-lambda * 2.92751324)) < 1e-10, "rightmost root of a large argument: " + std::to_string(lr) + " + " + std::to_string(li) + "i");
+    }
     // ---- Hopf onset of Hutchinson's equation: Re lambda crosses 0 at r tau = pi / 2 with Im lambda = r
     {
       const double r = 1.3, tc = dl::hutchinson_critical_delay(r);
