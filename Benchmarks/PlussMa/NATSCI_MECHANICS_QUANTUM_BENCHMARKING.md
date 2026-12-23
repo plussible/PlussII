@@ -70,10 +70,10 @@ Cases:
 | N-body total energy, 1500 bodies | numpy direct sum | 45.68 | 13.77 | 3.32 |
 | leapfrog, 8000 steps of a two-body orbit | scipy DOP853 (Python callback) | 8.10 | 181.29 | 0.04 |
 | Hamiltonian value and flow, 2e5 states | numpy closed form (no differentiation) | 3.36 | 2.71 | 1.24 |
-| symplectic step, 2e4 states x 100 steps | scipy DOP853 on all 4e4 equations | 128.87 | 3713.96 | 0.03 |
-| symplectic step, 2e4 states x 100 steps, keep_graph and track_higher_order off | scipy DOP853 on all 4e4 equations | 128.87 | 72.86 | 1.77 |
+| symplectic step, 2e4 states x 100 steps | scipy DOP853 on all 4e4 equations | 138.96 | 77.03 | 1.80 |
+| symplectic step, 2e4 states x 100 steps, keep_graph and track_higher_order off | scipy DOP853 on all 4e4 equations | 138.96 | 77.10 | 1.80 |
 | Schrodinger evolution, 48 levels x 40 times | scipy.linalg.expm, one time at a time | 40.42 | 9.24 | 4.37 |
-| Lindblad equation of a qubit, 41 times | scipy DOP853 (Python callback) | 2.85 | 121.05 | 0.02 |
+| Lindblad equation of a qubit, 41 times | scipy DOP853 (Python callback) | 2.80 | 51.28 | 0.05 |
 | spectrum of a 200 x 200 Hermitian matrix | numpy.linalg.eigh (values and vectors) | 26.38 | 16.69 | 1.58 |
 | partial trace and entropy of a 12 x 12 pure state | numpy | 0.49 | 0.10 | 4.96 |
 | fidelity of two mixed 16 x 16 states | scipy.linalg.sqrtm | 0.14 | 0.18 | 0.76 |
@@ -82,10 +82,9 @@ Table 1 shows agreement to rounding (1e-14 to 1e-16) for the closed-form routine
 
 Where pluss is slower than the reference, plainly:
 
-- **Leapfrog and the Lindblad solver** (0.04 and 0.02 of scipy). Both take thousands of fixed steps (8000 and 2560) on arrays of a few numbers, so every step is a handful of Series operations of about 1 microsecond each (a leapfrog step takes 22 microseconds, 36 before the repeated mass checks were dropped from the step: 0.03 became 0.04 of scipy), which is the per-operation cost of Series on tiny arrays; the scipy reference takes few adaptive steps and spends its time in Python callbacks over the same few numbers. Series is built for large arrays: with 1500 bodies the same call is faster than numpy (4.7 times for gravity).
-- **Symplectic step with the default options** (0.03 of scipy). Each step keeps the derivative history so that a run can be differentiated, and that history grows with the steps taken. With `keep_graph` and `track_higher_order` off the same 100 steps return identical states in 71 ms, faster than the scipy reference (1.8 times). The reference page of `mechanics::symplectic_step` says so.
+- **Leapfrog and the Lindblad solver** (0.04 and 0.05 of scipy; the Lindblad call was 0.02 before its generator was built once, two products plus two per jump operator in place of eight). Both take thousands of fixed steps (8000 and 2560) on arrays of a few numbers, so every step is a handful of Series operations of about 1 microsecond each (a leapfrog step takes 22 microseconds, 36 before the repeated mass checks were dropped from the step: 0.03 became 0.04 of scipy), which is the per-operation cost of Series on tiny arrays; the scipy reference takes few adaptive steps and spends its time in Python callbacks over the same few numbers. Series is built for large arrays: with 1500 bodies the same call is faster than numpy (4.7 times for gravity).
 - **Fidelity of 16 x 16 states** (0.76) is within the factor of two that counts as a tie.
 
-Faster than the reference: Schrodinger evolution (4.4; it was 0.21 before the batch of matrix exponentials ran on the cores, with a complex product that skips the per-product NaN checks and a series that stops when a term is below rounding: 200 ms down to 9 ms, the same amplitudes to 6e-15), the spectrum of a 200 x 200 Hermitian matrix with its eigenvectors against `numpy.linalg.eigh` (1.6; the eigenvalues alone take less, and `entropy` and the unit-trace checks now ask for the eigenvalues alone), gravity (5.3), total energy (3.3), partial trace and entropy (5.0), Hamiltonian value and flow with differentiation against a closed form without it (1.3).
+Faster than the reference: the symplectic step of 2e4 states with the default options (1.8; it was 0.03 before a step on a state without derivative history ran without building one, and differentiating a state stopped marking the caller's series as tracked), Schrodinger evolution (4.4; it was 0.21 before the batch of matrix exponentials ran on the cores, with a complex product that skips the per-product NaN checks and a series that stops when a term is below rounding: 200 ms down to 9 ms, the same amplitudes to 6e-15), the spectrum of a 200 x 200 Hermitian matrix with its eigenvectors against `numpy.linalg.eigh` (1.6; the eigenvalues alone take less, and `entropy` and the unit-trace checks now ask for the eigenvalues alone), gravity (5.3), total energy (3.3), partial trace and entropy (5.0), Hamiltonian value and flow with differentiation against a closed form without it (1.3).
 
 Raw data: [`natsci_mechanics_quantum_results.txt`](../../PlussMa/benchmarks/natsci_mechanics_quantum_results.txt).

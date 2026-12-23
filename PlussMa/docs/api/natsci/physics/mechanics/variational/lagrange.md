@@ -44,8 +44,8 @@ Given the Lagrangian {math}`L(q, \dot q, t)` as a function, finds by automatic d
 
 | Field | Type | Default | Effect and when to change it |
 |---|---|---|---|
-| `track_higher_order` | `bool` | `true` | Keeps the history of the derivatives so the results can be differentiated again, for sensitivities of a whole run. Set `false` for one-shot output. |
-| `keep_graph` | `bool` | `true` | Keeps the computation graph of the results. Set `false`, together with `track_higher_order`, to release memory in a long run. |
+| `track_higher_order` | `bool` | `true` | Keeps the history of the derivatives so the results can be differentiated again, for sensitivities of a whole run; it applies when the state tracks a slope, and plain data never builds one. Set `false` for one-shot output from a tracked state. |
+| `keep_graph` | `bool` | `true` | Keeps the computation graph of the results when the state tracks a slope. Set `false`, together with `track_higher_order`, to release memory in a long run from a tracked state. |
 
 `CoordinateDimension`
 : The dimension of the coordinates, deduced from the arguments: a length, an angle, or any other dimension.
