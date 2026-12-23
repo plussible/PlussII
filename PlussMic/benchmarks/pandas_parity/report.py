@@ -154,6 +154,33 @@ def write_coverage(records, path):
     open(path, "w").write("\n".join(lines) + "\n")
 
 
+SPEED_BEFORE = [  # (family, group, op, PlussMic ms, pandas ms) of the first run, before the fixes
+    ("core", "frame", "filter", 848.0, 6.67), ("core", "series", "shift", 13.0, 0.85), ("core", "frame", "shift", 36.0, 2.16),
+    ("core", "series", "quantile", 190.6, 9.16), ("core", "frame", "sum", 31.3, 2.57), ("core", "frame", "drop_duplicates", 68.6, 4.88),
+    ("reductions", "series", "any__mixed", 2.2, 0.0027), ("reductions", "series", "all__mixed", 2.2, 0.0029),
+    ("reductions", "series", "any__false", 2.2, 0.0155), ("reductions", "series", "all__true", 2.2, 0.0184),
+    ("reductions", "frame", "sum__keepnull", 17.3, 0.59), ("reductions", "frame", "mean__keepnull", 17.3, 0.52),
+    ("reductions", "series", "percentiles__five", 175.5, 9.68), ("reductions", "frame", "percentiles__five", 349.0, 20.28),
+    ("missing", "frame", "mask__plain", 524.9, 6.32), ("missing", "frame", "put__scalar", 543.9, 4.41),
+    ("missing", "frame", "put__shelf", 544.0, 13.17), ("missing", "frame", "dropinvalid__any", 566.4, 7.96),
+    ("missing", "frame", "slice__plain", 15.3, 0.026), ("missing", "series", "nnull__plain", 5.4, 0.51),
+]
+
+
+def speed_table(rows):
+    index = {(r["family"], r["group"], r["op"]): r for r in rows}
+    lines = []
+    for fam, grp, op, ms_before, pd_before in SPEED_BEFORE:
+        r = index.get((fam, grp, op))
+        if not r or not r["pluss_ms"]:
+            continue
+        lines.append((fam, grp, op, ms_before / pd_before, r["pluss_ms"] / r["pandas_ms"], ms_before, r["pluss_ms"]))
+    out = ["| Family | Group | Call | Ratio before | Ratio after | PlussMic ms before | PlussMic ms after |", "| --- | --- | --- | ---: | ---: | ---: | ---: |"]
+    for fam, grp, op, rb, ra, mb, ma in lines:
+        out.append(f"| {fam} | {grp} | `{op}` | {rb:,.1f} | {ra:,.2f} | {mb:,.2f} | {ma:,.2f} |")
+    return "\n".join(out)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--results", default=os.path.join(HERE, "results.json"))
@@ -298,6 +325,39 @@ double after about 6,700 rows, so every later value came out infinite and then m
 adds the weights up in blocks short enough to stay inside the double range and carries the running sums from one block to the next,
 for the mean and for the variance and standard deviation that use the same weights. A test over 30,000 values checks the mean
 against the running recursion. The rows in this report are from the run after that change.
+
+## Speed fixes
+
+A first run showed calls that were many times slower than pandas. Each was traced to its cause and fixed in the library, with a test; the
+rows in this report are from the run after the fixes. @@REF[speed] lists the ratio (PlussMic time over pandas time) before and after.
+
+@@TABLE[speed] Performance: calls that were more than ten times slower than pandas, before and after the fixes
+{speed_table(rows)}
+
+The causes were these.
+
+Counting the true cells of a Bool column (`any`, `all`, `count`, `nnull` and the other counts of flags) first copied the whole column into a bit
+vector and then counted it. The count now reads the cells where they are, and `any` and `all` stop at the first cell that decides the answer.
+
+The per-feature reductions of a table (`sum`, `mean`, `min`, `max`, `std`, `var`, `prod`) packed every feature into one 2-D matrix and a second matrix of
+flags, then reduced along the strided axis. Each feature is now reduced as it is, and a feature without missing cells is not masked at all.
+
+Alignment of a row mask to the cases of a table compared the case labels as text, one row at a time, for every `filter`, `mask` and `put` that was
+given a Shelf. Labels that are numbers are now compared as numbers in one pass (this was 450 of the 461 milliseconds of a table `filter`). A table
+`filter` also found the positions of the true cells once for each feature; they are now found once.
+
+`DataFrame::slice` gathered the rows through an index vector; it now copies one block per feature. `Shelf::shift` built an index vector and a
+bit vector of the same length; it now moves one block and adds a block of missing cells. `percentiles` ordered the values once for every point; it
+now orders them once. `put` and `mask` read the flags cell by cell; they now combine them as columns, and skip the validity work when no cell is missing.
+
+Still more than eight times slower than pandas, with the cause found and no fix yet:
+
+- `ts().diff` (about 20 times): the call goes through four passes over the column (fill the missing cells, take the difference, test for NaN, test whether any
+  is NaN) where one would do.
+- `csmax` and `csmin` (about 18 times): each row is compared through the row-comparison helper one at a time; a numeric column can use a single arg-max.
+- `corr` with the Kendall method (about 18 times) and `ndistinct` (about 9 times, which identifies each value by its shortest text): both build text or pair lists per value.
+- Grouped `sum`, `mean`, `std`, `var`, `transform` (8 to 12 times): the groups are found through a text-keyed hash of every row before the values are reduced.
+- `dropnull` with all features required (12 times) and the table `ndistinct` by case (10 times).
 
 ## Reproduce
 

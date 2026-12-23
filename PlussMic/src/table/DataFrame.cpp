@@ -2474,6 +2474,12 @@ bool assignment_cases_match_(
     return false;
   }
   const auto labels = value.label().values();
+  if (labels.kind() == ShelfKind::Series && src.cases_.kind() == ShelfKind::Series && !detail::has_mask(labels) &&
+      !detail::has_mask(src.cases_) && labels.as_series().scalar_type() == src.cases_.as_series().scalar_type() &&
+      labels.as_series().dim() == 1 && src.cases_.as_series().dim() == 1) {
+    // Numeric labels are compared as numbers in one pass, not as text row by row.
+    return labels.as_series().eq(src.cases_.as_series()).count(true).host<std::int64_t>().front() == src.nrows_;
+  }
   for (std::int64_t row = 0; row < src.nrows_; ++row) {
     if (shelf_scalar_string_at(labels, row) != shelf_scalar_string_at(src.cases_, row)) {
       return false;

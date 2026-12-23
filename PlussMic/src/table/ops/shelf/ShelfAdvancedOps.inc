@@ -668,27 +668,28 @@ Shelf Shelf::percentiles(
   if (!clean.is_floating_point()) {
     clean = clean.to(shelf_compute_type_(as_series()));
   }
-  std::vector<pluss::Series> values;
-  values.reserve(points.size());
   for (const auto point : points) {
     PLUSS_CHECK(point >= 0.0 && point <= 1.0,
                 "Shelf::percentiles: points must be in [0, 1]");
-    auto value =
-        clean.numel() == 0
-            ? pluss::series::zeros(
-                  {1}, shelf_compute_type_(as_series()),
-                  as_series().platform())
-            : clean.quantile(point).reshape({1});
-    if (as_series().platform() != pluss::codem::Platform::CPU &&
-        value.platform() == pluss::codem::Platform::CPU) {
-      value = value.to(pluss::codem::ScalarType::Float32)
-                  .to(as_series().platform());
-    }
-    values.push_back(std::move(value));
   }
-  auto packed =
-      pluss::series::pile(values, 0).reshape(
-          {static_cast<std::int64_t>(points.size())});
+  const auto npoints = static_cast<std::int64_t>(points.size());
+  pluss::Series packed = pluss::series::undefined();
+  if (clean.numel() == 0) {
+    packed = pluss::series::zeros({npoints}, shelf_compute_type_(as_series()), as_series().platform());
+  } else {
+    // One call for every point: the values are ordered once, not once per point.
+    const std::vector<double> at(points.begin(), points.end());
+    const auto position = (pluss::make_series(at).to(clean.scalar_type()).to(clean.platform())) * static_cast<double>(clean.numel() - 1);
+    const auto below = position.floor().to(pluss::codem::ScalarType::Int64);
+    const auto above = position.ceil().to(pluss::codem::ScalarType::Int64);
+    const auto weight = position - position.floor();
+    const auto ordered = clean.sort_pair(0).first;  // linear interpolation between the two neighbouring order statistics
+    packed = (ordered.take(below) * (1.0 - weight) + ordered.take(above) * weight).reshape({npoints});
+    if (as_series().platform() != pluss::codem::Platform::CPU &&
+        packed.platform() == pluss::codem::Platform::CPU) {
+      packed = packed.to(pluss::codem::ScalarType::Float32).to(as_series().platform());
+    }
+  }
   const auto valid =
       clean.numel() >= min_count
           ? pluss::series::ones(

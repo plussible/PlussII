@@ -2448,9 +2448,14 @@ public:
 
     std::int64_t total = 0;
     if (cpu.scalar_type() == ScalarType::Bool) {
-      const auto values = cpu.host<bool>();
-      total = static_cast<std::int64_t>(
-          std::count(values.begin(), values.end(), count_true));
+      if (cpu.is_contiguous()) {  // counted in place; host<bool>() would first copy every cell
+        const auto* flags = reinterpret_cast<const bool*>(cpu.raw_data());
+        total = static_cast<std::int64_t>(std::count(flags, flags + cpu.numel(), count_true));
+      } else {
+        const auto values = cpu.host<bool>();
+        total = static_cast<std::int64_t>(
+            std::count(values.begin(), values.end(), count_true));
+      }
     } else {
       PLUSS_CHECK(count_true,
                   "Series::count(false) is only valid for Bool Series");

@@ -1160,12 +1160,77 @@ enum class NumericAxisOp_ : std::uint8_t {
   Prod,
 };
 
+// Per-feature reduction (axis 0) without packing the features into one matrix: each feature is reduced as it is, so the
+// values are not copied into a 2-D matrix, and a feature with no missing cells is not masked at all.
+Shelf reduce_numeric_by_feature_(
+    const detail::DataFrameImpl& src,
+    bool skipnull,
+    NumericAxisOp_ op,
+    std::string_view where) {
+  const auto indices = resolve_numeric_reduce_indices_(src, where);
+  const auto platform = src.columns_[indices.front()].as_series().platform();
+  const auto compute_type =
+      platform == pluss::codem::Platform::CPU ? pluss::codem::ScalarType::Float64 : pluss::codem::ScalarType::Float32;
+  const bool identity_defined = op == NumericAxisOp_::Sum || op == NumericAxisOp_::Prod;
+  const auto to_one = [](const pluss::Series& scalar) { return scalar.reshape({1}); };
+  std::vector<pluss::Series> value_cells, count_cells;
+  value_cells.reserve(indices.size());
+  count_cells.reserve(indices.size());
+  for (const auto idx : indices) {
+    const auto& col = src.columns_[idx];
+    PLUSS_CHECK(col.as_series().platform() == platform, std::string(where) + ": numeric features must share a platform");
+    const auto values = col.as_series().reshape({src.nrows_}).to(compute_type);
+    const bool masked = detail::has_mask(col);
+    const auto valid = masked ? col.notnull().as_series().reshape({src.nrows_}) : pluss::Series{};
+    const auto count = masked ? valid.to(pluss::codem::ScalarType::Int64).sum()
+                              : pluss::series::full({1}, static_cast<double>(src.nrows_), pluss::codem::ScalarType::Int64).to(platform);
+    const auto fill = [&](const pluss::Series& x, double neutral) { return masked ? x.where(valid, neutral) : x; };
+    pluss::Series value = pluss::series::undefined();
+    switch (op) {
+      case NumericAxisOp_::Sum: value = fill(values, 0.0).sum(); break;
+      case NumericAxisOp_::Prod: value = fill(values, 1.0).prod(); break;
+      case NumericAxisOp_::Min: value = fill(values, std::numeric_limits<double>::infinity()).min(0); break;
+      case NumericAxisOp_::Max: value = fill(values, -std::numeric_limits<double>::infinity()).max(0); break;
+      case NumericAxisOp_::Mean: value = fill(values, 0.0).sum() / count.to(pluss::codem::ScalarType::Float64); break;
+      case NumericAxisOp_::Std:
+      case NumericAxisOp_::Var: {
+        const auto n_valid = count.to(pluss::codem::ScalarType::Float64);
+        const auto mean = fill(values, 0.0).sum() / n_valid;
+        const auto centered = values - mean;
+        value = fill(centered * centered, 0.0).sum() / (n_valid - 1.0);
+        if (op == NumericAxisOp_::Std) {
+          value = value.sqrt();
+        }
+        break;
+      }
+      case NumericAxisOp_::Median: PLUSS_FAIL(std::string(where) + ": the median is reduced through the packed matrix");
+    }
+    value_cells.push_back(to_one(value));
+    count_cells.push_back(to_one(count));
+  }
+  const auto k = static_cast<std::int64_t>(indices.size());
+  const auto values = pack_series_columns(value_cells, where, true).reshape({k});
+  const auto counts = pack_series_columns(count_cells, where, true).reshape({k});
+  pluss::Series valid = pluss::series::undefined();
+  if (!skipnull) {
+    valid = counts.eq(static_cast<double>(src.nrows_));
+  } else if (identity_defined) {
+    valid = pluss::series::ones({k}, pluss::codem::ScalarType::Bool);
+  } else {
+    valid = counts.gt(0.0);
+  }
+  return with_reduce_labels_(Shelf(values, valid), src, reduce_names_(src, indices), /*axis=*/0);
+}
+
 Shelf reduce_numeric_(
     const detail::DataFrameImpl& src,
     std::int64_t axis,
     bool skipnull,
     NumericAxisOp_ op,
     std::string_view where) {
+  if (axis == 0 && op != NumericAxisOp_::Median && src.nrows_ > 0) {
+    return reduce_numeric_by_feature_(src, skipnull, op, where);
+  }
   const auto matrix = numeric_reduce_matrix_(src, where);
   const auto output_size =
       axis == 0 ? static_cast<std::int64_t>(matrix.names.size()) : matrix.ncases;

@@ -20,6 +20,33 @@ public:
   LabelKind label_kind_{LabelKind::Default};
 };
 
+std::vector<std::int64_t> true_positions(const pluss::Series& mask, std::int64_t expected_size) {
+  PLUSS_CHECK(mask.defined(), "Shelf::filter: bool mask is undefined");
+  PLUSS_CHECK(mask.dim() == 1, "Shelf::filter: bool mask must be 1D");
+  PLUSS_CHECK(mask.numel() == expected_size, "Shelf::filter: bool mask length mismatch");
+  PLUSS_CHECK(mask.scalar_type() == pluss::codem::ScalarType::Bool, "Shelf::filter: bool mask dtype must be Bool");
+  std::vector<std::int64_t> out;
+  if (mask.is_cpu() && mask.is_contiguous()) {  // read the flags where they are; host<bool>() would copy them first
+    const auto* keep = reinterpret_cast<const bool*>(mask.raw_data());
+    out.resize(static_cast<std::size_t>(std::count(keep, keep + expected_size, true)));
+    auto* write = out.data();
+    for (std::int64_t i = 0; i < expected_size; ++i) {
+      if (keep[i]) {
+        *write++ = i;
+      }
+    }
+    return out;
+  }
+  const auto keep = mask.host<bool>();
+  out.reserve(static_cast<std::size_t>(expected_size));
+  for (std::int64_t i = 0; i < expected_size; ++i) {
+    if (keep[static_cast<std::size_t>(i)]) {
+      out.push_back(i);
+    }
+  }
+  return out;
+}
+
 } // namespace detail
 
 namespace {
@@ -82,11 +109,15 @@ Shelf default_shelf_cases_(std::int64_t size) {
   return Shelf(int64_index_series(values));
 }
 
-std::vector<bool> bool_vec_from_series(const pluss::Series& s, std::int64_t expected_size, std::string_view where) {
+void check_bool_mask(const pluss::Series& s, std::int64_t expected_size, std::string_view where) {
   PLUSS_CHECK(s.defined(), std::string(where) + ": bool mask is undefined");
   PLUSS_CHECK(s.dim() == 1, std::string(where) + ": bool mask must be 1D");
   PLUSS_CHECK(s.numel() == expected_size, std::string(where) + ": bool mask length mismatch");
   PLUSS_CHECK(s.scalar_type() == pluss::codem::ScalarType::Bool, std::string(where) + ": bool mask dtype must be Bool");
+}
+
+std::vector<bool> bool_vec_from_series(const pluss::Series& s, std::int64_t expected_size, std::string_view where) {
+  check_bool_mask(s, expected_size, where);
   return s.host<bool>();
 }
 
@@ -384,15 +415,7 @@ pluss::msharp::intrusive_ptr<detail::ShelfImpl> build_impl(
     LabelKind label_kind = LabelKind::Default);
 
 std::vector<std::int64_t> true_indices_from_mask(const pluss::Series& mask, std::int64_t expected_size) {
-  const auto keep = bool_vec_from_series(mask, expected_size, "Shelf::filter");
-  std::vector<std::int64_t> out;
-  out.reserve(static_cast<std::size_t>(expected_size));
-  for (std::int64_t i = 0; i < expected_size; ++i) {
-    if (keep[static_cast<std::size_t>(i)]) {
-      out.push_back(i);
-    }
-  }
-  return out;
+  return detail::true_positions(mask, expected_size);
 }
 
 std::vector<std::string> note_take_strings(const pluss::Note& note, std::span<const std::int64_t> indices, std::int64_t size) {

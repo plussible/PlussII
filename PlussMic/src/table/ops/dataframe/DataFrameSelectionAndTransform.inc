@@ -368,12 +368,24 @@ DataFrame DataFrame::shift(pluss::msharp::RangeView::Of<std::string_view> featur
 
 DataFrame DataFrame::slice(std::int64_t start, std::int64_t stop) const {
   const auto [s, e] = normalize_slice(start, stop, ncases());
-  std::vector<std::int64_t> idx;
-  idx.reserve(static_cast<std::size_t>(e - s));
-  for (std::int64_t i = s; i < e; ++i) {
-    idx.push_back(i);
+  const auto& src = impl_ref_();
+  if (s == 0 && e == src.nrows_) {
+    return *this;
   }
-  return take(idx);
+  std::vector<Shelf> out_cols;
+  out_cols.reserve(src.columns_.size());
+  for (const auto& c : src.columns_) {
+    out_cols.push_back(c.slice(s, e));  // a block copy per feature, not a gather
+  }
+  auto out_case = src.cases_.slice(s, e);
+  std::vector<std::int64_t> idx;
+  if (src.case_axis_.defined()) {
+    idx.resize(static_cast<std::size_t>(e - s));
+    std::iota(idx.begin(), idx.end(), s);
+  }
+  auto out_axis = src.case_axis_.defined() ? take_case_axis_(src.case_axis_, idx) : detail::CaseAxis{};
+  return DataFrame(pluss::msharp::make_intrusive<detail::DataFrameImpl>(
+      src.names_, std::move(out_cols), std::move(out_case), src.title_, std::move(out_axis)));
 }
 
 DataFrame DataFrame::zoom(std::int64_t case_start,
@@ -507,12 +519,13 @@ DataFrame DataFrame::where(const Shelf& bool_mask, const AlignOptions& options) 
 DataFrame DataFrame::filter(const pluss::Series& bool_mask) const {
   validate_bool_mask(bool_mask, ncases(), "DataFrame::filter");
   const auto& src = impl_ref_();
+  const auto indices = detail::true_positions(bool_mask, src.nrows_);  // found once, shared by every feature
   std::vector<Shelf> out_cols;
   out_cols.reserve(src.columns_.size());
   for (const auto& c : src.columns_) {
-    out_cols.push_back(c.filter(bool_mask));
+    out_cols.push_back(c.take(indices));
   }
-  auto out_case = src.cases_.filter(bool_mask);
+  auto out_case = src.cases_.take(indices);
   auto out_axis = src.case_axis_.defined() ? filter_case_axis_(src.case_axis_, bool_mask) : detail::CaseAxis{};
   return DataFrame(pluss::msharp::make_intrusive<detail::DataFrameImpl>(
       src.names_, std::move(out_cols), std::move(out_case), src.title_, std::move(out_axis)));

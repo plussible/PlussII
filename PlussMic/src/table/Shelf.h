@@ -42,6 +42,7 @@ namespace detail {
 class ShelfImpl;
 struct GroupStateCache;
 bool has_mask(const Shelf& shelf);
+std::vector<std::int64_t> true_positions(const pluss::Series& mask, std::int64_t expected_size);
 const std::optional<pluss::Series>& validity_mask(const Shelf& shelf);
 Shelf with_mask(const Shelf& shelf, const pluss::Series& validity_mask);
 Shelf& with_mask_(Shelf& shelf, const pluss::Series& validity_mask);

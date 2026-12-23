@@ -135,7 +135,7 @@ reason there is none. This file is written by `report.py`; the statuses come fro
 | Shelf | `rank` | `s.rank()` | compared, agrees | `rank`, `rank lowest`, `rank highest`, `rank first`, `rank dense`, `rank descending`, `rank percentage`, `rank nulls_top`, `rank nulls_bottom` |
 | Shelf | `rdiv` | `s.rdiv(x)` | compared, agrees | `rdiv scalar` |
 | Shelf | `repeated` | `s.duplicated(keep=False)` | compared, agrees | `repeated plain` |
-| Shelf | `replace` | `s.replace(a, b)` | compared, agrees | `replace literal`, `replace regex`, `replace number` |
+| Shelf | `replace` | `s.replace(a, b)` | compared, agrees | `replace number`, `replace literal`, `replace regex` |
 | Shelf | `rfloordiv` | `s.rfloordiv(x)` | compared, agrees | `rfloordiv scalar` |
 | Shelf | `rmod` | `s.rmod(x)` | compared, agrees | `rmod scalar` |
 | Shelf | `rmul` | `s.rmul(x)` | compared, agrees | `rmul scalar` |
@@ -321,7 +321,7 @@ reason there is none. This file is written by `report.py`; the statuses come fro
 | DataFrame | `rename_` | `df.rename(...) assigned back, the in-place form` | not yet compared |  |
 | DataFrame | `reorder` | `df.reindex(columns=names)` | not yet compared |  |
 | DataFrame | `repeated` | `df.duplicated(keep=False)` | compared, agrees | `repeated plain` |
-| DataFrame | `replace` | `df.replace(a, b)` | compared, agrees | `replace literal`, `replace number` |
+| DataFrame | `replace` | `df.replace(a, b)` | compared, agrees | `replace number`, `replace literal` |
 | DataFrame | `reshuffle` | random permutation, same reason as sample | no pandas equivalent |  |
 | DataFrame | `rfloordiv` | `df.rfloordiv(x)` | compared, agrees | `rfloordiv scalar` |
 | DataFrame | `rmod` | `df.rmod(x)` | compared, agrees | `rmod scalar` |

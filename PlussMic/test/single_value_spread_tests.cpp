@@ -2,6 +2,7 @@
 // deviation, standard error and covariance of one value are NaN. NaN is a value, so the result is present, not null.
 // Dividing by the number of values instead (ddof 0) gives 0/1 = 0. A result is null only when there is no value at all,
 // or fewer values than a min_count the caller asked for. These tests walk every path that computes a spread.
+#include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
 #include <algorithm>
@@ -224,4 +225,81 @@ TEST_CASE("isnat reads true for a timestamp that is missing in the validity mask
   const auto valid = events.tl().valid().as_series().host<bool>();
   CHECK(valid[0]);
   CHECK_FALSE(valid[1]);
+}
+
+TEST_CASE("any and all read the cells in place and agree with a count", "[any][all]") {
+  using pluss::table::Shelf;
+  const auto flags = [](std::vector<bool> v) { return Shelf(pluss::make_series(v)); };
+  CHECK(flags({false, false, true}).any().to_int() == 1);
+  CHECK(flags({false, false, false}).any().to_int() == 0);
+  CHECK(flags({true, true, true}).all().to_int() == 1);
+  CHECK(flags({true, false, true}).all().to_int() == 0);
+  // a missing cell is skipped: the only true cell is missing, so any is false; the only false cell is missing, so all is true
+  const Shelf masked_true(pluss::make_series(std::vector<bool>{false, true}), pluss::make_series(std::vector<bool>{true, false}));
+  CHECK(masked_true.any().to_int() == 0);
+  const Shelf masked_false(pluss::make_series(std::vector<bool>{true, false}), pluss::make_series(std::vector<bool>{true, false}));
+  CHECK(masked_false.all().to_int() == 1);
+  // a slice of a longer column is read from its own first cell
+  const auto tail = flags({true, true, false, false}).slice(2, 4);
+  CHECK(tail.any().to_int() == 0);
+  CHECK(tail.all().to_int() == 0);
+  CHECK(flags({false, true, true}).slice(1, 3).all().to_int() == 1);
+  CHECK(flags({true, false, true, false}).count().to_int() == 2);
+}
+
+TEST_CASE("feature reductions agree with the reduction of each feature alone", "[reduce][dataframe]") {
+  using pluss::table::Axis;
+  using pluss::table::DataFrame;
+  using pluss::table::Shelf;
+  const Shelf whole(pluss::make_series({1.0, 2.0, 4.0, 8.0}));
+  const Shelf holes(pluss::make_series({1.0, 100.0, 4.0, 8.0}), pluss::make_series(std::vector<bool>{true, false, true, true}));
+  const DataFrame frame({{"whole", whole}, {"holes", holes}});
+  const auto check = [&](const Shelf& got, double whole_value, double holes_value, bool holes_valid) {
+    const auto values = got.as_series().host<double>();
+    CHECK(values[0] == Catch::Approx(whole_value));
+    CHECK(values[1] == Catch::Approx(holes_value));
+    CHECK(got.nnull() == (holes_valid ? 0 : 1));
+  };
+  check(frame.sum(), 15.0, 13.0, true);
+  check(frame.mean(), 3.75, 13.0 / 3.0, true);
+  check(frame.min(), 1.0, 1.0, true);
+  check(frame.max(), 8.0, 8.0, true);
+  check(frame.var(), whole.var().to_dbl(), holes.var().to_dbl(), true);
+  check(frame.std(), whole.std().to_dbl(), holes.std().to_dbl(), true);
+  check(frame.prod(), 64.0, 32.0, true);
+  // keeping the missing cells makes the feature that has one missing, and leaves the other alone
+  const auto kept = frame.sum(Axis::Case, false).as_series().host<double>();
+  CHECK(kept[0] == Catch::Approx(15.0));
+  CHECK(frame.sum(Axis::Case, false).nnull() == 1);
+  CHECK(frame.mean(Axis::Case, false).nnull() == 1);
+}
+
+TEST_CASE("shift, slice, filter and percentiles keep their values after the block forms", "[shift][slice][filter][percentiles]") {
+  using pluss::table::DataFrame;
+  using pluss::table::Shelf;
+  const Shelf column(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0}), pluss::make_series(std::vector<bool>{true, true, false, true, true}));
+  const auto down = column.shift(2);
+  const auto down_values = down.as_series().host<double>();
+  CHECK(down_values[2] == 1.0);
+  CHECK(down_values[4] == 3.0);
+  CHECK(down.nnull() == 3);  // two vacated cells and the missing cell that moved
+  const auto up = column.shift(-1);
+  CHECK(up.as_series().host<double>()[0] == 2.0);
+  CHECK(up.nnull() == 2);  // the missing cell that moved and the vacated cell
+  CHECK(column.shift(9).nnull() == 5);
+
+  const DataFrame frame({{"x", Shelf(pluss::make_series({1.0, 2.0, 3.0, 4.0}))}, {"y", Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0}))}});
+  const auto middle = frame.slice(1, 3);
+  CHECK(middle.ncases() == 2);
+  CHECK(middle.features("y").as_series().host<double>()[0] == 20.0);
+  const auto kept = frame.filter(Shelf(pluss::make_series(std::vector<bool>{true, false, true, false})));
+  CHECK(kept.ncases() == 2);
+  CHECK(kept.features("x").as_series().host<double>()[1] == 3.0);
+  CHECK(kept.features("y").as_series().host<double>()[1] == 30.0);
+
+  const Shelf values(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0}));
+  const auto points = values.percentiles({0.0, 0.5, 1.0}).as_series().host<double>();
+  CHECK(points[0] == 1.0);
+  CHECK(points[1] == 3.0);
+  CHECK(points[2] == 5.0);
 }

@@ -755,7 +755,7 @@ std::int64_t shelf_count_flags(const Shelf& flags) {
   if (flags.size() == 0) {
     return 0;
   }
-  return flags.as_series().to(pluss::codem::ScalarType::Int64).sum().template item<std::int64_t>();
+  return flags.as_series().count(true).template host<std::int64_t>().front();  // counted in place, no Int64 copy
 }
 }  // namespace
 
@@ -771,13 +771,9 @@ Shelf Shelf::isneginf() const { return shelf_nonfinite_mask(*this, nonfinite::Ki
 Shelf Shelf::notinf() const { return shelf_nonfinite_mask(*this, nonfinite::Kind::Inf, true); }
 Shelf Shelf::dropnan() const { return shelf_drop_nonfinite(*this, nonfinite::Kind::Nan); }
 Shelf Shelf::dropinvalid() const {
-  const auto bad = invalid().as_series().to(pluss::codem::ScalarType::Bool).host<bool>();
-  std::vector<std::int64_t> keep;
-  keep.reserve(bad.size());
-  for (std::size_t i = 0; i < bad.size(); ++i) {
-    if (!bad[i]) keep.push_back(static_cast<std::int64_t>(i));
-  }
-  return keep.size() == bad.size() ? *this : take(keep);
+  const auto good = invalid().as_series().to(pluss::codem::ScalarType::Bool).logical_not();
+  const auto keep = detail::true_positions(good, size());
+  return static_cast<std::int64_t>(keep.size()) == size() ? *this : take(keep);
 }
 
 Shelf Shelf::fillinvalid(const pluss::mic::FillValue& fill_value) const {
@@ -892,7 +888,7 @@ pluss::Series shelf_put_mask_(const Shelf& bool_mask,
   PLUSS_CHECK(bool_mask.defined(), std::string(where) + ": mask is undefined");
   PLUSS_CHECK(bool_mask.kind() == ShelfKind::Series, std::string(where) + ": mask must be a Series shelf");
   const auto& mask = bool_mask.as_series();
-  (void)bool_vec_from_series(mask, expected_size, where);
+  check_bool_mask(mask, expected_size, where);
   return mask;
 }
 
@@ -1047,6 +1043,11 @@ Shelf Shelf::select(pluss::msharp::RangeView::Of<Shelf> conditions,
           pluss::msharp::RangeView::Of<pluss::Series>(payloads),
           default_value.as_series());
 
+      // Without a missing cell in any choice or in the default the result has none either: the validity is not computed.
+      const bool any_missing_cells = default_value.has_mask() || std::any_of(choices.begin(), choices.end(), [](const Shelf& c) { return c.has_mask(); });
+      if (!any_missing_cells) {
+        return Shelf(out, std::nullopt);
+      }
       std::vector<pluss::Series> expanded_validity;
       expanded_validity.reserve(choice_validity.size());
       for (const auto& valid : choice_validity) {
@@ -1421,6 +1422,24 @@ Shelf Shelf::shift(std::int64_t periods) const {
     return *this;
   }
 
+  if (kind() == ShelfKind::Series && !detail::has_labels(*this) && as_series().dim() == 1 &&
+      std::abs(periods) < n) {
+    // Block form: the kept cells move as one slice and the vacated cells are a block of missing values.
+    const auto payload = as_series();
+    const auto gap = std::abs(periods);
+    const auto keep = n - gap;
+    const auto block = [&](const pluss::Series& whole, const pluss::Series& vacated) {
+      const auto moved = periods > 0 ? whole.slice(0, 0, keep) : whole.slice(0, gap, n);
+      return periods > 0 ? vacated.unite(std::vector<pluss::Series>{moved}, 0) : moved.unite(std::vector<pluss::Series>{vacated}, 0);
+    };
+    const auto platform = payload.platform();
+    const auto values = block(payload, pluss::series::zeros({gap}, payload.scalar_type(), platform));
+    const auto source_valid = has_mask() ? *validity_mask() : pluss::series::ones({n}, pluss::codem::ScalarType::Bool, platform);
+    const auto valid = block(source_valid, pluss::series::zeros({gap}, pluss::codem::ScalarType::Bool, platform));
+    return Shelf(build_impl(Payload(values.contiguous()), std::optional<pluss::Series>(valid.contiguous()), std::nullopt,
+                            impl_ref_().display_name_, impl_ref_().label_kind_));
+  }
+
   std::vector<std::int64_t> out_rows(static_cast<std::size_t>(n), 0);
   std::iota(out_rows.begin(), out_rows.end(), static_cast<std::int64_t>(0));
 
@@ -1478,6 +1497,7 @@ Shelf Shelf::slice(std::int64_t start, std::int64_t stop) const {
 
 Shelf Shelf::take(std::span<const std::int64_t> indices) const {
   const auto& src = impl_ref_();
+  pluss::Series shared_index = pluss::series::undefined();
   Payload out_payload = std::visit([&](const auto& payload) -> Payload {
     using T = std::decay_t<decltype(payload)>;
     if constexpr (std::is_same_v<T, pluss::Series>) {
@@ -1487,6 +1507,7 @@ Shelf Shelf::take(std::span<const std::int64_t> indices) const {
         idx_norm.push_back(normalize_index(raw_idx, src.size_));
       }
       auto idx_series = int64_index_series(idx_norm);
+      shared_index = idx_series;
       if (idx_series.platform() != payload.platform()) {
         idx_series = idx_series.to(payload.platform());
       }
@@ -1518,16 +1539,22 @@ Shelf Shelf::take(std::span<const std::int64_t> indices) const {
 
   std::optional<pluss::Series> out_mask = std::nullopt;
   if (src.validity_mask_.has_value()) {
-    std::vector<std::int64_t> idx_norm;
-    idx_norm.reserve(indices.size());
-    for (const auto raw_idx : indices) {
-      idx_norm.push_back(normalize_index(raw_idx, src.size_));
+    if (shared_index.defined()) {  // the payload already checked and copied the positions
+      out_mask = src.validity_mask_->take(shared_index.platform() == src.validity_mask_->platform()
+                                              ? shared_index
+                                              : shared_index.to(src.validity_mask_->platform()));
+    } else {
+      std::vector<std::int64_t> idx_norm;
+      idx_norm.reserve(indices.size());
+      for (const auto raw_idx : indices) {
+        idx_norm.push_back(normalize_index(raw_idx, src.size_));
+      }
+      auto idx_series = int64_index_series(idx_norm);
+      if (idx_series.platform() != src.validity_mask_->platform()) {
+        idx_series = idx_series.to(src.validity_mask_->platform());
+      }
+      out_mask = src.validity_mask_->take(idx_series);
     }
-    auto idx_series = int64_index_series(idx_norm);
-    if (idx_series.platform() != src.validity_mask_->platform()) {
-      idx_series = idx_series.to(src.validity_mask_->platform());
-    }
-    out_mask = src.validity_mask_->take(idx_series);
   }
 
   std::optional<Shelf> out_display_labels = std::nullopt;
@@ -2158,6 +2185,10 @@ ShelfValue Shelf::any(bool skipnull) const {
     s = s.logical_and(valid);
   }
 
+  if (s.is_cpu() && s.is_contiguous()) {  // stops at the first true cell
+    const auto* flags = reinterpret_cast<const bool*>(s.raw_data());
+    return ShelfValue(Shelf(bool_series_from_bools({std::find(flags, flags + s.numel(), true) != flags + s.numel()})));
+  }
   const auto true_count = s.count(true).host<std::int64_t>().front();
   return ShelfValue(Shelf(bool_series_from_bools({true_count > 0})));
 }
@@ -2175,6 +2206,10 @@ ShelfValue Shelf::all(bool skipnull) const {
     s = s.logical_or(valid.logical_not());
   }
 
+  if (s.is_cpu() && s.is_contiguous()) {  // stops at the first false cell
+    const auto* flags = reinterpret_cast<const bool*>(s.raw_data());
+    return ShelfValue(Shelf(bool_series_from_bools({std::find(flags, flags + s.numel(), false) == flags + s.numel()})));
+  }
   const auto true_count = s.count(true).host<std::int64_t>().front();
   return ShelfValue(Shelf(bool_series_from_bools({true_count == s.numel()})));
 }
@@ -2441,23 +2476,14 @@ Shelf Shelf::rstrip(std::string_view chars) const {
 namespace {
 
 std::optional<pluss::Series> nullify_matches_mask(const Shelf& t, const pluss::Series& matches, bool& changed) {
-  auto valid = detail::has_mask(t) ? detail::validity_mask(t)->host<bool>()
-                                           : std::vector<bool>(static_cast<std::size_t>(t.size()), true);
-  const auto hit = matches.host<bool>();
-
-  changed = false;
-  for (std::int64_t i = 0; i < t.size(); ++i) {
-    const auto idx = static_cast<std::size_t>(i);
-    if (valid[idx] && hit[idx]) {
-      valid[idx] = false;
-      changed = true;
-    }
-  }
-
+  // The cells that are valid now and hit by the mask turn missing; the flags are combined as Series, not read cell by cell.
+  const bool masked = detail::has_mask(t);
+  const auto newly_missing = masked ? matches.logical_and(*detail::validity_mask(t)) : matches;
+  changed = newly_missing.count(true).host<std::int64_t>().front() > 0;
   if (!changed) {
     return detail::validity_mask(t);
   }
-  return optional_mask_from_valid(valid);
+  return masked ? detail::validity_mask(t)->logical_and(matches.logical_not()) : matches.logical_not();
 }
 
 } // namespace
