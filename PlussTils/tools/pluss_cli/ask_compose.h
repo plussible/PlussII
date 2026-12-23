@@ -815,9 +815,15 @@ inline std::optional<Program> compose_series_unguarded(const fs::path& prefix, c
   for (auto it = std::sregex_iterator(outside.begin(), outside.end(), digits); it != std::sregex_iterator(); ++it) {
     // the number as a whole: "3" is not found inside "37.6"
     std::string escaped;
-    for (char c : (*it)[2].str()) { if (c == '.') escaped += '\\'; escaped += c; }
-    const std::regex whole("(^|[^0-9a-zA-Z_.])" + escaped + R"((?:\.0)?(?![0-9a-zA-Z_]|\.[0-9]))");
-    if (!std::regex_search(program->code, whole)) return std::nullopt;
+    const std::string written = (*it)[2].str();
+    for (char c : written) { if (c == '.') escaped += '\\'; escaped += c; }
+    const std::string tail = R"((?:\.0)?(?![0-9a-zA-Z_]|\.[0-9]))";
+    // an unsigned 3 is not the 3 of -3, unless the request wrote the minus right in front of it
+    const std::regex whole("(^|[^0-9a-zA-Z_.+-])" + escaped + tail);
+    const std::regex signed_whole("(^|[^0-9a-zA-Z_.])" + escaped + tail);
+    const std::size_t at = static_cast<std::size_t>((*it).position(2));
+    const bool minus_before = at > 0 && outside[at - 1] == '-';
+    if (!std::regex_search(program->code, whole) && !(minus_before && std::regex_search(program->code, signed_whole))) return std::nullopt;
   }
   return program;
 }

@@ -31,6 +31,27 @@ inline bool request_is_clean(const std::string& question) {
     }
   }
   if (quotes % 2 != 0) return false;
+  {  // brackets close in the order they open, and a list has no empty element
+    std::string open;
+    for (std::size_t i = 0; i < question.size(); ++i) {
+      const char c = question[i];
+      if (c == '[' || c == '{' || c == '(') open += c;
+      else if (c == ']' || c == '}' || c == ')') {
+        const char want = c == ']' ? '[' : c == '}' ? '{' : '(';
+        if (open.empty() || open.back() != want) return false;
+        open.pop_back();
+      }
+      if (c == ',' && !open.empty()) {
+        std::size_t next = i + 1;
+        while (next < question.size() && std::isspace(static_cast<unsigned char>(question[next]))) ++next;
+        std::size_t before = i;
+        while (before > 0 && std::isspace(static_cast<unsigned char>(question[before - 1]))) --before;
+        if (next < question.size() && (question[next] == ',' || question[next] == ']' || question[next] == '}' || question[next] == ')')) return false;
+        if (before > 0 && (question[before - 1] == '[' || question[before - 1] == '{' || question[before - 1] == '(')) return false;
+      }
+    }
+    if (!open.empty()) return false;
+  }
   for (std::size_t i = 0; i < question.size();) {  // a number that does not fit a double
     if (digit(question[i]) && (i == 0 || !std::isalnum(static_cast<unsigned char>(question[i - 1])))) {
       std::size_t j = i;

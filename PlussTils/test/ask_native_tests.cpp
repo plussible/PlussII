@@ -270,6 +270,11 @@ static int run_tests() {
     okay &= require(!pluss_cli::ask::compose_series(root, wholes, "biggest 3 values in [25.98, -1.71, 16.72, 37.6]"), "a number found only inside another number declines");
     okay &= require(series("sum of {1, 2, 3}", "sum") && series("largest value in (17, -18, 39)", "max"), "braces and parentheses are lists");
     okay &= require(series("what is the sum of the values 38 -12 10", "sum") && series("sum of [1 2 3]", "sum"), "numbers with no commas are a list");
+    okay &= require(series("highest value in [2, 19, 7]", "max"), "a greeting rule does not cut the front of highest");
+    okay &= require(!pluss_cli::ask::compose_series(root, wholes, "sum of 1, 2, 3]]") && !pluss_cli::ask::compose_series(root, wholes, "sum of [1, , 2]") &&
+                    !pluss_cli::ask::compose_series(root, wholes, "sum of [1 2 3 ,, 4]"), "a stray bracket or an empty element declines");
+    okay &= require(!pluss_cli::ask::compose_series(root, wholes, "biggest 3 values in [25, 36, -3]"), "the 3 of -3 is not a count that was used");
+    okay &= require(series("median of [17, -9, 1, 38, 8, 27]", "quantile(0.5)"), "the median is the midpoint of the two middle values");
     okay &= require(series("Hi Plussist, sum of [1, 2, 3], thanks", "sum"), "a greeting and thanks are dropped");
     okay &= require(series("find x with x^2 + x - 6 = 0 between 1 and 3", "roots::bisect"), "grammar: an equation needs no root word");
     okay &= require(series("area between 0 and 2 under 4 - x^2", "integ::quadra"), "grammar: under a formula is not less than");

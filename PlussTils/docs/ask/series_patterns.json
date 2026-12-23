@@ -1152,13 +1152,13 @@
     "lists": 1
    },
    "lines": [
-    "const auto result = {list1}.median();",
+    "const auto result = {list1}.quantile(0.5);",
     "std::cout << result << '\\n';"
    ],
    "uses": [
     {
-     "slug": "qit/api/series/median",
-     "signature": "Series Series::median() const"
+     "slug": "qit/api/series/quantile",
+     "signature": "Series Series::quantile(double q) const"
     }
    ]
   },

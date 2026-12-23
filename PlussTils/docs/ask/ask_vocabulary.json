@@ -2,7 +2,9 @@
  "version": 1,
  "description": "How pluss ask reads a request before it matches it to a program: question frames that are dropped from the start, and other words for the same thing. Each synonym is a regular expression (matched without regard to case) and its replacement.",
  "frames": [
-  "^(?:hi|hello|hey|hiya|dear)(?: there)?(?: plussist)?\\s*[,!:.-]*\\s*",
+  "^(?:hi|hello|hey|hiya|dear)\\b(?: there)?(?: plussist)?\\s*[,!:.-]*\\s*",
+  "^(?:quick question|a question|question|ok|okay|so|hmm)\\b\\s*[:,.!-]*\\s*",
+  "^(?:i (?:need|want|would like|would love)|could i (?:get|have)|can i (?:get|have)|may i (?:get|have))(?: you to (?:find|give me|compute|calculate))?(?: to (?:know|get|see))?(?: the| a| an)? ",
   "^(?:please )?(?:can|could|would) you (?:please )?",
   "^(?:what(?:'s| is| are| would be| was| were)|tell me|give me|show me|let me know|i (?:want|need) to know|i would like to know) (?:the )?",
   "^write (?:me )?(?:a |the )?(?:program|code|script|function)(?: that| which| to)? "
