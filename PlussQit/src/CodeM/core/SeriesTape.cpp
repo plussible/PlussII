@@ -3,7 +3,9 @@
 #include "CodeM/core/Errors.h"
 
 #include <algorithm>
-#include <mutex>
+#include <atomic>
+#include <cstdint>
+#include <thread>
 #include <sstream>
 #include <string>
 #include <unordered_map>
@@ -25,11 +27,45 @@ struct TapeState {
 // issues when SeriesImpl teardown still calls purge_impl_state.
 //
 // A Series' record lives on its SeriesImpl (SeriesImpl::tape_slot), created on first use and freed with the impl.
-// Every read or write of a record holds g_mu, as the table this replaces was guarded; the one thing done without the
-// lock is asking whether a record exists (a pointer load), which is what lets a Series with no history be queried and
-// destroyed without taking it. A record is never used after the lock is released, since another thread may prune it.
-std::recursive_mutex& g_mu = *new std::recursive_mutex();
-std::atomic<std::size_t>& g_live_states = *new std::atomic<std::size_t>(0);
+// Reading or writing a record holds the lock of the stripe its Series hashes to: a short critical section that copies
+// handles in or out and runs no operation, so two threads on different graphs almost never meet, and two on one shared
+// leaf wait only for each other's copy. A lock is never held while taking another, and a record is never used after
+// its lock is released, since another thread may prune it. Asking whether a record exists is a pointer load, which is
+// what lets a Series with no history be queried and destroyed without a lock.
+struct alignas(64) Stripe {
+  std::atomic<bool> held{false};
+};
+constexpr std::size_t kStripes = 256;
+Stripe* const g_stripes = new Stripe[kStripes];
+
+class RecordLock {
+ public:
+  explicit RecordLock(const SeriesImpl* key) noexcept
+      : stripe_(g_stripes[(reinterpret_cast<std::uintptr_t>(key) >> 6) * 0x9E3779B97F4A7C15ull >> 56 & (kStripes - 1)]) {
+    for (int spins = 0; stripe_.held.exchange(true, std::memory_order_acquire); ++spins) {
+      if (spins > 64) std::this_thread::yield();
+    }
+  }
+  ~RecordLock() { stripe_.held.store(false, std::memory_order_release); }
+  RecordLock(const RecordLock&) = delete;
+  RecordLock& operator=(const RecordLock&) = delete;
+
+ private:
+  Stripe& stripe_;
+};
+
+// The count of live records, kept in per-thread slots so that creating and freeing records does not make threads
+// share a cache line.
+struct alignas(64) CountSlot {
+  std::atomic<std::int64_t> n{0};
+};
+constexpr std::size_t kCountSlots = 64;
+CountSlot* const g_counts = new CountSlot[kCountSlots];
+std::atomic<std::size_t>& g_next_slot = *new std::atomic<std::size_t>(0);
+std::atomic<std::int64_t>& count_slot_() noexcept {
+  thread_local const std::size_t slot = g_next_slot.fetch_add(1, std::memory_order_relaxed) % kCountSlots;
+  return g_counts[slot].n;
+}
 thread_local int g_pause_depth = 0;
 thread_local bool g_grad_mode_enabled = true;
 thread_local ReverseDiagnostics g_reverse_diag{};
@@ -53,7 +89,7 @@ void maybe_prune_locked_(const SeriesImpl* key) {
   if (!st->tracks_slope && !st->keep_sensitivity && !st->sensitivity.has_value() && !st->source_link) {
     key->tape_slot().store(nullptr, std::memory_order_release);
     delete st;
-    g_live_states.fetch_sub(1, std::memory_order_relaxed);
+    count_slot_().fetch_sub(1, std::memory_order_relaxed);
   }
 }
 
@@ -68,14 +104,14 @@ TapeState& ensure_locked_(const Series& s) {
   PLUSS_CHECK(key != nullptr, "series_tape: expected defined Series");
   if (auto* st = static_cast<TapeState*>(key->tape_slot().load(std::memory_order_acquire))) return *st;
   auto* fresh = new TapeState();
-  g_live_states.fetch_add(1, std::memory_order_relaxed);
+  count_slot_().fetch_add(1, std::memory_order_relaxed);
   key->tape_slot().store(fresh, std::memory_order_release);
   return *fresh;
 }
 
 std::shared_ptr<SourceLink> source_link_copy_(const Series& s) {
   if (!has_state_(s)) return nullptr;
-  std::scoped_lock lk(g_mu);
+  RecordLock lk(key_of_(s));
   auto* st = find_locked_(s);
   return st ? st->source_link : nullptr;
 }
@@ -90,7 +126,7 @@ struct NodeSnapshot {
 NodeSnapshot snapshot_(const Series& s) {
   NodeSnapshot out;
   if (!has_state_(s)) return out;
-  std::scoped_lock lk(g_mu);
+  RecordLock lk(key_of_(s));
   if (auto* st = find_locked_(s)) {
     out.sens = st->sensitivity;
     out.link = st->source_link;
@@ -101,16 +137,9 @@ NodeSnapshot snapshot_(const Series& s) {
 
 std::optional<Series> sensitivity_copy_(const Series& s) {
   if (!has_state_(s)) return std::nullopt;
-  std::scoped_lock lk(g_mu);
+  RecordLock lk(key_of_(s));
   auto* st = find_locked_(s);
   return st ? st->sensitivity : std::nullopt;
-}
-
-void clear_sensitivity_locked_(const Series& s) {
-  auto* st = find_locked_(s);
-  if (!st) return;
-  st->sensitivity.reset();
-  maybe_prune_locked_(key_of_(s));
 }
 
 // One node of the reverse sweep. `series` points at the Series the graph holds (the caller's loss, or a parent held by a
@@ -214,7 +243,7 @@ bool recording_enabled() noexcept { return g_pause_depth == 0 && g_grad_mode_ena
 
 bool tracks_slope(const Series& s) {
   if (!has_state_(s)) return false;
-  std::scoped_lock lk(g_mu);
+  RecordLock lk(key_of_(s));
   auto* st = find_locked_(s);
   return st ? st->tracks_slope : false;
 }
@@ -222,11 +251,16 @@ bool tracks_slope(const Series& s) {
 void set_tracks_slope(const Series& s, bool enabled) {
   if (!s.defined()) return;
   if (!enabled && !has_state_(s)) return;  // nothing recorded, nothing to turn off
-  std::scoped_lock lk(g_mu);
+  // What the record gives up is freed after the lock is released.
+  std::optional<Series> old_sensitivity;
+  std::shared_ptr<SourceLink> old_link;
+  RecordLock lk(key_of_(s));
   auto& st = ensure_locked_(s);
   st.tracks_slope = enabled;
+  old_sensitivity = std::move(st.sensitivity);
   st.sensitivity.reset();
   if (!enabled) {
+    old_link = std::move(st.source_link);
     st.source_link.reset();
     st.source_link_released = false;
     st.released_op_name.clear();
@@ -236,7 +270,7 @@ void set_tracks_slope(const Series& s, bool enabled) {
 
 bool keeps_sensitivity(const Series& s) {
   if (!has_state_(s)) return false;
-  std::scoped_lock lk(g_mu);
+  RecordLock lk(key_of_(s));
   auto* st = find_locked_(s);
   return st ? st->keep_sensitivity : false;
 }
@@ -244,7 +278,7 @@ bool keeps_sensitivity(const Series& s) {
 void set_keep_sensitivity(const Series& s, bool keep) {
   if (!s.defined()) return;
   if (!keep && !has_state_(s)) return;
-  std::scoped_lock lk(g_mu);
+  RecordLock lk(key_of_(s));
   auto& st = ensure_locked_(s);
   st.keep_sensitivity = keep;
   maybe_prune_locked_(key_of_(s));
@@ -252,7 +286,7 @@ void set_keep_sensitivity(const Series& s, bool keep) {
 
 bool is_leaf(const Series& s) {
   if (!has_state_(s)) return true;
-  std::scoped_lock lk(g_mu);
+  RecordLock lk(key_of_(s));
   auto* st = find_locked_(s);
   if (!st) return true;
   return !st->source_link;
@@ -291,12 +325,16 @@ void bind_source_link(
   if (link) {
     link->output_version = s.storage().version();
   }
-  std::scoped_lock lk(g_mu);
+  std::optional<Series> old_sensitivity;
+  std::shared_ptr<SourceLink> old_link;
+  RecordLock lk(key_of_(s));
   auto& st = ensure_locked_(s);
   st.tracks_slope = true;
+  old_sensitivity = std::move(st.sensitivity);
   st.sensitivity.reset();
   st.source_link_released = false;
   st.released_op_name.clear();
+  old_link = std::move(st.source_link);
   st.source_link = std::move(link);
 }
 
@@ -319,41 +357,73 @@ void bind_alias_link(
   if (link) {
     link->output_version = s.storage().version();
   }
-  std::scoped_lock lk(g_mu);
+  std::shared_ptr<SourceLink> old_link;
+  RecordLock lk(key_of_(s));
   auto& st = ensure_locked_(s);
   st.source_link_released = false;
   st.released_op_name.clear();
+  old_link = std::move(st.source_link);
   st.source_link = std::move(link);
 }
 
 void clear_source_link(const Series& s) {
   if (!has_state_(s)) return;
-  std::scoped_lock lk(g_mu);
+  std::shared_ptr<SourceLink> old_link;
+  RecordLock lk(key_of_(s));
   auto* st = find_locked_(s);
   if (!st) return;
   if (st->source_link) {
     st->source_link_released = true;
     st->released_op_name = st->source_link->op_name;
   }
+  old_link = std::move(st->source_link);
   st->source_link.reset();
   maybe_prune_locked_(key_of_(s));
 }
 
 void clear_sensitivity(const Series& s) {
   if (!has_state_(s)) return;
-  std::scoped_lock lk(g_mu);
-  clear_sensitivity_locked_(s);
+  std::optional<Series> old_sensitivity;
+  RecordLock lk(key_of_(s));
+  auto* st = find_locked_(s);
+  if (!st) return;
+  old_sensitivity = std::move(st->sensitivity);
+  st->sensitivity.reset();
+  maybe_prune_locked_(key_of_(s));
 }
 
+// Adds to the node's sensitivity as `current + sens`, in the order the calls arrive. The addition is an operation and
+// may record on the tape, so it runs with no lock held: the record is read, the sum made, and the record written back
+// if no other thread changed it meanwhile, and otherwise the sum is made again from what that thread left.
 void accumulate_sensitivity(const Series& s, const Series& sens) {
   if (!s.defined()) return;
-  std::scoped_lock lk(g_mu);
-  auto& st = ensure_locked_(s);
-  if (!st.tracks_slope) return;
-  if (!st.sensitivity.has_value()) {
-    st.sensitivity = sens;
-  } else {
-    st.sensitivity = st.sensitivity->add(sens);
+  const auto* key = key_of_(s);
+  for (;;) {
+    std::optional<Series> current;
+    {
+      RecordLock lk(key);
+      auto& st = ensure_locked_(s);
+      if (!st.tracks_slope) return;
+      if (!st.sensitivity.has_value()) {
+        st.sensitivity = sens;
+        return;
+      }
+      current = st.sensitivity;
+    }
+    Series next = current->add(sens);
+    {
+      RecordLock lk(key);
+      auto& st = ensure_locked_(s);
+      if (!st.tracks_slope) return;
+      if (st.sensitivity.has_value() && st.sensitivity->unsafe_impl() == current->unsafe_impl()) {
+        st.sensitivity = std::move(next);
+        return;
+      }
+      if (!st.sensitivity.has_value()) {
+        st.sensitivity = sens;
+        return;
+      }
+    }
   }
 }
 
@@ -367,11 +437,13 @@ Series sensitivity_or_zeros(const Series& s) {
 
 void prepare_tracked_leaves(std::span<Series* const> leaves) {
   if (leaves.empty()) return;
-  std::scoped_lock lk(g_mu);
   for (Series* leaf : leaves) {
     if (leaf == nullptr || !leaf->defined()) continue;
+    std::optional<Series> old_sensitivity;
+    RecordLock lk(key_of_(*leaf));
     auto& st = ensure_locked_(*leaf);
     st.tracks_slope = true;
+    old_sensitivity = std::move(st.sensitivity);
     st.sensitivity.reset();
   }
 }
@@ -382,7 +454,7 @@ void backpropagate(const Series& loss,
   PLUSS_CHECK(loss.defined(), "series_tape::backpropagate: expected defined loss");
 
   {
-    std::scoped_lock lk(g_mu);
+    RecordLock lk(key_of_(loss));
     auto* root_state = find_locked_(loss);
 
     // Torch-consistent entry guard: a reverse pass needs the objective to be
@@ -417,9 +489,8 @@ void backpropagate(const Series& loss,
   topo_visit_(loss, seen, topo);
 
   if (options.reset_sensitivity_before_run) {
-    std::scoped_lock lk(g_mu);
     for (const auto& n : topo) {
-      clear_sensitivity_locked_(*n.series);
+      clear_sensitivity(*n.series);
     }
   } else {
     // Root sensitivity should not implicitly accumulate across passes unless
@@ -582,7 +653,7 @@ void purge_impl_state(const SeriesImpl* impl) {
   std::vector<TapeState> pending;
   (queue ? *queue : pending).push_back(std::move(*record));
   delete record;
-  g_live_states.fetch_sub(1, std::memory_order_relaxed);
+  count_slot_().fetch_sub(1, std::memory_order_relaxed);
   if (queue) return;
   queue = &pending;
   while (!pending.empty()) {
@@ -597,13 +668,17 @@ SavedOutput::SavedOutput(const Series& out) : values_(separate(out)) {}
 SavedOutput::operator Series() const {
   if (!g_running_link || !recording_enabled()) return values_;
   Series again = separate(values_);
-  std::scoped_lock lk(g_mu);
+  RecordLock lk(key_of_(again));
   TapeState& state = ensure_locked_(again);
   state.tracks_slope = true;
   state.source_link = *g_running_link;
   return again;
 }
 
-std::size_t live_states() noexcept { return g_live_states.load(std::memory_order_relaxed); }
+std::size_t live_states() noexcept {
+  std::int64_t total = 0;
+  for (std::size_t i = 0; i < kCountSlots; ++i) total += g_counts[i].n.load(std::memory_order_relaxed);
+  return total > 0 ? static_cast<std::size_t>(total) : 0;
+}
 
 } // namespace pluss::codem::series_tape
