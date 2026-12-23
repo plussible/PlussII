@@ -130,6 +130,13 @@ maxdepth = 2
 children = ["optim/Introduction", "optim/Optimizer", "optim/GradientClipOptions", "optim/ExecutionOptions", "optim/StepDiagnosticsOptions", "optim/StepLaneTelemetry", "optim/SGD", "optim/Adagrad", "optim/Adam", "optim/AdamW", "optim/NAdam", "optim/RMSprop", "optim/Minimax"]
 
 [[family]]
+path = "nn/parallel"
+page = "api/nn/parallel.md"
+title = "parallel"
+maxdepth = 2
+children = ["parallel/DataParallel", "parallel/DataParallelOptions", "parallel/split", "parallel/average", "parallel/total"]
+
+[[family]]
 path = "nn/data"
 page = "api/nn/data.md"
 title = "data"
@@ -1262,3 +1269,42 @@ kind = "class"
 family = "nn/data"
 page = "api/nn/data/TemporalLoaderSplit.md"
 summary = "The vector<TemporalLoaderFold> returned by temporal_split_loaders -- each fold's own train/test DataLoader."
+
+# --- parallel ------------------------------------------------------
+[[symbol]]
+qualname = "pluss::ai::nn::parallel::DataParallel"
+kind = "class"
+family = "nn/parallel"
+page = "api/nn/parallel/DataParallel.md"
+summary = "One training step shared by several replicas of a model on one machine: shards, replicas in parallel, combined gradients, one optimizer step, values copied back."
+methods = ["step", "sync", "size", "primary"]
+
+[[symbol]]
+qualname = "pluss::ai::nn::parallel::DataParallelOptions"
+kind = "options"
+family = "nn/parallel"
+page = "api/nn/parallel/DataParallelOptions.md"
+owner = "pluss::ai::nn::parallel::DataParallel"
+summary = "Buffer policy, loss reduction and worker count of a DataParallel."
+fields = ["buffers", "reduction", "workers"]
+
+[[symbol]]
+qualname = "pluss::ai::nn::parallel::split"
+kind = "function"
+family = "nn/parallel"
+page = "api/nn/parallel/split.md"
+summary = "Cut a batch into shards along its first dimension."
+
+[[symbol]]
+qualname = "pluss::ai::nn::parallel::average"
+kind = "function"
+family = "nn/parallel"
+page = "api/nn/parallel/average.md"
+summary = "The weighted mean of the replicas' gradients."
+
+[[symbol]]
+qualname = "pluss::ai::nn::parallel::total"
+kind = "function"
+family = "nn/parallel"
+page = "api/nn/parallel/total.md"
+summary = "The sum of the replicas' gradients."

@@ -102,6 +102,7 @@ nn/losses
 nn/functional
 nn/grad
 nn/optim
+nn/parallel
 nn/data
 ```
 

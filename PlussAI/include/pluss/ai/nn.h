@@ -34,3 +34,4 @@
 #include "NodeK/NN/modules/cnn/NNconvTranspose.h"
 #include "NodeK/NN/modules/cnn/NNconv3d.h"
 #include "NodeK/NN/optim/optim.h"
+#include "NodeK/NN/parallel/parallel.h"

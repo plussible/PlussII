@@ -15,6 +15,7 @@ type | PlussAI/docs/*/api/nlp/* | *Stage | user stage deriving from the library 
 type | PlussAI/docs/*/api/nlp/* | Bare | user stage deriving from the library IStage base (minimal override example)
 type | PlussAI/docs/*/api/nn/* | *Dataset | user dataset deriving from the library Dataset base
 type | PlussAI/docs/*/api/nn/* | *Impl | user module deriving from the library Module base
+type | PlussAI/docs/*/parallel_guide/* | *Impl | user module deriving from the library Module base
 type | PlussTils/docs/* | SquaresDataset | user dataset deriving from the library Dataset base
 
 # --- local helpers that hold example data or example state so the program compiles
