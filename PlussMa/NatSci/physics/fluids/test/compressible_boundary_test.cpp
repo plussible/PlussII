@@ -563,6 +563,27 @@ void test_isothermal_and_prescribed_heat_walls() {
          "adiabatic walls leaked net conductive energy");
 }
 
+void test_prescribed_heat_flux_without_conductivity() {
+  // a prescribed wall flux acts without any transport coefficient: the first cell loses q/h
+  constexpr std::int64_t n = 20;
+  constexpr double dx = 1.0 / n;
+  const auto grid = grid1(n, dx);
+  const Series rho = pluss::series::ones({n}, ScalarType::Float64);
+  const auto state =
+      make_state(rho, pluss::series::zeros({1, n}, ScalarType::Float64),
+                 pluss::series::full_like(rho, 1.0), grid);
+  const auto flux = common::SeriesQuantity<gas::HeatFlux>::from_si(
+      pluss::series::full({}, 3.0, ScalarType::Float64));
+  const auto rules = gas::bounds(
+      grid, {gas::wall_heat({0, spatial::Side::Low}, flux),
+             gas::wall({0, spatial::Side::High})});
+  const auto energy = gas::rate(state, grid, rules).energy.si_value();
+  expect(std::abs(energy.select(0, 0).item<double>() + 3.0 / dx) < 1e-9,
+         "a prescribed wall heat flux was dropped when no conductivity was set");
+  expect(energy.slice(0, 1, n).abs().amax().item<double>() < 1e-12,
+         "a prescribed wall heat flux reached cells beyond the first");
+}
+
 void test_wall_failures_and_reverse() {
   constexpr std::int64_t n = 20;
   const auto grid = grid1(n, 1.0 / n);
@@ -582,6 +603,9 @@ void test_wall_failures_and_reverse() {
       common::ScalarQuantity<gas::DynamicViscosity>::from_si(0.02);
   expect_failure([&] { (void)gas::rate(state, grid, moving, {}, options); },
                  "a normal moving-wall speed was accepted without ALE");
+
+  expect_failure([&] { (void)gas::rate(state, grid, moving, {}, {}); },
+                 "a normal moving-wall speed was accepted without viscosity");
 
   const auto bad_temp = gas::bounds(
       grid,
@@ -877,6 +901,7 @@ int main() {
     test_characteristic_far_field_and_outlet();
     test_viscous_couette_wall_work();
     test_isothermal_and_prescribed_heat_walls();
+    test_prescribed_heat_flux_without_conductivity();
     test_wall_failures_and_reverse();
     test_bounded_sutherland_transport();
     test_bounded_weno_reconstruction_and_flow();

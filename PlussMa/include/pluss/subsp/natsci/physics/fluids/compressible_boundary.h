@@ -636,6 +636,9 @@ inline detail::Raw characteristic_inlet(const detail::Raw &inside,
   return {rho, momentum, pressure.div(model.gamma - 1.0).add(kinetic)};
 }
 
+inline Series wall_velocity(const Bound &rule, const Series &inside,
+                            std::int64_t component, std::int64_t dim);
+
 inline detail::Raw exterior(const detail::Raw &inside,
                             const spatial::BoxGrid &grid, const Bound &rule,
                             const Model &model) {
@@ -654,6 +657,10 @@ inline detail::Raw exterior(const detail::Raw &inside,
         exterior(inside, grid, *rule.when_false(), model);
     return choose(mask, when_true, when_false, component_axis);
   }
+
+  if (rule.kind() == BoundKind::Wall && rule.wall() && rule.wall()->velocity)
+    (void)wall_velocity(rule, inside.mom.div(inside.rho.unsqueeze(component_axis)),
+                        component_axis, grid.dim());
 
   if (rule.kind() == BoundKind::Fixed)
     return from_primitive(*rule.state(), inside, component_axis, grid.dim(),
@@ -1206,6 +1213,21 @@ visc_rate_impl(const detail::Raw &state, const spatial::BoxGrid &grid,
   return result;
 }
 
+inline bool has_flux_wall(const Bound &rule) {
+  if (rule.kind() == BoundKind::Blend)
+    return has_flux_wall(*rule.when_true()) || has_flux_wall(*rule.when_false());
+  return rule.kind() == BoundKind::Wall && rule.wall() &&
+         rule.wall()->heat == WallHeat::Flux;
+}
+
+inline bool has_flux_wall(const Bounds &rules) {
+  for (std::int64_t axis = 0; axis < rules.dim(); ++axis)
+    if (has_flux_wall(rules.at(axis, spatial::Side::Low)) ||
+        has_flux_wall(rules.at(axis, spatial::Side::High)))
+      return true;
+  return false;
+}
+
 inline detail::Raw visc_rate(const detail::Raw &state,
                              const spatial::BoxGrid &grid, const Bounds &rules,
                              const Model &model, const Transport &transport) {
@@ -1213,7 +1235,7 @@ inline detail::Raw visc_rate(const detail::Raw &state,
                      pluss::series::zeros_like(state.mom),
                      pluss::series::zeros_like(state.energy)};
   if (transport.shear.si_value() == 0.0 && transport.bulk.si_value() == 0.0 &&
-      transport.heat.si_value() == 0.0)
+      transport.heat.si_value() == 0.0 && !has_flux_wall(rules))
     return result;
   const Series tau = bounded_stress(state, grid, rules, model, transport);
   const Series viscosity =

@@ -2340,3 +2340,87 @@ kind = "function"
 family = "natsci/physics/fluids/gas"
 page = "api/natsci/physics/fluids/gas/evolve_to.md"
 summary = "Time steps up to a stop time, with the step chosen by the stability limit."
+
+[[family]]
+path = "natsci/physics/fluids/gasbounds"
+page = "api/natsci/physics/fluids/gasbounds.md"
+title = "Compressible flow boundary rules"
+maxdepth = 2
+children = ["gasbounds/primitive", "gasbounds/slip", "gasbounds/fixed", "gasbounds/far", "gasbounds/outlet", "gasbounds/wall", "gasbounds/wall_temp", "gasbounds/wall_heat", "gasbounds/inlet", "gasbounds/blend", "gasbounds/bounds"]
+
+[[symbol]]
+qualname = "gas::primitive"
+kind = "function"
+family = "natsci/physics/fluids/gasbounds"
+page = "api/natsci/physics/fluids/gasbounds/primitive.md"
+summary = "The density, velocity and pressure of a state on a face."
+
+[[symbol]]
+qualname = "gas::slip"
+kind = "function"
+family = "natsci/physics/fluids/gasbounds"
+page = "api/natsci/physics/fluids/gasbounds/slip.md"
+summary = "A frictionless wall or symmetry plane."
+
+[[symbol]]
+qualname = "gas::fixed"
+kind = "function"
+family = "natsci/physics/fluids/gasbounds"
+page = "api/natsci/physics/fluids/gasbounds/fixed.md"
+summary = "The state on a face is prescribed."
+
+[[symbol]]
+qualname = "gas::far"
+kind = "function"
+family = "natsci/physics/fluids/gasbounds"
+page = "api/natsci/physics/fluids/gasbounds/far.md"
+summary = "A non-reflecting far-field boundary toward a given state."
+
+[[symbol]]
+qualname = "gas::outlet"
+kind = "function"
+family = "natsci/physics/fluids/gasbounds"
+page = "api/natsci/physics/fluids/gasbounds/outlet.md"
+summary = "An outflow boundary: zero gradient, or a given pressure."
+
+[[symbol]]
+qualname = "gas::wall"
+kind = "function"
+family = "natsci/physics/fluids/gasbounds"
+page = "api/natsci/physics/fluids/gasbounds/wall.md"
+summary = "A solid wall, at rest or moving."
+
+[[symbol]]
+qualname = "gas::wall_temp"
+kind = "function"
+family = "natsci/physics/fluids/gasbounds"
+page = "api/natsci/physics/fluids/gasbounds/wall_temp.md"
+summary = "A wall at a given temperature."
+
+[[symbol]]
+qualname = "gas::wall_heat"
+kind = "function"
+family = "natsci/physics/fluids/gasbounds"
+page = "api/natsci/physics/fluids/gasbounds/wall_heat.md"
+summary = "A wall with a given heat flux."
+
+[[symbol]]
+qualname = "gas::inlet"
+kind = "function"
+family = "natsci/physics/fluids/gasbounds"
+page = "api/natsci/physics/fluids/gasbounds/inlet.md"
+summary = "An inflow boundary from a stagnation state or a prescribed flow."
+
+[[symbol]]
+qualname = "gas::blend"
+kind = "function"
+family = "natsci/physics/fluids/gasbounds"
+page = "api/natsci/physics/fluids/gasbounds/blend.md"
+summary = "One rule where a mask is true and another where it is false."
+
+[[symbol]]
+qualname = "gas::bounds"
+kind = "function"
+family = "natsci/physics/fluids/gasbounds"
+page = "api/natsci/physics/fluids/gasbounds/bounds.md"
+summary = "The rules of all faces of a box grid."
