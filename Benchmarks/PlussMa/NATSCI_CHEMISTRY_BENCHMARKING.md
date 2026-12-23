@@ -40,8 +40,8 @@ Cases:
 | Avrami fit, 1e4 noisy curves of 20 points, exponent | least-squares line of ln(-ln(1 - X)) against ln t in numpy | max relative difference | 9.104e-16 |
 | Avrami fit, 1e4 noisy curves of 20 points, constant | least-squares line of ln(-ln(1 - X)) against ln t in numpy | max relative difference | 7.213e-15 |
 | Eyring rate constant, 1e6 states | closed form (k_B T / h) exp(-dG / R T) | max relative difference | 6.546e-16 |
-| Eyring fit, 200 noisy rate constants, enthalpy and entropy | numpy.polyfit of ln(k / T) against 1 / T | max relative difference | 7.033e-16 |
-| Eyring fit, 200 noisy rate constants, standard errors | numpy.polyfit covariance | max relative difference | 8.939e-14 |
+| Eyring fit, 200 noisy rate constants, enthalpy and entropy | numpy.polyfit of ln(k / T) against 1 / T | max relative difference | 1.998e-15 |
+| Eyring fit, 200 noisy rate constants, standard errors | numpy.polyfit covariance | max relative difference | 3.015e-13 |
 | Flory-Huggins binodal, 1e4 symmetric mixtures, chi from 2.1 to 4.5 | scipy.optimize.brentq on ln(p / (1 - p)) = chi (2 p - 1) | max difference of the two compositions | 4.997e-13 |
 | Flory-Huggins binodal, 2000 unequal mixtures | scipy.optimize.fsolve on the equal-slope and common-tangent equations, started at the pluss compositions | max distance the solver moves them | 6.661e-16 |
 | Langmuir coverage, 1e6 pressures, K = 2 | closed form K p / (1 + K p) | max difference | 0.000e+00 |
@@ -56,8 +56,8 @@ Cases:
 |---|---|---|---|---|
 | JMAK transformed fraction, 1e6 times | numpy closed form | 11.96 | 3.60 | 3.32 |
 | Avrami fit, 1e4 curves of 20 points | numpy line fit over the rows | 3.77 | 2.46 | 1.53 |
-| Eyring rate constant, 1e6 states | numpy closed form | 6.06 | 2.89 | 2.10 |
-| Eyring fit, 200 rate constants | numpy.polyfit | 0.04 | 0.46 | 0.08 |
+| Eyring rate constant, 1e6 states | numpy closed form | 6.17 | 3.11 | 1.98 |
+| Eyring fit, 200 rate constants | numpy.polyfit | 0.04 | 0.02 | 2.45 |
 | Flory-Huggins binodal, 1e4 symmetric mixtures | scipy.optimize.brentq, one mixture at a time | 123.13 | 93.71 | 1.31 |
 | Langmuir coverage, 1e6 pressures | numpy closed form | 1.82 | 1.21 | 1.50 |
 | BET loading, 1e6 relative pressures | numpy closed form | 8.78 | 2.37 | 3.70 |
@@ -67,9 +67,8 @@ Table 1 shows agreement to rounding for every closed form and every least-square
 
 Where pluss is slower than the reference, plainly:
 
-- **Eyring fit of 200 rate constants** (0.08 of numpy.polyfit). The problem is two numbers from 200 points: 0.04 ms for numpy, 0.44 ms for pluss, which is the per-operation cost of Series on tiny arrays; the pluss call also returns the standard errors of both parameters.
 - **BET fit of 1e4 isotherms** (0.80) is within the factor of two that counts as a tie.
 
-Faster than the reference: the JMAK fraction (3.3), the Langmuir coverage (1.5; 0.44 before the finiteness and sign checks of the inputs read the smallest and largest value instead of building masks), the Flory-Huggins binodal of 1e4 symmetric mixtures (1.2; 0.5 before the batch was cut into blocks of 2048 mixtures that run side by side on the cores, with the same values), the Eyring rate constant (2.1), the BET loading (3.7), the Avrami fit (1.5) and, for 2000 mixtures of unequal chains, 64 ms for the whole batch (no timing is given for the scipy reference, which was started at the answer and so would not measure a solve).
+Faster than the reference: the JMAK fraction (3.3), the Langmuir coverage (1.5; 0.44 before the finiteness and sign checks of the inputs read the smallest and largest value instead of building masks), the Flory-Huggins binodal of 1e4 symmetric mixtures (1.2; 0.5 before the batch was cut into blocks of 2048 mixtures that run side by side on the cores, with the same values), the Eyring fit of 200 rate constants (2.5; 0.08 before the line and its standard errors were written as a closed form from five sums, in place of a general regression call), the Eyring rate constant (2.0), the BET loading (3.7), the Avrami fit (1.5) and, for 2000 mixtures of unequal chains, 64 ms for the whole batch (no timing is given for the scipy reference, which was started at the answer and so would not measure a solve).
 
 Raw data: [`natsci_chemistry_results.txt`](../../PlussMa/benchmarks/natsci_chemistry_results.txt).

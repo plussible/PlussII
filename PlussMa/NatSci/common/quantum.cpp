@@ -855,16 +855,23 @@ Op lindblad(const Op &hamiltonian, const Op &initial, const Series &times,
   for (const Op &value : collapse)
     collapse_values.push_back(cast_to(value.value(), dtype));
 
+  // d rho / dt = a rho + rho a^dagger + sum c rho c^dagger, with the
+  // non-Hermitian generator a = -i H / hbar - (1/2) sum c^dagger c built once,
+  // so a call of the right-hand side is two products plus two per jump operator.
+  Series generator = minus_i(hamiltonian_value).div(options.hbar);
+  std::vector<Series> jump_adjoints;
+  jump_adjoints.reserve(collapse_values.size());
+  for (const Series &c : collapse_values) {
+    jump_adjoints.push_back(c.adjoint());
+    generator = generator.sub(jump_adjoints.back().matmul(c).mul(0.5));
+  }
+  const Series generator_adjoint = generator.adjoint();
+
   const auto rhs = [&](double, const Series &rho) {
-    Series derivative = minus_i(hamiltonian_value.matmul(rho).sub(
-                                    rho.matmul(hamiltonian_value)))
-                            .div(options.hbar);
-    for (const Series &c : collapse_values) {
-      const Series cdag = c.adjoint();
-      const Series gram = cdag.matmul(c);
-      derivative = derivative.add(c.matmul(rho).matmul(cdag).sub(
-          gram.matmul(rho).add(rho.matmul(gram)).mul(0.5)));
-    }
+    Series derivative = generator.matmul(rho).add(rho.matmul(generator_adjoint));
+    for (std::size_t index = 0; index < collapse_values.size(); ++index)
+      derivative = derivative.add(
+          collapse_values[index].matmul(rho).matmul(jump_adjoints[index]));
     return derivative;
   };
 

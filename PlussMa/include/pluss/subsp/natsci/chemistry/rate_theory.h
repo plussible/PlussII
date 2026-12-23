@@ -112,8 +112,15 @@ struct EyringFit final {
   dynamics::require(temperature.dim() == 1 && rate_constant.sizes() == temperature.sizes() && temperature.numel() >= 3,
                     "eyring_fit: give a rank-1 temperature and rate constant of the same length, at least 3 points");
   dynamics::require(temperature.amin().item<double>() > 0.0 && rate_constant.amin().item<double>() > 0.0, "eyring_fit: every temperature and rate constant must be positive");
-  const auto fit = reg::ols_fit(rate_constant.div(temperature).log(), temperature.reciprocal().unsqueeze(-1));
-  const auto b = fit.coefficients.contiguous().host<double>(), se = fit.std_errors.contiguous().host<double>();
+  // one predictor with an intercept: the closed form of the least-squares line and its standard errors, from five sums
+  const Series x = temperature.reciprocal(), y = rate_constant.div(temperature).log();
+  const double n = static_cast<double>(x.numel()), mx = x.mean().item<double>(), my = y.mean().item<double>();
+  const Series dx = x.sub(mx), dy = y.sub(my);
+  const double sxx = dx.square().sum().item<double>(), sxy = dx.mul(dy).sum().item<double>(), syy = dy.square().sum().item<double>();
+  dynamics::require(sxx > 0.0, "eyring_fit: the temperatures must not all be equal");
+  const double slope = sxy / sxx, intercept = my - slope * mx;
+  const double variance = std::max(syy - slope * sxy, 0.0) / (n - 2.0);
+  const std::vector<double> b{intercept, slope}, se{std::sqrt(variance * (1.0 / n + mx * mx / sxx)), std::sqrt(variance / sxx)};
   const double r = gas_constant(), ln_kh = std::log(boltzmann() / planck());
   const auto make = [&](double v) { return pluss::make_series(std::vector<double>{v}, {1}).to(temperature.scalar_type()).select(0, 0); };
   return {.enthalpy = make(-b[1] * r), .entropy = make((b[0] - ln_kh) * r), .enthalpy_error = make(se[1] * r), .entropy_error = make(se[0] * r)};
