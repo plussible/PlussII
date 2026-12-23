@@ -54,6 +54,7 @@ namespace delay = pluss::subsp::natsci::biology::population::delay;
 | [Compressible gas dynamics](natsci/physics/fluids/gas.md) | Compressible flow of an ideal gas: the conserved state, the primitive variables read from it, viscous stress and heat flux, the rate of change and the stability limits, and the time steppers, on periodic grids and on box grids with boundary rules |
 | [Compressible flow boundary rules](natsci/physics/fluids/gasbounds.md) | Boundary rules for compressible flow in a box: walls (at rest or moving, insulating, at a temperature or with a heat flux), closed and open ends, inflow from a stagnation state or a prescribed flow, fixed and non-reflecting far-field states, a blend of two rules along a face, and the collection of the rules of all faces |
 | [Spectral tools on periodic grids](natsci/common/spatial/spectral.md) | Fourier tools for periodic grids: the one-sided transform of a real field and its inverse, the eigenvalues of the discrete Laplacian on the spectrum, and a direct Poisson solver that needs no iteration |
+| [Adsorption and surface reactions](natsci/chemistry/surface.md) | Adsorption and heterogeneous catalysis: the Langmuir, Freundlich, Sips, Temkin and BET isotherms, the BET fit and the surface area it gives, the isosteric heat of adsorption, and the rates of surface reactions between adsorbed species and between an adsorbed and a gas-phase species |
 
 The reference is being expanded family by family; the user guide covers the rest of the natural sciences.
 
@@ -103,4 +104,5 @@ natsci/physics/fluids/rans
 natsci/physics/fluids/gas
 natsci/physics/fluids/gasbounds
 natsci/common/spatial/spectral
+natsci/chemistry/surface
 ```

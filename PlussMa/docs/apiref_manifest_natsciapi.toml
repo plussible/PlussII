@@ -2459,3 +2459,87 @@ kind = "function"
 family = "natsci/common/spatial/spectral"
 page = "api/natsci/common/spatial/spectral/solve.md"
 summary = "The periodic Poisson equation, solved directly in the Fourier basis."
+
+[[family]]
+path = "natsci/chemistry/surface"
+page = "api/natsci/chemistry/surface.md"
+title = "Adsorption and surface reactions"
+maxdepth = 2
+children = ["surface/langmuir", "surface/langmuir_competitive", "surface/freundlich", "surface/sips", "surface/temkin", "surface/bet", "surface/bet_fit", "surface/specific_surface_area", "surface/isosteric_heat", "surface/langmuir_hinshelwood_rate", "surface/eley_rideal_rate"]
+
+[[symbol]]
+qualname = "surface::langmuir"
+kind = "function"
+family = "natsci/chemistry/surface"
+page = "api/natsci/chemistry/surface/langmuir.md"
+summary = "Langmuir coverage of a surface with one kind of site."
+
+[[symbol]]
+qualname = "surface::langmuir_competitive"
+kind = "function"
+family = "natsci/chemistry/surface"
+page = "api/natsci/chemistry/surface/langmuir_competitive.md"
+summary = "Coverages of several gases that compete for the same sites."
+
+[[symbol]]
+qualname = "surface::freundlich"
+kind = "function"
+family = "natsci/chemistry/surface"
+page = "api/natsci/chemistry/surface/freundlich.md"
+summary = "Freundlich loading on a heterogeneous surface."
+
+[[symbol]]
+qualname = "surface::sips"
+kind = "function"
+family = "natsci/chemistry/surface"
+page = "api/natsci/chemistry/surface/sips.md"
+summary = "Sips (Langmuir-Freundlich) loading with a saturation."
+
+[[symbol]]
+qualname = "surface::temkin"
+kind = "function"
+family = "natsci/chemistry/surface"
+page = "api/natsci/chemistry/surface/temkin.md"
+summary = "Temkin coverage with a heat of adsorption that falls linearly."
+
+[[symbol]]
+qualname = "surface::bet"
+kind = "function"
+family = "natsci/chemistry/surface"
+page = "api/natsci/chemistry/surface/bet.md"
+summary = "Brunauer-Emmett-Teller multilayer loading."
+
+[[symbol]]
+qualname = "surface::bet_fit"
+kind = "function"
+family = "natsci/chemistry/surface"
+page = "api/natsci/chemistry/surface/bet_fit.md"
+summary = "Monolayer loading and BET constant from measured loadings."
+
+[[symbol]]
+qualname = "surface::specific_surface_area"
+kind = "function"
+family = "natsci/chemistry/surface"
+page = "api/natsci/chemistry/surface/specific_surface_area.md"
+summary = "Surface area per mass from the monolayer loading."
+
+[[symbol]]
+qualname = "surface::isosteric_heat"
+kind = "function"
+family = "natsci/chemistry/surface"
+page = "api/natsci/chemistry/surface/isosteric_heat.md"
+summary = "Heat of adsorption from the pressure at fixed coverage."
+
+[[symbol]]
+qualname = "surface::langmuir_hinshelwood_rate"
+kind = "function"
+family = "natsci/chemistry/surface"
+page = "api/natsci/chemistry/surface/langmuir_hinshelwood_rate.md"
+summary = "Rate of a surface reaction between two competitively adsorbed species."
+
+[[symbol]]
+qualname = "surface::eley_rideal_rate"
+kind = "function"
+family = "natsci/chemistry/surface"
+page = "api/natsci/chemistry/surface/eley_rideal_rate.md"
+summary = "Rate of a reaction between an adsorbed species and a gas-phase one."
