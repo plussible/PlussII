@@ -1,0 +1,30 @@
+**Table 1. Accuracy: chemistry routines against independent computations**
+
+| Case | Reference | Measure | Value |
+|---|---|---|---|
+| JMAK transformed fraction, 1e6 times, k = 2e-3, n = 3 | closed form 1 - exp(-k t^n) | max difference | 1.110e-16 |
+| Avrami fit, 1e4 noisy curves of 20 points, exponent | least-squares line of ln(-ln(1 - X)) against ln t in numpy | max relative difference | 9.104e-16 |
+| Avrami fit, 1e4 noisy curves of 20 points, constant | least-squares line of ln(-ln(1 - X)) against ln t in numpy | max relative difference | 7.213e-15 |
+| Eyring rate constant, 1e6 states | closed form (k_B T / h) exp(-dG / R T) | max relative difference | 6.546e-16 |
+| Eyring fit, 200 noisy rate constants, enthalpy and entropy | numpy.polyfit of ln(k / T) against 1 / T | max relative difference | 7.033e-16 |
+| Eyring fit, 200 noisy rate constants, standard errors | numpy.polyfit covariance | max relative difference | 8.939e-14 |
+| Flory-Huggins binodal, 1e4 symmetric mixtures, chi from 2.1 to 4.5 | scipy.optimize.brentq on ln(p / (1 - p)) = chi (2 p - 1) | max difference of the two compositions | 4.997e-13 |
+| Flory-Huggins binodal, 2000 unequal mixtures | scipy.optimize.fsolve on the equal-slope and common-tangent equations, started at the pluss compositions | max distance the solver moves them | 6.661e-16 |
+| Langmuir coverage, 1e6 pressures, K = 2 | closed form K p / (1 + K p) | max difference | 0.000e+00 |
+| BET loading, 1e6 relative pressures and constants | closed form c x / ((1 - x)(1 - x + c x)) | max relative difference | 3.629e-16 |
+| BET fit, 1e4 noisy isotherms of 8 points, monolayer | least-squares line of x / (q (1 - x)) against x in numpy | max relative difference | 6.389e-16 |
+| BET fit, 1e4 noisy isotherms of 8 points, constant | least-squares line of x / (q (1 - x)) against x in numpy | max relative difference | 2.153e-14 |
+| BET fit, 1e4 noisy isotherms of 8 points, R squared | numpy | max difference | 1.110e-16 |
+
+**Table 2. Performance: median time of one call, milliseconds**
+
+| Case | Reference | Reference (ms) | pluss (ms) | Ratio (reference / pluss) |
+|---|---|---|---|---|
+| JMAK transformed fraction, 1e6 times | numpy closed form | 11.78 | 3.65 | 3.23 |
+| Avrami fit, 1e4 curves of 20 points | numpy line fit over the rows | 3.44 | 2.62 | 1.31 |
+| Eyring rate constant, 1e6 states | numpy closed form | 6.14 | 2.86 | 2.15 |
+| Eyring fit, 200 rate constants | numpy.polyfit | 0.04 | 0.44 | 0.08 |
+| Flory-Huggins binodal, 1e4 symmetric mixtures | scipy.optimize.brentq, one mixture at a time | 125.00 | 245.21 | 0.51 |
+| Langmuir coverage, 1e6 pressures | numpy closed form | 1.85 | 4.37 | 0.42 |
+| BET loading, 1e6 relative pressures | numpy closed form | 4.13 | 2.22 | 1.86 |
+| BET fit, 1e4 isotherms of 8 points | numpy line fit over the rows | 0.96 | 1.14 | 0.85 |
