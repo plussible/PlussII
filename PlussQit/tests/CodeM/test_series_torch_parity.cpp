@@ -1,4 +1,5 @@
 // Regression tests for the Series correctness pass: results follow ATen's dtype and edge-value rules.
+#include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 #include <pluss/pluss.h>
@@ -293,8 +294,11 @@ TEST_CASE("series parity: MPS integer elementwise, int64 scatter sums, mean and 
   const auto at = pluss::make_series(std::vector<std::int64_t>{0, 0, 1}, {3}).to(mps);
   const auto src = pluss::make_series(std::vector<std::int64_t>{big, 1, 3}, {3}).to(mps);
   CHECK(base.scatter_add(0, at, src).to(cpu).host<std::int64_t>() == std::vector<std::int64_t>{2 * big + 1, -2});
-  // Metal has no 64-bit atomic maximum: it raises instead of running on the CPU
-  CHECK_THROWS_AS(base.scatter_reduce(0, at, src, "amax", true), pluss::Error);
+  // Metal has no 64-bit atomic maximum, so the device sorts the sources by destination and folds each run in one
+  // thread (torch raises "not supported for torch.int64" here): the answer is the exact maximum, on the device
+  const auto amax = base.scatter_reduce(0, at, src, "amax", true);
+  CHECK(amax.platform() == mps);
+  CHECK(amax.to(cpu).host<std::int64_t>() == std::vector<std::int64_t>{big, 3});
 
   const auto a = pluss::make_series(std::vector<std::int32_t>{10, -3}, {2}).to(mps);
   const auto s = pluss::make_series(std::vector<std::int32_t>{2, 5, -4}, {3}).to(mps);
@@ -335,7 +339,12 @@ TEST_CASE("series parity: MPS sorts stably on the device and never runs a missin
   CHECK(x.argsort(1).to(cpu).host<std::int64_t>() == std::vector<std::int64_t>{1, 0, 2, 1, 0, 2});
   CHECK(x.argsort(1, true).to(cpu).host<std::int64_t>() == std::vector<std::int64_t>{0, 2, 1, 2, 0, 1});
   CHECK(x.cummax(1).to(cpu).host<float>() == std::vector<float>{2, 2, 2, 1, 1, 2});
-  CHECK_THROWS_AS(x.i0(), pluss::Error);
+  // torch dispatches i0 to MPS as well
+  const auto bessel = x.i0();
+  CHECK(bessel.platform() == mps);
+  const auto got = bessel.to(cpu).host<float>();
+  const std::vector<float> want{2.2795853f, 1.2660659f, 2.2795853f, 1.2660659f, 1.0f, 2.2795853f};
+  for (std::size_t k = 0; k < want.size(); ++k) CHECK(got[k] == Catch::Approx(want[k]).epsilon(1e-5));
 }
 
 TEST_CASE("series parity: MPS finds unique values, counts and indexes without leaving the device", "[series][parity][gpu]") {
@@ -358,5 +367,10 @@ TEST_CASE("series parity: MPS finds unique values, counts and indexes without le
   const auto parts = pluss::series::complex(x, x);
   REQUIRE(parts.platform() == pluss::pMPS);
   CHECK(parts.scalar_type() == pluss::ScalarType::Complex64);
-  CHECK_THROWS_AS(x.frexp(), pluss::Error);
+  // torch has no MPS frexp (it raises); here the two Metal kernels return mantissa in [0.5, 1) and the exponent
+  const auto split = x.frexp();
+  CHECK(split.first.platform() == pluss::pMPS);
+  CHECK(split.second.platform() == pluss::pMPS);
+  CHECK(values(split.first) == V{0.75f, 0.5f, 0.75f, 0.5f, 0.5f, 0.5625f});
+  CHECK(values(split.second) == V{2, 1, 2, 2, 1, 4});
 }
