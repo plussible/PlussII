@@ -814,8 +814,12 @@ std::string shelf_scalar_string_at(const Shelf& t, std::int64_t row) {
       return series_scalar_string_at(t.as_series(), row);
     case ShelfKind::Note:
       return std::string(t.as_note().at(row));
-    case ShelfKind::Timeline:
+    case ShelfKind::Timeline: {
+      // Read the one tick in place: ticks() copies the whole column, which made a scan over a timeline column quadratic.
+      const auto& ticks = t.as_timeline().unsafe_ticks();
+      if (ticks.is_contiguous()) return std::to_string(reinterpret_cast<const std::int64_t*>(ticks.raw_data())[row]);
       return std::to_string(t.as_timeline().ticks()[static_cast<std::size_t>(row)]);
+    }
     case ShelfKind::Duration:
       return std::to_string(t.as_duration().host()[static_cast<std::size_t>(row)]);
   }

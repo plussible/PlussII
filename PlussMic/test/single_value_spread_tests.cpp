@@ -210,3 +210,18 @@ TEST_CASE("distinct values that differ after the twelfth digit stay distinct", "
   CHECK_FALSE(repeated[1]);
   CHECK(repeated[3]);
 }
+
+TEST_CASE("isnat reads true for a timestamp that is missing in the validity mask", "[isnat][timeline]") {
+  using pluss::table::Shelf;
+  const std::vector<std::int64_t> ticks{1600000000LL * 1000000000LL, 1600000100LL * 1000000000LL, 1600000200LL * 1000000000LL};
+  const Shelf events(pluss::timeline::from_epoch(ticks), pluss::make_series(std::vector<bool>{true, false, true}));
+  const auto flagged = events.tl().isnat();
+  const auto values = flagged.as_series().host<bool>();
+  CHECK_FALSE(values[0]);
+  CHECK(values[1]);
+  CHECK_FALSE(values[2]);
+  CHECK(flagged.nnull() == 0);
+  const auto valid = events.tl().valid().as_series().host<bool>();
+  CHECK(valid[0]);
+  CHECK_FALSE(valid[1]);
+}

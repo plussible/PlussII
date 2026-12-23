@@ -477,11 +477,10 @@ std::string series_scalar_string_at(const pluss::Series& s, std::int64_t row) {
 }
 
 std::string shelf_scalar_string_at(const Shelf& t, std::int64_t row) {
-  if (detail::has_mask(t)) {
-    const auto valid = detail::validity_mask(t)->host<bool>();
-    if (!valid[static_cast<std::size_t>(row)]) {
-      return "NULL";
-    }
+  // One cell is read in place. Copying the validity mask or the tick vector here made every scan over a column with
+  // missing values or dates quadratic in the number of rows.
+  if (!detail::valid_at(t, row)) {
+    return "NULL";
   }
 
   switch (t.kind()) {
@@ -489,8 +488,12 @@ std::string shelf_scalar_string_at(const Shelf& t, std::int64_t row) {
       return series_scalar_string_at(t.as_series(), row);
     case ShelfKind::Note:
       return std::string(t.as_note().at(row));
-    case ShelfKind::Timeline:
+    case ShelfKind::Timeline: {
+      const auto& ticks = t.as_timeline().unsafe_ticks();
+      if (ticks.is_contiguous())
+        return pluss::tils::OutputEngine::format("{}", reinterpret_cast<const std::int64_t*>(ticks.raw_data())[row]);
       return pluss::tils::OutputEngine::format("{}", t.as_timeline().ticks()[static_cast<std::size_t>(row)]);
+    }
     default:
       return "";
   }

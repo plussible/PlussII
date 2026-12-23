@@ -2406,8 +2406,8 @@ ShelfTimelineAccessor::ShelfTimelineAccessor(Shelf base)
 }
 
 Shelf ShelfTimelineAccessor::isnat() const {
-  return tl_with_meta_(
-      base_, Shelf(tl_payload_(base_, "Shelf::tl().isnat").isnat(), base_.validity_mask()));
+  // A row that is NaT, or missing in the shelf's validity mask, reads true; the answer itself is never missing.
+  return tl_with_meta_(base_, Shelf(tl_validity_(base_, "Shelf::tl().isnat").logical_not()));
 }
 
 Shelf ShelfTimelineAccessor::valid() const {

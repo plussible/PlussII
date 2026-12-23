@@ -17,7 +17,8 @@ Replaces the bound shelf with a boolean `Series` flagging whether each row is
 
 - **`isnat()` is one of the few `.tl()` methods whose own output is never
   masked to `"NULL"`** — the whole point of the method is to answer "is this
-  row missing," so the row that *is* `NaT` shows `true`, not `NULL`. Nearly
+  row missing," so the row that *is* `NaT` shows `true`, not `NULL`. A row that is missing in the
+  shelf's validity mask (a `NULL` timestamp) shows `true` as well. Nearly
   every other `.tl()` method (the calendar-field extractors, `fmt()`,
   `epoch()`, and so on) instead shows `"NULL"` for a `NaT` row.
 - `.tl()` requires the bound shelf to already be `Timeline`-kind —

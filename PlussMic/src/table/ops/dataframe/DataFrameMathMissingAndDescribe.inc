@@ -1602,10 +1602,11 @@ Shelf DataFrame::duplicated(pluss::msharp::RangeView::Of<std::string_view> featu
 
   std::unordered_map<std::string, std::vector<std::int64_t>> rows_by_key;
   rows_by_key.reserve(static_cast<std::size_t>(scoped.ncases()));
+  std::vector<Shelf> key_columns;
+  for (const auto& name : scoped.features()) key_columns.push_back(scoped.features(name));
   for (std::int64_t row = 0; row < scoped.ncases(); ++row) {
     std::string key;
-    for (const auto& name : scoped.features()) {
-      const auto column = scoped.features(name);
+    for (const auto& column : key_columns) {
       if (!key.empty()) key += "|";
       key += detail::valid_at(column, row) ? shelf_key_at(column, row) : "NULL";
     }
