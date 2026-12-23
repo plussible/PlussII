@@ -14,7 +14,7 @@ scikit-learn.
 
 ## How the tests work
 
-Three kinds of test, all in [`Lymph/test/`](../Lymph/test/), all run with `pluss test`:
+Three kinds of test, all in [`Lymph/test/`](../../PlussAI/Lymph/test/), all run with `pluss test`:
 
 | kind | what it does | what "pass" means |
 |---|---|---|
@@ -108,7 +108,7 @@ These are choices, not errors. Each is checked in the test against the stated co
 
 - **Sparse input** reaches the dense optimum: coefficients agree to 1e-7 and predictions, labels and metrics agree exactly on
   the test data. The solver is iterative, so the last digits can differ from the dense factorisation.
-- **Speed overhead** of lymph over classic is measured in [its own report](../../Benchmarks/PlussAI/LYMPH_OVERHEAD_BENCHMARKING.md): a
+- **Speed overhead** of lymph over classic is measured in [its own report](LYMPH_OVERHEAD_BENCHMARKING.md): a
   conversion cost of about 0.13 µs per row of 20 columns that does not depend on the model. The builder and the workflow
   branches and routes are covered by the tests listed above.
 - **Recorded but inactive:** `WorkflowOptions::workers` is stored and validated; results never depend on it, and no work is

@@ -1,6 +1,6 @@
 # Benchmarks
 
-Every measured report of PlussII is here, one folder for each space. A report says what was compared, on which data, with which commands, and what came out, so that you can check the API against the libraries you already know before you rely on it.
+Every measured report of PlussII is here, accuracy and speed together, one folder for each space. A report says what was compared, on which data, with which commands, and what came out, so that you can check the API against the libraries you already know before you rely on it.
 
 How to read them:
 
@@ -58,13 +58,16 @@ How to read them:
 
 | Report | What it compares |
 |---|---|
-| [classic models against scikit-learn](PlussAI/CLASSIC_SKLEARN_BENCHMARKING.md) | Fit time, predict time and a quality score for the models both libraries have |
+| [classic against scikit-learn](PlussAI/CLASSIC_VS_SKLEARN.md) | Quality and speed of the models and preprocessing both libraries have |
+| [lymph accuracy audit](PlussAI/LYMPH_REPORT.md) | Whether the DataFrame interface gives the numbers of the engine underneath |
+| [NodeK against torch and TensorFlow](PlussAI/NODEK_PARITY.md) | Outputs, gradients and parameter trajectories of modules, losses and optimizers, then their speed |
+| [Ice against NodeK and torchvision](PlussAI/ICE_PARITY.md) | Whether training through Ice ends with the same weights, and whether its image models compute what torchvision's do |
+| [data-parallel training](PlussAI/NN_DATA_PARALLEL.md) | Whether a step on several replicas ends with the parameters of one-device training, and its step times |
+| [classic models against scikit-learn](PlussAI/CLASSIC_SKLEARN_BENCHMARKING.md) | Fit time, predict time and a quality score |
 | [classic models against MATLAB](PlussAI/CLASSIC_MATLAB_BENCHMARKING.md) | The same models and data fitted in MATLAB |
 | [What lymph costs over classic](PlussAI/LYMPH_OVERHEAD_BENCHMARKING.md) | The overhead of the DataFrame layer over the models it calls |
 | [NodeK and Ice speed against torch and TensorFlow](PlussAI/SPEED_BENCHMARKS.md) | Layers, losses, optimizers and an Ice training call |
 
-The accuracy reports of PlussAI, which say whether the numbers are right, are in [`PlussAI/reports/`](../PlussAI/reports/README.md).
-
 ## Adding a report
 
-Put a new `*_BENCHMARKING.md` in the folder of its space, keep its runner and raw output in that space's `benchmarks/` directory, link to both from the report, and add a row to the table above in the same commit.
+Put a new report, accuracy or speed, in the folder of its space (a `*_BENCHMARKING.md`, or a `*_PARITY.md` or `*_REPORT.md` for a whole-library comparison), keep its runner and raw output in that space's `benchmarks/` directory, link to both from the report, and add a row to the table above in the same commit.

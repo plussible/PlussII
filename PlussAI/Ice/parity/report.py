@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 """Writes the Ice parity report (Markdown).
 
-    python report.py <equivalence table .tsv> <model results .json> ../../reports/ICE_PARITY.md [tft.json text.json forecaster.json outline.json agent.json bench.json tftresults.json [device:outline.json:tft.json:gpu_name,...]]
+    python report.py <equivalence table .tsv> <model results .json> ../../../Benchmarks/PlussAI/ICE_PARITY.md [tft.json text.json forecaster.json outline.json agent.json bench.json tftresults.json [device:outline.json:tft.json:gpu_name,...]]
 
 The table comes from the ice_nodek_equivalence_test (set ICE_EQUIVALENCE_TABLE to a file before running it) and the model
 results from model_parity.py --json. Every number in the tables comes from those two files.
@@ -31,8 +31,8 @@ Companion reports: [NodeK against torch and TensorFlow](NODEK_PARITY.md), which 
 | Resuming | A run of N epochs is compared with a run of 3 epochs that is stopped, then resumed from its checkpoint for the rest. The weights must agree to 1e-11 and the resumed run must train exactly the remaining epochs. |
 | Models | The reference model is built with torchvision, given random weights (batch-norm statistics included) and run in float64. Its weights are written to a `.safetensors` file under the names Ice uses, loaded into the Ice model (every parameter and buffer must be found with the right shape), and the same input is run in evaluation mode. The output and the output of every stage must agree to 1e-9 (relative to `max(abs(reference), 1)`). |
 
-The test is [`ice_nodek_equivalence_test.cpp`](../test/ice_nodek_equivalence_test.cpp); the model comparison is
-[`model_parity.py`](../Ice/parity/model_parity.py) with its runner [`runner.cpp`](../Ice/parity/runner.cpp).
+The test is [`ice_nodek_equivalence_test.cpp`](../../PlussAI/test/ice_nodek_equivalence_test.cpp); the model comparison is
+[`model_parity.py`](../../PlussAI/Ice/parity/model_parity.py) with its runner [`runner.cpp`](../../PlussAI/Ice/parity/runner.cpp).
 Measured on one machine (Apple silicon, CPU), against torch 2.13 and torchvision 0.21.
 
 """
@@ -82,7 +82,7 @@ def tft_section(out, runs, device_label=None, device=None):
                    f"from the inputs. {runs[0]['rows']} training windows, {runs[0]['rows'] // 5} for validation, {runs[0]['rows'] // 2} for the "
                    f"test; both models get the same windows, hidden size 16, 2 attention heads, no dropout, batch 64, Adam at 1e-3, gradient "
                    f"clipping at 1 and {runs[0]['epochs']} epochs, on the CPU; the numbers are the mean of {seeds} seeds. The program is "
-                   "[`tft_results.py`](../Ice/parity/tft_results.py).\n")
+                   "[`tft_results.py`](../../PlussAI/Ice/parity/tft_results.py).\n")
     else:
         out.append(f"The same task, windows and settings as @@REF[tftloss], with Ice training and forecasting on the {device_label} GPU "
                    f"(pytorch-forecasting and the true quantiles are unchanged); mean of {seeds} seeds.\n")
@@ -257,7 +257,7 @@ def main():
         out.append("## Performance\n")
         out.append("Tables in this part say how long Ice takes to train, not whether it is right. The numbers are on one machine on the day they were "
                    "taken (every library at its own default number of threads, TensorFlow's GPU hidden); the same model, data, batch size and "
-                   "optimizer are used in all three, and the time is the whole training run (@@REF[perf]). Layer-level timings are in [SPEED_BENCHMARKS.md](../../Benchmarks/PlussAI/SPEED_BENCHMARKS.md).\n")
+                   "optimizer are used in all three, and the time is the whole training run (@@REF[perf]). Layer-level timings are in [SPEED_BENCHMARKS.md](SPEED_BENCHMARKS.md).\n")
         out.append("@@TABLE[perf] Performance: training time of a two-layer network, in seconds\n")
         out.append("| rows | features | width | batch | epochs | Ice (s) | torch loop (s) | Keras fit (s) | torch / Ice | Keras / Ice |")
         out.append("|---|---|---|---|---|---|---|---|---|---|")

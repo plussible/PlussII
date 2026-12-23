@@ -1,6 +1,6 @@
 # What lymph costs over classic
 
-`pluss::ai::lymph` takes a DataFrame and calls `pluss::ai::classic` underneath. The [lymph report](../../PlussAI/reports/LYMPH_REPORT.md)
+`pluss::ai::lymph` takes a DataFrame and calls `pluss::ai::classic` underneath. The [lymph report](LYMPH_REPORT.md)
 shows the two return the same numbers. This page measures what the wrapper costs in time: for the same model on the same rows,
 how much longer does `Model::learn_` and `Model::infer` on a DataFrame take than the classic estimator on a matrix?
 
@@ -70,7 +70,7 @@ All times are milliseconds. "Overhead" is lymph minus classic; a negative value 
 ## What was not measured
 
 - Cross-validation, tuning and search through lymph against the same loops written by hand in classic.
-- Prep stages and column routes (their classic counterparts are covered by the [differential tests](../../PlussAI/reports/LYMPH_REPORT.md)).
+- Prep stages and column routes (their classic counterparts are covered by the [differential tests](LYMPH_REPORT.md)).
 - DataFrames with categorical or missing values, whose encoding adds work that has no classic counterpart.
 - Float32 and the Apple GPU.
 

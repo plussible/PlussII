@@ -15,13 +15,13 @@ Companion reports: [lymph against classic](LYMPH_REPORT.md) (the same question o
 | step | what happens |
 |---|---|
 | 1. Inputs | A fixed-seed NumPy generator makes the inputs and, for modules that hold parameters, the parameter values. They are written to files, so all three libraries read the same numbers. |
-| 2. NodeK | A small program ([`runner.cpp`](../NodeK/parity/modules/runner.cpp)) builds the NodeK module with the case's options, loads the parameters, runs the forward pass, multiplies the output by a fixed random sensitivity, sums, and runs the backward pass. It writes the output, the gradient of every input and the gradient of every parameter. |
+| 2. NodeK | A small program ([`runner.cpp`](../../PlussAI/NodeK/parity/modules/runner.cpp)) builds the NodeK module with the case's options, loads the parameters, runs the forward pass, multiplies the output by a fixed random sensitivity, sums, and runs the backward pass. It writes the output, the gradient of every input and the gradient of every parameter. |
 | 3. References | The same forward and backward pass is run in torch (autograd) and in TensorFlow (`GradientTape`) from the same files. Where a library has no such function, the case is run against the other library only, or against the formula written out (the case says so). |
 | 4. Comparison | Output, input gradients and parameter gradients are compared element by element. The number reported is the largest `abs(a - b) / max(abs(b), 1)`. |
 | 5. Verdict | A case agrees when that number is at most 1e-9 (float64) or 1e-4 (float32) against torch. TensorFlow evaluates a few functions (erf, softplus, tanh-based GELU) less precisely, so the tolerance against it is 3e-8 (float64) and 5e-4 (float32); the **torch ~ TF** column compares the two references with each other, so the reader can tell a reference's own noise from a NodeK difference. |
 
 Table 1 describes one comparison. Each case runs in float64 and float32 on the CPU. The programs and the report generator are in
-[`NodeK/parity/modules`](../NodeK/parity/modules); the environment is `nlp_env` (torch 2.13.0, TensorFlow 2.16.1, NumPy 1.26.4).
+[`NodeK/parity/modules`](../../PlussAI/NodeK/parity/modules); the environment is `nlp_env` (torch 2.13.0, TensorFlow 2.16.1, NumPy 1.26.4).
 
 Reproduce:
 
@@ -755,7 +755,7 @@ Largest relative difference, per case and dtype. The gradient columns are the la
 
 ### Spatial functions
 
-The functions that work on images are checked one case at a time against torch's: each case compares the value and the gradient with respect to every input, in the dtype it names, on the CPU. Table 14 counts agreeing cases, not differences; a case agrees at the tolerance of its dtype. The program is [`run_parity.py`](../NodeK/parity/run_parity.py).
+The functions that work on images are checked one case at a time against torch's: each case compares the value and the gradient with respect to every input, in the dtype it names, on the CPU. Table 14 counts agreeing cases, not differences; a case agrees at the tolerance of its dtype. The program is [`run_parity.py`](../../PlussAI/NodeK/parity/run_parity.py).
 
 **Table 14. Accuracy: spatial functions against torch, agreeing cases**
 
@@ -867,7 +867,7 @@ In all, 1025 of 1029 cases agree. With TF32 matrix arithmetic switched off (`PLU
 
 ## Performance
 
-Tables in this part say how long a call takes, not whether it is right. The numbers are medians on one machine on the day they were taken (float32, CPU, every library at its own default number of threads, TensorFlow's GPU hidden); they are not a claim about any other machine. The full method, the Ice training timings and what was changed because of them are in [SPEED_BENCHMARKS.md](../../Benchmarks/PlussAI/SPEED_BENCHMARKS.md). Table 19 has the timings.
+Tables in this part say how long a call takes, not whether it is right. The numbers are medians on one machine on the day they were taken (float32, CPU, every library at its own default number of threads, TensorFlow's GPU hidden); they are not a claim about any other machine. The full method, the Ice training timings and what was changed because of them are in [SPEED_BENCHMARKS.md](SPEED_BENCHMARKS.md). Table 19 has the timings.
 
 **Table 19. Performance: time of one forward and backward call, in milliseconds**
 

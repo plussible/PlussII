@@ -17,8 +17,8 @@ Companion reports: [NodeK against torch and TensorFlow](NODEK_PARITY.md), which 
 | Resuming | A run of N epochs is compared with a run of 3 epochs that is stopped, then resumed from its checkpoint for the rest. The weights must agree to 1e-11 and the resumed run must train exactly the remaining epochs. |
 | Models | The reference model is built with torchvision, given random weights (batch-norm statistics included) and run in float64. Its weights are written to a `.safetensors` file under the names Ice uses, loaded into the Ice model (every parameter and buffer must be found with the right shape), and the same input is run in evaluation mode. The output and the output of every stage must agree to 1e-9 (relative to `max(abs(reference), 1)`). |
 
-The test is [`ice_nodek_equivalence_test.cpp`](../test/ice_nodek_equivalence_test.cpp); the model comparison is
-[`model_parity.py`](../Ice/parity/model_parity.py) with its runner [`runner.cpp`](../Ice/parity/runner.cpp).
+The test is [`ice_nodek_equivalence_test.cpp`](../../PlussAI/test/ice_nodek_equivalence_test.cpp); the model comparison is
+[`model_parity.py`](../../PlussAI/Ice/parity/model_parity.py) with its runner [`runner.cpp`](../../PlussAI/Ice/parity/runner.cpp).
 Measured on one machine (Apple silicon, CPU), against torch 2.13 and torchvision 0.21.
 
 
@@ -383,7 +383,7 @@ Action-value agent: the cases of Table 11, trained on the GPU, tolerance 5e-4 in
 
 ### Temporal fusion transformer, whole model, judged on its results
 
-Ice's model is built from the published design with its own variable-selection and attention blocks, so it is not compared weight by weight. A forecasting task is made whose true conditional quantiles are known exactly, and the results that a forecaster is for are measured on windows it has not seen. Every window has a static level, an encoder that shows the level with noise at each of 12 past steps, and a decoder that gives, for each of 6 future steps, its position and a regime flag; the target is the level plus half the position plus noise whose size is 0.1 or 0.5 by regime, so the true quantiles follow from the inputs. 3000 training windows, 600 for validation, 1500 for the test; both models get the same windows, hidden size 16, 2 attention heads, no dropout, batch 64, Adam at 1e-3, gradient clipping at 1 and 30 epochs, on the CPU; the numbers are the mean of 3 seeds. The program is [`tft_results.py`](../Ice/parity/tft_results.py).
+Ice's model is built from the published design with its own variable-selection and attention blocks, so it is not compared weight by weight. A forecasting task is made whose true conditional quantiles are known exactly, and the results that a forecaster is for are measured on windows it has not seen. Every window has a static level, an encoder that shows the level with noise at each of 12 past steps, and a decoder that gives, for each of 6 future steps, its position and a regime flag; the target is the level plus half the position plus noise whose size is 0.1 or 0.5 by regime, so the true quantiles follow from the inputs. 3000 training windows, 600 for validation, 1500 for the test; both models get the same windows, hidden size 16, 2 attention heads, no dropout, batch 64, Adam at 1e-3, gradient clipping at 1 and 30 epochs, on the CPU; the numbers are the mean of 3 seeds. The program is [`tft_results.py`](../../PlussAI/Ice/parity/tft_results.py).
 
 **Table 22. Accuracy: temporal fusion transformer, pinball loss on unseen windows (lower is better)**
 
@@ -461,7 +461,7 @@ Table 26 says how close each model is to the best possible loss and Table 27 whe
 
 ## Performance
 
-Tables in this part say how long Ice takes to train, not whether it is right. The numbers are on one machine on the day they were taken (every library at its own default number of threads, TensorFlow's GPU hidden); the same model, data, batch size and optimizer are used in all three, and the time is the whole training run (Table 28). Layer-level timings are in [SPEED_BENCHMARKS.md](../../Benchmarks/PlussAI/SPEED_BENCHMARKS.md).
+Tables in this part say how long Ice takes to train, not whether it is right. The numbers are on one machine on the day they were taken (every library at its own default number of threads, TensorFlow's GPU hidden); the same model, data, batch size and optimizer are used in all three, and the time is the whole training run (Table 28). Layer-level timings are in [SPEED_BENCHMARKS.md](SPEED_BENCHMARKS.md).
 
 **Table 28. Performance: training time of a two-layer network, in seconds**
 

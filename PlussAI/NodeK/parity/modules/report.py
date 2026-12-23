@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 """Writes the NodeK parity report (Markdown) from the results module_parity.py saved with --json.
 
-    python report.py results.json ../../../reports/NODEK_PARITY.md [bench.json [spatial.json [device:modules.json:spatial.json,...]]]
+    python report.py results.json ../../../../Benchmarks/PlussAI/NODEK_PARITY.md [bench.json [spatial.json [device:modules.json:spatial.json,...]]]
 
 Every number in the tables comes from the results file; the prose around them is in this file.
 """
@@ -44,20 +44,20 @@ Companion reports: [lymph against classic](LYMPH_REPORT.md) (the same question o
 | step | what happens |
 |---|---|
 | 1. Inputs | A fixed-seed NumPy generator makes the inputs and, for modules that hold parameters, the parameter values. They are written to files, so all three libraries read the same numbers. |
-| 2. NodeK | A small program ([`runner.cpp`](../NodeK/parity/modules/runner.cpp)) builds the NodeK module with the case's options, loads the parameters, runs the forward pass, multiplies the output by a fixed random sensitivity, sums, and runs the backward pass. It writes the output, the gradient of every input and the gradient of every parameter. |
+| 2. NodeK | A small program ([`runner.cpp`](../../PlussAI/NodeK/parity/modules/runner.cpp)) builds the NodeK module with the case's options, loads the parameters, runs the forward pass, multiplies the output by a fixed random sensitivity, sums, and runs the backward pass. It writes the output, the gradient of every input and the gradient of every parameter. |
 | 3. References | The same forward and backward pass is run in torch (autograd) and in TensorFlow (`GradientTape`) from the same files. Where a library has no such function, the case is run against the other library only, or against the formula written out (the case says so). |
 | 4. Comparison | Output, input gradients and parameter gradients are compared element by element. The number reported is the largest `abs(a - b) / max(abs(b), 1)`. |
 | 5. Verdict | A case agrees when that number is at most 1e-9 (float64) or 1e-4 (float32) against torch. TensorFlow evaluates a few functions (erf, softplus, tanh-based GELU) less precisely, so the tolerance against it is 3e-8 (float64) and 5e-4 (float32); the **torch ~ TF** column compares the two references with each other, so the reader can tell a reference's own noise from a NodeK difference. |
 
 @@REF[method] describes one comparison. Each case runs in float64 and float32 on the CPU. The programs and the report generator are in
-[`NodeK/parity/modules`](../NodeK/parity/modules); the environment is `nlp_env` (torch {torch}, TensorFlow {tf}, NumPy {numpy}).
+[`NodeK/parity/modules`](../../PlussAI/NodeK/parity/modules); the environment is `nlp_env` (torch {torch}, TensorFlow {tf}, NumPy {numpy}).
 
 Reproduce:
 
 ```bash
 tool/pluss build nodek_module_parity_runner --build-dir <a build folder>
 python3 PlussAI/NodeK/parity/modules/module_parity.py <build folder>/bin/nodek_module_parity_runner --json results.json
-python3 PlussAI/NodeK/parity/modules/report.py results.json PlussAI/reports/NODEK_PARITY.md
+python3 PlussAI/NodeK/parity/modules/report.py results.json Benchmarks/PlussAI/NODEK_PARITY.md
 ```
 """
 
@@ -84,7 +84,7 @@ def performance(bench):
     out.append("Tables in this part say how long a call takes, not whether it is right. The numbers are medians on one machine on the day they "
                "were taken (float32, CPU, every library at its own default number of threads, TensorFlow's GPU hidden); they are not a claim "
                "about any other machine. The full method, the Ice training timings and what was changed because of them are in "
-               "[SPEED_BENCHMARKS.md](../../Benchmarks/PlussAI/SPEED_BENCHMARKS.md). @@REF[perf] has the timings.\n")
+               "[SPEED_BENCHMARKS.md](SPEED_BENCHMARKS.md). @@REF[perf] has the timings.\n")
     out.append("@@TABLE[perf] Performance: time of one forward and backward call, in milliseconds\n")
     out.append("| work | NodeK build (ms) | NodeK (ms) | torch (ms) | TensorFlow (ms) | torch / NodeK | TensorFlow / NodeK |")
     out.append("|---|---|---|---|---|---|---|")
@@ -126,7 +126,7 @@ def spatial_section(data):
     out = ["### Spatial functions\n"]
     out.append("The functions that work on images are checked one case at a time against torch's: each case compares the value and the gradient "
                "with respect to every input, in the dtype it names, on the CPU. @@REF[spatial] counts agreeing cases, not differences; "
-               "a case agrees at the tolerance of its dtype. The program is [`run_parity.py`](../NodeK/parity/run_parity.py).\n")
+               "a case agrees at the tolerance of its dtype. The program is [`run_parity.py`](../../PlussAI/NodeK/parity/run_parity.py).\n")
     out.append("@@TABLE[spatial] Accuracy: spatial functions against torch, agreeing cases\n")
     out.append("| function | what the cases vary | cases | agree with torch |")
     out.append("|---|---|---|---|")
