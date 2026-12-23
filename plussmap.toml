@@ -1698,6 +1698,24 @@ each = ["PlussMic/benchmarks/pandas_parity/bench.cpp"]
 name = "pandas_parity_{file}"
 deps = ["PlussMic"]
 
+[programs.plussai_ref_parallel]
+default = false
+each = ["PlussAI/examples/NodeK/reference/parallel/*.cpp"]
+name = "plussai_ref_parallel_{file}"
+deps = ["pluss"]
+
+[programs.plussai_guide_parallel]
+default = false
+each = ["PlussAI/examples/NodeK/guide/parallel_*.cpp"]
+name = "plussai_guide_{file}"
+deps = ["pluss"]
+
+[programs.plussai_nn_data_parallel_bench]
+default = false
+each = ["PlussAI/benchmarks/nn_data_parallel_bench.cpp"]
+name = "plussai_{file}"
+deps = ["pluss"]
+
 [programs.plussai_executables]
 default = false
 each = ["PlussAI/examples/*.cpp"]
