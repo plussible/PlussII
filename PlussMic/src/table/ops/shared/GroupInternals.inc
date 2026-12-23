@@ -330,6 +330,17 @@ struct GroupFactorization_ {
   std::vector<std::int64_t> grouped_rows{};
 };
 
+// Rows per group when no value cell is missing: the group sizes are already known from the factorization, so they are read
+// from the offsets and not counted again row by row. Indexed by group id, as the scatter-add count is.
+pluss::Series group_sizes_series_(const GroupState_& state) {
+  std::vector<double> sizes(static_cast<std::size_t>(state.ngroups), 0.0);
+  for (std::int64_t group = 0; group < state.ngroups; ++group) {
+    const auto pos = static_cast<std::size_t>(state.order_positions[static_cast<std::size_t>(group)]);
+    sizes[static_cast<std::size_t>(group)] = static_cast<double>(state.group_offsets[pos + 1] - state.group_offsets[pos]);
+  }
+  return pluss::make_series(sizes);
+}
+
 Shelf group_count_shelf_(const GroupState_& state,
                            std::optional<Shelf> value = std::nullopt);
 Shelf group_ndistinct_shelf_(const Shelf& value, const GroupState_& state);
@@ -509,12 +520,14 @@ GroupFactorization_ factor_group_keys_(std::span<const Shelf> keys,
   factor.included.assign(static_cast<std::size_t>(nrows), true);
   factor.group_ids.assign(static_cast<std::size_t>(nrows), -1);
 
+  bool masked_out = false;
   for (const auto& key : keys) {
     PLUSS_CHECK(key.defined(), std::string(where) + ": key shelf is undefined");
     PLUSS_CHECK(key.size() == nrows, std::string(where) + ": key length mismatch");
     if (!options.dropnull || !detail::has_mask(key)) {
       continue;
     }
+    masked_out = true;
     const auto valid = detail::validity_mask(key)->host<bool>();
     std::transform(
         factor.included.begin(),
@@ -523,37 +536,246 @@ GroupFactorization_ factor_group_keys_(std::span<const Shelf> keys,
         factor.included.begin(),
         std::logical_and<bool>{});
   }
-  factor.all_included = std::all_of(
+  factor.all_included = !masked_out || std::all_of(
       factor.included.begin(),
       factor.included.end(),
       [](bool value) { return value; });
-  const auto row_hashes = prepare_group_row_hashes_(keys, nrows);
 
-  std::unordered_map<std::size_t, std::vector<std::size_t>> groups_by_hash;
-  groups_by_hash.reserve(static_cast<std::size_t>(std::max<std::int64_t>(16, nrows / 8)));
+  // Integer-like keys without missing cells are compared as bytes; any other key goes through the general row comparison.
+  std::vector<pluss::Series> key_data;
+  std::vector<std::pair<const std::byte*, std::size_t>> raw_keys;
+  bool bytes_equal_is_key_equal = true;
+  for (const auto& key : keys) {
+    // A missing key cell is only skipped (never grouped) when missing keys are dropped, and then the row is left out already.
+    bool plain = key.kind() == ShelfKind::Series && (!detail::has_mask(key) || options.dropnull) && key.as_series().dim() == 1;
+    if (plain) {
+      switch (key.as_series().scalar_type()) {
+        case pluss::codem::ScalarType::Bool:
+        case pluss::codem::ScalarType::Int8:
+        case pluss::codem::ScalarType::UInt8:
+        case pluss::codem::ScalarType::Int16:
+        case pluss::codem::ScalarType::UInt16:
+        case pluss::codem::ScalarType::Int32:
+        case pluss::codem::ScalarType::UInt32:
+        case pluss::codem::ScalarType::Int64:
+        case pluss::codem::ScalarType::UInt64:
+          break;
+        default:
+          plain = false;
+      }
+    }
+    if (!plain) {
+      bytes_equal_is_key_equal = false;
+      break;
+    }
+    key_data.push_back(key.as_series().contiguous());
+    raw_keys.emplace_back(reinterpret_cast<const std::byte*>(key_data.back().raw_data()), key_data.back().dtype().itemsize);
+  }
+  const auto same_key = [&](std::int64_t row, std::int64_t first_row) {
+    if (bytes_equal_is_key_equal) {
+      for (const auto& [data, width] : raw_keys) {
+        if (std::memcmp(data + static_cast<std::ptrdiff_t>(row) * static_cast<std::ptrdiff_t>(width),
+                        data + static_cast<std::ptrdiff_t>(first_row) * static_cast<std::ptrdiff_t>(width), width) != 0) {
+          return false;
+        }
+      }
+      return true;
+    }
+    return group_compare_key_rows_(keys, row, first_row) == 0;
+  };
+
+  // One integer-like key (the usual case): the value itself is the table key, so there is no hash pass, no second array of
+  // hashes, and no look-up of the first row of a group to compare with.
+  std::vector<std::size_t> row_hashes;
+  const bool single_plain_key = bytes_equal_is_key_equal && raw_keys.size() == 1;
+  if (single_plain_key) {
+    const auto [data, width] = raw_keys.front();
+    // Open addressing over the key values: one flat table, grown at load 0.5, placed by a multiplicative step.
+    struct KeyTable_ {
+      struct Slot_ {
+        std::uint64_t key{0};
+        std::int64_t group{-1};
+      };
+      std::size_t bits{10};
+      std::size_t count{0};
+      std::vector<Slot_> table = std::vector<Slot_>(std::size_t{1} << 10);
+      static std::size_t place(std::uint64_t key, std::size_t b) {
+        return static_cast<std::size_t>((key * 0x9E3779B97F4A7C15ULL) >> (64U - b));
+      }
+      // The group of `key`, and whether it was new (then it takes the next id).
+      std::int64_t find_or_add(std::uint64_t key, bool& added) {
+        const auto mask = table.size() - 1;
+        auto pos = place(key, bits);
+        while (table[pos].group >= 0) {
+          if (table[pos].key == key) {
+            added = false;
+            return table[pos].group;
+          }
+          pos = (pos + 1) & mask;
+        }
+        added = true;
+        const auto id = static_cast<std::int64_t>(count++);
+        table[pos] = Slot_{key, id};
+        if (count * 2 > table.size()) {
+          ++bits;
+          std::vector<Slot_> bigger(std::size_t{1} << bits);
+          const auto bigger_mask = bigger.size() - 1;
+          for (const auto& slot : table) {
+            if (slot.group < 0) continue;
+            auto at = place(slot.key, bits);
+            while (bigger[at].group >= 0) at = (at + 1) & bigger_mask;
+            bigger[at] = slot;
+          }
+          table.swap(bigger);
+        }
+        return id;
+      }
+    };
+    // What one run of rows found: the key and the first row of each group, in the order the groups first appear in it.
+    struct Piece_ {
+      std::vector<std::uint64_t> keys;
+      std::vector<std::int64_t> first_rows;
+    };
+    // The rows are read at the key's own width, so a key is one load.
+    const auto group_rows = [&]<class Raw>(const Raw* keys_raw) {
+      auto* ids = factor.group_ids.data();
+      const auto fill_piece = [&](std::int64_t begin, std::int64_t end, Piece_& piece) {
+        KeyTable_ table;
+        for (std::int64_t row = begin; row < end; ++row) {
+          if (masked_out && !factor.included[static_cast<std::size_t>(row)]) {
+            continue;
+          }
+          const std::uint64_t key = keys_raw[row];
+          bool added = false;
+          ids[row] = table.find_or_add(key, added);
+          if (added) {
+            piece.keys.push_back(key);
+            piece.first_rows.push_back(row);
+          }
+        }
+      };
+      // Many distinct keys in a first run of rows means the groups are many and cutting the rows would cost the merge of
+      // as many groups per piece: then one piece. Otherwise the rows are cut by the rule of pluss::mic::row_pieces.
+      std::int64_t pieces = 1;
+      if (pluss::mic::row_pieces(nrows, 1) > 1) {
+        Piece_ sample;
+        fill_piece(0, std::min(nrows, pluss::mic::kFanOutMinPieceCells), sample);
+        const auto distinct = static_cast<std::int64_t>(sample.keys.size());
+        if (distinct * 2 <= std::min(nrows, pluss::mic::kFanOutMinPieceCells)) {
+          pieces = pluss::mic::row_pieces(nrows, distinct);
+        }
+      }
+      const auto rows_per_piece = (nrows + pieces - 1) / pieces;
+      std::vector<Piece_> parts(static_cast<std::size_t>(pieces));
+      const auto run = [&](std::int64_t piece) {
+        fill_piece(piece * rows_per_piece, std::min(nrows, (piece + 1) * rows_per_piece), parts[static_cast<std::size_t>(piece)]);
+      };
+      if (pieces == 1) {
+        run(0);
+        factor.first_rows = std::move(parts.front().first_rows);
+        return;
+      }
+      pluss::tils::parfor(pieces, run);
+      // The pieces meet in row order, so a group gets the id of its first appearance in the whole run.
+      KeyTable_ whole;
+      std::vector<std::vector<std::int64_t>> to_whole(parts.size());
+      for (std::size_t p = 0; p < parts.size(); ++p) {
+        to_whole[p].resize(parts[p].keys.size());
+        for (std::size_t g = 0; g < parts[p].keys.size(); ++g) {
+          bool added = false;
+          to_whole[p][g] = whole.find_or_add(parts[p].keys[g], added);
+          if (added) factor.first_rows.push_back(parts[p].first_rows[g]);
+        }
+      }
+      pluss::tils::parfor(pieces, [&](std::int64_t piece) {
+        const auto& map = to_whole[static_cast<std::size_t>(piece)];
+        const auto end = std::min(nrows, (piece + 1) * rows_per_piece);
+        for (std::int64_t row = piece * rows_per_piece; row < end; ++row) {
+          if (ids[row] >= 0) ids[row] = map[static_cast<std::size_t>(ids[row])];
+        }
+      });
+    };
+    switch (width) {
+      case 1: group_rows(reinterpret_cast<const std::uint8_t*>(data)); break;
+      case 2: group_rows(reinterpret_cast<const std::uint16_t*>(data)); break;
+      case 4: group_rows(reinterpret_cast<const std::uint32_t*>(data)); break;
+      default: group_rows(reinterpret_cast<const std::uint64_t*>(data)); break;
+    }
+    // The rows kept and their groups, from the group of every row (-1 for a row left out).
+    if (!masked_out) {
+      factor.included_rows.resize(static_cast<std::size_t>(nrows));
+      factor.included_group_ids.resize(static_cast<std::size_t>(nrows));
+      pluss::mic::for_row_pieces(nrows, pluss::mic::row_pieces(nrows, 1), [&](std::int64_t begin, std::int64_t end) {
+        std::iota(factor.included_rows.begin() + begin, factor.included_rows.begin() + end, begin);
+        std::copy(factor.group_ids.begin() + begin, factor.group_ids.begin() + end, factor.included_group_ids.begin() + begin);
+      });
+    } else {
+      for (std::int64_t row = 0; row < nrows; ++row) {
+        if (factor.included[static_cast<std::size_t>(row)]) {
+          factor.included_rows.push_back(row);
+          factor.included_group_ids.push_back(factor.group_ids[static_cast<std::size_t>(row)]);
+        }
+      }
+    }
+  } else {
+    row_hashes = prepare_group_row_hashes_(keys, nrows);
+  }
+
+  // Open addressing over (hash, group id): one flat table, no per-group allocation. The hashes are spread by a multiplicative
+  // step first, since hashes of numbers can share their low bits.
+  struct Slot_ {
+    std::size_t hash{0};
+    std::int64_t group{-1};
+  };
+  std::size_t table_bits = 10;
+  std::vector<Slot_> table(std::size_t{1} << table_bits);
+  const auto place = [](std::size_t hash, std::size_t bits) {
+    return static_cast<std::size_t>((static_cast<std::uint64_t>(hash) * 0x9E3779B97F4A7C15ULL) >> (64U - bits));
+  };
+  const auto grow = [&]() {
+    ++table_bits;
+    std::vector<Slot_> bigger(std::size_t{1} << table_bits);
+    const auto mask = bigger.size() - 1;
+    for (const auto& slot : table) {
+      if (slot.group < 0) continue;
+      auto pos = place(slot.hash, table_bits);
+      while (bigger[pos].group >= 0) pos = (pos + 1) & mask;
+      bigger[pos] = slot;
+    }
+    table.swap(bigger);
+  };
+  if (!single_plain_key) {
+  factor.included_rows.reserve(static_cast<std::size_t>(nrows));
+  factor.included_group_ids.reserve(static_cast<std::size_t>(nrows));
   for (std::int64_t row = 0; row < nrows; ++row) {
     if (!factor.included[static_cast<std::size_t>(row)]) {
       continue;
     }
     factor.included_rows.push_back(row);
 
-    auto& candidates = groups_by_hash[row_hashes[static_cast<std::size_t>(row)]];
+    const auto hash = row_hashes[static_cast<std::size_t>(row)];
+    const auto mask = table.size() - 1;
+    auto pos = place(hash, table_bits);
     std::int64_t group_id = -1;
-    for (const auto candidate : candidates) {
-      const auto first_row = factor.first_rows[candidate];
-      if (group_compare_key_rows_(keys, row, first_row) == 0) {
-        group_id = static_cast<std::int64_t>(candidate);
+    while (table[pos].group >= 0) {
+      if (table[pos].hash == hash && same_key(row, factor.first_rows[static_cast<std::size_t>(table[pos].group)])) {
+        group_id = table[pos].group;
         break;
       }
+      pos = (pos + 1) & mask;
     }
 
     if (group_id < 0) {
       group_id = static_cast<std::int64_t>(factor.first_rows.size());
       factor.first_rows.push_back(row);
-      candidates.push_back(static_cast<std::size_t>(group_id));
+      table[pos] = Slot_{hash, group_id};
+      if (factor.first_rows.size() * 2 > table.size()) {
+        grow();
+      }
     }
     factor.group_ids[static_cast<std::size_t>(row)] = group_id;
     factor.included_group_ids.push_back(group_id);
+  }
   }
 
   factor.ngroups = static_cast<std::int64_t>(factor.first_rows.size());
@@ -583,37 +805,59 @@ GroupFactorization_ factor_group_keys_(std::span<const Shelf> keys,
 
   factor.broadcast_positions.assign(static_cast<std::size_t>(nrows), 0);
   if (factor.ngroups > 0) {
-    for (std::int64_t row = 0; row < nrows; ++row) {
-      if (!factor.included[static_cast<std::size_t>(row)]) {
-        continue;
+    pluss::mic::for_row_pieces(nrows, pluss::mic::row_pieces(nrows, 1), [&](std::int64_t begin, std::int64_t end) {
+      for (std::int64_t row = begin; row < end; ++row) {
+        const auto group_id = factor.group_ids[static_cast<std::size_t>(row)];
+        if (!factor.included[static_cast<std::size_t>(row)] || group_id < 0) {
+          continue;
+        }
+        factor.broadcast_positions[static_cast<std::size_t>(row)] = factor.order_positions[static_cast<std::size_t>(group_id)];
       }
-      const auto group_id = factor.group_ids[static_cast<std::size_t>(row)];
-      if (group_id < 0) {
-        continue;
-      }
-      factor.broadcast_positions[static_cast<std::size_t>(row)] =
-          factor.order_positions[static_cast<std::size_t>(group_id)];
-    }
+    });
   }
 
-  factor.group_offsets.assign(static_cast<std::size_t>(factor.ngroups + 1), 0);
-  for (const auto group_id : factor.included_group_ids) {
-    const auto ordered_pos = factor.order_positions[static_cast<std::size_t>(group_id)];
-    ++factor.group_offsets[static_cast<std::size_t>(ordered_pos + 1)];
+  // The rows of each group, groups in their output order and rows in their input order: a counting sort. Each piece of
+  // rows counts its own groups; the pieces then take their places in every group, one after the other, so the order of the
+  // rows within a group does not depend on how many pieces there were.
+  const auto kept = static_cast<std::int64_t>(factor.included_rows.size());
+  const auto sort_pieces = pluss::mic::row_pieces(kept, factor.ngroups);
+  const auto sort_per = (kept + sort_pieces - 1) / std::max<std::int64_t>(1, sort_pieces);
+  const auto groups_n = static_cast<std::size_t>(factor.ngroups);
+  std::vector<std::vector<std::int64_t>> cursors(static_cast<std::size_t>(sort_pieces), std::vector<std::int64_t>(groups_n, 0));
+  const auto piece_run = [&](std::int64_t piece, auto&& body) {
+    const auto end = std::min(kept, (piece + 1) * sort_per);
+    for (std::int64_t i = piece * sort_per; i < end; ++i) {
+      body(i, static_cast<std::size_t>(factor.order_positions[static_cast<std::size_t>(factor.included_group_ids[static_cast<std::size_t>(i)])]));
+    }
+  };
+  const auto over_pieces = [&](auto&& each_piece) {
+    if (sort_pieces == 1) {
+      each_piece(std::int64_t{0});
+    } else {
+      pluss::tils::parfor(sort_pieces, each_piece);
+    }
+  };
+  over_pieces([&](std::int64_t piece) {
+    auto& counts = cursors[static_cast<std::size_t>(piece)];
+    piece_run(piece, [&](std::int64_t, std::size_t pos) { ++counts[pos]; });
+  });
+  factor.group_offsets.assign(groups_n + 1, 0);
+  for (std::size_t pos = 0; pos < groups_n; ++pos) {
+    std::int64_t at = factor.group_offsets[pos];
+    for (auto& counts : cursors) {
+      const auto here = counts[pos];
+      counts[pos] = at;  // from now the place where this piece starts in this group
+      at += here;
+    }
+    factor.group_offsets[pos + 1] = at;
   }
-  std::partial_sum(
-      factor.group_offsets.begin(),
-      factor.group_offsets.end(),
-      factor.group_offsets.begin());
   factor.grouped_rows.resize(factor.included_rows.size());
-  auto next_group_offsets = factor.group_offsets;
-  for (std::size_t i = 0; i < factor.included_rows.size(); ++i) {
-    const auto row = factor.included_rows[i];
-    const auto group_id = factor.included_group_ids[i];
-    const auto ordered_pos = factor.order_positions[static_cast<std::size_t>(group_id)];
-    auto& cursor = next_group_offsets[static_cast<std::size_t>(ordered_pos)];
-    factor.grouped_rows[static_cast<std::size_t>(cursor++)] = row;
-  }
+  over_pieces([&](std::int64_t piece) {
+    auto& next = cursors[static_cast<std::size_t>(piece)];
+    piece_run(piece, [&](std::int64_t i, std::size_t pos) {
+      factor.grouped_rows[static_cast<std::size_t>(next[pos]++)] = factor.included_rows[static_cast<std::size_t>(i)];
+    });
+  });
 
   return factor;
 }
@@ -811,6 +1055,21 @@ Shelf group_count_shelf_(const GroupState_& state,
     platform = value->as_series().platform();
   }
 
+  if (platform == pluss::codem::Platform::CPU && !(value.has_value() && detail::has_mask(*value))) {
+    return reorder_group_shelf_(Shelf(group_sizes_series_(state).to(pluss::codem::ScalarType::Int64)), state);
+  }
+  if (platform == pluss::codem::Platform::CPU && value.has_value() && value->kind() == ShelfKind::Series) {
+    // Rows with a value, counted in place: no selection of ids first.
+    const auto ids = state.group_ids_cpu.contiguous();
+    const auto valid_cells = detail::validity_mask(*value)->contiguous();
+    const auto* id = reinterpret_cast<const std::int64_t*>(ids.raw_data());
+    const auto* ok = reinterpret_cast<const bool*>(valid_cells.raw_data());
+    std::vector<std::int64_t> counts(static_cast<std::size_t>(state.ngroups), 0);
+    for (std::int64_t i = 0; i < ids.numel(); ++i) {
+      if (id[i] >= 0 && ok[i]) ++counts[static_cast<std::size_t>(id[i])];
+    }
+    return reorder_group_shelf_(group_i64_shelf_(counts), state);
+  }
   pluss::Series ids = pluss::series::undefined();
   if (value.has_value() && detail::has_mask(*value)) {
     auto active = state.included_mask_cpu.platform() == platform
@@ -1027,12 +1286,123 @@ std::vector<std::pair<std::string, Shelf>> group_key_columns_expanded_(
   return out;
 }
 
+// A host reduction in one pass over the rows (two for the spread). The group of each row comes from the factorization (-1
+// for a row left out by a missing key), a missing value cell is skipped in place, and no ids or values are copied out with
+// a selection first. NaN stays in a sum, a mean, a minimum and a maximum, and one value gives a NaN variance (0/0), as in
+// the general routines. A group with no value is missing in the result.
+Shelf group_host_numeric_shelf_(const Shelf& value, const GroupState_& state, GroupOp op) {
+  const auto values = value.as_series().to(pluss::codem::ScalarType::Float64).contiguous();
+  const auto ids = state.group_ids_cpu.contiguous();
+  const auto n = ids.numel();
+  const auto* v = reinterpret_cast<const double*>(values.raw_data());
+  const auto* id = reinterpret_cast<const std::int64_t*>(ids.raw_data());
+  pluss::Series valid_cells = pluss::series::undefined();
+  const bool* ok = nullptr;
+  if (detail::has_mask(value)) {
+    valid_cells = detail::validity_mask(value)->contiguous();
+    ok = reinterpret_cast<const bool*>(valid_cells.raw_data());
+  }
+  const auto groups = static_cast<std::size_t>(state.ngroups);
+  // The rows are cut into pieces that fill a partial result each (pluss::mic::row_pieces); one piece is the plain loop.
+  const auto pieces = static_cast<std::size_t>(pluss::mic::row_pieces(n, state.ngroups));
+  const auto rows_per_piece = (n + static_cast<std::int64_t>(pieces) - 1) / static_cast<std::int64_t>(pieces);
+  struct Partial {
+    std::vector<double> value;
+    std::vector<double> count;
+  };
+  const auto each = [&](std::vector<Partial>& part, auto&& body) {
+    const auto run = [&](std::int64_t piece) {
+      auto& mine = part[static_cast<std::size_t>(piece)];
+      const auto end = std::min(n, (piece + 1) * rows_per_piece);
+      for (std::int64_t i = piece * rows_per_piece; i < end; ++i) {
+        if (id[i] < 0 || (ok != nullptr && !ok[i])) continue;
+        body(mine, static_cast<std::size_t>(id[i]), v[i]);
+      }
+    };
+    if (pieces == 1) {
+      run(0);
+    } else {
+      pluss::tils::parfor(static_cast<std::int64_t>(pieces), run);
+    }
+  };
+  const auto fresh = [&] { return std::vector<Partial>(pieces, Partial{std::vector<double>(groups, 0.0), std::vector<double>(groups, 0.0)}); };
+  std::vector<double> out(groups, 0.0);
+  std::vector<double> count(groups, 0.0);
+  const auto add_up = [&](const std::vector<Partial>& part) {
+    for (const auto& p : part) {
+      for (std::size_t g = 0; g < groups; ++g) {
+        out[g] += p.value[g];
+        count[g] += p.count[g];
+      }
+    }
+  };
+  switch (op) {
+    case GroupOp::Sum: {
+      auto part = fresh();
+      each(part, [](Partial& p, std::size_t g, double x) { p.value[g] += x; p.count[g] += 1.0; });
+      add_up(part);
+      break;
+    }
+    case GroupOp::Min:
+    case GroupOp::Max: {
+      const bool want_min = op == GroupOp::Min;
+      const auto better = [&](double x, double best) {
+        return !std::isnan(best) && (std::isnan(x) || (want_min ? x < best : x > best));
+      };
+      auto part = fresh();
+      each(part, [&](Partial& p, std::size_t g, double x) {
+        if (p.count[g] == 0.0 || better(x, p.value[g])) p.value[g] = x;
+        p.count[g] += 1.0;
+      });
+      for (const auto& p : part) {
+        for (std::size_t g = 0; g < groups; ++g) {
+          if (p.count[g] == 0.0) continue;
+          if (count[g] == 0.0 || better(p.value[g], out[g])) out[g] = p.value[g];
+          count[g] += p.count[g];
+        }
+      }
+      break;
+    }
+    case GroupOp::Mean:
+    case GroupOp::Std:
+    case GroupOp::Var: {
+      auto part = fresh();
+      each(part, [](Partial& p, std::size_t g, double x) { p.value[g] += x; p.count[g] += 1.0; });
+      add_up(part);
+      for (std::size_t g = 0; g < groups; ++g) out[g] = out[g] / count[g];
+      if (op != GroupOp::Mean) {
+        // Squared deviations from each group's mean over (count - 1): two passes, so a large common offset does not cancel
+        // the variance away.
+        auto spread = fresh();
+        each(spread, [&](Partial& p, std::size_t g, double x) { const double d = x - out[g]; p.value[g] += d * d; });
+        for (std::size_t g = 0; g < groups; ++g) {
+          double squares = 0.0;
+          for (const auto& p : spread) squares += p.value[g];
+          out[g] = squares / (count[g] - 1.0);
+          if (op == GroupOp::Std) out[g] = std::sqrt(out[g]);
+        }
+      }
+      break;
+    }
+    default:
+      PLUSS_FAIL("group: no host reduction for this operation");
+  }
+  std::vector<bool> present(groups);
+  for (std::size_t g = 0; g < groups; ++g) present[g] = count[g] > 0.0;
+  return reorder_group_shelf_(Shelf(pluss::make_series(out), group_bool_mask_(present)), state);
+}
+
 Shelf group_numeric_shelf_(const Shelf& value,
                              const GroupState_& state,
                              GroupOp op) {
   PLUSS_CHECK(value.kind() == ShelfKind::Series && is_numeric_series_type(value.as_series()),
               "group: numeric aggregation requires a numeric Series shelf");
   const auto platform = value.as_series().platform();
+  if (platform == pluss::codem::Platform::CPU &&
+      (op == GroupOp::Sum || op == GroupOp::Mean || op == GroupOp::Min || op == GroupOp::Max ||
+       op == GroupOp::Std || op == GroupOp::Var)) {
+    return group_host_numeric_shelf_(value, state, op);
+  }
 
   pluss::Series ids = pluss::series::undefined();
   pluss::Series values = pluss::series::undefined();
@@ -1070,11 +1440,15 @@ Shelf group_numeric_shelf_(const Shelf& value,
       {state.ngroups},
       pluss::codem::ScalarType::Float64,
       platform);
-  auto ones = pluss::series::ones(
-      {ids.numel()},
-      pluss::codem::ScalarType::Float64,
-      platform);
-  counts = counts.scatter_add(0, ids, ones);
+  if (platform == pluss::codem::Platform::CPU && !detail::has_mask(value)) {
+    counts = group_sizes_series_(state);
+  } else {
+    auto ones = pluss::series::ones(
+        {ids.numel()},
+        pluss::codem::ScalarType::Float64,
+        platform);
+    counts = counts.scatter_add(0, ids, ones);
+  }
   const auto any_value = counts.gt(pluss::series::zeros(
       {state.ngroups},
       pluss::codem::ScalarType::Float64,

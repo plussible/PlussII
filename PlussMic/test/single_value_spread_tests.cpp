@@ -303,3 +303,69 @@ TEST_CASE("shift, slice, filter and percentiles keep their values after the bloc
   CHECK(points[1] == 3.0);
   CHECK(points[2] == 5.0);
 }
+
+TEST_CASE("grouped reductions skip missing values and missing keys in place", "[group][reduce]") {
+  using pluss::table::DataFrame;
+  using pluss::table::Shelf;
+  const Shelf key(pluss::make_series(std::vector<std::int64_t>{1, 2, 1, 2, 1, 3}), pluss::make_series(std::vector<bool>{true, true, true, true, true, false}));
+  const Shelf value(pluss::make_series({1.0, 10.0, 3.0, 20.0, 100.0, 7.0}), pluss::make_series(std::vector<bool>{true, true, true, true, false, true}));
+  const DataFrame frame({{"k", key}, {"v", value}});
+  const auto sums = frame.group().by({"k"}).sum({"v"});
+  CHECK(sums.ncases() == 2);  // the row with a missing key is left out
+  const auto k = sums.features("k").as_series().host<std::int64_t>();
+  const auto v = sums.features("v_sum").as_series().host<double>();
+  CHECK(k[0] == 1);
+  CHECK(v[0] == Catch::Approx(4.0));  // 1 + 3, the missing cell is skipped
+  CHECK(v[1] == Catch::Approx(30.0));
+  CHECK(frame.group().by({"k"}).mean({"v"}).features("v_mean").as_series().host<double>()[0] == Catch::Approx(2.0));
+  CHECK(frame.group().by({"k"}).min({"v"}).features("v_min").as_series().host<double>()[0] == Catch::Approx(1.0));
+  CHECK(frame.group().by({"k"}).max({"v"}).features("v_max").as_series().host<double>()[1] == Catch::Approx(20.0));
+  CHECK(frame.group().by({"k"}).var({"v"}).features("v_var").as_series().host<double>()[1] == Catch::Approx(50.0));
+  CHECK(frame.group().by({"k"}).count({"v"}).features("v_count").as_series().host<std::int64_t>()[0] == 2);
+  // a group with one value has a NaN spread, and that is a value, not a missing cell
+  const DataFrame single({{"k", Shelf(pluss::make_series(std::vector<std::int64_t>{1, 2, 2}))}, {"v", Shelf(pluss::make_series({5.0, 1.0, 3.0}))}});
+  const auto spread = single.group().by({"k"}).std({"v"});
+  CHECK(std::isnan(spread.features("v_std").as_series().host<double>()[0]));
+  CHECK(spread.features("v_std").nnull() == 0);
+}
+
+TEST_CASE("grouping many rows in pieces gives the groups of the plain loop", "[group][pieces]") {
+  using pluss::table::DataFrame;
+  using pluss::table::Shelf;
+  const std::int64_t n = 1 << 20;
+  std::vector<std::int64_t> key(static_cast<std::size_t>(n));
+  std::vector<double> value(static_cast<std::size_t>(n));
+  std::vector<bool> kept(static_cast<std::size_t>(n));
+  for (std::int64_t i = 0; i < n; ++i) {
+    key[static_cast<std::size_t>(i)] = (i * 7919) % 997 - 300;  // 997 groups, some negative, first seen out of order
+    value[static_cast<std::size_t>(i)] = static_cast<double>(i % 13);
+    kept[static_cast<std::size_t>(i)] = (i % 11) != 0;
+  }
+  const DataFrame frame({{"k", Shelf(pluss::make_series(key))},
+                         {"v", Shelf(pluss::make_series(value), pluss::make_series(kept))}});
+  const auto sums = frame.group().by({"k"}).sum({"v"});
+  REQUIRE(sums.ncases() == 997);
+  std::vector<double> expect(997, 0.0);
+  std::vector<std::int64_t> expect_count(997, 0);
+  for (std::int64_t i = 0; i < n; ++i) {
+    if (kept[static_cast<std::size_t>(i)]) {
+      expect[static_cast<std::size_t>(key[static_cast<std::size_t>(i)] + 300)] += value[static_cast<std::size_t>(i)];
+      ++expect_count[static_cast<std::size_t>(key[static_cast<std::size_t>(i)] + 300)];
+    }
+  }
+  const auto got_key = sums.features("k").as_series().host<std::int64_t>();
+  const auto got_sum = sums.features("v_sum").as_series().host<double>();
+  for (std::size_t g = 0; g < 997; ++g) {
+    CHECK(got_sum[g] == Catch::Approx(expect[static_cast<std::size_t>(got_key[g] + 300)]));
+  }
+  // groups come in the order they first appear
+  CHECK(got_key[0] == key[0]);
+  CHECK(got_key[1] == key[1]);
+  CHECK(got_key[2] == key[2]);
+  // sorted by key on request
+  const auto sorted = frame.group(pluss::table::DataFrame::GroupOptions{.sort = true}).by({"k"}).sum({"v"});
+  const auto sorted_key = sorted.features("k").as_series().host<std::int64_t>();
+  for (std::size_t g = 0; g < 997; ++g) CHECK(sorted_key[g] == static_cast<std::int64_t>(g) - 300);
+  const auto counts = frame.group().by({"k"}).count({"v"}).features("v_count").as_series().host<std::int64_t>();
+  for (std::size_t g = 0; g < 997; ++g) CHECK(counts[g] == expect_count[static_cast<std::size_t>(got_key[g] + 300)]);
+}

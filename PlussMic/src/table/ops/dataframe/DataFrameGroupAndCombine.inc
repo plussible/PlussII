@@ -350,6 +350,8 @@ DataFrame DataFrame::group(pluss::msharp::RangeView::Of<std::string_view> keys,
 
   std::unordered_set<std::string> out_seen(key_names.begin(), key_names.end());
   out_seen.reserve(key_names.size() + specs.size());
+  std::vector<std::string> out_names;
+  out_names.reserve(specs.size());
   for (const auto& spec : specs) {
     const bool has_feature = !spec.feature.empty();
     PLUSS_CHECK(
@@ -362,38 +364,54 @@ DataFrame DataFrame::group(pluss::msharp::RangeView::Of<std::string_view> keys,
     PLUSS_CHECK(
         out_seen.insert(out_name).second,
         "DataFrame::group: duplicate output feature '" + out_name + "'");
+    out_names.push_back(out_name);
+  }
 
-    Shelf out;
-    if (!has_feature) {
-      PLUSS_CHECK(spec.op == GroupOp::Count,
-                  "DataFrame::group: feature is required for non-count aggregations");
-      out = group_count_shelf_(state);
-    } else {
-      const auto value_column = features(spec.feature);
-      switch (spec.op) {
-        case GroupOp::Count:
-          out = group_count_shelf_(state, value_column);
-          break;
-        case GroupOp::Ndistinct:
-          out = group_ndistinct_shelf_(value_column, state);
-          break;
-        case GroupOp::Mode:
-          out = value_column.kind() == ShelfKind::Note
-              ? group_note_mode_shelf_(value_column, state)
-              : group_numeric_shelf_(value_column, state, spec.op);
-          break;
-        case GroupOp::Sum:
-        case GroupOp::Mean:
-        case GroupOp::Median:
-        case GroupOp::Min:
-        case GroupOp::Max:
-        case GroupOp::Std:
-        case GroupOp::Var:
-          out = group_numeric_shelf_(value_column, state, spec.op);
-          break;
-      }
+  const auto aggregate = [&](const GroupSpec& spec) -> Shelf {
+    if (spec.feature.empty()) {
+      return group_count_shelf_(state);
     }
-    out_cols.emplace_back(out_name, std::move(out));
+    const auto value_column = features(spec.feature);
+    switch (spec.op) {
+      case GroupOp::Count:
+        return group_count_shelf_(state, value_column);
+      case GroupOp::Ndistinct:
+        return group_ndistinct_shelf_(value_column, state);
+      case GroupOp::Mode:
+        return value_column.kind() == ShelfKind::Note
+            ? group_note_mode_shelf_(value_column, state)
+            : group_numeric_shelf_(value_column, state, spec.op);
+      case GroupOp::Sum:
+      case GroupOp::Mean:
+      case GroupOp::Median:
+      case GroupOp::Min:
+      case GroupOp::Max:
+      case GroupOp::Std:
+      case GroupOp::Var:
+        return group_numeric_shelf_(value_column, state, spec.op);
+    }
+    PLUSS_FAIL("DataFrame::group: unsupported aggregation");
+  };
+
+  // The aggregations are independent of one another; with enough rows for the hand-off to pay, they run side by side.
+  bool host_only = true;
+  for (const auto& spec : specs) {
+    if (!spec.feature.empty() && features(spec.feature).kind() == ShelfKind::Series &&
+        features(spec.feature).as_series().platform() != pluss::codem::Platform::CPU) {
+      host_only = false;
+    }
+  }
+  std::vector<Shelf> results(specs.size());
+  const auto nspecs = static_cast<std::int64_t>(specs.size());
+  if (host_only && pluss::mic::fan_out_worth(nspecs, nspecs * ncases(), ncases())) {
+    pluss::tils::parfor(nspecs, [&](std::int64_t i) { results[static_cast<std::size_t>(i)] = aggregate(specs[static_cast<std::size_t>(i)]); });
+  } else {
+    for (std::size_t i = 0; i < specs.size(); ++i) {
+      results[i] = aggregate(specs[i]);
+    }
+  }
+  for (std::size_t i = 0; i < specs.size(); ++i) {
+    out_cols.emplace_back(out_names[i], std::move(results[i]));
   }
 
   (void)render;

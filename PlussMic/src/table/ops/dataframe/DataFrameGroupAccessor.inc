@@ -157,6 +157,10 @@ DataFrame DataFrameGrouped::agg(pluss::msharp::RangeView::Of<DataFrame::GroupSpe
   auto out_cols = group_key_columns_(state);
   std::unordered_set<std::string> out_seen(key_names.begin(), key_names.end());
   out_seen.reserve(key_names.size() + specs.size());
+  std::vector<std::string> out_names;
+  std::vector<std::optional<Shelf>> inputs;
+  out_names.reserve(specs.size());
+  inputs.reserve(specs.size());
   for (const auto& spec : specs) {
     const bool has_feature = !spec.feature.empty();
     PLUSS_CHECK(
@@ -169,17 +173,31 @@ DataFrame DataFrameGrouped::agg(pluss::msharp::RangeView::Of<DataFrame::GroupSpe
     PLUSS_CHECK(
         out_seen.insert(out_name).second,
         "DataFrameGrouped::agg: duplicate output feature '" + out_name + "'");
-    std::optional<Shelf> value_storage = std::nullopt;
-    if (has_feature) {
-      value_storage = keyed.features(spec.feature);
+    out_names.push_back(out_name);
+    inputs.push_back(has_feature ? std::optional<Shelf>(keyed.features(spec.feature)) : std::nullopt);
+  }
+
+  // The aggregations do not depend on one another: with enough rows for the hand-off to pay (common/FanOut.h) they run side
+  // by side, each on its own thread. Features that live on a device keep to the calling thread.
+  const auto nspecs = static_cast<std::int64_t>(specs.size());
+  bool host_only = true;
+  for (const auto& input : inputs) {
+    if (input && input->kind() == ShelfKind::Series && input->as_series().platform() != pluss::codem::Platform::CPU) {
+      host_only = false;
     }
-    out_cols.emplace_back(
-        out_name,
-        group_agg_shelf_(
-            state,
-            value_storage ? &*value_storage : nullptr,
-            spec.op,
-            "DataFrameGrouped::agg"));
+  }
+  std::vector<Shelf> results(specs.size());
+  const auto run = [&](std::int64_t i) {
+    const auto at = static_cast<std::size_t>(i);
+    results[at] = group_agg_shelf_(state, inputs[at] ? &*inputs[at] : nullptr, specs[at].op, "DataFrameGrouped::agg");
+  };
+  if (host_only && pluss::mic::fan_out_worth(nspecs, nspecs * frame_.ncases(), frame_.ncases())) {
+    pluss::tils::parfor(nspecs, run);
+  } else {
+    for (std::int64_t i = 0; i < nspecs; ++i) run(i);
+  }
+  for (std::size_t i = 0; i < specs.size(); ++i) {
+    out_cols.emplace_back(out_names[i], std::move(results[i]));
   }
 
   auto grouped = DataFrame(std::move(out_cols)).title(frame_.title());

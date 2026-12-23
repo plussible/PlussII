@@ -30,4 +30,27 @@ inline bool fan_out_worth(std::int64_t count, std::int64_t total, std::int64_t b
   return biggest < kSeriesParallelCells || count >= pluss::tils::threads();
 }
 
+// A reduction over `rows` rows into `groups` result cells can be cut into row pieces, each filling its own partial result,
+// merged at the end. Pieces pay when the rows repay waking the pool (kFanOutMinCells) and when the partial results are small
+// next to the rows they cover (each piece holds `groups` cells; a piece must cover this many rows per cell, or the merge
+// costs what the split saves). Returns the number of pieces: 1 means run the plain loop.
+inline constexpr std::int64_t kPartialRowsPerCell = 8;
+inline std::int64_t row_pieces(std::int64_t rows, std::int64_t groups) {
+  const auto threads = pluss::tils::threads();
+  if (threads < 2 || rows < kFanOutMinCells) return 1;
+  const auto by_cells = rows / std::max<std::int64_t>(1, groups * kPartialRowsPerCell);
+  return std::max<std::int64_t>(1, std::min(threads, by_cells));
+}
+
+// Runs body(begin, end) over `pieces` runs of rows that together cover [0, rows), side by side when pieces > 1.
+template <class Body>
+inline void for_row_pieces(std::int64_t rows, std::int64_t pieces, Body&& body) {
+  const auto per = (rows + pieces - 1) / std::max<std::int64_t>(1, pieces);
+  if (pieces <= 1) {
+    body(std::int64_t{0}, rows);
+    return;
+  }
+  pluss::tils::parfor(pieces, [&](std::int64_t piece) { body(piece * per, std::min(rows, (piece + 1) * per)); });
+}
+
 }  // namespace pluss::mic

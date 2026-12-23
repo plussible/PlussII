@@ -75,9 +75,9 @@ def pandas_ops(an, b, k, family="core"):
         ("frame", "mean"): lambda: {c: one(v)["value"] for c, v in ab.mean().items()},
         ("frame", "std"): lambda: {c: one(v)["value"] for c, v in ab.std().items()},
         ("frame", "corr"): lambda: frm(ab.corr()),
-        ("frame", "group_sum"): lambda: frm(df.groupby("k", as_index=False).sum()),
-        ("frame", "group_mean"): lambda: frm(df.groupby("k", as_index=False).mean()),
-        ("frame", "group_count"): lambda: frm(df.groupby("k", as_index=False).count()),
+        ("frame", "group_sum"): lambda: frm(df.groupby("k", as_index=False).sum().rename(columns=lambda c: c if c == "k" else c + "_sum")),
+        ("frame", "group_mean"): lambda: frm(df.groupby("k", as_index=False).mean().rename(columns=lambda c: c if c == "k" else c + "_mean")),
+        ("frame", "group_count"): lambda: frm(df.groupby("k", as_index=False).count().rename(columns=lambda c: c if c == "k" else c + "_count")),
         ("frame", "sort"): lambda: frm(df.sort_values("b")),
         ("frame", "filter"): lambda: frm(df[df["b"] > 0.0]),
         ("frame", "merge"): lambda: frm(df.merge(right, on="k", how="left")),
@@ -200,17 +200,20 @@ def group_ops(an, b, k):
     def H(name, fn, sort=True):
         ops[("series", name)] = fn
         if sort: GROUP_SORTED.add(name)
-    gb = lambda keys="k", **kw: gf_a.groupby(keys, as_index=False, **kw)
+    keycols = {"k", "j", "kn"}
+    def named(d, op):  # the value columns are named feature_op, as PlussMic names them
+        d = d.rename(columns={c: f"{c}_{op}" for c in d.columns if c not in keycols})
+        return frm(d)
     cols = ["a", "b"]
-    G("count__plain", lambda: frm(gf_a.groupby("k", as_index=False)[cols].count()))
-    G("ndistinct__plain", lambda: frm(gf_a.groupby("k", as_index=False)[cols].nunique()))
-    G("sum__plain", lambda: frm(gf_a.groupby("k", as_index=False)[cols].sum()))
-    G("mean__plain", lambda: frm(gf_a.groupby("k", as_index=False)[cols].mean()))
-    G("median__plain", lambda: frm(gf_a.groupby("k", as_index=False)[cols].median()))
-    G("min__plain", lambda: frm(gf_a.groupby("k", as_index=False)[cols].min()))
-    G("max__plain", lambda: frm(gf_a.groupby("k", as_index=False)[cols].max()))
-    G("std__plain", lambda: frm(gf_a.groupby("k", as_index=False)[cols].std()))
-    G("var__plain", lambda: frm(gf_a.groupby("k", as_index=False)[cols].var()))
+    G("count__plain", lambda: named(gf_a.groupby("k", as_index=False)[cols].count(), "count"))
+    G("ndistinct__plain", lambda: named(gf_a.groupby("k", as_index=False)[cols].nunique(), "ndistinct"))
+    G("sum__plain", lambda: named(gf_a.groupby("k", as_index=False)[cols].sum(), "sum"))
+    G("mean__plain", lambda: named(gf_a.groupby("k", as_index=False)[cols].mean(), "mean"))
+    G("median__plain", lambda: named(gf_a.groupby("k", as_index=False)[cols].median(), "median"))
+    G("min__plain", lambda: named(gf_a.groupby("k", as_index=False)[cols].min(), "min"))
+    G("max__plain", lambda: named(gf_a.groupby("k", as_index=False)[cols].max(), "max"))
+    G("std__plain", lambda: named(gf_a.groupby("k", as_index=False)[cols].std(), "std"))
+    G("var__plain", lambda: named(gf_a.groupby("k", as_index=False)[cols].var(), "var"))
     G("mode__plain", lambda: frm(df.groupby("k")["mu"].agg(lambda x: x.mode().iloc[0]).rename("mu_mode").reset_index()))
     def ties():
         vc = df.groupby("k")["r3"].value_counts()
@@ -218,10 +221,11 @@ def group_ops(an, b, k):
         out = vc[vc == mx].reset_index()
         return frm(out[["k", "r3"]].rename(columns={"r3": "r3_mode_ties"}))
     G("mode_ties__plain", ties)
-    G("sum__two_keys", lambda: frm(df.groupby(["k", "j"], as_index=False)[cols].sum()))
-    G("mean__sorted", lambda: frm(gf_a.groupby("k", as_index=False, sort=True)[cols].mean()))
-    G("sum__keepnull", lambda: frm(df.groupby("kn", as_index=False, dropna=False)[["a"]].sum()))
-    G("sum__dropnull", lambda: frm(df.groupby("kn", as_index=False, dropna=True)[["a"]].sum()))
+    G("sum__two_keys", lambda: named(df.groupby(["k", "j"], as_index=False)[cols].sum(), "sum"))
+    G("mean__sorted", lambda: named(gf_a.groupby("k", as_index=False, sort=True)[cols].mean(), "mean"))
+    # A sum over no values is a missing cell in PlussMic and 0 in pandas (min_count=0): compared with pandas min_count=1.
+    G("sum__keepnull", lambda: named(df.groupby("kn", as_index=False, dropna=False)[["a"]].sum(min_count=1), "sum"))
+    G("sum__dropnull", lambda: named(df.groupby("kn", as_index=False, dropna=True)[["a"]].sum(min_count=1), "sum"))
     G("agg__specs", lambda: frm(gf_a.groupby("k", as_index=False).agg(total=("a", "sum"), avg=("b", "mean"), n=("a", "count"))))
     G("transform__specs", lambda: frm(pd.DataFrame({"a_mean": gf_a.groupby("k")["a"].transform("mean"), "b_max": gf_a.groupby("k")["b"].transform("max")})), sort=False)
     def filt():
@@ -238,9 +242,9 @@ def group_ops(an, b, k):
         return {c: r[c].to_numpy(dtype=np.float64) for c in r.columns}
     for name, op in [("count", "count"), ("ndistinct", "nunique"), ("sum", "sum"), ("mean", "mean"), ("median", "median"),
                      ("min", "min"), ("max", "max"), ("std", "std"), ("var", "var")]:
-        H(name + "__plain", (lambda op=op: _shelf_frame(lambda: getattr(sg(sa), op)(), "a_" + name)))
+        H(name + "__plain", (lambda op=op, name=name: _shelf_frame(lambda: getattr(sg(sa), op)(), "a_" + name)))
     H("mode__plain", lambda: _shelf_frame(lambda: sg(sm).agg(lambda x: x.mode().iloc[0]), "mu_mode"))
-    H("agg__specs", lambda: frm(sb.groupby(df["k"]).agg(total="sum", avg="mean").reset_index().rename(columns={"k": "key"})))
+    H("agg__specs", lambda: frm(sb.groupby(df["k"]).agg(total="sum", avg="mean").reset_index()))
     H("transform__op", lambda: {"value": sg(sb).transform("mean").to_numpy(dtype=np.float64)}, sort=False)
     H("transform__specs", lambda: {"b_sum": sg(sb).transform("sum").to_numpy(dtype=np.float64), "b_n": sg(sb).transform("count").to_numpy(dtype=np.float64)}, sort=False)
     H("filter__groups", lambda: {"value": sb[np.isin(k, pd.unique(k)[keep_flags])].to_numpy(dtype=np.float64)}, sort=False)
@@ -526,11 +530,16 @@ def compare(op, mine, theirs, input_null=None):
     if op.startswith("quantile") or (len(common) == 0 and len(mine) == 1 and len(theirs) == 1):
         common = [(list(theirs)[0], list(mine)[0])]
     else:
+        absent = [c for c in names if c not in mine]
+        if absent:
+            return "columns differ", None, None, "not in the PlussMic result: " + ",".join(absent) + "; it has: " + ",".join(mine)
         common = [(c, c) for c in common]
         if op == "corr" or op in {"sum", "mean", "std"}:
             pass
     if not common:
         return "no result", None, None, "no common columns: " + ",".join(mine)
+    if op in GROUP_SORTED and all(c in ("k", "j", "kn", "key") for c, _ in common):
+        return "no result", None, None, "only the key columns are common: " + ",".join(mine)
     # merge/group: align rows by sorting on the key columns
     perm_t = perm_m = None
     if op in SORT_ROWS or op in GROUP_SORTED:

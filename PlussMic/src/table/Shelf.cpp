@@ -1,3 +1,4 @@
+#include "common/FanOut.h"
 #include "table/Shelf.h"
 
 #include <algorithm>

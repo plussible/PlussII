@@ -1,6 +1,7 @@
 #include "table/Spread.h"
 #include "table/DataFrame.h"
 #include "common/ErrorName.h"
+#include "common/FanOut.h"
 
 #include "table/NonFinite.h"
 

@@ -331,7 +331,7 @@ against the running recursion. The rows in this report are from the run after th
 A first run showed calls that were many times slower than pandas. Each was traced to its cause and fixed in the library, with a test; the
 rows in this report are from the run after the fixes. @@REF[speed] lists the ratio (PlussMic time over pandas time) before and after.
 
-@@TABLE[speed] Performance: calls that were more than ten times slower than pandas, before and after the fixes
+@@TABLE[speed] Performance: calls that were slower than pandas, before and after the fixes
 {speed_table(rows)}
 
 The causes were these.
@@ -350,13 +350,22 @@ given a Shelf. Labels that are numbers are now compared as numbers in one pass (
 bit vector of the same length; it now moves one block and adds a block of missing cells. `percentiles` ordered the values once for every point; it
 now orders them once. `put` and `mask` read the flags cell by cell; they now combine them as columns, and skip the validity work when no cell is missing.
 
+Grouping was the slowest family. The groups were found through a hash map of lists keyed by a text hash of every row; the sizes of the groups were counted again for
+every reduction; and each reduction first selected the ids and values of the rows kept. The groups of an integer or Bool key are now found in a flat table keyed by
+the value itself, read at the key's own width. A run of rows that repeats its keys is cut into pieces that find their groups side by side
+(`pluss::tils::parfor`) and are merged in row order, so groups keep the order of their first appearance. The sizes come from the factorization, the
+rows of each group are ordered by a counting sort that the pieces share, and `sum`, `mean`, `min`, `max`, `std` and `var` read the group of each row and skip a
+missing cell in place, each piece filling a partial result that is merged at the end. The aggregations of one call run side by side when
+`pluss::mic::fan_out_worth` says they pay.
+
 Still more than eight times slower than pandas, with the cause found and no fix yet:
 
 - `ts().diff` (about 20 times): the call goes through four passes over the column (fill the missing cells, take the difference, test for NaN, test whether any
   is NaN) where one would do.
 - `csmax` and `csmin` (about 18 times): each row is compared through the row-comparison helper one at a time; a numeric column can use a single arg-max.
 - `corr` with the Kendall method (about 18 times) and `ndistinct` (about 9 times, which identifies each value by its shortest text): both build text or pair lists per value.
-- Grouped `sum`, `mean`, `std`, `var`, `transform` (8 to 12 times): the groups are found through a text-keyed hash of every row before the values are reduced.
+- Grouped `transform` (4 to 5 times) and a grouped `sum` over a key that has missing cells kept as a group (7 times): the second takes the general key path, which
+  hashes every row; the first broadcasts the group values back through a row-length gather.
 - `dropnull` with all features required (12 times) and the table `ndistinct` by case (10 times).
 
 ## Reproduce
