@@ -3498,6 +3498,41 @@ bool dataframe_scalar_equal_(const Shelf& lhs, const Shelf& rhs, std::int64_t ro
   return shelf_key_at(lhs, row) == shelf_key_at(rhs, row);
 }
 
+// The cells of two columns of one kind compared in place, without writing each cell as text: a floating-point cell equals another when both are
+// missing numbers or the values are equal (zero and negative zero are one value, as in shelf_key_at), integers and times by value, text by its
+// characters. The answer is the same as comparing the keys; columns of a type not listed here take the key path.
+template <class T>
+bool dataframe_cells_equal_typed_(const Shelf& lhs, const Shelf& rhs, std::int64_t row) {
+  const T a = reinterpret_cast<const T*>(lhs.as_series().raw_data())[row];
+  const T b = reinterpret_cast<const T*>(rhs.as_series().raw_data())[row];
+  if constexpr (std::is_floating_point_v<T>) {
+    if (std::isnan(a) || std::isnan(b)) {
+      return std::isnan(a) && std::isnan(b);
+    }
+  }
+  return a == b;
+}
+
+bool dataframe_column_cells_equal_(const Shelf& lhs, const Shelf& rhs, std::int64_t row) {
+  if (lhs.kind() == ShelfKind::Series && lhs.as_series().scalar_type() == rhs.as_series().scalar_type()) {
+    switch (lhs.as_series().scalar_type()) {
+      case pluss::codem::ScalarType::Float64:
+        return dataframe_cells_equal_typed_<double>(lhs, rhs, row);
+      case pluss::codem::ScalarType::Float32:
+        return dataframe_cells_equal_typed_<float>(lhs, rhs, row);
+      case pluss::codem::ScalarType::Int64:
+        return dataframe_cells_equal_typed_<std::int64_t>(lhs, rhs, row);
+      case pluss::codem::ScalarType::Int32:
+        return dataframe_cells_equal_typed_<std::int32_t>(lhs, rhs, row);
+      default:
+        break;
+    }
+  } else if (lhs.kind() == ShelfKind::Note) {
+    return lhs.as_note().at(row) == rhs.as_note().at(row);
+  }
+  return dataframe_scalar_equal_(lhs, rhs, row);
+}
+
 bool dataframe_scalar_close_(const Shelf& lhs,
                              const Shelf& rhs,
                              std::int64_t row,
@@ -3551,7 +3586,7 @@ bool dataframe_equals_impl_(const DataFrame& lhs,
     if (!detail::valid_at(lhs_labels, r)) {
       continue;
     }
-    if (!dataframe_scalar_equal_(lhs_labels, rhs_labels, r)) {
+    if (!dataframe_column_cells_equal_(lhs_labels, rhs_labels, r)) {
       return false;
     }
   }
@@ -3571,7 +3606,7 @@ bool dataframe_equals_impl_(const DataFrame& lhs,
       }
       const bool same = tolerant
                             ? dataframe_scalar_close_(lhs_col, rhs_col, r, atol, rtol)
-                            : dataframe_scalar_equal_(lhs_col, rhs_col, r);
+                            : dataframe_column_cells_equal_(lhs_col, rhs_col, r);
       if (!same) {
         return false;
       }

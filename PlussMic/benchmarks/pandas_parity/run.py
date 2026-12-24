@@ -86,7 +86,7 @@ def pandas_ops(an, b, k, family="core"):
         ("frame", "rank"): lambda: frm(ab.rank()), ("frame", "drop_duplicates"): lambda: frm(df.drop_duplicates(subset=["k"])),
     }
     return {"core": lambda: core, "elementwise": lambda: elementwise_ops(an, b, k), "reductions": lambda: reduction_ops(an, b, k),
-            "text": lambda: text_ops(an, b, k), "calendar": lambda: calendar_ops(an, b, k), "missing": lambda: missing_ops(an, b, k), "group": lambda: group_ops(an, b, k), "sort": lambda: sort_ops(an, b, k), "window": lambda: window_ops(an, b, k), "reshape": lambda: reshape_ops(an, b, k), "merge": lambda: merge_ops(an, b, k), "labels": lambda: labels_ops(an, b, k), "sql": lambda: sql_ops(an, b, k), "ts": lambda: ts_ops(an, b, k)}[family]()
+            "text": lambda: text_ops(an, b, k), "calendar": lambda: calendar_ops(an, b, k), "missing": lambda: missing_ops(an, b, k), "group": lambda: group_ops(an, b, k), "sort": lambda: sort_ops(an, b, k), "window": lambda: window_ops(an, b, k), "reshape": lambda: reshape_ops(an, b, k), "merge": lambda: merge_ops(an, b, k), "labels": lambda: labels_ops(an, b, k), "sql": lambda: sql_ops(an, b, k), "ts": lambda: ts_ops(an, b, k), "access": lambda: access_ops(an, b, k)}[family]()
 
 
 class Lazy:
@@ -306,6 +306,133 @@ def ts_ops(an, b, k):
         F("resampler__" + nm, (lambda nm=nm: frm(getattr(lf.resample("5min"), nm)())))
     F("resampler__asfreq", lambda: frm(lf.resample("5min").asfreq())); F("resampler__ffill", lambda: frm(lf.resample("5min").ffill()))
     F("resampler__bfill", lambda: frm(lf.resample("5min").bfill())); F("resampler__nearest", lambda: frm(lf.resample("5min").nearest()))
+    return ops
+
+
+def access_ops(an, b, k):
+    R = min(len(an), 200000)
+    i = np.arange(R, dtype=np.int64)
+    qty = (i * 13) % 50 + 1
+    grp = (i * 7) % 1000
+    amount = ((i * 37) % 1009) / 7.0 + 0.5
+    price = ((i * 91) % 1013) / 3.0
+    amount_nan = np.where((i % 17) == 3, np.nan, amount)
+    city = np.array(["c%02d" % (j % 50) for j in range(R)], dtype=object)
+    num_text = np.array(["%.3f" % x for x in amount], dtype=object)
+    two_text = np.array(["%.2f" % x for x in price], dtype=object)
+    secs = 1600000000 + i * 61
+    iso = pd.Series(pd.to_datetime(secs, unit="s")).dt.strftime("%Y-%m-%dT%H:%M:%SZ")
+    dur_ns = i * 1500000000
+    tf = pd.DataFrame({"id": i, "city": city, "amount": amount_nan, "qty": qty, "grp": grp})
+    tn = tf[["id", "amount", "qty"]]
+    f64 = lambda x: np.asarray(x, dtype=np.float64)
+    import zlib
+    def code(x):
+        raw = str(x).encode("utf-8")
+        return float(zlib.crc32(raw)) + 4294967296.0 * (len(raw) % 4096)
+    text = lambda arr: np.array([code(x) for x in arr], dtype=np.float64)
+    val = lambda x: {"value": f64(x)}
+    ops = {}
+    S = lambda nm, fn: ops.__setitem__(("series", nm), fn)
+    F = lambda nm, fn: ops.__setitem__(("frame", nm), fn)
+    cols = lambda d: {c: f64(d[c]) for c in d.columns}
+    epoch_s = lambda x: f64((pd.to_datetime(x, utc=True) - pd.Timestamp("1970-01-01", tz="UTC")).dt.total_seconds())
+    # casts
+    S("cast_series__text", lambda: val(pd.to_numeric(pd.Series(num_text))))
+    S("cast_note__integers", lambda: {"value": text(pd.Series(i).astype(str))})
+    S("cast_timeline__iso", lambda: val(epoch_s(iso)))
+    S("cast_duration__nanos", lambda: val(pd.to_timedelta(dur_ns, unit="ns").total_seconds() * 1e9))
+    F("cast_series__text", lambda: {"first": f64(pd.to_numeric(pd.Series(num_text))), "second": f64(pd.to_numeric(pd.Series(two_text)))})
+    F("cast_note__integers", lambda: {"first": text(pd.Series(i).astype(str)), "second": text(pd.Series(qty).astype(str))})
+    F("cast_timeline__iso", lambda: {"first": epoch_s(iso), "second": epoch_s(iso)})
+    F("cast_duration__nanos", lambda: {"first": f64(dur_ns), "second": f64(dur_ns)})
+    # Shelf methods
+    ps = pd.Series(price)
+    S("bucketize__bins", lambda: val(pd.cut(ps, [0.0, 50.0, 100.0, 200.0, 337.0], labels=[0, 1, 2, 3], right=True, include_lowest=True).astype(float)))
+    S("select__conditions", lambda: val(np.select([ps < 100.0, ps < 250.0], [ps * 0.0, ps * 0.0 + 1.0], default=2.0)))
+    def weigh():
+        w = [1.0, 2.0, 3.0, 4.0]
+        num = np.zeros(R); den = np.zeros(R)
+        for back in range(4):
+            wt = w[3 - back]
+            num[back:] += wt * price[: R - back]; den[back:] += wt
+        return val(num / den)
+    S("weigh__trailing", weigh)
+    for nm, fn in [("sum", "sum"), ("mean", "mean"), ("min", "min"), ("max", "max")]:
+        S("window__" + nm, (lambda fn=fn: val(getattr(ps.rolling(10, min_periods=1), fn)())))
+    S("append__plain", lambda: val(np.concatenate([amount_nan, price])))
+    S("astype__float32", lambda: val(ps.astype(np.float32)))
+    S("astype__float64", lambda: val(pd.Series(i).astype(np.float64)))
+    S("framerize__plain", lambda: val(ps.to_frame("price")["price"]))
+    S("has__value", lambda: val(pd.Series(qty).isin([7]).astype(float)))
+    S("has__values", lambda: val(pd.Series(qty).isin([3, 7, 11]).astype(float)))
+    S("has__text", lambda: val(pd.Series(city).isin(["c07"]).astype(float)))
+    S("length__text", lambda: val(pd.Series(city).str.len()))
+    S("fillnull___zero", lambda: (lambda t: val(t.fillna(0.0)))(pd.Series(amount_nan).copy()))
+    S("transform__column", lambda: val(ps * 2.0))
+    # per-cell callbacks: 20,000 rows
+    M = min(R, 20000)
+    jm = np.arange(M, dtype=np.int64)
+    mx = ((jm * 37) % 1009) / 7.0
+    my = ((jm * 91) % 1013) / 3.0
+    small = pd.DataFrame({"x": mx, "y": my})
+    S("map__cells", lambda: val(pd.Series(mx).map(lambda x: x * 2.0)))
+    S("transform__cells", lambda: val(pd.Series(mx).map(lambda x: x * 2.0)))
+    F("map__cells", lambda: cols(small.map(lambda x: x * 2.0)))
+    # DataFrame methods
+    mask = tf["qty"] > 25
+    perm_a = (i * 7919) % R
+    perm_b = (i * 104729 + 13) % R
+    lf_df = tn.set_axis(perm_a)
+    lfb_df = tn.set_axis(perm_b)
+    ordered_df = tf[["qty", "amount", "id"]].set_axis(perm_a)
+    anycols = lambda d: {c: (f64(d[c]) if d[c].dtype.kind in "fiub" else (text(d[c]) if d[c].dtype == object else f64(d[c]))) for c in d.columns}
+    F("aggregate__three", lambda: {"total": f64([tn["amount"].sum()]), "avg": f64([tn["amount"].mean()]), "n": f64([tn["qty"].count()])})
+    F("align__labels", lambda: cols(lf_df.reindex(perm_b[: R // 2])))
+    F("assign__column", lambda: cols(tn.assign(total=tn["amount"] * tn["qty"])))
+    F("astype__float32", lambda: cols(tn.astype(np.float32)))
+    F("bucketize__bins", lambda: {c: f64(pd.cut(tn[c], [0.0, 10.0, 50.0, 100.0, 150.0], labels=[0, 1, 2, 3], right=True, include_lowest=True).astype(float)) for c in ("amount", "qty")})
+    F("conform__reference", lambda: cols(ordered_df.reindex(index=perm_b, columns=["id", "amount", "qty"])))
+    F("copy__plain", lambda: anycols(tf.copy()))
+    F("drop__two", lambda: anycols(tf.drop(columns=["city", "grp"])))
+    F("encode__onehot", lambda: anycols(pd.get_dummies(tf, columns=["city"], prefix="city", dtype=float)))
+    F("encode__ordinal", lambda: {"city": f64(tf["city"].astype("category").cat.codes)})
+    tf_changed = tf.copy(); tf_changed["qty"] = tf_changed["qty"] + 1
+    tf_same = tf.copy()
+    F("equals__same", lambda: {"value": f64([float(tf.equals(tf_same))])})
+    F("equals__different", lambda: {"value": f64([float(tf.equals(tf_changed))])})
+    F("factor__city", lambda: (lambda cu: {"codes": f64(cu[0]), "levels": text(cu[1])})(pd.factorize(tf["city"])))
+    F("fillnull___zero", lambda: (lambda t: (t.fillna(0.0, inplace=True), cols(t))[1])(tn.copy()))
+    S("get__column", lambda: val(tf.get("amount")))
+    F("has__number", lambda: cols(tn.isin([7.0]).astype(float).where(tn.notna())))
+    F("has__text", lambda: {"city": f64(tf["city"].isin(["c07"]).astype(float))})
+    F("insert__column", lambda: (lambda t: (t.insert(1, "double", t["amount"] * 2.0), anycols(t))[1])(tf.copy()))
+    def put_mask():
+        t = tn.copy(); t.loc[mask, "amount"] = 999.0
+        return cols(t)
+    F("put___mask", put_mask)
+    F("query__expression", lambda: cols(tn.query("amount > 50 and qty < 20")))
+    F("rename__one", lambda: anycols(tf.rename(columns={"amount": "revenue"})))
+    F("rename___one", lambda: (lambda t: (t.rename(columns={"amount": "revenue"}, inplace=True), anycols(t))[1])(tf.copy()))
+    F("reorder__names", lambda: anycols(tf[["qty", "amount", "id", "city", "grp"]]))
+    F("set__column", lambda: (lambda t: (t.__setitem__("profit", tf["amount"] * 0.1), anycols(t))[1])(tf.copy()))
+    F("set___column", lambda: (lambda t: (t.__setitem__("amount", tf["qty"] * 1.5), anycols(t))[1])(tf.copy()))
+    F("transform__clip", lambda: cols(tn.clip(0.0, 100.0)))
+    F("where__mask", lambda: cols(tn[mask]))
+    F("zoom__block", lambda: anycols(tf.iloc[1000:101000, 1:4]))
+    F("tally__grp", lambda: (lambda vc: {"grp": f64(vc.index), "count": f64(vc.values)})(tf["grp"].value_counts().sort_index().sort_values(ascending=False, kind="stable")))
+    F("window__specs", lambda: {"s": f64(tn["amount"].rolling(10, min_periods=1).sum())})
+    upd_df = pd.DataFrame({"id": i, "amount": amount_nan * 0.5, "qty": qty * 2.0}).set_axis(perm_b)
+    def update_other():
+        t = lf_df.astype(float).copy(); t.update(upd_df.astype(float))
+        return cols(t)
+    F("update__other", update_other)
+    F("match__unite", lambda: cols(lf_df.align(lfb_df)[0].reindex(lf_df.index)))
+    cx = (i % 97).astype(np.float64); cy = (i % 89).astype(np.float64)
+    pa = pd.DataFrame({"x": cx, "y": cy}); pb = pa * 10.0; pd_ = pa * 0.0 - 1.0
+    c1 = (tf["qty"] < 10).to_numpy(); c2 = (tf["qty"] < 30).to_numpy()
+    F("select__conditions", lambda: {c: f64(np.select([c1, c2], [pa[c].to_numpy(), pb[c].to_numpy()], default=pd_[c].to_numpy())) for c in ("x", "y")})
+    F("matrix__floats", lambda: {"value": f64(pa.to_numpy().ravel())})
     return ops
 
 
@@ -1032,6 +1159,8 @@ def main():
         status, mabs, mrel, note = compare(op, mine, theirs, np.isnan(an) if (g, op) in MISSING_PROPAGATES else None)
         if status == "match" and g in ("series", "frame") and args.family == "ts" and op.split("__")[0] in ("eq", "ne", "lt", "le", "gt", "ge"):
             status, note = "match (missing by design)", "missing where either side is missing or has no matching instant; pandas answers false there (compared as missing)"
+        if status == "match" and args.family == "access" and (g, op) in {("frame", "has__number")}:
+            status, note = "match (missing by design)", "missing where the input is missing; pandas answers false there (compared as missing)"
         if status == "match" and (g, op) in MISSING_PROPAGATES:
             status, note = "match (missing by design)", "missing where the input is missing; pandas answers false there"
         rows.append({"family": args.family, "group": g, "op": op, "pandas_ms": t_pd, "pluss_ms": ptimes.get((g, op)), "status": status,

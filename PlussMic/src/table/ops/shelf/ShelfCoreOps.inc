@@ -1430,14 +1430,7 @@ Shelf Shelf::exp() const {
 
 Shelf& Shelf::fillnull_(double value) {
   PLUSS_CHECK(kind() == ShelfKind::Series, "Shelf::fillnull_(double) is only valid for Series payload");
-  if (!has_mask()) {
-    return *this;
-  }
-  auto& w = mut_impl_();
-  auto* s = std::get_if<pluss::Series>(&w.payload_);
-  PLUSS_CHECK(s != nullptr, "Shelf::fillnull_: internal payload mismatch");
-  *s = s->where(w.validity_mask_->logical_not(), value);
-  w.validity_mask_.reset();
+  *this = fillnull(value);
   return *this;
 }
 

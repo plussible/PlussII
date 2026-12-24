@@ -1402,3 +1402,70 @@ TEST_CASE("Time series: zscore_rolling skips a missing cell, and its own cell is
   CHECK(v[3] == Catch::Approx(0.7071067811865476));
   CHECK(v[4] == Catch::Approx(1.0));
 }
+
+TEST_CASE("Casting text to a timeline reads the zone suffix forms Z, +HH:MM and -HHMM", "[cast]") {
+  using pluss::table::Shelf;
+  using pluss::table::TimeUnit;
+  const Shelf text(pluss::make_note({"2024-01-01T00:00:00Z", "2024-01-01T00:00:00+05:30", "2024-01-01 00:00:00-0130", "2024/01/01",
+                                     "2024-01-01T00:00Z", "2024-01-01T00:00:00.5Z"}));
+  const auto seconds = text.cast().timeline().tl().epoch(TimeUnit::Seconds).as_series().host<double>();
+  CHECK(seconds[0] == 1704067200.0);
+  CHECK(seconds[1] == 1704067200.0 - 19800.0);
+  CHECK(seconds[2] == 1704067200.0 + 5400.0);
+  CHECK(seconds[3] == 1704067200.0);
+  CHECK(seconds[4] == 1704067200.0);
+  CHECK(seconds[5] == 1704067200.0);
+  CHECK(text.cast().timeline().tl().epoch(TimeUnit::Millis).as_series().host<double>()[5] == 1704067200500.0);
+  CHECK_THROWS_AS(Shelf(pluss::make_note({"2024-01-01T00:00:00+2530"})).cast().timeline(), pluss::Error);
+}
+
+TEST_CASE("fillnull_ fills the missing cells and keeps the others, as fillnull does", "[fillnull]") {
+  using pluss::table::Shelf;
+  const Shelf column(pluss::make_series(std::vector<double>{1.0, 2.0, 3.0, 4.0}), pluss::make_series(std::vector<bool>{true, false, true, true}));
+  Shelf in_place = column;
+  in_place.fillnull_(0.0);
+  const auto filled = in_place.as_series().host<double>();
+  CHECK(filled[0] == 1.0);
+  CHECK(filled[1] == 0.0);
+  CHECK(filled[2] == 3.0);
+  CHECK(filled[3] == 4.0);
+}
+
+TEST_CASE("A frame compares equal cell by cell, with missing numbers equal and one changed cell found", "[equals][query]") {
+  using pluss::table::DataFrame;
+  using pluss::table::Shelf;
+  const double nan = std::numeric_limits<double>::quiet_NaN();
+  const DataFrame left({{"x", Shelf(pluss::make_series(std::vector<double>{1.0, nan, 0.0, 4.0}))},
+                        {"n", Shelf(pluss::make_series(std::vector<std::int64_t>{1, 2, 3, 4}))},
+                        {"t", Shelf(pluss::make_note({"a", "b", "c", "d"}))}});
+  const DataFrame same({{"x", Shelf(pluss::make_series(std::vector<double>{1.0, nan, -0.0, 4.0}))},
+                        {"n", Shelf(pluss::make_series(std::vector<std::int64_t>{1, 2, 3, 4}))},
+                        {"t", Shelf(pluss::make_note({"a", "b", "c", "d"}))}});
+  const DataFrame other_number({{"x", Shelf(pluss::make_series(std::vector<double>{1.0, nan, 0.0, 4.5}))},
+                                {"n", Shelf(pluss::make_series(std::vector<std::int64_t>{1, 2, 3, 4}))},
+                                {"t", Shelf(pluss::make_note({"a", "b", "c", "d"}))}});
+  const DataFrame other_text({{"x", Shelf(pluss::make_series(std::vector<double>{1.0, nan, 0.0, 4.0}))},
+                              {"n", Shelf(pluss::make_series(std::vector<std::int64_t>{1, 2, 3, 4}))},
+                              {"t", Shelf(pluss::make_note({"a", "b", "c", "e"}))}});
+  CHECK(left.equals(same));
+  CHECK_FALSE(left.equals(other_number));
+  CHECK_FALSE(left.equals(other_text));
+
+  const DataFrame holes({{"v", Shelf(pluss::make_series(std::vector<double>{1.0, 9.0, 3.0, 9.0}),
+                                      pluss::make_series(std::vector<bool>{true, false, true, false}))},
+                         {"k", Shelf(pluss::make_series(std::vector<std::int64_t>{1, 2, 3, 4}))}});
+  const auto kept = holes.query("v > 0");
+  CHECK(kept.ncases() == 2);
+  CHECK(kept.features("k").as_series().host<std::int64_t>()[1] == 3);
+}
+
+TEST_CASE("One-hot encoding names each indicator by the plain text of its level", "[encode]") {
+  using pluss::table::DataFrame;
+  using pluss::table::Shelf;
+  const DataFrame frame({{"city", Shelf(pluss::make_note({"Accra", "Tema", "Accra"}))},
+                         {"rank", Shelf(pluss::make_series(std::vector<std::int64_t>{3, 1, 3}))}});
+  const auto text_names = frame.encode("city").features();
+  CHECK(text_names == std::vector<std::string>{"city_Accra", "city_Tema", "rank"});
+  const auto number_names = frame.encode("rank").features();
+  CHECK(number_names == std::vector<std::string>{"city", "rank_3", "rank_1"});
+}

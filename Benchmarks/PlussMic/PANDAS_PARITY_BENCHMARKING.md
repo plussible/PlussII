@@ -26,54 +26,54 @@ values sit in the same places. Group and join results are lined up by key before
 
 ## Coverage
 
-Table 1 counts the public methods of `Shelf`, `DataFrame` and their accessors that this comparison covers. 491 of the
-701 methods are compared and agree, 1 are compared and differ, 126 have a pandas counterpart and are
-not compared yet, and 83 have no pandas counterpart (the full list, with the pandas call or the reason for each method, is in
+Table 1 counts the public methods of `Shelf`, `DataFrame` and their accessors that this comparison covers. 542 of the
+701 methods are compared and agree, 1 are compared and differ, 53 have a pandas counterpart and are
+not compared yet, 19 only return a value the object already holds (a count, a name or a type; listed and not timed, because timing a read of a stored number measures the clock), and 86 have no pandas counterpart (the full list, with the pandas call or the reason for each method, is in
 [`PANDAS_PARITY_COVERAGE.md`](PANDAS_PARITY_COVERAGE.md)).
 
 **Table 1. Accuracy: how many methods of each family are compared with pandas**
 
-| Family | Methods | Compared, agree | Compared, differ | Not yet compared | No pandas equivalent |
-| --- | --- | --- | --- | --- | --- |
-| Shelf | 175 | 127 | 0 | 20 | 28 |
-| DataFrame | 200 | 114 | 0 | 54 | 32 |
-| Shelf text | 24 | 23 | 0 | 0 | 1 |
-| DataFrame text | 24 | 23 | 0 | 0 | 1 |
-| Shelf calendar | 32 | 31 | 1 | 0 | 0 |
-| DataFrame calendar | 32 | 32 | 0 | 0 | 0 |
-| Shelf time series | 28 | 23 | 0 | 0 | 5 |
-| DataFrame time series | 33 | 26 | 0 | 1 | 6 |
-| DataFrame resample | 11 | 11 | 0 | 0 | 0 |
-| DataFrame window | 5 | 5 | 0 | 0 | 0 |
-| Shelf group | 14 | 13 | 0 | 1 | 0 |
-| DataFrame group | 16 | 15 | 0 | 0 | 1 |
-| Shelf sort | 3 | 0 | 0 | 2 | 1 |
-| DataFrame sort | 11 | 9 | 0 | 1 | 1 |
-| Shelf labels | 24 | 20 | 0 | 3 | 1 |
-| DataFrame labels | 32 | 19 | 0 | 13 | 0 |
-| Shelf cast | 4 | 0 | 0 | 4 | 0 |
-| DataFrame cast | 4 | 0 | 0 | 4 | 0 |
-| DataFrame contingency | 11 | 0 | 0 | 9 | 2 |
-| DataFrame column selection | 8 | 0 | 0 | 8 | 0 |
-| DataFrame case selection | 7 | 0 | 0 | 6 | 1 |
-| DataFrame SQL | 2 | 0 | 0 | 0 | 2 |
-| DataFrame prepared SQL | 1 | 0 | 0 | 0 | 1 |
-| **All** | **701** | **491** | **1** | **126** | **83** |
+| Family | Methods | Compared, agree | Compared, differ | Not yet compared | Stored value, not timed | No pandas equivalent |
+| --- | --- | --- | --- | --- | --- | --- |
+| Shelf | 175 | 139 | 0 | 1 | 6 | 29 |
+| DataFrame | 200 | 144 | 0 | 14 | 8 | 34 |
+| Shelf text | 24 | 23 | 0 | 0 | 0 | 1 |
+| DataFrame text | 24 | 23 | 0 | 0 | 0 | 1 |
+| Shelf calendar | 32 | 31 | 1 | 0 | 0 | 0 |
+| DataFrame calendar | 32 | 32 | 0 | 0 | 0 | 0 |
+| Shelf time series | 28 | 23 | 0 | 0 | 0 | 5 |
+| DataFrame time series | 33 | 27 | 0 | 0 | 0 | 6 |
+| DataFrame resample | 11 | 11 | 0 | 0 | 0 | 0 |
+| DataFrame window | 5 | 5 | 0 | 0 | 0 | 0 |
+| Shelf group | 14 | 13 | 0 | 1 | 0 | 0 |
+| DataFrame group | 16 | 15 | 0 | 0 | 0 | 1 |
+| Shelf sort | 3 | 0 | 0 | 2 | 0 | 1 |
+| DataFrame sort | 11 | 9 | 0 | 1 | 0 | 1 |
+| Shelf labels | 24 | 20 | 0 | 3 | 0 | 1 |
+| DataFrame labels | 32 | 19 | 0 | 11 | 2 | 0 |
+| Shelf cast | 4 | 4 | 0 | 0 | 0 | 0 |
+| DataFrame cast | 4 | 4 | 0 | 0 | 0 | 0 |
+| DataFrame contingency | 11 | 0 | 0 | 6 | 3 | 2 |
+| DataFrame column selection | 8 | 0 | 0 | 8 | 0 | 0 |
+| DataFrame case selection | 7 | 0 | 0 | 6 | 0 | 1 |
+| DataFrame SQL | 2 | 0 | 0 | 0 | 0 | 2 |
+| DataFrame prepared SQL | 1 | 0 | 0 | 0 | 0 | 1 |
+| **All** | **701** | **542** | **1** | **53** | **19** | **86** |
 
 ## Summary
 
-Across 739 calls, 738 agree and 1 do not. The largest relative difference among calls that have values to compare is 5.0e-01 (`span days_reversed`).
-PlussMic was faster in 588 calls, up to two times slower in 110, and more than two times slower in 40. The widest gap is
-`stack plain` on a table, at 13.6 times the pandas time, so it is the first call to examine.
-The slowest ten calls are `stack plain` (13.6 times), `resampler ffill` (11.4 times), `resampler bfill` (11.3 times), `fillnull plain` (10.8 times), `resampler asfreq` (8.9 times), `align_to backward` (5.9 times), `align_to forward` (5.4 times), `insert_gaps plain` (5.0 times), `resampler last` (4.9 times), `fill_gaps constant` (4.8 times).
+Across 801 calls, 800 agree and 1 do not. The largest relative difference among calls that have values to compare is 5.0e-01 (`span days_reversed`).
+PlussMic was faster in 619 calls, up to two times slower in 120, and more than two times slower in 60. The widest gap is
+`equals different` on a table, at 109.9 times the pandas time, so it is the first call to examine.
+The slowest ten calls are `equals different` (109.9 times), `map cells` (24.3 times), `map cells` (21.0 times), `transform cells` (19.2 times), `update other` (14.3 times), `stack plain` (13.6 times), `equals same` (13.2 times), `tally grp` (11.6 times), `resampler ffill` (11.4 times), `resampler bfill` (11.3 times).
 
 ## Where the two libraries differ by design
 
-30 calls are counted as agreeing with a stated difference. A comparison, a logical operation or a similar call on a cell that is
+31 calls are counted as agreeing with a stated difference. A comparison, a logical operation or a similar call on a cell that is
 missing returns a missing cell in PlussMic, and returns false in pandas (true for not-equal). The comparison pages of the
 reference describe this: a missing value is never equal or unequal to anything, including another missing value. For these calls
 the cells that are not missing are compared with the 1e-8 rule, and the missing cells of the result must be exactly the missing cells
-of the input. The calls are: `eq scalar` (table), `ne scalar` (table), `lt scalar` (table), `le scalar` (table), `gt scalar` (table), `ge scalar` (table), `compare scalar` (table), `lt nonstrict` (table), `gt nonstrict` (table), `lt missing` (single column), `eq missing` (single column), `ne missing` (single column), `land frame` (table), `lor frame` (table), `lxor frame` (table), `rand frame` (table), `ror frame` (table), `rxor frame` (table), `eq exact` (single column), `eq exact` (table), `ne exact` (single column), `ne exact` (table), `lt exact` (single column), `lt exact` (table), `le exact` (single column), `le exact` (table), `gt exact` (single column), `gt exact` (table), `ge exact` (single column), `ge exact` (table).
+of the input. The calls are: `eq scalar` (table), `ne scalar` (table), `lt scalar` (table), `le scalar` (table), `gt scalar` (table), `ge scalar` (table), `compare scalar` (table), `lt nonstrict` (table), `gt nonstrict` (table), `lt missing` (single column), `eq missing` (single column), `ne missing` (single column), `land frame` (table), `lor frame` (table), `lxor frame` (table), `rand frame` (table), `ror frame` (table), `rxor frame` (table), `eq exact` (single column), `eq exact` (table), `ne exact` (single column), `ne exact` (table), `lt exact` (single column), `lt exact` (table), `le exact` (single column), `le exact` (table), `gt exact` (single column), `gt exact` (table), `ge exact` (single column), `ge exact` (table), `has number` (table).
 
 Two pandas behaviours are not reproduced by PlussMic and are not counted as differences. `DataFrame.cov(ddof=0)` in pandas uses
 `ddof=1` whenever the frame holds a missing value, as its documentation says, while PlussMic's `DataFrame::covar` applies `ddof` always, so
@@ -1665,6 +1665,161 @@ cell reads NULL in the engine and NaN in pandas.
 | `join second_source` | table | 303.84 | 56.96 | 0.19 |
 | `join left` | table | 324.39 | 63.95 | 0.20 |
 
+## Casts, per-cell callbacks and the table methods that rebuild, select or reshape columns
+
+These calls run on 200,000 rows (the callbacks `map` and `transform` on 20,000, since each cell goes through a function). The casts turn text into
+numbers, numbers into text codes, ISO text into instants and nanosecond counts into durations; the pandas side makes the same values with `to_numeric`,
+`astype(str)`, `to_datetime` and `to_timedelta`. The table methods take the same frame of an id, a city (fifty values), an amount with a masked cell in one row
+of 17, a quantity and a group of 1,000 values. `has` of a number is missing where the cell is missing (pandas answers false; compared as missing).
+
+Defects found by this family and fixed: a `query` over a column with missing cells copied the whole validity mask for every row, so a text query of 200,000 rows took
+81 seconds (now 10 milliseconds; a test covers the answer); `fillnull_` on a column filled the cells that had a value and kept the missing ones, the opposite of
+`fillnull` (it now takes the same path; a test covers it); `encode` named each one-hot column with the internal key of the level, so the names held a control
+character where the level text belongs (`city_` plus a hidden byte plus `c00`), and now carry the plain text of the level; casting text to instants matched each
+text against a regular expression to find the zone suffix, and now reads the last characters of the text (the same suffixes, 14 times faster).
+`equals` compared every cell as text; it now compares cells in place for numbers and text.
+
+Calls still above twice the pandas time: the callbacks `map` and `transform` (each cell builds a one-cell value for the function), `tally` (the groups are counted
+through text keys), `update` and `match` (alignment by label for each column), `align` and `conform` of labels, `select` of conditions and `bucketize` (a pass per
+bound), and `equals`.
+
+
+62 of the 62 calls in this family agree. Table 28 gives the accuracy of each call and Table 29 its time.
+
+**Table 28. Accuracy: casts, per-cell callbacks and the table methods that rebuild, select or reshape columns, PlussMic against pandas**
+
+| Call | Object | Result length | Largest absolute difference | Largest relative difference | Result |
+| --- | --- | --- | --- | --- | --- |
+| `cast_series text` | single column | 200000 | 0 | 0 | agree |
+| `cast_note integers` | single column | 200000 | 0 | 0 | agree |
+| `cast_timeline iso` | single column | 200000 | 0 | 0 | agree |
+| `cast_duration nanos` | single column | 200000 | 0 | 0 | agree |
+| `cast_series text` | table | 200000 | 0 | 0 | agree |
+| `cast_note integers` | table | 200000 | 0 | 0 | agree |
+| `cast_timeline iso` | table | 200000 | 0 | 0 | agree |
+| `cast_duration nanos` | table | 200000 | 0 | 0 | agree |
+| `bucketize bins` | single column | 200000 | 0 | 0 | agree |
+| `select conditions` | single column | 200000 | 0 | 0 | agree |
+| `weigh trailing` | single column | 200000 | 5.7e-14 | 3.0e-16 | agree |
+| `window sum` | single column | 200000 | 5.0e-09 | 3.5e-12 | agree |
+| `window mean` | single column | 200000 | 5.0e-10 | 3.5e-12 | agree |
+| `window min` | single column | 200000 | 0 | 0 | agree |
+| `window max` | single column | 200000 | 0 | 0 | agree |
+| `append plain` | single column | 400000 | 0 | 0 | agree |
+| `astype float32` | single column | 200000 | 0 | 0 | agree |
+| `astype float64` | single column | 200000 | 0 | 0 | agree |
+| `framerize plain` | single column | 200000 | 0 | 0 | agree |
+| `has value` | single column | 200000 | 0 | 0 | agree |
+| `has values` | single column | 200000 | 0 | 0 | agree |
+| `has text` | single column | 200000 | 0 | 0 | agree |
+| `length text` | single column | 200000 | 0 | 0 | agree |
+| `fillnull _zero` | single column | 200000 | 0 | 0 | agree |
+| `transform column` | single column | 200000 | 0 | 0 | agree |
+| `map cells` | single column | 20000 | 0 | 0 | agree |
+| `transform cells` | single column | 20000 | 0 | 0 | agree |
+| `map cells` | table | 20000 | 0 | 0 | agree |
+| `aggregate three` | table | 1 | 0 | 0 | agree |
+| `align labels` | table | 100000 | 0 | 0 | agree |
+| `assign column` | table | 200000 | 0 | 0 | agree |
+| `astype float32` | table | 200000 | 0 | 0 | agree |
+| `bucketize bins` | table | 200000 | 0 | 0 | agree |
+| `conform reference` | table | 200000 | 0 | 0 | agree |
+| `copy plain` | table | 200000 | 0 | 0 | agree |
+| `drop two` | table | 200000 | 0 | 0 | agree |
+| `encode onehot` | table | 200000 | 0 | 0 | agree |
+| `encode ordinal` | table | 200000 | 0 | 0 | agree |
+| `equals same` | table | 1 | 0 | 0 | agree |
+| `equals different` | table | 1 | 0 | 0 | agree |
+| `factor city` | table | 200000 | 0 | 0 | agree |
+| `fillnull _zero` | table | 200000 | 0 | 0 | agree |
+| `get column` | single column | 200000 | 0 | 0 | agree |
+| `has number` | table | 200000 | 0 | 0 | agree; missing cells stay missing |
+| `has text` | table | 200000 | 0 | 0 | agree |
+| `insert column` | table | 200000 | 0 | 0 | agree |
+| `put _mask` | table | 200000 | 0 | 0 | agree |
+| `query expression` | table | 46926 | 0 | 0 | agree |
+| `rename one` | table | 200000 | 0 | 0 | agree |
+| `rename _one` | table | 200000 | 0 | 0 | agree |
+| `reorder names` | table | 200000 | 0 | 0 | agree |
+| `set column` | table | 200000 | 0 | 0 | agree |
+| `set _column` | table | 200000 | 0 | 0 | agree |
+| `transform clip` | table | 200000 | 0 | 0 | agree |
+| `where mask` | table | 100000 | 0 | 0 | agree |
+| `zoom block` | table | 100000 | 0 | 0 | agree |
+| `tally grp` | table | 1000 | 0 | 0 | agree |
+| `window specs` | table | 200000 | 2.9e-09 | 1.1e-11 | agree |
+| `update other` | table | 200000 | 0 | 0 | agree |
+| `match unite` | table | 200000 | 0 | 0 | agree |
+| `select conditions` | table | 200000 | 0 | 0 | agree |
+| `matrix floats` | table | 400000 | 0 | 0 | agree |
+
+**Table 29. Performance: casts, per-cell callbacks and the table methods that rebuild, select or reshape columns, 1,000,000 values**
+
+| Call | Object | pandas (ms) | PlussMic (ms) | PlussMic divided by pandas |
+| --- | --- | --- | --- | --- |
+| `cast_series text` | single column | 34.21 | 4.96 | 0.14 |
+| `cast_note integers` | single column | 72.26 | 3.98 | 0.06 |
+| `cast_timeline iso` | single column | 111.35 | 14.64 | 0.13 |
+| `cast_duration nanos` | single column | 0.23 | 0.14 | 0.59 |
+| `cast_series text` | table | 67.44 | 10.10 | 0.15 |
+| `cast_note integers` | table | 139.74 | 7.57 | 0.05 |
+| `cast_timeline iso` | table | 222.38 | 29.33 | 0.13 |
+| `cast_duration nanos` | table | 0.28 | 0.25 | 0.88 |
+| `bucketize bins` | single column | 1.64 | 7.01 | 4.26 |
+| `select conditions` | single column | 0.88 | 1.03 | 1.18 |
+| `weigh trailing` | single column | 0.69 | 2.97 | 4.28 |
+| `window sum` | single column | 1.45 | 1.77 | 1.22 |
+| `window mean` | single column | 1.34 | 1.77 | 1.32 |
+| `window min` | single column | 2.39 | 2.17 | 0.91 |
+| `window max` | single column | 2.32 | 2.21 | 0.95 |
+| `append plain` | single column | 0.27 | 0.09 | 0.34 |
+| `astype float32` | single column | 0.07 | 0.04 | 0.60 |
+| `astype float64` | single column | 0.09 | 0.04 | 0.45 |
+| `framerize plain` | single column | 0.04 | 0.09 | 2.21 |
+| `has value` | single column | 0.53 | 0.33 | 0.62 |
+| `has values` | single column | 0.70 | 1.98 | 2.81 |
+| `has text` | single column | 1.99 | 1.67 | 0.84 |
+| `length text` | single column | 27.39 | 1.03 | 0.04 |
+| `fillnull _zero` | single column | 0.23 | 0.63 | 2.72 |
+| `transform column` | single column | 0.06 | 0.06 | 1.07 |
+| `map cells` | single column | 1.97 | 47.92 | 24.31 |
+| `transform cells` | single column | 1.98 | 38.05 | 19.22 |
+| `map cells` | table | 4.49 | 94.48 | 21.04 |
+| `aggregate three` | table | 0.48 | 0.99 | 2.04 |
+| `align labels` | table | 1.08 | 6.99 | 6.48 |
+| `assign column` | table | 0.57 | 0.13 | 0.23 |
+| `astype float32` | table | 0.32 | 0.15 | 0.48 |
+| `bucketize bins` | table | 3.15 | 14.14 | 4.48 |
+| `conform reference` | table | 2.77 | 11.74 | 4.24 |
+| `copy plain` | table | 49.11 | 0.00 | n/a |
+| `drop two` | table | 0.77 | 0.00 | 0.00 |
+| `encode onehot` | table | 21.57 | 36.38 | 1.69 |
+| `encode ordinal` | table | 3.70 | 7.36 | 1.99 |
+| `equals same` | table | 2.64 | 34.94 | 13.24 |
+| `equals different` | table | 0.26 | 28.91 | 109.95 |
+| `factor city` | table | 3.33 | 7.32 | 2.20 |
+| `fillnull _zero` | table | 0.53 | 0.74 | 1.39 |
+| `get column` | single column | 0.01 | 0.00 | 0.11 |
+| `has number` | table | 8.40 | 1.02 | 0.12 |
+| `has text` | table | 2.05 | 1.67 | 0.81 |
+| `insert column` | table | 49.24 | 0.08 | 0.00 |
+| `put _mask` | table | 1.01 | 1.85 | 1.84 |
+| `query expression` | table | 1.34 | 9.79 | 7.33 |
+| `rename one` | table | 49.59 | 0.00 | 0.00 |
+| `rename _one` | table | 49.15 | 0.00 | 0.00 |
+| `reorder names` | table | 49.64 | 0.00 | 0.00 |
+| `set column` | table | 49.86 | 0.09 | 0.00 |
+| `set _column` | table | 48.98 | 0.10 | 0.00 |
+| `transform clip` | table | 2.97 | 0.29 | 0.10 |
+| `where mask` | table | 0.89 | 0.39 | 0.43 |
+| `zoom block` | table | 25.20 | 1.42 | 0.06 |
+| `tally grp` | table | 0.92 | 10.65 | 11.59 |
+| `window specs` | table | 1.46 | 2.19 | 1.50 |
+| `update other` | table | 5.24 | 74.86 | 14.30 |
+| `match unite` | table | 21.51 | 99.92 | 4.64 |
+| `select conditions` | table | 2.06 | 14.87 | 7.21 |
+| `matrix floats` | table | 0.76 | 0.90 | 1.19 |
+
 ## Time series on two axes: arithmetic and comparison, reindexing, gap filling, sorting by time, z-scores, weighted windows, resampling
 
 These calls run on a column of 200,000 observations about a minute apart, never at an exact multiple of it, with a masked cell in one row of 13 and a
@@ -1684,9 +1839,9 @@ reads the whole column 17 times, two hash tables of vectors built for every exac
 each now runs in one pass over the column. The calls that stay above 2 times pandas are the as-of alignments (3 to 6 times: the matching kernel validates that the axes are ordered
 and the gather runs per column) and the resampler's `ffill`, `bfill` and `asfreq` (9 to 11 times, which repeat that matching for every column).
 
-69 of the 69 calls in this family agree. Table 28 gives the accuracy of each call and Table 29 its time.
+69 of the 69 calls in this family agree. Table 30 gives the accuracy of each call and Table 31 its time.
 
-**Table 28. Accuracy: time series on two axes: arithmetic and comparison, reindexing, gap filling, sorting by time, z-scores, weighted windows, resampling, PlussMic against pandas**
+**Table 30. Accuracy: time series on two axes: arithmetic and comparison, reindexing, gap filling, sorting by time, z-scores, weighted windows, resampling, PlussMic against pandas**
 
 | Call | Object | Result length | Largest absolute difference | Largest relative difference | Result |
 | --- | --- | --- | --- | --- | --- |
@@ -1760,7 +1915,7 @@ and the gather runs per column) and the resampler's `ffill`, `bfill` and `asfreq
 | `resampler bfill` | table | 41991 | 0 | 0 | agree |
 | `resampler nearest` | table | 41991 | 0 | 0 | agree |
 
-**Table 29. Performance: time series on two axes: arithmetic and comparison, reindexing, gap filling, sorting by time, z-scores, weighted windows, resampling, 1,000,000 values**
+**Table 31. Performance: time series on two axes: arithmetic and comparison, reindexing, gap filling, sorting by time, z-scores, weighted windows, resampling, 1,000,000 values**
 
 | Call | Object | pandas (ms) | PlussMic (ms) | PlussMic divided by pandas |
 | --- | --- | --- | --- | --- |
@@ -1857,9 +2012,9 @@ against the running recursion. The rows in this report are from the run after th
 ## Speed fixes
 
 A first run showed calls that were many times slower than pandas. Each was traced to its cause and fixed in the library, with a test; the
-rows in this report are from the run after the fixes. Table 30 lists the ratio (PlussMic time over pandas time) before and after.
+rows in this report are from the run after the fixes. Table 32 lists the ratio (PlussMic time over pandas time) before and after.
 
-**Table 30. Performance: calls that were slower than pandas, before and after the fixes**
+**Table 32. Performance: calls that were slower than pandas, before and after the fixes**
 | Family | Group | Call | Ratio before | Ratio after | PlussMic ms before | PlussMic ms after |
 | --- | --- | --- | ---: | ---: | ---: | ---: |
 | core | frame | `filter` | 127.1 | 0.49 | 848.00 | 2.39 |
@@ -2000,6 +2155,11 @@ rows in this report are from the run after the fixes. Table 30 lists the ratio (
 | ts | frame | `zscore_rolling__plain` | 12.1 | 0.98 | 85.45 | 5.17 |
 | ts | series | `add__exact` | 8.1 | 1.69 | 12.99 | 2.38 |
 | ts | series | `div__exact` | 8.6 | 1.45 | 13.00 | 1.99 |
+| access | frame | `query__expression` | 57,820.7 | 7.33 | 81,527.20 | 9.79 |
+| access | series | `cast_timeline__iso` | 5.7 | 0.13 | 639.96 | 14.64 |
+| access | frame | `cast_timeline__iso` | 5.6 | 0.13 | 1,265.83 | 29.33 |
+| access | frame | `equals__same` | 29.0 | 13.24 | 77.39 | 34.94 |
+| access | frame | `equals__different` | 211.1 | 109.95 | 59.31 | 28.91 |
 | ts | frame | `add__exact` | 9.0 | 1.75 | 38.22 | 6.49 |
 | ts | frame | `align_to__exact` | 9.9 | 1.49 | 40.23 | 5.38 |
 | ts | frame | `asfreq__last` | 14.8 | 4.55 | 38.06 | 10.71 |
@@ -2137,6 +2297,7 @@ env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family merg
 env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family labels --rows 1000000 --repeats 5
 env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family sql --rows 1000000 --repeats 5
 env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family ts --rows 1000000 --repeats 5
+env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family access --rows 1000000 --repeats 5
 python3 PlussMic/benchmarks/pandas_parity/report.py
 ```
 

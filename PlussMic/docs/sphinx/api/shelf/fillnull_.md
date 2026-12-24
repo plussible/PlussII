@@ -22,18 +22,10 @@ returning a new `Shelf`. Copy-on-write applies — if this shelf's storage is sh
 with another `Shelf` (from a copy via the copy constructor or `operator=`), the
 mutation clones the storage first, so the other shelf is unaffected. See Example 2.
 
-```{note} Only the double overload is genuinely in-place
-The `double` overload mutates the underlying `Series` storage directly through the
-copy-on-write path. The `std::string_view`, `Timeline`, and `Duration` overloads are
-implemented as `*this = fillnull(value);` — they call the functional
-[`fillnull()`](fillnull.md) and reassign the result to `*this`. The end result and
-copy-on-write behavior are the same either way; only the internal mechanism differs.
-```
-
 - Copy-on-write: mutating a shelf that shares storage with another (from a copy)
   detaches it first, leaving the other shelf untouched. See Example 2.
-- Only the `double` overload mutates storage directly; the others reassign `*this`
-  via the functional [`fillnull()`](fillnull.md). See the note above.
+- Every overload gives the same cells as the functional [`fillnull()`](fillnull.md)
+  and reassigns `*this` with them.
 - The `double` overload's error message includes the underscore:
   `"Shelf::fillnull_(double) is only valid for Series payload"` — a detail that
   differs from the functional form's own message for the same overload.
@@ -80,9 +72,9 @@ int main() {
 Output
 
 ```text
-0  0
-1  20
-2  0
+0  10
+1  0
+2  30
 ptype: Series
 ```
 <!-- /example -->
@@ -117,8 +109,8 @@ Output
 1  NULL
 ptype: Series
 
-0  99
-1  2
+0  1
+1  99
 ptype: Series
 ```
 <!-- /example -->

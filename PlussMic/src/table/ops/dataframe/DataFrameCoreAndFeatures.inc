@@ -3585,7 +3585,7 @@ DataFrame DataFrame::encode(
     if (any_invalid) {
       indicator_shelf = indicator_shelf.with_mask(bool_series_from_keep(valid));
     }
-    indicator_columns.emplace_back(prefix + level_key, std::move(indicator_shelf));
+    indicator_columns.emplace_back(prefix + shelf_scalar_string_at(levels, lvl), std::move(indicator_shelf));
   }
 
   std::vector<std::string> out_names;

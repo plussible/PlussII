@@ -94,11 +94,25 @@ static ParsedDT parse_datetime(std::string_view in) {
   // Match: Z, +HH:MM, -HH:MM, +HHMM, -HHMM
   std::string main = s;
   {
-    static const std::regex tz_re(R"((.*?)(Z|[+\-]\d{2}:?\d{2})$)");
-    std::smatch m;
-    if (std::regex_match(s, m, tz_re)) {
-      main = m[1].str();
-      const std::string tz = m[2].str();
+    // The suffix is found the way the pattern (.*?)(Z|[+\-]\d{2}:?\d{2})$ finds it: the longest tail of one of those forms, and none when the
+    // text holds a line break (a dot does not match one). A scan of the last six characters replaces the pattern, which cost several
+    // microseconds for every text.
+    const auto n = s.size();
+    const auto digit = [&](std::size_t i) { return std::isdigit(static_cast<unsigned char>(s[i])) != 0; };
+    const auto is_sign = [&](std::size_t i) { return s[i] == '+' || s[i] == '-'; };
+    std::size_t tail = 0;
+    if (s.find_first_of("\n\r") == std::string::npos) {
+      if (n >= 6 && is_sign(n - 6) && digit(n - 5) && digit(n - 4) && s[n - 3] == ':' && digit(n - 2) && digit(n - 1)) {
+        tail = 6;
+      } else if (n >= 5 && is_sign(n - 5) && digit(n - 4) && digit(n - 3) && digit(n - 2) && digit(n - 1)) {
+        tail = 5;
+      } else if (n >= 1 && s[n - 1] == 'Z') {
+        tail = 1;
+      }
+    }
+    if (tail != 0) {
+      main = s.substr(0, n - tail);
+      const std::string tz = s.substr(n - tail);
       if (tz == "Z") {
         p.has_tz = true;
         p.tz_offset_min = 0;

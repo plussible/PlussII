@@ -46,11 +46,28 @@ FAMILY_TITLES = {
     "merge": "Combining tables: unify, extend, join and combine",
     "labels": "Case labels: sets, find, has, duplicates, frequencies, sorting and aligning",
     "sql": "SQL statements on a table: select, aggregate, group, join",
+    "access": "Casts, per-cell callbacks and the table methods that rebuild, select or reshape columns",
     "ts": "Time series on two axes: arithmetic and comparison, reindexing, gap filling, sorting by time, z-scores, weighted windows, resampling",
 }
 
 # One paragraph of method for a family, written under its heading.
 FAMILY_NOTES = {
+    "access": """These calls run on 200,000 rows (the callbacks `map` and `transform` on 20,000, since each cell goes through a function). The casts turn text into
+numbers, numbers into text codes, ISO text into instants and nanosecond counts into durations; the pandas side makes the same values with `to_numeric`,
+`astype(str)`, `to_datetime` and `to_timedelta`. The table methods take the same frame of an id, a city (fifty values), an amount with a masked cell in one row
+of 17, a quantity and a group of 1,000 values. `has` of a number is missing where the cell is missing (pandas answers false; compared as missing).
+
+Defects found by this family and fixed: a `query` over a column with missing cells copied the whole validity mask for every row, so a text query of 200,000 rows took
+81 seconds (now 10 milliseconds; a test covers the answer); `fillnull_` on a column filled the cells that had a value and kept the missing ones, the opposite of
+`fillnull` (it now takes the same path; a test covers it); `encode` named each one-hot column with the internal key of the level, so the names held a control
+character where the level text belongs (`city_` plus a hidden byte plus `c00`), and now carry the plain text of the level; casting text to instants matched each
+text against a regular expression to find the zone suffix, and now reads the last characters of the text (the same suffixes, 14 times faster).
+`equals` compared every cell as text; it now compares cells in place for numbers and text.
+
+Calls still above twice the pandas time: the callbacks `map` and `transform` (each cell builds a one-cell value for the function), `tally` (the groups are counted
+through text keys), `update` and `match` (alignment by label for each column), `align` and `conform` of labels, `select` of conditions and `bucketize` (a pass per
+bound), and `equals`.
+""",
     "ts": """These calls run on a column of 200,000 observations about a minute apart, never at an exact multiple of it, with a masked cell in one row of 13 and a
 gap of fifty minutes after every thousand rows, so five-minute buckets include empty ones. The second axis holds every second instant of the first (exact
 matches), or the same instants 25 seconds later (no exact match, for the as-of modes: backward, forward and nearest). Arithmetic and comparison across two
@@ -149,6 +166,14 @@ def methods_of(r):
         if base == "window" and r["group"] == "frame":
             return ["dataframe-ts-window/" + r["op"].split("__")[1]]
         return [("shelf-ts/" if r["group"] == "series" else "dataframe-ts/") + base]
+    if r.get("family") == "access":
+        head, _, rest = r["op"].partition("__")
+        name = head + ("_" if rest.startswith("_") else "")
+        if name.startswith("cast_"):
+            return [("shelf-cast/" if r["group"] == "series" else "dataframe-cast/") + name[5:]]
+        if name == "window" and r["group"] == "frame":
+            return ["dataframe-ts/window"]
+        return [("shelf/" if r["group"] == "series" else "dataframe/") + name]
     if r.get("family") == "labels":
         return [("shelf-label/" if r["group"] == "series" else "dataframe-label/") + base]
     if r.get("family") == "sql":
@@ -211,6 +236,8 @@ def coverage(rows):
         got = by_method.get(key, [])
         if call is None:
             status = "no pandas equivalent"
+        elif reason == cov.STORED:
+            status = "stored value, not timed"
         elif not got:
             status = "not yet compared"
         elif all(is_ok(r) for r in got):
@@ -218,10 +245,10 @@ def coverage(rows):
         else:
             status = "compared, differs"
         records.append((family, directory, label, method, call, reason, status, got))
-        row = summary.setdefault(family, {"methods": 0, "agrees": 0, "differs": 0, "pending": 0, "none": 0})
+        row = summary.setdefault(family, {"methods": 0, "agrees": 0, "differs": 0, "pending": 0, "none": 0, "stored": 0})
         row["methods"] += 1
         row[{"compared, agrees": "agrees", "compared, differs": "differs", "not yet compared": "pending",
-             "no pandas equivalent": "none"}[status]] += 1
+             "no pandas equivalent": "none", "stored value, not timed": "stored"}[status]] += 1
     return records, summary
 
 
@@ -238,6 +265,8 @@ def verdict_of(family, method, reason, status, got):
     """The verdict column of the coverage table: what the status means for a reader who is asking whether the library or pandas is right."""
     if status == "no pandas equivalent":
         return "by design: no counterpart"
+    if status == "stored value, not timed":
+        return "agrees by definition: both return the value the object already holds; not timed"
     if status == "not yet compared":
         return "unresolved: not yet compared"
     designs = [r for r in got if r["status"] == "match (missing by design)"]
@@ -396,6 +425,9 @@ SPEED_BEFORE = [  # (family, group, op, PlussMic ms, pandas ms) of the first run
     ("ts", "frame", "fill_gaps__forward", 149.36, 0.94), ("ts", "frame", "fill_gaps__backward", 149.06, 1.00),
     ("ts", "series", "zscore_rolling__plain", 86.41, 6.62), ("ts", "frame", "zscore_rolling__plain", 85.45, 7.04),
     ("ts", "series", "add__exact", 12.99, 1.61), ("ts", "series", "div__exact", 13.00, 1.51),
+    ("access", "frame", "query__expression", 81527.2, 1.41), ("access", "series", "cast_timeline__iso", 639.958, 112.969),
+    ("access", "frame", "cast_timeline__iso", 1265.83, 225.316), ("access", "frame", "equals__same", 77.3888, 2.665),
+    ("access", "frame", "equals__different", 59.3095, 0.281),
     ("ts", "frame", "add__exact", 38.22, 4.24), ("ts", "frame", "align_to__exact", 40.23, 4.06),
     ("ts", "frame", "asfreq__last", 38.06, 2.57), ("ts", "frame", "insert_gaps__plain", 31.86, 2.05),
 ]
@@ -434,15 +466,15 @@ def main():
     slower = [r for r in rows if ratio(r) and ratio(r) > 2.0]
     records, summary = coverage(rows)
     write_coverage(records, os.path.join(ROOT, "Benchmarks", "PlussMic", "PANDAS_PARITY_COVERAGE.md"))
-    total = {k: sum(v[k] for v in summary.values()) for k in ["methods", "agrees", "differs", "pending", "none"]}
+    total = {k: sum(v[k] for v in summary.values()) for k in ["methods", "agrees", "differs", "pending", "stored", "none"]}
 
     def summary_line(f):
         v = summary[f]
-        return [f, str(v["methods"]), str(v["agrees"]), str(v["differs"]), str(v["pending"]), str(v["none"])]
+        return [f, str(v["methods"]), str(v["agrees"]), str(v["differs"]), str(v["pending"]), str(v["stored"]), str(v["none"])]
 
     cov_rows = list(summary)
-    cov_table = table(cov_rows, ["Family", "Methods", "Compared, agree", "Compared, differ", "Not yet compared", "No pandas equivalent"], summary_line)
-    cov_table += f"\n| **All** | **{total['methods']}** | **{total['agrees']}** | **{total['differs']}** | **{total['pending']}** | **{total['none']}** |"
+    cov_table = table(cov_rows, ["Family", "Methods", "Compared, agree", "Compared, differ", "Not yet compared", "Stored value, not timed", "No pandas equivalent"], summary_line)
+    cov_table += f"\n| **All** | **{total['methods']}** | **{total['agrees']}** | **{total['differs']}** | **{total['pending']}** | **{total['stored']}** | **{total['none']}** |"
 
     def acc(r):
         base = r["op"].split("__")[0]
@@ -528,7 +560,7 @@ values sit in the same places. Group and join results are lined up by key before
 
 @@REF[coverage] counts the public methods of `Shelf`, `DataFrame` and their accessors that this comparison covers. {total['agrees']} of the
 {total['methods']} methods are compared and agree, {total['differs']} are compared and differ, {total['pending']} have a pandas counterpart and are
-not compared yet, and {total['none']} have no pandas counterpart (the full list, with the pandas call or the reason for each method, is in
+not compared yet, {total['stored']} only return a value the object already holds (a count, a name or a type; listed and not timed, because timing a read of a stored number measures the clock), and {total['none']} have no pandas counterpart (the full list, with the pandas call or the reason for each method, is in
 [`PANDAS_PARITY_COVERAGE.md`](PANDAS_PARITY_COVERAGE.md)).
 
 @@TABLE[coverage] Accuracy: how many methods of each family are compared with pandas
@@ -705,6 +737,7 @@ env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family merg
 env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family labels --rows {meta['rows']} --repeats {meta['repeats']}
 env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family sql --rows {meta['rows']} --repeats {meta['repeats']}
 env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family ts --rows {meta['rows']} --repeats {meta['repeats']}
+env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family access --rows {meta['rows']} --repeats {meta['repeats']}
 python3 PlussMic/benchmarks/pandas_parity/report.py
 ```
 

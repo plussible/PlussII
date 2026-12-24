@@ -1111,11 +1111,8 @@ bool parse_bool_like(std::string_view text, bool& out) {
 }
 
 bool row_valid_for_shelf(const Shelf& t, std::int64_t row) {
-  if (!detail::has_mask(t)) {
-    return true;
-  }
-  const auto valid = detail::validity_mask(t)->host<bool>();
-  return valid[static_cast<std::size_t>(row)];
+  // One cell is read in place; copying the mask for each row made a query over a column with missing cells quadratic.
+  return detail::valid_at(t, row);
 }
 
 bool compare_numbers(double lhs, double rhs, QueryCompareOp op) {

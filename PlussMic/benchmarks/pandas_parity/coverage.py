@@ -135,9 +135,9 @@ equals: {o}.equals(other)
 copy: {o}.copy()
 rename: {o}.rename(...)
 rename_: {o}.rename(...) assigned back, the in-place form
-shape: {o}.shape
+shape: ~ {o}.shape
 defined: - whether the handle owns data; pandas objects always do
-to_string: {o}.to_string()
+to_string: - the text layout of a table differs by design; pandas prints its own format
 info: - prints a summary to a stream, the layout differs by design
 info_string: - the summary as text, the layout differs by design
 show: - prints the rendered table, the layout differs by design
@@ -167,7 +167,7 @@ bounded: - window with per-row bounds given by a function; pandas has no equival
 casefold: s.str.casefold()
 chars: s.str.slice(a, b, c)
 distinct: s.drop_duplicates()
-dtype: s.dtype
+dtype: ~ s.dtype
 encode: - base64 and hex text encodings; pandas str.encode gives bytes, not the same text
 ends: s.str.endswith(x)
 extract: s.str.extract(p)
@@ -181,9 +181,9 @@ length: s.str.len()
 lower: s.str.lower()
 lstrip: s.str.lstrip()
 matches: s.str.match(p)
-name: s.name
+name: ~ s.name
 named: - whether a name is attached; pandas keeps None for no name
-ncases: len(s)
+ncases: ~ len(s)
 nnan: np.isnan(s).sum()
 nneginf: np.isneginf(s).sum()
 nnull: s.isna().sum()
@@ -193,13 +193,13 @@ pad: s.str.pad(w)
 partition: s.str.partition(sep)
 ptype: - the payload family name; pandas has dtype
 rstrip: s.str.rstrip()
-size: s.size
+size: ~ s.size
 split: s.str.split(sep, expand=True)
 starts: s.str.startswith(x)
 strip: s.str.strip()
 titlecase: s.str.title()
-to_string: s.to_string()
-unname: s.rename(None)
+to_string: - the text layout of a column differs by design; pandas prints its own format
+unname: ~ s.rename(None)
 upper: s.str.upper()
 value: - wraps the shelf as a scalar holder; no counterpart
 weigh: s.rolling(n).apply(weighted mean)
@@ -218,20 +218,20 @@ conform: df.reindex(columns=other.columns)
 count_kinds: - counts missing, NaN and infinite cells per column; pandas has isna().sum() for missing only
 dropnull: df.dropna()
 drop: df.drop(columns=names)
-dtypes: df.dtypes
+dtypes: ~ df.dtypes
 encode: pd.get_dummies(df[col])
 extend: pd.concat([df, other])
 factor: pd.factorize(df[col])
 feataxis: - entry to the feature-name accessor, compared under its own methods
-features: df.columns
+features: ~ df.columns
 get: df.get(col)
 has: df.isin([v])
-height: len(df)
+height: ~ len(df)
 insert: df.insert(i, name, values)
 join: df.join(other, rsuffix="_right")
 labels: - entry to the label accessor, compared under its own methods
 lengthen: df.melt(id_vars=ids)
-length: df.size
+length: ~ df.size
 load: pd.read_csv(path)
 load_csv: pd.read_csv(path)
 load_excel: pd.read_excel(path)
@@ -240,9 +240,9 @@ load_parquet: pd.read_parquet(path)
 load_txt: pd.read_csv(path, sep=...)
 match: df.align(other)
 matrix: df.to_numpy()
-ncases: len(df)
-nfeatures: df.shape[1]
-observe: df.iloc[row]
+ncases: ~ len(df)
+nfeatures: ~ df.shape[1]
+observe: - a record card of text (type and value of each feature) for reading; pandas has no such card
 pivot: df.pivot(index=a, columns=b, values=v)
 pivot_table: df.pivot_table(index=a, columns=b, values=v, aggfunc=f)
 place: - moves a column next to another column; pandas has insert and reindex but no single call
@@ -267,7 +267,7 @@ unify: df.merge(other, left_on=a, right_on=b, how=h)
 unsqueeze: - wraps the frame in an Atlas, a PlussMic type
 unstack: df.unstack(level)
 unite: pd.concat([df, other], axis=1)
-width: df.shape[1]
+width: ~ df.shape[1]
 zoom: df.iloc[r0:r1, c0:c1]
 split: - random train and test split; the draw differs between generators
 """
@@ -430,7 +430,7 @@ yield: - ends the sort plan and returns the result; pandas sorts in one call
 LABEL = """
 align: o.align(other)
 codes: o.index.factorize()[0]
-depth: o.index.nlevels
+depth: ~ o.index.nlevels
 diff: o.index.difference(other)
 distinct: o.index.unique()
 drop: o.drop(labels)
@@ -444,7 +444,7 @@ isnull: o.index.isna()
 levels: o.index.levels
 map: o.index.map(fn)
 monotonic: o.index.is_monotonic_increasing
-names: o.index.names
+names: ~ o.index.names
 notnull: o.index.notna()
 order: o.index.argsort()
 part: o.index.get_level_values(i)
@@ -472,12 +472,12 @@ timeline: pd.to_datetime(o)
 
 CONTINGENCY = """
 condition: - restricts the table to cells that meet a condition; pandas selects on the crosstab result
-dims: ct.index.names + ct.columns.names
+dims: ~ ct.index.names + ct.columns.names
 facet: - splits a table by one dimension into slices; pandas selects with .xs
 freq: pd.crosstab(a, b)
 marginalize: pd.crosstab(a, b, margins=True)
-ndim: ct.ndim
-shape: ct.shape
+ndim: ~ ct.ndim
+shape: ~ ct.shape
 share: pd.crosstab(a, b, normalize=True)
 slice: ct.loc[...]
 to_array: ct.to_numpy()
@@ -537,7 +537,15 @@ FAMILIES = [
     ("DataFrame prepared SQL", "dataframe-sql-prepared", "DataFrameSqlPrepared", ("SQL",), "df"),
 ]
 
+# The reason that marks a method with a pandas counterpart that only returns a value the object already holds (a count, a name, a type):
+# the two answers are the same stored number, and timing a read of it measures the clock, so it is listed and not timed.
+STORED = "stored value"
+
 BLOCKS = {name: value for name, value in globals().items() if name.isupper() and isinstance(value, str)}
+
+
+def tidy(call, obj):
+    return call.replace("{o}", obj).replace("o.", obj + ".").replace("o1.", obj + "1.").replace("o2.", obj + "2.")
 
 
 def parse(block, obj):
@@ -548,8 +556,10 @@ def parse(block, obj):
         rest = rest.strip()
         if rest.startswith("- "):
             out[name] = (None, rest[2:])
+        elif rest.startswith("~ "):
+            out[name] = (tidy(rest[2:], obj), STORED)
         else:
-            out[name] = (rest.replace("{o}", obj).replace("o.", obj + ".").replace("o1.", obj + "1.").replace("o2.", obj + "2."), None)
+            out[name] = (tidy(rest, obj), None)
     return out
 
 

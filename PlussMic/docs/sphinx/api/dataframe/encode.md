@@ -135,15 +135,15 @@ Output
 4    | 5     NULL    50   
 --------------------------
 [5 cs x 3 feat]
-=========================================================
-     | id    city_Accra  city_Tema  city_Kumasi  score
----------------------------------------------------------
-0    | 1     true         false       false         10   
-1    | 2     false        true        false         20   
-2    | 3     true         false       false         30   
-3    | 4     false        false       true          40   
-4    | 5     NULL         NULL        NULL          50   
----------------------------------------------------------
+======================================================
+     | id    city_Accra  city_Tema  city_Kumasi  score
+------------------------------------------------------
+0    | 1     true        false      false        10   
+1    | 2     false       true       false        20   
+2    | 3     true        false      false        30   
+3    | 4     false       false      true         40   
+4    | 5     NULL        NULL       NULL         50   
+------------------------------------------------------
 [5 cs x 5 feat]
 ```
 <!-- /example -->
@@ -178,15 +178,15 @@ int main() {
 Output
 
 ```text
-============================================
-     | id    city_Tema  city_Kumasi  score
---------------------------------------------
-0    | 1     false       false         10   
-1    | 2     true        false         20   
-2    | 3     false       false         30   
-3    | 4     false       true          40   
-4    | 5     NULL        NULL          50   
---------------------------------------------
+==========================================
+     | id    city_Tema  city_Kumasi  score
+------------------------------------------
+0    | 1     false      false        10   
+1    | 2     true       false        20   
+2    | 3     false      false        30   
+3    | 4     false      true         40   
+4    | 5     NULL       NULL         50   
+------------------------------------------
 [5 cs x 4 feat]
 ```
 <!-- /example -->
