@@ -95,3 +95,55 @@ jobs:
           else
             python PlussTils/tools/notebook/smoke_test.py "$PREFIX" --use-installed
           fi
+
+  smoke-windows:
+    runs-on: windows-2022
+    timeout-minutes: 90
+    env:
+      JUPYTER_DATA_DIR: ${{ github.workspace }}\jupyter-data
+      PLUSS_PYTHON: python
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: PlussTils/tools/notebook
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Download the archive
+        uses: actions/download-artifact@v4
+        with:
+          name: plussii-cpp-windows-2022
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ github.token }}
+          path: archive
+
+      - name: Unpack
+        shell: pwsh
+        run: |
+          Expand-Archive (Get-ChildItem archive\*.zip).FullName -DestinationPath unpacked
+          $prefix = (Get-ChildItem unpacked -Directory).FullName
+          "PREFIX=$prefix" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+          # The kernel of this repository, in place of the one the archive carries, when asked to.
+          if ("${{ inputs.repo_kernel }}" -eq "true") {
+            Copy-Item PlussTils\tools\notebook\*.py, PlussTils\tools\notebook\engine.cpp "$prefix\share\pluss\notebook" -Force
+          }
+
+      - name: Install Jupyter's Python packages
+        run: python -m pip install ipykernel jupyter_client
+
+      - name: Register the kernel with pluss kernel install
+        run: |
+          & "$env:PREFIX\bin\pluss.exe" kernel install
+          Get-ChildItem "$env:JUPYTER_DATA_DIR\kernels\pluss"
+
+      - name: Check the kernel with pluss kernel check
+        run: |
+          python PlussTils\tools\notebook\test_kernel_check.py
+          python PlussTils\tools\notebook\test_kernel_niche.py "$env:PREFIX\bin\pluss.exe"
+          & "$env:PREFIX\bin\pluss.exe" kernel check
+          & "$env:PREFIX\bin\pluss.exe" kernel list
+
+      - name: Run the notebook smoke test
+        run: python PlussTils\tools\notebook\smoke_test.py "$env:PREFIX" --use-installed

@@ -32,6 +32,8 @@ NAME_PATTERN = re.compile(r"^[a-z0-9][a-z0-9._-]*$")
 
 def kernel_library(name):
     """Where the kernel called `name` keeps its shared library: one per kernel, so installing one never replaces another's."""
+    if sys.platform == "win32":
+        return os.path.join(os.path.expanduser("~"), ".pluss", "kernels", name, "pluss_all.dll")
     suffix = ".dylib" if sys.platform == "darwin" else ".so"
     return os.path.join(os.path.expanduser("~"), ".pluss", "kernels", name, "libpluss_all" + suffix)
 
@@ -95,9 +97,10 @@ def find_clang_repl():
     if found:
         return found
     places = ["/opt/homebrew/opt/llvm/bin", "/usr/local/opt/llvm/bin", "/usr/lib/llvm/bin"]
+    places += [os.path.join(os.environ.get(variable, ""), "LLVM", "bin") for variable in ("ProgramFiles", "ProgramFiles(x86)") if os.environ.get(variable)]
     places += ["/usr/lib/llvm-%d/bin" % v for v in range(25, 16, -1)]
     for folder in places:
-        candidate = os.path.join(folder, "clang-repl")
+        candidate = os.path.join(folder, "clang-repl.exe" if sys.platform == "win32" else "clang-repl")
         if os.path.exists(candidate):
             return candidate
     return None
@@ -116,12 +119,15 @@ def sysroot_works(clang_repl, sysroot):
 
 ENGINE_NAME = "pluss-engine"
 # What a Linux machine needs to build the engine, named in the message when it cannot be built there.
-ENGINE_PACKAGES = "macOS: brew install llvm; Ubuntu: sudo apt install libclang-cpp18-dev llvm-18-dev"
+ENGINE_PACKAGES = ("the engine is not built on Windows" if sys.platform == "win32"
+                   else "macOS: brew install llvm; Ubuntu: sudo apt install libclang-cpp18-dev llvm-18-dev")
 
 
 def build_engine(clang_repl, output):
     """Builds engine.cpp into `output` against the LLVM that provides clang_repl: the engine that keeps earlier cells
     when a cell throws. (True, "") when it was built, (False, why) when it could not be (the kernel then uses clang-repl)."""
+    if sys.platform == "win32":
+        return False, "LLVM for Windows does not carry the libraries the engine is built against"
     prefix = os.path.dirname(os.path.dirname(os.path.realpath(clang_repl)))
     if not os.path.exists(os.path.join(prefix, "include", "clang", "Interpreter", "Interpreter.h")):
         return False, "clang's development headers are not in %s (%s)" % (prefix, ENGINE_PACKAGES)
@@ -349,8 +355,8 @@ def main():
               % ("" if kernel_follow_current() else " yet", kernel_follow_current() or "nothing", os.path.join(args.prefix, "bin", "pluss")))
     # Earlier installers kept one library for every kernel in ~/.pluss; once no kernel uses it, it is only taking room.
     in_use = {(spec.env or {}).get("PLUSS_LIBRARY") for _, spec in pluss_kernels()}
-    for suffix in (".dylib", ".so"):
-        old_library = os.path.join(os.path.expanduser("~"), ".pluss", "libpluss_all" + suffix)
+    for suffix in (".dylib", ".so", ".dll"):
+        old_library = os.path.join(os.path.expanduser("~"), ".pluss", ("pluss_all" if suffix == ".dll" else "libpluss_all") + suffix)
         if os.path.exists(old_library) and old_library not in in_use:
             os.remove(old_library)
     # The same checks as `pluss kernel check`. VS Code needs one setting to ask the kernel for completions; it is added

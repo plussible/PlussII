@@ -12,6 +12,25 @@ import subprocess
 import sys
 
 
+def visual_studio_environment():
+    """Puts the Visual Studio library and include folders in the environment when they are not there yet (a plain
+    terminal has none), by running the command file Visual Studio provides for it and reading what it set."""
+    if os.environ.get("LIB"):
+        return
+    vswhere = os.path.join(os.environ.get("ProgramFiles(x86)", r"C:\Program Files (x86)"), "Microsoft Visual Studio", "Installer", "vswhere.exe")
+    if not os.path.exists(vswhere):
+        sys.exit("Visual Studio (or its Build Tools) was not found: the notebook needs its libraries to join PlussII into one DLL")
+    root = subprocess.run([vswhere, "-latest", "-products", "*", "-property", "installationPath"], capture_output=True, text=True).stdout.strip()
+    batch = os.path.join(root, "VC", "Auxiliary", "Build", "vcvars64.bat")
+    if not root or not os.path.exists(batch):
+        sys.exit("Visual Studio was found, but not its C++ tools (VC\\Auxiliary\\Build\\vcvars64.bat): add the C++ workload")
+    text = subprocess.run('cmd /c ""%s" >nul && set"' % batch, capture_output=True, text=True, shell=True).stdout
+    for line in text.splitlines():
+        name, _, value = line.partition("=")
+        if name.upper() in ("LIB", "INCLUDE", "LIBPATH", "PATH"):
+            os.environ[name.upper() if name.upper() != "PATH" else "PATH"] = value
+
+
 def windows_library(prefix, output):
     """The Windows form: one DLL that exports every function and variable of PlussII's own libraries.
 
@@ -19,6 +38,7 @@ def windows_library(prefix, output):
     export list is read from the libraries themselves; a DLL holds up to 65,535 names and PlussII's come to about thirty
     thousand."""
     import shutil
+    visual_studio_environment()
     lib_dir = os.path.join(prefix, "lib")
     own = sorted(glob.glob(os.path.join(lib_dir, "*.lib")))
     native = sorted(glob.glob(os.path.join(lib_dir, "pluss-native", "*.lib")))

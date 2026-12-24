@@ -22,7 +22,7 @@ import subprocess
 import sys
 import time
 
-LIBRARY = "libpluss_all." + ("dylib" if sys.platform == "darwin" else "so")
+LIBRARY = "pluss_all.dll" if sys.platform == "win32" else "libpluss_all." + ("dylib" if sys.platform == "darwin" else "so")
 ENGINE = "pluss-engine"
 
 

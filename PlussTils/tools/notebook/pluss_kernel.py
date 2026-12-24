@@ -19,6 +19,7 @@ kernel.json:
 """
 import atexit
 import ctypes
+import glob
 import hashlib
 import os
 import platform
@@ -117,6 +118,31 @@ shown operator,(T&& value, shown) {
 inline void display(shown) {}
 }  // namespace pluss::nb
 '''
+
+
+# The engine on Windows finds the standard library's functions in the runtime DLLs it has loaded; one registration function
+# that the headers declare is in no DLL, so it is given here before they are read.
+WINDOWS_PRELUDE = "namespace std { class _Facet_base; void __cdecl _Facet_Register(_Facet_base*) {} }\n"
+
+
+def windows_runtime_libraries():
+    """The C++ runtime DLLs the engine loads before PlussII's library: from the newest Visual Studio redistributable folder
+    when there is one (the one that matches the headers), otherwise from the system."""
+    system = os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "System32")
+    folder = system
+    vswhere = os.path.join(os.environ.get("ProgramFiles(x86)", r"C:\Program Files (x86)"), "Microsoft Visual Studio", "Installer", "vswhere.exe")
+    if os.path.exists(vswhere):
+        try:
+            root = subprocess.run([vswhere, "-latest", "-products", "*", "-property", "installationPath"],
+                                  capture_output=True, text=True, timeout=60).stdout.strip()
+        except (OSError, subprocess.SubprocessError):
+            root = ""
+        found = sorted(glob.glob(os.path.join(root, "VC", "Redist", "MSVC", "*", "x64", "Microsoft.VC*.CRT"))) if root else []
+        if found:
+            folder = found[-1]
+    names = [(system, "ucrtbase.dll")] + [(folder, name) for name in
+             ("vcruntime140.dll", "vcruntime140_1.dll", "msvcp140.dll", "msvcp140_1.dll", "msvcp140_2.dll", "msvcp140_atomic_wait.dll")]
+    return [os.path.join(where, name) for where, name in names if os.path.exists(os.path.join(where, name))]
 
 
 class EngineStopped(RuntimeError):
@@ -722,6 +748,10 @@ class PlussKernel(Kernel):
             cmd += ["-Xcc", "-I" + include]
         for folder in user_include_dirs():  # the notebook's own headers
             cmd += ["-Xcc", "-I" + folder]
+        if sys.platform == "win32":
+            # The libraries are built against the dynamic C++ runtime, and statics are not made thread-safe: the thread-local
+            # guard variable they would use is one the engine cannot resolve.
+            cmd += ["-Xcc", "-fms-runtime-lib=dll", "-Xcc", "-fno-threadsafe-statics", "-Xcc", "-w", "-Xcc", "-D_CRT_SECURE_NO_WARNINGS"]
         if sys.platform.startswith("linux") and platform.machine() in ("aarch64", "arm64"):
             # Atomics become calls to libgcc helpers (__aarch64_ldadd4_*) that the engine's JIT cannot link.
             cmd += ["-Xcc", "-mno-outline-atomics"]
@@ -737,7 +767,7 @@ class PlussKernel(Kernel):
         repl = os.environ.get("PLUSS_CLANG_REPL", "")
         candidates = [explicit] if explicit else []
         if repl:
-            candidates.append(os.path.join(os.path.dirname(repl), "clang++"))
+            candidates.append(os.path.join(os.path.dirname(repl), "clang++.exe" if sys.platform == "win32" else "clang++"))
         candidates.append(shutil.which("clang++"))
         clang = next((c for c in candidates if c and os.path.exists(c)), None)
         if clang is None:
@@ -749,8 +779,10 @@ class PlussKernel(Kernel):
         include = os.environ.get("PLUSS_INCLUDE")
         if include:
             flags += ["-I", include]
+        if sys.platform == "win32":
+            flags += ["-fms-runtime-lib=dll", "-fno-threadsafe-statics", "-w", "-D_CRT_SECURE_NO_WARNINGS"]
         flags += SURFACE_DEFINES + shlex.split(os.environ.get("PLUSS_EXTRA_FLAGS", ""))
-        return ClangCompleter(clang, flags, PRELUDE)
+        return ClangCompleter(clang, flags, (WINDOWS_PRELUDE if sys.platform == "win32" else "") + PRELUDE)
 
     # ---- the user's own headers and their implementations ---------------------------------------
 
@@ -904,14 +936,17 @@ class PlussKernel(Kernel):
     def _build_user_library(self, implementation, headers, dirs):
         """Compiles one implementation file into a shared library kept beside the kernel's own, named by its content, so
         the same code is built once. (path, "") when it built, ("", the compiler's report) when it did not."""
-        flags = self._plain_flags() + include_flags(dirs) + ["-fPIC", "-shared", "-O1", "-w"]
+        flags = self._plain_flags() + include_flags(dirs) + ["-shared", "-O1", "-w"] + ([] if sys.platform == "win32" else ["-fPIC"])
+        if sys.platform == "win32":
+            # A DLL of the user's code calls PlussII through the import library made beside the engine's DLL.
+            flags += ["-fuse-ld=lld", os.path.splitext(os.environ.get("PLUSS_LIBRARY", ""))[0] + ".lib"]
         if sys.platform == "darwin":
             flags += ["-Wl,-undefined,dynamic_lookup"]  # PlussII's own symbols come from the engine's loaded library
         digest = hashlib.sha1("|".join([self._read(implementation)] + [self._read(h) for h in sorted(headers)] + flags).encode("utf-8")).hexdigest()[:16]
         library = os.environ.get("PLUSS_LIBRARY", "")
         folder = os.path.join(os.path.dirname(library), "user") if library else scratch_folder("pluss_user_")
         os.makedirs(folder, exist_ok=True)
-        output = os.path.join(folder, "%s_%s%s" % (os.path.splitext(os.path.basename(implementation))[0], digest, ".dylib" if sys.platform == "darwin" else ".so"))
+        output = os.path.join(folder, "%s_%s%s" % (os.path.splitext(os.path.basename(implementation))[0], digest, ".dll" if sys.platform == "win32" else ".dylib" if sys.platform == "darwin" else ".so"))
         if not os.path.exists(output):
             staged = "%s.%d.tmp" % (output, os.getpid())
             done = subprocess.run([self._completer.clang, *flags, implementation, "-o", staged], capture_output=True, text=True, timeout=600)
@@ -920,7 +955,7 @@ class PlussKernel(Kernel):
                     os.remove(staged)
                 return "", done.stderr.strip()
             os.replace(staged, output)
-            old = sorted((os.path.join(folder, n) for n in os.listdir(folder) if n.endswith((".dylib", ".so"))), key=os.path.getmtime, reverse=True)
+            old = sorted((os.path.join(folder, n) for n in os.listdir(folder) if n.endswith((".dylib", ".so", ".dll"))), key=os.path.getmtime, reverse=True)
             for stale in old[24:]:
                 os.remove(stale)
         return output, digest
@@ -988,8 +1023,11 @@ class PlussKernel(Kernel):
         self._cells = scratch_folder("pluss_cells_")
         self._count = 0
         # %lib is a command of its own; everything else goes in as a file.
+        if sys.platform == "win32":
+            for library in windows_runtime_libraries():
+                self._send("%lib " + library + "\n")
         self._send("%lib " + os.environ["PLUSS_LIBRARY"] + "\n")
-        self._run_text(PRELUDE)
+        self._run_text((WINDOWS_PRELUDE if sys.platform == "win32" else "") + PRELUDE)
         if self._completer is not None:
             self._completer.reset()
             # Compile the prelude into a precompiled header in the background, so the first completion is not slow.
@@ -1403,7 +1441,7 @@ class PlussKernel(Kernel):
             return self._fail(silent, "KeyboardInterrupt", message, message)
         stopped = None
         try:
-            if self._proc and self._proc.poll() is None:
+            if self._proc and self._proc.poll() is None and sys.platform != "win32":  # Windows has no way to stop one cell: the engine restarts
                 os.kill(self._proc.pid, signal.SIGINT)
                 stopped = self._collect_until_end(10)
         except (OSError, KeyboardInterrupt):
