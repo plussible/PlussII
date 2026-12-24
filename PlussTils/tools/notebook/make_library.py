@@ -12,7 +12,50 @@ import subprocess
 import sys
 
 
+def windows_library(prefix, output):
+    """The Windows form: one DLL that exports every function and variable of PlussII's own libraries.
+
+    The libraries of the download are joined whole, the third-party ones beside them only as far as they are used. The
+    export list is read from the libraries themselves; a DLL holds up to 65,535 names and PlussII's come to about thirty
+    thousand."""
+    import shutil
+    lib_dir = os.path.join(prefix, "lib")
+    own = sorted(glob.glob(os.path.join(lib_dir, "*.lib")))
+    native = sorted(glob.glob(os.path.join(lib_dir, "pluss-native", "*.lib")))
+    if not own:
+        sys.exit("no libraries under " + lib_dir)
+    nm = shutil.which("llvm-nm") or sys.exit("llvm-nm was not found (it comes with LLVM)")
+    link = shutil.which("lld-link") or sys.exit("lld-link was not found (it comes with LLVM)")
+    skip = ("??_C@_", "__real@", "__xmm@", "__imp_", "$", ".", "__")
+    code, data = set(), set()
+    for lib in own:
+        text = subprocess.run([nm, "-g", "--defined-only", lib], check=True, capture_output=True, text=True).stdout
+        for line in text.splitlines():
+            parts = line.split()
+            if len(parts) < 2 or len(parts[-2]) != 1 or not parts[-2].isalpha():
+                continue
+            kind, name = parts[-2], parts[-1]
+            if name.startswith(skip):
+                continue
+            (data if kind in "DdBbRrCcVv" else code).add(name)
+    code -= data
+    if len(code) + len(data) > 65535:
+        sys.exit("PlussII has %d names to export, and a DLL holds 65,535" % (len(code) + len(data)))
+    definition = os.path.splitext(output)[0] + ".def"
+    with open(definition, "w") as out:
+        out.write("EXPORTS\n")
+        out.writelines("    %s\n" % name for name in sorted(code))
+        out.writelines("    %s DATA\n" % name for name in sorted(data))
+    cmd = [link, "/DLL", "/NOLOGO", "/MACHINE:X64", "/OUT:" + output, "/DEF:" + definition, "/IMPLIB:" + os.path.splitext(output)[0] + ".lib"]
+    cmd += ["/WHOLEARCHIVE:" + lib for lib in own] + native
+    cmd += ["ws2_32.lib", "crypt32.lib", "bcrypt.lib", "user32.lib", "gdi32.lib", "shell32.lib", "ole32.lib", "advapi32.lib", "wldap32.lib", "normaliz.lib"]
+    subprocess.run(cmd, check=True)
+    print("wrote", output, "with", len(code) + len(data), "exported names")
+
+
 def main(prefix, output):
+    if platform.system() == "Windows":
+        return windows_library(prefix, output)
     libs = sorted(glob.glob(os.path.join(prefix, "lib", "*.a"))) + sorted(glob.glob(os.path.join(prefix, "lib", "pluss-native", "*.a")))
     shared = sorted(glob.glob(os.path.join(prefix, "lib", "*.dylib"))) + sorted(glob.glob(os.path.join(prefix, "lib", "*.so")))
     if not libs:
