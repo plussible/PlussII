@@ -35,7 +35,7 @@ if done.returncode:
     sys.exit(1)
 resource = subprocess.run([compiler, "-print-resource-dir"], capture_output=True, text=True).stdout.strip()
 base = ["-std=c++20", "-fms-runtime-lib=dll", "-fno-threadsafe-statics", "-w", "-D_CRT_SECURE_NO_WARNINGS", "-resource-dir", resource]
-cells = ['#include <iostream>\n#include <stdexcept>\nnamespace std { class _Facet_base; void __cdecl _Facet_Register(_Facet_base*) {} }\nint kept = 5;\nstd::cout << "hello " << kept << std::endl;',
+cells = ['#include <iostream>\n#include <stdexcept>\nnamespace std { class _Facet_base; void __cdecl _Facet_Register(_Facet_base*) {} }\n#include <cstdlib>\nvoid operator delete(void* p, std::size_t) noexcept { std::free(p); }\nint kept = 5;\nstd::cout << "hello " << kept << std::endl;',
          'throw std::runtime_error("boom");',
          'std::cout << "after " << kept << std::endl;']
 env = dict(os.environ)

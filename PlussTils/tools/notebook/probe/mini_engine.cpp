@@ -22,7 +22,7 @@ int main(int argc, const char** argv) {
   std::cerr << "engine ready" << std::endl;
   for (std::string line; std::getline(std::cin, line);) {
     if (line.empty()) continue;
-    if (line.rfind("%lib ", 0) == 0) { llvm::consumeError((*interpreter)->LoadDynamicLibrary(line.substr(5).c_str())); continue; }
+    if (line.rfind("%lib ", 0) == 0) { if (auto e = (*interpreter)->LoadDynamicLibrary(line.substr(5).c_str())) llvm::errs() << "lib error " << line << ": " << llvm::toString(std::move(e)) << "\n"; continue; }
     try {
       if (auto e = (*interpreter)->ParseAndExecute(line)) llvm::errs() << "error: " << llvm::toString(std::move(e)) << "\n";
       std::cerr << "cell done" << std::endl;
