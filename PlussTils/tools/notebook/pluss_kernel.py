@@ -933,6 +933,43 @@ class PlussKernel(Kernel):
             self._user_headers[header] = current
         return ""
 
+    def _link_user_dll(self, flags, implementation, output):
+        """On Windows a DLL exports only what it is told to, so the implementation is compiled to an object, its names are
+        read from it, and every one is exported (a script's build has all of them in one program). The result is the
+        compiler's process, whose return code and messages the caller reads."""
+        flags = [f for f in flags if f != "-shared" and not f.endswith(".lib") and f != "-fuse-ld=lld"]
+        libraries = [f for f in self._user_link_inputs()]
+        clang = self._completer.clang
+        obj = output + ".obj"
+        done = subprocess.run([clang, *flags, "-c", implementation, "-o", obj], capture_output=True, text=True, timeout=600)
+        if done.returncode != 0:
+            return done
+        nm = os.path.join(os.path.dirname(clang), "llvm-nm.exe")
+        listing = subprocess.run([nm, "-g", "--defined-only", obj], capture_output=True, text=True, timeout=120).stdout
+        names = {"code": set(), "data": set()}
+        for line in listing.splitlines():
+            parts = line.split()
+            if len(parts) == 3 and not parts[2].startswith(("??_C@", "__real@", "__xmm@", "$", ".")):
+                names["data" if parts[1] in "DBR" else "code"].add(parts[2])
+        definition = output + ".def"
+        with open(definition, "w") as handle:
+            handle.write("EXPORTS\n")
+            handle.writelines("    %s\n" % name for name in sorted(names["code"] - names["data"]))
+            handle.writelines("    %s DATA\n" % name for name in sorted(names["data"]))
+        done = subprocess.run([clang, "-shared", "-fuse-ld=lld", "-fms-runtime-lib=dll", obj, *libraries, "-Wl,/DEF:" + definition, "-o", output],
+                              capture_output=True, text=True, timeout=600)
+        for leftover in (obj, definition, os.path.splitext(output)[0] + ".lib", os.path.splitext(output)[0] + ".exp"):
+            if os.path.exists(leftover):
+                os.remove(leftover)
+        return done
+
+    @staticmethod
+    def _user_link_inputs():
+        """The import library made beside the engine's DLL: what a DLL of the user's code calls PlussII through."""
+        library = os.environ.get("PLUSS_LIBRARY", "")
+        imports = os.path.splitext(library)[0] + ".lib"
+        return [imports] if library and os.path.exists(imports) else []
+
     def _build_user_library(self, implementation, headers, dirs):
         """Compiles one implementation file into a shared library kept beside the kernel's own, named by its content, so
         the same code is built once. (path, "") when it built, ("", the compiler's report) when it did not."""
@@ -949,7 +986,10 @@ class PlussKernel(Kernel):
         output = os.path.join(folder, "%s_%s%s" % (os.path.splitext(os.path.basename(implementation))[0], digest, ".dll" if sys.platform == "win32" else ".dylib" if sys.platform == "darwin" else ".so"))
         if not os.path.exists(output):
             staged = "%s.%d.tmp" % (output, os.getpid())
-            done = subprocess.run([self._completer.clang, *flags, implementation, "-o", staged], capture_output=True, text=True, timeout=600)
+            if sys.platform == "win32":
+                done = self._link_user_dll(flags, implementation, staged)
+            else:
+                done = subprocess.run([self._completer.clang, *flags, implementation, "-o", staged], capture_output=True, text=True, timeout=600)
             if done.returncode != 0:
                 if os.path.exists(staged):
                     os.remove(staged)
