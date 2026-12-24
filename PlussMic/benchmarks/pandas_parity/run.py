@@ -86,12 +86,52 @@ def pandas_ops(an, b, k, family="core"):
         ("frame", "rank"): lambda: frm(ab.rank()), ("frame", "drop_duplicates"): lambda: frm(df.drop_duplicates(subset=["k"])),
     }
     return {"core": lambda: core, "elementwise": lambda: elementwise_ops(an, b, k), "reductions": lambda: reduction_ops(an, b, k),
-            "text": lambda: text_ops(an, b, k), "calendar": lambda: calendar_ops(an, b, k), "missing": lambda: missing_ops(an, b, k), "group": lambda: group_ops(an, b, k), "sort": lambda: sort_ops(an, b, k), "window": lambda: window_ops(an, b, k)}[family]()
+            "text": lambda: text_ops(an, b, k), "calendar": lambda: calendar_ops(an, b, k), "missing": lambda: missing_ops(an, b, k), "group": lambda: group_ops(an, b, k), "sort": lambda: sort_ops(an, b, k), "window": lambda: window_ops(an, b, k), "reshape": lambda: reshape_ops(an, b, k)}[family]()
 
 
 class Lazy:
     def __init__(self, resolve):
         self.resolve = resolve
+
+
+def reshape_ops(an, b, k):
+    rows = min(len(an), 200000)
+    i = np.arange(rows)
+    r = (i % 1000).astype(np.float64); c = ((i // 1000) % 10).astype(np.float64)
+    v = ((i * 37) % 1009) / 7.0
+    w = ((i * 91) % 1013) / 3.0
+    w = np.where((i % 31) == 5, np.nan, w)
+    df = pd.DataFrame({"r": r, "c": c, "v": v, "w": w})
+    uniq = df.iloc[:10000]
+    wide = pd.DataFrame({"x%d" % j: ((np.arange(2000) * (j + 3)) % 997) / 5.0 for j in range(50)})
+    name = lambda x: str(int(x)) if float(x).is_integer() else str(x)
+    wideframe = lambda d: {name(c): d[c].to_numpy(dtype=np.float64) for c in d.columns}
+    def pt(values, agg):
+        d = df.pivot_table(index="r", columns="c", values=values, aggfunc=agg)
+        return wideframe(d)
+    def pt2():
+        d = df.pivot_table(index="r", columns="c", values=["v", "w"], aggfunc="sum")
+        return {"%s_sum :: %s" % (a, name(cc)): d[(a, cc)].to_numpy(dtype=np.float64) for a, cc in d.columns}
+    def stack():
+        d = df[["v", "w"]]
+        return {"value": np.concatenate([d["v"].to_numpy(), d["w"].to_numpy()])}
+    def lengthen():
+        m = df.melt(id_vars=["r", "c"], value_vars=["v", "w"], var_name="feature", value_name="value")
+        return {x: m[x].to_numpy(dtype=np.float64) for x in ("r", "c", "value")}
+    ops = {}
+    F = lambda nm, fn: ops.__setitem__(("frame", nm), fn)
+    F("pivot_table__sum", lambda: pt("v", "sum"))
+    F("pivot_table__mean", lambda: pt("v", "mean"))
+    F("pivot_table__count", lambda: pt("w", "count"))
+    F("pivot_table__min", lambda: pt("v", "min"))
+    F("pivot_table__max", lambda: pt("v", "max"))
+    F("pivot_table__two_values", pt2)
+    F("pivot__plain", lambda: wideframe(uniq.pivot(index="r", columns="c", values="v")))
+    F("stack__plain", stack)
+    F("lengthen__plain", lengthen)
+    F("transpose__plain", lambda: {str(j): wide.T[j].to_numpy(dtype=np.float64) for j in wide.T.columns})
+    F("contingency__plain", lambda: wideframe(pd.crosstab(df["r"], df["c"])))
+    return ops
 
 
 def window_ops(an, b, k):

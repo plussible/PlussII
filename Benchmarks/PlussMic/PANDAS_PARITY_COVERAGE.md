@@ -202,7 +202,7 @@ or *unresolved* (not yet compared, or a difference nobody has judged).
 | DataFrame | `combine` | `df.combine_first(other)` | not yet compared | unresolved: not yet compared |  |
 | DataFrame | `compare` | `df.ne(x)` | compared, agrees | agrees; by design, a missing input stays missing where pandas answers false | `compare scalar` |
 | DataFrame | `conform` | `df.reindex(columns=other.columns)` | not yet compared | unresolved: not yet compared |  |
-| DataFrame | `contingency` | `pd.crosstab(a, b)` | not yet compared | unresolved: not yet compared |  |
+| DataFrame | `contingency` | `pd.crosstab(a, b)` | compared, agrees | agrees | `contingency plain` |
 | DataFrame | `copy` | `df.copy()` | not yet compared | unresolved: not yet compared |  |
 | DataFrame | `corr` | `df.corr()` | compared, agrees | agrees | `corr` |
 | DataFrame | `corr_with` | `df.corrwith(other)` | compared, agrees | agrees | `corr_with pearson` |
@@ -273,7 +273,7 @@ or *unresolved* (not yet compared, or a difference nobody has judged).
 | DataFrame | `land` | `df & other` | compared, agrees | agrees; by design, a missing input stays missing where pandas answers false | `land frame` |
 | DataFrame | `le` | `df.le(x)` | compared, agrees | agrees; by design, a missing input stays missing where pandas answers false | `le scalar` |
 | DataFrame | `length` | `df.size` | not yet compared | unresolved: not yet compared |  |
-| DataFrame | `lengthen` | `df.melt(id_vars=ids)` | not yet compared | unresolved: not yet compared |  |
+| DataFrame | `lengthen` | `df.melt(id_vars=ids)` | compared, agrees | agrees | `lengthen plain` |
 | DataFrame | `load` | `pd.read_csv(path)` | not yet compared | unresolved: not yet compared |  |
 | DataFrame | `load_csv` | `pd.read_csv(path)` | not yet compared | unresolved: not yet compared |  |
 | DataFrame | `load_excel` | `pd.read_excel(path)` | not yet compared | unresolved: not yet compared |  |
@@ -306,8 +306,8 @@ or *unresolved* (not yet compared, or a difference nobody has judged).
 | DataFrame | `nt` | entry to the text accessor, compared under its own methods | no pandas equivalent | by design: no counterpart |  |
 | DataFrame | `observe` | `df.iloc[row]` | not yet compared | unresolved: not yet compared |  |
 | DataFrame | `percentiles` | `df.quantile([0.25, 0.5, 0.75])` | compared, agrees | agrees | `percentiles five` |
-| DataFrame | `pivot` | `df.pivot(index=a, columns=b, values=v)` | not yet compared | unresolved: not yet compared |  |
-| DataFrame | `pivot_table` | `df.pivot_table(index=a, columns=b, values=v, aggfunc=f)` | not yet compared | unresolved: not yet compared |  |
+| DataFrame | `pivot` | `df.pivot(index=a, columns=b, values=v)` | compared, agrees | agrees | `pivot plain` |
+| DataFrame | `pivot_table` | `df.pivot_table(index=a, columns=b, values=v, aggfunc=f)` | compared, agrees | agrees | `pivot_table sum`, `pivot_table mean`, `pivot_table count`, `pivot_table min`, `pivot_table max`, `pivot_table two_values` |
 | DataFrame | `place` | moves a column next to another column; pandas has insert and reindex but no single call | no pandas equivalent | by design: no counterpart |  |
 | DataFrame | `plot` | drawing, not a value | no pandas equivalent | by design: no counterpart |  |
 | DataFrame | `plot3d` | drawing, not a value | no pandas equivalent | by design: no counterpart |  |
@@ -359,7 +359,7 @@ or *unresolved* (not yet compared, or a difference nobody has judged).
 | DataFrame | `sort` | entry to the sort accessor, compared under its own methods | no pandas equivalent | by design: no counterpart | `sort plain`, `sort descending`, `sort ties`, `sort ties_descending`, `sort nulls_last`, `sort ascending`, `sort nulls_first`, `sort descending_nulls_first`, `sort two_keys`, `sort two_keys_descending`, `sort then`, `sort then_descending`, `sort head`, `sort tail`, `sort two_keys_head`, `sort text`, `sort text_descending`, `sort` |
 | DataFrame | `split` | random train and test split; the draw differs between generators | no pandas equivalent | by design: no counterpart |  |
 | DataFrame | `sql` | runs SQL on the frame; pandas needs a separate SQL engine | no pandas equivalent | by design: no counterpart |  |
-| DataFrame | `stack` | `df.stack()` | not yet compared | unresolved: not yet compared |  |
+| DataFrame | `stack` | `df.stack()` | compared, agrees | agrees | `stack plain` |
 | DataFrame | `std` | `df.std()` | compared, agrees | agrees | `std cases`, `std features`, `std ddof0`, `std` |
 | DataFrame | `sub` | `df.sub(x)` | compared, agrees | agrees | `sub scalar`, `sub frame` |
 | DataFrame | `sum` | `df.sum()` | compared, agrees | agrees | `sum cases`, `sum features`, `sum keepnull`, `sum` |
@@ -372,7 +372,7 @@ or *unresolved* (not yet compared, or a difference nobody has judged).
 | DataFrame | `to_string` | `df.to_string()` | not yet compared | unresolved: not yet compared |  |
 | DataFrame | `top` | `df.nlargest(n)` | compared, agrees | agrees | `top plain` |
 | DataFrame | `transform` | `df.transform(fn)` | not yet compared | unresolved: not yet compared |  |
-| DataFrame | `transpose` | `df.T` | not yet compared | unresolved: not yet compared |  |
+| DataFrame | `transpose` | `df.T` | compared, agrees | agrees | `transpose plain` |
 | DataFrame | `truediv` | `df.truediv(x)` | compared, agrees | agrees | `truediv scalar` |
 | DataFrame | `ts` | entry to the time-series accessor, compared under its own methods | no pandas equivalent | by design: no counterpart |  |
 | DataFrame | `unify` | `df.merge(other, left_on=a, right_on=b, how=h)` | compared, agrees | agrees | `merge` |

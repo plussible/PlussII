@@ -427,6 +427,14 @@ bool extract_numeric_value(const pluss::Series& s, std::int64_t idx, double& out
   }
 }
 
+// One number written the way a "{:.Ng}" field writes it, without the per-call set-up of the output engine (a table of 200,000 rows
+// builds a text key for every cell of its key columns).
+std::string printf_text_(const char* format, double value) {
+  char buffer[40];
+  const int length = std::snprintf(buffer, sizeof(buffer), format, value);
+  return std::string(buffer, static_cast<std::size_t>(length));
+}
+
 std::string series_scalar_string_at(const pluss::Series& s, std::int64_t row) {
   const auto* base = s.raw_data();
   switch (s.scalar_type()) {
@@ -439,7 +447,7 @@ std::string series_scalar_string_at(const pluss::Series& s, std::int64_t row) {
     case pluss::codem::ScalarType::Int32:
       return pluss::tils::OutputEngine::format("{}", reinterpret_cast<const std::int32_t*>(base)[row]);
     case pluss::codem::ScalarType::Int64:
-      return pluss::tils::OutputEngine::format("{}", reinterpret_cast<const std::int64_t*>(base)[row]);
+      return std::to_string(reinterpret_cast<const std::int64_t*>(base)[row]);
     case pluss::codem::ScalarType::UInt8:
       return pluss::tils::OutputEngine::format("{}", static_cast<unsigned>(reinterpret_cast<const std::uint8_t*>(base)[row]));
     case pluss::codem::ScalarType::UInt16:
@@ -461,11 +469,11 @@ std::string series_scalar_string_at(const pluss::Series& s, std::int64_t row) {
     case pluss::codem::ScalarType::Float32:
       return std::isnan(reinterpret_cast<const float*>(base)[row])
           ? std::string("NaN")
-          : pluss::tils::OutputEngine::format("{:.8g}", reinterpret_cast<const float*>(base)[row]);
+          : printf_text_("%.8g", static_cast<double>(reinterpret_cast<const float*>(base)[row]));
     case pluss::codem::ScalarType::Float64:
       return std::isnan(reinterpret_cast<const double*>(base)[row])
           ? std::string("NaN")
-          : pluss::tils::OutputEngine::format("{:.12g}", reinterpret_cast<const double*>(base)[row]);
+          : printf_text_("%.12g", reinterpret_cast<const double*>(base)[row]);
     case pluss::codem::ScalarType::Complex64: {
       const auto v = reinterpret_cast<const pluss::codem::Complex64*>(base)[row];
       return pluss::tils::OutputEngine::format("({:.6g}{:+.6g}j)", v.real(), v.imag());

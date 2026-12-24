@@ -830,9 +830,10 @@ bool extract_numeric_value(const pluss::Series& s, std::int64_t idx, double& out
 
 std::string shelf_scalar_string_at(const Shelf& t, std::int64_t row) {
   auto format_float = [](double value, int precision) {
-    std::ostringstream oss;
-    oss << std::setprecision(precision) << std::defaultfloat << value;
-    return oss.str();
+    // "%.*g" writes the same text as a default-float stream of that precision, without building a stream for every cell.
+    char buffer[40];
+    const int length = std::snprintf(buffer, sizeof(buffer), "%.*g", precision, value);
+    return std::string(buffer, static_cast<std::size_t>(length));
   };
   auto series_scalar_string_at = [&](const pluss::Series& s, std::int64_t idx) -> std::string {
     const auto* base = s.raw_data();

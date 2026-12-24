@@ -1177,3 +1177,38 @@ TEST_CASE("diff of a column follows each pair of cells, with and without a mask"
     }
   }
 }
+
+TEST_CASE("stack of a table over many rows labels each long row with its case and feature, and a pivot reads back the cells", "[stack][pivot]") {
+  using pluss::table::DataFrame;
+  using pluss::table::Shelf;
+  const int n = 6000;
+  std::vector<double> a(n), b(n), r(n), c(n);
+  for (int i = 0; i < n; ++i) {
+    a[static_cast<std::size_t>(i)] = i * 0.25;
+    b[static_cast<std::size_t>(i)] = -static_cast<double>(i) / 3.0;
+    r[static_cast<std::size_t>(i)] = i % 100;
+    c[static_cast<std::size_t>(i)] = (i / 100) % 3;
+  }
+  const DataFrame frame({{"a", Shelf(pluss::make_series(a))}, {"b", Shelf(pluss::make_series(b))}});
+  const auto stacked = frame.stack();
+  REQUIRE(stacked.ncases() == 2 * n);
+  const auto values = stacked.features("value").as_series().host<double>();
+  const auto labels = stacked.labels().values().as_note();
+  for (int i : {0, 1, 17, 2999, 5999}) {
+    CHECK(values[static_cast<std::size_t>(i)] == a[static_cast<std::size_t>(i)]);
+    CHECK(values[static_cast<std::size_t>(n + i)] == b[static_cast<std::size_t>(i)]);
+    CHECK(labels.at(i).find("a") != std::string_view::npos);
+    CHECK(labels.at(n + i).find("b") != std::string_view::npos);
+  }
+  const DataFrame table({{"r", Shelf(pluss::make_series(r))}, {"c", Shelf(pluss::make_series(c))}, {"v", Shelf(pluss::make_series(a))}});
+  const auto pivoted = table.pivot_table("r", "c", "v", DataFrame::GroupOp::Sum);
+  REQUIRE(pivoted.ncases() == 100);
+  // r = 5 appears at rows 5, 105, 205, ...; with c = (i / 100) % 3 the rows of c = 0 are 5, 305, 605, ...
+  double expected = 0.0;
+  for (int i = 5; i < n; i += 100) if ((i / 100) % 3 == 0) expected += a[static_cast<std::size_t>(i)];
+  const auto column0 = pivoted.features("0").as_series().host<double>();
+  const auto index = pivoted.labels().values().as_note();
+  for (std::int64_t row = 0; row < pivoted.ncases(); ++row) {
+    if (index.at(row) == "5") CHECK(column0[static_cast<std::size_t>(row)] == expected);
+  }
+}

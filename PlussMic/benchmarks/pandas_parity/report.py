@@ -42,10 +42,16 @@ FAMILY_TITLES = {
     "group": "Group-by",
     "sort": "Sorting",
     "window": "Time series: shifts, returns, rolling, expanding and exponential windows",
+    "reshape": "Reshaping: pivot, pivot table, stack, lengthen, transpose and the contingency table",
 }
 
 # One paragraph of method for a family, written under its heading.
 FAMILY_NOTES = {
+    "reshape": """The reshape calls run on a table of 200,000 rows with `r` (1,000 values), `c` (10 values), `v` (no missing cell) and `w` (a missing cell in one
+row of 31). Every pair of `r` and `c` holds 20 rows, so the pivot tables aggregate; `pivot` runs on the first 10,000 rows, where every pair occurs once
+(it refuses a pair that repeats). The pivot results are compared cell by cell with the columns named by the values of `c`; the row names of PlussMic are
+case labels, and the pandas row index is not compared. `stack` and `lengthen` are compared on the value column (`lengthen` also on `r` and `c`), and
+`transpose` runs on a table of 2,000 rows and 50 columns. The contingency table counts the rows of every pair.""",
     "window": """The window calls run on a column `a` (a missing cell in one row of 31) and on `b`, with 1,000,000 rows. A moving window of 10 rows (1,000 for
 `mean_wide`) has one observation as its least (`min_periods=1`) unless the row names `min_count`; `std` and `var` need two. The returns calls run on
 `b` shifted above zero so that the ratios and logarithms are defined. The exponential calls use `alpha` 0.1 (0.9 for `alpha_large`); `not_adjusted`
@@ -294,6 +300,9 @@ SPEED_BEFORE = [  # (family, group, op, PlussMic ms, pandas ms) of the first run
     ("text", "series", "has__regex", 98.541, 46.6641),
     ("text", "series", "extract__plain", 229.004, 117.9927),
     # seventh pass: the ratios of the run that came before it
+    ("reshape", "frame", "stack__plain", 367.449, 0.82),
+    ("reshape", "frame", "pivot__plain", 12.9325, 1.29),
+    ("reshape", "frame", "pivot_table__sum", 20.9021, 7.46),
     ("window", "series", "lag__one", 0.574, 0.6742),
     ("window", "series", "lag__five", 1.446, 0.6678),
     ("window", "series", "lead__one", 1.546, 0.7275),
@@ -584,10 +593,18 @@ same way. The second reason was in the table calls: each column was made on anot
 thread, so the library never reused its buffer and every call paid for fresh memory. The columns of a table are now made one after another, and a table
 costs the sum of its columns (a column of `lag` takes 0.3 ms, a table of two takes 0.56 ms). All 531 comparisons still agree.
 
-No call is more than twice as slow as pandas now. The calls that stay near pandas, and are bound by what they do, are:
+No call of the earlier families is more than twice as slow as pandas now. The calls that stay near pandas, and are bound by what they do, are:
 
 - The regex calls `count`, `replace` and `split`, 0.8 to 1.3 times: they are bound by the standard regular-expression engine.
 - `lag` and `lead` of a table, 1.5 times: pandas shifts the table as one block in 0.4 ms, and PlussMic makes each column and its flags.
+
+The reshape family came in with three slow calls. `stack` took 367 ms: giving each long row its case and feature as a label read the cell of every level
+through a lookup by name for each row and wrote each number through a text stream; the levels are now looked up once, the rows are written side by side,
+and a number is written with one formatted print (the same text), which brought it to about 13 ms. The key of every pivot row and column was built with
+the output engine, which sets up its options for each cell; it is now written directly, and the pivot table and the pivot of 10,000 rows lost about a
+third of their time. `stack` still costs 20 times pandas, because pandas concatenates the columns and builds no labels, while PlussMic writes a label
+for each of the 400,000 long rows; the pivot calls are also slower than pandas (2 and 5 times) because their row and column keys are built as text.
+`transpose` and `lengthen` and the contingency table are faster than pandas, and all 11 reshape comparisons agree.
 
 ## Reproduce
 
@@ -601,6 +618,7 @@ env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family miss
 env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family group --rows {meta['rows']} --repeats {meta['repeats']}
 env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family sort --rows {meta['rows']} --repeats {meta['repeats']}
 env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family window --rows {meta['rows']} --repeats {meta['repeats']}
+env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family reshape --rows {meta['rows']} --repeats {meta['repeats']}
 python3 PlussMic/benchmarks/pandas_parity/report.py
 ```
 

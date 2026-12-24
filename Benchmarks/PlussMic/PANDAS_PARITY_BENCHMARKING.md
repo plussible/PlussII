@@ -26,8 +26,8 @@ values sit in the same places. Group and join results are lined up by key before
 
 ## Coverage
 
-Table 1 counts the public methods of `Shelf`, `DataFrame` and their accessors that this comparison covers. 344 of the
-701 methods are compared and agree, 0 are compared and differ, 274 have a pandas counterpart and are
+Table 1 counts the public methods of `Shelf`, `DataFrame` and their accessors that this comparison covers. 350 of the
+701 methods are compared and agree, 0 are compared and differ, 268 have a pandas counterpart and are
 not compared yet, and 83 have no pandas counterpart (the full list, with the pandas call or the reason for each method, is in
 [`PANDAS_PARITY_COVERAGE.md`](PANDAS_PARITY_COVERAGE.md)).
 
@@ -36,7 +36,7 @@ not compared yet, and 83 have no pandas counterpart (the full list, with the pan
 | Family | Methods | Compared, agree | Compared, differ | Not yet compared | No pandas equivalent |
 | --- | --- | --- | --- | --- | --- |
 | Shelf | 175 | 109 | 0 | 38 | 28 |
-| DataFrame | 200 | 105 | 0 | 63 | 32 |
+| DataFrame | 200 | 111 | 0 | 57 | 32 |
 | Shelf text | 24 | 23 | 0 | 0 | 1 |
 | DataFrame text | 24 | 16 | 0 | 7 | 1 |
 | Shelf calendar | 32 | 31 | 0 | 1 | 0 |
@@ -58,14 +58,14 @@ not compared yet, and 83 have no pandas counterpart (the full list, with the pan
 | DataFrame case selection | 7 | 0 | 0 | 6 | 1 |
 | DataFrame SQL | 2 | 0 | 0 | 0 | 2 |
 | DataFrame prepared SQL | 1 | 0 | 0 | 0 | 1 |
-| **All** | **701** | **344** | **0** | **274** | **83** |
+| **All** | **701** | **350** | **0** | **268** | **83** |
 
 ## Summary
 
-Across 531 calls, 531 agree and 0 do not. The largest relative difference among calls that have values to compare is 4.5e-10 (`rolling var`).
-PlussMic was faster in 471 calls, up to two times slower in 60, and more than two times slower in 0. The widest gap is
-`merge` on a table, at 1.9 times the pandas time, so it is the first call to examine.
-The slowest ten calls are `merge` (1.9 times), `fillinvalid plain` (1.9 times), `csmax plain` (1.7 times), `csmin plain` (1.7 times), `put scalar` (1.7 times), `sum` (1.7 times), `ndistinct plain` (1.6 times), `any false` (1.6 times), `radd scalar` (1.6 times), `rdiv scalar` (1.5 times).
+Across 542 calls, 542 agree and 0 do not. The largest relative difference among calls that have values to compare is 4.5e-10 (`rolling var`).
+PlussMic was faster in 474 calls, up to two times slower in 66, and more than two times slower in 2. The widest gap is
+`stack plain` on a table, at 20.0 times the pandas time, so it is the first call to examine.
+The slowest ten calls are `stack plain` (20.0 times), `pivot plain` (4.7 times), `pivot_table count` (2.0 times), `pivot_table max` (1.9 times), `merge` (1.9 times), `fillinvalid plain` (1.9 times), `pivot_table two_values` (1.9 times), `pivot_table min` (1.8 times), `pivot_table sum` (1.7 times), `pivot_table mean` (1.7 times).
 
 ## Where the two libraries differ by design
 
@@ -1308,6 +1308,48 @@ is pandas's `adjust=False` and `ignore_nulls` is `ignore_na=True`. The frame cal
 | `expanding mean` | table | 17.04 | 13.11 | 0.77 |
 | `ewm mean` | table | 14.87 | 4.74 | 0.32 |
 
+## Reshaping: pivot, pivot table, stack, lengthen, transpose and the contingency table
+
+The reshape calls run on a table of 200,000 rows with `r` (1,000 values), `c` (10 values), `v` (no missing cell) and `w` (a missing cell in one
+row of 31). Every pair of `r` and `c` holds 20 rows, so the pivot tables aggregate; `pivot` runs on the first 10,000 rows, where every pair occurs once
+(it refuses a pair that repeats). The pivot results are compared cell by cell with the columns named by the values of `c`; the row names of PlussMic are
+case labels, and the pandas row index is not compared. `stack` and `lengthen` are compared on the value column (`lengthen` also on `r` and `c`), and
+`transpose` runs on a table of 2,000 rows and 50 columns. The contingency table counts the rows of every pair.
+
+11 of the 11 calls in this family agree. Table 20 gives the accuracy of each call and Table 21 its time.
+
+**Table 20. Accuracy: reshaping: pivot, pivot table, stack, lengthen, transpose and the contingency table, PlussMic against pandas**
+
+| Call | Object | Result length | Largest absolute difference | Largest relative difference | Result |
+| --- | --- | --- | --- | --- | --- |
+| `pivot_table sum` | table | 1000 | 4.5e-13 | 3.5e-16 | agree |
+| `pivot_table mean` | table | 1000 | 2.8e-14 | 4.4e-16 | agree |
+| `pivot_table count` | table | 1000 | 0 | 0 | agree |
+| `pivot_table min` | table | 1000 | 0 | 0 | agree |
+| `pivot_table max` | table | 1000 | 0 | 0 | agree |
+| `pivot_table two_values` | table | 1000 | 9.1e-13 | 3.5e-16 | agree |
+| `pivot plain` | table | 1000 | 0 | 0 | agree |
+| `stack plain` | table | 400000 | 0 | 0 | agree |
+| `lengthen plain` | table | 400000 | 0 | 0 | agree |
+| `transpose plain` | table | 50 | 0 | 0 | agree |
+| `contingency plain` | table | 1000 | 0 | 0 | agree |
+
+**Table 21. Performance: reshaping: pivot, pivot table, stack, lengthen, transpose and the contingency table, 1,000,000 values**
+
+| Call | Object | pandas (ms) | PlussMic (ms) | PlussMic divided by pandas |
+| --- | --- | --- | --- | --- |
+| `pivot_table sum` | table | 7.79 | 13.58 | 1.74 |
+| `pivot_table mean` | table | 7.84 | 13.53 | 1.73 |
+| `pivot_table count` | table | 6.93 | 13.73 | 1.98 |
+| `pivot_table min` | table | 7.62 | 13.76 | 1.80 |
+| `pivot_table max` | table | 7.18 | 13.75 | 1.92 |
+| `pivot_table two_values` | table | 7.67 | 14.32 | 1.87 |
+| `pivot plain` | table | 1.18 | 5.50 | 4.66 |
+| `stack plain` | table | 0.68 | 13.48 | 19.96 |
+| `lengthen plain` | table | 8.05 | 4.98 | 0.62 |
+| `transpose plain` | table | 110.75 | 2.84 | 0.03 |
+| `contingency plain` | table | 62.93 | 12.62 | 0.20 |
+
 
 ## Differences found and fixed
 
@@ -1331,9 +1373,9 @@ against the running recursion. The rows in this report are from the run after th
 ## Speed fixes
 
 A first run showed calls that were many times slower than pandas. Each was traced to its cause and fixed in the library, with a test; the
-rows in this report are from the run after the fixes. Table 20 lists the ratio (PlussMic time over pandas time) before and after.
+rows in this report are from the run after the fixes. Table 22 lists the ratio (PlussMic time over pandas time) before and after.
 
-**Table 20. Performance: calls that were slower than pandas, before and after the fixes**
+**Table 22. Performance: calls that were slower than pandas, before and after the fixes**
 | Family | Group | Call | Ratio before | Ratio after | PlussMic ms before | PlussMic ms after |
 | --- | --- | --- | ---: | ---: | ---: | ---: |
 | core | frame | `filter` | 127.1 | 0.49 | 848.00 | 2.39 |
@@ -1426,6 +1468,9 @@ rows in this report are from the run after the fixes. Table 20 lists the ratio (
 | group | series | `transform__specs` | 2.2 | 0.28 | 44.83 | 5.22 |
 | text | series | `has__regex` | 2.1 | 0.58 | 98.54 | 27.33 |
 | text | series | `extract__plain` | 1.9 | 0.65 | 229.00 | 75.66 |
+| reshape | frame | `stack__plain` | 448.1 | 19.96 | 367.45 | 13.48 |
+| reshape | frame | `pivot__plain` | 10.0 | 4.66 | 12.93 | 5.50 |
+| reshape | frame | `pivot_table__sum` | 2.8 | 1.74 | 20.90 | 13.58 |
 | window | series | `lag__one` | 0.9 | 0.42 | 0.57 | 0.32 |
 | window | series | `lag__five` | 2.2 | 0.46 | 1.45 | 0.30 |
 | window | series | `lead__one` | 2.1 | 0.42 | 1.55 | 0.29 |
@@ -1541,10 +1586,18 @@ same way. The second reason was in the table calls: each column was made on anot
 thread, so the library never reused its buffer and every call paid for fresh memory. The columns of a table are now made one after another, and a table
 costs the sum of its columns (a column of `lag` takes 0.3 ms, a table of two takes 0.56 ms). All 531 comparisons still agree.
 
-No call is more than twice as slow as pandas now. The calls that stay near pandas, and are bound by what they do, are:
+No call of the earlier families is more than twice as slow as pandas now. The calls that stay near pandas, and are bound by what they do, are:
 
 - The regex calls `count`, `replace` and `split`, 0.8 to 1.3 times: they are bound by the standard regular-expression engine.
 - `lag` and `lead` of a table, 1.5 times: pandas shifts the table as one block in 0.4 ms, and PlussMic makes each column and its flags.
+
+The reshape family came in with three slow calls. `stack` took 367 ms: giving each long row its case and feature as a label read the cell of every level
+through a lookup by name for each row and wrote each number through a text stream; the levels are now looked up once, the rows are written side by side,
+and a number is written with one formatted print (the same text), which brought it to about 13 ms. The key of every pivot row and column was built with
+the output engine, which sets up its options for each cell; it is now written directly, and the pivot table and the pivot of 10,000 rows lost about a
+third of their time. `stack` still costs 20 times pandas, because pandas concatenates the columns and builds no labels, while PlussMic writes a label
+for each of the 400,000 long rows; the pivot calls are also slower than pandas (2 and 5 times) because their row and column keys are built as text.
+`transpose` and `lengthen` and the contingency table are faster than pandas, and all 11 reshape comparisons agree.
 
 ## Reproduce
 
@@ -1558,6 +1611,7 @@ env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family miss
 env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family group --rows 1000000 --repeats 9
 env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family sort --rows 1000000 --repeats 9
 env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family window --rows 1000000 --repeats 9
+env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family reshape --rows 1000000 --repeats 9
 python3 PlussMic/benchmarks/pandas_parity/report.py
 ```
 

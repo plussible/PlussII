@@ -710,18 +710,24 @@ Shelf pivot_apply_fill_(const Shelf& source,
   PLUSS_FAIL("DataFrame::pivot_table: unsupported pivot fill dispatch");
 }
 
-std::string pivot_level_key_(const Shelf& key, std::int64_t row) {
+// One level of a key is "0;" for a missing cell and "1<length>:<text>;" otherwise, written straight into the key.
+void pivot_append_level_key_(std::string& out, const Shelf& key, std::int64_t row) {
   if (!detail::valid_at(key, row)) {
-    return "0;";
+    out += "0;";
+    return;
   }
   const auto token = shelf_scalar_string_at(key, row);
-  return pluss::tils::OutputEngine::format("1{}:{};", token.size(), token);
+  out += '1';
+  out += std::to_string(token.size());
+  out += ':';
+  out += token;
+  out += ';';
 }
 
 std::string pivot_combo_key_(std::span<const Shelf> keys, std::int64_t row) {
   std::string out;
   for (const auto& key : keys) {
-    out += pivot_level_key_(key, row);
+    pivot_append_level_key_(out, key, row);
   }
   return out;
 }

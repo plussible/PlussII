@@ -2611,18 +2611,25 @@ DataFrame DataFrame::set_caselbl(const SetLabelOptions& options) const {
   if (names.size() == 1) {
     case_values = detail::clear_labels(axis.levels.front().values).unname();
   } else {
-    std::vector<std::string> labels;
-    labels.reserve(static_cast<std::size_t>(ncases()));
-    for (std::int64_t r = 0; r < ncases(); ++r) {
-      std::string label;
-      for (std::size_t i = 0; i < names.size(); ++i) {
-        if (i > 0) {
-          label.append(options.separator.data(), options.separator.size());
-        }
-        label += shelf_scalar_string_at(features(names[i]), r);
-      }
-      labels.push_back(std::move(label));
+    // The levels are looked up once, and each row writes its own label, so the rows are made side by side when there are enough of them.
+    std::vector<Shelf> level_shelves;
+    level_shelves.reserve(names.size());
+    for (const auto& name : names) {
+      level_shelves.push_back(features(name));
     }
+    std::vector<std::string> labels(static_cast<std::size_t>(ncases()));
+    pluss::mic::for_row_pieces(ncases(), pluss::mic::costly_row_pieces(ncases()), [&](std::int64_t begin, std::int64_t end) {
+      for (std::int64_t r = begin; r < end; ++r) {
+        std::string label;
+        for (std::size_t i = 0; i < level_shelves.size(); ++i) {
+          if (i > 0) {
+            label.append(options.separator.data(), options.separator.size());
+          }
+          label += shelf_scalar_string_at(level_shelves[i], r);
+        }
+        labels[static_cast<std::size_t>(r)] = std::move(label);
+      }
+    });
     case_values = make_note_shelf(labels);
   }
 
