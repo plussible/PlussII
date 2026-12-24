@@ -139,12 +139,12 @@ int main(int argc, const char** argv) {
   builder.SetCompilerArgs(args);
   auto compiler = builder.CreateCpp();
   if (!compiler) { llvm::errs() << "compiler: " << llvm::toString(compiler.takeError()) << "\n"; return 1; }
-  auto builder = std::make_unique<llvm::orc::LLJITBuilder>();
-  builder->setObjectLinkingLayerCreator([](llvm::orc::ExecutionSession& es, const llvm::Triple&) -> llvm::Expected<std::unique_ptr<llvm::orc::ObjectLayer>> {
+  auto jit_builder = std::make_unique<llvm::orc::LLJITBuilder>();
+  jit_builder->setObjectLinkingLayerCreator([](llvm::orc::ExecutionSession& es, const llvm::Triple&) -> llvm::Expected<std::unique_ptr<llvm::orc::ObjectLayer>> {
     return std::make_unique<llvm::orc::RTDyldObjectLinkingLayer>(es, [] { return std::make_unique<Near>(); });
   });
   llvm::Error make_error = llvm::Error::success();
-  auto made = std::make_unique<Windows>(std::move(*compiler), make_error, std::move(builder));
+  auto made = std::make_unique<Windows>(std::move(*compiler), make_error, std::move(jit_builder));
   if (make_error) { llvm::errs() << "interpreter: " << llvm::toString(std::move(make_error)) << "\n"; return 1; }
   auto& interpreter = *made;
   
