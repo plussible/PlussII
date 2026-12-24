@@ -577,6 +577,15 @@ pls = TOP / "pls"
 write(pls, "sum.pls", '#include <iostream>\nint main() {\n    let values = pluss::make_series({1.0, 2.0, 3.0});\n    let total = values.sum();\n    std::cout << total.item<double>() << std::endl;\n}\n')
 r = run("run", "sum.pls", cwd=pls)
 check("a .pls file with let runs", r.returncode == 0 and last_line(r) == "6", r)
+write(pls, "several.pls", '#include <iostream>\nlet spread(const let& values) {\n    return values.min(), values.max(), values.mean();\n}\nint main() {\n    let values = pluss::make_series({3.0, 9.0, 6.0});\n    let low, high, _ = spread(values);\n    std::cout << low.item<double>() << " to " << high.item<double>() << std::endl;\n}\n')
+r = run("run", "several.pls", cwd=pls)
+check("a let function returns several results and _ drops one", r.returncode == 0 and last_line(r) == "3 to 9", r)
+write(pls, "names.pls", '#include <pluss/tils/kit/output.h>\n#include <iostream>\nint main() {\n    pluss::tils::OutputEngine out;\n    double total = 8.0;\n    int count = 3, width = 9, precision = 2;\n    std::cout << out.format("{total=} mean {total / count:{width}.{precision}f}") << std::endl;\n}\n')
+r = run("run", "names.pls", cwd=pls)
+check("a format pattern reads its names and fields from the code", r.returncode == 0 and last_line(r) == "total=8 mean      2.67", r)
+write(pls, "broken.pls", 'int main() {\n    let x = pluss::make_series({1.0});\n    return undefined_name;\n}\n')
+r = run("check", "broken.pls", cwd=pls)
+check("pluss check names the error in a .pls file", r.returncode != 0 and "undefined_name" in r.stdout + r.stderr, r)
 
 # ---- tests: arguments, a file no target names, a file git does not know -----------------------------------------
 given = TOP / "given"
