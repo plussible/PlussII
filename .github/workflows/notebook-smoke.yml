@@ -57,6 +57,10 @@ jobs:
           prefix=$(dirname "$(dirname "$(find "$PWD" -path '*/bin/pluss' | head -1)")")
           echo "PREFIX=$prefix" >> "$GITHUB_ENV"
           chmod +x "$prefix/bin/pluss"
+          # The kernel of this repository, in place of the one the archive carries, when asked to.
+          if [ "${{ inputs.repo_kernel }}" = "true" ]; then
+            cp "$GITHUB_WORKSPACE"/PlussTils/tools/notebook/*.py "$GITHUB_WORKSPACE"/PlussTils/tools/notebook/engine.cpp "$prefix/share/pluss/notebook/"
+          fi
 
       - name: Install Jupyter's Python packages
         run: python -m pip install ipykernel jupyter_client
