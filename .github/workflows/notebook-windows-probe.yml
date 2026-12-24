@@ -23,6 +23,15 @@ jobs:
             llvmdev=20.1.8
             zlib
             python=3.11
+      - name: Runtime source
+        shell: pwsh
+        run: |
+          $root = Get-ChildItem "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Tools\MSVC" -Directory | Sort-Object Name | Select-Object -Last 1
+          $src = Join-Path $root.FullName "crt\src\vcruntime"
+          Write-Host "SRC $src"
+          Get-ChildItem $src -Filter "*.cpp" | Where-Object { $_.Name -match "frame|ehhelpers|ehstate|ehdata" } | Select-Object Name, Length
+          Select-String -Path "$src\frame.cpp" -Pattern "BuildCatchObject|dispCatchObj|dispFrame|OffsetToAddress|CatchIt" | Select-Object -First 40 | ForEach-Object { "$($_.LineNumber): $($_.Line.Trim())" }
+          Select-String -Path "$src\*.h","$src\*.cpp" -Pattern "define OffsetToAddress|OffsetToAddress\(" | Select-Object -First 8 | ForEach-Object { "$($_.Path | Split-Path -Leaf):$($_.LineNumber): $($_.Line.Trim())" }
       - name: Engine
         shell: pwsh
         run: |
