@@ -215,5 +215,6 @@ int main(int argc, char** argv) {
 #include "family_reshape.inc"
 #include "family_merge.inc"
 #include "family_labels.inc"
+#include "family_sql.inc"
   return 0;
 }

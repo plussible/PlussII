@@ -186,7 +186,7 @@ or *unresolved* (not yet compared, or a difference nobody has judged).
 | Shelf | `window` | `s.rolling(n).agg(op)` | not yet compared | unresolved: not yet compared |  |
 | DataFrame | `abs` | `df.abs()` | compared, agrees | agrees | `abs plain` |
 | DataFrame | `add` | `df.add(x)` | compared, agrees | agrees | `add scalar`, `add frame` |
-| DataFrame | `aggregate` | `df.agg(spec)` | not yet compared | unresolved: not yet compared |  |
+| DataFrame | `aggregate` | `df.agg(spec)` | compared, agrees | agrees | `aggregate whole`, `aggregate group`, `aggregate having` |
 | DataFrame | `align` | `df.align(other)` | compared, agrees | agrees | `align plain` |
 | DataFrame | `all` | `df.all()` | compared, agrees | agrees | `all true` |
 | DataFrame | `any` | `df.any()` | compared, agrees | agrees | `any mixed` |
@@ -266,7 +266,7 @@ or *unresolved* (not yet compared, or a difference nobody has judged).
 | DataFrame | `isneginf` | `np.isneginf(df)` | compared, agrees | agrees | `isneginf plain` |
 | DataFrame | `isnull` | `df.isna()` | compared, agrees | agrees | `isnull plain` |
 | DataFrame | `isposinf` | `np.isposinf(df)` | compared, agrees | agrees | `isposinf plain` |
-| DataFrame | `join` | `df.join(other, rsuffix="_right")` | compared, agrees | agrees | `join plain` |
+| DataFrame | `join` | `df.join(other, rsuffix="_right")` | compared, agrees | agrees | `join plain`, `join second_source`, `join left` |
 | DataFrame | `kindelize` | conversion to another PlussMic type | no pandas equivalent | by design: no counterpart |  |
 | DataFrame | `kurtosis` | `df.kurt()` | compared, agrees | agrees | `kurtosis cases` |
 | DataFrame | `labels` | entry to the label accessor, compared under its own methods | no pandas equivalent | by design: no counterpart |  |
@@ -346,7 +346,7 @@ or *unresolved* (not yet compared, or a difference nobody has judged).
 | DataFrame | `scan` | the engine behind cumsum, cumprod, cummax and cummin, which are compared one by one | no pandas equivalent | by design: no counterpart |  |
 | DataFrame | `scribbelize` | conversion to another PlussMic type | no pandas equivalent | by design: no counterpart |  |
 | DataFrame | `se` | `df.sem()` | compared, agrees | agrees | `se cases`, `se features` |
-| DataFrame | `select` | `np.select(conditions, choices)` | not yet compared | unresolved: not yet compared |  |
+| DataFrame | `select` | `np.select(conditions, choices)` | compared, agrees | agrees | `select filter`, `select expression`, `select order_limit`, `select distinct` |
 | DataFrame | `set` | `df[name] = values` | compared, agrees | agrees | `set shelf` |
 | DataFrame | `set_` | `df[name] = values` | not yet compared | unresolved: not yet compared |  |
 | DataFrame | `shape` | `df.shape` | not yet compared | unresolved: not yet compared |  |

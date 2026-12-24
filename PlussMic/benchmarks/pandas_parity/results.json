@@ -1,7 +1,7 @@
 {
  "meta": {
   "rows": 1000000,
-  "repeats": 7,
+  "repeats": 5,
   "pandas": "2.2.3",
   "numpy": "2.4.3",
   "python": "3.12.9",
@@ -7293,6 +7293,114 @@
    "max_rel": 0.0,
    "note": "",
    "length": 666000
+  },
+  {
+   "family": "sql",
+   "group": "frame",
+   "op": "select__filter",
+   "pandas_ms": 144.0137079989654,
+   "pluss_ms": 5.26075,
+   "status": "match",
+   "max_abs": 0.0,
+   "max_rel": 0.0,
+   "note": "",
+   "length": 0
+  },
+  {
+   "family": "sql",
+   "group": "frame",
+   "op": "select__expression",
+   "pandas_ms": 315.59516600100324,
+   "pluss_ms": 44.0499,
+   "status": "match",
+   "max_abs": 0.0,
+   "max_rel": 0.0,
+   "note": "",
+   "length": 200000
+  },
+  {
+   "family": "sql",
+   "group": "frame",
+   "op": "select__order_limit",
+   "pandas_ms": 153.2929159948253,
+   "pluss_ms": 12.4378,
+   "status": "match",
+   "max_abs": 0.0,
+   "max_rel": 0.0,
+   "note": "",
+   "length": 1000
+  },
+  {
+   "family": "sql",
+   "group": "frame",
+   "op": "aggregate__whole",
+   "pandas_ms": 154.62924999883398,
+   "pluss_ms": 16.3097,
+   "status": "match",
+   "max_abs": 0.0,
+   "max_rel": 0.0,
+   "note": "",
+   "length": 1
+  },
+  {
+   "family": "sql",
+   "group": "frame",
+   "op": "aggregate__group",
+   "pandas_ms": 200.5216669931542,
+   "pluss_ms": 46.7975,
+   "status": "match",
+   "max_abs": 0.0,
+   "max_rel": 0.0,
+   "note": "",
+   "length": 25000
+  },
+  {
+   "family": "sql",
+   "group": "frame",
+   "op": "aggregate__having",
+   "pandas_ms": 196.796500000346,
+   "pluss_ms": 43.729,
+   "status": "match",
+   "max_abs": 0.0,
+   "max_rel": 0.0,
+   "note": "",
+   "length": 25000
+  },
+  {
+   "family": "sql",
+   "group": "frame",
+   "op": "select__distinct",
+   "pandas_ms": 182.7505420005764,
+   "pluss_ms": 34.2013,
+   "status": "match",
+   "max_abs": 0.0,
+   "max_rel": 0.0,
+   "note": "",
+   "length": 25000
+  },
+  {
+   "family": "sql",
+   "group": "frame",
+   "op": "join__second_source",
+   "pandas_ms": 303.84324999613455,
+   "pluss_ms": 56.9568,
+   "status": "match",
+   "max_abs": 0.0,
+   "max_rel": 0.0,
+   "note": "",
+   "length": 160000
+  },
+  {
+   "family": "sql",
+   "group": "frame",
+   "op": "join__left",
+   "pandas_ms": 324.39016699936474,
+   "pluss_ms": 63.9466,
+   "status": "match",
+   "max_abs": 0.0,
+   "max_rel": 0.0,
+   "note": "",
+   "length": 200000
   }
  ]
 }

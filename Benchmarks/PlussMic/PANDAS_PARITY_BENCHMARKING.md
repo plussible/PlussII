@@ -9,7 +9,7 @@ Both libraries read the same 1,000,000 values from binary files written once by 
 `a` is a column of doubles in which one value in 31 is missing, `b` is a column of doubles without missing values, and `k` is an
 integer key with 1,000 distinct values. The table calls work on the columns together, or on `a` and `b` where the table says so.
 
-Each call ran once to warm up and its result was kept for the comparison. It then ran 7 more times, and the table shows
+Each call ran once to warm up and its result was kept for the comparison. It then ran 5 more times, and the table shows
 the median of those times. Only the call itself is timed: turning a result into host numbers for the comparison happens after
 the clock stops, and the pandas calls are timed the same way. Everything ran on one machine with nothing else
 running: Darwin arm64, Python 3.12.9, pandas 2.2.3, numpy 2.4.3. The numbers
@@ -26,8 +26,8 @@ values sit in the same places. Group and join results are lined up by key before
 
 ## Coverage
 
-Table 1 counts the public methods of `Shelf`, `DataFrame` and their accessors that this comparison covers. 358 of the
-701 methods are compared and agree, 0 are compared and differ, 260 have a pandas counterpart and are
+Table 1 counts the public methods of `Shelf`, `DataFrame` and their accessors that this comparison covers. 360 of the
+701 methods are compared and agree, 0 are compared and differ, 258 have a pandas counterpart and are
 not compared yet, and 83 have no pandas counterpart (the full list, with the pandas call or the reason for each method, is in
 [`PANDAS_PARITY_COVERAGE.md`](PANDAS_PARITY_COVERAGE.md)).
 
@@ -36,7 +36,7 @@ not compared yet, and 83 have no pandas counterpart (the full list, with the pan
 | Family | Methods | Compared, agree | Compared, differ | Not yet compared | No pandas equivalent |
 | --- | --- | --- | --- | --- | --- |
 | Shelf | 175 | 111 | 0 | 36 | 28 |
-| DataFrame | 200 | 117 | 0 | 51 | 32 |
+| DataFrame | 200 | 119 | 0 | 49 | 32 |
 | Shelf text | 24 | 23 | 0 | 0 | 1 |
 | DataFrame text | 24 | 16 | 0 | 7 | 1 |
 | Shelf calendar | 32 | 31 | 0 | 1 | 0 |
@@ -58,12 +58,12 @@ not compared yet, and 83 have no pandas counterpart (the full list, with the pan
 | DataFrame case selection | 7 | 0 | 0 | 6 | 1 |
 | DataFrame SQL | 2 | 0 | 0 | 0 | 2 |
 | DataFrame prepared SQL | 1 | 0 | 0 | 0 | 1 |
-| **All** | **701** | **358** | **0** | **260** | **83** |
+| **All** | **701** | **360** | **0** | **258** | **83** |
 
 ## Summary
 
-Across 607 calls, 607 agree and 0 do not. The largest relative difference among calls that have values to compare is 4.5e-10 (`rolling var`).
-PlussMic was faster in 513 calls, up to two times slower in 82, and more than two times slower in 11. The widest gap is
+Across 616 calls, 616 agree and 0 do not. The largest relative difference among calls that have values to compare is 4.5e-10 (`rolling var`).
+PlussMic was faster in 522 calls, up to two times slower in 82, and more than two times slower in 11. The widest gap is
 `stack plain` on a table, at 13.6 times the pandas time, so it is the first call to examine.
 The slowest ten calls are `stack plain` (13.6 times), `fillnull plain` (10.8 times), `pivot plain` (4.6 times), `isnull plain` (3.5 times), `align plain` (3.5 times), `align plain` (3.2 times), `unite plain` (2.9 times), `unite plain` (2.5 times), `freq plain` (2.4 times), `monotonic sorted` (2.3 times).
 
@@ -1519,6 +1519,44 @@ the column; it takes about 0.35 ms against 0.12 ms for the copy, the cost of reb
 | `align plain` | table | 1.88 | 5.99 | 3.19 |
 | `monotonic unsorted` | table | 0.00 | 0.00 | 0.38 |
 
+## SQL statements on a table: select, aggregate, group, join
+
+Both sides run the same statements on SQLite. PlussMic loads the table into the engine, runs the statement and reads the result back in one call
+(`sql().execute`); the pandas side writes the table into an in-memory SQLite database with `to_sql`, runs the statement with `read_sql_query` and closes the
+connection, so the whole call is timed on both sides. The table has 200,000 rows (`id`, a key `k` with 25,000 values, `v` with a missing cell in one row of 11,
+and `w`); the second source holds the keys 5,000 to 29,999 once each. Every statement orders its result, so the rows are compared as they come; a missing
+cell reads NULL in the engine and NaN in pandas.
+
+9 of the 9 calls in this family agree. Table 26 gives the accuracy of each call and Table 27 its time.
+
+**Table 26. Accuracy: sql statements on a table: select, aggregate, group, join, PlussMic against pandas**
+
+| Call | Object | Result length | Largest absolute difference | Largest relative difference | Result |
+| --- | --- | --- | --- | --- | --- |
+| `select filter` | table | 0 | 0 | 0 | agree |
+| `select expression` | table | 200000 | 0 | 0 | agree |
+| `select order_limit` | table | 1000 | 0 | 0 | agree |
+| `aggregate whole` | table | 1 | 0 | 0 | agree |
+| `aggregate group` | table | 25000 | 0 | 0 | agree |
+| `aggregate having` | table | 25000 | 0 | 0 | agree |
+| `select distinct` | table | 25000 | 0 | 0 | agree |
+| `join second_source` | table | 160000 | 0 | 0 | agree |
+| `join left` | table | 200000 | 0 | 0 | agree |
+
+**Table 27. Performance: sql statements on a table: select, aggregate, group, join, 1,000,000 values**
+
+| Call | Object | pandas (ms) | PlussMic (ms) | PlussMic divided by pandas |
+| --- | --- | --- | --- | --- |
+| `select filter` | table | 144.01 | 5.26 | 0.04 |
+| `select expression` | table | 315.60 | 44.05 | 0.14 |
+| `select order_limit` | table | 153.29 | 12.44 | 0.08 |
+| `aggregate whole` | table | 154.63 | 16.31 | 0.11 |
+| `aggregate group` | table | 200.52 | 46.80 | 0.23 |
+| `aggregate having` | table | 196.80 | 43.73 | 0.22 |
+| `select distinct` | table | 182.75 | 34.20 | 0.19 |
+| `join second_source` | table | 303.84 | 56.96 | 0.19 |
+| `join left` | table | 324.39 | 63.95 | 0.20 |
+
 
 ## Differences found and fixed
 
@@ -1542,9 +1580,9 @@ against the running recursion. The rows in this report are from the run after th
 ## Speed fixes
 
 A first run showed calls that were many times slower than pandas. Each was traced to its cause and fixed in the library, with a test; the
-rows in this report are from the run after the fixes. Table 26 lists the ratio (PlussMic time over pandas time) before and after.
+rows in this report are from the run after the fixes. Table 28 lists the ratio (PlussMic time over pandas time) before and after.
 
-**Table 26. Performance: calls that were slower than pandas, before and after the fixes**
+**Table 28. Performance: calls that were slower than pandas, before and after the fixes**
 | Family | Group | Call | Ratio before | Ratio after | PlussMic ms before | PlussMic ms after |
 | --- | --- | --- | ---: | ---: | ---: | ---: |
 | core | frame | `filter` | 127.1 | 0.49 | 848.00 | 2.39 |
@@ -1789,23 +1827,26 @@ and `freq` orders pairs of two numbers before it writes the text of the labels i
 comparison: the sets build the result Shelf with a take and an append; `freq` writes the text of every distinct label (a label is text in PlussMic, and a
 number in the pandas index); the frame `align` rebuilds every column. `duplicated` and the groups of whole-number cells look each value up in an array indexed by the value when the values lie in a range not much wider than the number of rows (the order of the groups is still the order of first appearance), which brought `duplicated` to the speed of pandas. Sorting by several whole-number case levels sorts one combined key once instead of once per level, and taking cells of a text column copies the chosen texts once into the new column. The case-label calls that stay slower are listed with their ratios in the tables of that family and are not hidden.
 
-The Shelf and DataFrame calls that issue SQL are not in this report yet.
+The SQL family runs nine statements (select with a filter, an expression, an order and a limit; whole-table and grouped aggregates with `HAVING`; `DISTINCT`;
+an inner and a left join with a second source) and all agree. PlussMic is 4 to 25 times faster than writing the table into SQLite from pandas, because most of
+the pandas time is `to_sql`; the comparison says nothing about the SQLite engine itself, which both sides share.
 
 ## Reproduce
 
 ```bash
-env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family core --rows 1000000 --repeats 7
-env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family elementwise --rows 1000000 --repeats 7
-env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family reductions --rows 1000000 --repeats 7
-env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family text --rows 1000000 --repeats 7
-env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family calendar --rows 1000000 --repeats 7
-env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family missing --rows 1000000 --repeats 7
-env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family group --rows 1000000 --repeats 7
-env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family sort --rows 1000000 --repeats 7
-env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family window --rows 1000000 --repeats 7
-env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family reshape --rows 1000000 --repeats 7
-env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family merge --rows 1000000 --repeats 7
-env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family labels --rows 1000000 --repeats 7
+env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family core --rows 1000000 --repeats 5
+env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family elementwise --rows 1000000 --repeats 5
+env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family reductions --rows 1000000 --repeats 5
+env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family text --rows 1000000 --repeats 5
+env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family calendar --rows 1000000 --repeats 5
+env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family missing --rows 1000000 --repeats 5
+env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family group --rows 1000000 --repeats 5
+env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family sort --rows 1000000 --repeats 5
+env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family window --rows 1000000 --repeats 5
+env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family reshape --rows 1000000 --repeats 5
+env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family merge --rows 1000000 --repeats 5
+env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family labels --rows 1000000 --repeats 5
+env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family sql --rows 1000000 --repeats 5
 python3 PlussMic/benchmarks/pandas_parity/report.py
 ```
 

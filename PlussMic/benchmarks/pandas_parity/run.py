@@ -86,7 +86,7 @@ def pandas_ops(an, b, k, family="core"):
         ("frame", "rank"): lambda: frm(ab.rank()), ("frame", "drop_duplicates"): lambda: frm(df.drop_duplicates(subset=["k"])),
     }
     return {"core": lambda: core, "elementwise": lambda: elementwise_ops(an, b, k), "reductions": lambda: reduction_ops(an, b, k),
-            "text": lambda: text_ops(an, b, k), "calendar": lambda: calendar_ops(an, b, k), "missing": lambda: missing_ops(an, b, k), "group": lambda: group_ops(an, b, k), "sort": lambda: sort_ops(an, b, k), "window": lambda: window_ops(an, b, k), "reshape": lambda: reshape_ops(an, b, k), "merge": lambda: merge_ops(an, b, k), "labels": lambda: labels_ops(an, b, k)}[family]()
+            "text": lambda: text_ops(an, b, k), "calendar": lambda: calendar_ops(an, b, k), "missing": lambda: missing_ops(an, b, k), "group": lambda: group_ops(an, b, k), "sort": lambda: sort_ops(an, b, k), "window": lambda: window_ops(an, b, k), "reshape": lambda: reshape_ops(an, b, k), "merge": lambda: merge_ops(an, b, k), "labels": lambda: labels_ops(an, b, k), "sql": lambda: sql_ops(an, b, k)}[family]()
 
 
 class Lazy:
@@ -187,6 +187,41 @@ def merge_ops(an, b, k):
     F("combine__features", lambda: frm(lpart.join(qpart, lsuffix="", rsuffix="_right")))
     F("combine__update", lambda: update(True))
     F("combine__update_fill", lambda: update(False))
+    return ops
+
+
+def sql_ops(an, b, k):
+    import sqlite3
+    rows = min(len(an), 200000)
+    i = np.arange(rows, dtype=np.int64)
+    lv = ((i * 37) % 1009) / 7.0
+    lv = np.where((i % 11) == 3, np.nan, lv)
+    df = pd.DataFrame({"id": i, "k": (i * 7919) % 25000, "v": lv, "w": ((i * 91) % 1013) / 3.0})
+    key = np.arange(5000, 30000, dtype=np.int64)
+    r = pd.DataFrame({"k": key, "x": key * 0.5 + 1.0})
+    frm = lambda d: {c: d[c].to_numpy(dtype=np.float64) for c in d.columns}
+    def run(statement, second=False):
+        def call():
+            con = sqlite3.connect(":memory:")
+            try:
+                df.to_sql("df", con, index=False)
+                if second:
+                    r.to_sql("r", con, index=False)
+                return frm(pd.read_sql_query(statement, con))
+            finally:
+                con.close()
+        return call
+    ops = {}
+    F = lambda nm, st, second=False: ops.__setitem__(("frame", nm), run(st, second))
+    F("select__filter", "SELECT id, v FROM df WHERE w > 500 ORDER BY id")
+    F("select__expression", "SELECT id, w * 2 + 1 AS y, CASE WHEN w > 500 THEN 1 ELSE 0 END AS f FROM df ORDER BY id")
+    F("select__order_limit", "SELECT id, w FROM df ORDER BY w DESC, id LIMIT 1000")
+    F("aggregate__whole", "SELECT AVG(w) AS a, MAX(v) AS m, COUNT(v) AS c, SUM(w) AS s FROM df")
+    F("aggregate__group", "SELECT k, SUM(v) AS s, COUNT(*) AS n FROM df GROUP BY k ORDER BY k")
+    F("aggregate__having", "SELECT k, AVG(w) AS a FROM df GROUP BY k HAVING COUNT(*) > 7 ORDER BY k")
+    F("select__distinct", "SELECT DISTINCT k FROM df ORDER BY k")
+    F("join__second_source", "SELECT df.id AS id, r.x AS x FROM df JOIN r ON df.k = r.k ORDER BY df.id", True)
+    F("join__left", "SELECT df.id AS id, r.x AS x FROM df LEFT JOIN r ON df.k = r.k ORDER BY df.id", True)
     return ops
 
 
