@@ -159,12 +159,14 @@ int main() {
   try { (void)queued.get(); } catch (const pluss::Error& e) { cancel_error = e.message(); }
   expect(cancelled && cancel_error.find("cancelled") != std::string::npos && long_task.get() == 1, "cancel() stops a task that has not started");
   tils::threads(before);
-  // next(): results in the order they finish.
+  // next(): results in the order they finish. Three workers, so that no task waits for another and the sleeps alone decide the order.
+  tils::threads(3);
   std::vector<tils::Future<int>> futures;
-  for (int ms : {300, 50, 150}) futures.push_back(tils::spawn([ms] { std::this_thread::sleep_for(std::chrono::milliseconds(ms)); return ms; }));
+  for (int ms : {600, 50, 300}) futures.push_back(tils::spawn([ms] { std::this_thread::sleep_for(std::chrono::milliseconds(ms)); return ms; }));
   std::vector<int> order;
   for (int k = 0; k < 3; ++k) order.push_back(futures[tils::next(futures)].get());
-  expect(order == std::vector<int>({50, 150, 300}), "next() gives the futures in the order they finish");
+  expect(order == std::vector<int>({50, 300, 600}), "next() gives the futures in the order they finish");
+  tils::threads(before);
 
   // Waiting inside a task on a task it started: with one thread, the waiting thread has to run it itself.
   tils::threads(1);
