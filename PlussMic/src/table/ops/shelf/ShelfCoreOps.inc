@@ -1741,6 +1741,23 @@ Shelf Shelf::slice(std::int64_t start, std::int64_t stop) const {
     return Shelf(build_impl(Payload(std::move(payload)), std::move(mask), std::move(labels), src.display_name_,
                             src.label_kind_));
   }
+  // Text, instants and durations are views too, through their own types: a range of a note shares its text arena, and a range of instants or
+  // durations shares the ticks, as a range of numbers does.
+  std::optional<Payload> ranged;
+  if (const auto* note = std::get_if<pluss::Note>(&src.payload_); note != nullptr && note->dim() == 1) {
+    ranged = note->narrow(0, s, e - s);
+  } else if (const auto* when = std::get_if<pluss::Timeline>(&src.payload_); when != nullptr && when->dim() == 1) {
+    ranged = when->slice(0, s, e);
+  } else if (const auto* span = std::get_if<pluss::Duration>(&src.payload_); span != nullptr && span->dim() == 1) {
+    ranged = span->slice(0, s, e);
+  }
+  if (ranged.has_value()) {
+    std::optional<pluss::Series> mask = std::nullopt;
+    if (src.validity_mask_.has_value()) mask = src.validity_mask_->slice(0, s, e).contiguous();
+    std::optional<Shelf> labels = std::nullopt;
+    if (src.display_labels_.has_value()) labels = src.display_labels_->slice(s, e).label().reset();
+    return Shelf(build_impl(std::move(*ranged), std::move(mask), std::move(labels), src.display_name_, src.label_kind_));
+  }
   std::vector<std::int64_t> indices;
   indices.reserve(static_cast<std::size_t>(e - s));
   for (std::int64_t i = s; i < e; ++i) {

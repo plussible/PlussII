@@ -94,10 +94,10 @@ now compares cells in place, column by column and side by side, and stops at the
 `tally` now groups by cell codes and writes the key text once per distinct group (0.9 times), `update` aligns by label codes (1.8 times). Matching labels with `match`, `align` and `conform`
 paired labels through text keys for every column; the pairing is now one binary search per label, shared by every column (`match` unite 0.5 times, `conform` 2.0, `align` 3.4). A
 `query` comparison of a number column with a number evaluated each row through a callback; it now compares the column once. `bucketize` compared the column with every bin edge in turn
-(4.8 times); it now searches the edges once per value (0.4 to 0.5 times), and `fill_gaps` with zero or a constant replaces the gaps in one pass (0.5 to 0.7 times).
+(4.8 times); it now searches the edges once per value (0.4 to 0.5 times), and `fill_gaps` with zero or a constant replaces the gaps in one pass (0.5 to 0.7 times). `weigh` built a window matrix and reduced it (5 to 6 times); it now reads each window once (0.2 to 0.4 times). The types gained views for this: `Note::narrow` of the first axis shares the text, and `Timeline::slice` and `Duration::slice` share the stored ticks.
 
 Calls that stay above twice the pandas time, with the cause of each: `map`, `transform` and `labels_map`/`label_map` (12 to 16 times; the callback builds a one-cell value for each of the
-20,000 cells, and the call to the user's function costs most of the time), `case_slice` (8 times; pandas returns a view and does not copy, this copies 100,000 rows), `stack` (15 times;
+20,000 cells, and the call to the user's function costs most of the time), `case_slice` (2.5 times; numbers, text, instants and durations are now views of the range, and what remains is the offset table of the text columns and the new frame's bookkeeping), `stack` (15 times;
 pandas builds its multi-level index lazily, this writes the case-label text), `pivot` (4 times), `contingency` slices (3 times), and `put` with a mask (2.5 times).
 """,
     "ts": """These calls run on a column of 200,000 observations about a minute apart, never at an exact multiple of it, with a masked cell in one row of 13 and a
@@ -117,7 +117,7 @@ reads the whole column 17 times, two hash tables of vectors built for every exac
 each now runs in one pass over the column. After the second pass the as-of alignments of a frame and the resampler's `ffill`, `bfill`, `asfreq` and `nearest` build the matching once and gather every column from it (the resampler's `ffill`
 and `bfill` went from 11 times pandas to about 6, `asfreq` from 9 to 4.6, `nearest` from 4.3 to 2.3). The calls that stay above 2 times pandas are the as-of alignments of a single
 column (4 times: the matching kernel validates that the axes are ordered), the grouped windows (4 times: the window mask and the group aggregation are two passes over the table),
-`weigh` (5 to 6 times), `resample`/`resampler` of mean, first and last (2 to 5 times) and `fill_gaps` backward (2.1 times).""",
+`resample`/`resampler` of mean, first and last (2 to 5 times) and `fill_gaps` backward (2.1 times).""",
     "sql": """Both sides run the same statements on SQLite. PlussMic loads the table into the engine, runs the statement and reads the result back in one call
 (`sql().execute`); the pandas side writes the table into an in-memory SQLite database with `to_sql`, runs the statement with `read_sql_query` and closes the
 connection, so the whole call is timed on both sides. The table has 200,000 rows (`id`, a key `k` with 25,000 values, `v` with a missing cell in one row of 11,

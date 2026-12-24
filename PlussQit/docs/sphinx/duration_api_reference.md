@@ -161,6 +161,7 @@ This reference covers the canonical public surface:
 - structural introspection: [`defined`](api/duration/defined.md),
   [`dim`](api/duration/dim.md), [`numel`](api/duration/numel.md), and
   [`sizes`](api/duration/sizes.md)
+- a view of a range of one axis: [`slice`](api/duration/slice.md)
 - explicit host extraction: [`host`](api/duration/host.md)
 - normalized decomposition: [`days`](api/duration/days.md),
   [`hours`](api/duration/hours.md), [`minutes`](api/duration/minutes.md),
@@ -221,6 +222,7 @@ api/duration/round
 api/duration/seconds
 api/duration/sign
 api/duration/sizes
+api/duration/slice
 api/duration/sort
 api/duration/sub
 api/duration/to_note

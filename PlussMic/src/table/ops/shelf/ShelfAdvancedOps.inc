@@ -1724,6 +1724,72 @@ Shelf Shelf::decay(
   }
 }
 
+namespace {
+
+// Weighted sum, mean, variance or standard deviation over the trailing `window` cells of a contiguous CPU column of doubles, in one pass over the
+// column (each output cell reads its own window; the cells are split into runs that are done side by side). A masked or NaN cell counts as absent:
+// it carries no weight and adds nothing, and the result is missing where fewer than `min_count` cells are present. Returns false when the column
+// is not that shape.
+bool weighed_cells_(const Shelf& base, const std::vector<double>& weights, WindowStatistic statistic, std::int64_t min_count, Shelf& result) {
+  const auto& raw = base.as_series();
+  if (!raw.is_cpu() || !raw.is_contiguous() || raw.dim() != 1 || raw.scalar_type() != pluss::codem::ScalarType::Float64) return false;
+  const auto n = raw.numel();
+  const auto window = static_cast<std::int64_t>(weights.size());
+  pluss::Series valid_hold = pluss::series::undefined();
+  const bool* ok = nullptr;
+  if (detail::has_mask(base)) {
+    valid_hold = detail::validity_mask(base)->contiguous();
+    if (!valid_hold.is_cpu()) return false;
+    ok = reinterpret_cast<const bool*>(valid_hold.raw_data());
+  }
+  const auto* x = reinterpret_cast<const double*>(raw.raw_data());
+  auto out = pluss::series::empty({n}, pluss::codem::ScalarType::Float64);
+  auto flags = pluss::series::empty({n}, pluss::codem::ScalarType::Bool);
+  auto* y = reinterpret_cast<double*>(out.raw_data());
+  auto* f = reinterpret_cast<bool*>(flags.raw_data());
+  const double* w = weights.data();
+  const auto cells = n * window;
+  pluss::mic::for_row_pieces(n, pluss::mic::row_pieces(cells, 1), [&](std::int64_t begin, std::int64_t end) {
+    for (std::int64_t i = begin; i < end; ++i) {
+      const std::int64_t first = i - (window - 1);
+      double weight_sum = 0.0, weighted_sum = 0.0;
+      std::int64_t count = 0;
+      for (std::int64_t j = std::max<std::int64_t>(0, -first); j < window; ++j) {
+        const auto src = first + j;
+        if (x[src] == x[src] && (ok == nullptr || ok[src])) {
+          weight_sum += w[j];
+          weighted_sum += x[src] * w[j];
+          ++count;
+        }
+      }
+      double value = weighted_sum;
+      if (statistic != WindowStatistic::Sum) {
+        const double mean = weighted_sum / weight_sum;
+        value = mean;
+        if (statistic != WindowStatistic::Mean) {
+          double spread = 0.0;
+          for (std::int64_t j = std::max<std::int64_t>(0, -first); j < window; ++j) {
+            const auto src = first + j;
+            if (x[src] == x[src] && (ok == nullptr || ok[src])) {
+              const double centered = x[src] - mean;
+              spread += centered * centered * w[j];
+            }
+          }
+          double variance = spread / weight_sum;
+          if (variance < 0.0) variance = 0.0;
+          value = statistic == WindowStatistic::Std ? std::sqrt(variance) : variance;
+        }
+      }
+      y[i] = value;
+      f[i] = count >= min_count;
+    }
+  });
+  result = Shelf(out, flags);
+  return true;
+}
+
+}  // namespace
+
 Shelf Shelf::weigh(
     pluss::msharp::RangeView::Double weights,
     WindowStatistic statistic,
@@ -1740,6 +1806,7 @@ Shelf Shelf::weigh(
         static_cast<std::int64_t>(weights.size()), statistic,
         WindowOptions{.min_count = min_count});
   }
+  if (Shelf fast; weighed_cells_(*this, std::vector<double>(weights.begin(), weights.end()), statistic, min_count, fast)) return fast;
   const auto n = size();
   const auto window = static_cast<std::int64_t>(weights.size());
   const auto dtype = shelf_compute_type_(as_series());

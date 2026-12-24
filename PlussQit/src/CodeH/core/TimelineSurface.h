@@ -22,3 +22,9 @@ friend Timeline operator+(const Duration& d, const Timeline& t) {
 // operator+=/-= (see DurationSurface.h).
 Timeline& operator+=(const Duration& d) { *this = (*this) + d; return *this; }
 Timeline& operator-=(const Duration& d) { *this = (*this) - d; return *this; }
+
+// A view over one axis: the instants from `start` up to (not including) `end` of axis `dim`, sharing the stored ticks with this Timeline
+// (nothing is copied) and keeping its time zone. Negative bounds count from the end of the axis, as in Series::slice.
+Timeline slice(std::int64_t dim, std::int64_t start, std::int64_t end) const {
+  return ::pluss::codeh::ops_internal::timeline_from_series(unsafe_ticks().slice(dim, start, end), std::string(tz()));
+}

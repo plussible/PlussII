@@ -1790,3 +1790,36 @@ TEST_CASE("fill_gaps with zero or a constant replaces each masked or NaN cell an
   CHECK(constant.as_series().host<double>() == std::vector<double>{1.0, -7.5, 3.0, -7.5, 5.0});
   CHECK_THROWS_AS(column.ts().fill_gaps(GapFillMode::Constant), pluss::Error);
 }
+
+TEST_CASE("weigh skips masked and NaN cells, and reports a window only when enough cells are present", "[weigh]") {
+  const double nan = std::numeric_limits<double>::quiet_NaN();
+  const Shelf x(pluss::make_series(std::vector<double>{1.0, nan, 3.0, 4.0, 5.0}), pluss::make_series(std::vector<bool>{true, true, true, true, false}));
+  const std::vector<double> weights{1.0, 2.0};
+  const auto close = [](double a, double b) { return std::abs(a - b) < 1e-12; };
+  const auto sums = x.weigh(weights, pluss::table::WindowStatistic::Sum, 1);
+  const auto sum_values = sums.as_series().host<double>();
+  const auto sum_present = sums.notnull().as_series().host<bool>();
+  CHECK(sum_present == std::vector<bool>{true, true, true, true, true});
+  CHECK(close(sum_values[0], 2.0));   // only the newest cell is present: 1 * 2
+  CHECK(close(sum_values[1], 1.0));   // the NaN cell carries no weight: 1 * 1
+  CHECK(close(sum_values[2], 6.0));   // 3 * 2
+  CHECK(close(sum_values[3], 11.0));  // 3 * 1 + 4 * 2
+  CHECK(close(sum_values[4], 4.0));   // the masked cell is absent: 4 * 1
+  const auto means = x.weigh(weights, pluss::table::WindowStatistic::Mean, 2);
+  CHECK(means.notnull().as_series().host<bool>() == std::vector<bool>{false, false, false, true, false});
+  CHECK(close(means.as_series().host<double>()[3], 11.0 / 3.0));
+  const auto spread = x.weigh(weights, pluss::table::WindowStatistic::Var, 2);
+  // window of cells 3 and 4: mean 11/3, weighted spread (3 - 11/3)^2 * 1 + (4 - 11/3)^2 * 2 over 3
+  CHECK(close(spread.as_series().host<double>()[3], ((3.0 - 11.0 / 3.0) * (3.0 - 11.0 / 3.0) + 2.0 * (4.0 - 11.0 / 3.0) * (4.0 - 11.0 / 3.0)) / 3.0));
+  const auto deviation = x.weigh(weights, pluss::table::WindowStatistic::Std, 2);
+  CHECK(close(deviation.as_series().host<double>()[3], std::sqrt(spread.as_series().host<double>()[3])));
+  // whole numbers take the general route and give the same values
+  const Shelf whole(pluss::make_series(std::vector<std::int64_t>{1, 2, 3, 4, 5}));
+  const Shelf real(pluss::make_series(std::vector<double>{1, 2, 3, 4, 5}));
+  for (const auto statistic : {pluss::table::WindowStatistic::Sum, pluss::table::WindowStatistic::Mean, pluss::table::WindowStatistic::Var, pluss::table::WindowStatistic::Std}) {
+    const auto a = whole.weigh(weights, statistic, 1);
+    const auto b = real.weigh(weights, statistic, 1);
+    CHECK(a.notnull().as_series().host<bool>() == b.notnull().as_series().host<bool>());
+    for (std::size_t i = 0; i < 5; ++i) CHECK(close(a.as_series().host<double>()[i], b.as_series().host<double>()[i]));
+  }
+}

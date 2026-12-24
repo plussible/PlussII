@@ -98,3 +98,31 @@ TEST_CASE("Note access rejects invalid geometry", "[coden][note-access]") {
   REQUIRE_THROWS(undefined.at(0));
   REQUIRE_THROWS(undefined.host());
 }
+
+TEST_CASE("Note narrow along the first axis is a view that shares the text and keeps the rows", "[coden][note-access][narrow]") {
+  const auto grid = pluss::note::make(
+      std::vector<std::string>{"a0", "a1", "b0", "b1", "c0", "c1", "d0", "d1"},
+      std::array<std::int64_t, 2>{4, 2});
+  const auto rows = grid.narrow(0, 1, 2);
+  REQUIRE(rows.dim() == 2);
+  REQUIRE(rows.sizes()[0] == 2);
+  REQUIRE(rows.sizes()[1] == 2);
+  REQUIRE(rows.at(0) == "b0");
+  REQUIRE(rows.at(3) == "c1");
+  REQUIRE(rows.at_indices(std::array<std::int64_t, 2>{1, 0}) == "c0");
+  const auto none = grid.narrow(0, 4, 0);
+  REQUIRE(none.numel() == 0);
+  REQUIRE_THROWS_AS(grid.narrow(0, 3, 2), pluss::Error);
+
+  // the second axis is still gathered cell by cell, and gives the same cells as before
+  const auto columns = grid.narrow(1, 1, 1);
+  REQUIRE(columns.sizes()[0] == 4);
+  REQUIRE(columns.sizes()[1] == 1);
+  REQUIRE(columns.at(2) == "c1");
+
+  const auto vec = pluss::note::make(std::vector<std::string>{"x", "yy", "zzz", "w"});
+  const auto tail = vec.narrow(0, 2, 2);
+  REQUIRE(tail.numel() == 2);
+  REQUIRE(tail.at(0) == "zzz");
+  REQUIRE(tail.at(1) == "w");
+}

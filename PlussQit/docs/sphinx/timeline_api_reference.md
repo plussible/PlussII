@@ -109,6 +109,7 @@ Important current behavior:
 
 The current handwritten pages cover these starting families:
 
+- a view of a range of one axis: [`slice`](api/timeline/slice.md)
 - representation and export: `defined`, `sizes`, `dim`, `numel`,
   `is_scalar`, `tz`, `host`, `from_buffer`,
   `ticks`, `copy_ticks`, and the shape-preserving
@@ -270,6 +271,7 @@ api/timeline/set_second
 api/timeline/set_year
 api/timeline/shift
 api/timeline/sizes
+api/timeline/slice
 api/timeline/sort
 api/timeline/span
 api/timeline/strftime

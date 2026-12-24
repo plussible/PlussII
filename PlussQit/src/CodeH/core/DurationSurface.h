@@ -21,3 +21,9 @@ Duration& operator-=(const Duration& other) { *this = (*this) - other; return *t
 // Duration. Declared here, defined out-of-line in Duration.h once Duration
 // itself is a complete type (DurationTotal stores a Duration by value).
 DurationTotal total() const;
+
+// A view over one axis: the cells from `start` up to (not including) `end` of axis `dim`, sharing the stored nanoseconds with this Duration
+// (nothing is copied). Negative bounds count from the end of the axis, as in Series::slice.
+Duration slice(std::int64_t dim, std::int64_t start, std::int64_t end) const {
+  return ::pluss::codeh::ops_internal::duration_from_series(nanos_.slice(dim, start, end));
+}

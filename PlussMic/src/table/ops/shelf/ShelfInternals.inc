@@ -461,12 +461,20 @@ std::vector<std::string> note_take_strings(const pluss::Note& note, std::span<co
 }
 
 pluss::Timeline timeline_take(const pluss::Timeline& t, std::span<const std::int64_t> indices, std::int64_t size) {
-  const auto ticks = t.ticks();
+  // The ticks are read where they are; copying the whole column to pick a few cells made a pick cost the length of the column.
+  const auto& ticks = t.unsafe_ticks();
+  std::vector<std::int64_t> copied;
+  const std::int64_t* from = nullptr;
+  if (ticks.is_cpu() && ticks.is_contiguous() && ticks.dim() == 1) {
+    from = reinterpret_cast<const std::int64_t*>(ticks.raw_data());
+  } else {
+    copied = t.ticks();
+    from = copied.data();
+  }
   std::vector<std::int64_t> out;
   out.reserve(indices.size());
   for (const auto raw_idx : indices) {
-    const auto idx = normalize_index(raw_idx, size);
-    out.push_back(ticks[static_cast<std::size_t>(idx)]);
+    out.push_back(from[normalize_index(raw_idx, size)]);
   }
   const std::array<std::int64_t, 1> shape{static_cast<std::int64_t>(out.size())};
   auto result = pluss::codeh::ops_internal::timeline_from_epoch_nanos(

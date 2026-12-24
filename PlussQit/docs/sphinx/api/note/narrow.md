@@ -18,9 +18,11 @@ gives a `2 × 2` grid. Use it to take the first *n* rows, a window of columns,
 or a middle span, without collapsing the axis the way [`select`](select.md)
 does.
 
-Nothing about the text changes: the kept cells are shared with the source,
-the [bytes-vs-UTF-8](is_bytes.md) mode carries over, and the cost is one
-`O(result numel)` copy of the offset table.
+Nothing about the text changes: the kept cells are shared with the source and
+the [bytes-vs-UTF-8](is_bytes.md) mode carries over. Narrowing the outermost
+axis (`dim` 0) is a view: the text itself is not copied and only the offset
+table of the kept rows is, so the cost grows with the number of kept cells and
+not with their length. Narrowing an inner axis gathers its cells one by one.
 
 ### The arguments
 

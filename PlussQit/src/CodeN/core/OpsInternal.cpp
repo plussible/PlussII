@@ -6895,6 +6895,13 @@ Note narrow(const Note& x, ::std::int64_t dim, ::std::int64_t start, ::std::int6
 
   ::std::array<::std::int64_t,3> new_sizes = old_sizes;
   new_sizes[static_cast<::std::size_t>(dim)] = length;
+  if (dim == 0 && old_dim > 0) {
+    // The rows of the first axis are one block of the row-major cells: the result is a view of that block (text cells share the arena of
+    // this Note), not a gather cell by cell.
+    ::std::int64_t inner = 1;
+    for (::std::int64_t d = 1; d < old_dim; ++d) inner *= old_sizes[static_cast<::std::size_t>(d)];
+    return note_contiguous_view(x, start * inner, ::std::span<const ::std::int64_t>(new_sizes.data(), static_cast<::std::size_t>(old_dim)));
+  }
   const auto old_strides = strides3(old_sizes, old_dim);
 
   const auto new_dim = old_dim;

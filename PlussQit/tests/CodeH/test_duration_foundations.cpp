@@ -62,3 +62,27 @@ TEST_CASE("flat Duration shortcut forwards to the canonical factory",
   REQUIRE(std::vector<std::int64_t>(flat.sizes().begin(), flat.sizes().end()) ==
           std::vector<std::int64_t>{2, 2});
 }
+
+TEST_CASE("Duration and Timeline slice give views of one axis that share the stored cells",
+          "[codeh][duration][timeline][slice]") {
+  const auto spans = pluss::duration::seconds({1, 2, 3, 4, 5, 6});
+  const auto middle = spans.slice(0, 1, 4);
+  REQUIRE(middle.numel() == 3);
+  REQUIRE(middle.dim() == 1);
+  REQUIRE(middle.host() == std::vector<std::int64_t>{2000000000, 3000000000, 4000000000});
+  REQUIRE(spans.slice(0, -2, 6).host() == std::vector<std::int64_t>{5000000000, 6000000000});
+  REQUIRE(spans.slice(0, 2, 2).numel() == 0);
+  REQUIRE_THROWS_AS(spans.slice(1, 0, 1), pluss::Error);
+
+  const auto grid = pluss::duration::seconds({1, 2, 3, 4, 5, 6}, {3, 2});
+  const auto rows = grid.slice(0, 1, 3);
+  REQUIRE(std::vector<std::int64_t>(rows.sizes().begin(), rows.sizes().end()) == std::vector<std::int64_t>{2, 2});
+  REQUIRE(rows.host() == std::vector<std::int64_t>{3000000000, 4000000000, 5000000000, 6000000000});
+
+  const auto when = pluss::timeline::from_epoch_seconds(pluss::make_series(std::vector<std::int64_t>{10, 20, 30, 40, 50}), "UTC");
+  const auto part = when.slice(0, 1, 4);
+  REQUIRE(part.numel() == 3);
+  REQUIRE(part.ticks() == std::vector<std::int64_t>{20000000000, 30000000000, 40000000000});
+  REQUIRE(part.tz() == when.tz());
+  REQUIRE(when.slice(0, 0, 5).ticks() == when.ticks());
+}
