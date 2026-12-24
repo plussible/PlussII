@@ -213,5 +213,7 @@ int main(int argc, char** argv) {
   #include "family_sort.inc"
 #include "family_window.inc"
 #include "family_reshape.inc"
+#include "family_merge.inc"
+#include "family_labels.inc"
   return 0;
 }

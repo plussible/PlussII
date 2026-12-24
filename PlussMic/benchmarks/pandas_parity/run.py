@@ -86,7 +86,7 @@ def pandas_ops(an, b, k, family="core"):
         ("frame", "rank"): lambda: frm(ab.rank()), ("frame", "drop_duplicates"): lambda: frm(df.drop_duplicates(subset=["k"])),
     }
     return {"core": lambda: core, "elementwise": lambda: elementwise_ops(an, b, k), "reductions": lambda: reduction_ops(an, b, k),
-            "text": lambda: text_ops(an, b, k), "calendar": lambda: calendar_ops(an, b, k), "missing": lambda: missing_ops(an, b, k), "group": lambda: group_ops(an, b, k), "sort": lambda: sort_ops(an, b, k), "window": lambda: window_ops(an, b, k), "reshape": lambda: reshape_ops(an, b, k)}[family]()
+            "text": lambda: text_ops(an, b, k), "calendar": lambda: calendar_ops(an, b, k), "missing": lambda: missing_ops(an, b, k), "group": lambda: group_ops(an, b, k), "sort": lambda: sort_ops(an, b, k), "window": lambda: window_ops(an, b, k), "reshape": lambda: reshape_ops(an, b, k), "merge": lambda: merge_ops(an, b, k), "labels": lambda: labels_ops(an, b, k)}[family]()
 
 
 class Lazy:
@@ -131,6 +131,135 @@ def reshape_ops(an, b, k):
     F("lengthen__plain", lengthen)
     F("transpose__plain", lambda: {str(j): wide.T[j].to_numpy(dtype=np.float64) for j in wide.T.columns})
     F("contingency__plain", lambda: wideframe(pd.crosstab(df["r"], df["c"])))
+    return ops
+
+
+def merge_ops(an, b, k):
+    rows = min(len(an), 200000)
+    i = np.arange(rows, dtype=np.int64)
+    lv = ((i * 37) % 1009) / 7.0
+    lv = np.where((i % 11) == 3, np.nan, lv)
+    left = pd.DataFrame({"id": i, "k": (i * 7919) % 25000, "j": i % 4, "v": lv, "w": ((i * 91) % 1013) / 3.0})
+    key = np.arange(5000, 30000, dtype=np.int64)
+    right = pd.DataFrame({"k": key, "v": key * 0.25, "x": key * 0.5 + 1.0})
+    right_named = right.rename(columns={"k": "rk", "v": "rv"})
+    pk = np.repeat(key, 4); pj = np.tile(np.arange(4, dtype=np.int64), len(key))
+    right_pairs = pd.DataFrame({"k": pk, "j": pj, "y": (pk * 4 + pj).astype(np.float64)})
+    dk = np.repeat(key, 2)
+    right_twice = pd.DataFrame({"k": dk, "z": dk.astype(np.float64) + np.tile([0.0, 0.5], len(key))})
+    small_left, small_right = left.head(300), right.head(300)
+    top = left.head(100000)[["id", "k", "v"]]
+    bi = np.arange(100000)
+    bottom = pd.DataFrame({"k": (bi % 977).astype(np.int64), "v": bi * 0.125, "z": (bi % 13).astype(np.float64)})
+    qv = ((i * 53) % 997) / 3.0
+    qv = np.where((i % 13) == 6, np.nan, qv)
+    qpart = pd.DataFrame({"v": qv, "x": i * 0.5})
+    lpart = left[["id", "v"]]
+    frm = lambda d: {c: d[c].to_numpy(dtype=np.float64) for c in d.columns}
+    sfx = ("", "_right")
+    def left_only():
+        m = left.merge(right[["k"]], on="k", how="left", indicator=True)
+        return frm(m[m["_merge"] == "left_only"].drop(columns="_merge"))
+    def right_only():
+        m = left.merge(right, on="k", how="right", suffixes=sfx, indicator=True)
+        m = m[m["_merge"] == "right_only"].drop(columns="_merge")
+        return frm(m)
+    def update(overwrite):
+        d = lpart.copy(); d.update(qpart, overwrite=overwrite); return frm(d)
+    ops = {}
+    F = lambda nm, fn: ops.__setitem__(("frame", nm), fn)
+    F("unify__inner", lambda: frm(left.merge(right, on="k", how="inner", suffixes=sfx)))
+    F("unify__left", lambda: frm(left.merge(right, on="k", how="left", suffixes=sfx)))
+    F("unify__right", lambda: frm(left.merge(right, on="k", how="right", suffixes=sfx)))
+    F("unify__outer", lambda: frm(left.merge(right, on="k", how="outer", suffixes=sfx)))
+    F("unify__left_only", left_only)
+    F("unify__right_only", right_only)
+    F("unify__cross", lambda: frm(small_left.merge(small_right, how="cross", suffixes=sfx)))
+    F("unify__two_keys", lambda: frm(left.merge(right_pairs, on=["k", "j"], how="left", suffixes=sfx)))
+    F("unify__renamed_keys", lambda: frm(left.merge(right_named, left_on="k", right_on="rk", how="left", suffixes=sfx)))
+    F("unify__repeated_keys", lambda: frm(left.merge(right_twice, on="k", how="inner", suffixes=sfx)))
+    F("extend__unite", lambda: frm(pd.concat([top, bottom], ignore_index=True, sort=False)))
+    F("extend__common", lambda: frm(pd.concat([top, bottom], ignore_index=True, join="inner")))
+    F("extend__keep_left", lambda: frm(pd.concat([top, bottom], ignore_index=True, sort=False)[list(top.columns)]))
+    F("extend__keep_right", lambda: frm(pd.concat([top, bottom], ignore_index=True, sort=False)[list(bottom.columns)]))
+    F("extend__fresh_cases", lambda: frm(pd.concat([top, bottom], ignore_index=True, sort=False)))
+    F("join__plain", lambda: frm(lpart.join(qpart, lsuffix="", rsuffix="_right")))
+    F("combine__features", lambda: frm(lpart.join(qpart, lsuffix="", rsuffix="_right")))
+    F("combine__update", lambda: update(True))
+    F("combine__update_fill", lambda: update(False))
+    return ops
+
+
+def labels_ops(an, b, k):
+    rows = min(len(an), 200000)
+    i = np.arange(rows, dtype=np.int64)
+    lab = (i * 7919) % 150000
+    ulab = (i * 7919) % 200003
+    nlab = lab.astype(np.float64)
+    nlab = np.where((i % 31) == 9, np.nan, nlab)
+    av = ((i * 37) % 1009) / 7.0
+    bv = ((i * 91) % 1013) / 3.0
+    glab, hlab = i % 500, (i // 500) % 400
+    other = np.array([j * 5 if j < 30000 else 150000 + j for j in range(60000)], dtype=np.int64)
+    targets = np.array([j * 37 if j % 2 == 0 else 160000 + j for j in range(3000)], dtype=np.int64)
+    positions = (np.arange(5000, dtype=np.int64) * 7907) % rows
+    new = (np.arange(rows, dtype=np.int64) * 104729) % 210000
+    idx = pd.Index(lab)
+    nidx = pd.Index(nlab)
+    col = pd.Series(bv, index=lab)
+    ucol = pd.Series(bv, index=ulab)
+    tab = pd.DataFrame({"a": av, "b": bv}, index=lab)
+    utab = pd.DataFrame({"a": av, "b": bv}, index=ulab)
+    gtab = pd.DataFrame({"g": glab, "h": hlab, "a": av, "b": bv}).set_index(["g", "h"])
+    sorted_lab = np.sort(lab, kind="stable")
+    val = lambda x: {"value": np.asarray(x, dtype=np.float64)}
+    one = lambda x: {"value": np.atleast_1d(np.asarray(x, dtype=np.float64))}
+    frm = lambda d: {c: d[c].to_numpy(dtype=np.float64) for c in d.columns}
+    uniq = pd.unique(lab)
+    uother = pd.unique(other)
+    def find():
+        first = pd.Series(np.arange(rows), index=idx)
+        first = first[~idx.duplicated()]
+        return val(first.reindex(targets).fillna(-1).to_numpy())
+    def freq():
+        counts = pd.Series(lab).value_counts(sort=False).reindex(uniq)
+        return val(counts.sort_values(ascending=False, kind="stable").to_numpy())
+    ops = {}
+    def both(name, fn, shelf=True, frame=True):
+        if shelf: ops[("series", name)] = fn
+        if frame: ops[("frame", name)] = fn
+    both("duplicated__first", lambda: val(idx.duplicated(keep="first")))
+    both("duplicated__last", lambda: val(idx.duplicated(keep="last")))
+    both("repeated__plain", lambda: val(idx.duplicated(keep=False)))
+    both("distinct__plain", lambda: val(idx.unique()))
+    ops[("series", "distinct__keep_null")] = lambda: val(nidx.unique())
+    ops[("series", "isnull__plain")] = lambda: val(nidx.isna())
+    ops[("series", "notnull__plain")] = lambda: val(~nidx.isna())
+    ops[("series", "fillnull__plain")] = lambda: val(bv.copy())
+    both("has__values", lambda: val(idx.isin(other)))
+    both("find__targets", find)
+    both("intersect__plain", lambda: val(uniq[np.isin(uniq, other)]))
+    both("diff__plain", lambda: val(uniq[~np.isin(uniq, other)]))
+    both("symdiff__plain", lambda: val(np.concatenate([uniq[~np.isin(uniq, other)], uother[~np.isin(uother, uniq)]])))
+    both("unite__plain", lambda: val(np.concatenate([uniq, uother[~np.isin(uother, uniq)]])))
+    both("take__plain", lambda: val(idx.take(positions)))
+    both("slice__position", lambda: val(idx[1000:151000]))
+    both("values__plain", lambda: val(idx.to_numpy()))
+    both("freq__plain", freq)
+    ops[("series", "sort__ascending")] = lambda: val(col.sort_index(kind="stable"))
+    ops[("series", "sort__descending")] = lambda: val(col.sort_index(ascending=False, kind="stable"))
+    ops[("series", "reset__plain")] = lambda: val(col.reset_index(drop=True))
+    ops[("series", "monotonic__unsorted")] = lambda: one(idx.is_monotonic_increasing)
+    ops[("series", "monotonic__sorted")] = lambda: one(pd.Index(sorted_lab).is_monotonic_increasing)
+    ops[("series", "align__plain")] = lambda: val(ucol.reindex(new))
+    ops[("frame", "part__level")] = lambda: val(gtab.index.get_level_values("h"))
+    ops[("frame", "sort__ascending")] = lambda: frm(tab.sort_index(kind="stable"))
+    ops[("frame", "sort__descending")] = lambda: frm(tab.sort_index(ascending=False, kind="stable"))
+    ops[("frame", "sort__two_levels")] = lambda: frm(gtab.sort_index(kind="stable"))
+    ops[("frame", "set__shelf")] = lambda: frm(tab)
+    ops[("frame", "reset__plain")] = lambda: frm(tab.reset_index(drop=True))
+    ops[("frame", "align__plain")] = lambda: frm(utab.reindex(new))
+    ops[("frame", "monotonic__unsorted")] = lambda: one(idx.is_monotonic_increasing)
     return ops
 
 
@@ -646,7 +775,7 @@ def compare(op, mine, theirs, input_null=None):
     """Returns (status, max_abs, max_rel, note)."""
     if mine is None:
         return "no result", None, None, "the PlussMic call raised an error"
-    if op in SORT_ROWS or op in GROUP_SORTED:
+    if op in SORT_ROWS or op in GROUP_SORTED or op.startswith("unify__"):
         keys = list(theirs)
         def order(cols):
             ks = [cols[c] for c in keys if c in cols]
@@ -669,7 +798,7 @@ def compare(op, mine, theirs, input_null=None):
         return "no result", None, None, "only the key columns are common: " + ",".join(mine)
     # merge/group: align rows by sorting on the key columns
     perm_t = perm_m = None
-    if op in SORT_ROWS or op in GROUP_SORTED:
+    if op in SORT_ROWS or op in GROUP_SORTED or op.startswith("unify__"):
         kcols = [c for c, _ in common if c in ("k", "kn", "key", "j", "r3_mode_ties")] or [common[0][0]]
         perm_t = np.lexsort(tuple(np.nan_to_num(theirs[c], nan=1e300) for c in reversed(kcols)))
         perm_m = np.lexsort(tuple(np.nan_to_num(mine[c], nan=1e300) for c in reversed(kcols)))

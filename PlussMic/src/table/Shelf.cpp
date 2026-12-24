@@ -110,6 +110,102 @@ bool detail::equal_plain_cells(const Shelf& left, const Shelf& right) {
   return std::memcmp(l.raw_data(), r.raw_data(), static_cast<std::size_t>(l.numel()) * static_cast<std::size_t>(l.dtype().itemsize)) == 0;
 }
 
+bool detail::key_words(const Shelf& column, std::vector<std::uint64_t>& words) {
+  if (column.kind() != ShelfKind::Series || detail::has_mask(column)) {
+    return false;
+  }
+  const auto series = column.as_series();
+  if (!series.is_cpu() || series.dim() != 1) {
+    return false;
+  }
+  const auto cells = series.contiguous();
+  const auto n = static_cast<std::size_t>(cells.numel());
+  words.resize(n);
+  const auto* raw = cells.raw_data();
+  const auto widen = [&](auto sample) {
+    using T = decltype(sample);
+    const auto* x = reinterpret_cast<const T*>(raw);
+    for (std::size_t i = 0; i < n; ++i) {
+      if constexpr (std::is_floating_point_v<T>) {
+        if (std::isnan(x[i])) {
+          words[i] = 0x7ff8000000000001ULL;
+        } else {
+          const T v = x[i] == static_cast<T>(0) ? static_cast<T>(0) : x[i];
+          std::uint64_t w = 0;
+          std::memcpy(&w, &v, sizeof(T));
+          words[i] = w;
+        }
+      } else {
+        words[i] = static_cast<std::uint64_t>(static_cast<std::int64_t>(x[i]));
+      }
+    }
+  };
+  switch (cells.scalar_type()) {
+    case pluss::codem::ScalarType::Bool: widen(false); return true;
+    case pluss::codem::ScalarType::UInt8: widen(std::uint8_t{}); return true;
+    case pluss::codem::ScalarType::UInt16: widen(std::uint16_t{}); return true;
+    case pluss::codem::ScalarType::UInt32: widen(std::uint32_t{}); return true;
+    case pluss::codem::ScalarType::UInt64: widen(std::uint64_t{}); return true;
+    case pluss::codem::ScalarType::Int8: widen(std::int8_t{}); return true;
+    case pluss::codem::ScalarType::Int16: widen(std::int16_t{}); return true;
+    case pluss::codem::ScalarType::Int32: widen(std::int32_t{}); return true;
+    case pluss::codem::ScalarType::Int64: widen(std::int64_t{}); return true;
+    case pluss::codem::ScalarType::Float32: widen(float{}); return true;
+    case pluss::codem::ScalarType::Float64: widen(double{}); return true;
+    default: return false;
+  }
+}
+
+bool detail::label_match_plan(const Shelf& source, const Shelf& target, std::vector<std::int64_t>& rows, std::vector<bool>& present) {
+  std::vector<std::int64_t> source_ids, target_ids;
+  std::int64_t groups = 0;
+  if (source.kind() == ShelfKind::Series && target.kind() == ShelfKind::Series &&
+      source.as_series().scalar_type() == target.as_series().scalar_type()) {
+    std::vector<std::uint64_t> sw, tw;
+    if (!detail::key_words(source, sw) || !detail::key_words(target, tw)) {
+      return false;
+    }
+    detail::KeyTable table;
+    bool added = false;
+    source_ids.resize(sw.size());
+    target_ids.resize(tw.size());
+    for (std::size_t i = 0; i < sw.size(); ++i) source_ids[i] = table.find_or_add(sw[i], added);
+    for (std::size_t i = 0; i < tw.size(); ++i) target_ids[i] = table.find_or_add(tw[i], added);
+    groups = static_cast<std::int64_t>(table.size());
+  } else if (source.kind() == ShelfKind::Note && target.kind() == ShelfKind::Note && !detail::has_mask(source) && !detail::has_mask(target)) {
+    std::unordered_map<std::string_view, std::int64_t> ids;
+    ids.reserve(static_cast<std::size_t>(source.size() + target.size()));
+    const auto& sn = source.as_note();
+    const auto& tn = target.as_note();
+    source_ids.resize(static_cast<std::size_t>(source.size()));
+    target_ids.resize(static_cast<std::size_t>(target.size()));
+    for (std::int64_t i = 0; i < source.size(); ++i) source_ids[static_cast<std::size_t>(i)] = ids.emplace(sn.at(i), static_cast<std::int64_t>(ids.size())).first->second;
+    for (std::int64_t i = 0; i < target.size(); ++i) target_ids[static_cast<std::size_t>(i)] = ids.emplace(tn.at(i), static_cast<std::int64_t>(ids.size())).first->second;
+    groups = static_cast<std::int64_t>(ids.size());
+  } else {
+    return false;
+  }
+  std::vector<std::int64_t> offsets(static_cast<std::size_t>(groups) + 1, 0);
+  for (const auto g : source_ids) ++offsets[static_cast<std::size_t>(g) + 1];
+  for (std::size_t g = 0; g < static_cast<std::size_t>(groups); ++g) offsets[g + 1] += offsets[g];
+  std::vector<std::int64_t> where_rows(source_ids.size());
+  {
+    auto next = offsets;
+    for (std::size_t row = 0; row < source_ids.size(); ++row) where_rows[static_cast<std::size_t>(next[static_cast<std::size_t>(source_ids[row])]++)] = static_cast<std::int64_t>(row);
+  }
+  std::vector<std::int64_t> used(static_cast<std::size_t>(groups), 0);
+  rows.assign(target_ids.size(), 0);
+  present.assign(target_ids.size(), false);
+  for (std::size_t i = 0; i < target_ids.size(); ++i) {
+    const auto g = static_cast<std::size_t>(target_ids[i]);
+    if (offsets[g] + used[g] < offsets[g + 1]) {
+      rows[i] = where_rows[static_cast<std::size_t>(offsets[g] + used[g]++)];
+      present[i] = true;
+    }
+  }
+  return true;
+}
+
 std::optional<detail::ArgExtreme> detail::arg_extreme_of(const Shelf& shelf, bool want_min) {
   if (shelf.kind() != ShelfKind::Series) return std::nullopt;
   const auto series = shelf.as_series();

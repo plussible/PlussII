@@ -1212,3 +1212,116 @@ TEST_CASE("stack of a table over many rows labels each long row with its case an
     if (index.at(row) == "5") CHECK(column0[static_cast<std::size_t>(row)] == expected);
   }
 }
+
+TEST_CASE("put of a column into a labelled table keeps the labels and follows each chosen cell", "[put][labels]") {
+  using pluss::table::DataFrame;
+  using pluss::table::Shelf;
+  const int n = 5000;
+  std::vector<double> a(n), b(n);
+  std::vector<bool> a_ok(n), b_ok(n);
+  for (int i = 0; i < n; ++i) {
+    a[static_cast<std::size_t>(i)] = i;
+    b[static_cast<std::size_t>(i)] = -i;
+    a_ok[static_cast<std::size_t>(i)] = i % 7 != 3;
+    b_ok[static_cast<std::size_t>(i)] = i % 5 != 2;
+  }
+  const DataFrame left({{"v", Shelf(pluss::make_series(a), pluss::make_series(a_ok))}});
+  const DataFrame right({{"v", Shelf(pluss::make_series(b), pluss::make_series(b_ok))}});
+  const auto l = left.features("v");
+  const auto r = right.features("v");
+  // replace the cells of l that are missing, where r has a value
+  const Shelf choose(l.isnull().as_series().logical_and(r.notnull().as_series()));
+  const auto out = l.put(choose, r);
+  const auto values = out.as_series().host<double>();
+  const auto valid = out.notnull().as_series().host<bool>();
+  for (int i = 0; i < n; ++i) {
+    const bool take = !a_ok[static_cast<std::size_t>(i)] && b_ok[static_cast<std::size_t>(i)];
+    const bool want_valid = take ? true : a_ok[static_cast<std::size_t>(i)];
+    CHECK(valid[static_cast<std::size_t>(i)] == want_valid);
+    if (want_valid) CHECK(values[static_cast<std::size_t>(i)] == (take ? b[static_cast<std::size_t>(i)] : a[static_cast<std::size_t>(i)]));
+  }
+  CHECK(pluss::table::detail::has_labels(out) == pluss::table::detail::has_labels(l));
+  const auto updated = left.combine(right, DataFrame::CombineSpec{DataFrame::CombineOp::Update, "_right", false, pluss::table::FrameMatchRule::Unite});
+  CHECK(updated.ncases() == n);
+  const auto fill = updated.features("v").as_series().host<double>();
+  CHECK(fill[3] == b[3]);
+  CHECK(fill[4] == a[4]);
+}
+
+TEST_CASE("unify follows each key for every kind of join, with number keys of two columns and repeated keys", "[unify]") {
+  using pluss::table::DataFrame;
+  using pluss::table::Shelf;
+  std::vector<std::int64_t> lk, lj;
+  std::vector<double> lv;
+  for (int i = 0; i < 3000; ++i) {
+    lk.push_back((i * 7) % 40);
+    lj.push_back(i % 3);
+    lv.push_back(i);
+  }
+  std::vector<std::int64_t> rk, rj;
+  std::vector<double> ry;
+  for (int key = 10; key < 60; ++key)
+    for (int j = 0; j < 3; ++j) {
+      rk.push_back(key);
+      rj.push_back(j);
+      ry.push_back(key * 10 + j);
+    }
+  const DataFrame left({{"k", Shelf(pluss::make_series(lk))}, {"j", Shelf(pluss::make_series(lj))}, {"v", Shelf(pluss::make_series(lv))}});
+  const DataFrame right({{"k", Shelf(pluss::make_series(rk))}, {"j", Shelf(pluss::make_series(rj))}, {"y", Shelf(pluss::make_series(ry))}});
+  const auto keep_left = left.unify({"k", "j"}, right, {"k", "j"}, "left");
+  CHECK(keep_left.ncases() == 3000);
+  const auto y = keep_left.features("y").as_series().host<double>();
+  const auto ys_valid = keep_left.features("y").notnull().as_series().host<bool>();
+  for (int i = 0; i < 3000; ++i) {
+    const bool present = lk[static_cast<std::size_t>(i)] >= 10;
+    CHECK(ys_valid[static_cast<std::size_t>(i)] == present);
+    if (present) CHECK(y[static_cast<std::size_t>(i)] == lk[static_cast<std::size_t>(i)] * 10 + lj[static_cast<std::size_t>(i)]);
+  }
+  const auto common = left.unify("k", right, "k", "common");
+  std::int64_t expected = 0;
+  for (int i = 0; i < 3000; ++i) if (lk[static_cast<std::size_t>(i)] >= 10) expected += 3;
+  CHECK(common.ncases() == expected);
+  const auto outer = left.unify("k", right, "k", "unite");
+  CHECK(outer.ncases() == expected + (3000 - expected / 3) + 60);  // pairs, left rows with keys 0..9, right rows with keys 40..59
+  CHECK(left.unify("k", right, "k", "left_only").ncases() == 3000 - expected / 3);
+  CHECK_THROWS_AS(left.unify("k", right, "k", "common", "_right", "one_to_many"), pluss::Error);
+}
+
+TEST_CASE("Label sets, find, has and align agree with a plain scan on number and text labels", "[labels]") {
+  using pluss::table::Shelf;
+  const auto labelled = [](const Shelf& labels) {
+    return Shelf(pluss::series::zeros({labels.size()}, pluss::codem::ScalarType::Int64)).label().set(labels);
+  };
+  const auto numbers = [](std::vector<std::int64_t> v) { return Shelf(pluss::make_series(std::move(v))); };
+  const auto ints = [](const Shelf& s) { return s.as_series().host<std::int64_t>(); };
+  const auto a = labelled(numbers({5, 3, 5, 9, 0, 7}));
+  const auto b = numbers({7, 5, 11, 7, 2});
+  CHECK(ints(a.label().unite(b)) == std::vector<std::int64_t>{5, 3, 9, 0, 7, 11, 2});
+  CHECK(ints(a.label().intersect(b)) == std::vector<std::int64_t>{5, 7});
+  CHECK(ints(a.label().diff(b)) == std::vector<std::int64_t>{3, 9, 0});
+  CHECK(ints(a.label().symdiff(b)) == std::vector<std::int64_t>{3, 9, 0, 11, 2});
+  CHECK(ints(a.label().find(b)) == std::vector<std::int64_t>{5, 0, -1, 5, -1});
+  CHECK(numbers({5, 3, 5, 9, 0, 7}).has(b).as_series().host<bool>() == std::vector<bool>{true, false, true, false, false, true});
+  const auto t = labelled(Shelf(pluss::make_note(std::vector<std::string>{"x", "y", "x", "z"})));
+  const Shelf wanted(pluss::make_note(std::vector<std::string>{"z", "q", "x"}));
+  CHECK(ints(t.label().find(wanted)) == std::vector<std::int64_t>{3, -1, 0});
+  CHECK_FALSE(a.label().monotonic(true, false));
+  const auto sorted = labelled(numbers({1, 2, 2, 4}));
+  CHECK(sorted.label().monotonic(true, false));
+  CHECK_FALSE(sorted.label().monotonic(true, true));
+  // aligned to new labels: the second 5 of the target has no second 5 in the source, so it is missing
+  const auto source = labelled(numbers({10, 20, 30, 20}));
+  const auto moved = source.align(numbers({20, 10, 20, 20, 99}), pluss::table::AlignOptions{.align = pluss::table::AlignBy::Caselbl});
+  CHECK(moved.size() == 5);
+  CHECK(moved.notnull().as_series().host<bool>() == std::vector<bool>{true, true, true, false, false});
+}
+
+TEST_CASE("DataFrame: sorting by two case levels orders each level as numbers", "[labels]") {
+  using pluss::table::DataFrame;
+  using pluss::table::Shelf;
+  const DataFrame df({{"g", Shelf(pluss::make_series(std::vector<std::int64_t>{10, 2, 10, 1, 2, 1}))},
+                      {"h", Shelf(pluss::make_series(std::vector<std::int64_t>{1, 5, 0, 9, 3, 2}))},
+                      {"v", Shelf(pluss::make_series(std::vector<double>{0, 1, 2, 3, 4, 5}))}});
+  const auto sorted = df.labels().set({"g", "h"}).labels().sort();
+  CHECK(sorted.features("v").as_series().host<double>() == std::vector<double>{5, 3, 4, 1, 2, 0});
+}

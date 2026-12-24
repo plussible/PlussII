@@ -2422,15 +2422,59 @@ DataFrame DataFrameSortBuilder::tail(std::int64_t n) const {
   return frame_.take(std::span<const std::int64_t>(indices.data(), indices.size()));
 }
 
-DataFrame DataFrame::sort_caselbl(bool ascending, bool nulls_last) const {
-  std::vector<std::int64_t> idx(static_cast<std::size_t>(ncases()));
+namespace {
+
+// The row order of a table whose case labels are `levels` (one Shelf for flat labels, one per level otherwise): first level first, equal rows keep
+// their order. Levels without missing cells and without floating-point values go through the same ordering as sort().by(); the rest compare cell by cell.
+std::vector<std::int64_t> case_label_order_(const std::vector<Shelf>& levels, std::int64_t rows, bool ascending, bool nulls_last) {
+  bool plain = true;
+  for (const auto& level : levels) {
+    if (detail::has_mask(level)) plain = false;
+    if (level.kind() == ShelfKind::Series) {
+      const auto type = level.as_series().scalar_type();
+      if (type == pluss::codem::ScalarType::Float64 || type == pluss::codem::ScalarType::Float32 || type == pluss::codem::ScalarType::Float16 ||
+          type == pluss::codem::ScalarType::BFloat16 || type == pluss::codem::ScalarType::Complex64 || type == pluss::codem::ScalarType::Complex128) {
+        plain = false;
+      }
+    }
+  }
+  if (plain && rows > 1) {
+    std::vector<std::pair<std::string, Shelf>> columns;
+    std::vector<DataFrame::ArrangeSpec> specs;
+    for (std::size_t i = 0; i < levels.size(); ++i) {
+      auto name = "level" + std::to_string(i);
+      columns.emplace_back(name, detail::clear_labels(levels[i]).unname());
+      specs.push_back(DataFrame::ArrangeSpec{name, ascending, true});
+    }
+    const DataFrame table(std::move(columns));
+    return sort_builder_order_(table, specs, {}, "DataFrame::sort_caselbl");
+  }
+  std::vector<std::int64_t> idx(static_cast<std::size_t>(rows));
   std::iota(idx.begin(), idx.end(), 0);
-  const auto& case_axis = case_labels_();
   std::stable_sort(idx.begin(), idx.end(), [&](std::int64_t a, std::int64_t b) {
-    const auto cmp = detail::compare_rows(case_axis, a, b, nulls_last);
-    return ascending ? (cmp < 0) : (cmp > 0);
+    for (const auto& level : levels) {
+      const auto cmp = detail::compare_rows(level, a, b, nulls_last);
+      if (cmp != 0) {
+        return ascending ? (cmp < 0) : (cmp > 0);
+      }
+    }
+    return false;
   });
-  return take(idx);
+  return idx;
+}
+
+}  // namespace
+
+DataFrame DataFrame::sort_caselbl(bool ascending, bool nulls_last) const {
+  // Structured labels order by their levels, the first level first (not by the text of the joined label).
+  const auto& src = impl_ref_();
+  std::vector<Shelf> levels;
+  if (src.case_axis_.defined()) {
+    for (const auto& level : src.case_axis_.levels) levels.push_back(level.values);
+  } else {
+    levels.push_back(case_labels_());
+  }
+  return take(case_label_order_(levels, ncases(), ascending, nulls_last));
 }
 
 DataFrame DataFrame::sort_caselbl(const SortLabelOptions& options) const {
@@ -2439,24 +2483,12 @@ DataFrame DataFrame::sort_caselbl(const SortLabelOptions& options) const {
     return sort_caselbl(options.ascending, options.nulls_last);
   }
   PLUSS_CHECK(src.case_axis_.defined(), "DataFrame::sort_caselbl: current DataFrame has no case labels");
-  std::vector<std::size_t> level_indices;
-  level_indices.reserve(options.names.size());
+  std::vector<Shelf> levels;
+  levels.reserve(options.names.size());
   for (const auto& name : options.names) {
-    level_indices.push_back(level_index_(src, name, "DataFrame::sort_caselbl"));
+    levels.push_back(src.case_axis_.levels[level_index_(src, name, "DataFrame::sort_caselbl")].values);
   }
-  std::vector<std::int64_t> idx(static_cast<std::size_t>(ncases()));
-  std::iota(idx.begin(), idx.end(), 0);
-  std::stable_sort(idx.begin(), idx.end(), [&](std::int64_t a, std::int64_t b) {
-    for (const auto level_idx : level_indices) {
-      const auto& level_values = src.case_axis_.levels[level_idx].values;
-      const auto cmp = detail::compare_rows(level_values, a, b, options.nulls_last);
-      if (cmp != 0) {
-        return options.ascending ? (cmp < 0) : (cmp > 0);
-      }
-    }
-    return false;
-  });
-  return take(idx);
+  return take(case_label_order_(levels, ncases(), options.ascending, options.nulls_last));
 }
 
 DataFrame DataFrame::top(std::string_view feature_name, std::int64_t n) const {
@@ -2811,29 +2843,31 @@ Shelf remap_align_feature_(const Shelf& source,
     return out;
   }
 
-  std::unordered_map<std::string, std::vector<std::int64_t>> positions;
-  positions.reserve(static_cast<std::size_t>(source.label().values().size()));
-  const auto source_labels = source.label().values();
-  for (std::int64_t row = 0; row < source_labels.size(); ++row) {
-    positions[shelf_scalar_string_at(source_labels, row)].push_back(row);
-  }
-
-  std::unordered_map<std::string, std::size_t> seen;
-  seen.reserve(static_cast<std::size_t>(target_caselbl.size()));
   std::vector<std::int64_t> take_rows;
   std::vector<bool> present;
-  take_rows.reserve(static_cast<std::size_t>(target_caselbl.size()));
-  present.reserve(static_cast<std::size_t>(target_caselbl.size()));
-  for (std::int64_t row = 0; row < target_caselbl.size(); ++row) {
-    const auto key = shelf_scalar_string_at(target_caselbl, row);
-    const auto occurrence = seen[key]++;
-    const auto it = positions.find(key);
-    if (it != positions.end() && occurrence < it->second.size()) {
-      take_rows.push_back(it->second[occurrence]);
-      present.push_back(true);
-    } else {
-      take_rows.push_back(0);
-      present.push_back(false);
+  const auto source_labels = source.label().values();
+  if (!detail::label_match_plan(source_labels, target_caselbl, take_rows, present)) {
+    std::unordered_map<std::string, std::vector<std::int64_t>> positions;
+    positions.reserve(static_cast<std::size_t>(source_labels.size()));
+    for (std::int64_t row = 0; row < source_labels.size(); ++row) {
+      positions[shelf_scalar_string_at(source_labels, row)].push_back(row);
+    }
+
+    std::unordered_map<std::string, std::size_t> seen;
+    seen.reserve(static_cast<std::size_t>(target_caselbl.size()));
+    take_rows.reserve(static_cast<std::size_t>(target_caselbl.size()));
+    present.reserve(static_cast<std::size_t>(target_caselbl.size()));
+    for (std::int64_t row = 0; row < target_caselbl.size(); ++row) {
+      const auto key = shelf_scalar_string_at(target_caselbl, row);
+      const auto occurrence = seen[key]++;
+      const auto it = positions.find(key);
+      if (it != positions.end() && occurrence < it->second.size()) {
+        take_rows.push_back(it->second[occurrence]);
+        present.push_back(true);
+      } else {
+        take_rows.push_back(0);
+        present.push_back(false);
+      }
     }
   }
 
@@ -3165,6 +3199,84 @@ void validate_unify_unique_side(const std::vector<std::string>& keys,
     if (!seen.insert(key).second) {
       fail_unify_validate(validate, side);
     }
+  }
+}
+
+// Group ids for the key cells of both sides of a join: two rows (of either side) have the same id exactly when all their key cells are equal.
+struct UnifyIds_ {
+  std::vector<std::int64_t> left;
+  std::vector<std::int64_t> right;
+  std::int64_t groups{0};
+};
+
+UnifyIds_ make_unify_ids(const std::vector<Shelf>& left_cols, const std::vector<Shelf>& right_cols,
+                         const std::int64_t nleft, const std::int64_t nright) {
+  UnifyIds_ out;
+  const auto total = static_cast<std::size_t>(nleft + nright);
+  // number keys: a flat table over the words, one key column after another
+  std::vector<std::int64_t> gid(total, 0);
+  std::int64_t groups = 1;
+  bool fast = true;
+  std::vector<std::uint64_t> lw, rw;
+  for (std::size_t c = 0; c < left_cols.size() && fast; ++c) {
+    if (!detail::key_words(left_cols[c], lw) || !detail::key_words(right_cols[c], rw)) {
+      fast = false;
+      break;
+    }
+    detail::KeyTable by_cell;
+    std::vector<std::int64_t> cell_id(total);
+    bool added = false;
+    for (std::size_t i = 0; i < lw.size(); ++i) cell_id[i] = by_cell.find_or_add(lw[i], added);
+    for (std::size_t i = 0; i < rw.size(); ++i) cell_id[lw.size() + i] = by_cell.find_or_add(rw[i], added);
+    if (c == 0) {
+      gid = std::move(cell_id);
+      groups = static_cast<std::int64_t>(by_cell.size());
+    } else {
+      const auto width = static_cast<std::uint64_t>(by_cell.size());
+      detail::KeyTable combined;
+      for (std::size_t i = 0; i < total; ++i) {
+        gid[i] = combined.find_or_add(static_cast<std::uint64_t>(gid[i]) * width + static_cast<std::uint64_t>(cell_id[i]), added);
+      }
+      groups = static_cast<std::int64_t>(combined.size());
+    }
+  }
+  if (!fast) {
+    // any other key (text, times, missing cells): the cells of a row are written into one text key
+    const auto left_keys = make_unify_keys(left_cols, nleft);
+    const auto right_keys = make_unify_keys(right_cols, nright);
+    std::unordered_map<std::string, std::int64_t> ids;
+    ids.reserve(total);
+    gid.assign(total, 0);
+    for (std::size_t i = 0; i < left_keys.size(); ++i) gid[i] = ids.emplace(left_keys[i], static_cast<std::int64_t>(ids.size())).first->second;
+    for (std::size_t i = 0; i < right_keys.size(); ++i) gid[left_keys.size() + i] = ids.emplace(right_keys[i], static_cast<std::int64_t>(ids.size())).first->second;
+    groups = static_cast<std::int64_t>(ids.size());
+  }
+  out.left.assign(gid.begin(), gid.begin() + nleft);
+  out.right.assign(gid.begin() + nleft, gid.end());
+  out.groups = groups;
+  return out;
+}
+
+// The rows of each group in row order: rows[offsets[g] .. offsets[g + 1]).
+struct UnifyRows_ {
+  std::vector<std::int64_t> offsets;
+  std::vector<std::int64_t> rows;
+};
+
+UnifyRows_ rows_by_group_(const std::vector<std::int64_t>& ids, const std::int64_t groups) {
+  UnifyRows_ out;
+  out.offsets.assign(static_cast<std::size_t>(groups) + 1, 0);
+  for (const auto g : ids) ++out.offsets[static_cast<std::size_t>(g) + 1];
+  for (std::size_t g = 0; g < static_cast<std::size_t>(groups); ++g) out.offsets[g + 1] += out.offsets[g];
+  out.rows.resize(ids.size());
+  auto next = out.offsets;
+  for (std::size_t row = 0; row < ids.size(); ++row) out.rows[static_cast<std::size_t>(next[static_cast<std::size_t>(ids[row])]++)] = static_cast<std::int64_t>(row);
+  return out;
+}
+
+void validate_unify_unique_ids_(const UnifyRows_& rows, std::string_view validate, std::string_view side) {
+  for (std::size_t g = 0; g + 1 < rows.offsets.size(); ++g) {
+    if (rows.offsets[g + 1] - rows.offsets[g] > 1) fail_unify_validate(validate, side);
   }
 }
 
@@ -3774,20 +3886,19 @@ DataFrame DataFrame::unify(pluss::msharp::RangeView::Of<std::string_view> left_o
     ensure_unify_key_compatibility(left_key_cols.back(), right_key_cols.back());
   }
 
-  const auto left_hash_keys = make_unify_keys(left_key_cols, ncases());
-  const auto right_hash_keys = make_unify_keys(right_key_cols, right.ncases());
+  const auto ids = make_unify_ids(left_key_cols, right_key_cols, ncases(), right.ncases());
+  const auto right_by_group = rows_by_group_(ids.right, ids.groups);
+  const auto left_by_group = rows_by_group_(ids.left, ids.groups);
   if (relationship == UnifyValidate::OneToOne || relationship == UnifyValidate::OneToMany) {
-    validate_unify_unique_side(left_hash_keys, validate, "left");
+    validate_unify_unique_ids_(left_by_group, validate, "left");
   }
   if (relationship == UnifyValidate::OneToOne || relationship == UnifyValidate::ManyToOne) {
-    validate_unify_unique_side(right_hash_keys, validate, "right");
+    validate_unify_unique_ids_(right_by_group, validate, "right");
   }
-
-  std::unordered_map<std::string, std::vector<std::int64_t>> right_lookup;
-  right_lookup.reserve(static_cast<std::size_t>(right.ncases()));
-  for (std::int64_t r = 0; r < right.ncases(); ++r) {
-    right_lookup[right_hash_keys[static_cast<std::size_t>(r)]].push_back(r);
-  }
+  const auto group_rows = [](const UnifyRows_& by_group, std::int64_t group) {
+    return std::pair{by_group.rows.begin() + by_group.offsets[static_cast<std::size_t>(group)],
+                     by_group.rows.begin() + by_group.offsets[static_cast<std::size_t>(group) + 1]};
+  };
 
   std::vector<std::int64_t> left_rows;
   std::vector<std::int64_t> right_rows;
@@ -3809,15 +3920,9 @@ DataFrame DataFrame::unify(pluss::msharp::RangeView::Of<std::string_view> left_o
   } else if (
       join_how == UnifyHow::KeepRight ||
       join_how == UnifyHow::RightOnly) {
-    std::unordered_map<std::string, std::vector<std::int64_t>> left_lookup;
-    left_lookup.reserve(static_cast<std::size_t>(ncases()));
-    for (std::int64_t left_row = 0; left_row < ncases(); ++left_row) {
-      left_lookup[left_hash_keys[static_cast<std::size_t>(left_row)]].push_back(left_row);
-    }
     for (std::int64_t right_row = 0; right_row < right.ncases(); ++right_row) {
-      const auto found =
-          left_lookup.find(right_hash_keys[static_cast<std::size_t>(right_row)]);
-      if (found == left_lookup.end()) {
+      const auto [first, last] = group_rows(left_by_group, ids.right[static_cast<std::size_t>(right_row)]);
+      if (first == last) {
         left_rows.push_back(-1);
         right_rows.push_back(right_row);
         continue;
@@ -3825,8 +3930,8 @@ DataFrame DataFrame::unify(pluss::msharp::RangeView::Of<std::string_view> left_o
       if (join_how == UnifyHow::RightOnly) {
         continue;
       }
-      for (const auto left_row : found->second) {
-        left_rows.push_back(left_row);
+      for (auto it = first; it != last; ++it) {
+        left_rows.push_back(*it);
         right_rows.push_back(right_row);
       }
     }
@@ -3835,9 +3940,8 @@ DataFrame DataFrame::unify(pluss::msharp::RangeView::Of<std::string_view> left_o
         static_cast<std::size_t>(right.ncases()),
         false);
     for (std::int64_t left_row = 0; left_row < ncases(); ++left_row) {
-      const auto found =
-          right_lookup.find(left_hash_keys[static_cast<std::size_t>(left_row)]);
-      if (found == right_lookup.end()) {
+      const auto [first, last] = group_rows(right_by_group, ids.left[static_cast<std::size_t>(left_row)]);
+      if (first == last) {
         if (join_how == UnifyHow::KeepLeft ||
             join_how == UnifyHow::Unite ||
             join_how == UnifyHow::LeftOnly) {
@@ -3849,10 +3953,10 @@ DataFrame DataFrame::unify(pluss::msharp::RangeView::Of<std::string_view> left_o
       if (join_how == UnifyHow::LeftOnly) {
         continue;
       }
-      for (const auto right_row : found->second) {
-        matched_right[static_cast<std::size_t>(right_row)] = true;
+      for (auto it = first; it != last; ++it) {
+        matched_right[static_cast<std::size_t>(*it)] = true;
         left_rows.push_back(left_row);
-        right_rows.push_back(right_row);
+        right_rows.push_back(*it);
       }
     }
     if (join_how == UnifyHow::Unite) {

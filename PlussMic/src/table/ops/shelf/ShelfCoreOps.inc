@@ -383,6 +383,49 @@ Shelf label_concat_reset_(const Shelf& left,
   return left_part.append(right_part).label().reset().name(std::string(display_name));
 }
 
+bool label_is_complex_(const pluss::Series& series) {
+  return series.scalar_type() == pluss::codem::ScalarType::Complex64 || series.scalar_type() == pluss::codem::ScalarType::Complex128;
+}
+
+// Ids for the cells of two label columns of one type with no missing cells: equal cells (of either column) get one id.
+struct LabelIds_ {
+  std::vector<std::int64_t> left;
+  std::vector<std::int64_t> right;
+  std::int64_t groups{0};
+};
+
+std::optional<LabelIds_> label_cell_ids_(const Shelf& left, const Shelf& right) {
+  LabelIds_ out;
+  if (left.kind() == ShelfKind::Series && right.kind() == ShelfKind::Series &&
+      left.as_series().scalar_type() == right.as_series().scalar_type()) {
+    std::vector<std::uint64_t> lw, rw;
+    if (!detail::key_words(left, lw) || !detail::key_words(right, rw)) {
+      return std::nullopt;
+    }
+    detail::KeyTable table;
+    bool added = false;
+    out.left.resize(lw.size());
+    out.right.resize(rw.size());
+    for (std::size_t i = 0; i < lw.size(); ++i) out.left[i] = table.find_or_add(lw[i], added);
+    for (std::size_t i = 0; i < rw.size(); ++i) out.right[i] = table.find_or_add(rw[i], added);
+    out.groups = static_cast<std::int64_t>(table.size());
+    return out;
+  }
+  if (left.kind() == ShelfKind::Note && right.kind() == ShelfKind::Note && !detail::has_mask(left) && !detail::has_mask(right)) {
+    std::unordered_map<std::string_view, std::int64_t> ids;
+    ids.reserve(static_cast<std::size_t>(left.size() + right.size()));
+    const auto& ln = left.as_note();
+    const auto& rn = right.as_note();
+    out.left.resize(static_cast<std::size_t>(left.size()));
+    out.right.resize(static_cast<std::size_t>(right.size()));
+    for (std::int64_t i = 0; i < left.size(); ++i) out.left[static_cast<std::size_t>(i)] = ids.emplace(ln.at(i), static_cast<std::int64_t>(ids.size())).first->second;
+    for (std::int64_t i = 0; i < right.size(); ++i) out.right[static_cast<std::size_t>(i)] = ids.emplace(rn.at(i), static_cast<std::int64_t>(ids.size())).first->second;
+    out.groups = static_cast<std::int64_t>(ids.size());
+    return out;
+  }
+  return std::nullopt;
+}
+
 std::unordered_set<std::string> label_key_set_(const Shelf& labels) {
   std::unordered_set<std::string> out;
   out.reserve(static_cast<std::size_t>(labels.size()));
@@ -408,6 +451,21 @@ Shelf ShelfLabelAccessor::unite(const Shelf& other) const {
   const auto operands = label_set_operands_(raw_left, other);
   const auto& left = operands.left;
   const auto& right = operands.right;
+  if (operands.dtype_preserving) {
+    if (const auto ids = label_cell_ids_(left, right)) {
+      std::vector<char> seen(static_cast<std::size_t>(ids->groups), 0);
+      std::vector<std::int64_t> left_indices, right_indices;
+      for (std::size_t row = 0; row < ids->left.size(); ++row) {
+        auto& flag = seen[static_cast<std::size_t>(ids->left[row])];
+        if (!flag) { flag = 1; left_indices.push_back(static_cast<std::int64_t>(row)); }
+      }
+      for (std::size_t row = 0; row < ids->right.size(); ++row) {
+        auto& flag = seen[static_cast<std::size_t>(ids->right[row])];
+        if (!flag) { flag = 1; right_indices.push_back(static_cast<std::int64_t>(row)); }
+      }
+      return label_concat_reset_(left, left_indices, right, right_indices, "unite");
+    }
+  }
   std::unordered_set<std::string> seen;
   seen.reserve(static_cast<std::size_t>(left.size() + right.size()));
   std::vector<std::string> fallback;
@@ -447,6 +505,18 @@ Shelf ShelfLabelAccessor::intersect(const Shelf& other) const {
   const auto operands = label_set_operands_(raw_left, other);
   const auto& left = operands.left;
   const auto& right = operands.right;
+  if (operands.dtype_preserving) {
+    if (const auto ids = label_cell_ids_(left, right)) {
+      std::vector<char> in_right(static_cast<std::size_t>(ids->groups), 0), seen(static_cast<std::size_t>(ids->groups), 0);
+      for (const auto g : ids->right) in_right[static_cast<std::size_t>(g)] = 1;
+      std::vector<std::int64_t> left_indices;
+      for (std::size_t row = 0; row < ids->left.size(); ++row) {
+        const auto g = static_cast<std::size_t>(ids->left[row]);
+        if ( in_right[g] && !seen[g]) { seen[g] = 1; left_indices.push_back(static_cast<std::int64_t>(row)); }
+      }
+      return label_take_reset_(left, left_indices).name("intersect");
+    }
+  }
   const auto right_keys = label_key_set_(right);
   std::unordered_set<std::string> seen;
   seen.reserve(static_cast<std::size_t>(left.size()));
@@ -473,6 +543,18 @@ Shelf ShelfLabelAccessor::diff(const Shelf& other) const {
   const auto operands = label_set_operands_(raw_left, other);
   const auto& left = operands.left;
   const auto& right = operands.right;
+  if (operands.dtype_preserving) {
+    if (const auto ids = label_cell_ids_(left, right)) {
+      std::vector<char> in_right(static_cast<std::size_t>(ids->groups), 0), seen(static_cast<std::size_t>(ids->groups), 0);
+      for (const auto g : ids->right) in_right[static_cast<std::size_t>(g)] = 1;
+      std::vector<std::int64_t> left_indices;
+      for (std::size_t row = 0; row < ids->left.size(); ++row) {
+        const auto g = static_cast<std::size_t>(ids->left[row]);
+        if (! in_right[g] && !seen[g]) { seen[g] = 1; left_indices.push_back(static_cast<std::int64_t>(row)); }
+      }
+      return label_take_reset_(left, left_indices).name("diff");
+    }
+  }
   const auto right_keys = label_key_set_(right);
   std::unordered_set<std::string> seen;
   seen.reserve(static_cast<std::size_t>(left.size()));
@@ -499,6 +581,23 @@ Shelf ShelfLabelAccessor::symdiff(const Shelf& other) const {
   const auto operands = label_set_operands_(raw_left, other);
   const auto& left = operands.left;
   const auto& right = operands.right;
+  if (operands.dtype_preserving) {
+    if (const auto ids = label_cell_ids_(left, right)) {
+      std::vector<char> in_left(static_cast<std::size_t>(ids->groups), 0), in_right(static_cast<std::size_t>(ids->groups), 0), seen(static_cast<std::size_t>(ids->groups), 0);
+      for (const auto g : ids->left) in_left[static_cast<std::size_t>(g)] = 1;
+      for (const auto g : ids->right) in_right[static_cast<std::size_t>(g)] = 1;
+      std::vector<std::int64_t> left_indices, right_indices;
+      for (std::size_t row = 0; row < ids->left.size(); ++row) {
+        const auto g = static_cast<std::size_t>(ids->left[row]);
+        if (!in_right[g] && !seen[g]) { seen[g] = 1; left_indices.push_back(static_cast<std::int64_t>(row)); }
+      }
+      for (std::size_t row = 0; row < ids->right.size(); ++row) {
+        const auto g = static_cast<std::size_t>(ids->right[row]);
+        if (!in_left[g] && !seen[g]) { seen[g] = 1; right_indices.push_back(static_cast<std::int64_t>(row)); }
+      }
+      return label_concat_reset_(left, left_indices, right, right_indices, "symdiff");
+    }
+  }
   const auto left_keys = label_key_set_(left);
   const auto right_keys = label_key_set_(right);
   std::unordered_set<std::string> seen;
@@ -535,6 +634,14 @@ Shelf ShelfLabelAccessor::symdiff(const Shelf& other) const {
 Shelf ShelfLabelAccessor::find(const Shelf& targets) const {
   const auto labels = values();
   const auto& target_labels = targets;
+  if (const auto ids = label_cell_ids_(labels, target_labels)) {
+    std::vector<std::int64_t> first(static_cast<std::size_t>(ids->groups), -1);
+    for (std::size_t row = ids->left.size(); row-- > 0;) first[static_cast<std::size_t>(ids->left[row])] = static_cast<std::int64_t>(row);
+    std::vector<std::int64_t> found;
+    found.reserve(ids->right.size());
+    for (const auto g : ids->right) found.push_back(first[static_cast<std::size_t>(g)]);
+    return make_position_shelf_(found, &target_labels).name("find");
+  }
   const auto positions_by_key = label_positions_by_key_(labels);
   std::vector<std::int64_t> positions;
   positions.reserve(static_cast<std::size_t>(target_labels.size()));
@@ -658,6 +765,19 @@ Shelf ShelfLabelAccessor::sort(bool ascending, bool nulls_last) const {
 
 bool ShelfLabelAccessor::monotonic(bool ascending, bool strict, bool nulls_last) const {
   const auto labels = values();
+  if (labels.kind() == ShelfKind::Series && !detail::has_mask(labels) && labels.as_series().is_cpu() &&
+      labels.as_series().dim() == 1 && labels.as_series().scalar_type() == pluss::codem::ScalarType::Int64) {
+    const auto cells = labels.as_series().contiguous();
+    const auto* x = reinterpret_cast<const std::int64_t*>(cells.raw_data());
+    for (std::int64_t row = 1; row < cells.numel(); ++row) {
+      const auto a = x[row - 1];
+      const auto b = x[row];
+      if (ascending ? (strict ? a >= b : a > b) : (strict ? a <= b : a < b)) {
+        return false;
+      }
+    }
+    return true;
+  }
   for (std::int64_t row = 1; row < labels.size(); ++row) {
     const auto cmp = detail::compare_rows(labels, row - 1, row, nulls_last);
     if (ascending) {
@@ -978,6 +1098,45 @@ Shelf Shelf::put(const Shelf& bool_mask, const Shelf& value) const {
     return Shelf(rebuild_note_like(as_note(), out_values), optional_mask_from_valid(out_valid));
   }
 
+  // Numbers of one type on the host, a value for every row: one pass writes the chosen cells and the validity of the result.
+  if (kind() == ShelfKind::Series && aligned_value.kind() == ShelfKind::Series && size() == aligned_value.size() && size() > 1) {
+    const auto base = as_series();
+    const auto rhs = aligned_value.as_series();
+    if (base.is_cpu() && rhs.is_cpu() && mask.is_cpu() && base.dim() == 1 && rhs.dim() == 1 && base.scalar_type() == rhs.scalar_type()) {
+      const auto n = base.numel();
+      const auto width = static_cast<std::size_t>(base.dtype().itemsize);
+      const auto base_cells = base.contiguous();
+      const auto rhs_cells = rhs.contiguous();
+      const auto hit_flags = mask.contiguous();
+      const auto* hit = reinterpret_cast<const bool*>(hit_flags.raw_data());
+      auto out = base_cells.clone();
+      auto* out_bytes = reinterpret_cast<std::byte*>(out.raw_data());
+      const auto* rhs_bytes = reinterpret_cast<const std::byte*>(rhs_cells.raw_data());
+      pluss::Series base_valid = pluss::series::undefined();
+      pluss::Series rhs_valid = pluss::series::undefined();
+      if (has_mask()) base_valid = notnull().as_series().contiguous();
+      if (aligned_value.has_mask()) rhs_valid = aligned_value.notnull().as_series().contiguous();
+      const bool* bv = base_valid.defined() ? reinterpret_cast<const bool*>(base_valid.raw_data()) : nullptr;
+      const bool* rv = rhs_valid.defined() ? reinterpret_cast<const bool*>(rhs_valid.raw_data()) : nullptr;
+      auto valid = pluss::series::empty({n}, pluss::codem::ScalarType::Bool);
+      auto* now = reinterpret_cast<bool*>(valid.raw_data());
+      bool all_valid = true;
+      for (std::int64_t i = 0; i < n; ++i) {
+        if (hit[i]) {
+          std::memcpy(out_bytes + static_cast<std::size_t>(i) * width, rhs_bytes + static_cast<std::size_t>(i) * width, width);
+          now[i] = rv == nullptr || rv[i];
+        } else {
+          now[i] = bv == nullptr || bv[i];
+        }
+        all_valid = all_valid && now[i];
+      }
+      auto result = all_valid ? Shelf(out) : Shelf(out, valid);
+      if (detail::has_labels(*this)) {
+        result = detail::with_label_kind(detail::with_labels(result, detail::display_labels(*this)), detail::label_kind(*this));
+      }
+      return result;
+    }
+  }
   return select({aligned_mask}, {aligned_value}, *this);
 }
 
@@ -3044,6 +3203,36 @@ Shelf Shelf::has(const Shelf& values) const {
   // distinct()/duplicated() group across payload kinds) so that, e.g.,
   // note_shelf.has(numeric_shelf) yields all-false instead of throwing.
   const bool self_numeric = kind() == ShelfKind::Series && is_numeric_series_type(as_series());
+  // Numbers with no missing cell and no NaN on either side: the values go into one flat table and each cell is looked up once.
+  if (self_numeric && values.kind() == ShelfKind::Series && is_numeric_series_type(values.as_series()) && !detail::has_mask(*this) && !detail::has_mask(values) &&
+      as_series().is_cpu() && values.as_series().is_cpu() && !label_is_complex_(as_series()) && !label_is_complex_(values.as_series())) {
+    const auto as_doubles = [](const Shelf& shelf) { return Shelf(shelf.as_series().to(pluss::codem::ScalarType::Float64)); };
+    const auto own = as_doubles(*this);
+    const auto wanted = as_doubles(values);
+    std::vector<std::uint64_t> own_words, wanted_words;
+    if (detail::key_words(own, own_words) && detail::key_words(wanted, wanted_words)) {
+      constexpr std::uint64_t kNan = 0x7ff8000000000001ULL;
+      const bool any_nan = std::find(own_words.begin(), own_words.end(), kNan) != own_words.end() ||
+                           std::find(wanted_words.begin(), wanted_words.end(), kNan) != wanted_words.end();
+      if (!any_nan) {
+        detail::KeyTable table;
+        bool added = false;
+        for (const auto w : wanted_words) table.find_or_add(w, added);
+        const auto members = table.size();
+        auto flags = pluss::series::zeros({size()}, pluss::codem::ScalarType::Bool);
+        auto* hit = reinterpret_cast<bool*>(flags.raw_data());
+        for (std::size_t i = 0; i < own_words.size(); ++i) {
+          // the first `members` ids belong to the wanted values: a cell is one of them when its id is among those
+          hit[i] = table.find_or_add(own_words[i], added) < static_cast<std::int64_t>(members);
+        }
+        auto result = Shelf(flags);
+        if (detail::has_labels(*this)) {
+          result = detail::with_labels(result, detail::display_labels(*this));
+        }
+        return result;
+      }
+    }
+  }
   for (std::int64_t i = 0; i < values.size(); ++i) {
     if (!values.is_valid(i)) {
       continue;

@@ -43,10 +43,21 @@ FAMILY_TITLES = {
     "sort": "Sorting",
     "window": "Time series: shifts, returns, rolling, expanding and exponential windows",
     "reshape": "Reshaping: pivot, pivot table, stack, lengthen, transpose and the contingency table",
+    "merge": "Combining tables: unify, extend, join and combine",
+    "labels": "Case labels: sets, find, has, duplicates, frequencies, sorting and aligning",
 }
 
 # One paragraph of method for a family, written under its heading.
 FAMILY_NOTES = {
+    "merge": """The left table has 200,000 rows (`id`, a key `k`, a second key `j`, `v` with a missing cell in one row of 11, and `w`); the right tables are
+smaller and share part of the keys. `unify` covers inner, left, right, outer, left-only, right-only and cross joins, two keys, keys of different names
+and keys that repeat; `extend` covers the case rules `unite`, `common`, `keep_left`, `keep_right` and fresh cases; `join`, `combine` and `update` run on
+two tables whose cases pair in order. Tables of a join are compared after sorting the rows on every column, because the libraries order the rows of a
+join differently.""",
+    "labels": """The label calls run on 1,000,000 case labels (numbers that repeat, and a second level for the two-level sort). Each call is compared with the
+pandas call on the index of the same column. `fillnull` on labels returns the whole column with its label cells filled, and the labels here have no missing cell, so its pandas side is a copy of
+the column; it takes 0.4 ms against 0.03 ms for the copy, which is the cost of rebuilding the labelled column. Label methods that have no pandas call to compare with (`levels`, `codes`,
+`names`, `rename`, `swap`, `order`, `drop`, `map`) are not in this family and are listed as not yet compared.""",
     "reshape": """The reshape calls run on a table of 200,000 rows with `r` (1,000 values), `c` (10 values), `v` (no missing cell) and `w` (a missing cell in one
 row of 31). Every pair of `r` and `c` holds 20 rows, so the pivot tables aggregate; `pivot` runs on the first 10,000 rows, where every pair occurs once
 (it refuses a pair that repeats). The pivot results are compared cell by cell with the columns named by the values of `c`; the row names of PlussMic are
@@ -303,6 +314,14 @@ SPEED_BEFORE = [  # (family, group, op, PlussMic ms, pandas ms) of the first run
     ("reshape", "frame", "stack__plain", 367.449, 0.82),
     ("reshape", "frame", "pivot__plain", 12.9325, 1.29),
     ("reshape", "frame", "pivot_table__sum", 20.9021, 7.46),
+    # eighth pass: merge and labels, the ratios of the run that came before it
+    ("merge", "frame", "unify__left", 19.3, 6.5),
+    ("merge", "frame", "unify__two_keys", 48.0, 10.7),
+    ("merge", "frame", "join__plain", 7.7, 0.58),
+    ("merge", "frame", "combine__update", 31.7, 1.15),
+    ("merge", "frame", "combine__update_fill", 32.0, 1.47),
+    ("labels", "series", "has__values", 40600.0, 2.62),
+    ("labels", "frame", "align__plain", 146.0, 1.49),
     ("window", "series", "lag__one", 0.574, 0.6742),
     ("window", "series", "lag__five", 1.446, 0.6678),
     ("window", "series", "lead__one", 1.546, 0.7275),
@@ -593,7 +612,7 @@ same way. The second reason was in the table calls: each column was made on anot
 thread, so the library never reused its buffer and every call paid for fresh memory. The columns of a table are now made one after another, and a table
 costs the sum of its columns (a column of `lag` takes 0.3 ms, a table of two takes 0.56 ms). All 531 comparisons still agree.
 
-No call of the earlier families is more than twice as slow as pandas now. The calls that stay near pandas, and are bound by what they do, are:
+No call of the families before reshape is more than twice as slow as pandas now. The calls that stay near pandas, and are bound by what they do, are:
 
 - The regex calls `count`, `replace` and `split`, 0.8 to 1.3 times: they are bound by the standard regular-expression engine.
 - `lag` and `lead` of a table, 1.5 times: pandas shifts the table as one block in 0.4 ms, and PlussMic makes each column and its flags.
@@ -605,6 +624,21 @@ the output engine, which sets up its options for each cell; it is now written di
 third of their time. `stack` still costs 20 times pandas, because pandas concatenates the columns and builds no labels, while PlussMic writes a label
 for each of the 400,000 long rows; the pivot calls are also slower than pandas (2 and 5 times) because their row and column keys are built as text.
 `transpose` and `lengthen` and the contingency table are faster than pandas, and all 11 reshape comparisons agree.
+
+The merge family came in with the slow joins: `unify` built a text key for every row of both tables and looked each up in a map of strings. It now gives every
+key an id in one flat table (a number key is one 64-bit word, a negative zero and every NaN share a word), lists the rows of each id once, and writes the
+result from those lists; text, time and missing keys keep the text path. `join`, `combine` and `update` took 8 to 30 times pandas because two tables with
+equal case labels still built and matched the label text; they now see that the labels are equal and skip the matching, and `put` writes the chosen cells
+in one pass and keeps the labels. After the changes the 19 merge calls are between 0.1 and 1.8 times pandas, and all agree.
+
+The labels family found one defect and one quadratic call. Sorting by the levels of a structured case axis ordered the joined text, so the level value 10
+came before 2; it now orders each level by its own type (a test covers it). `has` with a Shelf of values was or-ed once per value and took 40 s; the values
+now go into one flat table and each label is looked up once (about 4 ms). `find`, the label sets (`unite`, `intersect`, `diff`, `symdiff`) and `align` use
+the same ids instead of text, and `monotonic` scans the cells directly. These calls stay between 1.5 and 6.4 times pandas and agree on every comparison: the
+sets and `duplicated` build the result Shelf with a take and an append; `freq` writes the text of every distinct label; the frame `align` rebuilds every
+column, and pandas reindexes one index. The case-label calls that stay slower are listed with their ratios in the tables of that family and are not hidden.
+
+The Shelf and DataFrame calls that issue SQL are not in this report yet.
 
 ## Reproduce
 
@@ -619,6 +653,8 @@ env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family grou
 env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family sort --rows {meta['rows']} --repeats {meta['repeats']}
 env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family window --rows {meta['rows']} --repeats {meta['repeats']}
 env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family reshape --rows {meta['rows']} --repeats {meta['repeats']}
+env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family merge --rows {meta['rows']} --repeats {meta['repeats']}
+env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family labels --rows {meta['rows']} --repeats {meta['repeats']}
 python3 PlussMic/benchmarks/pandas_parity/report.py
 ```
 

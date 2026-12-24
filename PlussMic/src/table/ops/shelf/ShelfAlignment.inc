@@ -365,6 +365,20 @@ Shelf align_shelf_to_cases_(const Shelf& source,
     }
   }
 
+  // Two columns of one table carry the same label cells: no label text is built to find that out.
+  if (source_labeled && target_labeled && source.size() == target.size() &&
+      detail::equal_plain_cells(detail::display_labels(source), detail::display_labels(target))) {
+    return source;
+  }
+
+  // A column without labels against one whose labels are the default 0, 1, 2, ...: the rows already line up.
+  if (source_labeled != target_labeled && source.size() == target.size()) {
+    const auto& labeled = source_labeled ? source : target;
+    if (detail::equal_plain_cells(detail::display_labels(labeled), default_shelf_cases_(labeled.size()))) {
+      return source;
+    }
+  }
+
   const auto target_labels = shelf_case_label_strings_(target);
   const auto labels = shelf_case_labels_from_strings_(target_labels);
 
@@ -435,6 +449,22 @@ Shelf align_shelf_to_label_values_(const Shelf& source,
       throw ::pluss::Error(std::string(where) + ": positional alignment requires identical lengths");
     }
     return source;
+  }
+
+  // Number or text labels with no missing cell are matched by value without writing each label as text.
+  {
+    std::vector<std::int64_t> fast_rows;
+    std::vector<bool> fast_present;
+    const auto source_labels_values = source.label().values();
+    const bool integer_labels = target_labels.kind() == ShelfKind::Series && !detail::has_mask(target_labels) &&
+        (target_labels.as_series().scalar_type() == pluss::codem::ScalarType::Int64);
+    if (integer_labels && detail::label_match_plan(source_labels_values, target_labels, fast_rows, fast_present)) {
+      const auto labels = detail::with_label_kind(detail::clear_labels(target_labels).unname(), label_kind_for_align_by_(options.align));
+      return fill_missing_for_alignment_(
+          remap_shelf_for_alignment_(source, fast_rows, fast_present, labels, where),
+          options.fill,
+          where);
+    }
   }
 
   const auto target_label_strings = shelf_payload_label_strings_(target_labels, where);

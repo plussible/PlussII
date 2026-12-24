@@ -129,6 +129,15 @@ bool same_payload(const Shelf& left, const Shelf& right) noexcept;
 // True when the two shelves are the same object or two plain integer, Bool or Int columns on the CPU (no mask) holding equal cells: used to see that
 // two sets of case labels pair their cases in order without building their text.
 bool equal_plain_cells(const Shelf& left, const Shelf& right);
+
+// One 64-bit word per cell of a number column on the CPU without missing cells, so that two cells are equal exactly when their words are (-0 and 0
+// share a word and every NaN shares one); false for any other column.
+bool key_words(const Shelf& column, std::vector<std::uint64_t>& words);
+
+// Pairs each cell of `target` with a cell of `source` of equal value, the n-th occurrence of a value in the target with the n-th in the source:
+// rows[i] is the source row (0 when there is none) and present[i] says whether there is one. False (nothing written) unless both columns hold
+// one type of number, or text, with no missing cells; the caller then matches through the text of the cells.
+bool label_match_plan(const Shelf& source, const Shelf& target, std::vector<std::int64_t>& rows, std::vector<bool>& present);
 Shelf math(const Shelf& shelf,
             double other,
             ShelfBinaryMathOp op,

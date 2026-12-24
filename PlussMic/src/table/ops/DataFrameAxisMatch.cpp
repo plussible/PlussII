@@ -26,6 +26,7 @@ struct CasePlan {
   RowMap left{};
   RowMap right{};
   Shelf output_cases;
+  bool identity{false};  // both frames pair row i with row i, so a column needs no row map
 };
 
 struct FeaturePlan {
@@ -380,13 +381,20 @@ CasePlan plan_cases(
   if (!left.labels().has() || !right.labels().has()) {
     ensure_case_types_match(left.labels().values(), right.labels().values());
   }
+  // Two frames whose plain case labels hold the same cells in the same order pair row i with row i: no key text is built for that.
+  if (!left.labels().has() && !right.labels().has() &&
+      detail::equal_plain_cells(left.labels().values(), right.labels().values())) {
+    RowMap identity(left.ncases());
+    std::iota(identity.begin(), identity.end(), std::int64_t{0});
+    return {identity, identity, left.labels().values(), true};
+  }
   const auto left_keys = frame_case_keys(left);
   const auto right_keys = frame_case_keys(right);
 
   if (left_keys == right_keys) {
     RowMap identity(left.ncases());
     std::iota(identity.begin(), identity.end(), std::int64_t{0});
-    return {identity, identity, left.labels().values()};
+    return {identity, identity, left.labels().values(), true};
   }
 
   const auto left_positions = positions_by_key(left_keys);
@@ -610,7 +618,8 @@ DataFrame remap_frame(
     const RowMap& rows,
     const FeaturePlan& features,
     const bool left_side,
-    const Shelf& output_cases) {
+    const Shelf& output_cases,
+    const bool identity = false) {
   const auto source_columns = dataframe_columns(source);
   const auto peer_columns = dataframe_columns(peer);
   const auto& source_positions = left_side ? features.left : features.right;
@@ -623,9 +632,8 @@ DataFrame remap_frame(
     if (source_position >= 0) {
       output.emplace_back(
           features.names[i],
-          remap_shelf(
-              source_columns[static_cast<std::size_t>(source_position)],
-              rows));
+          identity ? source_columns[static_cast<std::size_t>(source_position)]
+                   : remap_shelf(source_columns[static_cast<std::size_t>(source_position)], rows));
       continue;
     }
     const auto peer_position = peer_positions[i];
@@ -666,14 +674,16 @@ FrameMatch DataFrame::match(
       cases_plan.left,
       features_plan,
       true,
-      cases_plan.output_cases);
+      cases_plan.output_cases,
+      cases_plan.identity);
   result.right = remap_frame(
       other,
       *this,
       cases_plan.right,
       features_plan,
       false,
-      cases_plan.output_cases);
+      cases_plan.output_cases,
+      cases_plan.identity);
   return result;
 }
 

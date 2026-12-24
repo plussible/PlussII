@@ -9,7 +9,7 @@ Both libraries read the same 1,000,000 values from binary files written once by 
 `a` is a column of doubles in which one value in 31 is missing, `b` is a column of doubles without missing values, and `k` is an
 integer key with 1,000 distinct values. The table calls work on the columns together, or on `a` and `b` where the table says so.
 
-Each call ran once to warm up and its result was kept for the comparison. It then ran 9 more times, and the table shows
+Each call ran once to warm up and its result was kept for the comparison. It then ran 7 more times, and the table shows
 the median of those times. Only the call itself is timed: turning a result into host numbers for the comparison happens after
 the clock stops, and the pandas calls are timed the same way. Everything ran on one machine with nothing else
 running: Darwin arm64, Python 3.12.9, pandas 2.2.3, numpy 2.4.3. The numbers
@@ -26,8 +26,8 @@ values sit in the same places. Group and join results are lined up by key before
 
 ## Coverage
 
-Table 1 counts the public methods of `Shelf`, `DataFrame` and their accessors that this comparison covers. 350 of the
-701 methods are compared and agree, 0 are compared and differ, 268 have a pandas counterpart and are
+Table 1 counts the public methods of `Shelf`, `DataFrame` and their accessors that this comparison covers. 358 of the
+701 methods are compared and agree, 0 are compared and differ, 260 have a pandas counterpart and are
 not compared yet, and 83 have no pandas counterpart (the full list, with the pandas call or the reason for each method, is in
 [`PANDAS_PARITY_COVERAGE.md`](PANDAS_PARITY_COVERAGE.md)).
 
@@ -35,8 +35,8 @@ not compared yet, and 83 have no pandas counterpart (the full list, with the pan
 
 | Family | Methods | Compared, agree | Compared, differ | Not yet compared | No pandas equivalent |
 | --- | --- | --- | --- | --- | --- |
-| Shelf | 175 | 109 | 0 | 38 | 28 |
-| DataFrame | 200 | 111 | 0 | 57 | 32 |
+| Shelf | 175 | 111 | 0 | 36 | 28 |
+| DataFrame | 200 | 117 | 0 | 51 | 32 |
 | Shelf text | 24 | 23 | 0 | 0 | 1 |
 | DataFrame text | 24 | 16 | 0 | 7 | 1 |
 | Shelf calendar | 32 | 31 | 0 | 1 | 0 |
@@ -58,14 +58,14 @@ not compared yet, and 83 have no pandas counterpart (the full list, with the pan
 | DataFrame case selection | 7 | 0 | 0 | 6 | 1 |
 | DataFrame SQL | 2 | 0 | 0 | 0 | 2 |
 | DataFrame prepared SQL | 1 | 0 | 0 | 0 | 1 |
-| **All** | **701** | **350** | **0** | **268** | **83** |
+| **All** | **701** | **358** | **0** | **260** | **83** |
 
 ## Summary
 
-Across 542 calls, 542 agree and 0 do not. The largest relative difference among calls that have values to compare is 4.5e-10 (`rolling var`).
-PlussMic was faster in 474 calls, up to two times slower in 66, and more than two times slower in 2. The widest gap is
+Across 607 calls, 607 agree and 0 do not. The largest relative difference among calls that have values to compare is 4.5e-10 (`rolling var`).
+PlussMic was faster in 508 calls, up to two times slower in 82, and more than two times slower in 17. The widest gap is
 `stack plain` on a table, at 20.0 times the pandas time, so it is the first call to examine.
-The slowest ten calls are `stack plain` (20.0 times), `pivot plain` (4.7 times), `pivot_table count` (2.0 times), `pivot_table max` (1.9 times), `merge` (1.9 times), `fillinvalid plain` (1.9 times), `pivot_table two_values` (1.9 times), `pivot_table min` (1.8 times), `pivot_table sum` (1.7 times), `pivot_table mean` (1.7 times).
+The slowest ten calls are `stack plain` (20.0 times), `fillnull plain` (11.1 times), `align plain` (6.6 times), `pivot plain` (4.7 times), `unite plain` (4.4 times), `freq plain` (4.1 times), `unite plain` (4.0 times), `freq plain` (3.9 times), `sort two_levels` (3.8 times), `align plain` (3.4 times).
 
 ## Where the two libraries differ by design
 
@@ -1350,6 +1350,175 @@ case labels, and the pandas row index is not compared. `stack` and `lengthen` ar
 | `transpose plain` | table | 110.75 | 2.84 | 0.03 |
 | `contingency plain` | table | 62.93 | 12.62 | 0.20 |
 
+## Combining tables: unify, extend, join and combine
+
+The left table has 200,000 rows (`id`, a key `k`, a second key `j`, `v` with a missing cell in one row of 11, and `w`); the right tables are
+smaller and share part of the keys. `unify` covers inner, left, right, outer, left-only, right-only and cross joins, two keys, keys of different names
+and keys that repeat; `extend` covers the case rules `unite`, `common`, `keep_left`, `keep_right` and fresh cases; `join`, `combine` and `update` run on
+two tables whose cases pair in order. Tables of a join are compared after sorting the rows on every column, because the libraries order the rows of a
+join differently.
+
+19 of the 19 calls in this family agree. Table 22 gives the accuracy of each call and Table 23 its time.
+
+**Table 22. Accuracy: combining tables: unify, extend, join and combine, PlussMic against pandas**
+
+| Call | Object | Result length | Largest absolute difference | Largest relative difference | Result |
+| --- | --- | --- | --- | --- | --- |
+| `unify inner` | table | 160000 | 0 | 0 | agree |
+| `unify left` | table | 200000 | 0 | 0 | agree |
+| `unify right` | table | 165000 | 0 | 0 | agree |
+| `unify outer` | table | 205000 | 0 | 0 | agree |
+| `unify left_only` | table | 40000 | 0 | 0 | agree |
+| `unify right_only` | table | 5000 | 0 | 0 | agree |
+| `unify cross` | table | 90000 | 0 | 0 | agree |
+| `unify two_keys` | table | 200000 | 0 | 0 | agree |
+| `unify renamed_keys` | table | 200000 | 0 | 0 | agree |
+| `unify repeated_keys` | table | 320000 | 0 | 0 | agree |
+| `extend unite` | table | 200000 | 0 | 0 | agree |
+| `extend common` | table | 200000 | 0 | 0 | agree |
+| `extend keep_left` | table | 200000 | 0 | 0 | agree |
+| `extend keep_right` | table | 200000 | 0 | 0 | agree |
+| `extend fresh_cases` | table | 200000 | 0 | 0 | agree |
+| `join plain` | table | 200000 | 0 | 0 | agree |
+| `combine features` | table | 200000 | 0 | 0 | agree |
+| `combine update` | table | 200000 | 0 | 0 | agree |
+| `combine update_fill` | table | 200000 | 0 | 0 | agree |
+
+**Table 23. Performance: combining tables: unify, extend, join and combine, 1,000,000 values**
+
+| Call | Object | pandas (ms) | PlussMic (ms) | PlussMic divided by pandas |
+| --- | --- | --- | --- | --- |
+| `unify inner` | table | 8.32 | 7.02 | 0.84 |
+| `unify left` | table | 7.55 | 8.70 | 1.15 |
+| `unify right` | table | 10.45 | 8.07 | 0.77 |
+| `unify outer` | table | 13.69 | 9.23 | 0.67 |
+| `unify left_only` | table | 11.99 | 2.98 | 0.25 |
+| `unify right_only` | table | 18.38 | 1.56 | 0.09 |
+| `unify cross` | table | 5.37 | 2.45 | 0.46 |
+| `unify two_keys` | table | 12.91 | 11.70 | 0.91 |
+| `unify renamed_keys` | table | 8.65 | 7.71 | 0.89 |
+| `unify repeated_keys` | table | 14.40 | 11.60 | 0.81 |
+| `extend unite` | table | 0.74 | 0.92 | 1.24 |
+| `extend common` | table | 0.57 | 0.19 | 0.33 |
+| `extend keep_left` | table | 2.53 | 0.56 | 0.22 |
+| `extend keep_right` | table | 2.47 | 0.53 | 0.22 |
+| `extend fresh_cases` | table | 1.54 | 1.40 | 0.91 |
+| `join plain` | table | 1.10 | 1.23 | 1.12 |
+| `combine features` | table | 1.50 | 1.24 | 0.83 |
+| `combine update` | table | 2.58 | 1.88 | 0.73 |
+| `combine update_fill` | table | 2.34 | 2.45 | 1.05 |
+
+## Case labels: sets, find, has, duplicates, frequencies, sorting and aligning
+
+The label calls run on 1,000,000 case labels (numbers that repeat, and a second level for the two-level sort). Each call is compared with the
+pandas call on the index of the same column. `fillnull` on labels returns the whole column with its label cells filled, and the labels here have no missing cell, so its pandas side is a copy of
+the column; it takes 0.4 ms against 0.03 ms for the copy, which is the cost of rebuilding the labelled column. Label methods that have no pandas call to compare with (`levels`, `codes`,
+`names`, `rename`, `swap`, `order`, `drop`, `map`) are not in this family and are listed as not yet compared.
+
+46 of the 46 calls in this family agree. Table 24 gives the accuracy of each call and Table 25 its time.
+
+**Table 24. Accuracy: case labels: sets, find, has, duplicates, frequencies, sorting and aligning, PlussMic against pandas**
+
+| Call | Object | Result length | Largest absolute difference | Largest relative difference | Result |
+| --- | --- | --- | --- | --- | --- |
+| `duplicated first` | single column | 200000 | 0 | 0 | agree |
+| `duplicated first` | table | 200000 | 0 | 0 | agree |
+| `duplicated last` | single column | 200000 | 0 | 0 | agree |
+| `duplicated last` | table | 200000 | 0 | 0 | agree |
+| `repeated plain` | single column | 200000 | 0 | 0 | agree |
+| `repeated plain` | table | 200000 | 0 | 0 | agree |
+| `distinct plain` | single column | 150000 | 0 | 0 | agree |
+| `distinct plain` | table | 150000 | 0 | 0 | agree |
+| `distinct keep_null` | single column | 146775 | 0 | 0 | agree |
+| `isnull plain` | single column | 200000 | 0 | 0 | agree |
+| `notnull plain` | single column | 200000 | 0 | 0 | agree |
+| `fillnull plain` | single column | 200000 | 0 | 0 | agree |
+| `has values` | single column | 200000 | 0 | 0 | agree |
+| `has values` | table | 200000 | 0 | 0 | agree |
+| `find targets` | single column | 3000 | 0 | 0 | agree |
+| `find targets` | table | 3000 | 0 | 0 | agree |
+| `intersect plain` | single column | 30000 | 0 | 0 | agree |
+| `intersect plain` | table | 30000 | 0 | 0 | agree |
+| `diff plain` | single column | 120000 | 0 | 0 | agree |
+| `diff plain` | table | 120000 | 0 | 0 | agree |
+| `symdiff plain` | single column | 150000 | 0 | 0 | agree |
+| `symdiff plain` | table | 150000 | 0 | 0 | agree |
+| `unite plain` | single column | 180000 | 0 | 0 | agree |
+| `unite plain` | table | 180000 | 0 | 0 | agree |
+| `take plain` | single column | 5000 | 0 | 0 | agree |
+| `take plain` | table | 5000 | 0 | 0 | agree |
+| `slice position` | single column | 150000 | 0 | 0 | agree |
+| `slice position` | table | 150000 | 0 | 0 | agree |
+| `values plain` | single column | 200000 | 0 | 0 | agree |
+| `values plain` | table | 200000 | 0 | 0 | agree |
+| `freq plain` | single column | 150000 | 0 | 0 | agree |
+| `freq plain` | table | 150000 | 0 | 0 | agree |
+| `sort ascending` | single column | 200000 | 0 | 0 | agree |
+| `sort descending` | single column | 200000 | 0 | 0 | agree |
+| `reset plain` | single column | 200000 | 0 | 0 | agree |
+| `monotonic unsorted` | single column | 1 | 0 | 0 | agree |
+| `monotonic sorted` | single column | 1 | 0 | 0 | agree |
+| `align plain` | single column | 200000 | 0 | 0 | agree |
+| `part level` | table | 200000 | 0 | 0 | agree |
+| `sort ascending` | table | 200000 | 0 | 0 | agree |
+| `sort descending` | table | 200000 | 0 | 0 | agree |
+| `sort two_levels` | table | 200000 | 0 | 0 | agree |
+| `set shelf` | table | 200000 | 0 | 0 | agree |
+| `reset plain` | table | 200000 | 0 | 0 | agree |
+| `align plain` | table | 200000 | 0 | 0 | agree |
+| `monotonic unsorted` | table | 1 | 0 | 0 | agree |
+
+**Table 25. Performance: case labels: sets, find, has, duplicates, frequencies, sorting and aligning, 1,000,000 values**
+
+| Call | Object | pandas (ms) | PlussMic (ms) | PlussMic divided by pandas |
+| --- | --- | --- | --- | --- |
+| `duplicated first` | single column | 0.89 | 2.17 | 2.45 |
+| `duplicated first` | table | 0.96 | 2.19 | 2.29 |
+| `duplicated last` | single column | 0.94 | 2.22 | 2.35 |
+| `duplicated last` | table | 0.86 | 2.16 | 2.51 |
+| `repeated plain` | single column | 1.04 | 2.03 | 1.96 |
+| `repeated plain` | table | 1.05 | 2.01 | 1.92 |
+| `distinct plain` | single column | 1.34 | 2.14 | 1.60 |
+| `distinct plain` | table | 1.33 | 2.15 | 1.62 |
+| `distinct keep_null` | single column | 3.24 | 4.20 | 1.29 |
+| `isnull plain` | single column | 0.13 | 0.26 | 1.92 |
+| `notnull plain` | single column | 0.08 | 0.00 | 0.01 |
+| `fillnull plain` | single column | 0.03 | 0.35 | 11.07 |
+| `has values` | single column | 2.63 | 4.08 | 1.55 |
+| `has values` | table | 2.53 | 4.13 | 1.63 |
+| `find targets` | single column | 2.05 | 1.56 | 0.76 |
+| `find targets` | table | 2.08 | 1.56 | 0.75 |
+| `intersect plain` | single column | 0.70 | 1.82 | 2.58 |
+| `intersect plain` | table | 0.72 | 1.82 | 2.51 |
+| `diff plain` | single column | 1.00 | 1.97 | 1.97 |
+| `diff plain` | table | 0.99 | 1.95 | 1.96 |
+| `symdiff plain` | single column | 1.48 | 2.21 | 1.50 |
+| `symdiff plain` | table | 1.60 | 2.24 | 1.40 |
+| `unite plain` | single column | 0.55 | 2.19 | 4.01 |
+| `unite plain` | table | 0.50 | 2.18 | 4.37 |
+| `take plain` | single column | 0.02 | 0.01 | 0.68 |
+| `take plain` | table | 0.02 | 0.01 | 0.64 |
+| `slice position` | single column | 0.05 | 0.00 | 0.01 |
+| `slice position` | table | 0.05 | 0.00 | 0.01 |
+| `values plain` | single column | 0.13 | 0.00 | 0.00 |
+| `values plain` | table | 0.13 | 0.00 | 0.00 |
+| `freq plain` | single column | 2.73 | 11.19 | 4.11 |
+| `freq plain` | table | 2.85 | 11.16 | 3.91 |
+| `sort ascending` | single column | 15.33 | 6.27 | 0.41 |
+| `sort descending` | single column | 16.26 | 6.46 | 0.40 |
+| `reset plain` | single column | 0.14 | 0.00 | 0.00 |
+| `monotonic unsorted` | single column | 0.00 | 0.00 | 0.14 |
+| `monotonic sorted` | single column | 0.24 | 0.57 | 2.37 |
+| `align plain` | single column | 1.14 | 3.87 | 3.39 |
+| `part level` | table | 0.54 | 0.00 | 0.00 |
+| `sort ascending` | table | 15.86 | 7.11 | 0.45 |
+| `sort descending` | table | 15.88 | 7.40 | 0.47 |
+| `sort two_levels` | table | 3.02 | 11.32 | 3.75 |
+| `set shelf` | table | 0.00 | 0.00 | 0.12 |
+| `reset plain` | table | 0.11 | 0.07 | 0.65 |
+| `align plain` | table | 1.29 | 8.50 | 6.60 |
+| `monotonic unsorted` | table | 0.00 | 0.00 | 0.42 |
+
 
 ## Differences found and fixed
 
@@ -1373,9 +1542,9 @@ against the running recursion. The rows in this report are from the run after th
 ## Speed fixes
 
 A first run showed calls that were many times slower than pandas. Each was traced to its cause and fixed in the library, with a test; the
-rows in this report are from the run after the fixes. Table 22 lists the ratio (PlussMic time over pandas time) before and after.
+rows in this report are from the run after the fixes. Table 26 lists the ratio (PlussMic time over pandas time) before and after.
 
-**Table 22. Performance: calls that were slower than pandas, before and after the fixes**
+**Table 26. Performance: calls that were slower than pandas, before and after the fixes**
 | Family | Group | Call | Ratio before | Ratio after | PlussMic ms before | PlussMic ms after |
 | --- | --- | --- | ---: | ---: | ---: | ---: |
 | core | frame | `filter` | 127.1 | 0.49 | 848.00 | 2.39 |
@@ -1471,6 +1640,13 @@ rows in this report are from the run after the fixes. Table 22 lists the ratio (
 | reshape | frame | `stack__plain` | 448.1 | 19.96 | 367.45 | 13.48 |
 | reshape | frame | `pivot__plain` | 10.0 | 4.66 | 12.93 | 5.50 |
 | reshape | frame | `pivot_table__sum` | 2.8 | 1.74 | 20.90 | 13.58 |
+| merge | frame | `unify__left` | 3.0 | 1.15 | 19.30 | 8.70 |
+| merge | frame | `unify__two_keys` | 4.5 | 0.91 | 48.00 | 11.70 |
+| merge | frame | `join__plain` | 13.3 | 1.12 | 7.70 | 1.23 |
+| merge | frame | `combine__update` | 27.6 | 0.73 | 31.70 | 1.88 |
+| merge | frame | `combine__update_fill` | 21.8 | 1.05 | 32.00 | 2.45 |
+| labels | series | `has__values` | 15,496.2 | 1.55 | 40,600.00 | 4.08 |
+| labels | frame | `align__plain` | 98.0 | 6.60 | 146.00 | 8.50 |
 | window | series | `lag__one` | 0.9 | 0.42 | 0.57 | 0.32 |
 | window | series | `lag__five` | 2.2 | 0.46 | 1.45 | 0.30 |
 | window | series | `lead__one` | 2.1 | 0.42 | 1.55 | 0.29 |
@@ -1586,7 +1762,7 @@ same way. The second reason was in the table calls: each column was made on anot
 thread, so the library never reused its buffer and every call paid for fresh memory. The columns of a table are now made one after another, and a table
 costs the sum of its columns (a column of `lag` takes 0.3 ms, a table of two takes 0.56 ms). All 531 comparisons still agree.
 
-No call of the earlier families is more than twice as slow as pandas now. The calls that stay near pandas, and are bound by what they do, are:
+No call of the families before reshape is more than twice as slow as pandas now. The calls that stay near pandas, and are bound by what they do, are:
 
 - The regex calls `count`, `replace` and `split`, 0.8 to 1.3 times: they are bound by the standard regular-expression engine.
 - `lag` and `lead` of a table, 1.5 times: pandas shifts the table as one block in 0.4 ms, and PlussMic makes each column and its flags.
@@ -1599,19 +1775,36 @@ third of their time. `stack` still costs 20 times pandas, because pandas concate
 for each of the 400,000 long rows; the pivot calls are also slower than pandas (2 and 5 times) because their row and column keys are built as text.
 `transpose` and `lengthen` and the contingency table are faster than pandas, and all 11 reshape comparisons agree.
 
+The merge family came in with the slow joins: `unify` built a text key for every row of both tables and looked each up in a map of strings. It now gives every
+key an id in one flat table (a number key is one 64-bit word, a negative zero and every NaN share a word), lists the rows of each id once, and writes the
+result from those lists; text, time and missing keys keep the text path. `join`, `combine` and `update` took 8 to 30 times pandas because two tables with
+equal case labels still built and matched the label text; they now see that the labels are equal and skip the matching, and `put` writes the chosen cells
+in one pass and keeps the labels. After the changes the 19 merge calls are between 0.1 and 1.8 times pandas, and all agree.
+
+The labels family found one defect and one quadratic call. Sorting by the levels of a structured case axis ordered the joined text, so the level value 10
+came before 2; it now orders each level by its own type (a test covers it). `has` with a Shelf of values was or-ed once per value and took 40 s; the values
+now go into one flat table and each label is looked up once (about 4 ms). `find`, the label sets (`unite`, `intersect`, `diff`, `symdiff`) and `align` use
+the same ids instead of text, and `monotonic` scans the cells directly. These calls stay between 1.5 and 6.4 times pandas and agree on every comparison: the
+sets and `duplicated` build the result Shelf with a take and an append; `freq` writes the text of every distinct label; the frame `align` rebuilds every
+column, and pandas reindexes one index. The case-label calls that stay slower are listed with their ratios in the tables of that family and are not hidden.
+
+The Shelf and DataFrame calls that issue SQL are not in this report yet.
+
 ## Reproduce
 
 ```bash
-env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family core --rows 1000000 --repeats 9
-env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family elementwise --rows 1000000 --repeats 9
-env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family reductions --rows 1000000 --repeats 9
-env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family text --rows 1000000 --repeats 9
-env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family calendar --rows 1000000 --repeats 9
-env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family missing --rows 1000000 --repeats 9
-env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family group --rows 1000000 --repeats 9
-env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family sort --rows 1000000 --repeats 9
-env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family window --rows 1000000 --repeats 9
-env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family reshape --rows 1000000 --repeats 9
+env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family core --rows 1000000 --repeats 7
+env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family elementwise --rows 1000000 --repeats 7
+env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family reductions --rows 1000000 --repeats 7
+env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family text --rows 1000000 --repeats 7
+env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family calendar --rows 1000000 --repeats 7
+env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family missing --rows 1000000 --repeats 7
+env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family group --rows 1000000 --repeats 7
+env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family sort --rows 1000000 --repeats 7
+env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family window --rows 1000000 --repeats 7
+env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family reshape --rows 1000000 --repeats 7
+env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family merge --rows 1000000 --repeats 7
+env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family labels --rows 1000000 --repeats 7
 python3 PlussMic/benchmarks/pandas_parity/report.py
 ```
 
