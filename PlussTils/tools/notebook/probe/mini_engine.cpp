@@ -141,6 +141,22 @@ struct Unwind : llvm::JITEventListener {
                     << " frame " << int(u[3] & 15) << "/" << int(u[3] >> 4) << " bytes";
           for (int k = 0; k < 40; ++k) std::cerr << ' ' << std::hex << int(u[k]) << std::dec;
           std::cerr << std::endl;
+          if ((u[0] >> 3) & 3) {  // has an exception handler: decode the handler data after the codes
+            const uint8_t* h = u + 4 + 2 * ((u[2] + 1) & ~1);
+            uint32_t handler = *reinterpret_cast<const uint32_t*>(h), data = *reinterpret_cast<const uint32_t*>(h + 4);
+            const int32_t* fi = reinterpret_cast<const int32_t*>(base + data);
+            std::cerr << "   handler@" << handler << " funcinfo@" << data << ":";
+            for (int k = 0; k < 10; ++k) std::cerr << ' ' << fi[k];
+            std::cerr << std::endl;
+            int tries = fi[3];
+            const int32_t* tm = reinterpret_cast<const int32_t*>(base + fi[4]);
+            for (int t = 0; t < tries && t < 3; ++t) {
+              std::cerr << "   try " << t << ": low " << tm[5 * t] << " high " << tm[5 * t + 1] << " catchhigh " << tm[5 * t + 2] << " n " << tm[5 * t + 3] << std::endl;
+              const int32_t* ha = reinterpret_cast<const int32_t*>(base + tm[5 * t + 4]);
+              for (int c = 0; c < tm[5 * t + 3] && c < 3; ++c)
+                std::cerr << "     catch: adjectives " << ha[5 * c] << " type@" << ha[5 * c + 1] << " obj-offset " << ha[5 * c + 2] << " handler@" << ha[5 * c + 3] << " frame " << ha[5 * c + 4] << std::endl;
+            }
+          }
         }
         BOOLEAN done = RtlAddFunctionTable(reinterpret_cast<PRUNTIME_FUNCTION>(pdata), static_cast<DWORD>(count), base);
         std::cerr << "RtlAddFunctionTable " << (int)done << " entries " << count << std::endl;
