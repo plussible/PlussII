@@ -36,7 +36,7 @@ if done.returncode:
 resource = subprocess.run([compiler, "-print-resource-dir"], capture_output=True, text=True).stdout.strip()
 base = ["-std=c++20", "-fms-runtime-lib=dll", "-fno-threadsafe-statics", "-w", "-D_CRT_SECURE_NO_WARNINGS", "-resource-dir", resource]
 cells = ['#include <iostream>\n#include <stdexcept>\n#include <string>\n#include <cstdlib>\nnamespace std { class _Facet_base; void __cdecl _Facet_Register(_Facet_base*) {} }\nvoid operator delete(void* p, std::size_t) noexcept { std::free(p); }\nint kept = 5;\nstd::cout << "hello " << kept << std::endl;',
-         'void probe() { void* frame = __builtin_frame_address(0); try { throw 3; } catch (int v) { std::cout << "frame " << frame << " &v " << (void*)&v << " v " << v << std::endl; } }',
+         'void probe() { char* frame = (char*)__builtin_frame_address(0); try { throw 3; } catch (int v) { char* inner = (char*)__builtin_frame_address(0); std::cout << "frame " << (void*)frame << " funclet frame " << (void*)inner << " &v " << (void*)&v << " v " << v << std::endl; for (int off = -160; off <= 256; off += 4) { int w = *(int*)(frame + off); if (w == 3) std::cout << "  a 3 at frame+" << off << std::endl; } } }',
          'probe();',
          'void probe2() { void* frame = __builtin_frame_address(0); try { throw std::out_of_range("x"); } catch (const std::out_of_range& e) { std::cout << "frame " << frame << " &e " << (void*)&e << " ref " << (void*)(&e) << std::endl; } }',
          'probe2();',
