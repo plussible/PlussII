@@ -37,6 +37,7 @@ cells = ['#include <iostream>\n#include <stdexcept>\nnamespace std { class _Face
          'throw std::runtime_error("boom");',
          'std::cout << "after " << kept << std::endl;']
 env = dict(os.environ)
+env["PATH"] = os.path.join(prefix, "bin") + os.pathsep + env["PATH"]
 done = subprocess.run([out] + base, input="\n".join(cells).encode(), capture_output=True, timeout=300, env=env)
 print("run exit", hex(done.returncode & 0xFFFFFFFF))
 print(done.stdout.decode(errors="replace")[-800:])
