@@ -124,6 +124,10 @@ def methods_of(r):
         return [("shelf-group/" if r["group"] == "series" else "dataframe-group/") + base]
     if r.get("family") == "text":
         return [("shelf-note/" if r["group"] == "series" else "dataframe-note/") + base]
+    if r.get("family") == "labels":
+        return [("shelf-label/" if r["group"] == "series" else "dataframe-label/") + base]
+    if r.get("family") == "sql":
+        return ["dataframe-sql/execute"]
     if r.get("family") == "calendar":
         return [("shelf-timeline/" if r["group"] == "series" else "dataframe-timeline/") + base]
     return [("shelf/" if r["group"] == "series" else "dataframe/") + base]

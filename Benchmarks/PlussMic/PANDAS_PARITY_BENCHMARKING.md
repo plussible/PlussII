@@ -26,8 +26,8 @@ values sit in the same places. Group and join results are lined up by key before
 
 ## Coverage
 
-Table 1 counts the public methods of `Shelf`, `DataFrame` and their accessors that this comparison covers. 360 of the
-701 methods are compared and agree, 0 are compared and differ, 258 have a pandas counterpart and are
+Table 1 counts the public methods of `Shelf`, `DataFrame` and their accessors that this comparison covers. 392 of the
+701 methods are compared and agree, 0 are compared and differ, 226 have a pandas counterpart and are
 not compared yet, and 83 have no pandas counterpart (the full list, with the pandas call or the reason for each method, is in
 [`PANDAS_PARITY_COVERAGE.md`](PANDAS_PARITY_COVERAGE.md)).
 
@@ -35,8 +35,8 @@ not compared yet, and 83 have no pandas counterpart (the full list, with the pan
 
 | Family | Methods | Compared, agree | Compared, differ | Not yet compared | No pandas equivalent |
 | --- | --- | --- | --- | --- | --- |
-| Shelf | 175 | 111 | 0 | 36 | 28 |
-| DataFrame | 200 | 119 | 0 | 49 | 32 |
+| Shelf | 175 | 109 | 0 | 38 | 28 |
+| DataFrame | 200 | 114 | 0 | 54 | 32 |
 | Shelf text | 24 | 23 | 0 | 0 | 1 |
 | DataFrame text | 24 | 16 | 0 | 7 | 1 |
 | Shelf calendar | 32 | 31 | 0 | 1 | 0 |
@@ -49,8 +49,8 @@ not compared yet, and 83 have no pandas counterpart (the full list, with the pan
 | DataFrame group | 16 | 15 | 0 | 0 | 1 |
 | Shelf sort | 3 | 0 | 0 | 2 | 1 |
 | DataFrame sort | 11 | 9 | 0 | 1 | 1 |
-| Shelf labels | 24 | 0 | 0 | 23 | 1 |
-| DataFrame labels | 32 | 0 | 0 | 32 | 0 |
+| Shelf labels | 24 | 20 | 0 | 3 | 1 |
+| DataFrame labels | 32 | 19 | 0 | 13 | 0 |
 | Shelf cast | 4 | 0 | 0 | 4 | 0 |
 | DataFrame cast | 4 | 0 | 0 | 4 | 0 |
 | DataFrame contingency | 11 | 0 | 0 | 9 | 2 |
@@ -58,7 +58,7 @@ not compared yet, and 83 have no pandas counterpart (the full list, with the pan
 | DataFrame case selection | 7 | 0 | 0 | 6 | 1 |
 | DataFrame SQL | 2 | 0 | 0 | 0 | 2 |
 | DataFrame prepared SQL | 1 | 0 | 0 | 0 | 1 |
-| **All** | **701** | **360** | **0** | **258** | **83** |
+| **All** | **701** | **392** | **0** | **226** | **83** |
 
 ## Summary
 
