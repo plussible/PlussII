@@ -27,10 +27,49 @@ inline bool marked(const fs::path& file) {
   return std::string_view(line) == "// pluss:let" || std::string_view(line) == "// pluss:let\r";
 }
 
+// Whether the file asks for the extra syntax by including <pluss/tils/niche.h> itself. Only the lines that
+// come before the first line of code are read: includes always precede it, and most files are not read further.
+inline bool includes_niche(const fs::path& file) {
+  std::ifstream in(file);
+  std::string line;
+  bool comment = false;
+  while (std::getline(in, line)) {
+    std::size_t at = 0;
+    while (at < line.size() && std::isspace(static_cast<unsigned char>(line[at]))) ++at;
+    std::string_view text = std::string_view(line).substr(at);
+    if (comment) {
+      const auto end = text.find("*/");
+      if (end == std::string_view::npos) continue;
+      comment = false;
+      text.remove_prefix(end + 2);
+      while (!text.empty() && std::isspace(static_cast<unsigned char>(text.front()))) text.remove_prefix(1);
+    }
+    if (text.empty() || text.starts_with("//")) continue;
+    if (text.starts_with("/*")) {
+      comment = text.find("*/", 2) == std::string_view::npos;
+      continue;
+    }
+    if (text.front() != '#') return false;
+    text.remove_prefix(1);
+    while (!text.empty() && std::isspace(static_cast<unsigned char>(text.front()))) text.remove_prefix(1);
+    if (!text.starts_with("include")) continue;
+    text.remove_prefix(7);
+    const auto open = text.find_first_of("<\"");
+    const auto close = text.find_first_of(">\"", open == std::string_view::npos ? 0 : open + 1);
+    if (open == std::string_view::npos || close == std::string_view::npos) continue;
+    if (text.substr(open + 1, close - open - 1) == "pluss/tils/niche.h") return true;
+  }
+  return false;
+}
+
+// A file `pluss` translates: a .pls file, or a file that includes <pluss/tils/niche.h> (or, as before, whose
+// first line is `// pluss:let`).
+inline bool wants_translation(const fs::path& file) { return marked(file) || includes_niche(file); }
+
 inline bool is_source(const fs::path& file) {
   auto ext = file.extension().string();
   for (char& c : ext) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-  return ext == ".pls" || ((ext == ".cpp" || ext == ".cc" || ext == ".cxx") && marked(file));
+  return ext == ".pls" || ((ext == ".cpp" || ext == ".cc" || ext == ".cxx") && wants_translation(file));
 }
 
 inline constexpr std::string_view prelude = R"PLS(
@@ -674,7 +713,7 @@ inline void generate_file(const fs::path& source, const fs::path& generated, con
     if (!fs::is_regular_file(path, ec)) return std::string(name);
     path = fs::canonical(path);
     if (auto it = outputs.find(path); it != outputs.end()) return it->second.generic_string();
-    if (!marked(path)) return path.generic_string();
+    if (!wants_translation(path)) return path.generic_string();
     auto dest = headers / (std::to_string(outputs.size()) + "-" + path.filename().string());
     outputs.emplace(path, dest);
     generate_file(path, dest, path.generic_string(), outputs, headers);

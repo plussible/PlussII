@@ -1,4 +1,6 @@
 #include "../tools/pluss_cli/letpp.h"
+#include <filesystem>
+#include <fstream>
 #include <iostream>
 
 using pluss_cli::letpp::translate;
@@ -82,5 +84,24 @@ const let f(const let& x, let... args) noexcept {
   } catch (const std::runtime_error& error) {
     if (!std::string_view(error.what()).starts_with("mix.pls:1:")) return 22;
   }
+  // A file asks for the extra syntax by including <pluss/tils/niche.h> itself, before its first line of code.
+  const std::filesystem::path folder = std::filesystem::temp_directory_path() / "pluss_niche_include_test";
+  std::filesystem::create_directories(folder);
+  const auto asks = [&](const std::string& text) {
+    const std::filesystem::path file = folder / "probe.cpp";
+    std::ofstream(file, std::ios::trunc) << text;
+    return pluss_cli::letpp::is_source(file);
+  };
+  if (!asks("#include <pluss/tils/niche.h>\nint main() {}\n")) return 30;
+  if (!asks("// notes\n/* a\n   block */\n  #  include \"pluss/tils/niche.h\"\nint main() {}\n")) return 31;
+  if (!asks("#pragma once\n#include <vector>\n#include <pluss/tils/niche.h>\nint main() {}\n")) return 32;
+  if (asks("#include <pluss/tils.h>\nint main() {}\n")) return 33;
+  if (asks("#include <pluss/tils/let.h>\nint main() {}\n")) return 34;
+  if (asks("#include <pluss/tils/kit/output.h>\nint main() {}\n")) return 35;
+  if (asks("// #include <pluss/tils/niche.h>\nint main() {}\n")) return 36;
+  if (asks("/* #include <pluss/tils/niche.h> */\nint main() {}\n")) return 37;
+  if (asks("int main() {}\n#include <pluss/tils/niche.h>\n")) return 38;
+  if (asks("")) return 39;
+  std::filesystem::remove_all(folder);
   return 0;
 }

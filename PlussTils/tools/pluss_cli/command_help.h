@@ -30,6 +30,7 @@ USAGE
 SOURCE FILES
   Each file you name is a program of its own and needs its own int main(). Files end in .cpp, .cc, .cxx or .pls.
   Experimental .pls files support typed let declarations and multiple returns.
+  A .cpp file that includes <pluss/tils/niche.h> gets the same syntax; <pluss/tils.h> alone does not.
   Bind multiple results with let x, y = compute(); and discard unused results with let _, y = compute();
   In out.format, {expression:spec} reads the value from your code: out.format("{name} is {age + 1:>3}")
   passes name and age + 1 for you. Any expression works, with {x=} to print "x=3" and {x:{width}.{prec}f} for

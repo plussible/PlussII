@@ -586,6 +586,12 @@ check("a format pattern reads its names and fields from the code", r.returncode 
 write(pls, "broken.pls", 'int main() {\n    let x = pluss::make_series({1.0});\n    return undefined_name;\n}\n')
 r = run("check", "broken.pls", cwd=pls)
 check("pluss check names the error in a .pls file", r.returncode != 0 and "undefined_name" in r.stdout + r.stderr, r)
+write(pls, "niche_on.cpp", '#include <pluss/tils/niche.h>\n#include <iostream>\nlet summary(const let& values) {\n    return values.sum(), values.mean();\n}\nint main() {\n    let values = pluss::make_series({2.0, 4.0, 6.0, 8.0});\n    let total, average = summary(values);\n    let a, b = pluss::make_series({2.0}), pluss::make_series({3.0});\n    std::cout << total.item<double>() + average.item<double>() + a.sum().item<double>() + b.sum().item<double>() << std::endl;\n}\n')
+r = run("run", "niche_on.cpp", cwd=pls)
+check("a .cpp that includes <pluss/tils/niche.h> gets let with several values", r.returncode == 0 and last_line(r) == "30", r)
+write(pls, "umbrella_only.cpp", '#include <pluss/tils.h>\nint main() {\n    let a, b = pluss::make_series({2.0}), pluss::make_series({3.0});\n}\n')
+r = run("run", "umbrella_only.cpp", cwd=pls)
+check("a .cpp that includes only <pluss/tils.h> is not translated", r.returncode != 0, r)
 
 # ---- tests: arguments, a file no target names, a file git does not know -----------------------------------------
 given = TOP / "given"

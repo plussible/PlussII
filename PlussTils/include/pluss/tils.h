@@ -7,6 +7,7 @@
 #include "pluss/tils/print_options.h"
 #include "pluss/tils/suppose.h"
 #include "pluss/tils/let.h"
+#include "pluss/tils/niche.h"
 #include "pluss/tils/flow.h"
 #include "pluss/tils/env.h"
 #include "pluss/tils/info.h"
