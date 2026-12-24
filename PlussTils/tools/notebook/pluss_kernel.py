@@ -121,8 +121,32 @@ inline void display(shown) {}
 
 
 # The engine on Windows finds the standard library's functions in the runtime DLLs it has loaded; one registration function
-# that the headers declare is in no DLL, so it is given here before they are read.
-WINDOWS_PRELUDE = "namespace std { class _Facet_base; void __cdecl _Facet_Register(_Facet_base*) {} }\n"
+# that the headers declare is in no DLL, so it is given here before they are read. The engine program carries a memory
+# allocator of its own, and a cell's `new` would reach that one while PlussII's library frees with the system's: the cell
+# gets operators that use the system's, so memory made in a cell and released in the library (a table's columns are passed
+# that way) belongs to one heap.
+WINDOWS_PRELUDE = r'''
+#include <cstdlib>
+#include <malloc.h>
+#include <new>
+namespace std { class _Facet_base; void __cdecl _Facet_Register(_Facet_base*) {} }
+void* operator new(std::size_t n) { void* p = std::malloc(n ? n : 1); if (!p) std::abort(); return p; }
+void* operator new[](std::size_t n) { return operator new(n); }
+void* operator new(std::size_t n, const std::nothrow_t&) noexcept { return std::malloc(n ? n : 1); }
+void* operator new[](std::size_t n, const std::nothrow_t&) noexcept { return std::malloc(n ? n : 1); }
+void* operator new(std::size_t n, std::align_val_t a) { void* p = _aligned_malloc(n ? n : 1, static_cast<std::size_t>(a)); if (!p) std::abort(); return p; }
+void* operator new[](std::size_t n, std::align_val_t a) { return operator new(n, a); }
+void operator delete(void* p) noexcept { std::free(p); }
+void operator delete[](void* p) noexcept { std::free(p); }
+void operator delete(void* p, std::size_t) noexcept { std::free(p); }
+void operator delete[](void* p, std::size_t) noexcept { std::free(p); }
+void operator delete(void* p, const std::nothrow_t&) noexcept { std::free(p); }
+void operator delete[](void* p, const std::nothrow_t&) noexcept { std::free(p); }
+void operator delete(void* p, std::align_val_t) noexcept { _aligned_free(p); }
+void operator delete[](void* p, std::align_val_t) noexcept { _aligned_free(p); }
+void operator delete(void* p, std::size_t, std::align_val_t) noexcept { _aligned_free(p); }
+void operator delete[](void* p, std::size_t, std::align_val_t) noexcept { _aligned_free(p); }
+'''
 
 
 def windows_runtime_libraries():
