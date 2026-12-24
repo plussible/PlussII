@@ -71,8 +71,7 @@ def main():
             print("---- engine log (last %d of %d lines) ----" % (min(len(lines), count), len(lines)))
             print("\n".join(line[:400] for line in lines[-count:]), flush=True)
 
-    if WINDOWS:
-        log_hook.append(show_log)  # a first run on a new platform: every failure comes with what the engine said
+    log_hook.append(show_log)  # every failure comes with what the engine said
 
     def run(code, timeout=300):
         mid = kc.execute(code)
