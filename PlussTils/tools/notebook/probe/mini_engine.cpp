@@ -85,6 +85,7 @@ extern "C" void __stdcall pluss_cxx_throw(void* object, void* info) {
   {
     auto* ti = static_cast<uint32_t*>(info);  // attributes, unwind, forward compat, catchable array (offsets from base)
     std::cerr << "throw: base " << (void*)base << " object " << object << " attrs " << ti[0] << " unwind " << ti[1] << " array " << ti[3] << std::endl;
+    std::cerr << "  object bytes " << *reinterpret_cast<int32_t*>(object) << std::endl;
     auto* array = reinterpret_cast<int32_t*>(base + ti[3]);
     for (int i = 0; i < array[0] && i < 6; ++i) {
       auto* ct = reinterpret_cast<int32_t*>(base + array[1 + i]);  // properties, type, this-displacement (3), size, copy
