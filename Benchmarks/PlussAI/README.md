@@ -11,6 +11,7 @@ Accuracy and speed, in the same folder. An accuracy report says whether the numb
 | [NodeK against torch and TensorFlow](NODEK_PARITY.md) | Do the NodeK modules, losses and optimizers return the same outputs, input gradients, parameter gradients and parameter trajectories as torch and TensorFlow? Every case in a table, the differences found and fixed, the conventions where TensorFlow differs. |
 | [Ice against NodeK and torchvision](ICE_PARITY.md) | Does training through Ice end with the weights of the same run written out by hand with NodeK (every optimizer, loss, accumulation, shuffling, penalty, clipping, resume), and do Ice's image models compute what torchvision's do? |
 | [data-parallel training](NN_DATA_PARALLEL.md) | Does a step on several replicas end with the parameters of one-device training (MLP, convolution, LSTM, float32 and float64, unequal shards), and how long does a step take with 1, 2 and 4 replicas (CPU, loaded machine)? |
+| [data-parallel training on several GPUs](NN_MULTI_GPU_BENCHMARKING.md) | Does a step on two GPUs end with the parameters of the one-GPU step on L40S, V100 and A100 cards, and how long does it take with 1 and 2 GPUs? Where the time goes, and what is not done. |
 
 ## Speed
 

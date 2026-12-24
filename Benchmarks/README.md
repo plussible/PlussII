@@ -67,6 +67,7 @@ How to read them:
 | [NodeK against torch and TensorFlow](PlussAI/NODEK_PARITY.md) | Outputs, gradients and parameter trajectories of modules, losses and optimizers, then their speed |
 | [Ice against NodeK and torchvision](PlussAI/ICE_PARITY.md) | Whether training through Ice ends with the same weights, and whether its image models compute what torchvision's do |
 | [data-parallel training](PlussAI/NN_DATA_PARALLEL.md) | Whether a step on several replicas ends with the parameters of one-device training, and its step times |
+| [data-parallel training on several GPUs](PlussAI/NN_MULTI_GPU_BENCHMARKING.md) | Whether a step on two GPUs ends with the parameters of the one-GPU step (L40S, V100, A100), its step times, where the time goes, and what is not done |
 | [classic models against scikit-learn](PlussAI/CLASSIC_SKLEARN_BENCHMARKING.md) | Fit time, predict time and a quality score |
 | [classic models against MATLAB](PlussAI/CLASSIC_MATLAB_BENCHMARKING.md) | The same models and data fitted in MATLAB |
 | [What lymph costs over classic](PlussAI/LYMPH_OVERHEAD_BENCHMARKING.md) | The overhead of the DataFrame layer over the models it calls |
