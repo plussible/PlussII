@@ -212,6 +212,10 @@ void test_reactor() {
     const Series path = rea::trajectory(m, y0, times, true, opt);
     const Series temps = path.select(-1, 0); // [samples+1, 1]
     const double ig = rea::max_slope_time(times, temps).host<double>().front();
+    // the Series overloads take the same times and give the same answers
+    const Series times_series = pluss::make_series(times, {static_cast<std::int64_t>(times.size())}).to(F64);
+    expect(rea::trajectory(m, y0, times_series, true, opt).sub(path).abs().amax().item<double>() == 0.0, "trajectory with Series times");
+    expect(rea::max_slope_time(times_series, temps).sub(rea::max_slope_time(times, temps)).abs().amax().item<double>() == 0.0, "max_slope_time with Series times");
     expect(std::abs(ig / ig_ref[i] - 1.0) < 0.015,
            "ignition delay vs independent implementation at T0 = " +
                std::to_string(t0s[i]));

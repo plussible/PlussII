@@ -126,6 +126,16 @@ void test_membrane() {
   const Series ko = vec({5.0}), ki = vec({140.0});
   expect(close(mem::nernst(ko, ki, 1.0, 26.7).host<double>().front(), 26.7 * std::log(5.0 / 140.0), 1e-14), "nernst K");
   expect(close(mem::nernst(vec({110.0}), vec({10.0}), -1.0, 26.7).host<double>().front(), -26.7 * std::log(11.0), 1e-14), "nernst Cl");
+  {
+    // the Series valence form gives each ion the value of the scalar form
+    const Series out = vec({145.0, 4.0, 110.0, 2.0}), in = vec({12.0, 140.0, 10.0, 0.0001}), z = vec({1.0, 1.0, -1.0, 2.0});
+    const Series all = mem::nernst(out, in, z, 26.7);
+    for (std::int64_t i = 0; i < 4; ++i)
+      expect(close(all.select(0, i).item<double>(), mem::nernst(out.select(0, i), in.select(0, i), z.select(0, i).item<double>(), 26.7).item<double>(), 1e-14), "nernst Series valence");
+    bool zero = false;
+    try { (void)mem::nernst(out, in, vec({1.0, 0.0, 1.0, 1.0}), 26.7); } catch (const pluss::Error &) { zero = true; }
+    expect(zero, "zero valence in a Series rejected");
+  }
   const Series p = vec({1.0, 0.05, 0.45}); // K, Na, Cl
   const Series out = vec({5.0, 145.0, 110.0}), in = vec({140.0, 12.0, 10.0}), sign = vec({1, 1, -1});
   const double expected = 26.7 * std::log((1.0 * 5 + 0.05 * 145 + 0.45 * 10) / (1.0 * 140 + 0.05 * 12 + 0.45 * 110));

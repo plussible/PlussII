@@ -2970,3 +2970,38 @@ kind = "function"
 family = "natsci/physics/fluids/gasreacting"
 page = "api/natsci/physics/fluids/gasreacting/react.md"
 summary = "The chemistry of one time step, at constant density and energy."
+
+[[family]]
+path = "natsci/biology/biophysics/membrane"
+page = "api/natsci/biology/biophysics/membrane.md"
+title = "Membrane potentials"
+maxdepth = 2
+children = ["membrane/nernst"]
+
+[[symbol]]
+qualname = "membrane::nernst"
+kind = "function"
+family = "natsci/biology/biophysics/membrane"
+page = "api/natsci/biology/biophysics/membrane/nernst.md"
+summary = "Voltage at which an ion is in balance across a membrane."
+
+[[family]]
+path = "natsci/chemistry/reactor"
+page = "api/natsci/chemistry/reactor.md"
+title = "Reactor paths"
+maxdepth = 2
+children = ["reactor/trajectory", "reactor/max_slope_time"]
+
+[[symbol]]
+qualname = "reactor::trajectory"
+kind = "function"
+family = "natsci/chemistry/reactor"
+page = "api/natsci/chemistry/reactor/trajectory.md"
+summary = "States of a reacting vessel at a list of times."
+
+[[symbol]]
+qualname = "reactor::max_slope_time"
+kind = "function"
+family = "natsci/chemistry/reactor"
+page = "api/natsci/chemistry/reactor/max_slope_time.md"
+summary = "Time of the steepest rise of a sampled path."
