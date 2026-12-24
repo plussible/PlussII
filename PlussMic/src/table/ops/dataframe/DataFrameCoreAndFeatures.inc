@@ -2824,10 +2824,18 @@ Shelf null_align_feature_(std::int64_t size, std::optional<double> fill, std::st
   return Shelf(values, pluss::series::zeros({size}, pluss::codem::ScalarType::Bool));
 }
 
+// The pairing of the target cases with the cases of one source, found once for all the columns that share those cases.
+struct AlignPlan_ {
+  bool found{false};
+  std::vector<std::int64_t> rows;
+  std::vector<bool> present;
+};
+
 Shelf remap_align_feature_(const Shelf& source,
                             const Shelf& target_caselbl,
                             std::optional<double> fill,
-                            std::string_view where) {
+                            std::string_view where,
+                            const AlignPlan_* shared_plan = nullptr) {
   PLUSS_CHECK(source.defined(), std::string(where) + ": source feature is undefined");
   PLUSS_CHECK(target_caselbl.defined(), std::string(where) + ": target case labels are undefined");
 
@@ -2846,7 +2854,10 @@ Shelf remap_align_feature_(const Shelf& source,
   std::vector<std::int64_t> take_rows;
   std::vector<bool> present;
   const auto source_labels = source.label().values();
-  if (!detail::label_match_plan(source_labels, target_caselbl, take_rows, present)) {
+  if (shared_plan != nullptr && shared_plan->found) {
+    take_rows = shared_plan->rows;
+    present = shared_plan->present;
+  } else if (!detail::label_match_plan(source_labels, target_caselbl, take_rows, present)) {
     std::unordered_map<std::string, std::vector<std::int64_t>> positions;
     positions.reserve(static_cast<std::size_t>(source_labels.size()));
     for (std::int64_t row = 0; row < source_labels.size(); ++row) {
@@ -2909,6 +2920,9 @@ DataFrame DataFrame::align(const AlignSpec& spec) const {
   PLUSS_CHECK(target_caselbl.defined(), "DataFrame::align: target case labels are undefined");
 
   const auto target_features = align_target_features_(*this, spec, "DataFrame::align");
+  AlignPlan_ plan;
+  plan.found = target_caselbl.size() > 0 && src.cases_.size() > 0 &&
+               detail::label_match_plan(src.cases_, target_caselbl, plan.rows, plan.present);
   std::vector<std::pair<std::string, Shelf>> out;
   out.reserve(target_features.size());
   for (const auto& name : target_features) {
@@ -2918,7 +2932,7 @@ DataFrame DataFrame::align(const AlignSpec& spec) const {
       continue;
     }
     auto column = detail::with_labels(src.columns_[it->second], src.cases_);
-    out.emplace_back(name, remap_align_feature_(column, target_caselbl, spec.fill, "DataFrame::align"));
+    out.emplace_back(name, remap_align_feature_(column, target_caselbl, spec.fill, "DataFrame::align", &plan));
   }
 
   return DataFrame(std::move(out), target_caselbl).title(src.title_);

@@ -402,7 +402,7 @@ std::optional<LabelIds_> label_cell_ids_(const Shelf& left, const Shelf& right) 
     if (!detail::key_words(left, lw) || !detail::key_words(right, rw)) {
       return std::nullopt;
     }
-    detail::KeyTable table;
+    detail::KeyTable table(lw.size() + rw.size());
     bool added = false;
     out.left.resize(lw.size());
     out.right.resize(rw.size());
@@ -2266,16 +2266,32 @@ Shelf Shelf::freq(ShelfFreqOptions options) const {
 
   std::vector<FreqRow> rows;
   std::unordered_map<std::string, std::size_t> index_by_key;
+  bool grouped_and_ordered = false;
 
   if (const auto groups = cell_groups(*this)) {
     std::vector<std::int64_t> count(groups->first_rows.size(), 0);
     for (const auto code : groups->code) ++count[static_cast<std::size_t>(code)];
-    rows.clear();
+    // Order the (count, group) pairs first, which are two numbers each, and write the text of the labels that are kept only.
+    std::vector<std::pair<std::int64_t, std::size_t>> counted;
+    counted.reserve(count.size());
     for (std::size_t g = 0; g < count.size(); ++g) {
-      const bool is_null = static_cast<std::int64_t>(g) == groups->null_group;
-      if (is_null && options.dropnull) continue;
-      rows.push_back(FreqRow{is_null ? std::string("NULL") : shelf_key_at(*this, groups->first_rows[g]), count[g]});
+      if (static_cast<std::int64_t>(g) == groups->null_group && options.dropnull) continue;
+      counted.emplace_back(count[g], g);
     }
+    if (options.sort) {
+      std::stable_sort(counted.begin(), counted.end(), [&options](const auto& lhs, const auto& rhs) {
+        return options.ascending ? lhs.first < rhs.first : lhs.first > rhs.first;
+      });
+    }
+    if (options.top > 0 && static_cast<std::size_t>(options.top) < counted.size()) {
+      counted.resize(static_cast<std::size_t>(options.top));
+    }
+    rows.reserve(counted.size());
+    for (const auto& [n, g] : counted) {
+      const bool is_null = static_cast<std::int64_t>(g) == groups->null_group;
+      rows.push_back(FreqRow{is_null ? std::string("NULL") : shelf_key_at(*this, groups->first_rows[g]), n});
+    }
+    grouped_and_ordered = true;
   } else {
   std::optional<std::vector<bool>> valid;
   if (has_mask()) {
@@ -2297,7 +2313,7 @@ Shelf Shelf::freq(ShelfFreqOptions options) const {
   }
   }
 
-  if (options.sort) {
+  if (options.sort && !grouped_and_ordered) {
     std::stable_sort(rows.begin(), rows.end(), [&options](const FreqRow& lhs, const FreqRow& rhs) {
       if (lhs.count == rhs.count) {
         return false;
@@ -2305,7 +2321,7 @@ Shelf Shelf::freq(ShelfFreqOptions options) const {
       return options.ascending ? (lhs.count < rhs.count) : (lhs.count > rhs.count);
     });
   }
-  if (options.top > 0 && static_cast<std::size_t>(options.top) < rows.size()) {
+  if (!grouped_and_ordered && options.top > 0 && static_cast<std::size_t>(options.top) < rows.size()) {
     rows.resize(static_cast<std::size_t>(options.top));
   }
 
@@ -3206,16 +3222,15 @@ Shelf Shelf::has(const Shelf& values) const {
   // Numbers with no missing cell and no NaN on either side: the values go into one flat table and each cell is looked up once.
   if (self_numeric && values.kind() == ShelfKind::Series && is_numeric_series_type(values.as_series()) && !detail::has_mask(*this) && !detail::has_mask(values) &&
       as_series().is_cpu() && values.as_series().is_cpu() && !label_is_complex_(as_series()) && !label_is_complex_(values.as_series())) {
-    const auto as_doubles = [](const Shelf& shelf) { return Shelf(shelf.as_series().to(pluss::codem::ScalarType::Float64)); };
-    const auto own = as_doubles(*this);
-    const auto wanted = as_doubles(values);
+    // Only two columns of one type take this path; a mix of types (a float against an integer) keeps the comparison of each value in turn.
     std::vector<std::uint64_t> own_words, wanted_words;
-    if (detail::key_words(own, own_words) && detail::key_words(wanted, wanted_words)) {
+    if (as_series().scalar_type() == values.as_series().scalar_type() && detail::key_words(*this, own_words) &&
+        detail::key_words(values, wanted_words)) {
       constexpr std::uint64_t kNan = 0x7ff8000000000001ULL;
       const bool any_nan = std::find(own_words.begin(), own_words.end(), kNan) != own_words.end() ||
                            std::find(wanted_words.begin(), wanted_words.end(), kNan) != wanted_words.end();
       if (!any_nan) {
-        detail::KeyTable table;
+        detail::KeyTable table(own_words.size() + wanted_words.size());
         bool added = false;
         for (const auto w : wanted_words) table.find_or_add(w, added);
         const auto members = table.size();

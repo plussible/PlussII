@@ -56,7 +56,7 @@ two tables whose cases pair in order. Tables of a join are compared after sortin
 join differently.""",
     "labels": """The label calls run on 1,000,000 case labels (numbers that repeat, and a second level for the two-level sort). Each call is compared with the
 pandas call on the index of the same column. `fillnull` on labels returns the whole column with its label cells filled, and the labels here have no missing cell, so its pandas side is a copy of
-the column; it takes 0.4 ms against 0.03 ms for the copy, which is the cost of rebuilding the labelled column. Label methods that have no pandas call to compare with (`levels`, `codes`,
+the column; it takes about 0.35 ms against 0.12 ms for the copy, the cost of rebuilding the labelled column. Label methods that have no pandas call to compare with (`levels`, `codes`,
 `names`, `rename`, `swap`, `order`, `drop`, `map`) are not in this family and are listed as not yet compared.""",
     "reshape": """The reshape calls run on a table of 200,000 rows with `r` (1,000 values), `c` (10 values), `v` (no missing cell) and `w` (a missing cell in one
 row of 31). Every pair of `r` and `c` holds 20 rows, so the pivot tables aggregate; `pivot` runs on the first 10,000 rows, where every pair occurs once
@@ -634,9 +634,10 @@ in one pass and keeps the labels. After the changes the 19 merge calls are betwe
 The labels family found one defect and one quadratic call. Sorting by the levels of a structured case axis ordered the joined text, so the level value 10
 came before 2; it now orders each level by its own type (a test covers it). `has` with a Shelf of values was or-ed once per value and took 40 s; the values
 now go into one flat table and each label is looked up once (about 4 ms). `find`, the label sets (`unite`, `intersect`, `diff`, `symdiff`) and `align` use
-the same ids instead of text, and `monotonic` scans the cells directly. These calls stay between 1.5 and 6.4 times pandas and agree on every comparison: the
-sets and `duplicated` build the result Shelf with a take and an append; `freq` writes the text of every distinct label; the frame `align` rebuilds every
-column, and pandas reindexes one index. The case-label calls that stay slower are listed with their ratios in the tables of that family and are not hidden.
+the same ids instead of text, and `monotonic` scans the cells directly. The frame `align` finds the pairing of the new labels with the old once and applies it to every column, as pandas reindexes all its blocks with one indexer,
+and `freq` orders pairs of two numbers before it writes the text of the labels it keeps. These calls stay between 1.8 and 4.3 times pandas and agree on every
+comparison: the sets build the result Shelf with a take and an append; `freq` writes the text of every distinct label (a label is text in PlussMic, and a
+number in the pandas index); `duplicated` is bound by the table that gives the cells their groups; the frame `align` rebuilds every column. The case-label calls that stay slower are listed with their ratios in the tables of that family and are not hidden.
 
 The Shelf and DataFrame calls that issue SQL are not in this report yet.
 

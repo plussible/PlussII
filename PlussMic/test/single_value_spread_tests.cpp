@@ -1289,6 +1289,7 @@ TEST_CASE("unify follows each key for every kind of join, with number keys of tw
 
 TEST_CASE("Label sets, find, has and align agree with a plain scan on number and text labels", "[labels]") {
   using pluss::table::Shelf;
+  using pluss::table::DataFrame;
   const auto labelled = [](const Shelf& labels) {
     return Shelf(pluss::series::zeros({labels.size()}, pluss::codem::ScalarType::Int64)).label().set(labels);
   };
@@ -1305,6 +1306,16 @@ TEST_CASE("Label sets, find, has and align agree with a plain scan on number and
   const auto t = labelled(Shelf(pluss::make_note(std::vector<std::string>{"x", "y", "x", "z"})));
   const Shelf wanted(pluss::make_note(std::vector<std::string>{"z", "q", "x"}));
   CHECK(ints(t.label().find(wanted)) == std::vector<std::int64_t>{3, -1, 0});
+  // a number column against values of another type keeps comparing each value (an integer cell equals the same float), and NaN cells are compared as before
+  CHECK(numbers({1, 2, 3}).has(Shelf(pluss::make_series(std::vector<double>{2.0}))).as_series().host<bool>() == std::vector<bool>{false, true, false});
+  CHECK(Shelf(pluss::make_series(std::vector<double>{0.0, 1.5, -0.0})).has(Shelf(pluss::make_series(std::vector<double>{-0.0}))).as_series().host<bool>() ==
+        std::vector<bool>{true, false, true});
+  // the same table aligned twice to the same new labels gives every column the same pairing
+  const auto two = DataFrame({{"p", numbers({1, 2, 3, 4})}, {"q", numbers({5, 6, 7, 8})}}).labels().set(numbers({4, 3, 3, 9}));
+  const auto moved_two = two.labels().align(numbers({3, 3, 3, 4}));
+  CHECK(ints(moved_two.features("p")).front() == 2);
+  CHECK(ints(moved_two.features("q")).front() == 6);
+  CHECK(moved_two.features("p").notnull().as_series().host<bool>() == std::vector<bool>{true, true, false, true});
   CHECK_FALSE(a.label().monotonic(true, false));
   const auto sorted = labelled(numbers({1, 2, 2, 4}));
   CHECK(sorted.label().monotonic(true, false));

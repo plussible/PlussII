@@ -1142,16 +1142,24 @@ pluss::Timeline rebuild_timeline_like(const pluss::Timeline& reference, const st
   return out;
 }
 
+pluss::Note make_utf8_note_packed(std::vector<char>&& arena, std::vector<std::pair<std::size_t, std::size_t>>&& spans) {
+  const std::array<std::int64_t, 1> shape{static_cast<std::int64_t>(spans.size())};
+  return pluss::coden::ops_internal::note_from_utf8_packed(
+      std::move(arena), std::move(spans), std::span<const std::int64_t>(shape.data(), shape.size()));
+}
+
 pluss::Note make_utf8_note(const std::vector<std::string>& values) {
-  std::vector<std::string_view> views;
-  views.reserve(values.size());
+  std::size_t bytes = 0;
+  for (const auto& v : values) bytes += v.size();
+  std::vector<char> arena;
+  arena.reserve(bytes);
+  std::vector<std::pair<std::size_t, std::size_t>> spans;
+  spans.reserve(values.size());
   for (const auto& v : values) {
-    views.emplace_back(v);
+    spans.emplace_back(arena.size(), v.size());
+    arena.insert(arena.end(), v.begin(), v.end());
   }
-  const std::array<std::int64_t, 1> shape{static_cast<std::int64_t>(views.size())};
-  return pluss::coden::ops_internal::note_from_utf8(
-      std::span<const std::string_view>(views.data(), views.size()),
-      std::span<const std::int64_t>(shape.data(), shape.size()));
+  return make_utf8_note_packed(std::move(arena), std::move(spans));
 }
 
 std::optional<pluss::Series> optional_mask_from_valid(const std::vector<bool>& valid) {

@@ -11,6 +11,15 @@ namespace pluss::table::detail {
 
 class KeyTable {
  public:
+  KeyTable() = default;
+  // A table that holds `expected` keys without growing (each growth rehashes every key).
+  explicit KeyTable(std::size_t expected) {
+    while (bits_ < 40 && (std::size_t{1} << bits_) < expected * 2 + 2) {
+      ++bits_;
+    }
+    table_.assign(std::size_t{1} << bits_, Slot_{});
+  }
+
   // The group of `key`, and whether it was new (then it took the next id).
   std::int64_t find_or_add(std::uint64_t key, bool& added) {
     const auto mask = table_.size() - 1;

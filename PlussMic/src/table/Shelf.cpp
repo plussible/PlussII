@@ -165,7 +165,7 @@ bool detail::label_match_plan(const Shelf& source, const Shelf& target, std::vec
     if (!detail::key_words(source, sw) || !detail::key_words(target, tw)) {
       return false;
     }
-    detail::KeyTable table;
+    detail::KeyTable table(sw.size() + tw.size());
     bool added = false;
     source_ids.resize(sw.size());
     target_ids.resize(tw.size());
