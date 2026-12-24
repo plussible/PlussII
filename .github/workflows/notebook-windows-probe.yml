@@ -1,6 +1,6 @@
 name: Notebook on Windows probe
 
-# Looks for LLVM libraries on Windows that a notebook engine can be built against (a temporary probe).
+# Tries a notebook engine on Windows against the LLVM libraries of a package (a temporary probe).
 on:
   workflow_dispatch:
 
@@ -22,15 +22,7 @@ jobs:
             clangdev=20.1.8
             llvmdev=20.1.8
             python=3.11
-          init-shell: powershell
-      - name: What the package carries
+      - name: Engine
         shell: pwsh
         run: |
-          $p = "$env:MAMBA_ROOT_PREFIX\envs\llvm"
-          Get-ChildItem "$p\Library\lib" -Filter "clang*Interpreter*.lib" | Select-Object Name, Length
-          Get-ChildItem "$p\Library\lib" -Filter "LLVM*.lib" | Measure-Object | Select-Object Count
-          Get-ChildItem "$p\Library\lib" -Filter "clang*.lib" | Measure-Object | Select-Object Count
-          Test-Path "$p\Library\include\clang\Interpreter\Interpreter.h"
-          Get-ChildItem "$p\Library\bin" -Filter "clang*" | Select-Object Name
-          Get-ChildItem "$p\Library\lib\clang" -ErrorAction SilentlyContinue | Select-Object Name
-          & "$p\Library\bin\llvm-config.exe" --version --link-static --libs orcjit 2>&1 | Select-Object -First 3
+          python PlussTils/tools/notebook/probe/build_probe.py "$env:MAMBA_ROOT_PREFIX\envs\llvm\Library"

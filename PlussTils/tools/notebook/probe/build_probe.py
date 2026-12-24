@@ -1,0 +1,40 @@
+"""Builds mini_engine.cpp against the LLVM of a package and runs cells through it (a temporary probe)."""
+import glob
+import os
+import subprocess
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.dirname(HERE))
+import make_library  # noqa: E402
+
+prefix = sys.argv[1]  # <env>\Library
+make_library.visual_studio_environment()
+lib = os.path.join(prefix, "lib")
+clangs = [p for p in glob.glob(os.path.join(lib, "clang*.lib")) if not any(x in os.path.basename(p) for x in ("Tidy", "clangd", "Format", "Index", "Rewrite", "Tooling", "StaticAnalyzer", "Refactor", "Doc", "Include", "Transformer", "Include", "Lsp", "Query", "Move", "Reorder", "Change", "Dependency", "Cpp", "ExtractAPI", "Rename", "Move"))]
+need = ["clangInterpreter", "clangFrontend", "clangFrontendTool", "clangCodeGen", "clangSema", "clangParse", "clangAST", "clangLex", "clangBasic",
+        "clangDriver", "clangSerialization", "clangAnalysis", "clangEdit", "clangSupport", "clangASTMatchers", "clangAPINotes", "clangARCMigrate",
+        "clangRewrite", "clangRewriteFrontend", "clangCrossTU", "clangExtractAPI", "clangStaticAnalyzerFrontend", "clangStaticAnalyzerCheckers", "clangStaticAnalyzerCore"]
+libs = [os.path.join(lib, n + ".lib") for n in need if os.path.exists(os.path.join(lib, n + ".lib"))]
+config = os.path.join(prefix, "bin", "llvm-config.exe")
+llvm_libs = subprocess.run([config, "--link-static", "--libs", "all-targets", "orcjit", "native", "option", "passes", "lto", "frontendopenmp", "coverage", "target"], capture_output=True, text=True).stdout.split()
+system = subprocess.run([config, "--link-static", "--system-libs"], capture_output=True, text=True).stdout.split()
+compiler = os.path.join(prefix, "bin", "clang++.exe")
+out = os.path.abspath("mini_engine.exe")
+cmd = [compiler, "-std=c++17", "-O1", "-fms-runtime-lib=dll", "-D_CRT_SECURE_NO_WARNINGS", "-w", "-I", os.path.join(prefix, "include"),
+       os.path.join(HERE, "mini_engine.cpp"), "-o", out, "-fuse-ld=lld"] + libs + llvm_libs + system
+done = subprocess.run(cmd, capture_output=True, text=True)
+print("build exit", done.returncode)
+print((done.stdout + done.stderr)[-1800:])
+if done.returncode:
+    sys.exit(1)
+resource = subprocess.run([compiler, "-print-resource-dir"], capture_output=True, text=True).stdout.strip()
+base = ["-std=c++20", "-fms-runtime-lib=dll", "-fno-threadsafe-statics", "-w", "-D_CRT_SECURE_NO_WARNINGS", "-resource-dir", resource]
+cells = ['#include <iostream>\n#include <stdexcept>\nnamespace std { class _Facet_base; void __cdecl _Facet_Register(_Facet_base*) {} }\nint kept = 5;\nstd::cout << "hello " << kept << std::endl;',
+         'throw std::runtime_error("boom");',
+         'std::cout << "after " << kept << std::endl;']
+env = dict(os.environ)
+done = subprocess.run([out] + base, input="\n".join(cells).encode(), capture_output=True, timeout=300, env=env)
+print("run exit", hex(done.returncode & 0xFFFFFFFF))
+print(done.stdout.decode(errors="replace")[-800:])
+print(done.stderr.decode(errors="replace")[-1500:])
