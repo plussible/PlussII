@@ -601,6 +601,33 @@ def calendar_ops(an, b, k):
     F("floor__hour", lambda: {c: seconds(ef[c].dt.floor("h")) for c in ef})
     F("fmt__plain", lambda: (lambda formatted: Lazy(lambda: {c: np.array([code(x) for x in v], dtype=np.float64) for c, v in formatted.items()}))({c: ef[c].dt.strftime("%Y-%m-%d") for c in ef}))
     F("shift__days", lambda: {c: seconds(ef[c] + pd.DateOffset(days=3)) for c in ef}); F("epoch__seconds", lambda: {c: seconds(ef[c]) for c in ef})
+    ef2 = pd.DataFrame({"first": ev2, "second": ev2})
+    each = lambda fn: {c: np.asarray(fn(ef[c]), dtype=np.float64) for c in ef}
+    flagc = lambda fn: {c: fn(ef[c]).astype("float64").mask(ef[c].isna()).to_numpy() for c in ef}
+    def textc(fn):
+        made = {c: fn(ef[c]) for c in ef}  # the text is made inside the timed call; only its checksum is taken afterwards
+        return Lazy(lambda: {c: np.array([code(x) for x in v], dtype=np.float64) for c, v in made.items()})
+    ny = zoneinfo.ZoneInfo("America/New_York")
+    local = lambda x: x.dt.tz_localize(ny, ambiguous=np.ones(len(x), dtype=bool), nonexistent="shift_forward")
+    S("localize__new_york", lambda: num(seconds(local(ev))))
+    S("span__days_reversed", lambda: num((ev - ev2).dt.days.astype("float64")))
+    F("localize__new_york", lambda: {c: seconds(local(ef[c])) for c in ef})
+    F("isnat__plain", lambda: {c: ef[c].isna().to_numpy(dtype=np.float64) for c in ef}); F("valid__plain", lambda: {c: ef[c].notna().to_numpy(dtype=np.float64) for c in ef})
+    F("day__plain", lambda: each(lambda x: x.dt.day)); F("hour__plain", lambda: each(lambda x: x.dt.hour))
+    F("minute__plain", lambda: each(lambda x: x.dt.minute)); F("second__plain", lambda: each(lambda x: x.dt.second))
+    F("yearday__plain", lambda: each(lambda x: x.dt.dayofyear)); F("quarter__plain", lambda: each(lambda x: x.dt.quarter))
+    F("week__plain", lambda: each(lambda x: x.dt.isocalendar().week.astype("float64")))
+    F("weekend__plain", lambda: flagc(lambda x: x.dt.weekday >= 5)); F("month_start__plain", lambda: flagc(lambda x: x.dt.is_month_start))
+    F("month_end__plain", lambda: flagc(lambda x: x.dt.is_month_end)); F("leap__plain", lambda: flagc(lambda x: x.dt.is_leap_year))
+    F("weekday_name__plain", lambda: textc(lambda x: x.dt.day_name())); F("month_name__plain", lambda: textc(lambda x: x.dt.month_name()))
+    F("iso__plain", lambda: textc(lambda x: x.dt.strftime("%Y-%m-%dT%H:%M:%S") + ".000000000+00:00"))
+    F("span__days", lambda: {c: (ef2[c] - ef[c]).dt.days.to_numpy(dtype=np.float64) for c in ef})
+    F("ceil__hour", lambda: {c: seconds(ef[c].dt.ceil("h")) for c in ef}); F("round__hour", lambda: {c: seconds(ef[c].dt.round("h")) for c in ef})
+    F("date__plain", lambda: {c: seconds(ef[c].dt.normalize()) for c in ef})
+    F("time__plain", lambda: each(lambda x: (x.dt.hour * 3600 + x.dt.minute * 60 + x.dt.second).astype("float64")))
+    F("period__month", lambda: {c: seconds(ef[c].dt.to_period("M").dt.start_time) for c in ef})
+    F("tz__hour", lambda: each(lambda x: x.dt.tz_localize("UTC").dt.tz_convert(ny).dt.hour))
+    F("utc__hour", lambda: each(lambda x: x.dt.tz_localize("UTC").dt.tz_convert(zoneinfo.ZoneInfo("Europe/Paris")).dt.tz_convert("UTC").dt.hour))
     return ops
 
 
@@ -673,6 +700,23 @@ def text_ops(an, b, k):
     pairs = [("strip", lambda c: c.str.strip()), ("lstrip", lambda c: c.str.lstrip()), ("rstrip", lambda c: c.str.rstrip()),
              ("lower", lambda c: c.str.lower()), ("upper", lambda c: c.str.upper()), ("casefold", lambda c: c.str.casefold()),
              ("titlecase", lambda c: c.str.title()), ("length", lambda c: c.str.len())]
+    t1 = pd.DataFrame({"t": t}); g1 = pd.DataFrame({"g": g})
+    def frame_parts(frame):
+        return frame
+    F("split__delimiter", lambda: tcols(parts(t.str.strip().str.split("_", expand=True))))
+    F("split__limit", lambda: tcols(parts(t.str.strip().str.split("-", n=1, expand=True))))
+    F("split__regex", lambda: tcols(parts(t.str.strip().str.split("[-_ ]", regex=True, expand=True))))
+    F("partition__plain", lambda: tcols(parts(t.str.strip().str.partition("-"))))
+    F("extract__plain", lambda: tcols(t.str.extract("([A-Za-z]+)-([0-9]+)").set_axis(["name", "number"], axis=1)))
+    F("findall__plain", findall)
+    F("indicate__plain", lambda: tcols(g.str.get_dummies("|").astype("float64")))
+    F("matches__search", lambda: tcols(tdf.apply(lambda c: c.str.match("  Item"))))
+    F("fullmatch__plain", lambda: tcols(tdf.apply(lambda c: c.str.fullmatch(" *[Ii][Tt][Ee][Mm]-[0-9]+ [A-Za-z]+_[0-9] *"))))
+    # the text calls made on the Shelf itself return what the accessor returns
+    for key, value in list(ops.items()):
+        if key[0] == "series" and key[1].split("__")[0] in ("strip", "lstrip", "rstrip", "lower", "upper", "casefold", "titlecase", "starts", "ends", "matches", "fullmatch", "pad", "chars", "normalize", "split", "partition", "extract", "indicate") and not key[1].startswith("direct_"):
+            if key[1] in ("strip__plain", "lstrip__plain", "rstrip__plain", "lower__plain", "upper__plain", "casefold__plain", "titlecase__plain", "starts__plain", "ends__plain", "matches__search", "fullmatch__plain", "pad__left", "chars__window", "normalize__nfd", "split__delimiter", "partition__plain", "extract__plain", "indicate__plain"):
+                ops[("series", "direct_" + key[1])] = value
     for name, fn in pairs:
         F(name + "__plain", (lambda fn=fn: tcols(tdf.apply(fn))))
     F("starts__plain", lambda: tcols(tdf.apply(lambda c: c.str.startswith("  Item")))); F("ends__plain", lambda: tcols(tdf.apply(lambda c: c.str.endswith("  "))))

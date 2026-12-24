@@ -123,6 +123,8 @@ def methods_of(r):
     if r.get("family") == "group":
         return [("shelf-group/" if r["group"] == "series" else "dataframe-group/") + base]
     if r.get("family") == "text":
+        if base.startswith("direct_"):
+            return [("shelf/" if r["group"] == "series" else "dataframe/") + base[7:]]
         return [("shelf-note/" if r["group"] == "series" else "dataframe-note/") + base]
     if r.get("family") == "labels":
         return [("shelf-label/" if r["group"] == "series" else "dataframe-label/") + base]
@@ -203,7 +205,10 @@ def coverage(rows):
 # A method whose results differ from pandas is not automatically a defect. Each entry says which of the four it is, with the evidence:
 # (family, method) -> (verdict, evidence), the verdict one of "by design", "pandas quirk", "defect" (fixed with a test), "unresolved".
 # Nothing differs beyond the conventions below, so the table is empty; add an entry here when a call is found to differ.
-DIFFERENCE_VERDICTS = {}
+DIFFERENCE_VERDICTS = {
+    ("Shelf calendar", "span"): ("by design", "`span` in days counts fully elapsed days and truncates toward zero, so a span of minus one and a half days is -1; pandas "
+                                  "`Timedelta.days` floors it to -2. Spans that run forward agree (the mode `Complete` of the span options says this)"),
+}
 
 
 def verdict_of(family, method, reason, status, got):

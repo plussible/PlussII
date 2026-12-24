@@ -61,6 +61,32 @@ if (want("calendar")) {
   CFR("weekday__plain", ef.tl().weekday());       CFR("floor__hour", ef.tl().floor("H"));
   CFR("fmt__plain", ef.tl().fmt("%Y-%m-%d"));     CFR("shift__days", ef.tl().shift(3, "days"));
   CFR("epoch__seconds", ef.tl().epoch(TimeUnit::Seconds));
+  // the remaining accessor methods on a table, and `localize`, with the clock reading taken as New York time (the first of two repeated hours,
+  // and the hour after a skipped one)
+  const DataFrame ef2({{"first", ev2}, {"second", ev2}});
+  pluss::table::TimelineLocalizeOptions in_new_york;
+  in_new_york.tz = "America/New_York";
+  in_new_york.fold = 0;
+  in_new_york.nonexistent = "shift_forward";
+  COP("localize__new_york", ev.tl().localize(in_new_york));
+  // a span that runs backwards by one and a half days: PlussMic counts fully elapsed days (-1), pandas floors (-2)
+  COP("span__days_reversed", ev2.tl().span(ev, TimeUnit::Days));
+  CFR("isnat__plain", ef.tl().isnat());           CFR("valid__plain", ef.tl().valid());
+  CFR("day__plain", ef.tl().day());               CFR("hour__plain", ef.tl().hour());
+  CFR("minute__plain", ef.tl().minute());         CFR("second__plain", ef.tl().second());
+  CFR("yearday__plain", ef.tl().yearday());       CFR("quarter__plain", ef.tl().quarter());
+  CFR("week__plain", ef.tl().week());             CFR("weekend__plain", ef.tl().weekend());
+  CFR("month_start__plain", ef.tl().month_start()); CFR("month_end__plain", ef.tl().month_end());
+  CFR("leap__plain", ef.tl().leap());
+  CFR("weekday_name__plain", ef.tl().weekday_name()); CFR("month_name__plain", ef.tl().month_name());
+  CFR("iso__plain", ef.tl().iso());
+  CFR("span__days", ef.tl().span(ef2, TimeUnit::Days));
+  CFR("ceil__hour", ef.tl().ceil("H"));           CFR("round__hour", ef.tl().round("H"));
+  CFR("date__plain", ef.tl().date());             CFR("time__plain", ef.tl().time());
+  CFR("period__month", ef.tl().period("month"));
+  CFR("tz__hour", ef.tl().tz("America/New_York").tl().hour());
+  CFR("utc__hour", ef.tl().tz("Europe/Paris").tl().utc().tl().hour());
+  CFR("localize__new_york", ef.tl().localize(in_new_york));
 #undef COP
 #undef CFR
 }

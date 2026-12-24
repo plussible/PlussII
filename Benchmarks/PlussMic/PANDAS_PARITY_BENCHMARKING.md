@@ -26,8 +26,8 @@ values sit in the same places. Group and join results are lined up by key before
 
 ## Coverage
 
-Table 1 counts the public methods of `Shelf`, `DataFrame` and their accessors that this comparison covers. 392 of the
-701 methods are compared and agree, 0 are compared and differ, 226 have a pandas counterpart and are
+Table 1 counts the public methods of `Shelf`, `DataFrame` and their accessors that this comparison covers. 442 of the
+701 methods are compared and agree, 1 are compared and differ, 175 have a pandas counterpart and are
 not compared yet, and 83 have no pandas counterpart (the full list, with the pandas call or the reason for each method, is in
 [`PANDAS_PARITY_COVERAGE.md`](PANDAS_PARITY_COVERAGE.md)).
 
@@ -35,12 +35,12 @@ not compared yet, and 83 have no pandas counterpart (the full list, with the pan
 
 | Family | Methods | Compared, agree | Compared, differ | Not yet compared | No pandas equivalent |
 | --- | --- | --- | --- | --- | --- |
-| Shelf | 175 | 109 | 0 | 38 | 28 |
+| Shelf | 175 | 127 | 0 | 20 | 28 |
 | DataFrame | 200 | 114 | 0 | 54 | 32 |
 | Shelf text | 24 | 23 | 0 | 0 | 1 |
-| DataFrame text | 24 | 16 | 0 | 7 | 1 |
-| Shelf calendar | 32 | 31 | 0 | 1 | 0 |
-| DataFrame calendar | 32 | 7 | 0 | 25 | 0 |
+| DataFrame text | 24 | 23 | 0 | 0 | 1 |
+| Shelf calendar | 32 | 31 | 1 | 0 | 0 |
+| DataFrame calendar | 32 | 32 | 0 | 0 | 0 |
 | Shelf time series | 28 | 8 | 0 | 15 | 5 |
 | DataFrame time series | 33 | 8 | 0 | 19 | 6 |
 | DataFrame resample | 11 | 0 | 0 | 11 | 0 |
@@ -58,12 +58,12 @@ not compared yet, and 83 have no pandas counterpart (the full list, with the pan
 | DataFrame case selection | 7 | 0 | 0 | 6 | 1 |
 | DataFrame SQL | 2 | 0 | 0 | 0 | 2 |
 | DataFrame prepared SQL | 1 | 0 | 0 | 0 | 1 |
-| **All** | **701** | **392** | **0** | **226** | **83** |
+| **All** | **701** | **442** | **1** | **175** | **83** |
 
 ## Summary
 
-Across 616 calls, 616 agree and 0 do not. The largest relative difference among calls that have values to compare is 4.5e-10 (`rolling var`).
-PlussMic was faster in 522 calls, up to two times slower in 82, and more than two times slower in 11. The widest gap is
+Across 670 calls, 669 agree and 1 do not. The largest relative difference among calls that have values to compare is 5.0e-01 (`span days_reversed`).
+PlussMic was faster in 577 calls, up to two times slower in 81, and more than two times slower in 11. The widest gap is
 `stack plain` on a table, at 13.6 times the pandas time, so it is the first call to examine.
 The slowest ten calls are `stack plain` (13.6 times), `fillnull plain` (10.8 times), `pivot plain` (4.6 times), `isnull plain` (3.5 times), `align plain` (3.5 times), `align plain` (3.2 times), `unite plain` (2.9 times), `unite plain` (2.5 times), `freq plain` (2.4 times), `monotonic sorted` (2.3 times).
 
@@ -584,7 +584,7 @@ the decomposed spelling of "café". The `indicate` call runs on a third column o
 A text result is compared through a checksum of each string (the crc32 of its bytes plus 2^32 times its length), which both sides compute after
 the clock stops, so a result agrees only when every string is the same.
 
-58 of the 58 calls in this family agree. Table 8 gives the accuracy of each call and Table 9 its time.
+85 of the 85 calls in this family agree. Table 8 gives the accuracy of each call and Table 9 its time.
 
 **Table 8. Accuracy: text, PlussMic against pandas**
 
@@ -631,6 +631,33 @@ the clock stops, so a result agrees only when every string is the same.
 | `extract plain` | single column | 200000 | 0 | 0 | agree |
 | `findall plain` | single column | 200000 | 0 | 0 | agree |
 | `indicate plain` | single column | 200000 | 0 | 0 | agree |
+| `split delimiter` | table | 200000 | 0 | 0 | agree |
+| `split limit` | table | 200000 | 0 | 0 | agree |
+| `split regex` | table | 200000 | 0 | 0 | agree |
+| `partition plain` | table | 200000 | 0 | 0 | agree |
+| `extract plain` | table | 200000 | 0 | 0 | agree |
+| `findall plain` | table | 200000 | 0 | 0 | agree |
+| `indicate plain` | table | 200000 | 0 | 0 | agree |
+| `matches search` | table | 200000 | 0 | 0 | agree |
+| `fullmatch plain` | table | 200000 | 0 | 0 | agree |
+| `direct_strip plain` | single column | 200000 | 0 | 0 | agree |
+| `direct_lstrip plain` | single column | 200000 | 0 | 0 | agree |
+| `direct_rstrip plain` | single column | 200000 | 0 | 0 | agree |
+| `direct_lower plain` | single column | 200000 | 0 | 0 | agree |
+| `direct_upper plain` | single column | 200000 | 0 | 0 | agree |
+| `direct_casefold plain` | single column | 200000 | 0 | 0 | agree |
+| `direct_titlecase plain` | single column | 200000 | 0 | 0 | agree |
+| `direct_starts plain` | single column | 200000 | 0 | 0 | agree |
+| `direct_ends plain` | single column | 200000 | 0 | 0 | agree |
+| `direct_matches search` | single column | 200000 | 0 | 0 | agree |
+| `direct_fullmatch plain` | single column | 200000 | 0 | 0 | agree |
+| `direct_pad left` | single column | 200000 | 0 | 0 | agree |
+| `direct_chars window` | single column | 200000 | 0 | 0 | agree |
+| `direct_normalize nfd` | single column | 200000 | 0 | 0 | agree |
+| `direct_split delimiter` | single column | 200000 | 0 | 0 | agree |
+| `direct_partition plain` | single column | 200000 | 0 | 0 | agree |
+| `direct_extract plain` | single column | 200000 | 0 | 0 | agree |
+| `direct_indicate plain` | single column | 200000 | 0 | 0 | agree |
 | `strip plain` | table | 200000 | 0 | 0 | agree |
 | `lstrip plain` | table | 200000 | 0 | 0 | agree |
 | `rstrip plain` | table | 200000 | 0 | 0 | agree |
@@ -653,64 +680,91 @@ the clock stops, so a result agrees only when every string is the same.
 
 | Call | Object | pandas (ms) | PlussMic (ms) | PlussMic divided by pandas |
 | --- | --- | --- | --- | --- |
-| `strip plain` | single column | 18.26 | 1.80 | 0.10 |
-| `strip chars` | single column | 20.92 | 4.14 | 0.20 |
-| `lstrip plain` | single column | 18.05 | 1.69 | 0.09 |
-| `lstrip chars` | single column | 20.07 | 3.78 | 0.19 |
-| `rstrip plain` | single column | 17.90 | 1.71 | 0.10 |
-| `rstrip chars` | single column | 19.13 | 3.97 | 0.21 |
-| `lower plain` | single column | 11.56 | 2.28 | 0.20 |
-| `upper plain` | single column | 15.96 | 2.31 | 0.14 |
-| `casefold plain` | single column | 11.68 | 2.24 | 0.19 |
-| `titlecase plain` | single column | 24.32 | 14.72 | 0.61 |
-| `length plain` | single column | 17.33 | 2.10 | 0.12 |
-| `starts plain` | single column | 27.11 | 1.65 | 0.06 |
-| `ends plain` | single column | 27.82 | 1.65 | 0.06 |
-| `has literal` | single column | 17.85 | 1.82 | 0.10 |
-| `has ignorecase` | single column | 22.50 | 19.37 | 0.86 |
-| `has regex` | single column | 47.00 | 27.33 | 0.58 |
-| `count literal` | single column | 38.65 | 51.50 | 1.33 |
-| `count regex` | single column | 104.65 | 86.32 | 0.82 |
-| `matches search` | single column | 34.36 | 19.58 | 0.57 |
-| `matches full` | single column | 36.69 | 13.43 | 0.37 |
-| `fullmatch plain` | single column | 55.67 | 61.40 | 1.10 |
-| `replace literal` | single column | 21.28 | 6.09 | 0.29 |
-| `replace regex` | single column | 124.25 | 105.83 | 0.85 |
-| `pad left` | single column | 20.38 | 15.18 | 0.74 |
-| `pad right` | single column | 20.26 | 14.23 | 0.70 |
-| `pad center` | single column | 20.98 | 16.74 | 0.80 |
-| `chars window` | single column | 18.98 | 2.54 | 0.13 |
-| `chars tail` | single column | 17.36 | 2.37 | 0.14 |
-| `chars step` | single column | 19.67 | 3.94 | 0.20 |
-| `normalize nfc` | single column | 31.86 | 10.51 | 0.33 |
-| `normalize nfd` | single column | 27.88 | 10.58 | 0.38 |
-| `normalize nfkc` | single column | 33.71 | 10.99 | 0.33 |
-| `normalize nfkd` | single column | 28.71 | 8.12 | 0.28 |
-| `encode base64` | single column | 54.20 | 9.30 | 0.17 |
-| `split delimiter` | single column | 135.88 | 32.80 | 0.24 |
-| `split limit` | single column | 148.94 | 33.52 | 0.23 |
-| `split regex` | single column | 197.57 | 260.31 | 1.32 |
-| `partition plain` | single column | 156.91 | 11.56 | 0.07 |
-| `extract plain` | single column | 117.13 | 75.66 | 0.65 |
-| `findall plain` | single column | 124.49 | 119.55 | 0.96 |
-| `indicate plain` | single column | 342.55 | 25.51 | 0.07 |
-| `strip plain` | table | 35.27 | 3.23 | 0.09 |
-| `lstrip plain` | table | 35.00 | 3.12 | 0.09 |
-| `rstrip plain` | table | 34.76 | 3.17 | 0.09 |
-| `lower plain` | table | 31.77 | 10.00 | 0.31 |
-| `upper plain` | table | 38.62 | 9.75 | 0.25 |
-| `casefold plain` | table | 30.27 | 11.14 | 0.37 |
-| `titlecase plain` | table | 43.99 | 29.22 | 0.66 |
-| `length plain` | table | 48.41 | 3.64 | 0.08 |
-| `starts plain` | table | 56.71 | 3.22 | 0.06 |
-| `ends plain` | table | 57.41 | 3.37 | 0.06 |
-| `has literal` | table | 37.92 | 4.59 | 0.12 |
-| `count literal` | table | 90.01 | 83.60 | 0.93 |
-| `replace literal` | table | 44.31 | 10.07 | 0.23 |
-| `pad left` | table | 46.82 | 28.73 | 0.61 |
-| `chars window` | table | 42.18 | 4.73 | 0.11 |
-| `normalize nfd` | table | 50.87 | 19.04 | 0.37 |
-| `encode base64` | table | 108.85 | 30.76 | 0.28 |
+| `strip plain` | single column | 18.79 | 1.82 | 0.10 |
+| `strip chars` | single column | 22.50 | 4.37 | 0.19 |
+| `lstrip plain` | single column | 18.44 | 1.68 | 0.09 |
+| `lstrip chars` | single column | 20.90 | 3.93 | 0.19 |
+| `rstrip plain` | single column | 18.67 | 1.72 | 0.09 |
+| `rstrip chars` | single column | 19.80 | 4.16 | 0.21 |
+| `lower plain` | single column | 12.08 | 2.29 | 0.19 |
+| `upper plain` | single column | 16.74 | 2.26 | 0.13 |
+| `casefold plain` | single column | 12.42 | 2.65 | 0.21 |
+| `titlecase plain` | single column | 25.86 | 17.76 | 0.69 |
+| `length plain` | single column | 18.17 | 2.17 | 0.12 |
+| `starts plain` | single column | 28.65 | 1.72 | 0.06 |
+| `ends plain` | single column | 29.16 | 1.73 | 0.06 |
+| `has literal` | single column | 19.34 | 1.86 | 0.10 |
+| `has ignorecase` | single column | 24.01 | 20.14 | 0.84 |
+| `has regex` | single column | 52.22 | 29.45 | 0.56 |
+| `count literal` | single column | 40.20 | 33.09 | 0.82 |
+| `count regex` | single column | 109.27 | 94.13 | 0.86 |
+| `matches search` | single column | 36.00 | 17.17 | 0.48 |
+| `matches full` | single column | 38.27 | 11.05 | 0.29 |
+| `fullmatch plain` | single column | 57.58 | 42.81 | 0.74 |
+| `replace literal` | single column | 22.25 | 6.14 | 0.28 |
+| `replace regex` | single column | 128.60 | 113.82 | 0.89 |
+| `pad left` | single column | 21.48 | 15.22 | 0.71 |
+| `pad right` | single column | 21.41 | 14.15 | 0.66 |
+| `pad center` | single column | 22.03 | 16.39 | 0.74 |
+| `chars window` | single column | 20.07 | 2.57 | 0.13 |
+| `chars tail` | single column | 18.24 | 2.46 | 0.13 |
+| `chars step` | single column | 20.80 | 3.90 | 0.19 |
+| `normalize nfc` | single column | 33.96 | 9.63 | 0.28 |
+| `normalize nfd` | single column | 29.67 | 8.97 | 0.30 |
+| `normalize nfkc` | single column | 35.59 | 9.55 | 0.27 |
+| `normalize nfkd` | single column | 30.81 | 8.56 | 0.28 |
+| `encode base64` | single column | 56.16 | 9.40 | 0.17 |
+| `split delimiter` | single column | 149.97 | 34.44 | 0.23 |
+| `split limit` | single column | 170.44 | 34.45 | 0.20 |
+| `split regex` | single column | 205.12 | 258.27 | 1.26 |
+| `partition plain` | single column | 168.00 | 12.19 | 0.07 |
+| `extract plain` | single column | 124.64 | 60.87 | 0.49 |
+| `findall plain` | single column | 128.93 | 104.22 | 0.81 |
+| `indicate plain` | single column | 354.83 | 27.98 | 0.08 |
+| `split delimiter` | table | 140.74 | 34.01 | 0.24 |
+| `split limit` | table | 162.38 | 34.19 | 0.21 |
+| `split regex` | table | 204.95 | 255.81 | 1.25 |
+| `partition plain` | table | 166.23 | 11.87 | 0.07 |
+| `extract plain` | table | 126.61 | 60.27 | 0.48 |
+| `findall plain` | table | 124.07 | 111.60 | 0.90 |
+| `indicate plain` | table | 351.63 | 26.30 | 0.07 |
+| `matches search` | table | 71.28 | 30.05 | 0.42 |
+| `fullmatch plain` | table | 94.61 | 66.13 | 0.70 |
+| `direct_strip plain` | single column | 17.65 | 1.74 | 0.10 |
+| `direct_lstrip plain` | single column | 17.47 | 1.65 | 0.09 |
+| `direct_rstrip plain` | single column | 17.55 | 1.65 | 0.09 |
+| `direct_lower plain` | single column | 10.97 | 2.08 | 0.19 |
+| `direct_upper plain` | single column | 15.68 | 2.12 | 0.14 |
+| `direct_casefold plain` | single column | 10.82 | 2.35 | 0.22 |
+| `direct_titlecase plain` | single column | 24.11 | 19.48 | 0.81 |
+| `direct_starts plain` | single column | 27.65 | 1.67 | 0.06 |
+| `direct_ends plain` | single column | 28.35 | 1.70 | 0.06 |
+| `direct_matches search` | single column | 34.87 | 17.76 | 0.51 |
+| `direct_fullmatch plain` | single column | 57.40 | 53.58 | 0.93 |
+| `direct_pad left` | single column | 20.04 | 14.95 | 0.75 |
+| `direct_chars window` | single column | 18.47 | 2.57 | 0.14 |
+| `direct_normalize nfd` | single column | 29.23 | 9.71 | 0.33 |
+| `direct_split delimiter` | single column | 147.98 | 34.26 | 0.23 |
+| `direct_partition plain` | single column | 159.17 | 12.02 | 0.08 |
+| `direct_extract plain` | single column | 119.58 | 60.42 | 0.51 |
+| `direct_indicate plain` | single column | 351.07 | 26.49 | 0.08 |
+| `strip plain` | table | 36.97 | 3.17 | 0.09 |
+| `lstrip plain` | table | 35.55 | 3.16 | 0.09 |
+| `rstrip plain` | table | 36.23 | 3.13 | 0.09 |
+| `lower plain` | table | 33.00 | 11.44 | 0.35 |
+| `upper plain` | table | 39.87 | 12.99 | 0.33 |
+| `casefold plain` | table | 31.52 | 14.97 | 0.47 |
+| `titlecase plain` | table | 44.79 | 29.67 | 0.66 |
+| `length plain` | table | 48.84 | 3.67 | 0.08 |
+| `starts plain` | table | 58.38 | 3.29 | 0.06 |
+| `ends plain` | table | 59.37 | 3.41 | 0.06 |
+| `has literal` | table | 39.10 | 4.63 | 0.12 |
+| `count literal` | table | 92.01 | 57.45 | 0.62 |
+| `replace literal` | table | 46.16 | 10.15 | 0.22 |
+| `pad left` | table | 48.18 | 28.78 | 0.60 |
+| `chars window` | table | 42.90 | 5.00 | 0.12 |
+| `normalize nfd` | table | 52.99 | 20.58 | 0.39 |
+| `encode base64` | table | 110.98 | 31.47 | 0.28 |
 
 ## Dates and times
 
@@ -721,7 +775,7 @@ side converts time zones with Python's `zoneinfo` rules: pandas's default time z
 this data runs past it. `span` in days is a count of whole days in PlussMic (the reference says so), so it is compared with the whole days of
 pandas's time difference.
 
-49 of the 49 calls in this family agree. Table 10 gives the accuracy of each call and Table 11 its time.
+75 of the 76 calls in this family agree. Table 10 gives the accuracy of each call and Table 11 its time.
 
 **Table 10. Accuracy: dates and times, PlussMic against pandas**
 
@@ -776,60 +830,114 @@ pandas's time difference.
 | `fmt plain` | table | 500000 | 0 | 0 | agree |
 | `shift days` | table | 500000 | 0 | 0 | agree |
 | `epoch seconds` | table | 500000 | 0 | 0 | agree |
+| `localize new_york` | single column | 500000 | 0 | 0 | agree |
+| `span days_reversed` | single column | 500000 | 1.0e+00 | 5.0e-01 | differs |
+| `localize new_york` | table | 500000 | 0 | 0 | agree |
+| `isnat plain` | table | 500000 | 0 | 0 | agree |
+| `valid plain` | table | 500000 | 0 | 0 | agree |
+| `day plain` | table | 500000 | 0 | 0 | agree |
+| `hour plain` | table | 500000 | 0 | 0 | agree |
+| `minute plain` | table | 500000 | 0 | 0 | agree |
+| `second plain` | table | 500000 | 0 | 0 | agree |
+| `yearday plain` | table | 500000 | 0 | 0 | agree |
+| `quarter plain` | table | 500000 | 0 | 0 | agree |
+| `week plain` | table | 500000 | 0 | 0 | agree |
+| `weekend plain` | table | 500000 | 0 | 0 | agree |
+| `month_start plain` | table | 500000 | 0 | 0 | agree |
+| `month_end plain` | table | 500000 | 0 | 0 | agree |
+| `leap plain` | table | 500000 | 0 | 0 | agree |
+| `weekday_name plain` | table | 500000 | 0 | 0 | agree |
+| `month_name plain` | table | 500000 | 0 | 0 | agree |
+| `iso plain` | table | 500000 | 0 | 0 | agree |
+| `span days` | table | 500000 | 0 | 0 | agree |
+| `ceil hour` | table | 500000 | 0 | 0 | agree |
+| `round hour` | table | 500000 | 0 | 0 | agree |
+| `date plain` | table | 500000 | 0 | 0 | agree |
+| `time plain` | table | 500000 | 0 | 0 | agree |
+| `period month` | table | 500000 | 0 | 0 | agree |
+| `tz hour` | table | 500000 | 0 | 0 | agree |
+| `utc hour` | table | 500000 | 0 | 0 | agree |
 
 **Table 11. Performance: dates and times, 1,000,000 values**
 
 | Call | Object | pandas (ms) | PlussMic (ms) | PlussMic divided by pandas |
 | --- | --- | --- | --- | --- |
-| `isnat plain` | single column | 0.41 | 0.63 | 1.54 |
-| `valid plain` | single column | 0.43 | 0.42 | 0.97 |
-| `year plain` | single column | 6.60 | 1.33 | 0.20 |
-| `month plain` | single column | 6.58 | 1.32 | 0.20 |
-| `day plain` | single column | 6.67 | 1.33 | 0.20 |
-| `hour plain` | single column | 6.60 | 1.34 | 0.20 |
-| `minute plain` | single column | 6.74 | 1.32 | 0.20 |
-| `second plain` | single column | 6.55 | 1.35 | 0.21 |
-| `weekday plain` | single column | 9.63 | 1.83 | 0.19 |
-| `yearday plain` | single column | 7.18 | 1.67 | 0.23 |
-| `quarter plain` | single column | 7.41 | 1.42 | 0.19 |
-| `week plain` | single column | 15.92 | 3.20 | 0.20 |
-| `weekend plain` | single column | 11.13 | 1.70 | 0.15 |
-| `month_start plain` | single column | 7.09 | 1.66 | 0.23 |
-| `month_end plain` | single column | 7.52 | 2.32 | 0.31 |
-| `leap plain` | single column | 10.14 | 1.79 | 0.18 |
-| `weekday_name plain` | single column | 56.06 | 35.90 | 0.64 |
-| `month_name plain` | single column | 50.13 | 34.69 | 0.69 |
-| `fmt plain` | single column | 410.55 | 72.70 | 0.18 |
-| `iso plain` | single column | 1,322.36 | 194.25 | 0.15 |
-| `epoch seconds` | single column | 2.56 | 1.39 | 0.54 |
-| `epoch millis` | single column | 2.59 | 1.37 | 0.53 |
-| `epoch days` | single column | 2.94 | 1.37 | 0.47 |
-| `span days` | single column | 6.87 | 1.45 | 0.21 |
-| `span seconds` | single column | 4.49 | 1.42 | 0.32 |
-| `floor hour` | single column | 3.78 | 0.63 | 0.17 |
-| `ceil hour` | single column | 4.10 | 0.62 | 0.15 |
-| `round hour` | single column | 45.11 | 0.75 | 0.02 |
-| `floor day` | single column | 3.13 | 0.66 | 0.21 |
-| `ceil day` | single column | 3.58 | 0.63 | 0.18 |
-| `round day` | single column | 44.63 | 0.73 | 0.02 |
-| `date plain` | single column | 5.22 | 0.63 | 0.12 |
-| `time plain` | single column | 20.57 | 0.69 | 0.03 |
-| `shift days` | single column | 3.03 | 1.26 | 0.42 |
-| `shift months` | single column | 20.22 | 2.94 | 0.15 |
-| `shift years` | single column | 19.83 | 2.94 | 0.15 |
-| `shift hours` | single column | 4.61 | 0.70 | 0.15 |
-| `period month` | single column | 30.87 | 0.97 | 0.03 |
-| `period year` | single column | 27.68 | 0.98 | 0.04 |
-| `tz hour` | single column | 184.60 | 4.34 | 0.02 |
-| `tz date` | single column | 2,065.84 | 2.70 | 0.00 |
-| `utc hour` | single column | 7.93 | 1.55 | 0.20 |
-| `year plain` | table | 12.65 | 2.67 | 0.21 |
-| `month plain` | table | 12.85 | 2.69 | 0.21 |
-| `weekday plain` | table | 18.93 | 3.69 | 0.19 |
-| `floor hour` | table | 6.58 | 1.32 | 0.20 |
-| `fmt plain` | table | 370.57 | 96.45 | 0.26 |
-| `shift days` | table | 4.54 | 2.56 | 0.56 |
-| `epoch seconds` | table | 5.22 | 2.82 | 0.54 |
+| `isnat plain` | single column | 0.48 | 0.59 | 1.22 |
+| `valid plain` | single column | 0.59 | 0.40 | 0.67 |
+| `year plain` | single column | 7.19 | 1.32 | 0.18 |
+| `month plain` | single column | 7.20 | 1.32 | 0.18 |
+| `day plain` | single column | 7.10 | 1.35 | 0.19 |
+| `hour plain` | single column | 6.99 | 1.35 | 0.19 |
+| `minute plain` | single column | 7.04 | 1.36 | 0.19 |
+| `second plain` | single column | 7.33 | 1.33 | 0.18 |
+| `weekday plain` | single column | 10.08 | 1.83 | 0.18 |
+| `yearday plain` | single column | 7.51 | 1.67 | 0.22 |
+| `quarter plain` | single column | 8.01 | 1.48 | 0.19 |
+| `week plain` | single column | 17.18 | 3.22 | 0.19 |
+| `weekend plain` | single column | 11.98 | 1.71 | 0.14 |
+| `month_start plain` | single column | 8.14 | 1.63 | 0.20 |
+| `month_end plain` | single column | 8.88 | 2.35 | 0.26 |
+| `leap plain` | single column | 11.07 | 1.80 | 0.16 |
+| `weekday_name plain` | single column | 59.85 | 36.66 | 0.61 |
+| `month_name plain` | single column | 53.38 | 35.27 | 0.66 |
+| `fmt plain` | single column | 426.26 | 72.69 | 0.17 |
+| `iso plain` | single column | 1,373.39 | 189.46 | 0.14 |
+| `epoch seconds` | single column | 2.64 | 1.39 | 0.52 |
+| `epoch millis` | single column | 2.83 | 1.38 | 0.49 |
+| `epoch days` | single column | 3.26 | 1.38 | 0.42 |
+| `span days` | single column | 7.25 | 1.42 | 0.20 |
+| `span seconds` | single column | 4.48 | 1.42 | 0.32 |
+| `floor hour` | single column | 3.01 | 0.61 | 0.20 |
+| `ceil hour` | single column | 3.29 | 0.62 | 0.19 |
+| `round hour` | single column | 45.35 | 0.72 | 0.02 |
+| `floor day` | single column | 4.42 | 0.62 | 0.14 |
+| `ceil day` | single column | 4.00 | 0.62 | 0.15 |
+| `round day` | single column | 44.39 | 0.73 | 0.02 |
+| `date plain` | single column | 5.69 | 0.63 | 0.11 |
+| `time plain` | single column | 21.23 | 0.70 | 0.03 |
+| `shift days` | single column | 2.83 | 1.26 | 0.44 |
+| `shift months` | single column | 19.88 | 2.95 | 0.15 |
+| `shift years` | single column | 21.05 | 2.95 | 0.14 |
+| `shift hours` | single column | 5.69 | 0.70 | 0.12 |
+| `period month` | single column | 30.80 | 0.97 | 0.03 |
+| `period year` | single column | 26.34 | 0.97 | 0.04 |
+| `tz hour` | single column | 201.49 | 4.37 | 0.02 |
+| `tz date` | single column | 2,166.68 | 2.72 | 0.00 |
+| `utc hour` | single column | 8.56 | 1.57 | 0.18 |
+| `year plain` | table | 13.64 | 2.71 | 0.20 |
+| `month plain` | table | 13.41 | 2.70 | 0.20 |
+| `weekday plain` | table | 19.10 | 3.68 | 0.19 |
+| `floor hour` | table | 6.67 | 1.27 | 0.19 |
+| `fmt plain` | table | 380.52 | 97.50 | 0.26 |
+| `shift days` | table | 7.24 | 2.56 | 0.35 |
+| `epoch seconds` | table | 5.55 | 2.81 | 0.51 |
+| `localize new_york` | single column | 1,953.36 | 10.88 | 0.01 |
+| `span days_reversed` | single column | 6.91 | 1.44 | 0.21 |
+| `localize new_york` | table | 7,417.36 | 23.58 | 0.00 |
+| `isnat plain` | table | 1.56 | 1.23 | 0.79 |
+| `valid plain` | table | 1.70 | 0.83 | 0.49 |
+| `day plain` | table | 29.12 | 2.71 | 0.09 |
+| `hour plain` | table | 22.62 | 2.76 | 0.12 |
+| `minute plain` | table | 20.25 | 2.69 | 0.13 |
+| `second plain` | table | 23.49 | 2.76 | 0.12 |
+| `yearday plain` | table | 27.38 | 3.37 | 0.12 |
+| `quarter plain` | table | 31.64 | 2.86 | 0.09 |
+| `week plain` | table | 42.67 | 6.43 | 0.15 |
+| `weekend plain` | table | 40.72 | 3.42 | 0.08 |
+| `month_start plain` | table | 27.64 | 3.34 | 0.12 |
+| `month_end plain` | table | 25.77 | 4.69 | 0.18 |
+| `leap plain` | table | 31.00 | 3.63 | 0.12 |
+| `weekday_name plain` | table | 173.54 | 73.04 | 0.42 |
+| `month_name plain` | table | 183.20 | 70.48 | 0.38 |
+| `iso plain` | table | 4,208.86 | 377.50 | 0.09 |
+| `span days` | table | 18.61 | 2.88 | 0.15 |
+| `ceil hour` | table | 14.44 | 1.29 | 0.09 |
+| `round hour` | table | 129.89 | 1.46 | 0.01 |
+| `date plain` | table | 19.61 | 1.28 | 0.07 |
+| `time plain` | table | 67.05 | 1.49 | 0.02 |
+| `period month` | table | 93.78 | 2.69 | 0.03 |
+| `tz hour` | table | 587.08 | 11.72 | 0.02 |
+| `utc hour` | table | 28.12 | 3.59 | 0.13 |
 
 ## Missing values, duplicates and row picking
 
@@ -1615,13 +1723,13 @@ rows in this report are from the run after the fixes. Table 28 lists the ratio (
 | missing | frame | `dropnull__all` | 12.8 | 0.41 | 18.26 | 0.82 |
 | missing | series | `distinct__plain` | 5.7 | 0.28 | 30.84 | 1.48 |
 | missing | series | `freq__plain` | 6.8 | 0.39 | 31.20 | 1.88 |
-| text | series | `lower__plain` | 4.8 | 0.20 | 56.81 | 2.28 |
-| text | series | `upper__plain` | 3.4 | 0.14 | 56.93 | 2.31 |
-| text | series | `casefold__plain` | 4.8 | 0.19 | 57.49 | 2.24 |
-| text | series | `chars__tail` | 4.8 | 0.14 | 87.61 | 2.37 |
-| text | series | `chars__window` | 4.5 | 0.13 | 88.73 | 2.54 |
-| text | series | `count__literal` | 5.1 | 1.33 | 203.68 | 51.50 |
-| text | series | `matches__search` | 5.4 | 0.57 | 190.22 | 19.58 |
+| text | series | `lower__plain` | 4.8 | 0.19 | 56.81 | 2.29 |
+| text | series | `upper__plain` | 3.4 | 0.13 | 56.93 | 2.26 |
+| text | series | `casefold__plain` | 4.8 | 0.21 | 57.49 | 2.65 |
+| text | series | `chars__tail` | 4.8 | 0.13 | 87.61 | 2.46 |
+| text | series | `chars__window` | 4.5 | 0.13 | 88.73 | 2.57 |
+| text | series | `count__literal` | 5.1 | 0.82 | 203.68 | 33.09 |
+| text | series | `matches__search` | 5.4 | 0.48 | 190.22 | 17.17 |
 | missing | series | `top__plain` | 4.1 | 0.61 | 30.03 | 5.11 |
 | missing | series | `bottom__plain` | 4.4 | 0.64 | 29.84 | 4.92 |
 | missing | frame | `isnan__plain` | 5.3 | 0.41 | 6.78 | 0.61 |
@@ -1643,7 +1751,7 @@ rows in this report are from the run after the fixes. Table 28 lists the ratio (
 | core | series | `ewm_mean` | 5.2 | 0.36 | 34.77 | 2.37 |
 | core | frame | `corr` | 3.3 | 0.35 | 24.68 | 2.57 |
 | core | frame | `merge` | 2.7 | 1.89 | 71.76 | 50.00 |
-| calendar | series | `isnat__plain` | 2.5 | 1.54 | 0.66 | 0.63 |
+| calendar | series | `isnat__plain` | 2.5 | 1.22 | 0.66 | 0.59 |
 | missing | series | `dropnan__plain` | 2.7 | 0.89 | 7.10 | 1.57 |
 | missing | series | `dropinf__plain` | 2.6 | 0.72 | 7.02 | 1.55 |
 | missing | series | `dropposinf__plain` | 2.9 | 1.19 | 8.58 | 2.66 |
@@ -1673,8 +1781,8 @@ rows in this report are from the run after the fixes. Table 28 lists the ratio (
 | missing | frame | `fillposinf__plain` | 1.7 | 1.28 | 4.99 | 4.75 |
 | missing | frame | `dropneginf__any` | 1.7 | 0.82 | 8.96 | 5.09 |
 | group | series | `transform__specs` | 2.2 | 0.26 | 44.83 | 5.40 |
-| text | series | `has__regex` | 2.1 | 0.58 | 98.54 | 27.33 |
-| text | series | `extract__plain` | 1.9 | 0.65 | 229.00 | 75.66 |
+| text | series | `has__regex` | 2.1 | 0.56 | 98.54 | 29.45 |
+| text | series | `extract__plain` | 1.9 | 0.49 | 229.00 | 60.87 |
 | reshape | frame | `stack__plain` | 448.1 | 13.60 | 367.45 | 9.78 |
 | reshape | frame | `pivot__plain` | 10.0 | 4.63 | 12.93 | 5.64 |
 | reshape | frame | `pivot_table__sum` | 2.8 | 1.66 | 20.90 | 13.92 |

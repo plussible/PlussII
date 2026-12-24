@@ -74,6 +74,32 @@ if (want("text")) {
   XOP("pad__left", tf.nt().pad(30));              XOP("chars__window", tf.nt().chars(2, 10));
   XOP("normalize__nfd", tf.nt().normalize(UnicodeForm::NFD));
   XOP("encode__base64", tf.nt().encode("base64"));
+  // the text methods that split a column into several need a table of one column; the others also run on both columns
+  const DataFrame t1({{"t", t}});
+  const DataFrame g1({{"g", g}});
+#define XFR(name, expr) run_with("frame", name, [&] { return expr; }, text_cols)
+  XFR("split__delimiter", t1.nt().strip().nt().split("_"));
+  XFR("split__limit", t1.nt().strip().nt().split("-", 1));
+  XFR("split__regex", t1.nt().strip().nt().split("[-_ ]", TextOptions{true, true}));
+  XFR("partition__plain", t1.nt().strip().nt().partition("-"));
+  XFR("extract__plain", t1.nt().extract("([A-Za-z]+)-([0-9]+)", {"name", "number"}));
+  XFR("findall__plain", t1.nt().findall("[0-9]+"));
+  XFR("indicate__plain", g1.nt().indicate("|"));
+  XOP("matches__search", tf.nt().matches("  Item"));
+  XOP("fullmatch__plain", tf.nt().fullmatch(" *[Ii][Tt][Ee][Mm]-[0-9]+ [A-Za-z]+_[0-9] *"));
+#undef XFR
+  // the same text calls made on the Shelf itself, without the accessor
+  TOP("direct_strip__plain", t.strip());          TOP("direct_lstrip__plain", t.lstrip());      TOP("direct_rstrip__plain", t.rstrip());
+  TOP("direct_lower__plain", t.lower());          TOP("direct_upper__plain", t.upper());        TOP("direct_casefold__plain", t.casefold());
+  TOP("direct_titlecase__plain", t.titlecase());  TOP("direct_starts__plain", t.starts("  Item")); TOP("direct_ends__plain", t.ends("  "));
+  TOP("direct_matches__search", t.matches("  Item"));
+  TOP("direct_fullmatch__plain", t.fullmatch(" *[Ii][Tt][Ee][Mm]-[0-9]+ [A-Za-z]+_[0-9] *"));
+  TOP("direct_pad__left", t.pad(30));             TOP("direct_chars__window", t.chars(2, 10));
+  TOP("direct_normalize__nfd", u.normalize(UnicodeForm::NFD));
+  TFR("direct_split__delimiter", t.strip().split("_"));
+  TFR("direct_partition__plain", t.strip().partition("-"));
+  TFR("direct_extract__plain", t.extract("([A-Za-z]+)-([0-9]+)", {"name", "number"}));
+  TFR("direct_indicate__plain", g.indicate("|"));
 #undef TOP
 #undef TFR
 #undef XOP

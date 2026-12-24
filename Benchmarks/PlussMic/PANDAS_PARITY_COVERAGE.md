@@ -26,9 +26,9 @@ or *unresolved* (not yet compared, or a difference nobody has judged).
 | Shelf | `bottom` | `s.nsmallest(n)` | compared, agrees | agrees | `bottom plain` |
 | Shelf | `bounded` | window with per-row bounds given by a function; pandas has no equivalent | no pandas equivalent | by design: no counterpart |  |
 | Shelf | `bucketize` | `pd.cut(s, bins)` | not yet compared | unresolved: not yet compared |  |
-| Shelf | `casefold` | `s.str.casefold()` | not yet compared | unresolved: not yet compared |  |
+| Shelf | `casefold` | `s.str.casefold()` | compared, agrees | agrees | `direct_casefold plain` |
 | Shelf | `cast` | entry to the cast accessor, compared under its own methods | no pandas equivalent | by design: no counterpart |  |
-| Shelf | `chars` | `s.str.slice(a, b, c)` | not yet compared | unresolved: not yet compared |  |
+| Shelf | `chars` | `s.str.slice(a, b, c)` | compared, agrees | agrees | `direct_chars window` |
 | Shelf | `clip` | `s.clip(lo, hi)` | compared, agrees | agrees | `clip plain`, `clip` |
 | Shelf | `compare` | `s.ne(x)` | compared, agrees | agrees | `compare scalar` |
 | Shelf | `corr` | `s.corr()` | compared, agrees | agrees | `corr spearman`, `corr kendall`, `corr` |
@@ -54,10 +54,10 @@ or *unresolved* (not yet compared, or a difference nobody has judged).
 | Shelf | `dtype` | `s.dtype` | not yet compared | unresolved: not yet compared |  |
 | Shelf | `duplicated` | `s.duplicated()` | compared, agrees | agrees | `duplicated first`, `duplicated last` |
 | Shelf | `encode` | base64 and hex text encodings; pandas str.encode gives bytes, not the same text | no pandas equivalent | by design: no counterpart |  |
-| Shelf | `ends` | `s.str.endswith(x)` | not yet compared | unresolved: not yet compared |  |
+| Shelf | `ends` | `s.str.endswith(x)` | compared, agrees | agrees | `direct_ends plain` |
 | Shelf | `eq` | `s.eq(x)` | compared, agrees | agrees; by design, a missing input stays missing where pandas answers false | `eq scalar`, `eq shelf`, `eq missing` |
 | Shelf | `exp` | `np.exp(s)` | compared, agrees | agrees | `exp plain` |
-| Shelf | `extract` | `s.str.extract(p)` | not yet compared | unresolved: not yet compared |  |
+| Shelf | `extract` | `s.str.extract(p)` | compared, agrees | agrees | `direct_extract plain` |
 | Shelf | `ffill` | `s.ffill()` | compared, agrees | agrees | `ffill plain`, `ffill limit`, `ffill run`, `ffill run_limit` |
 | Shelf | `fillinf` | `s.where(~np.isinf(s), v)` | compared, agrees | agrees | `fillinf plain` |
 | Shelf | `fillinvalid` | `s.where(~(s.isna() | np.isinf(s)), v)` | compared, agrees | agrees | `fillinvalid plain` |
@@ -72,13 +72,13 @@ or *unresolved* (not yet compared, or a difference nobody has judged).
 | Shelf | `fold` | applies a user function once to the whole object, like flow | no pandas equivalent | by design: no counterpart |  |
 | Shelf | `framerize` | `s.to_frame()` | not yet compared | unresolved: not yet compared |  |
 | Shelf | `freq` | `s.value_counts()` | compared, agrees | agrees | `freq plain` |
-| Shelf | `fullmatch` | `s.str.fullmatch(p)` | not yet compared | unresolved: not yet compared |  |
+| Shelf | `fullmatch` | `s.str.fullmatch(p)` | compared, agrees | agrees | `direct_fullmatch plain` |
 | Shelf | `ge` | `s.ge(x)` | compared, agrees | agrees | `ge scalar`, `ge shelf` |
 | Shelf | `group` | entry to the group accessor, compared under its own methods | no pandas equivalent | by design: no counterpart |  |
 | Shelf | `gt` | `s.gt(x)` | compared, agrees | agrees | `gt scalar`, `gt shelf` |
 | Shelf | `has` | `s.isin([v])` | not yet compared | unresolved: not yet compared |  |
 | Shelf | `head` | `s.head(n)` | compared, agrees | agrees | `head plain` |
-| Shelf | `indicate` | `s.str.get_dummies(sep)` | not yet compared | unresolved: not yet compared |  |
+| Shelf | `indicate` | `s.str.get_dummies(sep)` | compared, agrees | agrees | `direct_indicate plain` |
 | Shelf | `info` | prints a summary to a stream, the layout differs by design | no pandas equivalent | by design: no counterpart |  |
 | Shelf | `info_string` | the summary as text, the layout differs by design | no pandas equivalent | by design: no counterpart |  |
 | Shelf | `interp` | `s.interpolate()` | compared, agrees | agrees | `interp plain`, `interp limit`, `interp run`, `interp run_limit` |
@@ -98,12 +98,12 @@ or *unresolved* (not yet compared, or a difference nobody has judged).
 | Shelf | `length` | `s.str.len()` | not yet compared | unresolved: not yet compared |  |
 | Shelf | `log` | `np.log(s)` | compared, agrees | agrees | `log plain` |
 | Shelf | `lor` | `s | other` | compared, agrees | agrees | `lor shelf` |
-| Shelf | `lower` | `s.str.lower()` | not yet compared | unresolved: not yet compared |  |
-| Shelf | `lstrip` | `s.str.lstrip()` | not yet compared | unresolved: not yet compared |  |
+| Shelf | `lower` | `s.str.lower()` | compared, agrees | agrees | `direct_lower plain` |
+| Shelf | `lstrip` | `s.str.lstrip()` | compared, agrees | agrees | `direct_lstrip plain` |
 | Shelf | `lt` | `s.lt(x)` | compared, agrees | agrees; by design, a missing input stays missing where pandas answers false | `lt scalar`, `lt shelf`, `lt missing` |
 | Shelf | `lxor` | `s ^ other` | compared, agrees | agrees | `lxor shelf` |
 | Shelf | `map` | `s.map(fn)` | not yet compared | unresolved: not yet compared |  |
-| Shelf | `matches` | `s.str.match(p)` | not yet compared | unresolved: not yet compared |  |
+| Shelf | `matches` | `s.str.match(p)` | compared, agrees | agrees | `direct_matches search` |
 | Shelf | `matmul` | `s.dot(other)` | compared, agrees | agrees | `matmul plain` |
 | Shelf | `max` | `s.max()` | compared, agrees | agrees | `max` |
 | Shelf | `mean` | `s.mean()` | compared, agrees | agrees | `mean` |
@@ -120,14 +120,14 @@ or *unresolved* (not yet compared, or a difference nobody has judged).
 | Shelf | `nnan` | `np.isnan(s).sum()` | compared, agrees | agrees | `nnan plain` |
 | Shelf | `nneginf` | `np.isneginf(s).sum()` | compared, agrees | agrees | `nneginf plain` |
 | Shelf | `nnull` | `s.isna().sum()` | compared, agrees | agrees | `nnull plain` |
-| Shelf | `normalize` | `s.str.normalize("NFC")` | not yet compared | unresolved: not yet compared |  |
+| Shelf | `normalize` | `s.str.normalize("NFC")` | compared, agrees | agrees | `direct_normalize nfd` |
 | Shelf | `notinf` | `~np.isinf(s)` | compared, agrees | agrees | `notinf plain` |
 | Shelf | `notnan` | `~np.isnan(s)` | compared, agrees | agrees | `notnan plain` |
 | Shelf | `notnull` | `s.notna()` | compared, agrees | agrees | `notnull plain` |
 | Shelf | `nposinf` | `np.isposinf(s).sum()` | compared, agrees | agrees | `nposinf plain` |
 | Shelf | `nt` | entry to the text accessor, compared under its own methods | no pandas equivalent | by design: no counterpart |  |
-| Shelf | `pad` | `s.str.pad(w)` | not yet compared | unresolved: not yet compared |  |
-| Shelf | `partition` | `s.str.partition(sep)` | not yet compared | unresolved: not yet compared |  |
+| Shelf | `pad` | `s.str.pad(w)` | compared, agrees | agrees | `direct_pad left` |
+| Shelf | `partition` | `s.str.partition(sep)` | compared, agrees | agrees | `direct_partition plain` |
 | Shelf | `percentiles` | `s.quantile([0.25, 0.5, 0.75])` | compared, agrees | agrees | `percentiles five`, `quantile` |
 | Shelf | `plot` | drawing, not a value | no pandas equivalent | by design: no counterpart |  |
 | Shelf | `pow` | `s.pow(x)` | compared, agrees | agrees | `pow scalar`, `pow shelf` |
@@ -146,7 +146,7 @@ or *unresolved* (not yet compared, or a difference nobody has judged).
 | Shelf | `ror` | `other | s` | compared, agrees | agrees | `ror shelf` |
 | Shelf | `round` | `s.round(d)` | compared, agrees | agrees | `round zero`, `round two`, `round negative` |
 | Shelf | `rpow` | `s.rpow(x)` | compared, agrees | agrees | `rpow scalar` |
-| Shelf | `rstrip` | `s.str.rstrip()` | not yet compared | unresolved: not yet compared |  |
+| Shelf | `rstrip` | `s.str.rstrip()` | compared, agrees | agrees | `direct_rstrip plain` |
 | Shelf | `rsub` | `s.rsub(x)` | compared, agrees | agrees | `rsub scalar` |
 | Shelf | `rtruediv` | `s.rtruediv(x)` | compared, agrees | agrees | `rtruediv scalar` |
 | Shelf | `rxor` | `other ^ s` | compared, agrees | agrees | `rxor shelf` |
@@ -162,15 +162,15 @@ or *unresolved* (not yet compared, or a difference nobody has judged).
 | Shelf | `skew` | `s.skew()` | compared, agrees | agrees | `skew plain` |
 | Shelf | `slice` | `s.iloc[a:b]` | compared, agrees | agrees | `slice plain` |
 | Shelf | `sort` | entry to the sort accessor, compared under its own methods | no pandas equivalent | by design: no counterpart |  |
-| Shelf | `split` | `s.str.split(sep, expand=True)` | not yet compared | unresolved: not yet compared |  |
-| Shelf | `starts` | `s.str.startswith(x)` | not yet compared | unresolved: not yet compared |  |
+| Shelf | `split` | `s.str.split(sep, expand=True)` | compared, agrees | agrees | `direct_split delimiter` |
+| Shelf | `starts` | `s.str.startswith(x)` | compared, agrees | agrees | `direct_starts plain` |
 | Shelf | `std` | `s.std()` | compared, agrees | agrees | `std population`, `std ddof2`, `std` |
-| Shelf | `strip` | `s.str.strip()` | not yet compared | unresolved: not yet compared |  |
+| Shelf | `strip` | `s.str.strip()` | compared, agrees | agrees | `direct_strip plain` |
 | Shelf | `sub` | `s.sub(x)` | compared, agrees | agrees | `sub scalar`, `sub shelf` |
 | Shelf | `sum` | `s.sum()` | compared, agrees | agrees | `sum` |
 | Shelf | `tail` | `s.tail(n)` | compared, agrees | agrees | `tail plain` |
 | Shelf | `take` | `s.take(idx)` | compared, agrees | agrees | `take plain` |
-| Shelf | `titlecase` | `s.str.title()` | not yet compared | unresolved: not yet compared |  |
+| Shelf | `titlecase` | `s.str.title()` | compared, agrees | agrees | `direct_titlecase plain` |
 | Shelf | `tl` | entry to the calendar accessor, compared under its own methods | no pandas equivalent | by design: no counterpart |  |
 | Shelf | `to_string` | `s.to_string()` | not yet compared | unresolved: not yet compared |  |
 | Shelf | `top` | `s.nlargest(n)` | compared, agrees | agrees | `top plain` |
@@ -178,7 +178,7 @@ or *unresolved* (not yet compared, or a difference nobody has judged).
 | Shelf | `truediv` | `s.truediv(x)` | compared, agrees | agrees | `truediv scalar`, `truediv shelf` |
 | Shelf | `ts` | entry to the time-series accessor, compared under its own methods | no pandas equivalent | by design: no counterpart |  |
 | Shelf | `unname` | `s.rename(None)` | not yet compared | unresolved: not yet compared |  |
-| Shelf | `upper` | `s.str.upper()` | not yet compared | unresolved: not yet compared |  |
+| Shelf | `upper` | `s.str.upper()` | compared, agrees | agrees | `direct_upper plain` |
 | Shelf | `value` | wraps the shelf as a scalar holder; no counterpart | no pandas equivalent | by design: no counterpart |  |
 | Shelf | `var` | `s.var()` | compared, agrees | agrees | `var population`, `var ddof2`, `var` |
 | Shelf | `view` | `s.iloc[a:b]` | compared, agrees | agrees | `view plain` |
@@ -413,21 +413,21 @@ or *unresolved* (not yet compared, or a difference nobody has judged).
 | DataFrame text | `count` | `df.str.count(p)` | compared, agrees | agrees | `count literal` |
 | DataFrame text | `encode` | base64 and hex text encodings; pandas str.encode gives bytes, not the same text | no pandas equivalent | by design: no counterpart | `encode base64` |
 | DataFrame text | `ends` | `df.str.endswith(x)` | compared, agrees | agrees | `ends plain` |
-| DataFrame text | `extract` | `df.str.extract(p)` | not yet compared | unresolved: not yet compared |  |
-| DataFrame text | `findall` | `df.str.findall(p)` | not yet compared | unresolved: not yet compared |  |
-| DataFrame text | `fullmatch` | `df.str.fullmatch(p)` | not yet compared | unresolved: not yet compared |  |
+| DataFrame text | `extract` | `df.str.extract(p)` | compared, agrees | agrees | `extract plain` |
+| DataFrame text | `findall` | `df.str.findall(p)` | compared, agrees | agrees | `findall plain` |
+| DataFrame text | `fullmatch` | `df.str.fullmatch(p)` | compared, agrees | agrees | `fullmatch plain` |
 | DataFrame text | `has` | `df.str.contains(p)` | compared, agrees | agrees | `has literal` |
-| DataFrame text | `indicate` | `df.str.get_dummies(sep)` | not yet compared | unresolved: not yet compared |  |
+| DataFrame text | `indicate` | `df.str.get_dummies(sep)` | compared, agrees | agrees | `indicate plain` |
 | DataFrame text | `length` | `df.str.len()` | compared, agrees | agrees | `length plain` |
 | DataFrame text | `lower` | `df.str.lower()` | compared, agrees | agrees | `lower plain` |
 | DataFrame text | `lstrip` | `df.str.lstrip()` | compared, agrees | agrees | `lstrip plain` |
-| DataFrame text | `matches` | `df.str.match(p)` | not yet compared | unresolved: not yet compared |  |
+| DataFrame text | `matches` | `df.str.match(p)` | compared, agrees | agrees | `matches search` |
 | DataFrame text | `normalize` | `df.str.normalize(form)` | compared, agrees | agrees | `normalize nfd` |
 | DataFrame text | `pad` | `df.str.pad(w)` | compared, agrees | agrees | `pad left` |
-| DataFrame text | `partition` | `df.str.partition(sep)` | not yet compared | unresolved: not yet compared |  |
+| DataFrame text | `partition` | `df.str.partition(sep)` | compared, agrees | agrees | `partition plain` |
 | DataFrame text | `replace` | `df.str.replace(a, b)` | compared, agrees | agrees | `replace literal` |
 | DataFrame text | `rstrip` | `df.str.rstrip()` | compared, agrees | agrees | `rstrip plain` |
-| DataFrame text | `split` | `df.str.split(sep, expand=True)` | not yet compared | unresolved: not yet compared |  |
+| DataFrame text | `split` | `df.str.split(sep, expand=True)` | compared, agrees | agrees | `split delimiter`, `split limit`, `split regex` |
 | DataFrame text | `starts` | `df.str.startswith(x)` | compared, agrees | agrees | `starts plain` |
 | DataFrame text | `strip` | `df.str.strip()` | compared, agrees | agrees | `strip plain` |
 | DataFrame text | `titlecase` | `df.str.title()` | compared, agrees | agrees | `titlecase plain` |
@@ -442,7 +442,7 @@ or *unresolved* (not yet compared, or a difference nobody has judged).
 | Shelf calendar | `isnat` | `s.isna()` | compared, agrees | agrees | `isnat plain` |
 | Shelf calendar | `iso` | `s.dt.isocalendar()` | compared, agrees | agrees | `iso plain` |
 | Shelf calendar | `leap` | `s.dt.is_leap_year` | compared, agrees | agrees | `leap plain` |
-| Shelf calendar | `localize` | `s.dt.tz_localize(z)` | not yet compared | unresolved: not yet compared |  |
+| Shelf calendar | `localize` | `s.dt.tz_localize(z)` | compared, agrees | agrees | `localize new_york` |
 | Shelf calendar | `minute` | `s.dt.minute` | compared, agrees | agrees | `minute plain` |
 | Shelf calendar | `month` | `s.dt.month` | compared, agrees | agrees | `month plain` |
 | Shelf calendar | `month_end` | `s.dt.is_month_end` | compared, agrees | agrees | `month_end plain` |
@@ -453,7 +453,7 @@ or *unresolved* (not yet compared, or a difference nobody has judged).
 | Shelf calendar | `round` | `s.dt.round(f)` | compared, agrees | agrees | `round hour`, `round day` |
 | Shelf calendar | `second` | `s.dt.second` | compared, agrees | agrees | `second plain` |
 | Shelf calendar | `shift` | `o + pd.Timedelta(d)` | compared, agrees | agrees | `shift days`, `shift months`, `shift years`, `shift hours` |
-| Shelf calendar | `span` | `s.max() - s.min()` | compared, agrees | agrees | `span days`, `span seconds` |
+| Shelf calendar | `span` | `s.max() - s.min()` | compared, differs | by design: `span` in days counts fully elapsed days and truncates toward zero, so a span of minus one and a half days is -1; pandas `Timedelta.days` floors it to -2. Spans that run forward agree (the mode `Complete` of the span options says this) | `span days`, `span seconds`, `span days_reversed` |
 | Shelf calendar | `time` | `s.dt.time` | compared, agrees | agrees | `time plain` |
 | Shelf calendar | `tz` | `s.dt.tz_convert(z)` | compared, agrees | agrees | `tz hour`, `tz date` |
 | Shelf calendar | `utc` | `s.dt.tz_convert("UTC")` | compared, agrees | agrees | `utc hour` |
@@ -464,38 +464,38 @@ or *unresolved* (not yet compared, or a difference nobody has judged).
 | Shelf calendar | `weekend` | `s.dt.weekday >= 5` | compared, agrees | agrees | `weekend plain` |
 | Shelf calendar | `year` | `s.dt.year` | compared, agrees | agrees | `year plain` |
 | Shelf calendar | `yearday` | `s.dt.dayofyear` | compared, agrees | agrees | `yearday plain` |
-| DataFrame calendar | `ceil` | `df.dt.ceil(f)` | not yet compared | unresolved: not yet compared |  |
-| DataFrame calendar | `date` | `df.dt.normalize()` | not yet compared | unresolved: not yet compared |  |
-| DataFrame calendar | `day` | `df.dt.day` | not yet compared | unresolved: not yet compared |  |
+| DataFrame calendar | `ceil` | `df.dt.ceil(f)` | compared, agrees | agrees | `ceil hour` |
+| DataFrame calendar | `date` | `df.dt.normalize()` | compared, agrees | agrees | `date plain` |
+| DataFrame calendar | `day` | `df.dt.day` | compared, agrees | agrees | `day plain` |
 | DataFrame calendar | `epoch` | `df.astype("int64")` | compared, agrees | agrees | `epoch seconds` |
 | DataFrame calendar | `floor` | `df.dt.floor(f)` | compared, agrees | agrees | `floor hour` |
 | DataFrame calendar | `fmt` | `df.dt.strftime(f)` | compared, agrees | agrees | `fmt plain` |
-| DataFrame calendar | `hour` | `df.dt.hour` | not yet compared | unresolved: not yet compared |  |
-| DataFrame calendar | `isnat` | `df.isna()` | not yet compared | unresolved: not yet compared |  |
-| DataFrame calendar | `iso` | `df.dt.isocalendar()` | not yet compared | unresolved: not yet compared |  |
-| DataFrame calendar | `leap` | `df.dt.is_leap_year` | not yet compared | unresolved: not yet compared |  |
-| DataFrame calendar | `localize` | `df.dt.tz_localize(z)` | not yet compared | unresolved: not yet compared |  |
-| DataFrame calendar | `minute` | `df.dt.minute` | not yet compared | unresolved: not yet compared |  |
+| DataFrame calendar | `hour` | `df.dt.hour` | compared, agrees | agrees | `hour plain` |
+| DataFrame calendar | `isnat` | `df.isna()` | compared, agrees | agrees | `isnat plain` |
+| DataFrame calendar | `iso` | `df.dt.isocalendar()` | compared, agrees | agrees | `iso plain` |
+| DataFrame calendar | `leap` | `df.dt.is_leap_year` | compared, agrees | agrees | `leap plain` |
+| DataFrame calendar | `localize` | `df.dt.tz_localize(z)` | compared, agrees | agrees | `localize new_york` |
+| DataFrame calendar | `minute` | `df.dt.minute` | compared, agrees | agrees | `minute plain` |
 | DataFrame calendar | `month` | `df.dt.month` | compared, agrees | agrees | `month plain` |
-| DataFrame calendar | `month_end` | `df.dt.is_month_end` | not yet compared | unresolved: not yet compared |  |
-| DataFrame calendar | `month_name` | `df.dt.month_name()` | not yet compared | unresolved: not yet compared |  |
-| DataFrame calendar | `month_start` | `df.dt.is_month_start` | not yet compared | unresolved: not yet compared |  |
-| DataFrame calendar | `period` | `df.dt.to_period(f)` | not yet compared | unresolved: not yet compared |  |
-| DataFrame calendar | `quarter` | `df.dt.quarter` | not yet compared | unresolved: not yet compared |  |
-| DataFrame calendar | `round` | `df.dt.round(f)` | not yet compared | unresolved: not yet compared |  |
-| DataFrame calendar | `second` | `df.dt.second` | not yet compared | unresolved: not yet compared |  |
+| DataFrame calendar | `month_end` | `df.dt.is_month_end` | compared, agrees | agrees | `month_end plain` |
+| DataFrame calendar | `month_name` | `df.dt.month_name()` | compared, agrees | agrees | `month_name plain` |
+| DataFrame calendar | `month_start` | `df.dt.is_month_start` | compared, agrees | agrees | `month_start plain` |
+| DataFrame calendar | `period` | `df.dt.to_period(f)` | compared, agrees | agrees | `period month` |
+| DataFrame calendar | `quarter` | `df.dt.quarter` | compared, agrees | agrees | `quarter plain` |
+| DataFrame calendar | `round` | `df.dt.round(f)` | compared, agrees | agrees | `round hour` |
+| DataFrame calendar | `second` | `df.dt.second` | compared, agrees | agrees | `second plain` |
 | DataFrame calendar | `shift` | `o + pd.Timedelta(d)` | compared, agrees | agrees | `shift days` |
-| DataFrame calendar | `span` | `df.max() - df.min()` | not yet compared | unresolved: not yet compared |  |
-| DataFrame calendar | `time` | `df.dt.time` | not yet compared | unresolved: not yet compared |  |
-| DataFrame calendar | `tz` | `df.dt.tz_convert(z)` | not yet compared | unresolved: not yet compared |  |
-| DataFrame calendar | `utc` | `df.dt.tz_convert("UTC")` | not yet compared | unresolved: not yet compared |  |
-| DataFrame calendar | `valid` | `df.notna()` | not yet compared | unresolved: not yet compared |  |
-| DataFrame calendar | `week` | `df.dt.isocalendar().week` | not yet compared | unresolved: not yet compared |  |
+| DataFrame calendar | `span` | `df.max() - df.min()` | compared, agrees | agrees | `span days` |
+| DataFrame calendar | `time` | `df.dt.time` | compared, agrees | agrees | `time plain` |
+| DataFrame calendar | `tz` | `df.dt.tz_convert(z)` | compared, agrees | agrees | `tz hour` |
+| DataFrame calendar | `utc` | `df.dt.tz_convert("UTC")` | compared, agrees | agrees | `utc hour` |
+| DataFrame calendar | `valid` | `df.notna()` | compared, agrees | agrees | `valid plain` |
+| DataFrame calendar | `week` | `df.dt.isocalendar().week` | compared, agrees | agrees | `week plain` |
 | DataFrame calendar | `weekday` | `df.dt.weekday` | compared, agrees | agrees | `weekday plain` |
-| DataFrame calendar | `weekday_name` | `df.dt.day_name()` | not yet compared | unresolved: not yet compared |  |
-| DataFrame calendar | `weekend` | `df.dt.weekday >= 5` | not yet compared | unresolved: not yet compared |  |
+| DataFrame calendar | `weekday_name` | `df.dt.day_name()` | compared, agrees | agrees | `weekday_name plain` |
+| DataFrame calendar | `weekend` | `df.dt.weekday >= 5` | compared, agrees | agrees | `weekend plain` |
 | DataFrame calendar | `year` | `df.dt.year` | compared, agrees | agrees | `year plain` |
-| DataFrame calendar | `yearday` | `df.dt.dayofyear` | not yet compared | unresolved: not yet compared |  |
+| DataFrame calendar | `yearday` | `df.dt.dayofyear` | compared, agrees | agrees | `yearday plain` |
 | Shelf time series | `add` | `s1.add(o2)` | not yet compared | unresolved: not yet compared |  |
 | Shelf time series | `align_to` | `s.reindex(target, method=m)` | not yet compared | unresolved: not yet compared |  |
 | Shelf time series | `calendar` | builds year, month, day, hour and weekday columns from the axis in one call; pandas gives each with .dt | no pandas equivalent | by design: no counterpart |  |
