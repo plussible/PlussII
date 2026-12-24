@@ -18,18 +18,18 @@ int main() {
 
   // 1. A derived stream: set adds a new named stream computed from existing ones.
   auto enriched = sales.assign("revenue", sales.keys("units") * sales.keys("price"));
-  std::cout << "streams: " << enriched.nkeys() << ", rows: " << enriched.nrows() << "\n";
+  std::cout << "streams: " << enriched.nkeys() << ", rows: " << enriched.nentries() << "\n";
 
   // 2. Filter by a condition on a stream, then order by revenue.
   auto strong = enriched.where(enriched.keys("revenue").as_series().ge(28.0));
-  std::cout << "rows with revenue of at least 28: " << strong.nrows() << "\n";
+  std::cout << "rows with revenue of at least 28: " << strong.nentries() << "\n";
   std::cout << enriched.sort("revenue", false).head(3) << "\n";
 
   // 3. Grouping splits a catalog into one catalog per key value; summarise each.
-  auto groups = enriched.group().by("region");
-  std::map<std::string, Catalog> ordered(groups.begin(), groups.end());
+  const auto groups = enriched.group().by("region").split();
+  const std::map<std::string, Catalog> ordered(groups.begin(), groups.end());
   for (const auto &[region, part] : ordered) {
-    std::cout << region << ": " << part.nrows() << " cities, units " << part.keys("units").sum().as_series().items<double>()[0] << ", mean revenue "
+    std::cout << region << ": " << part.nentries() << " cities, units " << part.keys("units").sum().as_series().items<double>()[0] << ", mean revenue "
               << part.keys("revenue").mean().as_series().items<double>()[0] << "\n";
   }
 }

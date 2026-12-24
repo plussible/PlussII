@@ -25,11 +25,11 @@ int main() {
   // 3. Calendar features of the time stream become new streams: the month's name is the grouping key for a monthly summary.
   auto with_month = daily.assign("month", daily.keys("when").tl().month_name());
   std::cout << "months: " << pluss::note::print(with_month.keys("month").as_note()) << "\n";
-  std::map<std::string, Catalog> by_month;
-  for (const auto &[name, part] : with_month.group().by("month")) by_month.emplace(name, part);
+  const auto split = with_month.group().by("month").split();
+  const std::map<std::string, Catalog> by_month(split.begin(), split.end());
   for (const auto &month : {"January", "February", "March"}) {
     const auto &part = by_month.at(month);
-    std::cout << month << ": " << part.nrows() << " observations, mean close " << part.keys("close").mean().as_series().items<double>()[0] << ", last close "
+    std::cout << month << ": " << part.nentries() << " observations, mean close " << part.keys("close").mean().as_series().items<double>()[0] << ", last close "
               << part.keys("close").tail(1).as_series().items<double>()[0] << "\n";
   }
 }

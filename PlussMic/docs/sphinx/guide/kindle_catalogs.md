@@ -41,8 +41,8 @@ int main() {
   std::cout << enriched.sort("revenue", false).head(3) << "\n";
 
   // 3. Grouping splits a catalog into one catalog per key value; summarise each.
-  auto groups = enriched.group().by("region");
-  std::map<std::string, Catalog> ordered(groups.begin(), groups.end());
+  const auto groups = enriched.group().by("region").split();
+  const std::map<std::string, Catalog> ordered(groups.begin(), groups.end());
   for (const auto &[region, part] : ordered) {
     std::cout << region << ": " << part.nentries() << " cities, units " << part.keys("units").sum().as_series().items<double>()[0] << ", mean revenue "
               << part.keys("revenue").mean().as_series().items<double>()[0] << "\n";
@@ -250,8 +250,8 @@ int main() {
   std::cout << "count dtype is now " << prepared.keys("count").as_series().scalar_type() << "\n";
 
   // 3. One line per sensor.
-  std::map<std::string, Catalog> by_sensor;
-  for (const auto &[name, part] : prepared.group().by("sensor")) by_sensor.emplace(name, part);
+  const auto split = prepared.group().by("sensor").split();
+  const std::map<std::string, Catalog> by_sensor(split.begin(), split.end());
   for (const auto &[name, part] : by_sensor)
     std::cout << "sensor " << name << ": " << part.nentries() << " readings, mean " << part.keys("reading").mean().as_series().items<double>()[0] << ", total count "
               << part.keys("count").sum().as_series().items<double>()[0] << "\n";
@@ -320,8 +320,8 @@ int main() {
   // 3. Calendar features of the time stream become new streams: the month's name is the grouping key for a monthly summary.
   auto with_month = daily.assign("month", daily.keys("when").tl().month_name());
   std::cout << "months: " << pluss::note::print(with_month.keys("month").as_note()) << "\n";
-  std::map<std::string, Catalog> by_month;
-  for (const auto &[name, part] : with_month.group().by("month")) by_month.emplace(name, part);
+  const auto split = with_month.group().by("month").split();
+  const std::map<std::string, Catalog> by_month(split.begin(), split.end());
   for (const auto &month : {"January", "February", "March"}) {
     const auto &part = by_month.at(month);
     std::cout << month << ": " << part.nentries() << " observations, mean close " << part.keys("close").mean().as_series().items<double>()[0] << ", last close "

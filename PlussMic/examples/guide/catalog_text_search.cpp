@@ -22,7 +22,7 @@ int main() {
 
   // 2. grep keeps the rows whose text matches a pattern.
   auto rainy = reports.grep("text", "rain");
-  std::cout << "reports that mention rain: " << rainy.nrows() << ", ids " << pluss::series::print(rainy.keys("id").as_series()) << "\n";
+  std::cout << "reports that mention rain: " << rainy.nentries() << ", ids " << pluss::series::print(rainy.keys("id").as_series()) << "\n";
 
   // 3. keywords: the most frequent words across the whole collection, as a small catalog of (keyword, count).
   auto top = reports.keywords("text", 3);
