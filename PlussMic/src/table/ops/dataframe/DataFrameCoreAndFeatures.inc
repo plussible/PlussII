@@ -2731,44 +2731,75 @@ DataFrame DataFrame::set_caselbl(const SetLabelOptions& options) const {
       const auto begin = piece * per;
       const auto end = std::min(rows, begin + per);
       block.spans.reserve(static_cast<std::size_t>(std::max<std::int64_t>(0, end - begin)));
-      block.text.reserve(static_cast<std::size_t>(std::max<std::int64_t>(0, end - begin)) * 12);
+      // The text is written through a pointer into a block that grows when a row might not fit, so a cell costs a copy and no call to insert.
+      block.text.resize(static_cast<std::size_t>(std::max<std::int64_t>(0, end - begin)) * 12 + 64);
+      std::size_t used = 0;
+      const auto sep = options.separator;
+      std::vector<std::string_view> cells(level_shelves.size());
       for (std::int64_t r = begin; r < end; ++r) {
-        const auto start = block.text.size();
+        std::size_t need = sep.size() * level_shelves.size();
+        std::string other;  // the cells that need their text form, written once per row, one after another
+        std::vector<std::size_t> other_lengths;
         for (std::size_t i = 0; i < level_shelves.size(); ++i) {
-          if (i > 0) {
-            block.text.insert(block.text.end(), options.separator.data(), options.separator.data() + options.separator.size());
-          }
-          // Whole numbers and text without missing cells are written straight into the block; any other cell goes through its text form.
           if (reads[i].ints != nullptr) {
-            char digits[24];
-            const auto written = std::to_chars(digits, digits + sizeof(digits), reads[i].ints[r]);
-            block.text.insert(block.text.end(), digits, written.ptr);
+            need += 20;
           } else if (reads[i].note != nullptr) {
-            const auto cell = reads[i].note->at(r);
-            block.text.insert(block.text.end(), cell.begin(), cell.end());
+            cells[i] = reads[i].note->at(r);
+            need += cells[i].size();
           } else {
-            const auto cell = shelf_scalar_string_at(level_shelves[i], r);
-            block.text.insert(block.text.end(), cell.begin(), cell.end());
+            const auto text = shelf_scalar_string_at(level_shelves[i], r);
+            other += text;
+            other_lengths.push_back(text.size());
+            need += text.size();
           }
         }
-        block.spans.emplace_back(start, block.text.size() - start);
+        if (used + need > block.text.size()) block.text.resize(std::max(block.text.size() * 2, used + need + 64));
+        char* w = block.text.data() + used;
+        const auto start = used;
+        std::size_t other_at = 0, other_index = 0;
+        for (std::size_t i = 0; i < level_shelves.size(); ++i) {
+          if (i > 0) {
+            std::memcpy(w, sep.data(), sep.size());
+            w += sep.size();
+          }
+          if (reads[i].ints != nullptr) {
+            w = std::to_chars(w, w + 20, reads[i].ints[r]).ptr;
+          } else if (reads[i].note != nullptr) {
+            std::memcpy(w, cells[i].data(), cells[i].size());
+            w += cells[i].size();
+          } else {
+            const auto length = other_lengths[other_index++];
+            std::memcpy(w, other.data() + other_at, length);
+            w += length;
+            other_at += length;
+          }
+        }
+        used = static_cast<std::size_t>(w - block.text.data());
+        block.spans.emplace_back(start, used - start);
       }
+      block.text.resize(used);
     };
     if (pieces == 1) {
       write_block(0);
     } else {
       pluss::tils::parfor(pieces, write_block);
     }
-    std::size_t total_text = 0;
-    for (const auto& block : blocks) total_text += block.text.size();
-    std::vector<char> arena;
-    arena.reserve(total_text);
-    std::vector<std::pair<std::size_t, std::size_t>> spans;
-    spans.reserve(static_cast<std::size_t>(rows));
-    for (auto& block : blocks) {
-      const auto base = arena.size();
-      arena.insert(arena.end(), block.text.begin(), block.text.end());
-      for (const auto& [at, length] : block.spans) spans.emplace_back(base + at, length);
+    // The blocks are laid one after another in the arena; each run copies its own text and writes its own spans in place.
+    std::vector<std::size_t> text_start(blocks.size() + 1, 0);
+    for (std::size_t p = 0; p < blocks.size(); ++p) text_start[p + 1] = text_start[p] + blocks[p].text.size();
+    std::vector<char> arena(text_start.back());
+    std::vector<std::pair<std::size_t, std::size_t>> spans(static_cast<std::size_t>(rows));
+    const auto join_block = [&](std::int64_t piece) {
+      const auto& block = blocks[static_cast<std::size_t>(piece)];
+      const auto base = text_start[static_cast<std::size_t>(piece)];
+      std::copy(block.text.begin(), block.text.end(), arena.begin() + static_cast<std::ptrdiff_t>(base));
+      auto* out_span = spans.data() + piece * per;
+      for (const auto& [at, length] : block.spans) *out_span++ = {base + at, length};
+    };
+    if (pieces == 1) {
+      join_block(0);
+    } else {
+      pluss::tils::parfor(pieces, join_block);
     }
     const std::array<std::int64_t, 1> label_shape{rows};
     case_values = Shelf(pluss::coden::ops_internal::note_from_utf8_packed(

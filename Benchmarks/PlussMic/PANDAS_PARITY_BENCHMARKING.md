@@ -65,7 +65,7 @@ not compared yet, 19 only return a value the object already holds (a count, a na
 Across 848 calls, 847 agree and 1 do not. The largest relative difference among calls that have values to compare is 5.0e-01 (`span days_reversed`).
 PlussMic was faster in 670 calls, up to two times slower in 145, and more than two times slower in 32. The widest gap is
 `transform cells` on a single column, at 15.4 times the pandas time, so it is the first call to examine.
-The slowest ten calls are `transform cells` (15.4 times), `map cells` (14.9 times), `labels_map tag` (12.5 times), `map cells` (12.5 times), `stack plain` (7.6 times), `label_map tag` (5.5 times), `align plain` (4.8 times), `align plain` (4.3 times), `resampler last` (3.9 times), `isnull plain` (3.7 times).
+The slowest ten calls are `transform cells` (15.4 times), `map cells` (14.9 times), `labels_map tag` (12.5 times), `map cells` (12.5 times), `label_map tag` (5.5 times), `align plain` (4.8 times), `align plain` (4.3 times), `stack plain` (4.0 times), `resampler last` (3.9 times), `isnull plain` (3.7 times).
 
 ## Where the two libraries differ by design
 
@@ -1446,17 +1446,17 @@ case labels, and the pandas row index is not compared. `stack` and `lengthen` ar
 
 | Call | Object | pandas (ms) | PlussMic (ms) | PlussMic divided by pandas |
 | --- | --- | --- | --- | --- |
-| `pivot_table sum` | table | 9.70 | 10.86 | 1.12 |
-| `pivot_table mean` | table | 8.93 | 10.73 | 1.20 |
-| `pivot_table count` | table | 8.02 | 10.80 | 1.35 |
-| `pivot_table min` | table | 9.24 | 10.87 | 1.18 |
-| `pivot_table max` | table | 8.76 | 10.88 | 1.24 |
-| `pivot_table two_values` | table | 9.00 | 11.33 | 1.26 |
-| `pivot plain` | table | 1.46 | 2.91 | 2.00 |
-| `stack plain` | table | 0.72 | 5.51 | 7.64 |
-| `lengthen plain` | table | 9.60 | 3.10 | 0.32 |
-| `transpose plain` | table | 117.46 | 3.37 | 0.03 |
-| `contingency plain` | table | 65.82 | 13.12 | 0.20 |
+| `pivot_table sum` | table | 9.25 | 10.67 | 1.15 |
+| `pivot_table mean` | table | 8.58 | 10.67 | 1.24 |
+| `pivot_table count` | table | 7.50 | 10.65 | 1.42 |
+| `pivot_table min` | table | 9.87 | 10.77 | 1.09 |
+| `pivot_table max` | table | 9.65 | 10.73 | 1.11 |
+| `pivot_table two_values` | table | 9.39 | 11.23 | 1.20 |
+| `pivot plain` | table | 1.62 | 2.92 | 1.80 |
+| `stack plain` | table | 0.95 | 3.74 | 3.95 |
+| `lengthen plain` | table | 8.42 | 2.77 | 0.33 |
+| `transpose plain` | table | 117.32 | 2.94 | 0.03 |
+| `contingency plain` | table | 63.91 | 13.06 | 0.20 |
 
 ## Combining tables: unify, extend, join and combine
 
@@ -1741,10 +1741,10 @@ paired labels through text keys for every column; the pairing is now one binary 
 `query` comparison of a number column with a number evaluated each row through a callback; it now compares the column once. `bucketize` compared the column with every bin edge in turn
 (4.8 times); it now searches the edges once per value (0.4 to 0.5 times), and `fill_gaps` with zero or a constant replaces the gaps in one pass (0.5 to 0.7 times). `weigh` built a window matrix and reduced it (5 to 6 times); it now reads each window once (0.2 to 0.4 times). The types gained views for this: `Note::narrow` of the first axis shares the text, and `Timeline::slice` and `Duration::slice` share the stored ticks.
 
-Further changes to the types and the table layers: the case labels written by a two-level `stack` or `unstack` are built piece by piece in parallel, whole numbers and text are written straight into the new label column, and the names of the stacked features share one copy of their text (`stack` 15 to 7.6 times). A pivot table groups its rows and columns by the cells themselves instead of by a text key per row, and each output column reads only the rows of its own column group (`pivot` 4.8 to 2.1 times); because the groups are exact, two real numbers that differ beyond the twelfth digit are now two groups, where the old text key merged them. A contingency table of text keys groups by the text without the general row comparison (contingency slices 3.1 to 1.4 times). A grouped time window finds the latest time of each group in one pass over the columns, tests every row against its group's window and aggregates only the rows kept (3.5 to 0.7 times); the same result is reached with an explicit anchor, which keeps the general route, and a test compares the two. `resample` computed the bins of its axis four or five times for one call; the axis now keeps the bins of its last resampling, the mean reads sum and count in one pass, and building the ordered axis no longer branches per cell (`resample` mean 1.8 to 0.9, sum 1.0 to 0.6, first 2.4 to 1.2; the as-of `align_to` and `add` 4 to 1.0-1.5 times). Sorting or grouping by instants or durations read the whole column to compare two cells; `Shelf` now reads the cell in place. A frame whose case labels are instants compared a mask's labels with its own as text, row by row; it now compares the ticks.
+Further changes to the types and the table layers: the case labels written by a two-level `stack` or `unstack` are built piece by piece in parallel, whole numbers and text are written straight into the new label column, and the names of the stacked features share one copy of their text and the blocks are joined in parallel (`stack` 15 to 4 times). A pivot table groups its rows and columns by the cells themselves instead of by a text key per row, and each output column reads only the rows of its own column group (`pivot` 4.8 to 2.1 times); because the groups are exact, two real numbers that differ beyond the twelfth digit are now two groups, where the old text key merged them. A contingency table of text keys groups by the text without the general row comparison (contingency slices 3.1 to 1.4 times). A grouped time window finds the latest time of each group in one pass over the columns, tests every row against its group's window and aggregates only the rows kept (3.5 to 0.7 times); the same result is reached with an explicit anchor, which keeps the general route, and a test compares the two. `resample` computed the bins of its axis four or five times for one call; the axis now keeps the bins of its last resampling, the mean reads sum and count in one pass, and building the ordered axis no longer branches per cell (`resample` mean 1.8 to 0.9, sum 1.0 to 0.6, first 2.4 to 1.2; the as-of `align_to` and `add` 4 to 1.0-1.5 times). Sorting or grouping by instants or durations read the whole column to compare two cells; `Shelf` now reads the cell in place. A frame whose case labels are instants compared a mask's labels with its own as text, row by row; it now compares the ticks.
 
 Calls that stay above twice the pandas time, with the cause of each: `map`, `transform` and `labels_map`/`label_map` (5 to 15 times; the callback builds a one-cell value for each of the
-20,000 cells, and the call to the user's function costs most of the time, so only the bookkeeping around the callback could shrink), `stack` (7.6 times; pandas builds its multi-level index lazily, this writes the case-label text of every cell), `align` of case labels (4 to 5 times; every column is rebuilt) and the `last` and `asfreq` resamplers of a frame (3 to 4 times; one value is picked for every bucket and every column is rebuilt).
+20,000 cells, and the call to the user's function costs most of the time, so only the bookkeeping around the callback could shrink), `stack` (4 times; pandas builds its multi-level index lazily, this writes the case-label text of every cell, 400,000 labels, in parallel), `align` of case labels (4 to 5 times; every column is rebuilt) and the `last` and `asfreq` resamplers of a frame (3 to 4 times; one value is picked for every bucket and every column is rebuilt).
 
 
 101 of the 101 calls in this family agree. Table 30 gives the accuracy of each call and Table 31 its time.
@@ -2250,9 +2250,9 @@ rows in this report are from the run after the fixes. Table 34 lists the ratio (
 | group | series | `transform__specs` | 2.2 | 0.27 | 44.83 | 5.15 |
 | text | series | `has__regex` | 2.1 | 0.68 | 98.54 | 31.23 |
 | text | series | `extract__plain` | 1.9 | 0.67 | 229.00 | 78.35 |
-| reshape | frame | `stack__plain` | 448.1 | 7.64 | 367.45 | 5.51 |
-| reshape | frame | `pivot__plain` | 10.0 | 2.00 | 12.93 | 2.91 |
-| reshape | frame | `pivot_table__sum` | 2.8 | 1.12 | 20.90 | 10.86 |
+| reshape | frame | `stack__plain` | 448.1 | 3.95 | 367.45 | 3.74 |
+| reshape | frame | `pivot__plain` | 10.0 | 1.80 | 12.93 | 2.92 |
+| reshape | frame | `pivot_table__sum` | 2.8 | 1.15 | 20.90 | 10.67 |
 | merge | frame | `unify__left` | 3.0 | 1.34 | 19.30 | 8.39 |
 | merge | frame | `unify__two_keys` | 4.5 | 1.17 | 48.00 | 11.80 |
 | merge | frame | `join__plain` | 13.3 | 2.15 | 7.70 | 1.19 |
