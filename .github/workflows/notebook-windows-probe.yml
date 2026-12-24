@@ -28,10 +28,12 @@ jobs:
         run: |
           $root = Get-ChildItem "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Tools\MSVC" -Directory | Sort-Object Name | Select-Object -Last 1
           $src = Join-Path $root.FullName "crt\src\vcruntime"
-          Write-Host "SRC $src"
-          Get-ChildItem $src -Filter "*.cpp" | Where-Object { $_.Name -match "frame|ehhelpers|ehstate|ehdata" } | Select-Object Name, Length
-          Select-String -Path "$src\frame.cpp" -Pattern "BuildCatchObject|dispCatchObj|dispFrame|OffsetToAddress|CatchIt" | Select-Object -First 40 | ForEach-Object { "$($_.LineNumber): $($_.Line.Trim())" }
-          Select-String -Path "$src\*.h","$src\*.cpp" -Pattern "define OffsetToAddress|OffsetToAddress\(" | Select-Object -First 8 | ForEach-Object { "$($_.Path | Split-Path -Leaf):$($_.LineNumber): $($_.Line.Trim())" }
+          Write-Host "---- trnsctrl.h 95-135"
+          Get-Content "$src\trnsctrl.h" | Select-Object -Skip 94 -First 42 | ForEach-Object { "| $_" }
+          Write-Host "---- frame.cpp 1960-1992"
+          Get-Content "$src\frame.cpp" | Select-Object -Skip 1959 -First 34 | ForEach-Object { "| $_" }
+          Write-Host "---- FRAME_OFFSET"
+          Select-String -Path "$src\*.h","$src\*.cpp" -Pattern "FRAME_OFFSET" | Select-Object -First 12 | ForEach-Object { "$($_.Path | Split-Path -Leaf):$($_.LineNumber): $($_.Line.Trim())" }
       - name: Engine
         shell: pwsh
         run: |
