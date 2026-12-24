@@ -115,6 +115,10 @@ struct Unwind : llvm::JITEventListener {
     auto* entries = reinterpret_cast<uint32_t*>(pdata);
     size_t count = pdata_size / 12;
     for (size_t i = 0; i < count && i < 2; ++i) std::cerr << "pdata " << i << ": " << entries[3 * i] << " " << entries[3 * i + 1] << " " << entries[3 * i + 2] << std::endl;
+    for (size_t i = 0; i < count; ++i) {
+      uint64_t where = lowest;  // placeholder so the dump can name the base once it is chosen
+      (void)where;
+    }
     uint64_t candidates[] = {lowest, text, pdata};
     for (uint64_t base : candidates) {
       bool ok = count > 0;
@@ -129,6 +133,14 @@ struct Unwind : llvm::JITEventListener {
           for (const auto& section : obj.sections()) hi = std::max<uint64_t>(hi, info.getSectionLoadAddress(section) + section.getSize());
           std::lock_guard<std::mutex> lock(g_ranges_mutex);
           g_ranges.push_back({lowest, hi, base});
+        }
+        for (size_t i = 0; i < count; ++i) {
+          const uint8_t* u = reinterpret_cast<const uint8_t*>(base + entries[3 * i + 2]);
+          std::cerr << "fn " << i << " [" << entries[3 * i] << "," << entries[3 * i + 1] << ") unwind@" << entries[3 * i + 2]
+                    << " ver/flags " << int(u[0] & 7) << "/" << int(u[0] >> 3) << " prolog " << int(u[1]) << " codes " << int(u[2])
+                    << " frame " << int(u[3] & 15) << "/" << int(u[3] >> 4) << " bytes";
+          for (int k = 0; k < 40; ++k) std::cerr << ' ' << std::hex << int(u[k]) << std::dec;
+          std::cerr << std::endl;
         }
         BOOLEAN done = RtlAddFunctionTable(reinterpret_cast<PRUNTIME_FUNCTION>(pdata), static_cast<DWORD>(count), base);
         std::cerr << "RtlAddFunctionTable " << (int)done << " entries " << count << std::endl;

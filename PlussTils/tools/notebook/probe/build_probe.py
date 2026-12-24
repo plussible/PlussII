@@ -40,8 +40,7 @@ cells = ['#include <iostream>\n#include <stdexcept>\nnamespace std { class _Face
          'throw std::runtime_error("boom");',
          'std::cout << "kept still " << kept << std::endl;',
          'struct Own { int x; };',
-         'try { throw Own{5}; } catch (const Own& e) { std::cout << "own caught " << e.x << " at " << (void*)&e << std::endl; }',
-         'try { throw Own{6}; } catch (Own e) { std::cout << "own by value " << e.x << " at " << (void*)&e << std::endl; }',
+         'try { throw 3; } catch (int v) { std::cout << "int worked " << v << std::endl; }',
          'try { throw std::runtime_error("r"); } catch (const std::runtime_error& e) { std::cout << "runtime_error caught" << std::endl; }',
          'throw 7;',
          'try { throw 3; } catch (...) { std::cout << "catch-all worked" << std::endl; }',
@@ -53,4 +52,4 @@ head = "".join("%lib " + x + "\n" for x in runtime_libraries())
 done = subprocess.run([out] + base, input=(head + "\n".join(cells)).encode(), capture_output=True, timeout=300, env=env)
 print("run exit", hex(done.returncode & 0xFFFFFFFF))
 print(done.stdout.decode(errors="replace")[-800:])
-print("\n".join(l for l in done.stderr.decode(errors="replace").splitlines() if not l.startswith(("section", "pdata", "base", "RtlAdd"))))
+print("\n".join(l for l in done.stderr.decode(errors="replace").splitlines() if not l.startswith(("section", "pdata", "base", "RtlAdd", "  catchable"))))
