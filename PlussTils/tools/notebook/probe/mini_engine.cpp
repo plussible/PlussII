@@ -93,6 +93,21 @@ extern "C" void __stdcall pluss_cxx_throw(void* object, void* info) {
       std::cerr << "  catchable " << i << ": props " << ct[0] << " type@" << (void*)type << " name " << (type + 16) << " size " << ct[5] << " copy " << ct[6] << std::endl;
     }
   }
+  {
+    CONTEXT ctx;
+    RtlCaptureContext(&ctx);
+    DWORD64 image = 0;
+    PVOID data = nullptr;
+    DWORD64 establisher = 0;
+    for (int hop = 0; hop < 3; ++hop) {
+      PRUNTIME_FUNCTION rf = RtlLookupFunctionEntry(ctx.Rip, &image, nullptr);
+      if (!rf) break;
+      DWORD64 rbp_before = ctx.Rbp, rsp_before = ctx.Rsp;
+      RtlVirtualUnwind(UNW_FLAG_EHANDLER, image, ctx.Rip, rf, &ctx, &data, &establisher, nullptr);
+      std::cerr << "  unwind hop " << hop << ": image " << (void*)image << " fn [" << rf->BeginAddress << "," << rf->EndAddress << ") establisher " << (void*)establisher
+                << " rbp " << (void*)rbp_before << " rsp " << (void*)rsp_before << std::endl;
+    }
+  }
   ULONG_PTR args[4] = {0x19930520, reinterpret_cast<ULONG_PTR>(object), reinterpret_cast<ULONG_PTR>(info), static_cast<ULONG_PTR>(base)};
   RaiseException(0xE06D7363, EXCEPTION_NONCONTINUABLE, 4, args);
   std::abort();
