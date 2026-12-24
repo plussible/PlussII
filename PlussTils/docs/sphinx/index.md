@@ -62,6 +62,7 @@ manual/core
 manual/core_seeds
 manual/loaders
 manual/tils-suppose-let
+manual/tils-niche
 manual/tils-output
 manual/tils-print-options
 manual/tils-env
