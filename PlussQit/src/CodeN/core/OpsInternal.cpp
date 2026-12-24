@@ -657,7 +657,11 @@ static void regex_scan(::std::string& s, const Rx& rx, Fn&& fn) {
     if (mpos < covered) continue;
     if (mpos < n && utf8_continuation(static_cast<unsigned char>(s[mpos]))) continue;
     const ::std::size_t mend = utf8_next_boundary(s, mpos + mlen);
-    fn(m, mpos, mend - mpos);
+    if constexpr (::std::is_same_v<decltype(fn(m, mpos, mend - mpos)), bool>) {
+      if (fn(m, mpos, mend - mpos)) return;  // the caller needs no further match
+    } else {
+      fn(m, mpos, mend - mpos);
+    }
     covered = mend;
   }
   if (rx.boundary && covered <= n && n > 0) {
@@ -7667,10 +7671,27 @@ Note regex_search(const Note& x, ::std::string_view pattern) {
   require_text_note(*impl, "regex().search");
   NoteImpl::BoolStorage out(static_cast<::std::size_t>(impl->numel()));
   for_each_note_block(impl->numel(), [&](::std::int64_t begin, ::std::int64_t end) {
+    ::std::cmatch first;  // one match record for the whole block
     for (::std::int64_t i = begin; i < end; ++i) {
-      ::std::string cell(impl->bytes_at(i));
+      const auto bytes = impl->bytes_at(i);
+      // A pattern with no word boundary is searched in the cell where it lies, with no copy of the cell. No match is a no; a match that
+      // starts on a character boundary is a yes; one that starts inside a character goes to the scan below, which looks for the next.
+      if (!re.boundary) {
+        const char* from = bytes.data();
+        const bool hit = ::std::regex_search(from, from + bytes.size(), first, re.re);
+        if (!hit) {
+          out[static_cast<::std::size_t>(i)] = 0;
+          continue;
+        }
+        if (static_cast<::std::size_t>(first.position()) >= bytes.size() ||
+            !utf8_continuation(static_cast<unsigned char>(bytes[static_cast<::std::size_t>(first.position())]))) {
+          out[static_cast<::std::size_t>(i)] = 1;
+          continue;
+        }
+      }
+      ::std::string cell(bytes);
       bool found = false;
-      regex_scan(cell, re, [&](const ::std::smatch&, ::std::size_t, ::std::size_t) { found = true; });
+      regex_scan(cell, re, [&](const ::std::smatch&, ::std::size_t, ::std::size_t) { found = true; return true; });
       out[static_cast<::std::size_t>(i)] = found ? 1 : 0;
     }
   });

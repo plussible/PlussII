@@ -2095,13 +2095,15 @@ Shelf note_has_(const Shelf& source,
       return note_bool_result_(source, source.as_note().regex().search(needle));
     }
     const auto expression = compile_regex_(needle, options, "Shelf::nt().has");
-    std::vector<std::uint8_t> values;
-    values.reserve(static_cast<std::size_t>(source.size()));
-    for (std::int64_t row = 0; row < source.size(); ++row) {
-      const auto text = std::string(source.as_note().at(row));
-      values.push_back(
-          detail::valid_at(source, row) && std::regex_search(text, expression) ? 1U : 0U);
-    }
+    // Each row is searched where it lies and writes only its own flag, so runs of rows go side by side.
+    std::vector<std::uint8_t> values(static_cast<std::size_t>(source.size()), 0);
+    pluss::mic::for_row_pieces(source.size(), pluss::mic::costly_row_pieces(source.size()), [&](std::int64_t begin, std::int64_t end) {
+      for (std::int64_t row = begin; row < end; ++row) {
+        if (!detail::valid_at(source, row)) continue;
+        const auto text = source.as_note().at(row);
+        values[static_cast<std::size_t>(row)] = std::regex_search(text.begin(), text.end(), expression) ? 1U : 0U;
+      }
+    });
     return note_bool_result_(source, values);
   }
   if (options.case_sensitive) {
@@ -2222,28 +2224,25 @@ DataFrame Shelf::extract(
               "Shelf::extract: pattern needs a capture group");
   PLUSS_CHECK(names.empty() || names.size() == group_count,
               "Shelf::extract: names must match capture groups");
-  std::vector<std::vector<std::string>> columns(group_count);
-  std::vector<std::vector<bool>> valid(group_count);
-  for (auto& column : columns) {
-    column.reserve(static_cast<std::size_t>(size()));
-  }
-  for (auto& mask : valid) {
-    mask.reserve(static_cast<std::size_t>(size()));
-  }
-  for (std::int64_t row = 0; row < size(); ++row) {
-    const auto text = as_note().at(row);
-    std::match_results<decltype(text.begin())> match;
-    const bool matched =
-        is_valid(row) &&
-        std::regex_search(text.begin(), text.end(), match, expression);
-    for (std::size_t group = 0; group < group_count; ++group) {
-      const bool observed =
-          matched && match[group + 1].matched;
-      columns[group].push_back(
-          observed ? match[group + 1].str() : std::string{});
-      valid[group].push_back(observed);
+  const auto rows = static_cast<std::size_t>(size());
+  std::vector<std::vector<std::string>> columns(group_count, std::vector<std::string>(rows));
+  std::vector<std::vector<std::uint8_t>> present(group_count, std::vector<std::uint8_t>(rows, 0));
+  // Each row is matched on its own and writes only its own cells, so runs of rows go side by side.
+  pluss::mic::for_row_pieces(size(), pluss::mic::costly_row_pieces(size()), [&](std::int64_t begin, std::int64_t end) {
+    for (std::int64_t row = begin; row < end; ++row) {
+      const auto text = as_note().at(row);
+      std::match_results<decltype(text.begin())> match;
+      const bool matched = is_valid(row) && std::regex_search(text.begin(), text.end(), match, expression);
+      if (!matched) continue;
+      for (std::size_t group = 0; group < group_count; ++group) {
+        if (!match[group + 1].matched) continue;
+        columns[group][static_cast<std::size_t>(row)] = match[group + 1].str();
+        present[group][static_cast<std::size_t>(row)] = 1;
+      }
     }
-  }
+  });
+  std::vector<std::vector<bool>> valid(group_count);
+  for (std::size_t group = 0; group < group_count; ++group) valid[group].assign(present[group].begin(), present[group].end());
   std::vector<std::pair<std::string, Shelf>> output;
   output.reserve(group_count);
   for (std::size_t group = 0; group < group_count; ++group) {

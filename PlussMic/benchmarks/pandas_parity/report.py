@@ -290,6 +290,9 @@ SPEED_BEFORE = [  # (family, group, op, PlussMic ms, pandas ms) of the first run
     ("missing", "frame", "fillposinf__plain", 4.986, 2.8737),
     ("missing", "frame", "dropneginf__any", 8.957, 5.4222),
     ("group", "series", "transform__specs", 44.825, 20.8182),
+    # sixth pass: the ratios of the run that came before it
+    ("text", "series", "has__regex", 98.541, 46.6641),
+    ("text", "series", "extract__plain", 229.004, 117.9927),
     # window family: the ratios of its first run
     ("window", "series", "lag__one", 14.809, 0.6595),
     ("window", "series", "lag__five", 14.686, 0.6715),
@@ -557,13 +560,19 @@ as pandas does. An adjusted exponential variance and deviation are one pass of f
 `movmax` were tried first and take about 70 to 135 ms for a million cells, more than these passes and with no missing-cell handling, so the passes stay.
 All 531 comparisons agree.
 
+A sixth pass took the seven calls that were still more than twice as slow. The regex test `has` (case-insensitive) searched the cells one after another and
+copied every cell into a new string first; it now searches each cell where it lies and runs runs of rows side by side, and the regex test of a Note
+(`regex().search`) stops at the first accepted match and no longer copies the cell. `extract` matched the cells one after another and built its
+columns by appending; each row now writes its own cells and runs of rows go side by side. The engine itself is the standard regular-expression engine,
+and a plain loop of it on one thread takes about 190 ms for these 200,000 cells, so the calls that stay near pandas (`count`, `replace` and `split` with
+a regex, 0.8 to 1.3 times) are bound by that engine, which a different engine would have to replace. The earlier suspects `isnat` and `sum` came out
+as noise: in repeated runs they sit between 0.9 and 2.1 times, with the machine load changing the result more than the code.
+
 Calls still more than twice as slow as pandas:
 
-- `lag`, `lead` and `diff` (and the same calls on a table): each is one pass that writes a fresh column and its flags, and the call is bound by that
-  allocation and first write of about nine megabytes; the same call repeated in one process takes about a third of the time of the benchmark run. The ratio
-  moves between runs for that reason, and the cause in pandas's favour has not been isolated.
-- The regex test `has`: the pattern is run by the standard regular-expression engine, once per cell, with the cells already split into runs of rows side by
-  side. A faster result needs a different regular-expression engine, not a change in how the cells are visited.
+- `lag` and `lead` of a table (and `diff` of a table, about 2 times): on a single column the ratio of these calls moves between 0.85 and 2.2 from run to
+  run on a machine that is not idle, while a table is two passes, one per column, and pandas shifts the table as one block in about 0.4 ms. Running the two columns side by side did not change
+  the time, and the cause is not isolated. Repeated in one process the table call takes about 0.9 ms at best and 1.4 ms on average.
 
 ## Reproduce
 

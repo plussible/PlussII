@@ -1118,3 +1118,31 @@ TEST_CASE("an adjusted exponential variance is the weighted variance of the obse
     }
   }
 }
+
+TEST_CASE("extract and a regex test over many rows follow each cell", "[extract][regex]") {
+  using pluss::table::Shelf;
+  std::vector<std::string> text;
+  std::vector<bool> ok;
+  for (int i = 0; i < 6000; ++i) {
+    text.push_back(i % 7 == 0 ? std::string("none here") : "  item-" + std::to_string(i) + " tail" + std::to_string(i % 5));
+    ok.push_back(i % 11 != 4);
+  }
+  const Shelf s(pluss::make_note(text), pluss::make_series(ok));
+  const auto frame = s.nt().extract("([a-z]+)-([0-9]+)", {"word", "number"});
+  const auto has = s.nt().has("item-[0-9]+ ", pluss::table::TextOptions{true, true});
+  const auto folded = s.nt().has("ITEM-[0-9]+ ", pluss::table::TextOptions{true, false});
+  const auto words = frame.features("word").as_note();
+  const auto numbers = frame.features("number").as_note();
+  for (int i = 0; i < 6000; ++i) {
+    const bool matches = ok[static_cast<std::size_t>(i)] && i % 7 != 0;
+    CHECK(pluss::table::detail::valid_at(frame.features("word"), i) == matches);
+    CHECK(pluss::table::detail::valid_at(has, i) == ok[static_cast<std::size_t>(i)]);
+    CHECK(pluss::table::detail::valid_at(folded, i) == ok[static_cast<std::size_t>(i)]);
+    if (ok[static_cast<std::size_t>(i)]) CHECK(folded.as_series().host<bool>()[static_cast<std::size_t>(i)] == (i % 7 != 0));
+    if (matches) {
+      CHECK(std::string(words.at(i)) == "item");
+      CHECK(std::string(numbers.at(i)) == std::to_string(i));
+    }
+    if (ok[static_cast<std::size_t>(i)]) CHECK(has.as_series().host<bool>()[static_cast<std::size_t>(i)] == (i % 7 != 0));
+  }
+}
