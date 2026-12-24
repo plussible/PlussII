@@ -17,35 +17,35 @@ jobs:
         continue-on-error: true
         run: |
           @"
-%lib C:\Windows\System32\ucrtbase.dll
-%lib C:\Windows\System32\vcruntime140.dll
-%lib C:\Windows\System32\vcruntime140_1.dll
-%lib C:\Windows\System32\msvcp140.dll
-%lib C:\Windows\System32\msvcp140_1.dll
-%lib C:\Windows\System32\msvcp140_2.dll
-%lib C:\Windows\System32\msvcp140_atomic_wait.dll
-%lib C:\Windows\System32\msvcp140_codecvt_ids.dll
-#include <iostream>
-#include <vector>
-std::vector<int> v{1,2,3};
-std::cout << v.size() << std::endl;
-"@ | clang-repl -Xcc -fno-threadsafe-statics 2>&1 | Select-Object -First 14 | ForEach-Object { $_.ToString().Substring(0, [Math]::Min(260, $_.ToString().Length)) }
+          %lib C:\Windows\System32\ucrtbase.dll
+          %lib C:\Windows\System32\vcruntime140.dll
+          %lib C:\Windows\System32\vcruntime140_1.dll
+          %lib C:\Windows\System32\msvcp140.dll
+          %lib C:\Windows\System32\msvcp140_1.dll
+          %lib C:\Windows\System32\msvcp140_2.dll
+          %lib C:\Windows\System32\msvcp140_atomic_wait.dll
+          %lib C:\Windows\System32\msvcp140_codecvt_ids.dll
+          #include <iostream>
+          #include <vector>
+          std::vector<int> v{1,2,3};
+          std::cout << v.size() << std::endl;
+          "@ | clang-repl -Xcc -fno-threadsafe-statics 2>&1 | Select-Object -First 14 | ForEach-Object { $_.ToString().Substring(0, [Math]::Min(260, $_.ToString().Length)) }
       - name: F, as E and a stand-in for the one missing function
         shell: pwsh
         continue-on-error: true
         run: |
           @"
-%lib C:\Windows\System32\ucrtbase.dll
-%lib C:\Windows\System32\vcruntime140.dll
-%lib C:\Windows\System32\vcruntime140_1.dll
-%lib C:\Windows\System32\msvcp140.dll
-%lib C:\Windows\System32\msvcp140_1.dll
-%lib C:\Windows\System32\msvcp140_2.dll
-%lib C:\Windows\System32\msvcp140_atomic_wait.dll
-%lib C:\Windows\System32\msvcp140_codecvt_ids.dll
-namespace std { class _Facet_base; void __cdecl _Facet_Register(_Facet_base*) {} }
-#include <iostream>
-#include <vector>
-std::vector<int> v{1,2,3};
-std::cout << v.size() << std::endl;
-"@ | clang-repl -Xcc -fno-threadsafe-statics 2>&1 | Select-Object -First 14 | ForEach-Object { $_.ToString().Substring(0, [Math]::Min(260, $_.ToString().Length)) }
+          %lib C:\Windows\System32\ucrtbase.dll
+          %lib C:\Windows\System32\vcruntime140.dll
+          %lib C:\Windows\System32\vcruntime140_1.dll
+          %lib C:\Windows\System32\msvcp140.dll
+          %lib C:\Windows\System32\msvcp140_1.dll
+          %lib C:\Windows\System32\msvcp140_2.dll
+          %lib C:\Windows\System32\msvcp140_atomic_wait.dll
+          %lib C:\Windows\System32\msvcp140_codecvt_ids.dll
+          namespace std { class _Facet_base; void __cdecl _Facet_Register(_Facet_base*) {} }
+          #include <iostream>
+          #include <vector>
+          std::vector<int> v{1,2,3};
+          std::cout << v.size() << std::endl;
+          "@ | clang-repl -Xcc -fno-threadsafe-statics 2>&1 | Select-Object -First 14 | ForEach-Object { $_.ToString().Substring(0, [Math]::Min(260, $_.ToString().Length)) }
