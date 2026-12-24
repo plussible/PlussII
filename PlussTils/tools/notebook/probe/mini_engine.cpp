@@ -113,6 +113,19 @@ extern "C" void __stdcall pluss_cxx_throw(void* object, void* info) {
   std::abort();
 }
 
+extern "C" EXCEPTION_DISPOSITION __cdecl pluss_frame_handler(EXCEPTION_RECORD* record, void* rn, CONTEXT* context, DISPATCHER_CONTEXT* dc) {
+  using Real = EXCEPTION_DISPOSITION(__cdecl*)(EXCEPTION_RECORD*, void*, CONTEXT*, DISPATCHER_CONTEXT*);
+  static Real real = reinterpret_cast<Real>(GetProcAddress(GetModuleHandleA("vcruntime140.dll"), "__CxxFrameHandler3"));
+  bool cxx = record->ExceptionCode == 0xE06D7363;
+  if (cxx) {
+    std::cerr << "  handler: flags " << record->ExceptionFlags << " rn-arg " << rn << " dc.Establisher " << (void*)dc->EstablisherFrame << " control pc " << (void*)dc->ControlPc
+              << " image " << (void*)dc->ImageBase << " ctx.rsp " << (void*)context->Rsp << " ctx.rbp " << (void*)context->Rbp << " ptr-to-rn? " << (void*)(rn ? *(uintptr_t*)rn : 0) << std::endl;
+  }
+  auto result = real(record, rn, context, dc);
+  if (cxx) std::cerr << "  handler returned " << result << std::endl;
+  return result;
+}
+
 struct Unwind : llvm::JITEventListener {
   void notifyObjectLoaded(ObjectKey, const llvm::object::ObjectFile& obj, const llvm::RuntimeDyld::LoadedObjectInfo& info) override {
     uint64_t text = 0, text_size = 0, pdata = 0, pdata_size = 0;
@@ -211,6 +224,7 @@ int main(int argc, const char** argv) {
       void* vt = *reinterpret_cast<void**>(const_cast<std::type_info*>(&typeid(int)));
       llvm::orc::SymbolMap map;
       map[jit->mangleAndIntern("??_7type_info@@6B@")] = {llvm::orc::ExecutorAddr::fromPtr(vt), llvm::JITSymbolFlags::Exported};
+      map[jit->mangleAndIntern("__CxxFrameHandler3")] = {llvm::orc::ExecutorAddr::fromPtr(&pluss_frame_handler), llvm::JITSymbolFlags::Exported};
       map[jit->mangleAndIntern("_CxxThrowException")] = {llvm::orc::ExecutorAddr::fromPtr(&pluss_cxx_throw), llvm::JITSymbolFlags::Exported};
       if (auto e = jit->getMainJITDylib().define(llvm::orc::absoluteSymbols(std::move(map)))) llvm::errs() << "define: " << llvm::toString(std::move(e)) << "\n";
     } else llvm::errs() << "no jit\n";
