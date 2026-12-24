@@ -44,3 +44,10 @@ jobs:
         continue-on-error: true
         run: |
           python PlussTils/tools/notebook/windows_cells_probe.py "$env:PREFIX" "$env:GITHUB_WORKSPACE\pluss_all.dll"
+      - name: Cells with the library's own definitions
+        shell: pwsh
+        continue-on-error: true
+        env:
+          PROBE_DEFS: all
+        run: |
+          python PlussTils/tools/notebook/windows_cells_probe.py "$env:PREFIX" "$env:GITHUB_WORKSPACE\pluss_all.dll"

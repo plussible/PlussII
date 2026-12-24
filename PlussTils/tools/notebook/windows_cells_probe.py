@@ -12,12 +12,18 @@ os.environ["PLUSS_LIBRARY"] = library
 repl = "clang-repl"
 cmd = [repl, "-Xcc", "-std=c++20", "-Xcc", "-I" + os.path.join(prefix, "include"), "-Xcc", "-fms-runtime-lib=dll", "-Xcc", "-fno-threadsafe-statics",
        "-Xcc", "-w", "-Xcc", "-D_CRT_SECURE_NO_WARNINGS"]
+import shlex
+DEFS = ["-DPLUSSTILS_VIEW_HAVE_GTK_WEBKIT=0", "-DPLUSSTILS_VIEW_HAVE_WIN_WEBVIEW2=0", "-DPLUSSTILS_VIEW_HAVE_MAC_WEBKIT=0", "-DPLUSSTILS_VIEW_HAVE_X11_SHELL=0", "-DPLUSS_HAS_ACCELERATE=0", "-DPLUSS_HAS_CUDA=0", "-DPLUSS_HAS_MPS=0"]
+variant = os.environ.get("PROBE_DEFS", "surface")
+for flag in pluss_kernel.SURFACE_DEFINES + (DEFS if variant == "all" else []):
+    cmd += ["-Xcc", flag]
+print("variant", variant, flush=True)
 head = "".join("%lib " + lib + "\n" for lib in pluss_kernel.windows_runtime_libraries()) + "%lib " + library + "\n"
 cases = {
     "plain": '#include <iostream>\nstd::cout << "plain" << std::endl;\n',
     "try-catch in a cell": 'try { throw 1; } catch (int) { std::cout << "caught" << std::endl; }\n',
     "pluss": pluss_kernel.WINDOWS_PRELUDE + '#include <pluss/pluss.h>\nauto s = pluss::make_series({1.0, 2.0});\nstd::cout << s.sum().item<double>() << std::endl;\n',
-    "datastore": pluss_kernel.WINDOWS_PRELUDE + '#include <pluss/pluss.h>\n#include <pluss/tils/kit/datastore.h>\nauto d = pluss::loader::datastore("sales");\nstd::cout << "made" << std::endl;\nauto df = d.frame();\nstd::cout << "frame" << std::endl;\n',
+    "datastore": pluss_kernel.WINDOWS_PRELUDE + '#include <pluss/pluss.h>\n#include <pluss/tils/kit/datastore.h>\nauto d = pluss::loader::datastore("sales");\nstd::cerr << "made" << std::endl;\nauto df = d.frame();\nstd::cerr << "frame" << std::endl;\n',
     "dataframe": pluss_kernel.WINDOWS_PRELUDE + '#include <pluss/pluss.h>\npluss::table::DataFrame t;\nstd::cout << "df" << std::endl;\n',
 }
 for name, text in cases.items():
