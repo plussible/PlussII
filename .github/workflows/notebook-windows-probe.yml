@@ -12,23 +12,24 @@ jobs:
     runs-on: windows-2022
     timeout-minutes: 30
     steps:
-      - name: What is installed
-        shell: pwsh
-        run: |
-          Get-Command clang, clang++, clang-repl, lld-link -ErrorAction SilentlyContinue | Format-Table Name, Source, Version
-          Get-ChildItem "C:\Program Files\LLVM\bin" -ErrorAction SilentlyContinue | Select-Object -First 80 | ForEach-Object Name
-          clang --version
-      - name: Try a clang-repl session
+      - name: A, no help
         shell: pwsh
         continue-on-error: true
         run: |
-          $repl = (Get-Command clang-repl -ErrorAction SilentlyContinue).Source
-          if (-not $repl) { Write-Output "no clang-repl on this machine"; exit 0 }
-          "int a = 3;`n#include <iostream>`nstd::cout << a * 2 << std::endl;`nint f() { return a + 1; }`nstd::cout << f() << std::endl;" | & $repl
-          Write-Output "exit code $LASTEXITCODE"
-      - name: Try the newest LLVM release
+          "#include <iostream>`nstd::cout << 6 << std::endl;" | clang-repl 2>&1 | Select-Object -First 6 | ForEach-Object { $_.ToString().Substring(0, [Math]::Min(300, $_.ToString().Length)) }
+      - name: B, no thread-safe statics and the C++ runtime loaded
         shell: pwsh
         continue-on-error: true
         run: |
-          choco install llvm --version=20.1.8 --allow-downgrade -y --no-progress 2>&1 | Select-Object -Last 5
-          Get-ChildItem "C:\Program Files\LLVM\bin" | Where-Object Name -match "repl|clang" | ForEach-Object Name
+          Get-ChildItem C:\Windows\System32\msvcp140*.dll, C:\Windows\System32\vcruntime140*.dll, C:\Windows\System32\ucrtbase.dll | ForEach-Object FullName
+          "%lib C:\Windows\System32\msvcp140.dll`n#include <iostream>`nstd::cout << 6 << std::endl;" | clang-repl -Xcc -fno-threadsafe-statics 2>&1 | Select-Object -First 8 | ForEach-Object { $_.ToString().Substring(0, [Math]::Min(300, $_.ToString().Length)) }
+      - name: C, as B and without emulated thread storage
+        shell: pwsh
+        continue-on-error: true
+        run: |
+          "%lib C:\Windows\System32\msvcp140.dll`n#include <iostream>`nstd::cout << 6 << std::endl;`n#include <vector>`nstd::vector<int> v{1,2,3};`nstd::cout << v.size() << std::endl;" | clang-repl -Xcc -fno-threadsafe-statics -Xcc -fno-emulated-tls 2>&1 | Select-Object -First 8 | ForEach-Object { $_.ToString().Substring(0, [Math]::Min(300, $_.ToString().Length)) }
+      - name: D, the MinGW-style target
+        shell: pwsh
+        continue-on-error: true
+        run: |
+          "#include <iostream>`nstd::cout << 6 << std::endl;" | clang-repl -Xcc --target=x86_64-w64-windows-gnu 2>&1 | Select-Object -First 6 | ForEach-Object { $_.ToString().Substring(0, [Math]::Min(300, $_.ToString().Length)) }
