@@ -46,10 +46,27 @@ FAMILY_TITLES = {
     "merge": "Combining tables: unify, extend, join and combine",
     "labels": "Case labels: sets, find, has, duplicates, frequencies, sorting and aligning",
     "sql": "SQL statements on a table: select, aggregate, group, join",
+    "ts": "Time series on two axes: arithmetic and comparison, reindexing, gap filling, sorting by time, z-scores, weighted windows, resampling",
 }
 
 # One paragraph of method for a family, written under its heading.
 FAMILY_NOTES = {
+    "ts": """These calls run on a column of 200,000 observations about a minute apart, never at an exact multiple of it, with a masked cell in one row of 13 and a
+gap of fifty minutes after every thousand rows, so five-minute buckets include empty ones. The second axis holds every second instant of the first (exact
+matches), or the same instants 25 seconds later (no exact match, for the as-of modes: backward, forward and nearest). Arithmetic and comparison across two
+axes pair the cells by instant, as pandas does when it reindexes the right side onto the left; a comparison is missing where either side is missing or has no
+instant to match, and pandas answers false there. Gap filling takes pandas's `ffill` and `bfill` of the same column. The z-score uses a window of 20 rows
+with the sample deviation, as pandas's rolling `std`. A resampled sum or mean skips a missing cell, a bucket with no observation sums to 0 (pandas the
+same) and has no mean. The grouped window calls take the trailing two hours of each of 2,000 groups; the pandas side finds each group's last instant and
+aggregates what lies after two hours before it. The frame calls run on two columns.
+
+Defects found by this family and fixed: a resampled `sum` or `mean` returned a missing bucket whenever one cell of the bucket was missing, where the other
+aggregates and pandas skip it (a test and the reference page cover it); `zscore_rolling` did the same for every window that held a missing cell, and it now
+skips the cell as `rolling` does; the Shelf reference page called its deviation a population deviation although the code, `rolling` and pandas all use the sample deviation.
+The speed ratios of the first run (gap filling about 270 times, arithmetic across two axes 8 times, the z-score 13 times) came from a doubling scan that
+reads the whole column 17 times, two hash tables of vectors built for every exact match, and a window statistic that costs 27 to 51 ms for 200,000 cells;
+each now runs in one pass over the column. The calls that stay above 2 times pandas are the as-of alignments (3 to 6 times: the matching kernel validates that the axes are ordered
+and the gather runs per column) and the resampler's `ffill`, `bfill` and `asfreq` (9 to 11 times, which repeat that matching for every column).""",
     "sql": """Both sides run the same statements on SQLite. PlussMic loads the table into the engine, runs the statement and reads the result back in one call
 (`sql().execute`); the pandas side writes the table into an in-memory SQLite database with `to_sql`, runs the statement with `read_sql_query` and closes the
 connection, so the whole call is timed on both sides. The table has 200,000 rows (`id`, a key `k` with 25,000 values, `v` with a missing cell in one row of 11,
@@ -126,6 +143,12 @@ def methods_of(r):
         if base.startswith("direct_"):
             return [("shelf/" if r["group"] == "series" else "dataframe/") + base[7:]]
         return [("shelf-note/" if r["group"] == "series" else "dataframe-note/") + base]
+    if r.get("family") == "ts":
+        if base.startswith("resampler"):
+            return ["dataframe-ts-resample/" + r["op"].split("__")[1]]
+        if base == "window" and r["group"] == "frame":
+            return ["dataframe-ts-window/" + r["op"].split("__")[1]]
+        return [("shelf-ts/" if r["group"] == "series" else "dataframe-ts/") + base]
     if r.get("family") == "labels":
         return [("shelf-label/" if r["group"] == "series" else "dataframe-label/") + base]
     if r.get("family") == "sql":
@@ -368,6 +391,13 @@ SPEED_BEFORE = [  # (family, group, op, PlussMic ms, pandas ms) of the first run
     ("window", "frame", "log_returns__positive", 38.700, 8.7525),
     ("window", "frame", "rolling__min", 53.667, 27.9459),
     ("window", "frame", "rolling__max", 54.309, 27.2036),
+    # time series on two axes: the ratios of the first run of the family
+    ("ts", "series", "fill_gaps__forward", 72.21, 0.27), ("ts", "series", "fill_gaps__backward", 72.30, 0.26),
+    ("ts", "frame", "fill_gaps__forward", 149.36, 0.94), ("ts", "frame", "fill_gaps__backward", 149.06, 1.00),
+    ("ts", "series", "zscore_rolling__plain", 86.41, 6.62), ("ts", "frame", "zscore_rolling__plain", 85.45, 7.04),
+    ("ts", "series", "add__exact", 12.99, 1.61), ("ts", "series", "div__exact", 13.00, 1.51),
+    ("ts", "frame", "add__exact", 38.22, 4.24), ("ts", "frame", "align_to__exact", 40.23, 4.06),
+    ("ts", "frame", "asfreq__last", 38.06, 2.57), ("ts", "frame", "insert_gaps__plain", 31.86, 2.05),
 ]
 
 
@@ -674,6 +704,7 @@ env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family resh
 env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family merge --rows {meta['rows']} --repeats {meta['repeats']}
 env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family labels --rows {meta['rows']} --repeats {meta['repeats']}
 env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family sql --rows {meta['rows']} --repeats {meta['repeats']}
+env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family ts --rows {meta['rows']} --repeats {meta['repeats']}
 python3 PlussMic/benchmarks/pandas_parity/report.py
 ```
 

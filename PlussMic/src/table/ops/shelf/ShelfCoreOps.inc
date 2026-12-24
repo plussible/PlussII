@@ -4348,58 +4348,56 @@ Shelf ts_align_right_to_left_(const Shelf& left,
                     pluss::series::zeros({n_left}, pluss::codem::ScalarType::Bool, platform))
           .label().set(left_axis);
     }
-
-    const auto left_ticks = left_axis_ta.timeline().epoch_nanos().host<std::int64_t>();
-    const auto right_ticks = right_axis_ta.timeline().epoch_nanos().host<std::int64_t>();
-    std::unordered_map<std::int64_t, std::vector<std::int64_t>> positions;
-    positions.reserve(right_ticks.size());
-    for (std::int64_t row = 0; row < n_right; ++row) {
-      const auto tick = right_ticks[static_cast<std::size_t>(row)];
-      if (tick != pluss::Timeline::kNaT) {
-        positions[tick].push_back(row);
-      }
-    }
-
-    std::unordered_map<std::int64_t, std::size_t> seen;
-    seen.reserve(left_ticks.size());
-    std::vector<std::int64_t> rows;
-    std::vector<bool> present;
-    rows.reserve(left_ticks.size());
-    present.reserve(left_ticks.size());
-    for (const auto tick : left_ticks) {
-      const auto occurrence = seen[tick]++;
-      const auto found = positions.find(tick);
-      if (tick != pluss::Timeline::kNaT && found != positions.end() && occurrence < found->second.size()) {
-        const auto row = found->second[occurrence];
-        rows.push_back(row);
-        present.push_back(detail::valid_at(right, row));
-      } else {
-        rows.push_back(0);
-        present.push_back(false);
-      }
-    }
-
-    auto out = right.take(std::span<const std::int64_t>(rows.data(), rows.size()));
-    auto valid = bool_series_from_bools(present);
-    const auto platform = right.as_series().platform();
-    if (valid.platform() != platform) {
-      valid = valid.to(platform);
-    }
-    if (detail::has_mask(out)) {
-      auto prior = *detail::validity_mask(out);
-      if (prior.platform() != platform) {
-        prior = prior.to(platform);
-      }
-      valid = valid.logical_and(prior);
-    }
-    auto values = out.as_series().to(pluss::codem::ScalarType::Float64);
-    return Shelf(values.masked_fill(valid.logical_not(), std::numeric_limits<double>::quiet_NaN()),
-                  valid)
-        .label().set(left_axis);
   }
 
   pluss::Series idx = pluss::series::undefined();
-  if (n_right == 0) {
+  if (mode == TsAlignMode::Exact) {
+    // Each left instant takes the right row at the same instant; instants that repeat pair up in order of appearance (the k-th left
+    // row of an instant takes the k-th right row of it). A flat table gives each right instant a group, and the right rows of a group
+    // are laid out one after another, so no per-instant container is built.
+    const auto left_ticks = left_axis_ta.timeline().epoch_nanos().host<std::int64_t>();
+    const auto right_ticks = right_axis_ta.timeline().epoch_nanos().host<std::int64_t>();
+    detail::KeyTable groups(static_cast<std::size_t>(n_right));
+    std::vector<std::int64_t> group_of(static_cast<std::size_t>(n_right), -1);
+    std::vector<std::int64_t> start;
+    start.reserve(static_cast<std::size_t>(n_right) + 1);
+    for (std::int64_t row = 0; row < n_right; ++row) {
+      const auto tick = right_ticks[static_cast<std::size_t>(row)];
+      if (tick == pluss::Timeline::kNaT) continue;
+      bool added = false;
+      const auto g = groups.find_or_add(static_cast<std::uint64_t>(tick), added);
+      if (added) start.push_back(0);
+      ++start[static_cast<std::size_t>(g)];
+      group_of[static_cast<std::size_t>(row)] = g;
+    }
+    std::int64_t total = 0;
+    for (auto& c : start) {
+      const auto count = c;
+      c = total;
+      total += count;
+    }
+    start.push_back(total);
+    std::vector<std::int64_t> laid(static_cast<std::size_t>(total));
+    std::vector<std::int64_t> filled(start.size() - 1, 0);
+    for (std::int64_t row = 0; row < n_right; ++row) {
+      const auto g = group_of[static_cast<std::size_t>(row)];
+      if (g < 0) continue;
+      laid[static_cast<std::size_t>(start[static_cast<std::size_t>(g)] + filled[static_cast<std::size_t>(g)]++)] = row;
+    }
+    std::vector<std::int64_t> taken(filled.size(), 0);
+    std::vector<std::int64_t> found(static_cast<std::size_t>(n_left), -1);
+    for (std::int64_t i = 0; i < n_left; ++i) {
+      const auto tick = left_ticks[static_cast<std::size_t>(i)];
+      if (tick == pluss::Timeline::kNaT) continue;
+      const auto g = groups.find(static_cast<std::uint64_t>(tick));
+      if (g < 0) continue;
+      const auto k = taken[static_cast<std::size_t>(g)]++;
+      if (start[static_cast<std::size_t>(g)] + k < start[static_cast<std::size_t>(g) + 1]) {
+        found[static_cast<std::size_t>(i)] = laid[static_cast<std::size_t>(start[static_cast<std::size_t>(g)] + k)];
+      }
+    }
+    idx = pluss::make_series(found);
+  } else if (n_right == 0) {
     idx = pluss::series::full({n_left}, -1.0, pluss::codem::ScalarType::Int64);
   } else {
     // join_asof's two-pointer merge assumes both sides are nondecreasing;
@@ -4420,6 +4418,35 @@ Shelf ts_align_right_to_left_(const Shelf& left,
   }
 
   const auto platform = right.as_series().platform();
+  // A contiguous CPU column of doubles and CPU positions: each left cell is copied from its matching right cell in one pass.
+  {
+    const auto& source = right.as_series();
+    pluss::Series rows = idx.is_cpu() && idx.scalar_type() == pluss::codem::ScalarType::Int64 ? idx.contiguous() : pluss::series::undefined();
+    pluss::Series right_ok = pluss::series::undefined();
+    bool shaped = rows.defined() && source.is_cpu() && source.is_contiguous() && source.dim() == 1 &&
+                  source.scalar_type() == pluss::codem::ScalarType::Float64;
+    if (shaped && detail::has_mask(right)) {
+      right_ok = detail::validity_mask(right)->contiguous();
+      shaped = right_ok.is_cpu();
+    }
+    if (shaped) {
+      const auto* at = reinterpret_cast<const std::int64_t*>(rows.raw_data());
+      const auto* x = reinterpret_cast<const double*>(source.raw_data());
+      const bool* ok = right_ok.defined() ? reinterpret_cast<const bool*>(right_ok.raw_data()) : nullptr;
+      auto values = pluss::series::empty({n_left}, pluss::codem::ScalarType::Float64);
+      auto flags = pluss::series::empty({n_left}, pluss::codem::ScalarType::Bool);
+      auto* y = reinterpret_cast<double*>(values.raw_data());
+      auto* f = reinterpret_cast<bool*>(flags.raw_data());
+      const double nan = std::numeric_limits<double>::quiet_NaN();
+      for (std::int64_t i = 0; i < n_left; ++i) {
+        const auto j = at[i];
+        const bool good = j >= 0 && j < n_right && (ok == nullptr || ok[j]);
+        y[i] = good ? x[j] : nan;
+        f[i] = good;
+      }
+      return Shelf(values, flags).label().set(left_axis);
+    }
+  }
   const auto safe_idx = idx.to(pluss::codem::ScalarType::Float64)
                             .clamp(0.0, static_cast<double>(n_right - 1))
                             .to(pluss::codem::ScalarType::Int64)
@@ -4691,6 +4718,88 @@ bool shifted_cells_(const pluss::Series& raw, const Shelf& base, std::int64_t pe
   return true;
 }
 
+// A contiguous CPU column of doubles with its gaps (masked cells and NaN) filled forward or backward from the nearest cell that is
+// present, in one pass; a gap with nothing to fill from on that side stays missing. Returns false when the column is not that shape.
+bool filled_gaps_(const pluss::Series& raw, const Shelf& base, bool forward, Shelf& result) {
+  if (!raw.is_cpu() || !raw.is_contiguous() || raw.dim() != 1 || raw.scalar_type() != pluss::codem::ScalarType::Float64) return false;
+  const auto n = raw.numel();
+  const auto* x = reinterpret_cast<const double*>(raw.raw_data());
+  pluss::Series valid_hold = pluss::series::undefined();
+  const bool* ok = nullptr;
+  if (detail::has_mask(base)) {
+    valid_hold = detail::validity_mask(base)->contiguous();
+    if (!valid_hold.is_cpu()) return false;
+    ok = reinterpret_cast<const bool*>(valid_hold.raw_data());
+  }
+  auto out = pluss::series::empty({n}, pluss::codem::ScalarType::Float64);
+  auto flags = pluss::series::empty({n}, pluss::codem::ScalarType::Bool);
+  auto* y = reinterpret_cast<double*>(out.raw_data());
+  auto* f = reinterpret_cast<bool*>(flags.raw_data());
+  const double nan = std::numeric_limits<double>::quiet_NaN();
+  double carried = nan;
+  bool have = false;
+  bool all = true;
+  for (std::int64_t step = 0; step < n; ++step) {
+    const auto i = forward ? step : n - 1 - step;
+    const bool present = x[i] == x[i] && (ok == nullptr || ok[i]);
+    if (present) {
+      carried = x[i];
+      have = true;
+    }
+    y[i] = have ? carried : nan;
+    f[i] = have;
+    all = all && have;
+  }
+  result = all ? Shelf(out) : Shelf(out, flags);
+  return true;
+}
+
+// The rolling z-score of a contiguous CPU column of doubles, from the rolling mean and the sample standard deviation of the window ending
+// at each cell (cells that are missing are skipped, as in rolling()): a cell is missing when its mean or deviation is missing or not finite,
+// the deviation is not above `epsilon`, or the cell is not finite. Returns false when the column is not that shape.
+bool zscore_cells_(const Shelf& base, std::int64_t window, std::int64_t min_periods, double epsilon, Shelf& result) {
+  const auto& raw = base.as_series();
+  if (window <= 0 || min_periods <= 0 || min_periods > window || !(epsilon > 0.0)) return false;
+  if (!raw.is_cpu() || !raw.is_contiguous() || raw.dim() != 1 || raw.scalar_type() != pluss::codem::ScalarType::Float64) return false;
+  const auto n = raw.numel();
+  const auto mean = base.ts().rolling(window, WindowStatistic::Mean, WindowOptions{.min_count = min_periods});
+  const auto sd = base.ts().rolling(window, WindowStatistic::Std, WindowOptions{.min_count = min_periods});
+  const auto mean_values = mean.as_series().contiguous();
+  const auto sd_values = sd.as_series().contiguous();
+  if (!mean_values.is_cpu() || !sd_values.is_cpu() || mean_values.numel() != n || sd_values.numel() != n) return false;
+  const auto cells = [](const Shelf& shelf, pluss::Series& hold) -> const bool* {
+    if (!detail::has_mask(shelf)) return nullptr;
+    hold = detail::validity_mask(shelf)->contiguous();
+    return hold.is_cpu() ? reinterpret_cast<const bool*>(hold.raw_data()) : nullptr;
+  };
+  pluss::Series hold_x = pluss::series::undefined(), hold_m = pluss::series::undefined(), hold_s = pluss::series::undefined();
+  const bool* ok_x = cells(base, hold_x);
+  const bool* ok_m = cells(mean, hold_m);
+  const bool* ok_s = cells(sd, hold_s);
+  if ((detail::has_mask(base) && ok_x == nullptr) || (detail::has_mask(mean) && ok_m == nullptr) ||
+      (detail::has_mask(sd) && ok_s == nullptr)) {
+    return false;
+  }
+  const auto* x = reinterpret_cast<const double*>(raw.raw_data());
+  const auto* m = reinterpret_cast<const double*>(mean_values.raw_data());
+  const auto* d = reinterpret_cast<const double*>(sd_values.raw_data());
+  auto out = pluss::series::empty({n}, pluss::codem::ScalarType::Float64);
+  auto flags = pluss::series::empty({n}, pluss::codem::ScalarType::Bool);
+  auto* y = reinterpret_cast<double*>(out.raw_data());
+  auto* f = reinterpret_cast<bool*>(flags.raw_data());
+  const double nan = std::numeric_limits<double>::quiet_NaN();
+  bool all = true;
+  for (std::int64_t i = 0; i < n; ++i) {
+    const bool good = (ok_x == nullptr || ok_x[i]) && (ok_m == nullptr || ok_m[i]) && (ok_s == nullptr || ok_s[i]) &&
+                      std::isfinite(x[i]) && std::isfinite(m[i]) && std::isfinite(d[i]) && std::fabs(d[i]) > epsilon;
+    y[i] = good ? (x[i] - m[i]) / d[i] : nan;
+    f[i] = good;
+    all = all && good;
+  }
+  result = all ? Shelf(out) : Shelf(out, flags);
+  return true;
+}
+
 const pluss::Series& TimeSeriesAccessor::series_payload_(const char* op) const {
   PLUSS_CHECK(base_.defined(), std::string("TimeSeriesAccessor::") + op + ": source Shelf is undefined");
   PLUSS_CHECK(base_.kind() == ShelfKind::Series, std::string("TimeSeriesAccessor::") + op + ": source must be Series");
@@ -4933,11 +5042,15 @@ Shelf TimeSeriesAccessor::ewm(
 }
 
 Shelf TimeSeriesAccessor::zscore_rolling(std::int64_t window, std::int64_t min_periods, double epsilon) const {
+  if (Shelf fast; zscore_cells_((void(series_payload_("zscore_rolling")), base_), window, min_periods, epsilon, fast)) return fast;
   return ts_result_shelf_(pluss::subsp::stats::ts::zscore_rolling(
       masked_series_payload_("zscore_rolling"), window, min_periods, epsilon));
 }
 
 Shelf TimeSeriesAccessor::fill_gaps(pluss::subsp::stats::ts::GapFillMode mode, std::optional<double> constant) const {
+  if (mode == pluss::subsp::stats::ts::GapFillMode::Forward || mode == pluss::subsp::stats::ts::GapFillMode::Backward) {
+    if (Shelf fast; filled_gaps_(series_payload_("fill_gaps"), base_, mode == pluss::subsp::stats::ts::GapFillMode::Forward, fast)) return fast;
+  }
   return ts_result_shelf_(pluss::subsp::stats::ts::fill_gaps(masked_series_payload_("fill_gaps"), mode, constant));
 }
 
@@ -5197,13 +5310,25 @@ TimeSeriesResample TimeSeriesAccessor::resample_index_(
     const pluss::Timeline::ResampleOptions& options,
     pluss::subsp::stats::ts::ResampleOp op) const {
   const auto bins = time_index.resample_bins(options);
-  const auto values =
-      op == pluss::subsp::stats::ts::ResampleOp::Count
-          ? time_index.resample_sum(base_.notnull().as_series().to(pluss::codem::ScalarType::Int64), options)
-          : time_index.resample_agg(
-                masked_series_payload_("resample"),
-                options,
-                time_series_resample_op_key_(op));
+  const auto observed = [&] {
+    return time_index.resample_sum(base_.notnull().as_series().to(pluss::codem::ScalarType::Int64), options);
+  };
+  // Sum and mean skip the missing cells, as every other aggregate does: a missing cell adds nothing to a bucket's sum
+  // and is not counted in its mean; a bucket with nothing observed sums to 0 and has no mean.
+  const auto skipped_sum = [&] {
+    const auto payload = masked_series_payload_("resample");
+    return time_index.resample_sum(payload.masked_fill(base_.isnull().as_series(), 0.0), options);
+  };
+  pluss::codem::Series values;
+  switch (op) {
+    case pluss::subsp::stats::ts::ResampleOp::Count: values = observed(); break;
+    case pluss::subsp::stats::ts::ResampleOp::Sum: values = skipped_sum(); break;
+    case pluss::subsp::stats::ts::ResampleOp::Mean:
+      values = skipped_sum().to(pluss::codem::ScalarType::Float64).div(observed().to(pluss::codem::ScalarType::Float64));
+      break;
+    default:
+      values = time_index.resample_agg(masked_series_payload_("resample"), options, time_series_resample_op_key_(op));
+  }
   return TimeSeriesResample{
       .labels = Shelf(bins.labels),
       .values = Shelf(values),

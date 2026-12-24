@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <limits>
 #include <string>
 #include <utility>
 #include <vector>
@@ -1335,4 +1336,69 @@ TEST_CASE("DataFrame: sorting by two case levels orders each level as numbers", 
                       {"v", Shelf(pluss::make_series(std::vector<double>{0, 1, 2, 3, 4, 5}))}});
   const auto sorted = df.labels().set({"g", "h"}).labels().sort();
   CHECK(sorted.features("v").as_series().host<double>() == std::vector<double>{5, 3, 4, 1, 2, 0});
+}
+
+TEST_CASE("Resampling: sum and mean skip the missing cells of a bucket, and an empty bucket sums to 0", "[resample]") {
+  using pluss::table::Shelf;
+  const Shelf axis(pluss::make_timeline({"2024-01-01T00:00:00Z", "2024-01-01T00:01:00Z", "2024-01-01T00:02:00Z",
+                                         "2024-01-01T00:07:00Z", "2024-01-01T00:20:00Z"}));
+  // the second cell and the last cell are missing; the 00:10 and 00:15 buckets have no observation at all
+  const Shelf values(pluss::make_series(std::vector<double>{1.0, 2.0, 4.0, 8.0, 16.0}),
+                     pluss::make_series(std::vector<bool>{true, false, true, true, false}));
+  const auto sum = values.ts().resample(axis, "5min").sum().as_series().host<double>();
+  CHECK(sum == std::vector<double>{5.0, 8.0, 0.0, 0.0, 0.0});
+  const auto mean = values.ts().resample(axis, "5min").mean().as_series().host<double>();
+  CHECK(mean[0] == 2.5);
+  CHECK(mean[1] == 8.0);
+  CHECK(std::isnan(mean[2]));
+  CHECK(std::isnan(mean[4]));
+  const auto count = values.ts().resample(axis, "5min").count().as_series().host<std::int64_t>();
+  CHECK(count == std::vector<std::int64_t>{2, 1, 0, 0, 0});
+}
+
+TEST_CASE("Time series: fill_gaps fills masked cells and NaN forward and backward, and leaves a gap with nothing to fill from", "[timeseries]") {
+  using pluss::table::Shelf;
+  using pluss::subsp::stats::ts::GapFillMode;
+  const double nan = std::numeric_limits<double>::quiet_NaN();
+  const Shelf values(pluss::make_series(std::vector<double>{9.0, 1.0, 7.0, nan, 4.0, 8.0}),
+                     pluss::make_series(std::vector<bool>{false, true, false, true, true, false}));
+  const auto forward = values.ts().fill_gaps();
+  CHECK(forward.notnull().as_series().host<bool>() == std::vector<bool>{false, true, true, true, true, true});
+  CHECK(forward.as_series().host<double>()[1] == 1.0);
+  CHECK(forward.as_series().host<double>()[2] == 1.0);
+  CHECK(forward.as_series().host<double>()[3] == 1.0);
+  CHECK(forward.as_series().host<double>()[5] == 4.0);
+  const auto backward = values.ts().fill_gaps(GapFillMode::Backward);
+  CHECK(backward.notnull().as_series().host<bool>() == std::vector<bool>{true, true, true, true, true, false});
+  CHECK(backward.as_series().host<double>()[0] == 1.0);
+  CHECK(backward.as_series().host<double>()[2] == 4.0);
+  CHECK(backward.as_series().host<double>()[3] == 4.0);
+}
+
+TEST_CASE("Time series: aligning on exact instants pairs repeated instants in order and skips missing instants", "[timeseries]") {
+  using pluss::table::Shelf;
+  using pluss::table::TsAlignMode;
+  const Shelf left_axis(pluss::make_timeline({"2024-01-01T00:00:00Z", "2024-01-01T00:00:00Z", "2024-01-01T00:00:00Z",
+                                              "2024-01-02T00:00:00Z", "2024-01-03T00:00:00Z"}));
+  const Shelf right_axis(pluss::make_timeline({"2024-01-03T00:00:00Z", "2024-01-01T00:00:00Z", "2024-01-01T00:00:00Z",
+                                               "2024-01-04T00:00:00Z"}));
+  const Shelf right(pluss::make_series(std::vector<double>{30.0, 10.0, 11.0, 40.0}),
+                    pluss::make_series(std::vector<bool>{true, true, false, true}));
+  const auto aligned = right.ts().align_to(right_axis, left_axis, TsAlignMode::Exact);
+  // the first left 00:00 takes the first right 00:00 (10), the second takes the second (masked), the third has none
+  CHECK(aligned.notnull().as_series().host<bool>() == std::vector<bool>{true, false, false, false, true});
+  CHECK(aligned.as_series().host<double>()[0] == 10.0);
+  CHECK(aligned.as_series().host<double>()[4] == 30.0);
+}
+
+TEST_CASE("Time series: zscore_rolling skips a missing cell, and its own cell is missing", "[timeseries]") {
+  using pluss::table::Shelf;
+  const Shelf values(pluss::make_series(std::vector<double>{10.0, 20.0, 30.0, 40.0, 50.0}),
+                     pluss::make_series(std::vector<bool>{true, false, true, true, true}));
+  const auto z = values.ts().zscore_rolling(3);
+  CHECK(z.notnull().as_series().host<bool>() == std::vector<bool>{false, false, true, true, true});
+  const auto v = z.as_series().host<double>();
+  CHECK(v[2] == Catch::Approx(0.7071067811865476));
+  CHECK(v[3] == Catch::Approx(0.7071067811865476));
+  CHECK(v[4] == Catch::Approx(1.0));
 }

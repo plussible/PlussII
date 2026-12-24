@@ -26,8 +26,8 @@ values sit in the same places. Group and join results are lined up by key before
 
 ## Coverage
 
-Table 1 counts the public methods of `Shelf`, `DataFrame` and their accessors that this comparison covers. 442 of the
-701 methods are compared and agree, 1 are compared and differ, 175 have a pandas counterpart and are
+Table 1 counts the public methods of `Shelf`, `DataFrame` and their accessors that this comparison covers. 491 of the
+701 methods are compared and agree, 1 are compared and differ, 126 have a pandas counterpart and are
 not compared yet, and 83 have no pandas counterpart (the full list, with the pandas call or the reason for each method, is in
 [`PANDAS_PARITY_COVERAGE.md`](PANDAS_PARITY_COVERAGE.md)).
 
@@ -41,10 +41,10 @@ not compared yet, and 83 have no pandas counterpart (the full list, with the pan
 | DataFrame text | 24 | 23 | 0 | 0 | 1 |
 | Shelf calendar | 32 | 31 | 1 | 0 | 0 |
 | DataFrame calendar | 32 | 32 | 0 | 0 | 0 |
-| Shelf time series | 28 | 8 | 0 | 15 | 5 |
-| DataFrame time series | 33 | 8 | 0 | 19 | 6 |
-| DataFrame resample | 11 | 0 | 0 | 11 | 0 |
-| DataFrame window | 5 | 0 | 0 | 5 | 0 |
+| Shelf time series | 28 | 23 | 0 | 0 | 5 |
+| DataFrame time series | 33 | 26 | 0 | 1 | 6 |
+| DataFrame resample | 11 | 11 | 0 | 0 | 0 |
+| DataFrame window | 5 | 5 | 0 | 0 | 0 |
 | Shelf group | 14 | 13 | 0 | 1 | 0 |
 | DataFrame group | 16 | 15 | 0 | 0 | 1 |
 | Shelf sort | 3 | 0 | 0 | 2 | 1 |
@@ -58,22 +58,22 @@ not compared yet, and 83 have no pandas counterpart (the full list, with the pan
 | DataFrame case selection | 7 | 0 | 0 | 6 | 1 |
 | DataFrame SQL | 2 | 0 | 0 | 0 | 2 |
 | DataFrame prepared SQL | 1 | 0 | 0 | 0 | 1 |
-| **All** | **701** | **442** | **1** | **175** | **83** |
+| **All** | **701** | **491** | **1** | **126** | **83** |
 
 ## Summary
 
-Across 670 calls, 669 agree and 1 do not. The largest relative difference among calls that have values to compare is 5.0e-01 (`span days_reversed`).
-PlussMic was faster in 577 calls, up to two times slower in 81, and more than two times slower in 11. The widest gap is
+Across 739 calls, 738 agree and 1 do not. The largest relative difference among calls that have values to compare is 5.0e-01 (`span days_reversed`).
+PlussMic was faster in 588 calls, up to two times slower in 110, and more than two times slower in 40. The widest gap is
 `stack plain` on a table, at 13.6 times the pandas time, so it is the first call to examine.
-The slowest ten calls are `stack plain` (13.6 times), `fillnull plain` (10.8 times), `pivot plain` (4.6 times), `isnull plain` (3.5 times), `align plain` (3.5 times), `align plain` (3.2 times), `unite plain` (2.9 times), `unite plain` (2.5 times), `freq plain` (2.4 times), `monotonic sorted` (2.3 times).
+The slowest ten calls are `stack plain` (13.6 times), `resampler ffill` (11.4 times), `resampler bfill` (11.3 times), `fillnull plain` (10.8 times), `resampler asfreq` (8.9 times), `align_to backward` (5.9 times), `align_to forward` (5.4 times), `insert_gaps plain` (5.0 times), `resampler last` (4.9 times), `fill_gaps constant` (4.8 times).
 
 ## Where the two libraries differ by design
 
-18 calls are counted as agreeing with a stated difference. A comparison, a logical operation or a similar call on a cell that is
+30 calls are counted as agreeing with a stated difference. A comparison, a logical operation or a similar call on a cell that is
 missing returns a missing cell in PlussMic, and returns false in pandas (true for not-equal). The comparison pages of the
 reference describe this: a missing value is never equal or unequal to anything, including another missing value. For these calls
 the cells that are not missing are compared with the 1e-8 rule, and the missing cells of the result must be exactly the missing cells
-of the input. The calls are: `eq scalar` (table), `ne scalar` (table), `lt scalar` (table), `le scalar` (table), `gt scalar` (table), `ge scalar` (table), `compare scalar` (table), `lt nonstrict` (table), `gt nonstrict` (table), `lt missing` (single column), `eq missing` (single column), `ne missing` (single column), `land frame` (table), `lor frame` (table), `lxor frame` (table), `rand frame` (table), `ror frame` (table), `rxor frame` (table).
+of the input. The calls are: `eq scalar` (table), `ne scalar` (table), `lt scalar` (table), `le scalar` (table), `gt scalar` (table), `ge scalar` (table), `compare scalar` (table), `lt nonstrict` (table), `gt nonstrict` (table), `lt missing` (single column), `eq missing` (single column), `ne missing` (single column), `land frame` (table), `lor frame` (table), `lxor frame` (table), `rand frame` (table), `ror frame` (table), `rxor frame` (table), `eq exact` (single column), `eq exact` (table), `ne exact` (single column), `ne exact` (table), `lt exact` (single column), `lt exact` (table), `le exact` (single column), `le exact` (table), `gt exact` (single column), `gt exact` (table), `ge exact` (single column), `ge exact` (table).
 
 Two pandas behaviours are not reproduced by PlussMic and are not counted as differences. `DataFrame.cov(ddof=0)` in pandas uses
 `ddof=1` whenever the frame holds a missing value, as its documentation says, while PlussMic's `DataFrame::covar` applies `ddof` always, so
@@ -1665,6 +1665,175 @@ cell reads NULL in the engine and NaN in pandas.
 | `join second_source` | table | 303.84 | 56.96 | 0.19 |
 | `join left` | table | 324.39 | 63.95 | 0.20 |
 
+## Time series on two axes: arithmetic and comparison, reindexing, gap filling, sorting by time, z-scores, weighted windows, resampling
+
+These calls run on a column of 200,000 observations about a minute apart, never at an exact multiple of it, with a masked cell in one row of 13 and a
+gap of fifty minutes after every thousand rows, so five-minute buckets include empty ones. The second axis holds every second instant of the first (exact
+matches), or the same instants 25 seconds later (no exact match, for the as-of modes: backward, forward and nearest). Arithmetic and comparison across two
+axes pair the cells by instant, as pandas does when it reindexes the right side onto the left; a comparison is missing where either side is missing or has no
+instant to match, and pandas answers false there. Gap filling takes pandas's `ffill` and `bfill` of the same column. The z-score uses a window of 20 rows
+with the sample deviation, as pandas's rolling `std`. A resampled sum or mean skips a missing cell, a bucket with no observation sums to 0 (pandas the
+same) and has no mean. The grouped window calls take the trailing two hours of each of 2,000 groups; the pandas side finds each group's last instant and
+aggregates what lies after two hours before it. The frame calls run on two columns.
+
+Defects found by this family and fixed: a resampled `sum` or `mean` returned a missing bucket whenever one cell of the bucket was missing, where the other
+aggregates and pandas skip it (a test and the reference page cover it); `zscore_rolling` did the same for every window that held a missing cell, and it now
+skips the cell as `rolling` does; the Shelf reference page called its deviation a population deviation although the code, `rolling` and pandas all use the sample deviation.
+The speed ratios of the first run (gap filling about 270 times, arithmetic across two axes 8 times, the z-score 13 times) came from a doubling scan that
+reads the whole column 17 times, two hash tables of vectors built for every exact match, and a window statistic that costs 27 to 51 ms for 200,000 cells;
+each now runs in one pass over the column. The calls that stay above 2 times pandas are the as-of alignments (3 to 6 times: the matching kernel validates that the axes are ordered
+and the gather runs per column) and the resampler's `ffill`, `bfill` and `asfreq` (9 to 11 times, which repeat that matching for every column).
+
+69 of the 69 calls in this family agree. Table 28 gives the accuracy of each call and Table 29 its time.
+
+**Table 28. Accuracy: time series on two axes: arithmetic and comparison, reindexing, gap filling, sorting by time, z-scores, weighted windows, resampling, PlussMic against pandas**
+
+| Call | Object | Result length | Largest absolute difference | Largest relative difference | Result |
+| --- | --- | --- | --- | --- | --- |
+| `add exact` | single column | 100000 | 0 | 0 | agree |
+| `add exact` | table | 200000 | 0 | 0 | agree |
+| `sub exact` | single column | 100000 | 0 | 0 | agree |
+| `sub exact` | table | 200000 | 0 | 0 | agree |
+| `mul exact` | single column | 100000 | 0 | 0 | agree |
+| `mul exact` | table | 200000 | 0 | 0 | agree |
+| `div exact` | single column | 100000 | 0 | 0 | agree |
+| `div exact` | table | 200000 | 0 | 0 | agree |
+| `eq exact` | single column | 100000 | 0 | 0 | agree; missing cells stay missing |
+| `eq exact` | table | 200000 | 0 | 0 | agree; missing cells stay missing |
+| `ne exact` | single column | 100000 | 0 | 0 | agree; missing cells stay missing |
+| `ne exact` | table | 200000 | 0 | 0 | agree; missing cells stay missing |
+| `lt exact` | single column | 100000 | 0 | 0 | agree; missing cells stay missing |
+| `lt exact` | table | 200000 | 0 | 0 | agree; missing cells stay missing |
+| `le exact` | single column | 100000 | 0 | 0 | agree; missing cells stay missing |
+| `le exact` | table | 200000 | 0 | 0 | agree; missing cells stay missing |
+| `gt exact` | single column | 100000 | 0 | 0 | agree; missing cells stay missing |
+| `gt exact` | table | 200000 | 0 | 0 | agree; missing cells stay missing |
+| `ge exact` | single column | 100000 | 0 | 0 | agree; missing cells stay missing |
+| `ge exact` | table | 200000 | 0 | 0 | agree; missing cells stay missing |
+| `add backward` | single column | 100000 | 0 | 0 | agree |
+| `add backward` | table | 200000 | 0 | 0 | agree |
+| `align_to exact` | single column | 200000 | 0 | 0 | agree |
+| `align_to backward` | single column | 200000 | 0 | 0 | agree |
+| `align_to forward` | single column | 200000 | 0 | 0 | agree |
+| `align_to nearest` | single column | 200000 | 0 | 0 | agree |
+| `align_to exact` | table | 200000 | 0 | 0 | agree |
+| `align_to backward` | table | 200000 | 0 | 0 | agree |
+| `align_to forward` | table | 200000 | 0 | 0 | agree |
+| `align_to nearest` | table | 200000 | 0 | 0 | agree |
+| `fill_gaps forward` | single column | 200000 | 0 | 0 | agree |
+| `fill_gaps backward` | single column | 200000 | 0 | 0 | agree |
+| `fill_gaps zero` | single column | 200000 | 0 | 0 | agree |
+| `fill_gaps constant` | single column | 200000 | 0 | 0 | agree |
+| `fill_gaps forward` | table | 200000 | 0 | 0 | agree |
+| `fill_gaps backward` | table | 200000 | 0 | 0 | agree |
+| `fill_gaps zero` | table | 200000 | 0 | 0 | agree |
+| `sort ascending` | single column | 200000 | 0 | 0 | agree |
+| `sort descending` | single column | 200000 | 0 | 0 | agree |
+| `sort ascending` | table | 200000 | 0 | 0 | agree |
+| `sort descending` | table | 200000 | 0 | 0 | agree |
+| `zscore_rolling plain` | single column | 200000 | 9.6e-13 | 6.4e-13 | agree |
+| `zscore_rolling plain` | table | 200000 | 9.6e-13 | 6.4e-13 | agree |
+| `weigh mean` | table | 200000 | 5.7e-14 | 3.1e-16 | agree |
+| `resample sum` | single column | 41991 | 1.1e-13 | 3.4e-16 | agree |
+| `resample mean` | single column | 41991 | 2.8e-14 | 4.2e-16 | agree |
+| `resample count` | single column | 41991 | 0 | 0 | agree |
+| `resample first` | single column | 41991 | 0 | 0 | agree |
+| `resample max` | single column | 3500 | 0 | 0 | agree |
+| `resample sum` | table | 41991 | 2.3e-13 | 3.4e-16 | agree |
+| `resample mean` | table | 41991 | 5.7e-14 | 4.2e-16 | agree |
+| `asfreq last` | table | 41991 | 0 | 0 | agree |
+| `insert_gaps plain` | table | 41991 | 0 | 0 | agree |
+| `window mean` | table | 2000 | 0 | 0 | agree |
+| `window sum` | table | 2000 | 0 | 0 | agree |
+| `window min` | table | 2000 | 0 | 0 | agree |
+| `window max` | table | 2000 | 0 | 0 | agree |
+| `window count` | table | 2000 | 0 | 0 | agree |
+| `resampler sum` | table | 41991 | 2.3e-13 | 3.4e-16 | agree |
+| `resampler mean` | table | 41991 | 5.7e-14 | 4.2e-16 | agree |
+| `resampler min` | table | 41991 | 0 | 0 | agree |
+| `resampler max` | table | 41991 | 0 | 0 | agree |
+| `resampler first` | table | 41991 | 0 | 0 | agree |
+| `resampler last` | table | 41991 | 0 | 0 | agree |
+| `resampler count` | table | 41991 | 0 | 0 | agree |
+| `resampler asfreq` | table | 41991 | 0 | 0 | agree |
+| `resampler ffill` | table | 41991 | 0 | 0 | agree |
+| `resampler bfill` | table | 41991 | 0 | 0 | agree |
+| `resampler nearest` | table | 41991 | 0 | 0 | agree |
+
+**Table 29. Performance: time series on two axes: arithmetic and comparison, reindexing, gap filling, sorting by time, z-scores, weighted windows, resampling, 1,000,000 values**
+
+| Call | Object | pandas (ms) | PlussMic (ms) | PlussMic divided by pandas |
+| --- | --- | --- | --- | --- |
+| `add exact` | single column | 1.41 | 2.38 | 1.69 |
+| `add exact` | table | 3.71 | 6.49 | 1.75 |
+| `sub exact` | single column | 1.38 | 2.04 | 1.48 |
+| `sub exact` | table | 3.65 | 6.38 | 1.75 |
+| `mul exact` | single column | 1.41 | 2.03 | 1.44 |
+| `mul exact` | table | 3.67 | 6.55 | 1.79 |
+| `div exact` | single column | 1.37 | 1.99 | 1.45 |
+| `div exact` | table | 3.71 | 6.40 | 1.73 |
+| `eq exact` | single column | 1.86 | 1.97 | 1.06 |
+| `eq exact` | table | 4.64 | 6.32 | 1.36 |
+| `ne exact` | single column | 1.72 | 1.96 | 1.14 |
+| `ne exact` | table | 5.27 | 6.49 | 1.23 |
+| `lt exact` | single column | 1.78 | 1.98 | 1.11 |
+| `lt exact` | table | 4.48 | 6.71 | 1.50 |
+| `le exact` | single column | 1.67 | 2.00 | 1.19 |
+| `le exact` | table | 4.59 | 6.36 | 1.39 |
+| `gt exact` | single column | 1.72 | 1.92 | 1.12 |
+| `gt exact` | table | 4.57 | 6.54 | 1.43 |
+| `ge exact` | single column | 1.67 | 1.97 | 1.18 |
+| `ge exact` | table | 5.11 | 6.55 | 1.28 |
+| `add backward` | single column | 0.53 | 1.79 | 3.36 |
+| `add backward` | table | 1.12 | 4.07 | 3.64 |
+| `align_to exact` | single column | 3.14 | 2.51 | 0.80 |
+| `align_to backward` | single column | 0.67 | 2.64 | 3.96 |
+| `align_to forward` | single column | 0.68 | 2.47 | 3.66 |
+| `align_to nearest` | single column | 4.37 | 2.91 | 0.66 |
+| `align_to exact` | table | 3.62 | 5.38 | 1.49 |
+| `align_to backward` | table | 0.89 | 5.25 | 5.88 |
+| `align_to forward` | table | 0.92 | 5.01 | 5.41 |
+| `align_to nearest` | table | 4.66 | 5.62 | 1.21 |
+| `fill_gaps forward` | single column | 0.17 | 0.14 | 0.85 |
+| `fill_gaps backward` | single column | 0.17 | 0.35 | 2.14 |
+| `fill_gaps zero` | single column | 0.23 | 0.92 | 3.92 |
+| `fill_gaps constant` | single column | 0.19 | 0.93 | 4.82 |
+| `fill_gaps forward` | table | 0.88 | 0.71 | 0.80 |
+| `fill_gaps backward` | table | 0.89 | 0.27 | 0.30 |
+| `fill_gaps zero` | table | 0.50 | 1.56 | 3.09 |
+| `sort ascending` | single column | 14.35 | 7.55 | 0.53 |
+| `sort descending` | single column | 14.00 | 8.34 | 0.60 |
+| `sort ascending` | table | 14.95 | 7.60 | 0.51 |
+| `sort descending` | table | 14.05 | 8.35 | 0.59 |
+| `zscore_rolling plain` | single column | 5.36 | 5.12 | 0.96 |
+| `zscore_rolling plain` | table | 5.26 | 5.17 | 0.98 |
+| `weigh mean` | table | 0.77 | 3.18 | 4.14 |
+| `resample sum` | single column | 3.74 | 3.92 | 1.05 |
+| `resample mean` | single column | 3.33 | 5.28 | 1.58 |
+| `resample count` | single column | 2.59 | 3.17 | 1.22 |
+| `resample first` | single column | 2.23 | 4.66 | 2.09 |
+| `resample max` | single column | 1.84 | 3.45 | 1.88 |
+| `resample sum` | table | 3.56 | 6.41 | 1.80 |
+| `resample mean` | table | 3.05 | 9.20 | 3.01 |
+| `asfreq last` | table | 2.35 | 10.71 | 4.55 |
+| `insert_gaps plain` | table | 1.93 | 9.57 | 4.96 |
+| `window mean` | table | 3.05 | 10.59 | 3.48 |
+| `window sum` | table | 2.94 | 10.68 | 3.63 |
+| `window min` | table | 2.95 | 10.64 | 3.61 |
+| `window max` | table | 2.86 | 10.68 | 3.73 |
+| `window count` | table | 2.96 | 10.59 | 3.58 |
+| `resampler sum` | table | 3.61 | 6.46 | 1.79 |
+| `resampler mean` | table | 3.06 | 9.21 | 3.01 |
+| `resampler min` | table | 2.63 | 5.67 | 2.15 |
+| `resampler max` | table | 2.69 | 5.66 | 2.11 |
+| `resampler first` | table | 2.50 | 7.70 | 3.07 |
+| `resampler last` | table | 2.14 | 10.58 | 4.94 |
+| `resampler count` | table | 2.96 | 5.19 | 1.76 |
+| `resampler asfreq` | table | 1.08 | 9.56 | 8.87 |
+| `resampler ffill` | table | 0.61 | 6.94 | 11.36 |
+| `resampler bfill` | table | 0.61 | 6.85 | 11.31 |
+| `resampler nearest` | table | 1.64 | 7.01 | 4.28 |
+
 
 ## Differences found and fixed
 
@@ -1688,9 +1857,9 @@ against the running recursion. The rows in this report are from the run after th
 ## Speed fixes
 
 A first run showed calls that were many times slower than pandas. Each was traced to its cause and fixed in the library, with a test; the
-rows in this report are from the run after the fixes. Table 28 lists the ratio (PlussMic time over pandas time) before and after.
+rows in this report are from the run after the fixes. Table 30 lists the ratio (PlussMic time over pandas time) before and after.
 
-**Table 28. Performance: calls that were slower than pandas, before and after the fixes**
+**Table 30. Performance: calls that were slower than pandas, before and after the fixes**
 | Family | Group | Call | Ratio before | Ratio after | PlussMic ms before | PlussMic ms after |
 | --- | --- | --- | ---: | ---: | ---: | ---: |
 | core | frame | `filter` | 127.1 | 0.49 | 848.00 | 2.39 |
@@ -1823,6 +1992,18 @@ rows in this report are from the run after the fixes. Table 28 lists the ratio (
 | window | frame | `log_returns__positive` | 4.4 | 0.95 | 38.70 | 8.37 |
 | window | frame | `rolling__min` | 1.9 | 0.44 | 53.67 | 12.50 |
 | window | frame | `rolling__max` | 2.0 | 0.47 | 54.31 | 13.10 |
+| ts | series | `fill_gaps__forward` | 267.4 | 0.85 | 72.21 | 0.14 |
+| ts | series | `fill_gaps__backward` | 278.1 | 2.14 | 72.30 | 0.35 |
+| ts | frame | `fill_gaps__forward` | 158.9 | 0.80 | 149.36 | 0.71 |
+| ts | frame | `fill_gaps__backward` | 149.1 | 0.30 | 149.06 | 0.27 |
+| ts | series | `zscore_rolling__plain` | 13.1 | 0.96 | 86.41 | 5.12 |
+| ts | frame | `zscore_rolling__plain` | 12.1 | 0.98 | 85.45 | 5.17 |
+| ts | series | `add__exact` | 8.1 | 1.69 | 12.99 | 2.38 |
+| ts | series | `div__exact` | 8.6 | 1.45 | 13.00 | 1.99 |
+| ts | frame | `add__exact` | 9.0 | 1.75 | 38.22 | 6.49 |
+| ts | frame | `align_to__exact` | 9.9 | 1.49 | 40.23 | 5.38 |
+| ts | frame | `asfreq__last` | 14.8 | 4.55 | 38.06 | 10.71 |
+| ts | frame | `insert_gaps__plain` | 15.5 | 4.96 | 31.86 | 9.57 |
 
 The causes were these.
 
@@ -1955,6 +2136,7 @@ env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family resh
 env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family merge --rows 1000000 --repeats 5
 env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family labels --rows 1000000 --repeats 5
 env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family sql --rows 1000000 --repeats 5
+env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family ts --rows 1000000 --repeats 5
 python3 PlussMic/benchmarks/pandas_parity/report.py
 ```
 

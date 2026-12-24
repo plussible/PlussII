@@ -496,83 +496,83 @@ or *unresolved* (not yet compared, or a difference nobody has judged).
 | DataFrame calendar | `weekend` | `df.dt.weekday >= 5` | compared, agrees | agrees | `weekend plain` |
 | DataFrame calendar | `year` | `df.dt.year` | compared, agrees | agrees | `year plain` |
 | DataFrame calendar | `yearday` | `df.dt.dayofyear` | compared, agrees | agrees | `yearday plain` |
-| Shelf time series | `add` | `s1.add(o2)` | not yet compared | unresolved: not yet compared |  |
-| Shelf time series | `align_to` | `s.reindex(target, method=m)` | not yet compared | unresolved: not yet compared |  |
+| Shelf time series | `add` | `s1.add(o2)` | compared, agrees | agrees | `add exact`, `add backward` |
+| Shelf time series | `align_to` | `s.reindex(target, method=m)` | compared, agrees | agrees | `align_to exact`, `align_to backward`, `align_to forward`, `align_to nearest` |
 | Shelf time series | `calendar` | builds year, month, day, hour and weekday columns from the axis in one call; pandas gives each with .dt | no pandas equivalent | by design: no counterpart |  |
 | Shelf time series | `diff` | `s.diff()` | compared, agrees | agrees | `diff`, `diff three` |
-| Shelf time series | `div` | `s1.div(o2)` | not yet compared | unresolved: not yet compared |  |
-| Shelf time series | `eq` | `s1.eq(o2)` | not yet compared | unresolved: not yet compared |  |
+| Shelf time series | `div` | `s1.div(o2)` | compared, agrees | agrees | `div exact` |
+| Shelf time series | `eq` | `s1.eq(o2)` | compared, agrees | agrees; by design, a missing input stays missing where pandas answers false | `eq exact` |
 | Shelf time series | `ewm` | `s.ewm(alpha=a).mean()` | compared, agrees | agrees | `ewm_mean`, `ewm std`, `ewm var`, `ewm not_adjusted`, `ewm ignore_nulls`, `ewm alpha_large` |
 | Shelf time series | `expanding` | `s.expanding().mean()` | compared, agrees | agrees | `expanding mean`, `expanding sum`, `expanding max` |
-| Shelf time series | `fill_gaps` | `s.asfreq(f).ffill()` | not yet compared | unresolved: not yet compared |  |
-| Shelf time series | `ge` | `s1.ge(o2)` | not yet compared | unresolved: not yet compared |  |
+| Shelf time series | `fill_gaps` | `s.asfreq(f).ffill()` | compared, agrees | agrees | `fill_gaps forward`, `fill_gaps backward`, `fill_gaps zero`, `fill_gaps constant` |
+| Shelf time series | `ge` | `s1.ge(o2)` | compared, agrees | agrees; by design, a missing input stays missing where pandas answers false | `ge exact` |
 | Shelf time series | `grouped` | time-series operations inside groups; pandas does this with groupby plus rolling | no pandas equivalent | by design: no counterpart |  |
-| Shelf time series | `gt` | `s1.gt(o2)` | not yet compared | unresolved: not yet compared |  |
+| Shelf time series | `gt` | `s1.gt(o2)` | compared, agrees | agrees; by design, a missing input stays missing where pandas answers false | `gt exact` |
 | Shelf time series | `lag` | `s.shift(k)` | compared, agrees | agrees | `lag one`, `lag five` |
 | Shelf time series | `lag_block` | several lags as columns in one call; pandas needs shift in a loop | no pandas equivalent | by design: no counterpart |  |
-| Shelf time series | `le` | `s1.le(o2)` | not yet compared | unresolved: not yet compared |  |
+| Shelf time series | `le` | `s1.le(o2)` | compared, agrees | agrees; by design, a missing input stays missing where pandas answers false | `le exact` |
 | Shelf time series | `lead` | `s.shift(-k)` | compared, agrees | agrees | `lead one`, `lead five` |
 | Shelf time series | `log_returns` | `np.log(o).diff()` | compared, agrees | agrees | `log_returns positive` |
-| Shelf time series | `lt` | `s1.lt(o2)` | not yet compared | unresolved: not yet compared |  |
-| Shelf time series | `mul` | `s1.mul(o2)` | not yet compared | unresolved: not yet compared |  |
-| Shelf time series | `ne` | `s1.ne(o2)` | not yet compared | unresolved: not yet compared |  |
-| Shelf time series | `resample` | `s.resample(f).agg(op)` | not yet compared | unresolved: not yet compared |  |
+| Shelf time series | `lt` | `s1.lt(o2)` | compared, agrees | agrees; by design, a missing input stays missing where pandas answers false | `lt exact` |
+| Shelf time series | `mul` | `s1.mul(o2)` | compared, agrees | agrees | `mul exact` |
+| Shelf time series | `ne` | `s1.ne(o2)` | compared, agrees | agrees; by design, a missing input stays missing where pandas answers false | `ne exact` |
+| Shelf time series | `resample` | `s.resample(f).agg(op)` | compared, agrees | agrees | `resample sum`, `resample mean`, `resample count`, `resample first`, `resample max` |
 | Shelf time series | `returns` | `s.pct_change()` | compared, agrees | agrees | `returns positive`, `returns five` |
 | Shelf time series | `rolling` | `s.rolling(n).mean()` | compared, agrees | agrees | `rolling_mean`, `rolling sum`, `rolling min`, `rolling max`, `rolling std`, `rolling var`, `rolling mean_wide`, `rolling sum_min_count` |
 | Shelf time series | `rolling_block` | several windows and statistics as columns in one call; pandas needs rolling in a loop | no pandas equivalent | by design: no counterpart |  |
-| Shelf time series | `sort` | `s.sort_index()` | not yet compared | unresolved: not yet compared |  |
-| Shelf time series | `sub` | `s1.sub(o2)` | not yet compared | unresolved: not yet compared |  |
+| Shelf time series | `sort` | `s.sort_index()` | compared, agrees | agrees | `sort ascending`, `sort descending` |
+| Shelf time series | `sub` | `s1.sub(o2)` | compared, agrees | agrees | `sub exact` |
 | Shelf time series | `timed` | runs a function on the series with its axis attached; no counterpart | no pandas equivalent | by design: no counterpart |  |
-| Shelf time series | `zscore_rolling` | `(o - s.rolling(n).mean()) / s.rolling(n).std()` | not yet compared | unresolved: not yet compared |  |
-| DataFrame time series | `add` | `df1.add(o2)` | not yet compared | unresolved: not yet compared |  |
-| DataFrame time series | `align_to` | `df.reindex(target, method=m)` | not yet compared | unresolved: not yet compared |  |
-| DataFrame time series | `asfreq` | `df.asfreq(f)` | not yet compared | unresolved: not yet compared |  |
+| Shelf time series | `zscore_rolling` | `(o - s.rolling(n).mean()) / s.rolling(n).std()` | compared, agrees | agrees | `zscore_rolling plain` |
+| DataFrame time series | `add` | `df1.add(o2)` | compared, agrees | agrees | `add exact`, `add backward` |
+| DataFrame time series | `align_to` | `df.reindex(target, method=m)` | compared, agrees | agrees | `align_to exact`, `align_to backward`, `align_to forward`, `align_to nearest` |
+| DataFrame time series | `asfreq` | `df.asfreq(f)` | compared, agrees | agrees | `asfreq last` |
 | DataFrame time series | `bounded` | window with per-row bounds given by a function; pandas has no equivalent | no pandas equivalent | by design: no counterpart |  |
 | DataFrame time series | `calendar` | builds year, month, day, hour and weekday columns from the axis in one call; pandas gives each with .dt | no pandas equivalent | by design: no counterpart |  |
 | DataFrame time series | `diff` | `df.diff()` | compared, agrees | agrees | `diff one` |
-| DataFrame time series | `div` | `df1.div(o2)` | not yet compared | unresolved: not yet compared |  |
-| DataFrame time series | `eq` | `df1.eq(o2)` | not yet compared | unresolved: not yet compared |  |
+| DataFrame time series | `div` | `df1.div(o2)` | compared, agrees | agrees | `div exact` |
+| DataFrame time series | `eq` | `df1.eq(o2)` | compared, agrees | agrees; by design, a missing input stays missing where pandas answers false | `eq exact` |
 | DataFrame time series | `ewm` | `df.ewm(alpha=a).mean()` | compared, agrees | agrees | `ewm mean` |
 | DataFrame time series | `expanding` | `df.expanding().mean()` | compared, agrees | agrees | `expanding mean` |
-| DataFrame time series | `fill_gaps` | `df.asfreq(f).ffill()` | not yet compared | unresolved: not yet compared |  |
-| DataFrame time series | `ge` | `df1.ge(o2)` | not yet compared | unresolved: not yet compared |  |
+| DataFrame time series | `fill_gaps` | `df.asfreq(f).ffill()` | compared, agrees | agrees | `fill_gaps forward`, `fill_gaps backward`, `fill_gaps zero` |
+| DataFrame time series | `ge` | `df1.ge(o2)` | compared, agrees | agrees; by design, a missing input stays missing where pandas answers false | `ge exact` |
 | DataFrame time series | `grouped` | time-series operations inside groups; pandas does this with groupby plus rolling | no pandas equivalent | by design: no counterpart |  |
-| DataFrame time series | `gt` | `df1.gt(o2)` | not yet compared | unresolved: not yet compared |  |
-| DataFrame time series | `insert_gaps` | `df.asfreq(f)` | not yet compared | unresolved: not yet compared |  |
+| DataFrame time series | `gt` | `df1.gt(o2)` | compared, agrees | agrees; by design, a missing input stays missing where pandas answers false | `gt exact` |
+| DataFrame time series | `insert_gaps` | `df.asfreq(f)` | compared, agrees | agrees | `insert_gaps plain` |
 | DataFrame time series | `lag` | `df.shift(k)` | compared, agrees | agrees | `lag one` |
 | DataFrame time series | `lag_block` | several lags as columns in one call; pandas needs shift in a loop | no pandas equivalent | by design: no counterpart |  |
-| DataFrame time series | `le` | `df1.le(o2)` | not yet compared | unresolved: not yet compared |  |
+| DataFrame time series | `le` | `df1.le(o2)` | compared, agrees | agrees; by design, a missing input stays missing where pandas answers false | `le exact` |
 | DataFrame time series | `lead` | `df.shift(-k)` | compared, agrees | agrees | `lead five` |
 | DataFrame time series | `log_returns` | `np.log(o).diff()` | compared, agrees | agrees | `log_returns positive` |
-| DataFrame time series | `lt` | `df1.lt(o2)` | not yet compared | unresolved: not yet compared |  |
-| DataFrame time series | `mul` | `df1.mul(o2)` | not yet compared | unresolved: not yet compared |  |
-| DataFrame time series | `ne` | `df1.ne(o2)` | not yet compared | unresolved: not yet compared |  |
-| DataFrame time series | `resample` | `df.resample(f).agg(op)` | not yet compared | unresolved: not yet compared |  |
+| DataFrame time series | `lt` | `df1.lt(o2)` | compared, agrees | agrees; by design, a missing input stays missing where pandas answers false | `lt exact` |
+| DataFrame time series | `mul` | `df1.mul(o2)` | compared, agrees | agrees | `mul exact` |
+| DataFrame time series | `ne` | `df1.ne(o2)` | compared, agrees | agrees; by design, a missing input stays missing where pandas answers false | `ne exact` |
+| DataFrame time series | `resample` | `df.resample(f).agg(op)` | compared, agrees | agrees | `resample sum`, `resample mean` |
 | DataFrame time series | `returns` | `df.pct_change()` | compared, agrees | agrees | `returns positive` |
 | DataFrame time series | `rolling` | `df.rolling(n).mean()` | compared, agrees | agrees | `rolling mean`, `rolling sum`, `rolling min`, `rolling max` |
 | DataFrame time series | `rolling_block` | several windows and statistics as columns in one call; pandas needs rolling in a loop | no pandas equivalent | by design: no counterpart |  |
-| DataFrame time series | `sort` | `df.sort_index()` | not yet compared | unresolved: not yet compared |  |
-| DataFrame time series | `sub` | `df1.sub(o2)` | not yet compared | unresolved: not yet compared |  |
+| DataFrame time series | `sort` | `df.sort_index()` | compared, agrees | agrees | `sort ascending`, `sort descending` |
+| DataFrame time series | `sub` | `df1.sub(o2)` | compared, agrees | agrees | `sub exact` |
 | DataFrame time series | `timed` | runs a function on the series with its axis attached; no counterpart | no pandas equivalent | by design: no counterpart |  |
-| DataFrame time series | `weigh` | `df.rolling(n).apply(weighted mean)` | not yet compared | unresolved: not yet compared |  |
+| DataFrame time series | `weigh` | `df.rolling(n).apply(weighted mean)` | compared, agrees | agrees | `weigh mean` |
 | DataFrame time series | `window` | `df.rolling(n).agg(op)` | not yet compared | unresolved: not yet compared |  |
-| DataFrame time series | `zscore_rolling` | `(o - df.rolling(n).mean()) / df.rolling(n).std()` | not yet compared | unresolved: not yet compared |  |
-| DataFrame resample | `asfreq` | `df.resample(f).asfreq()` | not yet compared | unresolved: not yet compared |  |
-| DataFrame resample | `bfill` | `df.resample(f).bfill()` | not yet compared | unresolved: not yet compared |  |
-| DataFrame resample | `count` | `df.resample(f).count()` | not yet compared | unresolved: not yet compared |  |
-| DataFrame resample | `ffill` | `df.resample(f).ffill()` | not yet compared | unresolved: not yet compared |  |
-| DataFrame resample | `first` | `df.resample(f).first()` | not yet compared | unresolved: not yet compared |  |
-| DataFrame resample | `last` | `df.resample(f).last()` | not yet compared | unresolved: not yet compared |  |
-| DataFrame resample | `max` | `df.resample(f).max()` | not yet compared | unresolved: not yet compared |  |
-| DataFrame resample | `mean` | `df.resample(f).mean()` | not yet compared | unresolved: not yet compared |  |
-| DataFrame resample | `min` | `df.resample(f).min()` | not yet compared | unresolved: not yet compared |  |
-| DataFrame resample | `nearest` | `df.resample(f).nearest()` | not yet compared | unresolved: not yet compared |  |
-| DataFrame resample | `sum` | `df.resample(f).sum()` | not yet compared | unresolved: not yet compared |  |
-| DataFrame window | `count` | `df.rolling(w).count()` | not yet compared | unresolved: not yet compared |  |
-| DataFrame window | `max` | `df.rolling(w).max()` | not yet compared | unresolved: not yet compared |  |
-| DataFrame window | `mean` | `df.rolling(w).mean()` | not yet compared | unresolved: not yet compared |  |
-| DataFrame window | `min` | `df.rolling(w).min()` | not yet compared | unresolved: not yet compared |  |
-| DataFrame window | `sum` | `df.rolling(w).sum()` | not yet compared | unresolved: not yet compared |  |
+| DataFrame time series | `zscore_rolling` | `(o - df.rolling(n).mean()) / df.rolling(n).std()` | compared, agrees | agrees | `zscore_rolling plain` |
+| DataFrame resample | `asfreq` | `df.resample(f).asfreq()` | compared, agrees | agrees | `resampler asfreq` |
+| DataFrame resample | `bfill` | `df.resample(f).bfill()` | compared, agrees | agrees | `resampler bfill` |
+| DataFrame resample | `count` | `df.resample(f).count()` | compared, agrees | agrees | `resampler count` |
+| DataFrame resample | `ffill` | `df.resample(f).ffill()` | compared, agrees | agrees | `resampler ffill` |
+| DataFrame resample | `first` | `df.resample(f).first()` | compared, agrees | agrees | `resampler first` |
+| DataFrame resample | `last` | `df.resample(f).last()` | compared, agrees | agrees | `resampler last` |
+| DataFrame resample | `max` | `df.resample(f).max()` | compared, agrees | agrees | `resampler max` |
+| DataFrame resample | `mean` | `df.resample(f).mean()` | compared, agrees | agrees | `resampler mean` |
+| DataFrame resample | `min` | `df.resample(f).min()` | compared, agrees | agrees | `resampler min` |
+| DataFrame resample | `nearest` | `df.resample(f).nearest()` | compared, agrees | agrees | `resampler nearest` |
+| DataFrame resample | `sum` | `df.resample(f).sum()` | compared, agrees | agrees | `resampler sum` |
+| DataFrame window | `count` | `df.rolling(w).count()` | compared, agrees | agrees | `window count` |
+| DataFrame window | `max` | `df.rolling(w).max()` | compared, agrees | agrees | `window max` |
+| DataFrame window | `mean` | `df.rolling(w).mean()` | compared, agrees | agrees | `window mean` |
+| DataFrame window | `min` | `df.rolling(w).min()` | compared, agrees | agrees | `window min` |
+| DataFrame window | `sum` | `df.rolling(w).sum()` | compared, agrees | agrees | `window sum` |
 | Shelf group | `agg` | `s.groupby(k).agg(spec)` | compared, agrees | agrees | `agg specs` |
 | Shelf group | `by` | `s.groupby(k)` | not yet compared | unresolved: not yet compared |  |
 | Shelf group | `count` | `s.groupby(k).count()` | compared, agrees | agrees | `count plain` |

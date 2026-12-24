@@ -40,6 +40,17 @@ class KeyTable {
     return id;
   }
 
+  // The group of `key`, or -1 when no row had it. Adds nothing.
+  std::int64_t find(std::uint64_t key) const {
+    const auto mask = table_.size() - 1;
+    auto pos = place_(key, bits_);
+    while (table_[pos].group >= 0) {
+      if (table_[pos].key == key) return table_[pos].group;
+      pos = (pos + 1) & mask;
+    }
+    return -1;
+  }
+
   std::size_t size() const { return count_; }
 
  private:

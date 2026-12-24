@@ -15,32 +15,23 @@ Shelf TimeSeriesAccessor::zscore_rolling(std::int64_t window, std::int64_t min_p
 Computes a **rolling z-score**: at each position, `(x - rolling_mean) /
 rolling_std`, using a trailing window of `window` positions ending at (and
 including) that position. The rolling mean and standard deviation are computed
-with a **population** convention (dividing by the window's observed count, not
-count `- 1`) — there is no `ddof` parameter here, unlike
-[`rolling()`](rolling.md)'s `Var`/`Std`. A position is `NULL` if the rolling
+with the **sample** convention (dividing by the window's observed count minus 1,
+the same as [`rolling()`](rolling.md)'s `Std`) — there is no `ddof` parameter
+here. A position is `NULL` if the rolling
 standard deviation isn't usefully positive (`|std| <= epsilon`, including a
 perfectly flat window where `std = 0`), isn't finite, or `x` itself isn't
 finite at that position.
 
-```{important} a single missing value poisons every window it touches
-Unlike [`rolling()`](rolling.md)/[`expanding()`](expanding.md)/
-[`grouped()`](grouped.md), this method's underlying engine does **not** skip
-missing values within a window — it accumulates every position in the window
-with plain floating-point arithmetic, so one missing entry makes the mean *and*
-std (and therefore the z-score) come back `NULL` for every position whose
-window still contains it, not just that one position. The effect clears on its
-own once the missing position scrolls out of the trailing window. See Example 2.
-```
-
-- The rolling mean/std here always use a **population** convention (divide by
-  count, not count `- 1`) — there's no `ddof` to change that, unlike
-  [`rolling()`](rolling.md)'s `Var`/`Std`.
+- The rolling mean/std here always use the **sample** convention (divide by
+  count `- 1`), the same as [`rolling()`](rolling.md)'s `Std` — there's no `ddof`
+  to change that.
 - A window whose standard deviation is `0` (every value in it identical) — or
   below `epsilon` for any other reason — produces `NULL`, not a division by a
   near-zero number.
-- See the important callout above: a missing value inside a window poisons that
-  window's mean/std entirely, rather than being skipped and shrinking the
-  effective window the way [`rolling()`](rolling.md) does.
+- A missing value inside a window is skipped: the mean and the deviation use
+  the observed cells of the window, as [`rolling()`](rolling.md) does, and
+  `min_periods` counts observed cells. The missing cell's own z-score is
+  `NULL`. See Example 2.
 - `window` must be `> 0`, or it throws `"mov*: window must be > 0"`. `epsilon`
   must be `> 0`, or it throws
   `"subsp::stats::ts::zscore_rolling: epsilon must be > 0"`.
@@ -109,7 +100,7 @@ ptype: Series
 
 ### Example 2
 
-A single masked-missing value poisons every window that still contains it, then clears once it scrolls out.
+A masked-missing value is skipped by every window that contains it; its own position is `NULL`.
 
 <!-- example: table/reference/shelf_ts/zscore_rolling_2.cpp -->
 ```cpp
@@ -134,8 +125,8 @@ Output
 ```text
 0  NULL
 1  NULL
-2  NULL
-3  NULL
+2  0.7071067812
+3  0.7071067812
 4  1
 ptype: Series
 ```

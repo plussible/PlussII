@@ -86,7 +86,7 @@ def pandas_ops(an, b, k, family="core"):
         ("frame", "rank"): lambda: frm(ab.rank()), ("frame", "drop_duplicates"): lambda: frm(df.drop_duplicates(subset=["k"])),
     }
     return {"core": lambda: core, "elementwise": lambda: elementwise_ops(an, b, k), "reductions": lambda: reduction_ops(an, b, k),
-            "text": lambda: text_ops(an, b, k), "calendar": lambda: calendar_ops(an, b, k), "missing": lambda: missing_ops(an, b, k), "group": lambda: group_ops(an, b, k), "sort": lambda: sort_ops(an, b, k), "window": lambda: window_ops(an, b, k), "reshape": lambda: reshape_ops(an, b, k), "merge": lambda: merge_ops(an, b, k), "labels": lambda: labels_ops(an, b, k), "sql": lambda: sql_ops(an, b, k)}[family]()
+            "text": lambda: text_ops(an, b, k), "calendar": lambda: calendar_ops(an, b, k), "missing": lambda: missing_ops(an, b, k), "group": lambda: group_ops(an, b, k), "sort": lambda: sort_ops(an, b, k), "window": lambda: window_ops(an, b, k), "reshape": lambda: reshape_ops(an, b, k), "merge": lambda: merge_ops(an, b, k), "labels": lambda: labels_ops(an, b, k), "sql": lambda: sql_ops(an, b, k), "ts": lambda: ts_ops(an, b, k)}[family]()
 
 
 class Lazy:
@@ -222,6 +222,90 @@ def sql_ops(an, b, k):
     F("select__distinct", "SELECT DISTINCT k FROM df ORDER BY k")
     F("join__second_source", "SELECT df.id AS id, r.x AS x FROM df JOIN r ON df.k = r.k ORDER BY df.id", True)
     F("join__left", "SELECT df.id AS id, r.x AS x FROM df LEFT JOIN r ON df.k = r.k ORDER BY df.id", True)
+    return ops
+
+
+def ts_ops(an, b, k):
+    rows = min(len(an), 200000)
+    i = np.arange(rows, dtype=np.int64)
+    left_ns = (1600000000 + i * 60 + (i * 7) % 13 + (i // 1000) * 3000) * 10**9
+    av = ((i * 37) % 1009) / 7.0 + 1.0
+    bv = ((i * 91) % 1013) / 3.0 + 1.0
+    av = np.where((i % 13) == 5, np.nan, av)
+    j = np.arange(rows // 2, dtype=np.int64)
+    right_ns = left_ns[2 * j]
+    off_ns = right_ns + 25 * 10**9
+    wv = ((j * 53) % 997) / 5.0 + 1.0
+    p = (i * 7919) % rows
+    ix = lambda ns: pd.DatetimeIndex(pd.to_datetime(ns, unit="ns"))
+    L, R, O, U = ix(left_ns), ix(right_ns), ix(off_ns), ix(left_ns[p])
+    a_s, b_s = pd.Series(av, index=L), pd.Series(bv, index=L)
+    w_s, w_o = pd.Series(wv, index=R), pd.Series(wv, index=O)
+    half = rows // 2
+    a_h = a_s.iloc[:half]
+    shuf = pd.Series(bv[p], index=U)
+    lf = pd.DataFrame({"a": av, "b": bv}, index=L)
+    rf = pd.DataFrame({"a": wv, "b": wv * 2.0}, index=R)
+    of = pd.DataFrame({"a": wv, "b": wv * 2.0}, index=O)
+    uf = pd.DataFrame({"v": bv[p]}, index=U)
+    val = lambda x: {"value": np.asarray(x, dtype=np.float64)}
+    frm = lambda d: {c: d[c].to_numpy(dtype=np.float64) for c in d.columns}
+    ops = {}
+    S = lambda nm, fn: ops.__setitem__(("series", nm), fn)
+    F = lambda nm, fn: ops.__setitem__(("frame", nm), fn)
+    other = lambda: w_s.reindex(a_h.index)
+    for nm, fn in [("add", lambda x, y: x + y), ("sub", lambda x, y: x - y), ("mul", lambda x, y: x * y), ("div", lambda x, y: x / y),
+                   ("eq", lambda x, y: x == y), ("ne", lambda x, y: x != y), ("lt", lambda x, y: x < y), ("le", lambda x, y: x <= y),
+                   ("gt", lambda x, y: x > y), ("ge", lambda x, y: x >= y)]:
+        cmp_op = nm in ("eq", "ne", "lt", "le", "gt", "ge")
+        keep = (lambda res, x, y: res.astype(np.float64).where(x.notna() & y.notna())) if cmp_op else (lambda res, x, y: res)
+        S(nm + "__exact", (lambda fn=fn, keep=keep: (lambda y: val(keep(fn(a_h, y), a_h, y)))(other())))
+        F(nm + "__exact", (lambda fn=fn, keep=keep: (lambda r: {c: keep(fn(lf[c], r[c]), lf[c], r[c]).to_numpy(dtype=np.float64) for c in lf.columns})(rf.reindex(L))))
+    S("add__backward", lambda: val(a_h + w_o.reindex(a_h.index, method="ffill")))
+    F("add__backward", lambda: (lambda r: {c: (lf[c] + r[c]).to_numpy() for c in lf.columns})(of.reindex(L, method="ffill")))
+    S("align_to__exact", lambda: val(w_s.reindex(L))); S("align_to__backward", lambda: val(w_o.reindex(L, method="ffill")))
+    S("align_to__forward", lambda: val(w_o.reindex(L, method="bfill"))); S("align_to__nearest", lambda: val(w_o.reindex(L, method="nearest")))
+    F("align_to__exact", lambda: frm(rf.reindex(L))); F("align_to__backward", lambda: frm(of.reindex(L, method="ffill")))
+    F("align_to__forward", lambda: frm(of.reindex(L, method="bfill"))); F("align_to__nearest", lambda: frm(of.reindex(L, method="nearest")))
+    S("fill_gaps__forward", lambda: val(a_s.ffill())); S("fill_gaps__backward", lambda: val(a_s.bfill()))
+    S("fill_gaps__zero", lambda: val(a_s.fillna(0.0))); S("fill_gaps__constant", lambda: val(a_s.fillna(2.5)))
+    F("fill_gaps__forward", lambda: frm(lf.ffill())); F("fill_gaps__backward", lambda: frm(lf.bfill())); F("fill_gaps__zero", lambda: frm(lf.fillna(0.0)))
+    S("sort__ascending", lambda: val(shuf.sort_index())); S("sort__descending", lambda: val(shuf.sort_index(ascending=False)))
+    F("sort__ascending", lambda: frm(uf.sort_index())); F("sort__descending", lambda: frm(uf.sort_index(ascending=False)))
+    def zscore(x):
+        r = x.rolling(20, min_periods=1)
+        s = r.std()
+        return ((x - r.mean()) / s).where(s > 1e-12)
+    S("zscore_rolling__plain", lambda: val(zscore(b_s)))
+    F("zscore_rolling__plain", lambda: {"b": zscore(b_s).to_numpy()})
+    def weigh():
+        w = [1.0, 2.0, 3.0, 4.0, 5.0]
+        x = bv
+        num = np.zeros(rows); den = np.zeros(rows)
+        for back in range(5):
+            wt = w[4 - back]
+            num[back:] += wt * x[: rows - back]; den[back:] += wt
+        return {"b": num / den}
+    F("weigh__mean", weigh)
+    for nm, fn in [("sum", "sum"), ("mean", "mean"), ("count", "count"), ("first", "first")]:
+        S("resample__" + nm, (lambda fn=fn: val(getattr(a_s.resample("5min"), fn)())))
+    S("resample__max", lambda: val(a_s.resample("1h").max()))
+    F("resample__sum", lambda: frm(lf.resample("5min").sum())); F("resample__mean", lambda: frm(lf.resample("5min").mean()))
+    F("asfreq__last", lambda: frm(lf.resample("5min").last().ffill()))
+    F("insert_gaps__plain", lambda: frm(lf.reindex(lf.resample("5min").asfreq().index)))
+    gid = i % 2000
+    gdf = pd.DataFrame({"g": gid, "value": bv, "t": L})
+    def window(agg):
+        tmax = gdf.groupby("g")["t"].transform("max")
+        inside = gdf[gdf["t"] > tmax - pd.Timedelta(hours=2)]
+        out = getattr(inside.groupby("g")["value"], agg)()
+        return {"g": out.index.to_numpy(dtype=np.float64), agg + "_value": out.to_numpy(dtype=np.float64)}
+    for agg in ("mean", "sum", "min", "max", "count"):
+        F("window__" + agg, (lambda agg=agg: window(agg)))
+    for nm in ("sum", "mean", "min", "max", "first", "last", "count"):
+        F("resampler__" + nm, (lambda nm=nm: frm(getattr(lf.resample("5min"), nm)())))
+    F("resampler__asfreq", lambda: frm(lf.resample("5min").asfreq())); F("resampler__ffill", lambda: frm(lf.resample("5min").ffill()))
+    F("resampler__bfill", lambda: frm(lf.resample("5min").bfill())); F("resampler__nearest", lambda: frm(lf.resample("5min").nearest()))
     return ops
 
 
@@ -840,7 +924,7 @@ def elementwise_ops(an, b, k):
     return ops
 
 
-SORT_ROWS = {"group_sum", "group_mean", "group_count", "merge"}
+SORT_ROWS = {"group_sum", "group_mean", "group_count", "merge", "window__mean", "window__sum", "window__min", "window__max", "window__count"}
 
 
 # Calls whose result is missing where an input cell is missing (by design, see the comparison pages), while pandas
@@ -946,6 +1030,8 @@ def main():
             theirs = theirs.resolve()
         mine = read_pluss(folder, g, op) if ptimes.get((g, op)) is not None else None
         status, mabs, mrel, note = compare(op, mine, theirs, np.isnan(an) if (g, op) in MISSING_PROPAGATES else None)
+        if status == "match" and g in ("series", "frame") and args.family == "ts" and op.split("__")[0] in ("eq", "ne", "lt", "le", "gt", "ge"):
+            status, note = "match (missing by design)", "missing where either side is missing or has no matching instant; pandas answers false there (compared as missing)"
         if status == "match" and (g, op) in MISSING_PROPAGATES:
             status, note = "match (missing by design)", "missing where the input is missing; pandas answers false there"
         rows.append({"family": args.family, "group": g, "op": op, "pandas_ms": t_pd, "pluss_ms": ptimes.get((g, op)), "status": status,

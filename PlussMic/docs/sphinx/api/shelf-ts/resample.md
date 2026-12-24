@@ -27,14 +27,6 @@ method has no lazy/chainable form and no implicit case-labels-as-axis
 shorthand — `axis` and `op` are both always explicit arguments, and the result
 is a plain `{labels, values}` pair rather than a rendered table.
 
-```{important} shares rolling_block()'s missing-value-poisons-the-bucket behavior
-Like [`zscore_rolling()`](zscore_rolling.md) and
-[`rolling_block()`](rolling_block.md), `Sum`/`Mean` here accumulate every
-position in a bucket with plain floating-point arithmetic — one missing entry
-poisons its entire bucket to `NULL`, rather than being skipped and computed
-over the remaining real observations in that bucket.
-```
-
 - Every bucket in the contiguous grid from the data's minimum to maximum tick
   appears in the result, even ones with zero observations — `resample()` never
   silently skips empty periods.
@@ -44,9 +36,9 @@ over the remaining real observations in that bucket.
   StartDay` — the first bucket starts at midnight (in the axis's own time
   zone) on the day of the earliest observation, and each period is
   `[start, start + freq)`.
-- See the important callout above: a missing value inside a bucket poisons
-  that bucket's `Sum`/`Mean` entirely, the same way it does for
-  [`rolling_block()`](rolling_block.md).
+- A missing value inside a bucket is skipped: `Sum` adds only the observed
+  cells and `Mean` divides by the number of observed cells, so a bucket whose
+  cells are all missing sums to `0` and has no mean (`NULL`), like an empty one.
 
 ## Parameters
 
