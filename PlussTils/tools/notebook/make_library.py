@@ -39,6 +39,16 @@ def windows_library(prefix, output):
                 continue
             (data if kind in "DdBbRrCcVv" else code).add(name)
     code -= data
+    # The standard library's own helpers (searching, minimum, reversing over many cells at once) are static code in
+    # msvcprt.lib; a cell that uses a vector calls them, so they are linked in and exported with the rest.
+    helpers = set()
+    for folder in os.environ.get("LIB", "").split(os.pathsep):
+        candidate = os.path.join(folder, "msvcprt.lib")
+        if folder and os.path.isfile(candidate):
+            text = subprocess.run([nm, "-g", "--defined-only", candidate], check=True, capture_output=True, text=True).stdout
+            helpers = {line.split()[-1] for line in text.splitlines() if line.split() and line.split()[-1].startswith("__std_")}
+            break
+    code |= helpers
     if len(code) + len(data) > 65535:
         sys.exit("PlussII has %d names to export, and a DLL holds 65,535" % (len(code) + len(data)))
     definition = os.path.splitext(output)[0] + ".def"
@@ -48,6 +58,7 @@ def windows_library(prefix, output):
         out.writelines("    %s DATA\n" % name for name in sorted(data))
     cmd = [link, "/DLL", "/NOLOGO", "/MACHINE:X64", "/OUT:" + output, "/DEF:" + definition, "/IMPLIB:" + os.path.splitext(output)[0] + ".lib"]
     cmd += ["/WHOLEARCHIVE:" + lib for lib in own] + native
+    cmd += ["/INCLUDE:" + name for name in sorted(helpers)] + (["msvcprt.lib"] if helpers else [])
     cmd += [name + ".lib" for name in ("advapi32", "bcrypt", "crypt32", "secur32", "ws2_32", "iphlpapi", "user32", "gdi32", "comdlg32", "shell32", "kernel32", "winspool", "ole32", "oleaut32", "uuid", "wldap32", "normaliz")]
     subprocess.run(cmd, check=True)
     print("wrote", output, "with", len(code) + len(data), "exported names")
