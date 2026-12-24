@@ -1,0 +1,34 @@
+name: Notebook on Windows probe
+
+# Finds out whether clang-repl, which the notebook kernel runs cells with, works on a Windows machine.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - name: What is installed
+        shell: pwsh
+        run: |
+          Get-Command clang, clang++, clang-repl, lld-link -ErrorAction SilentlyContinue | Format-Table Name, Source, Version
+          Get-ChildItem "C:\Program Files\LLVM\bin" -ErrorAction SilentlyContinue | Select-Object -First 80 | ForEach-Object Name
+          clang --version
+      - name: Try a clang-repl session
+        shell: pwsh
+        continue-on-error: true
+        run: |
+          $repl = (Get-Command clang-repl -ErrorAction SilentlyContinue).Source
+          if (-not $repl) { Write-Output "no clang-repl on this machine"; exit 0 }
+          "int a = 3;`n#include <iostream>`nstd::cout << a * 2 << std::endl;`nint f() { return a + 1; }`nstd::cout << f() << std::endl;" | & $repl
+          Write-Output "exit code $LASTEXITCODE"
+      - name: Try the newest LLVM release
+        shell: pwsh
+        continue-on-error: true
+        run: |
+          choco install llvm --version=20.1.8 --allow-downgrade -y --no-progress 2>&1 | Select-Object -Last 5
+          Get-ChildItem "C:\Program Files\LLVM\bin" | Where-Object Name -match "repl|clang" | ForEach-Object Name
