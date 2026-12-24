@@ -12,7 +12,7 @@ prefix = sys.argv[1]  # <env>\Library
 make_library.visual_studio_environment()
 lib = os.path.join(prefix, "lib")
 clangs = [p for p in glob.glob(os.path.join(lib, "clang*.lib")) if not any(x in os.path.basename(p) for x in ("Tidy", "clangd", "Format", "Index", "Rewrite", "Tooling", "StaticAnalyzer", "Refactor", "Doc", "Include", "Transformer", "Include", "Lsp", "Query", "Move", "Reorder", "Change", "Dependency", "Cpp", "ExtractAPI", "Rename", "Move"))]
-need = ["clangInterpreter", "clangFrontend", "clangCodeGen", "clangSema", "clangParse", "clangAST", "clangLex", "clangBasic",
+need = ["clangInterpreter", "clangFrontendTool", "clangStaticAnalyzerFrontend", "clangStaticAnalyzerCheckers", "clangStaticAnalyzerCore", "clangTooling", "clangToolingCore", "clangToolingInclusions", "clangToolingInclusionsStdlib", "clangFormat", "clangToolingRefactoring", "clangIndex", "clangTransformer", "clangFrontend", "clangCodeGen", "clangSema", "clangParse", "clangAST", "clangLex", "clangBasic",
         "clangDriver", "clangSerialization", "clangAnalysis", "clangEdit", "clangSupport", "clangASTMatchers", "clangAPINotes", "clangARCMigrate",
         "clangRewrite", "clangRewriteFrontend", "clangCrossTU", "clangExtractAPI"]
 libs = [os.path.join(lib, n + ".lib") for n in need if os.path.exists(os.path.join(lib, n + ".lib"))]
@@ -25,7 +25,7 @@ print("system libs", system, [n for n in os.listdir(lib) if any(k in n.lower() f
 compiler = os.path.join(prefix, "bin", "clang++.exe")
 out = os.path.abspath("mini_engine.exe")
 cmd = [compiler, "-std=c++17", "-O1", "-fms-runtime-lib=dll", "-D_CRT_SECURE_NO_WARNINGS", "-w", "-I", os.path.join(prefix, "include"),
-       os.path.join(HERE, "mini_engine.cpp"), "-o", out, "-fuse-ld=lld", "-L", lib] + libs + llvm_libs + system
+       os.path.join(HERE, "mini_engine.cpp"), "-o", out, "-fuse-ld=lld", "-L", lib, "-lversion"] + libs + llvm_libs + system
 done = subprocess.run(cmd, capture_output=True, text=True)
 print("build exit", done.returncode)
 print((done.stdout + done.stderr)[-1800:])
