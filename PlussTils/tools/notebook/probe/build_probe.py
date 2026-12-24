@@ -7,6 +7,8 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 import make_library  # noqa: E402
+import glob as _glob
+from pluss_kernel_paths import runtime_libraries  # noqa: E402
 
 prefix = sys.argv[1]  # <env>\Library
 make_library.visual_studio_environment()
@@ -38,7 +40,8 @@ cells = ['#include <iostream>\n#include <stdexcept>\nnamespace std { class _Face
          'std::cout << "after " << kept << std::endl;']
 env = dict(os.environ)
 env["PATH"] = os.path.join(prefix, "bin") + os.pathsep + env["PATH"]
-done = subprocess.run([out] + base, input="\n".join(cells).encode(), capture_output=True, timeout=300, env=env)
+head = "".join("%lib " + x + "\n" for x in runtime_libraries())
+done = subprocess.run([out] + base, input=(head + "\n".join(cells)).encode(), capture_output=True, timeout=300, env=env)
 print("run exit", hex(done.returncode & 0xFFFFFFFF))
 print(done.stdout.decode(errors="replace")[-800:])
 print(done.stderr.decode(errors="replace")[-1500:])
