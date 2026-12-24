@@ -87,9 +87,8 @@ inline Fit levenberg_marquardt(const ModelFn &model, const Series &y, const Seri
   const double eps = std::numeric_limits<double>::epsilon();
   const Config cfg = Config{}.with_dtype(beta.scalar_type()).with_platform(beta.platform());
   const Series eye = pluss::series::eye(p, cfg);
-  Series jac = detail::jacobian(model, beta, yfit, opt.derivative_step);
   for (int it = 0; it < opt.max_iterations && active.sum().item<double>() > 0.0; ++it) {
-    jac = detail::jacobian(model, beta, yfit, opt.derivative_step);
+    const Series jac = detail::jacobian(model, beta, yfit, opt.derivative_step);
     const Series jt = jac.transpose(1, 2);                                  // [L, P, M]
     const Series jtj = jt.matmul(jac);                                      // [L, P, P]
     const Series diag = jtj.mul(eye).sum(-1, false).clamp(1e-300, 1e300);   // [L, P] (floor keeps a zero column solvable)
@@ -153,25 +152,17 @@ inline Fit levenberg_marquardt(const ModelFn &model, const Series &y, const Seri
 }
 
 // ---- critical values -----------------------------------------------------------------------------------------------------
-// Student t quantile for probability q and degrees of freedom nu by bisection on the CDF
+// Student t quantile for probability q and degrees of freedom nu
 inline double student_t_quantile(double q, double nu) {
   dynamics::require(q > 0.0 && q < 1.0 && nu > 0.0 && std::isfinite(nu), "student_t_quantile: need 0 < q < 1 and nu > 0");
-  const pluss::subsp::stats::distr::StudentT t{nu, 0.0, 1.0};
-  const auto cdf = [&](const Series &x) { return t.cdf(x).sub(q); };
-  const Series lo = pluss::make_series(std::vector<double>{-1e3}, {1}).to(pluss::ScalarType::Float64), hi = pluss::make_series(std::vector<double>{1e3}, {1}).to(pluss::ScalarType::Float64);
-  roots::Options opt;
-  opt.max_iterations = 200;
-  return roots::bisect(cdf, lo, hi, opt).root.host<double>().front();
+  const Series p = pluss::make_series(std::vector<double>{q}, {1}).to(pluss::ScalarType::Float64);
+  return pluss::subsp::stats::distr::icdf(pluss::subsp::stats::distr::dst::StudentT, p, {nu, 0.0, 1.0}).items<double>().front();
 }
-// chi-square quantile (integer degrees of freedom) by bisection on the CDF
+// chi-square quantile (integer degrees of freedom) for probability q
 inline double chi2_quantile(double q, std::int64_t dof) {
   dynamics::require(q > 0.0 && q < 1.0 && dof > 0, "chi2_quantile: need 0 < q < 1 and dof > 0");
-  const pluss::subsp::stats::distr::ChiSquare c{dof};
-  const auto cdf = [&](const Series &x) { return c.cdf(x).sub(q); };
-  const Series lo = pluss::make_series(std::vector<double>{1e-12}, {1}).to(pluss::ScalarType::Float64), hi = pluss::make_series(std::vector<double>{1e3}, {1}).to(pluss::ScalarType::Float64);
-  roots::Options opt;
-  opt.max_iterations = 200;
-  return roots::bisect(cdf, lo, hi, opt).root.host<double>().front();
+  const Series p = pluss::make_series(std::vector<double>{q}, {1}).to(pluss::ScalarType::Float64);
+  return pluss::subsp::stats::distr::icdf(pluss::subsp::stats::distr::dst::ChiSquare, p, {static_cast<double>(dof)}).items<double>().front();
 }
 
 // ---- intervals ---------------------------------------------------------------------------------------------------------------
