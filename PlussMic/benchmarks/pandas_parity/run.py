@@ -86,7 +86,7 @@ def pandas_ops(an, b, k, family="core"):
         ("frame", "rank"): lambda: frm(ab.rank()), ("frame", "drop_duplicates"): lambda: frm(df.drop_duplicates(subset=["k"])),
     }
     return {"core": lambda: core, "elementwise": lambda: elementwise_ops(an, b, k), "reductions": lambda: reduction_ops(an, b, k),
-            "text": lambda: text_ops(an, b, k), "calendar": lambda: calendar_ops(an, b, k), "missing": lambda: missing_ops(an, b, k), "group": lambda: group_ops(an, b, k), "sort": lambda: sort_ops(an, b, k), "window": lambda: window_ops(an, b, k), "reshape": lambda: reshape_ops(an, b, k), "merge": lambda: merge_ops(an, b, k), "labels": lambda: labels_ops(an, b, k), "sql": lambda: sql_ops(an, b, k), "ts": lambda: ts_ops(an, b, k), "access": lambda: access_ops(an, b, k)}[family]()
+            "text": lambda: text_ops(an, b, k), "calendar": lambda: calendar_ops(an, b, k), "missing": lambda: missing_ops(an, b, k), "group": lambda: group_ops(an, b, k), "sort": lambda: sort_ops(an, b, k), "window": lambda: window_ops(an, b, k), "reshape": lambda: reshape_ops(an, b, k), "merge": lambda: merge_ops(an, b, k), "labels": lambda: labels_ops(an, b, k), "sql": lambda: sql_ops(an, b, k), "ts": lambda: ts_ops(an, b, k), "access": lambda: access_ops(an, b, k), "io": lambda: io_ops(an, b, k)}[family]()
 
 
 class Lazy:
@@ -330,7 +330,13 @@ def access_ops(an, b, k):
     def code(x):
         raw = str(x).encode("utf-8")
         return float(zlib.crc32(raw)) + 4294967296.0 * (len(raw) % 4096)
-    text = lambda arr: np.array([code(x) for x in arr], dtype=np.float64)
+    class Deferred:
+        # a conversion done after the timing: the call itself is timed, its text checksum or epoch conversion is not
+        def __init__(self, arr, fn=None):
+            self.arr, self.fn = arr, fn
+        def resolve(self):
+            return self.fn(self.arr) if self.fn else np.array([code(x) for x in self.arr], dtype=np.float64)
+    text = lambda arr: Deferred(arr)
     val = lambda x: {"value": f64(x)}
     ops = {}
     S = lambda nm, fn: ops.__setitem__(("series", nm), fn)
@@ -433,6 +439,155 @@ def access_ops(an, b, k):
     c1 = (tf["qty"] < 10).to_numpy(); c2 = (tf["qty"] < 30).to_numpy()
     F("select__conditions", lambda: {c: f64(np.select([c1, c2], [pa[c].to_numpy(), pb[c].to_numpy()], default=pd_[c].to_numpy())) for c in ("x", "y")})
     F("matrix__floats", lambda: {"value": f64(pa.to_numpy().ravel())})
+    # ---- column selection, case selection, contingency tables, labels, builders
+    channels = np.array(["Cash", "Card", "Mobile", "Bank"], dtype=object)
+    channel = channels[(i * 7 + i // 3) % 4]
+    weekend = np.where((i // 7) % 3 == 0, "yes", "no").astype(object)
+    region = np.array(["r%d" % (j % 10) for j in range(R)], dtype=object)
+    acct = np.array(["a%06d" % j for j in range(R)], dtype=object)
+    student = np.array(["s%05d" % (j // 5) for j in range(R)], dtype=object)
+    term = np.array(["t%d" % (j % 5) for j in range(R)], dtype=object)
+    sf = pd.DataFrame({"region": region, "channel": channel, "weekend": weekend, "city_name": city, "sales_qty": qty, "sales_amount": price,
+                       "price_unit": price * 0.5, "when_at": pd.to_datetime(secs, unit="s"), "took_for": pd.to_timedelta(dur_ns, unit="ns")})
+    def mixcols(d):
+        out = {}
+        for c in d.columns:
+            col = d[c]
+            if col.dtype.kind == "M": out[c] = Deferred(col.to_numpy(), lambda a: a.astype("datetime64[ns]").astype("int64").astype(np.float64) / 1e9)
+            elif col.dtype.kind == "m": out[c] = Deferred(col.to_numpy(), lambda a: a.astype("timedelta64[ns]").astype("int64").astype(np.float64))
+            elif col.dtype.kind in "fiub": out[c] = f64(col)
+            else: out[c] = text(col)
+        return out
+    def labcols(d, label):
+        out = mixcols(d)
+        out["label"] = text(label) if len(label) and isinstance(label[0], str) else f64(label)
+        return out
+    F("feataxis_like__text", lambda: mixcols(sf.filter(like="sales")))
+    F("feataxis_prefix__text", lambda: mixcols(sf.add_prefix("sales_")))
+    F("feataxis_suffix__text", lambda: mixcols(sf.add_suffix("_at")))
+    F("feataxis_match__text", lambda: mixcols(sf.filter(regex="^(sales|price)_")))
+    F("feataxis_series__text", lambda: mixcols(sf.select_dtypes(["integer", "floating"], exclude=["timedelta"])))
+    F("feataxis_note__text", lambda: mixcols(sf.select_dtypes(include=["object", "string"])))
+    F("feataxis_timeline__text", lambda: mixcols(sf.select_dtypes("datetime")))
+    F("feataxis_duration__text", lambda: mixcols(sf.select_dtypes("timedelta")))
+    picks = (np.arange(5000, dtype=np.int64) * 7907) % R
+    F("case_at__row", lambda: mixcols(sf.iloc[[1234]]))
+    F("case_slice__range", lambda: mixcols(sf.iloc[1000:101000]))
+    F("case_take__rows", lambda: mixcols(sf.take(picks)))
+    F("case_where__mask", lambda: mixcols(sf[sf["sales_qty"] > 25]))
+    F("case_labels__one", lambda: mixcols(sf[sf["region"] == "r3"]))
+    F("case_pick__one", lambda: mixcols(sf[sf["region"] == "r3"]))
+    cityS = pd.Series(city, name="city_name"); chanS = pd.Series(channel, name="channel"); weekS = pd.Series(weekend, name="weekend")
+    def ct_frame(x):
+        return mixcols(x.reset_index())
+    F("contingency_freq__plain", lambda: ct_frame(pd.crosstab(cityS, chanS)))
+    F("contingency_share__plain", lambda: ct_frame(pd.crosstab(cityS, chanS, normalize=True)))
+    F("contingency_to_frame__rows", lambda: ct_frame(pd.crosstab([cityS, weekS], chanS)))
+    F("contingency_marginalize__one", lambda: ct_frame(pd.crosstab(cityS, chanS)))
+    yes = (weekend == "yes")
+    all_cities = np.unique(city); all_channels = np.unique(channel)
+    F("contingency_slice__one", lambda: ct_frame(pd.crosstab(cityS[yes], chanS[yes]).reindex(index=all_cities, columns=all_channels, fill_value=0).rename_axis(index="city_name", columns="channel")))
+    S("contingency_to_array__plain", lambda: val(pd.crosstab(cityS, chanS).to_numpy().ravel()))
+    S("label_set__text", lambda: {"value": text(pd.Series(price, index=region).index.to_numpy())})
+    S("label_pos__one", lambda: val(np.flatnonzero(pd.Series(price, index=region).index.to_numpy() == "r3")))
+    S("labels_isnull__plain", lambda: val(pd.Index(acct).isna().astype(float)))
+    S("labels_notnull__plain", lambda: val(pd.Index(acct).notna().astype(float)))
+    S("labels_fillnull__text", lambda: {"value": text(pd.Index(acct).fillna("none").to_numpy())})
+    S("labels_pos__one", lambda: val(np.flatnonzero(pd.Index(acct).to_numpy() == "a004321")))
+    feats = sf.drop(columns=["region", "channel"])
+    lab2 = np.array([a + "/" + b for a, b in zip(region, channel)], dtype=object)
+    F("labels_codes__plain", lambda: {"region": f64(pd.factorize(region)[0]), "channel": f64(pd.factorize(channel)[0]), "label": text(lab2)})
+    def levels():
+        ra, ch = pd.unique(region), pd.unique(channel)
+        n = max(len(ra), len(ch))
+        pad = lambda v: text(list(v) + [""] * (n - len(v)))
+        return {"region": pad(ra), "channel": pad(ch), "label": f64(np.arange(n))}
+    F("labels_levels__plain", levels)
+    joined = lambda m: np.array([code("/".join(t)) for t in m], dtype=np.float64)
+    def mi_ops(fn):
+        # the table's features go through unchanged; the labels are rebuilt from the two levels as pandas does with a MultiIndex
+        def run():
+            mi = fn(pd.MultiIndex.from_arrays([region, channel], names=["region", "channel"]))
+            out = mixcols(feats)
+            out["label"] = Deferred(mi, (lambda m: np.array([code(x) for x in m], dtype=np.float64)) if mi.nlevels == 1 else joined)
+            return out
+        return run
+    F("labels_drop__level", mi_ops(lambda m: m.droplevel("region")))
+    F("labels_order__levels", mi_ops(lambda m: m.reorder_levels(["channel", "region"])))
+    F("labels_swap__levels", mi_ops(lambda m: m.swaplevel("region", "channel")))
+    F("labels_rename__level", mi_ops(lambda m: m.set_names(["area", "channel"])))
+    M2 = min(R, 20000)
+    sv = pd.DataFrame({"v": price[:M2]})
+    tagged = np.array([a + "!" for a in acct[:M2]], dtype=object)
+    S("label_map__tag", lambda: {"value": text(pd.Series(price[:M2], index=acct[:M2]).index.map(lambda x: x + "!").to_numpy())})
+    F("labels_map__tag", lambda: labcols(sv, np.array([a + "!" for a in acct[:M2]], dtype=object)))
+    stu = pd.DataFrame({"student": student, "term": term, "score": ((i * 53) % 101).astype(float)})
+    def unstack():
+        w = stu.set_index(["student", "term"])["score"].unstack("term")
+        w = w.loc[pd.unique(student)]
+        return labcols(w.reset_index(drop=True), np.array(w.index, dtype=object))
+    F("unstack__term", unstack)
+    S("sort_asc__plain", lambda: val(np.sort(price, kind="stable")))
+    S("sort_desc__plain", lambda: val(pd.Series(price).sort_values(ascending=False, kind="stable")))
+    F("sort_within__city", lambda: mixcols(sf.sort_values(["city_name", "sales_amount"], ascending=[True, False], kind="stable")))
+    own = (i * 7919) % 200003; want = (i * 104729) % 210000
+    S("align__labels", lambda: val(pd.Series(price, index=own).reindex(want)))
+    def settle(fn):
+        def run():
+            res = fn()
+            if any(isinstance(v, Deferred) for v in res.values()):
+                return Lazy(lambda: {k: (v.resolve() if isinstance(v, Deferred) else v) for k, v in res.items()})
+            return res
+        return run
+    return {key: settle(fn) for key, fn in ops.items()}
+
+
+FOLDER = None
+
+
+def io_frame(rows):
+    i = np.arange(rows, dtype=np.int64)
+    amount = ((i * 37) % 1009) / 7.0 + 0.5
+    amount[(i % 17) == 3] = np.nan
+    return pd.DataFrame({"id": i, "city": np.array(["c%02d" % (j % 50) for j in range(rows)], dtype=object), "amount": amount, "qty": (i * 13) % 50 + 1})
+
+
+def write_io_inputs(folder, rows):
+    d = io_frame(min(rows, 200000))
+    d.to_csv(os.path.join(folder, "io_in.csv"), index=False)
+    d.to_csv(os.path.join(folder, "io_in.txt"), index=False, sep="\t")
+    d.to_json(os.path.join(folder, "io_in.json"), orient="records")
+
+
+def io_ops(an, b, k):
+    import zlib
+    inp = lambda name: os.path.join(FOLDER, name)
+    out = lambda name: os.path.join(FOLDER, name)
+    def code(x):
+        raw = str(x).encode("utf-8")
+        return float(zlib.crc32(raw)) + 4294967296.0 * (len(raw) % 4096)
+    def table(d):
+        # numbers are read as they are; the checksum of the text happens after the timing
+        plain = {c: d[c].to_numpy(dtype=np.float64) for c in d.columns if d[c].dtype.kind in "fiub"}
+        words = {c: d[c].tolist() for c in d.columns if d[c].dtype.kind not in "fiub"}
+        return Lazy(lambda: {**plain, **{c: np.array([code(x) for x in v], dtype=np.float64) for c, v in words.items()}}) if words else plain
+    ops = {}
+    F = lambda nm, fn: ops.__setitem__(("frame", nm), fn)
+    F("load_csv__plain", lambda: table(pd.read_csv(inp("io_in.csv"))))
+    F("load__csv", lambda: table(pd.read_csv(inp("io_in.csv"))))
+    F("load_txt__tab", lambda: table(pd.read_csv(inp("io_in.txt"), sep="\t")))
+    F("load_json__records", lambda: table(pd.read_json(inp("io_in.json"), orient="records")))
+    source = pd.read_csv(inp("io_in.csv"))
+    # the pandas writers write their own files; the values compared are what pandas reads back from the file PlussMic wrote
+    def saving(write, name, read):
+        def run():
+            write(out("pandas_io_" + name))
+            return Lazy(lambda: (lambda t: t.resolve() if isinstance(t, Lazy) else t)(table(read(out("pluss_io_" + name)))))
+        return run
+    F("save_csv__plain", saving(lambda p: source.to_csv(p, index=False), "save.csv", pd.read_csv))
+    F("save_as__csv", saving(lambda p: source.to_csv(p, index=False), "save_as.csv", pd.read_csv))
+    F("save_txt__tab", saving(lambda p: source.to_csv(p, index=False, sep="\t"), "save.txt", lambda p: pd.read_csv(p, sep="\t")))
+    F("save_json__records", saving(lambda p: source.to_json(p, orient="records"), "save.json", lambda p: pd.read_json(p, orient="records")))
     return ops
 
 
@@ -1130,6 +1285,10 @@ def main():
     args = ap.parse_args()
     folder = args.folder or tempfile.mkdtemp(prefix="pandas_parity_")
     os.makedirs(folder, exist_ok=True)
+    global FOLDER
+    FOLDER = folder
+    if args.family == "io":
+        write_io_inputs(folder, args.rows)
     an, b, k = make_inputs(folder, args.rows)
     env = dict(os.environ); env.pop("PLUSS_DEPS", None)
     pluss = os.environ.get("PLUSS_TOOL") or os.path.join(args.project, "tool", "pluss")

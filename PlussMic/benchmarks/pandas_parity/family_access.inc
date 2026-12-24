@@ -172,6 +172,117 @@ if (want("access")) {
     run_with("frame", "matrix__floats", [&] { return xy.matrix(); },
              [](const DataFrame::MatrixValues& m) { auto block = m.as_series().contiguous(); return Columns{{"value", to_vec(Shelf(block.reshape({block.numel()})))}}; });
   }
+
+  // ---- column selection, case selection, contingency tables, labels, sorting and grouping builders
+  {
+    std::vector<std::string> channel_v(U(R)), weekend_v(U(R)), region_v(U(R)), acct_v(U(R)), student_v(U(R)), term_v(U(R));
+    static const char* const channels[4] = {"Cash", "Card", "Mobile", "Bank"};
+    for (std::int64_t i = 0; i < R; ++i) {
+      char buf[32];
+      channel_v[U(i)] = channels[(i * 7 + i / 3) % 4];
+      weekend_v[U(i)] = ((i / 7) % 3 == 0) ? "yes" : "no";
+      std::snprintf(buf, sizeof buf, "r%lld", static_cast<long long>(i % 10));
+      region_v[U(i)] = buf;
+      std::snprintf(buf, sizeof buf, "a%06lld", static_cast<long long>(i));
+      acct_v[U(i)] = buf;
+      std::snprintf(buf, sizeof buf, "s%05lld", static_cast<long long>(i / 5));
+      student_v[U(i)] = buf;
+      std::snprintf(buf, sizeof buf, "t%lld", static_cast<long long>(i % 5));
+      term_v[U(i)] = buf;
+    }
+    const Shelf channel_s(pluss::make_note(channel_v)), weekend_s(pluss::make_note(weekend_v)), region_s(pluss::make_note(region_v)), acct_s(pluss::make_note(acct_v));
+    const Shelf student_s(pluss::make_note(student_v)), term_s(pluss::make_note(term_v));
+    const Shelf when_s = iso_s.cast().timeline(), took_s = dur_s.cast().duration();
+    const DataFrame sf({{"region", region_s}, {"channel", channel_s}, {"weekend", weekend_s}, {"city_name", city_s}, {"sales_qty", qty_s},
+                        {"sales_amount", price_s}, {"price_unit", price_s.mul(0.5)}, {"when_at", when_s}, {"took_for", took_s}});
+    auto lab_cols = [&](const DataFrame& d) -> Columns {
+      Columns out = acc_cols(d);
+      out.emplace_back("label", acc_vec(d.labels().values())[0].second);
+      return out;
+    };
+#define AL(name, expr) run_with("frame", name, [&] { return expr; }, lab_cols)
+    AF("feataxis_like__text", sf.feataxis().like("sales"));
+    AF("feataxis_prefix__text", sf.feataxis().prefix("sales_"));
+    AF("feataxis_suffix__text", sf.feataxis().suffix("_at"));
+    AF("feataxis_match__text", sf.feataxis().match("^(sales|price)_"));
+    AF("feataxis_series__text", sf.feataxis().series());
+    AF("feataxis_note__text", sf.feataxis().note());
+    AF("feataxis_timeline__text", sf.feataxis().timeline());
+    AF("feataxis_duration__text", sf.feataxis().duration());
+
+    // case selection
+    const DataFrame rf = sf.labels().set("region", false);
+    const DataFrame mf = sf.labels().set({"region", "channel"}, false);
+    std::vector<std::int64_t> picks;
+    for (std::int64_t j = 0; j < 5000; ++j) picks.push_back((j * 7907) % R);
+    AF("case_at__row", sf.case_study().at(1234));
+    AF("case_slice__range", sf.case_study().slice(1000, 101000));
+    AF("case_take__rows", sf.case_study().take(picks));
+    AF("case_where__mask", sf.case_study().where(sf.features("sales_qty") > 25.0));
+    AF("case_labels__one", rf.case_study().labels("r3"));
+    AF("case_pick__one", mf.case_study().pick(DataFrame::CasePick{.label = "region", .value = "r3"}));
+
+    // contingency tables
+    const auto ct2 = [&] { return sf.contingency("city_name", "channel"); };
+    run_with("frame", "contingency_freq__plain", [&] { return ct2().share().freq().to_frame(); }, acc_cols);
+    run_with("frame", "contingency_share__plain", [&] { return ct2().share().to_frame(); }, acc_cols);
+    run_with("frame", "contingency_to_frame__rows", [&] { return sf.contingency({"city_name", "weekend", "channel"}).to_frame({"city_name", "weekend"}, {"channel"}); }, acc_cols);
+    run_with("frame", "contingency_marginalize__one", [&] { return sf.contingency({"city_name", "channel", "weekend"}).marginalize({"weekend"}).to_frame({"city_name"}, {"channel"}); }, acc_cols);
+    run_with("frame", "contingency_slice__one", [&] { return sf.contingency({"city_name", "channel", "weekend"}).slice({{"weekend", "yes"}}).to_frame({"city_name"}, {"channel"}); }, acc_cols);
+    run_with("series", "contingency_to_array__plain", [&] { return Shelf(ct2().to_array().contiguous().reshape({ct2().to_array().numel()})); }, acc_vec);
+
+    // labels of a column and of a table
+    const Shelf lcol = price_s.label().set(region_s);
+    run_with("series", "label_set__text", [&] { return price_s.label().set(region_s); }, [](const Shelf& s) { return Columns{{"value", text_vec(s.label().values())}}; });
+    run_with("series", "label_pos__one", [&] { return lcol.label().pos("r3"); }, acc_vec);
+    const DataFrame fl = tn.labels().set(acct_s);
+    const DataFrame ml = sf.labels().set({"region", "channel"}, true, "/");
+    run_with("series", "labels_isnull__plain", [&] { return fl.labels().isnull(); }, acc_vec);
+    run_with("series", "labels_notnull__plain", [&] { return fl.labels().notnull(); }, acc_vec);
+    run_with("series", "labels_fillnull__text", [&] { return fl.labels().fillnull("none"); }, acc_vec);
+    run_with("series", "labels_pos__one", [&] { return fl.labels().pos("a004321"); }, acc_vec);
+    AL("labels_codes__plain", ml.labels().codes());
+    AL("labels_levels__plain", ml.labels().levels());
+    AL("labels_drop__level", ml.labels().drop({"region"}));
+    AL("labels_order__levels", ml.labels().order({"channel", "region"}));
+    AL("labels_swap__levels", ml.labels().swap("region", "channel"));
+    AL("labels_rename__level", ml.labels().rename({{"region", "area"}}));
+    {
+      const std::int64_t M = std::min<std::int64_t>(R, 20000);
+      std::vector<std::string> small_labels(U(M));
+      std::vector<double> small_values(U(M));
+      for (std::int64_t i = 0; i < M; ++i) { small_labels[U(i)] = acct_v[U(i)]; small_values[U(i)] = price_v[U(i)]; }
+      const Shelf small_label_s(pluss::make_note(small_labels));
+      const auto tag = [](const ShelfValue& v) { return ShelfValue(Shelf(pluss::make_note(std::vector<std::string>{v.to_str() + "!"}))); };
+      const Shelf small_col = Shelf(pluss::make_series(small_values)).label().set(small_label_s);
+      const DataFrame small_frame = DataFrame({{"v", Shelf(pluss::make_series(small_values))}}).labels().set(small_label_s);
+      run_with("series", "label_map__tag", [&] { return small_col.label().map(tag); }, [](const Shelf& s) { return Columns{{"value", text_vec(s.label().values())}}; });
+      AL("labels_map__tag", small_frame.labels().map(tag));
+    }
+
+    // unstack: 40,000 students with five terms each
+    {
+      std::vector<double> score(U(R));
+      for (std::int64_t i = 0; i < R; ++i) score[U(i)] = static_cast<double>((i * 53) % 101);
+      const DataFrame grades = DataFrame({{"student", student_s}, {"term", term_s}, {"score", Shelf(pluss::make_series(score))}}).labels().set({"student", "term"}, true, "|");
+      AL("unstack__term", grades.unstack("term"));
+    }
+
+    // builders: the sort of a column, the sort of a table within groups, and the group keys
+    run_with("series", "sort_asc__plain", [&] { return price_s.sort().asc(); }, acc_vec);
+    run_with("series", "sort_desc__plain", [&] { return price_s.sort().desc(); }, acc_vec);
+    AF("sort_within__city", sf.sort().within({"city_name"}).by("sales_amount").desc().yield());
+
+    // align a column to new labels
+    {
+      std::vector<std::int64_t> own(U(R)), want_values(U(R));
+      for (std::int64_t i = 0; i < R; ++i) { own[U(i)] = (i * 7919) % 200003; want_values[U(i)] = (i * 104729) % 210000; }
+      const Shelf aligned_col = price_s.label().set(Shelf(pluss::make_series(own)));
+      const Shelf want_s(pluss::make_series(want_values));
+      run_with("series", "align__labels", [&] { return aligned_col.align(want_s, AlignOptions{.align = AlignBy::Caselbl}); }, acc_vec);
+    }
+#undef AL
+  }
 #undef AS
 #undef AF
 }

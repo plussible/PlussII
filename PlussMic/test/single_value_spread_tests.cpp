@@ -8,6 +8,8 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <cstdio>
+#include <fstream>
 #include <limits>
 #include <string>
 #include <utility>
@@ -1468,4 +1470,41 @@ TEST_CASE("One-hot encoding names each indicator by the plain text of its level"
   CHECK(text_names == std::vector<std::string>{"city_Accra", "city_Tema", "rank"});
   const auto number_names = frame.encode("rank").features();
   CHECK(number_names == std::vector<std::string>{"city", "rank_3", "rank_1"});
+}
+
+TEST_CASE("unstack puts each pivoted value under its own column, in sorted order, with a gap left missing", "[unstack]") {
+  using pluss::table::DataFrame;
+  using pluss::table::Shelf;
+  // 'mid' is met before 'final', so the sorted columns (final, mid) come in a different order than the values were first seen.
+  const DataFrame grades = DataFrame({{"student", Shelf(pluss::make_note({"Ada", "Ada", "Kojo", "Kojo", "Esi"}))},
+                                      {"term", Shelf(pluss::make_note({"mid", "final", "mid", "final", "mid"}))},
+                                      {"score", Shelf(pluss::make_series(std::vector<double>{88.0, 91.0, 84.0, 89.0, 70.0}))}})
+                               .labels().set({"student", "term"}, true, "|");
+  const auto wide = grades.unstack("term");
+  REQUIRE(wide.ncases() == 3);
+  const auto final_scores = wide.features("final");
+  const auto mid_scores = wide.features("mid");
+  CHECK(final_scores.as_series().host<double>()[0] == 91.0);
+  CHECK(final_scores.as_series().host<double>()[1] == 89.0);
+  CHECK(final_scores.isnull().as_series().host<bool>()[2]);
+  CHECK(mid_scores.as_series().host<double>()[0] == 88.0);
+  CHECK(mid_scores.as_series().host<double>()[1] == 84.0);
+  CHECK(mid_scores.as_series().host<double>()[2] == 70.0);
+  CHECK(wide.features() == std::vector<std::string>{"final", "mid"});
+}
+
+TEST_CASE("A text file read with a tab separator keeps its empty cells", "[loader]") {
+  using pluss::table::DataFrame;
+  const std::string path = "tab_separated_with_gap.txt";
+  {
+    std::ofstream file(path);
+    file << "id\tcity\tamount\tqty\n0\tAccra\t0.5\t1\n1\tTema\t\t14\n2\tKumasi\t3.5\t\n";
+  }
+  const auto frame = DataFrame::load_txt(path, pluss::loader::Config{{"sep", std::string("\t")}});
+  REQUIRE(frame.ncases() == 3);
+  REQUIRE(frame.nfeatures() == 4);
+  CHECK(frame.features("amount").isnull().as_series().host<bool>()[1]);
+  CHECK(frame.features("qty").as_series().host<double>()[1] == 14.0);
+  CHECK(frame.features("qty").isnull().as_series().host<bool>()[2]);
+  std::remove(path.c_str());
 }

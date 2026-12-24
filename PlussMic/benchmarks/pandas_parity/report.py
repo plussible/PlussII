@@ -46,12 +46,25 @@ FAMILY_TITLES = {
     "merge": "Combining tables: unify, extend, join and combine",
     "labels": "Case labels: sets, find, has, duplicates, frequencies, sorting and aligning",
     "sql": "SQL statements on a table: select, aggregate, group, join",
+    "io": "Reading and writing CSV, tab-separated text and JSON files",
     "access": "Casts, per-cell callbacks and the table methods that rebuild, select or reshape columns",
     "ts": "Time series on two axes: arithmetic and comparison, reindexing, gap filling, sorting by time, z-scores, weighted windows, resampling",
 }
 
 # One paragraph of method for a family, written under its heading.
 FAMILY_NOTES = {
+    "io": """These calls read and write a file of 200,000 rows (an id, a city, an amount with an empty cell in one row of 17, a quantity). The input files are written by pandas,
+so each reader reads a file made by the other library; each writer saves the table that was read from the CSV file, and the pandas side reads the saved file
+back and compares it with the values that were saved. The pandas time is the time of its own reader or writer on the same data. Excel and Parquet files are not
+compared: pandas reads and writes them through the packages `openpyxl` and `pyarrow`, which are not installed on the test machine.
+
+Defect found by this family and fixed: `load_txt` with a tab as its separator (`Config{{"sep", "\t"}}`) read the separator as empty text, because the separator text was
+trimmed of white space first, and fell back to splitting on runs of white space; an empty cell between two tabs vanished and the cells after it moved one column left
+(the amount of the next column landed in the amount column). A single-character separator is now used as written (a test covers it).
+
+By design, `save_json` writes indented records (an option turns the indentation off), so its file is several times larger than the compact file pandas writes, and
+it takes longer. `load_txt` still reads through the raw text records that every other reader of that layout shares, which is slower than the direct reader behind `load_csv`.
+""",
     "access": """These calls run on 200,000 rows (the callbacks `map` and `transform` on 20,000, since each cell goes through a function). The casts turn text into
 numbers, numbers into text codes, ISO text into instants and nanosecond counts into durations; the pandas side makes the same values with `to_numeric`,
 `astype(str)`, `to_datetime` and `to_timedelta`. The table methods take the same frame of an id, a city (fifty values), an amount with a masked cell in one row
@@ -62,9 +75,20 @@ Defects found by this family and fixed: a `query` over a column with missing cel
 `fillnull` (it now takes the same path; a test covers it); `encode` named each one-hot column with the internal key of the level, so the names held a control
 character where the level text belongs (`city_` plus a hidden byte plus `c00`), and now carry the plain text of the level; casting text to instants matched each
 text against a regular expression to find the zone suffix, and now reads the last characters of the text (the same suffixes, 14 times faster).
-`equals` compared every cell as text; it now compares cells in place for numbers and text.
+`equals` compared every cell as text; it now compares cells in place for numbers and text. `unstack` put the cells of a sorted pivot under the wrong columns whenever the
+pivoted values were first met in a different order than their sorted order (with terms `mid` then `final`, the `final` column held the `mid` scores; the reference page
+showed the swapped values); it now maps each first-seen value to its sorted place, and takes each output column with one gather instead of one take per cell (40,000 rows
+of five terms went from 411 to 22 milliseconds; a test covers the order and a missing cell). Column selection with `prefix` and `suffix` adds the text to every name
+(pandas `add_prefix`, `add_suffix`), not a filter. The pandas `select_dtypes("number")` also returns time-delta columns, because NumPy's time-delta type derives from its
+integer type; the comparison selects integer and floating types explicitly.
 
-Calls still above twice the pandas time: the callbacks `map` and `transform` (each cell builds a one-cell value for the function), `tally` (the groups are counted
+The second half of this family runs on 200,000 rows with a frame of text, number, instant and duration columns: column selection by name and by type, case selection (a row,
+a slice, a take, a mask, a label, a pick), contingency tables of city, channel and weekend, the labels of a column and of a table (a flat label, and two levels joined by `/`),
+`unstack` of 40,000 students over five terms, sorting a column and a table within groups, and aligning a column to new labels. Level and label calls compare the features and the
+composite label text; a pandas MultiIndex does not build that text, so the pandas side builds it after the timing, which favours pandas. A case slice in pandas returns a view
+(no copy), so `case_slice` is slower here by the cost of copying 100,000 rows.
+
+Calls still above twice the pandas time (the label calls `align` and `map`, `case_slice` and `contingency` slices excepted from the list above, are explained in the paragraph before): the callbacks `map` and `transform` (each cell builds a one-cell value for the function), `tally` (the groups are counted
 through text keys), `update` and `match` (alignment by label for each column), `align` and `conform` of labels, `select` of conditions and `bucketize` (a pass per
 bound), and `equals`.
 """,
@@ -155,7 +179,8 @@ def methods_of(r):
     if r.get("family") == "window":
         return [("shelf-ts/" if r["group"] == "series" else "dataframe-ts/") + base]
     if r.get("family") == "group":
-        return [("shelf-group/" if r["group"] == "series" else "dataframe-group/") + base]
+        side = "shelf-group/" if r["group"] == "series" else "dataframe-group/"
+        return [side + base, side + "by"]
     if r.get("family") == "text":
         if base.startswith("direct_"):
             return [("shelf/" if r["group"] == "series" else "dataframe/") + base[7:]]
@@ -173,6 +198,14 @@ def methods_of(r):
             return [("shelf-cast/" if r["group"] == "series" else "dataframe-cast/") + name[5:]]
         if name == "window" and r["group"] == "frame":
             return ["dataframe-ts/window"]
+        if name == "get":
+            return ["dataframe/get"]
+        for prefix, folder in (("feataxis_", "dataframe-feataxis/"), ("case_", "dataframe-case-study/"), ("contingency_", "dataframe-contingency/"),
+                               ("labels_", "dataframe-label/"), ("label_", "shelf-label/")):
+            if name.startswith(prefix):
+                return [folder + name[len(prefix):]]
+        if name.startswith("sort_"):
+            return [("shelf-sort/" if r["group"] == "series" else "dataframe-sort/") + name[5:]]
         return [("shelf/" if r["group"] == "series" else "dataframe/") + name]
     if r.get("family") == "labels":
         return [("shelf-label/" if r["group"] == "series" else "dataframe-label/") + base]
@@ -234,7 +267,9 @@ def coverage(rows):
     for family, directory, label, method, call, reason in cov.table():
         key = f"{directory}/{method}"
         got = by_method.get(key, [])
-        if call is None:
+        if call is None and "not installed" in reason:
+            status = "not yet compared"
+        elif call is None:
             status = "no pandas equivalent"
         elif reason == cov.STORED:
             status = "stored value, not timed"
@@ -268,7 +303,7 @@ def verdict_of(family, method, reason, status, got):
     if status == "stored value, not timed":
         return "agrees by definition: both return the value the object already holds; not timed"
     if status == "not yet compared":
-        return "unresolved: not yet compared"
+        return "unresolved: not compared, " + reason if "not installed" in reason else "unresolved: not yet compared"
     designs = [r for r in got if r["status"] == "match (missing by design)"]
     if status == "compared, agrees" and not designs:
         return "agrees"
@@ -427,7 +462,7 @@ SPEED_BEFORE = [  # (family, group, op, PlussMic ms, pandas ms) of the first run
     ("ts", "series", "add__exact", 12.99, 1.61), ("ts", "series", "div__exact", 13.00, 1.51),
     ("access", "frame", "query__expression", 81527.2, 1.41), ("access", "series", "cast_timeline__iso", 639.958, 112.969),
     ("access", "frame", "cast_timeline__iso", 1265.83, 225.316), ("access", "frame", "equals__same", 77.3888, 2.665),
-    ("access", "frame", "equals__different", 59.3095, 0.281),
+    ("access", "frame", "equals__different", 59.3095, 0.281), ("access", "frame", "unstack__term", 411.578, 41.98),
     ("ts", "frame", "add__exact", 38.22, 4.24), ("ts", "frame", "align_to__exact", 40.23, 4.06),
     ("ts", "frame", "asfreq__last", 38.06, 2.57), ("ts", "frame", "insert_gaps__plain", 31.86, 2.05),
 ]
@@ -738,6 +773,7 @@ env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family labe
 env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family sql --rows {meta['rows']} --repeats {meta['repeats']}
 env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family ts --rows {meta['rows']} --repeats {meta['repeats']}
 env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family access --rows {meta['rows']} --repeats {meta['repeats']}
+env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family io --rows {meta['rows']} --repeats {meta['repeats']}
 python3 PlussMic/benchmarks/pandas_parity/report.py
 ```
 

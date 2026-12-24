@@ -26,8 +26,8 @@ values sit in the same places. Group and join results are lined up by key before
 
 ## Coverage
 
-Table 1 counts the public methods of `Shelf`, `DataFrame` and their accessors that this comparison covers. 542 of the
-701 methods are compared and agree, 1 are compared and differ, 53 have a pandas counterpart and are
+Table 1 counts the public methods of `Shelf`, `DataFrame` and their accessors that this comparison covers. 591 of the
+701 methods are compared and agree, 1 are compared and differ, 4 have a pandas counterpart and are
 not compared yet, 19 only return a value the object already holds (a count, a name or a type; listed and not timed, because timing a read of a stored number measures the clock), and 86 have no pandas counterpart (the full list, with the pandas call or the reason for each method, is in
 [`PANDAS_PARITY_COVERAGE.md`](PANDAS_PARITY_COVERAGE.md)).
 
@@ -35,8 +35,8 @@ not compared yet, 19 only return a value the object already holds (a count, a na
 
 | Family | Methods | Compared, agree | Compared, differ | Not yet compared | Stored value, not timed | No pandas equivalent |
 | --- | --- | --- | --- | --- | --- | --- |
-| Shelf | 175 | 139 | 0 | 1 | 6 | 29 |
-| DataFrame | 200 | 144 | 0 | 14 | 8 | 34 |
+| Shelf | 175 | 140 | 0 | 0 | 6 | 29 |
+| DataFrame | 200 | 154 | 0 | 4 | 8 | 34 |
 | Shelf text | 24 | 23 | 0 | 0 | 0 | 1 |
 | DataFrame text | 24 | 23 | 0 | 0 | 0 | 1 |
 | Shelf calendar | 32 | 31 | 1 | 0 | 0 | 0 |
@@ -45,27 +45,27 @@ not compared yet, 19 only return a value the object already holds (a count, a na
 | DataFrame time series | 33 | 27 | 0 | 0 | 0 | 6 |
 | DataFrame resample | 11 | 11 | 0 | 0 | 0 | 0 |
 | DataFrame window | 5 | 5 | 0 | 0 | 0 | 0 |
-| Shelf group | 14 | 13 | 0 | 1 | 0 | 0 |
+| Shelf group | 14 | 14 | 0 | 0 | 0 | 0 |
 | DataFrame group | 16 | 15 | 0 | 0 | 0 | 1 |
-| Shelf sort | 3 | 0 | 0 | 2 | 0 | 1 |
-| DataFrame sort | 11 | 9 | 0 | 1 | 0 | 1 |
-| Shelf labels | 24 | 20 | 0 | 3 | 0 | 1 |
-| DataFrame labels | 32 | 19 | 0 | 11 | 2 | 0 |
+| Shelf sort | 3 | 2 | 0 | 0 | 0 | 1 |
+| DataFrame sort | 11 | 10 | 0 | 0 | 0 | 1 |
+| Shelf labels | 24 | 23 | 0 | 0 | 0 | 1 |
+| DataFrame labels | 32 | 30 | 0 | 0 | 2 | 0 |
 | Shelf cast | 4 | 4 | 0 | 0 | 0 | 0 |
 | DataFrame cast | 4 | 4 | 0 | 0 | 0 | 0 |
-| DataFrame contingency | 11 | 0 | 0 | 6 | 3 | 2 |
-| DataFrame column selection | 8 | 0 | 0 | 8 | 0 | 0 |
-| DataFrame case selection | 7 | 0 | 0 | 6 | 0 | 1 |
+| DataFrame contingency | 11 | 6 | 0 | 0 | 3 | 2 |
+| DataFrame column selection | 8 | 8 | 0 | 0 | 0 | 0 |
+| DataFrame case selection | 7 | 6 | 0 | 0 | 0 | 1 |
 | DataFrame SQL | 2 | 0 | 0 | 0 | 0 | 2 |
 | DataFrame prepared SQL | 1 | 0 | 0 | 0 | 0 | 1 |
-| **All** | **701** | **542** | **1** | **53** | **19** | **86** |
+| **All** | **701** | **591** | **1** | **4** | **19** | **86** |
 
 ## Summary
 
-Across 801 calls, 800 agree and 1 do not. The largest relative difference among calls that have values to compare is 5.0e-01 (`span days_reversed`).
-PlussMic was faster in 619 calls, up to two times slower in 120, and more than two times slower in 60. The widest gap is
-`equals different` on a table, at 109.9 times the pandas time, so it is the first call to examine.
-The slowest ten calls are `equals different` (109.9 times), `map cells` (24.3 times), `map cells` (21.0 times), `transform cells` (19.2 times), `update other` (14.3 times), `stack plain` (13.6 times), `equals same` (13.2 times), `tally grp` (11.6 times), `resampler ffill` (11.4 times), `resampler bfill` (11.3 times).
+Across 848 calls, 847 agree and 1 do not. The largest relative difference among calls that have values to compare is 5.0e-01 (`span days_reversed`).
+PlussMic was faster in 644 calls, up to two times slower in 135, and more than two times slower in 68. The widest gap is
+`equals different` on a table, at 114.5 times the pandas time, so it is the first call to examine.
+The slowest ten calls are `equals different` (114.5 times), `case_slice range` (28.4 times), `map cells` (20.4 times), `map cells` (18.8 times), `transform cells` (17.0 times), `tally grp` (14.5 times), `update other` (14.4 times), `stack plain` (13.6 times), `equals same` (13.1 times), `labels_map tag` (12.1 times).
 
 ## Where the two libraries differ by design
 
@@ -1665,6 +1665,49 @@ cell reads NULL in the engine and NaN in pandas.
 | `join second_source` | table | 303.84 | 56.96 | 0.19 |
 | `join left` | table | 324.39 | 63.95 | 0.20 |
 
+## Reading and writing CSV, tab-separated text and JSON files
+
+These calls read and write a file of 200,000 rows (an id, a city, an amount with an empty cell in one row of 17, a quantity). The input files are written by pandas,
+so each reader reads a file made by the other library; each writer saves the table that was read from the CSV file, and the pandas side reads the saved file
+back and compares it with the values that were saved. The pandas time is the time of its own reader or writer on the same data. Excel and Parquet files are not
+compared: pandas reads and writes them through the packages `openpyxl` and `pyarrow`, which are not installed on the test machine.
+
+Defect found by this family and fixed: `load_txt` with a tab as its separator (`Config{{"sep", "	"}}`) read the separator as empty text, because the separator text was
+trimmed of white space first, and fell back to splitting on runs of white space; an empty cell between two tabs vanished and the cells after it moved one column left
+(the amount of the next column landed in the amount column). A single-character separator is now used as written (a test covers it).
+
+By design, `save_json` writes indented records (an option turns the indentation off), so its file is several times larger than the compact file pandas writes, and
+it takes longer. `load_txt` still reads through the raw text records that every other reader of that layout shares, which is slower than the direct reader behind `load_csv`.
+
+
+8 of the 8 calls in this family agree. Table 28 gives the accuracy of each call and Table 29 its time.
+
+**Table 28. Accuracy: reading and writing csv, tab-separated text and json files, PlussMic against pandas**
+
+| Call | Object | Result length | Largest absolute difference | Largest relative difference | Result |
+| --- | --- | --- | --- | --- | --- |
+| `load_csv plain` | table | 200000 | 1.4e-14 | 1.6e-16 | agree |
+| `load csv` | table | 200000 | 1.4e-14 | 1.6e-16 | agree |
+| `load_txt tab` | table | 200000 | 1.4e-14 | 1.6e-16 | agree |
+| `load_json records` | table | 200000 | 2.2e-16 | 1.2e-16 | agree |
+| `save_csv plain` | table | 200000 | 4.3e-10 | 4.3e-12 | agree |
+| `save_as csv` | table | 200000 | 4.3e-10 | 4.3e-12 | agree |
+| `save_txt tab` | table | 200000 | 4.3e-10 | 4.3e-12 | agree |
+| `save_json records` | table | 200000 | 8.9e-16 | 7.8e-16 | agree |
+
+**Table 29. Performance: reading and writing csv, tab-separated text and json files, 1,000,000 values**
+
+| Call | Object | pandas (ms) | PlussMic (ms) | PlussMic divided by pandas |
+| --- | --- | --- | --- | --- |
+| `load_csv plain` | table | 30.33 | 48.84 | 1.61 |
+| `load csv` | table | 30.92 | 48.51 | 1.57 |
+| `load_txt tab` | table | 30.29 | 111.80 | 3.69 |
+| `load_json records` | table | 189.29 | 151.57 | 0.80 |
+| `save_csv plain` | table | 214.71 | 165.72 | 0.77 |
+| `save_as csv` | table | 214.79 | 165.42 | 0.77 |
+| `save_txt tab` | table | 214.47 | 165.39 | 0.77 |
+| `save_json records` | table | 95.47 | 250.21 | 2.62 |
+
 ## Casts, per-cell callbacks and the table methods that rebuild, select or reshape columns
 
 These calls run on 200,000 rows (the callbacks `map` and `transform` on 20,000, since each cell goes through a function). The casts turn text into
@@ -1677,16 +1720,27 @@ Defects found by this family and fixed: a `query` over a column with missing cel
 `fillnull` (it now takes the same path; a test covers it); `encode` named each one-hot column with the internal key of the level, so the names held a control
 character where the level text belongs (`city_` plus a hidden byte plus `c00`), and now carry the plain text of the level; casting text to instants matched each
 text against a regular expression to find the zone suffix, and now reads the last characters of the text (the same suffixes, 14 times faster).
-`equals` compared every cell as text; it now compares cells in place for numbers and text.
+`equals` compared every cell as text; it now compares cells in place for numbers and text. `unstack` put the cells of a sorted pivot under the wrong columns whenever the
+pivoted values were first met in a different order than their sorted order (with terms `mid` then `final`, the `final` column held the `mid` scores; the reference page
+showed the swapped values); it now maps each first-seen value to its sorted place, and takes each output column with one gather instead of one take per cell (40,000 rows
+of five terms went from 411 to 22 milliseconds; a test covers the order and a missing cell). Column selection with `prefix` and `suffix` adds the text to every name
+(pandas `add_prefix`, `add_suffix`), not a filter. The pandas `select_dtypes("number")` also returns time-delta columns, because NumPy's time-delta type derives from its
+integer type; the comparison selects integer and floating types explicitly.
 
-Calls still above twice the pandas time: the callbacks `map` and `transform` (each cell builds a one-cell value for the function), `tally` (the groups are counted
+The second half of this family runs on 200,000 rows with a frame of text, number, instant and duration columns: column selection by name and by type, case selection (a row,
+a slice, a take, a mask, a label, a pick), contingency tables of city, channel and weekend, the labels of a column and of a table (a flat label, and two levels joined by `/`),
+`unstack` of 40,000 students over five terms, sorting a column and a table within groups, and aligning a column to new labels. Level and label calls compare the features and the
+composite label text; a pandas MultiIndex does not build that text, so the pandas side builds it after the timing, which favours pandas. A case slice in pandas returns a view
+(no copy), so `case_slice` is slower here by the cost of copying 100,000 rows.
+
+Calls still above twice the pandas time (the label calls `align` and `map`, `case_slice` and `contingency` slices excepted from the list above, are explained in the paragraph before): the callbacks `map` and `transform` (each cell builds a one-cell value for the function), `tally` (the groups are counted
 through text keys), `update` and `match` (alignment by label for each column), `align` and `conform` of labels, `select` of conditions and `bucketize` (a pass per
 bound), and `equals`.
 
 
-62 of the 62 calls in this family agree. Table 28 gives the accuracy of each call and Table 29 its time.
+101 of the 101 calls in this family agree. Table 30 gives the accuracy of each call and Table 31 its time.
 
-**Table 28. Accuracy: casts, per-cell callbacks and the table methods that rebuild, select or reshape columns, PlussMic against pandas**
+**Table 30. Accuracy: casts, per-cell callbacks and the table methods that rebuild, select or reshape columns, PlussMic against pandas**
 
 | Call | Object | Result length | Largest absolute difference | Largest relative difference | Result |
 | --- | --- | --- | --- | --- | --- |
@@ -1752,73 +1806,151 @@ bound), and `equals`.
 | `match unite` | table | 200000 | 0 | 0 | agree |
 | `select conditions` | table | 200000 | 0 | 0 | agree |
 | `matrix floats` | table | 400000 | 0 | 0 | agree |
+| `feataxis_like text` | table | 200000 | 0 | 0 | agree |
+| `feataxis_prefix text` | table | 200000 | 0 | 0 | agree |
+| `feataxis_suffix text` | table | 200000 | 0 | 0 | agree |
+| `feataxis_match text` | table | 200000 | 0 | 0 | agree |
+| `feataxis_series text` | table | 200000 | 0 | 0 | agree |
+| `feataxis_note text` | table | 200000 | 0 | 0 | agree |
+| `feataxis_timeline text` | table | 200000 | 0 | 0 | agree |
+| `feataxis_duration text` | table | 200000 | 0 | 0 | agree |
+| `case_at row` | table | 1 | 0 | 0 | agree |
+| `case_slice range` | table | 100000 | 0 | 0 | agree |
+| `case_take rows` | table | 5000 | 0 | 0 | agree |
+| `case_where mask` | table | 100000 | 0 | 0 | agree |
+| `case_labels one` | table | 20000 | 0 | 0 | agree |
+| `case_pick one` | table | 20000 | 0 | 0 | agree |
+| `contingency_freq plain` | table | 50 | 0 | 0 | agree |
+| `contingency_share plain` | table | 50 | 0 | 0 | agree |
+| `contingency_to_frame rows` | table | 100 | 0 | 0 | agree |
+| `contingency_marginalize one` | table | 50 | 0 | 0 | agree |
+| `contingency_slice one` | table | 50 | 0 | 0 | agree |
+| `contingency_to_array plain` | single column | 200 | 0 | 0 | agree |
+| `label_set text` | single column | 200000 | 0 | 0 | agree |
+| `label_pos one` | single column | 20000 | 0 | 0 | agree |
+| `labels_isnull plain` | single column | 200000 | 0 | 0 | agree |
+| `labels_notnull plain` | single column | 200000 | 0 | 0 | agree |
+| `labels_fillnull text` | single column | 200000 | 0 | 0 | agree |
+| `labels_pos one` | single column | 1 | 0 | 0 | agree |
+| `labels_codes plain` | table | 200000 | 0 | 0 | agree |
+| `labels_levels plain` | table | 10 | 0 | 0 | agree |
+| `labels_drop level` | table | 200000 | 0 | 0 | agree |
+| `labels_order levels` | table | 200000 | 0 | 0 | agree |
+| `labels_swap levels` | table | 200000 | 0 | 0 | agree |
+| `labels_rename level` | table | 200000 | 0 | 0 | agree |
+| `label_map tag` | single column | 20000 | 0 | 0 | agree |
+| `labels_map tag` | table | 20000 | 0 | 0 | agree |
+| `unstack term` | table | 40000 | 0 | 0 | agree |
+| `sort_asc plain` | single column | 200000 | 0 | 0 | agree |
+| `sort_desc plain` | single column | 200000 | 0 | 0 | agree |
+| `sort_within city` | table | 200000 | 0 | 0 | agree |
+| `align labels` | single column | 200000 | 0 | 0 | agree |
 
-**Table 29. Performance: casts, per-cell callbacks and the table methods that rebuild, select or reshape columns, 1,000,000 values**
+**Table 31. Performance: casts, per-cell callbacks and the table methods that rebuild, select or reshape columns, 1,000,000 values**
 
 | Call | Object | pandas (ms) | PlussMic (ms) | PlussMic divided by pandas |
 | --- | --- | --- | --- | --- |
-| `cast_series text` | single column | 34.21 | 4.96 | 0.14 |
-| `cast_note integers` | single column | 72.26 | 3.98 | 0.06 |
-| `cast_timeline iso` | single column | 111.35 | 14.64 | 0.13 |
-| `cast_duration nanos` | single column | 0.23 | 0.14 | 0.59 |
-| `cast_series text` | table | 67.44 | 10.10 | 0.15 |
-| `cast_note integers` | table | 139.74 | 7.57 | 0.05 |
-| `cast_timeline iso` | table | 222.38 | 29.33 | 0.13 |
-| `cast_duration nanos` | table | 0.28 | 0.25 | 0.88 |
-| `bucketize bins` | single column | 1.64 | 7.01 | 4.26 |
-| `select conditions` | single column | 0.88 | 1.03 | 1.18 |
-| `weigh trailing` | single column | 0.69 | 2.97 | 4.28 |
-| `window sum` | single column | 1.45 | 1.77 | 1.22 |
-| `window mean` | single column | 1.34 | 1.77 | 1.32 |
-| `window min` | single column | 2.39 | 2.17 | 0.91 |
-| `window max` | single column | 2.32 | 2.21 | 0.95 |
-| `append plain` | single column | 0.27 | 0.09 | 0.34 |
-| `astype float32` | single column | 0.07 | 0.04 | 0.60 |
-| `astype float64` | single column | 0.09 | 0.04 | 0.45 |
-| `framerize plain` | single column | 0.04 | 0.09 | 2.21 |
-| `has value` | single column | 0.53 | 0.33 | 0.62 |
-| `has values` | single column | 0.70 | 1.98 | 2.81 |
-| `has text` | single column | 1.99 | 1.67 | 0.84 |
-| `length text` | single column | 27.39 | 1.03 | 0.04 |
-| `fillnull _zero` | single column | 0.23 | 0.63 | 2.72 |
-| `transform column` | single column | 0.06 | 0.06 | 1.07 |
-| `map cells` | single column | 1.97 | 47.92 | 24.31 |
-| `transform cells` | single column | 1.98 | 38.05 | 19.22 |
-| `map cells` | table | 4.49 | 94.48 | 21.04 |
-| `aggregate three` | table | 0.48 | 0.99 | 2.04 |
-| `align labels` | table | 1.08 | 6.99 | 6.48 |
-| `assign column` | table | 0.57 | 0.13 | 0.23 |
-| `astype float32` | table | 0.32 | 0.15 | 0.48 |
-| `bucketize bins` | table | 3.15 | 14.14 | 4.48 |
-| `conform reference` | table | 2.77 | 11.74 | 4.24 |
-| `copy plain` | table | 49.11 | 0.00 | n/a |
-| `drop two` | table | 0.77 | 0.00 | 0.00 |
-| `encode onehot` | table | 21.57 | 36.38 | 1.69 |
-| `encode ordinal` | table | 3.70 | 7.36 | 1.99 |
-| `equals same` | table | 2.64 | 34.94 | 13.24 |
-| `equals different` | table | 0.26 | 28.91 | 109.95 |
-| `factor city` | table | 3.33 | 7.32 | 2.20 |
-| `fillnull _zero` | table | 0.53 | 0.74 | 1.39 |
-| `get column` | single column | 0.01 | 0.00 | 0.11 |
-| `has number` | table | 8.40 | 1.02 | 0.12 |
-| `has text` | table | 2.05 | 1.67 | 0.81 |
-| `insert column` | table | 49.24 | 0.08 | 0.00 |
-| `put _mask` | table | 1.01 | 1.85 | 1.84 |
-| `query expression` | table | 1.34 | 9.79 | 7.33 |
-| `rename one` | table | 49.59 | 0.00 | 0.00 |
-| `rename _one` | table | 49.15 | 0.00 | 0.00 |
-| `reorder names` | table | 49.64 | 0.00 | 0.00 |
-| `set column` | table | 49.86 | 0.09 | 0.00 |
-| `set _column` | table | 48.98 | 0.10 | 0.00 |
-| `transform clip` | table | 2.97 | 0.29 | 0.10 |
-| `where mask` | table | 0.89 | 0.39 | 0.43 |
-| `zoom block` | table | 25.20 | 1.42 | 0.06 |
-| `tally grp` | table | 0.92 | 10.65 | 11.59 |
-| `window specs` | table | 1.46 | 2.19 | 1.50 |
-| `update other` | table | 5.24 | 74.86 | 14.30 |
-| `match unite` | table | 21.51 | 99.92 | 4.64 |
-| `select conditions` | table | 2.06 | 14.87 | 7.21 |
-| `matrix floats` | table | 0.76 | 0.90 | 1.19 |
+| `cast_series text` | single column | 38.45 | 4.94 | 0.13 |
+| `cast_note integers` | single column | 25.72 | 3.97 | 0.15 |
+| `cast_timeline iso` | single column | 117.16 | 14.52 | 0.12 |
+| `cast_duration nanos` | single column | 0.19 | 0.13 | 0.68 |
+| `cast_series text` | table | 75.75 | 9.95 | 0.13 |
+| `cast_note integers` | table | 47.29 | 7.59 | 0.16 |
+| `cast_timeline iso` | table | 233.82 | 29.21 | 0.12 |
+| `cast_duration nanos` | table | 0.13 | 0.23 | 1.76 |
+| `bucketize bins` | single column | 1.51 | 7.06 | 4.66 |
+| `select conditions` | single column | 0.88 | 1.14 | 1.30 |
+| `weigh trailing` | single column | 0.58 | 2.71 | 4.66 |
+| `window sum` | single column | 1.51 | 1.76 | 1.17 |
+| `window mean` | single column | 1.44 | 1.74 | 1.21 |
+| `window min` | single column | 2.25 | 2.19 | 0.97 |
+| `window max` | single column | 2.29 | 2.17 | 0.95 |
+| `append plain` | single column | 0.07 | 0.08 | 1.14 |
+| `astype float32` | single column | 0.07 | 0.05 | 0.71 |
+| `astype float64` | single column | 0.09 | 0.04 | 0.47 |
+| `framerize plain` | single column | 0.04 | 0.08 | 2.00 |
+| `has value` | single column | 0.53 | 0.36 | 0.66 |
+| `has values` | single column | 0.70 | 2.09 | 3.00 |
+| `has text` | single column | 1.98 | 1.60 | 0.81 |
+| `length text` | single column | 28.92 | 0.96 | 0.03 |
+| `fillnull _zero` | single column | 0.26 | 0.67 | 2.60 |
+| `transform column` | single column | 0.06 | 0.04 | 0.74 |
+| `map cells` | single column | 2.23 | 45.41 | 20.39 |
+| `transform cells` | single column | 2.23 | 37.95 | 17.04 |
+| `map cells` | table | 4.92 | 92.65 | 18.82 |
+| `aggregate three` | table | 0.41 | 1.03 | 2.51 |
+| `align labels` | table | 1.07 | 7.02 | 6.56 |
+| `assign column` | table | 0.65 | 0.09 | 0.14 |
+| `astype float32` | table | 0.32 | 0.13 | 0.42 |
+| `bucketize bins` | table | 3.16 | 14.27 | 4.52 |
+| `conform reference` | table | 2.75 | 11.84 | 4.30 |
+| `copy plain` | table | 1.08 | 0.00 | 0.00 |
+| `drop two` | table | 0.89 | 0.00 | 0.00 |
+| `encode onehot` | table | 21.21 | 36.43 | 1.72 |
+| `encode ordinal` | table | 3.73 | 7.41 | 1.99 |
+| `equals same` | table | 2.66 | 34.83 | 13.10 |
+| `equals different` | table | 0.26 | 29.75 | 114.53 |
+| `factor city` | table | 3.47 | 7.58 | 2.19 |
+| `fillnull _zero` | table | 0.44 | 0.74 | 1.67 |
+| `get column` | single column | 0.01 | 0.00 | 0.10 |
+| `has number` | table | 8.90 | 1.02 | 0.11 |
+| `has text` | table | 2.08 | 1.67 | 0.80 |
+| `insert column` | table | 1.90 | 0.05 | 0.03 |
+| `put _mask` | table | 0.75 | 1.90 | 2.53 |
+| `query expression` | table | 1.16 | 10.34 | 8.88 |
+| `rename one` | table | 1.52 | 0.00 | 0.00 |
+| `rename _one` | table | 1.61 | 0.00 | 0.00 |
+| `reorder names` | table | 1.96 | 0.00 | 0.00 |
+| `set column` | table | 1.79 | 0.07 | 0.04 |
+| `set _column` | table | 1.25 | 0.13 | 0.10 |
+| `transform clip` | table | 3.10 | 0.29 | 0.09 |
+| `where mask` | table | 0.76 | 0.39 | 0.52 |
+| `zoom block` | table | 1.40 | 1.46 | 1.04 |
+| `tally grp` | table | 0.77 | 11.10 | 14.50 |
+| `window specs` | table | 1.54 | 2.19 | 1.42 |
+| `update other` | table | 5.33 | 76.67 | 14.38 |
+| `match unite` | table | 20.57 | 101.74 | 4.95 |
+| `select conditions` | table | 1.85 | 14.82 | 8.00 |
+| `matrix floats` | table | 0.65 | 0.87 | 1.35 |
+| `feataxis_like text` | table | 0.43 | 0.00 | 0.00 |
+| `feataxis_prefix text` | table | 3.11 | 0.00 | 0.00 |
+| `feataxis_suffix text` | table | 3.79 | 0.00 | 0.00 |
+| `feataxis_match text` | table | 0.73 | 0.01 | 0.01 |
+| `feataxis_series text` | table | 0.47 | 0.00 | 0.00 |
+| `feataxis_note text` | table | 2.77 | 0.00 | 0.00 |
+| `feataxis_timeline text` | table | 0.09 | 0.00 | 0.00 |
+| `feataxis_duration text` | table | 0.09 | 0.00 | 0.00 |
+| `case_at row` | table | 0.18 | 0.23 | 1.32 |
+| `case_slice range` | table | 0.15 | 4.32 | 28.37 |
+| `case_take rows` | table | 0.36 | 0.55 | 1.53 |
+| `case_where mask` | table | 3.57 | 1.70 | 0.48 |
+| `case_labels one` | table | 7.86 | 7.35 | 0.93 |
+| `case_pick one` | table | 7.87 | 5.97 | 0.76 |
+| `contingency_freq plain` | table | 14.63 | 17.51 | 1.20 |
+| `contingency_share plain` | table | 14.38 | 17.51 | 1.22 |
+| `contingency_to_frame rows` | table | 20.14 | 25.59 | 1.27 |
+| `contingency_marginalize one` | table | 14.12 | 25.70 | 1.82 |
+| `contingency_slice one` | table | 8.61 | 25.63 | 2.98 |
+| `contingency_to_array plain` | single column | 14.34 | 35.26 | 2.46 |
+| `label_set text` | single column | 0.04 | 0.00 | 0.01 |
+| `label_pos one` | single column | 2.78 | 2.63 | 0.95 |
+| `labels_isnull plain` | single column | 4.33 | 0.26 | 0.06 |
+| `labels_notnull plain` | single column | 4.06 | 0.00 | 0.00 |
+| `labels_fillnull text` | single column | 3.79 | 0.00 | 0.00 |
+| `labels_pos one` | single column | 1.84 | 2.64 | 1.43 |
+| `labels_codes plain` | table | 7.14 | 9.71 | 1.36 |
+| `labels_levels plain` | table | 7.35 | 4.38 | 0.60 |
+| `labels_drop level` | table | 11.68 | 5.16 | 0.44 |
+| `labels_order levels` | table | 7.67 | 9.08 | 1.18 |
+| `labels_swap levels` | table | 7.83 | 9.00 | 1.15 |
+| `labels_rename level` | table | 7.52 | 0.00 | 0.00 |
+| `label_map tag` | single column | 2.14 | 11.17 | 5.21 |
+| `labels_map tag` | table | 0.91 | 11.06 | 12.15 |
+| `unstack term` | table | 39.68 | 21.11 | 0.53 |
+| `sort_asc plain` | single column | 3.89 | 2.02 | 0.52 |
+| `sort_desc plain` | single column | 5.81 | 1.82 | 0.31 |
+| `sort_within city` | table | 17.71 | 24.41 | 1.38 |
+| `align labels` | single column | 1.90 | 4.08 | 2.15 |
 
 ## Time series on two axes: arithmetic and comparison, reindexing, gap filling, sorting by time, z-scores, weighted windows, resampling
 
@@ -1839,9 +1971,9 @@ reads the whole column 17 times, two hash tables of vectors built for every exac
 each now runs in one pass over the column. The calls that stay above 2 times pandas are the as-of alignments (3 to 6 times: the matching kernel validates that the axes are ordered
 and the gather runs per column) and the resampler's `ffill`, `bfill` and `asfreq` (9 to 11 times, which repeat that matching for every column).
 
-69 of the 69 calls in this family agree. Table 30 gives the accuracy of each call and Table 31 its time.
+69 of the 69 calls in this family agree. Table 32 gives the accuracy of each call and Table 33 its time.
 
-**Table 30. Accuracy: time series on two axes: arithmetic and comparison, reindexing, gap filling, sorting by time, z-scores, weighted windows, resampling, PlussMic against pandas**
+**Table 32. Accuracy: time series on two axes: arithmetic and comparison, reindexing, gap filling, sorting by time, z-scores, weighted windows, resampling, PlussMic against pandas**
 
 | Call | Object | Result length | Largest absolute difference | Largest relative difference | Result |
 | --- | --- | --- | --- | --- | --- |
@@ -1915,7 +2047,7 @@ and the gather runs per column) and the resampler's `ffill`, `bfill` and `asfreq
 | `resampler bfill` | table | 41991 | 0 | 0 | agree |
 | `resampler nearest` | table | 41991 | 0 | 0 | agree |
 
-**Table 31. Performance: time series on two axes: arithmetic and comparison, reindexing, gap filling, sorting by time, z-scores, weighted windows, resampling, 1,000,000 values**
+**Table 33. Performance: time series on two axes: arithmetic and comparison, reindexing, gap filling, sorting by time, z-scores, weighted windows, resampling, 1,000,000 values**
 
 | Call | Object | pandas (ms) | PlussMic (ms) | PlussMic divided by pandas |
 | --- | --- | --- | --- | --- |
@@ -2012,9 +2144,9 @@ against the running recursion. The rows in this report are from the run after th
 ## Speed fixes
 
 A first run showed calls that were many times slower than pandas. Each was traced to its cause and fixed in the library, with a test; the
-rows in this report are from the run after the fixes. Table 32 lists the ratio (PlussMic time over pandas time) before and after.
+rows in this report are from the run after the fixes. Table 34 lists the ratio (PlussMic time over pandas time) before and after.
 
-**Table 32. Performance: calls that were slower than pandas, before and after the fixes**
+**Table 34. Performance: calls that were slower than pandas, before and after the fixes**
 | Family | Group | Call | Ratio before | Ratio after | PlussMic ms before | PlussMic ms after |
 | --- | --- | --- | ---: | ---: | ---: | ---: |
 | core | frame | `filter` | 127.1 | 0.49 | 848.00 | 2.39 |
@@ -2155,11 +2287,12 @@ rows in this report are from the run after the fixes. Table 32 lists the ratio (
 | ts | frame | `zscore_rolling__plain` | 12.1 | 0.98 | 85.45 | 5.17 |
 | ts | series | `add__exact` | 8.1 | 1.69 | 12.99 | 2.38 |
 | ts | series | `div__exact` | 8.6 | 1.45 | 13.00 | 1.99 |
-| access | frame | `query__expression` | 57,820.7 | 7.33 | 81,527.20 | 9.79 |
-| access | series | `cast_timeline__iso` | 5.7 | 0.13 | 639.96 | 14.64 |
-| access | frame | `cast_timeline__iso` | 5.6 | 0.13 | 1,265.83 | 29.33 |
-| access | frame | `equals__same` | 29.0 | 13.24 | 77.39 | 34.94 |
-| access | frame | `equals__different` | 211.1 | 109.95 | 59.31 | 28.91 |
+| access | frame | `query__expression` | 57,820.7 | 8.88 | 81,527.20 | 10.34 |
+| access | series | `cast_timeline__iso` | 5.7 | 0.12 | 639.96 | 14.52 |
+| access | frame | `cast_timeline__iso` | 5.6 | 0.12 | 1,265.83 | 29.21 |
+| access | frame | `equals__same` | 29.0 | 13.10 | 77.39 | 34.83 |
+| access | frame | `equals__different` | 211.1 | 114.53 | 59.31 | 29.75 |
+| access | frame | `unstack__term` | 9.8 | 0.53 | 411.58 | 21.11 |
 | ts | frame | `add__exact` | 9.0 | 1.75 | 38.22 | 6.49 |
 | ts | frame | `align_to__exact` | 9.9 | 1.49 | 40.23 | 5.38 |
 | ts | frame | `asfreq__last` | 14.8 | 4.55 | 38.06 | 10.71 |
@@ -2298,6 +2431,7 @@ env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family labe
 env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family sql --rows 1000000 --repeats 5
 env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family ts --rows 1000000 --repeats 5
 env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family access --rows 1000000 --repeats 5
+env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family io --rows 1000000 --repeats 5
 python3 PlussMic/benchmarks/pandas_parity/report.py
 ```
 

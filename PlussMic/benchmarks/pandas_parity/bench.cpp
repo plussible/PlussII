@@ -218,5 +218,6 @@ int main(int argc, char** argv) {
 #include "family_sql.inc"
 #include "family_ts.inc"
 #include "family_access.inc"
+#include "family_io.inc"
   return 0;
 }

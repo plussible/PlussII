@@ -234,9 +234,9 @@ lengthen: df.melt(id_vars=ids)
 length: ~ df.size
 load: pd.read_csv(path)
 load_csv: pd.read_csv(path)
-load_excel: pd.read_excel(path)
+load_excel: - pandas reads Excel through a separate package (openpyxl) that is not installed on the test machine, so the pair was not run
 load_json: pd.read_json(path)
-load_parquet: pd.read_parquet(path)
+load_parquet: - pandas reads Parquet through a separate package (pyarrow) that is not installed on the test machine, so the pair was not run
 load_txt: pd.read_csv(path, sep=...)
 match: df.align(other)
 matrix: df.to_numpy()
@@ -253,9 +253,9 @@ query: df.query(expr)
 reorder: df.reindex(columns=names)
 save_as: df.to_csv(path)
 save_csv: df.to_csv(path)
-save_excel: df.to_excel(path)
+save_excel: - pandas writes Excel through a separate package (openpyxl) that is not installed on the test machine, so the pair was not run
 save_json: df.to_json(path)
-save_parquet: df.to_parquet(path)
+save_parquet: - pandas writes Parquet through a separate package (pyarrow) that is not installed on the test machine, so the pair was not run
 save_txt: df.to_csv(path, sep=...)
 set: df[name] = values
 set_: df[name] = values
@@ -489,9 +489,9 @@ duration: df.select_dtypes("timedelta")
 like: df.filter(like=text)
 match: df.filter(regex=pattern)
 note: df.select_dtypes("object")
-prefix: df.filter(regex="^prefix")
-series: df.select_dtypes("number")
-suffix: df.filter(regex="suffix$")
+prefix: df.add_prefix(p)
+series: df.select_dtypes(["integer", "floating"])
+suffix: df.add_suffix(p)
 timeline: df.select_dtypes("datetime")
 """
 

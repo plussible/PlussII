@@ -204,19 +204,6 @@ std::string case_label_from_axis(const Shelf& axis, std::int64_t row) {
   PLUSS_FAIL("DataFrame::lengthen: unsupported case-label kind");
 }
 
-Shelf null_singleton_like(const Shelf& reference) {
-  PLUSS_CHECK(reference.size() > 0, "DataFrame::unstack: cannot infer null payload from an empty feature");
-  auto out = reference.take(pluss::msharp::RangeView::Int(std::initializer_list<std::int64_t>{0}));
-  pluss::codem::Platform platform = pluss::codem::Platform::CPU;
-  if (reference.kind() == ShelfKind::Series) {
-    platform = reference.as_series().platform();
-  } else if (reference.kind() == ShelfKind::Timeline) {
-    platform = reference.as_timeline().epoch_nanos().platform();
-  }
-  return detail::with_mask(out, pluss::series::zeros(
-      {1}, pluss::codem::ScalarType::Bool, platform));
-}
-
 std::string axis_value_key(const Shelf& values, std::int64_t row) {
   return detail::valid_at(values, row) ? case_label_from_axis(values, row) : std::string("NULL");
 }
@@ -474,10 +461,9 @@ DataFrame DataFrame::unstack(const UnstackOptions& options) const {
   std::unordered_map<std::string, std::size_t> row_index;
   std::vector<std::string> column_keys;
   std::unordered_map<std::string, std::size_t> column_index;
-  std::unordered_map<std::string, std::int64_t> cell_row;
   row_index.reserve(static_cast<std::size_t>(ncases()));
-  column_index.reserve(static_cast<std::size_t>(ncases()));
-  cell_row.reserve(static_cast<std::size_t>(ncases()));
+  const auto n_cases = static_cast<std::size_t>(ncases());
+  std::vector<std::size_t> row_id(n_cases), column_id(n_cases);
 
   for (std::int64_t row = 0; row < ncases(); ++row) {
     std::string row_key;
@@ -500,18 +486,34 @@ DataFrame DataFrame::unstack(const UnstackOptions& options) const {
     if (col_inserted) {
       column_keys.push_back(col_key);
     }
-
-    const auto cell_key = pluss::tils::OutputEngine::format("{}\x1F{}", row_it->second, col_it->second);
-    PLUSS_CHECK(cell_row.emplace(cell_key, row).second,
-                "DataFrame::unstack: duplicate cells found; aggregate before unstacking");
+    row_id[static_cast<std::size_t>(row)] = row_it->second;
+    column_id[static_cast<std::size_t>(row)] = col_it->second;
   }
 
+  // The output columns come in the order of the pivoted values, sorted when asked; `rank` maps the first-seen number of a pivoted value to its place.
+  std::vector<std::size_t> column_order(column_keys.size());
+  std::iota(column_order.begin(), column_order.end(), std::size_t{0});
   if (options.sort) {
-    std::sort(column_keys.begin(), column_keys.end());
+    std::stable_sort(column_order.begin(), column_order.end(),
+                     [&](std::size_t a, std::size_t b) { return column_keys[a] < column_keys[b]; });
+  }
+  std::vector<std::size_t> rank(column_order.size());
+  for (std::size_t place = 0; place < column_order.size(); ++place) {
+    rank[column_order[place]] = place;
+  }
+
+  // grid[row * columns + place] is the source row of that cell, or -1 when the combination never occurs.
+  const auto n_rows = row_keys.size();
+  const auto n_columns = column_keys.size();
+  std::vector<std::int64_t> grid(n_rows * n_columns, -1);
+  for (std::size_t row = 0; row < n_cases; ++row) {
+    auto& slot = grid[row_id[row] * n_columns + rank[column_id[row]]];
+    PLUSS_CHECK(slot < 0, "DataFrame::unstack: duplicate cells found; aggregate before unstacking");
+    slot = static_cast<std::int64_t>(row);
   }
 
   std::vector<std::pair<std::string, Shelf>> output;
-  output.reserve(remaining_levels.size() + features().size() * column_keys.size());
+  output.reserve(remaining_levels.size() + features().size() * n_columns);
   for (std::size_t i = 0; i < remaining_levels.size(); ++i) {
     output.emplace_back(remaining_levels[i], remaining_values[i].take(first_rows));
   }
@@ -524,26 +526,33 @@ DataFrame DataFrame::unstack(const UnstackOptions& options) const {
 
   for (const auto& value_feature : features()) {
     const auto source = features(value_feature);
-    for (std::size_t col = 0; col < column_keys.size(); ++col) {
-      std::vector<Shelf> blocks;
-      blocks.reserve(row_keys.size());
-      for (std::size_t row = 0; row < row_keys.size(); ++row) {
-        const auto key = pluss::tils::OutputEngine::format("{}\x1F{}", row, col);
-        const auto found = cell_row.find(key);
-        blocks.push_back(found == cell_row.end()
-                             ? null_singleton_like(source)
-                             : source.take(pluss::msharp::RangeView::Int(
-                                   std::initializer_list<std::int64_t>{found->second})));
+    PLUSS_CHECK(source.size() > 0, "DataFrame::unstack: cannot infer null payload from an empty feature");
+    for (std::size_t place = 0; place < n_columns; ++place) {
+      // One take per output column: the cells that never occur read row 0 and are then marked missing.
+      std::vector<std::int64_t> rows_of_column(n_rows);
+      std::vector<bool> present(n_rows);
+      bool all_present = true;
+      for (std::size_t row = 0; row < n_rows; ++row) {
+        const auto at = grid[row * n_columns + place];
+        present[row] = at >= 0;
+        all_present = all_present && at >= 0;
+        rows_of_column[row] = at >= 0 ? at : 0;
+      }
+      auto column = source.take(rows_of_column);
+      if (!all_present) {
+        const auto present_mask = pluss::make_series(present);
+        column = detail::with_mask(
+            column, detail::has_mask(column) ? detail::validity_mask(column)->logical_and(present_mask) : present_mask);
       }
       auto out_name = multi_value
-          ? value_feature + options.separator + column_keys[col]
-          : column_keys[col];
+          ? value_feature + options.separator + column_keys[column_order[place]]
+          : column_keys[column_order[place]];
       if (out_name.empty()) {
         out_name = multi_value ? value_feature : options.label;
       }
       PLUSS_CHECK(out_names.insert(out_name).second,
                   "DataFrame::unstack: duplicate output feature '" + out_name + "'");
-      output.emplace_back(std::move(out_name), concatenate_reshape_shelves(blocks));
+      output.emplace_back(std::move(out_name), std::move(column));
     }
   }
 

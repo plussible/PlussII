@@ -207,6 +207,8 @@ bool is_none_token(std::string_view s) {
 }
 
 char parse_sep_token(std::string_view token, char fallback) {
+  // One character is the separator itself, a tab or a space included; trimming it first would read it as empty and fall back to the default.
+  if (token.size() == 1) return token[0];
   const auto v = lower_copy(trim_ascii(token));
   if (v == "comma") return ',';
   if (v == "semicolon" || v == "semi-colon" || v == "semi") return ';';
