@@ -303,7 +303,47 @@ void profile(const Spec& spec) {
   par::DataParallel dp(modules, optimizer);
   time_it("DataParallel::sync", [&] {
     dp.sync();
-    settle(m1->parameters().front()->detach().to(pluss::pCUDA, 1));
+    const pluss::cuda::DeviceGuard guard(1);
+    settle(m1->parameters().front()->detach());
+  });
+  time_it("both half batches at once, one thread each", [&] {
+    pluss::tils::parfor(2, [&](std::int64_t r) {
+      const pluss::cuda::DeviceGuard guard(static_cast<std::int32_t>(r));
+      auto& model = r == 0 ? m0 : m1;
+      for (auto* p : model->parameters()) p->clear();
+      auto l = pluss::nn::losses::MSE(model->forward(r == 0 ? xh0 : xh1), r == 0 ? yh0 : yh1);
+      l.reverse();
+      settle(l);
+    });
+  });
+  std::vector<std::vector<Series>> packs(2);
+  for (std::int64_t r = 0; r < 2; ++r) {
+    const pluss::cuda::DeviceGuard guard(static_cast<std::int32_t>(r));
+    for (auto* p : (r == 0 ? m0 : m1)->parameters()) packs[static_cast<std::size_t>(r)].push_back(p->sensitivity().detach().contiguous());
+  }
+  {
+    std::size_t big = 0;
+    for (std::size_t k = 0; k < packs[1].size(); ++k) if (packs[1][k].numel() > packs[1][big].numel()) big = k;
+    const Series far = packs[1][big];
+    const Series near = packs[0][big];
+    time_it("largest gradient: move from device 1 to device 0", [&] { settle(far.to(pluss::pCUDA, 0)); });
+    time_it("largest gradient: multiply by a number made with make_series", [&] {
+      settle(near.mul(pluss::make_series(0.5, Config{}.with_dtype(near.scalar_type()).with_platform(pluss::pCUDA))));
+    });
+    time_it("largest gradient: add two, on device 0", [&] { settle(near.add(near)); });
+    time_it("largest gradient: multiply by a scalar Series of its own type", [&] {
+      const Series half = pluss::series::full({}, 0.5, near.scalar_type(), pluss::pCUDA);
+      settle(near.mul(half));
+    });
+  }
+  time_it("average the two gradient packs on device 0", [&] {
+    const auto mean = par::average(packs, {1.0, 1.0});
+    settle(mean.front());
+  });
+  const std::vector<Series> mean = par::average(packs, {1.0, 1.0});
+  time_it("optimizer step on device 0", [&] {
+    optimizer.step(mean);
+    settle(m0->parameters().front()->detach());
   });
   auto loss = [&](std::int64_t r, const std::vector<Series>& shard) {
     return pluss::nn::losses::MSE((r == 0 ? m0 : m1)->forward(shard[0]), shard[1]);

@@ -45,6 +45,7 @@ struct Api {
   NcclResult (*group_start)(){nullptr};
   NcclResult (*group_end)(){nullptr};
   const char* (*error_string)(NcclResult){nullptr};
+  NcclResult (*comm_destroy)(NcclComm){nullptr};  // optional: absent, the communicators are left to the library
 };
 
 struct State {
@@ -55,6 +56,9 @@ struct State {
   std::map<std::vector<int>, std::vector<NcclComm>> comms;  // by device list; kept for the life of the program
   std::map<int, void*> streams;                              // one blocking stream per device
 };
+
+// Gives the communicators and streams back before the CUDA runtime is torn down, so the program ends cleanly.
+void release_all_() noexcept;
 
 State& state_() {
   static State* s = [] {
@@ -84,6 +88,7 @@ State& state_() {
       if (load(made->api.comm_init_all, "ncclCommInitAll") && load(made->api.all_reduce, "ncclAllReduce") &&
           load(made->api.group_start, "ncclGroupStart") && load(made->api.group_end, "ncclGroupEnd") &&
           load(made->api.error_string, "ncclGetErrorString")) {
+        (void)load(made->api.comm_destroy, "ncclCommDestroy");
         made->ready = true;
         return made;
       }
@@ -113,6 +118,29 @@ void check_(const State& s, NcclResult status, const char* what) {
   PLUSS_CHECK(status == kNcclSuccess, std::string("NCCL ") + what + " failed: " + s.api.error_string(status));
 }
 #endif
+
+void release_all_() noexcept {
+  try {
+    State& s = state_();
+    const std::lock_guard<std::mutex> lock(s.guard);
+    if (s.api.comm_destroy != nullptr) {
+      for (auto& entry : s.comms) {
+        for (NcclComm comm : entry.second) {
+          if (comm != nullptr) (void)s.api.comm_destroy(comm);
+        }
+      }
+    }
+    s.comms.clear();
+#if PLUSSQIT_NCCL_CUDA
+    for (auto& entry : s.streams) {
+      const DeviceGuard guard(entry.first);
+      (void)cudaStreamDestroy(static_cast<cudaStream_t>(entry.second));
+    }
+#endif
+    s.streams.clear();
+  } catch (...) {
+  }
+}
 
 }  // namespace
 
@@ -152,6 +180,8 @@ void all_reduce(std::vector<Series>& parts) {
       std::vector<NcclComm> made(devices.size(), nullptr);
       check_(s, s.api.comm_init_all(made.data(), static_cast<int>(devices.size()), devices.data()), "ncclCommInitAll");
       found = s.comms.emplace(devices, std::move(made)).first;
+      static const bool registered = (std::atexit(release_all_), true);
+      (void)registered;
     }
     comms = found->second;
     for (const int d : devices) {

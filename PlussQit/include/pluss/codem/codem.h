@@ -542,14 +542,17 @@ inline double speed(std::int32_t index) {
     DeviceGuard guard(index);
     const std::int64_t n = 2048;
     auto x = codem::factory::full({n, n}, 0.5, ScalarType::Float32, Platform::CUDA);
-    (void)x.matmul(x).sum().to(pluss::pCPU).item<double>();
+    // Three products warm the device up (first use loads libraries and allocates), then the best of three timed rounds.
+    for (int i = 0; i < 3; ++i) (void)x.matmul(x).sum().to(pluss::pCPU).item<double>();
     const int rounds = 8;
-    const auto begin = std::chrono::steady_clock::now();
-    Series last = x;
-    for (int i = 0; i < rounds; ++i) last = x.matmul(x);
-    (void)last.sum().to(pluss::pCPU).item<double>();
-    const double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - begin).count();
-    rate = seconds > 0.0 ? 2.0 * static_cast<double>(n) * n * n * rounds / seconds / 1e9 : 0.0;
+    for (int attempt = 0; attempt < 3; ++attempt) {
+      const auto begin = std::chrono::steady_clock::now();
+      Series last = x;
+      for (int i = 0; i < rounds; ++i) last = x.matmul(x);
+      (void)last.sum().to(pluss::pCPU).item<double>();
+      const double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - begin).count();
+      if (seconds > 0.0) rate = std::max(rate, 2.0 * static_cast<double>(n) * n * n * rounds / seconds / 1e9);
+    }
   }
   std::lock_guard<std::mutex> hold(lock);
   known[index] = rate;
