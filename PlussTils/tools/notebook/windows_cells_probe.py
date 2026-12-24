@@ -19,12 +19,15 @@ for flag in pluss_kernel.SURFACE_DEFINES + (DEFS if variant == "all" else []):
     cmd += ["-Xcc", flag]
 print("variant", variant, flush=True)
 head = "".join("%lib " + lib + "\n" for lib in pluss_kernel.windows_runtime_libraries()) + "%lib " + library + "\n"
+PL = pluss_kernel.WINDOWS_PRELUDE + "#include <pluss/pluss.h>\n"
 cases = {
-    "plain": '#include <iostream>\nstd::cout << "plain" << std::endl;\n',
-    "try-catch in a cell": 'try { throw 1; } catch (int) { std::cout << "caught" << std::endl; }\n',
-    "pluss": pluss_kernel.WINDOWS_PRELUDE + '#include <pluss/pluss.h>\nauto s = pluss::make_series({1.0, 2.0});\nstd::cout << s.sum().item<double>() << std::endl;\n',
-    "datastore": pluss_kernel.WINDOWS_PRELUDE + '#include <pluss/pluss.h>\n#include <pluss/tils/kit/datastore.h>\nauto d = pluss::loader::datastore("sales");\nstd::cerr << "made" << std::endl;\nauto df = d.frame();\nstd::cerr << "frame" << std::endl;\n',
-    "dataframe": pluss_kernel.WINDOWS_PRELUDE + '#include <pluss/pluss.h>\npluss::table::DataFrame t;\nstd::cout << "df" << std::endl;\n',
+    "vector of strings in the cell": '#include <iostream>\n#include <string>\n#include <vector>\nstd::vector<std::string> v;\nfor (int i = 0; i < 100; ++i) v.push_back("2024-0" + std::to_string(i));\nstd::cerr << v.size() << std::endl;\n',
+    "series from a vector": PL + 'std::vector<double> d{1.0, 2.0, 3.0};\nauto s = pluss::make_series(d);\nstd::cerr << s.sum().item<double>() << std::endl;\n',
+    "note from strings": PL + 'std::vector<std::string> n{"a", "bb", "this one is long enough to leave the small string buffer"};\nauto k = pluss::make_note(n);\nstd::cerr << "note made" << std::endl;\n',
+    "table of one column": PL + 'std::vector<double> d{1.0, 2.0, 3.0};\npluss::table::DataFrame t({{"x", pluss::table::Shelf(pluss::make_series(d))}});\nstd::cerr << "table made" << std::endl;\n',
+    "table of a note": PL + 'std::vector<std::string> n{"a", "bb", "cc"};\npluss::table::DataFrame t({{"x", pluss::table::Shelf(pluss::make_note(n))}});\nstd::cerr << "note table made" << std::endl;\n',
+    "datastore list": PL + '#include <pluss/tils/kit/datastore.h>\nstd::cerr << pluss::loader::datastores().size() << std::endl;\n',
+    "datastore sales": PL + '#include <pluss/tils/kit/datastore.h>\nauto d = pluss::loader::datastore("sales");\nstd::cerr << "made" << std::endl;\nauto df = d.frame();\nstd::cerr << "frame" << std::endl;\n',
 }
 for name, text in cases.items():
     done = subprocess.run(cmd, input=(head + text).encode(), capture_output=True, timeout=300)

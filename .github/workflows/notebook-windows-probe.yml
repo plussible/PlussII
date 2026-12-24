@@ -39,11 +39,6 @@ jobs:
           $prefix = (Get-ChildItem unpacked -Directory).FullName
           "PREFIX=$prefix" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
           python PlussTils/tools/notebook/make_library.py "$prefix" "$env:GITHUB_WORKSPACE\pluss_all.dll" 2>&1 | Select-Object -Last 2
-      - name: Cells
-        shell: pwsh
-        continue-on-error: true
-        run: |
-          python PlussTils/tools/notebook/windows_cells_probe.py "$env:PREFIX" "$env:GITHUB_WORKSPACE\pluss_all.dll"
       - name: Cells with the library's own definitions
         shell: pwsh
         continue-on-error: true
