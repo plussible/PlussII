@@ -19,6 +19,9 @@ libs = [os.path.join(lib, n + ".lib") for n in need if os.path.exists(os.path.jo
 config = os.path.join(prefix, "bin", "llvm-config.exe")
 llvm_libs = subprocess.run([config, "--link-static", "--libs", "all-targets", "orcjit", "native", "option", "passes", "lto", "frontendopenmp", "coverage", "target"], capture_output=True, text=True).stdout.split()
 system = ["-l" + x[:-4] if x.endswith(".lib") else x for x in subprocess.run([config, "--link-static", "--system-libs"], capture_output=True, text=True).stdout.split()]
+FIX = {"z": "zlib", "zstd.dll": "zstd", "xml2": "libxml2"}
+system = [("-l" + FIX.get(x[2:], x[2:])) if x.startswith("-l") else x for x in system]
+print("system libs", system, [n for n in os.listdir(lib) if any(k in n.lower() for k in ("zlib", "zstd", "xml2", "libz"))], flush=True)
 compiler = os.path.join(prefix, "bin", "clang++.exe")
 out = os.path.abspath("mini_engine.exe")
 cmd = [compiler, "-std=c++17", "-O1", "-fms-runtime-lib=dll", "-D_CRT_SECURE_NO_WARNINGS", "-w", "-I", os.path.join(prefix, "include"),
