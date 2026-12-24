@@ -7,6 +7,9 @@
 #include <llvm/ExecutionEngine/Orc/LLJIT.h>
 #include <llvm/Support/DynamicLibrary.h>
 #include <llvm/ExecutionEngine/JITEventListener.h>
+#include <llvm/ExecutionEngine/RuntimeDyld.h>
+#include <llvm/ExecutionEngine/RTDyldMemoryManager.h>
+#include <llvm/ExecutionEngine/Orc/RTDyldObjectLinkingLayer.h>
 #include <llvm/Object/ObjectFile.h>
 #include <llvm/ExecutionEngine/Orc/RTDyldObjectLinkingLayer.h>
 #include <windows.h>
@@ -18,6 +21,48 @@
 
 #include <mutex>
 #include <vector>
+// The memory cells' code and data go in. The exception handler's address sits in a cell's unwind data as a 32-bit offset
+// from the cell's base, so the code must lie below the runtime that holds the handler, within 4 GB of it.
+struct Arena {
+  uint8_t* base = nullptr;
+  size_t size = 0, committed = 0, used = 0;
+  Arena() {
+    auto handler = reinterpret_cast<uintptr_t>(GetProcAddress(GetModuleHandleA("vcruntime140_1.dll"), "__CxxFrameHandler4"));
+    size = size_t(256) << 20;
+    for (uintptr_t at = (handler - (size_t(512) << 20)) & ~uintptr_t(0xFFFF); at > handler - (size_t(3500) << 20); at -= size_t(16) << 20) {
+      base = static_cast<uint8_t*>(VirtualAlloc(reinterpret_cast<void*>(at), size, MEM_RESERVE, PAGE_EXECUTE_READWRITE));
+      if (base) break;
+    }
+    std::cerr << "arena " << (void*)base << " handler " << (void*)handler << std::endl;
+  }
+  uint8_t* take(size_t bytes, size_t align) {
+    used = (used + align - 1) & ~(align - 1);
+    if (!base || used + bytes > size) return nullptr;
+    uint8_t* at = base + used;
+    used += bytes;
+    if (used > committed) {
+      size_t want = (used + 0xFFFF) & ~size_t(0xFFFF);
+      VirtualAlloc(base + committed, want - committed, MEM_COMMIT, PAGE_EXECUTE_READWRITE);
+      committed = want;
+    }
+    return at;
+  }
+};
+Arena& arena() { static Arena a; return a; }
+
+struct Near : llvm::RTDyldMemoryManager {
+  uint8_t* allocateCodeSection(uintptr_t size, unsigned align, unsigned, llvm::StringRef) override { return arena().take(size, align ? align : 16); }
+  uint8_t* allocateDataSection(uintptr_t size, unsigned align, unsigned, llvm::StringRef, bool) override { return arena().take(size, align ? align : 16); }
+  bool finalizeMemory(std::string* = nullptr) override { return false; }
+  void registerEHFrames(uint8_t*, uint64_t, size_t) override {}
+  void deregisterEHFrames() override {}
+};
+
+struct Windows : clang::Interpreter {
+  Windows(std::unique_ptr<clang::CompilerInstance> ci, llvm::Error& err, std::unique_ptr<llvm::orc::LLJITBuilder> builder)
+      : clang::Interpreter(std::move(ci), err, std::move(builder)) {}
+};
+
 struct Range { uint64_t lo, hi, base; };
 std::vector<Range> g_ranges;
 std::mutex g_ranges_mutex;
@@ -94,10 +139,17 @@ int main(int argc, const char** argv) {
   builder.SetCompilerArgs(args);
   auto compiler = builder.CreateCpp();
   if (!compiler) { llvm::errs() << "compiler: " << llvm::toString(compiler.takeError()) << "\n"; return 1; }
-  auto interpreter = clang::Interpreter::create(std::move(*compiler));
-  if (!interpreter) { llvm::errs() << "interpreter: " << llvm::toString(interpreter.takeError()) << "\n"; return 1; }
+  auto builder = std::make_unique<llvm::orc::LLJITBuilder>();
+  builder->setObjectLinkingLayerCreator([](llvm::orc::ExecutionSession& es, const llvm::Triple&) -> llvm::Expected<std::unique_ptr<llvm::orc::ObjectLayer>> {
+    return std::make_unique<llvm::orc::RTDyldObjectLinkingLayer>(es, [] { return std::make_unique<Near>(); });
+  });
+  llvm::Error make_error = llvm::Error::success();
+  auto made = std::make_unique<Windows>(std::move(*compiler), make_error, std::move(builder));
+  if (make_error) { llvm::errs() << "interpreter: " << llvm::toString(std::move(make_error)) << "\n"; return 1; }
+  auto& interpreter = *made;
+  
   {
-    auto jit = (*interpreter)->getExecutionEngine();
+    auto jit = interpreter.getExecutionEngine();
     if (jit) {
       static_cast<llvm::orc::RTDyldObjectLinkingLayer&>(jit->getObjLinkingLayer()).registerJITEventListener(g_unwind);
       void* vt = *reinterpret_cast<void**>(const_cast<std::type_info*>(&typeid(int)));
@@ -110,9 +162,9 @@ int main(int argc, const char** argv) {
   std::cerr << "engine ready" << std::endl;
   for (std::string line; std::getline(std::cin, line);) {
     if (line.empty()) continue;
-    if (line.rfind("%lib ", 0) == 0) { if (auto e = (*interpreter)->LoadDynamicLibrary(line.substr(5).c_str())) llvm::errs() << "lib error " << line << ": " << llvm::toString(std::move(e)) << "\n"; continue; }
+    if (line.rfind("%lib ", 0) == 0) { if (auto e = interpreter.LoadDynamicLibrary(line.substr(5).c_str())) llvm::errs() << "lib error " << line << ": " << llvm::toString(std::move(e)) << "\n"; continue; }
     try {
-      if (auto e = (*interpreter)->ParseAndExecute(line)) llvm::errs() << "error: " << llvm::toString(std::move(e)) << "\n";
+      if (auto e = interpreter.ParseAndExecute(line)) llvm::errs() << "error: " << llvm::toString(std::move(e)) << "\n";
       std::cerr << "cell done" << std::endl;
     } catch (const std::exception& e) {
       std::cerr << "CAUGHT " << e.what() << std::endl;
