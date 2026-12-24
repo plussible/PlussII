@@ -1,0 +1,27 @@
+"""Runs groups of cells in clang-repl with the PlussII DLL on Windows and says what came of each (a temporary probe)."""
+import os
+import subprocess
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import pluss_kernel  # noqa: E402
+
+prefix, library = sys.argv[1], sys.argv[2]
+os.environ["PLUSS_INCLUDE"] = os.path.join(prefix, "include")
+os.environ["PLUSS_LIBRARY"] = library
+repl = "clang-repl"
+cmd = [repl, "-Xcc", "-std=c++20", "-Xcc", "-I" + os.path.join(prefix, "include"), "-Xcc", "-fms-runtime-lib=dll", "-Xcc", "-fno-threadsafe-statics",
+       "-Xcc", "-w", "-Xcc", "-D_CRT_SECURE_NO_WARNINGS"]
+head = "".join("%lib " + lib + "\n" for lib in pluss_kernel.windows_runtime_libraries()) + "%lib " + library + "\n"
+cases = {
+    "plain": '#include <iostream>\nstd::cout << "plain" << std::endl;\n',
+    "try-catch in a cell": 'try { throw 1; } catch (int) { std::cout << "caught" << std::endl; }\n',
+    "pluss": pluss_kernel.WINDOWS_PRELUDE + '#include <pluss/pluss.h>\nauto s = pluss::make_series({1.0, 2.0});\nstd::cout << s.sum().item<double>() << std::endl;\n',
+    "datastore": pluss_kernel.WINDOWS_PRELUDE + '#include <pluss/pluss.h>\n#include <pluss/tils/kit/datastore.h>\nauto d = pluss::loader::datastore("sales");\nstd::cout << "made" << std::endl;\nauto df = d.frame();\nstd::cout << "frame" << std::endl;\n',
+    "dataframe": pluss_kernel.WINDOWS_PRELUDE + '#include <pluss/pluss.h>\npluss::table::DataFrame t;\nstd::cout << "df" << std::endl;\n',
+}
+for name, text in cases.items():
+    done = subprocess.run(cmd, input=(head + text).encode(), capture_output=True, timeout=300)
+    print("====", name, "exit", done.returncode, hex(done.returncode & 0xFFFFFFFF), flush=True)
+    print(done.stdout.decode(errors="replace")[-600:])
+    print(done.stderr.decode(errors="replace")[-900:], flush=True)

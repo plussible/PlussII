@@ -1,33 +1,45 @@
 name: Notebook on Windows probe
 
-# Looks into the Visual Studio C++ libraries on a Windows machine, for the notebook there.
+# Tries cells on Windows with clang-repl and the PlussII DLL, for the notebook there.
 on:
   workflow_dispatch:
     inputs:
       run_id:
-        description: not used
+        description: Id of the PlussII C++ Release run whose Windows archive is used
         type: string
-        required: false
+        required: true
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   probe:
     runs-on: windows-2022
-    timeout-minutes: 20
+    timeout-minutes: 60
     steps:
-      - name: msvcprt.lib
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: PlussTils/tools/notebook
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Download the archive
+        uses: actions/download-artifact@v4
+        with:
+          name: plussii-cpp-windows-2022
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ github.token }}
+          path: archive
+      - name: Unpack and join the libraries
         shell: pwsh
         run: |
-          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath
-          cmd /c "`"$vs\VC\Auxiliary\Build\vcvars64.bat`" && set" | ForEach-Object { if ($_ -match '^(LIB)=(.*)$') { $env:LIB = $Matches[2] } }
-          $lib = ($env:LIB -split ';' | ForEach-Object { Join-Path $_ 'msvcprt.lib' } | Where-Object { Test-Path $_ } | Select-Object -First 1)
-          "found $lib"
-          $all = & "C:\Program Files\LLVM\bin\llvm-nm.exe" -g --defined-only $lib
-          "defined: " + ($all | Measure-Object).Count
-          $all | Where-Object { $_ -match 'POW10|_Ordinary_X|_Special_X|__std_min_8u' } | Select-Object -First 12
-          "---- data kinds"
-          $all | Where-Object { $_ -match ' [DBR] ' } | Select-Object -First 15
-          "---- sample"
-          $all | Select-Object -First 15
+          Expand-Archive (Get-ChildItem archive\*.zip).FullName -DestinationPath unpacked
+          $prefix = (Get-ChildItem unpacked -Directory).FullName
+          "PREFIX=$prefix" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+          python PlussTils/tools/notebook/make_library.py "$prefix" "$env:GITHUB_WORKSPACE\pluss_all.dll" 2>&1 | Select-Object -Last 2
+      - name: Cells
+        shell: pwsh
+        continue-on-error: true
+        run: |
+          python PlussTils/tools/notebook/windows_cells_probe.py "$env:PREFIX" "$env:GITHUB_WORKSPACE\pluss_all.dll"
