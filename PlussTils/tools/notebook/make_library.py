@@ -48,7 +48,7 @@ def windows_library(prefix, output):
         out.writelines("    %s DATA\n" % name for name in sorted(data))
     cmd = [link, "/DLL", "/NOLOGO", "/MACHINE:X64", "/OUT:" + output, "/DEF:" + definition, "/IMPLIB:" + os.path.splitext(output)[0] + ".lib"]
     cmd += ["/WHOLEARCHIVE:" + lib for lib in own] + native
-    cmd += ["ws2_32.lib", "crypt32.lib", "bcrypt.lib", "user32.lib", "gdi32.lib", "shell32.lib", "ole32.lib", "advapi32.lib", "wldap32.lib", "normaliz.lib"]
+    cmd += [name + ".lib" for name in ("advapi32", "bcrypt", "crypt32", "secur32", "ws2_32", "iphlpapi", "user32", "gdi32", "comdlg32", "shell32", "kernel32", "winspool", "ole32", "oleaut32", "uuid", "wldap32", "normaliz")]
     subprocess.run(cmd, check=True)
     print("wrote", output, "with", len(code) + len(data), "exported names")
 
