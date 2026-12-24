@@ -621,7 +621,7 @@ The reshape family came in with three slow calls. `stack` took 367 ms: giving ea
 through a lookup by name for each row and wrote each number through a text stream; the levels are now looked up once, the rows are written side by side,
 and a number is written with one formatted print (the same text), which brought it to about 13 ms. The key of every pivot row and column was built with
 the output engine, which sets up its options for each cell; it is now written directly, and the pivot table and the pivot of 10,000 rows lost about a
-third of their time. `stack` still costs 20 times pandas, because pandas concatenates the columns and builds no labels, while PlussMic writes a label
+third of their time. `stack` still costs about 14 times pandas, because pandas concatenates the columns and builds no labels, while PlussMic writes a label
 for each of the 400,000 long rows; the pivot calls are also slower than pandas (2 and 5 times) because their row and column keys are built as text.
 `transpose` and `lengthen` and the contingency table are faster than pandas, and all 11 reshape comparisons agree.
 
@@ -635,9 +635,9 @@ The labels family found one defect and one quadratic call. Sorting by the levels
 came before 2; it now orders each level by its own type (a test covers it). `has` with a Shelf of values was or-ed once per value and took 40 s; the values
 now go into one flat table and each label is looked up once (about 4 ms). `find`, the label sets (`unite`, `intersect`, `diff`, `symdiff`) and `align` use
 the same ids instead of text, and `monotonic` scans the cells directly. The frame `align` finds the pairing of the new labels with the old once and applies it to every column, as pandas reindexes all its blocks with one indexer,
-and `freq` orders pairs of two numbers before it writes the text of the labels it keeps. These calls stay between 1.8 and 4.3 times pandas and agree on every
+and `freq` orders pairs of two numbers before it writes the text of the labels it keeps. These calls stay between 1.5 and 3.5 times pandas and agree on every
 comparison: the sets build the result Shelf with a take and an append; `freq` writes the text of every distinct label (a label is text in PlussMic, and a
-number in the pandas index); `duplicated` is bound by the table that gives the cells their groups; the frame `align` rebuilds every column. The case-label calls that stay slower are listed with their ratios in the tables of that family and are not hidden.
+number in the pandas index); the frame `align` rebuilds every column. `duplicated` and the groups of whole-number cells look each value up in an array indexed by the value when the values lie in a range not much wider than the number of rows (the order of the groups is still the order of first appearance), which brought `duplicated` to the speed of pandas. Sorting by several whole-number case levels sorts one combined key once instead of once per level, and taking cells of a text column copies the chosen texts once into the new column. The case-label calls that stay slower are listed with their ratios in the tables of that family and are not hidden.
 
 The Shelf and DataFrame calls that issue SQL are not in this report yet.
 

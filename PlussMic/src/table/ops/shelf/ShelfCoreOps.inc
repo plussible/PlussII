@@ -1823,6 +1823,25 @@ Shelf Shelf::take(std::span<const std::int64_t> indices) const {
       }
       return payload.take(idx_series);
     } else if constexpr (std::is_same_v<T, pluss::Note>) {
+      if (!static_cast<const pluss::coden::NoteBase&>(payload).is_bytes()) {
+        // Text cells: the chosen cells are copied once, side by side, into the new note.
+        std::vector<std::string_view> chosen;
+        chosen.reserve(indices.size());
+        std::size_t bytes = 0;
+        for (const auto raw_idx : indices) {
+          chosen.push_back(payload.at(normalize_index(raw_idx, src.size_)));
+          bytes += chosen.back().size();
+        }
+        std::vector<char> arena;
+        arena.reserve(bytes);
+        std::vector<std::pair<std::size_t, std::size_t>> spans;
+        spans.reserve(chosen.size());
+        for (const auto& cell : chosen) {
+          spans.emplace_back(arena.size(), cell.size());
+          arena.insert(arena.end(), cell.begin(), cell.end());
+        }
+        return make_utf8_note_packed(std::move(arena), std::move(spans));
+      }
       const auto values = note_take_strings(payload, indices, src.size_);
       if (static_cast<const pluss::coden::NoteBase&>(payload).is_bytes()) {
         std::vector<std::string_view> views;

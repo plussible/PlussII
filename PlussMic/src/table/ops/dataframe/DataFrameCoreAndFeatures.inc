@@ -2438,6 +2438,45 @@ std::vector<std::int64_t> case_label_order_(const std::vector<Shelf>& levels, st
       }
     }
   }
+  // Levels that are all whole numbers: one key per case, level after level in place values (each level's value less its smallest, times the widths of
+  // the levels after it), orders the cases exactly as the levels do one after another, and one stable sort of that key replaces a sort for each level.
+  if (plain && rows > 1) {
+    bool whole = true;
+    for (const auto& level : levels) {
+      if (level.kind() != ShelfKind::Series || !level.as_series().is_cpu() || level.as_series().dim() != 1) { whole = false; break; }
+      switch (level.as_series().scalar_type()) {
+        case pluss::codem::ScalarType::Int8: case pluss::codem::ScalarType::Int16: case pluss::codem::ScalarType::Int32: case pluss::codem::ScalarType::Int64:
+        case pluss::codem::ScalarType::UInt8: case pluss::codem::ScalarType::UInt16: case pluss::codem::ScalarType::UInt32: break;
+        default: whole = false;
+      }
+      if (!whole) break;
+    }
+    if (whole && levels.size() > 1) {
+      std::vector<std::vector<std::int64_t>> values;
+      std::vector<std::int64_t> lows;
+      std::vector<unsigned __int128> widths;
+      unsigned __int128 total = 1;
+      for (const auto& level : levels) {
+        auto v = level.as_series().to(pluss::codem::ScalarType::Int64).host<std::int64_t>();
+        const auto [lo, hi] = std::minmax_element(v.begin(), v.end());
+        lows.push_back(*lo);
+        widths.push_back(static_cast<unsigned __int128>(static_cast<__int128>(*hi) - static_cast<__int128>(*lo)) + 1);
+        total *= widths.back();
+        values.push_back(std::move(v));
+        if (total >= (static_cast<unsigned __int128>(1) << 62)) break;
+      }
+      if (total < (static_cast<unsigned __int128>(1) << 62) && values.size() == levels.size()) {
+        std::vector<std::int64_t> key(static_cast<std::size_t>(rows), 0);
+        for (std::size_t l = 0; l < levels.size(); ++l) {
+          const auto width = static_cast<std::int64_t>(widths[l]);
+          for (std::int64_t r = 0; r < rows; ++r) {
+            key[static_cast<std::size_t>(r)] = key[static_cast<std::size_t>(r)] * width + (values[l][static_cast<std::size_t>(r)] - lows[l]);
+          }
+        }
+        return Shelf(pluss::make_series(std::move(key))).as_series().argsort(/*dim=*/0, /*descending=*/!ascending, /*stable=*/true).host<std::int64_t>();
+      }
+    }
+  }
   if (plain && rows > 1) {
     std::vector<std::pair<std::string, Shelf>> columns;
     std::vector<DataFrame::ArrangeSpec> specs;

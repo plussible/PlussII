@@ -960,6 +960,32 @@ std::optional<detail::CellGroups> cell_groups(const Shelf& t) {
       return group_of[static_cast<std::size_t>(local)];
     });
   };
+  // Integer cells whose values lie in a range not much wider than the number of rows: the group of a value is looked up in an array indexed by the value,
+  // which reads memory in step with the values instead of at random places in a hash table. Group ids come in the order the values first appear, as with
+  // the hash table. Returns false (nothing done) when the range is too wide.
+  const auto dense = [&](auto&& value_at) -> bool {
+    std::int64_t lo = std::numeric_limits<std::int64_t>::max();
+    std::int64_t hi = std::numeric_limits<std::int64_t>::min();
+    for (std::int64_t row = 0; row < n; ++row) {
+      if (ok != nullptr && !ok[row]) continue;
+      const std::int64_t v = value_at(row);
+      lo = std::min(lo, v);
+      hi = std::max(hi, v);
+    }
+    if (lo > hi) return false;
+    const auto width = static_cast<__int128>(hi) - static_cast<__int128>(lo);
+    if (width > static_cast<__int128>(4) * n + 4096) return false;
+    std::vector<std::int32_t> group_at(static_cast<std::size_t>(width) + 1, -1);
+    run([&](std::int64_t row) {
+      auto& slot = group_at[static_cast<std::size_t>(value_at(row) - lo)];
+      if (slot < 0) {
+        slot = static_cast<std::int32_t>(out.first_rows.size());
+        out.first_rows.push_back(row);
+      }
+      return static_cast<std::int64_t>(slot);
+    });
+    return true;
+  };
   const auto float_key = [](double v) -> std::uint64_t {
     if (std::isnan(v)) return 0x7ff8000000000000ULL;
     if (v == 0.0) return 0;
@@ -974,13 +1000,13 @@ std::optional<detail::CellGroups> cell_groups(const Shelf& t) {
       using ST = pluss::codem::ScalarType;
       switch (series.scalar_type()) {
         case ST::Bool: numeric([&](std::int64_t r) { return std::uint64_t{reinterpret_cast<const bool*>(base)[r]}; }); break;
-        case ST::Int8: numeric([&](std::int64_t r) { return static_cast<std::uint64_t>(static_cast<std::int64_t>(reinterpret_cast<const std::int8_t*>(base)[r])); }); break;
-        case ST::Int16: numeric([&](std::int64_t r) { return static_cast<std::uint64_t>(static_cast<std::int64_t>(reinterpret_cast<const std::int16_t*>(base)[r])); }); break;
-        case ST::Int32: numeric([&](std::int64_t r) { return static_cast<std::uint64_t>(static_cast<std::int64_t>(reinterpret_cast<const std::int32_t*>(base)[r])); }); break;
-        case ST::Int64: numeric([&](std::int64_t r) { return static_cast<std::uint64_t>(reinterpret_cast<const std::int64_t*>(base)[r]); }); break;
-        case ST::UInt8: numeric([&](std::int64_t r) { return std::uint64_t{reinterpret_cast<const std::uint8_t*>(base)[r]}; }); break;
-        case ST::UInt16: numeric([&](std::int64_t r) { return std::uint64_t{reinterpret_cast<const std::uint16_t*>(base)[r]}; }); break;
-        case ST::UInt32: numeric([&](std::int64_t r) { return std::uint64_t{reinterpret_cast<const std::uint32_t*>(base)[r]}; }); break;
+        case ST::Int8: if (dense([&](std::int64_t r) { return static_cast<std::int64_t>(reinterpret_cast<const std::int8_t*>(base)[r]); })) break; numeric([&](std::int64_t r) { return static_cast<std::uint64_t>(static_cast<std::int64_t>(reinterpret_cast<const std::int8_t*>(base)[r])); }); break;
+        case ST::Int16: if (dense([&](std::int64_t r) { return static_cast<std::int64_t>(reinterpret_cast<const std::int16_t*>(base)[r]); })) break; numeric([&](std::int64_t r) { return static_cast<std::uint64_t>(static_cast<std::int64_t>(reinterpret_cast<const std::int16_t*>(base)[r])); }); break;
+        case ST::Int32: if (dense([&](std::int64_t r) { return static_cast<std::int64_t>(reinterpret_cast<const std::int32_t*>(base)[r]); })) break; numeric([&](std::int64_t r) { return static_cast<std::uint64_t>(static_cast<std::int64_t>(reinterpret_cast<const std::int32_t*>(base)[r])); }); break;
+        case ST::Int64: if (dense([&](std::int64_t r) { return static_cast<std::int64_t>(reinterpret_cast<const std::int64_t*>(base)[r]); })) break; numeric([&](std::int64_t r) { return static_cast<std::uint64_t>(reinterpret_cast<const std::int64_t*>(base)[r]); }); break;
+        case ST::UInt8: if (dense([&](std::int64_t r) { return static_cast<std::int64_t>(reinterpret_cast<const std::uint8_t*>(base)[r]); })) break; numeric([&](std::int64_t r) { return std::uint64_t{reinterpret_cast<const std::uint8_t*>(base)[r]}; }); break;
+        case ST::UInt16: if (dense([&](std::int64_t r) { return static_cast<std::int64_t>(reinterpret_cast<const std::uint16_t*>(base)[r]); })) break; numeric([&](std::int64_t r) { return std::uint64_t{reinterpret_cast<const std::uint16_t*>(base)[r]}; }); break;
+        case ST::UInt32: if (dense([&](std::int64_t r) { return static_cast<std::int64_t>(reinterpret_cast<const std::uint32_t*>(base)[r]); })) break; numeric([&](std::int64_t r) { return std::uint64_t{reinterpret_cast<const std::uint32_t*>(base)[r]}; }); break;
         case ST::UInt64: numeric([&](std::int64_t r) { return reinterpret_cast<const std::uint64_t*>(base)[r]; }); break;
         case ST::Float32: numeric([&](std::int64_t r) { return float_key(static_cast<double>(reinterpret_cast<const float*>(base)[r])); }); break;
         case ST::Float64: numeric([&](std::int64_t r) { return float_key(reinterpret_cast<const double*>(base)[r]); }); break;

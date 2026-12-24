@@ -15,7 +15,7 @@ or *unresolved* (not yet compared, or a difference nobody has judged).
 | Shelf | `all` | `s.all()` | compared, agrees | agrees | `all mixed`, `all true` |
 | Shelf | `any` | `s.any()` | compared, agrees | agrees | `any mixed`, `any false` |
 | Shelf | `append` | `pd.concat([s, other])` | not yet compared | unresolved: not yet compared |  |
-| Shelf | `arrange` | `s.sort_values()` | compared, agrees | agrees | `arrange plain`, `arrange descending`, `arrange ties`, `arrange ties_descending`, `arrange nulls_last`, `arrange nulls_first`, `arrange descending_nulls_last`, `arrange descending_nulls_first`, `arrange text`, `arrange text_descending`, `sort` |
+| Shelf | `arrange` | `s.sort_values()` | compared, agrees | agrees | `sort`, `arrange plain`, `arrange descending`, `arrange ties`, `arrange ties_descending`, `arrange nulls_last`, `arrange nulls_first`, `arrange descending_nulls_last`, `arrange descending_nulls_first`, `arrange text`, `arrange text_descending` |
 | Shelf | `as_duration` | exposes the stored payload, no counterpart | no pandas equivalent | by design: no counterpart |  |
 | Shelf | `as_note` | exposes the stored payload, no counterpart | no pandas equivalent | by design: no counterpart |  |
 | Shelf | `as_series` | exposes the stored payload, no counterpart | no pandas equivalent | by design: no counterpart |  |
@@ -356,7 +356,7 @@ or *unresolved* (not yet compared, or a difference nobody has judged).
 | DataFrame | `shuffle` | random permutation, same reason as sample | no pandas equivalent | by design: no counterpart |  |
 | DataFrame | `skew` | `df.skew()` | compared, agrees | agrees | `skew cases` |
 | DataFrame | `slice` | `df.iloc[a:b]` | compared, agrees | agrees | `slice plain`, `slice position` |
-| DataFrame | `sort` | entry to the sort accessor, compared under its own methods | no pandas equivalent | by design: no counterpart | `sort plain`, `sort descending`, `sort ties`, `sort ties_descending`, `sort nulls_last`, `sort ascending`, `sort nulls_first`, `sort descending_nulls_first`, `sort two_keys`, `sort two_keys_descending`, `sort then`, `sort then_descending`, `sort head`, `sort tail`, `sort two_keys_head`, `sort text`, `sort text_descending`, `sort`, `sort ascending`, `sort descending`, `sort two_levels` |
+| DataFrame | `sort` | entry to the sort accessor, compared under its own methods | no pandas equivalent | by design: no counterpart | `sort`, `sort ascending`, `sort descending`, `sort two_levels`, `sort plain`, `sort descending`, `sort ties`, `sort ties_descending`, `sort nulls_last`, `sort ascending`, `sort nulls_first`, `sort descending_nulls_first`, `sort two_keys`, `sort two_keys_descending`, `sort then`, `sort then_descending`, `sort head`, `sort tail`, `sort two_keys_head`, `sort text`, `sort text_descending` |
 | DataFrame | `split` | random train and test split; the draw differs between generators | no pandas equivalent | by design: no counterpart |  |
 | DataFrame | `sql` | runs SQL on the frame; pandas needs a separate SQL engine | no pandas equivalent | by design: no counterpart |  |
 | DataFrame | `stack` | `df.stack()` | compared, agrees | agrees | `stack plain` |
@@ -589,17 +589,17 @@ or *unresolved* (not yet compared, or a difference nobody has judged).
 | Shelf group | `var` | `s.groupby(k).var()` | compared, agrees | agrees | `var plain` |
 | DataFrame group | `agg` | `df.groupby(k).agg(spec)` | compared, agrees | agrees | `agg specs` |
 | DataFrame group | `by` | `df.groupby(k)` | compared, agrees | agrees | `group_sum` |
-| DataFrame group | `count` | `df.groupby(k).count()` | compared, agrees | agrees | `count plain`, `group_count` |
+| DataFrame group | `count` | `df.groupby(k).count()` | compared, agrees | agrees | `group_count`, `count plain` |
 | DataFrame group | `filter` | `df.groupby(k).filter(fn)` | compared, agrees | agrees | `filter groups` |
 | DataFrame group | `max` | `df.groupby(k).max()` | compared, agrees | agrees | `max plain` |
-| DataFrame group | `mean` | `df.groupby(k).mean()` | compared, agrees | agrees | `mean plain`, `mean sorted`, `group_mean` |
+| DataFrame group | `mean` | `df.groupby(k).mean()` | compared, agrees | agrees | `group_mean`, `mean plain`, `mean sorted` |
 | DataFrame group | `median` | `df.groupby(k).median()` | compared, agrees | agrees | `median plain` |
 | DataFrame group | `min` | `df.groupby(k).min()` | compared, agrees | agrees | `min plain` |
 | DataFrame group | `mode` | `df.groupby(k).agg(lambda x: x.mode())` | compared, agrees | agrees | `mode plain` |
 | DataFrame group | `mode_ties` | `df.groupby(k).agg(lambda x: x.mode())` | compared, agrees | agrees | `mode_ties plain` |
 | DataFrame group | `ndistinct` | `df.groupby(k).nunique()` | compared, agrees | agrees | `ndistinct plain` |
 | DataFrame group | `std` | `df.groupby(k).std()` | compared, agrees | agrees | `std plain` |
-| DataFrame group | `sum` | `df.groupby(k).sum()` | compared, agrees | agrees | `sum plain`, `sum two_keys`, `sum keepnull`, `sum dropnull`, `group_sum` |
+| DataFrame group | `sum` | `df.groupby(k).sum()` | compared, agrees | agrees | `group_sum`, `sum plain`, `sum two_keys`, `sum keepnull`, `sum dropnull` |
 | DataFrame group | `transform` | `df.groupby(k).transform(fn)` | compared, agrees | agrees | `transform specs` |
 | DataFrame group | `var` | `df.groupby(k).var()` | compared, agrees | agrees | `var plain` |
 | DataFrame group | `yield` | returns the grouped result as a frame; pandas returns it from each aggregation | no pandas equivalent | by design: no counterpart |  |
@@ -607,7 +607,7 @@ or *unresolved* (not yet compared, or a difference nobody has judged).
 | Shelf sort | `desc` | `s.sort_values(ascending=False)` | not yet compared | unresolved: not yet compared |  |
 | Shelf sort | `done` | ends the sort plan and returns the result; pandas sorts in one call | no pandas equivalent | by design: no counterpart |  |
 | DataFrame sort | `asc` | `df.sort_values(ascending=True)` | compared, agrees | agrees | `sort ascending` |
-| DataFrame sort | `by` | `df.sort_values(by)` | compared, agrees | agrees | `order plain`, `order ties`, `order nulls_first`, `order two_keys`, `sort plain`, `sort descending`, `sort ties`, `sort ties_descending`, `sort nulls_last`, `sort ascending`, `sort nulls_first`, `sort descending_nulls_first`, `sort two_keys`, `sort two_keys_descending`, `sort then`, `sort then_descending`, `sort head`, `sort tail`, `sort two_keys_head`, `sort text`, `sort text_descending`, `sort` |
+| DataFrame sort | `by` | `df.sort_values(by)` | compared, agrees | agrees | `sort`, `order plain`, `order ties`, `order nulls_first`, `order two_keys`, `sort plain`, `sort descending`, `sort ties`, `sort ties_descending`, `sort nulls_last`, `sort ascending`, `sort nulls_first`, `sort descending_nulls_first`, `sort two_keys`, `sort two_keys_descending`, `sort then`, `sort then_descending`, `sort head`, `sort tail`, `sort two_keys_head`, `sort text`, `sort text_descending` |
 | DataFrame sort | `desc` | `df.sort_values(ascending=False)` | compared, agrees | agrees | `sort descending`, `sort ties_descending`, `sort descending_nulls_first`, `sort two_keys_descending`, `sort then_descending`, `sort text_descending` |
 | DataFrame sort | `head` | `df.sort_values(by).head(n)` | compared, agrees | agrees | `sort head`, `sort two_keys_head` |
 | DataFrame sort | `nulls_first` | `df.sort_values(na_position="first")` | compared, agrees | agrees | `order nulls_first`, `sort nulls_first`, `sort descending_nulls_first` |
@@ -616,7 +616,7 @@ or *unresolved* (not yet compared, or a difference nobody has judged).
 | DataFrame sort | `tail` | `df.sort_values(by).tail(n)` | compared, agrees | agrees | `sort tail` |
 | DataFrame sort | `then` | `df.sort_values([a, b])` | compared, agrees | agrees | `sort then`, `sort then_descending` |
 | DataFrame sort | `within` | `df.groupby(k).apply(sort)` | not yet compared | unresolved: not yet compared |  |
-| DataFrame sort | `yield` | ends the sort plan and returns the result; pandas sorts in one call | no pandas equivalent | by design: no counterpart | `sort plain`, `sort descending`, `sort ties`, `sort ties_descending`, `sort nulls_last`, `sort ascending`, `sort nulls_first`, `sort descending_nulls_first`, `sort two_keys`, `sort two_keys_descending`, `sort then`, `sort then_descending`, `sort head`, `sort tail`, `sort two_keys_head`, `sort text`, `sort text_descending`, `sort` |
+| DataFrame sort | `yield` | ends the sort plan and returns the result; pandas sorts in one call | no pandas equivalent | by design: no counterpart | `sort`, `sort plain`, `sort descending`, `sort ties`, `sort ties_descending`, `sort nulls_last`, `sort ascending`, `sort nulls_first`, `sort descending_nulls_first`, `sort two_keys`, `sort two_keys_descending`, `sort then`, `sort then_descending`, `sort head`, `sort tail`, `sort two_keys_head`, `sort text`, `sort text_descending` |
 | Shelf labels | `align` | `s.align(other)` | not yet compared | unresolved: not yet compared |  |
 | Shelf labels | `diff` | `s.index.difference(other)` | not yet compared | unresolved: not yet compared |  |
 | Shelf labels | `distinct` | `s.index.unique()` | not yet compared | unresolved: not yet compared |  |
