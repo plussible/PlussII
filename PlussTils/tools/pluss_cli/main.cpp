@@ -2121,6 +2121,29 @@ constexpr std::string_view kProbe =
     "  std::cout << \"sum:       \" << x.sum().item<double>() << \"\\n\";\n"
     "}\n";
 
+// pluss translate: the front end of <pluss/tils/niche.h> on text from standard input, for a notebook kernel. It is
+// not in `pluss help`: --prelude prints what the translated text relies on (a kernel sends it once), and
+// --no-prelude translates without it, keeping every line where the text had it.
+int command_translate(const std::vector<std::string>& args) {
+  bool with_prelude = true, prelude_only = false;
+  std::string label = "cell";
+  for (std::size_t i = 0; i < args.size(); ++i) {
+    if (args[i] == "--no-prelude") with_prelude = false;
+    else if (args[i] == "--prelude") prelude_only = true;
+    else if (args[i] == "--label" && i + 1 < args.size()) label = args[++i];
+    else { std::cerr << "pluss translate: unknown option '" << args[i] << "'\n"; return 2; }
+  }
+  if (prelude_only) { std::cout << pluss_cli::letpp::prelude; return 0; }
+  const std::string text{std::istreambuf_iterator<char>(std::cin), std::istreambuf_iterator<char>()};
+  try {
+    std::cout << pluss_cli::letpp::translate(text, label, with_prelude);
+  } catch (const std::exception& error) {
+    std::cerr << error.what() << '\n';
+    return 1;
+  }
+  return 0;
+}
+
 int command_doctor() {
   int problems = 0;
   const auto ok = [](const std::string& line) { std::cout << "  [ok]   " << line << "\n"; };
@@ -3043,6 +3066,7 @@ int main(int argc, char** argv) {
   if (command == "kernel") return command_kernel(args);
   if (command == "update") return command_update(args);
   if (command == "doctor") return command_doctor();
+  if (command == "translate") return command_translate(args);
   if (command == "version" || command == "--version") {
     std::cout << PLUSS_VERSION_STRING << " " << PLUSS_RELEASE_CHANNEL << "\n";
     command_version_notices();

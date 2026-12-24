@@ -238,6 +238,7 @@ class Translator {
   std::map<Index, Index> returns_;
   std::map<Index, View> fields_;
   std::vector<Range> includes_;
+  bool prelude_ = true;
 
   static bool alpha(unsigned char c) { return std::isalpha(c) || c == '_'; }
   static bool alnum(unsigned char c) { return alpha(c) || std::isdigit(c); }
@@ -491,6 +492,8 @@ class Translator {
 
 public:
   Translator(View source, std::string file) : src_(source), file_(std::move(file)) {}
+  // A notebook sends the prelude once, as a cell of its own, and then only the translated text of each cell.
+  void without_prelude() { prelude_ = false; }
 
   // f-strings: out.format("{name} is {age:>3}") becomes out.format("{} is {:>3}", name, age). The text of a
   // placeholder before its format spec is a C++ expression, taken as written and passed as the next argument:
@@ -638,13 +641,16 @@ public:
       if (inspection(i)) origins_[word(i+2)] = fresh("pls_origin_" + std::string(word(i+2)));
       if (among(word(i), {"class", "struct"})) record(i);
     }
-    std::string output(prelude);
-    output += "#line 1 \"";
-    for (char c : file_) {
-      if (c == '\\' || c == '"') output += '\\';
-      output += c;
+    std::string output;
+    if (prelude_) {
+      output = std::string(prelude);
+      output += "#line 1 \"";
+      for (char c : file_) {
+        if (c == '\\' || c == '"') output += '\\';
+        output += c;
+      }
+      output += "\"\n";
     }
-    output += "\"\n";
     Index cursor = 0;
     for (Index i = 0; i < end;) {
       Index j;
@@ -698,8 +704,10 @@ public:
   }
 };
 
-inline std::string translate(std::string_view source, const std::string& filename) {
-  return Translator(source, filename).translate();
+inline std::string translate(std::string_view source, const std::string& filename, bool with_prelude = true) {
+  Translator translator(source, filename);
+  if (!with_prelude) translator.without_prelude();
+  return translator.translate();
 }
 
 inline void generate_file(const fs::path& source, const fs::path& generated, const std::string& label,

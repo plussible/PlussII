@@ -38,6 +38,10 @@ from ipykernel.kernelbase import Kernel
 END = "\x1e<<pluss-end>>"
 MIME = "\x1e<<pluss-mime "
 
+# A cell that includes <pluss/tils/niche.h> asks for PlussII's extra syntax (let with several values, names inside
+# format patterns): from that cell on, every cell goes through `pluss translate` before the engine sees it.
+NICHE_INCLUDE = re.compile(r'^[ \t]*#[ \t]*include[ \t]*[<"]pluss/tils/niche\.h[>"]', re.M)
+
 # What the kernel adds in front of the first cell. `pluss::nb::show` writes a rich value to the
 # output as a marker line the kernel turns into a Jupyter display message.
 # The library is built with these on (a CMake project gets them from the pluss target); without them the compiler sees
@@ -973,6 +977,7 @@ class PlussKernel(Kernel):
         self._types = set()  # types defined so far
         self._macros = {}    # name -> the name its latest definition has
         self._ran = []       # the text of each cell the engine ran, as sent: what a new cell is checked against
+        self._niche = False  # whether the extra syntax is on in this engine (its support code has been sent)
         self._proc = subprocess.Popen(
             self._command(), stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, bufsize=0
         )
@@ -1177,10 +1182,50 @@ class PlussKernel(Kernel):
                  and "included multiple times" not in l]
         return VERSION.sub(r"\1", "\n".join(lines))
 
+    def _pluss_tool(self):
+        prefix = os.environ.get("PLUSS_PREFIX", "")
+        for name in ("pluss", "pluss.exe"):
+            path = os.path.join(prefix, "bin", name)
+            if os.path.isfile(path):
+                return path
+        return None
+
+    def _translated(self, code):
+        """The cell as the engine should see it, and the error text when it cannot be translated. A cell that includes
+        <pluss/tils/niche.h> turns the extra syntax on for itself and for every cell after it, in this engine."""
+        if not self._niche and not NICHE_INCLUDE.search(code):
+            return code, ""
+        tool = self._pluss_tool()
+        if tool is None:
+            return code, "error: this download has no pluss command to translate <pluss/tils/niche.h> syntax with\n"
+        try:
+            if not self._niche:
+                support = subprocess.run([tool, "translate", "--prelude"], capture_output=True, text=True, timeout=30)
+                if support.returncode != 0:
+                    return code, "error: " + (support.stderr.strip() or "pluss translate failed") + "\n"
+                sent = self._guarded(support.stdout)
+                out, err = self._run_text(sent)
+                if "error:" in err:
+                    return code, err
+                self._ran.append(sent)
+                if self._completer is not None:
+                    self._completer.hoist(sent)
+                self._niche = True
+            done = subprocess.run([tool, "translate", "--no-prelude", "--label", "cell"], input=code,
+                                  capture_output=True, text=True, timeout=30)
+        except (OSError, subprocess.TimeoutExpired) as error:
+            return code, "error: pluss translate did not run: %s\n" % error
+        if done.returncode != 0:
+            return code, done.stderr if "error:" in done.stderr else "error: " + done.stderr
+        return done.stdout, ""
+
     def _run_cell(self, code):
         """Run a cell. A name the cell declares again is bound to a new definition, as running a cell again
         rebinds a name in a notebook: the old definition keeps its place for the code compiled against it."""
-        text = code if getattr(self, "_reincluding", False) else self._show_last_expression(code)
+        translated, problem = self._translated(code)
+        if problem:
+            return "", problem
+        text = translated if getattr(self, "_reincluding", False) else self._show_last_expression(translated)
         self._cell_info = (code, text, 0)  # what an error report is about, until the run below says more
         failure, note = self._load_user_code(code)
         if failure:

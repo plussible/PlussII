@@ -118,6 +118,16 @@ def main():
         check("a variable defined again is rebound", r["text"].strip() == "2", r)
         r = run("int broken = ;")
         check("a compile error is reported", r["error"] is not None, r)
+        # <pluss/tils/niche.h> turns the extra syntax on for its cell and every cell after it.
+        r = run("let early = pluss::make_series({1.0});")
+        check("let is a compile error before niche.h is included", r["error"] is not None, r)
+        r = run("#include <pluss/tils/niche.h>\nlet low, high = pluss::make_series({3.0}), pluss::make_series({9.0});")
+        check("a cell that includes niche.h may bind several values", r["error"] is None, r)
+        r = run("pluss::tils::OutputEngine out;\ndouble spread = high.sum().item<double>() - low.sum().item<double>();\n"
+                "std::cout << out.format(\"spread {spread:>5.1f}\") << std::endl;")
+        check("a later cell reads its names inside a format pattern", r["text"].strip() == "spread   6.0", r)
+        r = run("let first, _ = pluss::make_series({4.0}), pluss::make_series({5.0});\nstd::cout << first.sum().item<double>() << std::endl;")
+        check("a result can be dropped with an underscore", r["text"].strip() == "4", r)
         check("it names the user's line and shows no internal call",
               "int broken = ;" in r.get("traceback", "") and "pluss::nb::show" not in r.get("traceback", ""), r)
         r = run("an_undeclared_name")

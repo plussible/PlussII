@@ -488,6 +488,7 @@ class ProjectReader {
         };
         if (name.extension() != ".cpp" || (stem.rfind("test_", 0) != 0 && !ends("_test") && !ends("_tests"))) continue;
         if (listed.count(file) != 0 || std::any_of(excluded.begin(), excluded.end(), [&](const std::string& e) { return matches(e, file); })) continue;
+        if (std::any_of(project.unlisted_ok.begin(), project.unlisted_ok.end(), [&](const std::string& e) { return matches(e, file); })) continue;
         out.push_back(file);
       }
     }

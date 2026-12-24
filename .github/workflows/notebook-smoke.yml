@@ -83,6 +83,7 @@ jobs:
         run: |
           export PLUSS_PYTHON=$(which python)
           python PlussTils/tools/notebook/test_kernel_check.py
+          python PlussTils/tools/notebook/test_kernel_niche.py "$PREFIX/bin/pluss"
           # No editor is installed on the runner, so the kernel checks are what is tested here.
           "$PREFIX/bin/pluss" kernel check
           "$PREFIX/bin/pluss" kernel list
