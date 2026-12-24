@@ -18,11 +18,11 @@ need = ["clangInterpreter", "clangFrontend", "clangFrontendTool", "clangCodeGen"
 libs = [os.path.join(lib, n + ".lib") for n in need if os.path.exists(os.path.join(lib, n + ".lib"))]
 config = os.path.join(prefix, "bin", "llvm-config.exe")
 llvm_libs = subprocess.run([config, "--link-static", "--libs", "all-targets", "orcjit", "native", "option", "passes", "lto", "frontendopenmp", "coverage", "target"], capture_output=True, text=True).stdout.split()
-system = subprocess.run([config, "--link-static", "--system-libs"], capture_output=True, text=True).stdout.split()
+system = ["-l" + x[:-4] if x.endswith(".lib") else x for x in subprocess.run([config, "--link-static", "--system-libs"], capture_output=True, text=True).stdout.split()]
 compiler = os.path.join(prefix, "bin", "clang++.exe")
 out = os.path.abspath("mini_engine.exe")
 cmd = [compiler, "-std=c++17", "-O1", "-fms-runtime-lib=dll", "-D_CRT_SECURE_NO_WARNINGS", "-w", "-I", os.path.join(prefix, "include"),
-       os.path.join(HERE, "mini_engine.cpp"), "-o", out, "-fuse-ld=lld"] + libs + llvm_libs + system
+       os.path.join(HERE, "mini_engine.cpp"), "-o", out, "-fuse-ld=lld", "-L", lib] + libs + llvm_libs + system
 done = subprocess.run(cmd, capture_output=True, text=True)
 print("build exit", done.returncode)
 print((done.stdout + done.stderr)[-1800:])
