@@ -10,10 +10,37 @@
 #include <llvm/Object/ObjectFile.h>
 #include <llvm/ExecutionEngine/Orc/RTDyldObjectLinkingLayer.h>
 #include <windows.h>
+#include <algorithm>
 #include <iostream>
 #include <typeinfo>
 #include <string>
 #include <vector>
+
+#include <mutex>
+#include <vector>
+struct Range { uint64_t lo, hi, base; };
+std::vector<Range> g_ranges;
+std::mutex g_ranges_mutex;
+
+// What cells call for `throw`. The thrown type's description is a table of 32-bit offsets from the base of the module that
+// holds it; the system looks that module up by address, and memory the JIT made is no module. The cell's own base is known
+// here, so the exception is raised with it, as the runtime does with a module's.
+extern "C" void __stdcall pluss_cxx_throw(void* object, void* info) {
+  uint64_t base = 0;
+  {
+    std::lock_guard<std::mutex> lock(g_ranges_mutex);
+    for (const auto& r : g_ranges) if (reinterpret_cast<uint64_t>(info) >= r.lo && reinterpret_cast<uint64_t>(info) < r.hi) base = r.base;
+  }
+  if (base == 0) {
+    using Real = void(__stdcall*)(void*, void*);
+    static Real real = reinterpret_cast<Real>(GetProcAddress(GetModuleHandleA("vcruntime140.dll"), "_CxxThrowException"));
+    real(object, info);
+    std::abort();
+  }
+  ULONG_PTR args[4] = {0x19930520, reinterpret_cast<ULONG_PTR>(object), reinterpret_cast<ULONG_PTR>(info), static_cast<ULONG_PTR>(base)};
+  RaiseException(0xE06D7363, EXCEPTION_NONCONTINUABLE, 4, args);
+  std::abort();
+}
 
 struct Unwind : llvm::JITEventListener {
   void notifyObjectLoaded(ObjectKey, const llvm::object::ObjectFile& obj, const llvm::RuntimeDyld::LoadedObjectInfo& info) override {
@@ -41,6 +68,12 @@ struct Unwind : llvm::JITEventListener {
       }
       std::cerr << "base " << (void*)base << (ok ? " fits" : " does not fit") << std::endl;
       if (ok) {
+        {
+          uint64_t hi = lowest;
+          for (const auto& section : obj.sections()) hi = std::max<uint64_t>(hi, info.getSectionLoadAddress(section) + section.getSize());
+          std::lock_guard<std::mutex> lock(g_ranges_mutex);
+          g_ranges.push_back({lowest, hi, base});
+        }
         BOOLEAN done = RtlAddFunctionTable(reinterpret_cast<PRUNTIME_FUNCTION>(pdata), static_cast<DWORD>(count), base);
         std::cerr << "RtlAddFunctionTable " << (int)done << " entries " << count << std::endl;
         return;
@@ -70,6 +103,7 @@ int main(int argc, const char** argv) {
       void* vt = *reinterpret_cast<void**>(const_cast<std::type_info*>(&typeid(int)));
       llvm::orc::SymbolMap map;
       map[jit->mangleAndIntern("??_7type_info@@6B@")] = {llvm::orc::ExecutorAddr::fromPtr(vt), llvm::JITSymbolFlags::Exported};
+      map[jit->mangleAndIntern("_CxxThrowException")] = {llvm::orc::ExecutorAddr::fromPtr(&pluss_cxx_throw), llvm::JITSymbolFlags::Exported};
       if (auto e = jit->getMainJITDylib().define(llvm::orc::absoluteSymbols(std::move(map)))) llvm::errs() << "define: " << llvm::toString(std::move(e)) << "\n";
     } else llvm::errs() << "no jit\n";
   }

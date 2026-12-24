@@ -36,7 +36,10 @@ if done.returncode:
 resource = subprocess.run([compiler, "-print-resource-dir"], capture_output=True, text=True).stdout.strip()
 base = ["-std=c++20", "-fms-runtime-lib=dll", "-fno-threadsafe-statics", "-w", "-D_CRT_SECURE_NO_WARNINGS", "-resource-dir", resource]
 cells = ['#include <iostream>\n#include <stdexcept>\nnamespace std { class _Facet_base; void __cdecl _Facet_Register(_Facet_base*) {} }\n#include <cstdlib>\nvoid operator delete(void* p, std::size_t) noexcept { std::free(p); }\nint kept = 5;\nstd::cout << "hello " << kept << std::endl;',
+         'try { throw std::runtime_error("inner"); } catch (const std::exception& e) { std::cout << "inner caught " << e.what() << std::endl; }',
          'throw std::runtime_error("boom");',
+         'std::cout << "kept still " << kept << std::endl;',
+         'throw 7;',
          'std::cout << "after " << kept << std::endl;']
 env = dict(os.environ)
 env["PATH"] = os.path.join(prefix, "bin") + os.pathsep + env["PATH"]
