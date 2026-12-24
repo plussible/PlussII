@@ -40,6 +40,8 @@ cells = ['#include <iostream>\n#include <stdexcept>\nnamespace std { class _Face
          'throw std::runtime_error("boom");',
          'std::cout << "kept still " << kept << std::endl;',
          'throw 7;',
+         'try { throw 3; } catch (...) { std::cout << "catch-all worked" << std::endl; }',
+         'try { throw 3; } catch (int v) { std::cout << "int worked " << v << std::endl; }',
          'std::cout << "after " << kept << std::endl;']
 env = dict(os.environ)
 env["PATH"] = os.path.join(prefix, "bin") + os.pathsep + env["PATH"]
@@ -47,4 +49,4 @@ head = "".join("%lib " + x + "\n" for x in runtime_libraries())
 done = subprocess.run([out] + base, input=(head + "\n".join(cells)).encode(), capture_output=True, timeout=300, env=env)
 print("run exit", hex(done.returncode & 0xFFFFFFFF))
 print(done.stdout.decode(errors="replace")[-800:])
-print(done.stderr.decode(errors="replace")[-1500:])
+print("\n".join(l for l in done.stderr.decode(errors="replace").splitlines() if not l.startswith(("section", "pdata", "base", "RtlAdd"))))
