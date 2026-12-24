@@ -32,7 +32,7 @@ int main() {
   }
   auto events = Registry::load_json(path.string());
   std::filesystem::remove(path);
-  std::cout << "fields " << events.nfields() << ", records " << events.sizes().at("id") << "\n";
+  std::cout << "fields " << events.nfields() << ", records " << events.get("id")->size() << "\n";
 
   // 1. A profile counts the value types in every field. A field with more than one type is the one that needs attention.
   const auto profiles = events.profiles();
@@ -102,12 +102,9 @@ mean value 5.95
 ```
 The profile counts the types in each field: `id` is all numbers, and `tag` and `value` are mixed (one null each). The value field's cells are `float64`, null, `int64`, `bool` and `float64`: the `"n/a"` did not survive as a number. Widening every cell to `float64` and filling the null with `0` makes the field one type; the raw registry is refused by `kindelize` (`slot 'value' is not stream-compatible`), and the cleaned one crosses to a table, where the mean of the value is `5.95`. The decision about what the null means, a zero here, is yours and is one line of the program.
 
-## Records with uneven fields
+## Records that hold lists
 
-A Slot cell contains one scalar Pluss value or an explicit null. Fields in a
-Registry may have different lengths. Here the fourth patient has no glucose
-entry because that field ends after the third state; the existing entries are
-not padded or nested into lists.
+Four patients with a different number of glucose readings each; one has none.
 
 ```cpp
 #include <pluss/pluss.h>
@@ -116,6 +113,9 @@ not padded or nested into lists.
 
 using pluss::scribble::Registry;
 using pluss::scribble::Slot;
+
+// One Slot cell, picked out and boxed (a Slot has no indexed access).
+static pluss::scribble::SlotValue cell(const Slot &slot, std::int64_t i) { return slot.slice(i, i + 1).value(); }
 
 int main() {
   Registry patients({
@@ -129,9 +129,9 @@ int main() {
   const auto glucose = *patients.get("glucose");
   std::cout << "patients " << names.size() << ", glucose entries " << glucose.size() << "\n";
   for (std::int64_t i = 0; i < names.size(); ++i) {
-    std::cout << names.value(i).to_str() << ": ";
+    std::cout << cell(names, i).to_str() << ": ";
     if (i < glucose.size()) {
-      std::cout << glucose.value(i).to_dbl();
+      std::cout << cell(glucose, i).to_dbl();
     } else {
       std::cout << "no reading";
     }
@@ -149,10 +149,7 @@ P-02: 7.8
 P-03: 8.2
 P-04: no reading
 ```
-
-A shorter field is an absent trailing entry. An explicit `std::monostate{}`
-inside the field is a null cell. Keep those two cases distinct when aligning
-fields or converting to a rectangular table.
+Each cell of the `glucose` field is a `Series`, so every record keeps its own length and nothing is padded. Per-record summaries use the ordinary `Series` vocabulary: readings per patient `3`, `1`, `5` and `0`, mean glucose `5.17`, `7.8`, `7.26` and `nan` for the patient without readings (a bare `Series` has no missing value, so the mean of nothing prints as `nan`). The flags say that patient P-03 peaked above `7.8` and P-04 has no readings and needs a test. The final table has the ragged detail reduced to typed columns, and there the patient without readings has no mean and no peak, so those two cells are `NULL`: a record with nothing to summarise has a missing value, not an invalid one.
 
 ## An event log
 
@@ -166,13 +163,21 @@ Five job runs, appended one at a time, with text, timestamps and durations in th
 #include <string>
 #include <vector>
 
+// One Slot cell, picked out and boxed (Slot has no indexed access, as Shelf and Stream have none).
+[[maybe_unused]] static pluss::scribble::SlotValue slot_cell(const pluss::scribble::Slot& s, std::int64_t i) {
+  return s.slice(i, i + 1).value();
+}
+
 using pluss::scribble::Registry;
 using pluss::scribble::Slot;
-using Value = Slot::Value;
+using Value = pluss::scribble::SlotValue;
 
 static Registry append(const Registry &log, const std::string &job, const std::string &status, const char *when, std::int64_t seconds) {
-  // push adds a value to the end of one field: a record is the same position in every field.
-  return log.push("job", Value(pluss::make_note({job}))).push("status", Value(pluss::make_note({status}))).push("when", Value(pluss::make_timeline({when}))).push("took", Value(pluss::duration::seconds(std::vector<std::int64_t>{seconds})));
+  // Slot::push adds a value to the end of one field: a record is the same position in every field.
+  return Registry({{"job", log.get("job")->push(Value(pluss::make_note({job})))},
+                   {"status", log.get("status")->push(Value(pluss::make_note({status})))},
+                   {"when", log.get("when")->push(Value(pluss::make_timeline({when})))},
+                   {"took", log.get("took")->push(Value(pluss::duration::seconds(std::vector<std::int64_t>{seconds})))}});
 }
 
 int main() {
@@ -182,31 +187,31 @@ int main() {
   log = append(log, "sync", "failed", "2026-11-13T09:15:00Z", 12);
   log = append(log, "backup", "ok", "2026-11-14T01:00:00Z", 362);
   log = append(log, "sync", "ok", "2026-11-14T09:15:00Z", 48);
-  std::cout << "records " << log.sizes().at("job") << " in fields " << log.nfields() << "\n";
+  std::cout << "records " << log.get("job")->size() << " in fields " << log.nfields() << "\n";
 
   // 1. The latest event is the last element of every field.
   const auto latest = log.tail(1);
-  std::cout << "latest job: " << std::get<pluss::Note>(latest.get("job")->values().front()).at(0) << " (" << std::get<pluss::Note>(latest.get("status")->values().front()).at(0) << ")\n";
+  std::cout << "latest job: " << latest.get("job")->value().to_str() << " (" << latest.get("status")->value().to_str() << ")\n";
 
   // 2. What failed? Walk the status field; each cell is a one-element Note.
-  const auto status = log.get("status")->values();
-  const auto jobs = log.get("job")->values();
-  for (std::size_t i = 0; i < status.size(); ++i)
-    if (std::get<pluss::Note>(status[i]).at(0) == "failed") std::cout << "failed: record " << i << ", job " << std::get<pluss::Note>(jobs[i]).at(0) << "\n";
+  const auto status = *log.get("status");
+  const auto jobs = *log.get("job");
+  for (std::int64_t i = 0; i < status.size(); ++i)
+    if (slot_cell(status, i).to_str() == "failed") std::cout << "failed: record " << i << ", job " << slot_cell(jobs, i).to_str() << "\n";
 
   // 3. How long did each job take? Durations are elapsed lengths: compare them and add them.
-  const auto took = log.get("took")->values();
+  const auto took = *log.get("took");
   double total_seconds = 0;
-  for (const auto &cell : took) total_seconds += static_cast<double>(std::get<pluss::Duration>(cell).host()[0]) / 1e9;
-  std::cout << "total run time " << total_seconds << " s over " << took.size() << " runs, mean " << total_seconds / took.size() << " s\n";
+  for (std::int64_t i = 0; i < took.size(); ++i) total_seconds += static_cast<double>(slot_cell(took, i).as_duration().host()[0]) / 1e9;
+  std::cout << "total run time " << total_seconds << " s over " << took.size() << " runs, mean " << total_seconds / static_cast<double>(took.size()) << " s\n";
 
   // 4. Runs and failures per calendar day: the timestamps are Timeline cells, so format each one and count.
   std::map<std::string, std::pair<int, int>> per_day;   // day -> (runs, failures)
-  const auto when = log.get("when")->values();
-  for (std::size_t i = 0; i < when.size(); ++i) {
-    auto &entry = per_day[std::string(std::get<pluss::Timeline>(when[i]).strftime("%Y-%m-%d").at(0))];
+  const auto when = *log.get("when");
+  for (std::int64_t i = 0; i < when.size(); ++i) {
+    auto &entry = per_day[std::string(slot_cell(when, i).as_timeline().strftime("%Y-%m-%d").at(0))];
     ++entry.first;
-    if (std::get<pluss::Note>(status[i]).at(0) == "failed") ++entry.second;
+    if (slot_cell(status, i).to_str() == "failed") ++entry.second;
   }
   for (const auto &[day, counts] : per_day) std::cout << day << ": " << counts.first << " runs, " << counts.second << " failed\n";
 }
@@ -222,7 +227,7 @@ total run time 857 s over 5 runs, mean 171.4 s
 2026-11-13: 3 runs, 1 failed
 2026-11-14: 2 runs, 0 failed
 ```
-`push` appends a value to the end of a field, and a record is the same position in every field. The latest event, the failing job (`sync`, record 2) and the total run time (`857 s`, mean `171.4 s`) come straight from the cells, and the timestamps are `Timeline` cells, so formatting each one gives a per-day count: three runs and one failure on the 13th and two runs and no failure on the 14th.
+`Slot::push` appends a value to the end of one field, and a record is the same position in every field; the new `Registry` is built from the grown fields. The latest event, the failing job (`sync`, record 2) and the total run time (`857 s`, mean `171.4 s`) come straight from the cells, and the timestamps are `Timeline` cells, so formatting each one gives a per-day count: three runs and one failure on the 13th and two runs and no failure on the 14th.
 
 ## Layered configuration
 
@@ -238,10 +243,10 @@ Defaults, a site override and a user override.
 
 using pluss::scribble::Registry;
 using pluss::scribble::Slot;
-using Value = Slot::Value;
+using Value = pluss::scribble::SlotValue;
 
-static Slot text(const char *v) { return Slot(Value(pluss::make_note({v}))); }
-static Slot number(double v) { return Slot(Value(pluss::make_series({v}))); }
+static Slot text(const char *v) { return pluss::make_note({v}); }
+static Slot number(double v) { return pluss::make_series({v}); }
 
 int main() {
   Registry defaults({{"timeout", number(30)}, {"retries", number(3)}, {"region", text("eu")}, {"log", text("info")}});
@@ -265,9 +270,9 @@ int main() {
   for (const auto &name : site.tracks()) source[name] = "site";
   for (const auto &name : user.tracks()) source[name] = "user";
   const auto value_of = [&](const Registry &r, const std::string &key) -> std::string {
-    const auto cell = r.get(key)->values().front();
-    if (std::holds_alternative<pluss::Note>(cell)) return std::string(std::get<pluss::Note>(cell).at(0));
-    return std::to_string(static_cast<int>(std::get<pluss::Series>(cell).items<double>()[0]));
+    const auto cell = r.get(key)->value();  // each setting is a one-cell field
+    if (cell.kind() == pluss::scribble::SlotKind::Note) return cell.to_str();
+    return std::to_string(static_cast<int>(cell.to_dbl()));
   };
   for (const auto &name : std::set<std::string>(merged.tracks().begin(), merged.tracks().end()))
     std::cout << "  " << name << " = " << value_of(merged, name) << "   (from " << source.at(name) << ")\n";
@@ -304,4 +309,4 @@ site + user alone has every required field: no
 
 ## Where next
 
-Reference pages: [`load_json`](../api/registry/load_json.md), [`profiles`](../api/registry/profiles.md), [`get`](../api/registry/get.md), [`set`](../api/registry/set.md), [`drop`](../api/registry/drop.md), [`combine`](../api/registry/combine.md), [`kindelize`](../api/registry/kindelize.md), [`astype`](../api/slot/astype.md), [`fillnull`](../api/slot/fillnull.md). Next: [Bundle](bundle.md).
+Reference pages: [`load_json`](../api/registry/load_json.md), [`profiles`](../api/registry/profiles.md), [`get`](../api/registry/get.md), [`set`](../api/registry/set.md), [`push`](../api/slot/push.md), [`drop`](../api/registry/drop.md), [`combine`](../api/registry/combine.md), [`contains_all`](../api/registry/contains_all.md), [`kindelize`](../api/registry/kindelize.md), [`astype`](../api/slot/astype.md), [`fillnull`](../api/slot/fillnull.md). Next: [Bundle](bundle.md).

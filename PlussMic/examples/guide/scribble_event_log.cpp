@@ -17,8 +17,11 @@ using pluss::scribble::Slot;
 using Value = pluss::scribble::SlotValue;
 
 static Registry append(const Registry &log, const std::string &job, const std::string &status, const char *when, std::int64_t seconds) {
-  // push adds a value to the end of one field: a record is the same position in every field.
-  return log.push("job", Value(pluss::make_note({job}))).push("status", Value(pluss::make_note({status}))).push("when", Value(pluss::make_timeline({when}))).push("took", Value(pluss::duration::seconds(std::vector<std::int64_t>{seconds})));
+  // Slot::push adds a value to the end of one field: a record is the same position in every field.
+  return Registry({{"job", log.get("job")->push(Value(pluss::make_note({job})))},
+                   {"status", log.get("status")->push(Value(pluss::make_note({status})))},
+                   {"when", log.get("when")->push(Value(pluss::make_timeline({when})))},
+                   {"took", log.get("took")->push(Value(pluss::duration::seconds(std::vector<std::int64_t>{seconds})))}});
 }
 
 int main() {
@@ -28,7 +31,7 @@ int main() {
   log = append(log, "sync", "failed", "2026-11-13T09:15:00Z", 12);
   log = append(log, "backup", "ok", "2026-11-14T01:00:00Z", 362);
   log = append(log, "sync", "ok", "2026-11-14T09:15:00Z", 48);
-  std::cout << "records " << log.sizes().at("job") << " in fields " << log.nfields() << "\n";
+  std::cout << "records " << log.get("job")->size() << " in fields " << log.nfields() << "\n";
 
   // 1. The latest event is the last element of every field.
   const auto latest = log.tail(1);

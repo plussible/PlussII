@@ -17,7 +17,7 @@ int main() {
   }
   auto events = Registry::load_json(path.string());
   std::filesystem::remove(path);
-  std::cout << "fields " << events.nfields() << ", records " << events.sizes().at("id") << "\n";
+  std::cout << "fields " << events.nfields() << ", records " << events.get("id")->size() << "\n";
 
   // 1. A profile counts the value types in every field. A field with more than one type is the one that needs attention.
   const auto profiles = events.profiles();

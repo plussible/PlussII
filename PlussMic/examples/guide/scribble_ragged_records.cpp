@@ -7,6 +7,9 @@
 using pluss::scribble::Registry;
 using pluss::scribble::Slot;
 
+// One Slot cell, picked out and boxed (a Slot has no indexed access).
+static pluss::scribble::SlotValue cell(const Slot &slot, std::int64_t i) { return slot.slice(i, i + 1).value(); }
+
 int main() {
   Registry patients({
       {"patient", Slot({pluss::make_note("P-01"), pluss::make_note("P-02"),
@@ -19,9 +22,9 @@ int main() {
   const auto glucose = *patients.get("glucose");
   std::cout << "patients " << names.size() << ", glucose entries " << glucose.size() << "\n";
   for (std::int64_t i = 0; i < names.size(); ++i) {
-    std::cout << names.value(i).to_str() << ": ";
+    std::cout << cell(names, i).to_str() << ": ";
     if (i < glucose.size()) {
-      std::cout << glucose.value(i).to_dbl();
+      std::cout << cell(glucose, i).to_dbl();
     } else {
       std::cout << "no reading";
     }

@@ -30,7 +30,7 @@ Five job runs, appended one at a time, with text, timestamps and durations in th
 
 @@example scribble_event_log.cpp@@
 
-`push` appends a value to the end of a field, and a record is the same position in every field. The latest event, the failing job (`sync`, record 2) and the total run time (`857 s`, mean `171.4 s`) come straight from the cells, and the timestamps are `Timeline` cells, so formatting each one gives a per-day count: three runs and one failure on the 13th and two runs and no failure on the 14th.
+`Slot::push` appends a value to the end of one field, and a record is the same position in every field; the new `Registry` is built from the grown fields. The latest event, the failing job (`sync`, record 2) and the total run time (`857 s`, mean `171.4 s`) come straight from the cells, and the timestamps are `Timeline` cells, so formatting each one gives a per-day count: three runs and one failure on the 13th and two runs and no failure on the 14th.
 
 ## Layered configuration
 
@@ -49,4 +49,4 @@ Defaults, a site override and a user override.
 
 ## Where next
 
-Reference pages: [`load_json`](../api/registry/load_json.md), [`profiles`](../api/registry/profiles.md), [`get`](../api/registry/get.md), [`set`](../api/registry/set.md), [`push`](../api/registry/push.md), [`drop`](../api/registry/drop.md), [`combine`](../api/registry/combine.md), [`has_all`](../api/registry/has_all.md), [`kindelize`](../api/registry/kindelize.md), [`astype`](../api/slot/astype.md), [`fillnull`](../api/slot/fillnull.md). Next: [Bundle](bundle.md).
+Reference pages: [`load_json`](../api/registry/load_json.md), [`profiles`](../api/registry/profiles.md), [`get`](../api/registry/get.md), [`set`](../api/registry/set.md), [`push`](../api/slot/push.md), [`drop`](../api/registry/drop.md), [`combine`](../api/registry/combine.md), [`contains_all`](../api/registry/contains_all.md), [`kindelize`](../api/registry/kindelize.md), [`astype`](../api/slot/astype.md), [`fillnull`](../api/slot/fillnull.md). Next: [Bundle](bundle.md).
