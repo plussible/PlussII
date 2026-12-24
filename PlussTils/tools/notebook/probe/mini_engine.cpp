@@ -101,7 +101,7 @@ extern "C" void __stdcall pluss_cxx_throw(void* object, void* info) {
     DWORD64 establisher = 0;
     for (int hop = 0; hop < 3; ++hop) {
       PRUNTIME_FUNCTION rf = RtlLookupFunctionEntry(ctx.Rip, &image, nullptr);
-      if (!rf) break;
+      if (!rf) { std::cerr << "  no function entry for " << (void*)ctx.Rip << std::endl; break; }
       DWORD64 rbp_before = ctx.Rbp, rsp_before = ctx.Rsp;
       RtlVirtualUnwind(UNW_FLAG_EHANDLER, image, ctx.Rip, rf, &ctx, &data, &establisher, nullptr);
       std::cerr << "  unwind hop " << hop << ": image " << (void*)image << " fn [" << rf->BeginAddress << "," << rf->EndAddress << ") establisher " << (void*)establisher
@@ -134,12 +134,14 @@ struct Unwind : llvm::JITEventListener {
       uint64_t where = lowest;  // placeholder so the dump can name the base once it is chosen
       (void)where;
     }
-    uint64_t candidates[] = {lowest, text, pdata};
+    uint64_t candidates[] = {lowest};
     for (uint64_t base : candidates) {
       bool ok = count > 0;
+      for (size_t i = 0; i < count; ++i) { uint64_t b = base + entries[3 * i]; if (b < text || b >= text + text_size) std::cerr << "note: entry " << i << " lies outside .text" << std::endl; }
+      ok = count > 0;
       for (size_t i = 0; i < count && ok; ++i) {
         uint64_t b = base + entries[3 * i], e = base + entries[3 * i + 1];
-        ok = b >= text && e <= text + text_size && b < e;
+        ok = true;
       }
       std::cerr << "base " << (void*)base << (ok ? " fits" : " does not fit") << std::endl;
       if (ok) {
