@@ -4,6 +4,7 @@
 #include <llvm/Support/Error.h>
 #include <llvm/Support/TargetSelect.h>
 #include <llvm/Support/raw_ostream.h>
+#include <llvm/ExecutionEngine/Orc/LLJIT.h>
 #include <llvm/Support/DynamicLibrary.h>
 #include <iostream>
 #include <typeinfo>
@@ -22,6 +23,15 @@ int main(int argc, const char** argv) {
   if (!compiler) { llvm::errs() << "compiler: " << llvm::toString(compiler.takeError()) << "\n"; return 1; }
   auto interpreter = clang::Interpreter::create(std::move(*compiler));
   if (!interpreter) { llvm::errs() << "interpreter: " << llvm::toString(interpreter.takeError()) << "\n"; return 1; }
+  {
+    auto jit = (*interpreter)->getExecutionEngine();
+    if (jit) {
+      void* vt = *reinterpret_cast<void**>(const_cast<std::type_info*>(&typeid(int)));
+      llvm::orc::SymbolMap map;
+      map[jit->mangleAndIntern("??_7type_info@@6B@")] = {llvm::orc::ExecutorAddr::fromPtr(vt), llvm::JITSymbolFlags::Exported};
+      if (auto e = jit->getMainJITDylib().define(llvm::orc::absoluteSymbols(std::move(map)))) llvm::errs() << "define: " << llvm::toString(std::move(e)) << "\n";
+    } else llvm::errs() << "no jit\n";
+  }
   std::cerr << "engine ready" << std::endl;
   for (std::string line; std::getline(std::cin, line);) {
     if (line.empty()) continue;
