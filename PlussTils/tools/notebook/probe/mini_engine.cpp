@@ -6,7 +6,8 @@
 #include <llvm/Support/raw_ostream.h>
 #include <llvm/ExecutionEngine/Orc/LLJIT.h>
 #include <llvm/Support/DynamicLibrary.h>
-#include <llvm/ExecutionEngine/SectionMemoryManager.h>
+#include <llvm/ExecutionEngine/JITEventListener.h>
+#include <llvm/Object/ObjectFile.h>
 #include <llvm/ExecutionEngine/Orc/RTDyldObjectLinkingLayer.h>
 #include <windows.h>
 #include <iostream>
@@ -14,21 +15,41 @@
 #include <string>
 #include <vector>
 
-struct Manager : llvm::SectionMemoryManager {
-  uint8_t* allocateCodeSection(uintptr_t size, unsigned align, unsigned id, llvm::StringRef name) override {
-    auto* p = SectionMemoryManager::allocateCodeSection(size, align, id, name);
-    std::cerr << "code " << name.str() << " size " << size << " at " << (void*)p << std::endl;
-    return p;
+struct Unwind : llvm::JITEventListener {
+  void notifyObjectLoaded(ObjectKey, const llvm::object::ObjectFile& obj, const llvm::RuntimeDyld::LoadedObjectInfo& info) override {
+    uint64_t text = 0, text_size = 0, pdata = 0, pdata_size = 0;
+    uint64_t lowest = ~0ull;
+    for (const auto& section : obj.sections()) {
+      auto name = section.getName();
+      if (!name) { llvm::consumeError(name.takeError()); continue; }
+      uint64_t at = info.getSectionLoadAddress(section);
+      if (at && at < lowest) lowest = at;
+      std::cerr << "section " << name->str() << " at " << (void*)at << " size " << section.getSize() << std::endl;
+      if (*name == ".text") { text = at; text_size = section.getSize(); }
+      if (*name == ".pdata") { pdata = at; pdata_size = section.getSize(); }
+    }
+    if (!pdata || !pdata_size) return;
+    auto* entries = reinterpret_cast<uint32_t*>(pdata);
+    size_t count = pdata_size / 12;
+    for (size_t i = 0; i < count && i < 2; ++i) std::cerr << "pdata " << i << ": " << entries[3 * i] << " " << entries[3 * i + 1] << " " << entries[3 * i + 2] << std::endl;
+    uint64_t candidates[] = {lowest, text, pdata};
+    for (uint64_t base : candidates) {
+      bool ok = count > 0;
+      for (size_t i = 0; i < count && ok; ++i) {
+        uint64_t b = base + entries[3 * i], e = base + entries[3 * i + 1];
+        ok = b >= text && e <= text + text_size && b < e;
+      }
+      std::cerr << "base " << (void*)base << (ok ? " fits" : " does not fit") << std::endl;
+      if (ok) {
+        BOOLEAN done = RtlAddFunctionTable(reinterpret_cast<PRUNTIME_FUNCTION>(pdata), static_cast<DWORD>(count), base);
+        std::cerr << "RtlAddFunctionTable " << (int)done << " entries " << count << std::endl;
+        return;
+      }
+    }
   }
-  uint8_t* allocateDataSection(uintptr_t size, unsigned align, unsigned id, llvm::StringRef name, bool ro) override {
-    auto* p = SectionMemoryManager::allocateDataSection(size, align, id, name, ro);
-    std::cerr << "data " << name.str() << " size " << size << " at " << (void*)p << (ro ? " ro" : " rw") << std::endl;
-    return p;
-  }
-  void registerEHFrames(uint8_t* addr, uint64_t load, size_t size) override {
-    std::cerr << "registerEHFrames " << (void*)addr << " size " << size << std::endl;
-  }
+  void notifyFreeingObject(ObjectKey) override {}
 };
+Unwind g_unwind;
 
 int main(int argc, const char** argv) {
   llvm::sys::DynamicLibrary::AddSymbol("??_7type_info@@6B@", *reinterpret_cast<void**>(const_cast<std::type_info*>(&typeid(int))));
@@ -40,17 +61,12 @@ int main(int argc, const char** argv) {
   builder.SetCompilerArgs(args);
   auto compiler = builder.CreateCpp();
   if (!compiler) { llvm::errs() << "compiler: " << llvm::toString(compiler.takeError()) << "\n"; return 1; }
-  auto interpreter = clang::Interpreter::create(std::move(*compiler), [] {
-    auto builder = std::make_unique<llvm::orc::LLJITBuilder>();
-    builder->setObjectLinkingLayerCreator([](llvm::orc::ExecutionSession& es, const llvm::Triple&) -> llvm::Expected<std::unique_ptr<llvm::orc::ObjectLayer>> {
-      return std::make_unique<llvm::orc::RTDyldObjectLinkingLayer>(es, [] { return std::make_unique<Manager>(); });
-    });
-    return builder;
-  }());
+  auto interpreter = clang::Interpreter::create(std::move(*compiler));
   if (!interpreter) { llvm::errs() << "interpreter: " << llvm::toString(interpreter.takeError()) << "\n"; return 1; }
   {
     auto jit = (*interpreter)->getExecutionEngine();
     if (jit) {
+      static_cast<llvm::orc::RTDyldObjectLinkingLayer&>(jit->getObjLinkingLayer()).registerJITEventListener(g_unwind);
       void* vt = *reinterpret_cast<void**>(const_cast<std::type_info*>(&typeid(int)));
       llvm::orc::SymbolMap map;
       map[jit->mangleAndIntern("??_7type_info@@6B@")] = {llvm::orc::ExecutorAddr::fromPtr(vt), llvm::JITSymbolFlags::Exported};
