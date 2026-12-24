@@ -8,9 +8,11 @@ editor or an assistant that reads them.
 ## Usage
 
 ```text
-pluss check file.cpp [more.cpp ...] [--json] [--release | --debug]
+pluss check file.cpp|file.pls [more ...] [--json] [--release | --debug]
 pluss check - [--json]
 ```
+
+A file that ends in `.pls` is checked the same way; its errors are reported against the `.pls` file. See [A `.pls` file](cli-run.md#a-pls-file).
 
 `-` reads the program from standard input. The exit code is 0 when everything builds and 1 when something does not.
 

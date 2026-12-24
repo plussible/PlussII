@@ -27,7 +27,7 @@ list that folder too, as `include = ["include/folder1/subfolder1"]` under `[all]
 
 | Table | What it says |
 |---|---|
-| `[project]` | `name`, `standard` (the C++ standard, 20 unless said), `deps` (what every target depends on) and `requires` (the oldest `pluss` that can build it) |
+| `[project]` | `name`, `standard` (the C++ standard, 20 unless said), `deps` (what every target depends on) and `requires` (the oldest `pluss` that can build it) and `unlisted-ok` (patterns of example and test files that no target builds on purpose, which [`pluss build --unlisted`](cli-build.md) then leaves out of its list) |
 | `[all]` | settings added to every target |
 | `[target.name]` | one library, program or test |
 | `[programs.name]` | one program or test for every file that matches; `{file}` in its `name` is the file's name, `{folder}` the folder it lies in and `{path}` its whole path below the project, with `_` for each `/`; `each` may use `**`, and a pattern that matches no file yet adds nothing and is noted |
@@ -46,6 +46,7 @@ list that folder too, as `include = ["include/folder1/subfolder1"]` under `[all]
 | `sources`, `exclude` | patterns: `*` stays within a folder, `**` crosses folders |
 | `deps` | other targets, dependencies, and `pluss` for PlussII |
 | `include`, `define`, `flags`, `link` | for this target; the `public-` forms also reach whatever depends on it |
+| `objcxx-flags`, `cuda-flags` | flags for the Objective-C++ files and for the CUDA files of this target only |
 | `args`, `cwd` | what `pluss run` and `pluss test` give the program, and where |
 | `needs` | generators to run first |
 | `default` | `false` leaves it out unless it is named |

@@ -20,6 +20,7 @@ command prints its path. The build is a release build.
 | `targets` | what to build and include: programs go to `bin/`, libraries to `lib/` |
 | `include` | the include folders the users of your libraries need |
 | `rename` | a different file name for a program |
+| `[package.templates]` | text files written into the download from a template of yours: the table maps the destination in the download to the template file in the project. In the template, `@VERSION@`, `@DEFINITIONS@`, `@INCLUDE@`, `@LIBRARIES@`, `@SYSTEM@` and `@TOOLKITS@` are replaced by the package's version and by the lists a program built against the download needs |
 | `[package.files]` | other files: the folder in the download, and the patterns that fill it |
 
 ## Examples
