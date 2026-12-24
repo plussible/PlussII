@@ -49,14 +49,20 @@ jobs:
         shell: pwsh
         continue-on-error: true
         run: |
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath
+          Get-ChildItem "$vs\VC\Redist\MSVC\*\x64\Microsoft.VC*.CRT\msvcp140.dll" | ForEach-Object { "$($_.FullName) $($_.VersionInfo.FileVersion)" }
+          "system: " + (Get-Item C:\Windows\System32\msvcp140.dll).VersionInfo.FileVersion
+          $crt = (Get-ChildItem "$vs\VC\Redist\MSVC\*\x64\Microsoft.VC*.CRT" -Directory | Sort-Object FullName | Select-Object -Last 1).FullName
+          if (-not $crt) { $crt = (Get-ChildItem "$vs\VC\Redist\MSVC\*\x64\Microsoft.VC*.CRT" | Select-Object -Last 1).FullName }
+          "using $crt"
           @"
           %lib C:\Windows\System32\ucrtbase.dll
-          %lib C:\Windows\System32\vcruntime140.dll
-          %lib C:\Windows\System32\vcruntime140_1.dll
-          %lib C:\Windows\System32\msvcp140.dll
-          %lib C:\Windows\System32\msvcp140_1.dll
-          %lib C:\Windows\System32\msvcp140_2.dll
-          %lib C:\Windows\System32\msvcp140_atomic_wait.dll
+          %lib $crt\vcruntime140.dll
+          %lib $crt\vcruntime140_1.dll
+          %lib $crt\msvcp140.dll
+          %lib $crt\msvcp140_1.dll
+          %lib $crt\msvcp140_2.dll
+          %lib $crt\msvcp140_atomic_wait.dll
           %lib $env:GITHUB_WORKSPACE\pluss_all.dll
           namespace std { class _Facet_base; void __cdecl _Facet_Register(_Facet_base*) {} }
           #include <pluss/pluss.h>
