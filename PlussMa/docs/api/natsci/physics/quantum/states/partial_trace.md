@@ -51,7 +51,6 @@ using namespace pluss::tils;
 
 int main() {
   OutputEngine out;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto R = [](const pluss::Series &re) { return pluss::series::complex(re, pluss::series::zeros_like(re)); };  // a real array as complex amplitudes
   const auto C = [](const pluss::Series &re, const pluss::Series &im) { return pluss::series::complex(re, im); };
   const double s = std::sqrt(0.5);
@@ -65,14 +64,14 @@ int main() {
   const auto bell = quantum::ket(R(pluss::series::make({s, 0.0, 0.0, s})), {2, 2});  // (|00> + |11>) / sqrt 2
   out.print_defaults(PrintOptions{}.fixed(4));
   const auto reduced = quantum::partial_trace(quantum::density(bell), {0});
-  out.writeln("reduced =", flat(reduced.value().real()), " size =", reduced.size());
+  out.writeln("reduced =", reduced.value().real(), " size =", reduced.size());
 }
 ```
 
 Output
 
 ```text
-reduced = [0.5000, 0.0000, 0.0000, 0.5000]  size = 2
+reduced = [[0.5000, 0.0000], [0.0000, 0.5000]]  size = 2
 ```
 <!-- /example -->
 
@@ -93,7 +92,6 @@ using namespace pluss::tils;
 
 int main() {
   OutputEngine out;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto R = [](const pluss::Series &re) { return pluss::series::complex(re, pluss::series::zeros_like(re)); };  // a real array as complex amplitudes
   const auto C = [](const pluss::Series &re, const pluss::Series &im) { return pluss::series::complex(re, im); };
   const double s = std::sqrt(0.5);
@@ -108,17 +106,17 @@ int main() {
   out.print_defaults(PrintOptions{}.fixed(4));
   const auto rho = quantum::density(quantum::tensor(plus, zero));
   const auto first = quantum::partial_trace(rho, {0});
-  out.writeln("first =", flat(first.value().real()), " purity =", flat(quantum::purity(first).real()));
+  out.writeln("first =", first.value().real(), " purity =", quantum::purity(first).real());
   const auto second = quantum::partial_trace(rho, {1});
-  out.writeln("second =", flat(second.value().real()));
+  out.writeln("second =", second.value().real());
 }
 ```
 
 Output
 
 ```text
-first = [0.5000, 0.5000, 0.5000, 0.5000]  purity = [1.0000]
-second = [1.0000, 0.0000, 0.0000, 0.0000]
+first = [[0.5000, 0.5000], [0.5000, 0.5000]]  purity = 1.0000
+second = [[1.0000, 0.0000], [0.0000, 0.0000]]
 ```
 <!-- /example -->
 
@@ -139,7 +137,6 @@ using namespace pluss::tils;
 
 int main() {
   OutputEngine out;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto R = [](const pluss::Series &re) { return pluss::series::complex(re, pluss::series::zeros_like(re)); };  // a real array as complex amplitudes
   const auto C = [](const pluss::Series &re, const pluss::Series &im) { return pluss::series::complex(re, im); };
   const double s = std::sqrt(0.5);
@@ -154,7 +151,7 @@ int main() {
   out.print_defaults(PrintOptions{}.sci(3));
   const auto rho = quantum::density(bell);
   const auto all = quantum::partial_trace(rho, {0, 1});
-  out.writeln("largest difference =", flat(all.value().sub(rho.value()).abs().amax())[0]);
+  out.writeln("largest difference =", all.value().sub(rho.value()).abs().amax().reshape({-1}).select(0, 0));
 }
 ```
 
@@ -182,7 +179,6 @@ using namespace pluss::tils;
 
 int main() {
   OutputEngine out;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto R = [](const pluss::Series &re) { return pluss::series::complex(re, pluss::series::zeros_like(re)); };  // a real array as complex amplitudes
   const auto C = [](const pluss::Series &re, const pluss::Series &im) { return pluss::series::complex(re, im); };
   const double s = std::sqrt(0.5);

@@ -51,8 +51,8 @@ int main() {
   const auto q = bd::generator(birth, death);
   const auto tau = bd::mean_time_to_extinction(q);
   const auto k = pluss::series::arange(1.0, 6.0, 1.0, pluss::ScalarType::Float64);
-  out.writeln("tau   =", tau.items<double>());
-  out.writeln("exact =", k.reciprocal().cumsum(0).div(0.5).items<double>());
+  out.writeln("tau   =", tau);
+  out.writeln("exact =", k.reciprocal().cumsum(0).div(0.5));
 }
 ```
 
@@ -84,7 +84,7 @@ int main() {
   const auto death = sizes;                                                                // per-capita death rate 1
   const auto q = bd::generator(birth, death);
   const auto tau = bd::mean_time_to_extinction(q);
-  out.writeln("sizes 1, 5, 10, 20, 30 =", pluss::series::pile({tau.select(0, 0), tau.select(0, 4), tau.select(0, 9), tau.select(0, 19), tau.select(0, 29)}, 0).items<double>());
+  out.writeln("sizes 1, 5, 10, 20, 30 =", pluss::series::pile({tau.select(0, 0), tau.select(0, 4), tau.select(0, 9), tau.select(0, 19), tau.select(0, 29)}, 0));
 }
 ```
 
@@ -116,7 +116,7 @@ int main() {
   const auto death = rate.mul(0.0).add(sizes);
   const auto tau = bd::mean_time_to_extinction(bd::generator(birth, death));
   out.writeln("shape =", tau.sizes());
-  out.writeln("time from size 10 =", tau.select(1, 9).items<double>());
+  out.writeln("time from size 10 =", tau.select(1, 9));
 }
 ```
 

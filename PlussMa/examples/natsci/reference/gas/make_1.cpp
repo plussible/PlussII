@@ -15,7 +15,6 @@ int main() {
   namespace spatial = common::spatial;
   using common::ScalarQuantity;
   using common::SeriesQuantity;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
   const auto f64 = pluss::ScalarType::Float64;
   const double gamma = 1.4;  // the default ratio of specific heats
@@ -46,5 +45,5 @@ int main() {
   const auto ones = pluss::series::ones({8}, f64);
   const auto s = build(grid, ones.mul(1.225), pluss::series::zeros({8}, f64), ones.mul(101325.0));
   out.writeln("density shape =", s.density().si_value().sizes(), " momentum shape =", s.momentum().si_value().sizes());
-  out.writeln("energy density =", flat(s.energy().si_value().select(0, 0)), " p/(gamma-1) =", 101325.0 / 0.4);
+  out.writeln("energy density =", s.energy().si_value().select(0, 0), " p/(gamma-1) =", 101325.0 / 0.4);
 }

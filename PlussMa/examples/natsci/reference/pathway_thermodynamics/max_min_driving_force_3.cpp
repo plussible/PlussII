@@ -14,5 +14,5 @@ int main() {
   const auto r = pth::max_min_driving_force(path);
   const auto c = pluss::make_series(r.ln_concentration).exp();
   out.writeln("MDF =", r.mdf, " closed =", -20.0 + rt * std::log(10.0) + rt * std::log(1e4));
-  out.writeln("ATP / ADP =", c.items<double>()[2] / c.items<double>()[3]);
+  out.writeln("ATP / ADP =", c.items<double>()[2] / c.reshape({-1}).select(0, 3));
 }

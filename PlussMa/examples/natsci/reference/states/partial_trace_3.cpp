@@ -9,7 +9,6 @@ using namespace pluss::tils;
 
 int main() {
   OutputEngine out;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto R = [](const pluss::Series &re) { return pluss::series::complex(re, pluss::series::zeros_like(re)); };  // a real array as complex amplitudes
   const auto C = [](const pluss::Series &re, const pluss::Series &im) { return pluss::series::complex(re, im); };
   const double s = std::sqrt(0.5);
@@ -24,5 +23,5 @@ int main() {
   out.print_defaults(PrintOptions{}.sci(3));
   const auto rho = quantum::density(bell);
   const auto all = quantum::partial_trace(rho, {0, 1});
-  out.writeln("largest difference =", flat(all.value().sub(rho.value()).abs().amax())[0]);
+  out.writeln("largest difference =", all.value().sub(rho.value()).abs().amax().reshape({-1}).select(0, 0));
 }

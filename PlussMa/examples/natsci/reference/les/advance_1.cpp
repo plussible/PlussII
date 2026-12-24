@@ -15,7 +15,6 @@ int main() {
   using common::ScalarQuantity;
   using common::SeriesQuantity;
   const double two_pi = 2.0 * std::numbers::pi;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto density = ScalarQuantity<fluids::Density>::from_si(1.0);
   const auto viscosity = ScalarQuantity<fluids::KinematicViscosity>::from_si(0.1);
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
@@ -55,6 +54,6 @@ int main() {
     plain = fluids::advance(plain, grid, density, viscosity, seconds(0.025 * k), seconds(0.025)).state;
     modelled = les::advance(modelled, grid, density, viscosity, closure, seconds(0.025 * k), seconds(0.025)).state;
   }
-  const auto e = [&](const fluids::IncompressibleState &s) { return flat(fluids::flow_stats(s.velocity(), grid, density, viscosity).kinetic_mean.si_value())[0]; };
+  const auto e = [&](const fluids::IncompressibleState &s) { return fluids::flow_stats(s.velocity(), grid, density, viscosity).kinetic_mean.si_value().reshape({-1}).select(0, 0).item<double>(); };
   out.writeln("energy with molecular viscosity =", e(plain), " with the closure =", e(modelled), " molecular exact =", 0.25 * std::exp(-0.4 * 0.5));
 }

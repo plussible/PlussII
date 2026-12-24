@@ -127,7 +127,6 @@ int main() {
   namespace spatial = common::spatial;
   using common::ScalarQuantity;
   using common::SeriesQuantity;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
   const auto f64 = pluss::ScalarType::Float64;
   const double gamma = 1.4;  // the default ratio of specific heats
@@ -163,7 +162,7 @@ int main() {
   const auto rho0 = x.sin().mul(0.2).add(1.0);
   const auto initial = build(grid, rho0, pluss::series::full({n}, speed, f64), pluss::series::full({n}, 1e5, f64));
   const double period = length / speed;
-  const double limit = flat(gas::step_limit(initial, grid).si_value())[0];
+  const double limit = gas::step_limit(initial, grid).si_value().reshape({-1}).select(0, 0).item<double>();
   const std::int64_t steps = static_cast<std::int64_t>(std::ceil(period / (0.9 * limit)));
   const auto width = ScalarQuantity<common::Time>::from_si(period / static_cast<double>(steps));
   for (const auto recon : {gas::Recon::Minmod, gas::Recon::Weno5}) {
@@ -172,7 +171,7 @@ int main() {
     const auto path = gas::evolve(initial, grid, seconds(0.0), width, steps, gas::Model{}, options);
     const auto rho = path.trajectory.state().get<gas::Density>("density").si_value();
     const auto last = rho.select(0, rho.size(0) - 1);
-    out.writeln("steps =", path.steps, " largest density error after one period =", flat(last.sub(rho0).abs().amax())[0], " mass change =", flat(last.sum().sub(rho.select(0, 0).sum()))[0]);
+    out.writeln("steps =", path.steps, " largest density error after one period =", last.sub(rho0).abs().amax().reshape({-1}).select(0, 0), " mass change =", last.sum().sub(rho.select(0, 0).sum()).reshape({-1}).select(0, 0));
   }
 }
 ```
@@ -208,7 +207,6 @@ int main() {
   namespace spatial = common::spatial;
   using common::ScalarQuantity;
   using common::SeriesQuantity;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
   const auto f64 = pluss::ScalarType::Float64;
   const double gamma = 1.4;  // the default ratio of specific heats
@@ -243,11 +241,11 @@ int main() {
   const auto x = centres(n, length).mul(2.0 * std::numbers::pi / length);
   const auto rho0 = x.sin().mul(0.2).add(1.0);
   const auto initial = build(grid, rho0, pluss::series::full({n}, speed, f64), pluss::series::full({n}, 1e5, f64));
-  const auto limit = flat(gas::step_limit(initial, grid).si_value())[0];
+  const auto limit = gas::step_limit(initial, grid).si_value().reshape({-1}).select(0, 0).item<double>();
   const auto width = ScalarQuantity<common::Time>::from_si(0.9 * limit);
   const auto path = gas::evolve(initial, grid, seconds(0.0), width, 5);
   out.writeln("density shape =", path.trajectory.state().get<gas::Density>("density").si_value().sizes(), " momentum shape =", path.trajectory.state().get<gas::MomDensity>("momentum").si_value().sizes());
-  out.writeln("times / step =", flat(path.trajectory.coordinate().si_value().div(width.si_value())), " flux evaluations =", path.flux_evaluations);
+  out.writeln("times / step =", path.trajectory.coordinate().si_value().div(width.si_value()), " flux evaluations =", path.flux_evaluations);
 }
 ```
 
@@ -282,7 +280,6 @@ int main() {
   namespace spatial = common::spatial;
   using common::ScalarQuantity;
   using common::SeriesQuantity;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
   const auto f64 = pluss::ScalarType::Float64;
   const double gamma = 1.4;  // the default ratio of specific heats
@@ -319,14 +316,14 @@ int main() {
   const auto closed = gas::bounds(grid, {gas::slip(low(0)), gas::slip(high(0))});
   const auto at = [&](const pluss::Series &field, double position) {  // the value in the cell nearest a position
     const auto d = x.sub(position).abs();
-    return flat(field.mul(d.eq(d.amin()).to(f64)).sum())[0];
+    return field.mul(d.eq(d.amin()).to(f64)).sum().reshape({-1}).select(0, 0).item<double>();
   };
-  const auto width = ScalarQuantity<common::Time>::from_si(0.5 * flat(gas::step_limit(tube, grid).si_value())[0]);
+  const auto width = ScalarQuantity<common::Time>::from_si(0.5 * gas::step_limit(tube, grid).si_value().reshape({-1}).select(0, 0).item<double>());
   gas::Options options;
   options.flux = gas::FluxScheme::Hllc;
   const auto path = gas::evolve(tube, grid, closed, seconds(0.0), width, 20, gas::Model{}, options);
   const auto rho = path.trajectory.state().get<gas::Density>("density").si_value();
-  out.writeln("density shape =", rho.sizes(), " mass change =", flat(rho.select(0, 20).sum().sub(rho.select(0, 0).sum()))[0]);
+  out.writeln("density shape =", rho.sizes(), " mass change =", rho.select(0, 20).sum().sub(rho.select(0, 0).sum()).reshape({-1}).select(0, 0));
 }
 ```
 
@@ -360,7 +357,6 @@ int main() {
   namespace spatial = common::spatial;
   using common::ScalarQuantity;
   using common::SeriesQuantity;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
   const auto f64 = pluss::ScalarType::Float64;
   const double gamma = 1.4;  // the default ratio of specific heats
@@ -394,7 +390,7 @@ int main() {
   const auto x = centres(n, length).mul(2.0 * std::numbers::pi / length);
   const auto rho0 = x.sin().mul(0.2).add(1.0);
   const auto initial = build(grid, rho0, pluss::series::full({n}, speed, f64), pluss::series::full({n}, 1e5, f64));
-  const auto limit = flat(gas::step_limit(initial, grid).si_value())[0];
+  const auto limit = gas::step_limit(initial, grid).si_value().reshape({-1}).select(0, 0).item<double>();
   const auto width = ScalarQuantity<common::Time>::from_si(0.9 * limit);
   try {
     gas::evolve(initial, grid, seconds(0.0), width, -1);

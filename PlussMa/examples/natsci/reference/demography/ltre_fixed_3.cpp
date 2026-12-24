@@ -14,6 +14,6 @@ int main() {
   const auto treatments = a.mul(scale);
   const auto c = demo::ltre_fixed(treatments, a.unsqueeze(0).expand({3, 3, 3}).contiguous());
   out.writeln("shape =", c.sizes());
-  out.writeln("sum per lane =", c.sum(-1, false).sum(-1, false).items<double>());
-  out.writeln("lambda diff  =", st::dominant(treatments).lambda.sub(st::dominant(a).lambda).items<double>());
+  out.writeln("sum per lane =", c.sum(-1, false).sum(-1, false));
+  out.writeln("lambda diff  =", st::dominant(treatments).lambda.sub(st::dominant(a).lambda));
 }

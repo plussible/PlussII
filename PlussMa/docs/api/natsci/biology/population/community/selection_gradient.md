@@ -63,9 +63,9 @@ int main() {
     return alpha.mul(carrying(resident)).div(carrying(mutant)).neg().add(1.0);
   };
   const auto x = pluss::make_series({-1.0, -0.5, 0.0, 0.5, 1.0});
-  out.writeln("x        =", x.items<double>());
-  out.writeln("gradient =", com::selection_gradient(fitness, x).items<double>());
-  out.writeln("-x / sk^2 =", x.neg().div(sigma_k * sigma_k).items<double>());
+  out.writeln("x        =", x);
+  out.writeln("gradient =", com::selection_gradient(fitness, x));
+  out.writeln("-x / sk^2 =", x.neg().div(sigma_k * sigma_k));
 }
 ```
 
@@ -100,7 +100,7 @@ int main() {
     const auto alpha = mutant.sub(resident).square().div(sigma_a.square().mul(2.0)).neg().exp();
     return alpha.mul(carrying(resident)).div(carrying(mutant)).neg().add(1.0);
   };
-  out.writeln("gradient =", com::selection_gradient(fitness, sigma_a.mul(0.0).add(0.5)).items<double>());
+  out.writeln("gradient =", com::selection_gradient(fitness, sigma_a.mul(0.0).add(0.5)));
 }
 ```
 
@@ -135,7 +135,7 @@ int main() {
   };
   const auto x = pluss::make_series({0.5});
   for (double h : {1e-1, 1e-2, 1e-3, 1e-5})
-    out.writeln("h =", h, " error =", com::selection_gradient(fitness, x, h).sub(x.neg()).abs().items<double>());
+    out.writeln("h =", h, " error =", com::selection_gradient(fitness, x, h).sub(x.neg()).abs());
 }
 ```
 

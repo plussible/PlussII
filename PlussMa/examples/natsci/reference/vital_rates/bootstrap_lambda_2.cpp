@@ -31,6 +31,6 @@ int main() {
   const auto each_recruit = pluss::series::arange(0.0, 600.0, 1.0, pluss::ScalarType::Float64).unsqueeze(0).expand({5, 600});
   const auto boot = vr::bootstrap_lambda(data, mesh, each, each_recruit);
   out.writeln("point estimate =", vr::analyze(vr::fit(data), mesh).lambda.item<double>());
-  out.writeln("replicates     =", boot.lambda.items<double>());
+  out.writeln("replicates     =", boot.lambda);
   out.writeln("standard error =", boot.standard_error);
 }

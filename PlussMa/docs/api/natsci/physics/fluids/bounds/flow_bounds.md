@@ -66,7 +66,6 @@ int main() {
   namespace spatial = common::spatial;
   using common::ScalarQuantity;
   using common::SeriesQuantity;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto density = ScalarQuantity<fluids::Density>::from_si(1.0);
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
   const auto pair = [](const pluss::Series &a, const pluss::Series &b) { return a.unsqueeze(0).unite(std::vector<pluss::Series>{b.unsqueeze(0)}, 0); };
@@ -118,7 +117,6 @@ int main() {
   namespace spatial = common::spatial;
   using common::ScalarQuantity;
   using common::SeriesQuantity;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto density = ScalarQuantity<fluids::Density>::from_si(1.0);
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
   const auto pair = [](const pluss::Series &a, const pluss::Series &b) { return a.unsqueeze(0).unite(std::vector<pluss::Series>{b.unsqueeze(0)}, 0); };
@@ -167,7 +165,6 @@ int main() {
   namespace spatial = common::spatial;
   using common::ScalarQuantity;
   using common::SeriesQuantity;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto density = ScalarQuantity<fluids::Density>::from_si(1.0);
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
   const auto pair = [](const pluss::Series &a, const pluss::Series &b) { return a.unsqueeze(0).unite(std::vector<pluss::Series>{b.unsqueeze(0)}, 0); };
@@ -188,7 +185,7 @@ int main() {
   const auto st = fluids::make_state(probe, SeriesQuantity<common::Pressure>::from_si(zero_field(n, n)), grid);
   const auto a = fluids::mom_rate(st, grid, bounds, density, ScalarQuantity<fluids::KinematicViscosity>::from_si(0.05)).si_value();
   const auto b = fluids::mom_rate(st, grid, still, density, ScalarQuantity<fluids::KinematicViscosity>::from_si(0.05)).si_value();
-  out.writeln("largest acceleration with the lid =", flat(a.abs().amax())[0], " without =", flat(b.abs().amax())[0]);
+  out.writeln("largest acceleration with the lid =", a.abs().amax().reshape({-1}).select(0, 0), " without =", b.abs().amax().reshape({-1}).select(0, 0));
 }
 ```
 
@@ -220,7 +217,6 @@ int main() {
   namespace spatial = common::spatial;
   using common::ScalarQuantity;
   using common::SeriesQuantity;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto density = ScalarQuantity<fluids::Density>::from_si(1.0);
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
   const auto pair = [](const pluss::Series &a, const pluss::Series &b) { return a.unsqueeze(0).unite(std::vector<pluss::Series>{b.unsqueeze(0)}, 0); };

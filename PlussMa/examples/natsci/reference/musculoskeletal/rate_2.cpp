@@ -21,5 +21,5 @@ int main() {
   const auto d = ms::rate(forearm, moments, mp, max_force, s, a);
   const auto torque = ms::joint_torques(moments, s.q, s.norm_tendon_force.mul(max_force));
   const auto direct = ch::forward_dynamics(forearm, s.q, s.qd, torque);
-  out.writeln("acceleration =", d.qd.items<double>(), " difference from forward_dynamics =", d.qd.sub(direct).abs().items<double>());
+  out.writeln("acceleration =", d.qd, " difference from forward_dynamics =", d.qd.sub(direct).abs());
 }

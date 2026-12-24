@@ -14,7 +14,6 @@ int main() {
   using common::ScalarQuantity;
   using common::SeriesQuantity;
   const double two_pi = 2.0 * std::numbers::pi;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto density = ScalarQuantity<fluids::Density>::from_si(1.0);
   const auto viscosity = ScalarQuantity<fluids::KinematicViscosity>::from_si(0.1);
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
@@ -52,5 +51,5 @@ int main() {
   const auto r = fluids::div_report(speed(u), grid);
   const double h = two_pi / 32.0;
   const double expected = std::sin(h) / h * std::cos(0.5 * h);
-  out.writeln("largest =", flat(r.max_abs.si_value()), " expected =", expected, " rms =", flat(r.rms.si_value()), " (1/sqrt2 =", std::sqrt(0.5), ")");
+  out.writeln("largest =", r.max_abs.si_value(), " expected =", expected, " rms =", r.rms.si_value(), " (1/sqrt2 =", std::sqrt(0.5), ")");
 }

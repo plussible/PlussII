@@ -47,7 +47,6 @@ using namespace pluss::tils;
 
 int main() {
   OutputEngine out;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto R = [](const pluss::Series &re) { return pluss::series::complex(re, pluss::series::zeros_like(re)); };  // a real array as complex amplitudes
   const auto C = [](const pluss::Series &re, const pluss::Series &im) { return pluss::series::complex(re, im); };
   const double s = std::sqrt(0.5);
@@ -60,14 +59,14 @@ int main() {
   const auto plus = quantum::ket(R(pluss::series::make({s, s})));        // (|0> + |1>) / sqrt 2
   const auto bell = quantum::ket(R(pluss::series::make({s, 0.0, 0.0, s})), {2, 2});  // (|00> + |11>) / sqrt 2
   out.print_defaults(PrintOptions{}.fixed(4));
-  out.writeln("rho =", flat(quantum::density(plus).value().real()));
+  out.writeln("rho =", quantum::density(plus).value().real());
 }
 ```
 
 Output
 
 ```text
-rho = [0.5000, 0.5000, 0.5000, 0.5000]
+rho = [[0.5000, 0.5000], [0.5000, 0.5000]]
 ```
 <!-- /example -->
 
@@ -88,7 +87,6 @@ using namespace pluss::tils;
 
 int main() {
   OutputEngine out;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto R = [](const pluss::Series &re) { return pluss::series::complex(re, pluss::series::zeros_like(re)); };  // a real array as complex amplitudes
   const auto C = [](const pluss::Series &re, const pluss::Series &im) { return pluss::series::complex(re, im); };
   const double s = std::sqrt(0.5);
@@ -102,14 +100,14 @@ int main() {
   const auto bell = quantum::ket(R(pluss::series::make({s, 0.0, 0.0, s})), {2, 2});  // (|00> + |11>) / sqrt 2
   out.print_defaults(PrintOptions{}.fixed(2));
   const auto rho = quantum::density(bell);
-  out.writeln("size =", rho.size(), " spaces =", rho.spaces(), " rho =", flat(rho.value().real()));
+  out.writeln("size =", rho.size(), " spaces =", rho.spaces(), " rho =", rho.value().real());
 }
 ```
 
 Output
 
 ```text
-size = 4  spaces = [2, 2]  rho = [0.50, 0.00, 0.00, 0.50, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.50, 0.00, 0.00, 0.50]
+size = 4  spaces = [2, 2]  rho = [[0.50, 0.00, 0.00, 0.50], [0.00, 0.00, 0.00, 0.00], [0.00, 0.00, 0.00, 0.00], [0.50, 0.00, 0.00, 0.50]]
 ```
 <!-- /example -->
 
@@ -130,7 +128,6 @@ using namespace pluss::tils;
 
 int main() {
   OutputEngine out;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto R = [](const pluss::Series &re) { return pluss::series::complex(re, pluss::series::zeros_like(re)); };  // a real array as complex amplitudes
   const auto C = [](const pluss::Series &re, const pluss::Series &im) { return pluss::series::complex(re, im); };
   const double s = std::sqrt(0.5);

@@ -10,10 +10,9 @@ int main() {
   OutputEngine out;
   namespace chemistry = pluss::subsp::natsci::chemistry;
   namespace thermo = chemistry::thermo;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto f64 = pluss::ScalarType::Float64;
   const double gas_constant = thermo::gas_constant();
   out.print_defaults(PrintOptions{}.fixed(1));
   const auto area = chemistry::surface::specific_surface_area(pluss::series::make({2.0}), 0.162e-18);
-  out.writeln("area (m^2/kg) =", flat(area)[0], " per gram =", flat(area)[0] / 1000.0);
+  out.writeln("area (m^2/kg) =", area.reshape({-1}).select(0, 0), " per gram =", area.reshape({-1}).select(0, 0).item<double>() / 1000.0);
 }

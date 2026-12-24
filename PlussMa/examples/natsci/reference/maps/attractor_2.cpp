@@ -11,5 +11,5 @@ int main() {
   const auto f = [&](const pluss::Series &x) { return maps::logistic(x, r); };
   const auto a = maps::attractor(f, r.mul(0.0).add(0.3), 1000, 8);
   for (int i = 0; i < 4; ++i)
-    out.writeln("r =", r.select(0, i).item<double>(), " ", a.select(0, i).items<double>());
+    out.writeln("r =", r.select(0, i).item<double>(), " ", a.select(0, i));
 }

@@ -14,7 +14,6 @@ int main() {
   using common::ScalarQuantity;
   using common::SeriesQuantity;
   const double two_pi = 2.0 * std::numbers::pi;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto density = ScalarQuantity<fluids::Density>::from_si(1.0);
   const auto viscosity = ScalarQuantity<fluids::KinematicViscosity>::from_si(0.1);
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
@@ -53,5 +52,5 @@ int main() {
   const auto uniform = fluids::stress(u, grid, ScalarQuantity<fluids::DynamicViscosity>::from_si(0.1)).si_value();
   const auto varied = fluids::stress(u, grid, mu_field).si_value();
   const auto ratio = varied.select(0, 0).select(0, 0).abs().sum().div(uniform.select(0, 0).select(0, 0).abs().sum());
-  out.writeln("sum of |tau11| with the varying viscosity over the uniform one =", flat(ratio)[0], " (1.5 for half the box doubled)");
+  out.writeln("sum of |tau11| with the varying viscosity over the uniform one =", ratio.reshape({-1}).select(0, 0), " (1.5 for half the box doubled)");
 }

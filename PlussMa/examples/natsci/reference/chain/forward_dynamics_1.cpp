@@ -12,5 +12,5 @@ int main() {
   const auto rod = ch::make(mass, length, length.mul(0.5), mass.mul(length.square()).div(12.0));
   const auto zero = pluss::make_series({0.0});
   const auto acc = ch::forward_dynamics(rod, zero, zero, zero);
-  out.writeln("qdd =", acc.items<double>(), " closed form", -3.0 * 9.80665 * 0.3 / (3.0 * 0.6 * 0.6 / 3.0));
+  out.writeln("qdd =", acc, " closed form", -3.0 * 9.80665 * 0.3 / (3.0 * 0.6 * 0.6 / 3.0));
 }

@@ -56,8 +56,8 @@ int main() {
   out.print_defaults(PrintOptions{}.fixed(4));
   const tur::Jacobian2 j{.fu = pluss::make_series({0.5}), .fv = pluss::make_series({1.0}), .gu = pluss::make_series({-1.5}), .gv = pluss::make_series({-1.0})};
   const auto k2 = pluss::make_series({0.0, 0.1, 0.2, 0.225, 0.25, 0.3, 1.0});
-  out.writeln("k^2    =", k2.items<double>());
-  out.writeln("growth =", tur::growth_rate(j, pluss::make_series({1.0}), pluss::make_series({20.0}), k2).items<double>());
+  out.writeln("k^2    =", k2);
+  out.writeln("growth =", tur::growth_rate(j, pluss::make_series({1.0}), pluss::make_series({20.0}), k2));
 }
 ```
 
@@ -85,7 +85,7 @@ int main() {
   OutputEngine out;
   out.print_defaults(PrintOptions{}.sci(1));
   const tur::Jacobian2 j{.fu = pluss::make_series({0.5}), .fv = pluss::make_series({1.0}), .gu = pluss::make_series({-1.5}), .gv = pluss::make_series({-1.0})};
-  out.writeln("growth at the edges =", tur::growth_rate(j, pluss::make_series({1.0}), pluss::make_series({20.0}), pluss::make_series({0.2, 0.25})).items<double>());
+  out.writeln("growth at the edges =", tur::growth_rate(j, pluss::make_series({1.0}), pluss::make_series({20.0}), pluss::make_series({0.2, 0.25})));
 }
 ```
 
@@ -116,7 +116,7 @@ int main() {
   const auto k2 = pluss::series::arange(0, 200, 1, pluss::ScalarType::Float64).mul(0.005).unsqueeze(0);
   const auto g = tur::growth_rate(j, pluss::make_series({1.0}), db, k2);
   out.writeln("shape =", g.sizes());
-  out.writeln("largest growth rate =", g.amax(-1, false).items<double>());
+  out.writeln("largest growth rate =", g.amax(-1, false));
 }
 ```
 

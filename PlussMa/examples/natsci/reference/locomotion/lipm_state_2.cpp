@@ -12,6 +12,6 @@ int main() {
   const auto x0 = tc.mul(v0).neg();
   const auto times = pluss::make_series({0.1, 0.5, 1.5, 3.0});
   const auto s = loc::lipm_state(x0.expand({4}), v0.expand({4}), times, tc.expand({4}));
-  out.writeln("x  =", s.x.items<double>());
-  out.writeln("closed form =", x0.expand({4}).mul(times.div(tc).neg().exp()).items<double>());
+  out.writeln("x  =", s.x);
+  out.writeln("closed form =", x0.expand({4}).mul(times.div(tc).neg().exp()));
 }

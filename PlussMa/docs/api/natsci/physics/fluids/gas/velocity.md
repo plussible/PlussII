@@ -61,7 +61,6 @@ int main() {
   namespace spatial = common::spatial;
   using common::ScalarQuantity;
   using common::SeriesQuantity;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
   const auto f64 = pluss::ScalarType::Float64;
   const double gamma = 1.4;  // the default ratio of specific heats
@@ -90,14 +89,14 @@ int main() {
   out.print_defaults(PrintOptions{}.fixed(2));
   const auto grid = make_grid(6, 1.0);
   const auto s = build(grid, pluss::series::full({6}, 1.2, f64), pluss::series::full({6}, 100.0, f64), pluss::series::full({6}, 1e5, f64));
-  out.writeln("velocity =", flat(gas::velocity(s, grid).si_value()));
+  out.writeln("velocity =", gas::velocity(s, grid).si_value());
 }
 ```
 
 Output
 
 ```text
-velocity = [100.00, 100.00, 100.00, 100.00, 100.00, 100.00]
+velocity = [[100.00, 100.00, 100.00, 100.00, 100.00, 100.00]]
 ```
 <!-- /example -->
 
@@ -124,7 +123,6 @@ int main() {
   namespace spatial = common::spatial;
   using common::ScalarQuantity;
   using common::SeriesQuantity;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
   const auto f64 = pluss::ScalarType::Float64;
   const double gamma = 1.4;  // the default ratio of specific heats
@@ -154,15 +152,15 @@ int main() {
   const auto grid = make_grid(8, 1.0);
   const auto u = centres(8, 1.0).mul(2.0 * std::numbers::pi).sin().mul(50.0);
   const auto s = build(grid, pluss::series::full({8}, 1.2, f64), u, pluss::series::full({8}, 1e5, f64));
-  out.writeln("velocity =", flat(gas::velocity(s, grid).si_value()));
-  out.writeln("difference from the input =", flat(gas::velocity(s, grid).si_value().select(0, 0).sub(u).abs().amax())[0]);
+  out.writeln("velocity =", gas::velocity(s, grid).si_value());
+  out.writeln("difference from the input =", gas::velocity(s, grid).si_value().select(0, 0).sub(u).abs().amax().reshape({-1}).select(0, 0));
 }
 ```
 
 Output
 
 ```text
-velocity = [1.9134e+01, 4.6194e+01, 4.6194e+01, 1.9134e+01, -1.9134e+01, -4.6194e+01, -4.6194e+01, -1.9134e+01]
+velocity = [[1.9134e+01, 4.6194e+01, 4.6194e+01, 1.9134e+01, -1.9134e+01, -4.6194e+01, -4.6194e+01, -1.9134e+01]]
 difference from the input = 0.0000e+00
 ```
 <!-- /example -->
@@ -190,7 +188,6 @@ int main() {
   namespace spatial = common::spatial;
   using common::ScalarQuantity;
   using common::SeriesQuantity;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
   const auto f64 = pluss::ScalarType::Float64;
   const double gamma = 1.4;  // the default ratio of specific heats
@@ -223,7 +220,7 @@ int main() {
   const auto mom = pluss::series::full({4, 4}, 60.0, f64).unsqueeze(0).unite(std::vector<pluss::Series>{pluss::series::full({4, 4}, -80.0, f64).unsqueeze(0)}, 0);
   const auto s = gas::make(SeriesQuantity<gas::Density>::from_si(rho), SeriesQuantity<gas::MomDensity>::from_si(mom), SeriesQuantity<gas::EnergyDensity>::from_si(pluss::series::full({4, 4}, 1e5, f64)), grid);
   const auto u = gas::velocity(s, grid).si_value();
-  out.writeln("shape =", u.sizes(), " first cell =", flat(u.select(1, 0).select(1, 0)), " speed =", flat(u.square().sum(0, false).sqrt().amax())[0]);
+  out.writeln("shape =", u.sizes(), " first cell =", u.select(1, 0).select(1, 0), " speed =", u.square().sum(0, false).sqrt().amax().reshape({-1}).select(0, 0));
 }
 ```
 

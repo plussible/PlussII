@@ -16,7 +16,6 @@ int main() {
   using Velocity = mechanics::CoordinateRate<Coordinate>;
   using Momentum = mechanics::CanonicalMomentum<Coordinate>;
   using Time = SeriesQuantity<common::Time>;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   // one coordinate per state: a list of numbers becomes a column of shape [n, 1]
   const auto col = [](const std::vector<double> &v) { return pluss::series::make(v).to(pluss::ScalarType::Float64).reshape({static_cast<std::int64_t>(v.size()), 1}); };
   const auto energy = [](const pluss::Series &s) { return SeriesQuantity<common::Energy>::from_si(s); };
@@ -26,5 +25,5 @@ int main() {
   };
   const auto s = mechanics::make_tangent(SeriesQuantity<Coordinate>::from_si(pluss::series::make({{1.0, 0.0}})), SeriesQuantity<Velocity>::from_si(pluss::series::make({{0.0, 1.0}})));
   const auto r = mechanics::lagrange(kepler, s);
-  out.writeln("acceleration =", flat(r.flow.velocity.si_value()), " mass matrix =", flat(r.mass.si_value()), " shape =", r.mass.si_value().sizes());
+  out.writeln("acceleration =", r.flow.velocity.si_value(), " mass matrix =", r.mass.si_value(), " shape =", r.mass.si_value().sizes());
 }

@@ -19,6 +19,6 @@ int main() {
   const auto dv = pluss::make_series({1.0, 0.0,   0.0, 0.0,   0.0, 16.0 / 17.0}).reshape({3, 2});
   const auto r = ctl::response(c.flux, dv);
   out.writeln("shape =", r.sizes());
-  out.writeln("flux response to X0 =", r.select(1, 0).items<double>(), " closed =", 12.0 / 17.0);
-  out.writeln("flux response to k3 =", r.select(1, 1).items<double>());
+  out.writeln("flux response to X0 =", r.select(1, 0), " closed =", 12.0 / 17.0);
+  out.writeln("flux response to k3 =", r.select(1, 1));
 }

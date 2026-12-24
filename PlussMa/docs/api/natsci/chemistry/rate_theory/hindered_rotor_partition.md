@@ -59,7 +59,6 @@ int main() {
   namespace chemistry = pluss::subsp::natsci::chemistry;
   namespace rt = chemistry::rate_theory;
   namespace dynamics = pluss::subsp::natsci::common::dynamics;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto f64 = pluss::ScalarType::Float64;
   // exact SI constants for the checks that follow
   const double kb = 1.380649e-23, planck = 6.62607015e-34, avogadro = 6.02214076e23, gas = kb * avogadro, light = 2.99792458e10; // light in cm/s
@@ -70,7 +69,7 @@ int main() {
   const double inertia = 5.3 * 1.66053906660e-27 * 1e-20, barrier = 12000.0 / avogadro, hbar = planck / (2.0 * std::numbers::pi);
   const auto levels = rt::hindered_rotor_levels(inertia, 0.0, 3);
   const double eps = hbar * hbar / (2.0 * inertia);
-  out.writeln("Q =", flat(rt::hindered_rotor_partition(levels, pluss::series::make({300.0})))[0], " sqrt(pi kT / eps) =", std::sqrt(std::numbers::pi * kb * 300.0 / eps));
+  out.writeln("Q =", rt::hindered_rotor_partition(levels, pluss::series::make({300.0})).reshape({-1}).select(0, 0), " sqrt(pi kT / eps) =", std::sqrt(std::numbers::pi * kb * 300.0 / eps));
 }
 ```
 
@@ -102,7 +101,6 @@ int main() {
   namespace chemistry = pluss::subsp::natsci::chemistry;
   namespace rt = chemistry::rate_theory;
   namespace dynamics = pluss::subsp::natsci::common::dynamics;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto f64 = pluss::ScalarType::Float64;
   // exact SI constants for the checks that follow
   const double kb = 1.380649e-23, planck = 6.62607015e-34, avogadro = 6.02214076e23, gas = kb * avogadro, light = 2.99792458e10; // light in cm/s
@@ -114,7 +112,7 @@ int main() {
   const double high = 60000.0 / avogadro, omega = 3.0 * std::sqrt(high / (2.0 * inertia));
   const auto levels = rt::hindered_rotor_levels(inertia, high, 3);
   const double x = hbar * omega / (kb * 300.0);
-  out.writeln("Q =", flat(rt::hindered_rotor_partition(levels, pluss::series::make({300.0})))[0], " 3 harmonic wells =", 3.0 * std::exp(-0.5 * x) / (1.0 - std::exp(-x)));
+  out.writeln("Q =", rt::hindered_rotor_partition(levels, pluss::series::make({300.0})).reshape({-1}).select(0, 0), " 3 harmonic wells =", 3.0 * std::exp(-0.5 * x) / (1.0 - std::exp(-x)));
 }
 ```
 
@@ -146,7 +144,6 @@ int main() {
   namespace chemistry = pluss::subsp::natsci::chemistry;
   namespace rt = chemistry::rate_theory;
   namespace dynamics = pluss::subsp::natsci::common::dynamics;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto f64 = pluss::ScalarType::Float64;
   // exact SI constants for the checks that follow
   const double kb = 1.380649e-23, planck = 6.62607015e-34, avogadro = 6.02214076e23, gas = kb * avogadro, light = 2.99792458e10; // light in cm/s
@@ -157,8 +154,8 @@ int main() {
   const double inertia = 5.3 * 1.66053906660e-27 * 1e-20, barrier = 12000.0 / avogadro, hbar = planck / (2.0 * std::numbers::pi);
   const auto levels = rt::hindered_rotor_levels(inertia, barrier, 3);
   const auto t = pluss::series::make({100.0, 200.0, 300.0, 500.0, 1000.0});
-  out.writeln("Q per well =", flat(rt::hindered_rotor_partition(levels, t, 3)));
-  out.writeln("free rotor / 3 =", flat(t.mul(kb * std::numbers::pi / (hbar * hbar / (2.0 * inertia))).sqrt().div(3.0)));
+  out.writeln("Q per well =", rt::hindered_rotor_partition(levels, t, 3));
+  out.writeln("free rotor / 3 =", t.mul(kb * std::numbers::pi / (hbar * hbar / (2.0 * inertia))).sqrt().div(3.0));
 }
 ```
 

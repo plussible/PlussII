@@ -65,8 +65,8 @@ int main() {
   out.print_defaults(PrintOptions{}.fixed(6));
   const auto t = pluss::make_series({0.0, 1.0, 2.0, 4.0, 8.0, 16.0});
   const auto n0 = t.mul(0.0).add(1.0);
-  out.writeln("t =", t.items<double>());
-  out.writeln("n =", growth::logistic(n0, 0.7, 10.0, t).items<double>());
+  out.writeln("t =", t);
+  out.writeln("n =", growth::logistic(n0, 0.7, 10.0, t));
 }
 ```
 
@@ -94,9 +94,9 @@ int main() {
   OutputEngine out;
   out.print_defaults(PrintOptions{}.fixed(6));
   const auto n0 = pluss::make_series({0.5, 5.0, 20.0});
-  out.writeln("n0   =", n0.items<double>());
-  out.writeln("n(3) =", growth::logistic(n0, 0.7, 10.0, 3.0).items<double>());
-  out.writeln("n(40) =", growth::logistic(n0, 0.7, 10.0, 40.0).items<double>());
+  out.writeln("n0   =", n0);
+  out.writeln("n(3) =", growth::logistic(n0, 0.7, 10.0, 3.0));
+  out.writeln("n(40) =", growth::logistic(n0, 0.7, 10.0, 40.0));
 }
 ```
 
@@ -130,7 +130,7 @@ int main() {
   const auto n = growth::logistic(n0, r, k, t);
   const auto slope = growth::logistic(n0, r, k, t.add(h)).sub(growth::logistic(n0, r, k, t.sub(h))).div(2.0 * h);
   const auto rate = n.mul(r).mul(n.div(k).neg().add(1.0));
-  out.writeln("|slope - rate| =", slope.sub(rate).abs().items<double>());
+  out.writeln("|slope - rate| =", slope.sub(rate).abs());
 }
 ```
 

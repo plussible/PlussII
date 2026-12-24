@@ -14,7 +14,6 @@ int main() {
   using common::ScalarQuantity;
   using common::SeriesQuantity;
   const double two_pi = 2.0 * std::numbers::pi;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto density = ScalarQuantity<fluids::Density>::from_si(1.0);
   const auto viscosity = ScalarQuantity<fluids::KinematicViscosity>::from_si(0.1);
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
@@ -50,5 +49,5 @@ int main() {
   const auto mu = ScalarQuantity<fluids::DynamicViscosity>::from_si(0.1);
   const auto t = fluids::stress(speed(vortex(grid, 0.1, 0.0)), grid, mu).si_value();
   const auto exact = coordinate(grid, 0).sin().mul(coordinate(grid, 1).sin()).mul(0.2);
-  out.writeln("largest difference of tau11 from 0.2 sin x sin y =", flat(t.select(0, 0).select(0, 0).sub(exact).abs().amax())[0]);
+  out.writeln("largest difference of tau11 from 0.2 sin x sin y =", t.select(0, 0).select(0, 0).sub(exact).abs().amax().reshape({-1}).select(0, 0));
 }

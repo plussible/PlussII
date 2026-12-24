@@ -80,7 +80,6 @@ int main() {
   using common::ScalarQuantity;
   using common::SeriesQuantity;
   const double two_pi = 2.0 * std::numbers::pi;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto density = ScalarQuantity<fluids::Density>::from_si(1.0);
   const auto viscosity = ScalarQuantity<fluids::KinematicViscosity>::from_si(0.1);
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
@@ -116,7 +115,7 @@ int main() {
   const auto mu = ScalarQuantity<fluids::DynamicViscosity>::from_si(0.1);
   const auto t = fluids::stress(speed(vortex(grid, 0.1, 0.0)), grid, mu).si_value();
   const auto exact = coordinate(grid, 0).sin().mul(coordinate(grid, 1).sin()).mul(0.2);
-  out.writeln("largest difference of tau11 from 0.2 sin x sin y =", flat(t.select(0, 0).select(0, 0).sub(exact).abs().amax())[0]);
+  out.writeln("largest difference of tau11 from 0.2 sin x sin y =", t.select(0, 0).select(0, 0).sub(exact).abs().amax().reshape({-1}).select(0, 0));
 }
 ```
 
@@ -149,7 +148,6 @@ int main() {
   using common::ScalarQuantity;
   using common::SeriesQuantity;
   const double two_pi = 2.0 * std::numbers::pi;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto density = ScalarQuantity<fluids::Density>::from_si(1.0);
   const auto viscosity = ScalarQuantity<fluids::KinematicViscosity>::from_si(0.1);
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
@@ -188,7 +186,7 @@ int main() {
   const auto uniform = fluids::stress(u, grid, ScalarQuantity<fluids::DynamicViscosity>::from_si(0.1)).si_value();
   const auto varied = fluids::stress(u, grid, mu_field).si_value();
   const auto ratio = varied.select(0, 0).select(0, 0).abs().sum().div(uniform.select(0, 0).select(0, 0).abs().sum());
-  out.writeln("sum of |tau11| with the varying viscosity over the uniform one =", flat(ratio)[0], " (1.5 for half the box doubled)");
+  out.writeln("sum of |tau11| with the varying viscosity over the uniform one =", ratio.reshape({-1}).select(0, 0), " (1.5 for half the box doubled)");
 }
 ```
 
@@ -220,7 +218,6 @@ int main() {
   namespace spatial = common::spatial;
   using common::ScalarQuantity;
   using common::SeriesQuantity;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto density = ScalarQuantity<fluids::Density>::from_si(1.0);
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
   const auto pair = [](const pluss::Series &a, const pluss::Series &b) { return a.unsqueeze(0).unite(std::vector<pluss::Series>{b.unsqueeze(0)}, 0); };
@@ -243,7 +240,7 @@ int main() {
   const fluids::BodyFn body = [push](ScalarQuantity<common::Time>, const fluids::IncompressibleState &) { return SeriesQuantity<common::Acceleration>::from_si(push); };
   out.print_defaults(PrintOptions{}.fixed(3));
   const auto t = fluids::stress(state.velocity(), grid, bounds, ScalarQuantity<fluids::DynamicViscosity>::from_si(nu)).si_value();
-  out.writeln("tau12 across the channel =", flat(t.select(0, 0).select(0, 1).select(0, 5)));
+  out.writeln("tau12 across the channel =", t.select(0, 0).select(0, 1).select(0, 5));
 }
 ```
 
@@ -276,7 +273,6 @@ int main() {
   using common::ScalarQuantity;
   using common::SeriesQuantity;
   const double two_pi = 2.0 * std::numbers::pi;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto density = ScalarQuantity<fluids::Density>::from_si(1.0);
   const auto viscosity = ScalarQuantity<fluids::KinematicViscosity>::from_si(0.1);
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };

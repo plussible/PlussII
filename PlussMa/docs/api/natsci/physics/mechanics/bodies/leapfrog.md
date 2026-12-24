@@ -65,7 +65,6 @@ int main() {
   const auto mass = [](const pluss::Series &s) { return SeriesQuantity<common::Mass>::from_si(s); };
   const auto length = [](const pluss::Series &s) { return SeriesQuantity<common::Length>::from_si(s); };
   const auto speed = [](const pluss::Series &s) { return SeriesQuantity<common::Speed>::from_si(s); };
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto unit_g = ScalarQuantity<common::GravitationalConstant>::from_si(1.0);
   // two bodies of mass 2 and 3 kg, 2 m apart on the x axis, moving sideways with zero total momentum
   const auto pair = mechanics::make(mass(pluss::series::make({2.0, 3.0})), length(pluss::series::make({{0.0, 0.0, 0.0}, {2.0, 0.0, 0.0}})), speed(pluss::series::make({{0.0, 1.5, 0.0}, {0.0, -1.0, 0.0}})));
@@ -74,14 +73,14 @@ int main() {
   auto b = mechanics::make(mass(pluss::series::make({1.0})), length(pluss::series::make({{1.0, 0.0, 0.0}})), speed(pluss::series::make({{0.0, 0.0, 0.0}})));
   const auto step = ScalarQuantity<common::Time>::from_si(0.01);
   for (int k = 0; k < 100; ++k) b = mechanics::leapfrog(b, step, spring);
-  out.writeln("x =", flat(b.position().si_value()), " cos 1 =", std::cos(1.0), " error =", flat(b.position().si_value()).front() - std::cos(1.0));
+  out.writeln("x =", b.position().si_value(), " cos 1 =", std::cos(1.0), " error =", b.position().si_value().reshape({-1}).items<double>().front() - std::cos(1.0));
 }
 ```
 
 Output
 
 ```text
-x = [0.54029880, 0.00000000, 0.00000000]  cos 1 = 0.54030231  error = -0.00000351
+x = [[0.54029880, 0.00000000, 0.00000000]]  cos 1 = 0.54030231  error = -0.00000351
 ```
 <!-- /example -->
 
@@ -108,7 +107,6 @@ int main() {
   const auto mass = [](const pluss::Series &s) { return SeriesQuantity<common::Mass>::from_si(s); };
   const auto length = [](const pluss::Series &s) { return SeriesQuantity<common::Length>::from_si(s); };
   const auto speed = [](const pluss::Series &s) { return SeriesQuantity<common::Speed>::from_si(s); };
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto unit_g = ScalarQuantity<common::GravitationalConstant>::from_si(1.0);
   // two bodies of mass 2 and 3 kg, 2 m apart on the x axis, moving sideways with zero total momentum
   const auto pair = mechanics::make(mass(pluss::series::make({2.0, 3.0})), length(pluss::series::make({{0.0, 0.0, 0.0}, {2.0, 0.0, 0.0}})), speed(pluss::series::make({{0.0, 1.5, 0.0}, {0.0, -1.0, 0.0}})));
@@ -119,7 +117,7 @@ int main() {
     auto b = mechanics::make(mass(pluss::series::make({1.0})), length(pluss::series::make({{1.0, 0.0, 0.0}})), speed(pluss::series::make({{0.0, 0.0, 0.0}})));
     const auto step = ScalarQuantity<common::Time>::from_si(1.0 / n);
     for (int k = 0; k < n; ++k) b = mechanics::leapfrog(b, step, spring);
-    const double error = std::abs(flat(b.position().si_value()).front() - std::cos(1.0));
+    const double error = std::abs(b.position().si_value().reshape({-1}).items<double>().front() - std::cos(1.0));
     out.writeln(n, "steps, error =", error, " ratio to the previous error =", previous > 0.0 ? previous / error : 0.0);
     previous = error;
   }
@@ -159,7 +157,6 @@ int main() {
   const auto mass = [](const pluss::Series &s) { return SeriesQuantity<common::Mass>::from_si(s); };
   const auto length = [](const pluss::Series &s) { return SeriesQuantity<common::Length>::from_si(s); };
   const auto speed = [](const pluss::Series &s) { return SeriesQuantity<common::Speed>::from_si(s); };
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto unit_g = ScalarQuantity<common::GravitationalConstant>::from_si(1.0);
   // two bodies of mass 2 and 3 kg, 2 m apart on the x axis, moving sideways with zero total momentum
   const auto pair = mechanics::make(mass(pluss::series::make({2.0, 3.0})), length(pluss::series::make({{0.0, 0.0, 0.0}, {2.0, 0.0, 0.0}})), speed(pluss::series::make({{0.0, 1.5, 0.0}, {0.0, -1.0, 0.0}})));
@@ -170,7 +167,7 @@ int main() {
   const auto step = ScalarQuantity<common::Time>::from_si(0.05);
   const auto a = mechanics::leapfrog(binary, step, [&](const mechanics::Bodies &b) { return mechanics::gravity(b, unit_g); });
   const auto b = mechanics::gravity_step(binary, step, unit_g);
-  out.writeln("largest difference of the positions =", flat(a.position().si_value().sub(b.position().si_value()).abs()).front());
+  out.writeln("largest difference of the positions =", a.position().si_value().sub(b.position().si_value()).abs().reshape({-1}).select(0, 0));
 }
 ```
 
@@ -204,7 +201,6 @@ int main() {
   const auto mass = [](const pluss::Series &s) { return SeriesQuantity<common::Mass>::from_si(s); };
   const auto length = [](const pluss::Series &s) { return SeriesQuantity<common::Length>::from_si(s); };
   const auto speed = [](const pluss::Series &s) { return SeriesQuantity<common::Speed>::from_si(s); };
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto unit_g = ScalarQuantity<common::GravitationalConstant>::from_si(1.0);
   // two bodies of mass 2 and 3 kg, 2 m apart on the x axis, moving sideways with zero total momentum
   const auto pair = mechanics::make(mass(pluss::series::make({2.0, 3.0})), length(pluss::series::make({{0.0, 0.0, 0.0}, {2.0, 0.0, 0.0}})), speed(pluss::series::make({{0.0, 1.5, 0.0}, {0.0, -1.0, 0.0}})));

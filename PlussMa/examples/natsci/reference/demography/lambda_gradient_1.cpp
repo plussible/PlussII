@@ -15,6 +15,6 @@ int main() {
   };
   const auto grad = demo::lambda_gradient(matrix_fn, pluss::make_series({0.4, 1.2}));
   const double root = std::sqrt(g * g + 4.0 * 0.4 * 1.2);
-  out.writeln("gradient =", grad.items<double>());
+  out.writeln("gradient =", grad);
   out.writeln("exact    =", std::vector<double>{1.2 / root, 0.4 / root});
 }

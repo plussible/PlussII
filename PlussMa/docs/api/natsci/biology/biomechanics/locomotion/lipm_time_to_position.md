@@ -57,7 +57,7 @@ int main() {
   const auto tc = pluss::make_series({std::sqrt(0.9 / 9.80665)}); // CoM height 0.9 m
   const auto x0 = pluss::make_series({-0.1}), v0 = pluss::make_series({0.5}), x1 = pluss::make_series({0.2});
   const auto t = loc::lipm_time_to_position(x0, v0, x1, tc);
-  out.writeln("time =", t.items<double>(), " position then =", loc::lipm_state(x0, v0, t, tc).x.items<double>());
+  out.writeln("time =", t, " position then =", loc::lipm_state(x0, v0, t, tc).x);
 }
 ```
 
@@ -87,7 +87,7 @@ int main() {
   const auto x0 = pluss::make_series({0.1, 0.1, -0.1});
   const auto v0 = pluss::make_series({0.5, 0.5, -0.4});
   const auto x1 = pluss::make_series({0.4, -0.2, 0.2});
-  out.writeln("times =", loc::lipm_time_to_position(x0, v0, x1.expand({3}), tc.expand({3})).items<double>());
+  out.writeln("times =", loc::lipm_time_to_position(x0, v0, x1.expand({3}), tc.expand({3})));
 }
 ```
 
@@ -115,8 +115,8 @@ int main() {
   out.print_defaults(PrintOptions{}.fixed(4));
   const auto tc = pluss::make_series({std::sqrt(0.9 / 9.80665)}); // CoM height 0.9 m
   const auto v0 = pluss::make_series({0.3, 0.6, 1.2});
-  out.writeln("speeds =", v0.items<double>());
-  out.writeln("times to x = 0.3 =", loc::lipm_time_to_position(v0.mul(0.0), v0, v0.mul(0.0).add(0.3), tc.expand({3})).items<double>());
+  out.writeln("speeds =", v0);
+  out.writeln("times to x = 0.3 =", loc::lipm_time_to_position(v0.mul(0.0), v0, v0.mul(0.0).add(0.3), tc.expand({3})));
 }
 ```
 

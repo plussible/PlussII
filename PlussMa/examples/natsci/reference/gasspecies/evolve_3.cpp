@@ -17,7 +17,6 @@ int main() {
   namespace spatial = common::spatial;
   using common::ScalarQuantity;
   using common::SeriesQuantity;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
   const auto f64 = pluss::ScalarType::Float64;
   // a periodic grid of n cells over the given length
@@ -50,12 +49,12 @@ int main() {
     return species::make(flow, binary(x.sin().mul(0.3).add(0.5)), grid);
   };
   // the mean of a quantity over the cells, and its largest departure from that mean
-  const auto spread = [&](const pluss::Series &s) { return flat(s.amax().sub(s.amin()))[0]; };
+  const auto spread = [&](const pluss::Series &s) { return s.amax().sub(s.amin()).reshape({-1}).select(0, 0).item<double>(); };
   out.print_defaults(PrintOptions{}.sci(4));
   const auto grid = make_grid(cells, 1.0);
   const auto s = wave(grid);
-  const auto width = seconds(0.9 * flat(species::limits(s, grid).allowed.si_value().amin())[0]);
+  const auto width = seconds(0.9 * species::limits(s, grid).allowed.si_value().amin().reshape({-1}).select(0, 0).item<double>());
   const auto path = species::evolve(s, grid, seconds(0.0), width, 50);
   const auto en = path.trajectory.state().get<gas::EnergyDensity>("energy").si_value();
-  out.writeln("energy at the start =", flat(en.select(0, 0).sum())[0], " change over the run =", flat(en.select(0, 50).sum().sub(en.select(0, 0).sum()))[0]);
+  out.writeln("energy at the start =", en.select(0, 0).sum().reshape({-1}).select(0, 0), " change over the run =", en.select(0, 50).sum().sub(en.select(0, 0).sum()).reshape({-1}).select(0, 0));
 }

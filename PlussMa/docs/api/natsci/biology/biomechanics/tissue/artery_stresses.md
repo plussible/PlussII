@@ -75,8 +75,8 @@ int main() {
   const auto lt = pluss::make_series({1.1, 1.3}), lz = pluss::make_series({1.0, 1.1});
   const auto lr = lt.mul(lz).reciprocal();
   const auto s = tis::artery_stresses(matrix_only, lt, lz);
-  out.writeln("circumferential =", s.theta_minus_radial.items<double>(), " closed", lt.square().sub(lr.square()).mul(40.0).items<double>());
-  out.writeln("axial           =", s.axial_minus_radial.items<double>(), " closed", lz.square().sub(lr.square()).mul(40.0).items<double>());
+  out.writeln("circumferential =", s.theta_minus_radial, " closed", lt.square().sub(lr.square()).mul(40.0));
+  out.writeln("axial           =", s.axial_minus_radial, " closed", lz.square().sub(lr.square()).mul(40.0));
 }
 ```
 
@@ -106,9 +106,9 @@ int main() {
   const tis::Hgo with_fibres{.c10 = 20.0, .k1 = 10.0, .k2 = 2.0, .kappa = 0.1, .gamma = 0.6};
   const tis::Hgo matrix_only{.c10 = 20.0, .k1 = 0.0, .k2 = 2.0, .kappa = 0.1, .gamma = 0.6};
   const auto lt = pluss::make_series({0.9, 1.0, 1.1, 1.2, 1.3}), lz = pluss::make_series({1.0, 1.0, 1.0, 1.0, 1.0});
-  out.writeln("stretch      =", lt.items<double>());
-  out.writeln("with fibres  =", tis::artery_stresses(with_fibres, lt, lz).theta_minus_radial.items<double>());
-  out.writeln("matrix alone =", tis::artery_stresses(matrix_only, lt, lz).theta_minus_radial.items<double>());
+  out.writeln("stretch      =", lt);
+  out.writeln("with fibres  =", tis::artery_stresses(with_fibres, lt, lz).theta_minus_radial);
+  out.writeln("matrix alone =", tis::artery_stresses(matrix_only, lt, lz).theta_minus_radial);
 }
 ```
 
@@ -172,9 +172,9 @@ int main() {
   const tis::Hgo m{.c10 = 20.0, .k1 = 10.0, .k2 = 2.0, .kappa = 0.0, .gamma = gamma};
   const auto lt = gamma.mul(0.0).add(1.2), lz = gamma.mul(0.0).add(1.2);
   const auto s = tis::artery_stresses(m, lt, lz);
-  out.writeln("fibre angle   =", gamma.items<double>());
-  out.writeln("circumferential =", s.theta_minus_radial.items<double>());
-  out.writeln("axial           =", s.axial_minus_radial.items<double>());
+  out.writeln("fibre angle   =", gamma);
+  out.writeln("circumferential =", s.theta_minus_radial);
+  out.writeln("axial           =", s.axial_minus_radial);
 }
 ```
 

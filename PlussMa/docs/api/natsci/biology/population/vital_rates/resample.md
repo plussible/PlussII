@@ -56,7 +56,7 @@ int main() {
   const auto rows = vr::resample(3, 5, 4);
   out.writeln("shape =", rows.sizes());
   for (int r = 0; r < 3; ++r)
-    out.writeln(rows.select(0, r).items<double>());
+    out.writeln(rows.select(0, r));
 }
 ```
 

@@ -79,7 +79,6 @@ int main() {
   using common::ScalarQuantity;
   using common::SeriesQuantity;
   const double two_pi = 2.0 * std::numbers::pi;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto density = ScalarQuantity<fluids::Density>::from_si(1.0);
   const auto viscosity = ScalarQuantity<fluids::KinematicViscosity>::from_si(0.1);
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
@@ -117,7 +116,7 @@ int main() {
   const auto nut = les::eddy_viscosity(start(grid, 0.1, 0.0), grid, closure).si_value();
   const double delta = two_pi / 32.0;
   const auto exact = coordinate(grid, 0).sin().mul(coordinate(grid, 1).sin()).abs().mul(2.0 * 0.17 * 0.17 * delta * delta);
-  out.writeln("largest eddy viscosity =", flat(nut.amax())[0], " largest difference from the formula =", flat(nut.sub(exact).abs().amax())[0]);
+  out.writeln("largest eddy viscosity =", nut.amax().reshape({-1}).select(0, 0), " largest difference from the formula =", nut.sub(exact).abs().amax().reshape({-1}).select(0, 0));
 }
 ```
 
@@ -151,7 +150,6 @@ int main() {
   using common::ScalarQuantity;
   using common::SeriesQuantity;
   const double two_pi = 2.0 * std::numbers::pi;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto density = ScalarQuantity<fluids::Density>::from_si(1.0);
   const auto viscosity = ScalarQuantity<fluids::KinematicViscosity>::from_si(0.1);
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
@@ -189,7 +187,7 @@ int main() {
   const auto st = fluids::make_state(speed(u), pressure(y.mul(0.0)), grid);
   les::Closure smag;
   smag.model = les::Model::Smagorinsky;
-  out.writeln("WALE =", flat(les::eddy_viscosity(st, grid).si_value().amax())[0], " Smagorinsky =", flat(les::eddy_viscosity(st, grid, smag).si_value().amax())[0]);
+  out.writeln("WALE =", les::eddy_viscosity(st, grid).si_value().amax().reshape({-1}).select(0, 0), " Smagorinsky =", les::eddy_viscosity(st, grid, smag).si_value().amax().reshape({-1}).select(0, 0));
 }
 ```
 
@@ -223,7 +221,6 @@ int main() {
   using common::ScalarQuantity;
   using common::SeriesQuantity;
   const double two_pi = 2.0 * std::numbers::pi;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto density = ScalarQuantity<fluids::Density>::from_si(1.0);
   const auto viscosity = ScalarQuantity<fluids::KinematicViscosity>::from_si(0.1);
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
@@ -263,7 +260,7 @@ int main() {
   b.width = 2.0 * two_pi / 32.0;
   const auto nut_a = les::eddy_viscosity(st, grid, a).si_value().amax();
   const auto nut_b = les::eddy_viscosity(st, grid, b).si_value().amax();
-  out.writeln("ratio =", flat(nut_b.div(nut_a))[0], " (2 x 2 squared = 16)");
+  out.writeln("ratio =", nut_b.div(nut_a).reshape({-1}).select(0, 0), " (2 x 2 squared = 16)");
 }
 ```
 
@@ -297,7 +294,6 @@ int main() {
   using common::ScalarQuantity;
   using common::SeriesQuantity;
   const double two_pi = 2.0 * std::numbers::pi;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto density = ScalarQuantity<fluids::Density>::from_si(1.0);
   const auto viscosity = ScalarQuantity<fluids::KinematicViscosity>::from_si(0.1);
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
@@ -344,8 +340,8 @@ int main() {
   clipped.local_average = free.local_average = true;
   const auto a = les::eddy_viscosity(st, grid, clipped).si_value();
   const auto b = les::eddy_viscosity(st, grid, free).si_value();
-  out.writeln("clipped: smallest =", flat(a.amin())[0], " largest =", flat(a.amax())[0]);
-  out.writeln("free   : smallest =", flat(b.amin())[0], " largest =", flat(b.amax())[0]);
+  out.writeln("clipped: smallest =", a.amin().reshape({-1}).select(0, 0), " largest =", a.amax().reshape({-1}).select(0, 0));
+  out.writeln("free   : smallest =", b.amin().reshape({-1}).select(0, 0), " largest =", b.amax().reshape({-1}).select(0, 0));
 }
 ```
 
@@ -379,7 +375,6 @@ int main() {
   namespace spatial = common::spatial;
   using common::ScalarQuantity;
   using common::SeriesQuantity;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto density = ScalarQuantity<fluids::Density>::from_si(1.0);
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
   const auto pair = [](const pluss::Series &a, const pluss::Series &b) { return a.unsqueeze(0).unite(std::vector<pluss::Series>{b.unsqueeze(0)}, 0); };
@@ -409,7 +404,7 @@ int main() {
   const auto exact = dudy.mul(0.17 * 0.17 * delta * delta);
   const auto column = nut.select(0, 4);
   const auto interior = j.gt(0.5).to(pluss::ScalarType::Float64).mul(j.lt(ny - 1.5).to(pluss::ScalarType::Float64));
-  out.writeln("largest difference from the formula over the interior rows =", flat(column.sub(exact).abs().mul(interior).amax())[0], " largest value =", flat(column.amax())[0]);
+  out.writeln("largest difference from the formula over the interior rows =", column.sub(exact).abs().mul(interior).amax().reshape({-1}).select(0, 0), " largest value =", column.amax().reshape({-1}).select(0, 0));
 }
 ```
 
@@ -442,7 +437,6 @@ int main() {
   namespace spatial = common::spatial;
   using common::ScalarQuantity;
   using common::SeriesQuantity;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto density = ScalarQuantity<fluids::Density>::from_si(1.0);
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
   const auto pair = [](const pluss::Series &a, const pluss::Series &b) { return a.unsqueeze(0).unite(std::vector<pluss::Series>{b.unsqueeze(0)}, 0); };

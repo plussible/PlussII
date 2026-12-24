@@ -13,7 +13,7 @@ int main() {
   const auto w = delay::lambert_w0_complex(zr, zi);
   const auto value = pluss::series::complex(w.re, w.im);
   const auto z = pluss::series::complex(zr, zi);
-  out.writeln("Re W         =", w.re.items<double>());
-  out.writeln("Im W         =", w.im.items<double>());
-  out.writeln("|w e^w - z|  =", value.mul(value.exp()).sub(z).abs().items<double>());
+  out.writeln("Re W         =", w.re);
+  out.writeln("Im W         =", w.im);
+  out.writeln("|w e^w - z|  =", value.mul(value.exp()).sub(z).abs());
 }

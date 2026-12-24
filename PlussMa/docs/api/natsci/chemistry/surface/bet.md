@@ -56,15 +56,14 @@ int main() {
   OutputEngine out;
   namespace chemistry = pluss::subsp::natsci::chemistry;
   namespace thermo = chemistry::thermo;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto f64 = pluss::ScalarType::Float64;
   const double gas_constant = thermo::gas_constant();
   out.print_defaults(PrintOptions{}.fixed(4));
   const auto x = pluss::series::make({0.05, 0.1, 0.2, 0.3, 0.5});
   const auto q = chemistry::surface::bet(x, 50.0);
   const auto formula = x.mul(50.0).div(x.neg().add(1.0)).div(x.neg().add(1.0).add(x.mul(50.0)));
-  out.writeln("q / q_m =", flat(q));
-  out.writeln("formula =", flat(formula));
+  out.writeln("q / q_m =", q);
+  out.writeln("formula =", formula);
 }
 ```
 
@@ -94,7 +93,6 @@ int main() {
   OutputEngine out;
   namespace chemistry = pluss::subsp::natsci::chemistry;
   namespace thermo = chemistry::thermo;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto f64 = pluss::ScalarType::Float64;
   const double gas_constant = thermo::gas_constant();
   out.print_defaults(PrintOptions{}.sci(3));
@@ -107,9 +105,9 @@ int main() {
   }
   const auto sum = x.mul(c).mul(numerator).div(denominator.mul(c).add(1.0));
   const auto q = chemistry::surface::bet(x, c, 3.0);
-  out.writeln("closed form =", flat(q));
-  out.writeln("direct sum  =", flat(sum));
-  out.writeln("largest difference =", flat(q.sub(sum).abs().amax())[0]);
+  out.writeln("closed form =", q);
+  out.writeln("direct sum  =", sum);
+  out.writeln("largest difference =", q.sub(sum).abs().amax().reshape({-1}).select(0, 0));
 }
 ```
 
@@ -140,15 +138,14 @@ int main() {
   OutputEngine out;
   namespace chemistry = pluss::subsp::natsci::chemistry;
   namespace thermo = chemistry::thermo;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto f64 = pluss::ScalarType::Float64;
   const double gas_constant = thermo::gas_constant();
   out.print_defaults(PrintOptions{}.fixed(5));
   const auto x = pluss::series::make({0.1, 0.3, 0.6});
-  out.writeln("one layer =", flat(chemistry::surface::bet(x, 20.0, 1.0)));
-  out.writeln("Langmuir  =", flat(x.mul(20.0).div(x.mul(20.0).add(1.0))));
-  out.writeln("40 layers =", flat(chemistry::surface::bet(x, 20.0, 40.0)));
-  out.writeln("unlimited =", flat(chemistry::surface::bet(x, 20.0)));
+  out.writeln("one layer =", chemistry::surface::bet(x, 20.0, 1.0));
+  out.writeln("Langmuir  =", x.mul(20.0).div(x.mul(20.0).add(1.0)));
+  out.writeln("40 layers =", chemistry::surface::bet(x, 20.0, 40.0));
+  out.writeln("unlimited =", chemistry::surface::bet(x, 20.0));
 }
 ```
 
@@ -180,13 +177,12 @@ int main() {
   OutputEngine out;
   namespace chemistry = pluss::subsp::natsci::chemistry;
   namespace thermo = chemistry::thermo;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto f64 = pluss::ScalarType::Float64;
   const double gas_constant = thermo::gas_constant();
   out.print_defaults(PrintOptions{}.fixed(4));
   const auto x = pluss::series::full({3}, 0.1, f64);
   const auto c = pluss::series::make({5.0, 50.0, 500.0});
-  out.writeln("q / q_m at x = 0.1 for c = 5, 50, 500 =", flat(chemistry::surface::bet(x, c)));
+  out.writeln("q / q_m at x = 0.1 for c = 5, 50, 500 =", chemistry::surface::bet(x, c));
 }
 ```
 

@@ -15,7 +15,6 @@ int main() {
   namespace spatial = common::spatial;
   using common::ScalarQuantity;
   using common::SeriesQuantity;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
   const auto f64 = pluss::ScalarType::Float64;
   const double gamma = 1.4;  // the default ratio of specific heats
@@ -51,5 +50,5 @@ int main() {
   transport.bulk = ScalarQuantity<gas::DynamicViscosity>::from_si(0.03);
   const auto tau = gas::stress(s, grid, transport).si_value().select(0, 0).select(0, 0);
   const auto exact = centres(n, 1.0).mul(2.0 * std::numbers::pi).cos().mul(20.0 * std::numbers::pi * (4.0 / 3.0 * 0.01 + 0.03));
-  out.writeln("largest difference from (4 mu / 3 + zeta) du/dx =", flat(tau.sub(exact).abs().amax())[0], " of", flat(exact.amax())[0]);
+  out.writeln("largest difference from (4 mu / 3 + zeta) du/dx =", tau.sub(exact).abs().amax().reshape({-1}).select(0, 0), " of", exact.amax().reshape({-1}).select(0, 0));
 }

@@ -106,7 +106,6 @@ int main() {
   namespace spatial = common::spatial;
   using common::ScalarQuantity;
   using common::SeriesQuantity;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
   const auto f64 = pluss::ScalarType::Float64;
   const double gamma = 1.4;  // the default ratio of specific heats
@@ -144,7 +143,7 @@ int main() {
   const auto at = [&](const pluss::Series &field, double position) {  // the value in the cell nearest a position
     const auto d = x.sub(position).abs();
     const auto pick = d.eq(d.amin()).to(f64);
-    return flat(field.mul(pick).sum().div(pick.sum()))[0];
+    return field.mul(pick).sum().div(pick.sum()).reshape({-1}).select(0, 0).item<double>();
   };
   gas::RunOptions options;
   options.step.flux = gas::FluxScheme::Hllc;
@@ -194,7 +193,6 @@ int main() {
   namespace spatial = common::spatial;
   using common::ScalarQuantity;
   using common::SeriesQuantity;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
   const auto f64 = pluss::ScalarType::Float64;
   const double gamma = 1.4;  // the default ratio of specific heats
@@ -233,7 +231,7 @@ int main() {
   const auto rho = path.trajectory.state().get<gas::Density>("density").si_value();
   const auto last = rho.select(0, rho.size(0) - 1);
   const auto exact = x.sub(std::numbers::pi).sin().mul(0.2).add(1.0);
-  out.writeln("steps =", path.steps, " last time =", flat(path.trajectory.coordinate().si_value().select(0, rho.size(0) - 1))[0], " largest density error =", flat(last.sub(exact).abs().amax())[0]);
+  out.writeln("steps =", path.steps, " last time =", path.trajectory.coordinate().si_value().select(0, rho.size(0) - 1).reshape({-1}).select(0, 0), " largest density error =", last.sub(exact).abs().amax().reshape({-1}).select(0, 0));
 }
 ```
 
@@ -267,7 +265,6 @@ int main() {
   namespace spatial = common::spatial;
   using common::ScalarQuantity;
   using common::SeriesQuantity;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
   const auto f64 = pluss::ScalarType::Float64;
   const double gamma = 1.4;  // the default ratio of specific heats
@@ -342,7 +339,6 @@ int main() {
   namespace spatial = common::spatial;
   using common::ScalarQuantity;
   using common::SeriesQuantity;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
   const auto f64 = pluss::ScalarType::Float64;
   const double gamma = 1.4;  // the default ratio of specific heats

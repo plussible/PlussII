@@ -70,7 +70,6 @@ int main() {
   namespace cr = chemistry::crystallization;
   namespace dynamics = pluss::subsp::natsci::common::dynamics;
   namespace pbe = pluss::subsp::natsci::common::population_balance;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto f64 = pluss::ScalarType::Float64;
   const double kb = cr::boltzmann();
   // a continuous crystallizer: residence time 600 s, feed 5 and saturation 2 kg/m^3, growth G = 1e-6 (c - c_sat), birth B = 1e10 (c - c_sat) mu_3
@@ -100,8 +99,8 @@ int main() {
     m.push_back(cr::steady_moment(s.n0, s.growth, tau, j).unsqueeze(0));
   const auto state = s.concentration.unsqueeze(0).unite(m, 0);
   const auto rate = cr::moment_rate(state, p);
-  out.writeln("state =", flat(state));
-  out.writeln("rate  =", flat(rate));
+  out.writeln("state =", state);
+  out.writeln("rate  =", rate);
 }
 ```
 
@@ -134,7 +133,6 @@ int main() {
   namespace cr = chemistry::crystallization;
   namespace dynamics = pluss::subsp::natsci::common::dynamics;
   namespace pbe = pluss::subsp::natsci::common::population_balance;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto f64 = pluss::ScalarType::Float64;
   const double kb = cr::boltzmann();
   // a continuous crystallizer: residence time 600 s, feed 5 and saturation 2 kg/m^3, growth G = 1e-6 (c - c_sat), birth B = 1e10 (c - c_sat) mu_3
@@ -158,7 +156,7 @@ int main() {
   out.print_defaults(PrintOptions{}.sci(3));
   const auto p = crystallizer();
   const auto state = pluss::series::make({5.0, 1e5, 1e-1, 1e-6, 1e-12});
-  out.writeln("rate =", flat(cr::moment_rate(state, p)));
+  out.writeln("rate =", cr::moment_rate(state, p));
 }
 ```
 
@@ -190,7 +188,6 @@ int main() {
   namespace cr = chemistry::crystallization;
   namespace dynamics = pluss::subsp::natsci::common::dynamics;
   namespace pbe = pluss::subsp::natsci::common::population_balance;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto f64 = pluss::ScalarType::Float64;
   const double kb = cr::boltzmann();
   // a continuous crystallizer: residence time 600 s, feed 5 and saturation 2 kg/m^3, growth G = 1e-6 (c - c_sat), birth B = 1e10 (c - c_sat) mu_3
@@ -217,7 +214,7 @@ int main() {
   const auto state = pluss::series::make({{3.0, 1e6, 1e1, 1e-3, 1e-9}, {3.0, 1e6, 1e1, 1e-3, 1e-9}});
   const auto rate = cr::moment_rate(state, p);
   out.writeln("shape =", rate.sizes());
-  out.writeln("rate of the number of crystals =", flat(rate.select(1, 1)), " rate of the concentration =", flat(rate.select(1, 0)));
+  out.writeln("rate of the number of crystals =", rate.select(1, 1), " rate of the concentration =", rate.select(1, 0));
 }
 ```
 
@@ -250,7 +247,6 @@ int main() {
   namespace cr = chemistry::crystallization;
   namespace dynamics = pluss::subsp::natsci::common::dynamics;
   namespace pbe = pluss::subsp::natsci::common::population_balance;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto f64 = pluss::ScalarType::Float64;
   const double kb = cr::boltzmann();
   // a continuous crystallizer: residence time 600 s, feed 5 and saturation 2 kg/m^3, growth G = 1e-6 (c - c_sat), birth B = 1e10 (c - c_sat) mu_3
@@ -284,7 +280,7 @@ int main() {
   for (const double stop : {3000.0, 6000.0, 12000.0}) {
     start = dynamics::simulate(rate, start, t, stop, 2000);
     t = stop;
-    out.writeln("t / tau =", stop / 600.0, " relative deviation of mu3 =", flat(start.select(0, 4).div(steady.select(0, 4)).sub(1.0))[0]);
+    out.writeln("t / tau =", stop / 600.0, " relative deviation of mu3 =", start.select(0, 4).div(steady.select(0, 4)).sub(1.0).reshape({-1}).select(0, 0));
   }
 }
 ```

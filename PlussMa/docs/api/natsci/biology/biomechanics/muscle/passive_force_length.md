@@ -50,8 +50,8 @@ int main() {
   OutputEngine out;
   out.print_defaults(PrintOptions{}.fixed(6));
   const auto l = pluss::make_series({0.8, 1.0, 1.3, 1.6});
-  out.writeln("length  =", l.items<double>());
-  out.writeln("passive =", mus::passive_force_length(l).items<double>());
+  out.writeln("length  =", l);
+  out.writeln("passive =", mus::passive_force_length(l));
 }
 ```
 
@@ -79,8 +79,8 @@ int main() {
   OutputEngine out;
   out.print_defaults(PrintOptions{}.fixed(6));
   const auto l = pluss::make_series({1.2, 1.4, 1.6});
-  out.writeln("default =", mus::passive_force_length(l).items<double>());
-  out.writeln("stiffer =", mus::passive_force_length(l, 0.4).items<double>());
+  out.writeln("default =", mus::passive_force_length(l));
+  out.writeln("stiffer =", mus::passive_force_length(l, 0.4));
 }
 ```
 
@@ -108,7 +108,7 @@ int main() {
   OutputEngine out;
   out.print_defaults(PrintOptions{}.fixed(4));
   const auto l = pluss::make_series({1.5, 1.5, 1.5});
-  out.writeln("force =", mus::passive_force_length(l, pluss::make_series({0.4, 0.5, 0.6})).items<double>());
+  out.writeln("force =", mus::passive_force_length(l, pluss::make_series({0.4, 0.5, 0.6})));
 }
 ```
 

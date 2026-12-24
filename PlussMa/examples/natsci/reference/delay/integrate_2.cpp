@@ -12,5 +12,5 @@ int main() {
   const auto history = [](double) { return pluss::make_series({2.0, 15.0}); };
   const auto path = delay::integrate(rate, history, 1.0, 40.0, 40);
   for (std::size_t t : {0, 5, 10, 20, 40})
-    out.writeln("t =", path.times[t * 40], " N =", path.states[t * 40].items<double>());
+    out.writeln("t =", path.times[t * 40], " N =", path.states[t * 40]);
 }

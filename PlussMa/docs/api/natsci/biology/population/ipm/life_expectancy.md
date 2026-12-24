@@ -50,7 +50,7 @@ int main() {
     return ipm::gaussian_density(zprime, z.mul(0.5).add(1.0), pluss::make_series({1.0})).mul(0.8);
   };
   const auto eta = ipm::life_expectancy(ipm::discretize(kernel, mesh));
-  out.writeln("at the middle of the mesh =", eta.slice(0, 198, 202, 1).items<double>());
+  out.writeln("at the middle of the mesh =", eta.slice(0, 198, 202, 1));
   out.writeln("exact 1 / (1 - s) =", 1.0 / (1.0 - 0.8));
   out.writeln("at the lower edge =", eta.select(0, 0).item<double>());
 }
@@ -86,8 +86,8 @@ int main() {
     return ipm::gaussian_density(zprime, z.mul(0.9).add(0.8), pluss::make_series({0.5})).mul(survival);
   };
   const auto eta = ipm::life_expectancy(ipm::discretize(kernel, mesh));
-  out.writeln("sizes     =", mesh.nodes.slice(0, 9, 200, 40).items<double>());
-  out.writeln("lifetimes =", eta.slice(0, 9, 200, 40).items<double>());
+  out.writeln("sizes     =", mesh.nodes.slice(0, 9, 200, 40));
+  out.writeln("lifetimes =", eta.slice(0, 9, 200, 40));
 }
 ```
 
@@ -121,7 +121,7 @@ int main() {
   };
   const auto eta = ipm::life_expectancy(ipm::discretize(kernel, mesh));
   out.writeln("shape =", eta.sizes());
-  out.writeln("at the middle: ", eta.select(1, 100).items<double>(), " exact 2, 5");
+  out.writeln("at the middle: ", eta.select(1, 100), " exact 2, 5");
 }
 ```
 

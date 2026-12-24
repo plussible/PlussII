@@ -11,5 +11,5 @@ int main() {
   const auto moments = ms::constant_arms(pluss::make_series({0.04, -0.03}).reshape({2, 1}), pluss::make_series({0.3, 0.3}), pluss::make_series({0.5}));
   const auto force = pluss::make_series({100.0, 200.0, 400.0});
   const auto torque = ms::joint_torques(moments, pluss::make_series({0.5}).expand({3, 1}), pluss::series::pile({force, force}, -1));
-  out.writeln("force each =", force.items<double>(), " net torque =", torque.reshape({3}).items<double>());
+  out.writeln("force each =", force, " net torque =", torque.reshape({3}));
 }

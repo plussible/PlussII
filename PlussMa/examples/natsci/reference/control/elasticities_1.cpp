@@ -17,7 +17,7 @@ int main() {
   const auto none = pluss::series::undefined();
   const auto e = ctl::elasticities(rates, pluss::make_series({1.2, 0.9}));
   for (int r = 0; r < 3; ++r)
-    out.writeln("reaction", r + 1, e.select(0, r).items<double>());
+    out.writeln("reaction", r + 1, e.select(0, r));
   out.print_defaults(PrintOptions{}.sci(1));
   out.writeln("largest difference from the constants =", e.sub(elasticity).abs().amax().item<double>());
 }

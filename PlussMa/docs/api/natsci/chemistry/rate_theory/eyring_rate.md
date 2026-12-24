@@ -67,13 +67,12 @@ int main() {
   namespace chemistry = pluss::subsp::natsci::chemistry;
   namespace rt = chemistry::rate_theory;
   namespace dynamics = pluss::subsp::natsci::common::dynamics;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto f64 = pluss::ScalarType::Float64;
   // exact SI constants for the checks that follow
   const double kb = 1.380649e-23, planck = 6.62607015e-34, avogadro = 6.02214076e23, gas = kb * avogadro, light = 2.99792458e10; // light in cm/s
   const double hc = planck * light; // J per cm^-1
   out.print_defaults(PrintOptions{}.fixed(5));
-  const double k = flat(rt::eyring_rate(pluss::series::make({80000.0}), pluss::series::make({298.15})))[0];
+  const double k = rt::eyring_rate(pluss::series::make({80000.0}), pluss::series::make({298.15})).reshape({-1}).select(0, 0).item<double>();
   out.writeln("k =", k, " explicit =", kb * 298.15 / planck * std::exp(-80000.0 / (gas * 298.15)), " half life (s) =", std::log(2.0) / k);
 }
 ```
@@ -106,7 +105,6 @@ int main() {
   namespace chemistry = pluss::subsp::natsci::chemistry;
   namespace rt = chemistry::rate_theory;
   namespace dynamics = pluss::subsp::natsci::common::dynamics;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto f64 = pluss::ScalarType::Float64;
   // exact SI constants for the checks that follow
   const double kb = 1.380649e-23, planck = 6.62607015e-34, avogadro = 6.02214076e23, gas = kb * avogadro, light = 2.99792458e10; // light in cm/s
@@ -114,7 +112,7 @@ int main() {
   out.print_defaults(PrintOptions{}.sci(4));
   const auto dg = pluss::series::make({80000.0, 80000.0 + gas * 298.15 * std::log(10.0), 80000.0 + 2.0 * gas * 298.15 * std::log(10.0)});
   const auto k = rt::eyring_rate(dg, pluss::series::full({3}, 298.15, f64));
-  out.writeln("k =", flat(k), " ratios =", flat(k.slice(0, 0, 2, 1).div(k.slice(0, 1, 3, 1))));
+  out.writeln("k =", k, " ratios =", k.slice(0, 0, 2, 1).div(k.slice(0, 1, 3, 1)));
 }
 ```
 
@@ -146,7 +144,6 @@ int main() {
   namespace chemistry = pluss::subsp::natsci::chemistry;
   namespace rt = chemistry::rate_theory;
   namespace dynamics = pluss::subsp::natsci::common::dynamics;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto f64 = pluss::ScalarType::Float64;
   // exact SI constants for the checks that follow
   const double kb = 1.380649e-23, planck = 6.62607015e-34, avogadro = 6.02214076e23, gas = kb * avogadro, light = 2.99792458e10; // light in cm/s
@@ -154,9 +151,9 @@ int main() {
   out.print_defaults(PrintOptions{}.sci(5));
   const auto dg = pluss::series::make({60000.0});
   const auto t = pluss::series::make({298.15});
-  out.writeln("m = 2, c0 = 1000 mol/m^3 (m^3/mol/s) =", flat(rt::eyring_rate(dg, t, 1.0, 2.0))[0]);
-  out.writeln("same in L/mol/s =", 1000.0 * flat(rt::eyring_rate(dg, t, 1.0, 2.0))[0], " m = 1 value =", flat(rt::eyring_rate(dg, t))[0]);
-  out.writeln("m = 2, c0 = 1 mol/m^3 =", flat(rt::eyring_rate(dg, t, 1.0, 2.0, 1.0))[0]);
+  out.writeln("m = 2, c0 = 1000 mol/m^3 (m^3/mol/s) =", rt::eyring_rate(dg, t, 1.0, 2.0).reshape({-1}).select(0, 0));
+  out.writeln("same in L/mol/s =", 1000.0 * rt::eyring_rate(dg, t, 1.0, 2.0).reshape({-1}).select(0, 0).item<double>(), " m = 1 value =", rt::eyring_rate(dg, t).reshape({-1}).select(0, 0));
+  out.writeln("m = 2, c0 = 1 mol/m^3 =", rt::eyring_rate(dg, t, 1.0, 2.0, 1.0).reshape({-1}).select(0, 0));
 }
 ```
 
@@ -190,7 +187,6 @@ int main() {
   namespace chemistry = pluss::subsp::natsci::chemistry;
   namespace rt = chemistry::rate_theory;
   namespace dynamics = pluss::subsp::natsci::common::dynamics;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto f64 = pluss::ScalarType::Float64;
   // exact SI constants for the checks that follow
   const double kb = 1.380649e-23, planck = 6.62607015e-34, avogadro = 6.02214076e23, gas = kb * avogadro, light = 2.99792458e10; // light in cm/s
@@ -199,7 +195,7 @@ int main() {
   const auto t = pluss::series::make({200.0, 300.0, 500.0});
   const auto dg = pluss::series::full({3}, 60000.0, f64);
   const auto kappa = rt::wigner(pluss::series::full({3}, 1000.0, f64), t);
-  out.writeln("kappa =", flat(kappa), " k without =", flat(rt::eyring_rate(dg, t)), " k with =", flat(rt::eyring_rate(dg, t, kappa)));
+  out.writeln("kappa =", kappa, " k without =", rt::eyring_rate(dg, t), " k with =", rt::eyring_rate(dg, t, kappa));
 }
 ```
 

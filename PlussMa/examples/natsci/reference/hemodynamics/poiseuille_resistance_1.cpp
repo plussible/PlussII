@@ -8,5 +8,5 @@ int main() {
   OutputEngine out;
   out.print_defaults(PrintOptions{}.sci(6));
   const auto r = hemo::poiseuille_resistance(3.5e-3, 0.1, pluss::make_series({1.0e-3}));
-  out.writeln("R =", r.items<double>(), "Pa s / m^3");
+  out.writeln("R =", r, "Pa s / m^3");
 }

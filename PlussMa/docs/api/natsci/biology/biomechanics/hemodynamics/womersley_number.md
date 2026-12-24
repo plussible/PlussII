@@ -63,7 +63,7 @@ int main() {
   out.print_defaults(PrintOptions{}.fixed(4));
   const double omega = 2.0 * std::numbers::pi * 72.0 / 60.0;
   const auto alpha = hemo::womersley_number(pluss::make_series({12.5e-3}), pluss::make_series({omega}), 1060.0, 3.5e-3);
-  out.writeln("omega =", omega, "rad/s  alpha =", alpha.items<double>());
+  out.writeln("omega =", omega, "rad/s  alpha =", alpha);
 }
 ```
 
@@ -91,8 +91,8 @@ int main() {
   out.print_defaults(PrintOptions{}.fixed(4));
   const auto radius = pluss::make_series({12.5e-3, 2.0e-3, 0.1e-3, 0.004e-3});
   const auto omega = radius.mul(0.0).add(2.0 * std::numbers::pi * 1.2);
-  out.writeln("radius (mm) =", radius.mul(1e3).items<double>());
-  out.writeln("alpha       =", hemo::womersley_number(radius, omega, 1060.0, 3.5e-3).items<double>());
+  out.writeln("radius (mm) =", radius.mul(1e3));
+  out.writeln("alpha       =", hemo::womersley_number(radius, omega, 1060.0, 3.5e-3));
 }
 ```
 
@@ -121,9 +121,9 @@ int main() {
   out.print_defaults(PrintOptions{}.fixed(4));
   const auto omega = pluss::make_series({1.0, 4.0, 16.0});
   const auto alpha = hemo::womersley_number(omega.mul(0.0).add(0.01), omega, 1060.0, 3.5e-3);
-  out.writeln("omega         =", omega.items<double>());
-  out.writeln("alpha         =", alpha.items<double>());
-  out.writeln("alpha / alpha(1) =", alpha.div(alpha.select(0, 0)).items<double>());
+  out.writeln("omega         =", omega);
+  out.writeln("alpha         =", alpha);
+  out.writeln("alpha / alpha(1) =", alpha.div(alpha.select(0, 0)));
 }
 ```
 

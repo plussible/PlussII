@@ -15,6 +15,6 @@ int main() {
   const auto gamma = ctl::conservation_laws(stoich);
   const auto total = gamma.matmul(pluss::make_series({1.0, 1.0, 1.0}).unsqueeze(-1)).reshape({1});
   const auto s = ctl::steady_state(rates, stoich, pluss::make_series({1.0, 1.0, 1.0}), gamma, total);
-  out.writeln("state =", s.state.items<double>(), " closed =", std::vector<double>{3.0 / 7.0, 6.0 / 7.0, 12.0 / 7.0});
+  out.writeln("state =", s.state, " closed =", std::vector<double>{3.0 / 7.0, 6.0 / 7.0, 12.0 / 7.0});
   out.writeln("converged =", s.converged);
 }

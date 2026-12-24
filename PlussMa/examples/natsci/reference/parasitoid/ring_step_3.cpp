@@ -11,5 +11,5 @@ int main() {
   const auto angle = pluss::series::arange(0.0, 9.0, 1.0, pluss::ScalarType::Float64).mul(2.0 * std::numbers::pi / 9.0);
   const auto n = angle.sin().mul(0.2).add(0.5);
   for (double d : {0.0, 0.2, 0.5})
-    out.writeln("d =", d, " first patches =", par::ring_step(logistic, n, d).slice(0, 0, 4, 1).items<double>());
+    out.writeln("d =", d, " first patches =", par::ring_step(logistic, n, d).slice(0, 0, 4, 1));
 }

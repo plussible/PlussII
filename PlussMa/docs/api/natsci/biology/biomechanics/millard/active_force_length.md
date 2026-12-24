@@ -59,8 +59,8 @@ int main() {
   namespace bz = pluss::subsp::math::bezier;
   const auto curve = ml::active_force_length();
   const auto x = pluss::make_series({0.4441, 0.73, 1.0, 1.8123});
-  out.writeln("length =", x.items<double>());
-  out.writeln("value  =", bz::value(curve, x).items<double>());
+  out.writeln("length =", x);
+  out.writeln("value  =", bz::value(curve, x));
 }
 ```
 
@@ -89,9 +89,9 @@ int main() {
   out.print_defaults(PrintOptions{}.fixed(4));
   namespace bz = pluss::subsp::math::bezier;
   const auto x = pluss::make_series({0.3, 0.6, 1.0, 1.4, 1.7, 2.5});
-  out.writeln("length  =", x.items<double>());
-  out.writeln("default =", bz::value(ml::active_force_length(), x).items<double>());
-  out.writeln("narrow  =", bz::value(ml::active_force_length({.min_length = 0.6, .max_length = 1.5}), x).items<double>());
+  out.writeln("length  =", x);
+  out.writeln("default =", bz::value(ml::active_force_length(), x));
+  out.writeln("narrow  =", bz::value(ml::active_force_length({.min_length = 0.6, .max_length = 1.5}), x));
 }
 ```
 
@@ -124,11 +124,11 @@ int main() {
   const double h = 1e-5;
   const auto smooth = ml::active_force_length();
   const auto numeric = bz::value(smooth, x.add(h)).sub(bz::value(smooth, x.sub(h))).div(2.0 * h);
-  out.writeln("slope difference from central difference =", bz::evaluate(smooth, x).slope.sub(numeric).abs().items<double>());
+  out.writeln("slope difference from central difference =", bz::evaluate(smooth, x).slope.sub(numeric).abs());
   out.print_defaults(PrintOptions{}.fixed(4));
   const auto near = pluss::make_series({0.70, 0.73, 0.76});
-  out.writeln("curviness 1 =", bz::value(smooth, near).items<double>());
-  out.writeln("curviness 0 =", bz::value(ml::active_force_length({.curviness = 0.0}), near).items<double>());
+  out.writeln("curviness 1 =", bz::value(smooth, near));
+  out.writeln("curviness 0 =", bz::value(ml::active_force_length({.curviness = 0.0}), near));
 }
 ```
 

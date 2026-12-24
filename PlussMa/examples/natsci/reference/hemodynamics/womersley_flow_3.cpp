@@ -19,5 +19,5 @@ int main() {
   const auto rhs = shear.mul(2.0 * std::numbers::pi * r).add(i_rho_omega.mul(flow));
   out.writeln("alpha                        =", alpha);
   out.writeln("pi R^2 A                     =", std::numbers::pi * r * r * a);
-  out.writeln("2 pi R tau_w + i rho omega Q : real part =", rhs.real().items<double>(), " imaginary part =", rhs.imag().items<double>());
+  out.writeln("2 pi R tau_w + i rho omega Q : real part =", rhs.real(), " imaginary part =", rhs.imag());
 }

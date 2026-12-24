@@ -14,7 +14,6 @@ int main() {
   using common::ScalarQuantity;
   using common::SeriesQuantity;
   const double two_pi = 2.0 * std::numbers::pi;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto density = ScalarQuantity<fluids::Density>::from_si(1.0);
   const auto viscosity = ScalarQuantity<fluids::KinematicViscosity>::from_si(0.1);
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
@@ -51,5 +50,5 @@ int main() {
   const auto a = fluids::flow_term(u, grid, fluids::FlowForm::Advect).si_value();
   const auto c = fluids::flow_term(u, grid, fluids::FlowForm::Conserve).si_value();
   const auto k = fluids::flow_term(u, grid, fluids::FlowForm::Skew).si_value();
-  out.writeln("advect - conserve =", flat(a.sub(c).abs().amax())[0], " advect - skew =", flat(a.sub(k).abs().amax())[0]);
+  out.writeln("advect - conserve =", a.sub(c).abs().amax().reshape({-1}).select(0, 0), " advect - skew =", a.sub(k).abs().amax().reshape({-1}).select(0, 0));
 }

@@ -63,7 +63,7 @@ int main() {
   const auto rod = ch::make(mass, length, length.mul(0.5), mass.mul(length.square()).div(12.0));
   const auto zero = pluss::make_series({0.0});
   const auto acc = ch::forward_dynamics(rod, zero, zero, zero);
-  out.writeln("qdd =", acc.items<double>(), " closed form", -3.0 * 9.80665 * 0.3 / (3.0 * 0.6 * 0.6 / 3.0));
+  out.writeln("qdd =", acc, " closed form", -3.0 * 9.80665 * 0.3 / (3.0 * 0.6 * 0.6 / 3.0));
 }
 ```
 
@@ -95,8 +95,8 @@ int main() {
   const auto q = pluss::make_series({0.4, 0.8}), qd = pluss::make_series({1.0, -1.5}), qdd = pluss::make_series({3.0, -2.0});
   const auto tau = ch::inverse_dynamics(limb, q, qd, qdd);
   const auto back = ch::forward_dynamics(limb, q, qd, tau);
-  out.writeln("torques       =", tau.items<double>());
-  out.writeln("accelerations =", back.items<double>());
+  out.writeln("torques       =", tau);
+  out.writeln("accelerations =", back);
   out.writeln("largest difference =", back.sub(qdd).abs().amax().item<double>());
 }
 ```
@@ -130,8 +130,8 @@ int main() {
   const auto limb = ch::make(mass, length, length.mul(0.5), mass.mul(length.square()).div(12.0));
   const auto q = pluss::make_series({0.2, 0.5}), zero = pluss::make_series({0.0, 0.0}), load = pluss::make_series({0.0, -30.0});
   const auto hold = ch::inverse_dynamics(limb, q, zero, zero, load);
-  out.writeln("with the load  =", ch::forward_dynamics(limb, q, zero, hold, load).items<double>());
-  out.writeln("load forgotten =", ch::forward_dynamics(limb, q, zero, hold).items<double>());
+  out.writeln("with the load  =", ch::forward_dynamics(limb, q, zero, hold, load));
+  out.writeln("load forgotten =", ch::forward_dynamics(limb, q, zero, hold));
 }
 ```
 

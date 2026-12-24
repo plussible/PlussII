@@ -114,9 +114,9 @@ int main() {
   const auto l = ages.mul(std::log(0.8)).exp();
   const auto m = pluss::make_series({0.0, 0.0, 1.5, 2.0, 2.0, 1.0});
   const auto t = demo::life_table(l, m);
-  out.writeln("stable age distribution =", t.stable_age.items<double>());
+  out.writeln("stable age distribution =", t.stable_age);
   out.writeln("sum                     =", t.stable_age.sum().item<double>());
-  out.writeln("reproductive value      =", t.reproductive_value.items<double>());
+  out.writeln("reproductive value      =", t.reproductive_value);
 }
 ```
 
@@ -150,8 +150,8 @@ int main() {
   const auto both_m = pluss::series::pile({m1, m1.mul(1.5)}, 0);
   const auto both_l = pluss::series::pile({l, l}, 0);
   const auto t = demo::life_table(both_l, both_m);
-  out.writeln("R0 =", t.r0.items<double>());
-  out.writeln("r  =", t.r.items<double>());
+  out.writeln("R0 =", t.r0);
+  out.writeln("r  =", t.r);
   const auto half = demo::life_table(l, m1, ages.mul(0.5), 60, ages.mul(0.0).add(0.5));
   out.writeln("half-year ages: r =", half.r.item<double>());
 }

@@ -13,5 +13,5 @@ int main() {
   const auto n = growth::logistic(n0, r, k, t);
   const auto slope = growth::logistic(n0, r, k, t.add(h)).sub(growth::logistic(n0, r, k, t.sub(h))).div(2.0 * h);
   const auto rate = n.mul(r).mul(n.div(k).neg().add(1.0));
-  out.writeln("|slope - rate| =", slope.sub(rate).abs().items<double>());
+  out.writeln("|slope - rate| =", slope.sub(rate).abs());
 }

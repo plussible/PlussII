@@ -51,7 +51,6 @@ using namespace pluss::tils;
 
 int main() {
   OutputEngine out;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto R = [](const pluss::Series &re) { return pluss::series::complex(re, pluss::series::zeros_like(re)); };  // a real array as complex amplitudes
   const auto C = [](const pluss::Series &re, const pluss::Series &im) { return pluss::series::complex(re, im); };
   const double s = std::sqrt(0.5);
@@ -66,14 +65,14 @@ int main() {
   out.print_defaults(PrintOptions{}.fixed(4));
   const auto h = quantum::op(sx.value().neg());
   const auto g = quantum::ground(h);
-  out.writeln("probabilities =", flat(quantum::prob(g)), " energy =", flat(quantum::expect(h, g).real()));
+  out.writeln("probabilities =", quantum::prob(g), " energy =", quantum::expect(h, g).real());
 }
 ```
 
 Output
 
 ```text
-probabilities = [0.5000, 0.5000]  energy = [-1.0000]
+probabilities = [0.5000, 0.5000]  energy = -1.0000
 ```
 <!-- /example -->
 
@@ -94,7 +93,6 @@ using namespace pluss::tils;
 
 int main() {
   OutputEngine out;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto R = [](const pluss::Series &re) { return pluss::series::complex(re, pluss::series::zeros_like(re)); };  // a real array as complex amplitudes
   const auto C = [](const pluss::Series &re, const pluss::Series &im) { return pluss::series::complex(re, im); };
   const double s = std::sqrt(0.5);
@@ -108,14 +106,14 @@ int main() {
   const auto bell = quantum::ket(R(pluss::series::make({s, 0.0, 0.0, s})), {2, 2});  // (|00> + |11>) / sqrt 2
   out.print_defaults(PrintOptions{}.fixed(8));
   const auto h = quantum::op(sz.value().mul(0.5).add(sx.value().mul(1.0)));
-  out.writeln("ground energy =", flat(quantum::expect(h, quantum::ground(h)).real()), " lowest level =", flat(quantum::spectrum(h).values.select(-1, 0)));
+  out.writeln("ground energy =", quantum::expect(h, quantum::ground(h)).real(), " lowest level =", quantum::spectrum(h).values.select(-1, 0));
 }
 ```
 
 Output
 
 ```text
-ground energy = [-1.11803399]  lowest level = [-1.11803399]
+ground energy = -1.11803399  lowest level = -1.11803399
 ```
 <!-- /example -->
 
@@ -136,7 +134,6 @@ using namespace pluss::tils;
 
 int main() {
   OutputEngine out;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto R = [](const pluss::Series &re) { return pluss::series::complex(re, pluss::series::zeros_like(re)); };  // a real array as complex amplitudes
   const auto C = [](const pluss::Series &re, const pluss::Series &im) { return pluss::series::complex(re, im); };
   const double s = std::sqrt(0.5);
@@ -152,14 +149,14 @@ int main() {
   const auto zz = quantum::tensor(sz, sz);
   const auto h = quantum::op(zz.value().neg(), {2, 2});
   const auto g = quantum::ground(h);
-  out.writeln("energy =", flat(quantum::expect(h, g).real()), " norm =", flat(quantum::norm(g)));
+  out.writeln("energy =", quantum::expect(h, g).real(), " norm =", quantum::norm(g));
 }
 ```
 
 Output
 
 ```text
-energy = [-1.0000]  norm = [1.0000]
+energy = -1.0000  norm = 1.0000
 ```
 <!-- /example -->
 

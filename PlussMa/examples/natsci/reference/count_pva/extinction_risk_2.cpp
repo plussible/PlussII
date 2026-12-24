@@ -15,5 +15,5 @@ int main() {
   const auto counts = truth.add(noise).exp();
   const auto f = pva::fit(counts);
   for (double threshold : {50.0, 100.0, 150.0})
-    out.writeln("threshold =", threshold, " risk over 25 years =", pva::extinction_risk(f, threshold, pluss::make_series({25.0})).items<double>());
+    out.writeln("threshold =", threshold, " risk over 25 years =", pva::extinction_risk(f, threshold, pluss::make_series({25.0})));
 }

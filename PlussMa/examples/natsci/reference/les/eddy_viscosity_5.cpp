@@ -14,7 +14,6 @@ int main() {
   namespace spatial = common::spatial;
   using common::ScalarQuantity;
   using common::SeriesQuantity;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto density = ScalarQuantity<fluids::Density>::from_si(1.0);
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
   const auto pair = [](const pluss::Series &a, const pluss::Series &b) { return a.unsqueeze(0).unite(std::vector<pluss::Series>{b.unsqueeze(0)}, 0); };
@@ -44,5 +43,5 @@ int main() {
   const auto exact = dudy.mul(0.17 * 0.17 * delta * delta);
   const auto column = nut.select(0, 4);
   const auto interior = j.gt(0.5).to(pluss::ScalarType::Float64).mul(j.lt(ny - 1.5).to(pluss::ScalarType::Float64));
-  out.writeln("largest difference from the formula over the interior rows =", flat(column.sub(exact).abs().mul(interior).amax())[0], " largest value =", flat(column.amax())[0]);
+  out.writeln("largest difference from the formula over the interior rows =", column.sub(exact).abs().mul(interior).amax().reshape({-1}).select(0, 0), " largest value =", column.amax().reshape({-1}).select(0, 0));
 }

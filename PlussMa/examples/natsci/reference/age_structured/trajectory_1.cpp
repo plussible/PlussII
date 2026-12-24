@@ -16,6 +16,6 @@ int main() {
   const auto path = age::trajectory(n0, model, grid, 50);
   const auto totals = age::total(path, grid);
   out.writeln("shape =", path.sizes());
-  out.writeln("total / total(0) =", totals.slice(0, 0, 51, 10).div(totals.select(0, 0)).items<double>());
-  out.writeln("exp(0.3 t)       =", pluss::series::arange(0.0, 51.0, 10.0, pluss::ScalarType::Float64).mul(0.1 * 0.3).exp().items<double>());
+  out.writeln("total / total(0) =", totals.slice(0, 0, 51, 10).div(totals.select(0, 0)));
+  out.writeln("exp(0.3 t)       =", pluss::series::arange(0.0, 51.0, 10.0, pluss::ScalarType::Float64).mul(0.1 * 0.3).exp());
 }

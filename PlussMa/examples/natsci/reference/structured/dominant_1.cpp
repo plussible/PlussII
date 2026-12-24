@@ -10,7 +10,7 @@ int main() {
   const auto m = pluss::make_series({0.0, 2.0, 0.5, 0.0}).reshape({2, 2});
   const auto e = st::dominant(m);
   out.writeln("lambda    =", e.lambda.item<double>());
-  out.writeln("right     =", e.right.items<double>());
-  out.writeln("left      =", e.left.items<double>());
+  out.writeln("right     =", e.right);
+  out.writeln("left      =", e.left);
   out.writeln("converged =", e.converged);
 }

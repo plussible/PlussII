@@ -11,9 +11,9 @@ int main() {
   const auto r = pluss::make_series({0.8, 1.0, 1.4});
   const auto c = pluss::make_series({2.0, 1.5, 0.6});
   const auto z = hemo::windkessel2_impedance(omega, r, c);
-  out.writeln("R    =", r.items<double>());
-  out.writeln("C    =", c.items<double>());
-  out.writeln("Re Z =", z.re.items<double>());
-  out.writeln("Im Z =", z.im.items<double>());
-  out.writeln("|Z|  =", z.abs().items<double>());
+  out.writeln("R    =", r);
+  out.writeln("C    =", c);
+  out.writeln("Re Z =", z.re);
+  out.writeln("Im Z =", z.im);
+  out.writeln("|Z|  =", z.abs());
 }

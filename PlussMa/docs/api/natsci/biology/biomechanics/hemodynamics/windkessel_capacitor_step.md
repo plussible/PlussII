@@ -70,7 +70,7 @@ int main() {
   auto p = pluss::make_series({0.0});
   const auto q = pluss::make_series({2.0});
   for (int step = 0; step <= 5; ++step) {
-    out.writeln("t =", step, " Pc =", p.items<double>());
+    out.writeln("t =", step, " Pc =", p);
     p = hemo::windkessel_capacitor_step(p, q, 1.0, 1.5, 1.0);
   }
   out.writeln("steady value R Q =", 1.5 * 2.0);
@@ -110,8 +110,8 @@ int main() {
   for (int i = 0; i < 10; ++i)
     small = hemo::windkessel_capacitor_step(small, q, 0.1, 0.9, 1.1);
   const auto big = hemo::windkessel_capacitor_step(pluss::make_series({0.7}), q, 1.0, 0.9, 1.1);
-  out.writeln("ten steps of 0.1:", small.items<double>());
-  out.writeln("one step of 1.0: ", big.items<double>());
+  out.writeln("ten steps of 0.1:", small);
+  out.writeln("one step of 1.0: ", big);
 }
 ```
 
@@ -142,8 +142,8 @@ int main() {
   const auto flow = pluss::make_series({1.0, 1.0, 1.0});
   const auto compliance = pluss::make_series({10.0, 0.1, 0.001});  // R = 1, so R C = compliance
   const auto p = hemo::windkessel_capacitor_step(pc, flow, 1.0, 1.0, compliance);
-  out.writeln("dt / (R C)        =", compliance.reciprocal().items<double>());
-  out.writeln("Pc after the step =", p.items<double>(), " (steady value 1)");
+  out.writeln("dt / (R C)        =", compliance.reciprocal());
+  out.writeln("Pc after the step =", p, " (steady value 1)");
 }
 ```
 

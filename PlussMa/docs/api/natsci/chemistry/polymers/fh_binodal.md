@@ -72,15 +72,14 @@ int main() {
   namespace polymers = chemistry::polymers;
   namespace sg = chemistry::step_growth;
   namespace dynamics = pluss::subsp::natsci::common::dynamics;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto f64 = pluss::ScalarType::Float64;
   out.print_defaults(PrintOptions{}.fixed(6));
   const auto chi = pluss::series::make({2.5, 3.0});
   const auto one = pluss::series::ones({2}, f64);
   const auto b = polymers::fh_binodal(chi, one, one);
-  out.writeln("low =", flat(b.low), " high =", flat(b.high), " sum =", flat(b.low.add(b.high)));
+  out.writeln("low =", b.low, " high =", b.high, " sum =", b.low.add(b.high));
   const auto residual = b.high.div(b.high.neg().add(1.0)).log().sub(chi.mul(b.high.mul(2.0).sub(1.0)));
-  out.writeln("residual of the exact relation =", flat(residual));
+  out.writeln("residual of the exact relation =", residual);
 }
 ```
 
@@ -111,7 +110,6 @@ int main() {
   namespace polymers = chemistry::polymers;
   namespace sg = chemistry::step_growth;
   namespace dynamics = pluss::subsp::natsci::common::dynamics;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto f64 = pluss::ScalarType::Float64;
   out.print_defaults(PrintOptions{}.fixed(6));
   const auto chi = pluss::series::make({0.65, 0.8, 1.0});
@@ -119,8 +117,8 @@ int main() {
   const auto b = polymers::fh_binodal(chi, n1, n2);
   const auto mu1 = [&](const pluss::Series &p) { return p.neg().add(1.0).log().add(p.mul(1.0 - 0.01)).add(chi.mul(p.square())); };
   const auto mu2 = [&](const pluss::Series &p) { return p.log().mul(0.01).add(p.neg().add(1.0).mul(0.01 - 1.0)).add(chi.mul(p.neg().add(1.0).square())); };
-  out.writeln("low =", flat(b.low), " high =", flat(b.high));
-  out.writeln("mu1 difference =", flat(mu1(b.high).sub(mu1(b.low))), " mu2 difference =", flat(mu2(b.high).sub(mu2(b.low))));
+  out.writeln("low =", b.low, " high =", b.high);
+  out.writeln("mu1 difference =", mu1(b.high).sub(mu1(b.low)), " mu2 difference =", mu2(b.high).sub(mu2(b.low)));
 }
 ```
 
@@ -151,15 +149,14 @@ int main() {
   namespace polymers = chemistry::polymers;
   namespace sg = chemistry::step_growth;
   namespace dynamics = pluss::subsp::natsci::common::dynamics;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto f64 = pluss::ScalarType::Float64;
   out.print_defaults(PrintOptions{}.fixed(4));
   const auto chi = pluss::series::make({0.65, 0.8, 1.0});
   const auto n1 = pluss::series::ones({3}, f64), n2 = pluss::series::full({3}, 100.0, f64);
   const auto b = polymers::fh_binodal(chi, n1, n2);
   const auto spinodal = [&](const pluss::Series &p) { return p.neg().add(1.0).reciprocal().add(p.mul(100.0).reciprocal()).mul(0.5); };
-  out.writeln("chi =", flat(chi));
-  out.writeln("chi_s at the low phase =", flat(spinodal(b.low)), " at the high phase =", flat(spinodal(b.high)));
+  out.writeln("chi =", chi);
+  out.writeln("chi_s at the low phase =", spinodal(b.low), " at the high phase =", spinodal(b.high));
 }
 ```
 
@@ -190,14 +187,13 @@ int main() {
   namespace polymers = chemistry::polymers;
   namespace sg = chemistry::step_growth;
   namespace dynamics = pluss::subsp::natsci::common::dynamics;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto f64 = pluss::ScalarType::Float64;
   out.print_defaults(PrintOptions{}.sci(6));
   const auto chi = pluss::series::full({3}, 1.0, f64);
   const auto n1 = pluss::series::ones({3}, f64);
   const auto n2 = pluss::series::make({10.0, 100.0, 1000.0});
   const auto b = polymers::fh_binodal(chi, n1, n2);
-  out.writeln("low =", flat(b.low), " high =", flat(b.high));
+  out.writeln("low =", b.low, " high =", b.high);
 }
 ```
 
@@ -227,13 +223,12 @@ int main() {
   namespace polymers = chemistry::polymers;
   namespace sg = chemistry::step_growth;
   namespace dynamics = pluss::subsp::natsci::common::dynamics;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto f64 = pluss::ScalarType::Float64;
   out.print_defaults(PrintOptions{}.fixed(6));
   const auto chi = pluss::series::make({0.5, 0.605, 0.7});
   const auto n1 = pluss::series::ones({3}, f64), n2 = pluss::series::full({3}, 100.0, f64);
   const auto b = polymers::fh_binodal(chi, n1, n2);
-  out.writeln("low =", flat(b.low), " high =", flat(b.high), " critical =", 1.0 / 11.0);
+  out.writeln("low =", b.low, " high =", b.high, " critical =", 1.0 / 11.0);
 }
 ```
 

@@ -11,5 +11,5 @@ int main() {
   const auto y = pluss::make_series({0.90, 1.05});
   const auto step = loc::slip_apex_map(p, y, pluss::make_series({4.0, 4.0}));
   out.writeln("touchdown height =", std::sin(1.2));
-  out.writeln("apex heights =", y.items<double>(), " valid =", step.valid.items<bool>());
+  out.writeln("apex heights =", y, " valid =", step.valid.items<bool>());
 }

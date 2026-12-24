@@ -73,9 +73,9 @@ int main() {
   const auto history = [](double) { return pluss::make_series({1.0}); };
   const auto path = delay::integrate(rate, history, 1.0, 2.0, 50);
   out.writeln("nodes =", path.times.size());
-  out.writeln("x(2)  =", path.states[100].items<double>(), " exact -0.5");
+  out.writeln("x(2)  =", path.states[100], " exact -0.5");
   out.print_defaults(PrintOptions{}.sci(3));
-  out.writeln("x(1)  =", path.states[50].items<double>(), " exact 0");
+  out.writeln("x(1)  =", path.states[50], " exact 0");
 }
 ```
 
@@ -108,7 +108,7 @@ int main() {
   const auto history = [](double) { return pluss::make_series({2.0, 15.0}); };
   const auto path = delay::integrate(rate, history, 1.0, 40.0, 40);
   for (std::size_t t : {0, 5, 10, 20, 40})
-    out.writeln("t =", path.times[t * 40], " N =", path.states[t * 40].items<double>());
+    out.writeln("t =", path.times[t * 40], " N =", path.states[t * 40]);
 }
 ```
 

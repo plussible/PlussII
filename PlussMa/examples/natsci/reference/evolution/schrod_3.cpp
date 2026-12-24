@@ -10,7 +10,6 @@ using namespace pluss::tils;
 
 int main() {
   OutputEngine out;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto R = [](const pluss::Series &re) { return pluss::series::complex(re, pluss::series::zeros_like(re)); };  // a real array as complex amplitudes
   const auto C = [](const pluss::Series &re, const pluss::Series &im) { return pluss::series::complex(re, im); };
   const auto vec = [](const std::vector<double> &v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); };
@@ -29,6 +28,6 @@ int main() {
   quantum::SolveOptions options;
   options.method = quantum::SolveMethod::Krylov;
   const auto states = quantum::schrod(h, site0, vec({0.0, 2.0}), options);
-  out.writeln("probabilities at time 2 =", flat(quantum::prob(states).select(0, 1)));
-  out.writeln("total probability =", flat(quantum::norm(states).square()));
+  out.writeln("probabilities at time 2 =", quantum::prob(states).select(0, 1));
+  out.writeln("total probability =", quantum::norm(states).square());
 }

@@ -88,7 +88,6 @@ int main() {
   using common::ScalarQuantity;
   using common::SeriesQuantity;
   const double two_pi = 2.0 * std::numbers::pi;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto density = ScalarQuantity<fluids::Density>::from_si(1.0);
   const auto viscosity = ScalarQuantity<fluids::KinematicViscosity>::from_si(0.1);
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
@@ -122,14 +121,14 @@ int main() {
   out.print_defaults(PrintOptions{}.fixed(5));
   const auto grid = periodic(32);
   const auto st = fluids::flow_stats(speed(vortex(grid, 0.1, 0.0)), grid, density, viscosity);
-  out.writeln("kinetic mean =", flat(st.kinetic_mean.si_value()), " enstrophy mean =", flat(st.enstrophy_mean.si_value()), " dissipation mean =", flat(st.dissipation_mean.si_value()), " largest speed =", flat(st.speed_max.si_value()));
+  out.writeln("kinetic mean =", st.kinetic_mean.si_value(), " enstrophy mean =", st.enstrophy_mean.si_value(), " dissipation mean =", st.dissipation_mean.si_value(), " largest speed =", st.speed_max.si_value());
 }
 ```
 
 Output
 
 ```text
-kinetic mean = [0.25000]  enstrophy mean = [0.49361]  dissipation mean = [0.09872]  largest speed = [0.99044]
+kinetic mean = 0.25000  enstrophy mean = 0.49361  dissipation mean = 0.09872  largest speed = 0.99044
 ```
 <!-- /example -->
 
@@ -155,7 +154,6 @@ int main() {
   using common::ScalarQuantity;
   using common::SeriesQuantity;
   const double two_pi = 2.0 * std::numbers::pi;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto density = ScalarQuantity<fluids::Density>::from_si(1.0);
   const auto viscosity = ScalarQuantity<fluids::KinematicViscosity>::from_si(0.1);
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
@@ -190,15 +188,15 @@ int main() {
   const auto grid = periodic(32);
   const auto a = fluids::flow_stats(speed(vortex(grid, 0.1, 0.0)), grid, density, viscosity);
   const auto b = fluids::flow_stats(speed(vortex(grid, 0.1, 0.01)), grid, density, viscosity);
-  const double rate = (flat(a.kinetic_mean.si_value())[0] - flat(b.kinetic_mean.si_value())[0]) / 0.01;
-  out.writeln("dissipation mean =", flat(a.dissipation_mean.si_value()), " -dE/dt from two states =", rate);
+  const double rate = (a.kinetic_mean.si_value().reshape({-1}).select(0, 0).item<double>() - b.kinetic_mean.si_value().reshape({-1}).select(0, 0).item<double>()) / 0.01;
+  out.writeln("dissipation mean =", a.dissipation_mean.si_value(), " -dE/dt from two states =", rate);
 }
 ```
 
 Output
 
 ```text
-dissipation mean = [0.09872]  -dE/dt from two states = 0.09980
+dissipation mean = 0.09872  -dE/dt from two states = 0.09980
 ```
 <!-- /example -->
 
@@ -223,7 +221,6 @@ int main() {
   namespace spatial = common::spatial;
   using common::ScalarQuantity;
   using common::SeriesQuantity;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto density = ScalarQuantity<fluids::Density>::from_si(1.0);
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
   const auto pair = [](const pluss::Series &a, const pluss::Series &b) { return a.unsqueeze(0).unite(std::vector<pluss::Series>{b.unsqueeze(0)}, 0); };
@@ -246,14 +243,14 @@ int main() {
   const fluids::BodyFn body = [push](ScalarQuantity<common::Time>, const fluids::IncompressibleState &) { return SeriesQuantity<common::Acceleration>::from_si(push); };
   out.print_defaults(PrintOptions{}.fixed(5));
   const auto st = fluids::flow_stats(state.velocity(), grid, bounds, density, viscosity);
-  out.writeln("kinetic mean =", flat(st.kinetic_mean.si_value()), " largest speed =", flat(st.speed_max.si_value()), " dissipation mean =", flat(st.dissipation_mean.si_value()));
+  out.writeln("kinetic mean =", st.kinetic_mean.si_value(), " largest speed =", st.speed_max.si_value(), " dissipation mean =", st.dissipation_mean.si_value());
 }
 ```
 
 Output
 
 ```text
-kinetic mean = [0.06732]  largest speed = [0.50000]  dissipation mean = [0.26562]
+kinetic mean = 0.06732  largest speed = 0.50000  dissipation mean = 0.26562
 ```
 <!-- /example -->
 
@@ -279,7 +276,6 @@ int main() {
   using common::ScalarQuantity;
   using common::SeriesQuantity;
   const double two_pi = 2.0 * std::numbers::pi;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto density = ScalarQuantity<fluids::Density>::from_si(1.0);
   const auto viscosity = ScalarQuantity<fluids::KinematicViscosity>::from_si(0.1);
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };

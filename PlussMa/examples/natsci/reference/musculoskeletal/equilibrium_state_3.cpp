@@ -20,6 +20,6 @@ int main() {
   const auto a = pluss::make_series({0.4, 0.4}).expand({3, 2});
   const auto s = ms::equilibrium_state(moments, mp, q, a);
   out.writeln("shape of the muscle state =", s.norm_tendon_force.sizes());
-  out.writeln("flexor tendon force =", s.norm_tendon_force.select(1, 0).items<double>());
-  out.writeln("extensor tendon force =", s.norm_tendon_force.select(1, 1).items<double>());
+  out.writeln("flexor tendon force =", s.norm_tendon_force.select(1, 0));
+  out.writeln("extensor tendon force =", s.norm_tendon_force.select(1, 1));
 }

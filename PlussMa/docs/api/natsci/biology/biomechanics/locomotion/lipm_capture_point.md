@@ -50,7 +50,7 @@ using namespace pluss::tils;
 int main() {
   OutputEngine out;
   out.print_defaults(PrintOptions{}.fixed(4));
-  out.writeln("capture point =", loc::lipm_capture_point(pluss::make_series({0.1}), pluss::make_series({0.5}), pluss::make_series({0.3})).items<double>());
+  out.writeln("capture point =", loc::lipm_capture_point(pluss::make_series({0.1}), pluss::make_series({0.5}), pluss::make_series({0.3})));
 }
 ```
 
@@ -81,8 +81,8 @@ int main() {
   const auto foot = loc::lipm_capture_point(x0, v0, tc);
   const auto times = pluss::make_series({0.2, 0.6, 1.0});
   const auto s = loc::lipm_state(x0.sub(foot).expand({3}), v0.expand({3}), times, tc.expand({3}));
-  out.writeln("foot at", foot.items<double>());
-  out.writeln("capture point relative to the foot =", loc::lipm_capture_point(s.x, s.v, tc.expand({3})).items<double>());
+  out.writeln("foot at", foot);
+  out.writeln("capture point relative to the foot =", loc::lipm_capture_point(s.x, s.v, tc.expand({3})));
 }
 ```
 
@@ -111,8 +111,8 @@ int main() {
   out.print_defaults(PrintOptions{}.fixed(4));
   const auto tc = pluss::make_series({std::sqrt(0.9 / 9.80665)}); // CoM height 0.9 m
   const auto v = pluss::make_series({0.3, 0.8, 1.4});
-  out.writeln("speeds         =", v.items<double>());
-  out.writeln("capture points =", loc::lipm_capture_point(v.mul(0.0), v, tc.expand({3})).items<double>());
+  out.writeln("speeds         =", v);
+  out.writeln("capture points =", loc::lipm_capture_point(v.mul(0.0), v, tc.expand({3})));
 }
 ```
 

@@ -67,7 +67,7 @@ int main() {
   };
   const auto grad = demo::lambda_gradient(matrix_fn, pluss::make_series({0.4, 1.2}));
   const double root = std::sqrt(g * g + 4.0 * 0.4 * 1.2);
-  out.writeln("gradient =", grad.items<double>());
+  out.writeln("gradient =", grad);
   out.writeln("exact    =", std::vector<double>{1.2 / root, 0.4 / root});
 }
 ```
@@ -101,7 +101,7 @@ int main() {
     return pluss::series::pile({pluss::series::unite({z, f, f.mul(2.0)}, -1), pluss::series::unite({s, z.add(0.3), z}, -1), pluss::series::unite({z, s.mul(0.5), z.add(0.8)}, -1)}, -2);
   };
   const auto grad = demo::lambda_gradient(matrix_fn, pluss::make_series({0.4, 1.5}));
-  out.writeln("d lambda / d (survival, fertility) =", grad.items<double>());
+  out.writeln("d lambda / d (survival, fertility) =", grad);
 }
 ```
 
@@ -133,8 +133,8 @@ int main() {
     return pluss::series::pile({pluss::series::unite({z, f}, -1), pluss::series::unite({s, z.add(0.5)}, -1)}, -2);
   };
   const auto theta = pluss::make_series({0.4, 1.2});
-  out.writeln("default step 1e-6 =", demo::lambda_gradient(matrix_fn, theta).items<double>());
-  out.writeln("step 1e-4         =", demo::lambda_gradient(matrix_fn, theta, 1e-4).items<double>());
+  out.writeln("default step 1e-6 =", demo::lambda_gradient(matrix_fn, theta));
+  out.writeln("step 1e-4         =", demo::lambda_gradient(matrix_fn, theta, 1e-4));
 }
 ```
 

@@ -17,7 +17,6 @@ int main() {
   namespace spatial = common::spatial;
   using common::ScalarQuantity;
   using common::SeriesQuantity;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
   const auto f64 = pluss::ScalarType::Float64;
   const double ru = 8.314462618;  // J/(mol K)
@@ -67,7 +66,7 @@ int main() {
   const auto model = make_model();
   const auto s = start(model, uniform(1200.0), fractions());
   const auto r = reacting::source_rate(s, grid, model);
-  const auto w = flat(r.partial_density.si_value().select(1, 0));
+  const auto w = r.partial_density.si_value().select(1, 0).reshape({-1}).items<double>();
   out.writeln("rates of F, O, P =", w);
   out.writeln("expected =", -0.002 * 6125.0, -0.032 * 6125.0, 0.034 * 6125.0, " sum =", w[0] + w[1] + w[2]);
 }

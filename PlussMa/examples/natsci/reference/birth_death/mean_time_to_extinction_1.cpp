@@ -13,6 +13,6 @@ int main() {
   const auto q = bd::generator(birth, death);
   const auto tau = bd::mean_time_to_extinction(q);
   const auto k = pluss::series::arange(1.0, 6.0, 1.0, pluss::ScalarType::Float64);
-  out.writeln("tau   =", tau.items<double>());
-  out.writeln("exact =", k.reciprocal().cumsum(0).div(0.5).items<double>());
+  out.writeln("tau   =", tau);
+  out.writeln("exact =", k.reciprocal().cumsum(0).div(0.5));
 }

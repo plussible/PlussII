@@ -88,8 +88,8 @@ int main() {
   const mus::Params p;
   const auto e = mus::isometric_equilibrium(pluss::make_series({1.0}), pluss::make_series({0.3}), p);
   const auto fibre = e.norm_fiber_length;
-  out.writeln("force =", e.force.items<double>(), " fibre length =", fibre.items<double>(), " tendon length =", e.tendon_length.items<double>());
-  out.writeln("fibre force =", mus::active_force_length(fibre).add(mus::passive_force_length(fibre)).mul(1000.0).items<double>(), " residual =", e.residual.items<double>());
+  out.writeln("force =", e.force, " fibre length =", fibre, " tendon length =", e.tendon_length);
+  out.writeln("fibre force =", mus::active_force_length(fibre).add(mus::passive_force_length(fibre)).mul(1000.0), " residual =", e.residual);
 }
 ```
 
@@ -118,9 +118,9 @@ int main() {
   out.print_defaults(PrintOptions{}.fixed(2));
   const mus::Params p;
   const auto length = pluss::series::linspace(0.24, 0.34, 6, pluss::ScalarType::Float64);
-  out.writeln("length =", length.items<double>());
-  out.writeln("force at a = 1   =", mus::isometric_equilibrium(length.mul(0.0).add(1.0), length, p).force.items<double>());
-  out.writeln("force at a = 0.5 =", mus::isometric_equilibrium(length.mul(0.0).add(0.5), length, p).force.items<double>());
+  out.writeln("length =", length);
+  out.writeln("force at a = 1   =", mus::isometric_equilibrium(length.mul(0.0).add(1.0), length, p).force);
+  out.writeln("force at a = 0.5 =", mus::isometric_equilibrium(length.mul(0.0).add(0.5), length, p).force);
 }
 ```
 
@@ -152,7 +152,7 @@ int main() {
   mus::Params p{.pennation_at_optimal = 0.3};
   p.curves = ml::curves();
   const auto e = mus::isometric_equilibrium(pluss::make_series({0.8}), pluss::make_series({0.3}), p);
-  out.writeln("force =", e.force.items<double>(), " normalised tendon force =", e.norm_tendon_force.items<double>(), " fibre length =", e.norm_fiber_length.items<double>());
+  out.writeln("force =", e.force, " normalised tendon force =", e.norm_tendon_force, " fibre length =", e.norm_fiber_length);
 }
 ```
 

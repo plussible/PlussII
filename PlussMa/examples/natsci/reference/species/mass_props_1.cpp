@@ -20,6 +20,6 @@ int main() {
   const auto t = TemperaturePoint<pluss::Series>::from_si(pluss::make_series({300.0, 1000.0}));
   const auto mass = thermo::mass_props(model, t, ScalarQuantity<thermo::MolarMass>::from_si(0.0280134));
   const auto molar = thermo::props(model, t);
-  out.writeln("cp per kg (J/(kg K)) =", mass.cp.si_value().reshape({2}).items<double>());
-  out.writeln("molar cp over M      =", molar.cp.si_value().reshape({2}).div(0.0280134).items<double>());
+  out.writeln("cp per kg (J/(kg K)) =", mass.cp.si_value().reshape({2}));
+  out.writeln("molar cp over M      =", molar.cp.si_value().reshape({2}).div(0.0280134));
 }

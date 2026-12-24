@@ -144,7 +144,7 @@ int main() {
     return ipm::gaussian_density(zprime, z.mul(0.5).add(1.0), pluss::make_series({1.0})).mul(survival);
   };
   const auto an = ipm::analyze(ipm::discretize(kernel, mesh), mesh.h);
-  out.writeln("lambda =", an.lambda.items<double>());
+  out.writeln("lambda =", an.lambda);
   out.writeln("shape of w =", an.w.sizes());
 }
 ```

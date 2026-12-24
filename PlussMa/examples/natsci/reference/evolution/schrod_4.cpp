@@ -10,7 +10,6 @@ using namespace pluss::tils;
 
 int main() {
   OutputEngine out;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto R = [](const pluss::Series &re) { return pluss::series::complex(re, pluss::series::zeros_like(re)); };
   const auto vec = [](const std::vector<double> &v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); };
   out.print_defaults(PrintOptions{}.sci(3));
@@ -27,5 +26,5 @@ int main() {
   adaptive.absolute_tolerance = 1e-12;
   const auto a = quantum::schrod(h, site0, times, krylov);
   const auto b = quantum::schrod(h, site0, times, adaptive);
-  out.writeln("largest difference between the Krylov and the adaptive Runge-Kutta amplitudes =", flat(a.value().sub(b.value()).abs().amax())[0]);
+  out.writeln("largest difference between the Krylov and the adaptive Runge-Kutta amplitudes =", a.value().sub(b.value()).abs().amax().reshape({-1}).select(0, 0));
 }

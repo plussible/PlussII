@@ -15,7 +15,6 @@ int main() {
   namespace spatial = common::spatial;
   using common::ScalarQuantity;
   using common::SeriesQuantity;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
   const auto f64 = pluss::ScalarType::Float64;
   const double gamma = 1.4;  // the default ratio of specific heats
@@ -52,12 +51,12 @@ int main() {
   const auto closed = gas::bounds(grid, {gas::slip(low(0)), gas::slip(high(0))});
   const auto at = [&](const pluss::Series &field, double position) {  // the value in the cell nearest a position
     const auto d = x.sub(position).abs();
-    return flat(field.mul(d.eq(d.amin()).to(f64)).sum())[0];
+    return field.mul(d.eq(d.amin()).to(f64)).sum().reshape({-1}).select(0, 0).item<double>();
   };
-  const auto width = ScalarQuantity<common::Time>::from_si(0.9 * flat(gas::step_limit(tube, grid).si_value())[0]);
+  const auto width = ScalarQuantity<common::Time>::from_si(0.9 * gas::step_limit(tube, grid).si_value().reshape({-1}).select(0, 0).item<double>());
   gas::Options options;
   options.flux = gas::FluxScheme::Hllc;
   const auto r = gas::step(tube, grid, closed, width, gas::Model{}, options);
-  out.writeln("mass change =", flat(r.state.density().si_value().sum().sub(tube.density().si_value().sum()))[0], " energy change =", flat(r.state.energy().si_value().sum().sub(tube.energy().si_value().sum()))[0]);
-  out.writeln("largest velocity after the step =", flat(gas::velocity(r.state, grid).si_value().abs().amax())[0]);
+  out.writeln("mass change =", r.state.density().si_value().sum().sub(tube.density().si_value().sum()).reshape({-1}).select(0, 0), " energy change =", r.state.energy().si_value().sum().sub(tube.energy().si_value().sum()).reshape({-1}).select(0, 0));
+  out.writeln("largest velocity after the step =", gas::velocity(r.state, grid).si_value().abs().amax().reshape({-1}).select(0, 0));
 }

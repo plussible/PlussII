@@ -50,11 +50,11 @@ int main() {
   OutputEngine out;
   out.print_defaults(PrintOptions{}.fixed(3));
   const auto lambda = pluss::make_series({0.7, 0.9, 1.1, 1.4});
-  out.writeln("stretch =", lambda.items<double>());
-  out.writeln("neo-Hookean   =", tis::uniaxial_stress(tis::neo_hookean(40.0), lambda).items<double>());
-  out.writeln("Mooney-Rivlin =", tis::uniaxial_stress(tis::mooney_rivlin(15.0, 5.0), lambda).items<double>());
-  out.writeln("Yeoh          =", tis::uniaxial_stress(tis::yeoh(20.0, 0.0, 0.5), lambda).items<double>());
-  out.writeln("Fung          =", tis::uniaxial_stress(tis::fung(20.0, 2.0), lambda).items<double>());
+  out.writeln("stretch =", lambda);
+  out.writeln("neo-Hookean   =", tis::uniaxial_stress(tis::neo_hookean(40.0), lambda));
+  out.writeln("Mooney-Rivlin =", tis::uniaxial_stress(tis::mooney_rivlin(15.0, 5.0), lambda));
+  out.writeln("Yeoh          =", tis::uniaxial_stress(tis::yeoh(20.0, 0.0, 0.5), lambda));
+  out.writeln("Fung          =", tis::uniaxial_stress(tis::fung(20.0, 2.0), lambda));
 }
 ```
 
@@ -86,7 +86,7 @@ int main() {
   out.print_defaults(PrintOptions{}.fixed(3));
   const auto lambda = pluss::make_series({1.0, 1.0001});
   const auto slope = [&](const tis::Isotropic &model) { return tis::uniaxial_stress(model, lambda).items<double>()[1] / 1e-4; };
-  out.writeln("stress at stretch 1 =", tis::uniaxial_stress(tis::neo_hookean(40.0), lambda).items<double>()[0]);
+  out.writeln("stress at stretch 1 =", tis::uniaxial_stress(tis::neo_hookean(40.0), lambda).reshape({-1}).select(0, 0));
   out.writeln("neo-Hookean slope   =", slope(tis::neo_hookean(40.0)), " expected 3 mu0 =", 3.0 * 40.0);
   out.writeln("Mooney-Rivlin slope =", slope(tis::mooney_rivlin(15.0, 5.0)), " expected 3 mu0 =", 3.0 * 2.0 * 20.0);
   out.writeln("Fung slope          =", slope(tis::fung(20.0, 2.0)), " expected 3 mu0 =", 3.0 * 20.0 * 2.0);

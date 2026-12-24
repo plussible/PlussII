@@ -19,6 +19,6 @@ int main() {
   const double j = 24.0 / 17.0;
   const auto v = pluss::make_series({j, j, j}), x = pluss::make_series({1.1764705882352942, 0.9411764705882353});
   const auto scaled = c.concentration.mul(v.unsqueeze(0)).div(x.unsqueeze(-1));
-  out.writeln("scaled S1 =", scaled.select(0, 0).items<double>(), " sum =", scaled.select(0, 0).sum().item<double>());
-  out.writeln("scaled S2 =", scaled.select(0, 1).items<double>(), " sum =", scaled.select(0, 1).sum().item<double>());
+  out.writeln("scaled S1 =", scaled.select(0, 0), " sum =", scaled.select(0, 0).sum().item<double>());
+  out.writeln("scaled S2 =", scaled.select(0, 1), " sum =", scaled.select(0, 1).sum().item<double>());
 }

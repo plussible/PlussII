@@ -15,7 +15,6 @@ int main() {
   namespace spatial = common::spatial;
   using common::ScalarQuantity;
   using common::SeriesQuantity;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
   const auto f64 = pluss::ScalarType::Float64;
   const double gamma = 1.4;  // the default ratio of specific heats
@@ -46,5 +45,5 @@ int main() {
   const auto t = centres(8, 1.0).mul(2.0 * std::numbers::pi).sin().mul(20.0).add(300.0);
   const auto rho = pluss::series::full({8}, 101325.0, f64).div(t.mul(287.052874));
   const auto s = build(grid, rho, pluss::series::zeros({8}, f64), pluss::series::full({8}, 101325.0, f64));
-  out.writeln("difference from the input =", flat(gas::temperature(s, grid).si_value().sub(t).abs().amax())[0]);
+  out.writeln("difference from the input =", gas::temperature(s, grid).si_value().sub(t).abs().amax().reshape({-1}).select(0, 0));
 }

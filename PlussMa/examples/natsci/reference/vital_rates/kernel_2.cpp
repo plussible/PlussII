@@ -31,6 +31,6 @@ int main() {
   const auto columns = pluss::make_series({70, 100, 130}).to(pluss::ScalarType::Int64);
   const auto recruit_mode = k.fecundity.select(1, 100).argmax().item<int64_t>();
   out.writeln("recruit density peaks at size =", mesh.nodes.select(0, recruit_mode).item<double>(), " true 3");
-  out.writeln("column sums of F =", k.fecundity.sum(-2, false).index({columns}).items<double>());
-  out.writeln("true f           =", mesh.nodes.index({columns}).mul(0.35).sub(1.5).exp().items<double>());
+  out.writeln("column sums of F =", k.fecundity.sum(-2, false).index({columns}));
+  out.writeln("true f           =", mesh.nodes.index({columns}).mul(0.35).sub(1.5).exp());
 }

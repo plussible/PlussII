@@ -11,7 +11,6 @@ int main() {
   namespace polymers = chemistry::polymers;
   namespace sg = chemistry::step_growth;
   namespace dynamics = pluss::subsp::natsci::common::dynamics;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto f64 = pluss::ScalarType::Float64;
   out.print_defaults(PrintOptions{}.fixed(4));
   const auto x = pluss::series::arange(1, 801, 1, f64);

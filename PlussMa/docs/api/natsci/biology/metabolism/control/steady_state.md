@@ -87,7 +87,7 @@ int main() {
   const auto elasticity = pluss::make_series({-0.5, 0.0,   2.0, -1.0,   0.0, 1.5}).reshape({3, 2});
   const auto none = pluss::series::undefined();
   const auto s = ctl::steady_state(rates, stoich, pluss::make_series({1.0, 1.0}), none, none);
-  out.writeln("state =", s.state.items<double>(), " closed =", std::vector<double>{20.0 / 17.0, 16.0 / 17.0});
+  out.writeln("state =", s.state, " closed =", std::vector<double>{20.0 / 17.0, 16.0 / 17.0});
   out.writeln("converged =", s.converged, " iterations =", s.iterations);
   out.print_defaults(PrintOptions{}.sci(1));
   out.writeln("residual =", s.residual.item<double>());
@@ -126,7 +126,7 @@ int main() {
   const auto gamma = ctl::conservation_laws(stoich);
   const auto total = gamma.matmul(pluss::make_series({1.0, 1.0, 1.0}).unsqueeze(-1)).reshape({1});
   const auto s = ctl::steady_state(rates, stoich, pluss::make_series({1.0, 1.0, 1.0}), gamma, total);
-  out.writeln("state =", s.state.items<double>(), " closed =", std::vector<double>{3.0 / 7.0, 6.0 / 7.0, 12.0 / 7.0});
+  out.writeln("state =", s.state, " closed =", std::vector<double>{3.0 / 7.0, 6.0 / 7.0, 12.0 / 7.0});
   out.writeln("converged =", s.converged);
 }
 ```
@@ -162,9 +162,9 @@ int main() {
   };
   const auto starts = pluss::make_series({0.1, 0.1,   1.0, 1.0,   10.0, 5.0}).reshape({3, 2});
   const auto s = ctl::steady_state(rates, stoich, starts, pluss::series::undefined(), pluss::series::undefined());
-  out.writeln("start S1 =", starts.select(1, 0).items<double>());
-  out.writeln("final S1 =", s.state.select(1, 0).items<double>(), " closed =", 20.0 / 17.0);
-  out.writeln("final S2 =", s.state.select(1, 1).items<double>(), " closed =", 16.0 / 17.0);
+  out.writeln("start S1 =", starts.select(1, 0));
+  out.writeln("final S1 =", s.state.select(1, 0), " closed =", 20.0 / 17.0);
+  out.writeln("final S2 =", s.state.select(1, 1), " closed =", 16.0 / 17.0);
   out.writeln("converged =", s.converged, " iterations =", s.iterations);
 }
 ```

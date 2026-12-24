@@ -90,8 +90,8 @@ int main() {
   const auto logistic = [](const pluss::Series &x) { return x.mul(x.neg().add(1.0)).mul(3.9); };
   auto n = pluss::series::full({9}, 0.5, pluss::ScalarType::Float64);
   n = pluss::series::where(pluss::series::arange(0.0, 9.0, 1.0, pluss::ScalarType::Float64).eq(4.0), n.mul(0.0).add(0.8), n);
-  out.writeln("before =", n.items<double>());
-  out.writeln("after  =", par::ring_step(logistic, n, 0.4).items<double>());
+  out.writeln("before =", n);
+  out.writeln("after  =", par::ring_step(logistic, n, 0.4));
 }
 ```
 
@@ -122,7 +122,7 @@ int main() {
   const auto angle = pluss::series::arange(0.0, 9.0, 1.0, pluss::ScalarType::Float64).mul(2.0 * std::numbers::pi / 9.0);
   const auto n = angle.sin().mul(0.2).add(0.5);
   for (double d : {0.0, 0.2, 0.5})
-    out.writeln("d =", d, " first patches =", par::ring_step(logistic, n, d).slice(0, 0, 4, 1).items<double>());
+    out.writeln("d =", d, " first patches =", par::ring_step(logistic, n, d).slice(0, 0, 4, 1));
 }
 ```
 

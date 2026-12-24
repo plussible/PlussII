@@ -15,5 +15,5 @@ int main() {
   const auto paths = demo::simulate_paths(env, pluss::make_series({4.0, 2.0, 1.0}), 20, 4000, 11);
   out.writeln("times     = 5, 10, 15, 20");
   for (double threshold : {4.0, 6.0, 8.0})
-    out.writeln("threshold =", threshold, " risk =", demo::quasi_extinction_probability(paths, threshold).slice(0, 5, 21, 5).items<double>());
+    out.writeln("threshold =", threshold, " risk =", demo::quasi_extinction_probability(paths, threshold).slice(0, 5, 21, 5));
 }

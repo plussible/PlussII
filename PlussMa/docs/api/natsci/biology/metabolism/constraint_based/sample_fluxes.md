@@ -89,7 +89,7 @@ int main() {
   const auto export_flux = pluss::make_series({0.0, 0.0, 0.0, 1.0});
   const auto s = met::sample_fluxes(net, 4, 500, 10, 7);
   out.writeln("samples shape =", s.fluxes.sizes());
-  out.writeln("mean flux =", s.fluxes.mean(1, false).mean(0, false).items<double>());
+  out.writeln("mean flux =", s.fluxes.mean(1, false).mean(0, false));
   out.writeln("closed mean uptake =", 194.6666666667 / 34.0);
   out.print_defaults(PrintOptions{}.sci(1));
   out.writeln("largest imbalance =", s.fluxes.matmul(stoich.t()).abs().amax().item<double>());
@@ -128,7 +128,7 @@ int main() {
   const auto a = met::sample_fluxes(net, 2, 50, 10, 3), b = met::sample_fluxes(net, 2, 50, 10, 3), c = met::sample_fluxes(net, 2, 50, 10, 4);
   out.writeln("same seed, largest difference =", a.fluxes.sub(b.fluxes).abs().amax().item<double>());
   out.writeln("other seed, largest difference =", a.fluxes.sub(c.fluxes).abs().amax().item<double>());
-  out.writeln("Chebyshev centre =", a.chebyshev_centre.items<double>(), " margin =", a.chebyshev_radius);
+  out.writeln("Chebyshev centre =", a.chebyshev_centre, " margin =", a.chebyshev_radius);
 }
 ```
 

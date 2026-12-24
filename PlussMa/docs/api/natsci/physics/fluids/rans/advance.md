@@ -105,7 +105,6 @@ int main() {
   namespace spatial = common::spatial;
   using common::ScalarQuantity;
   using common::SeriesQuantity;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto density = ScalarQuantity<fluids::Density>::from_si(1.0);
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
   const auto pair = [](const pluss::Series &a, const pluss::Series &b) { return a.unsqueeze(0).unite(std::vector<pluss::Series>{b.unsqueeze(0)}, 0); };
@@ -141,8 +140,8 @@ int main() {
     flow = r.flow.state;
     transport = r.transport;
   }
-  out.writeln("nu_tilde range =", flat(transport.nu_tilde.amin())[0], flat(transport.nu_tilde.amax())[0], " start =", 3.0 * nu);
-  out.writeln("largest velocity change =", flat(flow.velocity().si_value().sub(state.velocity().si_value()).abs().amax())[0]);
+  out.writeln("nu_tilde range =", transport.nu_tilde.amin().reshape({-1}).select(0, 0), transport.nu_tilde.amax().reshape({-1}).select(0, 0), " start =", 3.0 * nu);
+  out.writeln("largest velocity change =", flow.velocity().si_value().sub(state.velocity().si_value()).abs().amax().reshape({-1}).select(0, 0));
 }
 ```
 
@@ -176,7 +175,6 @@ int main() {
   namespace spatial = common::spatial;
   using common::ScalarQuantity;
   using common::SeriesQuantity;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto density = ScalarQuantity<fluids::Density>::from_si(1.0);
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
   const auto pair = [](const pluss::Series &a, const pluss::Series &b) { return a.unsqueeze(0).unite(std::vector<pluss::Series>{b.unsqueeze(0)}, 0); };
@@ -202,8 +200,8 @@ int main() {
   closure.model = rans::Model::KOmegaSST;
   const auto t0 = rans::initial_transport(closure, viscosity, state);
   const auto r = rans::advance(state, t0, grid, bounds, density, viscosity, closure, seconds(0.0), seconds(0.001), {}, body);
-  out.writeln("k:", flat(t0.k.amax())[0], "->", flat(r.transport.k.amax())[0], "  omega:", flat(t0.omega.amax())[0], "->", flat(r.transport.omega.amax())[0]);
-  out.writeln("divergence after the step =", flat(r.flow.divergence.max_abs.si_value()));
+  out.writeln("k:", t0.k.amax().reshape({-1}).select(0, 0), "->", r.transport.k.amax().reshape({-1}).select(0, 0), "  omega:", t0.omega.amax().reshape({-1}).select(0, 0), "->", r.transport.omega.amax().reshape({-1}).select(0, 0));
+  out.writeln("divergence after the step =", r.flow.divergence.max_abs.si_value());
 }
 ```
 
@@ -211,7 +209,7 @@ Output
 
 ```text
 k: 6.00000 -> 5.99574   omega: 10.00000 -> 37903.62699
-divergence after the step = [0.00000]
+divergence after the step = 0.00000
 ```
 <!-- /example -->
 
@@ -238,7 +236,6 @@ int main() {
   using common::ScalarQuantity;
   using common::SeriesQuantity;
   const double two_pi = 2.0 * std::numbers::pi;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto density = ScalarQuantity<fluids::Density>::from_si(1.0);
   const auto viscosity = ScalarQuantity<fluids::KinematicViscosity>::from_si(0.1);
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
@@ -276,7 +273,7 @@ int main() {
   const auto t0 = rans::initial_transport(closure, viscosity, st);
   const auto distance = pluss::series::ones({16, 16}, pluss::ScalarType::Float64);
   const auto r = rans::advance(st, t0, grid, density, viscosity, closure, seconds(0.0), seconds(0.01), {}, {}, distance);
-  out.writeln("nu_tilde range after one step =", flat(r.transport.nu_tilde.amin())[0], flat(r.transport.nu_tilde.amax())[0], " start =", 0.3);
+  out.writeln("nu_tilde range after one step =", r.transport.nu_tilde.amin().reshape({-1}).select(0, 0), r.transport.nu_tilde.amax().reshape({-1}).select(0, 0), " start =", 0.3);
 }
 ```
 
@@ -309,7 +306,6 @@ int main() {
   namespace spatial = common::spatial;
   using common::ScalarQuantity;
   using common::SeriesQuantity;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto density = ScalarQuantity<fluids::Density>::from_si(1.0);
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
   const auto pair = [](const pluss::Series &a, const pluss::Series &b) { return a.unsqueeze(0).unite(std::vector<pluss::Series>{b.unsqueeze(0)}, 0); };

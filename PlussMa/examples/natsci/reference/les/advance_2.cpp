@@ -14,7 +14,6 @@ int main() {
   namespace spatial = common::spatial;
   using common::ScalarQuantity;
   using common::SeriesQuantity;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto density = ScalarQuantity<fluids::Density>::from_si(1.0);
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
   const auto pair = [](const pluss::Series &a, const pluss::Series &b) { return a.unsqueeze(0).unite(std::vector<pluss::Series>{b.unsqueeze(0)}, 0); };
@@ -47,5 +46,5 @@ int main() {
   const auto w = les::advance(state, grid, bounds, density, viscosity, wale, seconds(0.0), seconds(0.001), options, body).state.velocity().si_value();
   const auto m = les::advance(state, grid, bounds, density, viscosity, smag, seconds(0.0), seconds(0.001), options, body).state.velocity().si_value();
   const auto u0 = state.velocity().si_value();
-  out.writeln("change with WALE =", flat(w.sub(u0).abs().amax())[0], " change with Smagorinsky =", flat(m.sub(u0).abs().amax())[0]);
+  out.writeln("change with WALE =", w.sub(u0).abs().amax().reshape({-1}).select(0, 0), " change with Smagorinsky =", m.sub(u0).abs().amax().reshape({-1}).select(0, 0));
 }

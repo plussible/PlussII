@@ -65,8 +65,8 @@ int main() {
   out.print_defaults(PrintOptions{}.fixed(6));
   const auto t = pluss::make_series({0.5, 1.0, 2.0, 5.0, 20.0});
   const auto n0 = t.mul(0.0).add(1.0);
-  out.writeln("t =", t.items<double>());
-  out.writeln("P =", bd::linear_extinction_probability(n0, 1.0, 0.5, t).items<double>());
+  out.writeln("t =", t);
+  out.writeln("P =", bd::linear_extinction_probability(n0, 1.0, 0.5, t));
 }
 ```
 
@@ -97,7 +97,7 @@ int main() {
   const auto birth = sizes.mul(1.0).mul(sizes.lt(250.0).to(pluss::ScalarType::Float64));
   const auto q = bd::generator(birth, sizes.mul(0.5));
   const auto p = bd::transient(q, sizes.eq(1.0).to(pluss::ScalarType::Float64), 2.0);
-  out.writeln("closed form =", bd::linear_extinction_probability(pluss::make_series({1.0}), 1.0, 0.5, pluss::make_series({2.0})).items<double>());
+  out.writeln("closed form =", bd::linear_extinction_probability(pluss::make_series({1.0}), 1.0, 0.5, pluss::make_series({2.0})));
   out.writeln("chain       =", p.select(0, 0).item<double>());
 }
 ```
@@ -127,7 +127,7 @@ int main() {
   out.print_defaults(PrintOptions{}.fixed(6));
   const auto n0 = pluss::make_series({1.0, 2.0, 5.0});
   const auto t = pluss::make_series({4.0, 4.0, 4.0});
-  out.writeln("P =", bd::linear_extinction_probability(n0, 1.0, 1.0, t).items<double>(), " exact", n0.mul(0.0).add(0.8).pow(n0).items<double>());
+  out.writeln("P =", bd::linear_extinction_probability(n0, 1.0, 1.0, t), " exact", n0.mul(0.0).add(0.8).pow(n0));
   try {
     bd::linear_extinction_probability(n0, 0.0, 1.0, t);
   } catch (const pluss::Error &e) {

@@ -55,7 +55,6 @@ int main() {
   namespace chemistry = pluss::subsp::natsci::chemistry;
   namespace rt = chemistry::rate_theory;
   namespace dynamics = pluss::subsp::natsci::common::dynamics;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto f64 = pluss::ScalarType::Float64;
   // exact SI constants for the checks that follow
   const double kb = 1.380649e-23, planck = 6.62607015e-34, avogadro = 6.02214076e23, gas = kb * avogadro, light = 2.99792458e10; // light in cm/s
@@ -67,8 +66,8 @@ int main() {
   const auto r = rt::rrkm(rho_r, rho_t, 4000, pluss::series::make({600.0}));
   const auto omega = pluss::series::arange(0, 17, 1, f64).sub(2.0).mul(std::log(10.0)).exp();
   const auto k = rt::strong_collision(r, omega);
-  out.writeln("log10 omega =", flat(pluss::series::arange(0, 17, 1, f64).sub(2.0)));
-  out.writeln("k_uni / k_inf =", flat(k.div(rt::high_pressure_limit(r))));
+  out.writeln("log10 omega =", pluss::series::arange(0, 17, 1, f64).sub(2.0));
+  out.writeln("k_uni / k_inf =", k.div(rt::high_pressure_limit(r)));
 }
 ```
 
@@ -101,7 +100,6 @@ int main() {
   namespace chemistry = pluss::subsp::natsci::chemistry;
   namespace rt = chemistry::rate_theory;
   namespace dynamics = pluss::subsp::natsci::common::dynamics;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto f64 = pluss::ScalarType::Float64;
   // exact SI constants for the checks that follow
   const double kb = 1.380649e-23, planck = 6.62607015e-34, avogadro = 6.02214076e23, gas = kb * avogadro, light = 2.99792458e10; // light in cm/s
@@ -112,7 +110,7 @@ int main() {
   const auto rho_t = rt::beyer_swinehart({153, 197, 241, 289, 337, 401, 463, 557, 773}, 24000);
   const auto r = rt::rrkm(rho_r, rho_t, 4000, pluss::series::make({600.0}));
   const auto k = rt::strong_collision(r, pluss::series::make({1e-2, 1.0}));
-  out.writeln("k_uni / omega =", flat(k.div(pluss::series::make({1e-2, 1.0}))), " fraction above the threshold =", flat(r.population.slice(1, 4000, 24000, 1).sum())[0]);
+  out.writeln("k_uni / omega =", k.div(pluss::series::make({1e-2, 1.0})), " fraction above the threshold =", r.population.slice(1, 4000, 24000, 1).sum().reshape({-1}).select(0, 0));
 }
 ```
 
@@ -144,7 +142,6 @@ int main() {
   namespace chemistry = pluss::subsp::natsci::chemistry;
   namespace rt = chemistry::rate_theory;
   namespace dynamics = pluss::subsp::natsci::common::dynamics;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto f64 = pluss::ScalarType::Float64;
   // exact SI constants for the checks that follow
   const double kb = 1.380649e-23, planck = 6.62607015e-34, avogadro = 6.02214076e23, gas = kb * avogadro, light = 2.99792458e10; // light in cm/s
@@ -157,7 +154,7 @@ int main() {
   for (const double t : {500.0, 700.0, 900.0}) {
     const auto r = rt::rrkm(rho_r, rho_t, 4000, pluss::series::make({t}));
     const auto k = rt::strong_collision(r, omega);
-    const double below = flat(k.lt(rt::high_pressure_limit(r).mul(0.5)).to(f64).sum())[0];
+    const double below = k.lt(rt::high_pressure_limit(r).mul(0.5)).to(f64).sum().reshape({-1}).select(0, 0).item<double>();
     out.writeln("T =", t, " half value at log10 omega =", 0.25 * below);
   }
 }

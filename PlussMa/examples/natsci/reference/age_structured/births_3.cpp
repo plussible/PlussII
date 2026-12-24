@@ -11,5 +11,5 @@ int main() {
   const auto ages = grid.ages();
   const auto n = ages.neg().exp();
   const auto level = pluss::make_series({0.25, 0.5, 1.0}).reshape({3, 1});
-  out.writeln("births =", age::births(n, ages.mul(0.0).add(1.0).mul(level), grid).items<double>());
+  out.writeln("births =", age::births(n, ages.mul(0.0).add(1.0).mul(level), grid));
 }

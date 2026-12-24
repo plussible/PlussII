@@ -67,7 +67,7 @@ int main() {
   const auto none = pluss::series::undefined();
   const auto e = ctl::elasticities(rates, pluss::make_series({1.2, 0.9}));
   for (int r = 0; r < 3; ++r)
-    out.writeln("reaction", r + 1, e.select(0, r).items<double>());
+    out.writeln("reaction", r + 1, e.select(0, r));
   out.print_defaults(PrintOptions{}.sci(1));
   out.writeln("largest difference from the constants =", e.sub(elasticity).abs().amax().item<double>());
 }
@@ -132,8 +132,8 @@ int main() {
   const ctl::RateFn mm = [](const pluss::Series &x) { return x.mul(10.0).div(x.add(2.0)); };
   const auto s = pluss::make_series({0.5, 1.0, 2.0, 5.0});
   out.writeln("shape =", ctl::elasticities(mm, s.unsqueeze(-1)).sizes());
-  out.writeln("elasticity =", ctl::elasticities(mm, s.unsqueeze(-1)).reshape({4}).items<double>());
-  out.writeln("closed     =", s.add(2.0).square().reciprocal().mul(20.0).items<double>());
+  out.writeln("elasticity =", ctl::elasticities(mm, s.unsqueeze(-1)).reshape({4}));
+  out.writeln("closed     =", s.add(2.0).square().reciprocal().mul(20.0));
 }
 ```
 

@@ -12,7 +12,7 @@ int main() {
   const auto radius = omega.mul(0.0).add(r);
   const auto alpha = hemo::womersley_number(radius, omega, rho, mu);
   const auto tau = hemo::womersley_wall_shear(radius, alpha, omega, rho, mu, omega.mul(0.0).add(40.0));
-  out.writeln("omega    =", omega.items<double>());
-  out.writeln("alpha    =", alpha.items<double>());
-  out.writeln("|tau_w|  =", tau.abs().items<double>(), "Pa");
+  out.writeln("omega    =", omega);
+  out.writeln("alpha    =", alpha);
+  out.writeln("|tau_w|  =", tau.abs(), "Pa");
 }

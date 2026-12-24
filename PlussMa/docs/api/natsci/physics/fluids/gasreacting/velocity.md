@@ -59,7 +59,6 @@ int main() {
   namespace spatial = common::spatial;
   using common::ScalarQuantity;
   using common::SeriesQuantity;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
   const auto f64 = pluss::ScalarType::Float64;
   const double ru = 8.314462618;  // J/(mol K)
@@ -108,14 +107,14 @@ int main() {
   out.print_defaults(PrintOptions{}.fixed(3));
   const auto model = make_model();
   const auto s = start(model, uniform(1200.0), fractions());
-  out.writeln("shape =", reacting::velocity(s, grid).si_value().sizes(), " velocity =", flat(reacting::velocity(s, grid).si_value()));
+  out.writeln("shape =", reacting::velocity(s, grid).si_value().sizes(), " velocity =", reacting::velocity(s, grid).si_value());
 }
 ```
 
 Output
 
 ```text
-shape = [1, 6]  velocity = [12.000, 12.000, 12.000, 12.000, 12.000, 12.000]
+shape = [1, 6]  velocity = [[12.000, 12.000, 12.000, 12.000, 12.000, 12.000]]
 ```
 <!-- /example -->
 
@@ -144,7 +143,6 @@ int main() {
   namespace spatial = common::spatial;
   using common::ScalarQuantity;
   using common::SeriesQuantity;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
   const auto f64 = pluss::ScalarType::Float64;
   const double ru = 8.314462618;  // J/(mol K)
@@ -194,7 +192,7 @@ int main() {
   const auto model = make_model();
   const auto s = start(model, uniform(1200.0), fractions());
   const auto r = reacting::react(s, grid, seconds(0.01), model);
-  out.writeln("velocity before =", flat(reacting::velocity(s, grid).si_value().select(1, 0)), " after =", flat(reacting::velocity(r.state, grid).si_value().select(1, 0)));
+  out.writeln("velocity before =", reacting::velocity(s, grid).si_value().select(1, 0), " after =", reacting::velocity(r.state, grid).si_value().select(1, 0));
 }
 ```
 
@@ -230,7 +228,6 @@ int main() {
   namespace spatial = common::spatial;
   using common::ScalarQuantity;
   using common::SeriesQuantity;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
   const auto f64 = pluss::ScalarType::Float64;
   const double ru = 8.314462618;  // J/(mol K)
@@ -281,14 +278,14 @@ int main() {
   const auto u = pluss::series::arange(0, cells, 1, f64).mul(10.0).sub(25.0).unsqueeze(0);
   const auto s = reacting::primitive(SeriesQuantity<gas::Density>::from_si(pluss::series::full({cells}, 0.7, f64)), SeriesQuantity<common::Speed>::from_si(u),
                                      SeriesQuantity<common::Temperature>::from_si(uniform(1200.0)), fractions(), grid, model);
-  out.writeln("velocity in =", flat(u), " out =", flat(reacting::velocity(s, grid).si_value()));
+  out.writeln("velocity in =", u, " out =", reacting::velocity(s, grid).si_value());
 }
 ```
 
 Output
 
 ```text
-velocity in = [-25.000, -15.000, -5.000, 5.000, 15.000, 25.000]  out = [-25.000, -15.000, -5.000, 5.000, 15.000, 25.000]
+velocity in = [[-25.000, -15.000, -5.000, 5.000, 15.000, 25.000]]  out = [[-25.000, -15.000, -5.000, 5.000, 15.000, 25.000]]
 ```
 <!-- /example -->
 

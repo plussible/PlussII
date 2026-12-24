@@ -19,8 +19,8 @@ int main() {
   const auto a = pluss::make_series({0.3, 0.1});
   const auto s = ms::equilibrium_state(moments, mp, pluss::make_series({0.5}), a);
   const auto burst = ms::rate(forearm, moments, mp, max_force, s, pluss::make_series({1.0, 0.1}));
-  out.writeln("activation rates with a flexor burst =", burst.a.items<double>());
+  out.writeln("activation rates with a flexor burst =", burst.a);
   const auto free_hand = ms::rate(forearm, moments, mp, max_force, s, a);
   const auto loaded = ms::rate(forearm, moments, mp, max_force, s, a, pluss::make_series({0.0, -20.0}));
-  out.writeln("acceleration without and with the load =", free_hand.qd.items<double>(), loaded.qd.items<double>());
+  out.writeln("acceleration without and with the load =", free_hand.qd, loaded.qd);
 }

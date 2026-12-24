@@ -95,6 +95,7 @@ Curves from an enzyme with `Vmax = 2`, `Km = 5` and strong inhibition `Kp = 3`: 
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
+#include <pluss/tils/kit/parallel.h>
 
 namespace ef = pluss::subsp::natsci::biology::systems::enzyme_fitting;
 using namespace pluss::tils;
@@ -108,14 +109,13 @@ int main() {
   const auto initial = pluss::make_series({2.0, 5.0, 10.0, 20.0});
   const auto times = pluss::series::arange(1, 9, 1, pluss::ScalarType::Float64).mul(0.75);
   const auto rate = [&](const pluss::Series &s) { return s.mul(2.0).div(s.mul(-1.0).add(initial).div(3.0).add(1.0).mul(5.0).add(s)).neg(); };
-  std::vector<pluss::Series> columns;
-  for (double t : times.items<double>())
-    columns.push_back(pluss::subsp::natsci::common::dynamics::simulate(rate, initial, 0.0, t, 400));
-  const ef::ProgressData data{.times = times, .substrate = pluss::series::pile(columns, -1), .initial = initial};
+  // each end time is an independent run, so they go in parallel
+  const auto runs = parfor(times, [&](double t) { return pluss::subsp::natsci::common::dynamics::simulate(rate, initial, 0.0, t, 400); });
+  const ef::ProgressData data{.times = times, .substrate = runs.transpose(0, 1), .initial = initial};
   const auto fit = ef::fit_product_inhibition(data, ef::initial_guess(data, true));
-  out.writeln("fitted (Vmax, Km, Kp) =", fit.fit.beta.reshape({3}).items<double>(), " true = 2, 5 and 3");
+  out.writeln("fitted (Vmax, Km, Kp) =", fit.fit.beta.reshape({3}), " true = 2, 5 and 3");
   out.print_defaults(PrintOptions{}.sci(2));
-  out.writeln("converged =", fit.fit.converged.items<double>(), " sum of squares =", fit.fit.sse.items<double>());
+  out.writeln("converged =", fit.fit.converged, " sum of squares =", fit.fit.sse);
 }
 ```
 
@@ -135,6 +135,7 @@ Model choice: on the same inhibited curves, the uninhibited law leaves a much la
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
+#include <pluss/tils/kit/parallel.h>
 
 namespace ef = pluss::subsp::natsci::biology::systems::enzyme_fitting;
 using namespace pluss::tils;
@@ -148,13 +149,12 @@ int main() {
   const auto initial = pluss::make_series({2.0, 5.0, 10.0, 20.0});
   const auto times = pluss::series::arange(1, 9, 1, pluss::ScalarType::Float64).mul(0.75);
   const auto rate = [&](const pluss::Series &s) { return s.mul(2.0).div(s.mul(-1.0).add(initial).div(3.0).add(1.0).mul(5.0).add(s)).neg(); };
-  std::vector<pluss::Series> columns;
-  for (double t : times.items<double>())
-    columns.push_back(pluss::subsp::natsci::common::dynamics::simulate(rate, initial, 0.0, t, 400));
-  const ef::ProgressData data{.times = times, .substrate = pluss::series::pile(columns, -1), .initial = initial};
+  // each end time is an independent run, so they go in parallel
+  const auto runs = parfor(times, [&](double t) { return pluss::subsp::natsci::common::dynamics::simulate(rate, initial, 0.0, t, 400); });
+  const ef::ProgressData data{.times = times, .substrate = runs.transpose(0, 1), .initial = initial};
   const auto plain = ef::fit_integrated(data, ef::initial_guess(data));
   const auto inhibited = ef::fit_product_inhibition(data, ef::initial_guess(data, true));
-  out.writeln("sum of squares without inhibition =", plain.fit.sse.items<double>(), " with =", inhibited.fit.sse.items<double>());
+  out.writeln("sum of squares without inhibition =", plain.fit.sse, " with =", inhibited.fit.sse);
 }
 ```
 
@@ -173,6 +173,7 @@ Lanes: two starting guesses at once, `[2, 3]`, reach the same constants.
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
+#include <pluss/tils/kit/parallel.h>
 
 namespace ef = pluss::subsp::natsci::biology::systems::enzyme_fitting;
 using namespace pluss::tils;
@@ -186,15 +187,14 @@ int main() {
   const auto initial = pluss::make_series({2.0, 5.0, 10.0, 20.0});
   const auto times = pluss::series::arange(1, 9, 1, pluss::ScalarType::Float64).mul(0.75);
   const auto rate = [&](const pluss::Series &s) { return s.mul(2.0).div(s.mul(-1.0).add(initial).div(3.0).add(1.0).mul(5.0).add(s)).neg(); };
-  std::vector<pluss::Series> columns;
-  for (double t : times.items<double>())
-    columns.push_back(pluss::subsp::natsci::common::dynamics::simulate(rate, initial, 0.0, t, 400));
-  const ef::ProgressData data{.times = times, .substrate = pluss::series::pile(columns, -1), .initial = initial};
+  // each end time is an independent run, so they go in parallel
+  const auto runs = parfor(times, [&](double t) { return pluss::subsp::natsci::common::dynamics::simulate(rate, initial, 0.0, t, 400); });
+  const ef::ProgressData data{.times = times, .substrate = runs.transpose(0, 1), .initial = initial};
   const auto guess = pluss::make_series({1.0, 3.0, 2.0,   3.0, 8.0, 6.0}).reshape({2, 3});
   const auto fit = ef::fit_product_inhibition(data, guess);
-  out.writeln("fitted Vmax =", fit.fit.beta.select(1, 0).items<double>());
-  out.writeln("fitted Km   =", fit.fit.beta.select(1, 1).items<double>());
-  out.writeln("fitted Kp   =", fit.fit.beta.select(1, 2).items<double>());
+  out.writeln("fitted Vmax =", fit.fit.beta.select(1, 0));
+  out.writeln("fitted Km   =", fit.fit.beta.select(1, 1));
+  out.writeln("fitted Kp   =", fit.fit.beta.select(1, 2));
 }
 ```
 
@@ -215,6 +215,7 @@ Steps between observations: fewer Runge-Kutta steps give a slightly different an
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
+#include <pluss/tils/kit/parallel.h>
 
 namespace ef = pluss::subsp::natsci::biology::systems::enzyme_fitting;
 using namespace pluss::tils;
@@ -228,15 +229,14 @@ int main() {
   const auto initial = pluss::make_series({2.0, 5.0, 10.0, 20.0});
   const auto times = pluss::series::arange(1, 9, 1, pluss::ScalarType::Float64).mul(0.75);
   const auto rate = [&](const pluss::Series &s) { return s.mul(2.0).div(s.mul(-1.0).add(initial).div(3.0).add(1.0).mul(5.0).add(s)).neg(); };
-  std::vector<pluss::Series> columns;
-  for (double t : times.items<double>())
-    columns.push_back(pluss::subsp::natsci::common::dynamics::simulate(rate, initial, 0.0, t, 400));
-  const ef::ProgressData data{.times = times, .substrate = pluss::series::pile(columns, -1), .initial = initial};
+  // each end time is an independent run, so they go in parallel
+  const auto runs = parfor(times, [&](double t) { return pluss::subsp::natsci::common::dynamics::simulate(rate, initial, 0.0, t, 400); });
+  const ef::ProgressData data{.times = times, .substrate = runs.transpose(0, 1), .initial = initial};
   const auto coarse = ef::fit_product_inhibition(data, ef::initial_guess(data, true), 5);
   const auto fine = ef::fit_product_inhibition(data, ef::initial_guess(data, true), 40);
   const auto truth = pluss::make_series({2.0, 5.0, 3.0});
-  out.writeln("error of the constants, 5 steps  =", coarse.fit.beta.reshape({3}).sub(truth).abs().items<double>());
-  out.writeln("error of the constants, 40 steps =", fine.fit.beta.reshape({3}).sub(truth).abs().items<double>());
+  out.writeln("error of the constants, 5 steps  =", coarse.fit.beta.reshape({3}).sub(truth).abs());
+  out.writeln("error of the constants, 40 steps =", fine.fit.beta.reshape({3}).sub(truth).abs());
 }
 ```
 
@@ -256,6 +256,7 @@ A guess with a zero constant is rejected.
 ```cpp
 #include <pluss/ma.h>
 #include <pluss/tils/kit/output.h>
+#include <pluss/tils/kit/parallel.h>
 
 namespace ef = pluss::subsp::natsci::biology::systems::enzyme_fitting;
 using namespace pluss::tils;
@@ -268,10 +269,9 @@ int main() {
   const auto initial = pluss::make_series({2.0, 5.0, 10.0, 20.0});
   const auto times = pluss::series::arange(1, 9, 1, pluss::ScalarType::Float64).mul(0.75);
   const auto rate = [&](const pluss::Series &s) { return s.mul(2.0).div(s.mul(-1.0).add(initial).div(3.0).add(1.0).mul(5.0).add(s)).neg(); };
-  std::vector<pluss::Series> columns;
-  for (double t : times.items<double>())
-    columns.push_back(pluss::subsp::natsci::common::dynamics::simulate(rate, initial, 0.0, t, 400));
-  const ef::ProgressData data{.times = times, .substrate = pluss::series::pile(columns, -1), .initial = initial};
+  // each end time is an independent run, so they go in parallel
+  const auto runs = parfor(times, [&](double t) { return pluss::subsp::natsci::common::dynamics::simulate(rate, initial, 0.0, t, 400); });
+  const ef::ProgressData data{.times = times, .substrate = runs.transpose(0, 1), .initial = initial};
   try {
     ef::fit_product_inhibition(data, pluss::make_series({1.0, 0.0, 2.0}).reshape({1, 3}));
   } catch (const pluss::Error &e) {

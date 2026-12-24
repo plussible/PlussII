@@ -19,5 +19,5 @@ int main() {
   const auto s0 = ms::equilibrium_state(moments, mp, pluss::make_series({0.0}), pluss::make_series({0.05, 0.05}));
   const auto path = ms::simulate(forearm, moments, mp, max_force, [](double) { return pluss::make_series({1.0, 0.05}); }, s0, 0.0, 0.25, 125);
   for (std::size_t i : {0, 25, 50, 75, 100, 125})
-    out.writeln("t =", path.times[i], " angle =", path.states[i].q.items<double>(), " flexor activation =", path.states[i].activation.items<double>()[0]);
+    out.writeln("t =", path.times[i], " angle =", path.states[i].q, " flexor activation =", path.states[i].activation.reshape({-1}).select(0, 0));
 }

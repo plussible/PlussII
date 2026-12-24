@@ -15,7 +15,7 @@ int main() {
   }
   const auto rs = pluss::make_series(r);
   const auto gaps = rs.slice(0, 1, 7, 1).sub(rs.slice(0, 0, 6, 1));
-  out.writeln("R_n    =", rs.items<double>());
+  out.writeln("R_n    =", rs);
   out.print_defaults(PrintOptions{}.fixed(6));
-  out.writeln("ratios =", gaps.slice(0, 0, 5, 1).div(gaps.slice(0, 1, 6, 1)).items<double>());
+  out.writeln("ratios =", gaps.slice(0, 0, 5, 1).div(gaps.slice(0, 1, 6, 1)));
 }

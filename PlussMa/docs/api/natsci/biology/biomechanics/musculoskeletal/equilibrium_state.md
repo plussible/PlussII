@@ -67,8 +67,8 @@ int main() {
   const auto max_force = pluss::make_series({150.0, 100.0});
   const mus::Params mp{.max_isometric_force = max_force};
   const auto s = ms::equilibrium_state(moments, mp, pluss::make_series({0.5}), pluss::make_series({0.3, 0.1}));
-  out.writeln("q =", s.q.items<double>(), " qd =", s.qd.items<double>(), " activation =", s.activation.items<double>());
-  out.writeln("normalised tendon force =", s.norm_tendon_force.items<double>());
+  out.writeln("q =", s.q, " qd =", s.qd, " activation =", s.activation);
+  out.writeln("normalised tendon force =", s.norm_tendon_force);
 }
 ```
 
@@ -146,8 +146,8 @@ int main() {
   const auto a = pluss::make_series({0.4, 0.4}).expand({3, 2});
   const auto s = ms::equilibrium_state(moments, mp, q, a);
   out.writeln("shape of the muscle state =", s.norm_tendon_force.sizes());
-  out.writeln("flexor tendon force =", s.norm_tendon_force.select(1, 0).items<double>());
-  out.writeln("extensor tendon force =", s.norm_tendon_force.select(1, 1).items<double>());
+  out.writeln("flexor tendon force =", s.norm_tendon_force.select(1, 0));
+  out.writeln("extensor tendon force =", s.norm_tendon_force.select(1, 1));
 }
 ```
 

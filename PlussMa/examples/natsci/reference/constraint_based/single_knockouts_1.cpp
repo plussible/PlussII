@@ -12,7 +12,7 @@ int main() {
   const met::Network net{.stoichiometry = stoich, .lower = pluss::make_series({0.0, 0.0, 0.0, 0.0}), .upper = pluss::make_series({10.0, 6.0, 6.0, 1000.0})};
   const auto export_flux = pluss::make_series({0.0, 0.0, 0.0, 1.0});
   const auto k = met::single_knockouts(net, export_flux);
-  out.writeln("optimum   =", k.objective.items<double>());
-  out.writeln("ratio     =", k.ratio.items<double>());
-  out.writeln("status    =", k.status.items<double>());
+  out.writeln("optimum   =", k.objective);
+  out.writeln("ratio     =", k.ratio);
+  out.writeln("status    =", k.status);
 }

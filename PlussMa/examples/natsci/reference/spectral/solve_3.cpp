@@ -12,7 +12,6 @@ int main() {
   namespace common = pluss::subsp::natsci::common;
   namespace spatial = common::spatial;
   using common::ScalarQuantity;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto f64 = pluss::ScalarType::Float64;
   // a periodic line of n points over the length l, and a periodic plane of n0 x n1 points over l0 x l1
   const auto line = [](std::int64_t n, double l) { return spatial::make_periodic_grid({n}, {ScalarQuantity<common::Length>::from_si(l / static_cast<double>(n))}); };
@@ -26,6 +25,6 @@ int main() {
   const auto u = angle(16).sin().reshape({16, 1}).mul(angle(16).mul(2.0).cos().reshape({1, 16}));
   const auto rhs = spatial::laplacian(u, grid);
   const auto solved = spectral::solve(rhs, grid, false);
-  out.writeln("largest difference from the field =", flat(solved.sub(u).abs().amax())[0]);
-  out.writeln("largest residual of the equation =", flat(spatial::laplacian(solved, grid).sub(rhs).abs().amax())[0]);
+  out.writeln("largest difference from the field =", solved.sub(u).abs().amax().reshape({-1}).select(0, 0));
+  out.writeln("largest residual of the equation =", spatial::laplacian(solved, grid).sub(rhs).abs().amax().reshape({-1}).select(0, 0));
 }

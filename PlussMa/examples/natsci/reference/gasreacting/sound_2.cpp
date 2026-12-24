@@ -17,7 +17,6 @@ int main() {
   namespace spatial = common::spatial;
   using common::ScalarQuantity;
   using common::SeriesQuantity;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
   const auto f64 = pluss::ScalarType::Float64;
   const double ru = 8.314462618;  // J/(mol K)
@@ -67,7 +66,7 @@ int main() {
   const auto model = make_model();
   const auto t = pluss::series::make({400.0, 800.0, 1600.0, 3200.0, 400.0, 800.0}).to(f64);
   const auto s = start(model, t, fractions());
-  const auto c = flat(reacting::sound(s, grid, model).si_value());
-  out.writeln("sound =", flat(reacting::sound(s, grid, model).si_value()));
+  const auto c = reacting::sound(s, grid, model).si_value().reshape({-1}).items<double>();
+  out.writeln("sound =", reacting::sound(s, grid, model).si_value());
   out.writeln("ratio for a quadrupled temperature =", c[2] / c[0], " expected 2");
 }

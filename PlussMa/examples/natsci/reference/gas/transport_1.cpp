@@ -15,7 +15,6 @@ int main() {
   namespace spatial = common::spatial;
   using common::ScalarQuantity;
   using common::SeriesQuantity;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
   const auto f64 = pluss::ScalarType::Float64;
   const double gamma = 1.4;  // the default ratio of specific heats
@@ -47,6 +46,6 @@ int main() {
   const auto s = build(grid, pluss::series::full({4}, rho, f64), pluss::series::zeros({4}, f64), pluss::series::full({4}, 101325.0, f64));
   const auto t = gas::transport(s, grid, gas::Model{}, gas::SutherlandLaw{});
   const double mu = 1.716e-5 * std::pow(288.15 / 273.15, 1.5) * (273.15 + 110.4) / (288.15 + 110.4);
-  out.writeln("viscosity =", flat(t.shear.si_value().select(0, 0)), " formula =", mu);
-  out.writeln("conductivity =", flat(t.heat.si_value().select(0, 0)), " mu cp / Pr =", mu * 1.4 * 287.052874 / 0.4 / 0.71);
+  out.writeln("viscosity =", t.shear.si_value().select(0, 0), " formula =", mu);
+  out.writeln("conductivity =", t.heat.si_value().select(0, 0), " mu cp / Pr =", mu * 1.4 * 287.052874 / 0.4 / 0.71);
 }

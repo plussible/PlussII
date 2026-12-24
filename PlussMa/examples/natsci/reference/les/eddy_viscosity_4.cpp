@@ -15,7 +15,6 @@ int main() {
   using common::ScalarQuantity;
   using common::SeriesQuantity;
   const double two_pi = 2.0 * std::numbers::pi;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto density = ScalarQuantity<fluids::Density>::from_si(1.0);
   const auto viscosity = ScalarQuantity<fluids::KinematicViscosity>::from_si(0.1);
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
@@ -62,6 +61,6 @@ int main() {
   clipped.local_average = free.local_average = true;
   const auto a = les::eddy_viscosity(st, grid, clipped).si_value();
   const auto b = les::eddy_viscosity(st, grid, free).si_value();
-  out.writeln("clipped: smallest =", flat(a.amin())[0], " largest =", flat(a.amax())[0]);
-  out.writeln("free   : smallest =", flat(b.amin())[0], " largest =", flat(b.amax())[0]);
+  out.writeln("clipped: smallest =", a.amin().reshape({-1}).select(0, 0), " largest =", a.amax().reshape({-1}).select(0, 0));
+  out.writeln("free   : smallest =", b.amin().reshape({-1}).select(0, 0), " largest =", b.amax().reshape({-1}).select(0, 0));
 }

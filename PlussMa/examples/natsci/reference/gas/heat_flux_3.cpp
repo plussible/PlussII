@@ -15,7 +15,6 @@ int main() {
   namespace spatial = common::spatial;
   using common::ScalarQuantity;
   using common::SeriesQuantity;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
   const auto f64 = pluss::ScalarType::Float64;
   const double gamma = 1.4;  // the default ratio of specific heats
@@ -46,5 +45,5 @@ int main() {
   const auto s = build(grid, pluss::series::full({16}, 1.2, f64), pluss::series::zeros({16}, f64), pluss::series::full({16}, 101325.0, f64));
   gas::Transport transport;
   transport.heat = ScalarQuantity<gas::ThermalConductivity>::from_si(1000.0);
-  out.writeln("largest flux =", flat(gas::heat_flux(s, grid, gas::Model{}, transport).si_value().abs().amax())[0]);
+  out.writeln("largest flux =", gas::heat_flux(s, grid, gas::Model{}, transport).si_value().abs().amax().reshape({-1}).select(0, 0));
 }

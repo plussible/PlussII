@@ -10,7 +10,6 @@ int main() {
   OutputEngine out;
   namespace chemistry = pluss::subsp::natsci::chemistry;
   namespace thermo = chemistry::thermo;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto f64 = pluss::ScalarType::Float64;
   const double gas_constant = thermo::gas_constant();
   out.print_defaults(PrintOptions{}.sci(3));
@@ -23,7 +22,7 @@ int main() {
   }
   const auto sum = x.mul(c).mul(numerator).div(denominator.mul(c).add(1.0));
   const auto q = chemistry::surface::bet(x, c, 3.0);
-  out.writeln("closed form =", flat(q));
-  out.writeln("direct sum  =", flat(sum));
-  out.writeln("largest difference =", flat(q.sub(sum).abs().amax())[0]);
+  out.writeln("closed form =", q);
+  out.writeln("direct sum  =", sum);
+  out.writeln("largest difference =", q.sub(sum).abs().amax().reshape({-1}).select(0, 0));
 }

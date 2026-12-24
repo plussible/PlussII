@@ -15,7 +15,6 @@ int main() {
   namespace spatial = common::spatial;
   using common::ScalarQuantity;
   using common::SeriesQuantity;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
   const auto f64 = pluss::ScalarType::Float64;
   const double gamma = 1.4;  // the default ratio of specific heats
@@ -46,5 +45,5 @@ int main() {
   const auto s = build(grid, pluss::series::full({4}, 1.225, f64), pluss::series::zeros({4}, f64), pluss::series::full({4}, 101325.0, f64));
   gas::Model monatomic;
   monatomic.gamma = 5.0 / 3.0;
-  out.writeln("gamma 1.4 :", flat(gas::pressure(s, grid).si_value().select(0, 0)), " gamma 5/3 :", flat(gas::pressure(s, grid, monatomic).si_value().select(0, 0)), " ratio =", (2.0 / 3.0) / 0.4);
+  out.writeln("gamma 1.4 :", gas::pressure(s, grid).si_value().select(0, 0), " gamma 5/3 :", gas::pressure(s, grid, monatomic).si_value().select(0, 0), " ratio =", (2.0 / 3.0) / 0.4);
 }

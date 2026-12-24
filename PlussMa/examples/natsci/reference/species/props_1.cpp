@@ -20,8 +20,8 @@ int main() {
   const auto t = pluss::make_series({300.0, 1000.0, 2000.0});
   const auto p = thermo::props(model, TemperaturePoint<pluss::Series>::from_si(t));
   const auto cp = p.cp.si_value().reshape({3});
-  out.writeln("cp (J/(mol K)) =", cp.items<double>());
+  out.writeln("cp (J/(mol K)) =", cp);
   // cp / R = a0 + a1 T + ... + a4 T^4 with the low set at 300 K and 1000 K, the high set at 2000 K
   const auto hi = t.pow(2.0).mul(-5.68476000e-7).add(t.mul(1.48797680e-3)).add(2.92664000).add(t.pow(3.0).mul(1.00970380e-10)).add(t.pow(4.0).mul(-6.75335100e-15)).mul(8.31446261815324);
-  out.writeln("high set by hand (J/(mol K)) =", hi.items<double>(), " (the third value applies at 2000 K)");
+  out.writeln("high set by hand (J/(mol K)) =", hi, " (the third value applies at 2000 K)");
 }

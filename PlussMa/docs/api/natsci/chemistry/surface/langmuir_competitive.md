@@ -52,14 +52,13 @@ int main() {
   OutputEngine out;
   namespace chemistry = pluss::subsp::natsci::chemistry;
   namespace thermo = chemistry::thermo;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto f64 = pluss::ScalarType::Float64;
   const double gas_constant = thermo::gas_constant();
   out.print_defaults(PrintOptions{}.fixed(4));
   const auto p = pluss::series::make({1.0, 1.0});
   const auto k = pluss::series::make({4.0, 1.0});
   const auto theta = chemistry::surface::langmuir_competitive(p, k);
-  out.writeln("coverages =", flat(theta), " free sites =", 1.0 - flat(theta.sum())[0], " 1/(1 + sum K P) =", 1.0 / 6.0);
+  out.writeln("coverages =", theta, " free sites =", 1.0 - theta.sum().reshape({-1}).select(0, 0).item<double>(), " 1/(1 + sum K P) =", 1.0 / 6.0);
 }
 ```
 
@@ -88,7 +87,6 @@ int main() {
   OutputEngine out;
   namespace chemistry = pluss::subsp::natsci::chemistry;
   namespace thermo = chemistry::thermo;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto f64 = pluss::ScalarType::Float64;
   const double gas_constant = thermo::gas_constant();
   out.print_defaults(PrintOptions{}.fixed(4));
@@ -96,8 +94,8 @@ int main() {
   const auto k = pluss::series::make({4.0, 1.0});
   const auto theta = chemistry::surface::langmuir_competitive(p, k);
   out.writeln("shape =", theta.sizes());
-  out.writeln("coverage of the first gas =", flat(theta.select(1, 0)));
-  out.writeln("coverage of the second gas =", flat(theta.select(1, 1)));
+  out.writeln("coverage of the first gas =", theta.select(1, 0));
+  out.writeln("coverage of the second gas =", theta.select(1, 1));
 }
 ```
 
@@ -128,7 +126,6 @@ int main() {
   OutputEngine out;
   namespace chemistry = pluss::subsp::natsci::chemistry;
   namespace thermo = chemistry::thermo;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto f64 = pluss::ScalarType::Float64;
   const double gas_constant = thermo::gas_constant();
   out.print_defaults(PrintOptions{}.fixed(5));
@@ -136,8 +133,8 @@ int main() {
   const auto k = pluss::series::make({2.0});
   const auto both = chemistry::surface::langmuir_competitive(p, k).reshape({3});
   const auto one = chemistry::surface::langmuir(p.reshape({3}), 2.0);
-  out.writeln("competitive =", flat(both));
-  out.writeln("Langmuir    =", flat(one));
+  out.writeln("competitive =", both);
+  out.writeln("Langmuir    =", one);
 }
 ```
 

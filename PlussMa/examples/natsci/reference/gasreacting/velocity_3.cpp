@@ -17,7 +17,6 @@ int main() {
   namespace spatial = common::spatial;
   using common::ScalarQuantity;
   using common::SeriesQuantity;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
   const auto f64 = pluss::ScalarType::Float64;
   const double ru = 8.314462618;  // J/(mol K)
@@ -68,5 +67,5 @@ int main() {
   const auto u = pluss::series::arange(0, cells, 1, f64).mul(10.0).sub(25.0).unsqueeze(0);
   const auto s = reacting::primitive(SeriesQuantity<gas::Density>::from_si(pluss::series::full({cells}, 0.7, f64)), SeriesQuantity<common::Speed>::from_si(u),
                                      SeriesQuantity<common::Temperature>::from_si(uniform(1200.0)), fractions(), grid, model);
-  out.writeln("velocity in =", flat(u), " out =", flat(reacting::velocity(s, grid).si_value()));
+  out.writeln("velocity in =", u, " out =", reacting::velocity(s, grid).si_value());
 }

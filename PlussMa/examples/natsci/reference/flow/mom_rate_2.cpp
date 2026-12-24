@@ -14,7 +14,6 @@ int main() {
   using common::ScalarQuantity;
   using common::SeriesQuantity;
   const double two_pi = 2.0 * std::numbers::pi;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto density = ScalarQuantity<fluids::Density>::from_si(1.0);
   const auto viscosity = ScalarQuantity<fluids::KinematicViscosity>::from_si(0.1);
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
@@ -53,5 +52,5 @@ int main() {
   const auto plain = fluids::mom_rate(st, grid, density, viscosity).si_value();
   const auto pushed = fluids::mom_rate(st, grid, density, viscosity, SeriesQuantity<common::Acceleration>::from_si(g)).si_value();
   const auto diff = pushed.sub(plain);
-  out.writeln("x component shift =", flat(diff.select(0, 0).amax())[0], " (smallest", flat(diff.select(0, 0).amin())[0], ")  y component shift =", flat(diff.select(0, 1).abs().amax())[0]);
+  out.writeln("x component shift =", diff.select(0, 0).amax().reshape({-1}).select(0, 0), " (smallest", diff.select(0, 0).amin().reshape({-1}).select(0, 0).item<double>(), ")  y component shift =", diff.select(0, 1).abs().amax().reshape({-1}).select(0, 0));
 }

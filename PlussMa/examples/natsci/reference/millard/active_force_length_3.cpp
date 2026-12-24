@@ -12,9 +12,9 @@ int main() {
   const double h = 1e-5;
   const auto smooth = ml::active_force_length();
   const auto numeric = bz::value(smooth, x.add(h)).sub(bz::value(smooth, x.sub(h))).div(2.0 * h);
-  out.writeln("slope difference from central difference =", bz::evaluate(smooth, x).slope.sub(numeric).abs().items<double>());
+  out.writeln("slope difference from central difference =", bz::evaluate(smooth, x).slope.sub(numeric).abs());
   out.print_defaults(PrintOptions{}.fixed(4));
   const auto near = pluss::make_series({0.70, 0.73, 0.76});
-  out.writeln("curviness 1 =", bz::value(smooth, near).items<double>());
-  out.writeln("curviness 0 =", bz::value(ml::active_force_length({.curviness = 0.0}), near).items<double>());
+  out.writeln("curviness 1 =", bz::value(smooth, near));
+  out.writeln("curviness 0 =", bz::value(ml::active_force_length({.curviness = 0.0}), near));
 }

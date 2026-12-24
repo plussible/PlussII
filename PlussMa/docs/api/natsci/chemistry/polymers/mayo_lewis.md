@@ -57,12 +57,11 @@ int main() {
   namespace polymers = chemistry::polymers;
   namespace sg = chemistry::step_growth;
   namespace dynamics = pluss::subsp::natsci::common::dynamics;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto f64 = pluss::ScalarType::Float64;
   out.print_defaults(PrintOptions{}.fixed(4));
   const auto f1 = pluss::series::make({0.2, 0.4, 0.58333333, 0.8, 0.95});
-  out.writeln("F1 =", flat(polymers::mayo_lewis(f1, 0.5, 0.3)));
-  out.writeln("f1 =", flat(f1));
+  out.writeln("F1 =", polymers::mayo_lewis(f1, 0.5, 0.3));
+  out.writeln("f1 =", f1);
 }
 ```
 
@@ -93,12 +92,11 @@ int main() {
   namespace polymers = chemistry::polymers;
   namespace sg = chemistry::step_growth;
   namespace dynamics = pluss::subsp::natsci::common::dynamics;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto f64 = pluss::ScalarType::Float64;
   out.print_defaults(PrintOptions{}.fixed(4));
   const auto f1 = pluss::series::make({0.1, 0.5, 0.9});
-  out.writeln("ideal       F1 =", flat(polymers::mayo_lewis(f1, 1.0, 1.0)));
-  out.writeln("alternating F1 =", flat(polymers::mayo_lewis(f1, 0.0, 0.0)));
+  out.writeln("ideal       F1 =", polymers::mayo_lewis(f1, 1.0, 1.0));
+  out.writeln("alternating F1 =", polymers::mayo_lewis(f1, 0.0, 0.0));
 }
 ```
 
@@ -129,15 +127,14 @@ int main() {
   namespace polymers = chemistry::polymers;
   namespace sg = chemistry::step_growth;
   namespace dynamics = pluss::subsp::natsci::common::dynamics;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto f64 = pluss::ScalarType::Float64;
   out.print_defaults(PrintOptions{}.fixed(5));
   const auto f1 = pluss::series::make({0.1, 0.3, 0.5, 0.7, 0.9});
   const auto f2 = f1.neg().add(1.0);
   const double r1 = 0.52, r2 = 0.46;
   const auto ratio = f1.div(f2).mul(f1.mul(r1).add(f2)).div(f1.add(f2.mul(r2)));
-  out.writeln("Mayo-Lewis =", flat(polymers::mayo_lewis(f1, r1, r2)));
-  out.writeln("from the ratio =", flat(ratio.div(ratio.add(1.0))));
+  out.writeln("Mayo-Lewis =", polymers::mayo_lewis(f1, r1, r2));
+  out.writeln("from the ratio =", ratio.div(ratio.add(1.0)));
 }
 ```
 
@@ -168,12 +165,11 @@ int main() {
   namespace polymers = chemistry::polymers;
   namespace sg = chemistry::step_growth;
   namespace dynamics = pluss::subsp::natsci::common::dynamics;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto f64 = pluss::ScalarType::Float64;
   out.print_defaults(PrintOptions{}.fixed(4));
   const auto f1 = pluss::series::full({4}, 0.5, f64);
   const auto r1 = pluss::series::make({0.2, 1.0, 3.0, 10.0});
-  out.writeln("r1 =", flat(r1), " F1 =", flat(polymers::mayo_lewis(f1, r1, 1.0)));
+  out.writeln("r1 =", r1, " F1 =", polymers::mayo_lewis(f1, r1, 1.0));
 }
 ```
 

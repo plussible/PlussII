@@ -20,6 +20,6 @@ int main() {
   const auto s0 = ms::equilibrium_state(moments, mp, pluss::make_series({0.3}), pluss::make_series({0.3, 0.3}));
   const auto path = ms::simulate(forearm, moments, mp, weak, [](double) { return pluss::make_series({0.3, 0.3}); }, s0, 0.0, 0.1, 50);
   const auto free_fall = ch::simulate(forearm, [](double, const pluss::Series &q, const pluss::Series &) { return q.mul(0.0); }, pluss::make_series({0.3}), pluss::make_series({0.0}), 0.0, 0.1, 50);
-  out.writeln("angle at 0.1 s: muscle-limb", path.states.back().q.items<double>(), " chain alone", free_fall.q.back().items<double>());
-  out.writeln("difference =", path.states.back().q.sub(free_fall.q.back()).abs().items<double>());
+  out.writeln("angle at 0.1 s: muscle-limb", path.states.back().q, " chain alone", free_fall.q.back());
+  out.writeln("difference =", path.states.back().q.sub(free_fall.q.back()).abs());
 }

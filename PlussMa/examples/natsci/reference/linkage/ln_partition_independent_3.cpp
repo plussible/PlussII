@@ -11,7 +11,7 @@ int main() {
   const auto ph = pluss::make_series({4.0, 6.0, 7.5, 9.0});
   const double h = 1e-5;
   const auto up = lk::ln_partition_independent(counts, pka, ph.add(h)), down = lk::ln_partition_independent(counts, pka, ph.sub(h));
-  out.writeln("from ln Z =", down.sub(up).div(2.0 * h * std::log(10.0)).items<double>());
+  out.writeln("from ln Z =", down.sub(up).div(2.0 * h * std::log(10.0)));
   const auto f = [&](double n, double p) { return ph.neg().add(p).mul(std::log(10.0)).neg().exp().add(1.0).reciprocal().mul(n); };
-  out.writeln("closed    =", f(2.0, 6.0).add(f(1.0, 8.0)).items<double>());
+  out.writeln("closed    =", f(2.0, 6.0).add(f(1.0, 8.0)));
 }

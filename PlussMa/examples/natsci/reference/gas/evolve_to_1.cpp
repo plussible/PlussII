@@ -15,7 +15,6 @@ int main() {
   namespace spatial = common::spatial;
   using common::ScalarQuantity;
   using common::SeriesQuantity;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
   const auto f64 = pluss::ScalarType::Float64;
   const double gamma = 1.4;  // the default ratio of specific heats
@@ -53,7 +52,7 @@ int main() {
   const auto at = [&](const pluss::Series &field, double position) {  // the value in the cell nearest a position
     const auto d = x.sub(position).abs();
     const auto pick = d.eq(d.amin()).to(f64);
-    return flat(field.mul(pick).sum().div(pick.sum()))[0];
+    return field.mul(pick).sum().div(pick.sum()).reshape({-1}).select(0, 0).item<double>();
   };
   gas::RunOptions options;
   options.step.flux = gas::FluxScheme::Hllc;

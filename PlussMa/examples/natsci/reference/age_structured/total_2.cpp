@@ -11,5 +11,5 @@ int main() {
   const auto ages = grid.ages();
   const auto n = pluss::series::pile({ages.neg().exp(), ages.neg().exp().mul(2.0)}, 0);
   out.writeln("shape =", n.sizes());
-  out.writeln("totals =", age::total(n, grid).items<double>());
+  out.writeln("totals =", age::total(n, grid));
 }

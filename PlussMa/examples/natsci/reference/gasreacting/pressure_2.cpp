@@ -17,7 +17,6 @@ int main() {
   namespace spatial = common::spatial;
   using common::ScalarQuantity;
   using common::SeriesQuantity;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
   const auto f64 = pluss::ScalarType::Float64;
   const double ru = 8.314462618;  // J/(mol K)
@@ -67,7 +66,7 @@ int main() {
   const auto model = make_model();
   const auto s = start(model, uniform(1200.0), fractions());
   const auto r = reacting::react(s, grid, seconds(0.01), model);
-  const auto p0 = flat(reacting::pressure(s, grid, model).si_value().select(0, 0))[0], p1 = flat(reacting::pressure(r.state, grid, model).si_value().select(0, 0))[0];
+  const auto p0 = reacting::pressure(s, grid, model).si_value().select(0, 0).reshape({-1}).select(0, 0).item<double>(), p1 = reacting::pressure(r.state, grid, model).si_value().select(0, 0).reshape({-1}).select(0, 0).item<double>();
   out.writeln("pressure before =", p0, " after =", p1, " ratio =", p1 / p0);
-  out.writeln("temperature ratio =", flat(reacting::temperature(r.state, grid, model).si_value().select(0, 0).div(reacting::temperature(s, grid, model).si_value().select(0, 0)))[0]);
+  out.writeln("temperature ratio =", reacting::temperature(r.state, grid, model).si_value().select(0, 0).div(reacting::temperature(s, grid, model).si_value().select(0, 0)).reshape({-1}).select(0, 0));
 }

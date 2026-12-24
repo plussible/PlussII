@@ -86,7 +86,7 @@ int main() {
   const auto s0 = ms::equilibrium_state(moments, mp, pluss::make_series({0.0}), pluss::make_series({0.05, 0.05}));
   const auto path = ms::simulate(forearm, moments, mp, max_force, [](double) { return pluss::make_series({1.0, 0.05}); }, s0, 0.0, 0.25, 125);
   for (std::size_t i : {0, 25, 50, 75, 100, 125})
-    out.writeln("t =", path.times[i], " angle =", path.states[i].q.items<double>(), " flexor activation =", path.states[i].activation.items<double>()[0]);
+    out.writeln("t =", path.times[i], " angle =", path.states[i].q, " flexor activation =", path.states[i].activation.reshape({-1}).select(0, 0));
 }
 ```
 
@@ -130,8 +130,8 @@ int main() {
   const auto s0 = ms::equilibrium_state(moments, mp, pluss::make_series({0.3}), pluss::make_series({0.3, 0.3}));
   const auto path = ms::simulate(forearm, moments, mp, weak, [](double) { return pluss::make_series({0.3, 0.3}); }, s0, 0.0, 0.1, 50);
   const auto free_fall = ch::simulate(forearm, [](double, const pluss::Series &q, const pluss::Series &) { return q.mul(0.0); }, pluss::make_series({0.3}), pluss::make_series({0.0}), 0.0, 0.1, 50);
-  out.writeln("angle at 0.1 s: muscle-limb", path.states.back().q.items<double>(), " chain alone", free_fall.q.back().items<double>());
-  out.writeln("difference =", path.states.back().q.sub(free_fall.q.back()).abs().items<double>());
+  out.writeln("angle at 0.1 s: muscle-limb", path.states.back().q, " chain alone", free_fall.q.back());
+  out.writeln("difference =", path.states.back().q.sub(free_fall.q.back()).abs());
 }
 ```
 
@@ -171,8 +171,8 @@ int main() {
   const auto a0 = pluss::series::pile({level.mul(0.0).add(0.05), level.mul(0.0).add(0.05)}, -1);
   const auto s0 = ms::equilibrium_state(moments, mp, pluss::make_series({0.0}).expand({3, 1}), a0);
   const auto path = ms::simulate(forearm, moments, mp, max_force, [&](double) { return pluss::series::pile({level, level.mul(0.0).add(0.05)}, -1); }, s0, 0.0, 0.3, 150);
-  out.writeln("flexor excitation =", level.items<double>());
-  out.writeln("angle at 0.3 s =", path.states.back().q.reshape({3}).items<double>());
+  out.writeln("flexor excitation =", level);
+  out.writeln("angle at 0.3 s =", path.states.back().q.reshape({3}));
 }
 ```
 

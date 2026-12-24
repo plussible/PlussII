@@ -59,7 +59,7 @@ int main() {
   const auto none = pluss::series::undefined();
   const auto c = ctl::coefficients(stoich, elasticity);
   const auto dv = pluss::make_series({0.0, 0.0, 16.0 / 17.0}).reshape({3, 1});
-  out.writeln("flux response =", ctl::response(c.flux, dv).select(0, 0).items<double>());
+  out.writeln("flux response =", ctl::response(c.flux, dv).select(0, 0));
   const double h = 1e-5;
   const auto shifted = [&](const pluss::Series &x) { return pluss::series::pile({x.select(-1, 0).mul(-0.5).add(2.0), x.select(-1, 0).mul(2.0).sub(x.select(-1, 1)), x.select(-1, 1).mul(1.5 + h)}, -1); };
   const auto s = ctl::steady_state(shifted, stoich, pluss::make_series({1.0, 1.0}), none, none);
@@ -102,8 +102,8 @@ int main() {
   const auto dv = pluss::make_series({1.0, 0.0,   0.0, 0.0,   0.0, 16.0 / 17.0}).reshape({3, 2});
   const auto r = ctl::response(c.flux, dv);
   out.writeln("shape =", r.sizes());
-  out.writeln("flux response to X0 =", r.select(1, 0).items<double>(), " closed =", 12.0 / 17.0);
-  out.writeln("flux response to k3 =", r.select(1, 1).items<double>());
+  out.writeln("flux response to X0 =", r.select(1, 0), " closed =", 12.0 / 17.0);
+  out.writeln("flux response to k3 =", r.select(1, 1));
 }
 ```
 
@@ -141,7 +141,7 @@ int main() {
   const auto none = pluss::series::undefined();
   const auto c = ctl::coefficients(stoich, elasticity);
   const auto dv = pluss::make_series({1.0, 0.0, 0.0}).reshape({3, 1});
-  out.writeln("response of S1, S2 =", ctl::response(c.concentration, dv).reshape({2}).items<double>(), " closed =", std::vector<double>{10.0 / 17.0, 8.0 / 17.0});
+  out.writeln("response of S1, S2 =", ctl::response(c.concentration, dv).reshape({2}), " closed =", std::vector<double>{10.0 / 17.0, 8.0 / 17.0});
 }
 ```
 

@@ -52,8 +52,8 @@ int main() {
   OutputEngine out;
   out.print_defaults(PrintOptions{}.fixed(8));
   const auto eq = par::nicholson_bailey_equilibrium(2.0, 0.05, 1.0, pluss::make_series({0.0}).sum());
-  out.writeln("equilibrium =", eq.items<double>());
-  out.writeln("one step    =", par::nicholson_bailey(eq, 2.0, 0.05, 1.0).items<double>());
+  out.writeln("equilibrium =", eq);
+  out.writeln("one step    =", par::nicholson_bailey(eq, 2.0, 0.05, 1.0));
 }
 ```
 
@@ -83,7 +83,7 @@ int main() {
   const auto lambda = pluss::make_series({1.5, 2.0, 4.0});
   const auto eq = par::nicholson_bailey_equilibrium(lambda, 0.05, 1.0, lambda);
   out.writeln("shape =", eq.sizes());
-  out.writeln("parasitoids =", eq.select(1, 1).items<double>(), " exact", lambda.log().div(0.05).items<double>());
+  out.writeln("parasitoids =", eq.select(1, 1), " exact", lambda.log().div(0.05));
 }
 ```
 

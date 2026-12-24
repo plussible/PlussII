@@ -13,7 +13,6 @@ int main() {
   namespace spatial = common::spatial;
   using common::ScalarQuantity;
   using common::SeriesQuantity;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto density = ScalarQuantity<fluids::Density>::from_si(1.0);
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
   const auto pair = [](const pluss::Series &a, const pluss::Series &b) { return a.unsqueeze(0).unite(std::vector<pluss::Series>{b.unsqueeze(0)}, 0); };
@@ -48,5 +47,5 @@ int main() {
   options.poisson.solve.check_interval = 1;
   options.poisson.mean_tolerance = 1e-12;
   const auto r = fluids::project(st, closed, walls, density, seconds(0.1), options);
-  out.writeln("divergence before =", flat(r.before.max_abs.si_value()), " after =", flat(r.after.max_abs.si_value()), " converged =", flat(r.converged.to(pluss::ScalarType::Float64)));
+  out.writeln("divergence before =", r.before.max_abs.si_value(), " after =", r.after.max_abs.si_value(), " converged =", r.converged.to(pluss::ScalarType::Float64));
 }

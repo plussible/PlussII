@@ -13,7 +13,7 @@ int main() {
   const auto k = [&](const pluss::Series &p) {
     return lk::log10_apparent_constant(ref, lk::ln_partition_independent(one, pluss::make_series({4.0}), p), lk::ln_partition_independent(one, pluss::make_series({7.0}), p));
   };
-  out.writeln("slope     =", k(ph.add(h)).sub(k(ph.sub(h))).div(2.0 * h).items<double>());
+  out.writeln("slope     =", k(ph.add(h)).sub(k(ph.sub(h))).div(2.0 * h));
   const auto f = [&](double p) { return ph.neg().add(p).mul(std::log(10.0)).neg().exp().add(1.0).reciprocal(); };
-  out.writeln("<H> start - <H> product =", f(7.0).sub(f(4.0)).items<double>());
+  out.writeln("<H> start - <H> product =", f(7.0).sub(f(4.0)));
 }

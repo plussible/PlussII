@@ -13,7 +13,6 @@ int main() {
   namespace spatial = common::spatial;
   using common::ScalarQuantity;
   using common::SeriesQuantity;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto density = ScalarQuantity<fluids::Density>::from_si(1.0);
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
   const auto pair = [](const pluss::Series &a, const pluss::Series &b) { return a.unsqueeze(0).unite(std::vector<pluss::Series>{b.unsqueeze(0)}, 0); };
@@ -42,5 +41,5 @@ int main() {
   options.require_convergence = false;
   options.absolute_tolerance = ScalarQuantity<common::Acceleration>::from_si(1e-9);
   const auto r = fluids::settle(state, grid, bounds, density, viscosity, seconds(0.0), seconds(0.002), options, body);
-  out.writeln("steps =", r.steps, " converged =", flat(r.converged.to(pluss::ScalarType::Float64)));
+  out.writeln("steps =", r.steps, " converged =", r.converged.to(pluss::ScalarType::Float64));
 }

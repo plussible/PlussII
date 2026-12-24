@@ -17,7 +17,6 @@ int main() {
   namespace spatial = common::spatial;
   using common::ScalarQuantity;
   using common::SeriesQuantity;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
   const auto f64 = pluss::ScalarType::Float64;
   const double ru = 8.314462618;  // J/(mol K)
@@ -68,7 +67,7 @@ int main() {
   const auto s = start(model, uniform(1200.0), fractions());
   for (const double t : {0.001, 0.003, 0.01}) {
     const auto r = reacting::react(s, grid, seconds(t), model);
-    const double c = flat(r.state.partial_density().si_value().select(1, 0).select(0, 0))[0] / 0.002;
+    const double c = r.state.partial_density().si_value().select(1, 0).select(0, 0).reshape({-1}).select(0, 0).item<double>() / 0.002;
     out.writeln("t =", t, " fuel concentration =", c, " exact =", 17.5 / (1.0 + 350.0 * t), " steps =", r.steps);
   }
 }

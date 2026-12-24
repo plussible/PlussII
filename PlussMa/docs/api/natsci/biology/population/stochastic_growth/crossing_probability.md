@@ -69,7 +69,7 @@ int main() {
   const auto z1 = pluss::make_series({(-d - mu * horizon) / (s * std::sqrt(horizon))});
   const auto z2 = pluss::make_series({(-d + mu * horizon) / (s * std::sqrt(horizon))});
   out.writeln("bridge-corrected estimate =", p.mean().item<double>());
-  out.writeln("exact first passage       =", phi(z1).add(phi(z2).mul(std::exp(-2.0 * mu * d / (s * s)))).items<double>());
+  out.writeln("exact first passage       =", phi(z1).add(phi(z2).mul(std::exp(-2.0 * mu * d / (s * s)))));
 }
 ```
 
@@ -97,7 +97,7 @@ int main() {
   OutputEngine out;
   out.print_defaults(PrintOptions{}.fixed(4));
   const auto x = pluss::make_series({2.0, 2.0, 2.0, 1.1, 0.4, 3.0}).reshape({2, 3});
-  out.writeln("one block, barrier 1.0: per-lane probability =", sg::crossing_probability(x, 1.0, 0.5, 1.0).items<double>());
+  out.writeln("one block, barrier 1.0: per-lane probability =", sg::crossing_probability(x, 1.0, 0.5, 1.0));
 }
 ```
 

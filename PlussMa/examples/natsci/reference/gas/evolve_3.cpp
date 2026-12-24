@@ -15,7 +15,6 @@ int main() {
   namespace spatial = common::spatial;
   using common::ScalarQuantity;
   using common::SeriesQuantity;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
   const auto f64 = pluss::ScalarType::Float64;
   const double gamma = 1.4;  // the default ratio of specific heats
@@ -52,12 +51,12 @@ int main() {
   const auto closed = gas::bounds(grid, {gas::slip(low(0)), gas::slip(high(0))});
   const auto at = [&](const pluss::Series &field, double position) {  // the value in the cell nearest a position
     const auto d = x.sub(position).abs();
-    return flat(field.mul(d.eq(d.amin()).to(f64)).sum())[0];
+    return field.mul(d.eq(d.amin()).to(f64)).sum().reshape({-1}).select(0, 0).item<double>();
   };
-  const auto width = ScalarQuantity<common::Time>::from_si(0.5 * flat(gas::step_limit(tube, grid).si_value())[0]);
+  const auto width = ScalarQuantity<common::Time>::from_si(0.5 * gas::step_limit(tube, grid).si_value().reshape({-1}).select(0, 0).item<double>());
   gas::Options options;
   options.flux = gas::FluxScheme::Hllc;
   const auto path = gas::evolve(tube, grid, closed, seconds(0.0), width, 20, gas::Model{}, options);
   const auto rho = path.trajectory.state().get<gas::Density>("density").si_value();
-  out.writeln("density shape =", rho.sizes(), " mass change =", flat(rho.select(0, 20).sum().sub(rho.select(0, 0).sum()))[0]);
+  out.writeln("density shape =", rho.sizes(), " mass change =", rho.select(0, 20).sum().sub(rho.select(0, 0).sum()).reshape({-1}).select(0, 0));
 }

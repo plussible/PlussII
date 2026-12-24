@@ -13,7 +13,6 @@ int main() {
   namespace chemistry = pluss::subsp::natsci::chemistry;
   namespace rt = chemistry::rate_theory;
   namespace dynamics = pluss::subsp::natsci::common::dynamics;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto f64 = pluss::ScalarType::Float64;
   // exact SI constants for the checks that follow
   const double kb = 1.380649e-23, planck = 6.62607015e-34, avogadro = 6.02214076e23, gas = kb * avogadro, light = 2.99792458e10; // light in cm/s
@@ -24,5 +23,5 @@ int main() {
   const double inertia = 5.3 * 1.66053906660e-27 * 1e-20, barrier = 12000.0 / avogadro, hbar = planck / (2.0 * std::numbers::pi);
   const double high = 20000.0 / avogadro;
   const auto levels = rt::hindered_rotor_levels(inertia, high, 2);
-  out.writeln("lowest four (cm^-1) =", flat(levels.slice(0, 0, 4, 1).div(hc)), " harmonic spacing =", hbar * 2.0 * std::sqrt(high / (2.0 * inertia)) / hc);
+  out.writeln("lowest four (cm^-1) =", levels.slice(0, 0, 4, 1).div(hc), " harmonic spacing =", hbar * 2.0 * std::sqrt(high / (2.0 * inertia)) / hc);
 }

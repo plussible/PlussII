@@ -14,7 +14,6 @@ int main() {
   using common::ScalarQuantity;
   using common::SeriesQuantity;
   const double two_pi = 2.0 * std::numbers::pi;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto density = ScalarQuantity<fluids::Density>::from_si(1.0);
   const auto viscosity = ScalarQuantity<fluids::KinematicViscosity>::from_si(0.1);
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
@@ -50,5 +49,5 @@ int main() {
   const auto x = coordinate(grid, 0).sub(std::numbers::pi), y = coordinate(grid, 1).sub(std::numbers::pi);
   const auto u = y.neg().unsqueeze(0).unite(std::vector<pluss::Series>{x.unsqueeze(0)}, 0);
   const auto w = fluids::vort(speed(u), grid).si_value();
-  out.writeln("vorticity in the middle cell =", flat(w.select(0, 8).select(0, 8).reshape({1})));
+  out.writeln("vorticity in the middle cell =", w.select(0, 8).select(0, 8).reshape({1}));
 }

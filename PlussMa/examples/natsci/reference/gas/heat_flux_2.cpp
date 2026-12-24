@@ -15,7 +15,6 @@ int main() {
   namespace spatial = common::spatial;
   using common::ScalarQuantity;
   using common::SeriesQuantity;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
   const auto f64 = pluss::ScalarType::Float64;
   const double gamma = 1.4;  // the default ratio of specific heats
@@ -50,5 +49,5 @@ int main() {
   const auto field = gas::transport(s, grid, gas::Model{}, gas::SutherlandLaw{});
   const auto q = gas::heat_flux(s, grid, gas::Model{}, field).si_value().select(0, 0);
   const auto exact = x.cos().mul(-200.0 * std::numbers::pi).mul(field.heat.si_value());
-  out.writeln("largest difference from -k(T) dT/dx =", flat(q.sub(exact).abs().amax())[0], " of", flat(exact.abs().amax())[0]);
+  out.writeln("largest difference from -k(T) dT/dx =", q.sub(exact).abs().amax().reshape({-1}).select(0, 0), " of", exact.abs().amax().reshape({-1}).select(0, 0));
 }

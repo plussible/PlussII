@@ -65,7 +65,6 @@ int main() {
   namespace common = pluss::subsp::natsci::common;
   namespace spatial = common::spatial;
   using common::ScalarQuantity;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto f64 = pluss::ScalarType::Float64;
   // a periodic line of n points over the length l, and a periodic plane of n0 x n1 points over l0 x l1
   const auto line = [](std::int64_t n, double l) { return spatial::make_periodic_grid({n}, {ScalarQuantity<common::Length>::from_si(l / static_cast<double>(n))}); };
@@ -79,9 +78,9 @@ int main() {
   const auto s = spectral::symbol(grid, false, f64);
   const auto j = pluss::series::arange(0, 5, 1, f64);
   const auto formula = j.mul(std::numbers::pi / 8.0).sin().square().mul(-4.0 * 64.0);
-  out.writeln("value =", flat(s.value));
-  out.writeln("keep  =", flat(s.keep));
-  out.writeln("largest difference from -4 sin^2(pi j / n) / h^2 away from the null mode =", flat(s.value.sub(formula).abs().mul(s.keep).amax())[0]);
+  out.writeln("value =", s.value);
+  out.writeln("keep  =", s.keep);
+  out.writeln("largest difference from -4 sin^2(pi j / n) / h^2 away from the null mode =", s.value.sub(formula).abs().mul(s.keep).amax().reshape({-1}).select(0, 0));
 }
 ```
 
@@ -114,7 +113,6 @@ int main() {
   namespace common = pluss::subsp::natsci::common;
   namespace spatial = common::spatial;
   using common::ScalarQuantity;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto f64 = pluss::ScalarType::Float64;
   // a periodic line of n points over the length l, and a periodic plane of n0 x n1 points over l0 x l1
   const auto line = [](std::int64_t n, double l) { return spatial::make_periodic_grid({n}, {ScalarQuantity<common::Length>::from_si(l / static_cast<double>(n))}); };
@@ -126,9 +124,9 @@ int main() {
   out.print_defaults(PrintOptions{}.fixed(1));
   const auto grid = line(8, 1.0);
   const auto compact = spectral::symbol(grid, false, f64), wide = spectral::symbol(grid, true, f64);
-  out.writeln("keep compact =", flat(compact.keep));
-  out.writeln("keep wide    =", flat(wide.keep));
-  out.writeln("wide value   =", flat(wide.value));
+  out.writeln("keep compact =", compact.keep);
+  out.writeln("keep wide    =", wide.keep);
+  out.writeln("wide value   =", wide.value);
 }
 ```
 
@@ -161,7 +159,6 @@ int main() {
   namespace common = pluss::subsp::natsci::common;
   namespace spatial = common::spatial;
   using common::ScalarQuantity;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto f64 = pluss::ScalarType::Float64;
   // a periodic line of n points over the length l, and a periodic plane of n0 x n1 points over l0 x l1
   const auto line = [](std::int64_t n, double l) { return spatial::make_periodic_grid({n}, {ScalarQuantity<common::Length>::from_si(l / static_cast<double>(n))}); };
@@ -174,9 +171,9 @@ int main() {
   const auto grid = line(16, 1.0);
   const auto u = angle(16).mul(3.0).cos();
   const auto s = spectral::symbol(grid, false, f64);
-  const double lambda = flat(s.value.select(0, 3))[0];
+  const double lambda = s.value.select(0, 3).reshape({-1}).select(0, 0).item<double>();
   out.writeln("eigenvalue of frequency 3 =", lambda);
-  out.writeln("largest difference of laplacian(u) from eigenvalue times u =", flat(spatial::laplacian(u, grid).sub(u.mul(lambda)).abs().amax())[0]);
+  out.writeln("largest difference of laplacian(u) from eigenvalue times u =", spatial::laplacian(u, grid).sub(u.mul(lambda)).abs().amax().reshape({-1}).select(0, 0));
 }
 ```
 
@@ -208,7 +205,6 @@ int main() {
   namespace common = pluss::subsp::natsci::common;
   namespace spatial = common::spatial;
   using common::ScalarQuantity;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto f64 = pluss::ScalarType::Float64;
   // a periodic line of n points over the length l, and a periodic plane of n0 x n1 points over l0 x l1
   const auto line = [](std::int64_t n, double l) { return spatial::make_periodic_grid({n}, {ScalarQuantity<common::Length>::from_si(l / static_cast<double>(n))}); };
@@ -222,7 +218,7 @@ int main() {
   const auto s = spectral::symbol(grid, false, f64);
   const auto one = spectral::symbol(line(8, 1.0), false, f64).value, two = spectral::symbol(line(6, 1.0), false, f64).value;
   out.writeln("shape =", s.value.sizes());
-  out.writeln("value at (2, 1) =", flat(s.value.select(0, 2).select(0, 1))[0], " sum of the axes =", flat(one.select(0, 2))[0] + flat(two.select(0, 1))[0]);
+  out.writeln("value at (2, 1) =", s.value.select(0, 2).select(0, 1).reshape({-1}).select(0, 0), " sum of the axes =", one.select(0, 2).reshape({-1}).select(0, 0).item<double>() + two.select(0, 1).reshape({-1}).select(0, 0).item<double>());
 }
 ```
 
@@ -254,7 +250,6 @@ int main() {
   namespace common = pluss::subsp::natsci::common;
   namespace spatial = common::spatial;
   using common::ScalarQuantity;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto f64 = pluss::ScalarType::Float64;
   // a periodic line of n points over the length l, and a periodic plane of n0 x n1 points over l0 x l1
   const auto line = [](std::int64_t n, double l) { return spatial::make_periodic_grid({n}, {ScalarQuantity<common::Length>::from_si(l / static_cast<double>(n))}); };

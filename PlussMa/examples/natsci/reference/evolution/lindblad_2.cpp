@@ -10,7 +10,6 @@ using namespace pluss::tils;
 
 int main() {
   OutputEngine out;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto R = [](const pluss::Series &re) { return pluss::series::complex(re, pluss::series::zeros_like(re)); };  // a real array as complex amplitudes
   const auto C = [](const pluss::Series &re, const pluss::Series &im) { return pluss::series::complex(re, im); };
   const auto vec = [](const std::vector<double> &v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); };
@@ -29,7 +28,7 @@ int main() {
   quantum::SolveOptions options;
   options.steps_per_span = 64;
   const auto rho = quantum::lindblad(h, quantum::density(plus), times, collapse, options);
-  out.writeln("coherence  =", flat(rho.value().real().select(-2, 0).select(-1, 1)));
-  out.writeln("0.5 exp(-2 kappa t) =", flat(times.mul(-2.0 * kappa).exp().mul(0.5)));
-  out.writeln("populations stay =", flat(rho.value().real().select(-2, 0).select(-1, 0)));
+  out.writeln("coherence  =", rho.value().real().select(-2, 0).select(-1, 1));
+  out.writeln("0.5 exp(-2 kappa t) =", times.mul(-2.0 * kappa).exp().mul(0.5));
+  out.writeln("populations stay =", rho.value().real().select(-2, 0).select(-1, 0));
 }

@@ -12,7 +12,6 @@ int main() {
   namespace common = pluss::subsp::natsci::common;
   namespace spatial = common::spatial;
   using common::ScalarQuantity;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto f64 = pluss::ScalarType::Float64;
   // a periodic line of n points over the length l, and a periodic plane of n0 x n1 points over l0 x l1
   const auto line = [](std::int64_t n, double l) { return spatial::make_periodic_grid({n}, {ScalarQuantity<common::Length>::from_si(l / static_cast<double>(n))}); };
@@ -25,7 +24,7 @@ int main() {
   const auto grid = line(16, 1.0);
   const auto u = angle(16).mul(3.0).cos();
   const auto s = spectral::symbol(grid, false, f64);
-  const double lambda = flat(s.value.select(0, 3))[0];
+  const double lambda = s.value.select(0, 3).reshape({-1}).select(0, 0).item<double>();
   out.writeln("eigenvalue of frequency 3 =", lambda);
-  out.writeln("largest difference of laplacian(u) from eigenvalue times u =", flat(spatial::laplacian(u, grid).sub(u.mul(lambda)).abs().amax())[0]);
+  out.writeln("largest difference of laplacian(u) from eigenvalue times u =", spatial::laplacian(u, grid).sub(u.mul(lambda)).abs().amax().reshape({-1}).select(0, 0));
 }

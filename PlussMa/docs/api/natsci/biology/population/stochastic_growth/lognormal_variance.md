@@ -67,7 +67,7 @@ int main() {
   for (double t : {0.5, 1.0, 2.0, 4.0}) {
     const auto v = sg::lognormal_variance(n0, 0.4, 0.5, t);
     const auto m = sg::lognormal_mean(n0, 0.4, t);
-    out.writeln("t =", t, " variance =", v.items<double>(), " sd / mean =", v.sqrt().div(m).items<double>());
+    out.writeln("t =", t, " variance =", v, " sd / mean =", v.sqrt().div(m));
   }
 }
 ```
@@ -98,8 +98,8 @@ int main() {
   OutputEngine out;
   out.print_defaults(PrintOptions{}.fixed(4));
   const auto n0 = pluss::make_series({10.0, 10.0, 10.0});
-  out.writeln("variance =", sg::lognormal_variance(n0, 0.4, 0.0, 2.0).items<double>());
-  out.writeln("with s = 0.5 =", sg::lognormal_variance(n0, 0.4, 0.5, 2.0).items<double>());
+  out.writeln("variance =", sg::lognormal_variance(n0, 0.4, 0.0, 2.0));
+  out.writeln("with s = 0.5 =", sg::lognormal_variance(n0, 0.4, 0.5, 2.0));
 }
 ```
 
@@ -133,7 +133,7 @@ int main() {
   const auto path = sg::simulate(drift, diffusion, x0, horizon, 4, 8, 3);
   const auto n = path.x.select(0, 4).exp();
   out.writeln("simulated variance =", n.var().item<double>());
-  out.writeln("theory             =", sg::lognormal_variance(pluss::make_series({10.0}), r, s, horizon).items<double>());
+  out.writeln("theory             =", sg::lognormal_variance(pluss::make_series({10.0}), r, s, horizon));
 }
 ```
 

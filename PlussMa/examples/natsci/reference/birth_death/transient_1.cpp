@@ -16,6 +16,6 @@ int main() {
   const auto coefficient = pluss::make_series({1.0, 5.0, 10.0, 10.0, 5.0, 1.0});
   const double alive = std::exp(-0.5);
   const auto exact = coefficient.mul(sizes.mul(std::log(alive)).exp()).mul(sizes.neg().add(5.0).mul(std::log(1.0 - alive)).exp());
-  out.writeln("p     =", p.items<double>());
-  out.writeln("exact =", exact.items<double>());
+  out.writeln("p     =", p);
+  out.writeln("exact =", exact);
 }

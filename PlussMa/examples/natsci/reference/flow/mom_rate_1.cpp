@@ -14,7 +14,6 @@ int main() {
   using common::ScalarQuantity;
   using common::SeriesQuantity;
   const double two_pi = 2.0 * std::numbers::pi;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto density = ScalarQuantity<fluids::Density>::from_si(1.0);
   const auto viscosity = ScalarQuantity<fluids::KinematicViscosity>::from_si(0.1);
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
@@ -51,5 +50,5 @@ int main() {
   const auto p = coordinate(grid, 0).mul(2.0).cos().add(coordinate(grid, 1).mul(2.0).cos()).mul(-0.25);
   const auto st = fluids::make_state(speed(u), pressure(p), grid);
   const auto rate = fluids::mom_rate(st, grid, density, viscosity).si_value();
-  out.writeln("largest difference from -2 nu u =", flat(rate.sub(u.mul(-0.2)).abs().amax())[0]);
+  out.writeln("largest difference from -2 nu u =", rate.sub(u.mul(-0.2)).abs().amax().reshape({-1}).select(0, 0));
 }

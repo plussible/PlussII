@@ -13,7 +13,6 @@ int main() {
   namespace cr = chemistry::crystallization;
   namespace dynamics = pluss::subsp::natsci::common::dynamics;
   namespace pbe = pluss::subsp::natsci::common::population_balance;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto f64 = pluss::ScalarType::Float64;
   const double kb = cr::boltzmann();
   // a continuous crystallizer: residence time 600 s, feed 5 and saturation 2 kg/m^3, growth G = 1e-6 (c - c_sat), birth B = 1e10 (c - c_sat) mu_3
@@ -48,6 +47,6 @@ int main() {
   for (const double stop : {0.0, 3000.0, 6000.0}) {
     if (stop > t) y = pbe::ssprk3(rate, y, t, stop, static_cast<std::int64_t>((stop - t) / 20.0));
     t = stop;
-    out.writeln("t / tau =", stop / 600.0, " mu3 / steady mu3 =", flat(pbe::moment(y.slice(0, 1, 101, 1), grid, 3.0))[0] / steady_mu3, " c =", flat(y.select(0, 0))[0]);
+    out.writeln("t / tau =", stop / 600.0, " mu3 / steady mu3 =", pbe::moment(y.slice(0, 1, 101, 1), grid, 3.0).reshape({-1}).select(0, 0).item<double>() / steady_mu3, " c =", y.select(0, 0).reshape({-1}).select(0, 0));
   }
 }

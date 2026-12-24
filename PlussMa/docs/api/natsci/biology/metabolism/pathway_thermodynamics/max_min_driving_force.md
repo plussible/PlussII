@@ -87,10 +87,10 @@ int main() {
   pth::Pathway path{.stoichiometry = stoich, .dg0 = pluss::make_series({5.0, -10.0}), .c_min = {1e-6, 1e-6, 1e-6}, .c_max = {1e-2, 1e-2, 1e-2}};
   const auto r = pth::max_min_driving_force(path);
   out.writeln("MDF =", r.mdf, " closed =", (5.0 + rt * std::log(1e4)) / 2.0);
-  out.writeln("driving forces =", pluss::make_series(r.driving_force).items<double>());
-  out.writeln("shadow prices  =", pluss::make_series(r.shadow_price).items<double>());
+  out.writeln("driving forces =", pluss::make_series(r.driving_force));
+  out.writeln("shadow prices  =", pluss::make_series(r.shadow_price));
   out.print_defaults(PrintOptions{}.sci(3));
-  out.writeln("concentrations A, B, C (M) =", pluss::make_series(r.ln_concentration).exp().items<double>());
+  out.writeln("concentrations A, B, C (M) =", pluss::make_series(r.ln_concentration).exp());
 }
 ```
 
@@ -158,7 +158,7 @@ int main() {
   const auto r = pth::max_min_driving_force(path);
   const auto c = pluss::make_series(r.ln_concentration).exp();
   out.writeln("MDF =", r.mdf, " closed =", -20.0 + rt * std::log(10.0) + rt * std::log(1e4));
-  out.writeln("ATP / ADP =", c.items<double>()[2] / c.items<double>()[3]);
+  out.writeln("ATP / ADP =", c.items<double>()[2] / c.reshape({-1}).select(0, 3));
 }
 ```
 

@@ -13,5 +13,5 @@ int main() {
     return pluss::series::pile({pluss::series::unite({z, f, f.mul(2.0)}, -1), pluss::series::unite({s, z.add(0.3), z}, -1), pluss::series::unite({z, s.mul(0.5), z.add(0.8)}, -1)}, -2);
   };
   const auto grad = demo::lambda_gradient(matrix_fn, pluss::make_series({0.4, 1.5}));
-  out.writeln("d lambda / d (survival, fertility) =", grad.items<double>());
+  out.writeln("d lambda / d (survival, fertility) =", grad);
 }

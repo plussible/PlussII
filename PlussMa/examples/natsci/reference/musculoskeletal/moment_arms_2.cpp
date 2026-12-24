@@ -12,5 +12,5 @@ int main() {
   const auto q = pluss::make_series({0.0, 0.5, 1.0, 1.5}).unsqueeze(-1);
   const auto r = ms::moment_arms(moments, q);
   out.writeln("shape =", r.sizes());
-  out.writeln("flexor arms =", r.select(1, 0).reshape({4}).items<double>(), " extensor arms =", r.select(1, 1).reshape({4}).items<double>());
+  out.writeln("flexor arms =", r.select(1, 0).reshape({4}), " extensor arms =", r.select(1, 1).reshape({4}));
 }

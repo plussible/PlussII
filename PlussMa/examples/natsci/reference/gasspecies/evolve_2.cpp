@@ -17,7 +17,6 @@ int main() {
   namespace spatial = common::spatial;
   using common::ScalarQuantity;
   using common::SeriesQuantity;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
   const auto f64 = pluss::ScalarType::Float64;
   // a periodic grid of n cells over the given length
@@ -50,7 +49,7 @@ int main() {
     return species::make(flow, binary(x.sin().mul(0.3).add(0.5)), grid);
   };
   // the mean of a quantity over the cells, and its largest departure from that mean
-  const auto spread = [&](const pluss::Series &s) { return flat(s.amax().sub(s.amin()))[0]; };
+  const auto spread = [&](const pluss::Series &s) { return s.amax().sub(s.amin()).reshape({-1}).select(0, 0).item<double>(); };
   out.print_defaults(PrintOptions{}.sci(6));
   const auto grid = make_grid(cells, 1e-3);
   const auto flow = build(grid, pluss::series::full({cells}, 1.16, f64), pluss::series::zeros({cells}, f64), pluss::series::full({cells}, 1e5, f64));
@@ -58,7 +57,7 @@ int main() {
   const auto tr = air(flow.density().si_value());
   species::Options options;
   options.transport = &tr;
-  const auto width = seconds(0.5 * flat(species::limits(s, grid, {}, options).allowed.si_value().amin())[0]);
+  const auto width = seconds(0.5 * species::limits(s, grid, {}, options).allowed.si_value().amin().reshape({-1}).select(0, 0).item<double>());
   const std::int64_t steps = 400;
   const auto path = species::evolve(s, grid, seconds(0.0), width, steps, {}, options);
   const auto de = path.trajectory.state().get<gas::Density>("density").si_value();

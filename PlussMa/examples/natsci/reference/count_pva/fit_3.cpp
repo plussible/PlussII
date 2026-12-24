@@ -18,6 +18,6 @@ int main() {
   const auto sparse = pluss::series::where(keep, counts, counts.mul(0.0).add(nan));
   const auto f = pva::fit(sparse);
   out.writeln("mu =", f.parameters.mu, " sigma2 =", f.parameters.sigma2, " eta2 =", f.parameters.eta2);
-  out.writeln("smoothed sd at steps 0..5 after the first census =", f.smoothed_sd.slice(0, 0, 6, 1).items<double>());
+  out.writeln("smoothed sd at steps 0..5 after the first census =", f.smoothed_sd.slice(0, 0, 6, 1));
   out.writeln("filtered ln N at the last census =", f.filtered_mean, " variance", f.filtered_var);
 }

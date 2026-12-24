@@ -94,10 +94,10 @@ int main() {
   const auto recruits = pluss::series::randn({600}, f64, 5).mul(0.8).add(3.0);
   const vr::Observations data{.size = z, .next_size = next, .survived = alive, .offspring = count, .recruit_size = recruits};
   const auto f = vr::fit(data);
-  out.writeln("survival  =", f.survival.coefficients.items<double>(), " true [-3, 0.7]");
-  out.writeln("growth    =", f.growth.coefficients.items<double>(), " true [1, 0.8]");
+  out.writeln("survival  =", f.survival.coefficients, " true [-3, 0.7]");
+  out.writeln("growth    =", f.growth.coefficients, " true [1, 0.8]");
   out.writeln("growth sd =", f.growth_sd, " true 0.6");
-  out.writeln("fecundity =", f.fecundity.coefficients.items<double>(), " true [-1.5, 0.35]");
+  out.writeln("fecundity =", f.fecundity.coefficients, " true [-1.5, 0.35]");
   out.writeln("recruits  =", f.recruit_mean, f.recruit_sd, " true 3, 0.8");
 }
 ```
@@ -147,8 +147,8 @@ int main() {
   const auto recruits = pluss::series::randn({600}, f64, 5).mul(0.8).add(3.0);
   const vr::Observations data{.size = z, .next_size = next, .survived = alive, .offspring = count, .recruit_size = recruits};
   const auto f = vr::fit(data, true);
-  out.writeln("survival coefficients =", f.survival.coefficients.items<double>());
-  out.writeln("standard errors       =", f.survival.std_errors.items<double>());
+  out.writeln("survival coefficients =", f.survival.coefficients);
+  out.writeln("standard errors       =", f.survival.std_errors);
   out.writeln("quadratic_survival    =", f.quadratic_survival);
 }
 ```
@@ -196,7 +196,7 @@ int main() {
     const auto recruits = pluss::series::randn({600}, f64, 5).mul(0.8).add(3.0);
     const vr::Observations data{.size = z, .next_size = next, .survived = alive, .offspring = count, .recruit_size = recruits};
     const auto f = vr::fit(data);
-    out.writeln("n =", n, " growth slope =", f.growth.coefficients.items<double>()[1], "+/-", f.growth.std_errors.items<double>()[1]);
+    out.writeln("n =", n, " growth slope =", f.growth.coefficients.reshape({-1}).select(0, 1), "+/-", f.growth.std_errors.reshape({-1}).select(0, 1));
   }
 }
 ```

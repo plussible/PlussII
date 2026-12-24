@@ -15,7 +15,6 @@ int main() {
   using common::ScalarQuantity;
   using common::SeriesQuantity;
   const double two_pi = 2.0 * std::numbers::pi;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto density = ScalarQuantity<fluids::Density>::from_si(1.0);
   const auto viscosity = ScalarQuantity<fluids::KinematicViscosity>::from_si(0.1);
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
@@ -53,5 +52,5 @@ int main() {
   const auto t0 = rans::initial_transport(closure, viscosity, st);
   const auto distance = pluss::series::ones({16, 16}, pluss::ScalarType::Float64);
   const auto r = rans::advance(st, t0, grid, density, viscosity, closure, seconds(0.0), seconds(0.01), {}, {}, distance);
-  out.writeln("nu_tilde range after one step =", flat(r.transport.nu_tilde.amin())[0], flat(r.transport.nu_tilde.amax())[0], " start =", 0.3);
+  out.writeln("nu_tilde range after one step =", r.transport.nu_tilde.amin().reshape({-1}).select(0, 0), r.transport.nu_tilde.amax().reshape({-1}).select(0, 0), " start =", 0.3);
 }

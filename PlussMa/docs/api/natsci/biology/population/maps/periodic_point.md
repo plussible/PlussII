@@ -74,8 +74,8 @@ int main() {
   const auto f = [](const pluss::Series &x) { return maps::logistic(x, 2.8); };
   const auto df = [](const pluss::Series &x) { return maps::logistic_derivative(x, 2.8); };
   const auto c = maps::periodic_point(f, df, pluss::make_series({0.5}), 1);
-  out.writeln("point      =", c.point.items<double>(), " exact", 1.0 - 1.0 / 2.8);
-  out.writeln("multiplier =", c.multiplier.items<double>(), " exact", 2.0 - 2.8);
+  out.writeln("point      =", c.point, " exact", 1.0 - 1.0 / 2.8);
+  out.writeln("multiplier =", c.multiplier, " exact", 2.0 - 2.8);
   out.writeln("converged  =", c.converged);
 }
 ```
@@ -107,9 +107,9 @@ int main() {
   const auto f = [](const pluss::Series &x) { return maps::logistic(x, 3.2); };
   const auto df = [](const pluss::Series &x) { return maps::logistic_derivative(x, 3.2); };
   const auto c = maps::periodic_point(f, df, pluss::make_series({0.8}), 2);
-  out.writeln("point 1    =", c.point.items<double>());
-  out.writeln("point 2    =", f(c.point).items<double>());
-  out.writeln("multiplier =", c.multiplier.items<double>(), " exact", 4.0 + 2.0 * 3.2 - 3.2 * 3.2);
+  out.writeln("point 1    =", c.point);
+  out.writeln("point 2    =", f(c.point));
+  out.writeln("multiplier =", c.multiplier, " exact", 4.0 + 2.0 * 3.2 - 3.2 * 3.2);
 }
 ```
 
@@ -140,8 +140,8 @@ int main() {
   const auto f = [](const pluss::Series &x) { return maps::logistic(x, 3.9); };
   const auto df = [](const pluss::Series &x) { return maps::logistic_derivative(x, 3.9); };
   const auto c = maps::periodic_point(f, df, pluss::make_series({0.6, 0.7, 0.8}), 1);
-  out.writeln("point      =", c.point.items<double>(), " exact", 1.0 - 1.0 / 3.9);
-  out.writeln("multiplier =", c.multiplier.items<double>(), " exact", 2.0 - 3.9);
+  out.writeln("point      =", c.point, " exact", 1.0 - 1.0 / 3.9);
+  out.writeln("multiplier =", c.multiplier, " exact", 2.0 - 3.9);
 }
 ```
 

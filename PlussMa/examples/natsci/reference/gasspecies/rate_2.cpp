@@ -17,7 +17,6 @@ int main() {
   namespace spatial = common::spatial;
   using common::ScalarQuantity;
   using common::SeriesQuantity;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
   const auto f64 = pluss::ScalarType::Float64;
   // a periodic grid of n cells over the given length
@@ -50,7 +49,7 @@ int main() {
     return species::make(flow, binary(x.sin().mul(0.3).add(0.5)), grid);
   };
   // the mean of a quantity over the cells, and its largest departure from that mean
-  const auto spread = [&](const pluss::Series &s) { return flat(s.amax().sub(s.amin()))[0]; };
+  const auto spread = [&](const pluss::Series &s) { return s.amax().sub(s.amin()).reshape({-1}).select(0, 0).item<double>(); };
   out.print_defaults(PrintOptions{}.sci(3));
   const auto grid = make_grid(cells, 1.0);
   const auto s = wave(grid);
@@ -60,7 +59,7 @@ int main() {
   const auto with = species::rate(s, grid, {}, options).partial_density.si_value().select(0, 0);
   const auto without = species::rate(s, grid).partial_density.si_value().select(0, 0);
   const auto extra = with.sub(without);
-  out.writeln("sum of the diffusion rate over the grid =", flat(extra.sum())[0], " largest =", flat(extra.abs().amax())[0]);
+  out.writeln("sum of the diffusion rate over the grid =", extra.sum().reshape({-1}).select(0, 0), " largest =", extra.abs().amax().reshape({-1}).select(0, 0));
   const auto y = species::mass_fractions(s, grid).select(0, 0).sub(0.5);
-  out.writeln("largest diffusion rate / (rho (2 pi)^2 (Y - 0.5)) =", flat(extra.abs().amax().div(y.abs().amax()).div(1.16 * 4.0 * std::numbers::pi * std::numbers::pi))[0], "m^2/s");
+  out.writeln("largest diffusion rate / (rho (2 pi)^2 (Y - 0.5)) =", extra.abs().amax().div(y.abs().amax()).div(1.16 * 4.0 * std::numbers::pi * std::numbers::pi).reshape({-1}).select(0, 0), "m^2/s");
 }

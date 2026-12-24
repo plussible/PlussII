@@ -52,9 +52,9 @@ int main() {
   OutputEngine out;
   out.print_defaults(PrintOptions{}.fixed(3));
   const auto lambda = pluss::make_series({1.5, 2.5, 3.5, 4.0});
-  out.writeln("stretch =", lambda.items<double>());
-  out.writeln("Gent    =", tis::uniaxial_stress(tis::gent(40.0, 20.0), lambda).items<double>());
-  out.writeln("neo-Hookean =", tis::uniaxial_stress(tis::neo_hookean(40.0), lambda).items<double>());
+  out.writeln("stretch =", lambda);
+  out.writeln("Gent    =", tis::uniaxial_stress(tis::gent(40.0, 20.0), lambda));
+  out.writeln("neo-Hookean =", tis::uniaxial_stress(tis::neo_hookean(40.0), lambda));
 }
 ```
 
@@ -85,7 +85,7 @@ int main() {
   const auto lambda = pluss::make_series({1.2, 1.8, 2.5});
   const auto a = tis::uniaxial_stress(tis::gent(40.0, 1e6), lambda);
   const auto b = tis::uniaxial_stress(tis::neo_hookean(40.0), lambda);
-  out.writeln("relative difference =", a.sub(b).abs().div(b).items<double>());
+  out.writeln("relative difference =", a.sub(b).abs().div(b));
 }
 ```
 

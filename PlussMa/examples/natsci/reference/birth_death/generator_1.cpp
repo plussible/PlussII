@@ -12,6 +12,6 @@ int main() {
   const auto death = sizes.mul(0.5);                                                       // each individual dies at rate 0.5
   const auto q = bd::generator(birth, death);
   for (int n = 0; n < 6; ++n)
-    out.writeln("row", n, q.select(0, n).items<double>());
-  out.writeln("row sums =", q.sum(-1, false).items<double>());
+    out.writeln("row", n, q.select(0, n));
+  out.writeln("row sums =", q.sum(-1, false));
 }

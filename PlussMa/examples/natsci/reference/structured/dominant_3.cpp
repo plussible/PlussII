@@ -11,7 +11,7 @@ int main() {
   const auto survival = pluss::make_series({0.6, 0.5, 0.3,  0.6, 0.5, 0.3,  0.6, 0.5, 0.3}).reshape({3, 3});
   const auto m = st::leslie(fertility, survival);
   const auto e = st::dominant(m);
-  out.writeln("lambda =", e.lambda.items<double>(), " converged =", e.converged, " iterations =", e.iterations);
+  out.writeln("lambda =", e.lambda, " converged =", e.converged, " iterations =", e.iterations);
   const auto early = st::dominant(m, 1);
   out.writeln("with one iteration: converged =", early.converged);
 }

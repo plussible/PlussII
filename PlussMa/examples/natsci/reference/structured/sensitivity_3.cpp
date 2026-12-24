@@ -11,6 +11,6 @@ int main() {
   const auto survival = pluss::make_series({0.6, 0.5, 0.3});
   const auto m = st::leslie(fertility, survival);
   const auto s = st::sensitivity(st::dominant(m));
-  out.writeln("fertility sensitivities =", s.select(0, 0).items<double>());
-  out.writeln("survival sensitivities  =", pluss::make_series({s.select(0, 1).select(0, 0).item<double>(), s.select(0, 2).select(0, 1).item<double>(), s.select(0, 3).select(0, 2).item<double>()}).items<double>());
+  out.writeln("fertility sensitivities =", s.select(0, 0));
+  out.writeln("survival sensitivities  =", pluss::make_series({s.select(0, 1).select(0, 0).item<double>(), s.select(0, 2).select(0, 1).item<double>(), s.select(0, 3).select(0, 2).item<double>()}));
 }

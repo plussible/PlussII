@@ -14,7 +14,6 @@ int main() {
   using common::ScalarQuantity;
   using common::SeriesQuantity;
   const double two_pi = 2.0 * std::numbers::pi;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto density = ScalarQuantity<fluids::Density>::from_si(1.0);
   const auto viscosity = ScalarQuantity<fluids::KinematicViscosity>::from_si(0.1);
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
@@ -48,5 +47,5 @@ int main() {
   out.print_defaults(PrintOptions{}.sci(3));
   const auto grid = periodic(16);
   const auto r = fluids::div_report(speed(vortex(grid, 0.1, 0.0)), grid);
-  out.writeln("mean =", flat(r.mean.si_value()), " rms =", flat(r.rms.si_value()), " largest =", flat(r.max_abs.si_value()));
+  out.writeln("mean =", r.mean.si_value(), " rms =", r.rms.si_value(), " largest =", r.max_abs.si_value());
 }

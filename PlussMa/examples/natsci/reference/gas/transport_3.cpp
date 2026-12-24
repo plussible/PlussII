@@ -15,7 +15,6 @@ int main() {
   namespace spatial = common::spatial;
   using common::ScalarQuantity;
   using common::SeriesQuantity;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
   const auto f64 = pluss::ScalarType::Float64;
   const double gamma = 1.4;  // the default ratio of specific heats
@@ -48,5 +47,5 @@ int main() {
   law.bulk_ratio = 0.6;
   law.prandtl = 1.0;
   const auto f = gas::transport(s, grid, gas::Model{}, law);
-  out.writeln("bulk / shear =", flat(f.bulk.si_value().div(f.shear.si_value()).amax())[0], " conductivity / (viscosity cp) =", flat(f.heat.si_value().div(f.shear.si_value()).amax().div(1.4 * 287.052874 / 0.4))[0]);
+  out.writeln("bulk / shear =", f.bulk.si_value().div(f.shear.si_value()).amax().reshape({-1}).select(0, 0), " conductivity / (viscosity cp) =", f.heat.si_value().div(f.shear.si_value()).amax().div(1.4 * 287.052874 / 0.4).reshape({-1}).select(0, 0));
 }

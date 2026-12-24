@@ -57,20 +57,19 @@ int main() {
   const auto length = [](const pluss::Series &s) { return SeriesQuantity<common::Length>::from_si(s); };
   const auto speed = [](const pluss::Series &s) { return SeriesQuantity<common::Speed>::from_si(s); };
   const auto number = [](const pluss::Series &s) { return SeriesQuantity<common::Dimensionless>::from_si(s); };
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto mu = ScalarQuantity<astro::GravParam>::from_si(3.986004418e14);  // the Earth, in m^3/s^2
   out.print_defaults(PrintOptions{}.fixed(6));
   const double a = 1.0e7, e = 0.3, zero = 0.0;
   const auto el = astro::make_elem(length(pluss::make_series({a})), number(pluss::make_series({e})), number(pluss::make_series({zero})), number(pluss::make_series({zero})), number(pluss::make_series({zero})), number(pluss::make_series({zero})));
   const auto ev = astro::ecc_vec(astro::from_elem(el, mu), mu).si_value();
-  out.writeln("e vector =", flat(ev), " length =", flat(ev.norm(2.0, -1, false)));
+  out.writeln("e vector =", ev, " length =", ev.norm(2.0, -1, false));
 }
 ```
 
 Output
 
 ```text
-e vector = [0.300000, 0.000000, 0.000000]  length = [0.300000]
+e vector = [[0.300000, 0.000000, 0.000000]]  length = [0.300000]
 ```
 <!-- /example -->
 
@@ -96,19 +95,18 @@ int main() {
   const auto length = [](const pluss::Series &s) { return SeriesQuantity<common::Length>::from_si(s); };
   const auto speed = [](const pluss::Series &s) { return SeriesQuantity<common::Speed>::from_si(s); };
   const auto number = [](const pluss::Series &s) { return SeriesQuantity<common::Dimensionless>::from_si(s); };
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto mu = ScalarQuantity<astro::GravParam>::from_si(3.986004418e14);  // the Earth, in m^3/s^2
   out.print_defaults(PrintOptions{}.sci(2));
   const double r = 7.0e6, v = std::sqrt(3.986004418e14 / r);
   const auto s = astro::make_state(length(pluss::make_series({r, 0.0, 0.0})), speed(pluss::make_series({0.0, v, 0.0})));
-  out.writeln("|e| =", flat(astro::ecc_vec(s, mu).si_value().norm(2.0, -1, false)));
+  out.writeln("|e| =", astro::ecc_vec(s, mu).si_value().norm(2.0, -1, false));
 }
 ```
 
 Output
 
 ```text
-|e| = [1.31e-16]
+|e| = 1.31e-16
 ```
 <!-- /example -->
 
@@ -134,12 +132,11 @@ int main() {
   const auto length = [](const pluss::Series &s) { return SeriesQuantity<common::Length>::from_si(s); };
   const auto speed = [](const pluss::Series &s) { return SeriesQuantity<common::Speed>::from_si(s); };
   const auto number = [](const pluss::Series &s) { return SeriesQuantity<common::Dimensionless>::from_si(s); };
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto mu = ScalarQuantity<astro::GravParam>::from_si(3.986004418e14);  // the Earth, in m^3/s^2
   out.print_defaults(PrintOptions{}.fixed(6));
   const auto s = astro::make_state(length(pluss::make_series({7000000.0, 100000.0, 200000.0, 9000000.0, -3000000.0, 1000000.0, 20000000.0, 5000000.0, -4000000.0}).reshape({3, 3})), speed(pluss::make_series({-300.0, 7400.0, 1200.0, 1000.0, 5000.0, -2000.0, -1500.0, 3000.0, 1000.0}).reshape({3, 3})));
-  out.writeln("|e vector| =", astro::ecc_vec(s, mu).si_value().norm(2.0, -1, false).items<double>());
-  out.writeln("eccentricity from to_elem =", astro::to_elem(s, mu).ecc().si_value().items<double>());
+  out.writeln("|e vector| =", astro::ecc_vec(s, mu).si_value().norm(2.0, -1, false));
+  out.writeln("eccentricity from to_elem =", astro::to_elem(s, mu).ecc().si_value());
 }
 ```
 

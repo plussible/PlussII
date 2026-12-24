@@ -93,7 +93,7 @@ int main() {
   const auto lower = pluss::make_series({0.0, 1.5, 3.0,  0.2, 0.3, 0.0,  0.0, 0.5, 0.8}).reshape({3, 3});
   const auto c = demo::ltre_fixed(a, lower);
   for (int i = 0; i < 3; ++i)
-    out.writeln(c.select(0, i).items<double>());
+    out.writeln(c.select(0, i));
 }
 ```
 
@@ -128,8 +128,8 @@ int main() {
   const auto treatments = a.mul(scale);
   const auto c = demo::ltre_fixed(treatments, a.unsqueeze(0).expand({3, 3, 3}).contiguous());
   out.writeln("shape =", c.sizes());
-  out.writeln("sum per lane =", c.sum(-1, false).sum(-1, false).items<double>());
-  out.writeln("lambda diff  =", st::dominant(treatments).lambda.sub(st::dominant(a).lambda).items<double>());
+  out.writeln("sum per lane =", c.sum(-1, false).sum(-1, false));
+  out.writeln("lambda diff  =", st::dominant(treatments).lambda.sub(st::dominant(a).lambda));
 }
 ```
 

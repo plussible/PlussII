@@ -16,5 +16,5 @@ int main() {
   const ef::ProgressData data{.times = times, .substrate = clean.add(pluss::series::randn({4, 10}, pluss::ScalarType::Float64, 11).mul(0.02)), .initial = initial};
   const ef::ProgressData exact{.times = times, .substrate = clean, .initial = initial};
   const auto fit = ef::fit_integrated(exact, ef::initial_guess(exact));
-  out.writeln("error of (Vmax, Km) =", fit.fit.beta.reshape({2}).sub(pluss::make_series({2.0, 5.0})).abs().items<double>(), " sum of squares =", fit.fit.sse.items<double>());
+  out.writeln("error of (Vmax, Km) =", fit.fit.beta.reshape({2}).sub(pluss::make_series({2.0, 5.0})).abs(), " sum of squares =", fit.fit.sse);
 }

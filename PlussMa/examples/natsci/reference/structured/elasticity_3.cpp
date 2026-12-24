@@ -12,5 +12,5 @@ int main() {
   const auto m = st::leslie(fertility, survival);
   const auto ee = st::elasticity(m, st::dominant(m));
   out.writeln("shape =", ee.sizes());
-  out.writeln("sum per lane =", ee.sum(-1, false).sum(-1, false).items<double>());
+  out.writeln("sum per lane =", ee.sum(-1, false).sum(-1, false));
 }

@@ -99,7 +99,6 @@ int main() {
   namespace spatial = common::spatial;
   using common::ScalarQuantity;
   using common::SeriesQuantity;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
   const auto f64 = pluss::ScalarType::Float64;
   const double gamma = 1.4;  // the default ratio of specific heats
@@ -129,16 +128,16 @@ int main() {
   const auto grid = make_grid(128, 1.0);
   const auto s = build(grid, pluss::series::full({128}, 1.225, f64), pluss::series::zeros({128}, f64), pluss::series::full({128}, 101325.0, f64));
   const auto l = gas::limits(s, grid);
-  out.writeln("acoustic =", flat(l.acoustic.si_value()), " 0.45 h / c =", 0.45 / 128.0 / std::sqrt(1.4 * 101325.0 / 1.225));
-  out.writeln("diffusion =", flat(l.diffusion.si_value()), " allowed =", flat(l.allowed.si_value()));
+  out.writeln("acoustic =", l.acoustic.si_value(), " 0.45 h / c =", 0.45 / 128.0 / std::sqrt(1.4 * 101325.0 / 1.225));
+  out.writeln("diffusion =", l.diffusion.si_value(), " allowed =", l.allowed.si_value());
 }
 ```
 
 Output
 
 ```text
-acoustic = [1.03311404e-05]  0.45 h / c = 1.03311404e-05
-diffusion = [inf]  allowed = [1.03311404e-05]
+acoustic = 1.03311404e-05  0.45 h / c = 1.03311404e-05
+diffusion = inf  allowed = 1.03311404e-05
 ```
 <!-- /example -->
 
@@ -165,7 +164,6 @@ int main() {
   namespace spatial = common::spatial;
   using common::ScalarQuantity;
   using common::SeriesQuantity;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
   const auto f64 = pluss::ScalarType::Float64;
   const double gamma = 1.4;  // the default ratio of specific heats
@@ -195,7 +193,7 @@ int main() {
   const auto grid = make_grid(128, 1.0);
   const auto at_rest = build(grid, pluss::series::full({128}, 1.225, f64), pluss::series::zeros({128}, f64), pluss::series::full({128}, 101325.0, f64));
   const auto moving = build(grid, pluss::series::full({128}, 1.225, f64), pluss::series::full({128}, 340.3, f64), pluss::series::full({128}, 101325.0, f64));
-  out.writeln("ratio =", flat(gas::limits(at_rest, grid).acoustic.si_value().div(gas::limits(moving, grid).acoustic.si_value()))[0], " (1 + 340.3/340.3 = 2)");
+  out.writeln("ratio =", gas::limits(at_rest, grid).acoustic.si_value().div(gas::limits(moving, grid).acoustic.si_value()).reshape({-1}).select(0, 0), " (1 + 340.3/340.3 = 2)");
 }
 ```
 
@@ -229,7 +227,6 @@ int main() {
   namespace spatial = common::spatial;
   using common::ScalarQuantity;
   using common::SeriesQuantity;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
   const auto f64 = pluss::ScalarType::Float64;
   const double gamma = 1.4;  // the default ratio of specific heats
@@ -263,7 +260,7 @@ int main() {
     const auto grid = make_grid(n, 1.0);
     const auto s = build(grid, pluss::series::full({n}, 1.225, f64), pluss::series::zeros({n}, f64), pluss::series::full({n}, 101325.0, f64));
     const auto l = gas::limits(s, grid, gas::Model{}, transport);
-    out.writeln("n =", n, " acoustic =", flat(l.acoustic.si_value()), " diffusion =", flat(l.diffusion.si_value()));
+    out.writeln("n =", n, " acoustic =", l.acoustic.si_value(), " diffusion =", l.diffusion.si_value());
   }
 }
 ```
@@ -271,9 +268,9 @@ int main() {
 Output
 
 ```text
-n = 64  acoustic = [2.06622808e-05]  diffusion = [1.12152100e-04]
-n = 128  acoustic = [1.03311404e-05]  diffusion = [2.80380249e-05]
-n = 256  acoustic = [5.16557021e-06]  diffusion = [7.00950623e-06]
+n = 64  acoustic = 2.06622808e-05  diffusion = 1.12152100e-04
+n = 128  acoustic = 1.03311404e-05  diffusion = 2.80380249e-05
+n = 256  acoustic = 5.16557021e-06  diffusion = 7.00950623e-06
 ```
 <!-- /example -->
 
@@ -300,7 +297,6 @@ int main() {
   namespace spatial = common::spatial;
   using common::ScalarQuantity;
   using common::SeriesQuantity;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
   const auto f64 = pluss::ScalarType::Float64;
   const double gamma = 1.4;  // the default ratio of specific heats
@@ -330,14 +326,14 @@ int main() {
   const auto grid = make_grid(64, 1.0);
   const auto s = build(grid, pluss::series::full({64}, 1.225, f64), pluss::series::zeros({64}, f64), pluss::series::full({64}, 101325.0, f64));
   const auto l = gas::limits(s, grid, gas::Model{}, gas::SutherlandLaw{});
-  out.writeln("acoustic =", flat(l.acoustic.si_value()), " diffusion =", flat(l.diffusion.si_value()));
+  out.writeln("acoustic =", l.acoustic.si_value(), " diffusion =", l.diffusion.si_value());
 }
 ```
 
 Output
 
 ```text
-acoustic = [2.06622808e-05]  diffusion = [4.23832125e+00]
+acoustic = 2.06622808e-05  diffusion = 4.23832125e+00
 ```
 <!-- /example -->
 
@@ -364,7 +360,6 @@ int main() {
   namespace spatial = common::spatial;
   using common::ScalarQuantity;
   using common::SeriesQuantity;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
   const auto f64 = pluss::ScalarType::Float64;
   const double gamma = 1.4;  // the default ratio of specific heats

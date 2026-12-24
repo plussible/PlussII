@@ -12,5 +12,5 @@ int main() {
   const auto k2 = pluss::series::arange(0, 200, 1, pluss::ScalarType::Float64).mul(0.005).unsqueeze(0);
   const auto g = tur::growth_rate(j, pluss::make_series({1.0}), db, k2);
   out.writeln("shape =", g.sizes());
-  out.writeln("largest growth rate =", g.amax(-1, false).items<double>());
+  out.writeln("largest growth rate =", g.amax(-1, false));
 }

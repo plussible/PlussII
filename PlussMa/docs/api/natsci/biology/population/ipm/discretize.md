@@ -57,7 +57,7 @@ int main() {
   const auto mesh = ipm::mesh(-6.0, 10.0, 400);
   const auto a = ipm::discretize(kernel, mesh);
   out.writeln("shape =", a.sizes());
-  out.writeln("column sums at the centre of the mesh =", a.sum(-2, false).slice(0, 195, 200, 1).items<double>());
+  out.writeln("column sums at the centre of the mesh =", a.sum(-2, false).slice(0, 195, 200, 1));
 }
 ```
 
@@ -91,7 +91,7 @@ int main() {
   };
   const auto a = ipm::discretize(kernel, mesh);
   out.writeln("shape =", a.sizes());
-  out.writeln("mass at the middle node, per kernel =", a.select(2, 100).sum(-1, false).items<double>());
+  out.writeln("mass at the middle node, per kernel =", a.select(2, 100).sum(-1, false));
 }
 ```
 

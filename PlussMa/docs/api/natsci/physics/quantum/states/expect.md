@@ -55,7 +55,6 @@ using namespace pluss::tils;
 
 int main() {
   OutputEngine out;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto R = [](const pluss::Series &re) { return pluss::series::complex(re, pluss::series::zeros_like(re)); };  // a real array as complex amplitudes
   const auto C = [](const pluss::Series &re, const pluss::Series &im) { return pluss::series::complex(re, im); };
   const double s = std::sqrt(0.5);
@@ -68,14 +67,14 @@ int main() {
   const auto plus = quantum::ket(R(pluss::series::make({s, s})));        // (|0> + |1>) / sqrt 2
   const auto bell = quantum::ket(R(pluss::series::make({s, 0.0, 0.0, s})), {2, 2});  // (|00> + |11>) / sqrt 2
   out.print_defaults(PrintOptions{}.fixed(4));
-  out.writeln("|0> =", flat(quantum::expect(sz, zero).real()), " |1> =", flat(quantum::expect(sz, one).real()), " |+> =", flat(quantum::expect(sz, plus).real()));
+  out.writeln("|0> =", quantum::expect(sz, zero).real(), " |1> =", quantum::expect(sz, one).real(), " |+> =", quantum::expect(sz, plus).real());
 }
 ```
 
 Output
 
 ```text
-|0> = [1.0000]  |1> = [-1.0000]  |+> = [0.0000]
+|0> = 1.0000  |1> = -1.0000  |+> = 0.0000
 ```
 <!-- /example -->
 
@@ -96,7 +95,6 @@ using namespace pluss::tils;
 
 int main() {
   OutputEngine out;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto R = [](const pluss::Series &re) { return pluss::series::complex(re, pluss::series::zeros_like(re)); };  // a real array as complex amplitudes
   const auto C = [](const pluss::Series &re, const pluss::Series &im) { return pluss::series::complex(re, im); };
   const double s = std::sqrt(0.5);
@@ -109,14 +107,14 @@ int main() {
   const auto plus = quantum::ket(R(pluss::series::make({s, s})));        // (|0> + |1>) / sqrt 2
   const auto bell = quantum::ket(R(pluss::series::make({s, 0.0, 0.0, s})), {2, 2});  // (|00> + |11>) / sqrt 2
   out.print_defaults(PrintOptions{}.fixed(4));
-  out.writeln("<sx> in |+> =", flat(quantum::expect(sx, plus).real()), " <sy> in |+> =", flat(quantum::expect(sy, plus).real()));
+  out.writeln("<sx> in |+> =", quantum::expect(sx, plus).real(), " <sy> in |+> =", quantum::expect(sy, plus).real());
 }
 ```
 
 Output
 
 ```text
-<sx> in |+> = [1.0000]  <sy> in |+> = [0.0000]
+<sx> in |+> = 1.0000  <sy> in |+> = 0.0000
 ```
 <!-- /example -->
 
@@ -137,7 +135,6 @@ using namespace pluss::tils;
 
 int main() {
   OutputEngine out;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto R = [](const pluss::Series &re) { return pluss::series::complex(re, pluss::series::zeros_like(re)); };  // a real array as complex amplitudes
   const auto C = [](const pluss::Series &re, const pluss::Series &im) { return pluss::series::complex(re, im); };
   const double s = std::sqrt(0.5);
@@ -151,14 +148,14 @@ int main() {
   const auto bell = quantum::ket(R(pluss::series::make({s, 0.0, 0.0, s})), {2, 2});  // (|00> + |11>) / sqrt 2
   out.print_defaults(PrintOptions{}.fixed(4));
   const auto rho = quantum::op(quantum::density(zero).value().mul(0.5).add(quantum::density(one).value().mul(0.5)));
-  out.writeln("<sz> =", flat(quantum::expect(sz, rho).real()), " purity =", flat(quantum::purity(rho).real()));
+  out.writeln("<sz> =", quantum::expect(sz, rho).real(), " purity =", quantum::purity(rho).real());
 }
 ```
 
 Output
 
 ```text
-<sz> = [0.0000]  purity = [0.5000]
+<sz> = 0.0000  purity = 0.5000
 ```
 <!-- /example -->
 
@@ -179,7 +176,6 @@ using namespace pluss::tils;
 
 int main() {
   OutputEngine out;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto R = [](const pluss::Series &re) { return pluss::series::complex(re, pluss::series::zeros_like(re)); };  // a real array as complex amplitudes
   const auto C = [](const pluss::Series &re, const pluss::Series &im) { return pluss::series::complex(re, im); };
   const double s = std::sqrt(0.5);
@@ -195,7 +191,7 @@ int main() {
   const auto theta = pluss::series::make({0.0, 1.0, 2.0});
   const auto half = theta.mul(0.5).unsqueeze(-1);
   const auto amps = half.cos().mul(pluss::series::make({1.0, 0.0})).add(half.sin().mul(pluss::series::make({0.0, 1.0})));
-  out.writeln("<sz> =", flat(quantum::expect(sz, quantum::ket(R(amps))).real()), " cos theta =", flat(theta.cos()));
+  out.writeln("<sz> =", quantum::expect(sz, quantum::ket(R(amps))).real(), " cos theta =", theta.cos());
 }
 ```
 

@@ -14,5 +14,5 @@ int main() {
   };
   const auto a = ipm::discretize(kernel, mesh);
   out.writeln("shape =", a.sizes());
-  out.writeln("mass at the middle node, per kernel =", a.select(2, 100).sum(-1, false).items<double>());
+  out.writeln("mass at the middle node, per kernel =", a.select(2, 100).sum(-1, false));
 }

@@ -60,7 +60,7 @@ int main() {
   const auto f = [](const pluss::Series &x) { return maps::logistic(x, 3.2); };
   const auto a = maps::attractor(f, pluss::make_series({0.3}), 500, 8);
   out.writeln("shape =", a.sizes());
-  out.writeln("states =", a.select(0, 0).items<double>());
+  out.writeln("states =", a.select(0, 0));
 }
 ```
 
@@ -91,7 +91,7 @@ int main() {
   const auto f = [&](const pluss::Series &x) { return maps::logistic(x, r); };
   const auto a = maps::attractor(f, r.mul(0.0).add(0.3), 1000, 8);
   for (int i = 0; i < 4; ++i)
-    out.writeln("r =", r.select(0, i).item<double>(), " ", a.select(0, i).items<double>());
+    out.writeln("r =", r.select(0, i).item<double>(), " ", a.select(0, i));
 }
 ```
 
@@ -123,9 +123,9 @@ int main() {
   const auto r = pluss::series::linspace(2.5, 4.0, 7, pluss::ScalarType::Float64);
   const auto f = [&](const pluss::Series &x) { return maps::logistic(x, r); };
   const auto a = maps::attractor(f, r.mul(0.0).add(0.3), 1000, 200);
-  out.writeln("r   =", r.items<double>());
-  out.writeln("min =", a.amin(-1, false).items<double>());
-  out.writeln("max =", a.amax(-1, false).items<double>());
+  out.writeln("r   =", r);
+  out.writeln("min =", a.amin(-1, false));
+  out.writeln("max =", a.amax(-1, false));
 }
 ```
 

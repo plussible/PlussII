@@ -153,7 +153,7 @@ int main() {
   };
   const auto path = ch::simulate(rod, hold, pluss::make_series({0.0}), pluss::make_series({0.0}), 0.0, 3.0, 300);
   for (std::size_t i : {0, 30, 100, 300})
-    out.writeln("t =", path.times[i], " angle =", path.q[i].items<double>()[0]);
+    out.writeln("t =", path.times[i], " angle =", path.q[i].reshape({-1}).select(0, 0));
 }
 ```
 

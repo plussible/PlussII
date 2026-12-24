@@ -13,5 +13,5 @@ int main() {
   const auto qd = pluss::make_series({0.8 * std::cos(t)});
   const auto analytic = ms::muscle_tendon_velocity(moments, q(t), qd);
   const auto numeric = ms::muscle_tendon_length(moments, q(t + h)).sub(ms::muscle_tendon_length(moments, q(t - h))).div(2.0 * h);
-  out.writeln("difference =", analytic.sub(numeric).abs().items<double>());
+  out.writeln("difference =", analytic.sub(numeric).abs());
 }

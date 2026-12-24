@@ -10,7 +10,6 @@ using namespace pluss::tils;
 
 int main() {
   OutputEngine out;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto R = [](const pluss::Series &re) { return pluss::series::complex(re, pluss::series::zeros_like(re)); };  // a real array as complex amplitudes
   const auto C = [](const pluss::Series &re, const pluss::Series &im) { return pluss::series::complex(re, im); };
   const auto vec = [](const std::vector<double> &v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); };
@@ -26,5 +25,5 @@ int main() {
   const auto u = quantum::unitary(h, 2.5);
   const auto check = quantum::dag(u).value().matmul(u.value());
   const auto identity = pluss::series::eye(2, pluss::Config{}.with_dtype(pluss::ScalarType::Float64));
-  out.writeln("largest deviation from the identity =", flat(check.real().sub(identity).abs().amax())[0], " and in the imaginary part", flat(check.imag().abs().amax())[0]);
+  out.writeln("largest deviation from the identity =", check.real().sub(identity).abs().amax().reshape({-1}).select(0, 0), " and in the imaginary part", check.imag().abs().amax().reshape({-1}).select(0, 0));
 }

@@ -26,6 +26,6 @@ int main() {
     const auto recruits = pluss::series::randn({600}, f64, 5).mul(0.8).add(3.0);
     const vr::Observations data{.size = z, .next_size = next, .survived = alive, .offspring = count, .recruit_size = recruits};
     const auto f = vr::fit(data);
-    out.writeln("n =", n, " growth slope =", f.growth.coefficients.items<double>()[1], "+/-", f.growth.std_errors.items<double>()[1]);
+    out.writeln("n =", n, " growth slope =", f.growth.coefficients.reshape({-1}).select(0, 1), "+/-", f.growth.std_errors.reshape({-1}).select(0, 1));
   }
 }

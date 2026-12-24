@@ -60,7 +60,7 @@ int main() {
   OutputEngine out;
   out.print_defaults(PrintOptions{}.fixed(3));
   const auto c = hemo::bramwell_hill(pluss::make_series({4.909e-4}), 1060.0, pluss::make_series({2.2e-8}));
-  out.writeln("c =", c.items<double>(), "m/s");
+  out.writeln("c =", c, "m/s");
 }
 ```
 
@@ -89,8 +89,8 @@ int main() {
   const double e = 0.4e6, h = 1.5e-3, rho = 1060.0, r = 12.5e-3;
   const auto bh = hemo::bramwell_hill(pluss::make_series({std::numbers::pi * r * r}), rho, pluss::make_series({2.0 * std::numbers::pi * r * r * r / (e * h)}));
   const auto mk = hemo::moens_korteweg(e, h, rho, pluss::make_series({r}));
-  out.writeln("Bramwell-Hill  =", bh.items<double>());
-  out.writeln("Moens-Korteweg =", mk.items<double>());
+  out.writeln("Bramwell-Hill  =", bh);
+  out.writeln("Moens-Korteweg =", mk);
 }
 ```
 
@@ -120,9 +120,9 @@ int main() {
   const auto area = pluss::make_series({4.9e-4, 4.9e-4, 4.9e-4});
   const auto compliance = pluss::make_series({4.0e-8, 2.0e-8, 1.0e-8});
   out.print_defaults(PrintOptions{}.sci(1));
-  out.writeln("dA/dP =", compliance.items<double>());
+  out.writeln("dA/dP =", compliance);
   out.print_defaults(PrintOptions{}.fixed(3));
-  out.writeln("c     =", hemo::bramwell_hill(area, 1060.0, compliance).items<double>(), "m/s");
+  out.writeln("c     =", hemo::bramwell_hill(area, 1060.0, compliance), "m/s");
 }
 ```
 

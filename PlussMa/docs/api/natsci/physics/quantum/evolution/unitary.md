@@ -56,7 +56,6 @@ using namespace pluss::tils;
 
 int main() {
   OutputEngine out;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto R = [](const pluss::Series &re) { return pluss::series::complex(re, pluss::series::zeros_like(re)); };  // a real array as complex amplitudes
   const auto C = [](const pluss::Series &re, const pluss::Series &im) { return pluss::series::complex(re, im); };
   const auto vec = [](const std::vector<double> &v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); };
@@ -70,8 +69,8 @@ int main() {
   out.print_defaults(PrintOptions{}.fixed(8));
   const auto h = quantum::op(sx.value());
   const auto u = quantum::unitary(h, 1.0).value();
-  out.writeln("real part of the diagonal =", flat(u.real().diagonal(0, -2, -1)), " cos 1 =", std::cos(1.0));
-  out.writeln("imaginary part of the off-diagonal =", flat(u.imag().select(-2, 0).select(-1, 1)), " -sin 1 =", -std::sin(1.0));
+  out.writeln("real part of the diagonal =", u.real().diagonal(0, -2, -1), " cos 1 =", std::cos(1.0));
+  out.writeln("imaginary part of the off-diagonal =", u.imag().select(-2, 0).select(-1, 1), " -sin 1 =", -std::sin(1.0));
 }
 ```
 
@@ -79,7 +78,7 @@ Output
 
 ```text
 real part of the diagonal = [0.54030231, 0.54030231]  cos 1 = 0.54030231
-imaginary part of the off-diagonal = [-0.84147098]  -sin 1 = -0.84147098
+imaginary part of the off-diagonal = -0.84147098  -sin 1 = -0.84147098
 ```
 <!-- /example -->
 
@@ -101,7 +100,6 @@ using namespace pluss::tils;
 
 int main() {
   OutputEngine out;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto R = [](const pluss::Series &re) { return pluss::series::complex(re, pluss::series::zeros_like(re)); };  // a real array as complex amplitudes
   const auto C = [](const pluss::Series &re, const pluss::Series &im) { return pluss::series::complex(re, im); };
   const auto vec = [](const std::vector<double> &v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); };
@@ -117,7 +115,7 @@ int main() {
   const auto u = quantum::unitary(h, 2.5);
   const auto check = quantum::dag(u).value().matmul(u.value());
   const auto identity = pluss::series::eye(2, pluss::Config{}.with_dtype(pluss::ScalarType::Float64));
-  out.writeln("largest deviation from the identity =", flat(check.real().sub(identity).abs().amax())[0], " and in the imaginary part", flat(check.imag().abs().amax())[0]);
+  out.writeln("largest deviation from the identity =", check.real().sub(identity).abs().amax().reshape({-1}).select(0, 0), " and in the imaginary part", check.imag().abs().amax().reshape({-1}).select(0, 0));
 }
 ```
 
@@ -146,7 +144,6 @@ using namespace pluss::tils;
 
 int main() {
   OutputEngine out;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto R = [](const pluss::Series &re) { return pluss::series::complex(re, pluss::series::zeros_like(re)); };  // a real array as complex amplitudes
   const auto C = [](const pluss::Series &re, const pluss::Series &im) { return pluss::series::complex(re, im); };
   const auto vec = [](const std::vector<double> &v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); };
@@ -160,7 +157,7 @@ int main() {
   out.print_defaults(PrintOptions{}.fixed(8));
   const auto h = quantum::op(sx.value());
   const auto u = quantum::unitary(h, 1.0, 2.0).value();
-  out.writeln("diagonal =", flat(u.real().diagonal(0, -2, -1)), " cos 0.5 =", std::cos(0.5));
+  out.writeln("diagonal =", u.real().diagonal(0, -2, -1), " cos 0.5 =", std::cos(0.5));
 }
 ```
 
@@ -189,7 +186,6 @@ using namespace pluss::tils;
 
 int main() {
   OutputEngine out;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto R = [](const pluss::Series &re) { return pluss::series::complex(re, pluss::series::zeros_like(re)); };  // a real array as complex amplitudes
   const auto C = [](const pluss::Series &re, const pluss::Series &im) { return pluss::series::complex(re, im); };
   const auto vec = [](const std::vector<double> &v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); };
@@ -204,7 +200,7 @@ int main() {
   const auto k = vec({1.0, 2.0, 3.0});
   const auto hs = quantum::op(R(sx.value().real().unsqueeze(0).mul(k.reshape({3, 1, 1}))));
   const auto u = quantum::unitary(hs, 1.0).value();
-  out.writeln("U[0,0] =", flat(u.real().select(-2, 0).select(-1, 0)), " cos k =", flat(k.cos()));
+  out.writeln("U[0,0] =", u.real().select(-2, 0).select(-1, 0), " cos k =", k.cos());
 }
 ```
 
@@ -233,7 +229,6 @@ using namespace pluss::tils;
 
 int main() {
   OutputEngine out;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto R = [](const pluss::Series &re) { return pluss::series::complex(re, pluss::series::zeros_like(re)); };  // a real array as complex amplitudes
   const auto C = [](const pluss::Series &re, const pluss::Series &im) { return pluss::series::complex(re, im); };
   const auto vec = [](const std::vector<double> &v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); };

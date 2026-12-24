@@ -10,7 +10,7 @@ int main() {
   const auto omega = pluss::make_series({3.0, 3.0, 3.0});
   const auto zc = pluss::make_series({0.0, 0.1, 0.3});
   const auto z = hemo::windkessel3_impedance(omega, zc, 1.0, 0.5);
-  out.writeln("Zc   =", zc.items<double>());
-  out.writeln("Re Z =", z.re.items<double>());
-  out.writeln("Im Z =", z.im.items<double>());
+  out.writeln("Zc   =", zc);
+  out.writeln("Re Z =", z.re);
+  out.writeln("Im Z =", z.im);
 }

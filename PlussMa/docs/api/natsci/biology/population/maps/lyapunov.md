@@ -70,8 +70,8 @@ int main() {
   const auto r = pluss::make_series({2.8, 3.2, 3.5, 3.83, 3.9, 4.0});
   const auto f = [&](const pluss::Series &x) { return maps::logistic(x, r); };
   const auto df = [&](const pluss::Series &x) { return maps::logistic_derivative(x, r); };
-  out.writeln("r      =", r.items<double>());
-  out.writeln("lambda =", maps::lyapunov(f, df, r.mul(0.0).add(0.3123), 1000, 20000).items<double>());
+  out.writeln("r      =", r);
+  out.writeln("lambda =", maps::lyapunov(f, df, r.mul(0.0).add(0.3123), 1000, 20000));
   out.writeln("ln|2 - 2.8| =", std::log(0.8), " ln 2 =", std::log(2.0));
 }
 ```
@@ -104,9 +104,9 @@ int main() {
   const auto f = [&](const pluss::Series &x) { return maps::beverton_holt(x, r0, 1.0); };
   const auto df = [&](const pluss::Series &x) { return maps::beverton_holt_derivative(x, r0, 1.0); };
   const auto lam = maps::lyapunov(f, df, r0.mul(0.0).add(0.2), 500, 500);
-  out.writeln("R0     =", r0.items<double>());
-  out.writeln("lambda =", lam.items<double>());
-  out.writeln("-ln R0 =", r0.log().neg().items<double>());
+  out.writeln("R0     =", r0);
+  out.writeln("lambda =", lam);
+  out.writeln("-ln R0 =", r0.log().neg());
 }
 ```
 
@@ -138,7 +138,7 @@ int main() {
   const auto df = [](const pluss::Series &x) { return maps::logistic_derivative(x, 4.0); };
   const auto x0 = pluss::make_series({0.3123});
   for (std::int64_t steps : {100, 1000, 10000, 100000})
-    out.writeln("steps =", steps, " lambda =", maps::lyapunov(f, df, x0, 1000, steps).items<double>());
+    out.writeln("steps =", steps, " lambda =", maps::lyapunov(f, df, x0, 1000, steps));
   out.writeln("ln 2 =", std::log(2.0));
 }
 ```

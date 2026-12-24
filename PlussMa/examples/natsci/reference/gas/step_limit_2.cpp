@@ -15,7 +15,6 @@ int main() {
   namespace spatial = common::spatial;
   using common::ScalarQuantity;
   using common::SeriesQuantity;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
   const auto f64 = pluss::ScalarType::Float64;
   const double gamma = 1.4;  // the default ratio of specific heats
@@ -48,5 +47,5 @@ int main() {
   const auto p = pluss::series::full({2, 64}, 101325.0, f64);
   const auto energy = p.div(0.4).add(rho.mul(u).mul(u).mul(0.5));
   const auto s = gas::make(SeriesQuantity<gas::Density>::from_si(rho), SeriesQuantity<gas::MomDensity>::from_si(rho.mul(u).unsqueeze(1)), SeriesQuantity<gas::EnergyDensity>::from_si(energy), grid);
-  out.writeln("step limits =", flat(gas::step_limit(s, grid).si_value()));
+  out.writeln("step limits =", gas::step_limit(s, grid).si_value());
 }

@@ -65,8 +65,8 @@ int main() {
   out.print_defaults(PrintOptions{}.fixed(4));
   // r = 1, K = 10: the growth rate of N(t) when the delayed density equals the present one.
   const auto n = pluss::make_series({2.0, 5.0, 10.0});
-  out.writeln("N = N_delayed =", n.items<double>());
-  out.writeln("rate          =", delay::hutchinson_rate(n, n, 1.0, 10.0).items<double>());
+  out.writeln("N = N_delayed =", n);
+  out.writeln("rate          =", delay::hutchinson_rate(n, n, 1.0, 10.0));
 }
 ```
 
@@ -96,8 +96,8 @@ int main() {
   // The same population N = 5 against three delayed densities: a larger past density slows growth, and above K it reverses it.
   const auto n = pluss::make_series({5.0, 5.0, 5.0});
   const auto n_delayed = pluss::make_series({0.0, 10.0, 15.0});
-  out.writeln("N_delayed =", n_delayed.items<double>());
-  out.writeln("rate      =", delay::hutchinson_rate(n, n_delayed, 1.0, 10.0).items<double>());
+  out.writeln("N_delayed =", n_delayed);
+  out.writeln("rate      =", delay::hutchinson_rate(n, n_delayed, 1.0, 10.0));
 }
 ```
 
@@ -128,9 +128,9 @@ int main() {
   const auto n = pluss::make_series({1.0, 1.0, 1.0});
   const auto r = pluss::make_series({0.5, 1.0, 2.0});
   const auto k = pluss::make_series({4.0, 10.0, 100.0});
-  out.writeln("r    =", r.items<double>());
-  out.writeln("K    =", k.items<double>());
-  out.writeln("rate =", delay::hutchinson_rate(n, n, r, k).items<double>());
+  out.writeln("r    =", r);
+  out.writeln("K    =", k);
+  out.writeln("rate =", delay::hutchinson_rate(n, n, r, k));
 }
 ```
 

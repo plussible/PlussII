@@ -26,7 +26,7 @@ int main() {
   const auto recruits = pluss::series::randn({600}, f64, 5).mul(0.8).add(3.0);
   const vr::Observations data{.size = z, .next_size = next, .survived = alive, .offspring = count, .recruit_size = recruits};
   const auto f = vr::fit(data, true);
-  out.writeln("survival coefficients =", f.survival.coefficients.items<double>());
-  out.writeln("standard errors       =", f.survival.std_errors.items<double>());
+  out.writeln("survival coefficients =", f.survival.coefficients);
+  out.writeln("standard errors       =", f.survival.std_errors);
   out.writeln("quadratic_survival    =", f.quadratic_survival);
 }

@@ -65,7 +65,7 @@ int main() {
   const auto clean = enz::integrated_michaelis_menten(times.unsqueeze(0), initial.unsqueeze(-1), 2.0, 5.0);
   const ef::ProgressData data{.times = times, .substrate = clean.add(pluss::series::randn({4, 10}, pluss::ScalarType::Float64, 11).mul(0.02)), .initial = initial};
   const ef::ProgressData exact{.times = times, .substrate = clean, .initial = initial};
-  out.writeln("guess (Vmax, Km) =", ef::initial_guess(data).reshape({2}).items<double>(), " shape =", ef::initial_guess(data).sizes());
+  out.writeln("guess (Vmax, Km) =", ef::initial_guess(data).reshape({2}), " shape =", ef::initial_guess(data).sizes());
 }
 ```
 
@@ -100,7 +100,7 @@ int main() {
   const ef::ProgressData data{.times = times, .substrate = clean.add(pluss::series::randn({4, 10}, pluss::ScalarType::Float64, 11).mul(0.02)), .initial = initial};
   const ef::ProgressData exact{.times = times, .substrate = clean, .initial = initial};
   const auto g = ef::initial_guess(data, true);
-  out.writeln("guess (Vmax, Km, Kp) =", g.reshape({3}).items<double>(), " shape =", g.sizes());
+  out.writeln("guess (Vmax, Km, Kp) =", g.reshape({3}), " shape =", g.sizes());
 }
 ```
 
@@ -135,7 +135,7 @@ int main() {
   const ef::ProgressData data{.times = times, .substrate = clean.add(pluss::series::randn({4, 10}, pluss::ScalarType::Float64, 11).mul(0.02)), .initial = initial};
   const ef::ProgressData exact{.times = times, .substrate = clean, .initial = initial};
   const auto fit = ef::fit_integrated(exact, ef::initial_guess(exact));
-  out.writeln("fitted (Vmax, Km) =", fit.fit.beta.reshape({2}).items<double>(), " converged =", fit.fit.converged.items<double>());
+  out.writeln("fitted (Vmax, Km) =", fit.fit.beta.reshape({2}), " converged =", fit.fit.converged);
 }
 ```
 

@@ -70,7 +70,7 @@ int main() {
   const double lambda = 2.0, a = 0.05, c = 1.0, k = 0.8;
   const auto next = par::negative_binomial(pluss::make_series({100.0, 10.0}), lambda, a, c, k);
   const double escape = std::pow(1.0 + a * 10.0 / k, -k);
-  out.writeln("next =", next.items<double>());
+  out.writeln("next =", next);
   out.writeln("exact =", std::vector<double>{lambda * 100.0 * escape, c * 100.0 * (1.0 - escape)});
 }
 ```
@@ -99,9 +99,9 @@ int main() {
   OutputEngine out;
   out.print_defaults(PrintOptions{}.fixed(6));
   const auto state = pluss::make_series({100.0, 10.0});
-  out.writeln("Nicholson-Bailey =", par::nicholson_bailey(state, 2.0, 0.05, 1.0).items<double>());
+  out.writeln("Nicholson-Bailey =", par::nicholson_bailey(state, 2.0, 0.05, 1.0));
   for (double k : {1.0, 10.0, 100.0, 10000.0})
-    out.writeln("k =", k, " =", par::negative_binomial(state, 2.0, 0.05, 1.0, k).items<double>());
+    out.writeln("k =", k, " =", par::negative_binomial(state, 2.0, 0.05, 1.0, k));
 }
 ```
 

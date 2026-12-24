@@ -13,6 +13,6 @@ int main() {
   const auto export_flux = pluss::make_series({0.0, 0.0, 0.0, 1.0});
   for (const auto &c : {pluss::make_series({0.0, 1.0, 0.0, 0.0}), pluss::make_series({0.0, -1.0, 0.0, 0.0}), pluss::make_series({0.0, 1.0, 1.0, 0.0})}) {
     const auto s = met::flux_balance(net, c);
-    out.writeln("objective =", c.items<double>(), " optimum =", s.objective.item<double>(), " flux =", s.flux.items<double>());
+    out.writeln("objective =", c, " optimum =", s.objective.item<double>(), " flux =", s.flux);
   }
 }

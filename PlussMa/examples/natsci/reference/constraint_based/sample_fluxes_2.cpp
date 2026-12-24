@@ -14,5 +14,5 @@ int main() {
   const auto a = met::sample_fluxes(net, 2, 50, 10, 3), b = met::sample_fluxes(net, 2, 50, 10, 3), c = met::sample_fluxes(net, 2, 50, 10, 4);
   out.writeln("same seed, largest difference =", a.fluxes.sub(b.fluxes).abs().amax().item<double>());
   out.writeln("other seed, largest difference =", a.fluxes.sub(c.fluxes).abs().amax().item<double>());
-  out.writeln("Chebyshev centre =", a.chebyshev_centre.items<double>(), " margin =", a.chebyshev_radius);
+  out.writeln("Chebyshev centre =", a.chebyshev_centre, " margin =", a.chebyshev_radius);
 }

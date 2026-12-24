@@ -15,7 +15,6 @@ int main() {
   namespace spatial = common::spatial;
   using common::ScalarQuantity;
   using common::SeriesQuantity;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
   const auto f64 = pluss::ScalarType::Float64;
   const double gamma = 1.4;  // the default ratio of specific heats
@@ -50,11 +49,11 @@ int main() {
   const auto x = centres(n, length).mul(2.0 * std::numbers::pi / length);
   const auto rho0 = x.sin().mul(0.2).add(1.0);
   const auto initial = build(grid, rho0, pluss::series::full({n}, speed, f64), pluss::series::full({n}, 1e5, f64));
-  const auto limit = flat(gas::step_limit(initial, grid).si_value())[0];
+  const auto limit = gas::step_limit(initial, grid).si_value().reshape({-1}).select(0, 0).item<double>();
   const auto width = ScalarQuantity<common::Time>::from_si(0.9 * limit);
   const auto r = gas::step(initial, grid, width);
   const auto exact = x.sub(2.0 * std::numbers::pi * speed * width.si_value() / length).sin().mul(0.2).add(1.0);
   out.writeln("step =", width.si_value(), " flux evaluations =", r.flux_evaluations);
-  out.writeln("mass change =", flat(r.state.density().si_value().sum().sub(initial.density().si_value().sum()))[0], " energy change =", flat(r.state.energy().si_value().sum().sub(initial.energy().si_value().sum()))[0]);
-  out.writeln("largest difference of the density from the exact =", flat(r.state.density().si_value().sub(exact).abs().amax())[0]);
+  out.writeln("mass change =", r.state.density().si_value().sum().sub(initial.density().si_value().sum()).reshape({-1}).select(0, 0), " energy change =", r.state.energy().si_value().sum().sub(initial.energy().si_value().sum()).reshape({-1}).select(0, 0));
+  out.writeln("largest difference of the density from the exact =", r.state.density().si_value().sub(exact).abs().amax().reshape({-1}).select(0, 0));
 }

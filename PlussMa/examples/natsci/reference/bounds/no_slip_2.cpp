@@ -12,7 +12,6 @@ int main() {
   namespace spatial = common::spatial;
   using common::ScalarQuantity;
   using common::SeriesQuantity;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto density = ScalarQuantity<fluids::Density>::from_si(1.0);
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
   const auto pair = [](const pluss::Series &a, const pluss::Series &b) { return a.unsqueeze(0).unite(std::vector<pluss::Series>{b.unsqueeze(0)}, 0); };
@@ -32,6 +31,6 @@ int main() {
   options.projection.poisson.solve.max_iterations = 400;
   for (int k = 0; k < 80; ++k) st = fluids::advance(st, grid, bounds, density, nu, seconds(0.0005 * k), seconds(0.0005), options).state;
   const auto ux = st.velocity().si_value().select(0, 0);
-  out.writeln("x velocity, top row (middle column) =", flat(ux.select(0, 8).select(0, n - 1)), " bottom row =", flat(ux.select(0, 8).select(0, 0)));
-  out.writeln("x velocity down the middle column =", flat(ux.select(0, 8)));
+  out.writeln("x velocity, top row (middle column) =", ux.select(0, 8).select(0, n - 1), " bottom row =", ux.select(0, 8).select(0, 0));
+  out.writeln("x velocity down the middle column =", ux.select(0, 8));
 }

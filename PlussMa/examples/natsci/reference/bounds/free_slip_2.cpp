@@ -12,7 +12,6 @@ int main() {
   namespace spatial = common::spatial;
   using common::ScalarQuantity;
   using common::SeriesQuantity;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto density = ScalarQuantity<fluids::Density>::from_si(1.0);
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
   const auto pair = [](const pluss::Series &a, const pluss::Series &b) { return a.unsqueeze(0).unite(std::vector<pluss::Series>{b.unsqueeze(0)}, 0); };
@@ -28,6 +27,6 @@ int main() {
   const auto u = SeriesQuantity<common::Speed>::from_si(pair(ux, pluss::series::zeros_like(ux)));
   const auto bounds = fluids::flow_bounds(grid, {fluids::no_slip(low(0)), fluids::no_slip(high(0)), fluids::no_slip(low(1)), fluids::free_slip(high(1))});
   const auto w = fluids::vort(u, grid, bounds).si_value().select(0, 2);
-  out.writeln("vorticity, first row =", flat(w.select(0, 0)), " last row =", flat(w.select(0, ny - 1)));
+  out.writeln("vorticity, first row =", w.select(0, 0), " last row =", w.select(0, ny - 1));
   out.writeln("exact 2y - 2 at the first and last cell centres =", 2.0 * (0.5 / ny) - 2.0, 2.0 * (1.0 - 0.5 / ny) - 2.0);
 }

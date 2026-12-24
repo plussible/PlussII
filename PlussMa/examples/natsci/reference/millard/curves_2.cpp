@@ -12,6 +12,6 @@ int main() {
   out.writeln("velocity round trip error =", c->force_velocity_inverse(c->force_velocity(v)).sub(v).abs().amax().item<double>());
   const auto f = pluss::make_series({0.1, 0.5, 1.0, 1.5});
   out.print_defaults(PrintOptions{}.fixed(5));
-  out.writeln("tendon length at forces =", c->tendon_length_from_force(f).items<double>());
-  out.writeln("tendon stiffness there  =", c->tendon_stiffness(c->tendon_length_from_force(f)).items<double>());
+  out.writeln("tendon length at forces =", c->tendon_length_from_force(f));
+  out.writeln("tendon stiffness there  =", c->tendon_stiffness(c->tendon_length_from_force(f)));
 }

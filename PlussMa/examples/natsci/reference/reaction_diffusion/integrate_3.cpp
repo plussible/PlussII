@@ -11,5 +11,5 @@ int main() {
   const sp::Reaction growth = [](const pluss::Series &u) { return u.mul(u.neg().add(1.0)).mul(1.5); };
   const auto u0 = pluss::make_series({0.1}).expand({1, 40}).contiguous();
   const auto u = sp::integrate(u0, pluss::make_series({0.3}), g, growth, 0.0, 2.0, 500);
-  out.writeln("field =", u.select(1, 0).items<double>()[0], " closed =", 1.0 / (1.0 + 9.0 * std::exp(-3.0)));
+  out.writeln("field =", u.select(1, 0).reshape({-1}).select(0, 0), " closed =", 1.0 / (1.0 + 9.0 * std::exp(-3.0)));
 }

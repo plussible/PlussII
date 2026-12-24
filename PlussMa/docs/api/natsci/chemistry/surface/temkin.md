@@ -60,14 +60,13 @@ int main() {
   OutputEngine out;
   namespace chemistry = pluss::subsp::natsci::chemistry;
   namespace thermo = chemistry::thermo;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto f64 = pluss::ScalarType::Float64;
   const double gas_constant = thermo::gas_constant();
   out.print_defaults(PrintOptions{}.fixed(4));
   const auto p = pluss::series::make({1e2, 1e3, 1e4});
   const auto theta = chemistry::surface::temkin(p, 1e-3, 8000.0, 300.0);
-  out.writeln("coverage =", flat(theta));
-  out.writeln("difference per decade =", flat(theta)[1] - flat(theta)[0], flat(theta)[2] - flat(theta)[1], " (R T / b) ln 10 =", gas_constant * 300.0 / 8000.0 * std::log(10.0));
+  out.writeln("coverage =", theta);
+  out.writeln("difference per decade =", theta.reshape({-1}).select(0, 1).item<double>() - theta.reshape({-1}).select(0, 0).item<double>(), theta.reshape({-1}).select(0, 2).item<double>() - theta.reshape({-1}).select(0, 1).item<double>(), " (R T / b) ln 10 =", gas_constant * 300.0 / 8000.0 * std::log(10.0));
 }
 ```
 
@@ -97,12 +96,11 @@ int main() {
   OutputEngine out;
   namespace chemistry = pluss::subsp::natsci::chemistry;
   namespace thermo = chemistry::thermo;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto f64 = pluss::ScalarType::Float64;
   const double gas_constant = thermo::gas_constant();
   out.print_defaults(PrintOptions{}.fixed(6));
   const auto p = pluss::series::make({1000.0});
-  out.writeln("coverage at P = 1/A =", flat(chemistry::surface::temkin(p, 1e-3, 8000.0, 300.0)));
+  out.writeln("coverage at P = 1/A =", chemistry::surface::temkin(p, 1e-3, 8000.0, 300.0));
 }
 ```
 
@@ -131,13 +129,12 @@ int main() {
   OutputEngine out;
   namespace chemistry = pluss::subsp::natsci::chemistry;
   namespace thermo = chemistry::thermo;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto f64 = pluss::ScalarType::Float64;
   const double gas_constant = thermo::gas_constant();
   out.print_defaults(PrintOptions{}.fixed(4));
   const auto p = pluss::series::full({3}, 1e4, f64);
   const auto t = pluss::series::make({250.0, 300.0, 350.0});
-  out.writeln("coverage =", flat(chemistry::surface::temkin(p, 1e-3, 8000.0, t)));
+  out.writeln("coverage =", chemistry::surface::temkin(p, 1e-3, 8000.0, t));
 }
 ```
 

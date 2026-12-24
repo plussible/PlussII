@@ -16,7 +16,7 @@ int main() {
   const auto elasticity = pluss::make_series({-0.5, 0.0,   2.0, -1.0,   0.0, 1.5}).reshape({3, 2});
   const auto none = pluss::series::undefined();
   const auto s = ctl::steady_state(rates, stoich, pluss::make_series({1.0, 1.0}), none, none);
-  out.writeln("state =", s.state.items<double>(), " closed =", std::vector<double>{20.0 / 17.0, 16.0 / 17.0});
+  out.writeln("state =", s.state, " closed =", std::vector<double>{20.0 / 17.0, 16.0 / 17.0});
   out.writeln("converged =", s.converged, " iterations =", s.iterations);
   out.print_defaults(PrintOptions{}.sci(1));
   out.writeln("residual =", s.residual.item<double>());

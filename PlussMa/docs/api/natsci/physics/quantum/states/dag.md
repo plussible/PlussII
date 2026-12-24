@@ -47,7 +47,6 @@ using namespace pluss::tils;
 
 int main() {
   OutputEngine out;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto R = [](const pluss::Series &re) { return pluss::series::complex(re, pluss::series::zeros_like(re)); };  // a real array as complex amplitudes
   const auto C = [](const pluss::Series &re, const pluss::Series &im) { return pluss::series::complex(re, im); };
   const double s = std::sqrt(0.5);
@@ -61,14 +60,14 @@ int main() {
   const auto bell = quantum::ket(R(pluss::series::make({s, 0.0, 0.0, s})), {2, 2});  // (|00> + |11>) / sqrt 2
   out.print_defaults(PrintOptions{}.fixed(4));
   const auto d = quantum::dag(sy);
-  out.writeln("imaginary parts of sigma_y =", flat(sy.value().imag()), " of its adjoint =", flat(d.value().imag()));
+  out.writeln("imaginary parts of sigma_y =", sy.value().imag(), " of its adjoint =", d.value().imag());
 }
 ```
 
 Output
 
 ```text
-imaginary parts of sigma_y = [0.0000, -1.0000, 1.0000, 0.0000]  of its adjoint = [-0.0000, -1.0000, 1.0000, -0.0000]
+imaginary parts of sigma_y = [[0.0000, -1.0000], [1.0000, 0.0000]]  of its adjoint = [[-0.0000, -1.0000], [1.0000, -0.0000]]
 ```
 <!-- /example -->
 
@@ -89,7 +88,6 @@ using namespace pluss::tils;
 
 int main() {
   OutputEngine out;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto R = [](const pluss::Series &re) { return pluss::series::complex(re, pluss::series::zeros_like(re)); };  // a real array as complex amplitudes
   const auto C = [](const pluss::Series &re, const pluss::Series &im) { return pluss::series::complex(re, im); };
   const double s = std::sqrt(0.5);
@@ -103,14 +101,14 @@ int main() {
   const auto bell = quantum::ket(R(pluss::series::make({s, 0.0, 0.0, s})), {2, 2});  // (|00> + |11>) / sqrt 2
   out.print_defaults(PrintOptions{}.fixed(4));
   const auto a = quantum::op(C(pluss::series::make({{0.0, 0.0}, {0.0, 0.0}}), pluss::series::make({{0.0, 1.0}, {0.0, 0.0}})));
-  out.writeln("imaginary parts of A =", flat(a.value().imag()), " of the adjoint =", flat(quantum::dag(a).value().imag()));
+  out.writeln("imaginary parts of A =", a.value().imag(), " of the adjoint =", quantum::dag(a).value().imag());
 }
 ```
 
 Output
 
 ```text
-imaginary parts of A = [0.0000, 1.0000, 0.0000, 0.0000]  of the adjoint = [-0.0000, -0.0000, -1.0000, -0.0000]
+imaginary parts of A = [[0.0000, 1.0000], [0.0000, 0.0000]]  of the adjoint = [[-0.0000, -0.0000], [-1.0000, -0.0000]]
 ```
 <!-- /example -->
 
@@ -131,7 +129,6 @@ using namespace pluss::tils;
 
 int main() {
   OutputEngine out;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto R = [](const pluss::Series &re) { return pluss::series::complex(re, pluss::series::zeros_like(re)); };  // a real array as complex amplitudes
   const auto C = [](const pluss::Series &re, const pluss::Series &im) { return pluss::series::complex(re, im); };
   const double s = std::sqrt(0.5);
@@ -149,7 +146,7 @@ int main() {
   const auto ab = quantum::op(a.value().matmul(b.value()));
   const auto lhs = quantum::dag(ab).value();
   const auto rhs = quantum::dag(b).value().matmul(quantum::dag(a).value());
-  out.writeln("largest difference =", flat(lhs.sub(rhs).abs().amax())[0]);
+  out.writeln("largest difference =", lhs.sub(rhs).abs().amax().reshape({-1}).select(0, 0));
 }
 ```
 

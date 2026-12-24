@@ -14,8 +14,8 @@ int main() {
   const auto root = delay::rightmost_root(a, b, tau);
   const auto lambda = pluss::series::complex(root.re, root.im);
   const auto residual = lambda.add(a).add(lambda.mul(tau).neg().exp().mul(b)).abs();
-  out.writeln("Re lambda =", root.re.items<double>());
-  out.writeln("Im lambda =", root.im.items<double>());
+  out.writeln("Re lambda =", root.re);
+  out.writeln("Im lambda =", root.im);
   out.writeln("stable    =", root.re.lt(0.0).items<bool>());
-  out.writeln("residual  =", residual.items<double>());
+  out.writeln("residual  =", residual);
 }

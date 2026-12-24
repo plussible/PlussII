@@ -17,7 +17,7 @@ int main() {
   const ef::ProgressData exact{.times = times, .substrate = clean, .initial = initial};
   const auto guess = pluss::make_series({1.0, 3.0,   4.0, 20.0,   0.5, 1.0}).reshape({3, 2});
   const auto fit = ef::fit_integrated(data, guess);
-  out.writeln("fitted Vmax =", fit.fit.beta.select(1, 0).items<double>());
-  out.writeln("fitted Km   =", fit.fit.beta.select(1, 1).items<double>());
-  out.writeln("converged =", fit.fit.converged.items<double>());
+  out.writeln("fitted Vmax =", fit.fit.beta.select(1, 0));
+  out.writeln("fitted Km   =", fit.fit.beta.select(1, 1));
+  out.writeln("converged =", fit.fit.converged);
 }

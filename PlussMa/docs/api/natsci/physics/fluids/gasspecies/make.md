@@ -63,7 +63,6 @@ int main() {
   namespace spatial = common::spatial;
   using common::ScalarQuantity;
   using common::SeriesQuantity;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
   const auto f64 = pluss::ScalarType::Float64;
   // a periodic grid of n cells over the given length
@@ -96,13 +95,13 @@ int main() {
     return species::make(flow, binary(x.sin().mul(0.3).add(0.5)), grid);
   };
   // the mean of a quantity over the cells, and its largest departure from that mean
-  const auto spread = [&](const pluss::Series &s) { return flat(s.amax().sub(s.amin()))[0]; };
+  const auto spread = [&](const pluss::Series &s) { return s.amax().sub(s.amin()).reshape({-1}).select(0, 0).item<double>(); };
   out.print_defaults(PrintOptions{}.fixed(3));
   const auto grid = make_grid(8, 1.0);
   const auto flow = build(grid, pluss::series::full({8}, 1.16, f64), pluss::series::zeros({8}, f64), pluss::series::full({8}, 1e5, f64));
   const auto s = species::make(flow, binary(pluss::series::full({8}, 0.3, f64)), grid);
   const auto rho = s.partial_density().si_value();
-  out.writeln("partial density shape =", rho.sizes(), " first cell =", flat(rho.select(1, 0)), " sum =", flat(rho.sum(0, false).select(0, 0))[0]);
+  out.writeln("partial density shape =", rho.sizes(), " first cell =", rho.select(1, 0), " sum =", rho.sum(0, false).select(0, 0).reshape({-1}).select(0, 0));
 }
 ```
 
@@ -138,7 +137,6 @@ int main() {
   namespace spatial = common::spatial;
   using common::ScalarQuantity;
   using common::SeriesQuantity;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
   const auto f64 = pluss::ScalarType::Float64;
   // a periodic grid of n cells over the given length
@@ -171,13 +169,13 @@ int main() {
     return species::make(flow, binary(x.sin().mul(0.3).add(0.5)), grid);
   };
   // the mean of a quantity over the cells, and its largest departure from that mean
-  const auto spread = [&](const pluss::Series &s) { return flat(s.amax().sub(s.amin()))[0]; };
+  const auto spread = [&](const pluss::Series &s) { return s.amax().sub(s.amin()).reshape({-1}).select(0, 0).item<double>(); };
   out.print_defaults(PrintOptions{}.fixed(4));
   const auto grid = make_grid(cells, 1.0);
   const auto s = wave(grid);
   const auto given = binary(centres(cells, 1.0).mul(2.0 * std::numbers::pi).sin().mul(0.3).add(0.5));
-  out.writeln("nitrogen partial density, cells 0 and 16 =", flat(s.partial_density().si_value().select(0, 0).slice(0, 0, 17, 16)));
-  out.writeln("largest difference of the fractions read back =", flat(species::mass_fractions(s, grid).sub(given).abs().amax())[0]);
+  out.writeln("nitrogen partial density, cells 0 and 16 =", s.partial_density().si_value().select(0, 0).slice(0, 0, 17, 16));
+  out.writeln("largest difference of the fractions read back =", species::mass_fractions(s, grid).sub(given).abs().amax().reshape({-1}).select(0, 0));
 }
 ```
 
@@ -214,7 +212,6 @@ int main() {
   namespace spatial = common::spatial;
   using common::ScalarQuantity;
   using common::SeriesQuantity;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
   const auto f64 = pluss::ScalarType::Float64;
   // a periodic grid of n cells over the given length
@@ -247,7 +244,7 @@ int main() {
     return species::make(flow, binary(x.sin().mul(0.3).add(0.5)), grid);
   };
   // the mean of a quantity over the cells, and its largest departure from that mean
-  const auto spread = [&](const pluss::Series &s) { return flat(s.amax().sub(s.amin()))[0]; };
+  const auto spread = [&](const pluss::Series &s) { return s.amax().sub(s.amin()).reshape({-1}).select(0, 0).item<double>(); };
   out.print_defaults(PrintOptions{}.fixed(3));
   const auto grid = make_grid(8, 1.0);
   const auto rho = pluss::series::full({2, 8}, 1.16, f64);
@@ -258,7 +255,7 @@ int main() {
   const auto fractions = first.unsqueeze(1).unite(std::vector<pluss::Series>{first.neg().add(1.0).unsqueeze(1)}, 1);
   const auto s = species::make(flow, fractions, grid);
   out.writeln("fractions shape =", fractions.sizes(), " partial density shape =", s.partial_density().si_value().sizes());
-  out.writeln("species 0 of the two states =", flat(s.partial_density().si_value().select(1, 0).select(1, 0)));
+  out.writeln("species 0 of the two states =", s.partial_density().si_value().select(1, 0).select(1, 0));
 }
 ```
 
@@ -295,7 +292,6 @@ int main() {
   namespace spatial = common::spatial;
   using common::ScalarQuantity;
   using common::SeriesQuantity;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
   const auto f64 = pluss::ScalarType::Float64;
   // a periodic grid of n cells over the given length
@@ -328,7 +324,7 @@ int main() {
     return species::make(flow, binary(x.sin().mul(0.3).add(0.5)), grid);
   };
   // the mean of a quantity over the cells, and its largest departure from that mean
-  const auto spread = [&](const pluss::Series &s) { return flat(s.amax().sub(s.amin()))[0]; };
+  const auto spread = [&](const pluss::Series &s) { return s.amax().sub(s.amin()).reshape({-1}).select(0, 0).item<double>(); };
   out.print_defaults(PrintOptions{}.fixed(2));
   const auto grid = make_grid(4, 1.0);
   const auto flow = build(grid, pluss::series::full({4}, 1.16, f64), pluss::series::zeros({4}, f64), pluss::series::full({4}, 1e5, f64));

@@ -85,7 +85,6 @@ using namespace pluss::tils;
 
 int main() {
   OutputEngine out;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto R = [](const pluss::Series &re) { return pluss::series::complex(re, pluss::series::zeros_like(re)); };  // a real array as complex amplitudes
   const auto C = [](const pluss::Series &re, const pluss::Series &im) { return pluss::series::complex(re, im); };
   const auto vec = [](const std::vector<double> &v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); };
@@ -99,9 +98,9 @@ int main() {
   out.print_defaults(PrintOptions{}.fixed(6));
   const auto times = vec({0.0, 0.5, 1.0, 1.5, std::numbers::pi / 2.0, std::numbers::pi});
   const auto states = quantum::schrod(sx, zero, times);
-  out.writeln("probability of |1> =", flat(quantum::prob(states).select(-1, 1)));
-  out.writeln("sin^2 t            =", flat(times.sin().square()));
-  out.writeln("norm               =", flat(quantum::norm(states)));
+  out.writeln("probability of |1> =", quantum::prob(states).select(-1, 1));
+  out.writeln("sin^2 t            =", times.sin().square());
+  out.writeln("norm               =", quantum::norm(states));
 }
 ```
 
@@ -132,7 +131,6 @@ using namespace pluss::tils;
 
 int main() {
   OutputEngine out;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto R = [](const pluss::Series &re) { return pluss::series::complex(re, pluss::series::zeros_like(re)); };  // a real array as complex amplitudes
   const auto C = [](const pluss::Series &re, const pluss::Series &im) { return pluss::series::complex(re, im); };
   const auto vec = [](const std::vector<double> &v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); };
@@ -151,7 +149,7 @@ int main() {
     quantum::SolveOptions options;
     options.steps_per_span = steps;
     const auto states = quantum::schrod(driven, zero, times, options);
-    out.writeln(steps, "steps per interval: largest error =", flat(quantum::prob(states).select(-1, 1).sub(exact).abs().amax())[0]);
+    out.writeln(steps, "steps per interval: largest error =", quantum::prob(states).select(-1, 1).sub(exact).abs().amax().reshape({-1}).select(0, 0));
   }
 }
 ```
@@ -182,7 +180,6 @@ using namespace pluss::tils;
 
 int main() {
   OutputEngine out;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto R = [](const pluss::Series &re) { return pluss::series::complex(re, pluss::series::zeros_like(re)); };  // a real array as complex amplitudes
   const auto C = [](const pluss::Series &re, const pluss::Series &im) { return pluss::series::complex(re, im); };
   const auto vec = [](const std::vector<double> &v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); };
@@ -201,8 +198,8 @@ int main() {
   quantum::SolveOptions options;
   options.method = quantum::SolveMethod::Krylov;
   const auto states = quantum::schrod(h, site0, vec({0.0, 2.0}), options);
-  out.writeln("probabilities at time 2 =", flat(quantum::prob(states).select(0, 1)));
-  out.writeln("total probability =", flat(quantum::norm(states).square()));
+  out.writeln("probabilities at time 2 =", quantum::prob(states).select(0, 1));
+  out.writeln("total probability =", quantum::norm(states).square());
 }
 ```
 
@@ -232,7 +229,6 @@ using namespace pluss::tils;
 
 int main() {
   OutputEngine out;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto R = [](const pluss::Series &re) { return pluss::series::complex(re, pluss::series::zeros_like(re)); };
   const auto vec = [](const std::vector<double> &v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); };
   out.print_defaults(PrintOptions{}.sci(3));
@@ -249,7 +245,7 @@ int main() {
   adaptive.absolute_tolerance = 1e-12;
   const auto a = quantum::schrod(h, site0, times, krylov);
   const auto b = quantum::schrod(h, site0, times, adaptive);
-  out.writeln("largest difference between the Krylov and the adaptive Runge-Kutta amplitudes =", flat(a.value().sub(b.value()).abs().amax())[0]);
+  out.writeln("largest difference between the Krylov and the adaptive Runge-Kutta amplitudes =", a.value().sub(b.value()).abs().amax().reshape({-1}).select(0, 0));
 }
 ```
 
@@ -278,7 +274,6 @@ using namespace pluss::tils;
 
 int main() {
   OutputEngine out;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto R = [](const pluss::Series &re) { return pluss::series::complex(re, pluss::series::zeros_like(re)); };  // a real array as complex amplitudes
   const auto C = [](const pluss::Series &re, const pluss::Series &im) { return pluss::series::complex(re, im); };
   const auto vec = [](const std::vector<double> &v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); };

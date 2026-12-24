@@ -12,7 +12,7 @@ int main() {
   const auto f = [&](const pluss::Series &x) { return maps::logistic(x, r); };
   const auto df = [&](const pluss::Series &x) { return maps::logistic_derivative(x, r); };
   const auto c = maps::periodic_point(f, df, pluss::make_series({0.5}), 3);
-  out.writeln("r          =", r.items<double>());
+  out.writeln("r          =", r);
   out.print_defaults(PrintOptions{}.sci(2));
-  out.writeln("multiplier =", c.multiplier.items<double>());
+  out.writeln("multiplier =", c.multiplier);
 }

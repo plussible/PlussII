@@ -66,8 +66,8 @@ int main() {
   out.print_defaults(PrintOptions{}.fixed(8));
   // lambda + a + b e^{-lambda tau} = 0 with a = 0, b = pi/2, tau = 1: the root is exactly i pi/2, so the equilibrium sits on the stability boundary.
   const auto root = delay::rightmost_root(pluss::make_series({0.0}), pluss::make_series({std::numbers::pi / 2.0}), pluss::make_series({1.0}));
-  out.writeln("|real part|    =", root.re.abs().items<double>());
-  out.writeln("imaginary part =", root.im.items<double>(), " pi/2 =", std::numbers::pi / 2.0);
+  out.writeln("|real part|    =", root.re.abs());
+  out.writeln("imaginary part =", root.im, " pi/2 =", std::numbers::pi / 2.0);
 }
 ```
 
@@ -101,10 +101,10 @@ int main() {
   const auto root = delay::rightmost_root(a, b, tau);
   const auto lambda = pluss::series::complex(root.re, root.im);
   const auto residual = lambda.add(a).add(lambda.mul(tau).neg().exp().mul(b)).abs();
-  out.writeln("Re lambda =", root.re.items<double>());
-  out.writeln("Im lambda =", root.im.items<double>());
+  out.writeln("Re lambda =", root.re);
+  out.writeln("Im lambda =", root.im);
   out.writeln("stable    =", root.re.lt(0.0).items<bool>());
-  out.writeln("residual  =", residual.items<double>());
+  out.writeln("residual  =", residual);
 }
 ```
 
@@ -137,10 +137,10 @@ int main() {
   const auto tau = pluss::make_series({0.5, 1.0, 1.5, std::numbers::pi / 2.0, 1.8, 2.5});
   const auto zeros = tau.mul(0.0);
   const auto root = delay::rightmost_root(zeros, zeros.add(1.0), tau);
-  out.writeln("tau =", tau.items<double>());
-  out.writeln("Im  =", root.im.items<double>());
+  out.writeln("tau =", tau);
+  out.writeln("Im  =", root.im);
   out.print_defaults(PrintOptions{}.sci(3));
-  out.writeln("Re  =", root.re.items<double>());
+  out.writeln("Re  =", root.re);
 }
 ```
 

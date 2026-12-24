@@ -54,10 +54,10 @@ int main() {
   out.print_defaults(PrintOptions{}.fixed(4));
   const auto t = pluss::make_series({0.5, 0.1, 0.3, 0.6}).reshape({2, 2});
   const auto f = demo::fundamental_matrix(t);
-  out.writeln("N row 1 =", f.n.select(0, 0).items<double>());
-  out.writeln("N row 2 =", f.n.select(0, 1).items<double>());
-  out.writeln("expected lifetime =", f.expected_lifetime.items<double>());
-  out.writeln("lifetime variance =", f.lifetime_variance.items<double>());
+  out.writeln("N row 1 =", f.n.select(0, 0));
+  out.writeln("N row 2 =", f.n.select(0, 1));
+  out.writeln("expected lifetime =", f.expected_lifetime);
+  out.writeln("lifetime variance =", f.lifetime_variance);
 }
 ```
 
@@ -88,9 +88,9 @@ int main() {
   out.print_defaults(PrintOptions{}.fixed(4));
   const auto s = pluss::make_series({0.5, 0.8, 0.9});
   const auto f = demo::fundamental_matrix(s.reshape({3, 1, 1}));
-  out.writeln("s                 =", s.items<double>());
-  out.writeln("expected lifetime =", f.expected_lifetime.flatten().items<double>(), " exact", s.neg().add(1.0).reciprocal().items<double>());
-  out.writeln("lifetime variance =", f.lifetime_variance.flatten().items<double>(), " exact", s.div(s.neg().add(1.0).square()).items<double>());
+  out.writeln("s                 =", s);
+  out.writeln("expected lifetime =", f.expected_lifetime.flatten(), " exact", s.neg().add(1.0).reciprocal());
+  out.writeln("lifetime variance =", f.lifetime_variance.flatten(), " exact", s.div(s.neg().add(1.0).square()));
 }
 ```
 
@@ -121,8 +121,8 @@ int main() {
   const auto a = pluss::make_series({0.0, 1.5, 3.0,  0.4, 0.3, 0.0,  0.0, 0.5, 0.8}).reshape({3, 3});
   const auto mask = pluss::make_series({0.0, 1.0, 1.0,  0.0, 0.0, 0.0,  0.0, 0.0, 0.0}).reshape({3, 3});
   const auto f = demo::fundamental_matrix(a.sub(a.mul(mask)));
-  out.writeln("expected lifetime by starting stage =", f.expected_lifetime.items<double>());
-  out.writeln("time in each stage for a newborn    =", f.n.select(1, 0).items<double>());
+  out.writeln("expected lifetime by starting stage =", f.expected_lifetime);
+  out.writeln("time in each stage for a newborn    =", f.n.select(1, 0));
 }
 ```
 

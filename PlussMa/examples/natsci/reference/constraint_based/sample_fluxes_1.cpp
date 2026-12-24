@@ -13,7 +13,7 @@ int main() {
   const auto export_flux = pluss::make_series({0.0, 0.0, 0.0, 1.0});
   const auto s = met::sample_fluxes(net, 4, 500, 10, 7);
   out.writeln("samples shape =", s.fluxes.sizes());
-  out.writeln("mean flux =", s.fluxes.mean(1, false).mean(0, false).items<double>());
+  out.writeln("mean flux =", s.fluxes.mean(1, false).mean(0, false));
   out.writeln("closed mean uptake =", 194.6666666667 / 34.0);
   out.print_defaults(PrintOptions{}.sci(1));
   out.writeln("largest imbalance =", s.fluxes.matmul(stoich.t()).abs().amax().item<double>());

@@ -13,7 +13,6 @@ int main() {
   namespace spatial = common::spatial;
   using common::ScalarQuantity;
   using common::SeriesQuantity;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto density = ScalarQuantity<fluids::Density>::from_si(1.0);
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
   const auto pair = [](const pluss::Series &a, const pluss::Series &b) { return a.unsqueeze(0).unite(std::vector<pluss::Series>{b.unsqueeze(0)}, 0); };
@@ -42,5 +41,5 @@ int main() {
   options.projection.poisson.solve.check_interval = 1;
   options.projection.poisson.mean_tolerance = 1e-12;
   const auto r = fluids::advance(state, grid, bounds, density, viscosity, seconds(0.0), seconds(0.001), options, body);
-  out.writeln("largest change of the velocity =", flat(r.state.velocity().si_value().sub(state.velocity().si_value()).abs().amax())[0], " rate evaluations =", r.rate_evaluations);
+  out.writeln("largest change of the velocity =", r.state.velocity().si_value().sub(state.velocity().si_value()).abs().amax().reshape({-1}).select(0, 0), " rate evaluations =", r.rate_evaluations);
 }

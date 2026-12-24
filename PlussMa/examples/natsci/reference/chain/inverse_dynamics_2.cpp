@@ -13,5 +13,5 @@ int main() {
   const auto zero = pluss::make_series({0.0});
   const auto free_end = ch::inverse_dynamics(rod, zero, zero, zero);
   const auto loaded = ch::inverse_dynamics(rod, zero, zero, zero, pluss::make_series({0.0, -20.0}));
-  out.writeln("free end =", free_end.items<double>(), " loaded =", loaded.items<double>(), " difference", loaded.sub(free_end).items<double>(), " 20 l =", 20.0 * 0.6);
+  out.writeln("free end =", free_end, " loaded =", loaded, " difference", loaded.sub(free_end), " 20 l =", 20.0 * 0.6);
 }

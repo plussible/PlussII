@@ -80,9 +80,9 @@ int main() {
   const auto zero = pluss::make_series({0.0});
   const auto root = delay::rightmost_root(zero, pluss::make_series({r}), pluss::make_series({tau}));
   out.writeln("tau*             =", tau);
-  out.writeln("|real part|      =", root.re.abs().items<double>());
-  out.writeln("imaginary part   =", root.im.items<double>(), " (r =", r, ")");
-  out.writeln("period           =", root.im.reciprocal().mul(2.0 * std::numbers::pi).items<double>(), " 4 tau* =", 4.0 * tau);
+  out.writeln("|real part|      =", root.re.abs());
+  out.writeln("imaginary part   =", root.im, " (r =", r, ")");
+  out.writeln("period           =", root.im.reciprocal().mul(2.0 * std::numbers::pi), " 4 tau* =", 4.0 * tau);
 }
 ```
 

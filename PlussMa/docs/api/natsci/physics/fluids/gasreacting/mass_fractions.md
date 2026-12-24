@@ -59,7 +59,6 @@ int main() {
   namespace spatial = common::spatial;
   using common::ScalarQuantity;
   using common::SeriesQuantity;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
   const auto f64 = pluss::ScalarType::Float64;
   const double ru = 8.314462618;  // J/(mol K)
@@ -108,7 +107,7 @@ int main() {
   out.print_defaults(PrintOptions{}.fixed(4));
   const auto model = make_model();
   const auto s = start(model, uniform(1200.0), fractions());
-  out.writeln("fractions of cell 0 =", flat(reacting::mass_fractions(s, grid).select(1, 0)));
+  out.writeln("fractions of cell 0 =", reacting::mass_fractions(s, grid).select(1, 0));
 }
 ```
 
@@ -144,7 +143,6 @@ int main() {
   namespace spatial = common::spatial;
   using common::ScalarQuantity;
   using common::SeriesQuantity;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
   const auto f64 = pluss::ScalarType::Float64;
   const double ru = 8.314462618;  // J/(mol K)
@@ -194,7 +192,7 @@ int main() {
   const auto model = make_model();
   const auto s = start(model, uniform(1200.0), fractions());
   const auto r = reacting::react(s, grid, seconds(0.01), model);
-  const auto y0 = flat(reacting::mass_fractions(s, grid).select(1, 0)), y1 = flat(reacting::mass_fractions(r.state, grid).select(1, 0));
+  const auto y0 = reacting::mass_fractions(s, grid).select(1, 0).reshape({-1}).items<double>(), y1 = reacting::mass_fractions(r.state, grid).select(1, 0).reshape({-1}).items<double>();
   out.writeln("fractions after =", y1, " sum =", y1[0] + y1[1] + y1[2]);
   out.writeln("fuel used / oxidizer used =", (y0[0] - y1[0]) / (y0[1] - y1[1]), " 2/32 =", 2.0 / 32.0);
 }
@@ -233,7 +231,6 @@ int main() {
   namespace spatial = common::spatial;
   using common::ScalarQuantity;
   using common::SeriesQuantity;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
   const auto f64 = pluss::ScalarType::Float64;
   const double ru = 8.314462618;  // J/(mol K)
@@ -283,8 +280,8 @@ int main() {
   const auto model = make_model();
   const auto y = pluss::series::make({{0.05, 0.05, 0.05, 0.10, 0.10, 0.10}, {0.80, 0.80, 0.80, 0.70, 0.70, 0.70}, {0.15, 0.15, 0.15, 0.20, 0.20, 0.20}}).to(f64);
   const auto s = start(model, uniform(1200.0), y);
-  out.writeln("fuel =", flat(reacting::mass_fractions(s, grid).select(0, 0)));
-  out.writeln("sum =", flat(reacting::mass_fractions(s, grid).sum(0, false)));
+  out.writeln("fuel =", reacting::mass_fractions(s, grid).select(0, 0));
+  out.writeln("sum =", reacting::mass_fractions(s, grid).sum(0, false));
 }
 ```
 

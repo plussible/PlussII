@@ -59,7 +59,6 @@ using namespace pluss::tils;
 
 int main() {
   OutputEngine out;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto R = [](const pluss::Series &re) { return pluss::series::complex(re, pluss::series::zeros_like(re)); };  // a real array as complex amplitudes
   const auto C = [](const pluss::Series &re, const pluss::Series &im) { return pluss::series::complex(re, im); };
   const auto vec = [](const std::vector<double> &v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); };
@@ -76,7 +75,7 @@ int main() {
   const auto k1 = quantum::op(R(pluss::series::make({{0.0, std::sqrt(g)}, {0.0, 0.0}})));
   const auto damping = quantum::channel({k0, k1});
   out.writeln("number of Kraus operators =", damping.kraus().size());
-  out.writeln("populations after the channel (|0>, |1>) =", flat(quantum::apply(damping, one).value().real().diagonal(0, -2, -1)));
+  out.writeln("populations after the channel (|0>, |1>) =", quantum::apply(damping, one).value().real().diagonal(0, -2, -1));
 }
 ```
 
@@ -106,7 +105,6 @@ using namespace pluss::tils;
 
 int main() {
   OutputEngine out;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto R = [](const pluss::Series &re) { return pluss::series::complex(re, pluss::series::zeros_like(re)); };  // a real array as complex amplitudes
   const auto C = [](const pluss::Series &re, const pluss::Series &im) { return pluss::series::complex(re, im); };
   const auto vec = [](const std::vector<double> &v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); };
@@ -123,16 +121,16 @@ int main() {
   const auto ident = quantum::op(R(pluss::series::make({{1.0, 0.0}, {0.0, 1.0}})));
   const auto depol = quantum::channel({quantum::op(ident.value().mul(std::sqrt(1.0 - p))), quantum::op(sx.value().mul(std::sqrt(p / 3.0))), quantum::op(sy.value().mul(std::sqrt(p / 3.0))), quantum::op(sz.value().mul(std::sqrt(p / 3.0)))});
   const auto rho = quantum::apply(depol, zero);
-  out.writeln("rho =", flat(rho.value().real()), " trace =", flat(quantum::trace(rho).real()));
-  out.writeln("purity =", flat(quantum::purity(rho).real()));
+  out.writeln("rho =", rho.value().real(), " trace =", quantum::trace(rho).real());
+  out.writeln("purity =", quantum::purity(rho).real());
 }
 ```
 
 Output
 
 ```text
-rho = [0.8333, 0.0000, 0.0000, 0.1667]  trace = [1.0000]
-purity = [0.7222]
+rho = [[0.8333, 0.0000], [0.0000, 0.1667]]  trace = 1.0000
+purity = 0.7222
 ```
 <!-- /example -->
 
@@ -154,7 +152,6 @@ using namespace pluss::tils;
 
 int main() {
   OutputEngine out;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto R = [](const pluss::Series &re) { return pluss::series::complex(re, pluss::series::zeros_like(re)); };  // a real array as complex amplitudes
   const auto C = [](const pluss::Series &re, const pluss::Series &im) { return pluss::series::complex(re, im); };
   const auto vec = [](const std::vector<double> &v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); };
@@ -168,14 +165,14 @@ int main() {
   out.print_defaults(PrintOptions{}.fixed(4));
   const auto ident = quantum::op(R(pluss::series::make({{1.0, 0.0}, {0.0, 1.0}})));
   const auto same = quantum::channel({ident});
-  out.writeln("rho =", flat(quantum::apply(same, plus).value().real()));
+  out.writeln("rho =", quantum::apply(same, plus).value().real());
 }
 ```
 
 Output
 
 ```text
-rho = [0.5000, 0.5000, 0.5000, 0.5000]
+rho = [[0.5000, 0.5000], [0.5000, 0.5000]]
 ```
 <!-- /example -->
 
@@ -197,7 +194,6 @@ using namespace pluss::tils;
 
 int main() {
   OutputEngine out;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto R = [](const pluss::Series &re) { return pluss::series::complex(re, pluss::series::zeros_like(re)); };  // a real array as complex amplitudes
   const auto C = [](const pluss::Series &re, const pluss::Series &im) { return pluss::series::complex(re, im); };
   const auto vec = [](const std::vector<double> &v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); };

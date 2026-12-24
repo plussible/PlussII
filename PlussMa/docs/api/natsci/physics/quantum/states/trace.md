@@ -47,7 +47,6 @@ using namespace pluss::tils;
 
 int main() {
   OutputEngine out;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto R = [](const pluss::Series &re) { return pluss::series::complex(re, pluss::series::zeros_like(re)); };  // a real array as complex amplitudes
   const auto C = [](const pluss::Series &re, const pluss::Series &im) { return pluss::series::complex(re, im); };
   const double s = std::sqrt(0.5);
@@ -60,14 +59,14 @@ int main() {
   const auto plus = quantum::ket(R(pluss::series::make({s, s})));        // (|0> + |1>) / sqrt 2
   const auto bell = quantum::ket(R(pluss::series::make({s, 0.0, 0.0, s})), {2, 2});  // (|00> + |11>) / sqrt 2
   out.print_defaults(PrintOptions{}.fixed(4));
-  out.writeln("trace of 1 =", flat(quantum::trace(eye2).real()), " trace of sigma_z =", flat(quantum::trace(sz).real()));
+  out.writeln("trace of 1 =", quantum::trace(eye2).real(), " trace of sigma_z =", quantum::trace(sz).real());
 }
 ```
 
 Output
 
 ```text
-trace of 1 = [2.0000]  trace of sigma_z = [0.0000]
+trace of 1 = 2.0000  trace of sigma_z = 0.0000
 ```
 <!-- /example -->
 
@@ -88,7 +87,6 @@ using namespace pluss::tils;
 
 int main() {
   OutputEngine out;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto R = [](const pluss::Series &re) { return pluss::series::complex(re, pluss::series::zeros_like(re)); };  // a real array as complex amplitudes
   const auto C = [](const pluss::Series &re, const pluss::Series &im) { return pluss::series::complex(re, im); };
   const double s = std::sqrt(0.5);
@@ -101,14 +99,14 @@ int main() {
   const auto plus = quantum::ket(R(pluss::series::make({s, s})));        // (|0> + |1>) / sqrt 2
   const auto bell = quantum::ket(R(pluss::series::make({s, 0.0, 0.0, s})), {2, 2});  // (|00> + |11>) / sqrt 2
   out.print_defaults(PrintOptions{}.fixed(6));
-  out.writeln("trace =", flat(quantum::trace(quantum::density(plus)).real()), flat(quantum::trace(quantum::density(bell)).real()));
+  out.writeln("trace =", quantum::trace(quantum::density(plus)).real(), quantum::trace(quantum::density(bell)).real());
 }
 ```
 
 Output
 
 ```text
-trace = [1.000000] [1.000000]
+trace = 1.000000 1.000000
 ```
 <!-- /example -->
 
@@ -129,7 +127,6 @@ using namespace pluss::tils;
 
 int main() {
   OutputEngine out;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto R = [](const pluss::Series &re) { return pluss::series::complex(re, pluss::series::zeros_like(re)); };  // a real array as complex amplitudes
   const auto C = [](const pluss::Series &re, const pluss::Series &im) { return pluss::series::complex(re, im); };
   const double s = std::sqrt(0.5);
@@ -144,14 +141,14 @@ int main() {
   out.print_defaults(PrintOptions{}.fixed(4));
   const auto xy = quantum::op(sx.value().matmul(sy.value()));
   const auto xx = quantum::op(sx.value().matmul(sx.value()));
-  out.writeln("tr(sx sy) =", flat(quantum::trace(xy).abs()), " tr(sx sx) =", flat(quantum::trace(xx).real()));
+  out.writeln("tr(sx sy) =", quantum::trace(xy).abs(), " tr(sx sx) =", quantum::trace(xx).real());
 }
 ```
 
 Output
 
 ```text
-tr(sx sy) = [0.0000]  tr(sx sx) = [2.0000]
+tr(sx sy) = 0.0000  tr(sx sx) = 2.0000
 ```
 <!-- /example -->
 

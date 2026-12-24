@@ -71,20 +71,19 @@ int main() {
   using Velocity = mechanics::CoordinateRate<Coordinate>;
   using Momentum = mechanics::CanonicalMomentum<Coordinate>;
   using Time = SeriesQuantity<common::Time>;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   // one coordinate per state: a list of numbers becomes a column of shape [n, 1]
   const auto col = [](const std::vector<double> &v) { return pluss::series::make(v).to(pluss::ScalarType::Float64).reshape({static_cast<std::int64_t>(v.size()), 1}); };
   const auto energy = [](const pluss::Series &s) { return SeriesQuantity<common::Energy>::from_si(s); };
   out.print_defaults(PrintOptions{}.fixed(1));
   const auto s = mechanics::make_phase(SeriesQuantity<Coordinate>::from_si(col({1.0})), SeriesQuantity<Momentum>::from_si(col({0.0})));
-  out.writeln("dof =", s.dof(), " batch shape =", s.batch_shape(), " coordinate =", flat(s.coordinate().si_value()), " momentum =", flat(s.momentum().si_value()));
+  out.writeln("dof =", s.dof(), " batch shape =", s.batch_shape(), " coordinate =", s.coordinate().si_value(), " momentum =", s.momentum().si_value());
 }
 ```
 
 Output
 
 ```text
-dof = 1  batch shape = [1]  coordinate = [1.0]  momentum = [0.0]
+dof = 1  batch shape = [1]  coordinate = [[1.0]]  momentum = [[0.0]]
 ```
 <!-- /example -->
 
@@ -112,7 +111,6 @@ int main() {
   using Velocity = mechanics::CoordinateRate<Coordinate>;
   using Momentum = mechanics::CanonicalMomentum<Coordinate>;
   using Time = SeriesQuantity<common::Time>;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   // one coordinate per state: a list of numbers becomes a column of shape [n, 1]
   const auto col = [](const std::vector<double> &v) { return pluss::series::make(v).to(pluss::ScalarType::Float64).reshape({static_cast<std::int64_t>(v.size()), 1}); };
   const auto energy = [](const pluss::Series &s) { return SeriesQuantity<common::Energy>::from_si(s); };
@@ -153,7 +151,6 @@ int main() {
   using Velocity = mechanics::CoordinateRate<Coordinate>;
   using Momentum = mechanics::CanonicalMomentum<Coordinate>;
   using Time = SeriesQuantity<common::Time>;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   // one coordinate per state: a list of numbers becomes a column of shape [n, 1]
   const auto col = [](const std::vector<double> &v) { return pluss::series::make(v).to(pluss::ScalarType::Float64).reshape({static_cast<std::int64_t>(v.size()), 1}); };
   const auto energy = [](const pluss::Series &s) { return SeriesQuantity<common::Energy>::from_si(s); };
@@ -194,7 +191,6 @@ int main() {
   using Velocity = mechanics::CoordinateRate<Coordinate>;
   using Momentum = mechanics::CanonicalMomentum<Coordinate>;
   using Time = SeriesQuantity<common::Time>;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   // one coordinate per state: a list of numbers becomes a column of shape [n, 1]
   const auto col = [](const std::vector<double> &v) { return pluss::series::make(v).to(pluss::ScalarType::Float64).reshape({static_cast<std::int64_t>(v.size()), 1}); };
   const auto energy = [](const pluss::Series &s) { return SeriesQuantity<common::Energy>::from_si(s); };

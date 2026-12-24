@@ -57,9 +57,9 @@ int main() {
   namespace bz = pluss::subsp::math::bezier;
   const auto curve = ml::tendon_force_length();
   const auto x = pluss::make_series({0.98, 1.002, 1.02, 1.035, 1.049, 1.07});
-  out.writeln("length =", x.items<double>());
-  out.writeln("force  =", bz::value(curve, x).items<double>());
-  out.writeln("slope at unit force =", bz::evaluate(curve, pluss::make_series({1.049})).slope.items<double>(), " expected", 1.375 / 0.049);
+  out.writeln("length =", x);
+  out.writeln("force  =", bz::value(curve, x));
+  out.writeln("slope at unit force =", bz::evaluate(curve, pluss::make_series({1.049})).slope, " expected", 1.375 / 0.049);
 }
 ```
 
@@ -89,8 +89,8 @@ int main() {
   out.print_defaults(PrintOptions{}.fixed(4));
   namespace bz = pluss::subsp::math::bezier;
   const auto x = pluss::make_series({1.005, 1.02, 1.04, 1.06, 1.08});
-  out.writeln("default   =", bz::value(ml::tendon_force_length(), x).items<double>());
-  out.writeln("compliant =", bz::value(ml::tendon_force_length({.strain_at_one_force = 0.08}), x).items<double>());
+  out.writeln("default   =", bz::value(ml::tendon_force_length(), x));
+  out.writeln("compliant =", bz::value(ml::tendon_force_length({.strain_at_one_force = 0.08}), x));
 }
 ```
 
@@ -119,9 +119,9 @@ int main() {
   out.print_defaults(PrintOptions{}.fixed(5));
   namespace bz = pluss::subsp::math::bezier;
   const auto f = pluss::make_series({0.0, 0.2, 0.5, 1.0, 1.5});
-  out.writeln("force          =", f.items<double>());
-  out.writeln("length default =", bz::inverse(ml::tendon_force_length(), f).items<double>());
-  out.writeln("length longer toe =", bz::inverse(ml::tendon_force_length({.force_at_toe_end = 0.9}), f).items<double>());
+  out.writeln("force          =", f);
+  out.writeln("length default =", bz::inverse(ml::tendon_force_length(), f));
+  out.writeln("length longer toe =", bz::inverse(ml::tendon_force_length({.force_at_toe_end = 0.9}), f));
 }
 ```
 

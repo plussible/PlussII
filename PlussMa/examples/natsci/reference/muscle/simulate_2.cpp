@@ -14,5 +14,5 @@ int main() {
   const auto start = mus::isometric_equilibrium(a0, length, p);
   const auto path = mus::simulate(p, [&](double t) { return pluss::make_series({t < 0.3 ? 1.0 : 0.05}); }, [&](double) { return length; }, [&](double) { return zero; }, a0, start.norm_tendon_force, 0.0, 0.8, 400);
   for (std::size_t i : {100, 150, 200, 300, 400})
-    out.writeln("t =", path.times[i], " activation =", path.activation[i].items<double>(), " normalised tendon force =", path.norm_tendon_force[i].items<double>());
+    out.writeln("t =", path.times[i], " activation =", path.activation[i], " normalised tendon force =", path.norm_tendon_force[i]);
 }

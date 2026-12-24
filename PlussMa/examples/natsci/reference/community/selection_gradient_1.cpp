@@ -15,7 +15,7 @@ int main() {
     return alpha.mul(carrying(resident)).div(carrying(mutant)).neg().add(1.0);
   };
   const auto x = pluss::make_series({-1.0, -0.5, 0.0, 0.5, 1.0});
-  out.writeln("x        =", x.items<double>());
-  out.writeln("gradient =", com::selection_gradient(fitness, x).items<double>());
-  out.writeln("-x / sk^2 =", x.neg().div(sigma_k * sigma_k).items<double>());
+  out.writeln("x        =", x);
+  out.writeln("gradient =", com::selection_gradient(fitness, x));
+  out.writeln("-x / sk^2 =", x.neg().div(sigma_k * sigma_k));
 }

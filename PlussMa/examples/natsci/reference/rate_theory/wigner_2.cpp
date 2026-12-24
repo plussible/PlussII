@@ -13,12 +13,11 @@ int main() {
   namespace chemistry = pluss::subsp::natsci::chemistry;
   namespace rt = chemistry::rate_theory;
   namespace dynamics = pluss::subsp::natsci::common::dynamics;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto f64 = pluss::ScalarType::Float64;
   // exact SI constants for the checks that follow
   const double kb = 1.380649e-23, planck = 6.62607015e-34, avogadro = 6.02214076e23, gas = kb * avogadro, light = 2.99792458e10; // light in cm/s
   const double hc = planck * light; // J per cm^-1
   out.print_defaults(PrintOptions{}.fixed(5));
   const double x = hc * 1000.0 / (kb * 300.0);
-  out.writeln("x =", x, " 1 + x^2 / 24 =", 1.0 + x * x / 24.0, " wigner =", flat(rt::wigner(pluss::series::make({1000.0}), pluss::series::make({300.0})))[0]);
+  out.writeln("x =", x, " 1 + x^2 / 24 =", 1.0 + x * x / 24.0, " wigner =", rt::wigner(pluss::series::make({1000.0}), pluss::series::make({300.0})).reshape({-1}).select(0, 0));
 }

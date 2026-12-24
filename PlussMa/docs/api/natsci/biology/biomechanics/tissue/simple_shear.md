@@ -56,9 +56,9 @@ int main() {
   out.print_defaults(PrintOptions{}.fixed(4));
   const auto gamma = pluss::make_series({-0.5, 0.0, 0.25, 0.5, 1.0});
   const auto s = tis::simple_shear(tis::neo_hookean(40.0), gamma);
-  out.writeln("gamma  =", gamma.items<double>());
-  out.writeln("shear  =", s.shear_stress.items<double>());
-  out.writeln("normal =", s.normal_difference.items<double>());
+  out.writeln("gamma  =", gamma);
+  out.writeln("shear  =", s.shear_stress);
+  out.writeln("normal =", s.normal_difference);
 }
 ```
 
@@ -88,8 +88,8 @@ int main() {
   out.print_defaults(PrintOptions{}.fixed(3));
   const auto gamma = pluss::make_series({0.1, 0.4, 0.8, 1.2});
   const auto s = tis::simple_shear(tis::fung(10.0, 2.0), gamma);
-  out.writeln("shear stress   =", s.shear_stress.items<double>());
-  out.writeln("secant modulus =", s.shear_stress.div(gamma).items<double>());
+  out.writeln("shear stress   =", s.shear_stress);
+  out.writeln("secant modulus =", s.shear_stress.div(gamma));
 }
 ```
 
@@ -119,7 +119,7 @@ int main() {
   const auto gamma = pluss::make_series({0.2, 0.6, 1.0});
   for (const auto &model : {tis::neo_hookean(40.0), tis::mooney_rivlin(15.0, 5.0), tis::yeoh(20.0, -2.0, 0.3)}) {
     const auto s = tis::simple_shear(model, gamma);
-    out.writeln("ratio =", s.normal_difference.div(s.shear_stress).items<double>());
+    out.writeln("ratio =", s.normal_difference.div(s.shear_stress));
   }
 }
 ```

@@ -67,7 +67,6 @@ int main() {
   namespace spatial = common::spatial;
   using common::ScalarQuantity;
   using common::SeriesQuantity;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
   const auto f64 = pluss::ScalarType::Float64;
   // a periodic grid of n cells over the given length
@@ -100,14 +99,14 @@ int main() {
     return species::make(flow, binary(x.sin().mul(0.3).add(0.5)), grid);
   };
   // the mean of a quantity over the cells, and its largest departure from that mean
-  const auto spread = [&](const pluss::Series &s) { return flat(s.amax().sub(s.amin()))[0]; };
+  const auto spread = [&](const pluss::Series &s) { return s.amax().sub(s.amin()).reshape({-1}).select(0, 0).item<double>(); };
   out.print_defaults(PrintOptions{}.sci(1));
   const auto grid = make_grid(16, 1.0);
   const auto flow = build(grid, pluss::series::full({16}, 1.16, f64), pluss::series::zeros({16}, f64), pluss::series::full({16}, 1e5, f64));
   const auto s = species::make(flow, binary(pluss::series::full({16}, 0.4, f64)), grid);
   const auto tr = air(flow.density().si_value());
   const auto flux = species::diffusive_flux(s, grid, {}, tr).si_value();
-  out.writeln("shape =", flux.sizes(), " largest flux =", flat(flux.abs().amax())[0]);
+  out.writeln("shape =", flux.sizes(), " largest flux =", flux.abs().amax().reshape({-1}).select(0, 0));
 }
 ```
 
@@ -143,7 +142,6 @@ int main() {
   namespace spatial = common::spatial;
   using common::ScalarQuantity;
   using common::SeriesQuantity;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
   const auto f64 = pluss::ScalarType::Float64;
   // a periodic grid of n cells over the given length
@@ -176,7 +174,7 @@ int main() {
     return species::make(flow, binary(x.sin().mul(0.3).add(0.5)), grid);
   };
   // the mean of a quantity over the cells, and its largest departure from that mean
-  const auto spread = [&](const pluss::Series &s) { return flat(s.amax().sub(s.amin()))[0]; };
+  const auto spread = [&](const pluss::Series &s) { return s.amax().sub(s.amin()).reshape({-1}).select(0, 0).item<double>(); };
   out.print_defaults(PrintOptions{}.sci(3));
   const auto grid = make_grid(cells, 1.0);
   const auto s = wave(grid);
@@ -186,8 +184,8 @@ int main() {
   const double h = 1.0 / static_cast<double>(cells);
   const auto gradient = y.roll(-1, 0).sub(y).div(h);
   const auto coefficient = flux.select(0, 0).select(0, 0).div(gradient).div(s.flow().density().si_value()).neg();
-  out.writeln("largest sum of the two fluxes =", flat(flux.sum(0, false).abs().amax())[0]);
-  out.writeln("D at the cells where the gradient is largest =", flat(coefficient.slice(0, 0, 4, 1)));
+  out.writeln("largest sum of the two fluxes =", flux.sum(0, false).abs().amax().reshape({-1}).select(0, 0));
+  out.writeln("D at the cells where the gradient is largest =", coefficient.slice(0, 0, 4, 1));
 }
 ```
 
@@ -224,7 +222,6 @@ int main() {
   namespace spatial = common::spatial;
   using common::ScalarQuantity;
   using common::SeriesQuantity;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
   const auto f64 = pluss::ScalarType::Float64;
   // a periodic grid of n cells over the given length
@@ -257,7 +254,7 @@ int main() {
     return species::make(flow, binary(x.sin().mul(0.3).add(0.5)), grid);
   };
   // the mean of a quantity over the cells, and its largest departure from that mean
-  const auto spread = [&](const pluss::Series &s) { return flat(s.amax().sub(s.amin()))[0]; };
+  const auto spread = [&](const pluss::Series &s) { return s.amax().sub(s.amin()).reshape({-1}).select(0, 0).item<double>(); };
   out.print_defaults(PrintOptions{}.sci(3));
   const auto grid2 = spatial::make_periodic_grid({16, 8}, {ScalarQuantity<common::Length>::from_si(1.0 / 16.0), ScalarQuantity<common::Length>::from_si(1.0 / 8.0)});
   const auto rho = pluss::series::full({16, 8}, 1.16, f64);
@@ -269,7 +266,7 @@ int main() {
   const auto tr = air(rho);
   const auto flux = species::diffusive_flux(s, grid2, {}, tr).si_value();
   out.writeln("shape =", flux.sizes());
-  out.writeln("largest flux along x =", flat(flux.select(1, 0).abs().amax())[0], " along y =", flat(flux.select(1, 1).abs().amax())[0]);
+  out.writeln("largest flux along x =", flux.select(1, 0).abs().amax().reshape({-1}).select(0, 0), " along y =", flux.select(1, 1).abs().amax().reshape({-1}).select(0, 0));
 }
 ```
 
@@ -306,7 +303,6 @@ int main() {
   namespace spatial = common::spatial;
   using common::ScalarQuantity;
   using common::SeriesQuantity;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
   const auto f64 = pluss::ScalarType::Float64;
   // a periodic grid of n cells over the given length
@@ -339,7 +335,7 @@ int main() {
     return species::make(flow, binary(x.sin().mul(0.3).add(0.5)), grid);
   };
   // the mean of a quantity over the cells, and its largest departure from that mean
-  const auto spread = [&](const pluss::Series &s) { return flat(s.amax().sub(s.amin()))[0]; };
+  const auto spread = [&](const pluss::Series &s) { return s.amax().sub(s.amin()).reshape({-1}).select(0, 0).item<double>(); };
   out.print_defaults(PrintOptions{}.fixed(2));
   const auto grid = make_grid(8, 1.0);
   const auto flow = build(grid, pluss::series::full({8}, 1.16, f64), pluss::series::zeros({8}, f64), pluss::series::full({8}, 1e5, f64));

@@ -16,5 +16,5 @@ int main() {
   };
   const auto x = pluss::make_series({0.5});
   for (double h : {1e-1, 1e-2, 1e-3, 1e-5})
-    out.writeln("h =", h, " error =", com::selection_gradient(fitness, x, h).sub(x.neg()).abs().items<double>());
+    out.writeln("h =", h, " error =", com::selection_gradient(fitness, x, h).sub(x.neg()).abs());
 }

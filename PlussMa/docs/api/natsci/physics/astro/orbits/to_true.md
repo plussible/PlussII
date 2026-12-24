@@ -56,10 +56,9 @@ int main() {
   const auto length = [](const pluss::Series &s) { return SeriesQuantity<common::Length>::from_si(s); };
   const auto speed = [](const pluss::Series &s) { return SeriesQuantity<common::Speed>::from_si(s); };
   const auto number = [](const pluss::Series &s) { return SeriesQuantity<common::Dimensionless>::from_si(s); };
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto mu = ScalarQuantity<astro::GravParam>::from_si(3.986004418e14);  // the Earth, in m^3/s^2
   out.print_defaults(PrintOptions{}.fixed(6));
-  out.writeln("nu =", flat(astro::to_true(pluss::make_series({0.5}), pluss::make_series({std::numbers::pi / 3.0}))), " pi/2 =", std::numbers::pi / 2.0);
+  out.writeln("nu =", astro::to_true(pluss::make_series({0.5}), pluss::make_series({std::numbers::pi / 3.0})), " pi/2 =", std::numbers::pi / 2.0);
 }
 ```
 
@@ -92,13 +91,12 @@ int main() {
   const auto length = [](const pluss::Series &s) { return SeriesQuantity<common::Length>::from_si(s); };
   const auto speed = [](const pluss::Series &s) { return SeriesQuantity<common::Speed>::from_si(s); };
   const auto number = [](const pluss::Series &s) { return SeriesQuantity<common::Dimensionless>::from_si(s); };
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto mu = ScalarQuantity<astro::GravParam>::from_si(3.986004418e14);  // the Earth, in m^3/s^2
   out.print_defaults(PrintOptions{}.sci(3));
   const auto e = pluss::make_series({0.2, 0.6, 0.9});
   const auto nu = pluss::make_series({0.4, 2.0, 3.0});
   const auto back = astro::to_true(e, astro::solve_mean(e, astro::to_mean(e, nu)).anomaly);
-  out.writeln("error of the round trip =", flat(back.sub(nu).abs()));
+  out.writeln("error of the round trip =", back.sub(nu).abs());
 }
 ```
 
@@ -131,10 +129,9 @@ int main() {
   const auto length = [](const pluss::Series &s) { return SeriesQuantity<common::Length>::from_si(s); };
   const auto speed = [](const pluss::Series &s) { return SeriesQuantity<common::Speed>::from_si(s); };
   const auto number = [](const pluss::Series &s) { return SeriesQuantity<common::Dimensionless>::from_si(s); };
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto mu = ScalarQuantity<astro::GravParam>::from_si(3.986004418e14);  // the Earth, in m^3/s^2
   out.print_defaults(PrintOptions{}.fixed(5));
-  out.writeln("nu(E = 1) for e = 0.1, 0.5, 0.9 =", flat(astro::to_true(pluss::make_series({0.1, 0.5, 0.9}), pluss::make_series({1.0, 1.0, 1.0}))));
+  out.writeln("nu(E = 1) for e = 0.1, 0.5, 0.9 =", astro::to_true(pluss::make_series({0.1, 0.5, 0.9}), pluss::make_series({1.0, 1.0, 1.0})));
 }
 ```
 
@@ -167,7 +164,6 @@ int main() {
   const auto length = [](const pluss::Series &s) { return SeriesQuantity<common::Length>::from_si(s); };
   const auto speed = [](const pluss::Series &s) { return SeriesQuantity<common::Speed>::from_si(s); };
   const auto number = [](const pluss::Series &s) { return SeriesQuantity<common::Dimensionless>::from_si(s); };
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto mu = ScalarQuantity<astro::GravParam>::from_si(3.986004418e14);  // the Earth, in m^3/s^2
   try {
     astro::to_true(pluss::make_series({-0.5}), pluss::make_series({1.0}));

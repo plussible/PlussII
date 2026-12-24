@@ -14,5 +14,5 @@ int main() {
     const auto alpha = mutant.sub(resident).square().div(sigma_a.square().mul(2.0)).neg().exp();
     return alpha.mul(carrying(resident)).div(carrying(mutant)).neg().add(1.0);
   };
-  out.writeln("gradient =", com::selection_gradient(fitness, sigma_a.mul(0.0).add(0.5)).items<double>());
+  out.writeln("gradient =", com::selection_gradient(fitness, sigma_a.mul(0.0).add(0.5)));
 }

@@ -103,7 +103,6 @@ int main() {
   using common::ScalarQuantity;
   using common::SeriesQuantity;
   const double two_pi = 2.0 * std::numbers::pi;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto density = ScalarQuantity<fluids::Density>::from_si(1.0);
   const auto viscosity = ScalarQuantity<fluids::KinematicViscosity>::from_si(0.1);
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
@@ -137,7 +136,7 @@ int main() {
   out.print_defaults(PrintOptions{}.fixed(4));
   const auto grid = periodic(32);
   const auto lim = fluids::step_limit(start(grid, 0.1, 0.0), grid, viscosity);
-  out.writeln("convection =", flat(lim.convection.si_value()), " diffusion =", flat(lim.diffusion.si_value()), " allowed =", flat(lim.allowed.si_value()));
+  out.writeln("convection =", lim.convection.si_value(), " diffusion =", lim.diffusion.si_value(), " allowed =", lim.allowed.si_value());
   out.writeln("grid spacing =", grid.spacing(0).si_value(), " (the fluid goes 1 per second)");
 }
 ```
@@ -145,7 +144,7 @@ int main() {
 Output
 
 ```text
-convection = [0.0496]  diffusion = [0.0964]  allowed = [0.0496]
+convection = 0.0496  diffusion = 0.0964  allowed = 0.0496
 grid spacing = 0.1963  (the fluid goes 1 per second)
 ```
 <!-- /example -->
@@ -172,7 +171,6 @@ int main() {
   using common::ScalarQuantity;
   using common::SeriesQuantity;
   const double two_pi = 2.0 * std::numbers::pi;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto density = ScalarQuantity<fluids::Density>::from_si(1.0);
   const auto viscosity = ScalarQuantity<fluids::KinematicViscosity>::from_si(0.1);
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
@@ -207,7 +205,7 @@ int main() {
   for (std::int64_t n : {16, 32, 64}) {
     const auto grid = periodic(n);
     const auto lim = fluids::step_limit(start(grid, 0.1, 0.0), grid, viscosity);
-    out.writeln("n =", n, " convection =", flat(lim.convection.si_value()), " diffusion =", flat(lim.diffusion.si_value()));
+    out.writeln("n =", n, " convection =", lim.convection.si_value(), " diffusion =", lim.diffusion.si_value());
   }
 }
 ```
@@ -215,9 +213,9 @@ int main() {
 Output
 
 ```text
-n = 16  convection = [0.10206]  diffusion = [0.38553]
-n = 32  convection = [0.04956]  diffusion = [0.09638]
-n = 64  convection = [0.02460]  diffusion = [0.02410]
+n = 16  convection = 0.10206  diffusion = 0.38553
+n = 32  convection = 0.04956  diffusion = 0.09638
+n = 64  convection = 0.02460  diffusion = 0.02410
 ```
 <!-- /example -->
 
@@ -243,7 +241,6 @@ int main() {
   using common::ScalarQuantity;
   using common::SeriesQuantity;
   const double two_pi = 2.0 * std::numbers::pi;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto density = ScalarQuantity<fluids::Density>::from_si(1.0);
   const auto viscosity = ScalarQuantity<fluids::KinematicViscosity>::from_si(0.1);
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
@@ -280,14 +277,14 @@ int main() {
   guard.courant = 0.25;
   const auto a = fluids::step_limit(start(grid, 0.1, 0.0), grid, viscosity);
   const auto b = fluids::step_limit(start(grid, 0.1, 0.0), grid, viscosity, guard);
-  out.writeln("default =", flat(a.convection.si_value()), " courant 0.25 =", flat(b.convection.si_value()));
+  out.writeln("default =", a.convection.si_value(), " courant 0.25 =", b.convection.si_value());
 }
 ```
 
 Output
 
 ```text
-default = [0.04956]  courant 0.25 = [0.02478]
+default = 0.04956  courant 0.25 = 0.02478
 ```
 <!-- /example -->
 
@@ -313,7 +310,6 @@ int main() {
   using common::ScalarQuantity;
   using common::SeriesQuantity;
   const double two_pi = 2.0 * std::numbers::pi;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto density = ScalarQuantity<fluids::Density>::from_si(1.0);
   const auto viscosity = ScalarQuantity<fluids::KinematicViscosity>::from_si(0.1);
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };

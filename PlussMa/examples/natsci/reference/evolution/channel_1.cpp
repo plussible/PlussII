@@ -10,7 +10,6 @@ using namespace pluss::tils;
 
 int main() {
   OutputEngine out;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto R = [](const pluss::Series &re) { return pluss::series::complex(re, pluss::series::zeros_like(re)); };  // a real array as complex amplitudes
   const auto C = [](const pluss::Series &re, const pluss::Series &im) { return pluss::series::complex(re, im); };
   const auto vec = [](const std::vector<double> &v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); };
@@ -27,5 +26,5 @@ int main() {
   const auto k1 = quantum::op(R(pluss::series::make({{0.0, std::sqrt(g)}, {0.0, 0.0}})));
   const auto damping = quantum::channel({k0, k1});
   out.writeln("number of Kraus operators =", damping.kraus().size());
-  out.writeln("populations after the channel (|0>, |1>) =", flat(quantum::apply(damping, one).value().real().diagonal(0, -2, -1)));
+  out.writeln("populations after the channel (|0>, |1>) =", quantum::apply(damping, one).value().real().diagonal(0, -2, -1));
 }

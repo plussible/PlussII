@@ -56,7 +56,7 @@ int main() {
   const auto m = pluss::make_series({0.5, 0.2, -0.1, 0.9}).reshape({2, 2});
   const auto map = [&](const pluss::Series &x) { return x.unsqueeze(-2).matmul(m.transpose(0, 1)).squeeze(-2); };
   const auto j = par::jacobian(map, pluss::make_series({1.0, 2.0}));
-  out.writeln("row 0 =", j.select(0, 0).items<double>(), " row 1 =", j.select(0, 1).items<double>());
+  out.writeln("row 0 =", j.select(0, 0), " row 1 =", j.select(0, 1));
 }
 ```
 
@@ -118,7 +118,7 @@ int main() {
   const auto map = [&](const pluss::Series &x) { return par::nicholson_bailey(x, 2.0, 0.05, 1.0); };
   const auto j = par::jacobian(map, states);
   out.writeln("shape =", j.sizes());
-  out.writeln("determinants =", j.select(1, 0).select(1, 0).mul(j.select(1, 1).select(1, 1)).sub(j.select(1, 0).select(1, 1).mul(j.select(1, 1).select(1, 0))).items<double>());
+  out.writeln("determinants =", j.select(1, 0).select(1, 0).mul(j.select(1, 1).select(1, 1)).sub(j.select(1, 0).select(1, 1).mul(j.select(1, 1).select(1, 0))));
 }
 ```
 

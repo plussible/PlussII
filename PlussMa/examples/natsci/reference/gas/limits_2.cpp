@@ -15,7 +15,6 @@ int main() {
   namespace spatial = common::spatial;
   using common::ScalarQuantity;
   using common::SeriesQuantity;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
   const auto f64 = pluss::ScalarType::Float64;
   const double gamma = 1.4;  // the default ratio of specific heats
@@ -45,5 +44,5 @@ int main() {
   const auto grid = make_grid(128, 1.0);
   const auto at_rest = build(grid, pluss::series::full({128}, 1.225, f64), pluss::series::zeros({128}, f64), pluss::series::full({128}, 101325.0, f64));
   const auto moving = build(grid, pluss::series::full({128}, 1.225, f64), pluss::series::full({128}, 340.3, f64), pluss::series::full({128}, 101325.0, f64));
-  out.writeln("ratio =", flat(gas::limits(at_rest, grid).acoustic.si_value().div(gas::limits(moving, grid).acoustic.si_value()))[0], " (1 + 340.3/340.3 = 2)");
+  out.writeln("ratio =", gas::limits(at_rest, grid).acoustic.si_value().div(gas::limits(moving, grid).acoustic.si_value()).reshape({-1}).select(0, 0), " (1 + 340.3/340.3 = 2)");
 }

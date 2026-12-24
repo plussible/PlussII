@@ -11,7 +11,6 @@ int main() {
   namespace polymers = chemistry::polymers;
   namespace sg = chemistry::step_growth;
   namespace dynamics = pluss::subsp::natsci::common::dynamics;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto f64 = pluss::ScalarType::Float64;
   out.print_defaults(PrintOptions{}.fixed(6));
   const auto chi = pluss::series::make({0.65, 0.8, 1.0});
@@ -19,6 +18,6 @@ int main() {
   const auto b = polymers::fh_binodal(chi, n1, n2);
   const auto mu1 = [&](const pluss::Series &p) { return p.neg().add(1.0).log().add(p.mul(1.0 - 0.01)).add(chi.mul(p.square())); };
   const auto mu2 = [&](const pluss::Series &p) { return p.log().mul(0.01).add(p.neg().add(1.0).mul(0.01 - 1.0)).add(chi.mul(p.neg().add(1.0).square())); };
-  out.writeln("low =", flat(b.low), " high =", flat(b.high));
-  out.writeln("mu1 difference =", flat(mu1(b.high).sub(mu1(b.low))), " mu2 difference =", flat(mu2(b.high).sub(mu2(b.low))));
+  out.writeln("low =", b.low, " high =", b.high);
+  out.writeln("mu1 difference =", mu1(b.high).sub(mu1(b.low)), " mu2 difference =", mu2(b.high).sub(mu2(b.low)));
 }

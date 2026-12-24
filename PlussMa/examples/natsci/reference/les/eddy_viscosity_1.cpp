@@ -15,7 +15,6 @@ int main() {
   using common::ScalarQuantity;
   using common::SeriesQuantity;
   const double two_pi = 2.0 * std::numbers::pi;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto density = ScalarQuantity<fluids::Density>::from_si(1.0);
   const auto viscosity = ScalarQuantity<fluids::KinematicViscosity>::from_si(0.1);
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
@@ -53,5 +52,5 @@ int main() {
   const auto nut = les::eddy_viscosity(start(grid, 0.1, 0.0), grid, closure).si_value();
   const double delta = two_pi / 32.0;
   const auto exact = coordinate(grid, 0).sin().mul(coordinate(grid, 1).sin()).abs().mul(2.0 * 0.17 * 0.17 * delta * delta);
-  out.writeln("largest eddy viscosity =", flat(nut.amax())[0], " largest difference from the formula =", flat(nut.sub(exact).abs().amax())[0]);
+  out.writeln("largest eddy viscosity =", nut.amax().reshape({-1}).select(0, 0), " largest difference from the formula =", nut.sub(exact).abs().amax().reshape({-1}).select(0, 0));
 }

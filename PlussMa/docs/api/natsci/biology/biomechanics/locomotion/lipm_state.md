@@ -64,10 +64,10 @@ int main() {
   const auto x0 = pluss::make_series({-0.05}), v0 = pluss::make_series({0.4});
   const auto times = pluss::make_series({0.0, 0.2, 0.4, 0.6});
   const auto s = loc::lipm_state(x0.expand({4}), v0.expand({4}), times, tc.expand({4}));
-  out.writeln("t  =", times.items<double>());
-  out.writeln("x  =", s.x.items<double>());
-  out.writeln("v  =", s.v.items<double>());
-  out.writeln("v^2 - x^2/tc^2 =", s.v.square().sub(s.x.div(tc).square()).items<double>());
+  out.writeln("t  =", times);
+  out.writeln("x  =", s.x);
+  out.writeln("v  =", s.v);
+  out.writeln("v^2 - x^2/tc^2 =", s.v.square().sub(s.x.div(tc).square()));
 }
 ```
 
@@ -101,8 +101,8 @@ int main() {
   const auto x0 = tc.mul(v0).neg();
   const auto times = pluss::make_series({0.1, 0.5, 1.5, 3.0});
   const auto s = loc::lipm_state(x0.expand({4}), v0.expand({4}), times, tc.expand({4}));
-  out.writeln("x  =", s.x.items<double>());
-  out.writeln("closed form =", x0.expand({4}).mul(times.div(tc).neg().exp()).items<double>());
+  out.writeln("x  =", s.x);
+  out.writeln("closed form =", x0.expand({4}).mul(times.div(tc).neg().exp()));
 }
 ```
 
@@ -133,8 +133,8 @@ int main() {
   const auto tc = z0.div(9.80665).sqrt();
   const auto one = z0.mul(0.0);
   const auto s = loc::lipm_state(one.add(0.05), one.add(0.2), one.add(0.5), tc);
-  out.writeln("time constant =", tc.items<double>());
-  out.writeln("x after 0.5 s =", s.x.items<double>());
+  out.writeln("time constant =", tc);
+  out.writeln("x after 0.5 s =", s.x);
 }
 ```
 

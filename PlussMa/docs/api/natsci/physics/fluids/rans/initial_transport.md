@@ -77,7 +77,6 @@ int main() {
   namespace spatial = common::spatial;
   using common::ScalarQuantity;
   using common::SeriesQuantity;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto density = ScalarQuantity<fluids::Density>::from_si(1.0);
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
   const auto pair = [](const pluss::Series &a, const pluss::Series &b) { return a.unsqueeze(0).unite(std::vector<pluss::Series>{b.unsqueeze(0)}, 0); };
@@ -100,7 +99,7 @@ int main() {
   const fluids::BodyFn body = [push](ScalarQuantity<common::Time>, const fluids::IncompressibleState &) { return SeriesQuantity<common::Acceleration>::from_si(push); };
   out.print_defaults(PrintOptions{}.fixed(4));
   const auto t = rans::initial_transport(rans::Closure{}, viscosity, state);
-  out.writeln("nu_tilde / nu =", flat(t.nu_tilde.div(nu).amin())[0], flat(t.nu_tilde.div(nu).amax())[0], " k defined =", t.k.defined(), " shape =", t.nu_tilde.sizes());
+  out.writeln("nu_tilde / nu =", t.nu_tilde.div(nu).amin().reshape({-1}).select(0, 0), t.nu_tilde.div(nu).amax().reshape({-1}).select(0, 0), " k defined =", t.k.defined(), " shape =", t.nu_tilde.sizes());
 }
 ```
 
@@ -133,7 +132,6 @@ int main() {
   namespace spatial = common::spatial;
   using common::ScalarQuantity;
   using common::SeriesQuantity;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto density = ScalarQuantity<fluids::Density>::from_si(1.0);
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
   const auto pair = [](const pluss::Series &a, const pluss::Series &b) { return a.unsqueeze(0).unite(std::vector<pluss::Series>{b.unsqueeze(0)}, 0); };
@@ -159,7 +157,7 @@ int main() {
   closure.model = rans::Model::KOmegaSST;
   closure.freestream = 5.0;
   const auto t = rans::initial_transport(closure, viscosity, state);
-  out.writeln("omega =", flat(t.omega.amax())[0], " k =", flat(t.k.amax())[0], " 5 nu omega =", 5.0 * nu * 10.0, " nu_tilde defined =", t.nu_tilde.defined());
+  out.writeln("omega =", t.omega.amax().reshape({-1}).select(0, 0), " k =", t.k.amax().reshape({-1}).select(0, 0), " 5 nu omega =", 5.0 * nu * 10.0, " nu_tilde defined =", t.nu_tilde.defined());
 }
 ```
 
@@ -192,7 +190,6 @@ int main() {
   namespace spatial = common::spatial;
   using common::ScalarQuantity;
   using common::SeriesQuantity;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto density = ScalarQuantity<fluids::Density>::from_si(1.0);
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
   const auto pair = [](const pluss::Series &a, const pluss::Series &b) { return a.unsqueeze(0).unite(std::vector<pluss::Series>{b.unsqueeze(0)}, 0); };
@@ -218,7 +215,7 @@ int main() {
   closure.model = rans::Model::KOmegaSST;
   const auto a = rans::initial_transport(closure, viscosity, state);
   const auto b = rans::initial_transport(closure, viscosity, state, 40.0);
-  out.writeln("k ratio =", flat(b.k.amax().div(a.k.amax()))[0], " omega ratio =", flat(b.omega.amax().div(a.omega.amax()))[0]);
+  out.writeln("k ratio =", b.k.amax().div(a.k.amax()).reshape({-1}).select(0, 0), " omega ratio =", b.omega.amax().div(a.omega.amax()).reshape({-1}).select(0, 0));
 }
 ```
 

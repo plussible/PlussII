@@ -11,5 +11,5 @@ int main() {
   const auto map = [&](const pluss::Series &x) { return par::nicholson_bailey(x, 2.0, 0.05, 1.0); };
   const auto j = par::jacobian(map, states);
   out.writeln("shape =", j.sizes());
-  out.writeln("determinants =", j.select(1, 0).select(1, 0).mul(j.select(1, 1).select(1, 1)).sub(j.select(1, 0).select(1, 1).mul(j.select(1, 1).select(1, 0))).items<double>());
+  out.writeln("determinants =", j.select(1, 0).select(1, 0).mul(j.select(1, 1).select(1, 1)).sub(j.select(1, 0).select(1, 1).mul(j.select(1, 1).select(1, 0))));
 }

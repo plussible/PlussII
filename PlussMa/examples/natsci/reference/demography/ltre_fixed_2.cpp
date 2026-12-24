@@ -12,5 +12,5 @@ int main() {
   const auto lower = pluss::make_series({0.0, 1.5, 3.0,  0.2, 0.3, 0.0,  0.0, 0.5, 0.8}).reshape({3, 3});
   const auto c = demo::ltre_fixed(a, lower);
   for (int i = 0; i < 3; ++i)
-    out.writeln(c.select(0, i).items<double>());
+    out.writeln(c.select(0, i));
 }

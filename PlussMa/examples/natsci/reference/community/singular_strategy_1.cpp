@@ -12,7 +12,7 @@ int main() {
     return mutant.sub(resident).square().mul(-0.5 / 0.25).exp().mul(carrying(resident)).div(carrying(mutant)).neg().add(1.0);
   };
   const auto x = com::singular_strategy(fitness, pluss::make_series({-2.0, 0.2, 3.0}));
-  out.writeln("singular strategies =", x.items<double>());
+  out.writeln("singular strategies =", x);
   out.print_defaults(PrintOptions{}.sci(2));
-  out.writeln("gradient there      =", com::selection_gradient(fitness, x).items<double>());
+  out.writeln("gradient there      =", com::selection_gradient(fitness, x));
 }

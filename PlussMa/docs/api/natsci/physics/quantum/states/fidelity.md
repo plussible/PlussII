@@ -61,7 +61,6 @@ using namespace pluss::tils;
 
 int main() {
   OutputEngine out;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto R = [](const pluss::Series &re) { return pluss::series::complex(re, pluss::series::zeros_like(re)); };  // a real array as complex amplitudes
   const auto C = [](const pluss::Series &re, const pluss::Series &im) { return pluss::series::complex(re, im); };
   const double s = std::sqrt(0.5);
@@ -74,14 +73,14 @@ int main() {
   const auto plus = quantum::ket(R(pluss::series::make({s, s})));        // (|0> + |1>) / sqrt 2
   const auto bell = quantum::ket(R(pluss::series::make({s, 0.0, 0.0, s})), {2, 2});  // (|00> + |11>) / sqrt 2
   out.print_defaults(PrintOptions{}.fixed(4));
-  out.writeln("|0>,|+> =", flat(quantum::fidelity(zero, plus)), " |0>,|0> =", flat(quantum::fidelity(zero, zero)), " |0>,|1> =", flat(quantum::fidelity(zero, one)));
+  out.writeln("|0>,|+> =", quantum::fidelity(zero, plus), " |0>,|0> =", quantum::fidelity(zero, zero), " |0>,|1> =", quantum::fidelity(zero, one));
 }
 ```
 
 Output
 
 ```text
-|0>,|+> = [0.5000]  |0>,|0> = [1.0000]  |0>,|1> = [0.0000]
+|0>,|+> = 0.5000  |0>,|0> = 1.0000  |0>,|1> = 0.0000
 ```
 <!-- /example -->
 
@@ -102,7 +101,6 @@ using namespace pluss::tils;
 
 int main() {
   OutputEngine out;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto R = [](const pluss::Series &re) { return pluss::series::complex(re, pluss::series::zeros_like(re)); };  // a real array as complex amplitudes
   const auto C = [](const pluss::Series &re, const pluss::Series &im) { return pluss::series::complex(re, im); };
   const double s = std::sqrt(0.5);
@@ -116,14 +114,14 @@ int main() {
   const auto bell = quantum::ket(R(pluss::series::make({s, 0.0, 0.0, s})), {2, 2});  // (|00> + |11>) / sqrt 2
   out.print_defaults(PrintOptions{}.fixed(4));
   const auto mixed = quantum::op(eye2.value().mul(0.5));
-  out.writeln("F =", flat(quantum::fidelity(zero, mixed)));
+  out.writeln("F =", quantum::fidelity(zero, mixed));
 }
 ```
 
 Output
 
 ```text
-F = [0.5000]
+F = 0.5000
 ```
 <!-- /example -->
 
@@ -144,7 +142,6 @@ using namespace pluss::tils;
 
 int main() {
   OutputEngine out;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto R = [](const pluss::Series &re) { return pluss::series::complex(re, pluss::series::zeros_like(re)); };  // a real array as complex amplitudes
   const auto C = [](const pluss::Series &re, const pluss::Series &im) { return pluss::series::complex(re, im); };
   const double s = std::sqrt(0.5);
@@ -159,14 +156,14 @@ int main() {
   out.print_defaults(PrintOptions{}.fixed(4));
   const auto mixed = quantum::op(eye2.value().mul(0.5));
   const auto p0 = quantum::density(zero);
-  out.writeln("same =", flat(quantum::fidelity(mixed, mixed)), " projector against mixed =", flat(quantum::fidelity(p0, mixed)));
+  out.writeln("same =", quantum::fidelity(mixed, mixed), " projector against mixed =", quantum::fidelity(p0, mixed));
 }
 ```
 
 Output
 
 ```text
-same = [1.0000]  projector against mixed = [0.5000]
+same = 1.0000  projector against mixed = 0.5000
 ```
 <!-- /example -->
 

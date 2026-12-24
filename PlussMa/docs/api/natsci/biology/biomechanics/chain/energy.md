@@ -90,9 +90,9 @@ int main() {
   const auto q = pluss::series::pile({knee.mul(0.0).add(0.3), knee}, -1);
   const auto qd = q.mul(0.0).add(1.0);
   const auto e = ch::energy(limb, q, qd);
-  out.writeln("kinetic   =", e.kinetic.items<double>());
-  out.writeln("potential =", e.potential.items<double>());
-  out.writeln("total     =", e.total().items<double>());
+  out.writeln("kinetic   =", e.kinetic);
+  out.writeln("potential =", e.potential);
+  out.writeln("total     =", e.total());
 }
 ```
 

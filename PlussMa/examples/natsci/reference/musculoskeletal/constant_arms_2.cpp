@@ -13,5 +13,5 @@ int main() {
   out.writeln("moment arms at any posture:");
   const auto r = ms::moment_arms(moments, pluss::make_series({0.3, 1.0}));
   for (int i = 0; i < 3; ++i)
-    out.writeln(r.select(0, i).items<double>());
+    out.writeln(r.select(0, i));
 }

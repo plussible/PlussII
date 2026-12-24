@@ -61,12 +61,11 @@ int main() {
   namespace polymers = chemistry::polymers;
   namespace sg = chemistry::step_growth;
   namespace dynamics = pluss::subsp::natsci::common::dynamics;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto f64 = pluss::ScalarType::Float64;
   out.print_defaults(PrintOptions{}.fixed(5));
   const auto rate = sg::reversible_rates(0.05, 4.0, 2.0);
   const auto y = dynamics::simulate(rate, pluss::series::make({0.0, 0.0}), 0.0, 2000.0, 4000);
-  out.writeln("p, w =", flat(y), " equilibrium p =", 2.0 / 3.0, " c0 p =", 4.0 / 3.0);
+  out.writeln("p, w =", y, " equilibrium p =", 2.0 / 3.0, " c0 p =", 4.0 / 3.0);
 }
 ```
 
@@ -96,12 +95,11 @@ int main() {
   namespace polymers = chemistry::polymers;
   namespace sg = chemistry::step_growth;
   namespace dynamics = pluss::subsp::natsci::common::dynamics;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto f64 = pluss::ScalarType::Float64;
   out.print_defaults(PrintOptions{}.fixed(5));
   const auto rate = sg::reversible_rates(0.05, 4.0, 2.0, 20.0);
   const auto y = dynamics::simulate(rate, pluss::series::make({0.0, 0.0}), 0.0, 2000.0, 20000);
-  out.writeln("p =", flat(y)[0], " irreversible p =", flat(sg::conversion_second_order(pluss::series::make({2000.0}), 0.05, 2.0))[0]);
+  out.writeln("p =", y.reshape({-1}).select(0, 0), " irreversible p =", sg::conversion_second_order(pluss::series::make({2000.0}), 0.05, 2.0).reshape({-1}).select(0, 0));
 }
 ```
 
@@ -131,7 +129,6 @@ int main() {
   namespace polymers = chemistry::polymers;
   namespace sg = chemistry::step_growth;
   namespace dynamics = pluss::subsp::natsci::common::dynamics;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto f64 = pluss::ScalarType::Float64;
   out.print_defaults(PrintOptions{}.fixed(4));
   const auto k_eq = pluss::series::make({1.0, 4.0, 100.0});
@@ -139,8 +136,8 @@ int main() {
   const auto y0 = pluss::series::zeros({3, 2}, f64);
   const auto y = dynamics::simulate(rate, y0, 0.0, 5000.0, 10000);
   const auto p = y.select(1, 0);
-  out.writeln("p =", flat(p), " expected =", flat(k_eq.sqrt().div(k_eq.sqrt().add(1.0))));
-  out.writeln("X_n =", flat(p.neg().add(1.0).reciprocal()), " expected =", flat(k_eq.sqrt().add(1.0)));
+  out.writeln("p =", p, " expected =", k_eq.sqrt().div(k_eq.sqrt().add(1.0)));
+  out.writeln("X_n =", p.neg().add(1.0).reciprocal(), " expected =", k_eq.sqrt().add(1.0));
 }
 ```
 

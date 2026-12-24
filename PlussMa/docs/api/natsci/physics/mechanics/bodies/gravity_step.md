@@ -65,7 +65,6 @@ int main() {
   const auto mass = [](const pluss::Series &s) { return SeriesQuantity<common::Mass>::from_si(s); };
   const auto length = [](const pluss::Series &s) { return SeriesQuantity<common::Length>::from_si(s); };
   const auto speed = [](const pluss::Series &s) { return SeriesQuantity<common::Speed>::from_si(s); };
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto unit_g = ScalarQuantity<common::GravitationalConstant>::from_si(1.0);
   // two bodies of mass 2 and 3 kg, 2 m apart on the x axis, moving sideways with zero total momentum
   const auto pair = mechanics::make(mass(pluss::series::make({2.0, 3.0})), length(pluss::series::make({{0.0, 0.0, 0.0}, {2.0, 0.0, 0.0}})), speed(pluss::series::make({{0.0, 1.5, 0.0}, {0.0, -1.0, 0.0}})));
@@ -78,14 +77,14 @@ int main() {
   const auto step = ScalarQuantity<common::Time>::from_si(period / n);
   auto b = binary;
   for (int k = 0; k < n; ++k) b = mechanics::gravity_step(b, step, unit_g);
-  out.writeln("position error after one period =", flat(b.position().si_value().sub(binary.position().si_value()).abs()));
+  out.writeln("position error after one period =", b.position().si_value().sub(binary.position().si_value()).abs());
 }
 ```
 
 Output
 
 ```text
-position error after one period = [6.6741e-08, 2.5834e-04, 0.0000e+00, 6.6741e-08, 2.5834e-04, 0.0000e+00]
+position error after one period = [[6.6741e-08, 2.5834e-04, 0.0000e+00], [6.6741e-08, 2.5834e-04, 0.0000e+00]]
 ```
 <!-- /example -->
 
@@ -112,7 +111,6 @@ int main() {
   const auto mass = [](const pluss::Series &s) { return SeriesQuantity<common::Mass>::from_si(s); };
   const auto length = [](const pluss::Series &s) { return SeriesQuantity<common::Length>::from_si(s); };
   const auto speed = [](const pluss::Series &s) { return SeriesQuantity<common::Speed>::from_si(s); };
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto unit_g = ScalarQuantity<common::GravitationalConstant>::from_si(1.0);
   // two bodies of mass 2 and 3 kg, 2 m apart on the x axis, moving sideways with zero total momentum
   const auto pair = mechanics::make(mass(pluss::series::make({2.0, 3.0})), length(pluss::series::make({{0.0, 0.0, 0.0}, {2.0, 0.0, 0.0}})), speed(pluss::series::make({{0.0, 1.5, 0.0}, {0.0, -1.0, 0.0}})));
@@ -126,9 +124,9 @@ int main() {
   double worst = 0.0;
   for (int k = 0; k < n; ++k) {
     b = mechanics::gravity_step(b, step, unit_g);
-    worst = std::max(worst, flat(mechanics::total_energy(b, unit_g).si_value().sub(mechanics::total_energy(start, unit_g).si_value()).abs()).front());
+    worst = std::max(worst, mechanics::total_energy(b, unit_g).si_value().sub(mechanics::total_energy(start, unit_g).si_value()).abs().reshape({-1}).items<double>().front());
   }
-  out.writeln("distance from the start after one period =", flat(b.position().si_value().sub(start.position().si_value()).norm(2.0, -1, false)));
+  out.writeln("distance from the start after one period =", b.position().si_value().sub(start.position().si_value()).norm(2.0, -1, false));
   out.writeln("largest energy change along the way =", worst);
 }
 ```
@@ -164,7 +162,6 @@ int main() {
   const auto mass = [](const pluss::Series &s) { return SeriesQuantity<common::Mass>::from_si(s); };
   const auto length = [](const pluss::Series &s) { return SeriesQuantity<common::Length>::from_si(s); };
   const auto speed = [](const pluss::Series &s) { return SeriesQuantity<common::Speed>::from_si(s); };
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto unit_g = ScalarQuantity<common::GravitationalConstant>::from_si(1.0);
   // two bodies of mass 2 and 3 kg, 2 m apart on the x axis, moving sideways with zero total momentum
   const auto pair = mechanics::make(mass(pluss::series::make({2.0, 3.0})), length(pluss::series::make({{0.0, 0.0, 0.0}, {2.0, 0.0, 0.0}})), speed(pluss::series::make({{0.0, 1.5, 0.0}, {0.0, -1.0, 0.0}})));
@@ -177,8 +174,8 @@ int main() {
   const int n = 400;
   auto b = start;
   for (int k = 0; k < n; ++k) b = mechanics::gravity_step(b, ScalarQuantity<common::Time>::from_si(period / n), unit_g);
-  out.writeln("total energy of the three (before) =", flat(mechanics::total_energy(start, unit_g).si_value()));
-  out.writeln("total energy of the three (after)  =", flat(mechanics::total_energy(b, unit_g).si_value()));
+  out.writeln("total energy of the three (before) =", mechanics::total_energy(start, unit_g).si_value());
+  out.writeln("total energy of the three (after)  =", mechanics::total_energy(b, unit_g).si_value());
 }
 ```
 
@@ -213,7 +210,6 @@ int main() {
   const auto mass = [](const pluss::Series &s) { return SeriesQuantity<common::Mass>::from_si(s); };
   const auto length = [](const pluss::Series &s) { return SeriesQuantity<common::Length>::from_si(s); };
   const auto speed = [](const pluss::Series &s) { return SeriesQuantity<common::Speed>::from_si(s); };
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto unit_g = ScalarQuantity<common::GravitationalConstant>::from_si(1.0);
   // two bodies of mass 2 and 3 kg, 2 m apart on the x axis, moving sideways with zero total momentum
   const auto pair = mechanics::make(mass(pluss::series::make({2.0, 3.0})), length(pluss::series::make({{0.0, 0.0, 0.0}, {2.0, 0.0, 0.0}})), speed(pluss::series::make({{0.0, 1.5, 0.0}, {0.0, -1.0, 0.0}})));

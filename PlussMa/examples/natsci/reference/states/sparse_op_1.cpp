@@ -9,7 +9,6 @@ using namespace pluss::tils;
 
 int main() {
   OutputEngine out;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto R = [](const pluss::Series &re) { return pluss::series::complex(re, pluss::series::zeros_like(re)); };  // a real array as complex amplitudes
   const auto C = [](const pluss::Series &re, const pluss::Series &im) { return pluss::series::complex(re, im); };
   const double s = std::sqrt(0.5);
@@ -26,5 +25,5 @@ int main() {
   const auto cols = pluss::series::make(std::vector<std::int64_t>{1, 0});
   const auto h = quantum::sparse_op(2, rows, cols, R(pluss::series::make({1.0, 1.0})), {}, true);
   out.writeln("size =", h.size(), " hermitian =", h.hermitian());
-  out.writeln("sigma_x |0> =", flat(quantum::apply(h, zero).value().real()));
+  out.writeln("sigma_x |0> =", quantum::apply(h, zero).value().real());
 }

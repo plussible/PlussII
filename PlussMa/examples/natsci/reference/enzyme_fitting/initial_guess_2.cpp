@@ -16,5 +16,5 @@ int main() {
   const ef::ProgressData data{.times = times, .substrate = clean.add(pluss::series::randn({4, 10}, pluss::ScalarType::Float64, 11).mul(0.02)), .initial = initial};
   const ef::ProgressData exact{.times = times, .substrate = clean, .initial = initial};
   const auto g = ef::initial_guess(data, true);
-  out.writeln("guess (Vmax, Km, Kp) =", g.reshape({3}).items<double>(), " shape =", g.sizes());
+  out.writeln("guess (Vmax, Km, Kp) =", g.reshape({3}), " shape =", g.sizes());
 }

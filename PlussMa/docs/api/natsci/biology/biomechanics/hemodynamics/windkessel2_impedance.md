@@ -68,9 +68,9 @@ int main() {
   out.print_defaults(PrintOptions{}.fixed(6));
   const auto omega = pluss::make_series({0.0, 0.5, 1.0, 2.0, 100.0});
   const auto z = hemo::windkessel2_impedance(omega, 1.0, 1.0);
-  out.writeln("omega =", omega.items<double>());
-  out.writeln("|Z|   =", z.abs().items<double>());
-  out.writeln("phase =", z.arg().mul(180.0 / std::numbers::pi).items<double>(), "deg");
+  out.writeln("omega =", omega);
+  out.writeln("|Z|   =", z.abs());
+  out.writeln("phase =", z.arg().mul(180.0 / std::numbers::pi), "deg");
 }
 ```
 
@@ -100,8 +100,8 @@ int main() {
   out.print_defaults(PrintOptions{}.fixed(6));
   const double r = 1.2, c = 0.8;
   const auto z = hemo::windkessel2_impedance(pluss::make_series({1.0 / (r * c)}), r, c);
-  out.writeln("|Z|   =", z.abs().items<double>(), " R / sqrt(2) =", r / std::sqrt(2.0));
-  out.writeln("phase =", z.arg().items<double>(), " -pi/4 =", -std::numbers::pi / 4.0);
+  out.writeln("|Z|   =", z.abs(), " R / sqrt(2) =", r / std::sqrt(2.0));
+  out.writeln("phase =", z.arg(), " -pi/4 =", -std::numbers::pi / 4.0);
 }
 ```
 
@@ -132,11 +132,11 @@ int main() {
   const auto r = pluss::make_series({0.8, 1.0, 1.4});
   const auto c = pluss::make_series({2.0, 1.5, 0.6});
   const auto z = hemo::windkessel2_impedance(omega, r, c);
-  out.writeln("R    =", r.items<double>());
-  out.writeln("C    =", c.items<double>());
-  out.writeln("Re Z =", z.re.items<double>());
-  out.writeln("Im Z =", z.im.items<double>());
-  out.writeln("|Z|  =", z.abs().items<double>());
+  out.writeln("R    =", r);
+  out.writeln("C    =", c);
+  out.writeln("Re Z =", z.re);
+  out.writeln("Im Z =", z.im);
+  out.writeln("|Z|  =", z.abs());
 }
 ```
 

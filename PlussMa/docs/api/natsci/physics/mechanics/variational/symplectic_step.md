@@ -81,7 +81,6 @@ int main() {
   using Velocity = mechanics::CoordinateRate<Coordinate>;
   using Momentum = mechanics::CanonicalMomentum<Coordinate>;
   using Time = SeriesQuantity<common::Time>;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   // one coordinate per state: a list of numbers becomes a column of shape [n, 1]
   const auto col = [](const std::vector<double> &v) { return pluss::series::make(v).to(pluss::ScalarType::Float64).reshape({static_cast<std::int64_t>(v.size()), 1}); };
   const auto energy = [](const pluss::Series &s) { return SeriesQuantity<common::Energy>::from_si(s); };
@@ -91,16 +90,16 @@ int main() {
   auto s = mechanics::make_phase(SeriesQuantity<Coordinate>::from_si(col({1.0})), SeriesQuantity<Momentum>::from_si(col({0.0})));
   const auto h = ScalarQuantity<common::Time>::from_si(0.01);
   for (int k = 0; k < 100; ++k) s = mechanics::symplectic_step(s, h, potential, kinetic);
-  out.writeln("q =", flat(s.coordinate().si_value()), " cos 1 =", std::cos(1.0));
-  out.writeln("p =", flat(s.momentum().si_value()), " -sin 1 =", -std::sin(1.0));
+  out.writeln("q =", s.coordinate().si_value(), " cos 1 =", std::cos(1.0));
+  out.writeln("p =", s.momentum().si_value(), " -sin 1 =", -std::sin(1.0));
 }
 ```
 
 Output
 
 ```text
-q = [0.54029880]  cos 1 = 0.54030231
-p = [-0.84146272]  -sin 1 = -0.84147098
+q = [[0.54029880]]  cos 1 = 0.54030231
+p = [[-0.84146272]]  -sin 1 = -0.84147098
 ```
 <!-- /example -->
 
@@ -128,7 +127,6 @@ int main() {
   using Velocity = mechanics::CoordinateRate<Coordinate>;
   using Momentum = mechanics::CanonicalMomentum<Coordinate>;
   using Time = SeriesQuantity<common::Time>;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   // one coordinate per state: a list of numbers becomes a column of shape [n, 1]
   const auto col = [](const std::vector<double> &v) { return pluss::series::make(v).to(pluss::ScalarType::Float64).reshape({static_cast<std::int64_t>(v.size()), 1}); };
   const auto energy = [](const pluss::Series &s) { return SeriesQuantity<common::Energy>::from_si(s); };
@@ -140,7 +138,7 @@ int main() {
   double worst = 0.0;
   for (int k = 0; k < 2000; ++k) {
     s = mechanics::symplectic_step(s, h, potential, kinetic);
-    const double e = 0.5 * flat(s.momentum().si_value().square().add(s.coordinate().si_value().square())).front();
+    const double e = 0.5 * s.momentum().si_value().square().add(s.coordinate().si_value().square()).reshape({-1}).items<double>().front();
     worst = std::max(worst, std::abs(e - 0.5));
   }
   out.writeln("largest energy deviation over 2000 steps =", worst);
@@ -178,7 +176,6 @@ int main() {
   using Velocity = mechanics::CoordinateRate<Coordinate>;
   using Momentum = mechanics::CanonicalMomentum<Coordinate>;
   using Time = SeriesQuantity<common::Time>;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   // one coordinate per state: a list of numbers becomes a column of shape [n, 1]
   const auto col = [](const std::vector<double> &v) { return pluss::series::make(v).to(pluss::ScalarType::Float64).reshape({static_cast<std::int64_t>(v.size()), 1}); };
   const auto energy = [](const pluss::Series &s) { return SeriesQuantity<common::Energy>::from_si(s); };
@@ -188,14 +185,14 @@ int main() {
   const auto s = mechanics::make_phase(SeriesQuantity<Coordinate>::from_si(col({2.5})), SeriesQuantity<Momentum>::from_si(col({0.0})));
   const auto there = mechanics::symplectic_step(s, ScalarQuantity<common::Time>::from_si(0.5), potential, kinetic);
   const auto back = mechanics::symplectic_step(there, ScalarQuantity<common::Time>::from_si(-0.5), potential, kinetic, ScalarQuantity<common::Time>::from_si(0.5));
-  out.writeln("after +0.5: q =", flat(there.coordinate().si_value()), " back: q =", flat(back.coordinate().si_value()), " p =", flat(back.momentum().si_value()));
+  out.writeln("after +0.5: q =", there.coordinate().si_value(), " back: q =", back.coordinate().si_value(), " p =", back.momentum().si_value());
 }
 ```
 
 Output
 
 ```text
-after +0.5: q = [2.4251909820]  back: q = [2.5000000000]  p = [0.0000000000]
+after +0.5: q = [[2.4251909820]]  back: q = [[2.5000000000]]  p = [[0.0000000000]]
 ```
 <!-- /example -->
 
@@ -223,7 +220,6 @@ int main() {
   using Velocity = mechanics::CoordinateRate<Coordinate>;
   using Momentum = mechanics::CanonicalMomentum<Coordinate>;
   using Time = SeriesQuantity<common::Time>;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   // one coordinate per state: a list of numbers becomes a column of shape [n, 1]
   const auto col = [](const std::vector<double> &v) { return pluss::series::make(v).to(pluss::ScalarType::Float64).reshape({static_cast<std::int64_t>(v.size()), 1}); };
   const auto energy = [](const pluss::Series &s) { return SeriesQuantity<common::Energy>::from_si(s); };
@@ -233,15 +229,15 @@ int main() {
   auto s = mechanics::make_phase(SeriesQuantity<Coordinate>::from_si(col({0.1, 0.5, 1.5})), SeriesQuantity<Momentum>::from_si(col({0.0, 0.0, 0.0})));
   const auto h = ScalarQuantity<common::Time>::from_si(0.01);
   for (int k = 0; k < 100; ++k) s = mechanics::symplectic_step(s, h, potential, kinetic);
-  out.writeln("angles after 1 s =", flat(s.coordinate().si_value()));
-  out.writeln("small-angle cos(1) * q0 =", flat(pluss::series::make({0.1, 0.5, 1.5}).mul(std::cos(1.0))));
+  out.writeln("angles after 1 s =", s.coordinate().si_value());
+  out.writeln("small-angle cos(1) * q0 =", pluss::series::make({0.1, 0.5, 1.5}).mul(std::cos(1.0)));
 }
 ```
 
 Output
 
 ```text
-angles after 1 s = [0.05409, 0.27770, 1.00821]
+angles after 1 s = [[0.05409], [0.27770], [1.00821]]
 small-angle cos(1) * q0 = [0.05403, 0.27015, 0.81045]
 ```
 <!-- /example -->
@@ -270,7 +266,6 @@ int main() {
   using Velocity = mechanics::CoordinateRate<Coordinate>;
   using Momentum = mechanics::CanonicalMomentum<Coordinate>;
   using Time = SeriesQuantity<common::Time>;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   // one coordinate per state: a list of numbers becomes a column of shape [n, 1]
   const auto col = [](const std::vector<double> &v) { return pluss::series::make(v).to(pluss::ScalarType::Float64).reshape({static_cast<std::int64_t>(v.size()), 1}); };
   const auto energy = [](const pluss::Series &s) { return SeriesQuantity<common::Energy>::from_si(s); };
@@ -280,16 +275,16 @@ int main() {
   const auto s = mechanics::make_phase(SeriesQuantity<Coordinate>::from_si(col({1.0})), SeriesQuantity<Momentum>::from_si(col({0.0})));
   const auto early = mechanics::symplectic_step(s, ScalarQuantity<common::Time>::from_si(0.1), potential, kinetic);
   const auto late = mechanics::symplectic_step(s, ScalarQuantity<common::Time>::from_si(0.1), potential, kinetic, ScalarQuantity<common::Time>::from_si(9.0));
-  out.writeln("momentum after a step at t = 0 :", flat(early.momentum().si_value()));
-  out.writeln("momentum after a step at t = 9 :", flat(late.momentum().si_value()));
+  out.writeln("momentum after a step at t = 0 :", early.momentum().si_value());
+  out.writeln("momentum after a step at t = 9 :", late.momentum().si_value());
 }
 ```
 
 Output
 
 ```text
-momentum after a step at t = 0 : [-0.10473]
-momentum after a step at t = 9 : [-0.97975]
+momentum after a step at t = 0 : [[-0.10473]]
+momentum after a step at t = 9 : [[-0.97975]]
 ```
 <!-- /example -->
 
@@ -317,7 +312,6 @@ int main() {
   using Velocity = mechanics::CoordinateRate<Coordinate>;
   using Momentum = mechanics::CanonicalMomentum<Coordinate>;
   using Time = SeriesQuantity<common::Time>;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   // one coordinate per state: a list of numbers becomes a column of shape [n, 1]
   const auto col = [](const std::vector<double> &v) { return pluss::series::make(v).to(pluss::ScalarType::Float64).reshape({static_cast<std::int64_t>(v.size()), 1}); };
   const auto energy = [](const pluss::Series &s) { return SeriesQuantity<common::Energy>::from_si(s); };

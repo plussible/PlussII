@@ -14,5 +14,5 @@ int main() {
   const auto path = sg::simulate(drift, diffusion, x0, horizon, 4, 8, 3);
   const auto n = path.x.select(0, 4).exp();
   out.writeln("simulated variance =", n.var().item<double>());
-  out.writeln("theory             =", sg::lognormal_variance(pluss::make_series({10.0}), r, s, horizon).items<double>());
+  out.writeln("theory             =", sg::lognormal_variance(pluss::make_series({10.0}), r, s, horizon));
 }

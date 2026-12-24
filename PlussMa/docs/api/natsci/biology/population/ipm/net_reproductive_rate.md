@@ -129,7 +129,7 @@ int main() {
   const auto offspring = [&](const pluss::Series &zprime, const pluss::Series &z) {
     return ipm::gaussian_density(zprime, z.mul(0.0).add(1.0), pluss::make_series({1.0})).mul(fecundity);
   };
-  out.writeln("R0 =", ipm::net_reproductive_rate(ipm::discretize(growth, mesh), ipm::discretize(offspring, mesh)).items<double>());
+  out.writeln("R0 =", ipm::net_reproductive_rate(ipm::discretize(growth, mesh), ipm::discretize(offspring, mesh)));
 }
 ```
 

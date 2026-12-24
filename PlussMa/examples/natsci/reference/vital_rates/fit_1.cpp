@@ -26,9 +26,9 @@ int main() {
   const auto recruits = pluss::series::randn({600}, f64, 5).mul(0.8).add(3.0);
   const vr::Observations data{.size = z, .next_size = next, .survived = alive, .offspring = count, .recruit_size = recruits};
   const auto f = vr::fit(data);
-  out.writeln("survival  =", f.survival.coefficients.items<double>(), " true [-3, 0.7]");
-  out.writeln("growth    =", f.growth.coefficients.items<double>(), " true [1, 0.8]");
+  out.writeln("survival  =", f.survival.coefficients, " true [-3, 0.7]");
+  out.writeln("growth    =", f.growth.coefficients, " true [1, 0.8]");
   out.writeln("growth sd =", f.growth_sd, " true 0.6");
-  out.writeln("fecundity =", f.fecundity.coefficients.items<double>(), " true [-1.5, 0.35]");
+  out.writeln("fecundity =", f.fecundity.coefficients, " true [-1.5, 0.35]");
   out.writeln("recruits  =", f.recruit_mean, f.recruit_sd, " true 3, 0.8");
 }

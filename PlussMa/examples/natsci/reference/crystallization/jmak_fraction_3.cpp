@@ -13,7 +13,6 @@ int main() {
   namespace cr = chemistry::crystallization;
   namespace dynamics = pluss::subsp::natsci::common::dynamics;
   namespace pbe = pluss::subsp::natsci::common::population_balance;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto f64 = pluss::ScalarType::Float64;
   const double kb = cr::boltzmann();
   // a continuous crystallizer: residence time 600 s, feed 5 and saturation 2 kg/m^3, growth G = 1e-6 (c - c_sat), birth B = 1e10 (c - c_sat) mu_3
@@ -38,5 +37,5 @@ int main() {
   const auto t = pluss::series::make({10.0, 20.0});
   const auto x = cr::jmak_fraction(t, 2e-6, 4.0);
   const auto y = x.neg().add(1.0).log().neg().log();
-  out.writeln("slope =", (flat(y)[1] - flat(y)[0]) / std::log(2.0), " ln k =", flat(y)[0] - 4.0 * std::log(10.0), " expected", std::log(2e-6));
+  out.writeln("slope =", (y.reshape({-1}).select(0, 1).item<double>() - y.reshape({-1}).select(0, 0).item<double>()) / std::log(2.0), " ln k =", y.reshape({-1}).select(0, 0).item<double>() - 4.0 * std::log(10.0), " expected", std::log(2e-6));
 }

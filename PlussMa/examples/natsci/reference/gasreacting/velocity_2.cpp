@@ -17,7 +17,6 @@ int main() {
   namespace spatial = common::spatial;
   using common::ScalarQuantity;
   using common::SeriesQuantity;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
   const auto f64 = pluss::ScalarType::Float64;
   const double ru = 8.314462618;  // J/(mol K)
@@ -67,5 +66,5 @@ int main() {
   const auto model = make_model();
   const auto s = start(model, uniform(1200.0), fractions());
   const auto r = reacting::react(s, grid, seconds(0.01), model);
-  out.writeln("velocity before =", flat(reacting::velocity(s, grid).si_value().select(1, 0)), " after =", flat(reacting::velocity(r.state, grid).si_value().select(1, 0)));
+  out.writeln("velocity before =", reacting::velocity(s, grid).si_value().select(1, 0), " after =", reacting::velocity(r.state, grid).si_value().select(1, 0));
 }

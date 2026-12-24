@@ -13,7 +13,7 @@ int main() {
   const auto n0 = pluss::make_series({100.0, 0.0, 0.0, 0.0,  0.0, 50.0, 0.0, 0.0,  10.0, 10.0, 10.0, 10.0}).reshape({3, 4});
   const auto n = st::project(m, n0, 30);
   out.writeln("shape =", n.sizes());
-  out.writeln("stage shares (lane 0) =", n.select(0, 0).div(n.select(0, 0).sum()).items<double>());
-  out.writeln("stage shares (lane 2) =", n.select(0, 2).div(n.select(0, 2).sum()).items<double>());
-  out.writeln("stable distribution   =", st::dominant(m).right.items<double>());
+  out.writeln("stage shares (lane 0) =", n.select(0, 0).div(n.select(0, 0).sum()));
+  out.writeln("stage shares (lane 2) =", n.select(0, 2).div(n.select(0, 2).sum()));
+  out.writeln("stable distribution   =", st::dominant(m).right);
 }

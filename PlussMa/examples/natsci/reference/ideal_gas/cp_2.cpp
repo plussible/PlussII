@@ -15,5 +15,5 @@ int main() {
   const auto rs = SeriesQuantity<thermo::SpecificGasConstant>::from_si(pluss::make_series({287.0, 2077.0, 188.9}));
   const auto g = SeriesQuantity<common::Dimensionless>::from_si(pluss::make_series({1.4, 1.667, 1.289}));
   const auto diff = thermo::cp(rs, g).si_value().sub(thermo::cv(rs, g).si_value());
-  out.writeln("cp - cv =", diff.items<double>(), " Rs = 287.0, 2077.0, 188.9");
+  out.writeln("cp - cv =", diff, " Rs = 287.0, 2077.0, 188.9");
 }

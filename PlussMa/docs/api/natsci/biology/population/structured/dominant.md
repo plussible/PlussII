@@ -64,8 +64,8 @@ int main() {
   const auto m = pluss::make_series({0.0, 2.0, 0.5, 0.0}).reshape({2, 2});
   const auto e = st::dominant(m);
   out.writeln("lambda    =", e.lambda.item<double>());
-  out.writeln("right     =", e.right.items<double>());
-  out.writeln("left      =", e.left.items<double>());
+  out.writeln("right     =", e.right);
+  out.writeln("left      =", e.left);
   out.writeln("converged =", e.converged);
 }
 ```
@@ -101,8 +101,8 @@ int main() {
   const auto e = st::dominant(m);
   const auto residual = m.matmul(e.right.unsqueeze(-1)).squeeze(-1).sub(e.right.mul(e.lambda));
   out.writeln("lambda        =", e.lambda.item<double>());
-  out.writeln("stable stages =", e.right.items<double>());
-  out.writeln("repro. values =", e.left.items<double>());
+  out.writeln("stable stages =", e.right);
+  out.writeln("repro. values =", e.left);
   out.print_defaults(PrintOptions{}.sci(1));
   out.writeln("|M v - lambda v| =", residual.abs().amax().item<double>());
 }
@@ -137,7 +137,7 @@ int main() {
   const auto survival = pluss::make_series({0.6, 0.5, 0.3,  0.6, 0.5, 0.3,  0.6, 0.5, 0.3}).reshape({3, 3});
   const auto m = st::leslie(fertility, survival);
   const auto e = st::dominant(m);
-  out.writeln("lambda =", e.lambda.items<double>(), " converged =", e.converged, " iterations =", e.iterations);
+  out.writeln("lambda =", e.lambda, " converged =", e.converged, " iterations =", e.iterations);
   const auto early = st::dominant(m, 1);
   out.writeln("with one iteration: converged =", early.converged);
 }

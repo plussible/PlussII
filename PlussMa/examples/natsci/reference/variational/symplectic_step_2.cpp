@@ -16,7 +16,6 @@ int main() {
   using Velocity = mechanics::CoordinateRate<Coordinate>;
   using Momentum = mechanics::CanonicalMomentum<Coordinate>;
   using Time = SeriesQuantity<common::Time>;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   // one coordinate per state: a list of numbers becomes a column of shape [n, 1]
   const auto col = [](const std::vector<double> &v) { return pluss::series::make(v).to(pluss::ScalarType::Float64).reshape({static_cast<std::int64_t>(v.size()), 1}); };
   const auto energy = [](const pluss::Series &s) { return SeriesQuantity<common::Energy>::from_si(s); };
@@ -28,7 +27,7 @@ int main() {
   double worst = 0.0;
   for (int k = 0; k < 2000; ++k) {
     s = mechanics::symplectic_step(s, h, potential, kinetic);
-    const double e = 0.5 * flat(s.momentum().si_value().square().add(s.coordinate().si_value().square())).front();
+    const double e = 0.5 * s.momentum().si_value().square().add(s.coordinate().si_value().square()).reshape({-1}).items<double>().front();
     worst = std::max(worst, std::abs(e - 0.5));
   }
   out.writeln("largest energy deviation over 2000 steps =", worst);

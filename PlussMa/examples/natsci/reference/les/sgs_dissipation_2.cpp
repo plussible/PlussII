@@ -15,7 +15,6 @@ int main() {
   using common::ScalarQuantity;
   using common::SeriesQuantity;
   const double two_pi = 2.0 * std::numbers::pi;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto density = ScalarQuantity<fluids::Density>::from_si(1.0);
   const auto viscosity = ScalarQuantity<fluids::KinematicViscosity>::from_si(0.1);
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
@@ -53,6 +52,6 @@ int main() {
   const auto st = fluids::make_state(speed(both), pressure(pluss::series::zeros({2, 32, 32}, pluss::ScalarType::Float64)), grid);
   les::Closure closure;
   closure.model = les::Model::Smagorinsky;
-  const auto d = flat(les::sgs_dissipation(st, grid, closure));
+  const auto d = les::sgs_dissipation(st, grid, closure).reshape({-1}).items<double>();
   out.writeln("dissipation =", d, " ratio =", d[0] / d[1]);
 }

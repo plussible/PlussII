@@ -17,7 +17,6 @@ int main() {
   namespace spatial = common::spatial;
   using common::ScalarQuantity;
   using common::SeriesQuantity;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
   const auto f64 = pluss::ScalarType::Float64;
   // a periodic grid of n cells over the given length
@@ -50,7 +49,7 @@ int main() {
     return species::make(flow, binary(x.sin().mul(0.3).add(0.5)), grid);
   };
   // the mean of a quantity over the cells, and its largest departure from that mean
-  const auto spread = [&](const pluss::Series &s) { return flat(s.amax().sub(s.amin()))[0]; };
+  const auto spread = [&](const pluss::Series &s) { return s.amax().sub(s.amin()).reshape({-1}).select(0, 0).item<double>(); };
   out.print_defaults(PrintOptions{}.sci(2));
   const auto grid = make_grid(16, 1.0);
   const auto flow = build(grid, pluss::series::full({16}, 1.16, f64), pluss::series::full({16}, 50.0, f64), pluss::series::full({16}, 1e5, f64));
@@ -59,5 +58,5 @@ int main() {
   species::Options options;
   options.transport = &tr;
   const auto r = species::rate(s, grid, {}, options);
-  out.writeln("largest rates: density =", flat(r.flow.density.si_value().abs().amax())[0], " energy =", flat(r.flow.energy.si_value().abs().amax())[0], " species =", flat(r.partial_density.si_value().abs().amax())[0]);
+  out.writeln("largest rates: density =", r.flow.density.si_value().abs().amax().reshape({-1}).select(0, 0), " energy =", r.flow.energy.si_value().abs().amax().reshape({-1}).select(0, 0), " species =", r.partial_density.si_value().abs().amax().reshape({-1}).select(0, 0));
 }

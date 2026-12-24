@@ -14,7 +14,6 @@ int main() {
   using common::ScalarQuantity;
   using common::SeriesQuantity;
   const double two_pi = 2.0 * std::numbers::pi;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto density = ScalarQuantity<fluids::Density>::from_si(1.0);
   const auto viscosity = ScalarQuantity<fluids::KinematicViscosity>::from_si(0.1);
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
@@ -52,5 +51,5 @@ int main() {
   options.absolute_tolerance = ScalarQuantity<common::Acceleration>::from_si(0.1);
   options.max_steps = 400;
   const auto r = fluids::settle(start(grid, 0.1, 0.0), grid, density, viscosity, seconds(0.0), seconds(0.02), options);
-  out.writeln("steps =", r.steps, " time =", r.time.si_value(), " residual =", flat(r.residual.si_value()));
+  out.writeln("steps =", r.steps, " time =", r.time.si_value(), " residual =", r.residual.si_value());
 }

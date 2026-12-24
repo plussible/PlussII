@@ -17,7 +17,6 @@ int main() {
   namespace spatial = common::spatial;
   using common::ScalarQuantity;
   using common::SeriesQuantity;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
   const auto f64 = pluss::ScalarType::Float64;
   // a periodic grid of n cells over the given length
@@ -50,7 +49,7 @@ int main() {
     return species::make(flow, binary(x.sin().mul(0.3).add(0.5)), grid);
   };
   // the mean of a quantity over the cells, and its largest departure from that mean
-  const auto spread = [&](const pluss::Series &s) { return flat(s.amax().sub(s.amin()))[0]; };
+  const auto spread = [&](const pluss::Series &s) { return s.amax().sub(s.amin()).reshape({-1}).select(0, 0).item<double>(); };
   out.print_defaults(PrintOptions{}.sci(5));
   const std::int64_t n = 16;
   const auto grid = spatial::make_periodic_grid({n}, {ScalarQuantity<common::Length>::from_si(2e-8)});
@@ -60,5 +59,5 @@ int main() {
   species::Options options;
   options.transport = &tr;
   const auto l = species::limits(s, grid, {}, options);
-  out.writeln("flow limit =", flat(l.flow.si_value().amin())[0], " diffusion limit =", flat(l.diffusion.si_value().amin())[0], " allowed =", flat(l.allowed.si_value().amin())[0]);
+  out.writeln("flow limit =", l.flow.si_value().amin().reshape({-1}).select(0, 0), " diffusion limit =", l.diffusion.si_value().amin().reshape({-1}).select(0, 0), " allowed =", l.allowed.si_value().amin().reshape({-1}).select(0, 0));
 }

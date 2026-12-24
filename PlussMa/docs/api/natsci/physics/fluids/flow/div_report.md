@@ -73,7 +73,6 @@ int main() {
   using common::ScalarQuantity;
   using common::SeriesQuantity;
   const double two_pi = 2.0 * std::numbers::pi;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto density = ScalarQuantity<fluids::Density>::from_si(1.0);
   const auto viscosity = ScalarQuantity<fluids::KinematicViscosity>::from_si(0.1);
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
@@ -107,14 +106,14 @@ int main() {
   out.print_defaults(PrintOptions{}.sci(3));
   const auto grid = periodic(16);
   const auto r = fluids::div_report(speed(vortex(grid, 0.1, 0.0)), grid);
-  out.writeln("mean =", flat(r.mean.si_value()), " rms =", flat(r.rms.si_value()), " largest =", flat(r.max_abs.si_value()));
+  out.writeln("mean =", r.mean.si_value(), " rms =", r.rms.si_value(), " largest =", r.max_abs.si_value());
 }
 ```
 
 Output
 
 ```text
-mean = [0.000e+00]  rms = [2.849e-16]  largest = [5.551e-16]
+mean = 0.000e+00  rms = 2.849e-16  largest = 5.551e-16
 ```
 <!-- /example -->
 
@@ -140,7 +139,6 @@ int main() {
   using common::ScalarQuantity;
   using common::SeriesQuantity;
   const double two_pi = 2.0 * std::numbers::pi;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto density = ScalarQuantity<fluids::Density>::from_si(1.0);
   const auto viscosity = ScalarQuantity<fluids::KinematicViscosity>::from_si(0.1);
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
@@ -178,14 +176,14 @@ int main() {
   const auto r = fluids::div_report(speed(u), grid);
   const double h = two_pi / 32.0;
   const double expected = std::sin(h) / h * std::cos(0.5 * h);
-  out.writeln("largest =", flat(r.max_abs.si_value()), " expected =", expected, " rms =", flat(r.rms.si_value()), " (1/sqrt2 =", std::sqrt(0.5), ")");
+  out.writeln("largest =", r.max_abs.si_value(), " expected =", expected, " rms =", r.rms.si_value(), " (1/sqrt2 =", std::sqrt(0.5), ")");
 }
 ```
 
 Output
 
 ```text
-largest = [0.98880]  expected = 0.98880  rms = [0.70257]  (1/sqrt2 = 0.70711 )
+largest = 0.98880  expected = 0.98880  rms = 0.70257  (1/sqrt2 = 0.70711 )
 ```
 <!-- /example -->
 
@@ -210,7 +208,6 @@ int main() {
   namespace spatial = common::spatial;
   using common::ScalarQuantity;
   using common::SeriesQuantity;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto density = ScalarQuantity<fluids::Density>::from_si(1.0);
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
   const auto pair = [](const pluss::Series &a, const pluss::Series &b) { return a.unsqueeze(0).unite(std::vector<pluss::Series>{b.unsqueeze(0)}, 0); };
@@ -233,14 +230,14 @@ int main() {
   const fluids::BodyFn body = [push](ScalarQuantity<common::Time>, const fluids::IncompressibleState &) { return SeriesQuantity<common::Acceleration>::from_si(push); };
   out.print_defaults(PrintOptions{}.sci(3));
   const auto r = fluids::div_report(state.velocity(), grid, bounds);
-  out.writeln("largest divergence =", flat(r.max_abs.si_value()));
+  out.writeln("largest divergence =", r.max_abs.si_value());
 }
 ```
 
 Output
 
 ```text
-largest divergence = [0.000e+00]
+largest divergence = 0.000e+00
 ```
 <!-- /example -->
 

@@ -11,8 +11,8 @@ int main() {
   const auto s = pluss::make_series({0.0, 0.5, 0.9, 1.0});
   const auto ones = s.mul(0.0).add(1.0);
   const auto u = hemo::womersley_velocity(s, ones.mul(alpha), ones.mul(omega), rho, ones.mul(a));
-  out.writeln("s         =", s.items<double>());
-  out.writeln("Re u      =", u.re.items<double>());
-  out.writeln("Im u      =", u.im.items<double>());
-  out.writeln("parabola  =", s.square().neg().add(1.0).mul(a * alpha * alpha / (4.0 * rho * omega)).items<double>());
+  out.writeln("s         =", s);
+  out.writeln("Re u      =", u.re);
+  out.writeln("Im u      =", u.im);
+  out.writeln("parabola  =", s.square().neg().add(1.0).mul(a * alpha * alpha / (4.0 * rho * omega)));
 }

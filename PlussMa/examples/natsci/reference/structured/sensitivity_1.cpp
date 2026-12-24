@@ -10,5 +10,5 @@ int main() {
   const auto m = pluss::make_series({0.0, 2.0, 0.5, 0.0}).reshape({2, 2});
   const auto s = st::sensitivity(st::dominant(m));
   for (int i = 0; i < 2; ++i)
-    out.writeln(s.select(0, i).items<double>());
+    out.writeln(s.select(0, i));
 }

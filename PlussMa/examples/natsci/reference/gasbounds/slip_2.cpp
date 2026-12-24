@@ -15,7 +15,6 @@ int main() {
   namespace spatial = common::spatial;
   using common::ScalarQuantity;
   using common::SeriesQuantity;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
   const auto f64 = pluss::ScalarType::Float64;
   const auto low = [](std::int64_t axis) { return spatial::Face{axis, spatial::Side::Low}; };
@@ -33,7 +32,7 @@ int main() {
     return gas::primitive(SeriesQuantity<gas::Density>::from_si(pluss::series::full({}, rho, f64)), SeriesQuantity<common::Speed>::from_si(pluss::series::make({u})), SeriesQuantity<common::Pressure>::from_si(pluss::series::full({}, p, f64)));
   };
   // the largest departure of the pressure from p0, as a fraction of p0
-  const auto departure = [&](const gas::State &s, const auto &grid, double p0) { return flat(gas::pressure(s, grid).si_value().sub(p0).abs().amax().div(p0))[0]; };
+  const auto departure = [&](const gas::State &s, const auto &grid, double p0) { return gas::pressure(s, grid).si_value().sub(p0).abs().amax().div(p0).reshape({-1}).select(0, 0).template item<double>(); };
   // the Gaussian pressure pulse of 1% at the middle of a tube of length 1 with the density of an isentropic compression
   const auto pulse = [&](const auto &grid, std::int64_t n) {
     const auto x = centres(n, 1.0);
@@ -54,5 +53,5 @@ int main() {
   const auto mom = path.trajectory.state().get<gas::MomDensity>("momentum").si_value();
   const auto en = path.trajectory.state().get<gas::EnergyDensity>("energy").si_value();
   const std::int64_t last = rho.size(0) - 1;
-  out.writeln("steps =", path.steps, " mass change =", flat(rho.select(0, last).sum().sub(rho.select(0, 0).sum()))[0], " energy change =", flat(en.select(0, last).sum().sub(en.select(0, 0).sum()))[0], " momentum =", flat(mom.select(0, last).sum())[0]);
+  out.writeln("steps =", path.steps, " mass change =", rho.select(0, last).sum().sub(rho.select(0, 0).sum()).reshape({-1}).select(0, 0), " energy change =", en.select(0, last).sum().sub(en.select(0, 0).sum()).reshape({-1}).select(0, 0), " momentum =", mom.select(0, last).sum().reshape({-1}).select(0, 0));
 }

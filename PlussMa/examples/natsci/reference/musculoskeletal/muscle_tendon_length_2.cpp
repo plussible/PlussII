@@ -11,7 +11,7 @@ int main() {
   const auto moments = ms::constant_arms(pluss::make_series({0.04, -0.03}).reshape({2, 1}), pluss::make_series({0.3, 0.3}), pluss::make_series({0.5}));
   const auto q = pluss::make_series({0.0, 0.5, 1.0, 1.5}).unsqueeze(-1);
   const auto l = ms::muscle_tendon_length(moments, q);
-  out.writeln("angle =", q.reshape({4}).items<double>());
-  out.writeln("flexor length =", l.select(1, 0).items<double>());
-  out.writeln("extensor length =", l.select(1, 1).items<double>());
+  out.writeln("angle =", q.reshape({4}));
+  out.writeln("flexor length =", l.select(1, 0));
+  out.writeln("extensor length =", l.select(1, 1));
 }

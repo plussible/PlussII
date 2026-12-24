@@ -56,14 +56,13 @@ int main() {
   OutputEngine out;
   namespace chemistry = pluss::subsp::natsci::chemistry;
   namespace thermo = chemistry::thermo;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto f64 = pluss::ScalarType::Float64;
   const double gas_constant = thermo::gas_constant();
   out.print_defaults(PrintOptions{}.fixed(4));
   const auto p = pluss::series::make({1.0, 4.0, 16.0});
   const auto q = chemistry::surface::freundlich(p, 3.0, 2.0);
-  out.writeln("loading =", flat(q));
-  out.writeln("log-log slope between the first two =", std::log(flat(q)[1] / flat(q)[0]) / std::log(4.0));
+  out.writeln("loading =", q);
+  out.writeln("log-log slope between the first two =", std::log(q.reshape({-1}).select(0, 1).item<double>() / q.reshape({-1}).select(0, 0).item<double>()) / std::log(4.0));
 }
 ```
 
@@ -93,12 +92,11 @@ int main() {
   OutputEngine out;
   namespace chemistry = pluss::subsp::natsci::chemistry;
   namespace thermo = chemistry::thermo;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto f64 = pluss::ScalarType::Float64;
   const double gas_constant = thermo::gas_constant();
   out.print_defaults(PrintOptions{}.fixed(4));
   const auto p = pluss::series::make({0.5, 1.0, 2.0});
-  out.writeln("loading =", flat(chemistry::surface::freundlich(p, 3.0, 1.0)), " K P =", flat(p.mul(3.0)));
+  out.writeln("loading =", chemistry::surface::freundlich(p, 3.0, 1.0), " K P =", p.mul(3.0));
 }
 ```
 
@@ -127,13 +125,12 @@ int main() {
   OutputEngine out;
   namespace chemistry = pluss::subsp::natsci::chemistry;
   namespace thermo = chemistry::thermo;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto f64 = pluss::ScalarType::Float64;
   const double gas_constant = thermo::gas_constant();
   out.print_defaults(PrintOptions{}.fixed(5));
   const auto p = pluss::series::full({3}, 8.0, f64);
   const auto n = pluss::series::make({1.0, 2.0, 3.0});
-  out.writeln("loading =", flat(chemistry::surface::freundlich(p, 1.0, n)));
+  out.writeln("loading =", chemistry::surface::freundlich(p, 1.0, n));
   out.writeln("exact   =", std::pow(8.0, 1.0), std::pow(8.0, 0.5), std::pow(8.0, 1.0 / 3.0));
 }
 ```

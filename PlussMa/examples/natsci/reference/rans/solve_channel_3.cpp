@@ -15,7 +15,6 @@ int main() {
   using common::ScalarQuantity;
   using common::SeriesQuantity;
   const double two_pi = 2.0 * std::numbers::pi;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto density = ScalarQuantity<fluids::Density>::from_si(1.0);
   const auto viscosity = ScalarQuantity<fluids::KinematicViscosity>::from_si(0.1);
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
@@ -51,6 +50,6 @@ int main() {
     rans::ChannelOptions options;
     options.friction_reynolds = re;
     const auto r = rans::solve_channel(options);
-    out.writeln("Re_tau =", re, " converged =", r.converged, " centre velocity =", flat(r.velocity.amax())[0]);
+    out.writeln("Re_tau =", re, " converged =", r.converged, " centre velocity =", r.velocity.amax().reshape({-1}).select(0, 0));
   }
 }

@@ -69,8 +69,8 @@ int main() {
   out.print_defaults(PrintOptions{}.sci(6));
   const double rho = 1060.0, r = 0.01, omega = 1.0, alpha = 0.1, a = 1.0;
   const auto q = hemo::womersley_flow(pluss::make_series({r}), pluss::make_series({alpha}), pluss::make_series({omega}), rho, pluss::make_series({a}));
-  out.writeln("Re Q =", q.re.items<double>());
-  out.writeln("Im Q =", q.im.items<double>());
+  out.writeln("Re Q =", q.re);
+  out.writeln("Im Q =", q.im);
   out.writeln("Poiseuille value =", std::numbers::pi * r * r * a * alpha * alpha / (8.0 * rho * omega));
 }
 ```
@@ -102,9 +102,9 @@ int main() {
   const auto alpha = pluss::make_series({0.5, 1.0, 2.0, 4.0, 8.0, 16.0});
   const auto ones = alpha.mul(0.0).add(1.0);
   const auto q = hemo::womersley_flow(ones, alpha, ones, 1.0, ones);
-  out.writeln("alpha =", alpha.items<double>());
-  out.writeln("|Q|   =", q.abs().items<double>());
-  out.writeln("phase =", q.arg().mul(180.0 / std::numbers::pi).items<double>(), "deg");
+  out.writeln("alpha =", alpha);
+  out.writeln("|Q|   =", q.abs());
+  out.writeln("phase =", q.arg().mul(180.0 / std::numbers::pi), "deg");
 }
 ```
 
@@ -144,7 +144,7 @@ int main() {
   const auto rhs = shear.mul(2.0 * std::numbers::pi * r).add(i_rho_omega.mul(flow));
   out.writeln("alpha                        =", alpha);
   out.writeln("pi R^2 A                     =", std::numbers::pi * r * r * a);
-  out.writeln("2 pi R tau_w + i rho omega Q : real part =", rhs.real().items<double>(), " imaginary part =", rhs.imag().items<double>());
+  out.writeln("2 pi R tau_w + i rho omega Q : real part =", rhs.real(), " imaginary part =", rhs.imag());
 }
 ```
 

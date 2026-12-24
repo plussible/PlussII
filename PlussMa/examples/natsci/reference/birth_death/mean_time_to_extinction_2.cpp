@@ -12,5 +12,5 @@ int main() {
   const auto death = sizes;                                                                // per-capita death rate 1
   const auto q = bd::generator(birth, death);
   const auto tau = bd::mean_time_to_extinction(q);
-  out.writeln("sizes 1, 5, 10, 20, 30 =", pluss::series::pile({tau.select(0, 0), tau.select(0, 4), tau.select(0, 9), tau.select(0, 19), tau.select(0, 29)}, 0).items<double>());
+  out.writeln("sizes 1, 5, 10, 20, 30 =", pluss::series::pile({tau.select(0, 0), tau.select(0, 4), tau.select(0, 9), tau.select(0, 19), tau.select(0, 29)}, 0));
 }

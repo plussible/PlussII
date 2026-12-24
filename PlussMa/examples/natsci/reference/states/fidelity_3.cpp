@@ -9,7 +9,6 @@ using namespace pluss::tils;
 
 int main() {
   OutputEngine out;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto R = [](const pluss::Series &re) { return pluss::series::complex(re, pluss::series::zeros_like(re)); };  // a real array as complex amplitudes
   const auto C = [](const pluss::Series &re, const pluss::Series &im) { return pluss::series::complex(re, im); };
   const double s = std::sqrt(0.5);
@@ -24,5 +23,5 @@ int main() {
   out.print_defaults(PrintOptions{}.fixed(4));
   const auto mixed = quantum::op(eye2.value().mul(0.5));
   const auto p0 = quantum::density(zero);
-  out.writeln("same =", flat(quantum::fidelity(mixed, mixed)), " projector against mixed =", flat(quantum::fidelity(p0, mixed)));
+  out.writeln("same =", quantum::fidelity(mixed, mixed), " projector against mixed =", quantum::fidelity(p0, mixed));
 }

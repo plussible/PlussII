@@ -58,7 +58,7 @@ int main() {
   const auto m = st::leslie(pluss::make_series({0.0, 1.2, 2.5, 1.0}), pluss::make_series({0.6, 0.5, 0.3}));
   out.writeln("shape =", m.sizes());
   for (int i = 0; i < 4; ++i)
-    out.writeln(m.select(0, i).items<double>());
+    out.writeln(m.select(0, i));
 }
 ```
 
@@ -92,8 +92,8 @@ int main() {
   const auto survival = pluss::make_series({0.5, 0.25}).reshape({2, 1});
   const auto m = st::leslie(fertility, survival);
   out.writeln("shape =", m.sizes());
-  out.writeln("lane 0 =", m.select(0, 0).flatten().items<double>());
-  out.writeln("lane 1 =", m.select(0, 1).flatten().items<double>());
+  out.writeln("lane 0 =", m.select(0, 0).flatten());
+  out.writeln("lane 1 =", m.select(0, 1).flatten());
 }
 ```
 

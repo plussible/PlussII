@@ -12,7 +12,7 @@ int main() {
   const met::Network net{.stoichiometry = stoich, .lower = pluss::make_series({0.0, 0.0, 0.0, 0.0}), .upper = pluss::make_series({10.0, 6.0, 6.0, 1000.0})};
   const auto export_flux = pluss::make_series({0.0, 0.0, 0.0, 1.0});
   const auto s = met::flux_balance(net, export_flux);
-  out.writeln("flux =", s.flux.items<double>());
+  out.writeln("flux =", s.flux);
   out.writeln("objective =", s.objective.item<double>(), " status =", s.status.item<double>());
-  out.writeln("shadow prices =", s.shadow_price.items<double>());
+  out.writeln("shadow prices =", s.shadow_price);
 }

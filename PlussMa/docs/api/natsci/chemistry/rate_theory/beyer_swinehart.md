@@ -59,15 +59,14 @@ int main() {
   namespace chemistry = pluss::subsp::natsci::chemistry;
   namespace rt = chemistry::rate_theory;
   namespace dynamics = pluss::subsp::natsci::common::dynamics;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto f64 = pluss::ScalarType::Float64;
   // exact SI constants for the checks that follow
   const double kb = 1.380649e-23, planck = 6.62607015e-34, avogadro = 6.02214076e23, gas = kb * avogadro, light = 2.99792458e10; // light in cm/s
   const double hc = planck * light; // J per cm^-1
   out.print_defaults(PrintOptions{}.fixed(1));
   const auto rho = rt::beyer_swinehart({100}, 1000);
-  out.writeln("rho at 0, 100, 150, 900 =", flat(rho.select(0, 0))[0], flat(rho.select(0, 100))[0], flat(rho.select(0, 150))[0], flat(rho.select(0, 900))[0]);
-  out.writeln("non-empty bins =", flat(rho.gt(0.0).to(f64).sum())[0]);
+  out.writeln("rho at 0, 100, 150, 900 =", rho.select(0, 0).reshape({-1}).select(0, 0), rho.select(0, 100).reshape({-1}).select(0, 0), rho.select(0, 150).reshape({-1}).select(0, 0), rho.select(0, 900).reshape({-1}).select(0, 0));
+  out.writeln("non-empty bins =", rho.gt(0.0).to(f64).sum().reshape({-1}).select(0, 0));
 }
 ```
 
@@ -100,14 +99,13 @@ int main() {
   namespace chemistry = pluss::subsp::natsci::chemistry;
   namespace rt = chemistry::rate_theory;
   namespace dynamics = pluss::subsp::natsci::common::dynamics;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto f64 = pluss::ScalarType::Float64;
   // exact SI constants for the checks that follow
   const double kb = 1.380649e-23, planck = 6.62607015e-34, avogadro = 6.02214076e23, gas = kb * avogadro, light = 2.99792458e10; // light in cm/s
   const double hc = planck * light; // J per cm^-1
   out.print_defaults(PrintOptions{}.fixed(1));
   const auto rho = rt::beyer_swinehart({100, 150}, 1000);
-  const auto counts = flat(rho);
+  const auto counts = rho.reshape({-1}).items<double>();
   double worst = 0.0;
   for (int e = 0; e < 1000; ++e) {
     int pairs = 0;
@@ -147,7 +145,6 @@ int main() {
   namespace chemistry = pluss::subsp::natsci::chemistry;
   namespace rt = chemistry::rate_theory;
   namespace dynamics = pluss::subsp::natsci::common::dynamics;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto f64 = pluss::ScalarType::Float64;
   // exact SI constants for the checks that follow
   const double kb = 1.380649e-23, planck = 6.62607015e-34, avogadro = 6.02214076e23, gas = kb * avogadro, light = 2.99792458e10; // light in cm/s
@@ -156,7 +153,7 @@ int main() {
   const auto rho = rt::beyer_swinehart({400, 700, 1100, 1500, 1900}, 12201);
   const double product = 400.0 * 700.0 * 1100.0 * 1500.0 * 1900.0, half = 0.5 * (400.0 + 700.0 + 1100.0 + 1500.0 + 1900.0);
   for (const int e : {6000, 9000, 12000})
-    out.writeln("E =", e, " mean rho over 400 cm^-1 =", flat(rho.slice(0, e - 200, e + 200, 1).mean())[0], " classical =", std::pow(e + half, 4.0) / (24.0 * product));
+    out.writeln("E =", e, " mean rho over 400 cm^-1 =", rho.slice(0, e - 200, e + 200, 1).mean().reshape({-1}).select(0, 0), " classical =", std::pow(e + half, 4.0) / (24.0 * product));
 }
 ```
 
@@ -190,7 +187,6 @@ int main() {
   namespace chemistry = pluss::subsp::natsci::chemistry;
   namespace rt = chemistry::rate_theory;
   namespace dynamics = pluss::subsp::natsci::common::dynamics;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto f64 = pluss::ScalarType::Float64;
   // exact SI constants for the checks that follow
   const double kb = 1.380649e-23, planck = 6.62607015e-34, avogadro = 6.02214076e23, gas = kb * avogadro, light = 2.99792458e10; // light in cm/s
@@ -198,7 +194,7 @@ int main() {
   out.print_defaults(PrintOptions{}.fixed(1));
   const auto a = rt::beyer_swinehart({300, 500, 700}, 2000);
   const auto b = rt::beyer_swinehart({300, 500, 700}, 2000, pluss::Config{}.with_dtype(pluss::ScalarType::Float32));
-  out.writeln("dtype =", b.scalar_type() == pluss::ScalarType::Float32 ? "Float32" : "other", " largest difference =", flat(a.sub(b.to(f64)).abs().amax())[0]);
+  out.writeln("dtype =", b.scalar_type() == pluss::ScalarType::Float32 ? "Float32" : "other", " largest difference =", a.sub(b.to(f64)).abs().amax().reshape({-1}).select(0, 0));
 }
 ```
 
@@ -230,7 +226,6 @@ int main() {
   namespace chemistry = pluss::subsp::natsci::chemistry;
   namespace rt = chemistry::rate_theory;
   namespace dynamics = pluss::subsp::natsci::common::dynamics;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto f64 = pluss::ScalarType::Float64;
   // exact SI constants for the checks that follow
   const double kb = 1.380649e-23, planck = 6.62607015e-34, avogadro = 6.02214076e23, gas = kb * avogadro, light = 2.99792458e10; // light in cm/s

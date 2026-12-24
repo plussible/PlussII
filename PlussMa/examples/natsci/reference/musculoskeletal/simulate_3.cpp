@@ -20,6 +20,6 @@ int main() {
   const auto a0 = pluss::series::pile({level.mul(0.0).add(0.05), level.mul(0.0).add(0.05)}, -1);
   const auto s0 = ms::equilibrium_state(moments, mp, pluss::make_series({0.0}).expand({3, 1}), a0);
   const auto path = ms::simulate(forearm, moments, mp, max_force, [&](double) { return pluss::series::pile({level, level.mul(0.0).add(0.05)}, -1); }, s0, 0.0, 0.3, 150);
-  out.writeln("flexor excitation =", level.items<double>());
-  out.writeln("angle at 0.3 s =", path.states.back().q.reshape({3}).items<double>());
+  out.writeln("flexor excitation =", level);
+  out.writeln("angle at 0.3 s =", path.states.back().q.reshape({3}));
 }

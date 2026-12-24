@@ -89,13 +89,12 @@ int main() {
   const auto length = [](const pluss::Series &s) { return SeriesQuantity<common::Length>::from_si(s); };
   const auto speed = [](const pluss::Series &s) { return SeriesQuantity<common::Speed>::from_si(s); };
   const auto number = [](const pluss::Series &s) { return SeriesQuantity<common::Dimensionless>::from_si(s); };
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto mu = ScalarQuantity<astro::GravParam>::from_si(3.986004418e14);  // the Earth, in m^3/s^2
   out.print_defaults(PrintOptions{}.sci(3));
   const auto e = astro::make_elem(length(pluss::make_series({1.0e7, 1.0e7, 1.0e7})), number(pluss::make_series({0.1, 0.5, 0.9})), number(pluss::make_series({0.2, 0.2, 0.2})), number(pluss::make_series({0.0, 0.0, 0.0})), number(pluss::make_series({0.0, 0.0, 0.0})), number(pluss::make_series({0.0, 0.0, 0.0})));
-  const auto half = ScalarQuantity<common::Time>::from_si(flat(astro::period(e, mu).si_value())[0] / 2.0);
+  const auto half = ScalarQuantity<common::Time>::from_si(astro::period(e, mu).si_value().reshape({-1}).select(0, 0).item<double>() / 2.0);
   const auto next = astro::advance(e, half, mu).elements;
-  out.writeln("nu - pi =", flat(next.phase().si_value().sub(std::numbers::pi)));
+  out.writeln("nu - pi =", next.phase().si_value().sub(std::numbers::pi));
 }
 ```
 
@@ -128,22 +127,21 @@ int main() {
   const auto length = [](const pluss::Series &s) { return SeriesQuantity<common::Length>::from_si(s); };
   const auto speed = [](const pluss::Series &s) { return SeriesQuantity<common::Speed>::from_si(s); };
   const auto number = [](const pluss::Series &s) { return SeriesQuantity<common::Dimensionless>::from_si(s); };
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto mu = ScalarQuantity<astro::GravParam>::from_si(3.986004418e14);  // the Earth, in m^3/s^2
   out.print_defaults(PrintOptions{}.sci(6));
   const auto s = astro::make_state(length(pluss::make_series({6.578e6, 0.0, 0.0})), speed(pluss::make_series({0.0, 10.2e3, 0.0})));
-  const double period = flat(astro::period(astro::to_elem(s, mu), mu).si_value())[0];
+  const double period = astro::period(astro::to_elem(s, mu), mu).si_value().reshape({-1}).select(0, 0).item<double>();
   const auto r = astro::advance(s, ScalarQuantity<common::Time>::from_si(period), mu);
-  out.writeln("period (h) =", period / 3600.0, " distance from the start after one period (m) =", flat(r.state.position().si_value().sub(s.position().si_value()).norm(2.0, -1, false)));
-  out.writeln("energy change (J/kg) =", flat(astro::energy(r.state, mu).si_value().sub(astro::energy(s, mu).si_value())), " steps =", r.steps);
+  out.writeln("period (h) =", period / 3600.0, " distance from the start after one period (m) =", r.state.position().si_value().sub(s.position().si_value()).norm(2.0, -1, false));
+  out.writeln("energy change (J/kg) =", astro::energy(r.state, mu).si_value().sub(astro::energy(s, mu).si_value()), " steps =", r.steps);
 }
 ```
 
 Output
 
 ```text
-period (h) = 9.793626e+00  distance from the start after one period (m) = [1.484295e-07]
-energy change (J/kg) = [0.000000e+00]  steps = 4
+period (h) = 9.793626e+00  distance from the start after one period (m) = 1.484295e-07
+energy change (J/kg) = 0.000000e+00  steps = 4
 ```
 <!-- /example -->
 
@@ -169,14 +167,13 @@ int main() {
   const auto length = [](const pluss::Series &s) { return SeriesQuantity<common::Length>::from_si(s); };
   const auto speed = [](const pluss::Series &s) { return SeriesQuantity<common::Speed>::from_si(s); };
   const auto number = [](const pluss::Series &s) { return SeriesQuantity<common::Dimensionless>::from_si(s); };
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto mu = ScalarQuantity<astro::GravParam>::from_si(3.986004418e14);  // the Earth, in m^3/s^2
   out.print_defaults(PrintOptions{}.fixed(2));
   const auto s = astro::make_state(length(pluss::make_series({6.578e6, 0.0, 0.0}).expand({9, 3})), speed(pluss::make_series({0.0, 10.2e3, 0.0}).expand({9, 3})));
-  const double period = flat(astro::period(astro::to_elem(astro::make_state(length(pluss::make_series({6.578e6, 0.0, 0.0})), speed(pluss::make_series({0.0, 10.2e3, 0.0}))), mu), mu).si_value())[0];
+  const double period = astro::period(astro::to_elem(astro::make_state(length(pluss::make_series({6.578e6, 0.0, 0.0})), speed(pluss::make_series({0.0, 10.2e3, 0.0}))), mu), mu).si_value().reshape({-1}).select(0, 0).item<double>();
   const auto t = SeriesQuantity<common::Time>::from_si(pluss::series::arange(0, 9, 1, pluss::ScalarType::Float64).mul(period / 8.0));
   const auto r = astro::advance(s, t, mu);
-  out.writeln("distance (km) =", r.state.position().si_value().norm(2.0, -1, false).div(1000.0).items<double>());
+  out.writeln("distance (km) =", r.state.position().si_value().norm(2.0, -1, false).div(1000.0));
 }
 ```
 
@@ -209,21 +206,20 @@ int main() {
   const auto length = [](const pluss::Series &s) { return SeriesQuantity<common::Length>::from_si(s); };
   const auto speed = [](const pluss::Series &s) { return SeriesQuantity<common::Speed>::from_si(s); };
   const auto number = [](const pluss::Series &s) { return SeriesQuantity<common::Dimensionless>::from_si(s); };
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto mu = ScalarQuantity<astro::GravParam>::from_si(3.986004418e14);  // the Earth, in m^3/s^2
   out.print_defaults(PrintOptions{}.sci(3));
   const auto s = astro::make_state(length(pluss::make_series({7.0e6, 1.0e5, 2.0e5})), speed(pluss::make_series({-300.0, 7.4e3, 1.2e3})));
   const auto t = ScalarQuantity<common::Time>::from_si(1234.5);
   const auto fwd = astro::advance(s, t, mu).state;
   const auto back = astro::advance(fwd, ScalarQuantity<common::Time>::from_si(-1234.5), mu).state;
-  out.writeln("position error (m) =", flat(back.position().si_value().sub(s.position().si_value()).norm(2.0, -1, false)));
+  out.writeln("position error (m) =", back.position().si_value().sub(s.position().si_value()).norm(2.0, -1, false));
 }
 ```
 
 Output
 
 ```text
-position error (m) = [5.034e-09]
+position error (m) = 5.034e-09
 ```
 <!-- /example -->
 
@@ -249,22 +245,21 @@ int main() {
   const auto length = [](const pluss::Series &s) { return SeriesQuantity<common::Length>::from_si(s); };
   const auto speed = [](const pluss::Series &s) { return SeriesQuantity<common::Speed>::from_si(s); };
   const auto number = [](const pluss::Series &s) { return SeriesQuantity<common::Dimensionless>::from_si(s); };
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto mu = ScalarQuantity<astro::GravParam>::from_si(3.986004418e14);  // the Earth, in m^3/s^2
   out.print_defaults(PrintOptions{}.fixed(4));
   const double r = 7.0e6, vesc = std::sqrt(2.0 * 3.986004418e14 / r);
   const auto s = astro::make_state(length(pluss::make_series({r, 0.0, 0.0})), speed(pluss::make_series({0.0, 1.3 * vesc, 0.0})));
   const auto later = astro::advance(s, ScalarQuantity<common::Time>::from_si(36000.0), mu).state;
-  out.writeln("distance (km) =", flat(later.position().si_value().norm(2.0, -1, false).div(1000.0)), " speed (km/s) =", flat(later.velocity().si_value().norm(2.0, -1, false).div(1000.0)));
-  out.writeln("energy before and after (MJ/kg) =", flat(astro::energy(s, mu).si_value().div(1.0e6)), flat(astro::energy(later, mu).si_value().div(1.0e6)));
+  out.writeln("distance (km) =", later.position().si_value().norm(2.0, -1, false).div(1000.0), " speed (km/s) =", later.velocity().si_value().norm(2.0, -1, false).div(1000.0));
+  out.writeln("energy before and after (MJ/kg) =", astro::energy(s, mu).si_value().div(1.0e6), astro::energy(later, mu).si_value().div(1.0e6));
 }
 ```
 
 Output
 
 ```text
-distance (km) = [334710.9753]  speed (km/s) = [8.9979]
-energy before and after (MJ/kg) = [39.2906] [39.2906]
+distance (km) = 334710.9753  speed (km/s) = 8.9979
+energy before and after (MJ/kg) = 39.2906 39.2906
 ```
 <!-- /example -->
 
@@ -290,7 +285,6 @@ int main() {
   const auto length = [](const pluss::Series &s) { return SeriesQuantity<common::Length>::from_si(s); };
   const auto speed = [](const pluss::Series &s) { return SeriesQuantity<common::Speed>::from_si(s); };
   const auto number = [](const pluss::Series &s) { return SeriesQuantity<common::Dimensionless>::from_si(s); };
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto mu = ScalarQuantity<astro::GravParam>::from_si(3.986004418e14);  // the Earth, in m^3/s^2
   const auto s = astro::make_state(length(pluss::make_series({7.0e6, 0.0, 0.0})), speed(pluss::make_series({0.0, 0.0, 0.0})));
   try {

@@ -14,11 +14,10 @@ int main() {
   const auto length = [](const pluss::Series &s) { return SeriesQuantity<common::Length>::from_si(s); };
   const auto speed = [](const pluss::Series &s) { return SeriesQuantity<common::Speed>::from_si(s); };
   const auto number = [](const pluss::Series &s) { return SeriesQuantity<common::Dimensionless>::from_si(s); };
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto mu = ScalarQuantity<astro::GravParam>::from_si(3.986004418e14);  // the Earth, in m^3/s^2
   out.print_defaults(PrintOptions{}.fixed(1));
   const double r = 7.0e6, v = std::sqrt(3.986004418e14 / r);
   const auto s = astro::make_state(length(pluss::make_series({r, 0.0, 0.0})), speed(pluss::make_series({0.0, v, 0.0})));
   const auto h = astro::ang_mom(s).si_value();
-  out.writeln("h (m^2/s) =", flat(h), " sqrt(mu r) =", std::sqrt(3.986004418e14 * r));
+  out.writeln("h (m^2/s) =", h, " sqrt(mu r) =", std::sqrt(3.986004418e14 * r));
 }

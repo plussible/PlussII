@@ -76,8 +76,8 @@ int main() {
   const auto t = TemperaturePoint<pluss::Series>::from_si(pluss::make_series({300.0, 1000.0}));
   const auto mass = thermo::mass_props(model, t, ScalarQuantity<thermo::MolarMass>::from_si(0.0280134));
   const auto molar = thermo::props(model, t);
-  out.writeln("cp per kg (J/(kg K)) =", mass.cp.si_value().reshape({2}).items<double>());
-  out.writeln("molar cp over M      =", molar.cp.si_value().reshape({2}).div(0.0280134).items<double>());
+  out.writeln("cp per kg (J/(kg K)) =", mass.cp.si_value().reshape({2}));
+  out.writeln("molar cp over M      =", molar.cp.si_value().reshape({2}).div(0.0280134));
 }
 ```
 
@@ -120,8 +120,8 @@ int main() {
   const thermo::Nasa7 model({n2, o2}, pluss::make_series({300.0}));
   const auto t = TemperaturePoint<pluss::Series>::from_si(pluss::make_series({500.0}));
   const auto p = thermo::mass_props(model, t, SeriesQuantity<thermo::MolarMass>::from_si(pluss::make_series({0.0280134, 0.0319988})));
-  out.writeln("cp (J/(kg K)) =", p.cp.si_value().reshape({2}).items<double>());
-  out.writeln("h (kJ/kg)     =", p.h.si_value().reshape({2}).div(1000.0).items<double>());
+  out.writeln("cp (J/(kg K)) =", p.cp.si_value().reshape({2}));
+  out.writeln("h (kJ/kg)     =", p.h.si_value().reshape({2}).div(1000.0));
 }
 ```
 

@@ -13,7 +13,6 @@ int main() {
   namespace cr = chemistry::crystallization;
   namespace dynamics = pluss::subsp::natsci::common::dynamics;
   namespace pbe = pluss::subsp::natsci::common::population_balance;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto f64 = pluss::ScalarType::Float64;
   const double kb = cr::boltzmann();
   // a continuous crystallizer: residence time 600 s, feed 5 and saturation 2 kg/m^3, growth G = 1e-6 (c - c_sat), birth B = 1e10 (c - c_sat) mu_3
@@ -37,5 +36,5 @@ int main() {
   out.print_defaults(PrintOptions{}.sci(5));
   const auto s = cr::steady_state(one, crystallizer());
   const auto n = cr::exponential_density(pluss::series::make({0.0}), s.n0, s.growth, 600.0);
-  out.writeln("n(0) =", flat(n)[0], " B / G =", s.nucleation.item<double>() / s.growth.item<double>());
+  out.writeln("n(0) =", n.reshape({-1}).select(0, 0), " B / G =", s.nucleation.item<double>() / s.growth.item<double>());
 }

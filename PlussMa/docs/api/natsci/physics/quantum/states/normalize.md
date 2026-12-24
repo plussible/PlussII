@@ -51,7 +51,6 @@ using namespace pluss::tils;
 
 int main() {
   OutputEngine out;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto R = [](const pluss::Series &re) { return pluss::series::complex(re, pluss::series::zeros_like(re)); };  // a real array as complex amplitudes
   const auto C = [](const pluss::Series &re, const pluss::Series &im) { return pluss::series::complex(re, im); };
   const double s = std::sqrt(0.5);
@@ -65,14 +64,14 @@ int main() {
   const auto bell = quantum::ket(R(pluss::series::make({s, 0.0, 0.0, s})), {2, 2});  // (|00> + |11>) / sqrt 2
   out.print_defaults(PrintOptions{}.fixed(4));
   const auto st = quantum::normalize(quantum::ket(R(pluss::series::make({3.0, 4.0}))));
-  out.writeln("amplitudes =", flat(st.value().real()), " norm =", flat(quantum::norm(st)));
+  out.writeln("amplitudes =", st.value().real(), " norm =", quantum::norm(st));
 }
 ```
 
 Output
 
 ```text
-amplitudes = [0.6000, 0.8000]  norm = [1.0000]
+amplitudes = [0.6000, 0.8000]  norm = 1.0000
 ```
 <!-- /example -->
 
@@ -93,7 +92,6 @@ using namespace pluss::tils;
 
 int main() {
   OutputEngine out;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto R = [](const pluss::Series &re) { return pluss::series::complex(re, pluss::series::zeros_like(re)); };  // a real array as complex amplitudes
   const auto C = [](const pluss::Series &re, const pluss::Series &im) { return pluss::series::complex(re, im); };
   const double s = std::sqrt(0.5);
@@ -107,7 +105,7 @@ int main() {
   const auto bell = quantum::ket(R(pluss::series::make({s, 0.0, 0.0, s})), {2, 2});  // (|00> + |11>) / sqrt 2
   out.print_defaults(PrintOptions{}.fixed(4));
   const auto st = quantum::normalize(quantum::ket(R(pluss::series::make({{1.0, 1.0}, {0.0, 5.0}}))));
-  out.writeln("norms =", flat(quantum::norm(st)), " second state =", flat(st.value().select(0, 1).real()));
+  out.writeln("norms =", quantum::norm(st), " second state =", st.value().select(0, 1).real());
 }
 ```
 
@@ -135,7 +133,6 @@ using namespace pluss::tils;
 
 int main() {
   OutputEngine out;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto R = [](const pluss::Series &re) { return pluss::series::complex(re, pluss::series::zeros_like(re)); };  // a real array as complex amplitudes
   const auto C = [](const pluss::Series &re, const pluss::Series &im) { return pluss::series::complex(re, im); };
   const double s = std::sqrt(0.5);
@@ -149,7 +146,7 @@ int main() {
   const auto bell = quantum::ket(R(pluss::series::make({s, 0.0, 0.0, s})), {2, 2});  // (|00> + |11>) / sqrt 2
   out.print_defaults(PrintOptions{}.fixed(6));
   const auto st = quantum::normalize(quantum::ket(R(pluss::series::make({1.0, 0.0, 0.0, 1.0})), {2, 2}));
-  out.writeln("spaces =", st.spaces(), " amplitudes =", flat(st.value().real()));
+  out.writeln("spaces =", st.spaces(), " amplitudes =", st.value().real());
 }
 ```
 
@@ -177,7 +174,6 @@ using namespace pluss::tils;
 
 int main() {
   OutputEngine out;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto R = [](const pluss::Series &re) { return pluss::series::complex(re, pluss::series::zeros_like(re)); };  // a real array as complex amplitudes
   const auto C = [](const pluss::Series &re, const pluss::Series &im) { return pluss::series::complex(re, im); };
   const double s = std::sqrt(0.5);

@@ -15,7 +15,6 @@ int main() {
   namespace spatial = common::spatial;
   using common::ScalarQuantity;
   using common::SeriesQuantity;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
   const auto f64 = pluss::ScalarType::Float64;
   const double gamma = 1.4;  // the default ratio of specific heats
@@ -46,5 +45,5 @@ int main() {
   const auto s = build(grid, pluss::series::full({64}, 1.225, f64), pluss::series::zeros({64}, f64), pluss::series::full({64}, 101325.0, f64));
   gas::Transport transport;
   transport.shear = ScalarQuantity<gas::DynamicViscosity>::from_si(500.0);
-  out.writeln("inviscid =", flat(gas::step_limit(s, grid).si_value()), " with viscosity =", flat(gas::step_limit(s, grid, gas::Model{}, transport).si_value()));
+  out.writeln("inviscid =", gas::step_limit(s, grid).si_value(), " with viscosity =", gas::step_limit(s, grid, gas::Model{}, transport).si_value());
 }

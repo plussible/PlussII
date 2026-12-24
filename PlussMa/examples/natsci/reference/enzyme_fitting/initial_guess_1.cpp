@@ -15,5 +15,5 @@ int main() {
   const auto clean = enz::integrated_michaelis_menten(times.unsqueeze(0), initial.unsqueeze(-1), 2.0, 5.0);
   const ef::ProgressData data{.times = times, .substrate = clean.add(pluss::series::randn({4, 10}, pluss::ScalarType::Float64, 11).mul(0.02)), .initial = initial};
   const ef::ProgressData exact{.times = times, .substrate = clean, .initial = initial};
-  out.writeln("guess (Vmax, Km) =", ef::initial_guess(data).reshape({2}).items<double>(), " shape =", ef::initial_guess(data).sizes());
+  out.writeln("guess (Vmax, Km) =", ef::initial_guess(data).reshape({2}), " shape =", ef::initial_guess(data).sizes());
 }

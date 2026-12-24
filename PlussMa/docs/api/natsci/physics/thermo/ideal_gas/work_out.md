@@ -122,7 +122,7 @@ int main() {
   using common::TemperaturePoint;
   out.print_defaults(PrintOptions{}.fixed(1));
   const auto w = thermo::work_out(SeriesQuantity<common::Energy>::from_si(pluss::make_series({1000.0, 1000.0, 1000.0})), SeriesQuantity<common::Energy>::from_si(pluss::make_series({700.0, 800.0, 1000.0})));
-  out.writeln("work (J) =", w.si_value().items<double>());
+  out.writeln("work (J) =", w.si_value());
 }
 ```
 

@@ -17,7 +17,6 @@ int main() {
   namespace spatial = common::spatial;
   using common::ScalarQuantity;
   using common::SeriesQuantity;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
   const auto f64 = pluss::ScalarType::Float64;
   // a periodic grid of n cells over the given length
@@ -50,11 +49,11 @@ int main() {
     return species::make(flow, binary(x.sin().mul(0.3).add(0.5)), grid);
   };
   // the mean of a quantity over the cells, and its largest departure from that mean
-  const auto spread = [&](const pluss::Series &s) { return flat(s.amax().sub(s.amin()))[0]; };
+  const auto spread = [&](const pluss::Series &s) { return s.amax().sub(s.amin()).reshape({-1}).select(0, 0).item<double>(); };
   out.print_defaults(PrintOptions{}.sci(3));
   const auto grid = make_grid(cells, 1.0);
   const auto s = wave(grid);
   const auto y = species::mass_fractions(s, grid);
   const auto given = binary(centres(cells, 1.0).mul(2.0 * std::numbers::pi).sin().mul(0.3).add(0.5));
-  out.writeln("shape =", y.sizes(), " largest difference from the input =", flat(y.sub(given).abs().amax())[0]);
+  out.writeln("shape =", y.sizes(), " largest difference from the input =", y.sub(given).abs().amax().reshape({-1}).select(0, 0));
 }

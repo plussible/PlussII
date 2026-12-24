@@ -60,7 +60,6 @@ int main() {
   OutputEngine out;
   namespace chemistry = pluss::subsp::natsci::chemistry;
   namespace thermo = chemistry::thermo;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto f64 = pluss::ScalarType::Float64;
   const double gas_constant = thermo::gas_constant();
   out.print_defaults(PrintOptions{}.fixed(3));
@@ -71,7 +70,7 @@ int main() {
   };
   const auto theta = pluss::series::make({0.1, 0.5, 0.9});
   const auto t = pluss::series::full({3}, 300.0, f64);
-  out.writeln("heat =", flat(chemistry::surface::isosteric_heat(pressure, theta, t)));
+  out.writeln("heat =", chemistry::surface::isosteric_heat(pressure, theta, t));
 }
 ```
 
@@ -100,7 +99,6 @@ int main() {
   OutputEngine out;
   namespace chemistry = pluss::subsp::natsci::chemistry;
   namespace thermo = chemistry::thermo;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto f64 = pluss::ScalarType::Float64;
   const double gas_constant = thermo::gas_constant();
   out.print_defaults(PrintOptions{}.fixed(3));
@@ -111,7 +109,7 @@ int main() {
   };
   const auto theta = pluss::series::full({4}, 0.3, f64);
   const auto t = pluss::series::make({200.0, 300.0, 400.0, 500.0});
-  out.writeln("heat =", flat(chemistry::surface::isosteric_heat(pressure, theta, t)));
+  out.writeln("heat =", chemistry::surface::isosteric_heat(pressure, theta, t));
 }
 ```
 
@@ -140,7 +138,6 @@ int main() {
   OutputEngine out;
   namespace chemistry = pluss::subsp::natsci::chemistry;
   namespace thermo = chemistry::thermo;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto f64 = pluss::ScalarType::Float64;
   const double gas_constant = thermo::gas_constant();
   out.print_defaults(PrintOptions{}.fixed(2));
@@ -151,8 +148,8 @@ int main() {
   };
   const auto theta = pluss::series::make({0.05, 0.25, 0.5, 0.75});
   const auto t = pluss::series::full({4}, 300.0, f64);
-  out.writeln("heat =", flat(chemistry::surface::isosteric_heat(pressure, theta, t)));
-  out.writeln("Q(theta) =", flat(theta.mul(0.5).neg().add(1.0).mul(30000.0)));
+  out.writeln("heat =", chemistry::surface::isosteric_heat(pressure, theta, t));
+  out.writeln("Q(theta) =", theta.mul(0.5).neg().add(1.0).mul(30000.0));
 }
 ```
 
@@ -182,7 +179,6 @@ int main() {
   OutputEngine out;
   namespace chemistry = pluss::subsp::natsci::chemistry;
   namespace thermo = chemistry::thermo;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto f64 = pluss::ScalarType::Float64;
   const double gas_constant = thermo::gas_constant();
   out.print_defaults(PrintOptions{}.sci(6));
@@ -194,7 +190,7 @@ int main() {
   const auto theta = pluss::series::make({0.5});
   const auto t = pluss::series::make({300.0});
   for (const double step : {1e-1, 1e-2, 1e-5})
-    out.writeln("relative step", step, "heat error =", flat(chemistry::surface::isosteric_heat(pressure, theta, t, step).sub(q0))[0]);
+    out.writeln("relative step", step, "heat error =", chemistry::surface::isosteric_heat(pressure, theta, t, step).sub(q0).reshape({-1}).select(0, 0));
 }
 ```
 

@@ -13,7 +13,6 @@ int main() {
   namespace chemistry = pluss::subsp::natsci::chemistry;
   namespace rt = chemistry::rate_theory;
   namespace dynamics = pluss::subsp::natsci::common::dynamics;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto f64 = pluss::ScalarType::Float64;
   // exact SI constants for the checks that follow
   const double kb = 1.380649e-23, planck = 6.62607015e-34, avogadro = 6.02214076e23, gas = kb * avogadro, light = 2.99792458e10; // light in cm/s
@@ -21,5 +20,5 @@ int main() {
   out.print_defaults(PrintOptions{}.fixed(4));
   const auto t = pluss::series::make({200.0, 300.0, 500.0, 1000.0});
   const auto v = pluss::series::full({4}, 40000.0, f64);
-  out.writeln("kappa =", flat(rt::eckart(v, v, pluss::series::full({4}, 1000.0, f64), t)));
+  out.writeln("kappa =", rt::eckart(v, v, pluss::series::full({4}, 1000.0, f64), t));
 }

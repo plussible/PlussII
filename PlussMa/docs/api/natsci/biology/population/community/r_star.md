@@ -55,7 +55,7 @@ int main() {
   out.print_defaults(PrintOptions{}.fixed(4));
   const auto mu_max = pluss::make_series({1.0, 0.8, 1.5});
   const auto half = pluss::make_series({2.0, 1.0, 6.0});
-  out.writeln("R* =", com::r_star(mu_max, half, pluss::make_series({0.2, 0.2, 0.2})).items<double>());
+  out.writeln("R* =", com::r_star(mu_max, half, pluss::make_series({0.2, 0.2, 0.2})));
 }
 ```
 
@@ -83,8 +83,8 @@ int main() {
   out.print_defaults(PrintOptions{}.fixed(4));
   const auto m = pluss::make_series({0.1, 0.4, 0.8, 0.95});
   const auto one = m.mul(0.0).add(1.0);
-  out.writeln("m  =", m.items<double>());
-  out.writeln("R* =", com::r_star(one, one.mul(2.0), m).items<double>());
+  out.writeln("m  =", m);
+  out.writeln("R* =", com::r_star(one, one.mul(2.0), m));
 }
 ```
 
@@ -111,7 +111,7 @@ using namespace pluss::tils;
 int main() {
   OutputEngine out;
   out.print_defaults(PrintOptions{}.fixed(4));
-  out.writeln("R* =", com::r_star(pluss::make_series({0.1}), pluss::make_series({2.0}), pluss::make_series({0.2})).items<double>());
+  out.writeln("R* =", com::r_star(pluss::make_series({0.1}), pluss::make_series({2.0}), pluss::make_series({0.2})));
 }
 ```
 

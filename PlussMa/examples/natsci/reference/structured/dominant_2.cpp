@@ -13,8 +13,8 @@ int main() {
   const auto e = st::dominant(m);
   const auto residual = m.matmul(e.right.unsqueeze(-1)).squeeze(-1).sub(e.right.mul(e.lambda));
   out.writeln("lambda        =", e.lambda.item<double>());
-  out.writeln("stable stages =", e.right.items<double>());
-  out.writeln("repro. values =", e.left.items<double>());
+  out.writeln("stable stages =", e.right);
+  out.writeln("repro. values =", e.left);
   out.print_defaults(PrintOptions{}.sci(1));
   out.writeln("|M v - lambda v| =", residual.abs().amax().item<double>());
 }

@@ -10,7 +10,6 @@ using namespace pluss::tils;
 
 int main() {
   OutputEngine out;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto R = [](const pluss::Series &re) { return pluss::series::complex(re, pluss::series::zeros_like(re)); };  // a real array as complex amplitudes
   const auto C = [](const pluss::Series &re, const pluss::Series &im) { return pluss::series::complex(re, im); };
   const auto vec = [](const std::vector<double> &v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); };
@@ -27,6 +26,6 @@ int main() {
   const auto ident = quantum::op(R(pluss::series::make({{1.0, 0.0}, {0.0, 1.0}})));
   const auto depol = quantum::channel({quantum::op(ident.value().mul(std::sqrt(1.0 - p))), quantum::op(sx.value().mul(std::sqrt(p / 3.0))), quantum::op(sy.value().mul(std::sqrt(p / 3.0))), quantum::op(sz.value().mul(std::sqrt(p / 3.0)))});
   const auto rho = quantum::apply(depol, zero);
-  out.writeln("rho =", flat(rho.value().real()), " trace =", flat(quantum::trace(rho).real()));
-  out.writeln("purity =", flat(quantum::purity(rho).real()));
+  out.writeln("rho =", rho.value().real(), " trace =", quantum::trace(rho).real());
+  out.writeln("purity =", quantum::purity(rho).real());
 }

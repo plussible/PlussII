@@ -50,7 +50,7 @@ int main() {
   OutputEngine out;
   out.print_defaults(PrintOptions{}.fixed(4));
   const auto paths = pluss::make_series({5.0, 3.0, 1.0,   5.0, 2.0, 6.0,   5.0, 6.0, 7.0}).reshape({3, 3});
-  out.writeln("risk by time =", demo::quasi_extinction_probability(paths, 2.0).items<double>());
+  out.writeln("risk by time =", demo::quasi_extinction_probability(paths, 2.0));
 }
 ```
 
@@ -84,7 +84,7 @@ int main() {
   const auto paths = demo::simulate_paths(env, pluss::make_series({4.0, 2.0, 1.0}), 20, 4000, 11);
   out.writeln("times     = 5, 10, 15, 20");
   for (double threshold : {4.0, 6.0, 8.0})
-    out.writeln("threshold =", threshold, " risk =", demo::quasi_extinction_probability(paths, threshold).slice(0, 5, 21, 5).items<double>());
+    out.writeln("threshold =", threshold, " risk =", demo::quasi_extinction_probability(paths, threshold).slice(0, 5, 21, 5));
 }
 ```
 
@@ -114,7 +114,7 @@ int main() {
   OutputEngine out;
   out.print_defaults(PrintOptions{}.fixed(4));
   const auto paths = pluss::make_series({5.0, 6.0, 7.0,   8.0, 9.0, 10.0}).reshape({2, 3});
-  out.writeln("risk =", demo::quasi_extinction_probability(paths, 100.0).items<double>());
+  out.writeln("risk =", demo::quasi_extinction_probability(paths, 100.0));
 }
 ```
 

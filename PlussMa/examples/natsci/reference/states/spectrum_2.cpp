@@ -9,7 +9,6 @@ using namespace pluss::tils;
 
 int main() {
   OutputEngine out;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto R = [](const pluss::Series &re) { return pluss::series::complex(re, pluss::series::zeros_like(re)); };  // a real array as complex amplitudes
   const auto C = [](const pluss::Series &re, const pluss::Series &im) { return pluss::series::complex(re, im); };
   const double s = std::sqrt(0.5);
@@ -24,5 +23,5 @@ int main() {
   out.print_defaults(PrintOptions{}.fixed(8));
   const double delta = 1.0, omega = 2.0;
   const auto h = quantum::op(sz.value().mul(delta / 2.0).add(sx.value().mul(omega / 2.0)));
-  out.writeln("levels =", flat(quantum::spectrum(h).values), " exact =", 0.5 * std::sqrt(delta * delta + omega * omega));
+  out.writeln("levels =", quantum::spectrum(h).values, " exact =", 0.5 * std::sqrt(delta * delta + omega * omega));
 }

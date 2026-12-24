@@ -17,7 +17,6 @@ int main() {
   namespace spatial = common::spatial;
   using common::ScalarQuantity;
   using common::SeriesQuantity;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
   const auto f64 = pluss::ScalarType::Float64;
   // a periodic grid of n cells over the given length
@@ -50,12 +49,12 @@ int main() {
     return species::make(flow, binary(x.sin().mul(0.3).add(0.5)), grid);
   };
   // the mean of a quantity over the cells, and its largest departure from that mean
-  const auto spread = [&](const pluss::Series &s) { return flat(s.amax().sub(s.amin()))[0]; };
+  const auto spread = [&](const pluss::Series &s) { return s.amax().sub(s.amin()).reshape({-1}).select(0, 0).item<double>(); };
   out.print_defaults(PrintOptions{}.fixed(2));
   const auto grid = make_grid(4, 1.0);
   const auto flow = build(grid, pluss::series::full({4}, 1.0, f64), pluss::series::zeros({4}, f64), pluss::series::full({4}, 1e5, f64));
   const auto one = pluss::series::ones({4}, f64);
   const auto y = one.mul(0.2).unsqueeze(0).unite(std::vector<pluss::Series>{one.mul(0.5).unsqueeze(0), one.mul(0.3).unsqueeze(0)}, 0);
   const auto s = species::make(flow, y, grid);
-  out.writeln("species axis =", s.partial_density().si_value().size(0), " fractions of cell 0 =", flat(species::mass_fractions(s, grid).select(1, 0)));
+  out.writeln("species axis =", s.partial_density().si_value().size(0), " fractions of cell 0 =", species::mass_fractions(s, grid).select(1, 0));
 }

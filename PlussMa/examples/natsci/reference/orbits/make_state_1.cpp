@@ -14,10 +14,9 @@ int main() {
   const auto length = [](const pluss::Series &s) { return SeriesQuantity<common::Length>::from_si(s); };
   const auto speed = [](const pluss::Series &s) { return SeriesQuantity<common::Speed>::from_si(s); };
   const auto number = [](const pluss::Series &s) { return SeriesQuantity<common::Dimensionless>::from_si(s); };
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto mu = ScalarQuantity<astro::GravParam>::from_si(3.986004418e14);  // the Earth, in m^3/s^2
   out.print_defaults(PrintOptions{}.fixed(1));
   const auto state = astro::make_state(length(pluss::make_series({7.0e6, 0.0, 0.0})), speed(pluss::make_series({0.0, 7500.0, 1000.0})));
-  out.writeln("position (m) =", flat(state.position().si_value()));
-  out.writeln("velocity (m/s) =", flat(state.velocity().si_value()), " batch shape =", state.batch_shape());
+  out.writeln("position (m) =", state.position().si_value());
+  out.writeln("velocity (m/s) =", state.velocity().si_value(), " batch shape =", state.batch_shape());
 }

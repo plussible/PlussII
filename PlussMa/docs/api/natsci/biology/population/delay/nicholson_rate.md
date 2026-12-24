@@ -69,8 +69,8 @@ int main() {
   out.print_defaults(PrintOptions{}.fixed(6));
   // death 0.2, production 1.0, scale 1.0: the equilibrium is N* = ln 5, where births and deaths balance.
   const auto n = pluss::make_series({delay::nicholson_equilibrium(0.2, 1.0, 1.0)});
-  out.writeln("N*           =", n.items<double>());
-  out.writeln("|rate at N*| =", delay::nicholson_rate(n, n, 0.2, 1.0, 1.0).abs().items<double>());
+  out.writeln("N*           =", n);
+  out.writeln("|rate at N*| =", delay::nicholson_rate(n, n, 0.2, 1.0, 1.0).abs());
 }
 ```
 
@@ -100,8 +100,8 @@ int main() {
   // Births depend on the delayed density only: with N = 1 fixed, the birth term P N_d exp(-N_d / N0) rises, peaks and falls.
   const auto n = pluss::make_series({1.0, 1.0, 1.0, 1.0});
   const auto n_delayed = pluss::make_series({0.0, 1.0, 2.0, 6.0});
-  out.writeln("N_delayed =", n_delayed.items<double>());
-  out.writeln("rate      =", delay::nicholson_rate(n, n_delayed, 0.2, 1.0, 1.0).items<double>());
+  out.writeln("N_delayed =", n_delayed);
+  out.writeln("rate      =", delay::nicholson_rate(n, n_delayed, 0.2, 1.0, 1.0));
 }
 ```
 
@@ -131,8 +131,8 @@ int main() {
   // Per-lane coefficients: three death rates with the same production and scale, all at N = N_delayed = 1.
   const auto n = pluss::make_series({1.0, 1.0, 1.0});
   const auto death = pluss::make_series({0.1, 0.5, 1.0});
-  out.writeln("death =", death.items<double>());
-  out.writeln("rate  =", delay::nicholson_rate(n, n, death, 2.0, 1.5).items<double>());
+  out.writeln("death =", death);
+  out.writeln("rate  =", delay::nicholson_rate(n, n, death, 2.0, 1.5));
 }
 ```
 

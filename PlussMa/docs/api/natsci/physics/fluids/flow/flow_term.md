@@ -69,7 +69,6 @@ int main() {
   using common::ScalarQuantity;
   using common::SeriesQuantity;
   const double two_pi = 2.0 * std::numbers::pi;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto density = ScalarQuantity<fluids::Density>::from_si(1.0);
   const auto viscosity = ScalarQuantity<fluids::KinematicViscosity>::from_si(0.1);
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
@@ -104,7 +103,7 @@ int main() {
   const auto grid = periodic(32);
   const auto term = fluids::flow_term(speed(vortex(grid, 0.1, 0.0)), grid).si_value();
   const auto exact = coordinate(grid, 0).mul(2.0).sin().mul(-0.5);
-  out.writeln("largest difference of the x component from -sin(2x)/2 =", flat(term.select(0, 0).sub(exact).abs().amax())[0]);
+  out.writeln("largest difference of the x component from -sin(2x)/2 =", term.select(0, 0).sub(exact).abs().amax().reshape({-1}).select(0, 0));
 }
 ```
 
@@ -137,7 +136,6 @@ int main() {
   using common::ScalarQuantity;
   using common::SeriesQuantity;
   const double two_pi = 2.0 * std::numbers::pi;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto density = ScalarQuantity<fluids::Density>::from_si(1.0);
   const auto viscosity = ScalarQuantity<fluids::KinematicViscosity>::from_si(0.1);
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
@@ -174,7 +172,7 @@ int main() {
   const auto a = fluids::flow_term(u, grid, fluids::FlowForm::Advect).si_value();
   const auto c = fluids::flow_term(u, grid, fluids::FlowForm::Conserve).si_value();
   const auto k = fluids::flow_term(u, grid, fluids::FlowForm::Skew).si_value();
-  out.writeln("advect - conserve =", flat(a.sub(c).abs().amax())[0], " advect - skew =", flat(a.sub(k).abs().amax())[0]);
+  out.writeln("advect - conserve =", a.sub(c).abs().amax().reshape({-1}).select(0, 0), " advect - skew =", a.sub(k).abs().amax().reshape({-1}).select(0, 0));
 }
 ```
 
@@ -206,7 +204,6 @@ int main() {
   namespace spatial = common::spatial;
   using common::ScalarQuantity;
   using common::SeriesQuantity;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto density = ScalarQuantity<fluids::Density>::from_si(1.0);
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
   const auto pair = [](const pluss::Series &a, const pluss::Series &b) { return a.unsqueeze(0).unite(std::vector<pluss::Series>{b.unsqueeze(0)}, 0); };
@@ -228,7 +225,7 @@ int main() {
   const auto push = pair(pluss::series::full_like(ux, g), pluss::series::zeros_like(ux));
   const fluids::BodyFn body = [push](ScalarQuantity<common::Time>, const fluids::IncompressibleState &) { return SeriesQuantity<common::Acceleration>::from_si(push); };
   out.print_defaults(PrintOptions{}.sci(3));
-  out.writeln("largest term =", flat(fluids::flow_term(state.velocity(), grid, bounds).si_value().abs().amax())[0]);
+  out.writeln("largest term =", fluids::flow_term(state.velocity(), grid, bounds).si_value().abs().amax().reshape({-1}).select(0, 0));
 }
 ```
 

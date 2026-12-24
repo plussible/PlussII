@@ -11,6 +11,6 @@ int main() {
   for (double t : {0.5, 1.0, 2.0, 4.0}) {
     const auto v = sg::lognormal_variance(n0, 0.4, 0.5, t);
     const auto m = sg::lognormal_mean(n0, 0.4, t);
-    out.writeln("t =", t, " variance =", v.items<double>(), " sd / mean =", v.sqrt().div(m).items<double>());
+    out.writeln("t =", t, " variance =", v, " sd / mean =", v.sqrt().div(m));
   }
 }

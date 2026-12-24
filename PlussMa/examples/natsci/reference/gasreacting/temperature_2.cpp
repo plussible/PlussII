@@ -17,7 +17,6 @@ int main() {
   namespace spatial = common::spatial;
   using common::ScalarQuantity;
   using common::SeriesQuantity;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
   const auto f64 = pluss::ScalarType::Float64;
   const double ru = 8.314462618;  // J/(mol K)
@@ -73,6 +72,6 @@ int main() {
   const auto u_after = y0.mul(rk).sum(0, false).mul(2.5 * 1200.0).add(y0.select(0, 2).mul(rk.select(0, 2)).mul(-3000.0));
   const auto heat = y.select(0, 2).mul(rk.select(0, 2)).mul(-3000.0);
   const auto t_oracle = u_after.sub(heat).div(y.mul(rk).sum(0, false).mul(2.5));
-  out.writeln("temperature before =", flat(reacting::temperature(s, grid, model).si_value().select(0, 0))[0], " after =", flat(reacting::temperature(r.state, grid, model).si_value().select(0, 0))[0]);
-  out.writeln("energy balance gives =", flat(t_oracle.select(0, 0))[0]);
+  out.writeln("temperature before =", reacting::temperature(s, grid, model).si_value().select(0, 0).reshape({-1}).select(0, 0), " after =", reacting::temperature(r.state, grid, model).si_value().select(0, 0).reshape({-1}).select(0, 0));
+  out.writeln("energy balance gives =", t_oracle.select(0, 0).reshape({-1}).select(0, 0));
 }

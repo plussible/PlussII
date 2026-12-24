@@ -11,7 +11,7 @@ int main() {
   const auto f = [&](const pluss::Series &x) { return maps::beverton_holt(x, r0, 1.0); };
   const auto df = [&](const pluss::Series &x) { return maps::beverton_holt_derivative(x, r0, 1.0); };
   const auto lam = maps::lyapunov(f, df, r0.mul(0.0).add(0.2), 500, 500);
-  out.writeln("R0     =", r0.items<double>());
-  out.writeln("lambda =", lam.items<double>());
-  out.writeln("-ln R0 =", r0.log().neg().items<double>());
+  out.writeln("R0     =", r0);
+  out.writeln("lambda =", lam);
+  out.writeln("-ln R0 =", r0.log().neg());
 }

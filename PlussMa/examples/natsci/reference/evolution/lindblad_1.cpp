@@ -10,7 +10,6 @@ using namespace pluss::tils;
 
 int main() {
   OutputEngine out;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto R = [](const pluss::Series &re) { return pluss::series::complex(re, pluss::series::zeros_like(re)); };  // a real array as complex amplitudes
   const auto C = [](const pluss::Series &re, const pluss::Series &im) { return pluss::series::complex(re, im); };
   const auto vec = [](const std::vector<double> &v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); };
@@ -29,6 +28,6 @@ int main() {
   quantum::SolveOptions options;
   options.steps_per_span = 64;
   const auto rho = quantum::lindblad(h, quantum::density(one), times, collapse, options);
-  out.writeln("excited population =", flat(rho.value().real().select(-2, 1).select(-1, 1)));
-  out.writeln("exp(-gamma t)      =", flat(times.mul(-gamma).exp()));
+  out.writeln("excited population =", rho.value().real().select(-2, 1).select(-1, 1));
+  out.writeln("exp(-gamma t)      =", times.mul(-gamma).exp());
 }

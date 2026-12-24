@@ -13,7 +13,7 @@ int main() {
   const auto knee = pluss::series::linspace(0.0, 2.0, 5, pluss::ScalarType::Float64);
   const auto q = pluss::series::pile({knee.mul(0.0), knee}, -1);
   const auto h = ch::bias_forces(limb, q, q.mul(0.0));
-  out.writeln("knee angle =", knee.items<double>());
-  out.writeln("hip load   =", h.select(1, 0).items<double>());
-  out.writeln("knee load  =", h.select(1, 1).items<double>());
+  out.writeln("knee angle =", knee);
+  out.writeln("hip load   =", h.select(1, 0));
+  out.writeln("knee load  =", h.select(1, 1));
 }

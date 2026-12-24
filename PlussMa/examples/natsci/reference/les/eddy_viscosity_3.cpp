@@ -15,7 +15,6 @@ int main() {
   using common::ScalarQuantity;
   using common::SeriesQuantity;
   const double two_pi = 2.0 * std::numbers::pi;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto density = ScalarQuantity<fluids::Density>::from_si(1.0);
   const auto viscosity = ScalarQuantity<fluids::KinematicViscosity>::from_si(0.1);
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
@@ -55,5 +54,5 @@ int main() {
   b.width = 2.0 * two_pi / 32.0;
   const auto nut_a = les::eddy_viscosity(st, grid, a).si_value().amax();
   const auto nut_b = les::eddy_viscosity(st, grid, b).si_value().amax();
-  out.writeln("ratio =", flat(nut_b.div(nut_a))[0], " (2 x 2 squared = 16)");
+  out.writeln("ratio =", nut_b.div(nut_a).reshape({-1}).select(0, 0), " (2 x 2 squared = 16)");
 }

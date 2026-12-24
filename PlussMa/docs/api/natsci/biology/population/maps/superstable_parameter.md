@@ -67,9 +67,9 @@ int main() {
   out.print_defaults(PrintOptions{}.fixed(10));
   const auto map = [](const pluss::Series &x, const pluss::Series &r) { return maps::logistic(x, r); };
   const auto guess = pluss::make_series({1.9, 3.2, 3.5});
-  out.writeln("period 1 =", maps::superstable_parameter(map, 0.5, 1, guess.slice(0, 0, 1, 1)).items<double>(), " exact 2");
-  out.writeln("period 2 =", maps::superstable_parameter(map, 0.5, 2, guess.slice(0, 1, 2, 1)).items<double>(), " exact", 1.0 + std::sqrt(5.0));
-  out.writeln("period 4 =", maps::superstable_parameter(map, 0.5, 4, guess.slice(0, 2, 3, 1)).items<double>());
+  out.writeln("period 1 =", maps::superstable_parameter(map, 0.5, 1, guess.slice(0, 0, 1, 1)), " exact 2");
+  out.writeln("period 2 =", maps::superstable_parameter(map, 0.5, 2, guess.slice(0, 1, 2, 1)), " exact", 1.0 + std::sqrt(5.0));
+  out.writeln("period 4 =", maps::superstable_parameter(map, 0.5, 4, guess.slice(0, 2, 3, 1)));
 }
 ```
 
@@ -105,9 +105,9 @@ int main() {
   }
   const auto rs = pluss::make_series(r);
   const auto gaps = rs.slice(0, 1, 7, 1).sub(rs.slice(0, 0, 6, 1));
-  out.writeln("R_n    =", rs.items<double>());
+  out.writeln("R_n    =", rs);
   out.print_defaults(PrintOptions{}.fixed(6));
-  out.writeln("ratios =", gaps.slice(0, 0, 5, 1).div(gaps.slice(0, 1, 6, 1)).items<double>());
+  out.writeln("ratios =", gaps.slice(0, 0, 5, 1).div(gaps.slice(0, 1, 6, 1)));
 }
 ```
 
@@ -139,9 +139,9 @@ int main() {
   const auto f = [&](const pluss::Series &x) { return maps::logistic(x, r); };
   const auto df = [&](const pluss::Series &x) { return maps::logistic_derivative(x, r); };
   const auto c = maps::periodic_point(f, df, pluss::make_series({0.5}), 3);
-  out.writeln("r          =", r.items<double>());
+  out.writeln("r          =", r);
   out.print_defaults(PrintOptions{}.sci(2));
-  out.writeln("multiplier =", c.multiplier.items<double>());
+  out.writeln("multiplier =", c.multiplier);
 }
 ```
 

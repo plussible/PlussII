@@ -19,6 +19,6 @@ int main() {
   const auto a = pluss::make_series({0.3, 0.1});
   const auto s = ms::equilibrium_state(moments, mp, pluss::make_series({0.5}), a);
   const auto d = ms::rate(forearm, moments, mp, max_force, s, a);
-  out.writeln("dq =", d.q.items<double>(), " dqd =", d.qd.items<double>());
-  out.writeln("da =", d.a.items<double>(), " dft =", d.ft.items<double>());
+  out.writeln("dq =", d.q, " dqd =", d.qd);
+  out.writeln("da =", d.a, " dft =", d.ft);
 }

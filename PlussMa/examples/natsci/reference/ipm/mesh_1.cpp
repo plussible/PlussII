@@ -8,6 +8,6 @@ int main() {
   OutputEngine out;
   out.print_defaults(PrintOptions{}.fixed(4));
   const auto mesh = ipm::mesh(0.0, 10.0, 5);
-  out.writeln("nodes =", mesh.nodes.items<double>());
+  out.writeln("nodes =", mesh.nodes);
   out.writeln("h =", mesh.h, " range", mesh.lower, "to", mesh.upper);
 }

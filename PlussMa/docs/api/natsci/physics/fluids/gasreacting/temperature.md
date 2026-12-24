@@ -63,7 +63,6 @@ int main() {
   namespace spatial = common::spatial;
   using common::ScalarQuantity;
   using common::SeriesQuantity;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
   const auto f64 = pluss::ScalarType::Float64;
   const double ru = 8.314462618;  // J/(mol K)
@@ -113,7 +112,7 @@ int main() {
   const auto model = make_model();
   const auto t = pluss::series::arange(0, cells, 1, f64).mul(400.0).add(400.0);
   const auto s = start(model, t, fractions());
-  out.writeln("largest difference =", flat(reacting::temperature(s, grid, model).si_value().sub(t).abs().amax())[0]);
+  out.writeln("largest difference =", reacting::temperature(s, grid, model).si_value().sub(t).abs().amax().reshape({-1}).select(0, 0));
 }
 ```
 
@@ -149,7 +148,6 @@ int main() {
   namespace spatial = common::spatial;
   using common::ScalarQuantity;
   using common::SeriesQuantity;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
   const auto f64 = pluss::ScalarType::Float64;
   const double ru = 8.314462618;  // J/(mol K)
@@ -205,8 +203,8 @@ int main() {
   const auto u_after = y0.mul(rk).sum(0, false).mul(2.5 * 1200.0).add(y0.select(0, 2).mul(rk.select(0, 2)).mul(-3000.0));
   const auto heat = y.select(0, 2).mul(rk.select(0, 2)).mul(-3000.0);
   const auto t_oracle = u_after.sub(heat).div(y.mul(rk).sum(0, false).mul(2.5));
-  out.writeln("temperature before =", flat(reacting::temperature(s, grid, model).si_value().select(0, 0))[0], " after =", flat(reacting::temperature(r.state, grid, model).si_value().select(0, 0))[0]);
-  out.writeln("energy balance gives =", flat(t_oracle.select(0, 0))[0]);
+  out.writeln("temperature before =", reacting::temperature(s, grid, model).si_value().select(0, 0).reshape({-1}).select(0, 0), " after =", reacting::temperature(r.state, grid, model).si_value().select(0, 0).reshape({-1}).select(0, 0));
+  out.writeln("energy balance gives =", t_oracle.select(0, 0).reshape({-1}).select(0, 0));
 }
 ```
 
@@ -243,7 +241,6 @@ int main() {
   namespace spatial = common::spatial;
   using common::ScalarQuantity;
   using common::SeriesQuantity;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
   const auto f64 = pluss::ScalarType::Float64;
   const double ru = 8.314462618;  // J/(mol K)
@@ -298,7 +295,7 @@ int main() {
   const auto partial = pluss::series::make({0.05, 0.80, 0.15}, {3, 1}).to(f64).mul(pluss::series::ones({1, cells}, f64)).mul(0.7);
   const auto richer = partial.add(pluss::series::make({-0.01, -0.16, 0.17}, {3, 1}).to(f64).mul(0.7));
   const auto s2 = reacting::from_conserved(s.density(), s.momentum(), s.energy(), SeriesQuantity<gas::Density>::from_si(richer), grid, model);
-  out.writeln("temperature with the first composition =", flat(reacting::temperature(s, grid, model).si_value().select(0, 0))[0], " with more product =", flat(reacting::temperature(s2, grid, model).si_value().select(0, 0))[0]);
+  out.writeln("temperature with the first composition =", reacting::temperature(s, grid, model).si_value().select(0, 0).reshape({-1}).select(0, 0), " with more product =", reacting::temperature(s2, grid, model).si_value().select(0, 0).reshape({-1}).select(0, 0));
 }
 ```
 

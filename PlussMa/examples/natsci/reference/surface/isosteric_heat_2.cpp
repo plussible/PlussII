@@ -10,7 +10,6 @@ int main() {
   OutputEngine out;
   namespace chemistry = pluss::subsp::natsci::chemistry;
   namespace thermo = chemistry::thermo;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto f64 = pluss::ScalarType::Float64;
   const double gas_constant = thermo::gas_constant();
   out.print_defaults(PrintOptions{}.fixed(3));
@@ -21,5 +20,5 @@ int main() {
   };
   const auto theta = pluss::series::full({4}, 0.3, f64);
   const auto t = pluss::series::make({200.0, 300.0, 400.0, 500.0});
-  out.writeln("heat =", flat(chemistry::surface::isosteric_heat(pressure, theta, t)));
+  out.writeln("heat =", chemistry::surface::isosteric_heat(pressure, theta, t));
 }

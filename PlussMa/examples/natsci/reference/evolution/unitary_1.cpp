@@ -10,7 +10,6 @@ using namespace pluss::tils;
 
 int main() {
   OutputEngine out;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto R = [](const pluss::Series &re) { return pluss::series::complex(re, pluss::series::zeros_like(re)); };  // a real array as complex amplitudes
   const auto C = [](const pluss::Series &re, const pluss::Series &im) { return pluss::series::complex(re, im); };
   const auto vec = [](const std::vector<double> &v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); };
@@ -24,6 +23,6 @@ int main() {
   out.print_defaults(PrintOptions{}.fixed(8));
   const auto h = quantum::op(sx.value());
   const auto u = quantum::unitary(h, 1.0).value();
-  out.writeln("real part of the diagonal =", flat(u.real().diagonal(0, -2, -1)), " cos 1 =", std::cos(1.0));
-  out.writeln("imaginary part of the off-diagonal =", flat(u.imag().select(-2, 0).select(-1, 1)), " -sin 1 =", -std::sin(1.0));
+  out.writeln("real part of the diagonal =", u.real().diagonal(0, -2, -1), " cos 1 =", std::cos(1.0));
+  out.writeln("imaginary part of the off-diagonal =", u.imag().select(-2, 0).select(-1, 1), " -sin 1 =", -std::sin(1.0));
 }

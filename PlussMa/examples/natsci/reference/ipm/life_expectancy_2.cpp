@@ -13,6 +13,6 @@ int main() {
     return ipm::gaussian_density(zprime, z.mul(0.9).add(0.8), pluss::make_series({0.5})).mul(survival);
   };
   const auto eta = ipm::life_expectancy(ipm::discretize(kernel, mesh));
-  out.writeln("sizes     =", mesh.nodes.slice(0, 9, 200, 40).items<double>());
-  out.writeln("lifetimes =", eta.slice(0, 9, 200, 40).items<double>());
+  out.writeln("sizes     =", mesh.nodes.slice(0, 9, 200, 40));
+  out.writeln("lifetimes =", eta.slice(0, 9, 200, 40));
 }

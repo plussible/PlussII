@@ -11,5 +11,5 @@ int main() {
   const double dt = 0.05;
   for (int step = 0; step < 400; ++step)
     n = n.add(growth::theta_logistic_rate(n, 0.7, 10.0, 2.0).mul(dt));
-  out.writeln("n(20) =", n.items<double>(), " (K = 10)");
+  out.writeln("n(20) =", n, " (K = 10)");
 }

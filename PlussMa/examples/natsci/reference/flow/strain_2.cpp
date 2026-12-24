@@ -14,7 +14,6 @@ int main() {
   using common::ScalarQuantity;
   using common::SeriesQuantity;
   const double two_pi = 2.0 * std::numbers::pi;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto density = ScalarQuantity<fluids::Density>::from_si(1.0);
   const auto viscosity = ScalarQuantity<fluids::KinematicViscosity>::from_si(0.1);
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
@@ -50,5 +49,5 @@ int main() {
   const auto y = coordinate(grid, 1);
   const auto u = y.sin().unsqueeze(0).unite(std::vector<pluss::Series>{pluss::series::zeros_like(y).unsqueeze(0)}, 0);
   const auto s = fluids::strain(speed(u), grid).si_value();
-  out.writeln("largest S12 =", flat(s.select(0, 0).select(0, 1).amax())[0], " S11 largest =", flat(s.select(0, 0).select(0, 0).abs().amax())[0]);
+  out.writeln("largest S12 =", s.select(0, 0).select(0, 1).amax().reshape({-1}).select(0, 0), " S11 largest =", s.select(0, 0).select(0, 0).abs().amax().reshape({-1}).select(0, 0));
 }

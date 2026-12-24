@@ -15,7 +15,6 @@ int main() {
   namespace spatial = common::spatial;
   using common::ScalarQuantity;
   using common::SeriesQuantity;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
   const auto f64 = pluss::ScalarType::Float64;
   const double gamma = 1.4;  // the default ratio of specific heats
@@ -45,5 +44,5 @@ int main() {
   const auto grid = make_grid(32, 1.0);
   const auto s = build(grid, pluss::series::full({32}, 1.2, f64), pluss::series::full({32}, 50.0, f64), pluss::series::full({32}, 1e5, f64));
   const auto r = gas::rate(s, grid);
-  out.writeln("largest density rate =", flat(r.density.si_value().abs().amax())[0], " momentum =", flat(r.momentum.si_value().abs().amax())[0], " energy =", flat(r.energy.si_value().abs().amax())[0]);
+  out.writeln("largest density rate =", r.density.si_value().abs().amax().reshape({-1}).select(0, 0), " momentum =", r.momentum.si_value().abs().amax().reshape({-1}).select(0, 0), " energy =", r.energy.si_value().abs().amax().reshape({-1}).select(0, 0));
 }

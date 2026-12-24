@@ -60,8 +60,8 @@ int main() {
   OutputEngine out;
   out.print_defaults(PrintOptions{}.fixed(5));
   const auto ph = pluss::make_series({3.0, 5.0, 6.5, 8.0, 10.0});
-  out.writeln("ln Z   =", lk::ln_partition_independent(pluss::make_series({1.0}), pluss::make_series({6.5}), ph).items<double>());
-  out.writeln("closed =", ph.neg().add(6.5).mul(std::log(10.0)).exp().add(1.0).log().items<double>());
+  out.writeln("ln Z   =", lk::ln_partition_independent(pluss::make_series({1.0}), pluss::make_series({6.5}), ph));
+  out.writeln("closed =", ph.neg().add(6.5).mul(std::log(10.0)).exp().add(1.0).log());
 }
 ```
 
@@ -90,8 +90,8 @@ int main() {
   out.print_defaults(PrintOptions{}.fixed(6));
   const auto ph = pluss::make_series({4.0, 6.0, 8.0});
   const auto a = ph.neg().add(5.0).mul(std::log(10.0)).exp(), b = ph.neg().add(7.0).mul(std::log(10.0)).exp();
-  out.writeln("ln Z       =", lk::ln_partition_independent(pluss::make_series({1.0, 1.0}), pluss::make_series({5.0, 7.0}), ph).items<double>());
-  out.writeln("enumerated =", a.add(b).add(a.mul(b)).add(1.0).log().items<double>());
+  out.writeln("ln Z       =", lk::ln_partition_independent(pluss::make_series({1.0, 1.0}), pluss::make_series({5.0, 7.0}), ph));
+  out.writeln("enumerated =", a.add(b).add(a.mul(b)).add(1.0).log());
 }
 ```
 
@@ -122,9 +122,9 @@ int main() {
   const auto ph = pluss::make_series({4.0, 6.0, 7.5, 9.0});
   const double h = 1e-5;
   const auto up = lk::ln_partition_independent(counts, pka, ph.add(h)), down = lk::ln_partition_independent(counts, pka, ph.sub(h));
-  out.writeln("from ln Z =", down.sub(up).div(2.0 * h * std::log(10.0)).items<double>());
+  out.writeln("from ln Z =", down.sub(up).div(2.0 * h * std::log(10.0)));
   const auto f = [&](double n, double p) { return ph.neg().add(p).mul(std::log(10.0)).neg().exp().add(1.0).reciprocal().mul(n); };
-  out.writeln("closed    =", f(2.0, 6.0).add(f(1.0, 8.0)).items<double>());
+  out.writeln("closed    =", f(2.0, 6.0).add(f(1.0, 8.0)));
 }
 ```
 

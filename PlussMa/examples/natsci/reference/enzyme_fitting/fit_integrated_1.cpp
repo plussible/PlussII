@@ -16,8 +16,8 @@ int main() {
   const ef::ProgressData data{.times = times, .substrate = clean.add(pluss::series::randn({4, 10}, pluss::ScalarType::Float64, 11).mul(0.02)), .initial = initial};
   const ef::ProgressData exact{.times = times, .substrate = clean, .initial = initial};
   const auto fit = ef::fit_integrated(data, ef::initial_guess(data));
-  out.writeln("fitted    =", fit.fit.beta.reshape({2}).items<double>(), " true = 2 and 5");
-  out.writeln("lower     =", fit.intervals.lower.reshape({2}).items<double>());
-  out.writeln("upper     =", fit.intervals.upper.reshape({2}).items<double>());
-  out.writeln("std error =", fit.intervals.standard_error.reshape({2}).items<double>(), " converged =", fit.fit.converged.items<double>());
+  out.writeln("fitted    =", fit.fit.beta.reshape({2}), " true = 2 and 5");
+  out.writeln("lower     =", fit.intervals.lower.reshape({2}));
+  out.writeln("upper     =", fit.intervals.upper.reshape({2}));
+  out.writeln("std error =", fit.intervals.standard_error.reshape({2}), " converged =", fit.fit.converged);
 }

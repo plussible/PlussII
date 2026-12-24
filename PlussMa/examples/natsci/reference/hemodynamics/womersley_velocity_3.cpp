@@ -10,6 +10,6 @@ int main() {
   const auto alpha = pluss::make_series({0.1, 1.0, 3.0, 10.0, 30.0});
   const auto ones = alpha.mul(0.0).add(1.0);
   const auto u = hemo::womersley_velocity(ones, alpha, ones, 1.0, ones);
-  out.writeln("alpha      =", alpha.items<double>());
-  out.writeln("|u(wall)|  =", u.abs().items<double>());
+  out.writeln("alpha      =", alpha);
+  out.writeln("|u(wall)|  =", u.abs());
 }

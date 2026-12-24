@@ -61,7 +61,6 @@ using namespace pluss::tils;
 
 int main() {
   OutputEngine out;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto R = [](const pluss::Series &re) { return pluss::series::complex(re, pluss::series::zeros_like(re)); };  // a real array as complex amplitudes
   const auto C = [](const pluss::Series &re, const pluss::Series &im) { return pluss::series::complex(re, im); };
   const double s = std::sqrt(0.5);
@@ -74,14 +73,14 @@ int main() {
   const auto plus = quantum::ket(R(pluss::series::make({s, s})));        // (|0> + |1>) / sqrt 2
   const auto bell = quantum::ket(R(pluss::series::make({s, 0.0, 0.0, s})), {2, 2});  // (|00> + |11>) / sqrt 2
   out.print_defaults(PrintOptions{}.fixed(6));
-  out.writeln("root fidelity =", flat(quantum::root_fidelity(zero, plus)), " 1/sqrt2 =", s);
+  out.writeln("root fidelity =", quantum::root_fidelity(zero, plus), " 1/sqrt2 =", s);
 }
 ```
 
 Output
 
 ```text
-root fidelity = [0.707107]  1/sqrt2 = 0.707107
+root fidelity = 0.707107  1/sqrt2 = 0.707107
 ```
 <!-- /example -->
 
@@ -102,7 +101,6 @@ using namespace pluss::tils;
 
 int main() {
   OutputEngine out;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto R = [](const pluss::Series &re) { return pluss::series::complex(re, pluss::series::zeros_like(re)); };  // a real array as complex amplitudes
   const auto C = [](const pluss::Series &re, const pluss::Series &im) { return pluss::series::complex(re, im); };
   const double s = std::sqrt(0.5);
@@ -116,14 +114,14 @@ int main() {
   const auto bell = quantum::ket(R(pluss::series::make({s, 0.0, 0.0, s})), {2, 2});  // (|00> + |11>) / sqrt 2
   out.print_defaults(PrintOptions{}.fixed(6));
   const auto mixed = quantum::op(eye2.value().mul(0.5));
-  out.writeln("root fidelity =", flat(quantum::root_fidelity(zero, mixed)), " sqrt(1/2) =", s);
+  out.writeln("root fidelity =", quantum::root_fidelity(zero, mixed), " sqrt(1/2) =", s);
 }
 ```
 
 Output
 
 ```text
-root fidelity = [0.707107]  sqrt(1/2) = 0.707107
+root fidelity = 0.707107  sqrt(1/2) = 0.707107
 ```
 <!-- /example -->
 
@@ -144,7 +142,6 @@ using namespace pluss::tils;
 
 int main() {
   OutputEngine out;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto R = [](const pluss::Series &re) { return pluss::series::complex(re, pluss::series::zeros_like(re)); };  // a real array as complex amplitudes
   const auto C = [](const pluss::Series &re, const pluss::Series &im) { return pluss::series::complex(re, im); };
   const double s = std::sqrt(0.5);
@@ -159,14 +156,14 @@ int main() {
   out.print_defaults(PrintOptions{}.fixed(6));
   const auto rho = quantum::op(eye2.value().mul(0.5));
   const auto sigma = quantum::density(plus);
-  out.writeln("root fidelity squared =", flat(quantum::root_fidelity(rho, sigma).square()), " fidelity =", flat(quantum::fidelity(rho, sigma)));
+  out.writeln("root fidelity squared =", quantum::root_fidelity(rho, sigma).square(), " fidelity =", quantum::fidelity(rho, sigma));
 }
 ```
 
 Output
 
 ```text
-root fidelity squared = [0.500000]  fidelity = [0.500000]
+root fidelity squared = 0.500000  fidelity = 0.500000
 ```
 <!-- /example -->
 

@@ -15,7 +15,6 @@ int main() {
   namespace spatial = common::spatial;
   using common::ScalarQuantity;
   using common::SeriesQuantity;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
   const auto f64 = pluss::ScalarType::Float64;
   const double gamma = 1.4;  // the default ratio of specific heats
@@ -48,5 +47,5 @@ int main() {
   helium.gas_constant = ScalarQuantity<gas::SpecificGasConstant>::from_si(2077.1);
   const auto s = gas::make(SeriesQuantity<gas::Density>::from_si(pluss::series::full({4}, 0.1786, f64)), SeriesQuantity<gas::MomDensity>::from_si(pluss::series::zeros({1, 4}, f64)),
                            SeriesQuantity<gas::EnergyDensity>::from_si(pluss::series::full({4}, 101325.0 * 1.5, f64)), grid, helium);
-  out.writeln("temperature =", flat(gas::temperature(s, grid, helium).si_value()));
+  out.writeln("temperature =", gas::temperature(s, grid, helium).si_value());
 }

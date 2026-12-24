@@ -14,7 +14,6 @@ int main() {
   using common::ScalarQuantity;
   using common::SeriesQuantity;
   const double two_pi = 2.0 * std::numbers::pi;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto density = ScalarQuantity<fluids::Density>::from_si(1.0);
   const auto viscosity = ScalarQuantity<fluids::KinematicViscosity>::from_si(0.1);
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
@@ -51,5 +50,5 @@ int main() {
   guard.courant = 0.25;
   const auto a = fluids::step_limit(start(grid, 0.1, 0.0), grid, viscosity);
   const auto b = fluids::step_limit(start(grid, 0.1, 0.0), grid, viscosity, guard);
-  out.writeln("default =", flat(a.convection.si_value()), " courant 0.25 =", flat(b.convection.si_value()));
+  out.writeln("default =", a.convection.si_value(), " courant 0.25 =", b.convection.si_value());
 }

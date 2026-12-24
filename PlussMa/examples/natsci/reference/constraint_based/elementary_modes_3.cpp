@@ -12,5 +12,5 @@ int main() {
   const auto m = met::elementary_modes(net);
   out.writeln("number of modes =", m.size(0));
   for (std::int64_t i = 0; i < m.size(0); ++i)
-    out.writeln(m.select(0, i).items<double>());
+    out.writeln(m.select(0, i));
 }

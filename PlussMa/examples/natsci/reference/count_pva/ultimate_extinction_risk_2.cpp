@@ -15,7 +15,7 @@ int main() {
   const auto counts = truth.add(noise).exp();
   const auto f = pva::fit(counts);
   const auto horizons = pluss::make_series({25.0, 100.0, 500.0, 5000.0});
-  out.writeln("horizons =", horizons.items<double>());
-  out.writeln("risk     =", pva::extinction_risk(f, 100.0, horizons).items<double>());
+  out.writeln("horizons =", horizons);
+  out.writeln("risk     =", pva::extinction_risk(f, 100.0, horizons));
   out.writeln("ultimate =", pva::ultimate_extinction_risk(f, 100.0));
 }

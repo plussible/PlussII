@@ -52,7 +52,7 @@ int main() {
   out.print_defaults(PrintOptions{}.fixed(4));
   // an elbow: a flexor (moment arm +0.04 m) and an extensor (-0.03 m), both 0.3 m long at 0.5 rad
   const auto moments = ms::constant_arms(pluss::make_series({0.04, -0.03}).reshape({2, 1}), pluss::make_series({0.3, 0.3}), pluss::make_series({0.5}));
-  out.writeln("velocities =", ms::muscle_tendon_velocity(moments, pluss::make_series({0.5}), pluss::make_series({2.0})).items<double>());
+  out.writeln("velocities =", ms::muscle_tendon_velocity(moments, pluss::make_series({0.5}), pluss::make_series({2.0})));
 }
 ```
 
@@ -84,7 +84,7 @@ int main() {
   const auto qd = pluss::make_series({0.8 * std::cos(t)});
   const auto analytic = ms::muscle_tendon_velocity(moments, q(t), qd);
   const auto numeric = ms::muscle_tendon_length(moments, q(t + h)).sub(ms::muscle_tendon_length(moments, q(t - h))).div(2.0 * h);
-  out.writeln("difference =", analytic.sub(numeric).abs().items<double>());
+  out.writeln("difference =", analytic.sub(numeric).abs());
 }
 ```
 
@@ -114,8 +114,8 @@ int main() {
   const auto moments = ms::constant_arms(pluss::make_series({0.04, -0.03}).reshape({2, 1}), pluss::make_series({0.3, 0.3}), pluss::make_series({0.5}));
   const auto qd = pluss::make_series({-2.0, -1.0, 0.5, 1.0, 2.0}).unsqueeze(-1);
   const auto v = ms::muscle_tendon_velocity(moments, qd.mul(0.0).add(0.5), qd);
-  out.writeln("joint velocity =", qd.reshape({5}).items<double>());
-  out.writeln("flexor velocity =", v.select(1, 0).items<double>());
+  out.writeln("joint velocity =", qd.reshape({5}));
+  out.writeln("flexor velocity =", v.select(1, 0));
 }
 ```
 

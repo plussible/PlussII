@@ -15,6 +15,6 @@ int main() {
   const auto qd = pluss::series::pile({t.mul(0.0).add(0.8), t.mul(0.0).sub(0.6)}, -1);
   const auto tau = ch::inverse_dynamics(limb, q, qd, q.mul(0.0));
   out.writeln("shape =", tau.sizes());
-  out.writeln("hip  =", tau.select(1, 0).items<double>());
-  out.writeln("knee =", tau.select(1, 1).items<double>());
+  out.writeln("hip  =", tau.select(1, 0));
+  out.writeln("knee =", tau.select(1, 1));
 }

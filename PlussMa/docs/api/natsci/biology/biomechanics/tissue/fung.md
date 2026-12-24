@@ -53,9 +53,9 @@ int main() {
   out.print_defaults(PrintOptions{}.fixed(3));
   const auto lambda = pluss::make_series({1.05, 1.2, 1.4, 1.6});
   const auto stress = tis::uniaxial_stress(tis::fung(10.0, 2.0), lambda);
-  out.writeln("stretch =", lambda.items<double>());
-  out.writeln("stress  =", stress.items<double>());
-  out.writeln("secant modulus =", stress.div(lambda.sub(1.0)).items<double>());
+  out.writeln("stretch =", lambda);
+  out.writeln("stress  =", stress);
+  out.writeln("secant modulus =", stress.div(lambda.sub(1.0)));
 }
 ```
 
@@ -85,8 +85,8 @@ int main() {
   out.print_defaults(PrintOptions{}.fixed(5));
   const auto lambda = pluss::make_series({1.1, 1.3, 1.5});
   const auto x = lambda.square().add(lambda.reciprocal().mul(2.0)).sub(3.0);
-  out.writeln("stress =", tis::uniaxial_stress(tis::fung(10.0, 2.0), lambda).items<double>());
-  out.writeln("closed =", lambda.square().sub(lambda.reciprocal()).mul(20.0).mul(x.mul(2.0).exp()).items<double>());
+  out.writeln("stress =", tis::uniaxial_stress(tis::fung(10.0, 2.0), lambda));
+  out.writeln("closed =", lambda.square().sub(lambda.reciprocal()).mul(20.0).mul(x.mul(2.0).exp()));
 }
 ```
 
@@ -117,7 +117,7 @@ int main() {
   const auto lambda = pluss::make_series({1.1, 1.3, 1.5});
   const auto stress = tis::uniaxial_stress(tis::fung(10.0, b), lambda);
   for (int i = 0; i < 3; ++i)
-    out.writeln("b =", b.select(0, i).items<double>(), " stress =", stress.select(0, i).items<double>());
+    out.writeln("b =", b.select(0, i), " stress =", stress.select(0, i));
 }
 ```
 

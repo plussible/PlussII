@@ -138,7 +138,6 @@ int main() {
   namespace spatial = common::spatial;
   using common::ScalarQuantity;
   using common::SeriesQuantity;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto density = ScalarQuantity<fluids::Density>::from_si(1.0);
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
   const auto pair = [](const pluss::Series &a, const pluss::Series &b) { return a.unsqueeze(0).unite(std::vector<pluss::Series>{b.unsqueeze(0)}, 0); };
@@ -165,14 +164,14 @@ int main() {
   options.absolute_tolerance = ScalarQuantity<common::Acceleration>::from_si(1e-9);
   options.step.rule = fluids::StepRule::Rk2;
   const auto r = fluids::settle(state, grid, bounds, density, viscosity, seconds(0.0), seconds(0.002), options, body);
-  out.writeln("steps =", r.steps, " converged =", flat(r.converged.to(pluss::ScalarType::Float64)), " time =", r.time.si_value(), " residual =", flat(r.residual.si_value()));
+  out.writeln("steps =", r.steps, " converged =", r.converged.to(pluss::ScalarType::Float64), " time =", r.time.si_value(), " residual =", r.residual.si_value());
 }
 ```
 
 Output
 
 ```text
-steps = 2  converged = [1.000e+00]  time = 4.000e-03  residual = [0.000e+00]
+steps = 2  converged = 1.000e+00  time = 4.000e-03  residual = 0.000e+00
 ```
 <!-- /example -->
 
@@ -197,7 +196,6 @@ int main() {
   namespace spatial = common::spatial;
   using common::ScalarQuantity;
   using common::SeriesQuantity;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto density = ScalarQuantity<fluids::Density>::from_si(1.0);
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
   const auto pair = [](const pluss::Series &a, const pluss::Series &b) { return a.unsqueeze(0).unite(std::vector<pluss::Series>{b.unsqueeze(0)}, 0); };
@@ -226,14 +224,14 @@ int main() {
   options.require_convergence = false;
   options.absolute_tolerance = ScalarQuantity<common::Acceleration>::from_si(1e-9);
   const auto r = fluids::settle(state, grid, bounds, density, viscosity, seconds(0.0), seconds(0.002), options, body);
-  out.writeln("steps =", r.steps, " converged =", flat(r.converged.to(pluss::ScalarType::Float64)));
+  out.writeln("steps =", r.steps, " converged =", r.converged.to(pluss::ScalarType::Float64));
 }
 ```
 
 Output
 
 ```text
-steps = 1  converged = [0.000]
+steps = 1  converged = 0.000
 ```
 <!-- /example -->
 
@@ -259,7 +257,6 @@ int main() {
   using common::ScalarQuantity;
   using common::SeriesQuantity;
   const double two_pi = 2.0 * std::numbers::pi;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto density = ScalarQuantity<fluids::Density>::from_si(1.0);
   const auto viscosity = ScalarQuantity<fluids::KinematicViscosity>::from_si(0.1);
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
@@ -297,14 +294,14 @@ int main() {
   options.absolute_tolerance = ScalarQuantity<common::Acceleration>::from_si(0.1);
   options.max_steps = 400;
   const auto r = fluids::settle(start(grid, 0.1, 0.0), grid, density, viscosity, seconds(0.0), seconds(0.02), options);
-  out.writeln("steps =", r.steps, " time =", r.time.si_value(), " residual =", flat(r.residual.si_value()));
+  out.writeln("steps =", r.steps, " time =", r.time.si_value(), " residual =", r.residual.si_value());
 }
 ```
 
 Output
 
 ```text
-steps = 170  time = 3.4000  residual = [0.0973]
+steps = 170  time = 3.4000  residual = 0.0973
 ```
 <!-- /example -->
 
@@ -330,7 +327,6 @@ int main() {
   using common::ScalarQuantity;
   using common::SeriesQuantity;
   const double two_pi = 2.0 * std::numbers::pi;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto density = ScalarQuantity<fluids::Density>::from_si(1.0);
   const auto viscosity = ScalarQuantity<fluids::KinematicViscosity>::from_si(0.1);
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };

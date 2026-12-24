@@ -17,7 +17,6 @@ int main() {
   namespace spatial = common::spatial;
   using common::ScalarQuantity;
   using common::SeriesQuantity;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
   const auto f64 = pluss::ScalarType::Float64;
   const double ru = 8.314462618;  // J/(mol K)
@@ -66,7 +65,7 @@ int main() {
   out.print_defaults(PrintOptions{}.fixed(4));
   const auto model = make_model();
   const auto s = start(model, uniform(1200.0), fractions());
-  out.writeln("momentum density =", flat(s.momentum().si_value().select(1, 0)), " rho u =", 0.7 * 12.0);
-  out.writeln("partial densities of cell 0 =", flat(s.partial_density().si_value().select(1, 0)), " sum =", flat(s.partial_density().si_value().sum(0, false).select(0, 0))[0]);
-  out.writeln("total energy density of cell 0 =", flat(s.energy().si_value().select(0, 0))[0]);
+  out.writeln("momentum density =", s.momentum().si_value().select(1, 0), " rho u =", 0.7 * 12.0);
+  out.writeln("partial densities of cell 0 =", s.partial_density().si_value().select(1, 0), " sum =", s.partial_density().si_value().sum(0, false).select(0, 0).reshape({-1}).select(0, 0));
+  out.writeln("total energy density of cell 0 =", s.energy().si_value().select(0, 0).reshape({-1}).select(0, 0));
 }

@@ -66,9 +66,9 @@ int main() {
   const met::Network net{.stoichiometry = stoich, .lower = pluss::make_series({0.0, 0.0, 0.0, 0.0}), .upper = pluss::make_series({10.0, 6.0, 6.0, 1000.0})};
   const auto export_flux = pluss::make_series({0.0, 0.0, 0.0, 1.0});
   const auto k = met::single_knockouts(net, export_flux);
-  out.writeln("optimum   =", k.objective.items<double>());
-  out.writeln("ratio     =", k.ratio.items<double>());
-  out.writeln("status    =", k.status.items<double>());
+  out.writeln("optimum   =", k.objective);
+  out.writeln("ratio     =", k.ratio);
+  out.writeln("status    =", k.status);
 }
 ```
 
@@ -99,7 +99,7 @@ int main() {
   const auto stoich = pluss::make_series({1.0, -1.0, -1.0, 0.0,   0.0, 1.0, 1.0, -1.0}).reshape({2, 4});
   const met::Network wide{.stoichiometry = stoich, .lower = pluss::make_series({0.0, 0.0, 0.0, 0.0}), .upper = pluss::make_series({10.0, 10.0, 10.0, 1000.0})};
   const auto k = met::single_knockouts(wide, pluss::make_series({0.0, 0.0, 0.0, 1.0}));
-  out.writeln("ratio     =", k.ratio.items<double>());
+  out.writeln("ratio     =", k.ratio);
   out.writeln("essential reactions =", k.ratio.lt(1e-6).sum().item<double>());
 }
 ```
@@ -133,7 +133,7 @@ int main() {
   const auto export_flux = pluss::make_series({0.0, 0.0, 0.0, 1.0});
   const auto k = met::single_knockouts(net, pluss::make_series({0.0, 0.0, 1.0, 0.0}));
   out.writeln("wild type optimum =", met::flux_balance(net, pluss::make_series({0.0, 0.0, 1.0, 0.0})).objective.item<double>());
-  out.writeln("ratio             =", k.ratio.items<double>());
+  out.writeln("ratio             =", k.ratio);
 }
 ```
 

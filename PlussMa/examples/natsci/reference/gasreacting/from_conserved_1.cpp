@@ -17,7 +17,6 @@ int main() {
   namespace spatial = common::spatial;
   using common::ScalarQuantity;
   using common::SeriesQuantity;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
   const auto f64 = pluss::ScalarType::Float64;
   const double ru = 8.314462618;  // J/(mol K)
@@ -67,6 +66,6 @@ int main() {
   const auto model = make_model();
   const auto s = start(model, uniform(1200.0), fractions());
   const auto again = reacting::from_conserved(s.density(), s.momentum(), s.energy(), s.partial_density(), grid, model);
-  out.writeln("temperature =", flat(reacting::temperature(again, grid, model).si_value().select(0, 0))[0], " pressure =", flat(reacting::pressure(again, grid, model).si_value().select(0, 0))[0]);
-  out.writeln("largest difference of the energy density =", flat(again.energy().si_value().sub(s.energy().si_value()).abs().amax())[0]);
+  out.writeln("temperature =", reacting::temperature(again, grid, model).si_value().select(0, 0).reshape({-1}).select(0, 0), " pressure =", reacting::pressure(again, grid, model).si_value().select(0, 0).reshape({-1}).select(0, 0));
+  out.writeln("largest difference of the energy density =", again.energy().si_value().sub(s.energy().si_value()).abs().amax().reshape({-1}).select(0, 0));
 }

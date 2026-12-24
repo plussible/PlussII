@@ -123,8 +123,8 @@ int main() {
   const auto q = pluss::series::pile({knee.mul(0.0), knee}, -1);
   const auto m = ch::mass_matrix(limb, q);
   out.writeln("shape =", m.sizes());
-  out.writeln("knee angle =", knee.items<double>());
-  out.writeln("hip inertia M11 =", m.select(1, 0).select(1, 0).items<double>());
+  out.writeln("knee angle =", knee);
+  out.writeln("hip inertia M11 =", m.select(1, 0).select(1, 0));
 }
 ```
 

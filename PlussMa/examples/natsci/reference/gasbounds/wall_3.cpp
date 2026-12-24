@@ -15,7 +15,6 @@ int main() {
   namespace spatial = common::spatial;
   using common::ScalarQuantity;
   using common::SeriesQuantity;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
   const auto f64 = pluss::ScalarType::Float64;
   const auto low = [](std::int64_t axis) { return spatial::Face{axis, spatial::Side::Low}; };
@@ -33,7 +32,7 @@ int main() {
     return gas::primitive(SeriesQuantity<gas::Density>::from_si(pluss::series::full({}, rho, f64)), SeriesQuantity<common::Speed>::from_si(pluss::series::make({u})), SeriesQuantity<common::Pressure>::from_si(pluss::series::full({}, p, f64)));
   };
   // the largest departure of the pressure from p0, as a fraction of p0
-  const auto departure = [&](const gas::State &s, const auto &grid, double p0) { return flat(gas::pressure(s, grid).si_value().sub(p0).abs().amax().div(p0))[0]; };
+  const auto departure = [&](const gas::State &s, const auto &grid, double p0) { return gas::pressure(s, grid).si_value().sub(p0).abs().amax().div(p0).reshape({-1}).select(0, 0).template item<double>(); };
   // the Gaussian pressure pulse of 1% at the middle of a tube of length 1 with the density of an isentropic compression
   const auto pulse = [&](const auto &grid, std::int64_t n) {
     const auto x = centres(n, 1.0);
@@ -53,5 +52,5 @@ int main() {
   const auto slide = SeriesQuantity<common::Speed>::from_si(pluss::series::make({20.0, 0.0}));
   const auto rules = gas::bounds(grid, {gas::slip(low(0)), gas::slip(high(0)), gas::wall(low(1), slide), gas::wall(high(1))});
   const auto r = gas::rate(s, grid, rules, gas::Model{}, options);
-  out.writeln("x momentum rate across the rows, from the sliding wall to the wall at rest =", flat(r.momentum.si_value().select(0, 0).select(0, 3)));
+  out.writeln("x momentum rate across the rows, from the sliding wall to the wall at rest =", r.momentum.si_value().select(0, 0).select(0, 3));
 }

@@ -15,6 +15,6 @@ int main() {
   const auto k = ch::forward_kinematics(limb, q);
   const auto reach = k.joint_x.select(1, 2).square().add(k.joint_y.select(1, 2).square()).sqrt();
   out.writeln("shape of joint_x =", k.joint_x.sizes());
-  out.writeln("reach  =", reach.items<double>());
-  out.writeln("closed =", knee.cos().mul(2.0 * 0.5 * 0.4).add(0.5 * 0.5 + 0.4 * 0.4).sqrt().items<double>());
+  out.writeln("reach  =", reach);
+  out.writeln("closed =", knee.cos().mul(2.0 * 0.5 * 0.4).add(0.5 * 0.5 + 0.4 * 0.4).sqrt());
 }

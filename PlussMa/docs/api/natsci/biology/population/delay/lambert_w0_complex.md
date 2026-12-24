@@ -65,9 +65,9 @@ int main() {
   // W(z) solves w e^w = z. For real z >= 0 it is real: W(1) is the omega constant 0.5671432904, and W(e) = 1.
   const auto z = pluss::make_series({0.0, 1.0, std::numbers::e});
   const auto w = delay::lambert_w0_complex(z, z.mul(0.0));
-  out.writeln("z    =", z.items<double>());
-  out.writeln("W    =", w.re.items<double>());
-  out.writeln("Im W =", w.im.abs().items<double>());
+  out.writeln("z    =", z);
+  out.writeln("W    =", w.re);
+  out.writeln("Im W =", w.im.abs());
 }
 ```
 
@@ -101,9 +101,9 @@ int main() {
   const auto w = delay::lambert_w0_complex(zr, zi);
   const auto value = pluss::series::complex(w.re, w.im);
   const auto z = pluss::series::complex(zr, zi);
-  out.writeln("Re W         =", w.re.items<double>());
-  out.writeln("Im W         =", w.im.items<double>());
-  out.writeln("|w e^w - z|  =", value.mul(value.exp()).sub(z).abs().items<double>());
+  out.writeln("Re W         =", w.re);
+  out.writeln("Im W         =", w.im);
+  out.writeln("|w e^w - z|  =", value.mul(value.exp()).sub(z).abs());
 }
 ```
 

@@ -51,8 +51,8 @@ int main() {
   out.print_defaults(PrintOptions{}.fixed(4));
   const ms::Moments moments{.coefficients = pluss::make_series({0.03, 0.04, -0.04}).reshape({1, 1, 3}), .reference_length = pluss::make_series({0.3}), .reference_angle = pluss::make_series({0.0})};
   const auto q = pluss::make_series({0.0, 0.25, 0.5, 0.75, 1.0}).unsqueeze(-1);
-  out.writeln("angle =", q.squeeze(-1).items<double>());
-  out.writeln("arm   =", ms::moment_arms(moments, q).reshape({5}).items<double>());
+  out.writeln("angle =", q.squeeze(-1));
+  out.writeln("arm   =", ms::moment_arms(moments, q).reshape({5}));
 }
 ```
 
@@ -84,7 +84,7 @@ int main() {
   const auto q = pluss::make_series({0.0, 0.5, 1.0, 1.5}).unsqueeze(-1);
   const auto r = ms::moment_arms(moments, q);
   out.writeln("shape =", r.sizes());
-  out.writeln("flexor arms =", r.select(1, 0).reshape({4}).items<double>(), " extensor arms =", r.select(1, 1).reshape({4}).items<double>());
+  out.writeln("flexor arms =", r.select(1, 0).reshape({4}), " extensor arms =", r.select(1, 1).reshape({4}));
 }
 ```
 
@@ -114,7 +114,7 @@ int main() {
   const ms::Moments moments{.coefficients = pluss::make_series({0.04, 0.0,   0.03, 0.02}).reshape({2, 2, 1}), .reference_length = pluss::make_series({0.3, 0.4}), .reference_angle = pluss::make_series({0.0, 0.0})};
   const auto r = ms::moment_arms(moments, pluss::make_series({0.6, 1.2}));
   out.writeln("shape =", r.sizes());
-  out.writeln("muscle 0 =", r.select(0, 0).items<double>(), " muscle 1 =", r.select(0, 1).items<double>());
+  out.writeln("muscle 0 =", r.select(0, 0), " muscle 1 =", r.select(0, 1));
 }
 ```
 

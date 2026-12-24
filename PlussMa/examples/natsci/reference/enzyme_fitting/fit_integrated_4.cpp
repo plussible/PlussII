@@ -19,6 +19,6 @@ int main() {
   few.max_iterations = 2;
   const auto early = ef::fit_integrated(data, pluss::make_series({0.5, 1.0}).reshape({1, 2}), few);
   const auto full = ef::fit_integrated(data, pluss::make_series({0.5, 1.0}).reshape({1, 2}));
-  out.writeln("two iterations: converged =", early.fit.converged.items<double>(), " Vmax, Km =", early.fit.beta.reshape({2}).items<double>());
-  out.writeln("default:        converged =", full.fit.converged.items<double>(), " Vmax, Km =", full.fit.beta.reshape({2}).items<double>());
+  out.writeln("two iterations: converged =", early.fit.converged, " Vmax, Km =", early.fit.beta.reshape({2}));
+  out.writeln("default:        converged =", full.fit.converged, " Vmax, Km =", full.fit.beta.reshape({2}));
 }

@@ -64,7 +64,6 @@ int main() {
   namespace spatial = common::spatial;
   using common::ScalarQuantity;
   using common::SeriesQuantity;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto density = ScalarQuantity<fluids::Density>::from_si(1.0);
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
   const auto pair = [](const pluss::Series &a, const pluss::Series &b) { return a.unsqueeze(0).unite(std::vector<pluss::Series>{b.unsqueeze(0)}, 0); };
@@ -105,7 +104,6 @@ int main() {
   namespace spatial = common::spatial;
   using common::ScalarQuantity;
   using common::SeriesQuantity;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto density = ScalarQuantity<fluids::Density>::from_si(1.0);
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
   const auto pair = [](const pluss::Series &a, const pluss::Series &b) { return a.unsqueeze(0).unite(std::vector<pluss::Series>{b.unsqueeze(0)}, 0); };
@@ -125,15 +123,15 @@ int main() {
   options.projection.poisson.solve.max_iterations = 400;
   for (int k = 0; k < 80; ++k) st = fluids::advance(st, grid, bounds, density, nu, seconds(0.0005 * k), seconds(0.0005), options).state;
   const auto ux = st.velocity().si_value().select(0, 0);
-  out.writeln("x velocity, top row (middle column) =", flat(ux.select(0, 8).select(0, n - 1)), " bottom row =", flat(ux.select(0, 8).select(0, 0)));
-  out.writeln("x velocity down the middle column =", flat(ux.select(0, 8)));
+  out.writeln("x velocity, top row (middle column) =", ux.select(0, 8).select(0, n - 1), " bottom row =", ux.select(0, 8).select(0, 0));
+  out.writeln("x velocity down the middle column =", ux.select(0, 8));
 }
 ```
 
 Output
 
 ```text
-x velocity, top row (middle column) = [0.4793]  bottom row = [-0.0101]
+x velocity, top row (middle column) = 0.4793  bottom row = -0.0101
 x velocity down the middle column = [-0.0101, -0.0154, -0.0169, -0.0194, -0.0209, -0.0255, -0.0282, -0.0354, -0.0394, -0.0497, -0.0550, -0.0677, -0.0714, -0.0662, 0.0369, 0.4793]
 ```
 <!-- /example -->
@@ -158,7 +156,6 @@ int main() {
   namespace spatial = common::spatial;
   using common::ScalarQuantity;
   using common::SeriesQuantity;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto density = ScalarQuantity<fluids::Density>::from_si(1.0);
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
   const auto pair = [](const pluss::Series &a, const pluss::Series &b) { return a.unsqueeze(0).unite(std::vector<pluss::Series>{b.unsqueeze(0)}, 0); };

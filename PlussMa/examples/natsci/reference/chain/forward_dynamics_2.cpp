@@ -13,7 +13,7 @@ int main() {
   const auto q = pluss::make_series({0.4, 0.8}), qd = pluss::make_series({1.0, -1.5}), qdd = pluss::make_series({3.0, -2.0});
   const auto tau = ch::inverse_dynamics(limb, q, qd, qdd);
   const auto back = ch::forward_dynamics(limb, q, qd, tau);
-  out.writeln("torques       =", tau.items<double>());
-  out.writeln("accelerations =", back.items<double>());
+  out.writeln("torques       =", tau);
+  out.writeln("accelerations =", back);
   out.writeln("largest difference =", back.sub(qdd).abs().amax().item<double>());
 }

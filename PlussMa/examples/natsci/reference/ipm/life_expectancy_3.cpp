@@ -14,5 +14,5 @@ int main() {
   };
   const auto eta = ipm::life_expectancy(ipm::discretize(kernel, mesh));
   out.writeln("shape =", eta.sizes());
-  out.writeln("at the middle: ", eta.select(1, 100).items<double>(), " exact 2, 5");
+  out.writeln("at the middle: ", eta.select(1, 100), " exact 2, 5");
 }

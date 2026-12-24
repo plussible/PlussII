@@ -14,7 +14,6 @@ int main() {
   using common::ScalarQuantity;
   using common::SeriesQuantity;
   const double two_pi = 2.0 * std::numbers::pi;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto density = ScalarQuantity<fluids::Density>::from_si(1.0);
   const auto viscosity = ScalarQuantity<fluids::KinematicViscosity>::from_si(0.1);
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
@@ -56,5 +55,5 @@ int main() {
   options.poisson.solve.relative_tolerance = 1e-12;
   options.poisson.solve.max_iterations = 400;
   const auto r = fluids::project(st, grid, density, seconds(0.1), options);
-  out.writeln("divergence before =", flat(r.before.max_abs.si_value()), " after =", flat(r.after.max_abs.si_value()), " converged =", flat(r.converged.to(pluss::ScalarType::Float64)));
+  out.writeln("divergence before =", r.before.max_abs.si_value(), " after =", r.after.max_abs.si_value(), " converged =", r.converged.to(pluss::ScalarType::Float64));
 }

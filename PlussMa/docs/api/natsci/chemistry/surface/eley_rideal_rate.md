@@ -60,13 +60,12 @@ int main() {
   OutputEngine out;
   namespace chemistry = pluss::subsp::natsci::chemistry;
   namespace thermo = chemistry::thermo;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto f64 = pluss::ScalarType::Float64;
   const double gas_constant = thermo::gas_constant();
   out.print_defaults(PrintOptions{}.fixed(4));
   const auto pa = pluss::series::full({3}, 1.0, f64);
   const auto pb = pluss::series::make({1.0, 2.0, 4.0});
-  out.writeln("rate =", flat(chemistry::surface::eley_rideal_rate(pa, pb, 1.0, 1.0)));
+  out.writeln("rate =", chemistry::surface::eley_rideal_rate(pa, pb, 1.0, 1.0));
 }
 ```
 
@@ -95,13 +94,12 @@ int main() {
   OutputEngine out;
   namespace chemistry = pluss::subsp::natsci::chemistry;
   namespace thermo = chemistry::thermo;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto f64 = pluss::ScalarType::Float64;
   const double gas_constant = thermo::gas_constant();
   out.print_defaults(PrintOptions{}.fixed(4));
   const auto pa = pluss::series::make({0.25, 100.0, 1e6});
   const auto pb = pluss::series::full({3}, 2.0, f64);
-  out.writeln("rate =", flat(chemistry::surface::eley_rideal_rate(pa, pb, 4.0, 3.0)), " k P_B = 6, half = 3");
+  out.writeln("rate =", chemistry::surface::eley_rideal_rate(pa, pb, 4.0, 3.0), " k P_B = 6, half = 3");
 }
 ```
 
@@ -130,15 +128,14 @@ int main() {
   OutputEngine out;
   namespace chemistry = pluss::subsp::natsci::chemistry;
   namespace thermo = chemistry::thermo;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto f64 = pluss::ScalarType::Float64;
   const double gas_constant = thermo::gas_constant();
   out.print_defaults(PrintOptions{}.fixed(5));
   const auto pa = pluss::series::make({0.1, 0.5, 2.0});
   const auto pb = pluss::series::full({3}, 3.0, f64);
   const auto rate = chemistry::surface::eley_rideal_rate(pa, pb, 2.0, 5.0);
-  out.writeln("rate =", flat(rate));
-  out.writeln("k theta_A P_B =", flat(chemistry::surface::langmuir(pa, 2.0).mul(pb).mul(5.0)));
+  out.writeln("rate =", rate);
+  out.writeln("k theta_A P_B =", chemistry::surface::langmuir(pa, 2.0).mul(pb).mul(5.0));
 }
 ```
 

@@ -89,9 +89,9 @@ int main() {
   const met::Network net{.stoichiometry = stoich, .lower = pluss::make_series({0.0, 0.0, 0.0, 0.0}), .upper = pluss::make_series({10.0, 6.0, 6.0, 1000.0})};
   const auto export_flux = pluss::make_series({0.0, 0.0, 0.0, 1.0});
   const auto s = met::flux_balance(net, export_flux);
-  out.writeln("flux =", s.flux.items<double>());
+  out.writeln("flux =", s.flux);
   out.writeln("objective =", s.objective.item<double>(), " status =", s.status.item<double>());
-  out.writeln("shadow prices =", s.shadow_price.items<double>());
+  out.writeln("shadow prices =", s.shadow_price);
 }
 ```
 
@@ -125,7 +125,7 @@ int main() {
   const auto export_flux = pluss::make_series({0.0, 0.0, 0.0, 1.0});
   for (const auto &c : {pluss::make_series({0.0, 1.0, 0.0, 0.0}), pluss::make_series({0.0, -1.0, 0.0, 0.0}), pluss::make_series({0.0, 1.0, 1.0, 0.0})}) {
     const auto s = met::flux_balance(net, c);
-    out.writeln("objective =", c.items<double>(), " optimum =", s.objective.item<double>(), " flux =", s.flux.items<double>());
+    out.writeln("objective =", c, " optimum =", s.objective.item<double>(), " flux =", s.flux);
   }
 }
 ```
@@ -163,8 +163,8 @@ int main() {
   const auto limit = pluss::make_series({1.0, 0.0, 0.0, 0.0}).unsqueeze(0);
   const met::Network lanes{.stoichiometry = stoich, .lower = net.lower.unsqueeze(0).expand({4, 4}).contiguous(), .upper = upper.mul(limit.neg().add(1.0)).add(uptake.unsqueeze(-1).mul(limit))};
   const auto s = met::flux_balance(lanes, export_flux.unsqueeze(0).expand({4, 4}).contiguous());
-  out.writeln("uptake limit =", uptake.items<double>());
-  out.writeln("optimum      =", s.objective.items<double>());
+  out.writeln("uptake limit =", uptake);
+  out.writeln("optimum      =", s.objective);
 }
 ```
 

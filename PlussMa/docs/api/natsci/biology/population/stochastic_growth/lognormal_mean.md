@@ -55,7 +55,7 @@ int main() {
   out.print_defaults(PrintOptions{}.fixed(4));
   const auto n0 = pluss::make_series({10.0});
   for (double t : {0.0, 1.0, 2.0, 5.0})
-    out.writeln("t =", t, " mean =", sg::lognormal_mean(n0, 0.4, t).items<double>());
+    out.writeln("t =", t, " mean =", sg::lognormal_mean(n0, 0.4, t));
 }
 ```
 
@@ -85,8 +85,8 @@ int main() {
   OutputEngine out;
   out.print_defaults(PrintOptions{}.fixed(4));
   const auto n0 = pluss::make_series({1.0, 10.0, 100.0});
-  out.writeln("n0   =", n0.items<double>());
-  out.writeln("mean =", sg::lognormal_mean(n0, 0.4, 2.0).items<double>());
+  out.writeln("n0   =", n0);
+  out.writeln("mean =", sg::lognormal_mean(n0, 0.4, 2.0));
 }
 ```
 
@@ -120,7 +120,7 @@ int main() {
   const auto path = sg::simulate(drift, diffusion, x0, horizon, 4, 8, 3);
   const auto n = path.x.select(0, 4).exp();
   out.writeln("simulated mean =", n.mean().item<double>(), " +/-", n.std().div(std::sqrt(20000.0)).item<double>());
-  out.writeln("theory         =", sg::lognormal_mean(pluss::make_series({10.0}), r, horizon).items<double>());
+  out.writeln("theory         =", sg::lognormal_mean(pluss::make_series({10.0}), r, horizon));
 }
 ```
 

@@ -71,7 +71,6 @@ int main() {
   namespace chemistry = pluss::subsp::natsci::chemistry;
   namespace rt = chemistry::rate_theory;
   namespace dynamics = pluss::subsp::natsci::common::dynamics;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto f64 = pluss::ScalarType::Float64;
   // exact SI constants for the checks that follow
   const double kb = 1.380649e-23, planck = 6.62607015e-34, avogadro = 6.02214076e23, gas = kb * avogadro, light = 2.99792458e10; // light in cm/s
@@ -79,7 +78,7 @@ int main() {
   out.print_defaults(PrintOptions{}.fixed(4));
   const auto t = pluss::series::make({200.0, 300.0, 500.0, 1000.0});
   const auto v = pluss::series::full({4}, 40000.0, f64);
-  out.writeln("kappa =", flat(rt::eckart(v, v, pluss::series::full({4}, 1000.0, f64), t)));
+  out.writeln("kappa =", rt::eckart(v, v, pluss::series::full({4}, 1000.0, f64), t));
 }
 ```
 
@@ -111,7 +110,6 @@ int main() {
   namespace chemistry = pluss::subsp::natsci::chemistry;
   namespace rt = chemistry::rate_theory;
   namespace dynamics = pluss::subsp::natsci::common::dynamics;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto f64 = pluss::ScalarType::Float64;
   // exact SI constants for the checks that follow
   const double kb = 1.380649e-23, planck = 6.62607015e-34, avogadro = 6.02214076e23, gas = kb * avogadro, light = 2.99792458e10; // light in cm/s
@@ -121,7 +119,7 @@ int main() {
   const auto v = pluss::series::make({40000.0});
   const auto nu = pluss::series::make({1000.0});
   for (const int points : {101, 401, 3201})
-    out.writeln("points", points, " kappa =", flat(rt::eckart(v, v, nu, t, points))[0]);
+    out.writeln("points", points, " kappa =", rt::eckart(v, v, nu, t, points).reshape({-1}).select(0, 0));
 }
 ```
 
@@ -155,7 +153,6 @@ int main() {
   namespace chemistry = pluss::subsp::natsci::chemistry;
   namespace rt = chemistry::rate_theory;
   namespace dynamics = pluss::subsp::natsci::common::dynamics;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto f64 = pluss::ScalarType::Float64;
   // exact SI constants for the checks that follow
   const double kb = 1.380649e-23, planck = 6.62607015e-34, avogadro = 6.02214076e23, gas = kb * avogadro, light = 2.99792458e10; // light in cm/s
@@ -165,7 +162,7 @@ int main() {
   const auto v = pluss::series::make({40000.0});
   const auto nu = pluss::series::make({1000.0});
   for (const double u_max : {40.0, 80.0, 160.0})
-    out.writeln("u_max", u_max, " kappa =", flat(rt::eckart(v, v, nu, t, 801, u_max))[0]);
+    out.writeln("u_max", u_max, " kappa =", rt::eckart(v, v, nu, t, 801, u_max).reshape({-1}).select(0, 0));
 }
 ```
 
@@ -199,7 +196,6 @@ int main() {
   namespace chemistry = pluss::subsp::natsci::chemistry;
   namespace rt = chemistry::rate_theory;
   namespace dynamics = pluss::subsp::natsci::common::dynamics;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto f64 = pluss::ScalarType::Float64;
   // exact SI constants for the checks that follow
   const double kb = 1.380649e-23, planck = 6.62607015e-34, avogadro = 6.02214076e23, gas = kb * avogadro, light = 2.99792458e10; // light in cm/s
@@ -208,7 +204,7 @@ int main() {
   const auto t = pluss::series::full({2}, 300.0, f64);
   const auto v1 = pluss::series::full({2}, 40000.0, f64);
   const auto v2 = pluss::series::make({40000.0, 140000.0});
-  out.writeln("kappa (symmetric, exothermic) =", flat(rt::eckart(v1, v2, pluss::series::full({2}, 1000.0, f64), t)));
+  out.writeln("kappa (symmetric, exothermic) =", rt::eckart(v1, v2, pluss::series::full({2}, 1000.0, f64), t));
 }
 ```
 

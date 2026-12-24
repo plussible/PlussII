@@ -13,6 +13,6 @@ int main() {
     return pluss::series::pile({pluss::series::unite({z, f}, -1), pluss::series::unite({s, z.add(0.5)}, -1)}, -2);
   };
   const auto theta = pluss::make_series({0.4, 1.2});
-  out.writeln("default step 1e-6 =", demo::lambda_gradient(matrix_fn, theta).items<double>());
-  out.writeln("step 1e-4         =", demo::lambda_gradient(matrix_fn, theta, 1e-4).items<double>());
+  out.writeln("default step 1e-6 =", demo::lambda_gradient(matrix_fn, theta));
+  out.writeln("step 1e-4         =", demo::lambda_gradient(matrix_fn, theta, 1e-4));
 }

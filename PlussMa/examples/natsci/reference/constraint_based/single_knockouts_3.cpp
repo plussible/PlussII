@@ -13,5 +13,5 @@ int main() {
   const auto export_flux = pluss::make_series({0.0, 0.0, 0.0, 1.0});
   const auto k = met::single_knockouts(net, pluss::make_series({0.0, 0.0, 1.0, 0.0}));
   out.writeln("wild type optimum =", met::flux_balance(net, pluss::make_series({0.0, 0.0, 1.0, 0.0})).objective.item<double>());
-  out.writeln("ratio             =", k.ratio.items<double>());
+  out.writeln("ratio             =", k.ratio);
 }

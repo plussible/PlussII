@@ -60,7 +60,7 @@ int main() {
   OutputEngine out;
   out.print_defaults(PrintOptions{}.sci(6));
   const auto r = hemo::poiseuille_resistance(3.5e-3, 0.1, pluss::make_series({1.0e-3}));
-  out.writeln("R =", r.items<double>(), "Pa s / m^3");
+  out.writeln("R =", r, "Pa s / m^3");
 }
 ```
 
@@ -88,8 +88,8 @@ int main() {
   out.print_defaults(PrintOptions{}.fixed(4));
   const auto radius = pluss::make_series({4.0e-3, 2.0e-3, 1.0e-3, 0.5e-3});
   const auto r = hemo::poiseuille_resistance(3.5e-3, 0.1, radius);
-  out.writeln("radius (mm)    =", radius.mul(1e3).items<double>());
-  out.writeln("R / R(4 mm)    =", r.div(r.select(0, 0)).items<double>());
+  out.writeln("radius (mm)    =", radius.mul(1e3));
+  out.writeln("R / R(4 mm)    =", r.div(r.select(0, 0)));
 }
 ```
 
@@ -119,9 +119,9 @@ int main() {
   const auto radius = pluss::make_series({1.0e-3, 1.0e-3, 1.0e-3});
   const auto mu = pluss::make_series({1.0e-3, 3.5e-3, 1.0e-2});
   const auto length = pluss::make_series({0.1, 0.1, 0.2});
-  out.writeln("mu     =", mu.items<double>());
-  out.writeln("L      =", length.items<double>());
-  out.writeln("R      =", hemo::poiseuille_resistance(mu, length, radius).items<double>());
+  out.writeln("mu     =", mu);
+  out.writeln("L      =", length);
+  out.writeln("R      =", hemo::poiseuille_resistance(mu, length, radius));
 }
 ```
 

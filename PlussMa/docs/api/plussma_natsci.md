@@ -34,6 +34,7 @@ namespace delay = pluss::subsp::natsci::biology::population::delay;
 | [Soft tissue mechanics](natsci/biology/biomechanics/tissue.md) | Finite-strain mechanics of soft biological tissue |
 | [Ionization](natsci/biology/biophysics/ionization.md) | Acid-base ionization of molecules with many ionizable groups, batched over molecules and pH values: net charge, buffer capacity and isoelectric point from the pK values of the groups, and the group tables of protein sequences |
 | [Proton linkage](natsci/biology/biophysics/linkage.md) | Proton linkage: how the binding of protons to a molecule shifts the equilibrium between two forms of it |
+| [Membrane potentials](natsci/biology/biophysics/membrane.md) | The voltage at which an ion is in balance across a membrane, for one ion or for many ions and cells at once |
 | [Constraint-based metabolism](natsci/biology/metabolism/constraint_based.md) | Constraint-based analysis of a metabolic network at steady state, `S v = 0` with flux bounds: the flux distribution that maximises an objective, the range of each flux among near-optimal solutions, the effect of removing each reaction, the elementary flux modes, and uniform samples of the feasible fluxes |
 | [Metabolic control analysis](natsci/biology/metabolism/control.md) | Metabolic control analysis of a network at steady state: elasticities of the rates, conservation laws, the steady state for any rate law, the control coefficients of concentrations and fluxes over the reaction rates, and the response of the steady state to parameters |
 | [Pathway thermodynamics](natsci/biology/metabolism/pathway_thermodynamics.md) | Thermodynamic limits on metabolic pathways |
@@ -59,6 +60,7 @@ namespace delay = pluss::subsp::natsci::biology::population::delay;
 | [Polymers](natsci/chemistry/polymers.md) | Polymers: the averages of a chain-length distribution, the composition of a copolymer, the coexisting phases of a polymer solution and the force-extension curve of a stiff chain |
 | [Step-growth polymerization](natsci/chemistry/step_growth.md) | Step-growth polymerization: the conversion of a second-order reaction, the rates of a reversible condensation that gives off a small molecule, and the sol and gel fractions of a branched polymer |
 | [Rate theory](natsci/chemistry/rate_theory.md) | Rate theories: the partition functions of translation, rotation and vibration, transition-state theory with its tunnelling corrections and the Eyring analysis, collision theory, and unimolecular reactions in RRKM theory with the strong-collision and weak-collision treatments of the pressure dependence, with the densities of states and the hindered internal rotor |
+| [Reactor paths](natsci/chemistry/reactor.md) | The state of a closed reacting vessel through time, and the ignition delay read from it |
 | [Compressible flow of a mixture](natsci/physics/fluids/gasspecies.md) | Gas dynamics of a mixture of species on a periodic grid: the gas state joined to the partial density of every species, the diffusion of the species with the mixture-averaged coefficients of the transport data, and the time steppers that carry both, with the species kept between zero and one |
 | [Compressible reacting flow](natsci/physics/fluids/gasreacting.md) | Gas dynamics with chemical reactions on a periodic grid: the state of a reacting mixture built from the temperature and the composition or from the conserved variables, its temperature, pressure and speed of sound from the species' thermodynamic data, and the reaction source terms with a stiff integrator for the chemistry of a step |
 
@@ -90,6 +92,7 @@ natsci/biology/biomechanics/musculoskeletal
 natsci/biology/biomechanics/tissue
 natsci/biology/biophysics/ionization
 natsci/biology/biophysics/linkage
+natsci/biology/biophysics/membrane
 natsci/biology/metabolism/constraint_based
 natsci/biology/metabolism/control
 natsci/biology/metabolism/pathway_thermodynamics
@@ -115,6 +118,7 @@ natsci/chemistry/crystallization
 natsci/chemistry/polymers
 natsci/chemistry/step_growth
 natsci/chemistry/rate_theory
+natsci/chemistry/reactor
 natsci/physics/fluids/gasspecies
 natsci/physics/fluids/gasreacting
 ```

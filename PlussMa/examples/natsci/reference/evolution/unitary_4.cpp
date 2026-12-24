@@ -10,7 +10,6 @@ using namespace pluss::tils;
 
 int main() {
   OutputEngine out;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto R = [](const pluss::Series &re) { return pluss::series::complex(re, pluss::series::zeros_like(re)); };  // a real array as complex amplitudes
   const auto C = [](const pluss::Series &re, const pluss::Series &im) { return pluss::series::complex(re, im); };
   const auto vec = [](const std::vector<double> &v) { return pluss::series::make(v).to(pluss::ScalarType::Float64); };
@@ -25,5 +24,5 @@ int main() {
   const auto k = vec({1.0, 2.0, 3.0});
   const auto hs = quantum::op(R(sx.value().real().unsqueeze(0).mul(k.reshape({3, 1, 1}))));
   const auto u = quantum::unitary(hs, 1.0).value();
-  out.writeln("U[0,0] =", flat(u.real().select(-2, 0).select(-1, 0)), " cos k =", flat(k.cos()));
+  out.writeln("U[0,0] =", u.real().select(-2, 0).select(-1, 0), " cos k =", k.cos());
 }

@@ -74,8 +74,8 @@ int main() {
   const double rho = 1000.0, mu = 1.0e-3, r = 0.005, a = 10.0;
   const double omega = 0.05 * 0.05 * mu / (rho * r * r);  // alpha = 0.05
   const auto tau = hemo::womersley_wall_shear(pluss::make_series({r}), pluss::make_series({0.05}), pluss::make_series({omega}), rho, mu, pluss::make_series({a}));
-  out.writeln("Re tau_w =", tau.re.items<double>(), " A R / 2 =", a * r / 2.0);
-  out.writeln("Im tau_w =", tau.im.items<double>());
+  out.writeln("Re tau_w =", tau.re, " A R / 2 =", a * r / 2.0);
+  out.writeln("Im tau_w =", tau.im);
 }
 ```
 
@@ -105,9 +105,9 @@ int main() {
   const auto alpha = pluss::make_series({0.5, 1.0, 2.0, 4.0, 8.0});
   const auto ones = alpha.mul(0.0).add(1.0);
   const auto tau = hemo::womersley_wall_shear(ones, alpha, alpha.square(), 1.0, 1.0, ones);  // R = rho = mu = 1: omega = alpha^2
-  out.writeln("alpha    =", alpha.items<double>());
-  out.writeln("|tau_w|  =", tau.abs().items<double>());
-  out.writeln("phase    =", tau.arg().mul(180.0 / std::numbers::pi).items<double>(), "deg");
+  out.writeln("alpha    =", alpha);
+  out.writeln("|tau_w|  =", tau.abs());
+  out.writeln("phase    =", tau.arg().mul(180.0 / std::numbers::pi), "deg");
 }
 ```
 
@@ -140,9 +140,9 @@ int main() {
   const auto radius = omega.mul(0.0).add(r);
   const auto alpha = hemo::womersley_number(radius, omega, rho, mu);
   const auto tau = hemo::womersley_wall_shear(radius, alpha, omega, rho, mu, omega.mul(0.0).add(40.0));
-  out.writeln("omega    =", omega.items<double>());
-  out.writeln("alpha    =", alpha.items<double>());
-  out.writeln("|tau_w|  =", tau.abs().items<double>(), "Pa");
+  out.writeln("omega    =", omega);
+  out.writeln("alpha    =", alpha);
+  out.writeln("|tau_w|  =", tau.abs(), "Pa");
 }
 ```
 

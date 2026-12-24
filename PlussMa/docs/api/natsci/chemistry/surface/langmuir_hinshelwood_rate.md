@@ -64,14 +64,13 @@ int main() {
   OutputEngine out;
   namespace chemistry = pluss::subsp::natsci::chemistry;
   namespace thermo = chemistry::thermo;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto f64 = pluss::ScalarType::Float64;
   const double gas_constant = thermo::gas_constant();
   out.print_defaults(PrintOptions{}.fixed(4));
   const auto pa = pluss::series::arange(0, 81, 1, f64).mul(0.1);
   const auto rate = chemistry::surface::langmuir_hinshelwood_rate(pa, pluss::series::full({81}, 3.0, f64), 1.0, 1.0, 1.0);
   const auto best = rate.eq(rate.amax()).to(f64);
-  out.writeln("largest rate =", flat(rate.amax())[0], " at P_A =", flat(pa.mul(best).sum().div(best.sum()))[0]);
+  out.writeln("largest rate =", rate.amax().reshape({-1}).select(0, 0), " at P_A =", pa.mul(best).sum().div(best.sum()).reshape({-1}).select(0, 0));
   out.writeln("exact: P_A = 4, rate =", 3.0 / (4.0 * 4.0));
 }
 ```
@@ -102,13 +101,12 @@ int main() {
   OutputEngine out;
   namespace chemistry = pluss::subsp::natsci::chemistry;
   namespace thermo = chemistry::thermo;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto f64 = pluss::ScalarType::Float64;
   const double gas_constant = thermo::gas_constant();
   out.print_defaults(PrintOptions{}.fixed(5));
   const auto pa = pluss::series::make({1.0, 10.0, 100.0, 1000.0});
   const auto rate = chemistry::surface::langmuir_hinshelwood_rate(pa, pluss::series::full({4}, 1.0, f64), 1.0, 1.0, 1.0);
-  out.writeln("rate =", flat(rate));
+  out.writeln("rate =", rate);
 }
 ```
 
@@ -137,7 +135,6 @@ int main() {
   OutputEngine out;
   namespace chemistry = pluss::subsp::natsci::chemistry;
   namespace thermo = chemistry::thermo;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto f64 = pluss::ScalarType::Float64;
   const double gas_constant = thermo::gas_constant();
   out.print_defaults(PrintOptions{}.sci(4));
@@ -146,8 +143,8 @@ int main() {
   const auto pa = pluss::series::full({3}, 1.0, f64), pb = pluss::series::full({3}, 2.0, f64);
   const auto rate = chemistry::surface::langmuir_hinshelwood_rate(pa, pb, 2.0, 0.5, k_rate);
   const auto theta = chemistry::surface::langmuir_competitive(pa.unsqueeze(-1).unite(std::vector<pluss::Series>{pb.unsqueeze(-1)}, -1), pluss::series::make({2.0, 0.5}));
-  out.writeln("rate =", flat(rate));
-  out.writeln("k theta_A theta_B =", flat(k_rate.mul(theta.select(1, 0)).mul(theta.select(1, 1))));
+  out.writeln("rate =", rate);
+  out.writeln("k theta_A theta_B =", k_rate.mul(theta.select(1, 0)).mul(theta.select(1, 1)));
 }
 ```
 

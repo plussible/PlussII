@@ -14,6 +14,6 @@ int main() {
                       .c_min = {1e-6, 1e-6}, .c_max = {1e-2, 1e-2}, .objective = {0.0, 0.0, 1.0}};
   const auto r = pth::thermodynamic_flux_balance(net);
   out.writeln("status =", static_cast<int>(r.status), " objective =", r.objective);
-  out.writeln("flux =", pluss::make_series(r.flux).items<double>(), " forward =", static_cast<int>(r.forward[1]));
+  out.writeln("flux =", pluss::make_series(r.flux), " forward =", static_cast<int>(r.forward[1]));
   out.writeln("dG of R2 =", r.delta_g[1], " (kJ/mol)");
 }

@@ -107,10 +107,10 @@ int main() {
   const ef::ProgressData data{.times = times, .substrate = clean.add(pluss::series::randn({4, 10}, pluss::ScalarType::Float64, 11).mul(0.02)), .initial = initial};
   const ef::ProgressData exact{.times = times, .substrate = clean, .initial = initial};
   const auto fit = ef::fit_integrated(data, ef::initial_guess(data));
-  out.writeln("fitted    =", fit.fit.beta.reshape({2}).items<double>(), " true = 2 and 5");
-  out.writeln("lower     =", fit.intervals.lower.reshape({2}).items<double>());
-  out.writeln("upper     =", fit.intervals.upper.reshape({2}).items<double>());
-  out.writeln("std error =", fit.intervals.standard_error.reshape({2}).items<double>(), " converged =", fit.fit.converged.items<double>());
+  out.writeln("fitted    =", fit.fit.beta.reshape({2}), " true = 2 and 5");
+  out.writeln("lower     =", fit.intervals.lower.reshape({2}));
+  out.writeln("upper     =", fit.intervals.upper.reshape({2}));
+  out.writeln("std error =", fit.intervals.standard_error.reshape({2}), " converged =", fit.fit.converged);
 }
 ```
 
@@ -148,14 +148,14 @@ int main() {
   const ef::ProgressData data{.times = times, .substrate = clean.add(pluss::series::randn({4, 10}, pluss::ScalarType::Float64, 11).mul(0.02)), .initial = initial};
   const ef::ProgressData exact{.times = times, .substrate = clean, .initial = initial};
   const auto fit = ef::fit_integrated(exact, ef::initial_guess(exact));
-  out.writeln("error of (Vmax, Km) =", fit.fit.beta.reshape({2}).sub(pluss::make_series({2.0, 5.0})).abs().items<double>(), " sum of squares =", fit.fit.sse.items<double>());
+  out.writeln("error of (Vmax, Km) =", fit.fit.beta.reshape({2}).sub(pluss::make_series({2.0, 5.0})).abs(), " sum of squares =", fit.fit.sse);
 }
 ```
 
 Output
 
 ```text
-error of (Vmax, Km) = [0.00e+00, 8.88e-16]  sum of squares = [4.35e-29]
+error of (Vmax, Km) = [4.44e-16, 1.78e-15]  sum of squares = [5.43e-29]
 ```
 <!-- /example -->
 
@@ -184,9 +184,9 @@ int main() {
   const ef::ProgressData exact{.times = times, .substrate = clean, .initial = initial};
   const auto guess = pluss::make_series({1.0, 3.0,   4.0, 20.0,   0.5, 1.0}).reshape({3, 2});
   const auto fit = ef::fit_integrated(data, guess);
-  out.writeln("fitted Vmax =", fit.fit.beta.select(1, 0).items<double>());
-  out.writeln("fitted Km   =", fit.fit.beta.select(1, 1).items<double>());
-  out.writeln("converged =", fit.fit.converged.items<double>());
+  out.writeln("fitted Vmax =", fit.fit.beta.select(1, 0));
+  out.writeln("fitted Km   =", fit.fit.beta.select(1, 1));
+  out.writeln("converged =", fit.fit.converged);
 }
 ```
 
@@ -226,8 +226,8 @@ int main() {
   few.max_iterations = 2;
   const auto early = ef::fit_integrated(data, pluss::make_series({0.5, 1.0}).reshape({1, 2}), few);
   const auto full = ef::fit_integrated(data, pluss::make_series({0.5, 1.0}).reshape({1, 2}));
-  out.writeln("two iterations: converged =", early.fit.converged.items<double>(), " Vmax, Km =", early.fit.beta.reshape({2}).items<double>());
-  out.writeln("default:        converged =", full.fit.converged.items<double>(), " Vmax, Km =", full.fit.beta.reshape({2}).items<double>());
+  out.writeln("two iterations: converged =", early.fit.converged, " Vmax, Km =", early.fit.beta.reshape({2}));
+  out.writeln("default:        converged =", full.fit.converged, " Vmax, Km =", full.fit.beta.reshape({2}));
 }
 ```
 

@@ -55,8 +55,8 @@ int main() {
   out.print_defaults(PrintOptions{}.fixed(8));
   const auto f = [](const pluss::Series &x) { return maps::logistic(x, 2.8); };
   const auto x0 = pluss::make_series({0.1, 0.5, 0.9});
-  out.writeln("x0        =", x0.items<double>());
-  out.writeln("x(200)    =", maps::iterate(f, x0, 200).items<double>());
+  out.writeln("x0        =", x0);
+  out.writeln("x(200)    =", maps::iterate(f, x0, 200));
   out.writeln("1 - 1 / r =", 1.0 - 1.0 / 2.8);
 }
 ```
@@ -88,7 +88,7 @@ int main() {
   const auto f = [](const pluss::Series &x) { return maps::ricker(x, 1.8, 1.0); };
   const auto x0 = pluss::make_series({0.1});
   for (int steps : {0, 1, 2, 3, 5, 10, 50})
-    out.writeln("steps =", steps, " x =", maps::iterate(f, x0, steps).items<double>());
+    out.writeln("steps =", steps, " x =", maps::iterate(f, x0, steps));
 }
 ```
 
@@ -124,9 +124,9 @@ int main() {
   const auto f = [&](const pluss::Series &x) { return maps::logistic(x, r); };
   const auto x0 = r.mul(0.0).add(0.3);
   const auto a = maps::iterate(f, x0, 1000);
-  out.writeln("r        =", r.items<double>());
-  out.writeln("x(1000)  =", a.items<double>());
-  out.writeln("x(1001)  =", f(a).items<double>());
+  out.writeln("r        =", r);
+  out.writeln("x(1000)  =", a);
+  out.writeln("x(1001)  =", f(a));
 }
 ```
 

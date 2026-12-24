@@ -14,7 +14,6 @@ int main() {
   namespace spatial = common::spatial;
   using common::ScalarQuantity;
   using common::SeriesQuantity;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto density = ScalarQuantity<fluids::Density>::from_si(1.0);
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
   const auto pair = [](const pluss::Series &a, const pluss::Series &b) { return a.unsqueeze(0).unite(std::vector<pluss::Series>{b.unsqueeze(0)}, 0); };
@@ -50,6 +49,6 @@ int main() {
     flow = r.flow.state;
     transport = r.transport;
   }
-  out.writeln("nu_tilde range =", flat(transport.nu_tilde.amin())[0], flat(transport.nu_tilde.amax())[0], " start =", 3.0 * nu);
-  out.writeln("largest velocity change =", flat(flow.velocity().si_value().sub(state.velocity().si_value()).abs().amax())[0]);
+  out.writeln("nu_tilde range =", transport.nu_tilde.amin().reshape({-1}).select(0, 0), transport.nu_tilde.amax().reshape({-1}).select(0, 0), " start =", 3.0 * nu);
+  out.writeln("largest velocity change =", flow.velocity().si_value().sub(state.velocity().si_value()).abs().amax().reshape({-1}).select(0, 0));
 }

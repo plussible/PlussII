@@ -16,5 +16,5 @@ int main() {
   const ef::ProgressData data{.times = times, .substrate = clean.add(pluss::series::randn({4, 10}, pluss::ScalarType::Float64, 11).mul(0.02)), .initial = initial};
   const ef::ProgressData exact{.times = times, .substrate = clean, .initial = initial};
   const auto fit = ef::fit_integrated(exact, ef::initial_guess(exact));
-  out.writeln("fitted (Vmax, Km) =", fit.fit.beta.reshape({2}).items<double>(), " converged =", fit.fit.converged.items<double>());
+  out.writeln("fitted (Vmax, Km) =", fit.fit.beta.reshape({2}), " converged =", fit.fit.converged);
 }

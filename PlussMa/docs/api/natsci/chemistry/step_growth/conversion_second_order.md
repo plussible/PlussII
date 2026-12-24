@@ -57,13 +57,12 @@ int main() {
   namespace polymers = chemistry::polymers;
   namespace sg = chemistry::step_growth;
   namespace dynamics = pluss::subsp::natsci::common::dynamics;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto f64 = pluss::ScalarType::Float64;
   out.print_defaults(PrintOptions{}.fixed(5));
   const auto t = pluss::series::make({20.0, 100.0, 1000.0, 10000.0});
   const auto p = sg::conversion_second_order(t, 0.01, 5.0);
-  out.writeln("p =", flat(p));
-  out.writeln("1 / (1 - p) =", flat(p.neg().add(1.0).reciprocal()), " 1 + k c0 t =", flat(t.mul(0.05).add(1.0)));
+  out.writeln("p =", p);
+  out.writeln("1 / (1 - p) =", p.neg().add(1.0).reciprocal(), " 1 + k c0 t =", t.mul(0.05).add(1.0));
 }
 ```
 
@@ -94,13 +93,12 @@ int main() {
   namespace polymers = chemistry::polymers;
   namespace sg = chemistry::step_growth;
   namespace dynamics = pluss::subsp::natsci::common::dynamics;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto f64 = pluss::ScalarType::Float64;
   out.print_defaults(PrintOptions{}.fixed(8));
   const dynamics::RateFn rate = [](const pluss::Series &y) { return y.neg().add(1.0).square().mul(0.05); };
   const auto numeric = dynamics::simulate(rate, pluss::series::make({0.0}), 0.0, 100.0, 400);
   const auto closed = sg::conversion_second_order(pluss::series::make({100.0}), 0.01, 5.0);
-  out.writeln("integrated =", flat(numeric)[0], " closed form =", flat(closed)[0]);
+  out.writeln("integrated =", numeric.reshape({-1}).select(0, 0), " closed form =", closed.reshape({-1}).select(0, 0));
 }
 ```
 
@@ -130,11 +128,10 @@ int main() {
   namespace polymers = chemistry::polymers;
   namespace sg = chemistry::step_growth;
   namespace dynamics = pluss::subsp::natsci::common::dynamics;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto f64 = pluss::ScalarType::Float64;
   out.print_defaults(PrintOptions{}.fixed(5));
   const auto p = sg::conversion_second_order(pluss::series::make({1980.0}), 0.01, 5.0);
-  out.writeln("p =", flat(p)[0], " X_n =", flat(p.neg().add(1.0).reciprocal())[0]);
+  out.writeln("p =", p.reshape({-1}).select(0, 0), " X_n =", p.neg().add(1.0).reciprocal().reshape({-1}).select(0, 0));
 }
 ```
 
@@ -164,12 +161,11 @@ int main() {
   namespace polymers = chemistry::polymers;
   namespace sg = chemistry::step_growth;
   namespace dynamics = pluss::subsp::natsci::common::dynamics;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto f64 = pluss::ScalarType::Float64;
   out.print_defaults(PrintOptions{}.fixed(4));
   const auto c0 = pluss::series::make({5.0, 1.0, 0.2});
   const auto t = pluss::series::full({3}, 100.0, f64);
-  out.writeln("conversion at 100 s =", flat(sg::conversion_second_order(t, 0.01, c0)));
+  out.writeln("conversion at 100 s =", sg::conversion_second_order(t, 0.01, c0));
 }
 ```
 

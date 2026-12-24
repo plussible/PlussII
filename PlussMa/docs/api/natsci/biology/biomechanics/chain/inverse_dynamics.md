@@ -60,7 +60,7 @@ int main() {
   const auto rod = ch::make(mass, length, length.mul(0.5), mass.mul(length.square()).div(12.0));
   const double m = 3.0, l = 0.6, c = 0.3, inertia = m * l * l / 12.0;
   const auto tau = ch::inverse_dynamics(rod, pluss::make_series({0.0}), pluss::make_series({0.0}), pluss::make_series({2.0}));
-  out.writeln("torque =", tau.items<double>(), " closed form", (inertia + m * c * c) * 2.0 + m * 9.80665 * c);
+  out.writeln("torque =", tau, " closed form", (inertia + m * c * c) * 2.0 + m * 9.80665 * c);
 }
 ```
 
@@ -92,7 +92,7 @@ int main() {
   const auto zero = pluss::make_series({0.0});
   const auto free_end = ch::inverse_dynamics(rod, zero, zero, zero);
   const auto loaded = ch::inverse_dynamics(rod, zero, zero, zero, pluss::make_series({0.0, -20.0}));
-  out.writeln("free end =", free_end.items<double>(), " loaded =", loaded.items<double>(), " difference", loaded.sub(free_end).items<double>(), " 20 l =", 20.0 * 0.6);
+  out.writeln("free end =", free_end, " loaded =", loaded, " difference", loaded.sub(free_end), " 20 l =", 20.0 * 0.6);
 }
 ```
 
@@ -126,8 +126,8 @@ int main() {
   const auto qd = pluss::series::pile({t.mul(0.0).add(0.8), t.mul(0.0).sub(0.6)}, -1);
   const auto tau = ch::inverse_dynamics(limb, q, qd, q.mul(0.0));
   out.writeln("shape =", tau.sizes());
-  out.writeln("hip  =", tau.select(1, 0).items<double>());
-  out.writeln("knee =", tau.select(1, 1).items<double>());
+  out.writeln("hip  =", tau.select(1, 0));
+  out.writeln("knee =", tau.select(1, 1));
 }
 ```
 

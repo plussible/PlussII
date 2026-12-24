@@ -57,8 +57,8 @@ int main() {
   out.print_defaults(PrintOptions{}.fixed(5));
   const auto ph = pluss::make_series({2.0, 5.0, 7.5, 9.0, 12.0});
   const auto t1 = ph.neg().add(9.0).mul(std::log(10.0)).exp(), t2 = ph.mul(-2.0).add(15.0).mul(std::log(10.0)).exp();
-  out.writeln("ln Z   =", lk::ln_partition_polyprotic(pluss::make_series({9.0, 15.0}), ph).items<double>());
-  out.writeln("direct =", t1.add(t2).add(1.0).log().items<double>());
+  out.writeln("ln Z   =", lk::ln_partition_polyprotic(pluss::make_series({9.0, 15.0}), ph));
+  out.writeln("direct =", t1.add(t2).add(1.0).log());
 }
 ```
 
@@ -87,7 +87,7 @@ int main() {
   out.print_defaults(PrintOptions{}.fixed(4));
   const auto log10_beta = pluss::make_series({12.35, 19.55, 21.70});
   const auto ph = pluss::make_series({-30.0, 2.15, 7.2, 12.35, 40.0});
-  out.writeln("ln Z       =", lk::ln_partition_polyprotic(log10_beta, ph).items<double>());
+  out.writeln("ln Z       =", lk::ln_partition_polyprotic(log10_beta, ph));
   out.writeln("asymptote at pH -30 =", std::log(10.0) * (21.70 + 90.0));
 }
 ```
@@ -118,9 +118,9 @@ int main() {
   const auto log10_beta = pluss::make_series({9.0, 15.0, 6.0, 10.0}).reshape({2, 2});
   const auto ph = pluss::make_series({7.0, 5.0});
   const auto z = lk::ln_partition_polyprotic(log10_beta, ph);
-  out.writeln("shape =", z.sizes(), " ln Z =", z.items<double>());
+  out.writeln("shape =", z.sizes(), " ln Z =", z);
   const auto first = lk::ln_partition_polyprotic(log10_beta.select(0, 0), pluss::make_series({7.0}));
-  out.writeln("first lane alone =", first.items<double>());
+  out.writeln("first lane alone =", first);
 }
 ```
 

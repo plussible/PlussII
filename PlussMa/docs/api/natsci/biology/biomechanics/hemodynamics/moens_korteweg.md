@@ -64,7 +64,7 @@ int main() {
   OutputEngine out;
   out.print_defaults(PrintOptions{}.fixed(3));
   const auto c = hemo::moens_korteweg(0.4e6, 1.5e-3, 1060.0, pluss::make_series({12.5e-3}));
-  out.writeln("c0 =", c.items<double>(), "m/s");
+  out.writeln("c0 =", c, "m/s");
 }
 ```
 
@@ -92,9 +92,9 @@ int main() {
   out.print_defaults(PrintOptions{}.fixed(4));
   const auto e = pluss::make_series({0.2e6, 0.4e6, 0.8e6, 1.6e6});
   const auto c = hemo::moens_korteweg(e, 1.5e-3, 1060.0, e.mul(0.0).add(12.5e-3));
-  out.writeln("E (Pa)     =", e.items<double>());
-  out.writeln("c0 (m/s)   =", c.items<double>());
-  out.writeln("c0 / c0(1) =", c.div(c.select(0, 0)).items<double>());
+  out.writeln("E (Pa)     =", e);
+  out.writeln("c0 (m/s)   =", c);
+  out.writeln("c0 / c0(1) =", c.div(c.select(0, 0)));
 }
 ```
 
@@ -125,8 +125,8 @@ int main() {
   const auto radius = pluss::make_series({12.5e-3, 4.0e-3, 1.5e-3});
   const auto h = pluss::make_series({1.5e-3, 0.8e-3, 0.4e-3});
   const auto e = pluss::make_series({0.4e6, 0.9e6, 1.5e6});
-  out.writeln("R (mm)   =", radius.mul(1e3).items<double>());
-  out.writeln("c0 (m/s) =", hemo::moens_korteweg(e, h, 1060.0, radius).items<double>());
+  out.writeln("R (mm)   =", radius.mul(1e3));
+  out.writeln("c0 (m/s) =", hemo::moens_korteweg(e, h, 1060.0, radius));
 }
 ```
 

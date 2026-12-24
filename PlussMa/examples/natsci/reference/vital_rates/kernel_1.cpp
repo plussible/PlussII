@@ -29,7 +29,7 @@ int main() {
   const auto mesh = ipm::mesh(-2.0, 14.0, 160);
   const auto k = vr::kernel(vr::fit(data), mesh);
   const auto columns = pluss::make_series({40, 70, 100, 130}).to(pluss::ScalarType::Int64);
-  out.writeln("sizes     =", mesh.nodes.index({columns}).items<double>());
-  out.writeln("P columns =", k.survival_growth.sum(-2, false).index({columns}).items<double>());
-  out.writeln("true s    =", mesh.nodes.index({columns}).mul(0.7).sub(3.0).sigmoid().items<double>());
+  out.writeln("sizes     =", mesh.nodes.index({columns}));
+  out.writeln("P columns =", k.survival_growth.sum(-2, false).index({columns}));
+  out.writeln("true s    =", mesh.nodes.index({columns}).mul(0.7).sub(3.0).sigmoid());
 }

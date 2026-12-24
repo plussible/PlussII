@@ -138,7 +138,7 @@ int main() {
   const sp::Reaction growth = [](const pluss::Series &u) { return u.mul(u.neg().add(1.0)).mul(1.5); };
   const auto u0 = pluss::make_series({0.1}).expand({1, 40}).contiguous();
   const auto u = sp::integrate(u0, pluss::make_series({0.3}), g, growth, 0.0, 2.0, 500);
-  out.writeln("field =", u.select(1, 0).items<double>()[0], " closed =", 1.0 / (1.0 + 9.0 * std::exp(-3.0)));
+  out.writeln("field =", u.select(1, 0).reshape({-1}).select(0, 0), " closed =", 1.0 / (1.0 + 9.0 * std::exp(-3.0)));
 }
 ```
 
@@ -173,7 +173,7 @@ int main() {
   const auto u0 = pluss::series::pile({mode, mode}, 0);
   const double eigenvalue = -4.0 / (h * h) * std::pow(std::sin(0.5 * pi * h / length), 2);
   const auto u = sp::integrate(u0, pluss::make_series({0.2, 1.0}), g, sp::Reaction{}, 0.0, t, 400);
-  out.writeln("decay factors =", u.div(u0).select(1, 5).items<double>());
+  out.writeln("decay factors =", u.div(u0).select(1, 5));
   out.writeln("closed        =", std::vector<double>{std::exp(0.2 * eigenvalue * t), std::exp(1.0 * eigenvalue * t)});
 }
 ```

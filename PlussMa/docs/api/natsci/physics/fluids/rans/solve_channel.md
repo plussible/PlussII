@@ -79,7 +79,6 @@ int main() {
   using common::ScalarQuantity;
   using common::SeriesQuantity;
   const double two_pi = 2.0 * std::numbers::pi;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto density = ScalarQuantity<fluids::Density>::from_si(1.0);
   const auto viscosity = ScalarQuantity<fluids::KinematicViscosity>::from_si(0.1);
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
@@ -116,8 +115,8 @@ int main() {
   const auto at = weight.eq(weight.amin()).to(pluss::ScalarType::Float64);
   const auto stress_error = r.total_stress.sub(pluss::series::ones_like(r.y).sub(r.y)).abs().amax();
   out.writeln("converged =", r.converged, " iterations =", r.iterations);
-  out.writeln("largest error of the total stress =", flat(stress_error)[0]);
-  out.writeln("U at y = 0.2 :", flat(r.velocity.mul(at).sum())[0], " ln(200)/0.41 + 5.0 =", std::log(200.0) / 0.41 + 5.0, " centre velocity =", flat(r.velocity.amax())[0]);
+  out.writeln("largest error of the total stress =", stress_error.reshape({-1}).select(0, 0));
+  out.writeln("U at y = 0.2 :", r.velocity.mul(at).sum().reshape({-1}).select(0, 0), " ln(200)/0.41 + 5.0 =", std::log(200.0) / 0.41 + 5.0, " centre velocity =", r.velocity.amax().reshape({-1}).select(0, 0));
 }
 ```
 
@@ -153,7 +152,6 @@ int main() {
   using common::ScalarQuantity;
   using common::SeriesQuantity;
   const double two_pi = 2.0 * std::numbers::pi;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto density = ScalarQuantity<fluids::Density>::from_si(1.0);
   const auto viscosity = ScalarQuantity<fluids::KinematicViscosity>::from_si(0.1);
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
@@ -191,8 +189,8 @@ int main() {
   const auto weight = r.y.sub(0.2).abs();
   const auto at = weight.eq(weight.amin()).to(pluss::ScalarType::Float64);
   const auto stress_error = r.total_stress.sub(pluss::series::ones_like(r.y).sub(r.y)).abs().amax();
-  out.writeln("converged =", r.converged, " iterations =", r.iterations, " largest error of the total stress =", flat(stress_error)[0]);
-  out.writeln("U at y = 0.2 :", flat(r.velocity.mul(at).sum())[0], " centre velocity =", flat(r.velocity.amax())[0]);
+  out.writeln("converged =", r.converged, " iterations =", r.iterations, " largest error of the total stress =", stress_error.reshape({-1}).select(0, 0));
+  out.writeln("U at y = 0.2 :", r.velocity.mul(at).sum().reshape({-1}).select(0, 0), " centre velocity =", r.velocity.amax().reshape({-1}).select(0, 0));
   out.writeln("k defined =", r.k.defined(), " omega defined =", r.omega.defined(), " nu_tilde defined =", r.nu_tilde.defined());
 }
 ```
@@ -229,7 +227,6 @@ int main() {
   using common::ScalarQuantity;
   using common::SeriesQuantity;
   const double two_pi = 2.0 * std::numbers::pi;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto density = ScalarQuantity<fluids::Density>::from_si(1.0);
   const auto viscosity = ScalarQuantity<fluids::KinematicViscosity>::from_si(0.1);
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
@@ -265,7 +262,7 @@ int main() {
     rans::ChannelOptions options;
     options.friction_reynolds = re;
     const auto r = rans::solve_channel(options);
-    out.writeln("Re_tau =", re, " converged =", r.converged, " centre velocity =", flat(r.velocity.amax())[0]);
+    out.writeln("Re_tau =", re, " converged =", r.converged, " centre velocity =", r.velocity.amax().reshape({-1}).select(0, 0));
   }
 }
 ```
@@ -302,7 +299,6 @@ int main() {
   using common::ScalarQuantity;
   using common::SeriesQuantity;
   const double two_pi = 2.0 * std::numbers::pi;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto density = ScalarQuantity<fluids::Density>::from_si(1.0);
   const auto viscosity = ScalarQuantity<fluids::KinematicViscosity>::from_si(0.1);
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
@@ -372,7 +368,6 @@ int main() {
   using common::ScalarQuantity;
   using common::SeriesQuantity;
   const double two_pi = 2.0 * std::numbers::pi;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto density = ScalarQuantity<fluids::Density>::from_si(1.0);
   const auto viscosity = ScalarQuantity<fluids::KinematicViscosity>::from_si(0.1);
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };

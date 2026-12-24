@@ -11,5 +11,5 @@ int main() {
   const auto lambda = pluss::make_series({1.1, 1.3, 1.5});
   const auto stress = tis::uniaxial_stress(tis::fung(10.0, b), lambda);
   for (int i = 0; i < 3; ++i)
-    out.writeln("b =", b.select(0, i).items<double>(), " stress =", stress.select(0, i).items<double>());
+    out.writeln("b =", b.select(0, i), " stress =", stress.select(0, i));
 }

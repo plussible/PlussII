@@ -13,7 +13,6 @@ int main() {
   namespace chemistry = pluss::subsp::natsci::chemistry;
   namespace rt = chemistry::rate_theory;
   namespace dynamics = pluss::subsp::natsci::common::dynamics;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto f64 = pluss::ScalarType::Float64;
   // exact SI constants for the checks that follow
   const double kb = 1.380649e-23, planck = 6.62607015e-34, avogadro = 6.02214076e23, gas = kb * avogadro, light = 2.99792458e10; // light in cm/s
@@ -24,5 +23,5 @@ int main() {
   const auto rho_t = rt::beyer_swinehart({153, 197, 241, 289, 337, 401, 463, 557, 773}, 24000);
   const auto r = rt::rrkm(rho_r, rho_t, 4000, pluss::series::make({600.0}));
   for (const int e : {3999, 4000, 4500, 5000, 6000, 8000})
-    out.writeln("E =", e, " k(E) =", flat(r.rate.select(0, e))[0]);
+    out.writeln("E =", e, " k(E) =", r.rate.select(0, e).reshape({-1}).select(0, 0));
 }

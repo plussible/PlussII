@@ -105,7 +105,6 @@ int main() {
   namespace spatial = common::spatial;
   using common::ScalarQuantity;
   using common::SeriesQuantity;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
   const auto f64 = pluss::ScalarType::Float64;
   const double gamma = 1.4;  // the default ratio of specific heats
@@ -134,14 +133,14 @@ int main() {
   out.print_defaults(PrintOptions{}.sci(8));
   const auto grid = make_grid(128, 1.0);
   const auto s = build(grid, pluss::series::full({128}, 1.225, f64), pluss::series::zeros({128}, f64), pluss::series::full({128}, 101325.0, f64));
-  out.writeln("step limit =", flat(gas::step_limit(s, grid).si_value()));
+  out.writeln("step limit =", gas::step_limit(s, grid).si_value());
 }
 ```
 
 Output
 
 ```text
-step limit = [1.03311404e-05]
+step limit = 1.03311404e-05
 ```
 <!-- /example -->
 
@@ -168,7 +167,6 @@ int main() {
   namespace spatial = common::spatial;
   using common::ScalarQuantity;
   using common::SeriesQuantity;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
   const auto f64 = pluss::ScalarType::Float64;
   const double gamma = 1.4;  // the default ratio of specific heats
@@ -201,7 +199,7 @@ int main() {
   const auto p = pluss::series::full({2, 64}, 101325.0, f64);
   const auto energy = p.div(0.4).add(rho.mul(u).mul(u).mul(0.5));
   const auto s = gas::make(SeriesQuantity<gas::Density>::from_si(rho), SeriesQuantity<gas::MomDensity>::from_si(rho.mul(u).unsqueeze(1)), SeriesQuantity<gas::EnergyDensity>::from_si(energy), grid);
-  out.writeln("step limits =", flat(gas::step_limit(s, grid).si_value()));
+  out.writeln("step limits =", gas::step_limit(s, grid).si_value());
 }
 ```
 
@@ -235,7 +233,6 @@ int main() {
   namespace spatial = common::spatial;
   using common::ScalarQuantity;
   using common::SeriesQuantity;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
   const auto f64 = pluss::ScalarType::Float64;
   const double gamma = 1.4;  // the default ratio of specific heats
@@ -266,14 +263,14 @@ int main() {
   const auto s = build(grid, pluss::series::full({64}, 1.225, f64), pluss::series::zeros({64}, f64), pluss::series::full({64}, 101325.0, f64));
   gas::Transport transport;
   transport.shear = ScalarQuantity<gas::DynamicViscosity>::from_si(500.0);
-  out.writeln("inviscid =", flat(gas::step_limit(s, grid).si_value()), " with viscosity =", flat(gas::step_limit(s, grid, gas::Model{}, transport).si_value()));
+  out.writeln("inviscid =", gas::step_limit(s, grid).si_value(), " with viscosity =", gas::step_limit(s, grid, gas::Model{}, transport).si_value());
 }
 ```
 
 Output
 
 ```text
-inviscid = [2.06622808e-05]  with viscosity = [2.24304199e-07]
+inviscid = 2.06622808e-05  with viscosity = 2.24304199e-07
 ```
 <!-- /example -->
 
@@ -300,7 +297,6 @@ int main() {
   namespace spatial = common::spatial;
   using common::ScalarQuantity;
   using common::SeriesQuantity;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
   const auto f64 = pluss::ScalarType::Float64;
   const double gamma = 1.4;  // the default ratio of specific heats

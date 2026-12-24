@@ -12,5 +12,5 @@ int main() {
   out.writeln("hosts and parasitoids per lane:");
   const auto next = par::nicholson_bailey(state, 2.0, a, 1.0);
   for (int i = 0; i < 3; ++i)
-    out.writeln(next.select(0, i).items<double>());
+    out.writeln(next.select(0, i));
 }

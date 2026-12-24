@@ -17,5 +17,5 @@ int main() {
   const auto none = pluss::series::undefined();
   const auto c = ctl::coefficients(stoich, elasticity);
   const auto dv = pluss::make_series({1.0, 0.0, 0.0}).reshape({3, 1});
-  out.writeln("response of S1, S2 =", ctl::response(c.concentration, dv).reshape({2}).items<double>(), " closed =", std::vector<double>{10.0 / 17.0, 8.0 / 17.0});
+  out.writeln("response of S1, S2 =", ctl::response(c.concentration, dv).reshape({2}), " closed =", std::vector<double>{10.0 / 17.0, 8.0 / 17.0});
 }

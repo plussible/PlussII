@@ -65,8 +65,8 @@ int main() {
   out.print_defaults(PrintOptions{}.fixed(6));
   const auto z = hemo::windkessel3_impedance(pluss::make_series({0.0, 1e6}), 0.05, 1.0, 1.5);
   out.writeln("omega  =", std::vector<double>{0.0, 1e6});
-  out.writeln("Re Z   =", z.re.items<double>(), " (Zc + R = 1.05 at omega = 0, Zc = 0.05 at the high frequency)");
-  out.writeln("|Im Z| =", z.im.abs().items<double>());
+  out.writeln("Re Z   =", z.re, " (Zc + R = 1.05 at omega = 0, Zc = 0.05 at the high frequency)");
+  out.writeln("|Im Z| =", z.im.abs());
 }
 ```
 
@@ -96,9 +96,9 @@ int main() {
   out.print_defaults(PrintOptions{}.fixed(4));
   const auto omega = pluss::make_series({0.0, 0.5, 1.0, 2.0, 5.0, 20.0});
   const auto z = hemo::windkessel3_impedance(omega, 0.1, 1.0, 1.0);
-  out.writeln("omega =", omega.items<double>());
-  out.writeln("Re Z  =", z.re.items<double>());
-  out.writeln("Im Z  =", z.im.items<double>());
+  out.writeln("omega =", omega);
+  out.writeln("Re Z  =", z.re);
+  out.writeln("Im Z  =", z.im);
 }
 ```
 
@@ -129,9 +129,9 @@ int main() {
   const auto omega = pluss::make_series({3.0, 3.0, 3.0});
   const auto zc = pluss::make_series({0.0, 0.1, 0.3});
   const auto z = hemo::windkessel3_impedance(omega, zc, 1.0, 0.5);
-  out.writeln("Zc   =", zc.items<double>());
-  out.writeln("Re Z =", z.re.items<double>());
-  out.writeln("Im Z =", z.im.items<double>());
+  out.writeln("Zc   =", zc);
+  out.writeln("Re Z =", z.re);
+  out.writeln("Im Z =", z.im);
 }
 ```
 

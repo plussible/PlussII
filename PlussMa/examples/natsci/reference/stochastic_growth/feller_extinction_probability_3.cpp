@@ -9,5 +9,5 @@ int main() {
   out.print_defaults(PrintOptions{}.fixed(6));
   const auto n0 = pluss::make_series({3.0});
   for (double t : {1.0, 3.0, 10.0})
-    out.writeln("t =", t, " P =", sg::feller_extinction_probability(n0, -0.3, 1.0, t).items<double>());
+    out.writeln("t =", t, " P =", sg::feller_extinction_probability(n0, -0.3, 1.0, t));
 }

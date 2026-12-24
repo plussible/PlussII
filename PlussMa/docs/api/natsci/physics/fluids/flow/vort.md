@@ -64,7 +64,6 @@ int main() {
   using common::ScalarQuantity;
   using common::SeriesQuantity;
   const double two_pi = 2.0 * std::numbers::pi;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto density = ScalarQuantity<fluids::Density>::from_si(1.0);
   const auto viscosity = ScalarQuantity<fluids::KinematicViscosity>::from_si(0.1);
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
@@ -99,7 +98,7 @@ int main() {
   const auto grid = periodic(32);
   const auto w = fluids::vort(speed(vortex(grid, 0.1, 0.0)), grid).si_value();
   const auto exact = coordinate(grid, 0).cos().mul(coordinate(grid, 1).cos()).mul(2.0);
-  out.writeln("shape =", w.sizes(), " largest vorticity =", flat(w.amax())[0], " largest difference from 2 cos x cos y =", flat(w.sub(exact).abs().amax())[0]);
+  out.writeln("shape =", w.sizes(), " largest vorticity =", w.amax().reshape({-1}).select(0, 0), " largest difference from 2 cos x cos y =", w.sub(exact).abs().amax().reshape({-1}).select(0, 0));
 }
 ```
 
@@ -132,7 +131,6 @@ int main() {
   using common::ScalarQuantity;
   using common::SeriesQuantity;
   const double two_pi = 2.0 * std::numbers::pi;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto density = ScalarQuantity<fluids::Density>::from_si(1.0);
   const auto viscosity = ScalarQuantity<fluids::KinematicViscosity>::from_si(0.1);
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
@@ -168,7 +166,7 @@ int main() {
   const auto x = coordinate(grid, 0).sub(std::numbers::pi), y = coordinate(grid, 1).sub(std::numbers::pi);
   const auto u = y.neg().unsqueeze(0).unite(std::vector<pluss::Series>{x.unsqueeze(0)}, 0);
   const auto w = fluids::vort(speed(u), grid).si_value();
-  out.writeln("vorticity in the middle cell =", flat(w.select(0, 8).select(0, 8).reshape({1})));
+  out.writeln("vorticity in the middle cell =", w.select(0, 8).select(0, 8).reshape({1}));
 }
 ```
 
@@ -200,7 +198,6 @@ int main() {
   namespace spatial = common::spatial;
   using common::ScalarQuantity;
   using common::SeriesQuantity;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto density = ScalarQuantity<fluids::Density>::from_si(1.0);
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
   const auto pair = [](const pluss::Series &a, const pluss::Series &b) { return a.unsqueeze(0).unite(std::vector<pluss::Series>{b.unsqueeze(0)}, 0); };
@@ -223,7 +220,7 @@ int main() {
   const fluids::BodyFn body = [push](ScalarQuantity<common::Time>, const fluids::IncompressibleState &) { return SeriesQuantity<common::Acceleration>::from_si(push); };
   out.print_defaults(PrintOptions{}.fixed(3));
   const auto w = fluids::vort(state.velocity(), grid, bounds).si_value();
-  out.writeln("vorticity across the channel =", flat(w.select(0, 5)));
+  out.writeln("vorticity across the channel =", w.select(0, 5));
 }
 ```
 

@@ -12,7 +12,7 @@ int main() {
   const auto mu = pluss::make_series({0.1, 0.2, 0.4});
   const auto l = age::survivorship(ages.mul(0.0).add(1.0).mul(mu.reshape({3, 1})), grid);
   const auto below = l.lt(0.5).to(pluss::ScalarType::Float64).sum(-1, false);
-  out.writeln("mu            =", mu.items<double>());
-  out.writeln("median age    =", l.ge(0.5).to(pluss::ScalarType::Float64).sum(-1, false).mul(grid.step).items<double>());
-  out.writeln("ln 2 / mu     =", mu.reciprocal().mul(std::log(2.0)).items<double>());
+  out.writeln("mu            =", mu);
+  out.writeln("median age    =", l.ge(0.5).to(pluss::ScalarType::Float64).sum(-1, false).mul(grid.step));
+  out.writeln("ln 2 / mu     =", mu.reciprocal().mul(std::log(2.0)));
 }

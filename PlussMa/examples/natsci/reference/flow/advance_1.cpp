@@ -14,7 +14,6 @@ int main() {
   using common::ScalarQuantity;
   using common::SeriesQuantity;
   const double two_pi = 2.0 * std::numbers::pi;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto density = ScalarQuantity<fluids::Density>::from_si(1.0);
   const auto viscosity = ScalarQuantity<fluids::KinematicViscosity>::from_si(0.1);
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
@@ -49,6 +48,6 @@ int main() {
   const auto grid = periodic(32);
   const auto r = fluids::advance(start(grid, 0.1, 0.0), grid, density, viscosity, seconds(0.0), seconds(0.02));
   const auto e = fluids::flow_stats(r.state.velocity(), grid, density, viscosity).kinetic_mean.si_value();
-  out.writeln("kinetic energy =", flat(e), " exact =", 0.25 * std::exp(-4.0 * 0.1 * 0.02));
-  out.writeln("divergence =", flat(r.divergence.max_abs.si_value()), " rate evaluations =", r.rate_evaluations, " projections =", r.projections);
+  out.writeln("kinetic energy =", e, " exact =", 0.25 * std::exp(-4.0 * 0.1 * 0.02));
+  out.writeln("divergence =", r.divergence.max_abs.si_value(), " rate evaluations =", r.rate_evaluations, " projections =", r.projections);
 }

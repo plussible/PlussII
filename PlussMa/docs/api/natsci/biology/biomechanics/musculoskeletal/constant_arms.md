@@ -72,7 +72,7 @@ int main() {
   // an elbow: a flexor (moment arm +0.04 m) and an extensor (-0.03 m), both 0.3 m long at 0.5 rad
   const auto moments = ms::constant_arms(pluss::make_series({0.04, -0.03}).reshape({2, 1}), pluss::make_series({0.3, 0.3}), pluss::make_series({0.5}));
   out.writeln("muscles =", moments.muscles(), " joints =", moments.joints());
-  out.writeln("coefficients shape =", moments.coefficients.sizes(), " values =", moments.coefficients.reshape({2}).items<double>());
+  out.writeln("coefficients shape =", moments.coefficients.sizes(), " values =", moments.coefficients.reshape({2}));
 }
 ```
 
@@ -105,7 +105,7 @@ int main() {
   out.writeln("moment arms at any posture:");
   const auto r = ms::moment_arms(moments, pluss::make_series({0.3, 1.0}));
   for (int i = 0; i < 3; ++i)
-    out.writeln(r.select(0, i).items<double>());
+    out.writeln(r.select(0, i));
 }
 ```
 
@@ -137,7 +137,7 @@ int main() {
   out.print_defaults(PrintOptions{}.fixed(5));
   // an elbow: a flexor (moment arm +0.04 m) and an extensor (-0.03 m), both 0.3 m long at 0.5 rad
   const auto moments = ms::constant_arms(pluss::make_series({0.04, -0.03}).reshape({2, 1}), pluss::make_series({0.3, 0.3}), pluss::make_series({0.5}));
-  out.writeln("lengths at 0.9 rad =", ms::muscle_tendon_length(moments, pluss::make_series({0.9})).items<double>(), " expected", std::vector<double>{0.3 - 0.04 * 0.4, 0.3 + 0.03 * 0.4});
+  out.writeln("lengths at 0.9 rad =", ms::muscle_tendon_length(moments, pluss::make_series({0.9})), " expected", std::vector<double>{0.3 - 0.04 * 0.4, 0.3 + 0.03 * 0.4});
 }
 ```
 

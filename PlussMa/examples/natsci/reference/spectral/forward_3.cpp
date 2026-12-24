@@ -12,7 +12,6 @@ int main() {
   namespace common = pluss::subsp::natsci::common;
   namespace spatial = common::spatial;
   using common::ScalarQuantity;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto f64 = pluss::ScalarType::Float64;
   // a periodic line of n points over the length l, and a periodic plane of n0 x n1 points over l0 x l1
   const auto line = [](std::int64_t n, double l) { return spatial::make_periodic_grid({n}, {ScalarQuantity<common::Length>::from_si(l / static_cast<double>(n))}); };
@@ -27,5 +26,5 @@ int main() {
   const auto b = angle(6).reshape({1, 6});
   const auto spectrum = spectral::forward(a.add(b).cos(), grid).abs();
   out.writeln("shape =", spectrum.sizes());
-  out.writeln("at (2, 1) =", flat(spectrum.select(0, 2).select(0, 1))[0], " at (6, 1) =", flat(spectrum.select(0, 6).select(0, 1))[0], " largest =", flat(spectrum.amax())[0]);
+  out.writeln("at (2, 1) =", spectrum.select(0, 2).select(0, 1).reshape({-1}).select(0, 0), " at (6, 1) =", spectrum.select(0, 6).select(0, 1).reshape({-1}).select(0, 0), " largest =", spectrum.amax().reshape({-1}).select(0, 0));
 }

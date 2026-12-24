@@ -51,8 +51,8 @@ int main() {
   out.print_defaults(PrintOptions{}.fixed(6));
   const ms::Moments moments{.coefficients = pluss::make_series({0.03, 0.04, -0.04}).reshape({1, 1, 3}), .reference_length = pluss::make_series({0.3}), .reference_angle = pluss::make_series({0.0})};
   const auto q = pluss::make_series({0.4, 0.8, 1.2});
-  out.writeln("length   =", ms::muscle_tendon_length(moments, q.unsqueeze(-1)).reshape({3}).items<double>());
-  out.writeln("closed   =", q.mul(0.03).add(q.square().mul(0.02)).sub(q.pow(3.0).mul(0.04 / 3.0)).neg().add(0.3).items<double>());
+  out.writeln("length   =", ms::muscle_tendon_length(moments, q.unsqueeze(-1)).reshape({3}));
+  out.writeln("closed   =", q.mul(0.03).add(q.square().mul(0.02)).sub(q.pow(3.0).mul(0.04 / 3.0)).neg().add(0.3));
 }
 ```
 
@@ -83,9 +83,9 @@ int main() {
   const auto moments = ms::constant_arms(pluss::make_series({0.04, -0.03}).reshape({2, 1}), pluss::make_series({0.3, 0.3}), pluss::make_series({0.5}));
   const auto q = pluss::make_series({0.0, 0.5, 1.0, 1.5}).unsqueeze(-1);
   const auto l = ms::muscle_tendon_length(moments, q);
-  out.writeln("angle =", q.reshape({4}).items<double>());
-  out.writeln("flexor length =", l.select(1, 0).items<double>());
-  out.writeln("extensor length =", l.select(1, 1).items<double>());
+  out.writeln("angle =", q.reshape({4}));
+  out.writeln("flexor length =", l.select(1, 0));
+  out.writeln("extensor length =", l.select(1, 1));
 }
 ```
 
@@ -114,7 +114,7 @@ int main() {
   OutputEngine out;
   out.print_defaults(PrintOptions{}.fixed(5));
   const ms::Moments moments{.coefficients = pluss::make_series({0.04, 0.03}).reshape({1, 2, 1}), .reference_length = pluss::make_series({0.5}), .reference_angle = pluss::make_series({0.0, 0.0})};
-  out.writeln("length =", ms::muscle_tendon_length(moments, pluss::make_series({0.5, 1.0})).items<double>(), " expected", 0.5 - 0.04 * 0.5 - 0.03 * 1.0);
+  out.writeln("length =", ms::muscle_tendon_length(moments, pluss::make_series({0.5, 1.0})), " expected", 0.5 - 0.04 * 0.5 - 0.03 * 1.0);
 }
 ```
 

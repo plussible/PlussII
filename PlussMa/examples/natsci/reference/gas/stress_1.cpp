@@ -15,7 +15,6 @@ int main() {
   namespace spatial = common::spatial;
   using common::ScalarQuantity;
   using common::SeriesQuantity;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
   const auto f64 = pluss::ScalarType::Float64;
   const double gamma = 1.4;  // the default ratio of specific heats
@@ -55,6 +54,6 @@ int main() {
   transport.shear = ScalarQuantity<gas::DynamicViscosity>::from_si(0.01);
   const auto tau = gas::stress(s, grid, transport).si_value();
   const auto exact = y.mul(2.0 * std::numbers::pi).cos().mul(20.0 * std::numbers::pi * 0.01);
-  out.writeln("shape =", tau.sizes(), " largest difference of tau_xy from 20 pi mu cos(2 pi y) =", flat(tau.select(0, 0).select(0, 1).sub(exact).abs().amax())[0]);
-  out.writeln("largest tau_xx =", flat(tau.select(0, 0).select(0, 0).abs().amax())[0]);
+  out.writeln("shape =", tau.sizes(), " largest difference of tau_xy from 20 pi mu cos(2 pi y) =", tau.select(0, 0).select(0, 1).sub(exact).abs().amax().reshape({-1}).select(0, 0));
+  out.writeln("largest tau_xx =", tau.select(0, 0).select(0, 0).abs().amax().reshape({-1}).select(0, 0));
 }

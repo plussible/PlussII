@@ -80,7 +80,6 @@ int main() {
   using Velocity = mechanics::CoordinateRate<Coordinate>;
   using Momentum = mechanics::CanonicalMomentum<Coordinate>;
   using Time = SeriesQuantity<common::Time>;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   // one coordinate per state: a list of numbers becomes a column of shape [n, 1]
   const auto col = [](const std::vector<double> &v) { return pluss::series::make(v).to(pluss::ScalarType::Float64).reshape({static_cast<std::int64_t>(v.size()), 1}); };
   const auto energy = [](const pluss::Series &s) { return SeriesQuantity<common::Energy>::from_si(s); };
@@ -90,14 +89,14 @@ int main() {
   };
   const auto s = mechanics::make_phase(SeriesQuantity<Coordinate>::from_si(col({0.5})), SeriesQuantity<Momentum>::from_si(col({1.0})));
   const auto h = mechanics::hamiltonian(spring, s);
-  out.writeln("H =", flat(h.value.si_value()), " dq/dt =", flat(h.flow.coordinate.si_value()), " dp/dt =", flat(h.flow.momentum.si_value()));
+  out.writeln("H =", h.value.si_value(), " dq/dt =", h.flow.coordinate.si_value(), " dp/dt =", h.flow.momentum.si_value());
 }
 ```
 
 Output
 
 ```text
-H = [1.2500]  dq/dt = [0.5000]  dp/dt = [-4.0000]
+H = [1.2500]  dq/dt = [[0.5000]]  dp/dt = [[-4.0000]]
 ```
 <!-- /example -->
 
@@ -125,7 +124,6 @@ int main() {
   using Velocity = mechanics::CoordinateRate<Coordinate>;
   using Momentum = mechanics::CanonicalMomentum<Coordinate>;
   using Time = SeriesQuantity<common::Time>;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   // one coordinate per state: a list of numbers becomes a column of shape [n, 1]
   const auto col = [](const std::vector<double> &v) { return pluss::series::make(v).to(pluss::ScalarType::Float64).reshape({static_cast<std::int64_t>(v.size()), 1}); };
   const auto energy = [](const pluss::Series &s) { return SeriesQuantity<common::Energy>::from_si(s); };
@@ -135,9 +133,9 @@ int main() {
   };
   const auto s = mechanics::make_phase(SeriesQuantity<Coordinate>::from_si(col({0.3, 1.0, 2.5})), SeriesQuantity<Momentum>::from_si(col({0.0, 0.5, 1.0})));
   const auto h = mechanics::hamiltonian(pendulum, s);
-  out.writeln("H       =", flat(h.value.si_value()));
-  out.writeln("dp/dt   =", flat(h.flow.momentum.si_value()));
-  out.writeln("-sin q  =", flat(pluss::series::make({0.3, 1.0, 2.5}).sin().neg()));
+  out.writeln("H       =", h.value.si_value());
+  out.writeln("dp/dt   =", h.flow.momentum.si_value());
+  out.writeln("-sin q  =", pluss::series::make({0.3, 1.0, 2.5}).sin().neg());
 }
 ```
 
@@ -145,7 +143,7 @@ Output
 
 ```text
 H       = [0.044664, 0.584698, 2.301144]
-dp/dt   = [-0.295520, -0.841471, -0.598472]
+dp/dt   = [[-0.295520], [-0.841471], [-0.598472]]
 -sin q  = [-0.295520, -0.841471, -0.598472]
 ```
 <!-- /example -->
@@ -174,7 +172,6 @@ int main() {
   using Velocity = mechanics::CoordinateRate<Coordinate>;
   using Momentum = mechanics::CanonicalMomentum<Coordinate>;
   using Time = SeriesQuantity<common::Time>;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   // one coordinate per state: a list of numbers becomes a column of shape [n, 1]
   const auto col = [](const std::vector<double> &v) { return pluss::series::make(v).to(pluss::ScalarType::Float64).reshape({static_cast<std::int64_t>(v.size()), 1}); };
   const auto energy = [](const pluss::Series &s) { return SeriesQuantity<common::Energy>::from_si(s); };
@@ -184,14 +181,14 @@ int main() {
   };
   const auto s = mechanics::make_phase(SeriesQuantity<Coordinate>::from_si(pluss::series::make({{1.0, 0.0}})), SeriesQuantity<Momentum>::from_si(pluss::series::make({{0.0, 1.0}})));
   const auto h = mechanics::hamiltonian(kepler, s);
-  out.writeln("H =", flat(h.value.si_value()), " dq/dt =", flat(h.flow.coordinate.si_value()), " dp/dt =", flat(h.flow.momentum.si_value()));
+  out.writeln("H =", h.value.si_value(), " dq/dt =", h.flow.coordinate.si_value(), " dp/dt =", h.flow.momentum.si_value());
 }
 ```
 
 Output
 
 ```text
-H = [-0.500000]  dq/dt = [0.000000, 1.000000]  dp/dt = [-1.000000, -0.000000]
+H = [-0.500000]  dq/dt = [[0.000000, 1.000000]]  dp/dt = [[-1.000000, -0.000000]]
 ```
 <!-- /example -->
 
@@ -219,7 +216,6 @@ int main() {
   using Velocity = mechanics::CoordinateRate<Coordinate>;
   using Momentum = mechanics::CanonicalMomentum<Coordinate>;
   using Time = SeriesQuantity<common::Time>;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   // one coordinate per state: a list of numbers becomes a column of shape [n, 1]
   const auto col = [](const std::vector<double> &v) { return pluss::series::make(v).to(pluss::ScalarType::Float64).reshape({static_cast<std::int64_t>(v.size()), 1}); };
   const auto energy = [](const pluss::Series &s) { return SeriesQuantity<common::Energy>::from_si(s); };
@@ -229,14 +225,14 @@ int main() {
   };
   const auto s = mechanics::make_phase(SeriesQuantity<Coordinate>::from_si(col({0.5})), SeriesQuantity<Momentum>::from_si(col({0.0})));
   const auto h = mechanics::hamiltonian(softspring, s, ScalarQuantity<common::Time>::from_si(3.0));
-  out.writeln("dp/dt =", flat(h.flow.momentum.si_value()), " (-4 q = -2)");
+  out.writeln("dp/dt =", h.flow.momentum.si_value(), " (-4 q = -2)");
 }
 ```
 
 Output
 
 ```text
-dp/dt = [-2.000000]  (-4 q = -2)
+dp/dt = [[-2.000000]]  (-4 q = -2)
 ```
 <!-- /example -->
 
@@ -264,7 +260,6 @@ int main() {
   using Velocity = mechanics::CoordinateRate<Coordinate>;
   using Momentum = mechanics::CanonicalMomentum<Coordinate>;
   using Time = SeriesQuantity<common::Time>;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   // one coordinate per state: a list of numbers becomes a column of shape [n, 1]
   const auto col = [](const std::vector<double> &v) { return pluss::series::make(v).to(pluss::ScalarType::Float64).reshape({static_cast<std::int64_t>(v.size()), 1}); };
   const auto energy = [](const pluss::Series &s) { return SeriesQuantity<common::Energy>::from_si(s); };

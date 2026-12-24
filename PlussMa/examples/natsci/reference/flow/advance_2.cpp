@@ -14,7 +14,6 @@ int main() {
   using common::ScalarQuantity;
   using common::SeriesQuantity;
   const double two_pi = 2.0 * std::numbers::pi;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto density = ScalarQuantity<fluids::Density>::from_si(1.0);
   const auto viscosity = ScalarQuantity<fluids::KinematicViscosity>::from_si(0.1);
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
@@ -49,6 +48,6 @@ int main() {
   for (const auto &[name, rule] : rules)
     for (const int steps : {25, 50}) {
       const auto [v, evaluations] = run(rule, steps);
-      out.writeln(name, " steps =", steps, " evaluations =", evaluations, " difference from the reference =", flat(v.sub(reference).abs().amax())[0]);
+      out.writeln(name, " steps =", steps, " evaluations =", evaluations, " difference from the reference =", v.sub(reference).abs().amax().reshape({-1}).select(0, 0));
     }
 }

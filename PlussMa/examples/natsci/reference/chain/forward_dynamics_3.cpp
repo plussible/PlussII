@@ -12,6 +12,6 @@ int main() {
   const auto limb = ch::make(mass, length, length.mul(0.5), mass.mul(length.square()).div(12.0));
   const auto q = pluss::make_series({0.2, 0.5}), zero = pluss::make_series({0.0, 0.0}), load = pluss::make_series({0.0, -30.0});
   const auto hold = ch::inverse_dynamics(limb, q, zero, zero, load);
-  out.writeln("with the load  =", ch::forward_dynamics(limb, q, zero, hold, load).items<double>());
-  out.writeln("load forgotten =", ch::forward_dynamics(limb, q, zero, hold).items<double>());
+  out.writeln("with the load  =", ch::forward_dynamics(limb, q, zero, hold, load));
+  out.writeln("load forgotten =", ch::forward_dynamics(limb, q, zero, hold));
 }

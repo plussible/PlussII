@@ -11,6 +11,6 @@ int main() {
   const auto tc = z0.div(9.80665).sqrt();
   const auto one = z0.mul(0.0);
   const auto s = loc::lipm_state(one.add(0.05), one.add(0.2), one.add(0.5), tc);
-  out.writeln("time constant =", tc.items<double>());
-  out.writeln("x after 0.5 s =", s.x.items<double>());
+  out.writeln("time constant =", tc);
+  out.writeln("x after 0.5 s =", s.x);
 }

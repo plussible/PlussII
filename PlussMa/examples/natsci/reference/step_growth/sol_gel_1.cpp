@@ -11,12 +11,11 @@ int main() {
   namespace polymers = chemistry::polymers;
   namespace sg = chemistry::step_growth;
   namespace dynamics = pluss::subsp::natsci::common::dynamics;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto f64 = pluss::ScalarType::Float64;
   out.print_defaults(PrintOptions{}.fixed(4));
   const auto pa = pluss::series::make({0.5, 0.7, 0.7072, 0.8, 0.9, 1.0});
   const auto r = pluss::series::ones({6}, f64);
   const auto s = sg::sol_gel(pa, r, 3.0, 2.0);
-  out.writeln("sol =", flat(s.sol_fraction));
-  out.writeln("gel =", flat(s.gel_fraction));
+  out.writeln("sol =", s.sol_fraction);
+  out.writeln("gel =", s.gel_fraction);
 }

@@ -75,8 +75,8 @@ int main() {
   out.print_defaults(PrintOptions{}.fixed(4));
   const mus::Params p;
   const double f = std::tanh(0.1) / 2.0, z = 0.5;
-  out.writeln("rate at a = 0, e = 1 =", mus::activation_rate(pluss::make_series({0.0}), pluss::make_series({1.0}), p).items<double>(), " closed form", (f + 0.5) / (0.015 * z) + (0.5 - f) * z / 0.060);
-  out.writeln("rate at a = e = 0.4  =", mus::activation_rate(pluss::make_series({0.4}), pluss::make_series({0.4}), p).items<double>());
+  out.writeln("rate at a = 0, e = 1 =", mus::activation_rate(pluss::make_series({0.0}), pluss::make_series({1.0}), p), " closed form", (f + 0.5) / (0.015 * z) + (0.5 - f) * z / 0.060);
+  out.writeln("rate at a = e = 0.4  =", mus::activation_rate(pluss::make_series({0.4}), pluss::make_series({0.4}), p));
 }
 ```
 
@@ -106,8 +106,8 @@ int main() {
   const mus::Params p;
   const mus::Params slow{.activation_time = 0.03, .deactivation_time = 0.12};
   const auto a = pluss::make_series({0.0, 1.0}), e = pluss::make_series({1.0, 0.0});
-  out.writeln("default =", mus::activation_rate(a, e, p).items<double>());
-  out.writeln("slower  =", mus::activation_rate(a, e, slow).items<double>());
+  out.writeln("default =", mus::activation_rate(a, e, p));
+  out.writeln("slower  =", mus::activation_rate(a, e, slow));
 }
 ```
 
@@ -135,8 +135,8 @@ int main() {
   OutputEngine out;
   out.print_defaults(PrintOptions{}.fixed(4));
   const auto a = pluss::series::linspace(0.0, 1.0, 5, pluss::ScalarType::Float64);
-  out.writeln("activation =", a.items<double>());
-  out.writeln("rate       =", mus::activation_rate(a, a.mul(0.0).add(1.0), mus::Params{}).items<double>());
+  out.writeln("activation =", a);
+  out.writeln("rate       =", mus::activation_rate(a, a.mul(0.0).add(1.0), mus::Params{}));
 }
 ```
 

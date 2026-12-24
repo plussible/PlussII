@@ -9,7 +9,6 @@ using namespace pluss::tils;
 
 int main() {
   OutputEngine out;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto R = [](const pluss::Series &re) { return pluss::series::complex(re, pluss::series::zeros_like(re)); };  // a real array as complex amplitudes
   const auto C = [](const pluss::Series &re, const pluss::Series &im) { return pluss::series::complex(re, im); };
   const double s = std::sqrt(0.5);
@@ -26,6 +25,6 @@ int main() {
   const auto h = quantum::op(sz.value().mul(delta / 2.0).add(sx.value().mul(omega / 2.0)));
   const auto sp = quantum::spectrum(h);
   const auto diag = quantum::dag(sp.vectors).value().matmul(h.value()).matmul(sp.vectors.value());
-  out.writeln("V^dag H V real parts =", flat(diag.real()));
-  out.writeln("largest imaginary part =", flat(diag.imag().abs().amax())[0]);
+  out.writeln("V^dag H V real parts =", diag.real());
+  out.writeln("largest imaginary part =", diag.imag().abs().amax().reshape({-1}).select(0, 0));
 }

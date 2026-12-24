@@ -12,6 +12,6 @@ int main() {
   const auto rstar = com::r_star(mu_max, half, mortality);
   const auto n = rstar.neg().add(supply).mul(dilution * 0.5 / 0.2);
   const auto state = pluss::series::unite({rstar, n}, -1);
-  out.writeln("R* =", rstar.items<double>(), " N* =", n.items<double>());
-  out.writeln("rates at equilibrium =", com::chemostat_rate(state, dilution, supply, mu_max, half, mortality, yield).items<double>());
+  out.writeln("R* =", rstar, " N* =", n);
+  out.writeln("rates at equilibrium =", com::chemostat_rate(state, dilution, supply, mu_max, half, mortality, yield));
 }

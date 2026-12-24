@@ -14,7 +14,6 @@ int main() {
   using common::ScalarQuantity;
   using common::SeriesQuantity;
   const double two_pi = 2.0 * std::numbers::pi;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto density = ScalarQuantity<fluids::Density>::from_si(1.0);
   const auto viscosity = ScalarQuantity<fluids::KinematicViscosity>::from_si(0.1);
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
@@ -49,6 +48,6 @@ int main() {
   const auto grid = periodic(32);
   const auto a = fluids::flow_stats(speed(vortex(grid, 0.1, 0.0)), grid, density, viscosity);
   const auto b = fluids::flow_stats(speed(vortex(grid, 0.1, 0.01)), grid, density, viscosity);
-  const double rate = (flat(a.kinetic_mean.si_value())[0] - flat(b.kinetic_mean.si_value())[0]) / 0.01;
-  out.writeln("dissipation mean =", flat(a.dissipation_mean.si_value()), " -dE/dt from two states =", rate);
+  const double rate = (a.kinetic_mean.si_value().reshape({-1}).select(0, 0).item<double>() - b.kinetic_mean.si_value().reshape({-1}).select(0, 0).item<double>()) / 0.01;
+  out.writeln("dissipation mean =", a.dissipation_mean.si_value(), " -dE/dt from two states =", rate);
 }

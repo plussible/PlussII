@@ -11,8 +11,8 @@ int main() {
   const auto x0 = pluss::make_series({-0.05}), v0 = pluss::make_series({0.4});
   const auto times = pluss::make_series({0.0, 0.2, 0.4, 0.6});
   const auto s = loc::lipm_state(x0.expand({4}), v0.expand({4}), times, tc.expand({4}));
-  out.writeln("t  =", times.items<double>());
-  out.writeln("x  =", s.x.items<double>());
-  out.writeln("v  =", s.v.items<double>());
-  out.writeln("v^2 - x^2/tc^2 =", s.v.square().sub(s.x.div(tc).square()).items<double>());
+  out.writeln("t  =", times);
+  out.writeln("x  =", s.x);
+  out.writeln("v  =", s.v);
+  out.writeln("v^2 - x^2/tc^2 =", s.v.square().sub(s.x.div(tc).square()));
 }

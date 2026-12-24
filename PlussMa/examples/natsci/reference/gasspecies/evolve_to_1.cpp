@@ -17,7 +17,6 @@ int main() {
   namespace spatial = common::spatial;
   using common::ScalarQuantity;
   using common::SeriesQuantity;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
   const auto f64 = pluss::ScalarType::Float64;
   // a periodic grid of n cells over the given length
@@ -50,7 +49,7 @@ int main() {
     return species::make(flow, binary(x.sin().mul(0.3).add(0.5)), grid);
   };
   // the mean of a quantity over the cells, and its largest departure from that mean
-  const auto spread = [&](const pluss::Series &s) { return flat(s.amax().sub(s.amin()))[0]; };
+  const auto spread = [&](const pluss::Series &s) { return s.amax().sub(s.amin()).reshape({-1}).select(0, 0).item<double>(); };
   out.print_defaults(PrintOptions{}.sci(5));
   const auto grid = make_grid(cells, 1.0);
   const auto s = wave(grid);
@@ -60,6 +59,6 @@ int main() {
   const std::int64_t last = pd.size(0) - 1;
   const auto y = pd.select(0, last).select(0, 0).div(de.select(0, last));
   const auto exact = centres(cells, 1.0).sub(0.5).mul(2.0 * std::numbers::pi).sin().mul(0.3).add(0.5);
-  out.writeln("steps =", path.steps, " last time =", flat(path.trajectory.coordinate().si_value().select(0, last))[0]);
-  out.writeln("largest difference of the nitrogen fraction from the exact =", flat(y.sub(exact).abs().amax())[0]);
+  out.writeln("steps =", path.steps, " last time =", path.trajectory.coordinate().si_value().select(0, last).reshape({-1}).select(0, 0));
+  out.writeln("largest difference of the nitrogen fraction from the exact =", y.sub(exact).abs().amax().reshape({-1}).select(0, 0));
 }

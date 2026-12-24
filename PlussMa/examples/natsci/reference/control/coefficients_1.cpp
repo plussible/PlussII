@@ -16,10 +16,10 @@ int main() {
   const auto elasticity = pluss::make_series({-0.5, 0.0,   2.0, -1.0,   0.0, 1.5}).reshape({3, 2});
   const auto none = pluss::series::undefined();
   const auto c = ctl::coefficients(stoich, elasticity);
-  out.writeln("flux coefficients, row 1 =", c.flux.select(0, 0).items<double>());
-  out.writeln("flux coefficients, row 3 =", c.flux.select(0, 2).items<double>());
+  out.writeln("flux coefficients, row 1 =", c.flux.select(0, 0));
+  out.writeln("flux coefficients, row 3 =", c.flux.select(0, 2));
   const double j = 24.0 / 17.0;
   const auto v = pluss::make_series({j, j, j});
   const auto scaled = c.flux.mul(v.unsqueeze(0)).div(v.unsqueeze(-1));
-  out.writeln("scaled, row 1 =", scaled.select(0, 0).items<double>(), " sum =", scaled.select(0, 0).sum().item<double>());
+  out.writeln("scaled, row 1 =", scaled.select(0, 0), " sum =", scaled.select(0, 0).sum().item<double>());
 }

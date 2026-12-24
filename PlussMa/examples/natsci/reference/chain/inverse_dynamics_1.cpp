@@ -12,5 +12,5 @@ int main() {
   const auto rod = ch::make(mass, length, length.mul(0.5), mass.mul(length.square()).div(12.0));
   const double m = 3.0, l = 0.6, c = 0.3, inertia = m * l * l / 12.0;
   const auto tau = ch::inverse_dynamics(rod, pluss::make_series({0.0}), pluss::make_series({0.0}), pluss::make_series({2.0}));
-  out.writeln("torque =", tau.items<double>(), " closed form", (inertia + m * c * c) * 2.0 + m * 9.80665 * c);
+  out.writeln("torque =", tau, " closed form", (inertia + m * c * c) * 2.0 + m * 9.80665 * c);
 }

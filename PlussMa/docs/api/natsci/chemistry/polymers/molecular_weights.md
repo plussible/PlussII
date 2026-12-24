@@ -66,7 +66,6 @@ int main() {
   namespace polymers = chemistry::polymers;
   namespace sg = chemistry::step_growth;
   namespace dynamics = pluss::subsp::natsci::common::dynamics;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto f64 = pluss::ScalarType::Float64;
   out.print_defaults(PrintOptions{}.fixed(4));
   const auto x = pluss::series::arange(1, 801, 1, f64);
@@ -102,7 +101,6 @@ int main() {
   namespace polymers = chemistry::polymers;
   namespace sg = chemistry::step_growth;
   namespace dynamics = pluss::subsp::natsci::common::dynamics;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto f64 = pluss::ScalarType::Float64;
   out.print_defaults(PrintOptions{}.fixed(4));
   const auto n = pluss::series::arange(1, 101, 1, f64).eq(50.0).to(f64);
@@ -137,7 +135,6 @@ int main() {
   namespace polymers = chemistry::polymers;
   namespace sg = chemistry::step_growth;
   namespace dynamics = pluss::subsp::natsci::common::dynamics;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto f64 = pluss::ScalarType::Float64;
   out.print_defaults(PrintOptions{}.fixed(5));
   const auto x = pluss::series::arange(1, 301, 1, f64);
@@ -174,14 +171,13 @@ int main() {
   namespace polymers = chemistry::polymers;
   namespace sg = chemistry::step_growth;
   namespace dynamics = pluss::subsp::natsci::common::dynamics;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto f64 = pluss::ScalarType::Float64;
   out.print_defaults(PrintOptions{}.fixed(4));
   const auto x = pluss::series::arange(1, 4001, 1, f64);
   const auto p = pluss::series::make({0.5, 0.9, 0.99}).reshape({3, 1});
   const auto n = p.neg().add(1.0).mul(p.pow(x.sub(1.0)));
   const auto m = polymers::molecular_weights(x, n);
-  out.writeln("Mn =", flat(m.mn), " dispersity =", flat(m.dispersity));
+  out.writeln("Mn =", m.mn, " dispersity =", m.dispersity);
 }
 ```
 

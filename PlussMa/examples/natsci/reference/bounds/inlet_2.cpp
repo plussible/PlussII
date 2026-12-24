@@ -12,7 +12,6 @@ int main() {
   namespace spatial = common::spatial;
   using common::ScalarQuantity;
   using common::SeriesQuantity;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto density = ScalarQuantity<fluids::Density>::from_si(1.0);
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
   const auto pair = [](const pluss::Series &a, const pluss::Series &b) { return a.unsqueeze(0).unite(std::vector<pluss::Series>{b.unsqueeze(0)}, 0); };
@@ -26,5 +25,5 @@ int main() {
   const auto stream = pair(pluss::series::ones({n}, pluss::ScalarType::Float64), pluss::series::zeros({n}, pluss::ScalarType::Float64));
   const auto bounds = fluids::flow_bounds(grid, {fluids::inlet(low(0), SeriesQuantity<common::Speed>::from_si(stream)), fluids::outlet(high(0)), fluids::free_slip(low(1)), fluids::free_slip(high(1))});
   const auto u = SeriesQuantity<common::Speed>::from_si(pair(pluss::series::ones({n, n}, pluss::ScalarType::Float64), zero_field(n, n)));
-  out.writeln("divergence of a uniform stream =", flat(fluids::div_report(u, grid, bounds).max_abs.si_value()));
+  out.writeln("divergence of a uniform stream =", fluids::div_report(u, grid, bounds).max_abs.si_value());
 }

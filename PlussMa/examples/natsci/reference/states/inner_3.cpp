@@ -9,7 +9,6 @@ using namespace pluss::tils;
 
 int main() {
   OutputEngine out;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto R = [](const pluss::Series &re) { return pluss::series::complex(re, pluss::series::zeros_like(re)); };  // a real array as complex amplitudes
   const auto C = [](const pluss::Series &re, const pluss::Series &im) { return pluss::series::complex(re, im); };
   const double s = std::sqrt(0.5);
@@ -24,5 +23,5 @@ int main() {
   out.print_defaults(PrintOptions{}.fixed(4));
   const auto others = quantum::ket(R(pluss::series::make({{1.0, 0.0}, {0.0, 1.0}, {s, s}})));
   const auto ref = quantum::ket(R(pluss::series::make({{s, s}, {s, s}, {s, s}})));
-  out.writeln("<plus| each =", flat(quantum::inner(ref, others).real()));
+  out.writeln("<plus| each =", quantum::inner(ref, others).real());
 }

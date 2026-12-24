@@ -14,7 +14,6 @@ int main() {
   namespace spatial = common::spatial;
   using common::ScalarQuantity;
   using common::SeriesQuantity;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto density = ScalarQuantity<fluids::Density>::from_si(1.0);
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
   const auto pair = [](const pluss::Series &a, const pluss::Series &b) { return a.unsqueeze(0).unite(std::vector<pluss::Series>{b.unsqueeze(0)}, 0); };
@@ -40,5 +39,5 @@ int main() {
   closure.model = rans::Model::KOmegaSST;
   closure.freestream = 5.0;
   const auto t = rans::initial_transport(closure, viscosity, state);
-  out.writeln("omega =", flat(t.omega.amax())[0], " k =", flat(t.k.amax())[0], " 5 nu omega =", 5.0 * nu * 10.0, " nu_tilde defined =", t.nu_tilde.defined());
+  out.writeln("omega =", t.omega.amax().reshape({-1}).select(0, 0), " k =", t.k.amax().reshape({-1}).select(0, 0), " 5 nu omega =", 5.0 * nu * 10.0, " nu_tilde defined =", t.nu_tilde.defined());
 }

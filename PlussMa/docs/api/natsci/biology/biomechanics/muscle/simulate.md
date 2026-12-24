@@ -96,9 +96,9 @@ int main() {
   const auto start = mus::isometric_equilibrium(a0, pluss::make_series({0.3}), p);
   const auto path = mus::simulate(p, [&](double) { return one; }, [&](double) { return pluss::make_series({0.3}); }, [&](double) { return zero; }, a0, start.norm_tendon_force, 0.0, 1.0, 400);
   for (std::size_t i : {0, 40, 100, 400})
-    out.writeln("t =", path.times[i], " activation =", path.activation[i].items<double>(), " normalised tendon force =", path.norm_tendon_force[i].items<double>());
+    out.writeln("t =", path.times[i], " activation =", path.activation[i], " normalised tendon force =", path.norm_tendon_force[i]);
   const auto steady = mus::isometric_equilibrium(one, pluss::make_series({0.3}), p);
-  out.writeln("isometric equilibrium at a = 1 =", steady.norm_tendon_force.items<double>());
+  out.writeln("isometric equilibrium at a = 1 =", steady.norm_tendon_force);
 }
 ```
 
@@ -135,7 +135,7 @@ int main() {
   const auto start = mus::isometric_equilibrium(a0, length, p);
   const auto path = mus::simulate(p, [&](double t) { return pluss::make_series({t < 0.3 ? 1.0 : 0.05}); }, [&](double) { return length; }, [&](double) { return zero; }, a0, start.norm_tendon_force, 0.0, 0.8, 400);
   for (std::size_t i : {100, 150, 200, 300, 400})
-    out.writeln("t =", path.times[i], " activation =", path.activation[i].items<double>(), " normalised tendon force =", path.norm_tendon_force[i].items<double>());
+    out.writeln("t =", path.times[i], " activation =", path.activation[i], " normalised tendon force =", path.norm_tendon_force[i]);
 }
 ```
 
@@ -169,8 +169,8 @@ int main() {
   const auto ones = pluss::make_series({1.0, 1.0, 1.0}), zeros = pluss::make_series({0.0, 0.0, 0.0});
   const auto start = mus::isometric_equilibrium(ones.mul(0.01), ones.mul(0.3), p);
   const auto path = mus::simulate(p, [&](double) { return ones; }, [&](double) { return ones.mul(0.3); }, [&](double) { return zeros; }, ones.mul(0.01), start.norm_tendon_force, 0.0, 0.5, 200);
-  out.writeln("final activation =", path.activation.back().items<double>());
-  out.writeln("final normalised tendon force =", path.norm_tendon_force.back().items<double>());
+  out.writeln("final activation =", path.activation.back());
+  out.writeln("final normalised tendon force =", path.norm_tendon_force.back());
 }
 ```
 

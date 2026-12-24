@@ -15,7 +15,6 @@ int main() {
   namespace spatial = common::spatial;
   using common::ScalarQuantity;
   using common::SeriesQuantity;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
   const auto f64 = pluss::ScalarType::Float64;
   const double gamma = 1.4;  // the default ratio of specific heats
@@ -49,7 +48,7 @@ int main() {
   const auto x = centres(n, length).mul(2.0 * std::numbers::pi / length);
   const auto rho0 = x.sin().mul(0.2).add(1.0);
   const auto initial = build(grid, rho0, pluss::series::full({n}, speed, f64), pluss::series::full({n}, 1e5, f64));
-  const auto limit = flat(gas::step_limit(initial, grid).si_value())[0];
+  const auto limit = gas::step_limit(initial, grid).si_value().reshape({-1}).select(0, 0).item<double>();
   const auto width = ScalarQuantity<common::Time>::from_si(0.9 * limit);
   try {
     gas::evolve(initial, grid, seconds(0.0), width, -1);

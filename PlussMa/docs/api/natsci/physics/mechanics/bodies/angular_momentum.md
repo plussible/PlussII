@@ -53,7 +53,6 @@ int main() {
   const auto mass = [](const pluss::Series &s) { return SeriesQuantity<common::Mass>::from_si(s); };
   const auto length = [](const pluss::Series &s) { return SeriesQuantity<common::Length>::from_si(s); };
   const auto speed = [](const pluss::Series &s) { return SeriesQuantity<common::Speed>::from_si(s); };
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto unit_g = ScalarQuantity<common::GravitationalConstant>::from_si(1.0);
   // two bodies of mass 2 and 3 kg, 2 m apart on the x axis, moving sideways with zero total momentum
   const auto pair = mechanics::make(mass(pluss::series::make({2.0, 3.0})), length(pluss::series::make({{0.0, 0.0, 0.0}, {2.0, 0.0, 0.0}})), speed(pluss::series::make({{0.0, 1.5, 0.0}, {0.0, -1.0, 0.0}})));
@@ -61,7 +60,7 @@ int main() {
   const double v = std::sqrt(0.5);
   const auto binary = mechanics::make(mass(pluss::series::make({1.0, 1.0})), length(pluss::series::make({{-0.5, 0.0, 0.0}, {0.5, 0.0, 0.0}})), speed(pluss::series::make({{0.0, -v, 0.0}, {0.0, v, 0.0}})));
   out.print_defaults(PrintOptions{}.fixed(6));
-  out.writeln("L =", flat(mechanics::angular_momentum(binary).si_value()));
+  out.writeln("L =", mechanics::angular_momentum(binary).si_value());
 }
 ```
 
@@ -95,7 +94,6 @@ int main() {
   const auto mass = [](const pluss::Series &s) { return SeriesQuantity<common::Mass>::from_si(s); };
   const auto length = [](const pluss::Series &s) { return SeriesQuantity<common::Length>::from_si(s); };
   const auto speed = [](const pluss::Series &s) { return SeriesQuantity<common::Speed>::from_si(s); };
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto unit_g = ScalarQuantity<common::GravitationalConstant>::from_si(1.0);
   // two bodies of mass 2 and 3 kg, 2 m apart on the x axis, moving sideways with zero total momentum
   const auto pair = mechanics::make(mass(pluss::series::make({2.0, 3.0})), length(pluss::series::make({{0.0, 0.0, 0.0}, {2.0, 0.0, 0.0}})), speed(pluss::series::make({{0.0, 1.5, 0.0}, {0.0, -1.0, 0.0}})));
@@ -106,7 +104,7 @@ int main() {
   auto b = binary;
   const auto step = ScalarQuantity<common::Time>::from_si(0.01);
   for (int k = 0; k < 300; ++k) b = mechanics::gravity_step(b, step, unit_g);
-  out.writeln("change of L =", flat(mechanics::angular_momentum(b).si_value().sub(mechanics::angular_momentum(binary).si_value())));
+  out.writeln("change of L =", mechanics::angular_momentum(b).si_value().sub(mechanics::angular_momentum(binary).si_value()));
 }
 ```
 
@@ -140,7 +138,6 @@ int main() {
   const auto mass = [](const pluss::Series &s) { return SeriesQuantity<common::Mass>::from_si(s); };
   const auto length = [](const pluss::Series &s) { return SeriesQuantity<common::Length>::from_si(s); };
   const auto speed = [](const pluss::Series &s) { return SeriesQuantity<common::Speed>::from_si(s); };
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto unit_g = ScalarQuantity<common::GravitationalConstant>::from_si(1.0);
   // two bodies of mass 2 and 3 kg, 2 m apart on the x axis, moving sideways with zero total momentum
   const auto pair = mechanics::make(mass(pluss::series::make({2.0, 3.0})), length(pluss::series::make({{0.0, 0.0, 0.0}, {2.0, 0.0, 0.0}})), speed(pluss::series::make({{0.0, 1.5, 0.0}, {0.0, -1.0, 0.0}})));

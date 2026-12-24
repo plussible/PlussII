@@ -109,10 +109,10 @@ int main() {
     return alpha.mul(carrying(resident)).div(carrying(mutant)).neg().add(1.0);
   };
   const auto c = com::classify(fitness, sigma_a.mul(0.0));
-  out.writeln("sigma_a  =", sigma_a.items<double>());
+  out.writeln("sigma_a  =", sigma_a);
   out.writeln("branching =", c.branching.items<bool>());
   out.writeln("css       =", c.css.items<bool>());
-  out.writeln("f_yy exact =", sigma_a.square().reciprocal().sub(1.0 / (sigma_k * sigma_k)).items<double>());
+  out.writeln("f_yy exact =", sigma_a.square().reciprocal().sub(1.0 / (sigma_k * sigma_k)));
 }
 ```
 

@@ -51,7 +51,6 @@ using namespace pluss::tils;
 
 int main() {
   OutputEngine out;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto R = [](const pluss::Series &re) { return pluss::series::complex(re, pluss::series::zeros_like(re)); };  // a real array as complex amplitudes
   const auto C = [](const pluss::Series &re, const pluss::Series &im) { return pluss::series::complex(re, im); };
   const double s = std::sqrt(0.5);
@@ -64,14 +63,14 @@ int main() {
   const auto plus = quantum::ket(R(pluss::series::make({s, s})));        // (|0> + |1>) / sqrt 2
   const auto bell = quantum::ket(R(pluss::series::make({s, 0.0, 0.0, s})), {2, 2});  // (|00> + |11>) / sqrt 2
   out.print_defaults(PrintOptions{}.fixed(6));
-  out.writeln("<0|+> =", flat(quantum::inner(zero, plus).real()), " <0|1> =", flat(quantum::inner(zero, one).real()), " 1/sqrt2 =", s);
+  out.writeln("<0|+> =", quantum::inner(zero, plus).real(), " <0|1> =", quantum::inner(zero, one).real(), " 1/sqrt2 =", s);
 }
 ```
 
 Output
 
 ```text
-<0|+> = [0.707107]  <0|1> = [0.000000]  1/sqrt2 = 0.707107
+<0|+> = 0.707107  <0|1> = 0.000000  1/sqrt2 = 0.707107
 ```
 <!-- /example -->
 
@@ -92,7 +91,6 @@ using namespace pluss::tils;
 
 int main() {
   OutputEngine out;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto R = [](const pluss::Series &re) { return pluss::series::complex(re, pluss::series::zeros_like(re)); };  // a real array as complex amplitudes
   const auto C = [](const pluss::Series &re, const pluss::Series &im) { return pluss::series::complex(re, im); };
   const double s = std::sqrt(0.5);
@@ -106,16 +104,16 @@ int main() {
   const auto bell = quantum::ket(R(pluss::series::make({s, 0.0, 0.0, s})), {2, 2});  // (|00> + |11>) / sqrt 2
   out.print_defaults(PrintOptions{}.fixed(4));
   const auto y = quantum::ket(C(pluss::series::make({s, 0.0}), pluss::series::make({0.0, s})));
-  out.writeln("<+|y> =", flat(quantum::inner(plus, y).real()), flat(quantum::inner(plus, y).imag()));
-  out.writeln("<y|+> =", flat(quantum::inner(y, plus).real()), flat(quantum::inner(y, plus).imag()));
+  out.writeln("<+|y> =", quantum::inner(plus, y).real(), quantum::inner(plus, y).imag());
+  out.writeln("<y|+> =", quantum::inner(y, plus).real(), quantum::inner(y, plus).imag());
 }
 ```
 
 Output
 
 ```text
-<+|y> = [0.5000] [0.5000]
-<y|+> = [0.5000] [-0.5000]
+<+|y> = 0.5000 0.5000
+<y|+> = 0.5000 -0.5000
 ```
 <!-- /example -->
 
@@ -136,7 +134,6 @@ using namespace pluss::tils;
 
 int main() {
   OutputEngine out;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto R = [](const pluss::Series &re) { return pluss::series::complex(re, pluss::series::zeros_like(re)); };  // a real array as complex amplitudes
   const auto C = [](const pluss::Series &re, const pluss::Series &im) { return pluss::series::complex(re, im); };
   const double s = std::sqrt(0.5);
@@ -151,7 +148,7 @@ int main() {
   out.print_defaults(PrintOptions{}.fixed(4));
   const auto others = quantum::ket(R(pluss::series::make({{1.0, 0.0}, {0.0, 1.0}, {s, s}})));
   const auto ref = quantum::ket(R(pluss::series::make({{s, s}, {s, s}, {s, s}})));
-  out.writeln("<plus| each =", flat(quantum::inner(ref, others).real()));
+  out.writeln("<plus| each =", quantum::inner(ref, others).real());
 }
 ```
 
@@ -179,7 +176,6 @@ using namespace pluss::tils;
 
 int main() {
   OutputEngine out;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto R = [](const pluss::Series &re) { return pluss::series::complex(re, pluss::series::zeros_like(re)); };  // a real array as complex amplitudes
   const auto C = [](const pluss::Series &re, const pluss::Series &im) { return pluss::series::complex(re, im); };
   const double s = std::sqrt(0.5);

@@ -61,7 +61,6 @@ int main() {
   const auto mass = [](const pluss::Series &s) { return SeriesQuantity<common::Mass>::from_si(s); };
   const auto length = [](const pluss::Series &s) { return SeriesQuantity<common::Length>::from_si(s); };
   const auto speed = [](const pluss::Series &s) { return SeriesQuantity<common::Speed>::from_si(s); };
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto unit_g = ScalarQuantity<common::GravitationalConstant>::from_si(1.0);
   // two bodies of mass 2 and 3 kg, 2 m apart on the x axis, moving sideways with zero total momentum
   const auto pair = mechanics::make(mass(pluss::series::make({2.0, 3.0})), length(pluss::series::make({{0.0, 0.0, 0.0}, {2.0, 0.0, 0.0}})), speed(pluss::series::make({{0.0, 1.5, 0.0}, {0.0, -1.0, 0.0}})));
@@ -69,14 +68,14 @@ int main() {
   const double v = std::sqrt(0.5);
   const auto binary = mechanics::make(mass(pluss::series::make({1.0, 1.0})), length(pluss::series::make({{-0.5, 0.0, 0.0}, {0.5, 0.0, 0.0}})), speed(pluss::series::make({{0.0, -v, 0.0}, {0.0, v, 0.0}})));
   out.print_defaults(PrintOptions{}.fixed(6));
-  out.writeln("kinetic =", flat(mechanics::total_kinetic(binary).si_value()), " potential =", flat(mechanics::potential_energy(binary, unit_g).si_value()), " total =", flat(mechanics::total_energy(binary, unit_g).si_value()));
+  out.writeln("kinetic =", mechanics::total_kinetic(binary).si_value(), " potential =", mechanics::potential_energy(binary, unit_g).si_value(), " total =", mechanics::total_energy(binary, unit_g).si_value());
 }
 ```
 
 Output
 
 ```text
-kinetic = [0.500000]  potential = [-1.000000]  total = [-0.500000]
+kinetic = 0.500000  potential = -1.000000  total = -0.500000
 ```
 <!-- /example -->
 
@@ -103,7 +102,6 @@ int main() {
   const auto mass = [](const pluss::Series &s) { return SeriesQuantity<common::Mass>::from_si(s); };
   const auto length = [](const pluss::Series &s) { return SeriesQuantity<common::Length>::from_si(s); };
   const auto speed = [](const pluss::Series &s) { return SeriesQuantity<common::Speed>::from_si(s); };
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto unit_g = ScalarQuantity<common::GravitationalConstant>::from_si(1.0);
   // two bodies of mass 2 and 3 kg, 2 m apart on the x axis, moving sideways with zero total momentum
   const auto pair = mechanics::make(mass(pluss::series::make({2.0, 3.0})), length(pluss::series::make({{0.0, 0.0, 0.0}, {2.0, 0.0, 0.0}})), speed(pluss::series::make({{0.0, 1.5, 0.0}, {0.0, -1.0, 0.0}})));
@@ -116,7 +114,7 @@ int main() {
     auto b = binary;
     const auto step = ScalarQuantity<common::Time>::from_si(period / n);
     for (int k = 0; k < n; ++k) b = mechanics::gravity_step(b, step, unit_g);
-    out.writeln(n, "steps, energy change =", flat(mechanics::total_energy(b, unit_g).si_value().sub(mechanics::total_energy(binary, unit_g).si_value())));
+    out.writeln(n, "steps, energy change =", mechanics::total_energy(b, unit_g).si_value().sub(mechanics::total_energy(binary, unit_g).si_value()));
   }
 }
 ```
@@ -124,9 +122,9 @@ int main() {
 Output
 
 ```text
-100 steps, energy change = [5.192e-13]
-200 steps, energy change = [6.661e-16]
-400 steps, energy change = [3.331e-16]
+100 steps, energy change = 5.192e-13
+200 steps, energy change = 6.661e-16
+400 steps, energy change = 3.331e-16
 ```
 <!-- /example -->
 
@@ -153,20 +151,19 @@ int main() {
   const auto mass = [](const pluss::Series &s) { return SeriesQuantity<common::Mass>::from_si(s); };
   const auto length = [](const pluss::Series &s) { return SeriesQuantity<common::Length>::from_si(s); };
   const auto speed = [](const pluss::Series &s) { return SeriesQuantity<common::Speed>::from_si(s); };
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto unit_g = ScalarQuantity<common::GravitationalConstant>::from_si(1.0);
   // two bodies of mass 2 and 3 kg, 2 m apart on the x axis, moving sideways with zero total momentum
   const auto pair = mechanics::make(mass(pluss::series::make({2.0, 3.0})), length(pluss::series::make({{0.0, 0.0, 0.0}, {2.0, 0.0, 0.0}})), speed(pluss::series::make({{0.0, 1.5, 0.0}, {0.0, -1.0, 0.0}})));
   out.print_defaults(PrintOptions{}.sci(3));
   const auto b = mechanics::make(mass(pluss::series::make({5.972e24, 7.342e22})), length(pluss::series::make({{0.0, 0.0, 0.0}, {3.844e8, 0.0, 0.0}})), speed(pluss::series::make({{0.0, 0.0, 0.0}, {0.0, 1022.0, 0.0}})));
-  out.writeln("potential =", flat(mechanics::potential_energy(b).si_value()), " total =", flat(mechanics::total_energy(b).si_value()));
+  out.writeln("potential =", mechanics::potential_energy(b).si_value(), " total =", mechanics::total_energy(b).si_value());
 }
 ```
 
 Output
 
 ```text
-potential = [-7.613e+28]  total = [-3.779e+28]
+potential = -7.613e+28  total = -3.779e+28
 ```
 <!-- /example -->
 

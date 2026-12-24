@@ -15,5 +15,5 @@ int main() {
   const auto counts = truth.add(noise).exp();
   const auto f = pva::fit(counts);
   out.writeln("horizons =", std::vector<double>{5.0, 10.0, 25.0, 50.0, 100.0});
-  out.writeln("risk     =", pva::extinction_risk(f, 50.0, pluss::make_series({5.0, 10.0, 25.0, 50.0, 100.0})).items<double>());
+  out.writeln("risk     =", pva::extinction_risk(f, 50.0, pluss::make_series({5.0, 10.0, 25.0, 50.0, 100.0})));
 }

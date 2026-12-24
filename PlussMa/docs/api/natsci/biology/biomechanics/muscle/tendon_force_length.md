@@ -50,8 +50,8 @@ int main() {
   OutputEngine out;
   out.print_defaults(PrintOptions{}.fixed(6));
   const auto l = pluss::make_series({1.0, 1.02, 1.035, 1.049, 1.07});
-  out.writeln("length =", l.items<double>());
-  out.writeln("force  =", mus::tendon_force_length(l).items<double>());
+  out.writeln("length =", l);
+  out.writeln("force  =", mus::tendon_force_length(l));
 }
 ```
 
@@ -79,8 +79,8 @@ int main() {
   OutputEngine out;
   out.print_defaults(PrintOptions{}.fixed(6));
   const auto l = pluss::make_series({1.02, 1.049, 1.08});
-  out.writeln("default   =", mus::tendon_force_length(l).items<double>());
-  out.writeln("compliant =", mus::tendon_force_length(l, 0.08).items<double>());
+  out.writeln("default   =", mus::tendon_force_length(l));
+  out.writeln("compliant =", mus::tendon_force_length(l, 0.08));
 }
 ```
 
@@ -108,7 +108,7 @@ int main() {
   OutputEngine out;
   out.print_defaults(PrintOptions{}.fixed(4));
   const auto l = pluss::make_series({1.05, 1.05, 1.05});
-  out.writeln("force =", mus::tendon_force_length(l, pluss::make_series({0.03, 0.049, 0.08})).items<double>());
+  out.writeln("force =", mus::tendon_force_length(l, pluss::make_series({0.03, 0.049, 0.08})));
 }
 ```
 

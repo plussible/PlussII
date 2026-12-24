@@ -68,7 +68,7 @@ int main() {
   OutputEngine out;
   out.print_defaults(PrintOptions{}.fixed(6));
   const auto next = par::beddington(pluss::make_series({50.0, 0.0}), 1.0, 100.0, 0.05, 1.0);
-  out.writeln("next =", next.items<double>());
+  out.writeln("next =", next);
   out.writeln("exact hosts =", 50.0 * std::exp(1.0 * (1.0 - 0.5)));
 }
 ```
@@ -100,7 +100,7 @@ int main() {
     auto x = pluss::make_series({50.0, 5.0});
     for (int t = 0; t < 2000; ++t)
       x = par::beddington(x, 0.6, 100.0, 0.02, c);
-    out.writeln("c =", c, " state at 2000 =", x.items<double>(), " at 2001 =", par::beddington(x, 0.6, 100.0, 0.02, c).items<double>());
+    out.writeln("c =", c, " state at 2000 =", x, " at 2001 =", par::beddington(x, 0.6, 100.0, 0.02, c));
   }
 }
 ```
@@ -131,7 +131,7 @@ int main() {
   const auto state = pluss::make_series({50.0, 5.0}).unsqueeze(0).expand({3, 2});
   const auto next = par::beddington(state, pluss::make_series({0.5, 1.0, 2.0}), 100.0, 0.05, 1.0);
   for (int i = 0; i < 3; ++i)
-    out.writeln(next.select(0, i).items<double>());
+    out.writeln(next.select(0, i));
 }
 ```
 

@@ -64,9 +64,9 @@ int main() {
   OutputEngine out;
   out.print_defaults(PrintOptions{}.fixed(4));
   const auto n = pluss::make_series({1.0, 2.5, 5.0, 7.5, 10.0});
-  out.writeln("n    =", n.items<double>());
-  out.writeln("rate =", growth::theta_logistic_rate(n, 0.7, 10.0, 1.0).items<double>());
-  out.writeln("r n (1 - n/K) =", n.mul(0.7).mul(n.div(10.0).neg().add(1.0)).items<double>());
+  out.writeln("n    =", n);
+  out.writeln("rate =", growth::theta_logistic_rate(n, 0.7, 10.0, 1.0));
+  out.writeln("r n (1 - n/K) =", n.mul(0.7).mul(n.div(10.0).neg().add(1.0)));
 }
 ```
 
@@ -96,8 +96,8 @@ int main() {
   out.print_defaults(PrintOptions{}.fixed(4));
   const auto theta = pluss::make_series({0.25, 0.5, 1.0, 2.0, 4.0});
   const auto n = theta.mul(0.0).add(5.0);
-  out.writeln("theta =", theta.items<double>());
-  out.writeln("rate  =", growth::theta_logistic_rate(n, 0.7, 10.0, theta).items<double>(), " (r n = 3.5)");
+  out.writeln("theta =", theta);
+  out.writeln("rate  =", growth::theta_logistic_rate(n, 0.7, 10.0, theta), " (r n = 3.5)");
 }
 ```
 
@@ -128,7 +128,7 @@ int main() {
   const double dt = 0.05;
   for (int step = 0; step < 400; ++step)
     n = n.add(growth::theta_logistic_rate(n, 0.7, 10.0, 2.0).mul(dt));
-  out.writeln("n(20) =", n.items<double>(), " (K = 10)");
+  out.writeln("n(20) =", n, " (K = 10)");
 }
 ```
 

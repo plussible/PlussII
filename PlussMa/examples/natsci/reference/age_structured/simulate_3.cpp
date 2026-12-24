@@ -16,6 +16,6 @@ int main() {
   const auto newborns = ages.lt(1.0).to(pluss::ScalarType::Float64);
   const auto n0 = pluss::series::pile({stable, newborns.mul(age::total(stable, grid).item<double>() / age::total(newborns, grid).item<double>())}, 0);
   const auto n = age::simulate(n0, model, grid, 200);
-  out.writeln("totals at t = 20 =", age::total(n, grid).items<double>());
-  out.writeln("growth rates r over the last unit =", age::total(age::simulate(n, model, grid, 10), grid).div(age::total(n, grid)).log().items<double>());
+  out.writeln("totals at t = 20 =", age::total(n, grid));
+  out.writeln("growth rates r over the last unit =", age::total(age::simulate(n, model, grid, 10), grid).div(age::total(n, grid)).log());
 }

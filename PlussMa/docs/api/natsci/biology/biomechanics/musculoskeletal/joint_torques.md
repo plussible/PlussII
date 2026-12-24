@@ -55,7 +55,7 @@ int main() {
   out.print_defaults(PrintOptions{}.fixed(4));
   // an elbow: a flexor (moment arm +0.04 m) and an extensor (-0.03 m), both 0.3 m long at 0.5 rad
   const auto moments = ms::constant_arms(pluss::make_series({0.04, -0.03}).reshape({2, 1}), pluss::make_series({0.3, 0.3}), pluss::make_series({0.5}));
-  out.writeln("torque =", ms::joint_torques(moments, pluss::make_series({0.5}), pluss::make_series({500.0, 200.0})).items<double>());
+  out.writeln("torque =", ms::joint_torques(moments, pluss::make_series({0.5}), pluss::make_series({500.0, 200.0})));
 }
 ```
 
@@ -85,7 +85,7 @@ int main() {
   const auto moments = ms::constant_arms(pluss::make_series({0.04, -0.03}).reshape({2, 1}), pluss::make_series({0.3, 0.3}), pluss::make_series({0.5}));
   const auto force = pluss::make_series({100.0, 200.0, 400.0});
   const auto torque = ms::joint_torques(moments, pluss::make_series({0.5}).expand({3, 1}), pluss::series::pile({force, force}, -1));
-  out.writeln("force each =", force.items<double>(), " net torque =", torque.reshape({3}).items<double>());
+  out.writeln("force each =", force, " net torque =", torque.reshape({3}));
 }
 ```
 
@@ -112,7 +112,7 @@ int main() {
   OutputEngine out;
   out.print_defaults(PrintOptions{}.fixed(4));
   const ms::Moments moments{.coefficients = pluss::make_series({0.05, 0.0,   0.03, 0.02}).reshape({2, 2, 1}), .reference_length = pluss::make_series({0.3, 0.4}), .reference_angle = pluss::make_series({0.0, 0.0})};
-  out.writeln("torques =", ms::joint_torques(moments, pluss::make_series({0.3, 0.9}), pluss::make_series({300.0, 400.0})).items<double>(), " expected", std::vector<double>{0.05 * 300.0 + 0.03 * 400.0, 0.02 * 400.0});
+  out.writeln("torques =", ms::joint_torques(moments, pluss::make_series({0.3, 0.9}), pluss::make_series({300.0, 400.0})), " expected", std::vector<double>{0.05 * 300.0 + 0.03 * 400.0, 0.02 * 400.0});
 }
 ```
 

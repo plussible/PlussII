@@ -11,6 +11,6 @@ int main() {
     auto x = pluss::make_series({50.0, 5.0});
     for (int t = 0; t < 2000; ++t)
       x = par::beddington(x, 0.6, 100.0, 0.02, c);
-    out.writeln("c =", c, " state at 2000 =", x.items<double>(), " at 2001 =", par::beddington(x, 0.6, 100.0, 0.02, c).items<double>());
+    out.writeln("c =", c, " state at 2000 =", x, " at 2001 =", par::beddington(x, 0.6, 100.0, 0.02, c));
   }
 }

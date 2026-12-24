@@ -55,7 +55,7 @@ int main() {
   const auto limb = ch::make(mass, length, length.mul(0.5), mass.mul(length.square()).div(12.0));
   const double q1 = 0.3, q2 = 0.9, g = 9.80665, m1 = 2.0, l1 = 0.5, c1 = 0.25, m2 = 1.5, c2 = 0.2;
   const auto h = ch::bias_forces(limb, pluss::make_series({q1, q2}), pluss::make_series({0.0, 0.0}));
-  out.writeln("h =", h.items<double>());
+  out.writeln("h =", h);
   out.writeln("closed form =", std::vector<double>{(m1 * c1 + m2 * l1) * g * std::cos(q1) + m2 * c2 * g * std::cos(q1 + q2), m2 * c2 * g * std::cos(q1 + q2)});
 }
 ```
@@ -87,7 +87,7 @@ int main() {
   const auto limb = ch::make(mass, length, length.mul(0.5), mass.mul(length.square()).div(12.0), 0.0);
   const double q2 = 0.9, w1 = 1.5, w2 = -2.0, k = 1.5 * 0.5 * 0.2 * std::sin(q2);
   const auto h = ch::bias_forces(limb, pluss::make_series({0.3, q2}), pluss::make_series({w1, w2}));
-  out.writeln("h =", h.items<double>());
+  out.writeln("h =", h);
   out.writeln("closed form =", std::vector<double>{-k * (2.0 * w1 * w2 + w2 * w2), k * w1 * w1});
 }
 ```
@@ -121,9 +121,9 @@ int main() {
   const auto knee = pluss::series::linspace(0.0, 2.0, 5, pluss::ScalarType::Float64);
   const auto q = pluss::series::pile({knee.mul(0.0), knee}, -1);
   const auto h = ch::bias_forces(limb, q, q.mul(0.0));
-  out.writeln("knee angle =", knee.items<double>());
-  out.writeln("hip load   =", h.select(1, 0).items<double>());
-  out.writeln("knee load  =", h.select(1, 1).items<double>());
+  out.writeln("knee angle =", knee);
+  out.writeln("hip load   =", h.select(1, 0));
+  out.writeln("knee load  =", h.select(1, 1));
 }
 ```
 

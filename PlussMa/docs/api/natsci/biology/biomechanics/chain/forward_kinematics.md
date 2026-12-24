@@ -58,9 +58,9 @@ int main() {
   const auto mass = pluss::make_series({2.0, 1.5}), length = pluss::make_series({0.5, 0.4});
   const auto limb = ch::make(mass, length, length.mul(0.5), mass.mul(length.square()).div(12.0));
   const auto straight = ch::forward_kinematics(limb, pluss::make_series({0.0, 0.0}));
-  out.writeln("straight: x =", straight.joint_x.items<double>(), " y =", straight.joint_y.items<double>());
+  out.writeln("straight: x =", straight.joint_x, " y =", straight.joint_y);
   const auto bent = ch::forward_kinematics(limb, pluss::make_series({0.0, std::numbers::pi / 2.0}));
-  out.writeln("bent:     x =", bent.joint_x.items<double>(), " y =", bent.joint_y.items<double>());
+  out.writeln("bent:     x =", bent.joint_x, " y =", bent.joint_y);
 }
 ```
 
@@ -91,8 +91,8 @@ int main() {
   const auto mass = pluss::make_series({2.0, 1.5}), length = pluss::make_series({0.5, 0.4});
   const auto limb = ch::make(mass, length, length.mul(0.5), mass.mul(length.square()).div(12.0));
   const auto up = ch::forward_kinematics(limb, pluss::make_series({std::numbers::pi / 2.0, 0.0}));
-  out.writeln("joints x =", up.joint_x.items<double>(), " y =", up.joint_y.items<double>());
-  out.writeln("centres x =", up.com_x.items<double>(), " y =", up.com_y.items<double>());
+  out.writeln("joints x =", up.joint_x, " y =", up.joint_y);
+  out.writeln("centres x =", up.com_x, " y =", up.com_y);
 }
 ```
 
@@ -127,8 +127,8 @@ int main() {
   const auto k = ch::forward_kinematics(limb, q);
   const auto reach = k.joint_x.select(1, 2).square().add(k.joint_y.select(1, 2).square()).sqrt();
   out.writeln("shape of joint_x =", k.joint_x.sizes());
-  out.writeln("reach  =", reach.items<double>());
-  out.writeln("closed =", knee.cos().mul(2.0 * 0.5 * 0.4).add(0.5 * 0.5 + 0.4 * 0.4).sqrt().items<double>());
+  out.writeln("reach  =", reach);
+  out.writeln("closed =", knee.cos().mul(2.0 * 0.5 * 0.4).add(0.5 * 0.5 + 0.4 * 0.4).sqrt());
 }
 ```
 

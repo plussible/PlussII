@@ -90,9 +90,9 @@ int main() {
   const loc::SlipParams p{.mass = 80.0, .stiffness = 20000.0, .rest_length = 1.0, .attack_angle = 1.2};
   const auto y = pluss::make_series({1.05}), v = pluss::make_series({4.0});
   const auto step = loc::slip_apex_map(p, y, v);
-  out.writeln("valid =", step.valid.items<bool>(), " next apex height =", step.apex_height.items<double>(), " speed =", step.apex_speed.items<double>());
-  out.writeln("energy before =", y.mul(9.80665).add(v.square().mul(0.5)).items<double>(), " after =", step.apex_height.mul(9.80665).add(step.apex_speed.square().mul(0.5)).items<double>());
-  out.writeln("stance time =", step.stance_time.items<double>(), " peak force =", step.peak_force.items<double>());
+  out.writeln("valid =", step.valid.items<bool>(), " next apex height =", step.apex_height, " speed =", step.apex_speed);
+  out.writeln("energy before =", y.mul(9.80665).add(v.square().mul(0.5)), " after =", step.apex_height.mul(9.80665).add(step.apex_speed.square().mul(0.5)));
+  out.writeln("stance time =", step.stance_time, " peak force =", step.peak_force);
 }
 ```
 
@@ -124,10 +124,10 @@ int main() {
   const loc::SlipParams p{.mass = 80.0, .stiffness = 20000.0, .rest_length = 1.0, .attack_angle = angle};
   const auto y = angle.mul(0.0).add(1.1), v = angle.mul(0.0).add(4.0);
   const auto step = loc::slip_apex_map(p, y, v);
-  out.writeln("attack angle =", angle.items<double>(), " valid =", step.valid.items<bool>());
-  out.writeln("stance time  =", step.stance_time.items<double>());
-  out.writeln("peak force   =", step.peak_force.items<double>());
-  out.writeln("next apex    =", step.apex_height.items<double>());
+  out.writeln("attack angle =", angle, " valid =", step.valid.items<bool>());
+  out.writeln("stance time  =", step.stance_time);
+  out.writeln("peak force   =", step.peak_force);
+  out.writeln("next apex    =", step.apex_height);
 }
 ```
 
@@ -160,7 +160,7 @@ int main() {
   const auto y = pluss::make_series({0.90, 1.05});
   const auto step = loc::slip_apex_map(p, y, pluss::make_series({4.0, 4.0}));
   out.writeln("touchdown height =", std::sin(1.2));
-  out.writeln("apex heights =", y.items<double>(), " valid =", step.valid.items<bool>());
+  out.writeln("apex heights =", y, " valid =", step.valid.items<bool>());
 }
 ```
 

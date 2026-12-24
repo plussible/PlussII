@@ -11,7 +11,7 @@ int main() {
   const auto mass = pluss::make_series({2.0, 1.5}), length = pluss::make_series({0.5, 0.4});
   const auto limb = ch::make(mass, length, length.mul(0.5), mass.mul(length.square()).div(12.0));
   const auto straight = ch::forward_kinematics(limb, pluss::make_series({0.0, 0.0}));
-  out.writeln("straight: x =", straight.joint_x.items<double>(), " y =", straight.joint_y.items<double>());
+  out.writeln("straight: x =", straight.joint_x, " y =", straight.joint_y);
   const auto bent = ch::forward_kinematics(limb, pluss::make_series({0.0, std::numbers::pi / 2.0}));
-  out.writeln("bent:     x =", bent.joint_x.items<double>(), " y =", bent.joint_y.items<double>());
+  out.writeln("bent:     x =", bent.joint_x, " y =", bent.joint_y);
 }

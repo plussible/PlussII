@@ -129,7 +129,7 @@ int main() {
   const auto death = sizes.mul(0.5);                                                       // each individual dies at rate 0.5
   const auto q = bd::generator(birth, death);
   const auto qsd = bd::quasi_stationary(q);
-  out.writeln("distribution =", qsd.distribution.items<double>());
+  out.writeln("distribution =", qsd.distribution);
   out.writeln("decay rate   =", qsd.decay_rate.item<double>(), " exact 0.5");
 }
 ```

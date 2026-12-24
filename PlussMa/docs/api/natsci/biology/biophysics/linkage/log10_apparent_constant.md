@@ -60,8 +60,8 @@ int main() {
   const auto ph = pluss::make_series({2.0, 4.0, 5.5, 7.0, 9.0, 11.0});
   const auto free_state = lk::ln_partition_independent(one, pluss::make_series({7.0}), ph);
   const auto complex_state = lk::ln_partition_independent(one, pluss::make_series({4.0}), ph);
-  out.writeln("pH            =", ph.items<double>());
-  out.writeln("log10 K_app   =", lk::log10_apparent_constant(pluss::make_series({8.0}), complex_state, free_state).items<double>());
+  out.writeln("pH            =", ph);
+  out.writeln("log10 K_app   =", lk::log10_apparent_constant(pluss::make_series({8.0}), complex_state, free_state));
 }
 ```
 
@@ -94,9 +94,9 @@ int main() {
   const auto k = [&](const pluss::Series &p) {
     return lk::log10_apparent_constant(ref, lk::ln_partition_independent(one, pluss::make_series({4.0}), p), lk::ln_partition_independent(one, pluss::make_series({7.0}), p));
   };
-  out.writeln("slope     =", k(ph.add(h)).sub(k(ph.sub(h))).div(2.0 * h).items<double>());
+  out.writeln("slope     =", k(ph.add(h)).sub(k(ph.sub(h))).div(2.0 * h));
   const auto f = [&](double p) { return ph.neg().add(p).mul(std::log(10.0)).neg().exp().add(1.0).reciprocal(); };
-  out.writeln("<H> start - <H> product =", f(7.0).sub(f(4.0)).items<double>());
+  out.writeln("<H> start - <H> product =", f(7.0).sub(f(4.0)));
 }
 ```
 

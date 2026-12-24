@@ -60,7 +60,7 @@ int main() {
   const double sigma = 2.0;
   const auto mgf = [&](const pluss::Series &s) { return s.square().mul(0.5 * sigma * sigma).exp(); };
   const auto ln_r0 = pluss::make_series({std::log(3.0)});
-  out.writeln("speed =", ipm::spreading_speed(ln_r0, mgf, 5.0).items<double>(), " exact", sigma * std::sqrt(2.0 * std::log(3.0)));
+  out.writeln("speed =", ipm::spreading_speed(ln_r0, mgf, 5.0), " exact", sigma * std::sqrt(2.0 * std::log(3.0)));
 }
 ```
 
@@ -88,9 +88,9 @@ int main() {
   out.print_defaults(PrintOptions{}.fixed(6));
   const auto mgf = [](const pluss::Series &s) { return s.square().mul(0.5).exp(); };
   const auto ln_r0 = pluss::make_series({0.1, 0.5, 1.0, 2.0});
-  out.writeln("ln R0 =", ln_r0.items<double>());
-  out.writeln("speed =", ipm::spreading_speed(ln_r0, mgf, 10.0).items<double>());
-  out.writeln("exact =", ln_r0.mul(2.0).sqrt().items<double>());
+  out.writeln("ln R0 =", ln_r0);
+  out.writeln("speed =", ipm::spreading_speed(ln_r0, mgf, 10.0));
+  out.writeln("exact =", ln_r0.mul(2.0).sqrt());
 }
 ```
 
@@ -122,8 +122,8 @@ int main() {
   const auto laplace = [&](const pluss::Series &s) { return s.square().mul(-b * b).add(1.0).reciprocal(); };
   const auto gaussian = [&](const pluss::Series &s) { return s.square().mul(b * b).exp(); };
   const auto ln_r0 = pluss::make_series({1.0});
-  out.writeln("Laplace  =", ipm::spreading_speed(ln_r0, laplace, 1.0 / b).items<double>());
-  out.writeln("Gaussian =", ipm::spreading_speed(ln_r0, gaussian, 10.0).items<double>(), " of equal variance 2 b^2");
+  out.writeln("Laplace  =", ipm::spreading_speed(ln_r0, laplace, 1.0 / b));
+  out.writeln("Gaussian =", ipm::spreading_speed(ln_r0, gaussian, 10.0), " of equal variance 2 b^2");
   try {
     ipm::spreading_speed(pluss::make_series({0.0}), gaussian, 10.0);
   } catch (const pluss::Error &e) {

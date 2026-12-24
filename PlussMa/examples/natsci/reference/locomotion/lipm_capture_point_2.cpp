@@ -12,6 +12,6 @@ int main() {
   const auto foot = loc::lipm_capture_point(x0, v0, tc);
   const auto times = pluss::make_series({0.2, 0.6, 1.0});
   const auto s = loc::lipm_state(x0.sub(foot).expand({3}), v0.expand({3}), times, tc.expand({3}));
-  out.writeln("foot at", foot.items<double>());
-  out.writeln("capture point relative to the foot =", loc::lipm_capture_point(s.x, s.v, tc.expand({3})).items<double>());
+  out.writeln("foot at", foot);
+  out.writeln("capture point relative to the foot =", loc::lipm_capture_point(s.x, s.v, tc.expand({3})));
 }

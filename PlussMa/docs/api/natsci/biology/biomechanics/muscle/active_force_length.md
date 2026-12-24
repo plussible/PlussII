@@ -50,8 +50,8 @@ int main() {
   OutputEngine out;
   out.print_defaults(PrintOptions{}.fixed(4));
   const auto l = pluss::make_series({0.4, 0.7, 1.0, 1.3, 1.7});
-  out.writeln("length =", l.items<double>());
-  out.writeln("active =", mus::active_force_length(l).items<double>());
+  out.writeln("length =", l);
+  out.writeln("active =", mus::active_force_length(l));
 }
 ```
 
@@ -78,8 +78,8 @@ using namespace pluss::tils;
 int main() {
   OutputEngine out;
   out.print_defaults(PrintOptions{}.fixed(8));
-  out.writeln("scaled   =", mus::active_force_length(pluss::make_series({1.5}), 2.0).items<double>());
-  out.writeln("unscaled =", mus::active_force_length(pluss::make_series({1.25})).items<double>());
+  out.writeln("scaled   =", mus::active_force_length(pluss::make_series({1.5}), 2.0));
+  out.writeln("unscaled =", mus::active_force_length(pluss::make_series({1.25})));
 }
 ```
 
@@ -107,7 +107,7 @@ int main() {
   OutputEngine out;
   out.print_defaults(PrintOptions{}.fixed(4));
   const auto l = pluss::make_series({1.4, 1.4, 1.4});
-  out.writeln("width scale 0.8, 1, 1.5 =", mus::active_force_length(l, pluss::make_series({0.8, 1.0, 1.5})).items<double>());
+  out.writeln("width scale 0.8, 1, 1.5 =", mus::active_force_length(l, pluss::make_series({0.8, 1.0, 1.5})));
 }
 ```
 

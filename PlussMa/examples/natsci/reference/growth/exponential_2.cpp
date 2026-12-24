@@ -11,5 +11,5 @@ int main() {
   const double half_life = std::log(2.0) / -r;
   const auto n = growth::exponential(pluss::make_series({80.0}), r, half_life);
   out.writeln("half-life =", half_life);
-  out.writeln("n at the half-life =", n.items<double>(), " (half of 80)");
+  out.writeln("n at the half-life =", n, " (half of 80)");
 }

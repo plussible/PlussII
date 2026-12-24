@@ -64,9 +64,9 @@ int main() {
   OutputEngine out;
   out.print_defaults(PrintOptions{}.fixed(2));
   const auto g = ion::protein_groups({"MKVHEDKRCY"});
-  out.writeln("counts =", g.counts.select(0, 0).items<double>());
-  out.writeln("pK     =", g.pka.select(0, 0).items<double>());
-  out.writeln("sign   =", g.sign.items<double>());
+  out.writeln("counts =", g.counts.select(0, 0));
+  out.writeln("pK     =", g.pka.select(0, 0));
+  out.writeln("sign   =", g.sign);
 }
 ```
 
@@ -95,9 +95,9 @@ int main() {
   OutputEngine out;
   out.print_defaults(PrintOptions{}.fixed(2));
   const auto n = ion::protein_groups({"AGGG", "MGGG", "PGGG", "GGGG"});
-  out.writeln("N terminus pK =", n.pka.select(1, 0).items<double>());
+  out.writeln("N terminus pK =", n.pka.select(1, 0));
   const auto c = ion::protein_groups({"GGGD", "GGGE", "GGGG"});
-  out.writeln("C terminus pK =", c.pka.select(1, 1).items<double>());
+  out.writeln("C terminus pK =", c.pka.select(1, 1));
 }
 ```
 
@@ -126,8 +126,8 @@ int main() {
   out.print_defaults(PrintOptions{}.fixed(0));
   const auto g = ion::protein_groups({"kkrdecyh", "GGG"});
   out.writeln("shape =", g.counts.sizes());
-  out.writeln("first  (N, C, K, R, H, D, E, C, Y) =", g.counts.select(0, 0).items<double>());
-  out.writeln("second (N, C, K, R, H, D, E, C, Y) =", g.counts.select(0, 1).items<double>());
+  out.writeln("first  (N, C, K, R, H, D, E, C, Y) =", g.counts.select(0, 0));
+  out.writeln("second (N, C, K, R, H, D, E, C, Y) =", g.counts.select(0, 1));
 }
 ```
 

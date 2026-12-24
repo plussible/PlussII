@@ -17,7 +17,6 @@ int main() {
   namespace spatial = common::spatial;
   using common::ScalarQuantity;
   using common::SeriesQuantity;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
   const auto f64 = pluss::ScalarType::Float64;
   const double ru = 8.314462618;  // J/(mol K)
@@ -67,5 +66,5 @@ int main() {
   const auto model = make_model();
   const auto y = fractions();
   const auto s = start(model, uniform(1200.0), y);
-  out.writeln("pressure =", flat(reacting::pressure(s, grid, model).si_value().select(0, 0))[0], " rho R_u T sum(Y/M) =", flat(mixture_r(y).mul(0.7 * 1200.0).select(0, 0))[0]);
+  out.writeln("pressure =", reacting::pressure(s, grid, model).si_value().select(0, 0).reshape({-1}).select(0, 0), " rho R_u T sum(Y/M) =", mixture_r(y).mul(0.7 * 1200.0).select(0, 0).reshape({-1}).select(0, 0));
 }

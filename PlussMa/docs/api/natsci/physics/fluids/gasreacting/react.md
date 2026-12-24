@@ -80,7 +80,6 @@ int main() {
   namespace spatial = common::spatial;
   using common::ScalarQuantity;
   using common::SeriesQuantity;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
   const auto f64 = pluss::ScalarType::Float64;
   const double ru = 8.314462618;  // J/(mol K)
@@ -131,7 +130,7 @@ int main() {
   const auto s = start(model, uniform(1200.0), fractions());
   for (const double t : {0.001, 0.003, 0.01}) {
     const auto r = reacting::react(s, grid, seconds(t), model);
-    const double c = flat(r.state.partial_density().si_value().select(1, 0).select(0, 0))[0] / 0.002;
+    const double c = r.state.partial_density().si_value().select(1, 0).select(0, 0).reshape({-1}).select(0, 0).item<double>() / 0.002;
     out.writeln("t =", t, " fuel concentration =", c, " exact =", 17.5 / (1.0 + 350.0 * t), " steps =", r.steps);
   }
 }
@@ -171,7 +170,6 @@ int main() {
   namespace spatial = common::spatial;
   using common::ScalarQuantity;
   using common::SeriesQuantity;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
   const auto f64 = pluss::ScalarType::Float64;
   const double ru = 8.314462618;  // J/(mol K)
@@ -221,8 +219,8 @@ int main() {
   const auto model = make_model();
   const auto s = start(model, uniform(1200.0), fractions());
   const auto r = reacting::react(s, grid, seconds(0.01), model);
-  out.writeln("largest change: density =", flat(r.state.density().si_value().sub(s.density().si_value()).abs().amax())[0], " momentum =", flat(r.state.momentum().si_value().sub(s.momentum().si_value()).abs().amax())[0], " energy =", flat(r.state.energy().si_value().sub(s.energy().si_value()).abs().amax())[0]);
-  out.writeln("temperature =", flat(reacting::temperature(s, grid, model).si_value().select(0, 0))[0], "->", flat(reacting::temperature(r.state, grid, model).si_value().select(0, 0))[0], " pressure =", flat(reacting::pressure(s, grid, model).si_value().select(0, 0))[0], "->", flat(reacting::pressure(r.state, grid, model).si_value().select(0, 0))[0]);
+  out.writeln("largest change: density =", r.state.density().si_value().sub(s.density().si_value()).abs().amax().reshape({-1}).select(0, 0), " momentum =", r.state.momentum().si_value().sub(s.momentum().si_value()).abs().amax().reshape({-1}).select(0, 0), " energy =", r.state.energy().si_value().sub(s.energy().si_value()).abs().amax().reshape({-1}).select(0, 0));
+  out.writeln("temperature =", reacting::temperature(s, grid, model).si_value().select(0, 0).reshape({-1}).select(0, 0), "->", reacting::temperature(r.state, grid, model).si_value().select(0, 0).reshape({-1}).select(0, 0), " pressure =", reacting::pressure(s, grid, model).si_value().select(0, 0).reshape({-1}).select(0, 0), "->", reacting::pressure(r.state, grid, model).si_value().select(0, 0).reshape({-1}).select(0, 0));
 }
 ```
 
@@ -259,7 +257,6 @@ int main() {
   namespace spatial = common::spatial;
   using common::ScalarQuantity;
   using common::SeriesQuantity;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
   const auto f64 = pluss::ScalarType::Float64;
   const double ru = 8.314462618;  // J/(mol K)
@@ -310,8 +307,8 @@ int main() {
   const auto y = pluss::series::make({{0.05, 0.05, 0.05, 0.05, 0.05, 0.05}, {0.95, 0.80, 0.50, 0.20, 0.05, 0.0}, {0.0, 0.15, 0.45, 0.75, 0.90, 0.95}}).to(f64);
   const auto s = start(model, uniform(1200.0), y);
   const auto r = reacting::react(s, grid, seconds(0.005), model);
-  out.writeln("fuel before =", flat(reacting::mass_fractions(s, grid).select(0, 0)));
-  out.writeln("fuel after =", flat(reacting::mass_fractions(r.state, grid).select(0, 0)));
+  out.writeln("fuel before =", reacting::mass_fractions(s, grid).select(0, 0));
+  out.writeln("fuel after =", reacting::mass_fractions(r.state, grid).select(0, 0));
 }
 ```
 
@@ -348,7 +345,6 @@ int main() {
   namespace spatial = common::spatial;
   using common::ScalarQuantity;
   using common::SeriesQuantity;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
   const auto f64 = pluss::ScalarType::Float64;
   const double ru = 8.314462618;  // J/(mol K)
@@ -439,7 +435,6 @@ int main() {
   namespace spatial = common::spatial;
   using common::ScalarQuantity;
   using common::SeriesQuantity;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
   const auto f64 = pluss::ScalarType::Float64;
   const double ru = 8.314462618;  // J/(mol K)

@@ -71,10 +71,10 @@ int main() {
   const auto s = pluss::make_series({0.0, 0.5, 0.9, 1.0});
   const auto ones = s.mul(0.0).add(1.0);
   const auto u = hemo::womersley_velocity(s, ones.mul(alpha), ones.mul(omega), rho, ones.mul(a));
-  out.writeln("s         =", s.items<double>());
-  out.writeln("Re u      =", u.re.items<double>());
-  out.writeln("Im u      =", u.im.items<double>());
-  out.writeln("parabola  =", s.square().neg().add(1.0).mul(a * alpha * alpha / (4.0 * rho * omega)).items<double>());
+  out.writeln("s         =", s);
+  out.writeln("Re u      =", u.re);
+  out.writeln("Im u      =", u.im);
+  out.writeln("parabola  =", s.square().neg().add(1.0).mul(a * alpha * alpha / (4.0 * rho * omega)));
 }
 ```
 
@@ -106,9 +106,9 @@ int main() {
   const auto s = pluss::make_series({0.0, 0.5, 0.8, 0.9, 0.95, 0.99});
   const auto ones = s.mul(0.0).add(1.0);
   const auto u = hemo::womersley_velocity(s, ones.mul(10.0), ones, 1.0, ones);
-  out.writeln("s     =", s.items<double>());
-  out.writeln("|u|   =", u.abs().items<double>());
-  out.writeln("phase =", u.arg().mul(180.0 / std::numbers::pi).items<double>(), "deg");
+  out.writeln("s     =", s);
+  out.writeln("|u|   =", u.abs());
+  out.writeln("phase =", u.arg().mul(180.0 / std::numbers::pi), "deg");
 }
 ```
 
@@ -139,8 +139,8 @@ int main() {
   const auto alpha = pluss::make_series({0.1, 1.0, 3.0, 10.0, 30.0});
   const auto ones = alpha.mul(0.0).add(1.0);
   const auto u = hemo::womersley_velocity(ones, alpha, ones, 1.0, ones);
-  out.writeln("alpha      =", alpha.items<double>());
-  out.writeln("|u(wall)|  =", u.abs().items<double>());
+  out.writeln("alpha      =", alpha);
+  out.writeln("|u(wall)|  =", u.abs());
 }
 ```
 

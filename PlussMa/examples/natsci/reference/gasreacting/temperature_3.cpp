@@ -17,7 +17,6 @@ int main() {
   namespace spatial = common::spatial;
   using common::ScalarQuantity;
   using common::SeriesQuantity;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
   const auto f64 = pluss::ScalarType::Float64;
   const double ru = 8.314462618;  // J/(mol K)
@@ -72,5 +71,5 @@ int main() {
   const auto partial = pluss::series::make({0.05, 0.80, 0.15}, {3, 1}).to(f64).mul(pluss::series::ones({1, cells}, f64)).mul(0.7);
   const auto richer = partial.add(pluss::series::make({-0.01, -0.16, 0.17}, {3, 1}).to(f64).mul(0.7));
   const auto s2 = reacting::from_conserved(s.density(), s.momentum(), s.energy(), SeriesQuantity<gas::Density>::from_si(richer), grid, model);
-  out.writeln("temperature with the first composition =", flat(reacting::temperature(s, grid, model).si_value().select(0, 0))[0], " with more product =", flat(reacting::temperature(s2, grid, model).si_value().select(0, 0))[0]);
+  out.writeln("temperature with the first composition =", reacting::temperature(s, grid, model).si_value().select(0, 0).reshape({-1}).select(0, 0), " with more product =", reacting::temperature(s2, grid, model).si_value().select(0, 0).reshape({-1}).select(0, 0));
 }

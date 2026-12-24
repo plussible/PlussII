@@ -104,9 +104,9 @@ int main() {
   out.print_defaults(PrintOptions{}.fixed(4));
   const auto c = ml::curves();
   const auto l = pluss::make_series({0.6, 1.0, 1.4});
-  out.writeln("active  =", c->active(l).items<double>());
-  out.writeln("passive =", c->passive(l.add(0.3)).items<double>());
-  out.writeln("force-velocity =", c->force_velocity(pluss::make_series({-0.5, 0.0, 0.5})).items<double>());
+  out.writeln("active  =", c->active(l));
+  out.writeln("passive =", c->passive(l.add(0.3)));
+  out.writeln("force-velocity =", c->force_velocity(pluss::make_series({-0.5, 0.0, 0.5})));
 }
 ```
 
@@ -139,8 +139,8 @@ int main() {
   out.writeln("velocity round trip error =", c->force_velocity_inverse(c->force_velocity(v)).sub(v).abs().amax().item<double>());
   const auto f = pluss::make_series({0.1, 0.5, 1.0, 1.5});
   out.print_defaults(PrintOptions{}.fixed(5));
-  out.writeln("tendon length at forces =", c->tendon_length_from_force(f).items<double>());
-  out.writeln("tendon stiffness there  =", c->tendon_stiffness(c->tendon_length_from_force(f)).items<double>());
+  out.writeln("tendon length at forces =", c->tendon_length_from_force(f));
+  out.writeln("tendon stiffness there  =", c->tendon_stiffness(c->tendon_length_from_force(f)));
 }
 ```
 
@@ -171,10 +171,10 @@ int main() {
   const auto standard = ml::curves();
   const auto custom = ml::curves({.min_length = 0.6, .max_length = 1.5}, {.max_eccentric_multiplier = 1.8}, {.strain_at_one_force = 0.5}, {.strain_at_one_force = 0.08});
   const auto l = pluss::make_series({0.7, 1.0, 1.4});
-  out.writeln("active   =", standard->active(l).items<double>(), custom->active(l).items<double>());
-  out.writeln("eccentric =", standard->force_velocity(pluss::make_series({1.0})).items<double>(), custom->force_velocity(pluss::make_series({1.0})).items<double>());
-  out.writeln("passive  =", standard->passive(l.add(0.3)).items<double>(), custom->passive(l.add(0.3)).items<double>());
-  out.writeln("tendon length at unit force =", standard->tendon_length_from_force(pluss::make_series({1.0})).items<double>(), custom->tendon_length_from_force(pluss::make_series({1.0})).items<double>());
+  out.writeln("active   =", standard->active(l), custom->active(l));
+  out.writeln("eccentric =", standard->force_velocity(pluss::make_series({1.0})), custom->force_velocity(pluss::make_series({1.0})));
+  out.writeln("passive  =", standard->passive(l.add(0.3)), custom->passive(l.add(0.3)));
+  out.writeln("tendon length at unit force =", standard->tendon_length_from_force(pluss::make_series({1.0})), custom->tendon_length_from_force(pluss::make_series({1.0})));
 }
 ```
 

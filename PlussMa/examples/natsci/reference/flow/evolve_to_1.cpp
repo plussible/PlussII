@@ -14,7 +14,6 @@ int main() {
   using common::ScalarQuantity;
   using common::SeriesQuantity;
   const double two_pi = 2.0 * std::numbers::pi;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto density = ScalarQuantity<fluids::Density>::from_si(1.0);
   const auto viscosity = ScalarQuantity<fluids::KinematicViscosity>::from_si(0.1);
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
@@ -51,6 +50,6 @@ int main() {
   const auto u = path.trajectory.state().get<common::Speed>("velocity").si_value();
   const auto last = u.select(0, u.size(0) - 1);
   const auto energy = last.square().sum(0, false).mean().mul(0.5);
-  out.writeln("steps =", path.steps, " last time =", flat(path.trajectory.coordinate().si_value().select(0, u.size(0) - 1))[0]);
-  out.writeln("energy =", flat(energy)[0], " exact =", 0.25 * std::exp(-0.4));
+  out.writeln("steps =", path.steps, " last time =", path.trajectory.coordinate().si_value().select(0, u.size(0) - 1).reshape({-1}).select(0, 0));
+  out.writeln("energy =", energy.reshape({-1}).select(0, 0), " exact =", 0.25 * std::exp(-0.4));
 }

@@ -13,5 +13,5 @@ int main() {
   };
   const auto x = com::singular_strategy(fitness, pluss::make_series({0.3}));
   const auto c = com::classify(fitness, x);
-  out.writeln("x* =", x.items<double>(), " branching =", c.branching.items<bool>());
+  out.writeln("x* =", x, " branching =", c.branching.items<bool>());
 }

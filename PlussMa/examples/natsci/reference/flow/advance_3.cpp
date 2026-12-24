@@ -14,7 +14,6 @@ int main() {
   using common::ScalarQuantity;
   using common::SeriesQuantity;
   const double two_pi = 2.0 * std::numbers::pi;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto density = ScalarQuantity<fluids::Density>::from_si(1.0);
   const auto viscosity = ScalarQuantity<fluids::KinematicViscosity>::from_si(0.1);
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
@@ -52,5 +51,5 @@ int main() {
   const fluids::BodyFn body = [push](ScalarQuantity<common::Time>, const fluids::IncompressibleState &) { return SeriesQuantity<common::Acceleration>::from_si(push); };
   auto st = still;
   for (int k = 0; k < 10; ++k) st = fluids::advance(st, grid, density, viscosity, seconds(0.01 * k), seconds(0.01), {}, body).state;
-  out.writeln("mean x velocity after 0.1 s =", flat(st.velocity().si_value().select(0, 0).mean()), " (0.5 x 0.1 = 0.05)");
+  out.writeln("mean x velocity after 0.1 s =", st.velocity().si_value().select(0, 0).mean(), " (0.5 x 0.1 = 0.05)");
 }

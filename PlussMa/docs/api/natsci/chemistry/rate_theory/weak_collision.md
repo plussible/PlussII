@@ -55,7 +55,6 @@ int main() {
   namespace chemistry = pluss::subsp::natsci::chemistry;
   namespace rt = chemistry::rate_theory;
   namespace dynamics = pluss::subsp::natsci::common::dynamics;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto f64 = pluss::ScalarType::Float64;
   // exact SI constants for the checks that follow
   const double kb = 1.380649e-23, planck = 6.62607015e-34, avogadro = 6.02214076e23, gas = kb * avogadro, light = 2.99792458e10; // light in cm/s
@@ -66,7 +65,7 @@ int main() {
   const auto rho_t = rt::beyer_swinehart({153, 197, 241, 289, 337, 401, 463, 557, 773}, 24000);
   const auto r = rt::rrkm(rho_r, rho_t, 4000, pluss::series::make({600.0}));
   const auto m = rt::master_equation(r, 300, 100.0);
-  out.writeln("k_uni at omega = 1e12, 1e14, 1e16 =", flat(rt::weak_collision(m, pluss::series::make({1e12, 1e14, 1e16}))), " k_inf =", flat(rt::high_pressure_limit(r))[0]);
+  out.writeln("k_uni at omega = 1e12, 1e14, 1e16 =", rt::weak_collision(m, pluss::series::make({1e12, 1e14, 1e16})), " k_inf =", rt::high_pressure_limit(r).reshape({-1}).select(0, 0));
 }
 ```
 
@@ -98,7 +97,6 @@ int main() {
   namespace chemistry = pluss::subsp::natsci::chemistry;
   namespace rt = chemistry::rate_theory;
   namespace dynamics = pluss::subsp::natsci::common::dynamics;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto f64 = pluss::ScalarType::Float64;
   // exact SI constants for the checks that follow
   const double kb = 1.380649e-23, planck = 6.62607015e-34, avogadro = 6.02214076e23, gas = kb * avogadro, light = 2.99792458e10; // light in cm/s
@@ -110,8 +108,8 @@ int main() {
   const auto r = rt::rrkm(rho_r, rho_t, 4000, pluss::series::make({600.0}));
   const auto m = rt::master_equation(r, 300, 100.0);
   const auto omega = pluss::series::make({1e3, 1e6, 1e9, 1e12, 1e15});
-  out.writeln("weak   =", flat(rt::weak_collision(m, omega)));
-  out.writeln("strong =", flat(rt::strong_collision(r, omega)));
+  out.writeln("weak   =", rt::weak_collision(m, omega));
+  out.writeln("strong =", rt::strong_collision(r, omega));
 }
 ```
 
@@ -144,7 +142,6 @@ int main() {
   namespace chemistry = pluss::subsp::natsci::chemistry;
   namespace rt = chemistry::rate_theory;
   namespace dynamics = pluss::subsp::natsci::common::dynamics;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto f64 = pluss::ScalarType::Float64;
   // exact SI constants for the checks that follow
   const double kb = 1.380649e-23, planck = 6.62607015e-34, avogadro = 6.02214076e23, gas = kb * avogadro, light = 2.99792458e10; // light in cm/s
@@ -156,8 +153,8 @@ int main() {
   const auto r = rt::rrkm(rho_r, rho_t, 4000, pluss::series::make({600.0}));
   const auto omega = pluss::series::make({1e9});
   for (const double alpha : {50.0, 200.0, 1000.0, 5000.0})
-    out.writeln("alpha =", alpha, " k_uni =", flat(rt::weak_collision(rt::master_equation(r, 300, alpha), omega))[0]);
-  out.writeln("strong collision =", flat(rt::strong_collision(r, omega))[0]);
+    out.writeln("alpha =", alpha, " k_uni =", rt::weak_collision(rt::master_equation(r, 300, alpha), omega).reshape({-1}).select(0, 0));
+  out.writeln("strong collision =", rt::strong_collision(r, omega).reshape({-1}).select(0, 0));
 }
 ```
 
@@ -193,7 +190,6 @@ int main() {
   namespace chemistry = pluss::subsp::natsci::chemistry;
   namespace rt = chemistry::rate_theory;
   namespace dynamics = pluss::subsp::natsci::common::dynamics;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto f64 = pluss::ScalarType::Float64;
   // exact SI constants for the checks that follow
   const double kb = 1.380649e-23, planck = 6.62607015e-34, avogadro = 6.02214076e23, gas = kb * avogadro, light = 2.99792458e10; // light in cm/s
@@ -205,7 +201,7 @@ int main() {
   const auto r = rt::rrkm(rho_r, rho_t, 4000, pluss::series::make({600.0}));
   const auto m = rt::master_equation(r, 300, 200.0);
   const auto omega = pluss::series::make({1e3, 1e4, 1e5});
-  out.writeln("k_uni / omega =", flat(rt::weak_collision(m, omega).div(omega)));
+  out.writeln("k_uni / omega =", rt::weak_collision(m, omega).div(omega));
 }
 ```
 

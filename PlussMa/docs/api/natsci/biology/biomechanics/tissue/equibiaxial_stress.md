@@ -50,8 +50,8 @@ int main() {
   OutputEngine out;
   out.print_defaults(PrintOptions{}.fixed(4));
   const auto lambda = pluss::make_series({1.1, 1.3, 1.6});
-  out.writeln("stress =", tis::equibiaxial_stress(tis::neo_hookean(40.0), lambda).items<double>());
-  out.writeln("closed =", lambda.square().sub(lambda.pow(-4.0)).mul(40.0).items<double>());
+  out.writeln("stress =", tis::equibiaxial_stress(tis::neo_hookean(40.0), lambda));
+  out.writeln("closed =", lambda.square().sub(lambda.pow(-4.0)).mul(40.0));
 }
 ```
 
@@ -109,8 +109,8 @@ int main() {
   out.print_defaults(PrintOptions{}.fixed(3));
   const auto model = tis::fung(10.0, 2.0);
   const auto lambda = pluss::make_series({1.05, 1.15, 1.25});
-  out.writeln("uniaxial    =", tis::uniaxial_stress(model, lambda).items<double>());
-  out.writeln("equibiaxial =", tis::equibiaxial_stress(model, lambda).items<double>());
+  out.writeln("uniaxial    =", tis::uniaxial_stress(model, lambda));
+  out.writeln("equibiaxial =", tis::equibiaxial_stress(model, lambda));
 }
 ```
 

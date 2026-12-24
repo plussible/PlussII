@@ -99,14 +99,13 @@ int main() {
   const auto length = [](const pluss::Series &s) { return SeriesQuantity<common::Length>::from_si(s); };
   const auto speed = [](const pluss::Series &s) { return SeriesQuantity<common::Speed>::from_si(s); };
   const auto number = [](const pluss::Series &s) { return SeriesQuantity<common::Dimensionless>::from_si(s); };
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto mu = ScalarQuantity<astro::GravParam>::from_si(3.986004418e14);  // the Earth, in m^3/s^2
   out.print_defaults(PrintOptions{}.fixed(4));
   const double km = 1000.0;
   const auto m = ScalarQuantity<astro::GravParam>::from_si(398600.4418 * km * km * km);
   const auto r = astro::lambert(length(pluss::make_series({5000.0 * km, 10000.0 * km, 2100.0 * km})), length(pluss::make_series({-14600.0 * km, 2500.0 * km, 7000.0 * km})), ScalarQuantity<common::Time>::from_si(3600.0), m);
-  out.writeln("depart (km/s) =", flat(r.depart.si_value().div(km)), " arrive (km/s) =", flat(r.arrive.si_value().div(km)));
-  out.writeln("converged =", flat(r.converged.to(pluss::ScalarType::Float64)), " steps =", r.steps);
+  out.writeln("depart (km/s) =", r.depart.si_value().div(km), " arrive (km/s) =", r.arrive.si_value().div(km));
+  out.writeln("converged =", r.converged.to(pluss::ScalarType::Float64), " steps =", r.steps);
 }
 ```
 
@@ -114,7 +113,7 @@ Output
 
 ```text
 depart (km/s) = [-5.9925, 1.9254, 3.2456]  arrive (km/s) = [-3.3125, -4.1966, -0.3853]
-converged = [1.0000]  steps = 3
+converged = 1.0000  steps = 3
 ```
 <!-- /example -->
 
@@ -140,7 +139,6 @@ int main() {
   const auto length = [](const pluss::Series &s) { return SeriesQuantity<common::Length>::from_si(s); };
   const auto speed = [](const pluss::Series &s) { return SeriesQuantity<common::Speed>::from_si(s); };
   const auto number = [](const pluss::Series &s) { return SeriesQuantity<common::Dimensionless>::from_si(s); };
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto mu = ScalarQuantity<astro::GravParam>::from_si(3.986004418e14);  // the Earth, in m^3/s^2
   out.print_defaults(PrintOptions{}.sci(6));
   const double km = 1000.0;
@@ -150,14 +148,14 @@ int main() {
   const auto t = ScalarQuantity<common::Time>::from_si(3600.0);
   const auto l = astro::lambert(r1, r2, t, m);
   const auto arrived = astro::advance(astro::make_state(r1, l.depart), t, m).state;
-  out.writeln("miss distance (m) =", flat(arrived.position().si_value().sub(r2.si_value()).norm(2.0, -1, false)), " arrival velocity error (m/s) =", flat(arrived.velocity().si_value().sub(l.arrive.si_value()).norm(2.0, -1, false)));
+  out.writeln("miss distance (m) =", arrived.position().si_value().sub(r2.si_value()).norm(2.0, -1, false), " arrival velocity error (m/s) =", arrived.velocity().si_value().sub(l.arrive.si_value()).norm(2.0, -1, false));
 }
 ```
 
 Output
 
 ```text
-miss distance (m) = [1.221418e-08]  arrival velocity error (m/s) = [6.866534e-12]
+miss distance (m) = 1.221418e-08  arrival velocity error (m/s) = 6.866534e-12
 ```
 <!-- /example -->
 
@@ -183,7 +181,6 @@ int main() {
   const auto length = [](const pluss::Series &s) { return SeriesQuantity<common::Length>::from_si(s); };
   const auto speed = [](const pluss::Series &s) { return SeriesQuantity<common::Speed>::from_si(s); };
   const auto number = [](const pluss::Series &s) { return SeriesQuantity<common::Dimensionless>::from_si(s); };
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto mu = ScalarQuantity<astro::GravParam>::from_si(3.986004418e14);  // the Earth, in m^3/s^2
   out.print_defaults(PrintOptions{}.fixed(4));
   const double km = 1000.0;
@@ -195,7 +192,7 @@ int main() {
   retro.sense = astro::OrbitSense::Retrograde;
   const auto pro = astro::lambert(r1, r2, t, m);
   const auto ret = astro::lambert(r1, r2, t, m, retro);
-  out.writeln("prograde departure (km/s) =", flat(pro.depart.si_value().div(km)), " retrograde =", flat(ret.depart.si_value().div(km)));
+  out.writeln("prograde departure (km/s) =", pro.depart.si_value().div(km), " retrograde =", ret.depart.si_value().div(km));
 }
 ```
 
@@ -228,7 +225,6 @@ int main() {
   const auto length = [](const pluss::Series &s) { return SeriesQuantity<common::Length>::from_si(s); };
   const auto speed = [](const pluss::Series &s) { return SeriesQuantity<common::Speed>::from_si(s); };
   const auto number = [](const pluss::Series &s) { return SeriesQuantity<common::Dimensionless>::from_si(s); };
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto mu = ScalarQuantity<astro::GravParam>::from_si(3.986004418e14);  // the Earth, in m^3/s^2
   out.print_defaults(PrintOptions{}.sci(3));
   const double km = 1000.0;
@@ -240,14 +236,14 @@ int main() {
   retro.sense = astro::OrbitSense::Retrograde;
   const auto by_option = astro::lambert(r1, r2, t, m, retro);
   const auto by_normal = astro::lambert(r1, r2, t, m, number(pluss::make_series({0.0, 0.0, -1.0})));
-  out.writeln("difference of the departure velocities (m/s) =", flat(by_option.depart.si_value().sub(by_normal.depart.si_value()).norm(2.0, -1, false)));
+  out.writeln("difference of the departure velocities (m/s) =", by_option.depart.si_value().sub(by_normal.depart.si_value()).norm(2.0, -1, false));
 }
 ```
 
 Output
 
 ```text
-difference of the departure velocities (m/s) = [0.000e+00]
+difference of the departure velocities (m/s) = 0.000e+00
 ```
 <!-- /example -->
 
@@ -273,7 +269,6 @@ int main() {
   const auto length = [](const pluss::Series &s) { return SeriesQuantity<common::Length>::from_si(s); };
   const auto speed = [](const pluss::Series &s) { return SeriesQuantity<common::Speed>::from_si(s); };
   const auto number = [](const pluss::Series &s) { return SeriesQuantity<common::Dimensionless>::from_si(s); };
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto mu = ScalarQuantity<astro::GravParam>::from_si(3.986004418e14);  // the Earth, in m^3/s^2
   out.print_defaults(PrintOptions{}.fixed(4));
   const double km = 1000.0;
@@ -282,7 +277,7 @@ int main() {
   const auto r2 = length(pluss::make_series({0.0, 9000.0 * km, 0.0, 0.0, 9000.0 * km, 0.0, 0.0, 9000.0 * km, 0.0}).reshape({3, 3}));
   const auto t = SeriesQuantity<common::Time>::from_si(pluss::make_series({1800.0, 2400.0, 3600.0}));
   const auto l = astro::lambert(r1, r2, t, m);
-  out.writeln("departure speed (km/s) =", l.depart.si_value().norm(2.0, -1, false).div(km).items<double>());
+  out.writeln("departure speed (km/s) =", l.depart.si_value().norm(2.0, -1, false).div(km));
 }
 ```
 
@@ -315,7 +310,6 @@ int main() {
   const auto length = [](const pluss::Series &s) { return SeriesQuantity<common::Length>::from_si(s); };
   const auto speed = [](const pluss::Series &s) { return SeriesQuantity<common::Speed>::from_si(s); };
   const auto number = [](const pluss::Series &s) { return SeriesQuantity<common::Dimensionless>::from_si(s); };
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto mu = ScalarQuantity<astro::GravParam>::from_si(3.986004418e14);  // the Earth, in m^3/s^2
   const double km = 1000.0;
   const auto m = ScalarQuantity<astro::GravParam>::from_si(398600.4418 * km * km * km);

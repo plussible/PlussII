@@ -13,7 +13,6 @@ int main() {
   namespace cr = chemistry::crystallization;
   namespace dynamics = pluss::subsp::natsci::common::dynamics;
   namespace pbe = pluss::subsp::natsci::common::population_balance;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto f64 = pluss::ScalarType::Float64;
   const double kb = cr::boltzmann();
   // a continuous crystallizer: residence time 600 s, feed 5 and saturation 2 kg/m^3, growth G = 1e-6 (c - c_sat), birth B = 1e10 (c - c_sat) mu_3
@@ -36,6 +35,6 @@ int main() {
   const double gamma = 0.072, volume = 3.0e-29, temperature = 293.0;
   out.print_defaults(PrintOptions{}.fixed(3));
   const auto s = pluss::series::make({2.0, 4.0, 16.0});
-  const auto g = flat(cr::nucleation_barrier(s, gamma, volume, temperature));
+  const auto g = cr::nucleation_barrier(s, gamma, volume, temperature).reshape({-1}).items<double>();
   out.writeln("barrier ratios =", g[0] / g[1], g[1] / g[2], " expected 4 for S = 2, 4, 16 (ln S = 1, 2, 4 times ln 2)");
 }

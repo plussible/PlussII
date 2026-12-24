@@ -13,5 +13,5 @@ int main() {
   const auto death = rate.mul(0.0).add(sizes);
   const auto tau = bd::mean_time_to_extinction(bd::generator(birth, death));
   out.writeln("shape =", tau.sizes());
-  out.writeln("time from size 10 =", tau.select(1, 9).items<double>());
+  out.writeln("time from size 10 =", tau.select(1, 9));
 }

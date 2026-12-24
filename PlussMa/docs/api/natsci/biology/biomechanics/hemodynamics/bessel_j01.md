@@ -51,9 +51,9 @@ int main() {
   out.print_defaults(PrintOptions{}.fixed(10));
   const auto x = pluss::make_series({0.0, 1.0, 2.404825557695773});
   const auto b = hemo::bessel_j01({x, x.mul(0.0)});
-  out.writeln("x  =", x.items<double>());
-  out.writeln("J0 =", b.j0.re.abs().items<double>());
-  out.writeln("J1 =", b.j1.re.items<double>());
+  out.writeln("x  =", x);
+  out.writeln("J0 =", b.j0.re.abs());
+  out.writeln("J1 =", b.j1.re);
 }
 ```
 
@@ -84,11 +84,11 @@ int main() {
   // J0(i y) = I0(y) is real; J1(i y) = i I1(y) is imaginary.
   const auto y = pluss::make_series({0.5, 1.0, 3.0});
   const auto b = hemo::bessel_j01({y.mul(0.0), y});
-  out.writeln("y         =", y.items<double>());
-  out.writeln("I0(y)     =", b.j0.re.items<double>());
-  out.writeln("|Im J0|   =", b.j0.im.abs().items<double>());
-  out.writeln("I1(y)     =", b.j1.im.items<double>());
-  out.writeln("|Re J1|   =", b.j1.re.abs().items<double>());
+  out.writeln("y         =", y);
+  out.writeln("I0(y)     =", b.j0.re);
+  out.writeln("|Im J0|   =", b.j0.im.abs());
+  out.writeln("I1(y)     =", b.j1.im);
+  out.writeln("|Re J1|   =", b.j1.re.abs());
 }
 ```
 
@@ -124,8 +124,8 @@ int main() {
   const auto plus = hemo::bessel_j01({re.add(h), im});
   const auto minus = hemo::bessel_j01({re.sub(h), im});
   const auto at = hemo::bessel_j01({re, im});
-  out.writeln("J0'(z) by central difference : Re =", plus.j0.re.sub(minus.j0.re).div(2.0 * h).items<double>(), " Im =", plus.j0.im.sub(minus.j0.im).div(2.0 * h).items<double>());
-  out.writeln("-J1(z)                       : Re =", at.j1.re.neg().items<double>(), " Im =", at.j1.im.neg().items<double>());
+  out.writeln("J0'(z) by central difference : Re =", plus.j0.re.sub(minus.j0.re).div(2.0 * h), " Im =", plus.j0.im.sub(minus.j0.im).div(2.0 * h));
+  out.writeln("-J1(z)                       : Re =", at.j1.re.neg(), " Im =", at.j1.im.neg());
 }
 ```
 

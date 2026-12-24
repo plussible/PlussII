@@ -79,11 +79,10 @@ int main() {
   const auto length = [](const pluss::Series &s) { return SeriesQuantity<common::Length>::from_si(s); };
   const auto speed = [](const pluss::Series &s) { return SeriesQuantity<common::Speed>::from_si(s); };
   const auto number = [](const pluss::Series &s) { return SeriesQuantity<common::Dimensionless>::from_si(s); };
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto mu = ScalarQuantity<astro::GravParam>::from_si(3.986004418e14);  // the Earth, in m^3/s^2
   out.print_defaults(PrintOptions{}.fixed(4));
   const auto e = astro::make_elem(length(pluss::make_series({4.2164e7})), number(pluss::make_series({0.001})), number(pluss::make_series({0.05})), number(pluss::make_series({1.0})), number(pluss::make_series({2.0})), number(pluss::make_series({0.5})));
-  out.writeln("axis (km) =", flat(e.axis().si_value().div(1000.0)), " ecc =", flat(e.ecc().si_value()), " tilt =", flat(e.tilt().si_value()), " phase =", flat(e.phase().si_value()), " shape =", e.batch_shape());
+  out.writeln("axis (km) =", e.axis().si_value().div(1000.0), " ecc =", e.ecc().si_value(), " tilt =", e.tilt().si_value(), " phase =", e.phase().si_value(), " shape =", e.batch_shape());
 }
 ```
 
@@ -116,12 +115,11 @@ int main() {
   const auto length = [](const pluss::Series &s) { return SeriesQuantity<common::Length>::from_si(s); };
   const auto speed = [](const pluss::Series &s) { return SeriesQuantity<common::Speed>::from_si(s); };
   const auto number = [](const pluss::Series &s) { return SeriesQuantity<common::Dimensionless>::from_si(s); };
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto mu = ScalarQuantity<astro::GravParam>::from_si(3.986004418e14);  // the Earth, in m^3/s^2
   out.print_defaults(PrintOptions{}.fixed(6));
   const auto e = astro::make_elem(length(pluss::make_series({7.0e6})), number(pluss::make_series({0.1})), number(pluss::make_series({0.5})), number(pluss::make_series({7.0})), number(pluss::make_series({-1.0})), number(pluss::make_series({0.0})));
-  out.writeln("node =", flat(e.node().si_value()), " (7 - 2 pi =", 7.0 - 2.0 * std::numbers::pi, ")");
-  out.writeln("peri =", flat(e.peri().si_value()), " (2 pi - 1 =", 2.0 * std::numbers::pi - 1.0, ")");
+  out.writeln("node =", e.node().si_value(), " (7 - 2 pi =", 7.0 - 2.0 * std::numbers::pi, ")");
+  out.writeln("peri =", e.peri().si_value(), " (2 pi - 1 =", 2.0 * std::numbers::pi - 1.0, ")");
 }
 ```
 
@@ -155,11 +153,10 @@ int main() {
   const auto length = [](const pluss::Series &s) { return SeriesQuantity<common::Length>::from_si(s); };
   const auto speed = [](const pluss::Series &s) { return SeriesQuantity<common::Speed>::from_si(s); };
   const auto number = [](const pluss::Series &s) { return SeriesQuantity<common::Dimensionless>::from_si(s); };
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto mu = ScalarQuantity<astro::GravParam>::from_si(3.986004418e14);  // the Earth, in m^3/s^2
   out.print_defaults(PrintOptions{}.fixed(2));
   const auto e = astro::make_elem(length(pluss::make_series({-2.0e7})), number(pluss::make_series({1.5})), number(pluss::make_series({0.3})), number(pluss::make_series({0.0})), number(pluss::make_series({0.0})), number(pluss::make_series({0.4})));
-  out.writeln("axis (km) =", flat(e.axis().si_value().div(1000.0)), " ecc =", flat(e.ecc().si_value()), " periapsis (km) =", flat(astro::peri(e).si_value().div(1000.0)));
+  out.writeln("axis (km) =", e.axis().si_value().div(1000.0), " ecc =", e.ecc().si_value(), " periapsis (km) =", astro::peri(e).si_value().div(1000.0));
 }
 ```
 
@@ -192,7 +189,6 @@ int main() {
   const auto length = [](const pluss::Series &s) { return SeriesQuantity<common::Length>::from_si(s); };
   const auto speed = [](const pluss::Series &s) { return SeriesQuantity<common::Speed>::from_si(s); };
   const auto number = [](const pluss::Series &s) { return SeriesQuantity<common::Dimensionless>::from_si(s); };
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto mu = ScalarQuantity<astro::GravParam>::from_si(3.986004418e14);  // the Earth, in m^3/s^2
   const auto zero = number(pluss::make_series({0.0}));
   try {

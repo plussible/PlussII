@@ -12,5 +12,5 @@ int main() {
   const auto stress = tis::uniaxial_stress(tis::neo_hookean(mu), lambda);
   out.writeln("shape =", stress.sizes());
   for (int i = 0; i < 3; ++i)
-    out.writeln("mu =", mu.select(0, i).items<double>(), " stress =", stress.select(0, i).items<double>());
+    out.writeln("mu =", mu.select(0, i), " stress =", stress.select(0, i));
 }

@@ -61,8 +61,8 @@ int main() {
   out.print_defaults(PrintOptions{}.fixed(6));
   const auto n0 = pluss::make_series({100.0});
   const auto t = pluss::make_series({0.0, 1.0, 2.0, 3.0});
-  out.writeln("t =", t.items<double>());
-  out.writeln("n =", growth::exponential(n0.mul(t.mul(0.0).add(1.0)), std::log(2.0), t).items<double>());
+  out.writeln("t =", t);
+  out.writeln("n =", growth::exponential(n0.mul(t.mul(0.0).add(1.0)), std::log(2.0), t));
 }
 ```
 
@@ -93,7 +93,7 @@ int main() {
   const double half_life = std::log(2.0) / -r;
   const auto n = growth::exponential(pluss::make_series({80.0}), r, half_life);
   out.writeln("half-life =", half_life);
-  out.writeln("n at the half-life =", n.items<double>(), " (half of 80)");
+  out.writeln("n at the half-life =", n, " (half of 80)");
 }
 ```
 
@@ -122,8 +122,8 @@ int main() {
   out.print_defaults(PrintOptions{}.fixed(4));
   const auto n0 = pluss::make_series({10.0, 10.0, 10.0});
   const auto r = pluss::make_series({-0.2, 0.0, 0.2});
-  out.writeln("r      =", r.items<double>());
-  out.writeln("n(5)   =", growth::exponential(n0, r, 5.0).items<double>());
+  out.writeln("r      =", r);
+  out.writeln("n(5)   =", growth::exponential(n0, r, 5.0));
 }
 ```
 

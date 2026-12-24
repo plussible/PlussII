@@ -67,7 +67,7 @@ int main() {
   out.print_defaults(PrintOptions{}.fixed(6));
   const auto one = pluss::make_series({1.0});
   const auto p = bd::quasi_extinction_cdf(one.mul(0.275), one.mul(0.25), one.mul(std::log(5.0)), one.mul(2.0));
-  out.writeln("P =", p.items<double>());
+  out.writeln("P =", p);
 }
 ```
 
@@ -96,8 +96,8 @@ int main() {
   const auto t = pluss::make_series({1.0, 5.0, 20.0, 100.0, 1000.0});
   const auto one = t.mul(0.0).add(1.0);
   const auto p = bd::quasi_extinction_cdf(one.mul(0.05), one.mul(0.04), one.mul(std::log(5.0)), t);
-  out.writeln("t =", t.items<double>());
-  out.writeln("P =", p.items<double>());
+  out.writeln("t =", t);
+  out.writeln("P =", p);
   out.writeln("ultimate =", std::exp(-2.0 * 0.05 * std::log(5.0) / 0.04));
 }
 ```
@@ -129,7 +129,7 @@ int main() {
   const auto one = pluss::make_series({1.0});
   const auto t = pluss::make_series({10.0, 100.0, 1000.0});
   const auto ones = t.mul(0.0).add(1.0);
-  out.writeln("P(t = 10, 100, 1000) =", bd::quasi_extinction_cdf(ones.mul(-0.05), ones.mul(0.04), ones.mul(std::log(5.0)), t).items<double>());
+  out.writeln("P(t = 10, 100, 1000) =", bd::quasi_extinction_cdf(ones.mul(-0.05), ones.mul(0.04), ones.mul(std::log(5.0)), t));
   try {
     bd::quasi_extinction_cdf(one, one.mul(0.0), one, one);
   } catch (const pluss::Error &e) {

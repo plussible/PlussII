@@ -13,7 +13,6 @@ int main() {
   namespace cr = chemistry::crystallization;
   namespace dynamics = pluss::subsp::natsci::common::dynamics;
   namespace pbe = pluss::subsp::natsci::common::population_balance;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto f64 = pluss::ScalarType::Float64;
   const double kb = cr::boltzmann();
   // a continuous crystallizer: residence time 600 s, feed 5 and saturation 2 kg/m^3, growth G = 1e-6 (c - c_sat), birth B = 1e10 (c - c_sat) mu_3
@@ -43,9 +42,9 @@ int main() {
   const auto n = cr::exponential_density(centres, s.n0, s.growth, 600.0);
   const auto state = s.concentration.unsqueeze(0).unite(std::vector<pluss::Series>{n}, 0);
   const auto rate = cr::pbe_rate(state, grid, p);
-  out.writeln("rate of the concentration =", flat(rate.select(0, 0))[0]);
+  out.writeln("rate of the concentration =", rate.select(0, 0).reshape({-1}).select(0, 0));
   const auto rel = rate.slice(0, 1, 81, 1).div(n).mul(600.0);
-  out.writeln("rate / (n / tau) in the first three bins =", flat(rel.slice(0, 0, 3, 1)));
-  out.writeln("rate / (n / tau) in the last bin =", flat(rel.slice(0, 79, 80, 1))[0]);
-  out.writeln("largest |rate / (n / tau)| in the other bins =", flat(rel.slice(0, 3, 79, 1).abs().amax())[0]);
+  out.writeln("rate / (n / tau) in the first three bins =", rel.slice(0, 0, 3, 1));
+  out.writeln("rate / (n / tau) in the last bin =", rel.slice(0, 79, 80, 1).reshape({-1}).select(0, 0));
+  out.writeln("largest |rate / (n / tau)| in the other bins =", rel.slice(0, 3, 79, 1).abs().amax().reshape({-1}).select(0, 0));
 }

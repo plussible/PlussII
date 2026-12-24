@@ -14,7 +14,7 @@ int main() {
   const auto m = met::elementary_modes(net);
   out.writeln("modes shape =", m.sizes());
   for (int i = 0; i < 2; ++i)
-    out.writeln(m.select(0, i).items<double>());
+    out.writeln(m.select(0, i));
   out.print_defaults(PrintOptions{}.sci(1));
   out.writeln("largest imbalance S v =", m.matmul(stoich.t()).abs().amax().item<double>());
 }

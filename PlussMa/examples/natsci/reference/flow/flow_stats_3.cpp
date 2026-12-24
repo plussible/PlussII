@@ -13,7 +13,6 @@ int main() {
   namespace spatial = common::spatial;
   using common::ScalarQuantity;
   using common::SeriesQuantity;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto density = ScalarQuantity<fluids::Density>::from_si(1.0);
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
   const auto pair = [](const pluss::Series &a, const pluss::Series &b) { return a.unsqueeze(0).unite(std::vector<pluss::Series>{b.unsqueeze(0)}, 0); };
@@ -36,5 +35,5 @@ int main() {
   const fluids::BodyFn body = [push](ScalarQuantity<common::Time>, const fluids::IncompressibleState &) { return SeriesQuantity<common::Acceleration>::from_si(push); };
   out.print_defaults(PrintOptions{}.fixed(5));
   const auto st = fluids::flow_stats(state.velocity(), grid, bounds, density, viscosity);
-  out.writeln("kinetic mean =", flat(st.kinetic_mean.si_value()), " largest speed =", flat(st.speed_max.si_value()), " dissipation mean =", flat(st.dissipation_mean.si_value()));
+  out.writeln("kinetic mean =", st.kinetic_mean.si_value(), " largest speed =", st.speed_max.si_value(), " dissipation mean =", st.dissipation_mean.si_value());
 }

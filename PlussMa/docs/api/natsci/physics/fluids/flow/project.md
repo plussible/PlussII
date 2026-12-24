@@ -114,7 +114,6 @@ int main() {
   using common::ScalarQuantity;
   using common::SeriesQuantity;
   const double two_pi = 2.0 * std::numbers::pi;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto density = ScalarQuantity<fluids::Density>::from_si(1.0);
   const auto viscosity = ScalarQuantity<fluids::KinematicViscosity>::from_si(0.1);
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
@@ -156,14 +155,14 @@ int main() {
   options.poisson.solve.relative_tolerance = 1e-12;
   options.poisson.solve.max_iterations = 400;
   const auto r = fluids::project(st, grid, density, seconds(0.1), options);
-  out.writeln("divergence before =", flat(r.before.max_abs.si_value()), " after =", flat(r.after.max_abs.si_value()), " converged =", flat(r.converged.to(pluss::ScalarType::Float64)));
+  out.writeln("divergence before =", r.before.max_abs.si_value(), " after =", r.after.max_abs.si_value(), " converged =", r.converged.to(pluss::ScalarType::Float64));
 }
 ```
 
 Output
 
 ```text
-divergence before = [5.904e-01]  after = [3.331e-15]  converged = [1.000e+00]
+divergence before = 5.904e-01  after = 3.331e-15  converged = [[1.000e+00]]
 ```
 <!-- /example -->
 
@@ -189,7 +188,6 @@ int main() {
   using common::ScalarQuantity;
   using common::SeriesQuantity;
   const double two_pi = 2.0 * std::numbers::pi;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto density = ScalarQuantity<fluids::Density>::from_si(1.0);
   const auto viscosity = ScalarQuantity<fluids::KinematicViscosity>::from_si(0.1);
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
@@ -228,7 +226,7 @@ int main() {
   options.poisson.solve.relative_tolerance = 1e-12;
   options.poisson.solve.max_iterations = 400;
   const auto r = fluids::project(st, grid, density, seconds(0.1), options);
-  out.writeln("largest change of the velocity =", flat(r.state.velocity().si_value().sub(st.velocity().si_value()).abs().amax())[0], " largest correction =", flat(r.pressure_correction.si_value().abs().amax())[0]);
+  out.writeln("largest change of the velocity =", r.state.velocity().si_value().sub(st.velocity().si_value()).abs().amax().reshape({-1}).select(0, 0), " largest correction =", r.pressure_correction.si_value().abs().amax().reshape({-1}).select(0, 0));
 }
 ```
 
@@ -260,7 +258,6 @@ int main() {
   namespace spatial = common::spatial;
   using common::ScalarQuantity;
   using common::SeriesQuantity;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto density = ScalarQuantity<fluids::Density>::from_si(1.0);
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };
   const auto pair = [](const pluss::Series &a, const pluss::Series &b) { return a.unsqueeze(0).unite(std::vector<pluss::Series>{b.unsqueeze(0)}, 0); };
@@ -295,14 +292,14 @@ int main() {
   options.poisson.solve.check_interval = 1;
   options.poisson.mean_tolerance = 1e-12;
   const auto r = fluids::project(st, closed, walls, density, seconds(0.1), options);
-  out.writeln("divergence before =", flat(r.before.max_abs.si_value()), " after =", flat(r.after.max_abs.si_value()), " converged =", flat(r.converged.to(pluss::ScalarType::Float64)));
+  out.writeln("divergence before =", r.before.max_abs.si_value(), " after =", r.after.max_abs.si_value(), " converged =", r.converged.to(pluss::ScalarType::Float64));
 }
 ```
 
 Output
 
 ```text
-divergence before = [1.191e+01]  after = [7.017e-14]  converged = [1.000e+00]
+divergence before = 1.191e+01  after = 7.017e-14  converged = [[1.000e+00]]
 ```
 <!-- /example -->
 
@@ -328,7 +325,6 @@ int main() {
   using common::ScalarQuantity;
   using common::SeriesQuantity;
   const double two_pi = 2.0 * std::numbers::pi;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto density = ScalarQuantity<fluids::Density>::from_si(1.0);
   const auto viscosity = ScalarQuantity<fluids::KinematicViscosity>::from_si(0.1);
   const auto seconds = [](double v) { return ScalarQuantity<common::Time>::from_si(v); };

@@ -16,6 +16,6 @@ int main() {
   const auto limit = pluss::make_series({1.0, 0.0, 0.0, 0.0}).unsqueeze(0);
   const met::Network lanes{.stoichiometry = stoich, .lower = net.lower.unsqueeze(0).expand({4, 4}).contiguous(), .upper = upper.mul(limit.neg().add(1.0)).add(uptake.unsqueeze(-1).mul(limit))};
   const auto s = met::flux_balance(lanes, export_flux.unsqueeze(0).expand({4, 4}).contiguous());
-  out.writeln("uptake limit =", uptake.items<double>());
-  out.writeln("optimum      =", s.objective.items<double>());
+  out.writeln("uptake limit =", uptake);
+  out.writeln("optimum      =", s.objective);
 }

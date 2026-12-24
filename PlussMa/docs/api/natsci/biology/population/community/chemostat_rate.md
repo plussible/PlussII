@@ -80,8 +80,8 @@ int main() {
   const auto rstar = com::r_star(mu_max, half, mortality);
   const auto n = rstar.neg().add(supply).mul(dilution * 0.5 / 0.2);
   const auto state = pluss::series::unite({rstar, n}, -1);
-  out.writeln("R* =", rstar.items<double>(), " N* =", n.items<double>());
-  out.writeln("rates at equilibrium =", com::chemostat_rate(state, dilution, supply, mu_max, half, mortality, yield).items<double>());
+  out.writeln("R* =", rstar, " N* =", n);
+  out.writeln("rates at equilibrium =", com::chemostat_rate(state, dilution, supply, mu_max, half, mortality, yield));
 }
 ```
 
@@ -110,9 +110,9 @@ int main() {
   out.print_defaults(PrintOptions{}.fixed(4));
   const auto mu_max = pluss::make_series({1.0}), half = pluss::make_series({2.0}), mortality = pluss::make_series({0.2}), yield = pluss::make_series({0.5});
   const auto state = pluss::make_series({0.0, 0.1, 5.0, 0.1, 5.0, 0.0}).reshape({3, 2});
-  out.writeln("rates (R = 0, N = 0.1)  =", com::chemostat_rate(state, 0.2, 10.0, mu_max, half, mortality, yield).select(0, 0).items<double>());
-  out.writeln("rates (R = 5, N = 0.1)  =", com::chemostat_rate(state, 0.2, 10.0, mu_max, half, mortality, yield).select(0, 1).items<double>());
-  out.writeln("rates (R = 5, N = 0.0)  =", com::chemostat_rate(state, 0.2, 10.0, mu_max, half, mortality, yield).select(0, 2).items<double>());
+  out.writeln("rates (R = 0, N = 0.1)  =", com::chemostat_rate(state, 0.2, 10.0, mu_max, half, mortality, yield).select(0, 0));
+  out.writeln("rates (R = 5, N = 0.1)  =", com::chemostat_rate(state, 0.2, 10.0, mu_max, half, mortality, yield).select(0, 1));
+  out.writeln("rates (R = 5, N = 0.0)  =", com::chemostat_rate(state, 0.2, 10.0, mu_max, half, mortality, yield).select(0, 2));
 }
 ```
 
@@ -141,11 +141,11 @@ int main() {
   OutputEngine out;
   out.print_defaults(PrintOptions{}.fixed(4));
   const auto mu_max = pluss::make_series({1.0, 0.8}), half = pluss::make_series({2.0, 1.0}), mortality = pluss::make_series({0.2, 0.2}), yield = pluss::make_series({0.5, 0.5});
-  out.writeln("R* =", com::r_star(mu_max, half, mortality).items<double>());
+  out.writeln("R* =", com::r_star(mu_max, half, mortality));
   auto state = pluss::make_series({5.0, 0.5, 0.5});
   for (int step = 0; step <= 60000; ++step) {
     if (step % 15000 == 0)
-      out.writeln("t =", step * 0.01, " state =", state.items<double>());
+      out.writeln("t =", step * 0.01, " state =", state);
     state = state.add(com::chemostat_rate(state, 0.2, 10.0, mu_max, half, mortality, yield).mul(0.01));
   }
 }

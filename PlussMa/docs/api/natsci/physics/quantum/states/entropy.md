@@ -55,7 +55,6 @@ using namespace pluss::tils;
 
 int main() {
   OutputEngine out;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto R = [](const pluss::Series &re) { return pluss::series::complex(re, pluss::series::zeros_like(re)); };  // a real array as complex amplitudes
   const auto C = [](const pluss::Series &re, const pluss::Series &im) { return pluss::series::complex(re, im); };
   const double s = std::sqrt(0.5);
@@ -69,14 +68,14 @@ int main() {
   const auto bell = quantum::ket(R(pluss::series::make({s, 0.0, 0.0, s})), {2, 2});  // (|00> + |11>) / sqrt 2
   out.print_defaults(PrintOptions{}.fixed(6));
   const auto mixed = quantum::op(eye2.value().mul(0.5));
-  out.writeln("pure =", flat(quantum::entropy(quantum::density(plus)).abs()), " mixed =", flat(quantum::entropy(mixed)));
+  out.writeln("pure =", quantum::entropy(quantum::density(plus)).abs(), " mixed =", quantum::entropy(mixed));
 }
 ```
 
 Output
 
 ```text
-pure = [0.000000]  mixed = [1.000000]
+pure = 0.000000  mixed = 1.000000
 ```
 <!-- /example -->
 
@@ -97,7 +96,6 @@ using namespace pluss::tils;
 
 int main() {
   OutputEngine out;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto R = [](const pluss::Series &re) { return pluss::series::complex(re, pluss::series::zeros_like(re)); };  // a real array as complex amplitudes
   const auto C = [](const pluss::Series &re, const pluss::Series &im) { return pluss::series::complex(re, im); };
   const double s = std::sqrt(0.5);
@@ -110,14 +108,14 @@ int main() {
   const auto plus = quantum::ket(R(pluss::series::make({s, s})));        // (|0> + |1>) / sqrt 2
   const auto bell = quantum::ket(R(pluss::series::make({s, 0.0, 0.0, s})), {2, 2});  // (|00> + |11>) / sqrt 2
   out.print_defaults(PrintOptions{}.fixed(6));
-  out.writeln("entropy of one qubit =", flat(quantum::entropy(quantum::partial_trace(quantum::density(bell), {0}))), " bits");
+  out.writeln("entropy of one qubit =", quantum::entropy(quantum::partial_trace(quantum::density(bell), {0})), " bits");
 }
 ```
 
 Output
 
 ```text
-entropy of one qubit = [1.000000]  bits
+entropy of one qubit = 1.000000  bits
 ```
 <!-- /example -->
 
@@ -138,7 +136,6 @@ using namespace pluss::tils;
 
 int main() {
   OutputEngine out;
-  const auto flat = [](const pluss::Series &s) { return s.reshape({s.numel()}).items<double>(); };
   const auto R = [](const pluss::Series &re) { return pluss::series::complex(re, pluss::series::zeros_like(re)); };  // a real array as complex amplitudes
   const auto C = [](const pluss::Series &re, const pluss::Series &im) { return pluss::series::complex(re, im); };
   const double s = std::sqrt(0.5);
@@ -152,14 +149,14 @@ int main() {
   const auto bell = quantum::ket(R(pluss::series::make({s, 0.0, 0.0, s})), {2, 2});  // (|00> + |11>) / sqrt 2
   out.print_defaults(PrintOptions{}.fixed(6));
   const auto mixed = quantum::op(eye2.value().mul(0.5));
-  out.writeln("entropy =", flat(quantum::entropy(mixed, std::numbers::e)), " ln 2 =", std::log(2.0));
+  out.writeln("entropy =", quantum::entropy(mixed, std::numbers::e), " ln 2 =", std::log(2.0));
 }
 ```
 
 Output
 
 ```text
-entropy = [0.693147]  ln 2 = 0.693147
+entropy = 0.693147  ln 2 = 0.693147
 ```
 <!-- /example -->
 
