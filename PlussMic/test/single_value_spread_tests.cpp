@@ -1146,3 +1146,34 @@ TEST_CASE("extract and a regex test over many rows follow each cell", "[extract]
     if (ok[static_cast<std::size_t>(i)]) CHECK(has.as_series().host<bool>()[static_cast<std::size_t>(i)] == (i % 7 != 0));
   }
 }
+
+TEST_CASE("diff of a column follows each pair of cells, with and without a mask", "[diff]") {
+  using pluss::table::Shelf;
+  const double nan = std::numeric_limits<double>::quiet_NaN();
+  std::vector<double> v;
+  std::vector<bool> ok;
+  for (int i = 0; i < 5000; ++i) {
+    v.push_back(i % 97 == 5 ? nan : std::sin(i * 0.3) * 10.0 + i);
+    ok.push_back(i % 31 != 7);
+  }
+  for (const bool masked : {false, true}) {
+    const Shelf s = masked ? Shelf(pluss::make_series(v), pluss::make_series(ok)) : Shelf(pluss::make_series(v));
+    for (const std::int64_t p : {1, 3, -2, 6000}) {
+      const auto out = s.ts().diff(p);
+      const auto got = out.as_series().host<double>();
+      for (std::int64_t i = 0; i < 5000; ++i) {
+        const auto j = i - p;
+        const bool in = j >= 0 && j < 5000;
+        bool present = in && (!masked || (ok[static_cast<std::size_t>(i)] && ok[static_cast<std::size_t>(j)]));
+        double want = 0.0;
+        if (present) {
+          want = v[static_cast<std::size_t>(i)] - v[static_cast<std::size_t>(j)];
+          present = want == want;
+        }
+        CAPTURE(masked, p, i);
+        CHECK(pluss::table::detail::valid_at(out, i) == present);
+        if (present) CHECK(got[static_cast<std::size_t>(i)] == want);
+      }
+    }
+  }
+}

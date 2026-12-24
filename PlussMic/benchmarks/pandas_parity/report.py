@@ -293,6 +293,14 @@ SPEED_BEFORE = [  # (family, group, op, PlussMic ms, pandas ms) of the first run
     # sixth pass: the ratios of the run that came before it
     ("text", "series", "has__regex", 98.541, 46.6641),
     ("text", "series", "extract__plain", 229.004, 117.9927),
+    # seventh pass: the ratios of the run that came before it
+    ("window", "series", "lag__one", 0.574, 0.6742),
+    ("window", "series", "lag__five", 1.446, 0.6678),
+    ("window", "series", "lead__one", 1.546, 0.7275),
+    ("window", "series", "diff__three", 1.086, 0.6944),
+    ("window", "frame", "lag__one", 1.882, 0.3721),
+    ("window", "frame", "lead__five", 1.896, 0.3708),
+    ("window", "frame", "diff__one", 1.132, 0.9804),
     # window family: the ratios of its first run
     ("window", "series", "lag__one", 14.809, 0.6595),
     ("window", "series", "lag__five", 14.686, 0.6715),
@@ -568,11 +576,18 @@ and a plain loop of it on one thread takes about 190 ms for these 200,000 cells,
 a regex, 0.8 to 1.3 times) are bound by that engine, which a different engine would have to replace. The earlier suspects `isnat` and `sum` came out
 as noise: in repeated runs they sit between 0.9 and 2.1 times, with the machine load changing the result more than the code.
 
-Calls still more than twice as slow as pandas:
+A seventh pass took the shifts. A shifted column was slow for two reasons. The loop that copied the values and set the flags in one go ran four times
+slower whenever the new column and the flags landed at addresses a page apart (the processor then treats a store and a later load as the same
+address), which made the call take 0.5 ms or 2 ms depending on where the memory happened to be. It is now a block copy of the values followed by the
+flags of each block, read while the block is still in the cache, and the difference of two cells is a subtraction loop followed by a flag loop in the
+same way. The second reason was in the table calls: each column was made on another thread, and a column made on another thread is freed on the calling
+thread, so the library never reused its buffer and every call paid for fresh memory. The columns of a table are now made one after another, and a table
+costs the sum of its columns (a column of `lag` takes 0.3 ms, a table of two takes 0.56 ms). All 531 comparisons still agree.
 
-- `lag` and `lead` of a table (and `diff` of a table, about 2 times): on a single column the ratio of these calls moves between 0.85 and 2.2 from run to
-  run on a machine that is not idle, while a table is two passes, one per column, and pandas shifts the table as one block in about 0.4 ms. Running the two columns side by side did not change
-  the time, and the cause is not isolated. Repeated in one process the table call takes about 0.9 ms at best and 1.4 ms on average.
+No call is more than twice as slow as pandas now. The calls that stay near pandas, and are bound by what they do, are:
+
+- The regex calls `count`, `replace` and `split`, 0.8 to 1.3 times: they are bound by the standard regular-expression engine.
+- `lag` and `lead` of a table, 1.5 times: pandas shifts the table as one block in 0.4 ms, and PlussMic makes each column and its flags.
 
 ## Reproduce
 

@@ -63,9 +63,9 @@ not compared yet, and 83 have no pandas counterpart (the full list, with the pan
 ## Summary
 
 Across 531 calls, 531 agree and 0 do not. The largest relative difference among calls that have values to compare is 4.5e-10 (`rolling var`).
-PlussMic was faster in 466 calls, up to two times slower in 61, and more than two times slower in 4. The widest gap is
-`lead five` on a table, at 5.1 times the pandas time, so it is the first call to examine.
-The slowest ten calls are `lead five` (5.1 times), `lag one` (5.1 times), `lag five` (2.2 times), `lead one` (2.1 times), `merge` (1.9 times), `fillinvalid plain` (1.9 times), `csmax plain` (1.7 times), `csmin plain` (1.7 times), `put scalar` (1.7 times), `sum` (1.7 times).
+PlussMic was faster in 471 calls, up to two times slower in 60, and more than two times slower in 0. The widest gap is
+`merge` on a table, at 1.9 times the pandas time, so it is the first call to examine.
+The slowest ten calls are `merge` (1.9 times), `fillinvalid plain` (1.9 times), `csmax plain` (1.7 times), `csmin plain` (1.7 times), `put scalar` (1.7 times), `sum` (1.7 times), `ndistinct plain` (1.6 times), `any false` (1.6 times), `radd scalar` (1.6 times), `rdiv scalar` (1.5 times).
 
 ## Where the two libraries differ by design
 
@@ -1273,40 +1273,40 @@ is pandas's `adjust=False` and `ignore_nulls` is `ignore_na=True`. The frame cal
 
 | Call | Object | pandas (ms) | PlussMic (ms) | PlussMic divided by pandas |
 | --- | --- | --- | --- | --- |
-| `lag one` | single column | 0.67 | 0.57 | 0.85 |
-| `lag five` | single column | 0.67 | 1.45 | 2.17 |
-| `lead one` | single column | 0.73 | 1.55 | 2.13 |
-| `lead five` | single column | 0.67 | 0.58 | 0.86 |
-| `diff three` | single column | 0.69 | 1.09 | 1.56 |
-| `returns positive` | single column | 4.44 | 1.29 | 0.29 |
-| `returns five` | single column | 4.71 | 1.28 | 0.27 |
-| `log_returns positive` | single column | 4.26 | 4.19 | 0.98 |
-| `rolling sum` | single column | 10.45 | 10.72 | 1.03 |
-| `rolling min` | single column | 13.45 | 6.16 | 0.46 |
-| `rolling max` | single column | 13.27 | 6.24 | 0.47 |
-| `rolling std` | single column | 17.77 | 13.09 | 0.74 |
-| `rolling var` | single column | 16.45 | 13.17 | 0.80 |
-| `rolling mean_wide` | single column | 10.00 | 10.69 | 1.07 |
-| `rolling sum_min_count` | single column | 10.37 | 10.69 | 1.03 |
-| `expanding mean` | single column | 7.79 | 6.48 | 0.83 |
-| `expanding sum` | single column | 7.70 | 6.73 | 0.87 |
-| `expanding max` | single column | 11.35 | 6.11 | 0.54 |
-| `ewm std` | single column | 9.45 | 3.25 | 0.34 |
-| `ewm var` | single column | 8.09 | 2.93 | 0.36 |
-| `ewm not_adjusted` | single column | 6.69 | 5.51 | 0.82 |
-| `ewm ignore_nulls` | single column | 6.62 | 2.32 | 0.35 |
-| `ewm alpha_large` | single column | 6.75 | 2.37 | 0.35 |
-| `lag one` | table | 0.37 | 1.88 | 5.06 |
-| `lead five` | table | 0.37 | 1.90 | 5.11 |
-| `diff one` | table | 0.98 | 1.13 | 1.15 |
-| `returns positive` | table | 9.53 | 1.34 | 0.14 |
-| `log_returns positive` | table | 8.68 | 4.23 | 0.49 |
-| `rolling mean` | table | 21.33 | 21.56 | 1.01 |
-| `rolling sum` | table | 21.62 | 21.42 | 0.99 |
-| `rolling min` | table | 28.26 | 12.51 | 0.44 |
-| `rolling max` | table | 28.06 | 13.35 | 0.48 |
-| `expanding mean` | table | 16.61 | 12.86 | 0.77 |
-| `ewm mean` | table | 13.80 | 4.78 | 0.35 |
+| `lag one` | single column | 0.76 | 0.32 | 0.42 |
+| `lag five` | single column | 0.66 | 0.30 | 0.46 |
+| `lead one` | single column | 0.68 | 0.29 | 0.42 |
+| `lead five` | single column | 0.71 | 0.30 | 0.42 |
+| `diff three` | single column | 0.71 | 0.49 | 0.69 |
+| `returns positive` | single column | 4.27 | 1.36 | 0.32 |
+| `returns five` | single column | 4.09 | 1.35 | 0.33 |
+| `log_returns positive` | single column | 4.30 | 4.21 | 0.98 |
+| `rolling sum` | single column | 10.19 | 10.65 | 1.05 |
+| `rolling min` | single column | 13.29 | 6.06 | 0.46 |
+| `rolling max` | single column | 12.90 | 6.35 | 0.49 |
+| `rolling std` | single column | 17.31 | 13.10 | 0.76 |
+| `rolling var` | single column | 16.25 | 13.08 | 0.81 |
+| `rolling mean_wide` | single column | 10.24 | 10.68 | 1.04 |
+| `rolling sum_min_count` | single column | 10.15 | 10.70 | 1.05 |
+| `expanding mean` | single column | 7.54 | 6.50 | 0.86 |
+| `expanding sum` | single column | 7.50 | 6.48 | 0.86 |
+| `expanding max` | single column | 10.97 | 6.13 | 0.56 |
+| `ewm std` | single column | 9.15 | 3.23 | 0.35 |
+| `ewm var` | single column | 7.95 | 2.98 | 0.37 |
+| `ewm not_adjusted` | single column | 6.52 | 5.51 | 0.84 |
+| `ewm ignore_nulls` | single column | 6.40 | 2.32 | 0.36 |
+| `ewm alpha_large` | single column | 6.35 | 2.37 | 0.37 |
+| `lag one` | table | 0.37 | 0.56 | 1.50 |
+| `lead five` | table | 0.38 | 0.58 | 1.54 |
+| `diff one` | table | 0.96 | 0.80 | 0.83 |
+| `returns positive` | table | 9.22 | 2.70 | 0.29 |
+| `log_returns positive` | table | 8.77 | 8.37 | 0.95 |
+| `rolling mean` | table | 21.96 | 21.48 | 0.98 |
+| `rolling sum` | table | 22.00 | 21.49 | 0.98 |
+| `rolling min` | table | 28.64 | 12.50 | 0.44 |
+| `rolling max` | table | 27.73 | 13.10 | 0.47 |
+| `expanding mean` | table | 17.04 | 13.11 | 0.77 |
+| `ewm mean` | table | 14.87 | 4.74 | 0.32 |
 
 
 ## Differences found and fixed
@@ -1426,29 +1426,36 @@ rows in this report are from the run after the fixes. Table 20 lists the ratio (
 | group | series | `transform__specs` | 2.2 | 0.28 | 44.83 | 5.22 |
 | text | series | `has__regex` | 2.1 | 0.58 | 98.54 | 27.33 |
 | text | series | `extract__plain` | 1.9 | 0.65 | 229.00 | 75.66 |
-| window | series | `lag__one` | 22.5 | 0.85 | 14.81 | 0.57 |
-| window | series | `lag__five` | 21.9 | 2.17 | 14.69 | 1.45 |
-| window | series | `lead__one` | 22.5 | 2.13 | 14.66 | 1.55 |
-| window | series | `lead__five` | 22.5 | 0.86 | 14.65 | 0.58 |
-| window | series | `diff__three` | 1.6 | 1.56 | 1.08 | 1.09 |
-| window | series | `returns__positive` | 5.1 | 0.29 | 17.25 | 1.29 |
-| window | series | `returns__five` | 5.1 | 0.27 | 17.28 | 1.28 |
-| window | series | `log_returns__positive` | 5.2 | 0.98 | 19.27 | 4.19 |
-| window | series | `rolling__min` | 2.2 | 0.46 | 27.08 | 6.16 |
-| window | series | `rolling__max` | 2.4 | 0.47 | 27.03 | 6.24 |
-| window | series | `rolling__std` | 2.7 | 0.74 | 43.37 | 13.09 |
-| window | series | `rolling__var` | 2.9 | 0.80 | 42.92 | 13.17 |
-| window | series | `expanding__max` | 2.5 | 0.54 | 28.01 | 6.11 |
-| window | series | `ewm__std` | 4.6 | 0.34 | 42.31 | 3.25 |
-| window | series | `ewm__var` | 5.3 | 0.36 | 41.87 | 2.93 |
-| window | series | `ewm__not_adjusted` | 1.6 | 0.82 | 10.57 | 5.51 |
-| window | frame | `lag__one` | 78.1 | 5.06 | 28.70 | 1.88 |
-| window | frame | `lead__five` | 78.3 | 5.11 | 29.11 | 1.90 |
-| window | frame | `diff__one` | 1.9 | 1.15 | 1.89 | 1.13 |
-| window | frame | `returns__positive` | 3.7 | 0.14 | 34.44 | 1.34 |
-| window | frame | `log_returns__positive` | 4.4 | 0.49 | 38.70 | 4.23 |
-| window | frame | `rolling__min` | 1.9 | 0.44 | 53.67 | 12.51 |
-| window | frame | `rolling__max` | 2.0 | 0.48 | 54.31 | 13.35 |
+| window | series | `lag__one` | 0.9 | 0.42 | 0.57 | 0.32 |
+| window | series | `lag__five` | 2.2 | 0.46 | 1.45 | 0.30 |
+| window | series | `lead__one` | 2.1 | 0.42 | 1.55 | 0.29 |
+| window | series | `diff__three` | 1.6 | 0.69 | 1.09 | 0.49 |
+| window | frame | `lag__one` | 5.1 | 1.50 | 1.88 | 0.56 |
+| window | frame | `lead__five` | 5.1 | 1.54 | 1.90 | 0.58 |
+| window | frame | `diff__one` | 1.2 | 0.83 | 1.13 | 0.80 |
+| window | series | `lag__one` | 22.5 | 0.42 | 14.81 | 0.32 |
+| window | series | `lag__five` | 21.9 | 0.46 | 14.69 | 0.30 |
+| window | series | `lead__one` | 22.5 | 0.42 | 14.66 | 0.29 |
+| window | series | `lead__five` | 22.5 | 0.42 | 14.65 | 0.30 |
+| window | series | `diff__three` | 1.6 | 0.69 | 1.08 | 0.49 |
+| window | series | `returns__positive` | 5.1 | 0.32 | 17.25 | 1.36 |
+| window | series | `returns__five` | 5.1 | 0.33 | 17.28 | 1.35 |
+| window | series | `log_returns__positive` | 5.2 | 0.98 | 19.27 | 4.21 |
+| window | series | `rolling__min` | 2.2 | 0.46 | 27.08 | 6.06 |
+| window | series | `rolling__max` | 2.4 | 0.49 | 27.03 | 6.35 |
+| window | series | `rolling__std` | 2.7 | 0.76 | 43.37 | 13.10 |
+| window | series | `rolling__var` | 2.9 | 0.81 | 42.92 | 13.08 |
+| window | series | `expanding__max` | 2.5 | 0.56 | 28.01 | 6.13 |
+| window | series | `ewm__std` | 4.6 | 0.35 | 42.31 | 3.23 |
+| window | series | `ewm__var` | 5.3 | 0.37 | 41.87 | 2.98 |
+| window | series | `ewm__not_adjusted` | 1.6 | 0.84 | 10.57 | 5.51 |
+| window | frame | `lag__one` | 78.1 | 1.50 | 28.70 | 0.56 |
+| window | frame | `lead__five` | 78.3 | 1.54 | 29.11 | 0.58 |
+| window | frame | `diff__one` | 1.9 | 0.83 | 1.89 | 0.80 |
+| window | frame | `returns__positive` | 3.7 | 0.29 | 34.44 | 2.70 |
+| window | frame | `log_returns__positive` | 4.4 | 0.95 | 38.70 | 8.37 |
+| window | frame | `rolling__min` | 1.9 | 0.44 | 53.67 | 12.50 |
+| window | frame | `rolling__max` | 2.0 | 0.47 | 54.31 | 13.10 |
 
 The causes were these.
 
@@ -1526,11 +1533,18 @@ and a plain loop of it on one thread takes about 190 ms for these 200,000 cells,
 a regex, 0.8 to 1.3 times) are bound by that engine, which a different engine would have to replace. The earlier suspects `isnat` and `sum` came out
 as noise: in repeated runs they sit between 0.9 and 2.1 times, with the machine load changing the result more than the code.
 
-Calls still more than twice as slow as pandas:
+A seventh pass took the shifts. A shifted column was slow for two reasons. The loop that copied the values and set the flags in one go ran four times
+slower whenever the new column and the flags landed at addresses a page apart (the processor then treats a store and a later load as the same
+address), which made the call take 0.5 ms or 2 ms depending on where the memory happened to be. It is now a block copy of the values followed by the
+flags of each block, read while the block is still in the cache, and the difference of two cells is a subtraction loop followed by a flag loop in the
+same way. The second reason was in the table calls: each column was made on another thread, and a column made on another thread is freed on the calling
+thread, so the library never reused its buffer and every call paid for fresh memory. The columns of a table are now made one after another, and a table
+costs the sum of its columns (a column of `lag` takes 0.3 ms, a table of two takes 0.56 ms). All 531 comparisons still agree.
 
-- `lag` and `lead` of a table (and `diff` of a table, about 2 times): on a single column the ratio of these calls moves between 0.85 and 2.2 from run to
-  run on a machine that is not idle, while a table is two passes, one per column, and pandas shifts the table as one block in about 0.4 ms. Running the two columns side by side did not change
-  the time, and the cause is not isolated. Repeated in one process the table call takes about 0.9 ms at best and 1.4 ms on average.
+No call is more than twice as slow as pandas now. The calls that stay near pandas, and are bound by what they do, are:
+
+- The regex calls `count`, `replace` and `split`, 0.8 to 1.3 times: they are bound by the standard regular-expression engine.
+- `lag` and `lead` of a table, 1.5 times: pandas shifts the table as one block in 0.4 ms, and PlussMic makes each column and its flags.
 
 ## Reproduce
 

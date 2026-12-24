@@ -4419,10 +4419,20 @@ bool shifted_cells_(const pluss::Series& raw, const Shelf& base, std::int64_t pe
     const auto kept = n - shift;
     const auto first = periods >= 0 ? shift : std::int64_t{0};
     const auto source = periods >= 0 ? std::int64_t{0} : shift;
-    for (std::int64_t i = 0; i < kept; ++i) {
-      const double v = x[source + i];
-      y[first + i] = v;
-      f[first + i] = (v == v) & (ok == nullptr || ok[source + i]);
+    // Blocks small enough to stay in the cache: each is copied, then its flags are read from the copy, so the column is read once and the
+    // loop does not store to and load from addresses that differ by a multiple of the page size (which slows it down by a factor of four).
+    constexpr std::int64_t kBlock = 2048;
+    for (std::int64_t at = 0; at < kept; at += kBlock) {
+      const auto length = std::min(kBlock, kept - at);
+      std::memcpy(y + first + at, x + source + at, static_cast<std::size_t>(length) * sizeof(double));
+      const double* copied = y + first + at;
+      bool* flag = f + first + at;
+      if (ok == nullptr) {
+        for (std::int64_t i = 0; i < length; ++i) flag[i] = copied[i] == copied[i];
+      } else {
+        const bool* seen = ok + source + at;
+        for (std::int64_t i = 0; i < length; ++i) flag[i] = (copied[i] == copied[i]) & seen[i];
+      }
     }
     for (std::int64_t i = 0; i < first; ++i) {
       y[i] = nan;
@@ -4521,19 +4531,51 @@ Shelf TimeSeriesAccessor::diff(std::int64_t periods) const {
       auto out = pluss::series::empty({n}, pluss::codem::ScalarType::Float64);
       auto* y = reinterpret_cast<double*>(out.raw_data());
       const double nan = std::numeric_limits<double>::quiet_NaN();
-      bool any_nan = false;
-      for (std::int64_t i = 0; i < n; ++i) {
-        const auto j = i - periods;
-        double d = nan;
-        if (j >= 0 && j < n && (ok == nullptr || (ok[i] && ok[j]))) d = x[i] - x[j];
-        y[i] = d;
-        any_nan = any_nan || d != d;
+      {
+        // The cells that have a partner are one subtraction each, the others are NaN; a cell is present when its result is not NaN and, with a mask, neither cell is masked.
+        // The subtraction and the flags are separate loops over blocks that stay in the cache, so each one vectorises.
+        const auto shift = std::min<std::int64_t>(std::abs(periods), n);
+        const auto first = periods >= 0 ? shift : std::int64_t{0};
+        const auto kept = n - shift;
+        const auto from = periods >= 0 ? std::int64_t{0} : shift;  // the cell the partner of the first kept cell is
+        auto flags = pluss::series::empty({n}, pluss::codem::ScalarType::Bool);
+        auto* f = reinterpret_cast<bool*>(flags.raw_data());
+        for (std::int64_t i = 0; i < first; ++i) {
+          y[i] = nan;
+          f[i] = false;
+        }
+        for (std::int64_t i = first + kept; i < n; ++i) {
+          y[i] = nan;
+          f[i] = false;
+        }
+        constexpr std::int64_t kBlock = 2048;
+        bool any_gap = shift > 0;
+        for (std::int64_t at = 0; at < kept; at += kBlock) {
+          const auto length = std::min(kBlock, kept - at);
+          const double* now = x + first + at;
+          const double* partner = x + from + at;
+          double* result = y + first + at;
+          bool* flag = f + first + at;
+          for (std::int64_t i = 0; i < length; ++i) result[i] = now[i] - partner[i];
+          bool clean = true;
+          if (ok == nullptr) {
+            for (std::int64_t i = 0; i < length; ++i) {
+              flag[i] = result[i] == result[i];
+              clean = clean & flag[i];
+            }
+          } else {
+            const bool* seen_now = ok + first + at;
+            const bool* seen_partner = ok + from + at;
+            for (std::int64_t i = 0; i < length; ++i) {
+              flag[i] = (result[i] == result[i]) & seen_now[i] & seen_partner[i];
+              result[i] = flag[i] ? result[i] : nan;  // a cell that uses a masked cell reads as NaN
+              clean = clean & flag[i];
+            }
+          }
+          any_gap = any_gap || !clean;
+        }
+        return any_gap ? Shelf(out, flags) : Shelf(out);
       }
-      if (!any_nan) return Shelf(out);
-      auto flags = pluss::series::empty({n}, pluss::codem::ScalarType::Bool);
-      auto* f = reinterpret_cast<bool*>(flags.raw_data());
-      for (std::int64_t i = 0; i < n; ++i) f[i] = y[i] == y[i];
-      return Shelf(out, flags);
     }
   }
   return ts_result_shelf_(pluss::subsp::stats::ts::diff(masked_series_payload_("diff"), periods));

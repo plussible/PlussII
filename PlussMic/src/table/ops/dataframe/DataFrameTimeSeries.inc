@@ -454,23 +454,14 @@ DataFrameTsAccessor DataFrame::ts(const TsOptions& options) const {
   return DataFrameTsAccessor(*this, normalize_ts_features_(*this, {}, "DataFrame::ts"), options);
 }
 
-// The result of a Shelf call on each of the features, in order. The features are independent, so columns that live on the CPU are
-// worked side by side when the table is large enough to pay for it.
+// The result of a Shelf call on each of the features, in order. The calls here are one pass over a column, bound by writing the new column, and
+// a column made on another thread is freed on this one, so its buffer is never reused: run side by side they took twice as long as one
+// after another. They stay on the calling thread.
 template <typename Call>
 std::vector<std::pair<std::string, Shelf>> per_feature_shelves_(const DataFrame& frame, const std::vector<std::string>& names, Call call) {
-  std::vector<Shelf> columns(names.size());
-  const auto rows = frame.ncases();
-  bool on_cpu = true;
-  for (const auto& name : names) on_cpu = on_cpu && frame.features(name).as_series().platform() == pluss::codem::Platform::CPU;
-  const auto work = [&](std::int64_t k) { columns[static_cast<std::size_t>(k)] = call(frame.features(names[static_cast<std::size_t>(k)])); };
-  if (on_cpu) {
-    pluss::mic::for_each_piece(static_cast<std::int64_t>(names.size()), static_cast<std::int64_t>(names.size()) * rows, rows, work);
-  } else {
-    for (std::size_t k = 0; k < names.size(); ++k) work(static_cast<std::int64_t>(k));
-  }
   std::vector<std::pair<std::string, Shelf>> out;
   out.reserve(names.size());
-  for (std::size_t k = 0; k < names.size(); ++k) out.emplace_back(names[k], std::move(columns[k]));
+  for (const auto& name : names) out.emplace_back(name, call(frame.features(name)));
   return out;
 }
 
