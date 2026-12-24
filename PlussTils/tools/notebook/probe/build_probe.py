@@ -35,20 +35,12 @@ if done.returncode:
     sys.exit(1)
 resource = subprocess.run([compiler, "-print-resource-dir"], capture_output=True, text=True).stdout.strip()
 base = ["-std=c++20", "-fms-runtime-lib=dll", "-fno-threadsafe-statics", "-w", "-D_CRT_SECURE_NO_WARNINGS", "-resource-dir", resource]
-cells = ['#include <iostream>\n#include <stdexcept>\n#include <string>\nnamespace std { class _Facet_base; void __cdecl _Facet_Register(_Facet_base*) {} }\n#include <cstdlib>\nvoid operator delete(void* p, std::size_t) noexcept { std::free(p); }\nint kept = 5;\nstd::cout << "hello " << kept << std::endl;',
-         'try { throw std::runtime_error("inner"); } catch (const std::exception& e) { std::cout << "inner caught " << e.what() << std::endl; }',
-         'throw std::runtime_error("boom");',
-         'std::cout << "kept still " << kept << std::endl;',
-         'struct Own { int x; };',
-         'try { throw 3; } catch (int v) { std::cout << "int worked " << v << std::endl; }',
-         'try { throw std::runtime_error("r"); } catch (const std::runtime_error& e) { std::cout << "runtime_error caught" << std::endl; }',
-         'try { std::_Xout_of_range("oops"); } catch (const std::out_of_range& e) { std::cout << "library throw, exact type caught: " << e.what() << std::endl; }',
-         'try { std::_Xout_of_range("oops2"); } catch (const std::exception& e) { std::cout << "library throw, base caught: " << e.what() << std::endl; }',
-         'try { std::_Xout_of_range("oops3"); } catch (std::out_of_range e) { std::cout << "library throw, by value: " << e.what() << std::endl; }',
-         'throw 7;',
-         'try { throw 3; } catch (...) { std::cout << "catch-all worked" << std::endl; }',
-         'try { throw 3; } catch (int v) { std::cout << "int worked " << v << std::endl; }',
-         'std::cout << "after " << kept << std::endl;']
+cells = ['#include <iostream>\n#include <stdexcept>\n#include <string>\n#include <cstdlib>\nnamespace std { class _Facet_base; void __cdecl _Facet_Register(_Facet_base*) {} }\nvoid operator delete(void* p, std::size_t) noexcept { std::free(p); }\nint kept = 5;\nstd::cout << "hello " << kept << std::endl;',
+         'void probe() { void* frame = __builtin_frame_address(0); try { throw 3; } catch (int v) { std::cout << "frame " << frame << " &v " << (void*)&v << " v " << v << std::endl; } }',
+         'probe();',
+         'void probe2() { void* frame = __builtin_frame_address(0); try { throw std::out_of_range("x"); } catch (const std::out_of_range& e) { std::cout << "frame " << frame << " &e " << (void*)&e << " ref " << (void*)(&e) << std::endl; } }',
+         'probe2();',
+         'std::cout << "kept still " << kept << std::endl;']
 env = dict(os.environ)
 env["PATH"] = os.path.join(prefix, "bin") + os.pathsep + env["PATH"]
 head = "".join("%lib " + x + "\n" for x in runtime_libraries())
