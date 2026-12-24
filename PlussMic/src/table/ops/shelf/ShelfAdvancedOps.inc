@@ -141,6 +141,135 @@ Shelf indexed_numeric_window_(
         pluss::series::zeros(
             {0}, pluss::codem::ScalarType::Bool, platform));
   }
+  // Sum, mean, variance and deviation of a Float64 column on the CPU whose bounds only move forward (every moving and growing window):
+  // one pass adds the cells that enter and removes the cells that leave, with a running compensation so the result does not lose digits
+  // to the cancellation that a difference of two long prefix sums has. A column holding NaN or infinite cells keeps to the paths below.
+  const bool extreme = statistic == WindowStatistic::Minimum || statistic == WindowStatistic::Maximum;
+  if ((statistic == WindowStatistic::Sum || statistic == WindowStatistic::Mean || statistic == WindowStatistic::Var ||
+       statistic == WindowStatistic::Std || extreme) &&
+      platform == pluss::codem::Platform::CPU && dtype == pluss::codem::ScalarType::Float64 && input.dim() == 1 && input.is_contiguous() &&
+      (!detail::has_mask(source) || (detail::validity_mask(source)->is_cpu() && detail::validity_mask(source)->is_contiguous()))) {
+    bool forward = true;
+    for (std::int64_t row = 1; row < n && forward; ++row) {
+      forward = starts[static_cast<std::size_t>(row)] >= starts[static_cast<std::size_t>(row) - 1] &&
+                ends[static_cast<std::size_t>(row)] >= ends[static_cast<std::size_t>(row) - 1];
+    }
+    const auto cells = input.to(dtype).contiguous();
+    const auto* x = reinterpret_cast<const double*>(cells.raw_data());
+    pluss::Series flags = detail::has_mask(source) ? detail::validity_mask(source)->contiguous() : pluss::series::undefined();
+    const bool* ok = flags.defined() ? reinterpret_cast<const bool*>(flags.raw_data()) : nullptr;
+    bool finite = true;
+    for (std::int64_t i = 0; i < n && finite && !extreme; ++i) finite = (ok != nullptr && !ok[i]) || std::isfinite(x[i]);
+    if (forward && extreme) {
+      // Extremes: a queue of the candidate positions answers each row in constant time; a NaN cell never becomes the extreme.
+      const bool want_min = statistic == WindowStatistic::Minimum;
+      auto out = pluss::series::empty({n}, pluss::codem::ScalarType::Float64);
+      auto good = pluss::series::empty({n}, pluss::codem::ScalarType::Bool);
+      auto* y = reinterpret_cast<double*>(out.raw_data());
+      auto* g = reinterpret_cast<bool*>(good.raw_data());
+      auto queue = pluss::series::empty({n}, pluss::codem::ScalarType::Int64);
+      auto* q = reinterpret_cast<std::int64_t*>(queue.raw_data());
+      std::int64_t head = 0, tail = 0, next = 0, observed = 0, left = 0;
+      const double infinity = std::numeric_limits<double>::infinity();
+      for (std::int64_t row = 0; row < n; ++row) {
+        const auto lo = starts[static_cast<std::size_t>(row)];
+        const auto hi = ends[static_cast<std::size_t>(row)];
+        for (; next < hi; ++next) {
+          if (ok != nullptr && !ok[next]) continue;
+          ++observed;
+          const double v = x[next];
+          if (v != v) continue;
+          while (tail > head) {
+            const double back = x[q[tail - 1]];
+            if (want_min ? back >= v : back <= v) --tail; else break;
+          }
+          q[tail++] = next;
+        }
+        for (; left < lo; ++left) {
+          if (ok == nullptr || ok[left]) --observed;
+        }
+        while (tail > head && q[head] < lo) ++head;
+        const bool defined = observed >= options.min_count;
+        y[row] = defined ? (tail > head ? x[q[head]] : (want_min ? infinity : -infinity)) : 0.0;
+        g[row] = defined;
+      }
+      return Shelf(out, good);
+    }
+    if (forward && finite && !extreme) {
+      auto out = pluss::series::empty({n}, pluss::codem::ScalarType::Float64);
+      auto good = pluss::series::empty({n}, pluss::codem::ScalarType::Bool);
+      auto* y = reinterpret_cast<double*>(out.raw_data());
+      auto* g = reinterpret_cast<bool*>(good.raw_data());
+      const bool spread = statistic == WindowStatistic::Var || statistic == WindowStatistic::Std;
+      std::int64_t count = 0;
+      double total = 0.0, total_comp = 0.0, mean = 0.0, mean_comp = 0.0, ssqdm = 0.0;
+      std::int64_t entered = 0, left = 0;
+      for (std::int64_t row = 0; row < n; ++row) {
+        const auto lo = starts[static_cast<std::size_t>(row)];
+        const auto hi = ends[static_cast<std::size_t>(row)];
+        for (; entered < hi; ++entered) {
+          if (ok != nullptr && !ok[entered]) continue;
+          const double v = x[entered];
+          ++count;
+          if (spread) {
+            const double prev_mean = mean - mean_comp;
+            const double yv = v - mean_comp;
+            const double t = yv - mean;
+            mean_comp = t + mean - yv;
+            mean += t / static_cast<double>(count);
+            ssqdm += (v - prev_mean) * (v - mean);
+          } else {
+            const double yv = v - total_comp;
+            const double t = total + yv;
+            total_comp = t - total - yv;
+            total = t;
+          }
+        }
+        for (; left < lo; ++left) {
+          if (ok != nullptr && !ok[left]) continue;
+          const double v = x[left];
+          --count;
+          if (spread) {
+            if (count > 0) {
+              const double prev_mean = mean - mean_comp;
+              const double yv = v - mean_comp;
+              const double t = yv - mean;
+              mean_comp = t + mean - yv;
+              mean -= t / static_cast<double>(count);
+              ssqdm -= (v - prev_mean) * (v - mean);
+              if (ssqdm < 0.0) ssqdm = 0.0;
+            } else {
+              mean = 0.0; mean_comp = 0.0; ssqdm = 0.0;
+            }
+          } else {
+            const double yv = -v - total_comp;
+            const double t = total + yv;
+            total_comp = t - total - yv;
+            total = t;
+            if (count == 0) { total = 0.0; total_comp = 0.0; }
+          }
+        }
+        bool defined = count >= options.min_count;
+        double value = 0.0;
+        if (spread) {
+          defined = defined && (count == 1 || count > options.ddof);
+          if (defined && count == 1) {
+            value = options.ddof > 0 ? std::numeric_limits<double>::quiet_NaN() : 0.0;
+          } else if (defined) {
+            value = ssqdm / static_cast<double>(count - options.ddof);
+            if (statistic == WindowStatistic::Std) value = std::sqrt(value);
+          }
+        } else if (statistic == WindowStatistic::Sum) {
+          value = total;
+        } else {
+          value = count > 0 ? total / static_cast<double>(count) : 0.0;
+        }
+        y[row] = value;
+        g[row] = defined;
+      }
+      return Shelf(out, good);
+    }
+  }
   // Sum and mean of a Float64 column on the CPU: the prefix sums of the values and of the observed counts are built in one pass over
   // the cells and each window is the difference of two prefixes, with no intermediate Series.
   if ((statistic == WindowStatistic::Sum || statistic == WindowStatistic::Mean) && platform == pluss::codem::Platform::CPU &&
@@ -228,7 +357,45 @@ Shelf indexed_numeric_window_(
         valid.to(pluss::codem::Platform::CPU).host<bool>();
     std::vector<double> extrema(static_cast<std::size_t>(n), 0.0);
     std::vector<bool> extrema_valid(static_cast<std::size_t>(n), false);
-    for (std::int64_t row = 0; row < n; ++row) {
+    // When the bounds only move forward (every moving and growing window does), a deque of the candidate positions answers each row in
+    // amortised constant time; bounds that jump back keep to the pass over each interval.
+    bool forward = true;
+    for (std::int64_t row = 1; row < n && forward; ++row) {
+      forward = starts[static_cast<std::size_t>(row)] >= starts[static_cast<std::size_t>(row) - 1] &&
+                ends[static_cast<std::size_t>(row)] >= ends[static_cast<std::size_t>(row) - 1];
+    }
+    if (forward) {
+      const bool want_min = statistic == WindowStatistic::Minimum;
+      std::vector<std::int64_t> observed_prefix(static_cast<std::size_t>(n) + 1, 0);
+      for (std::int64_t i = 0; i < n; ++i) {
+        observed_prefix[static_cast<std::size_t>(i) + 1] = observed_prefix[static_cast<std::size_t>(i)] + (cpu_valid[static_cast<std::size_t>(i)] ? 1 : 0);
+      }
+      std::vector<std::int64_t> deque(static_cast<std::size_t>(n));
+      std::size_t head = 0, tail = 0;
+      std::int64_t next = 0;
+      for (std::int64_t row = 0; row < n; ++row) {
+        const auto lo = starts[static_cast<std::size_t>(row)];
+        const auto hi = ends[static_cast<std::size_t>(row)];
+        for (; next < hi; ++next) {
+          if (!cpu_valid[static_cast<std::size_t>(next)]) continue;
+          const double x = cpu_values[static_cast<std::size_t>(next)];
+          if (x != x) continue;  // a NaN never becomes the extreme, as in the pass over the interval
+          while (tail > head) {
+            const double back = cpu_values[static_cast<std::size_t>(deque[tail - 1])];
+            if (want_min ? back >= x : back <= x) --tail; else break;
+          }
+          deque[tail++] = next;
+        }
+        while (tail > head && deque[head] < lo) ++head;
+        const auto observed = observed_prefix[static_cast<std::size_t>(hi)] - observed_prefix[static_cast<std::size_t>(lo)];
+        if (observed >= options.min_count) {
+          extrema[static_cast<std::size_t>(row)] = tail > head ? cpu_values[static_cast<std::size_t>(deque[head])]
+                                                              : (want_min ? std::numeric_limits<double>::infinity() : -std::numeric_limits<double>::infinity());
+          extrema_valid[static_cast<std::size_t>(row)] = true;
+        }
+      }
+    }
+    for (std::int64_t row = 0; row < n && !forward; ++row) {
       double best = statistic == WindowStatistic::Minimum
                         ? std::numeric_limits<double>::infinity()
                         : -std::numeric_limits<double>::infinity();
@@ -1322,6 +1489,37 @@ Shelf exponential_mean_shelf_(
         !detail::has_mask(source),
         "Shelf::decay(adjusted=false): nullable input requires "
         "adjusted=true");
+    // On the CPU one pass keeps the running mean: a NaN cell adds nothing and the mean waits (a gap lowers the weight of what came
+    // before, unless nulls are ignored), so the cells after a NaN are not lost.
+    if (platform == pluss::codem::Platform::CPU && dtype == pluss::codem::ScalarType::Float64 && values.is_contiguous() && values.dim() == 1) {
+      const auto n = values.numel();
+      const auto* x = reinterpret_cast<const double*>(values.raw_data());
+      auto out = pluss::series::empty({n}, pluss::codem::ScalarType::Float64);
+      auto enough = pluss::series::empty({n}, pluss::codem::ScalarType::Bool);
+      auto* y = reinterpret_cast<double*>(out.raw_data());
+      auto* good = reinterpret_cast<bool*>(enough.raw_data());
+      const double beta = 1.0 - alpha;
+      double w = 0.0, old_weight = 1.0;
+      bool started = false;
+      std::int64_t seen = 0;
+      for (std::int64_t i = 0; i < n; ++i) {
+        const bool observed = x[i] == x[i];
+        if (started && (observed || !ignore_nulls)) old_weight *= beta;
+        if (observed) {
+          ++seen;
+          if (!started) {
+            w = x[i];
+            started = true;
+          } else {
+            w = (old_weight * w + alpha * x[i]) / (old_weight + alpha);
+          }
+          old_weight = 1.0;
+        }
+        y[i] = started ? w : std::numeric_limits<double>::quiet_NaN();
+        good[i] = started && seen >= min_count;
+      }
+      return Shelf(out, enough);
+    }
     auto result = ts_result_shelf_(pluss::subsp::stats::ts::ema(values, alpha));
     return detail::with_mask(result,
         count.ge(static_cast<double>(min_count)));
@@ -1383,6 +1581,59 @@ Shelf exponential_variance_shelf_(
   const auto dtype = shelf_compute_type_(source.as_series());
   const auto platform = source.as_series().platform();
   const auto values = source.as_series().to(dtype);
+  // Adjusted weights on the CPU: one pass of the recursions over the cells that are present gives the weighted sums of the centred values,
+  // of their squares, of the weights and of the squared weights, and the variance follows from them. A cell that is not present adds
+  // nothing and decays the sums unless nulls are ignored.
+  if (platform == pluss::codem::Platform::CPU && dtype == pluss::codem::ScalarType::Float64 && values.is_contiguous() && values.dim() == 1 &&
+      adjusted && alpha < 1.0 &&
+      (!detail::has_mask(source) || (detail::validity_mask(source)->is_cpu() && detail::validity_mask(source)->is_contiguous()))) {
+    const auto n = values.numel();
+    const auto* x = reinterpret_cast<const double*>(values.raw_data());
+    pluss::Series hold = detail::has_mask(source) ? detail::validity_mask(source)->contiguous() : pluss::series::undefined();
+    const bool* mask = hold.defined() ? reinterpret_cast<const bool*>(hold.raw_data()) : nullptr;
+    double total = 0.0;
+    std::int64_t present = 0;
+    for (std::int64_t i = 0; i < n; ++i) {
+      if ((mask == nullptr || mask[i]) && x[i] == x[i]) {
+        total += x[i];
+        ++present;
+      }
+    }
+    const double origin_value = present > 0 ? total / static_cast<double>(present) : 0.0;
+    const double beta = 1.0 - alpha, beta_square = beta * beta;
+    auto out = pluss::series::empty({n}, pluss::codem::ScalarType::Float64);
+    auto enough = pluss::series::empty({n}, pluss::codem::ScalarType::Bool);
+    auto* y = reinterpret_cast<double*>(out.raw_data());
+    auto* good = reinterpret_cast<bool*>(enough.raw_data());
+    double first = 0.0, second_sum = 0.0, weight = 0.0, weight_square = 0.0;
+    std::int64_t seen = 0;
+    const double nan = std::numeric_limits<double>::quiet_NaN();
+    const auto needed = std::max<std::int64_t>(min_count, 1);
+    for (std::int64_t i = 0; i < n; ++i) {
+      if ((mask == nullptr || mask[i]) && x[i] == x[i]) {
+        const double c = x[i] - origin_value;
+        first = beta * first + c;
+        second_sum = beta * second_sum + c * c;
+        weight = beta * weight + 1.0;
+        weight_square = beta_square * weight_square + 1.0;
+        ++seen;
+      } else if (!ignore_nulls) {
+        first *= beta;
+        second_sum *= beta;
+        weight *= beta;
+        weight_square *= beta_square;
+      }
+      double var = 0.0;
+      if (weight > 0.0) {
+        const double m = first / weight;
+        var = std::max(second_sum / weight - m * m, 0.0);
+        if (bias_corrected) var = seen == 1 ? nan : var * (weight * weight) / (weight * weight - weight_square);
+      }
+      y[i] = var;
+      good[i] = seen >= needed;
+    }
+    return Shelf(out, enough);
+  }
   const auto valid = shelf_valid_(source);
   const auto count = valid.to(dtype).cumsum(0);
   const auto origin =

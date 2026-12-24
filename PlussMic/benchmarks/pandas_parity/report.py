@@ -41,10 +41,15 @@ FAMILY_TITLES = {
     "missing": "Missing values, duplicates and row picking",
     "group": "Group-by",
     "sort": "Sorting",
+    "window": "Time series: shifts, returns, rolling, expanding and exponential windows",
 }
 
 # One paragraph of method for a family, written under its heading.
 FAMILY_NOTES = {
+    "window": """The window calls run on a column `a` (a missing cell in one row of 31) and on `b`, with 1,000,000 rows. A moving window of 10 rows (1,000 for
+`mean_wide`) has one observation as its least (`min_periods=1`) unless the row names `min_count`; `std` and `var` need two. The returns calls run on
+`b` shifted above zero so that the ratios and logarithms are defined. The exponential calls use `alpha` 0.1 (0.9 for `alpha_large`); `not_adjusted`
+is pandas's `adjust=False` and `ignore_nulls` is `ignore_na=True`. The frame calls run on two columns and are compared column by column.""",
     "group": """Every key has 1,000 rows. The key `k` has 1,000 values, `j` has 3, and `kn` is `k` with the missing cells of `a`. The column `mu` has one value that
 is the most common in every key, so `mode` has one answer. In `r3` two values tie exactly in every key, so `mode_ties` returns two rows per key. The group
 tables are compared after sorting both sides on the key columns, because the two libraries order the groups differently (`transform` and `filter` keep the
@@ -90,6 +95,8 @@ def methods_of(r):
             if word in op:
                 out.append("dataframe-sort/" + method)
         return out
+    if r.get("family") == "window":
+        return [("shelf-ts/" if r["group"] == "series" else "dataframe-ts/") + base]
     if r.get("family") == "group":
         return [("shelf-group/" if r["group"] == "series" else "dataframe-group/") + base]
     if r.get("family") == "text":
@@ -166,14 +173,39 @@ def coverage(rows):
     return records, summary
 
 
+# A method whose results differ from pandas is not automatically a defect. Each entry says which of the four it is, with the evidence:
+# (family, method) -> (verdict, evidence), the verdict one of "by design", "pandas quirk", "defect" (fixed with a test), "unresolved".
+# Nothing differs beyond the conventions below, so the table is empty; add an entry here when a call is found to differ.
+DIFFERENCE_VERDICTS = {}
+
+
+def verdict_of(family, method, reason, status, got):
+    """The verdict column of the coverage table: what the status means for a reader who is asking whether the library or pandas is right."""
+    if status == "no pandas equivalent":
+        return "by design: no counterpart"
+    if status == "not yet compared":
+        return "unresolved: not yet compared"
+    designs = [r for r in got if r["status"] == "match (missing by design)"]
+    if status == "compared, agrees" and not designs:
+        return "agrees"
+    if status == "compared, agrees":
+        return "agrees; by design, a missing input stays missing where pandas answers false"
+    kind, evidence = DIFFERENCE_VERDICTS.get((family, method), ("unresolved", "a difference with no verdict yet"))
+    return f"{kind}: {evidence}"
+
+
 def write_coverage(records, path):
     lines = ["# Method coverage of the pandas comparison", "",
              "Every public `Shelf` and `DataFrame` method (and the methods of their accessors) with the pandas call it is compared with, or the",
              "reason there is none. This file is written by `report.py`; the statuses come from `results.json`.", "",
-             "| Family | Method | pandas call | Status | Calls that cover it |", "| --- | --- | --- | --- | --- |"]
+             "A call that differs from pandas is not automatically a defect. The Verdict column says which it is: *agrees*; *by design* (the library",
+             "answers differently on purpose, or has no counterpart); *pandas quirk* (pandas is the odd one, with the evidence); *defect* (fixed, with a test);",
+             "or *unresolved* (not yet compared, or a difference nobody has judged).", "",
+             "| Family | Method | pandas call | Status | Verdict | Calls that cover it |", "| --- | --- | --- | --- | --- | --- |"]
     for family, directory, label, method, call, reason, status, got in records:
         used = ", ".join(f"`{r['op'].replace('__', ' ')}`" for r in got) if got else ""
-        lines.append(f"| {family} | `{method}` | {('`' + call + '`') if call else reason} | {status} | {used} |")
+        verdict = verdict_of(family, method, reason, status, got)
+        lines.append(f"| {family} | `{method}` | {('`' + call + '`') if call else reason} | {status} | {verdict} | {used} |")
     open(path, "w").write("\n".join(lines) + "\n")
 
 
@@ -258,6 +290,30 @@ SPEED_BEFORE = [  # (family, group, op, PlussMic ms, pandas ms) of the first run
     ("missing", "frame", "fillposinf__plain", 4.986, 2.8737),
     ("missing", "frame", "dropneginf__any", 8.957, 5.4222),
     ("group", "series", "transform__specs", 44.825, 20.8182),
+    # window family: the ratios of its first run
+    ("window", "series", "lag__one", 14.809, 0.6595),
+    ("window", "series", "lag__five", 14.686, 0.6715),
+    ("window", "series", "lead__one", 14.659, 0.6512),
+    ("window", "series", "lead__five", 14.648, 0.6520),
+    ("window", "series", "diff__three", 1.078, 0.6902),
+    ("window", "series", "returns__positive", 17.250, 3.3675),
+    ("window", "series", "returns__five", 17.280, 3.3989),
+    ("window", "series", "log_returns__positive", 19.273, 3.7070),
+    ("window", "series", "rolling__min", 27.080, 12.0903),
+    ("window", "series", "rolling__max", 27.028, 11.3836),
+    ("window", "series", "rolling__std", 43.368, 16.1797),
+    ("window", "series", "rolling__var", 42.918, 14.5671),
+    ("window", "series", "expanding__max", 28.012, 11.0709),
+    ("window", "series", "ewm__std", 42.308, 9.1164),
+    ("window", "series", "ewm__var", 41.872, 7.9343),
+    ("window", "series", "ewm__not_adjusted", 10.575, 6.4604),
+    ("window", "frame", "lag__one", 28.705, 0.3677),
+    ("window", "frame", "lead__five", 29.110, 0.3720),
+    ("window", "frame", "diff__one", 1.887, 0.9735),
+    ("window", "frame", "returns__positive", 34.436, 9.1953),
+    ("window", "frame", "log_returns__positive", 38.700, 8.7525),
+    ("window", "frame", "rolling__min", 53.667, 27.9459),
+    ("window", "frame", "rolling__max", 54.309, 27.2036),
 ]
 
 
@@ -491,8 +547,21 @@ over cases adds the validity flags of the features case by case; and `corr_with`
 two sets of labels hold the same numbers. The finishing steps shared by a Shelf and a DataFrame (covariance, Pearson correlation, the number of observed cells,
 the row of an extreme cell) are written once, on the Shelf side, and the DataFrame calls them per feature. All 497 comparisons still agree.
 
-One call is still more than twice as slow as pandas:
+The window family (shifts, returns, rolling, expanding and exponential windows) came in with its own findings. A moving sum, mean, variance or deviation
+was a difference of two prefix sums over the whole column, which loses digits when the values are large and sit close together: the sum and the
+variance differed from pandas by up to 5e-8 (relative), above the tolerance of 1e-8. They are now one pass that adds the cell entering the window and
+removes the cell leaving it, with a running compensation, and they agree. A moving or growing minimum and maximum keep a queue of the candidate cells
+(a growing maximum had been a pass over every window, quadratic in the length). `lag`, `lead`, `returns` and `log_returns` are one pass over the cells
+instead of building shifted copies, and an exponentially weighted mean without adjustment, which lost every cell after a NaN, now carries the mean past it
+as pandas does. An adjusted exponential variance and deviation are one pass of four running sums. The library's own `movsum`, `movvar`, `movmin` and
+`movmax` were tried first and take about 70 to 135 ms for a million cells, more than these passes and with no missing-cell handling, so the passes stay.
+All 531 comparisons agree.
 
+Calls still more than twice as slow as pandas:
+
+- `lag`, `lead` and `diff` (and the same calls on a table): each is one pass that writes a fresh column and its flags, and the call is bound by that
+  allocation and first write of about nine megabytes; the same call repeated in one process takes about a third of the time of the benchmark run. The ratio
+  moves between runs for that reason, and the cause in pandas's favour has not been isolated.
 - The regex test `has`: the pattern is run by the standard regular-expression engine, once per cell, with the cells already split into runs of rows side by
   side. A faster result needs a different regular-expression engine, not a change in how the cells are visited.
 
@@ -506,6 +575,8 @@ env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family text
 env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family calendar --rows {meta['rows']} --repeats {meta['repeats']}
 env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family missing --rows {meta['rows']} --repeats {meta['repeats']}
 env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family group --rows {meta['rows']} --repeats {meta['repeats']}
+env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family sort --rows {meta['rows']} --repeats {meta['repeats']}
+env -u PLUSS_DEPS python3 PlussMic/benchmarks/pandas_parity/run.py --family window --rows {meta['rows']} --repeats {meta['repeats']}
 python3 PlussMic/benchmarks/pandas_parity/report.py
 ```
 

@@ -211,5 +211,6 @@ int main(int argc, char** argv) {
   #include "family_missing.inc"
   #include "family_group.inc"
   #include "family_sort.inc"
+#include "family_window.inc"
   return 0;
 }

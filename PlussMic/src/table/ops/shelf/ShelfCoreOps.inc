@@ -4394,6 +4394,70 @@ Shelf ts_result_shelf_(const pluss::Series& result) {
   return Shelf(result, flagged.logical_not());
 }
 
+// A contiguous CPU column of doubles shifted by `periods` (a positive shift looks back, a negative one ahead), in one pass: kind 0 is the
+// shifted value, 1 the ratio to it minus one, 2 the log of the ratio. A cell with no source, a missing source or cell, a non-finite
+// value, and (for the ratios) a zero or, for the log, non-positive base is missing. Returns false when the column is not that shape.
+bool shifted_cells_(const pluss::Series& raw, const Shelf& base, std::int64_t periods, int kind, Shelf& result) {
+  if (!raw.is_cpu() || !raw.is_contiguous() || raw.dim() != 1 || raw.scalar_type() != pluss::codem::ScalarType::Float64) return false;
+  const auto n = raw.numel();
+  const auto* x = reinterpret_cast<const double*>(raw.raw_data());
+  pluss::Series valid_hold = pluss::series::undefined();
+  const bool* ok = nullptr;
+  if (detail::has_mask(base)) {
+    valid_hold = detail::validity_mask(base)->contiguous();
+    if (!valid_hold.is_cpu()) return false;
+    ok = reinterpret_cast<const bool*>(valid_hold.raw_data());
+  }
+  auto out = pluss::series::empty({n}, pluss::codem::ScalarType::Float64);
+  auto flags = pluss::series::empty({n}, pluss::codem::ScalarType::Bool);
+  auto* y = reinterpret_cast<double*>(out.raw_data());
+  auto* f = reinterpret_cast<bool*>(flags.raw_data());
+  const double nan = std::numeric_limits<double>::quiet_NaN();
+  if (kind == 0) {
+    // The shifted values are copied in one pass that also records which copied cells are present: not masked and not NaN.
+    const auto shift = std::min<std::int64_t>(std::abs(periods), n);
+    const auto kept = n - shift;
+    const auto first = periods >= 0 ? shift : std::int64_t{0};
+    const auto source = periods >= 0 ? std::int64_t{0} : shift;
+    for (std::int64_t i = 0; i < kept; ++i) {
+      const double v = x[source + i];
+      y[first + i] = v;
+      f[first + i] = (v == v) & (ok == nullptr || ok[source + i]);
+    }
+    for (std::int64_t i = 0; i < first; ++i) {
+      y[i] = nan;
+      f[i] = false;
+    }
+    for (std::int64_t i = first + kept; i < n; ++i) {
+      y[i] = nan;
+      f[i] = false;
+    }
+    result = Shelf(out, flags);
+    return true;
+  }
+  bool all = true;
+  for (std::int64_t i = 0; i < n; ++i) {
+    const auto j = i - periods;
+    bool good = j >= 0 && j < n && (ok == nullptr || ((kind == 0 || ok[i]) && ok[j]));
+    double v = nan;
+    if (good) {
+      const double a = x[i], b = x[j];
+      if (kind == 0) {
+        v = b;
+        good = b == b;
+      } else {
+        good = std::isfinite(a) && std::isfinite(b) && (kind == 1 ? b != 0.0 : (a > 0.0 && b > 0.0));
+        if (good) v = kind == 1 ? a / b - 1.0 : std::log(a / b);
+      }
+    }
+    y[i] = v;
+    f[i] = good;
+    all = all && good;
+  }
+  result = all ? Shelf(out) : Shelf(out, flags);
+  return true;
+}
+
 const pluss::Series& TimeSeriesAccessor::series_payload_(const char* op) const {
   PLUSS_CHECK(base_.defined(), std::string("TimeSeriesAccessor::") + op + ": source Shelf is undefined");
   PLUSS_CHECK(base_.kind() == ShelfKind::Series, std::string("TimeSeriesAccessor::") + op + ": source must be Series");
@@ -4431,10 +4495,12 @@ pluss::Series TimeSeriesAccessor::masked_series_payload_(const char* op) const {
 }
 
 Shelf TimeSeriesAccessor::returns(std::int64_t periods) const {
+  if (Shelf fast; periods != 0 && shifted_cells_(series_payload_("returns"), base_, periods, 1, fast)) return fast;
   return ts_result_shelf_(pluss::subsp::stats::ts::returns(masked_series_payload_("returns"), periods));
 }
 
 Shelf TimeSeriesAccessor::log_returns(std::int64_t periods) const {
+  if (Shelf fast; periods != 0 && shifted_cells_(series_payload_("log_returns"), base_, periods, 2, fast)) return fast;
   return ts_result_shelf_(pluss::subsp::stats::ts::log_returns(masked_series_payload_("log_returns"), periods));
 }
 
@@ -4474,10 +4540,12 @@ Shelf TimeSeriesAccessor::diff(std::int64_t periods) const {
 }
 
 Shelf TimeSeriesAccessor::lag(std::int64_t periods) const {
+  if (Shelf fast; shifted_cells_(series_payload_("lag"), base_, periods, 0, fast)) return fast;
   return ts_result_shelf_(pluss::subsp::stats::ts::lag(masked_series_payload_("lag"), periods));
 }
 
 Shelf TimeSeriesAccessor::lead(std::int64_t periods) const {
+  if (Shelf fast; shifted_cells_(series_payload_("lead"), base_, -periods, 0, fast)) return fast;
   return ts_result_shelf_(pluss::subsp::stats::ts::lead(masked_series_payload_("lead"), periods));
 }
 

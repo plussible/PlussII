@@ -86,12 +86,48 @@ def pandas_ops(an, b, k, family="core"):
         ("frame", "rank"): lambda: frm(ab.rank()), ("frame", "drop_duplicates"): lambda: frm(df.drop_duplicates(subset=["k"])),
     }
     return {"core": lambda: core, "elementwise": lambda: elementwise_ops(an, b, k), "reductions": lambda: reduction_ops(an, b, k),
-            "text": lambda: text_ops(an, b, k), "calendar": lambda: calendar_ops(an, b, k), "missing": lambda: missing_ops(an, b, k), "group": lambda: group_ops(an, b, k), "sort": lambda: sort_ops(an, b, k)}[family]()
+            "text": lambda: text_ops(an, b, k), "calendar": lambda: calendar_ops(an, b, k), "missing": lambda: missing_ops(an, b, k), "group": lambda: group_ops(an, b, k), "sort": lambda: sort_ops(an, b, k), "window": lambda: window_ops(an, b, k)}[family]()
 
 
 class Lazy:
     def __init__(self, resolve):
         self.resolve = resolve
+
+
+def window_ops(an, b, k):
+    s, sb = pd.Series(an), pd.Series(b)
+    above = sb.abs() + 1.0
+    ab = pd.DataFrame({"a": an, "b": b})
+    above2 = pd.DataFrame({"a": above.to_numpy(), "b": (above * 2.0).to_numpy()})
+    ser = lambda x: {"value": np.asarray(x, dtype=np.float64)}
+    frm = lambda d: {c: d[c].to_numpy(dtype=np.float64) for c in d.columns}
+    ops = {}
+    S = lambda name, fn: ops.__setitem__(("series", name), fn)
+    F = lambda name, fn: ops.__setitem__(("frame", name), fn)
+    one = dict(min_periods=1)
+    S("lag__one", lambda: ser(s.shift(1))); S("lag__five", lambda: ser(s.shift(5)))
+    S("lead__one", lambda: ser(s.shift(-1))); S("lead__five", lambda: ser(s.shift(-5)))
+    S("diff__three", lambda: ser(s.diff(3)))
+    S("returns__positive", lambda: ser(above.pct_change())); S("returns__five", lambda: ser(above.pct_change(5)))
+    S("log_returns__positive", lambda: ser(np.log(above).diff()))
+    S("rolling__sum", lambda: ser(s.rolling(10, **one).sum()))
+    S("rolling__min", lambda: ser(s.rolling(10, **one).min())); S("rolling__max", lambda: ser(s.rolling(10, **one).max()))
+    S("rolling__std", lambda: ser(s.rolling(10, min_periods=2).std())); S("rolling__var", lambda: ser(s.rolling(10, min_periods=2).var()))
+    S("rolling__mean_wide", lambda: ser(s.rolling(1000, **one).mean()))
+    S("rolling__sum_min_count", lambda: ser(s.rolling(10, min_periods=8).sum()))
+    S("expanding__mean", lambda: ser(s.expanding(**one).mean())); S("expanding__sum", lambda: ser(s.expanding(**one).sum()))
+    S("expanding__max", lambda: ser(s.expanding(**one).max()))
+    S("ewm__std", lambda: ser(sb.ewm(alpha=0.1).std())); S("ewm__var", lambda: ser(sb.ewm(alpha=0.1).var()))
+    S("ewm__not_adjusted", lambda: ser(sb.ewm(alpha=0.1, adjust=False).mean()))
+    S("ewm__ignore_nulls", lambda: ser(s.ewm(alpha=0.1, ignore_na=True).mean()))
+    S("ewm__alpha_large", lambda: ser(s.ewm(alpha=0.9).mean()))
+    F("lag__one", lambda: frm(ab.shift(1))); F("lead__five", lambda: frm(ab.shift(-5))); F("diff__one", lambda: frm(ab.diff()))
+    F("returns__positive", lambda: frm(above2.pct_change())); F("log_returns__positive", lambda: frm(np.log(above2).diff()))
+    F("rolling__mean", lambda: frm(ab.rolling(10, **one).mean())); F("rolling__sum", lambda: frm(ab.rolling(10, **one).sum()))
+    F("rolling__min", lambda: frm(ab.rolling(10, **one).min())); F("rolling__max", lambda: frm(ab.rolling(10, **one).max()))
+    F("expanding__mean", lambda: frm(ab.expanding(**one).mean()))
+    F("ewm__mean", lambda: frm(ab.ewm(alpha=0.1).mean()))
+    return ops
 
 
 def sort_ops(an, b, k):

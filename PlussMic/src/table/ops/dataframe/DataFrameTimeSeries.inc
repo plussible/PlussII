@@ -454,48 +454,48 @@ DataFrameTsAccessor DataFrame::ts(const TsOptions& options) const {
   return DataFrameTsAccessor(*this, normalize_ts_features_(*this, {}, "DataFrame::ts"), options);
 }
 
-DataFrame DataFrameTsAccessor::returns(std::int64_t periods) const {
-  std::vector<std::pair<std::string, Shelf>> out;
-  out.reserve(features_.size());
-  for (const auto& name : features_) {
-    out.emplace_back(name, frame_.features(name).ts().returns(periods));
+// The result of a Shelf call on each of the features, in order. The features are independent, so columns that live on the CPU are
+// worked side by side when the table is large enough to pay for it.
+template <typename Call>
+std::vector<std::pair<std::string, Shelf>> per_feature_shelves_(const DataFrame& frame, const std::vector<std::string>& names, Call call) {
+  std::vector<Shelf> columns(names.size());
+  const auto rows = frame.ncases();
+  bool on_cpu = true;
+  for (const auto& name : names) on_cpu = on_cpu && frame.features(name).as_series().platform() == pluss::codem::Platform::CPU;
+  const auto work = [&](std::int64_t k) { columns[static_cast<std::size_t>(k)] = call(frame.features(names[static_cast<std::size_t>(k)])); };
+  if (on_cpu) {
+    pluss::mic::for_each_piece(static_cast<std::int64_t>(names.size()), static_cast<std::int64_t>(names.size()) * rows, rows, work);
+  } else {
+    for (std::size_t k = 0; k < names.size(); ++k) work(static_cast<std::int64_t>(k));
   }
+  std::vector<std::pair<std::string, Shelf>> out;
+  out.reserve(names.size());
+  for (std::size_t k = 0; k < names.size(); ++k) out.emplace_back(names[k], std::move(columns[k]));
+  return out;
+}
+
+DataFrame DataFrameTsAccessor::returns(std::int64_t periods) const {
+  auto out = per_feature_shelves_(frame_, features_, [&](const Shelf& column) { return column.ts().returns(periods); });
   return make_frame_from_columns_(std::move(out), frame_.labels().values());
 }
 
 DataFrame DataFrameTsAccessor::log_returns(std::int64_t periods) const {
-  std::vector<std::pair<std::string, Shelf>> out;
-  out.reserve(features_.size());
-  for (const auto& name : features_) {
-    out.emplace_back(name, frame_.features(name).ts().log_returns(periods));
-  }
+  auto out = per_feature_shelves_(frame_, features_, [&](const Shelf& column) { return column.ts().log_returns(periods); });
   return make_frame_from_columns_(std::move(out), frame_.labels().values());
 }
 
 DataFrame DataFrameTsAccessor::diff(std::int64_t periods) const {
-  std::vector<std::pair<std::string, Shelf>> out;
-  out.reserve(features_.size());
-  for (const auto& name : features_) {
-    out.emplace_back(name, frame_.features(name).ts().diff(periods));
-  }
+  auto out = per_feature_shelves_(frame_, features_, [&](const Shelf& column) { return column.ts().diff(periods); });
   return make_frame_from_columns_(std::move(out), frame_.labels().values());
 }
 
 DataFrame DataFrameTsAccessor::lag(std::int64_t periods) const {
-  std::vector<std::pair<std::string, Shelf>> out;
-  out.reserve(features_.size());
-  for (const auto& name : features_) {
-    out.emplace_back(name, frame_.features(name).ts().lag(periods));
-  }
+  auto out = per_feature_shelves_(frame_, features_, [&](const Shelf& column) { return column.ts().lag(periods); });
   return make_frame_from_columns_(std::move(out), frame_.labels().values());
 }
 
 DataFrame DataFrameTsAccessor::lead(std::int64_t periods) const {
-  std::vector<std::pair<std::string, Shelf>> out;
-  out.reserve(features_.size());
-  for (const auto& name : features_) {
-    out.emplace_back(name, frame_.features(name).ts().lead(periods));
-  }
+  auto out = per_feature_shelves_(frame_, features_, [&](const Shelf& column) { return column.ts().lead(periods); });
   return make_frame_from_columns_(std::move(out), frame_.labels().values());
 }
 

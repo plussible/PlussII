@@ -930,3 +930,191 @@ TEST_CASE("counts of NaN and infinite cells, and frames with equal case labels",
   REQUIRE(cw.size() == 2);
   CHECK(cw[0] == Catch::Approx(-1.0));
 }
+
+TEST_CASE("rolling and expanding extremes match a pass over each window", "[rolling][expanding]") {
+  using pluss::table::Shelf;
+  using pluss::table::WindowStatistic;
+  std::vector<double> v;
+  std::vector<bool> ok;
+  for (int i = 0; i < 400; ++i) {
+    v.push_back(std::sin(i * 0.37) * 50.0 + (i % 11));
+    ok.push_back(i % 9 != 4);
+  }
+  const Shelf s(pluss::make_series(v), pluss::make_series(ok));
+  for (const auto stat : {WindowStatistic::Minimum, WindowStatistic::Maximum}) {
+    const bool want_min = stat == WindowStatistic::Minimum;
+    for (const std::int64_t window : {1, 3, 10, 57}) {
+      const auto out = s.ts().rolling(window, stat, pluss::table::WindowOptions{.min_count = 2});
+      const auto got = out.as_series().host<double>();
+      for (std::int64_t i = 0; i < 400; ++i) {
+        double best = want_min ? 1e300 : -1e300;
+        int seen = 0;
+        for (std::int64_t j = std::max<std::int64_t>(0, i - window + 1); j <= i; ++j) {
+          if (!ok[static_cast<std::size_t>(j)]) continue;
+          ++seen;
+          best = want_min ? std::min(best, v[static_cast<std::size_t>(j)]) : std::max(best, v[static_cast<std::size_t>(j)]);
+        }
+        CHECK(pluss::table::detail::valid_at(out, i) == (seen >= 2));
+        if (seen >= 2) CHECK(got[static_cast<std::size_t>(i)] == best);
+      }
+    }
+    const auto grown = s.ts().expanding(stat).as_series().host<double>();
+    double best = want_min ? 1e300 : -1e300;
+    for (std::size_t i = 0; i < 400; ++i) {
+      if (ok[i]) best = want_min ? std::min(best, v[i]) : std::max(best, v[i]);
+      if (i > 4) CHECK(grown[i] == best);
+    }
+  }
+}
+
+TEST_CASE("rolling and expanding sums and spreads match a direct pass over each window", "[rolling][expanding]") {
+  using pluss::table::Shelf;
+  using pluss::table::WindowStatistic;
+  std::vector<double> v;
+  std::vector<bool> ok;
+  for (int i = 0; i < 600; ++i) {
+    v.push_back(1.0e7 + std::sin(i * 0.61) * 3.0 + (i % 7) * 0.25);
+    ok.push_back(i % 13 != 5);
+  }
+  const Shelf s(pluss::make_series(v), pluss::make_series(ok));
+  for (const std::int64_t window : {2, 10, 41}) {
+    const auto sum = s.ts().rolling(window, WindowStatistic::Sum, pluss::table::WindowOptions{.min_count = 3});
+    const auto mean = s.ts().rolling(window, WindowStatistic::Mean, pluss::table::WindowOptions{.min_count = 3});
+    const auto var = s.ts().rolling(window, WindowStatistic::Var, pluss::table::WindowOptions{.min_count = 3});
+    const auto sd = s.ts().rolling(window, WindowStatistic::Std, pluss::table::WindowOptions{.min_count = 3});
+    const auto gs = sum.as_series().host<double>(), gm = mean.as_series().host<double>(), gv = var.as_series().host<double>(),
+               gd = sd.as_series().host<double>();
+    for (std::int64_t i = 0; i < 600; ++i) {
+      std::vector<double> in;
+      for (std::int64_t j = std::max<std::int64_t>(0, i - window + 1); j <= i; ++j)
+        if (ok[static_cast<std::size_t>(j)]) in.push_back(v[static_cast<std::size_t>(j)]);
+      const bool defined = in.size() >= 3;
+      CHECK(pluss::table::detail::valid_at(sum, i) == defined);
+      CHECK(pluss::table::detail::valid_at(var, i) == defined);
+      if (!defined) continue;
+      long double t = 0;
+      for (double x : in) t += x;
+      const long double m = t / in.size();
+      long double q = 0;
+      for (double x : in) q += (x - m) * (x - m);
+      const double want_var = static_cast<double>(q / (in.size() - 1));
+      const auto k = static_cast<std::size_t>(i);
+      CHECK(std::abs(gs[k] - static_cast<double>(t)) <= 1e-9 * std::abs(static_cast<double>(t)));
+      CHECK(std::abs(gm[k] - static_cast<double>(m)) <= 1e-9 * std::abs(static_cast<double>(m)));
+      CHECK(std::abs(gv[k] - want_var) <= 1e-6 * want_var + 1e-9);
+      CHECK(std::abs(gd[k] - std::sqrt(want_var)) <= 1e-6 * std::sqrt(want_var) + 1e-9);
+    }
+  }
+}
+
+TEST_CASE("lag, lead, returns and log returns follow the shifted cell, one pass", "[shift][returns]") {
+  using pluss::table::Shelf;
+  std::vector<double> v;
+  std::vector<bool> ok;
+  for (int i = 0; i < 120; ++i) {
+    v.push_back(i == 30 ? 0.0 : i == 50 ? -2.0 : i == 70 ? std::numeric_limits<double>::quiet_NaN() : 1.0 + (i % 17) * 0.5);
+    ok.push_back(i % 23 != 9);
+  }
+  const Shelf s(pluss::make_series(v), pluss::make_series(ok));
+  for (const std::int64_t p : {1, 5, -1, -4}) {
+    const auto lag = s.ts().lag(p), lead = s.ts().lead(p), ret = s.ts().returns(p), lg = s.ts().log_returns(p);
+    const auto vl = lag.as_series().host<double>(), vd = lead.as_series().host<double>(), vr = ret.as_series().host<double>(),
+               vg = lg.as_series().host<double>();
+    for (std::int64_t i = 0; i < 120; ++i) {
+      const auto at = [&](std::int64_t k) { return k >= 0 && k < 120 && ok[static_cast<std::size_t>(k)]; };
+      const auto val = [&](std::int64_t k) { return v[static_cast<std::size_t>(k)]; };
+      const auto k = static_cast<std::size_t>(i);
+      const bool have = at(i) && at(i - p);
+      const bool lag_ok = at(i - p) && val(i - p) == val(i - p);
+      CHECK(pluss::table::detail::valid_at(lag, i) == lag_ok);
+      if (lag_ok) CHECK(vl[k] == val(i - p));
+      const bool lead_ok = at(i + p) && val(i + p) == val(i + p);
+      CHECK(pluss::table::detail::valid_at(lead, i) == lead_ok);
+      if (lead_ok) CHECK(vd[k] == val(i + p));
+      const bool r_ok = have && std::isfinite(val(i)) && std::isfinite(val(i - p)) && val(i - p) != 0.0;
+      CHECK(pluss::table::detail::valid_at(ret, i) == r_ok);
+      if (r_ok) CHECK(vr[k] == val(i) / val(i - p) - 1.0);
+      const bool g_ok = have && std::isfinite(val(i)) && std::isfinite(val(i - p)) && val(i) > 0.0 && val(i - p) > 0.0;
+      CHECK(pluss::table::detail::valid_at(lg, i) == g_ok);
+      if (g_ok) CHECK(vg[k] == std::log(val(i) / val(i - p)));
+    }
+  }
+}
+
+TEST_CASE("exponential mean without adjustment carries over NaN cells", "[ewm][missing]") {
+  using pluss::table::Shelf;
+  using pluss::table::WindowStatistic;
+  const double nan = std::numeric_limits<double>::quiet_NaN();
+  const std::vector<double> v{nan, nan, 4.0, 6.0, nan, nan, nan, 1.0, 2.0, nan, 8.0};
+  const Shelf s(pluss::make_series(v));
+  const double alpha = 0.3, beta = 0.7;
+  const auto out = s.ts().ewm(alpha, WindowStatistic::Mean, false);
+  const auto got = out.as_series().host<double>();
+  double w = 0.0;
+  bool started = false;
+  int gap = 0;
+  for (std::size_t i = 0; i < v.size(); ++i) {
+    if (v[i] == v[i]) {
+      w = started ? (std::pow(beta, gap + 1) * w + alpha * v[i]) / (std::pow(beta, gap + 1) + alpha) : v[i];
+      started = true;
+      gap = 0;
+    } else if (started) {
+      ++gap;
+    }
+    CHECK(pluss::table::detail::valid_at(out, static_cast<std::int64_t>(i)) == started);
+    if (started) CHECK(got[i] == Catch::Approx(w).epsilon(1e-12));
+  }
+}
+
+TEST_CASE("an adjusted exponential variance is the weighted variance of the observed cells", "[ewm][spread]") {
+  using pluss::table::Shelf;
+  using pluss::table::WindowStatistic;
+  std::vector<double> v;
+  std::vector<bool> ok;
+  for (int i = 0; i < 90; ++i) {
+    v.push_back(2.0e3 + std::sin(i * 0.8) * 9.0 + (i % 5));
+    ok.push_back(i % 11 != 3);
+  }
+  const Shelf s(pluss::make_series(v), pluss::make_series(ok));
+  const double alpha = 0.2, beta = 0.8;
+  for (const bool ignore : {false, true}) {
+    for (const bool corrected : {false, true}) {
+      const auto out = s.ts().ewm(alpha, WindowStatistic::Var, true, corrected, 1, ignore);
+      const auto got = out.as_series().host<double>();
+      for (std::size_t i = 0; i < v.size(); ++i) {
+        long double sw = 0, sw2 = 0, sx = 0;
+        int seen = 0;
+        int age = 0;
+        for (std::size_t k = i + 1; k-- > 0;) {
+          if (!ok[k]) {
+            if (!ignore) ++age;
+            continue;
+          }
+          const long double w = std::pow(beta, age);
+          sw += w;
+          sw2 += w * w;
+          sx += w * v[k];
+          ++seen;
+          ++age;
+        }
+        if (seen == 0) continue;
+        const long double m = sx / sw;
+        long double q = 0;
+        age = 0;
+        for (std::size_t k = i + 1; k-- > 0;) {
+          if (!ok[k]) {
+            if (!ignore) ++age;
+            continue;
+          }
+          q += std::pow(beta, age) * (v[k] - m) * (v[k] - m);
+          ++age;
+        }
+        double want = static_cast<double>(q / sw);
+        if (corrected) want = seen == 1 ? std::numeric_limits<double>::quiet_NaN() : static_cast<double>(want * sw * sw / (sw * sw - sw2));
+        CAPTURE(i, ignore, corrected);
+        if (want != want) CHECK(got[i] != got[i]);
+        else CHECK(got[i] == Catch::Approx(want).epsilon(1e-9).margin(1e-9));
+      }
+    }
+  }
+}
