@@ -146,6 +146,12 @@ void operator delete(void* p, std::align_val_t) noexcept { _aligned_free(p); }
 void operator delete[](void* p, std::align_val_t) noexcept { _aligned_free(p); }
 void operator delete(void* p, std::size_t, std::align_val_t) noexcept { _aligned_free(p); }
 void operator delete[](void* p, std::size_t, std::align_val_t) noexcept { _aligned_free(p); }
+#include <fcntl.h>
+#include <io.h>
+#include <stdio.h>
+// What a cell prints reaches the kernel byte for byte: a table's text is announced with its length, and the line ends
+// that text mode would turn into two characters would make it longer than announced.
+inline const int pluss_binary_streams = (_setmode(_fileno(stdout), _O_BINARY), _setmode(_fileno(stderr), _O_BINARY), 0);
 '''
 
 
