@@ -44,7 +44,7 @@ int main() {
   out.writeln("shape of the result ", w.sizes()[0], " x ", w.sizes()[1], " x ", w.sizes()[2]);
   out.writeln("net production of X (mol/m^3/s), rows 1000..2500 K, columns x(X2) = 0.9, 0.5, 0.1");
   const auto wx = w.select(-1, 1);
-  for (int i = 0; i < 4; ++i) out.writeln(wx.select(0, i));
+  out.writeln(wx);
   // the rate vanishes where the composition is at equilibrium: find the ratio c_X^2 / c_X2 that equals Kc at 1500 K
   out.writeln("Kc at 1500 K (mol/m^3) ", m.equilibrium_constants(vec({1500.0})));
 }

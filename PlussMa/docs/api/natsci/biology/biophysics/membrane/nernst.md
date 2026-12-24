@@ -143,7 +143,7 @@ int main() {
   out.writeln("shape ", membrane::nernst(outside, inside, valence, 26.7).sizes()[0], " x ", membrane::nernst(outside, inside, valence, 26.7).sizes()[1]);
   out.writeln("voltages (mV), a row per cell");
   const auto e = membrane::nernst(outside, inside, valence, 26.7);
-  for (int i = 0; i < 3; ++i) out.writeln(e.select(0, i));
+  out.writeln(e);
 }
 ```
 
@@ -152,9 +152,7 @@ Output
 ```text
 shape 3 x 4
 voltages (mV), a row per cell
-[66.53, -94.93, -64.02, 132.21]
-[72.49, -88.97, -69.98, 135.19]
-[55.71, -105.75, -53.20, 126.80]
+[[66.53, -94.93, -64.02, 132.21], [72.49, -88.97, -69.98, 135.19], [55.71, -105.75, -53.20, 126.80]]
 ```
 <!-- /example -->
 

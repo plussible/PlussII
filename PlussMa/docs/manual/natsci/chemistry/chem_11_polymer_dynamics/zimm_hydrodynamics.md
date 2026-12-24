@@ -47,7 +47,7 @@ int main() {
   out.print_defaults(PrintOptions{}.fixed(5).with_sep(""));
   // the hydrodynamic-interaction matrix of a four-bead chain at h* = 0.2: ones on the diagonal, sqrt(2) h* / sqrt|n - m| off it
   const auto h = pd::zimm_hydrodynamic_matrix(4, 0.2);
-  for (int i = 0; i < 4; ++i) out.writeln("H row ", i, "  ", h.select(0, i));
+  out.writeln("H =", h);
   // the smallest eigenvalues of H A for a chain of 50 beads, in units zeta b^2 / (3 kT) = 1, at three interaction strengths
   for (const double hs : {0.0, 0.15, 0.25}) out.writeln("h* = ", hs, "   lambda_1..4 ", pd::zimm_eigenvalues(50, hs).slice(-1, 1, 5, 1));
   // with hs = 0 the spectrum is the Rouse spectrum
@@ -58,10 +58,7 @@ int main() {
 Output
 
 ```text
-H row 0  [1.00000, 0.28284, 0.20000, 0.16330]
-H row 1  [0.28284, 1.00000, 0.28284, 0.20000]
-H row 2  [0.20000, 0.28284, 1.00000, 0.28284]
-H row 3  [0.16330, 0.20000, 0.28284, 1.00000]
+H =[[1.00000, 0.28284, 0.20000, 0.16330], [0.28284, 1.00000, 0.28284, 0.20000], [0.20000, 0.28284, 1.00000, 0.28284], [0.16330, 0.20000, 0.28284, 1.00000]]
 h* = 0.00000   lambda_1..4 [0.00395, 0.01577, 0.03543, 0.06283]
 h* = 0.15000   lambda_1..4 [0.00838, 0.02772, 0.05453, 0.08798]
 h* = 0.25000   lambda_1..4 [0.01126, 0.03554, 0.06710, 0.10456]

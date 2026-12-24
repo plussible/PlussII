@@ -37,7 +37,7 @@ int main() {
   const auto m = community::random_community(4, 1, 0.5, 1.0, 0.0, 1.0, 5);
   out.writeln("shape of the batch  ", std::vector<double>{static_cast<double>(m.size(0)), static_cast<double>(m.size(1)), static_cast<double>(m.size(2))});
   const auto a = m.select(0, 0);
-  for (std::int64_t i = 0; i < 4; ++i) out.writeln("row ", std::vector<double>{static_cast<double>(i)}, " ", a.select(0, i));
+  out.writeln("rows =", a);
   out.writeln("diagonal            ", a.diagonal());
   // a different seed gives a different community, the same seed the same one
   const auto same = community::random_community(4, 1, 0.5, 1.0, 0.0, 1.0, 5), other = community::random_community(4, 1, 0.5, 1.0, 0.0, 1.0, 6);
@@ -50,10 +50,7 @@ Output
 
 ```text
 shape of the batch  [1.0000, 4.0000, 4.0000]
-row [0.0000] [-1.0000, 0.1285, 0.9451, 0.7382]
-row [1.0000] [0.0022, -1.0000, 0.2660, 0.8676]
-row [2.0000] [-0.8564, 0.5201, -1.0000, 0.0123]
-row [3.0000] [0.1428, -0.1496, -0.2580, -1.0000]
+rows =[[-1.0000, 0.1285, 0.9451, 0.7382], [0.0022, -1.0000, 0.2660, 0.8676], [-0.8564, 0.5201, -1.0000, 0.0123], [0.1428, -0.1496, -0.2580, -1.0000]]
 diagonal            [-1.0000, -1.0000, -1.0000, -1.0000]
 same seed, largest difference       [0.0000]
 other seed, largest difference      [1.1433]

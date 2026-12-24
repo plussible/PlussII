@@ -56,7 +56,7 @@ int main() {
   // the acceleration of each body: the pull of the other two
   out.writeln("acceleration (one row per body):");
   const auto a = mechanics::gravity(bodies, G).si_value();
-  for (int i = 0; i < 3; ++i) out.writeln("  ", a.select(0, i));
+  out.writeln(a);
 }
 ```
 
@@ -72,9 +72,7 @@ potential energy   = -2.50000
 total energy       = -1.28714
 angular momentum   = [0.00000, 0.00000, 0.00000]
 acceleration (one row per body):
-  [-1.21251, 0.30386, 0.00000]
-  [1.21251, -0.30386, 0.00000]
-  [0.00000, 0.00000, 0.00000]
+[[-1.21251, 0.30386, 0.00000], [1.21251, -0.30386, 0.00000], [0.00000, 0.00000, 0.00000]]
 ```
 <!-- /example -->
 

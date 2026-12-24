@@ -34,5 +34,5 @@ int main() {
   // the acceleration of each body: the pull of the other two
   out.writeln("acceleration (one row per body):");
   const auto a = mechanics::gravity(bodies, G).si_value();
-  for (int i = 0; i < 3; ++i) out.writeln("  ", a.select(0, i));
+  out.writeln(a);
 }

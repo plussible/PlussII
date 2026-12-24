@@ -16,5 +16,5 @@ int main() {
   out.writeln("shape ", membrane::nernst(outside, inside, valence, 26.7).sizes()[0], " x ", membrane::nernst(outside, inside, valence, 26.7).sizes()[1]);
   out.writeln("voltages (mV), a row per cell");
   const auto e = membrane::nernst(outside, inside, valence, 26.7);
-  for (int i = 0; i < 3; ++i) out.writeln(e.select(0, i));
+  out.writeln(e);
 }
