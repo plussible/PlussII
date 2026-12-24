@@ -81,6 +81,13 @@ inline void ensure_tracks_slope_(const Series& value) {
   }
 }
 
+// The value a transform differentiates with respect to. An input that is not already part of a graph is
+// traced through a detached alias (same storage), so the caller's own Series is left as it was; an input
+// that already tracks a slope is used as it is, so a transform nested inside another stays connected to it.
+inline Series traced_input_(const Series& p) {
+  return p.tracks_slope() ? p : p.detach();
+}
+
 inline bool has_reverse_path_(const Series& value) {
   return value.tracks_slope() ||
          pluss::codem::series_tape::source_info(value).has_value();
@@ -1823,10 +1830,13 @@ std::pair<Series, std::vector<Series>> value_and_grad(
   std::vector<Trace> vars;
   vars.reserve(params.size());
   for (const auto& p : params) {
-    vars.emplace_back(p);
+    vars.emplace_back(detail::traced_input_(p));
     detail::ensure_tracks_slope_(vars.back().value());
   }
-  detail::SensitivityRetentionScope retain_inputs(params);
+  std::vector<Series> traced_values;
+  traced_values.reserve(vars.size());
+  for (const auto& v : vars) traced_values.push_back(v.value());
+  detail::SensitivityRetentionScope retain_inputs(traced_values);
 
   Trace loss = detail::call_traced_(std::forward<Fn>(fn), vars);
   if (!loss.defined()) {
@@ -2085,7 +2095,7 @@ std::pair<Series, std::function<std::vector<Series>(const Series&)>> vjp(
   std::vector<Trace> vars;
   vars.reserve(params.size());
   for (const auto& p : params) {
-    vars.emplace_back(p);
+    vars.emplace_back(detail::traced_input_(p));
     detail::ensure_tracks_slope_(vars.back().value());
   }
 

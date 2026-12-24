@@ -3301,3 +3301,23 @@ TEST_CASE("autodiff remains finite under repeated nonlinear training steps",
     params[1] = params[1].sub(grads[1].mul(lr));
   }
 }
+
+TEST_CASE("value_and_grad and vjp leave the caller's input untouched",
+          "[codem][autodiff][transforms]") {
+  namespace diff = pluss::subsp::math::diff;
+  const auto x = pluss::series::make({1.0, 2.0, 3.0}).to(ScalarType::Float64);
+  REQUIRE_FALSE(x.tracks_slope());
+
+  const auto [value, grad] = diff::value_and_grad(
+      [](const Series& s) { return s.square().sum(); }, x);
+  CHECK(value.item<double>() == Approx(14.0));
+  CHECK(grad.items<double>() == std::vector<double>{2.0, 4.0, 6.0});
+  CHECK_FALSE(x.tracks_slope());
+  CHECK_FALSE(x.mul(2.0).tracks_slope());
+
+  const auto [pv, pullback] = diff::vjp(
+      [](const std::vector<Series>& s) { return s[0].square(); }, std::vector<Series>{x}, DerivativePolicy{});
+  CHECK_FALSE(x.tracks_slope());
+  CHECK(pullback(pluss::series::make({1.0, 1.0, 1.0}).to(ScalarType::Float64))[0].items<double>() ==
+        std::vector<double>{2.0, 4.0, 6.0});
+}
