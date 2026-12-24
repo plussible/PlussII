@@ -927,10 +927,12 @@ DataFrame DataFrameTsAccessor::align_to(std::string_view time_feature, const She
   (void)require_time_axis_index_(frame_, time_feature, "DataFrameTsAccessor::align_to");
   const auto source_axis = frame_.features(time_feature);
 
+  // The matching of the two axes is made once; every column is gathered through it.
+  const auto plan = detail::ts_align_plan(axis, source_axis, mode, "TimeSeriesAccessor::align_to");
   std::vector<std::pair<std::string, Shelf>> out;
   out.reserve(features_.size());
   for (const auto& name : features_) {
-    out.emplace_back(name, frame_.features(name).ts().align_to(source_axis, axis, mode));
+    out.emplace_back(name, detail::ts_align_apply(plan, frame_.features(name), "TimeSeriesAccessor::align_to"));
   }
   return make_frame_from_columns_(std::move(out), axis);
 }
@@ -939,10 +941,12 @@ DataFrame DataFrameTsAccessor::align_to(const Shelf& target_axis, TsAlignMode mo
   const auto axis = require_time_axis_shelf_(target_axis, "DataFrameTsAccessor::align_to");
   const auto source_axis = ts_source_axis_(frame_, options_, "DataFrameTsAccessor::align_to");
 
+  // The matching of the two axes is made once; every column is gathered through it.
+  const auto plan = detail::ts_align_plan(axis, source_axis, mode, "TimeSeriesAccessor::align_to");
   std::vector<std::pair<std::string, Shelf>> out;
   out.reserve(features_.size());
   for (const auto& name : features_) {
-    out.emplace_back(name, frame_.features(name).ts().align_to(source_axis, axis, mode));
+    out.emplace_back(name, detail::ts_align_apply(plan, frame_.features(name), "TimeSeriesAccessor::align_to"));
   }
   return make_frame_from_columns_(std::move(out), axis);
 }
@@ -1016,6 +1020,17 @@ DataFrame DataFrameTsResampler::asfreq(std::optional<double> fill_value) const {
   const auto source_axis = time_feature_.empty()
                                ? ts_source_axis_(frame_, ts_options_, "DataFrameTsResampler::asfreq")
                                : frame_.features(time_feature_);
+  if (!fill_value.has_value()) {
+    // The bins and the exact matching of the axes are made once; every column is gathered through them.
+    const auto target_axis = detail::ts_resample_axis(source_axis, options_, "TimeSeriesResampler::asfreq");
+    const auto plan = detail::ts_align_plan(target_axis, source_axis, TsAlignMode::Exact, "TimeSeriesAccessor::align_to");
+    std::vector<std::pair<std::string, Shelf>> out;
+    out.reserve(features_.size());
+    for (const auto& name : features_) {
+      out.emplace_back(name, detail::ts_align_apply(plan, frame_.features(name), "TimeSeriesAccessor::align_to"));
+    }
+    return make_frame_from_columns_(std::move(out), target_axis);
+  }
   std::vector<std::pair<std::string, Shelf>> out;
   out.reserve(features_.size());
   Shelf out_cases;
@@ -1033,51 +1048,45 @@ DataFrame DataFrameTsResampler::ffill() const {
   const auto source_axis = time_feature_.empty()
                                ? ts_source_axis_(frame_, ts_options_, "DataFrameTsResampler::ffill")
                                : frame_.features(time_feature_);
+  // The bins and the matching of the axes are made once; every column is gathered through them.
+  const auto target_axis = detail::ts_resample_axis(source_axis, options_, "TimeSeriesResampler::ffill");
+  const auto plan = detail::ts_align_plan(target_axis, source_axis, TsAlignMode::Backward, "TimeSeriesAccessor::align_to");
   std::vector<std::pair<std::string, Shelf>> out;
   out.reserve(features_.size());
-  Shelf out_cases;
   for (const auto& name : features_) {
-    auto sampled = frame_.features(name).ts().resample(source_axis, options_).ffill();
-    if (!out_cases.defined()) {
-      out_cases = sampled.label().values();
-    }
-    out.emplace_back(name, std::move(sampled));
+    out.emplace_back(name, detail::ts_align_apply(plan, frame_.features(name), "TimeSeriesAccessor::align_to"));
   }
-  return make_frame_from_columns_(std::move(out), out_cases);
+  return make_frame_from_columns_(std::move(out), target_axis);
 }
 
 DataFrame DataFrameTsResampler::bfill() const {
   const auto source_axis = time_feature_.empty()
                                ? ts_source_axis_(frame_, ts_options_, "DataFrameTsResampler::bfill")
                                : frame_.features(time_feature_);
+  // The bins and the matching of the axes are made once; every column is gathered through them.
+  const auto target_axis = detail::ts_resample_axis(source_axis, options_, "TimeSeriesResampler::bfill");
+  const auto plan = detail::ts_align_plan(target_axis, source_axis, TsAlignMode::Forward, "TimeSeriesAccessor::align_to");
   std::vector<std::pair<std::string, Shelf>> out;
   out.reserve(features_.size());
-  Shelf out_cases;
   for (const auto& name : features_) {
-    auto sampled = frame_.features(name).ts().resample(source_axis, options_).bfill();
-    if (!out_cases.defined()) {
-      out_cases = sampled.label().values();
-    }
-    out.emplace_back(name, std::move(sampled));
+    out.emplace_back(name, detail::ts_align_apply(plan, frame_.features(name), "TimeSeriesAccessor::align_to"));
   }
-  return make_frame_from_columns_(std::move(out), out_cases);
+  return make_frame_from_columns_(std::move(out), target_axis);
 }
 
 DataFrame DataFrameTsResampler::nearest() const {
   const auto source_axis = time_feature_.empty()
                                ? ts_source_axis_(frame_, ts_options_, "DataFrameTsResampler::nearest")
                                : frame_.features(time_feature_);
+  // The bins and the matching of the axes are made once; every column is gathered through them.
+  const auto target_axis = detail::ts_resample_axis(source_axis, options_, "TimeSeriesResampler::nearest");
+  const auto plan = detail::ts_align_plan(target_axis, source_axis, TsAlignMode::Nearest, "TimeSeriesAccessor::align_to");
   std::vector<std::pair<std::string, Shelf>> out;
   out.reserve(features_.size());
-  Shelf out_cases;
   for (const auto& name : features_) {
-    auto sampled = frame_.features(name).ts().resample(source_axis, options_).nearest();
-    if (!out_cases.defined()) {
-      out_cases = sampled.label().values();
-    }
-    out.emplace_back(name, std::move(sampled));
+    out.emplace_back(name, detail::ts_align_apply(plan, frame_.features(name), "TimeSeriesAccessor::align_to"));
   }
-  return make_frame_from_columns_(std::move(out), out_cases);
+  return make_frame_from_columns_(std::move(out), target_axis);
 }
 
 DataFrame DataFrameTsAccessor::align_to(std::string_view time_feature,

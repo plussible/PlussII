@@ -373,6 +373,71 @@ Shelf append_feature_values(const Shelf& left, const Shelf& right) {
   return left.append(right);
 }
 
+// The pairing of cases by label for plain labels of one type, without writing any label as text: the n-th case of a label on one side pairs with
+// the n-th case of it on the other. Nothing when the labels hold missing cells or are of a kind this reading does not cover (the caller then pairs
+// them through their text).
+std::optional<CasePlan> plan_cases_by_cells(const DataFrame& left, const DataFrame& right, const FrameMatchOptions& options) {
+  const auto left_cells = left.labels().values();
+  const auto right_cells = right.labels().values();
+  RowMap rows;
+  std::vector<bool> present;
+  CasePlan plan;
+  const auto iota_rows = [](std::int64_t n) {
+    RowMap out(static_cast<std::size_t>(n));
+    std::iota(out.begin(), out.end(), std::int64_t{0});
+    return out;
+  };
+  if (options.cases == FrameMatchRule::KeepRight) {
+    if (!detail::label_match_plan(left_cells, right_cells, rows, present)) return std::nullopt;
+    plan.right = iota_rows(right.ncases());
+    plan.left.resize(rows.size());
+    for (std::size_t i = 0; i < rows.size(); ++i) plan.left[i] = present[i] ? rows[i] : -1;
+    plan.output_cases = right_cells;
+    return plan;
+  }
+  if (!detail::label_match_plan(right_cells, left_cells, rows, present)) return std::nullopt;
+  const auto n = static_cast<std::size_t>(left.ncases());
+  switch (options.cases) {
+    case FrameMatchRule::KeepLeft:
+      plan.left = iota_rows(left.ncases());
+      plan.right.resize(n);
+      for (std::size_t i = 0; i < n; ++i) plan.right[i] = present[i] ? rows[i] : -1;
+      plan.output_cases = left_cells;
+      return plan;
+    case FrameMatchRule::Common: {
+      RowMap output_rows;
+      for (std::size_t i = 0; i < n; ++i) {
+        if (!present[i]) continue;
+        plan.left.push_back(static_cast<std::int64_t>(i));
+        plan.right.push_back(rows[i]);
+        output_rows.push_back(static_cast<std::int64_t>(i));
+      }
+      plan.output_cases = take_cases(left_cells, output_rows);
+      return plan;
+    }
+    case FrameMatchRule::Unite: {
+      plan.left = iota_rows(left.ncases());
+      plan.right.resize(n);
+      std::vector<bool> used(static_cast<std::size_t>(right.ncases()), false);
+      for (std::size_t i = 0; i < n; ++i) {
+        plan.right[i] = present[i] ? rows[i] : -1;
+        if (present[i]) used[static_cast<std::size_t>(rows[i])] = true;
+      }
+      RowMap right_only;
+      for (std::int64_t row = 0; row < right.ncases(); ++row) {
+        if (used[static_cast<std::size_t>(row)]) continue;
+        plan.left.push_back(-1);
+        plan.right.push_back(row);
+        right_only.push_back(row);
+      }
+      plan.output_cases = append_cases(left_cells, take_cases(right_cells, right_only));
+      return plan;
+    }
+    default:
+      return std::nullopt;
+  }
+}
+
 CasePlan plan_cases(
     const DataFrame& left,
     const DataFrame& right,
@@ -387,6 +452,17 @@ CasePlan plan_cases(
     RowMap identity(left.ncases());
     std::iota(identity.begin(), identity.end(), std::int64_t{0});
     return {identity, identity, left.labels().values(), true};
+  }
+  if (!left.labels().has() && !right.labels().has() && detail::columns_equal(left.labels().values(), right.labels().values()) == 1) {
+    // Two frames whose plain labels hold the same cells in the same order (text and floating labels too): row i pairs with row i.
+    RowMap identity(left.ncases());
+    std::iota(identity.begin(), identity.end(), std::int64_t{0});
+    return {identity, identity, left.labels().values(), true};
+  }
+  if (!left.labels().has() && !right.labels().has() && options.repeated_cases != RepeatedCaseRule::Reject) {
+    if (auto by_cells = plan_cases_by_cells(left, right, options)) {
+      return *by_cells;
+    }
   }
   const auto left_keys = frame_case_keys(left);
   const auto right_keys = frame_case_keys(right);

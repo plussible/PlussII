@@ -63,7 +63,8 @@ trimmed of white space first, and fell back to splitting on runs of white space;
 (the amount of the next column landed in the amount column). A single-character separator is now used as written (a test covers it).
 
 By design, `save_json` writes indented records (an option turns the indentation off), so its file is several times larger than the compact file pandas writes, and
-it takes longer. `load_txt` still reads through the raw text records that every other reader of that layout shares, which is slower than the direct reader behind `load_csv`.
+it takes longer. `load_txt` reads a delimited file through the same reader as `load_csv` and only falls back to the whitespace and fixed-width record path for a layout
+that has no delimiter.
 """,
     "access": """These calls run on 200,000 rows (the callbacks `map` and `transform` on 20,000, since each cell goes through a function). The casts turn text into
 numbers, numbers into text codes, ISO text into instants and nanosecond counts into durations; the pandas side makes the same values with `to_numeric`,
@@ -88,9 +89,16 @@ a slice, a take, a mask, a label, a pick), contingency tables of city, channel a
 composite label text; a pandas MultiIndex does not build that text, so the pandas side builds it after the timing, which favours pandas. A case slice in pandas returns a view
 (no copy), so `case_slice` is slower here by the cost of copying 100,000 rows.
 
-Calls still above twice the pandas time (the label calls `align` and `map`, `case_slice` and `contingency` slices excepted from the list above, are explained in the paragraph before): the callbacks `map` and `transform` (each cell builds a one-cell value for the function), `tally` (the groups are counted
-through text keys), `update` and `match` (alignment by label for each column), `align` and `conform` of labels, `select` of conditions and `bucketize` (a pass per
-bound), and `equals`.
+Defects found while making these calls faster: `equals` compared every cell as text (114 times pandas for two frames that differ in one cell, 13 times for equal ones); it
+now compares cells in place, column by column and side by side, and stops at the first difference (1.6 and 0.9 times). `tally` and `update` counted groups through text keys (14 times);
+`tally` now groups by cell codes and writes the key text once per distinct group (0.9 times), `update` aligns by label codes (1.8 times). Matching labels with `match`, `align` and `conform`
+paired labels through text keys for every column; the pairing is now one binary search per label, shared by every column (`match` unite 0.5 times, `conform` 2.0, `align` 3.4). A
+`query` comparison of a number column with a number evaluated each row through a callback; it now compares the column once. `bucketize` compared the column with every bin edge in turn
+(4.8 times); it now searches the edges once per value (0.4 to 0.5 times), and `fill_gaps` with zero or a constant replaces the gaps in one pass (0.5 to 0.7 times).
+
+Calls that stay above twice the pandas time, with the cause of each: `map`, `transform` and `labels_map`/`label_map` (12 to 16 times; the callback builds a one-cell value for each of the
+20,000 cells, and the call to the user's function costs most of the time), `case_slice` (8 times; pandas returns a view and does not copy, this copies 100,000 rows), `stack` (15 times;
+pandas builds its multi-level index lazily, this writes the case-label text), `pivot` (4 times), `contingency` slices (3 times), and `put` with a mask (2.5 times).
 """,
     "ts": """These calls run on a column of 200,000 observations about a minute apart, never at an exact multiple of it, with a masked cell in one row of 13 and a
 gap of fifty minutes after every thousand rows, so five-minute buckets include empty ones. The second axis holds every second instant of the first (exact
@@ -106,8 +114,10 @@ aggregates and pandas skip it (a test and the reference page cover it); `zscore_
 skips the cell as `rolling` does; the Shelf reference page called its deviation a population deviation although the code, `rolling` and pandas all use the sample deviation.
 The speed ratios of the first run (gap filling about 270 times, arithmetic across two axes 8 times, the z-score 13 times) came from a doubling scan that
 reads the whole column 17 times, two hash tables of vectors built for every exact match, and a window statistic that costs 27 to 51 ms for 200,000 cells;
-each now runs in one pass over the column. The calls that stay above 2 times pandas are the as-of alignments (3 to 6 times: the matching kernel validates that the axes are ordered
-and the gather runs per column) and the resampler's `ffill`, `bfill` and `asfreq` (9 to 11 times, which repeat that matching for every column).""",
+each now runs in one pass over the column. After the second pass the as-of alignments of a frame and the resampler's `ffill`, `bfill`, `asfreq` and `nearest` build the matching once and gather every column from it (the resampler's `ffill`
+and `bfill` went from 11 times pandas to about 6, `asfreq` from 9 to 4.6, `nearest` from 4.3 to 2.3). The calls that stay above 2 times pandas are the as-of alignments of a single
+column (4 times: the matching kernel validates that the axes are ordered), the grouped windows (4 times: the window mask and the group aggregation are two passes over the table),
+`weigh` (5 to 6 times), `resample`/`resampler` of mean, first and last (2 to 5 times) and `fill_gaps` backward (2.1 times).""",
     "sql": """Both sides run the same statements on SQLite. PlussMic loads the table into the engine, runs the statement and reads the result back in one call
 (`sql().execute`); the pandas side writes the table into an in-memory SQLite database with `to_sql`, runs the statement with `read_sql_query` and closes the
 connection, so the whole call is timed on both sides. The table has 200,000 rows (`id`, a key `k` with 25,000 values, `v` with a missing cell in one row of 11,

@@ -1949,47 +1949,19 @@ Shelf DataFrame::duplicated(pluss::msharp::RangeView::Of<std::string_view> featu
 
   std::vector<Shelf> key_columns;
   for (const auto& name : scoped.features()) key_columns.push_back(scoped.features(name));
-  {
-    // The rows sorted into groups of equal rows: the group of the first feature, then each next feature refines it.
+  if (const auto grouped = detail::row_groups_of(key_columns, scoped.ncases())) {
     const auto n = scoped.ncases();
-    std::vector<std::int64_t> row_code(static_cast<std::size_t>(n), 0);
-    std::int64_t row_groups = 1;
-    bool typed = true;
-    for (const auto& column : key_columns) {
-      const auto groups = detail::cell_groups_of(column);
-      if (!groups) {
-        typed = false;
-        break;
-      }
-      const auto width = static_cast<std::uint64_t>(groups->first_rows.size());
-      detail::KeyTable table;
-      std::int64_t next = 0;
-      std::vector<std::int64_t> refined(static_cast<std::size_t>(n));
-      std::vector<std::int64_t> id_of;
-      for (std::int64_t row = 0; row < n; ++row) {
-        bool added = false;
-        const auto local = table.find_or_add(static_cast<std::uint64_t>(row_code[static_cast<std::size_t>(row)]) * width +
-                                                 static_cast<std::uint64_t>(groups->code[static_cast<std::size_t>(row)]),
-                                             added);
-        if (added) id_of.push_back(next++);
-        refined[static_cast<std::size_t>(row)] = id_of[static_cast<std::size_t>(local)];
-      }
-      row_code.swap(refined);
-      row_groups = next;
+    std::vector<std::int64_t> count(grouped->first_rows.size(), 0);
+    for (const auto code : grouped->code) ++count[static_cast<std::size_t>(code)];
+    auto out = pluss::series::empty({n}, pluss::codem::ScalarType::Bool);
+    auto* flag = reinterpret_cast<bool*>(out.raw_data());
+    std::vector<std::int64_t> seen(count.size(), 0);
+    for (std::int64_t row = 0; row < n; ++row) {
+      const auto g = static_cast<std::size_t>(grouped->code[static_cast<std::size_t>(row)]);
+      const auto at = seen[g]++;
+      flag[row] = count[g] > 1 && at >= (keep_first ? 1 : 0) && at < count[g] - (keep_last ? 1 : 0);
     }
-    if (typed) {
-      std::vector<std::int64_t> count(static_cast<std::size_t>(row_groups), 0);
-      for (const auto code : row_code) ++count[static_cast<std::size_t>(code)];
-      auto out = pluss::series::empty({n}, pluss::codem::ScalarType::Bool);
-      auto* flag = reinterpret_cast<bool*>(out.raw_data());
-      std::vector<std::int64_t> seen(count.size(), 0);
-      for (std::int64_t row = 0; row < n; ++row) {
-        const auto g = static_cast<std::size_t>(row_code[static_cast<std::size_t>(row)]);
-        const auto at = seen[g]++;
-        flag[row] = count[g] > 1 && at >= (keep_first ? 1 : 0) && at < count[g] - (keep_last ? 1 : 0);
-      }
-      return Shelf(out).label().set(scoped.labels().values()).name("duplicated");
-    }
+    return Shelf(out).label().set(scoped.labels().values()).name("duplicated");
   }
   std::unordered_map<std::string, std::vector<std::int64_t>> rows_by_key;
   rows_by_key.reserve(static_cast<std::size_t>(scoped.ncases()));
@@ -3368,7 +3340,38 @@ DataFrameView DataFrame::tally_impl(const std::vector<std::string>& feature_name
   std::unordered_map<std::string, std::size_t> index_by_key;
   index_by_key.reserve(rows.capacity());
 
-  for (std::int64_t r = 0; r < ncases(); ++r) {
+  // The cases are sorted into groups of equal key cells in one pass over each key column (a missing cell is its own value); the text of a key is
+  // then built once for each distinct group, not once for each case.
+  std::vector<Shelf> key_columns;
+  key_columns.reserve(key_infos.size());
+  for (const auto& key_info : key_infos) {
+    key_columns.push_back(key_info.original);
+  }
+  const auto grouped = detail::row_groups_of(key_columns, ncases());
+  if (grouped) {
+    std::vector<std::int64_t> count(grouped->first_rows.size(), 0);
+    for (const auto code : grouped->code) {
+      ++count[static_cast<std::size_t>(code)];
+    }
+    for (std::size_t g = 0; g < count.size(); ++g) {
+      const auto first = grouped->first_rows[g];
+      std::vector<std::string> key_values;
+      key_values.reserve(key_infos.size());
+      bool skip = false;
+      for (const auto& key_info : key_infos) {
+        const bool valid = !key_info.valid.has_value() || (*key_info.valid)[static_cast<std::size_t>(first)];
+        if (!valid && dropnull) {
+          skip = true;
+          break;
+        }
+        key_values.push_back(valid ? shelf_scalar_string_at(key_info.value_col, first) : std::string("\x1e" "null"));
+      }
+      if (!skip) {
+        rows.push_back(Row{std::move(key_values), count[g], first});
+      }
+    }
+  }
+  for (std::int64_t r = 0; !grouped && r < ncases(); ++r) {
     std::vector<std::string> key_values;
     key_values.reserve(key_infos.size());
 
@@ -3579,7 +3582,11 @@ bool dataframe_equals_impl_(const DataFrame& lhs,
     return false;
   }
 
-  for (std::int64_t r = 0; r < lhs.ncases(); ++r) {
+  const int labels_equal = detail::columns_equal(lhs_labels, rhs_labels);
+  if (labels_equal == 0) {
+    return false;
+  }
+  for (std::int64_t r = 0; labels_equal < 0 && r < lhs.ncases(); ++r) {
     if (detail::valid_at(lhs_labels, r) != detail::valid_at(rhs_labels, r)) {
       return false;
     }
@@ -3591,26 +3598,51 @@ bool dataframe_equals_impl_(const DataFrame& lhs,
     }
   }
 
+  // The columns do not depend on one another: kinds and lengths are checked first (cheap), then the columns are compared side by side when the cells
+  // repay it (common/FanOut.h), number columns before text columns (they settle sooner), and the first difference stops the others.
+  struct Pair {
+    Shelf lhs;
+    Shelf rhs;
+  };
+  std::vector<Pair> pairs;
+  pairs.reserve(lhs.features().size());
+  std::int64_t total_cells = 0;
+  std::int64_t biggest = 0;
   for (const auto& name : lhs.features()) {
-    const auto lhs_col = lhs.features(name);
-    const auto rhs_col = rhs.features(name);
+    auto lhs_col = lhs.features(name);
+    auto rhs_col = rhs.features(name);
     if (lhs_col.kind() != rhs_col.kind() || lhs_col.size() != rhs_col.size()) {
       return false;
     }
-    for (std::int64_t r = 0; r < lhs_col.size(); ++r) {
+    total_cells += lhs_col.size();
+    biggest = std::max<std::int64_t>(biggest, lhs_col.size());
+    pairs.push_back({std::move(lhs_col), std::move(rhs_col)});
+  }
+  std::stable_partition(pairs.begin(), pairs.end(), [](const Pair& pair) { return pair.lhs.kind() == ShelfKind::Series; });
+
+  std::atomic<bool> all_same{true};
+  const auto compare_column = [&](std::int64_t k) {
+    if (!all_same.load(std::memory_order_relaxed)) {
+      return;
+    }
+    const auto& lhs_col = pairs[static_cast<std::size_t>(k)].lhs;
+    const auto& rhs_col = pairs[static_cast<std::size_t>(k)].rhs;
+    const int whole = tolerant ? -1 : detail::columns_equal(lhs_col, rhs_col);
+    bool same = whole != 0;
+    for (std::int64_t r = 0; same && whole < 0 && r < lhs_col.size(); ++r) {
       if (detail::valid_at(lhs_col, r) != detail::valid_at(rhs_col, r)) {
-        return false;
-      }
-      if (!detail::valid_at(lhs_col, r)) {
-        continue;
-      }
-      const bool same = tolerant
-                            ? dataframe_scalar_close_(lhs_col, rhs_col, r, atol, rtol)
-                            : dataframe_column_cells_equal_(lhs_col, rhs_col, r);
-      if (!same) {
-        return false;
+        same = false;
+      } else if (detail::valid_at(lhs_col, r)) {
+        same = tolerant ? dataframe_scalar_close_(lhs_col, rhs_col, r, atol, rtol) : dataframe_column_cells_equal_(lhs_col, rhs_col, r);
       }
     }
+    if (!same) {
+      all_same.store(false, std::memory_order_relaxed);
+    }
+  };
+  pluss::mic::for_each_piece(static_cast<std::int64_t>(pairs.size()), total_cells, biggest, compare_column);
+  if (!all_same.load()) {
+    return false;
   }
   return true;
 }

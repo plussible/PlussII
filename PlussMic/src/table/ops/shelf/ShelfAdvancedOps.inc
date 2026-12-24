@@ -1950,12 +1950,21 @@ Shelf Shelf::map(
   std::vector<std::optional<Shelf>> mapped_values(
       static_cast<std::size_t>(size()));
   std::optional<Shelf> prototype;
+  // A plain number column on the CPU hands each cell over as a one-cell column copied straight from the buffer, without the general take.
+  const bool cell_source = kind() == ShelfKind::Series && !has_labels() && as_series().is_cpu() && as_series().is_contiguous() &&
+                           as_series().dim() == 1;
+  const auto one_cell_ = [&](std::int64_t row) {
+    const auto& column = as_series();
+    auto cell = pluss::series::empty({1}, column.scalar_type());
+    const auto width = static_cast<std::size_t>(column.dtype().itemsize);
+    std::memcpy(cell.raw_data(), reinterpret_cast<const std::byte*>(column.raw_data()) + static_cast<std::size_t>(row) * width, width);
+    return Shelf(cell);
+  };
   for (std::int64_t row = 0; row < size(); ++row) {
     if (!is_valid(row)) {
       continue;
     }
-    const std::array<std::int64_t, 1> index{row};
-    auto mapped = fn(ShelfValue(take(index)));
+    auto mapped = fn(ShelfValue(cell_source ? one_cell_(row) : take(std::array<std::int64_t, 1>{row})));
     PLUSS_CHECK(mapped.defined() && mapped.shelf().size() == 1,
                 "Shelf::map: callback must return one value");
     if (prototype.has_value()) {
@@ -1992,6 +2001,26 @@ Shelf Shelf::map(
   std::vector<bool> validity;
   validity.reserve(values.size());
   if (kind == ShelfKind::Series) {
+    // Every result a one-cell number column of one type on the CPU: the cells are packed into one array in a single pass.
+    const auto& first = values.front().as_series();
+    bool packable = first.is_cpu() && first.is_contiguous() && first.numel() == 1;
+    for (std::size_t i = 1; packable && i < values.size(); ++i) {
+      const auto& one = values[i].as_series();
+      packable = one.is_cpu() && one.is_contiguous() && one.numel() == 1 && one.scalar_type() == first.scalar_type();
+    }
+    if (packable) {
+      const auto width = static_cast<std::size_t>(first.dtype().itemsize);
+      auto packed = pluss::series::empty({static_cast<std::int64_t>(values.size())}, first.scalar_type());
+      auto* dst = reinterpret_cast<std::byte*>(packed.raw_data());
+      std::vector<std::uint8_t> flags(values.size());
+      for (std::size_t i = 0; i < values.size(); ++i) {
+        std::memcpy(dst + i * width, values[i].as_series().raw_data(), width);
+        flags[i] = detail::valid_at(values[i], 0) ? 1 : 0;
+      }
+      auto mask = pluss::series::empty({static_cast<std::int64_t>(values.size())}, pluss::codem::ScalarType::Bool);
+      std::memcpy(mask.raw_data(), flags.data(), flags.size());
+      return Shelf(packed, mask);
+    }
     std::vector<pluss::Series> payloads;
     payloads.reserve(values.size());
     for (const auto& value : values) {

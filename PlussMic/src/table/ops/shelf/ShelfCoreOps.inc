@@ -2151,6 +2151,91 @@ Shelf Shelf::interp(std::int64_t limit) const {
   return Shelf(series, mask);
 }
 
+namespace {
+
+template <class T>
+bool bucketize_pass_(const T* x, const bool* ok, std::int64_t n, const std::vector<double>& edges, const std::vector<std::int64_t>& labels, bool right,
+                     bool include_lowest, std::int64_t* out, bool* assigned) {
+  const auto edge_count = static_cast<std::int64_t>(edges.size());
+  std::int64_t unassigned = 0;
+  std::int64_t pieces = pluss::mic::row_pieces(n, 1);
+  std::vector<std::int64_t> missed(static_cast<std::size_t>(std::max<std::int64_t>(pieces, 1)), 0);
+  const auto per = (n + std::max<std::int64_t>(pieces, 1) - 1) / std::max<std::int64_t>(pieces, 1);
+  const auto work = [&](std::int64_t piece) {
+    const auto begin = piece * per;
+    const auto end = std::min(n, begin + per);
+    std::int64_t miss = 0;
+    for (std::int64_t i = begin; i < end; ++i) {
+      const double v = static_cast<double>(x[i]);
+      std::int64_t bin = -1;
+      if ((ok == nullptr || ok[i]) && !std::isnan(v)) {
+        if (right) {
+          const auto k = static_cast<std::int64_t>(std::lower_bound(edges.begin(), edges.end(), v) - edges.begin());  // first edge >= v
+          if (k == 0) {
+            bin = (include_lowest && v == edges[0]) ? 0 : -1;
+          } else if (k < edge_count) {
+            bin = k - 1;
+          }
+        } else {
+          const auto k = static_cast<std::int64_t>(std::upper_bound(edges.begin(), edges.end(), v) - edges.begin());  // first edge > v
+          if (k >= 1 && k < edge_count) bin = k - 1;
+        }
+      }
+      assigned[i] = bin >= 0;
+      out[i] = labels[static_cast<std::size_t>(bin >= 0 ? bin : 0)];
+      miss += bin < 0 ? 1 : 0;
+    }
+    missed[static_cast<std::size_t>(piece)] = miss;
+  };
+  if (pieces <= 1) {
+    pieces = 1;
+    work(0);
+  } else {
+    pluss::tils::parfor(pieces, work);
+  }
+  for (const auto m : missed) unassigned += m;
+  return unassigned == 0;
+}
+
+bool bucketized_cells_(const Shelf& column, const std::vector<double>& edges, const std::vector<std::int64_t>& labels, bool right, bool include_lowest,
+                       Shelf& result) {
+  if (column.kind() != ShelfKind::Series) return false;
+  const auto& series = column.as_series();
+  if (!series.is_cpu() || !series.is_contiguous() || series.dim() != 1) return false;
+  const bool* ok = nullptr;
+  if (detail::has_mask(column)) {
+    const auto& mask = *detail::validity_mask(column);
+    if (!mask.is_cpu() || mask.scalar_type() != pluss::codem::ScalarType::Bool || !mask.is_contiguous()) return false;
+    ok = reinterpret_cast<const bool*>(mask.raw_data());
+  }
+  const auto n = series.numel();
+  auto out = pluss::series::empty({n}, pluss::codem::ScalarType::Int64);
+  auto flags = pluss::series::empty({n}, pluss::codem::ScalarType::Bool);
+  auto* o = reinterpret_cast<std::int64_t*>(out.raw_data());
+  auto* a = reinterpret_cast<bool*>(flags.raw_data());
+  bool all = false;
+  switch (series.scalar_type()) {
+    case pluss::codem::ScalarType::Float64:
+      all = bucketize_pass_(reinterpret_cast<const double*>(series.raw_data()), ok, n, edges, labels, right, include_lowest, o, a);
+      break;
+    case pluss::codem::ScalarType::Float32:
+      all = bucketize_pass_(reinterpret_cast<const float*>(series.raw_data()), ok, n, edges, labels, right, include_lowest, o, a);
+      break;
+    case pluss::codem::ScalarType::Int64:
+      all = bucketize_pass_(reinterpret_cast<const std::int64_t*>(series.raw_data()), ok, n, edges, labels, right, include_lowest, o, a);
+      break;
+    case pluss::codem::ScalarType::Int32:
+      all = bucketize_pass_(reinterpret_cast<const std::int32_t*>(series.raw_data()), ok, n, edges, labels, right, include_lowest, o, a);
+      break;
+    default:
+      return false;
+  }
+  result = all ? Shelf(out) : Shelf(out, flags);
+  return true;
+}
+
+}  // namespace
+
 Shelf Shelf::bucketize(pluss::msharp::RangeView::Double bins,
                          pluss::msharp::RangeView::Int labels,
                          bool right,
@@ -2179,6 +2264,12 @@ Shelf Shelf::bucketize(pluss::msharp::RangeView::Double bins,
     PLUSS_CHECK(static_cast<std::int64_t>(labels.size()) == bucket_count,
                 "Shelf::bucketize: labels size must equal bins.size() - 1");
     label_values.assign(labels.begin(), labels.end());
+  }
+
+  // A plain number column on the CPU: each value finds its bin by a search over the edges in one pass (side by side when there are many values),
+  // instead of a comparison of the whole column for every bin. A value outside every bin, a NaN, and a missing cell have no bin.
+  if (Shelf fast; bucketized_cells_(*this, edges, label_values, right, include_lowest, fast)) {
+    return fast;
   }
 
   auto x = as_series().to(pluss::codem::ScalarType::Float64);
@@ -4313,36 +4404,26 @@ void ts_require_numeric_shelf_(const Shelf& value, std::string_view where) {
               std::string(where) + ": values must be numeric Series");
 }
 
-Shelf ts_align_right_to_left_(const Shelf& left,
-                               const Shelf& right,
-                               const Shelf& left_axis,
-                               const Shelf& right_axis,
-                               TsAlignMode mode,
-                               std::string_view where,
-                               const pluss::Timeline::TimelineIndexAccessor* left_index = nullptr,
-                               const pluss::Timeline::TimelineIndexAccessor* right_index = nullptr) {
-  ts_require_numeric_shelf_(left, where);
-  ts_require_numeric_shelf_(right, where);
+// The matching of one time axis against another, made once: rows[i] is the row of the source axis that the i-th instant of the target axis takes
+// (-1 when it has none). It does not depend on the values, so a table with many columns computes it once and gathers every column through it.
+detail::TsAlignPlan ts_make_align_plan_(const Shelf& left_axis,
+                                        const Shelf& right_axis,
+                                        TsAlignMode mode,
+                                        std::string_view where,
+                                        const pluss::Timeline::TimelineIndexAccessor* left_index = nullptr,
+                                        const pluss::Timeline::TimelineIndexAccessor* right_index = nullptr) {
   const auto left_axis_ta = ts_axis_to_index_(left_axis, where);
   const auto right_axis_ta = ts_axis_to_index_(right_axis, where);
   const auto n_left = left_axis_ta.size();
   const auto n_right = right_axis_ta.size();
-  PLUSS_CHECK(left.size() == n_left,
-              std::string(where) + ": left values and left time axis length mismatch");
-  PLUSS_CHECK(right.size() == n_right,
-              std::string(where) + ": right values and right time axis length mismatch");
-
-  if (mode == TsAlignMode::Exact) {
-    if (n_right == 0) {
-      const auto platform = right.as_series().platform();
-      return Shelf(pluss::series::full({n_left},
-                                std::numeric_limits<double>::quiet_NaN(),
-                                pluss::Config{}.with_dtype(pluss::codem::ScalarType::Float64).with_platform(platform)),
-                    pluss::series::zeros({n_left}, pluss::codem::ScalarType::Bool, platform))
-          .label().set(left_axis);
-    }
+  detail::TsAlignPlan plan;
+  plan.left_axis = left_axis;
+  plan.n_left = n_left;
+  plan.n_right = n_right;
+  plan.exact = mode == TsAlignMode::Exact;
+  if (plan.exact && n_right == 0) {
+    return plan;
   }
-
   pluss::Series idx = pluss::series::undefined();
   if (mode == TsAlignMode::Exact) {
     // Each left instant takes the right row at the same instant; instants that repeat pair up in order of appearance (the k-th left
@@ -4401,6 +4482,28 @@ Shelf ts_align_right_to_left_(const Shelf& left,
     idx = ordered_left.join_asof(ordered_right, ts_asof_direction_(mode), nullptr, true);
   }
 
+  plan.rows = idx;
+  return plan;
+}
+
+// One column gathered through a plan: each target instant takes the value of its matched row, and an instant with no match, or whose matched
+// cell is missing, is missing.
+Shelf ts_apply_align_plan_(const detail::TsAlignPlan& plan, const Shelf& right, std::string_view where) {
+  ts_require_numeric_shelf_(right, where);
+  const auto n_left = plan.n_left;
+  const auto n_right = plan.n_right;
+  const auto& left_axis = plan.left_axis;
+  PLUSS_CHECK(right.size() == n_right,
+              std::string(where) + ": right values and right time axis length mismatch");
+  if (plan.exact && n_right == 0) {
+    const auto platform = right.as_series().platform();
+    return Shelf(pluss::series::full({n_left},
+                              std::numeric_limits<double>::quiet_NaN(),
+                              pluss::Config{}.with_dtype(pluss::codem::ScalarType::Float64).with_platform(platform)),
+                  pluss::series::zeros({n_left}, pluss::codem::ScalarType::Bool, platform))
+        .label().set(left_axis);
+  }
+  const auto& idx = plan.rows;
   auto valid = idx.ge(0.0);
   if (n_left == 0 || n_right == 0) {
     const auto platform = right.as_series().platform();
@@ -4450,6 +4553,25 @@ Shelf ts_align_right_to_left_(const Shelf& left,
   auto out = Shelf(gathered.masked_fill(out_valid.logical_not(), std::numeric_limits<double>::quiet_NaN()),
                     out_valid);
   return out.label().set(left_axis);
+}
+
+Shelf ts_align_right_to_left_(const Shelf& left,
+                               const Shelf& right,
+                               const Shelf& left_axis,
+                               const Shelf& right_axis,
+                               TsAlignMode mode,
+                               std::string_view where,
+                               const pluss::Timeline::TimelineIndexAccessor* left_index = nullptr,
+                               const pluss::Timeline::TimelineIndexAccessor* right_index = nullptr) {
+  ts_require_numeric_shelf_(left, where);
+  ts_require_numeric_shelf_(right, where);
+  const auto n_left = ts_axis_to_index_(left_axis, where).size();
+  const auto n_right = ts_axis_to_index_(right_axis, where).size();
+  PLUSS_CHECK(left.size() == n_left,
+              std::string(where) + ": left values and left time axis length mismatch");
+  PLUSS_CHECK(right.size() == n_right,
+              std::string(where) + ": right values and right time axis length mismatch");
+  return ts_apply_align_plan_(ts_make_align_plan_(left_axis, right_axis, mode, where, left_index, right_index), right, where);
 }
 
 std::string grouped_window_output_name_(detail::TsGroupedWindowAggOp op,
@@ -4744,6 +4866,31 @@ bool filled_gaps_(const pluss::Series& raw, const Shelf& base, bool forward, She
     all = all && have;
   }
   result = all ? Shelf(out) : Shelf(out, flags);
+  return true;
+}
+
+// A contiguous CPU column of doubles with each gap (a masked cell or a NaN) replaced by `value`, in one pass. Returns false when the column is not
+// that shape, or when `value` is itself NaN (the gaps would stay missing, which the general route reports).
+bool gaps_set_to_(const pluss::Series& raw, const Shelf& base, double value, Shelf& result) {
+  if (!(value == value)) return false;
+  if (!raw.is_cpu() || !raw.is_contiguous() || raw.dim() != 1 || raw.scalar_type() != pluss::codem::ScalarType::Float64) return false;
+  const auto n = raw.numel();
+  const auto* x = reinterpret_cast<const double*>(raw.raw_data());
+  pluss::Series valid_hold = pluss::series::undefined();
+  const bool* ok = nullptr;
+  if (detail::has_mask(base)) {
+    valid_hold = detail::validity_mask(base)->contiguous();
+    if (!valid_hold.is_cpu()) return false;
+    ok = reinterpret_cast<const bool*>(valid_hold.raw_data());
+  }
+  auto out = pluss::series::empty({n}, pluss::codem::ScalarType::Float64);
+  auto* y = reinterpret_cast<double*>(out.raw_data());
+  pluss::mic::for_row_pieces(n, pluss::mic::row_pieces(n, 1), [&](std::int64_t begin, std::int64_t end) {
+    for (std::int64_t i = begin; i < end; ++i) {
+      y[i] = (x[i] == x[i] && (ok == nullptr || ok[i])) ? x[i] : value;
+    }
+  });
+  result = Shelf(out);
   return true;
 }
 
@@ -5043,6 +5190,9 @@ Shelf TimeSeriesAccessor::zscore_rolling(std::int64_t window, std::int64_t min_p
 Shelf TimeSeriesAccessor::fill_gaps(pluss::subsp::stats::ts::GapFillMode mode, std::optional<double> constant) const {
   if (mode == pluss::subsp::stats::ts::GapFillMode::Forward || mode == pluss::subsp::stats::ts::GapFillMode::Backward) {
     if (Shelf fast; filled_gaps_(series_payload_("fill_gaps"), base_, mode == pluss::subsp::stats::ts::GapFillMode::Forward, fast)) return fast;
+  }
+  if (mode == pluss::subsp::stats::ts::GapFillMode::Zero || (mode == pluss::subsp::stats::ts::GapFillMode::Constant && constant.has_value())) {
+    if (Shelf fast; gaps_set_to_(series_payload_("fill_gaps"), base_, mode == pluss::subsp::stats::ts::GapFillMode::Zero ? 0.0 : *constant, fast)) return fast;
   }
   return ts_result_shelf_(pluss::subsp::stats::ts::fill_gaps(masked_series_payload_("fill_gaps"), mode, constant));
 }

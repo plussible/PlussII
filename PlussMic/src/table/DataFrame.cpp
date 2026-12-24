@@ -8,6 +8,8 @@
 #include "table/NonFinite.h"
 
 #include <algorithm>
+#include <atomic>
+#include <memory>
 #include <array>
 #include <charconv>
 #include <cmath>
@@ -2060,6 +2062,55 @@ DataFrame arrange_impl_frame(
   return frame.take(indices);
 }
 
+// A number column against a number, decided for every case in one pass over the column: the flags are the same ones evaluate_query_compare gives
+// case by case (a missing cell is false, the cell is read as a double, and the comparison is compare_numbers), made once when the expression is
+// read and looked up for each case. Nothing for a column that is not a plain number column on the CPU.
+template <class T>
+std::shared_ptr<std::vector<std::uint8_t>> query_number_flags_typed_(const T* x, const bool* ok, std::int64_t n, QueryCompareOp op, double lit) {
+  auto flags = std::make_shared<std::vector<std::uint8_t>>(static_cast<std::size_t>(n));
+  auto* out = flags->data();
+  const auto fill = [&](auto cmp) {
+    for (std::int64_t i = 0; i < n; ++i) {
+      out[i] = (ok == nullptr || ok[i]) && cmp(static_cast<double>(x[i]));
+    }
+  };
+  switch (op) {
+    case QueryCompareOp::Eq: fill([lit](double v) { return v == lit; }); break;
+    case QueryCompareOp::Ne: fill([lit](double v) { return v != lit; }); break;
+    case QueryCompareOp::Lt: fill([lit](double v) { return v < lit; }); break;
+    case QueryCompareOp::Le: fill([lit](double v) { return v <= lit; }); break;
+    case QueryCompareOp::Gt: fill([lit](double v) { return v > lit; }); break;
+    case QueryCompareOp::Ge: fill([lit](double v) { return v >= lit; }); break;
+    default: fill([](double) { return false; }); break;
+  }
+  return flags;
+}
+
+std::shared_ptr<std::vector<std::uint8_t>> query_number_flags_(const Shelf& target, QueryCompareOp op, double lit) {
+  if (target.kind() != ShelfKind::Series) return nullptr;
+  const auto& column = target.as_series();
+  if (!column.is_cpu() || !column.is_contiguous() || column.dim() != 1) return nullptr;
+  const bool* ok = nullptr;
+  if (detail::has_mask(target)) {
+    const auto& mask = *detail::validity_mask(target);
+    if (!mask.is_cpu() || mask.scalar_type() != pluss::codem::ScalarType::Bool || !mask.is_contiguous()) return nullptr;
+    ok = reinterpret_cast<const bool*>(mask.raw_data());
+  }
+  const auto n = target.size();
+  switch (column.scalar_type()) {
+    case pluss::codem::ScalarType::Float64:
+      return query_number_flags_typed_(reinterpret_cast<const double*>(column.raw_data()), ok, n, op, lit);
+    case pluss::codem::ScalarType::Float32:
+      return query_number_flags_typed_(reinterpret_cast<const float*>(column.raw_data()), ok, n, op, lit);
+    case pluss::codem::ScalarType::Int64:
+      return query_number_flags_typed_(reinterpret_cast<const std::int64_t*>(column.raw_data()), ok, n, op, lit);
+    case pluss::codem::ScalarType::Int32:
+      return query_number_flags_typed_(reinterpret_cast<const std::int32_t*>(column.raw_data()), ok, n, op, lit);
+    default:
+      return nullptr;
+  }
+}
+
 class QueryParser final {
 public:
   QueryParser(const DataFrame& frame, std::vector<QueryToken> tokens)
@@ -2256,6 +2307,11 @@ private:
 
     const auto op = parse_compare_op();
     const auto rhs = parse_rhs_feature_or_literal();
+    if (!rhs.is_feature && rhs.literal.kind == QueryLiteral::Kind::Number) {
+      if (auto flags = query_number_flags_(target, op, rhs.literal.number)) {
+        return [flags](std::int64_t row) { return (*flags)[static_cast<std::size_t>(row)] != 0; };
+      }
+    }
     return [target, op, rhs](std::int64_t row) {
       if (rhs.is_feature) {
         return evaluate_query_compare(target, rhs.feature, row, op);

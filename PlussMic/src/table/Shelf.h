@@ -55,6 +55,11 @@ struct CellGroups {
 // Nothing for a column of a kind with no such reading (complex numbers).
 std::optional<CellGroups> cell_groups_of(const Shelf& column);
 
+// The rows of several equal-length columns sorted into groups of equal rows (equal in every column; a missing cell equals a missing cell): `code`
+// gives each row the id of its group, ids in the order the groups first appear, first_rows the first row of each group. Built column by column, each
+// refining the groups of the ones before. Nothing when a column has no such reading.
+std::optional<CellGroups> row_groups_of(const std::vector<Shelf>& columns, std::int64_t rows);
+
 // The observed cells of a numeric column on the CPU as doubles, read where they are (a missing cell is left out). Nothing for another kind of
 // column, a non-contiguous one, or one that holds a NaN. With allow_float32 false, a Float32 column is not read either.
 std::optional<std::vector<double>> observed_doubles_of(const Shelf& column, bool allow_float32);
@@ -129,6 +134,11 @@ bool same_payload(const Shelf& left, const Shelf& right) noexcept;
 // True when the two shelves are the same object or two plain integer, Bool or Int columns on the CPU (no mask) holding equal cells: used to see that
 // two sets of case labels pair their cases in order without building their text.
 bool equal_plain_cells(const Shelf& left, const Shelf& right);
+
+// Whether two columns of equal length hold equal cells, read in one pass: a missing cell equals a missing cell and is never compared with a value,
+// two missing numbers are equal, text is compared by its characters. 1 when they agree, 0 when they differ, -1 when the kind or placement of the
+// columns is not read this way and the caller compares cell by cell.
+int columns_equal(const Shelf& left, const Shelf& right);
 
 // One 64-bit word per cell of a number column on the CPU without missing cells, so that two cells are equal exactly when their words are (-0 and 0
 // share a word and every NaN shares one); false for any other column.
@@ -1096,6 +1106,20 @@ struct GroupStateCache {
   std::int64_t ngroups{0};
   bool all_included{true};
 };
+
+// The matching of a time axis against another, made once and applied to any number of columns: rows[i] is the row of the source axis taken by the
+// i-th instant of the target axis (-1 when none). A table with many columns builds it once instead of once per column.
+struct TsAlignPlan {
+  pluss::Series rows;
+  Shelf left_axis;
+  std::int64_t n_left{0};
+  std::int64_t n_right{0};
+  bool exact{false};
+};
+TsAlignPlan ts_align_plan(const Shelf& target_axis, const Shelf& source_axis, TsAlignMode mode, std::string_view where);
+Shelf ts_align_apply(const TsAlignPlan& plan, const Shelf& column, std::string_view where);
+// The instants of the bins that a time axis falls into (the axis a resampler aligns to).
+Shelf ts_resample_axis(const Shelf& source_axis, const pluss::Timeline::ResampleOptions& options, std::string_view where);
 } // namespace detail
 
 struct TimeSeriesResample {

@@ -1001,6 +1001,11 @@ DataFrame DataFrame::select_cases_(const detail::CaseSelector& rows,
     auto filtered = filter(rows.mask);
     return project_feature_positions_(filtered, resolve_feature_positions_(filtered, selected_features));
   }
+  if (rows.kind == detail::CaseSelector::Kind::PositionSlice) {
+    // A run of cases is a block copy of each column, not a gather through a list of positions.
+    const auto out = slice(rows.first, rows.second);
+    return project_feature_positions_(out, resolve_feature_positions_(out, selected_features));
+  }
   const auto case_positions = resolve_case_positions_(*this, rows);
   auto out = take(case_positions);
   return project_feature_positions_(out, resolve_feature_positions_(out, selected_features));
@@ -1418,6 +1423,13 @@ namespace {
 bool same_flat_cases_for_select_(const Shelf& lhs, const Shelf& rhs) {
   if (lhs.size() != rhs.size() || lhs.dtype() != rhs.dtype()) {
     return false;
+  }
+  if (detail::same_payload(lhs, rhs)) {
+    return true;
+  }
+  // Number and text columns are compared whole, in place; only other kinds are compared through the text of each cell.
+  if (const int whole = detail::columns_equal(lhs, rhs); whole >= 0) {
+    return whole == 1;
   }
   for (std::int64_t row = 0; row < lhs.size(); ++row) {
     if (detail::valid_at(lhs, row) != detail::valid_at(rhs, row)) {
@@ -2868,6 +2880,9 @@ struct AlignPlan_ {
   bool found{false};
   std::vector<std::int64_t> rows;
   std::vector<bool> present;
+  // Made once for all the columns that follow the plan: whether every target case has a source case, and the cases that do as a Bool column.
+  bool all_present{false};
+  pluss::Series present_mask;
 };
 
 Shelf remap_align_feature_(const Shelf& source,
@@ -2930,21 +2945,26 @@ Shelf remap_align_feature_(const Shelf& source,
     out = Shelf(pluss::series::where(missing, *fill, out.as_series()), detail::validity_mask(out));
   }
 
-  const bool all_present = std::all_of(present.begin(), present.end(), [](bool ok) { return ok; });
+  const bool shared = shared_plan != nullptr && shared_plan->found;
+  const bool all_present = shared ? shared_plan->all_present : std::all_of(present.begin(), present.end(), [](bool ok) { return ok; });
   if (!all_present || detail::has_mask(out)) {
-    std::vector<bool> valid;
-    valid.reserve(present.size());
-    for (std::int64_t row = 0; row < static_cast<std::int64_t>(present.size()); ++row) {
-      const auto idx = static_cast<std::size_t>(row);
-      if (!present[idx]) {
-        valid.push_back(fill.has_value() && out.kind() == ShelfKind::Series);
-      } else {
-        valid.push_back(detail::valid_at(out, row));
-      }
+    // A case with a source case keeps the validity of its cell; a case without one is missing, unless a fill value is given for a number column.
+    // Combined as columns, with the Bool column of the cases that have a source case read once for all the columns of the plan.
+    pluss::Series present_mask = shared ? shared_plan->present_mask : bool_series_from_keep(present);
+    const auto platform = out.kind() == ShelfKind::Series ? out.as_series().platform() : pluss::codem::Platform::CPU;
+    if (present_mask.platform() != platform) {
+      present_mask = present_mask.to(platform);
     }
-    auto validity = bool_series_from_keep(valid);
-    if (out.kind() == ShelfKind::Series && validity.platform() != out.as_series().platform()) {
-      validity = validity.to(out.as_series().platform());
+    pluss::Series validity = present_mask;
+    if (detail::has_mask(out)) {
+      auto cell_mask = *detail::validity_mask(out);
+      if (cell_mask.platform() != present_mask.platform()) {
+        cell_mask = cell_mask.to(present_mask.platform());
+      }
+      validity = present_mask.logical_and(cell_mask);
+    }
+    if (fill.has_value() && out.kind() == ShelfKind::Series && !all_present) {
+      validity = validity.logical_or(present_mask.logical_not());
     }
     out = detail::with_mask(out, validity);
   }
@@ -2962,6 +2982,10 @@ DataFrame DataFrame::align(const AlignSpec& spec) const {
   AlignPlan_ plan;
   plan.found = target_caselbl.size() > 0 && src.cases_.size() > 0 &&
                detail::label_match_plan(src.cases_, target_caselbl, plan.rows, plan.present);
+  if (plan.found) {
+    plan.all_present = std::all_of(plan.present.begin(), plan.present.end(), [](bool ok) { return ok; });
+    plan.present_mask = bool_series_from_keep(plan.present);
+  }
   std::vector<std::pair<std::string, Shelf>> out;
   out.reserve(target_features.size());
   for (const auto& name : target_features) {

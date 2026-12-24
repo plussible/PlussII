@@ -351,8 +351,7 @@ DataFrame DataFrame::load_txt(std::string_view filepath) {
 }
 
 DataFrame DataFrame::load_txt(std::string_view filepath, const pluss::loader::Config& config) {
-  const auto infer_options = pluss::loader::csv_options_from_config(config);
-  return dataframe_from_raw_batch_padded(pluss::loader::read_txt_raw_batch(filepath, config), infer_options);
+  return pluss::loader::load_txt(filepath, config);
 }
 
 DataFrame DataFrame::load_txt(std::string_view filepath,

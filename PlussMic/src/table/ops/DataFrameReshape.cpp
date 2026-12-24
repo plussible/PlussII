@@ -261,6 +261,19 @@ DataFrameView DataFrame::transpose(bool render) const {
   return DataFrameView(std::move(out), render, "transpose", title());
 }
 
+namespace {
+// The text column that holds each of `names` for `repeat` consecutive cases, in order (n names make n * repeat cells).
+Shelf repeated_names_(const std::vector<std::string>& names, std::int64_t repeat) {
+  std::vector<std::int64_t> which(names.size() * static_cast<std::size_t>(repeat));
+  for (std::size_t block = 0; block < names.size(); ++block) {
+    std::fill(which.begin() + static_cast<std::ptrdiff_t>(block) * repeat, which.begin() + static_cast<std::ptrdiff_t>(block + 1) * repeat,
+              static_cast<std::int64_t>(block));
+  }
+  return Shelf(pluss::make_note(names)).take(which);
+}
+
+}  // namespace
+
 DataFrame DataFrame::lengthen(
     pluss::msharp::RangeView::Of<std::string_view> id_features,
     pluss::msharp::RangeView::Of<std::string_view> value_features,
@@ -326,15 +339,8 @@ DataFrame DataFrame::lengthen(
     output.emplace_back(id, features(id).take(tiled_rows));
   }
 
-  std::vector<std::string> feature_values;
-  feature_values.reserve(tiled_rows.size());
-  for (const auto& name : values) {
-    feature_values.insert(
-        feature_values.end(),
-        static_cast<std::size_t>(ncases()),
-        name);
-  }
-  output.emplace_back(feature_name, Shelf(pluss::make_note(feature_values)));
+  // The names of the value features, each repeated once for every case: the few names are taken by block, not copied case by case.
+  output.emplace_back(feature_name, repeated_names_(values, ncases()));
 
   std::vector<Shelf> value_blocks;
   value_blocks.reserve(values.size());
@@ -403,15 +409,8 @@ DataFrame DataFrame::stack(std::string feature_name,
     output.emplace_back(case_level_names[i], case_level_values[i].take(tiled_rows));
   }
 
-  std::vector<std::string> feature_values;
-  feature_values.reserve(tiled_rows.size());
-  for (const auto& name : features()) {
-    feature_values.insert(
-        feature_values.end(),
-        static_cast<std::size_t>(ncases()),
-        name);
-  }
-  output.emplace_back(feature_name, Shelf(pluss::make_note(feature_values)));
+  // The names of the value features, each repeated once for every case: the few names are taken by block, not copied case by case.
+  output.emplace_back(feature_name, repeated_names_(features(), ncases()));
 
   std::vector<Shelf> value_blocks;
   value_blocks.reserve(features().size());

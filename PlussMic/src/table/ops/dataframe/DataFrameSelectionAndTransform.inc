@@ -372,11 +372,10 @@ DataFrame DataFrame::slice(std::int64_t start, std::int64_t stop) const {
   if (s == 0 && e == src.nrows_) {
     return *this;
   }
-  std::vector<Shelf> out_cols;
-  out_cols.reserve(src.columns_.size());
-  for (const auto& c : src.columns_) {
-    out_cols.push_back(c.slice(s, e));  // a block copy per feature, not a gather
-  }
+  // A block copy per feature, not a gather; the features do not depend on one another, so they are copied side by side when the cells repay it.
+  std::vector<Shelf> out_cols(src.columns_.size());
+  pluss::mic::for_each_piece(static_cast<std::int64_t>(src.columns_.size()), (e - s) * static_cast<std::int64_t>(src.columns_.size()), e - s,
+                             [&](std::int64_t k) { out_cols[static_cast<std::size_t>(k)] = src.columns_[static_cast<std::size_t>(k)].slice(s, e); });
   auto out_case = src.cases_.slice(s, e);
   std::vector<std::int64_t> idx;
   if (src.case_axis_.defined()) {

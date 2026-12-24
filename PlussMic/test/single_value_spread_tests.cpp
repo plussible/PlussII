@@ -1508,3 +1508,285 @@ TEST_CASE("A text file read with a tab separator keeps its empty cells", "[loade
   CHECK(frame.features("qty").isnull().as_series().host<bool>()[2]);
   std::remove(path.c_str());
 }
+
+TEST_CASE("A large frame compares column by column, side by side, and finds one changed number or text cell", "[equals]") {
+  const std::int64_t n = 250000;
+  std::vector<double> x(static_cast<std::size_t>(n)), y(static_cast<std::size_t>(n));
+  std::vector<std::string> t(static_cast<std::size_t>(n));
+  for (std::int64_t i = 0; i < n; ++i) {
+    x[static_cast<std::size_t>(i)] = static_cast<double>(i % 977) / 7.0;
+    y[static_cast<std::size_t>(i)] = static_cast<double>(i % 31);
+    t[static_cast<std::size_t>(i)] = "c" + std::to_string(i % 50);
+  }
+  const DataFrame left({{"x", Shelf(pluss::make_series(x))}, {"y", Shelf(pluss::make_series(y))}, {"t", Shelf(pluss::make_note(t))}});
+  CHECK(left.equals(left.copy()));
+  auto y2 = y;
+  y2.back() += 1.0;
+  CHECK_FALSE(left.equals(DataFrame({{"x", Shelf(pluss::make_series(x))}, {"y", Shelf(pluss::make_series(y2))}, {"t", Shelf(pluss::make_note(t))}})));
+  auto t2 = t;
+  t2.back() = "other";
+  CHECK_FALSE(left.equals(DataFrame({{"x", Shelf(pluss::make_series(x))}, {"y", Shelf(pluss::make_series(y))}, {"t", Shelf(pluss::make_note(t2))}})));
+  // a cell that is missing on one side only, under an equal value, is a difference
+  std::vector<bool> keep(static_cast<std::size_t>(n), true);
+  keep[100] = false;
+  CHECK_FALSE(left.equals(DataFrame({{"x", Shelf(pluss::make_series(x), pluss::make_series(keep))}, {"y", Shelf(pluss::make_series(y))}, {"t", Shelf(pluss::make_note(t))}})));
+}
+
+TEST_CASE("A run of cases taken by slice holds the cells that taking those positions holds", "[case]") {
+  const std::int64_t n = 200000;
+  std::vector<double> x(static_cast<std::size_t>(n));
+  std::vector<std::string> t(static_cast<std::size_t>(n));
+  for (std::int64_t i = 0; i < n; ++i) {
+    x[static_cast<std::size_t>(i)] = static_cast<double>(i);
+    t[static_cast<std::size_t>(i)] = "r" + std::to_string(i % 13);
+  }
+  std::vector<bool> keep(static_cast<std::size_t>(n), true);
+  keep[1500] = false;
+  const DataFrame frame({{"x", Shelf(pluss::make_series(x), pluss::make_series(keep))}, {"t", Shelf(pluss::make_note(t))}});
+  std::vector<std::int64_t> positions;
+  for (std::int64_t i = 1000; i < 101000; ++i) positions.push_back(i);
+  const auto sliced = frame.case_study().slice(1000, 101000);
+  const auto taken = frame.case_study().take(positions);
+  REQUIRE(sliced.ncases() == 100000);
+  CHECK(sliced.equals(taken));
+  CHECK(sliced.features("x").isnull().as_series().host<bool>()[500]);
+  CHECK(sliced.features("t").as_note().at(99999) == t[100999]);
+}
+
+TEST_CASE("map keeps a missing cell missing and packs the results of the others", "[map]") {
+  using pluss::table::ShelfValue;
+  const Shelf column(pluss::make_series({1.0, 2.0, 3.0, 4.0}), pluss::make_series(std::vector<bool>{true, false, true, true}));
+  const auto doubled = column.map([](const ShelfValue& v) { return ShelfValue(Shelf(pluss::make_series(std::vector<double>{v.to_dbl() * 2.0}))); });
+  REQUIRE(doubled.size() == 4);
+  CHECK(doubled.notnull().as_series().host<bool>() == std::vector<bool>{true, false, true, true});
+  CHECK(doubled.as_series().host<double>()[0] == 2.0);
+  CHECK(doubled.as_series().host<double>()[2] == 6.0);
+  CHECK(doubled.as_series().host<double>()[3] == 8.0);
+  const auto texts = column.map([](const ShelfValue& v) { return ShelfValue(Shelf(pluss::make_note(std::vector<std::string>{v.to_str() + "!"}))); });
+  CHECK(texts.notnull().as_series().host<bool>() == std::vector<bool>{true, false, true, true});
+  CHECK(texts.as_note().at(3) == "4!");
+}
+
+TEST_CASE("A frame aligned or resampled on a time axis gives each column what that column gives alone", "[timeseries]") {
+  using pluss::table::TsAlignMode;
+  const Shelf axis(pluss::make_timeline({"2024-01-01T00:00:00Z", "2024-01-01T01:00:00Z", "2024-01-01T03:00:00Z", "2024-01-01T04:30:00Z",
+                                         "2024-01-01T07:00:00Z"}));
+  const Shelf target(pluss::make_timeline({"2024-01-01T00:00:00Z", "2024-01-01T01:00:00Z", "2024-01-01T02:00:00Z", "2024-01-01T03:00:00Z",
+                                           "2024-01-01T04:00:00Z", "2024-01-01T05:00:00Z", "2024-01-01T07:00:00Z", "2024-01-01T08:00:00Z"}));
+  const Shelf a(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0}), pluss::make_series(std::vector<bool>{true, true, false, true, true}));
+  const Shelf b(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}));
+  const DataFrame frame({{"a", a}, {"b", b}});
+  const auto same_cells = [](const Shelf& lhs, const Shelf& rhs) {
+    REQUIRE(lhs.size() == rhs.size());
+    const auto lm = lhs.notnull().as_series().host<bool>();
+    const auto rm = rhs.notnull().as_series().host<bool>();
+    CHECK(lm == rm);
+    const auto lv = lhs.as_series().host<double>();
+    const auto rv = rhs.as_series().host<double>();
+    for (std::int64_t i = 0; i < lhs.size(); ++i) {
+      if (lm[static_cast<std::size_t>(i)]) CHECK(lv[static_cast<std::size_t>(i)] == rv[static_cast<std::size_t>(i)]);
+    }
+  };
+  for (const auto mode : {TsAlignMode::Exact, TsAlignMode::Backward, TsAlignMode::Forward, TsAlignMode::Nearest}) {
+    const auto framed = frame.ts({.axis = axis}).align_to(target, mode);
+    same_cells(framed.features("a"), a.ts().align_to(axis, target, mode));
+    same_cells(framed.features("b"), b.ts().align_to(axis, target, mode));
+  }
+  const auto filled = frame.ts({.axis = axis}).resample("1h").ffill();
+  same_cells(filled.features("a"), a.ts().resample(axis, "1h").ffill());
+  same_cells(filled.features("b"), b.ts().resample(axis, "1h").ffill());
+  const auto back = frame.ts({.axis = axis}).resample("1h").bfill();
+  same_cells(back.features("a"), a.ts().resample(axis, "1h").bfill());
+  const auto near = frame.ts({.axis = axis}).resample("1h").nearest();
+  same_cells(near.features("b"), b.ts().resample(axis, "1h").nearest());
+  const auto gaps = frame.ts({.axis = axis}).resample("1h").asfreq();
+  same_cells(gaps.features("a"), a.ts().resample(axis, "1h").asfreq());
+  same_cells(gaps.features("b"), b.ts().resample(axis, "1h").asfreq());
+  CHECK(gaps.ncases() == 8);
+}
+
+TEST_CASE("tally counts equal key cells together, a missing key as its own value unless dropped", "[tally]") {
+  const DataFrame frame({{"k", Shelf(pluss::make_series(std::vector<std::int64_t>{1, 2, 1, 2, 1, 3}),
+                                      pluss::make_series(std::vector<bool>{true, true, true, true, true, false}))},
+                         {"t", Shelf(pluss::make_note({"a", "b", "a", "b", "c", "x"}))}});
+  const auto one = frame.tally("k");
+  REQUIRE(one.ncases() == 2);
+  CHECK(one.features("count").as_series().host<std::int64_t>() == std::vector<std::int64_t>{3, 2});
+  CHECK(one.features("k").as_series().host<std::int64_t>()[0] == 1);
+  const auto kept = frame.tally("k", 0, false);
+  REQUIRE(kept.ncases() == 3);
+  CHECK(kept.features("count").as_series().host<std::int64_t>() == std::vector<std::int64_t>{3, 2, 1});
+  CHECK(kept.features("k").isnull().as_series().host<bool>()[2]);
+  const auto two = frame.tally(std::vector<std::string_view>{"k", "t"});
+  REQUIRE(two.ncases() == 3);
+  CHECK(two.features("count").as_series().host<std::int64_t>() == std::vector<std::int64_t>{2, 2, 1});
+  CHECK(two.features("t").as_note().at(0) == "a");
+  CHECK(two.features("t").as_note().at(2) == "c");
+}
+
+TEST_CASE("Frames pair cases by label, the n-th repeat with the n-th repeat, whichever side is kept", "[match]") {
+  using pluss::table::FrameMatchOptions;
+  using pluss::table::FrameMatchRule;
+  const DataFrame left({{"v", Shelf(pluss::make_series({1.0, 2.0, 3.0, 4.0}))}}, Shelf(pluss::make_series(std::vector<std::int64_t>{1, 2, 2, 3})));
+  const DataFrame right({{"w", Shelf(pluss::make_series({10.0, 11.0, 12.0, 13.0, 14.0}))}},
+                        Shelf(pluss::make_series(std::vector<std::int64_t>{2, 2, 2, 4, 1})));
+  const auto kept_left = left.match(right, FrameMatchOptions{.cases = FrameMatchRule::KeepLeft});
+  REQUIRE(kept_left.right.ncases() == 4);
+  const auto w = kept_left.right.features("w");
+  CHECK(w.as_series().host<double>()[0] == 14.0);
+  CHECK(w.as_series().host<double>()[1] == 10.0);
+  CHECK(w.as_series().host<double>()[2] == 11.0);
+  CHECK(w.isnull().as_series().host<bool>()[3]);
+  const auto kept_right = left.match(right, FrameMatchOptions{.cases = FrameMatchRule::KeepRight});
+  REQUIRE(kept_right.left.ncases() == 5);
+  const auto v = kept_right.left.features("v");
+  CHECK(v.as_series().host<double>()[0] == 2.0);
+  CHECK(v.as_series().host<double>()[1] == 3.0);
+  CHECK(v.isnull().as_series().host<bool>()[2]);
+  CHECK(v.isnull().as_series().host<bool>()[3]);
+  CHECK(v.as_series().host<double>()[4] == 1.0);
+  const auto common = left.match(right, FrameMatchOptions{.cases = FrameMatchRule::Common});
+  CHECK(common.left.ncases() == 3);
+  const auto all = left.match(right, FrameMatchOptions{.cases = FrameMatchRule::Unite});
+  REQUIRE(all.right.ncases() == 6);
+  CHECK(all.right.features("w").as_series().host<double>()[4] == 12.0);
+  CHECK(all.right.features("w").as_series().host<double>()[5] == 13.0);
+  CHECK(all.left.features("v").isnull().as_series().host<bool>()[5]);
+}
+
+TEST_CASE("align takes each cell from its label, keeps a missing cell missing and fills only the labels with no cell", "[align]") {
+  const DataFrame frame({{"v", Shelf(pluss::make_series({1.0, 2.0, 3.0}), pluss::make_series(std::vector<bool>{true, false, true}))},
+                         {"n", Shelf(pluss::make_series({7.0, 8.0, 9.0}))}},
+                        Shelf(pluss::make_series(std::vector<std::int64_t>{1, 2, 3})));
+  const Shelf target(pluss::make_series(std::vector<std::int64_t>{2, 1, 9}));
+  const auto aligned = frame.align(target);
+  CHECK(aligned.features("v").notnull().as_series().host<bool>() == std::vector<bool>{false, true, false});
+  CHECK(aligned.features("v").as_series().host<double>()[1] == 1.0);
+  CHECK(aligned.features("n").notnull().as_series().host<bool>() == std::vector<bool>{true, true, false});
+  CHECK(aligned.features("n").as_series().host<double>()[0] == 8.0);
+  const auto filled = frame.align(DataFrame::AlignSpec{.label = target, .fill = 0.0});
+  CHECK(filled.features("n").notnull().as_series().host<bool>() == std::vector<bool>{true, true, true});
+  CHECK(filled.features("n").as_series().host<double>()[2] == 0.0);
+  CHECK(filled.features("v").notnull().as_series().host<bool>() == std::vector<bool>{false, true, true});
+}
+
+TEST_CASE("stack lays the feature names beside their values, block by block", "[stack]") {
+  const DataFrame frame({{"a", Shelf(pluss::make_series({1.0, 2.0}))}, {"b", Shelf(pluss::make_series({3.0, 4.0}))}});
+  const auto stacked = frame.stack();
+  REQUIRE(stacked.ncases() == 4);
+  CHECK(stacked.features("value").as_series().host<double>() == std::vector<double>{1.0, 2.0, 3.0, 4.0});
+  CHECK(stacked.labels().part("feature").as_note().at(0) == "a");
+  CHECK(stacked.labels().part("feature").as_note().at(1) == "a");
+  CHECK(stacked.labels().part("feature").as_note().at(2) == "b");
+  CHECK(stacked.labels().part("feature").as_note().at(3) == "b");
+}
+
+TEST_CASE("A delimited text file is read as the same table as the same file read as csv", "[loader]") {
+  const std::string path = "delimited_text_same_as_csv.txt";
+  {
+    std::ofstream file(path);
+    file << "id,city,amount\n0,Accra,0.5\n1,Tema,\n2,Kumasi,3.5\n";
+  }
+  const auto as_text = DataFrame::load_txt(path, pluss::loader::Config{});
+  const auto as_csv = DataFrame::load_csv(path, pluss::loader::Config{});
+  CHECK(as_text.equals(as_csv));
+  CHECK(as_text.nfeatures() == 3);
+  {
+    std::ofstream file(path);
+    file << "a b c\n1 2 3\n4 5 6\n";
+  }
+  const auto spaced = DataFrame::load_txt(path, pluss::loader::Config{});
+  CHECK(spaced.nfeatures() == 3);
+  CHECK(spaced.features("b").as_series().host<double>()[1] == 5.0);
+  std::remove(path.c_str());
+}
+
+TEST_CASE("query decides a number column against a number for every case at once, as it would case by case", "[query]") {
+  const double nan = std::numeric_limits<double>::quiet_NaN();
+  const DataFrame frame({{"x", Shelf(pluss::make_series(std::vector<double>{1.0, 2.0, nan, 4.0, 5.0}),
+                                      pluss::make_series(std::vector<bool>{true, true, true, true, false}))},
+                         {"n", Shelf(pluss::make_series(std::vector<std::int64_t>{1, 2, 3, 4, 5}))},
+                         {"f", Shelf(pluss::make_series(std::vector<float>{0.5f, 1.5f, 2.5f, 3.5f, 4.5f}))}});
+  const auto ns = [](const DataFrame& kept) { return kept.features("n").as_series().host<std::int64_t>(); };
+  CHECK(ns(frame.query("x > 1")) == std::vector<std::int64_t>{2, 4});
+  CHECK(ns(frame.query("x != 2")) == std::vector<std::int64_t>{1, 3, 4});
+  CHECK(ns(frame.query("n <= 2 or x >= 4")) == std::vector<std::int64_t>{1, 2, 4});
+  CHECK(ns(frame.query("f < 2")) == std::vector<std::int64_t>{1, 2});
+  CHECK(ns(frame.query("n == 3")) == std::vector<std::int64_t>{3});
+  CHECK(ns(frame.query("not (x > 1) and n > 1")) == std::vector<std::int64_t>{3, 5});
+}
+
+TEST_CASE("DataFrame::select checks the case labels of its choices whole and still refuses choices with other labels", "[select]") {
+  const std::int64_t n = 1000;
+  std::vector<double> a(static_cast<std::size_t>(n)), b(static_cast<std::size_t>(n)), q(static_cast<std::size_t>(n));
+  for (std::int64_t i = 0; i < n; ++i) { a[static_cast<std::size_t>(i)] = 1.0; b[static_cast<std::size_t>(i)] = 2.0; q[static_cast<std::size_t>(i)] = static_cast<double>(i % 10); }
+  const DataFrame one({{"x", Shelf(pluss::make_series(a))}});
+  const DataFrame two({{"x", Shelf(pluss::make_series(b))}});
+  const DataFrame none({{"x", Shelf(pluss::make_series(std::vector<double>(static_cast<std::size_t>(n), -1.0)))}});
+  const Shelf quantity(pluss::make_series(q));
+  const auto picked = DataFrame::select({quantity < 3.0, quantity < 6.0}, {one, two}, none);
+  const auto x = picked.features("x").as_series().host<double>();
+  CHECK(x[0] == 1.0);
+  CHECK(x[4] == 2.0);
+  CHECK(x[8] == -1.0);
+  std::vector<std::string> names(static_cast<std::size_t>(n));
+  for (std::int64_t i = 0; i < n; ++i) names[static_cast<std::size_t>(i)] = "case" + std::to_string(i);
+  const DataFrame named({{"x", Shelf(pluss::make_series(b))}}, Shelf(pluss::make_note(names)));
+  CHECK_THROWS_AS(DataFrame::select({quantity < 3.0}, {named}, none), pluss::Error);
+}
+
+TEST_CASE("A one-cell value reads its number where it is", "[value]") {
+  using pluss::table::ShelfValue;
+  CHECK(ShelfValue(Shelf(pluss::make_series(std::vector<double>{2.5}))).to_dbl() == 2.5);
+  CHECK(ShelfValue(Shelf(pluss::make_series(std::vector<float>{1.5f}))).to_dbl() == 1.5);
+  CHECK(ShelfValue(Shelf(pluss::make_series(std::vector<std::int64_t>{7}))).to_int() == 7);
+  CHECK(ShelfValue(Shelf(pluss::make_series(std::vector<std::int32_t>{-3}))).to_int() == -3);
+  CHECK(ShelfValue(Shelf(pluss::make_series(std::vector<std::int64_t>{7}))).to_dbl() == 7.0);
+}
+
+TEST_CASE("bucketize puts each value in its bin by the edge rule, and leaves NaN, missing and outside values without one", "[bucketize]") {
+  const double nan = std::numeric_limits<double>::quiet_NaN();
+  const Shelf x(pluss::make_series(std::vector<double>{0.0, 5.0, 10.0, 10.5, 20.0, 30.0, 31.0, -1.0, nan, 15.0}),
+                pluss::make_series(std::vector<bool>{true, true, true, true, true, true, true, true, true, false}));
+  const std::vector<double> edges{0.0, 10.0, 20.0, 30.0};
+  const std::vector<std::int64_t> labels{1, 2, 3};
+  const auto flags = [](const Shelf& s) { return s.notnull().as_series().host<bool>(); };
+  const auto closed_right = x.bucketize(edges, labels, true, true);
+  CHECK(flags(closed_right) == std::vector<bool>{true, true, true, true, true, true, false, false, false, false});
+  CHECK(closed_right.as_series().host<std::int64_t>()[0] == 1);
+  CHECK(closed_right.as_series().host<std::int64_t>()[2] == 1);
+  CHECK(closed_right.as_series().host<std::int64_t>()[3] == 2);
+  CHECK(closed_right.as_series().host<std::int64_t>()[4] == 2);
+  CHECK(closed_right.as_series().host<std::int64_t>()[5] == 3);
+  const auto open_lowest = x.bucketize(edges, labels, true, false);
+  CHECK(flags(open_lowest) == std::vector<bool>{false, true, true, true, true, true, false, false, false, false});
+  const auto closed_left = x.bucketize(edges, labels, false, false);
+  CHECK(flags(closed_left) == std::vector<bool>{true, true, true, true, true, false, false, false, false, false});
+  CHECK(closed_left.as_series().host<std::int64_t>()[2] == 2);
+  CHECK(closed_left.as_series().host<std::int64_t>()[4] == 3);
+  // the same whole numbers as a type the single pass does not read give the same bins
+  const std::vector<std::int32_t> whole{-1, 0, 5, 10, 11, 20, 30, 31, 25, 9};
+  std::vector<std::int16_t> narrow(whole.begin(), whole.end());
+  for (const bool right : {true, false}) {
+    for (const bool lowest : {true, false}) {
+      const auto a = Shelf(pluss::make_series(whole)).bucketize(edges, labels, right, lowest);
+      const auto b = Shelf(pluss::make_series(narrow)).bucketize(edges, labels, right, lowest);
+      CHECK(flags(a) == flags(b));
+      for (std::size_t i = 0; i < whole.size(); ++i) {
+        if (flags(a)[i]) CHECK(a.as_series().host<std::int64_t>()[i] == b.as_series().host<std::int64_t>()[i]);
+      }
+    }
+  }
+}
+
+TEST_CASE("fill_gaps with zero or a constant replaces each masked or NaN cell and leaves the others", "[timeseries]") {
+  using pluss::subsp::stats::ts::GapFillMode;
+  const double nan = std::numeric_limits<double>::quiet_NaN();
+  const Shelf column(pluss::make_series(std::vector<double>{1.0, nan, 3.0, 4.0, 5.0}), pluss::make_series(std::vector<bool>{true, true, true, false, true}));
+  const auto zeroed = column.ts().fill_gaps(GapFillMode::Zero);
+  CHECK(zeroed.as_series().host<double>() == std::vector<double>{1.0, 0.0, 3.0, 0.0, 5.0});
+  CHECK(zeroed.notnull().as_series().host<bool>() == std::vector<bool>{true, true, true, true, true});
+  const auto constant = column.ts().fill_gaps(GapFillMode::Constant, -7.5);
+  CHECK(constant.as_series().host<double>() == std::vector<double>{1.0, -7.5, 3.0, -7.5, 5.0});
+  CHECK_THROWS_AS(column.ts().fill_gaps(GapFillMode::Constant), pluss::Error);
+}

@@ -683,6 +683,24 @@ std::string scalar_time_iso(std::int64_t epoch_nanos) {
 ShelfValue::HostAny scalar_series_host(const pluss::Series& series) {
   PLUSS_CHECK(series.numel() == 1,
               "ShelfValue::host: Series payload must contain exactly one value");
+  // A one-cell number column on the CPU is read where it is, not through a reshaped copy.
+  if (series.is_cpu() && series.is_contiguous()) {
+    const auto* cell = series.raw_data();
+    switch (series.scalar_type()) {
+      case pluss::codem::ScalarType::Float64:
+        return ShelfValue::HostAny::floating(*reinterpret_cast<const double*>(cell));
+      case pluss::codem::ScalarType::Float32:
+        return ShelfValue::HostAny::floating(static_cast<double>(*reinterpret_cast<const float*>(cell)));
+      case pluss::codem::ScalarType::Int64:
+        return ShelfValue::HostAny::integer(*reinterpret_cast<const std::int64_t*>(cell));
+      case pluss::codem::ScalarType::Int32:
+        return ShelfValue::HostAny::integer(static_cast<std::int64_t>(*reinterpret_cast<const std::int32_t*>(cell)));
+      case pluss::codem::ScalarType::Bool:
+        return ShelfValue::HostAny::boolean(*reinterpret_cast<const bool*>(cell));
+      default:
+        break;
+    }
+  }
   const auto scalar = series.reshape(std::vector<std::int64_t>{}).item();
   return std::visit(
       [](const auto& value) -> ShelfValue::HostAny {

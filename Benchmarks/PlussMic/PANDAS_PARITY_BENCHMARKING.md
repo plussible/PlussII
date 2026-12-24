@@ -63,9 +63,9 @@ not compared yet, 19 only return a value the object already holds (a count, a na
 ## Summary
 
 Across 848 calls, 847 agree and 1 do not. The largest relative difference among calls that have values to compare is 5.0e-01 (`span days_reversed`).
-PlussMic was faster in 644 calls, up to two times slower in 135, and more than two times slower in 68. The widest gap is
-`equals different` on a table, at 114.5 times the pandas time, so it is the first call to examine.
-The slowest ten calls are `equals different` (114.5 times), `case_slice range` (28.4 times), `map cells` (20.4 times), `map cells` (18.8 times), `transform cells` (17.0 times), `tally grp` (14.5 times), `update other` (14.4 times), `stack plain` (13.6 times), `equals same` (13.1 times), `labels_map tag` (12.1 times).
+PlussMic was faster in 634 calls, up to two times slower in 152, and more than two times slower in 61. The widest gap is
+`transform cells` on a single column, at 16.0 times the pandas time, so it is the first call to examine.
+The slowest ten calls are `transform cells` (16.0 times), `map cells` (15.2 times), `stack plain` (15.0 times), `map cells` (13.3 times), `labels_map tag` (12.1 times), `fillnull plain` (10.5 times), `case_slice range` (8.2 times), `weigh trailing` (6.3 times), `resampler bfill` (5.8 times), `resampler ffill` (5.7 times).
 
 ## Where the two libraries differ by design
 
@@ -135,46 +135,46 @@ missing value, so that call is compared on the rows that have none.
 
 | Call | Object | pandas (ms) | PlussMic (ms) | PlussMic divided by pandas |
 | --- | --- | --- | --- | --- |
-| `sum` | single column | 1.51 | 2.49 | 1.65 |
-| `mean` | single column | 1.70 | 2.48 | 1.46 |
-| `std` | single column | 4.77 | 3.09 | 0.65 |
-| `var` | single column | 3.47 | 3.08 | 0.89 |
-| `min` | single column | 1.63 | 1.08 | 0.67 |
-| `max` | single column | 1.63 | 1.07 | 0.65 |
-| `median` | single column | 5.67 | 4.09 | 0.72 |
-| `nunique` | single column | 3.22 | 1.29 | 0.40 |
-| `corr` | single column | 7.61 | 2.31 | 0.30 |
-| `cumsum` | single column | 5.49 | 1.95 | 0.36 |
-| `shift` | single column | 0.66 | 0.18 | 0.28 |
-| `diff` | single column | 0.74 | 1.08 | 1.47 |
-| `abs` | single column | 0.68 | 0.11 | 0.17 |
-| `add` | single column | 0.74 | 0.30 | 0.40 |
-| `mul_scalar` | single column | 0.69 | 0.09 | 0.13 |
-| `clip` | single column | 4.65 | 0.76 | 0.16 |
-| `fillna` | single column | 1.64 | 1.07 | 0.65 |
-| `dropna` | single column | 2.38 | 1.38 | 0.58 |
-| `filter` | single column | 1.81 | 1.33 | 0.74 |
-| `sort` | single column | 77.63 | 33.45 | 0.43 |
-| `rank` | single column | 75.42 | 67.10 | 0.89 |
-| `quantile` | single column | 7.13 | 6.47 | 0.91 |
-| `rolling_mean` | single column | 10.59 | 10.61 | 1.00 |
-| `ewm_mean` | single column | 6.63 | 2.37 | 0.36 |
-| `sum` | table | 2.23 | 0.42 | 0.19 |
-| `mean` | table | 4.15 | 0.42 | 0.10 |
-| `std` | table | 8.68 | 1.60 | 0.18 |
-| `corr` | table | 7.34 | 2.57 | 0.35 |
-| `group_sum` | table | 8.57 | 4.34 | 0.51 |
-| `group_mean` | table | 8.51 | 4.29 | 0.50 |
-| `group_count` | table | 8.38 | 6.19 | 0.74 |
-| `sort` | table | 91.62 | 32.63 | 0.36 |
-| `filter` | table | 4.86 | 2.39 | 0.49 |
-| `merge` | table | 26.41 | 50.00 | 1.89 |
-| `dropna` | table | 9.15 | 3.07 | 0.34 |
-| `fillna` | table | 4.86 | 1.77 | 0.36 |
-| `cumsum` | table | 11.54 | 3.90 | 0.34 |
-| `shift` | table | 1.32 | 0.40 | 0.31 |
-| `rank` | table | 167.57 | 139.84 | 0.83 |
-| `drop_duplicates` | table | 4.13 | 3.26 | 0.79 |
+| `sum` | single column | 1.43 | 2.46 | 1.72 |
+| `mean` | single column | 1.63 | 2.46 | 1.51 |
+| `std` | single column | 4.68 | 3.07 | 0.66 |
+| `var` | single column | 3.41 | 3.04 | 0.89 |
+| `min` | single column | 1.63 | 1.07 | 0.66 |
+| `max` | single column | 1.62 | 1.07 | 0.66 |
+| `median` | single column | 5.46 | 4.12 | 0.76 |
+| `nunique` | single column | 3.19 | 2.08 | 0.65 |
+| `corr` | single column | 7.26 | 2.30 | 0.32 |
+| `cumsum` | single column | 5.25 | 1.94 | 0.37 |
+| `shift` | single column | 0.64 | 0.18 | 0.29 |
+| `diff` | single column | 0.72 | 0.48 | 0.67 |
+| `abs` | single column | 0.68 | 0.10 | 0.15 |
+| `add` | single column | 0.75 | 0.33 | 0.44 |
+| `mul_scalar` | single column | 0.69 | 0.10 | 0.14 |
+| `clip` | single column | 4.05 | 0.76 | 0.19 |
+| `fillna` | single column | 1.42 | 0.97 | 0.69 |
+| `dropna` | single column | 2.65 | 1.37 | 0.52 |
+| `filter` | single column | 1.46 | 1.29 | 0.88 |
+| `sort` | single column | 76.42 | 32.70 | 0.43 |
+| `rank` | single column | 74.82 | 66.44 | 0.89 |
+| `quantile` | single column | 7.26 | 6.58 | 0.91 |
+| `rolling_mean` | single column | 10.43 | 10.70 | 1.03 |
+| `ewm_mean` | single column | 6.46 | 2.36 | 0.36 |
+| `sum` | table | 2.08 | 0.41 | 0.20 |
+| `mean` | table | 3.69 | 0.41 | 0.11 |
+| `std` | table | 8.35 | 1.64 | 0.20 |
+| `corr` | table | 7.57 | 2.56 | 0.34 |
+| `group_sum` | table | 8.64 | 4.37 | 0.51 |
+| `group_mean` | table | 8.57 | 4.33 | 0.50 |
+| `group_count` | table | 8.34 | 5.81 | 0.70 |
+| `sort` | table | 90.98 | 31.63 | 0.35 |
+| `filter` | table | 3.88 | 2.40 | 0.62 |
+| `merge` | table | 22.44 | 28.21 | 1.26 |
+| `dropna` | table | 8.61 | 3.08 | 0.36 |
+| `fillna` | table | 3.89 | 1.75 | 0.45 |
+| `cumsum` | table | 11.82 | 3.86 | 0.33 |
+| `shift` | table | 1.28 | 0.40 | 0.31 |
+| `rank` | table | 166.03 | 139.74 | 0.84 |
+| `drop_duplicates` | table | 4.03 | 4.02 | 1.00 |
 
 ## Element-wise arithmetic, comparison, logic and mathematics
 
@@ -287,102 +287,102 @@ missing value, so that call is compared on the rows that have none.
 
 | Call | Object | pandas (ms) | PlussMic (ms) | PlussMic divided by pandas |
 | --- | --- | --- | --- | --- |
-| `add scalar` | single column | 0.78 | 0.12 | 0.16 |
-| `add scalar` | table | 0.57 | 0.28 | 0.50 |
-| `sub scalar` | single column | 0.76 | 0.10 | 0.13 |
-| `sub scalar` | table | 0.59 | 0.25 | 0.42 |
-| `mul scalar` | single column | 0.73 | 0.12 | 0.16 |
-| `mul scalar` | table | 0.58 | 0.25 | 0.42 |
-| `div scalar` | single column | 0.80 | 0.10 | 0.13 |
-| `div scalar` | table | 0.56 | 0.32 | 0.57 |
-| `truediv scalar` | single column | 0.72 | 0.11 | 0.15 |
-| `truediv scalar` | table | 0.57 | 0.29 | 0.51 |
-| `floordiv scalar` | single column | 11.16 | 0.72 | 0.06 |
-| `floordiv scalar` | table | 20.80 | 1.42 | 0.07 |
-| `mod scalar` | single column | 11.22 | 1.75 | 0.16 |
-| `mod scalar` | table | 20.78 | 4.11 | 0.20 |
-| `pow scalar` | single column | 1.93 | 1.22 | 0.63 |
-| `pow scalar` | table | 3.19 | 2.44 | 0.77 |
-| `radd scalar` | single column | 0.72 | 0.47 | 0.65 |
-| `radd scalar` | table | 0.56 | 0.87 | 1.55 |
-| `rsub scalar` | single column | 0.78 | 0.46 | 0.58 |
-| `rsub scalar` | table | 0.60 | 0.86 | 1.44 |
-| `rmul scalar` | single column | 0.74 | 0.44 | 0.59 |
-| `rmul scalar` | table | 0.57 | 0.85 | 1.51 |
-| `rdiv scalar` | single column | 0.75 | 0.45 | 0.59 |
-| `rdiv scalar` | table | 0.56 | 0.86 | 1.55 |
-| `rtruediv scalar` | single column | 0.76 | 0.46 | 0.60 |
-| `rtruediv scalar` | table | 0.56 | 0.86 | 1.54 |
-| `rfloordiv scalar` | single column | 8.16 | 0.84 | 0.10 |
-| `rfloordiv scalar` | table | 14.99 | 1.68 | 0.11 |
-| `rmod scalar` | single column | 4.09 | 0.73 | 0.18 |
-| `rmod scalar` | table | 7.26 | 1.49 | 0.21 |
-| `rpow scalar` | single column | 8.14 | 10.76 | 1.32 |
-| `rpow scalar` | table | 15.66 | 21.86 | 1.40 |
-| `add shelf` | single column | 0.77 | 0.37 | 0.48 |
-| `sub shelf` | single column | 0.83 | 0.35 | 0.43 |
-| `mul shelf` | single column | 0.80 | 0.32 | 0.41 |
-| `div shelf` | single column | 0.83 | 0.33 | 0.40 |
-| `truediv shelf` | single column | 0.78 | 0.34 | 0.44 |
-| `floordiv shelf` | single column | 9.61 | 0.59 | 0.06 |
-| `mod shelf` | single column | 9.92 | 1.43 | 0.14 |
-| `pow shelf` | single column | 10.65 | 11.43 | 1.07 |
-| `add frame` | table | 0.58 | 0.90 | 1.54 |
-| `sub frame` | table | 0.59 | 0.90 | 1.51 |
-| `mul frame` | table | 0.59 | 0.90 | 1.53 |
-| `div frame` | table | 0.59 | 0.91 | 1.53 |
-| `eq scalar` | single column | 1.17 | 0.39 | 0.33 |
-| `eq scalar` | table | 2.03 | 0.77 | 0.38 |
-| `ne scalar` | single column | 0.73 | 0.39 | 0.53 |
-| `ne scalar` | table | 2.04 | 0.77 | 0.38 |
-| `lt scalar` | single column | 1.09 | 0.38 | 0.35 |
-| `lt scalar` | table | 2.61 | 0.78 | 0.30 |
-| `le scalar` | single column | 1.14 | 0.41 | 0.36 |
-| `le scalar` | table | 2.77 | 0.77 | 0.28 |
-| `gt scalar` | single column | 1.21 | 0.40 | 0.33 |
-| `gt scalar` | table | 2.58 | 0.76 | 0.30 |
-| `ge scalar` | single column | 1.11 | 0.39 | 0.36 |
-| `ge scalar` | table | 2.27 | 0.76 | 0.34 |
-| `compare scalar` | single column | 0.72 | 0.39 | 0.55 |
-| `compare scalar` | table | 2.80 | 0.80 | 0.28 |
-| `lt nonstrict` | table | 2.75 | 0.80 | 0.29 |
-| `gt nonstrict` | table | 2.73 | 0.78 | 0.29 |
-| `lt shelf` | single column | 1.92 | 0.43 | 0.22 |
-| `ge shelf` | single column | 1.91 | 0.44 | 0.23 |
-| `eq shelf` | single column | 1.14 | 0.16 | 0.14 |
-| `ne shelf` | single column | 1.10 | 0.17 | 0.15 |
-| `le shelf` | single column | 1.09 | 0.17 | 0.15 |
-| `gt shelf` | single column | 1.16 | 0.17 | 0.14 |
-| `lt missing` | single column | 1.14 | 0.40 | 0.35 |
-| `eq missing` | single column | 1.12 | 0.59 | 0.52 |
-| `ne missing` | single column | 1.15 | 0.60 | 0.53 |
-| `land shelf` | single column | 0.98 | 0.42 | 0.43 |
-| `land frame` | table | 2.51 | 1.10 | 0.44 |
-| `lor shelf` | single column | 1.03 | 0.40 | 0.39 |
-| `lor frame` | table | 2.40 | 1.10 | 0.46 |
-| `lxor shelf` | single column | 1.10 | 0.40 | 0.36 |
-| `lxor frame` | table | 2.21 | 1.16 | 0.53 |
-| `rand shelf` | single column | 0.91 | 0.41 | 0.46 |
-| `rand frame` | table | 2.26 | 1.11 | 0.49 |
-| `ror shelf` | single column | 1.07 | 0.39 | 0.36 |
-| `ror frame` | table | 2.36 | 1.12 | 0.47 |
-| `rxor shelf` | single column | 0.91 | 0.37 | 0.41 |
-| `rxor frame` | table | 2.29 | 1.09 | 0.48 |
-| `abs plain` | single column | 0.73 | 0.12 | 0.16 |
-| `abs plain` | table | 1.51 | 0.28 | 0.18 |
-| `exp plain` | single column | 3.08 | 1.47 | 0.48 |
-| `exp plain` | table | 5.99 | 2.92 | 0.49 |
-| `log plain` | single column | 3.28 | 1.51 | 0.46 |
-| `log plain` | table | 6.14 | 2.90 | 0.47 |
-| `clip plain` | single column | 4.48 | 0.86 | 0.19 |
-| `clip plain` | table | 7.94 | 1.63 | 0.20 |
-| `round zero` | single column | 0.75 | 0.18 | 0.24 |
-| `round zero` | table | 1.55 | 0.50 | 0.32 |
-| `round two` | single column | 1.12 | 0.53 | 0.47 |
-| `round two` | table | 2.28 | 1.10 | 0.48 |
-| `round negative` | single column | 1.06 | 0.57 | 0.53 |
-| `between open` | single column | 1.84 | 1.18 | 0.64 |
-| `between closed` | single column | 1.91 | 1.13 | 0.59 |
+| `add scalar` | single column | 1.02 | 0.14 | 0.14 |
+| `add scalar` | table | 0.61 | 0.27 | 0.44 |
+| `sub scalar` | single column | 0.99 | 0.11 | 0.12 |
+| `sub scalar` | table | 0.60 | 0.24 | 0.40 |
+| `mul scalar` | single column | 0.76 | 0.11 | 0.15 |
+| `mul scalar` | table | 0.55 | 0.24 | 0.44 |
+| `div scalar` | single column | 0.77 | 0.11 | 0.14 |
+| `div scalar` | table | 0.55 | 0.23 | 0.42 |
+| `truediv scalar` | single column | 0.74 | 0.11 | 0.15 |
+| `truediv scalar` | table | 0.56 | 0.24 | 0.43 |
+| `floordiv scalar` | single column | 11.10 | 0.73 | 0.07 |
+| `floordiv scalar` | table | 20.63 | 1.40 | 0.07 |
+| `mod scalar` | single column | 11.17 | 1.83 | 0.16 |
+| `mod scalar` | table | 20.59 | 3.31 | 0.16 |
+| `pow scalar` | single column | 2.01 | 1.48 | 0.74 |
+| `pow scalar` | table | 3.17 | 2.44 | 0.77 |
+| `radd scalar` | single column | 0.71 | 0.46 | 0.65 |
+| `radd scalar` | table | 0.55 | 0.86 | 1.57 |
+| `rsub scalar` | single column | 0.69 | 0.46 | 0.67 |
+| `rsub scalar` | table | 0.55 | 0.86 | 1.57 |
+| `rmul scalar` | single column | 0.68 | 0.44 | 0.65 |
+| `rmul scalar` | table | 0.54 | 0.86 | 1.59 |
+| `rdiv scalar` | single column | 0.68 | 0.45 | 0.66 |
+| `rdiv scalar` | table | 0.54 | 0.87 | 1.60 |
+| `rtruediv scalar` | single column | 0.69 | 0.45 | 0.65 |
+| `rtruediv scalar` | table | 0.54 | 0.85 | 1.57 |
+| `rfloordiv scalar` | single column | 7.53 | 0.86 | 0.11 |
+| `rfloordiv scalar` | table | 14.24 | 1.66 | 0.12 |
+| `rmod scalar` | single column | 4.00 | 0.77 | 0.19 |
+| `rmod scalar` | table | 7.22 | 1.49 | 0.21 |
+| `rpow scalar` | single column | 8.08 | 11.02 | 1.36 |
+| `rpow scalar` | table | 15.60 | 21.74 | 1.39 |
+| `add shelf` | single column | 0.75 | 0.33 | 0.44 |
+| `sub shelf` | single column | 0.73 | 0.30 | 0.41 |
+| `mul shelf` | single column | 0.74 | 0.32 | 0.43 |
+| `div shelf` | single column | 0.74 | 0.32 | 0.44 |
+| `truediv shelf` | single column | 0.78 | 0.33 | 0.42 |
+| `floordiv shelf` | single column | 9.54 | 0.59 | 0.06 |
+| `mod shelf` | single column | 9.98 | 1.36 | 0.14 |
+| `pow shelf` | single column | 10.44 | 11.00 | 1.05 |
+| `add frame` | table | 0.58 | 0.88 | 1.51 |
+| `sub frame` | table | 0.57 | 0.88 | 1.54 |
+| `mul frame` | table | 0.57 | 0.91 | 1.59 |
+| `div frame` | table | 0.57 | 0.90 | 1.57 |
+| `eq scalar` | single column | 1.06 | 0.37 | 0.35 |
+| `eq scalar` | table | 2.24 | 0.74 | 0.33 |
+| `ne scalar` | single column | 1.06 | 0.36 | 0.34 |
+| `ne scalar` | table | 2.45 | 0.76 | 0.31 |
+| `lt scalar` | single column | 1.04 | 0.37 | 0.35 |
+| `lt scalar` | table | 2.41 | 0.77 | 0.32 |
+| `le scalar` | single column | 1.09 | 0.37 | 0.34 |
+| `le scalar` | table | 2.25 | 0.85 | 0.38 |
+| `gt scalar` | single column | 1.06 | 0.37 | 0.35 |
+| `gt scalar` | table | 2.31 | 0.86 | 0.37 |
+| `ge scalar` | single column | 1.07 | 0.36 | 0.34 |
+| `ge scalar` | table | 2.33 | 0.84 | 0.36 |
+| `compare scalar` | single column | 1.18 | 0.37 | 0.31 |
+| `compare scalar` | table | 2.32 | 0.85 | 0.37 |
+| `lt nonstrict` | table | 2.39 | 0.82 | 0.34 |
+| `gt nonstrict` | table | 2.45 | 0.86 | 0.35 |
+| `lt shelf` | single column | 1.84 | 0.36 | 0.19 |
+| `ge shelf` | single column | 1.84 | 0.34 | 0.19 |
+| `eq shelf` | single column | 1.11 | 0.16 | 0.14 |
+| `ne shelf` | single column | 1.14 | 0.16 | 0.14 |
+| `le shelf` | single column | 1.12 | 0.15 | 0.14 |
+| `gt shelf` | single column | 1.08 | 0.16 | 0.14 |
+| `lt missing` | single column | 1.09 | 0.38 | 0.34 |
+| `eq missing` | single column | 1.09 | 0.53 | 0.49 |
+| `ne missing` | single column | 1.12 | 0.54 | 0.48 |
+| `land shelf` | single column | 1.12 | 0.36 | 0.33 |
+| `land frame` | table | 2.11 | 1.28 | 0.61 |
+| `lor shelf` | single column | 0.96 | 0.38 | 0.40 |
+| `lor frame` | table | 1.97 | 1.19 | 0.61 |
+| `lxor shelf` | single column | 0.90 | 0.36 | 0.41 |
+| `lxor frame` | table | 2.17 | 1.21 | 0.56 |
+| `rand shelf` | single column | 0.96 | 0.37 | 0.39 |
+| `rand frame` | table | 2.06 | 1.15 | 0.56 |
+| `ror shelf` | single column | 0.90 | 0.37 | 0.41 |
+| `ror frame` | table | 2.01 | 1.19 | 0.59 |
+| `rxor shelf` | single column | 1.01 | 0.37 | 0.36 |
+| `rxor frame` | table | 2.07 | 1.16 | 0.56 |
+| `abs plain` | single column | 0.64 | 0.10 | 0.16 |
+| `abs plain` | table | 1.38 | 0.22 | 0.16 |
+| `exp plain` | single column | 3.14 | 1.44 | 0.46 |
+| `exp plain` | table | 6.06 | 2.92 | 0.48 |
+| `log plain` | single column | 3.16 | 1.46 | 0.46 |
+| `log plain` | table | 5.94 | 2.89 | 0.49 |
+| `clip plain` | single column | 3.91 | 0.76 | 0.20 |
+| `clip plain` | table | 7.07 | 1.62 | 0.23 |
+| `round zero` | single column | 0.65 | 0.14 | 0.21 |
+| `round zero` | table | 1.38 | 0.49 | 0.36 |
+| `round two` | single column | 1.00 | 0.47 | 0.47 |
+| `round two` | table | 2.08 | 1.10 | 0.53 |
+| `round negative` | single column | 0.97 | 0.47 | 0.48 |
+| `between open` | single column | 1.67 | 1.13 | 0.67 |
+| `between closed` | single column | 1.70 | 1.11 | 0.65 |
 
 ## Statistics, cumulative statistics, ranking, correlation
 
@@ -487,94 +487,94 @@ missing value, so that call is compared on the rows that have none.
 
 | Call | Object | pandas (ms) | PlussMic (ms) | PlussMic divided by pandas |
 | --- | --- | --- | --- | --- |
-| `prod plain` | single column | 2.17 | 1.26 | 0.58 |
-| `skew plain` | single column | 5.67 | 3.63 | 0.64 |
-| `kurtosis plain` | single column | 5.55 | 3.34 | 0.60 |
-| `se mean` | single column | 7.71 | 3.01 | 0.39 |
-| `std population` | single column | 5.02 | 3.05 | 0.61 |
-| `var population` | single column | 3.67 | 3.04 | 0.83 |
-| `std ddof2` | single column | 4.97 | 3.16 | 0.64 |
-| `var ddof2` | single column | 3.65 | 2.98 | 0.82 |
-| `count values` | single column | 0.35 | 0.06 | 0.17 |
-| `count bool` | single column | 0.21 | 0.16 | 0.76 |
-| `ndistinct dropnull` | single column | 21.29 | 28.59 | 1.34 |
-| `ndistinct keepnull` | single column | 19.71 | 28.44 | 1.44 |
+| `prod plain` | single column | 1.54 | 1.24 | 0.80 |
+| `skew plain` | single column | 4.54 | 3.65 | 0.80 |
+| `kurtosis plain` | single column | 4.57 | 3.31 | 0.72 |
+| `se mean` | single column | 7.12 | 2.92 | 0.41 |
+| `std population` | single column | 4.62 | 3.05 | 0.66 |
+| `var population` | single column | 3.42 | 3.05 | 0.89 |
+| `std ddof2` | single column | 4.67 | 2.91 | 0.62 |
+| `var ddof2` | single column | 3.41 | 2.88 | 0.84 |
+| `count values` | single column | 0.47 | 0.06 | 0.12 |
+| `count bool` | single column | 0.21 | 0.15 | 0.73 |
+| `ndistinct dropnull` | single column | 19.87 | 29.10 | 1.46 |
+| `ndistinct keepnull` | single column | 18.43 | 29.23 | 1.59 |
 | `csmax plain` | single column | 0.81 | 1.38 | 1.71 |
-| `csmin plain` | single column | 0.81 | 1.38 | 1.71 |
-| `all mixed` | single column | 0.00 | 0.00 | 0.32 |
-| `all true` | single column | 0.02 | 0.02 | 1.36 |
-| `any mixed` | single column | 0.00 | 0.00 | 0.35 |
-| `any false` | single column | 0.02 | 0.02 | 1.57 |
-| `corr spearman` | single column | 176.11 | 189.80 | 1.08 |
-| `corr kendall` | single column | 1.02 | 0.68 | 0.66 |
-| `corr_with pearson` | single column | 8.06 | 2.13 | 0.26 |
-| `covar ddof1` | single column | 7.92 | 2.09 | 0.26 |
-| `covar ddof0` | single column | 8.18 | 2.10 | 0.26 |
-| `matmul plain` | single column | 0.13 | 0.11 | 0.79 |
-| `mode tied` | single column | 3.87 | 4.20 | 1.09 |
-| `mode single` | single column | 4.77 | 3.69 | 0.77 |
-| `percentiles five` | single column | 8.24 | 9.27 | 1.12 |
-| `describe plain` | single column | 19.25 | 8.88 | 0.46 |
-| `cumprod plain` | single column | 4.92 | 2.17 | 0.44 |
-| `cummax plain` | single column | 5.33 | 1.99 | 0.37 |
-| `cummin plain` | single column | 5.44 | 2.05 | 0.38 |
-| `cumsum keepnull` | single column | 3.92 | 3.88 | 0.99 |
-| `cummax keepnull` | single column | 3.91 | 3.84 | 0.98 |
-| `rank lowest` | single column | 124.62 | 76.86 | 0.62 |
-| `rank highest` | single column | 124.21 | 76.73 | 0.62 |
-| `rank first` | single column | 129.47 | 76.83 | 0.59 |
-| `rank dense` | single column | 124.22 | 76.85 | 0.62 |
-| `rank descending` | single column | 124.51 | 76.93 | 0.62 |
-| `rank percentage` | single column | 125.36 | 76.95 | 0.61 |
-| `rank nulls_top` | single column | 75.36 | 69.70 | 0.92 |
-| `rank nulls_bottom` | single column | 75.97 | 69.86 | 0.92 |
-| `sum cases` | table | 2.41 | 0.40 | 0.17 |
-| `sum features` | table | 65.47 | 12.15 | 0.19 |
-| `mean cases` | table | 3.91 | 0.40 | 0.10 |
-| `mean features` | table | 66.86 | 13.13 | 0.20 |
-| `std cases` | table | 8.33 | 1.58 | 0.19 |
-| `std features` | table | 89.13 | 18.48 | 0.21 |
-| `var cases` | table | 5.90 | 1.62 | 0.28 |
-| `var features` | table | 81.90 | 16.70 | 0.20 |
-| `min cases` | table | 3.48 | 1.25 | 0.36 |
-| `min features` | table | 69.89 | 12.40 | 0.18 |
-| `max cases` | table | 3.62 | 1.30 | 0.36 |
-| `max features` | table | 69.75 | 12.91 | 0.19 |
-| `median cases` | table | 10.40 | 3.87 | 0.37 |
-| `median features` | table | 140.90 | 16.23 | 0.12 |
-| `count cases` | table | 1.38 | 0.06 | 0.04 |
-| `count features` | table | 51.43 | 4.57 | 0.09 |
-| `prod cases` | table | 4.39 | 1.29 | 0.29 |
-| `prod features` | table | 65.69 | 12.82 | 0.20 |
-| `skew cases` | table | 11.03 | 7.14 | 0.65 |
-| `kurtosis cases` | table | 11.11 | 6.46 | 0.58 |
-| `se cases` | table | 14.27 | 5.79 | 0.41 |
-| `se features` | table | 126.64 | 20.88 | 0.16 |
-| `std ddof0` | table | 9.72 | 5.67 | 0.58 |
-| `var ddof0` | table | 7.41 | 5.70 | 0.77 |
-| `sum keepnull` | table | 0.46 | 0.42 | 0.91 |
-| `mean keepnull` | table | 0.45 | 0.41 | 0.91 |
-| `ndistinct cases` | table | 46.62 | 59.07 | 1.27 |
-| `csmax cases` | table | 4.49 | 2.00 | 0.45 |
-| `csmin cases` | table | 4.20 | 2.18 | 0.52 |
-| `all true` | table | 1.20 | 0.67 | 0.55 |
-| `any mixed` | table | 1.17 | 0.03 | 0.02 |
-| `corr_with pearson` | table | 42.21 | 5.00 | 0.12 |
-| `covar ddof1` | table | 7.88 | 2.31 | 0.29 |
-| `covar complete` | table | 6.61 | 3.45 | 0.52 |
-| `percentiles five` | table | 18.01 | 20.24 | 1.12 |
-| `describe plain` | table | 33.27 | 9.79 | 0.29 |
-| `mode single` | table | 11.50 | 8.13 | 0.71 |
-| `matmul plain` | table | 17.62 | 21.43 | 1.22 |
-| `cumprod plain` | table | 12.97 | 4.45 | 0.34 |
-| `cummax plain` | table | 12.62 | 3.87 | 0.31 |
-| `cummin plain` | table | 12.65 | 3.91 | 0.31 |
-| `cumsum keepnull` | table | 8.04 | 7.15 | 0.89 |
-| `rank lowest` | table | 136.91 | 149.34 | 1.09 |
-| `rank dense` | table | 137.26 | 149.45 | 1.09 |
-| `rank descending` | table | 176.61 | 139.58 | 0.79 |
-| `rank percentage` | table | 174.61 | 138.36 | 0.79 |
-| `rank nulls_top` | table | 167.46 | 141.62 | 0.85 |
+| `csmin plain` | single column | 0.81 | 1.39 | 1.72 |
+| `all mixed` | single column | 0.00 | 0.00 | 0.19 |
+| `all true` | single column | 0.02 | 0.02 | 1.38 |
+| `any mixed` | single column | 0.00 | 0.00 | 0.19 |
+| `any false` | single column | 0.01 | 0.02 | 1.61 |
+| `corr spearman` | single column | 170.34 | 187.19 | 1.10 |
+| `corr kendall` | single column | 0.77 | 0.68 | 0.88 |
+| `corr_with pearson` | single column | 7.07 | 2.10 | 0.30 |
+| `covar ddof1` | single column | 7.02 | 2.11 | 0.30 |
+| `covar ddof0` | single column | 7.05 | 2.11 | 0.30 |
+| `matmul plain` | single column | 0.14 | 0.12 | 0.84 |
+| `mode tied` | single column | 3.32 | 4.13 | 1.24 |
+| `mode single` | single column | 4.58 | 3.67 | 0.80 |
+| `percentiles five` | single column | 8.06 | 9.32 | 1.16 |
+| `describe plain` | single column | 18.89 | 8.96 | 0.47 |
+| `cumprod plain` | single column | 4.81 | 2.12 | 0.44 |
+| `cummax plain` | single column | 5.23 | 1.94 | 0.37 |
+| `cummin plain` | single column | 5.23 | 1.98 | 0.38 |
+| `cumsum keepnull` | single column | 3.89 | 3.81 | 0.98 |
+| `cummax keepnull` | single column | 3.88 | 3.80 | 0.98 |
+| `rank lowest` | single column | 109.50 | 77.16 | 0.70 |
+| `rank highest` | single column | 108.05 | 77.10 | 0.71 |
+| `rank first` | single column | 108.18 | 77.05 | 0.71 |
+| `rank dense` | single column | 108.16 | 77.14 | 0.71 |
+| `rank descending` | single column | 117.25 | 77.13 | 0.66 |
+| `rank percentage` | single column | 110.26 | 77.11 | 0.70 |
+| `rank nulls_top` | single column | 72.82 | 69.53 | 0.95 |
+| `rank nulls_bottom` | single column | 75.00 | 69.63 | 0.93 |
+| `sum cases` | table | 2.35 | 0.42 | 0.18 |
+| `sum features` | table | 66.49 | 12.21 | 0.18 |
+| `mean cases` | table | 3.90 | 0.40 | 0.10 |
+| `mean features` | table | 66.99 | 13.17 | 0.20 |
+| `std cases` | table | 7.97 | 1.57 | 0.20 |
+| `std features` | table | 88.40 | 18.68 | 0.21 |
+| `var cases` | table | 5.73 | 1.57 | 0.27 |
+| `var features` | table | 81.92 | 17.65 | 0.22 |
+| `min cases` | table | 3.28 | 1.26 | 0.38 |
+| `min features` | table | 70.80 | 12.48 | 0.18 |
+| `max cases` | table | 3.54 | 1.26 | 0.36 |
+| `max features` | table | 70.38 | 12.46 | 0.18 |
+| `median cases` | table | 9.96 | 4.06 | 0.41 |
+| `median features` | table | 138.68 | 16.18 | 0.12 |
+| `count cases` | table | 1.04 | 0.06 | 0.06 |
+| `count features` | table | 51.54 | 4.60 | 0.09 |
+| `prod cases` | table | 4.29 | 1.30 | 0.30 |
+| `prod features` | table | 65.69 | 12.80 | 0.19 |
+| `skew cases` | table | 10.01 | 7.11 | 0.71 |
+| `kurtosis cases` | table | 10.48 | 6.48 | 0.62 |
+| `se cases` | table | 14.03 | 5.84 | 0.42 |
+| `se features` | table | 125.15 | 21.13 | 0.17 |
+| `std ddof0` | table | 8.89 | 5.85 | 0.66 |
+| `var ddof0` | table | 6.89 | 5.76 | 0.84 |
+| `sum keepnull` | table | 0.45 | 0.41 | 0.91 |
+| `mean keepnull` | table | 0.45 | 0.42 | 0.94 |
+| `ndistinct cases` | table | 43.96 | 60.90 | 1.39 |
+| `csmax cases` | table | 4.19 | 2.01 | 0.48 |
+| `csmin cases` | table | 4.11 | 2.19 | 0.53 |
+| `all true` | table | 1.19 | 0.65 | 0.55 |
+| `any mixed` | table | 1.16 | 0.02 | 0.02 |
+| `corr_with pearson` | table | 40.39 | 4.97 | 0.12 |
+| `covar ddof1` | table | 7.97 | 2.31 | 0.29 |
+| `covar complete` | table | 6.21 | 3.21 | 0.52 |
+| `percentiles five` | table | 16.96 | 20.32 | 1.20 |
+| `describe plain` | table | 30.85 | 9.83 | 0.32 |
+| `mode single` | table | 11.01 | 8.20 | 0.74 |
+| `matmul plain` | table | 17.52 | 21.40 | 1.22 |
+| `cumprod plain` | table | 12.41 | 4.42 | 0.36 |
+| `cummax plain` | table | 12.25 | 3.82 | 0.31 |
+| `cummin plain` | table | 12.23 | 3.85 | 0.31 |
+| `cumsum keepnull` | table | 7.83 | 7.24 | 0.92 |
+| `rank lowest` | table | 133.32 | 149.45 | 1.12 |
+| `rank dense` | table | 133.85 | 149.52 | 1.12 |
+| `rank descending` | table | 170.27 | 139.15 | 0.82 |
+| `rank percentage` | table | 167.76 | 139.16 | 0.83 |
+| `rank nulls_top` | table | 163.95 | 142.87 | 0.87 |
 
 ## Text
 
@@ -680,91 +680,91 @@ the clock stops, so a result agrees only when every string is the same.
 
 | Call | Object | pandas (ms) | PlussMic (ms) | PlussMic divided by pandas |
 | --- | --- | --- | --- | --- |
-| `strip plain` | single column | 18.79 | 1.82 | 0.10 |
-| `strip chars` | single column | 22.50 | 4.37 | 0.19 |
-| `lstrip plain` | single column | 18.44 | 1.68 | 0.09 |
-| `lstrip chars` | single column | 20.90 | 3.93 | 0.19 |
-| `rstrip plain` | single column | 18.67 | 1.72 | 0.09 |
-| `rstrip chars` | single column | 19.80 | 4.16 | 0.21 |
-| `lower plain` | single column | 12.08 | 2.29 | 0.19 |
-| `upper plain` | single column | 16.74 | 2.26 | 0.13 |
-| `casefold plain` | single column | 12.42 | 2.65 | 0.21 |
-| `titlecase plain` | single column | 25.86 | 17.76 | 0.69 |
-| `length plain` | single column | 18.17 | 2.17 | 0.12 |
-| `starts plain` | single column | 28.65 | 1.72 | 0.06 |
-| `ends plain` | single column | 29.16 | 1.73 | 0.06 |
-| `has literal` | single column | 19.34 | 1.86 | 0.10 |
-| `has ignorecase` | single column | 24.01 | 20.14 | 0.84 |
-| `has regex` | single column | 52.22 | 29.45 | 0.56 |
-| `count literal` | single column | 40.20 | 33.09 | 0.82 |
-| `count regex` | single column | 109.27 | 94.13 | 0.86 |
-| `matches search` | single column | 36.00 | 17.17 | 0.48 |
-| `matches full` | single column | 38.27 | 11.05 | 0.29 |
-| `fullmatch plain` | single column | 57.58 | 42.81 | 0.74 |
-| `replace literal` | single column | 22.25 | 6.14 | 0.28 |
-| `replace regex` | single column | 128.60 | 113.82 | 0.89 |
-| `pad left` | single column | 21.48 | 15.22 | 0.71 |
-| `pad right` | single column | 21.41 | 14.15 | 0.66 |
-| `pad center` | single column | 22.03 | 16.39 | 0.74 |
-| `chars window` | single column | 20.07 | 2.57 | 0.13 |
-| `chars tail` | single column | 18.24 | 2.46 | 0.13 |
-| `chars step` | single column | 20.80 | 3.90 | 0.19 |
-| `normalize nfc` | single column | 33.96 | 9.63 | 0.28 |
-| `normalize nfd` | single column | 29.67 | 8.97 | 0.30 |
-| `normalize nfkc` | single column | 35.59 | 9.55 | 0.27 |
-| `normalize nfkd` | single column | 30.81 | 8.56 | 0.28 |
-| `encode base64` | single column | 56.16 | 9.40 | 0.17 |
-| `split delimiter` | single column | 149.97 | 34.44 | 0.23 |
-| `split limit` | single column | 170.44 | 34.45 | 0.20 |
-| `split regex` | single column | 205.12 | 258.27 | 1.26 |
-| `partition plain` | single column | 168.00 | 12.19 | 0.07 |
-| `extract plain` | single column | 124.64 | 60.87 | 0.49 |
-| `findall plain` | single column | 128.93 | 104.22 | 0.81 |
-| `indicate plain` | single column | 354.83 | 27.98 | 0.08 |
-| `split delimiter` | table | 140.74 | 34.01 | 0.24 |
-| `split limit` | table | 162.38 | 34.19 | 0.21 |
-| `split regex` | table | 204.95 | 255.81 | 1.25 |
-| `partition plain` | table | 166.23 | 11.87 | 0.07 |
-| `extract plain` | table | 126.61 | 60.27 | 0.48 |
-| `findall plain` | table | 124.07 | 111.60 | 0.90 |
-| `indicate plain` | table | 351.63 | 26.30 | 0.07 |
-| `matches search` | table | 71.28 | 30.05 | 0.42 |
-| `fullmatch plain` | table | 94.61 | 66.13 | 0.70 |
-| `direct_strip plain` | single column | 17.65 | 1.74 | 0.10 |
-| `direct_lstrip plain` | single column | 17.47 | 1.65 | 0.09 |
-| `direct_rstrip plain` | single column | 17.55 | 1.65 | 0.09 |
-| `direct_lower plain` | single column | 10.97 | 2.08 | 0.19 |
-| `direct_upper plain` | single column | 15.68 | 2.12 | 0.14 |
-| `direct_casefold plain` | single column | 10.82 | 2.35 | 0.22 |
-| `direct_titlecase plain` | single column | 24.11 | 19.48 | 0.81 |
-| `direct_starts plain` | single column | 27.65 | 1.67 | 0.06 |
-| `direct_ends plain` | single column | 28.35 | 1.70 | 0.06 |
-| `direct_matches search` | single column | 34.87 | 17.76 | 0.51 |
-| `direct_fullmatch plain` | single column | 57.40 | 53.58 | 0.93 |
-| `direct_pad left` | single column | 20.04 | 14.95 | 0.75 |
-| `direct_chars window` | single column | 18.47 | 2.57 | 0.14 |
-| `direct_normalize nfd` | single column | 29.23 | 9.71 | 0.33 |
-| `direct_split delimiter` | single column | 147.98 | 34.26 | 0.23 |
-| `direct_partition plain` | single column | 159.17 | 12.02 | 0.08 |
-| `direct_extract plain` | single column | 119.58 | 60.42 | 0.51 |
-| `direct_indicate plain` | single column | 351.07 | 26.49 | 0.08 |
-| `strip plain` | table | 36.97 | 3.17 | 0.09 |
-| `lstrip plain` | table | 35.55 | 3.16 | 0.09 |
-| `rstrip plain` | table | 36.23 | 3.13 | 0.09 |
-| `lower plain` | table | 33.00 | 11.44 | 0.35 |
-| `upper plain` | table | 39.87 | 12.99 | 0.33 |
-| `casefold plain` | table | 31.52 | 14.97 | 0.47 |
-| `titlecase plain` | table | 44.79 | 29.67 | 0.66 |
-| `length plain` | table | 48.84 | 3.67 | 0.08 |
-| `starts plain` | table | 58.38 | 3.29 | 0.06 |
-| `ends plain` | table | 59.37 | 3.41 | 0.06 |
-| `has literal` | table | 39.10 | 4.63 | 0.12 |
-| `count literal` | table | 92.01 | 57.45 | 0.62 |
-| `replace literal` | table | 46.16 | 10.15 | 0.22 |
-| `pad left` | table | 48.18 | 28.78 | 0.60 |
-| `chars window` | table | 42.90 | 5.00 | 0.12 |
-| `normalize nfd` | table | 52.99 | 20.58 | 0.39 |
-| `encode base64` | table | 110.98 | 31.47 | 0.28 |
+| `strip plain` | single column | 17.70 | 1.77 | 0.10 |
+| `strip chars` | single column | 20.22 | 4.17 | 0.21 |
+| `lstrip plain` | single column | 17.10 | 1.72 | 0.10 |
+| `lstrip chars` | single column | 19.17 | 3.74 | 0.19 |
+| `rstrip plain` | single column | 17.11 | 1.71 | 0.10 |
+| `rstrip chars` | single column | 18.30 | 3.88 | 0.21 |
+| `lower plain` | single column | 10.95 | 2.07 | 0.19 |
+| `upper plain` | single column | 15.50 | 2.21 | 0.14 |
+| `casefold plain` | single column | 11.07 | 2.21 | 0.20 |
+| `titlecase plain` | single column | 23.66 | 19.76 | 0.84 |
+| `length plain` | single column | 16.99 | 2.06 | 0.12 |
+| `starts plain` | single column | 26.60 | 1.60 | 0.06 |
+| `ends plain` | single column | 27.18 | 1.65 | 0.06 |
+| `has literal` | single column | 17.42 | 1.80 | 0.10 |
+| `has ignorecase` | single column | 21.97 | 18.60 | 0.85 |
+| `has regex` | single column | 46.06 | 31.23 | 0.68 |
+| `count literal` | single column | 38.57 | 27.27 | 0.71 |
+| `count regex` | single column | 105.74 | 105.54 | 1.00 |
+| `matches search` | single column | 33.98 | 16.70 | 0.49 |
+| `matches full` | single column | 36.10 | 13.80 | 0.38 |
+| `fullmatch plain` | single column | 54.83 | 56.42 | 1.03 |
+| `replace literal` | single column | 21.20 | 5.89 | 0.28 |
+| `replace regex` | single column | 121.79 | 132.46 | 1.09 |
+| `pad left` | single column | 19.75 | 14.44 | 0.73 |
+| `pad right` | single column | 19.79 | 13.71 | 0.69 |
+| `pad center` | single column | 20.55 | 15.87 | 0.77 |
+| `chars window` | single column | 18.56 | 2.51 | 0.14 |
+| `chars tail` | single column | 17.24 | 2.19 | 0.13 |
+| `chars step` | single column | 18.91 | 3.58 | 0.19 |
+| `normalize nfc` | single column | 30.50 | 10.99 | 0.36 |
+| `normalize nfd` | single column | 26.73 | 9.85 | 0.37 |
+| `normalize nfkc` | single column | 32.58 | 10.74 | 0.33 |
+| `normalize nfkd` | single column | 27.82 | 11.83 | 0.43 |
+| `encode base64` | single column | 52.73 | 9.16 | 0.17 |
+| `split delimiter` | single column | 122.61 | 33.22 | 0.27 |
+| `split limit` | single column | 145.59 | 33.07 | 0.23 |
+| `split regex` | single column | 184.62 | 253.65 | 1.37 |
+| `partition plain` | single column | 152.49 | 11.59 | 0.08 |
+| `extract plain` | single column | 116.83 | 78.35 | 0.67 |
+| `findall plain` | single column | 117.35 | 128.65 | 1.10 |
+| `indicate plain` | single column | 337.14 | 28.01 | 0.08 |
+| `split delimiter` | table | 125.61 | 33.36 | 0.27 |
+| `split limit` | table | 148.48 | 32.90 | 0.22 |
+| `split regex` | table | 186.11 | 253.70 | 1.36 |
+| `partition plain` | table | 151.59 | 11.60 | 0.08 |
+| `extract plain` | table | 118.09 | 80.04 | 0.68 |
+| `findall plain` | table | 117.38 | 128.93 | 1.10 |
+| `indicate plain` | table | 333.88 | 27.54 | 0.08 |
+| `matches search` | table | 68.41 | 49.64 | 0.73 |
+| `fullmatch plain` | table | 88.85 | 60.02 | 0.68 |
+| `direct_strip plain` | single column | 16.38 | 1.79 | 0.11 |
+| `direct_lstrip plain` | single column | 16.07 | 1.72 | 0.11 |
+| `direct_rstrip plain` | single column | 16.25 | 1.71 | 0.11 |
+| `direct_lower plain` | single column | 10.28 | 2.12 | 0.21 |
+| `direct_upper plain` | single column | 14.73 | 2.17 | 0.15 |
+| `direct_casefold plain` | single column | 10.25 | 2.14 | 0.21 |
+| `direct_titlecase plain` | single column | 22.68 | 19.33 | 0.85 |
+| `direct_starts plain` | single column | 26.67 | 1.60 | 0.06 |
+| `direct_ends plain` | single column | 27.14 | 1.65 | 0.06 |
+| `direct_matches search` | single column | 33.58 | 40.87 | 1.22 |
+| `direct_fullmatch plain` | single column | 54.37 | 45.11 | 0.83 |
+| `direct_pad left` | single column | 18.52 | 14.47 | 0.78 |
+| `direct_chars window` | single column | 17.44 | 2.50 | 0.14 |
+| `direct_normalize nfd` | single column | 26.90 | 10.70 | 0.40 |
+| `direct_split delimiter` | single column | 128.93 | 33.53 | 0.26 |
+| `direct_partition plain` | single column | 152.08 | 11.50 | 0.08 |
+| `direct_extract plain` | single column | 120.34 | 82.89 | 0.69 |
+| `direct_indicate plain` | single column | 337.07 | 27.61 | 0.08 |
+| `strip plain` | table | 34.70 | 3.24 | 0.09 |
+| `lstrip plain` | table | 33.93 | 3.17 | 0.09 |
+| `rstrip plain` | table | 33.59 | 3.15 | 0.09 |
+| `lower plain` | table | 30.25 | 11.99 | 0.40 |
+| `upper plain` | table | 37.88 | 12.31 | 0.33 |
+| `casefold plain` | table | 29.99 | 11.84 | 0.39 |
+| `titlecase plain` | table | 42.62 | 31.16 | 0.73 |
+| `length plain` | table | 46.23 | 3.58 | 0.08 |
+| `starts plain` | table | 56.00 | 3.16 | 0.06 |
+| `ends plain` | table | 56.74 | 3.29 | 0.06 |
+| `has literal` | table | 36.88 | 4.48 | 0.12 |
+| `count literal` | table | 88.56 | 82.24 | 0.93 |
+| `replace literal` | table | 43.80 | 9.88 | 0.23 |
+| `pad left` | table | 45.65 | 28.25 | 0.62 |
+| `chars window` | table | 41.44 | 4.81 | 0.12 |
+| `normalize nfd` | table | 50.18 | 20.48 | 0.41 |
+| `encode base64` | table | 107.66 | 30.49 | 0.28 |
 
 ## Dates and times
 
@@ -862,82 +862,82 @@ pandas's time difference.
 
 | Call | Object | pandas (ms) | PlussMic (ms) | PlussMic divided by pandas |
 | --- | --- | --- | --- | --- |
-| `isnat plain` | single column | 0.48 | 0.59 | 1.22 |
-| `valid plain` | single column | 0.59 | 0.40 | 0.67 |
-| `year plain` | single column | 7.19 | 1.32 | 0.18 |
-| `month plain` | single column | 7.20 | 1.32 | 0.18 |
-| `day plain` | single column | 7.10 | 1.35 | 0.19 |
-| `hour plain` | single column | 6.99 | 1.35 | 0.19 |
-| `minute plain` | single column | 7.04 | 1.36 | 0.19 |
-| `second plain` | single column | 7.33 | 1.33 | 0.18 |
-| `weekday plain` | single column | 10.08 | 1.83 | 0.18 |
-| `yearday plain` | single column | 7.51 | 1.67 | 0.22 |
-| `quarter plain` | single column | 8.01 | 1.48 | 0.19 |
-| `week plain` | single column | 17.18 | 3.22 | 0.19 |
-| `weekend plain` | single column | 11.98 | 1.71 | 0.14 |
-| `month_start plain` | single column | 8.14 | 1.63 | 0.20 |
-| `month_end plain` | single column | 8.88 | 2.35 | 0.26 |
-| `leap plain` | single column | 11.07 | 1.80 | 0.16 |
-| `weekday_name plain` | single column | 59.85 | 36.66 | 0.61 |
-| `month_name plain` | single column | 53.38 | 35.27 | 0.66 |
-| `fmt plain` | single column | 426.26 | 72.69 | 0.17 |
-| `iso plain` | single column | 1,373.39 | 189.46 | 0.14 |
-| `epoch seconds` | single column | 2.64 | 1.39 | 0.52 |
-| `epoch millis` | single column | 2.83 | 1.38 | 0.49 |
-| `epoch days` | single column | 3.26 | 1.38 | 0.42 |
-| `span days` | single column | 7.25 | 1.42 | 0.20 |
-| `span seconds` | single column | 4.48 | 1.42 | 0.32 |
-| `floor hour` | single column | 3.01 | 0.61 | 0.20 |
-| `ceil hour` | single column | 3.29 | 0.62 | 0.19 |
-| `round hour` | single column | 45.35 | 0.72 | 0.02 |
-| `floor day` | single column | 4.42 | 0.62 | 0.14 |
-| `ceil day` | single column | 4.00 | 0.62 | 0.15 |
-| `round day` | single column | 44.39 | 0.73 | 0.02 |
-| `date plain` | single column | 5.69 | 0.63 | 0.11 |
-| `time plain` | single column | 21.23 | 0.70 | 0.03 |
-| `shift days` | single column | 2.83 | 1.26 | 0.44 |
-| `shift months` | single column | 19.88 | 2.95 | 0.15 |
-| `shift years` | single column | 21.05 | 2.95 | 0.14 |
-| `shift hours` | single column | 5.69 | 0.70 | 0.12 |
-| `period month` | single column | 30.80 | 0.97 | 0.03 |
-| `period year` | single column | 26.34 | 0.97 | 0.04 |
-| `tz hour` | single column | 201.49 | 4.37 | 0.02 |
-| `tz date` | single column | 2,166.68 | 2.72 | 0.00 |
-| `utc hour` | single column | 8.56 | 1.57 | 0.18 |
-| `year plain` | table | 13.64 | 2.71 | 0.20 |
-| `month plain` | table | 13.41 | 2.70 | 0.20 |
-| `weekday plain` | table | 19.10 | 3.68 | 0.19 |
-| `floor hour` | table | 6.67 | 1.27 | 0.19 |
-| `fmt plain` | table | 380.52 | 97.50 | 0.26 |
-| `shift days` | table | 7.24 | 2.56 | 0.35 |
-| `epoch seconds` | table | 5.55 | 2.81 | 0.51 |
-| `localize new_york` | single column | 1,953.36 | 10.88 | 0.01 |
-| `span days_reversed` | single column | 6.91 | 1.44 | 0.21 |
-| `localize new_york` | table | 7,417.36 | 23.58 | 0.00 |
-| `isnat plain` | table | 1.56 | 1.23 | 0.79 |
-| `valid plain` | table | 1.70 | 0.83 | 0.49 |
-| `day plain` | table | 29.12 | 2.71 | 0.09 |
-| `hour plain` | table | 22.62 | 2.76 | 0.12 |
-| `minute plain` | table | 20.25 | 2.69 | 0.13 |
-| `second plain` | table | 23.49 | 2.76 | 0.12 |
-| `yearday plain` | table | 27.38 | 3.37 | 0.12 |
-| `quarter plain` | table | 31.64 | 2.86 | 0.09 |
-| `week plain` | table | 42.67 | 6.43 | 0.15 |
-| `weekend plain` | table | 40.72 | 3.42 | 0.08 |
-| `month_start plain` | table | 27.64 | 3.34 | 0.12 |
-| `month_end plain` | table | 25.77 | 4.69 | 0.18 |
-| `leap plain` | table | 31.00 | 3.63 | 0.12 |
-| `weekday_name plain` | table | 173.54 | 73.04 | 0.42 |
-| `month_name plain` | table | 183.20 | 70.48 | 0.38 |
-| `iso plain` | table | 4,208.86 | 377.50 | 0.09 |
-| `span days` | table | 18.61 | 2.88 | 0.15 |
-| `ceil hour` | table | 14.44 | 1.29 | 0.09 |
-| `round hour` | table | 129.89 | 1.46 | 0.01 |
-| `date plain` | table | 19.61 | 1.28 | 0.07 |
-| `time plain` | table | 67.05 | 1.49 | 0.02 |
-| `period month` | table | 93.78 | 2.69 | 0.03 |
-| `tz hour` | table | 587.08 | 11.72 | 0.02 |
-| `utc hour` | table | 28.12 | 3.59 | 0.13 |
+| `isnat plain` | single column | 0.24 | 0.57 | 2.36 |
+| `valid plain` | single column | 0.43 | 0.39 | 0.92 |
+| `year plain` | single column | 6.39 | 1.31 | 0.20 |
+| `month plain` | single column | 6.39 | 1.31 | 0.21 |
+| `day plain` | single column | 6.36 | 1.31 | 0.21 |
+| `hour plain` | single column | 6.36 | 1.31 | 0.21 |
+| `minute plain` | single column | 6.42 | 1.31 | 0.20 |
+| `second plain` | single column | 6.35 | 1.31 | 0.21 |
+| `weekday plain` | single column | 9.53 | 1.85 | 0.19 |
+| `yearday plain` | single column | 7.00 | 1.67 | 0.24 |
+| `quarter plain` | single column | 7.25 | 1.42 | 0.20 |
+| `week plain` | single column | 14.62 | 3.21 | 0.22 |
+| `weekend plain` | single column | 10.28 | 1.69 | 0.16 |
+| `month_start plain` | single column | 6.57 | 1.68 | 0.26 |
+| `month_end plain` | single column | 7.04 | 2.36 | 0.33 |
+| `leap plain` | single column | 9.11 | 1.81 | 0.20 |
+| `weekday_name plain` | single column | 55.34 | 35.56 | 0.64 |
+| `month_name plain` | single column | 49.27 | 34.37 | 0.70 |
+| `fmt plain` | single column | 405.56 | 71.52 | 0.18 |
+| `iso plain` | single column | 1,342.26 | 185.82 | 0.14 |
+| `epoch seconds` | single column | 1.67 | 1.43 | 0.86 |
+| `epoch millis` | single column | 1.93 | 1.38 | 0.71 |
+| `epoch days` | single column | 1.97 | 1.34 | 0.68 |
+| `span days` | single column | 5.91 | 1.35 | 0.23 |
+| `span seconds` | single column | 3.60 | 1.35 | 0.38 |
+| `floor hour` | single column | 2.94 | 0.66 | 0.23 |
+| `ceil hour` | single column | 3.07 | 0.64 | 0.21 |
+| `round hour` | single column | 44.77 | 0.74 | 0.02 |
+| `floor day` | single column | 2.81 | 0.66 | 0.23 |
+| `ceil day` | single column | 3.17 | 0.64 | 0.20 |
+| `round day` | single column | 45.50 | 0.76 | 0.02 |
+| `date plain` | single column | 5.49 | 0.64 | 0.12 |
+| `time plain` | single column | 21.39 | 0.69 | 0.03 |
+| `shift days` | single column | 2.31 | 1.25 | 0.54 |
+| `shift months` | single column | 19.01 | 2.95 | 0.16 |
+| `shift years` | single column | 18.83 | 2.95 | 0.16 |
+| `shift hours` | single column | 4.50 | 0.69 | 0.15 |
+| `period month` | single column | 29.54 | 0.98 | 0.03 |
+| `period year` | single column | 25.43 | 0.97 | 0.04 |
+| `tz hour` | single column | 182.24 | 4.38 | 0.02 |
+| `tz date` | single column | 2,037.97 | 2.73 | 0.00 |
+| `utc hour` | single column | 7.35 | 1.56 | 0.21 |
+| `year plain` | table | 13.27 | 2.75 | 0.21 |
+| `month plain` | table | 13.10 | 2.72 | 0.21 |
+| `weekday plain` | table | 18.99 | 3.73 | 0.20 |
+| `floor hour` | table | 6.05 | 1.27 | 0.21 |
+| `fmt plain` | table | 355.41 | 96.00 | 0.27 |
+| `shift days` | table | 4.42 | 2.58 | 0.58 |
+| `epoch seconds` | table | 4.35 | 2.80 | 0.64 |
+| `localize new_york` | single column | 1,887.10 | 10.81 | 0.01 |
+| `span days_reversed` | single column | 6.13 | 1.42 | 0.23 |
+| `localize new_york` | table | 3,794.32 | 21.66 | 0.01 |
+| `isnat plain` | table | 0.78 | 1.18 | 1.51 |
+| `valid plain` | table | 0.74 | 0.86 | 1.17 |
+| `day plain` | table | 12.60 | 2.71 | 0.22 |
+| `hour plain` | table | 12.66 | 2.75 | 0.22 |
+| `minute plain` | table | 12.75 | 2.88 | 0.23 |
+| `second plain` | table | 12.80 | 2.77 | 0.22 |
+| `yearday plain` | table | 13.69 | 3.57 | 0.26 |
+| `quarter plain` | table | 14.10 | 2.90 | 0.21 |
+| `week plain` | table | 29.72 | 6.46 | 0.22 |
+| `weekend plain` | table | 22.71 | 3.37 | 0.15 |
+| `month_start plain` | table | 13.79 | 3.40 | 0.25 |
+| `month_end plain` | table | 14.85 | 4.70 | 0.32 |
+| `leap plain` | table | 19.44 | 3.66 | 0.19 |
+| `weekday_name plain` | table | 110.05 | 71.05 | 0.65 |
+| `month_name plain` | table | 100.32 | 68.19 | 0.68 |
+| `iso plain` | table | 2,663.72 | 372.17 | 0.14 |
+| `span days` | table | 11.65 | 2.94 | 0.25 |
+| `ceil hour` | table | 6.25 | 1.30 | 0.21 |
+| `round hour` | table | 87.78 | 1.50 | 0.02 |
+| `date plain` | table | 10.47 | 1.31 | 0.13 |
+| `time plain` | table | 44.39 | 1.42 | 0.03 |
+| `period month` | table | 58.63 | 1.98 | 0.03 |
+| `tz hour` | table | 365.21 | 8.78 | 0.02 |
+| `utc hour` | table | 15.06 | 3.25 | 0.22 |
 
 ## Missing values, duplicates and row picking
 
@@ -1057,105 +1057,105 @@ row-picking calls take 100,000 rows, and `top` and `bottom` take 1,000.
 
 | Call | Object | pandas (ms) | PlussMic (ms) | PlussMic divided by pandas |
 | --- | --- | --- | --- | --- |
-| `isnull plain` | single column | 0.49 | 0.32 | 0.65 |
-| `notnull plain` | single column | 0.65 | 0.00 | 0.00 |
-| `isnan plain` | single column | 0.52 | 0.31 | 0.60 |
-| `notnan plain` | single column | 1.23 | 0.61 | 0.50 |
-| `isinf plain` | single column | 0.90 | 0.31 | 0.34 |
-| `notinf plain` | single column | 0.66 | 0.63 | 0.95 |
-| `isposinf plain` | single column | 1.31 | 1.37 | 1.05 |
-| `isneginf plain` | single column | 1.22 | 1.38 | 1.13 |
-| `isfinite plain` | single column | 0.50 | 0.39 | 0.78 |
-| `invalid plain` | single column | 1.19 | 1.38 | 1.17 |
+| `isnull plain` | single column | 0.48 | 0.32 | 0.66 |
+| `notnull plain` | single column | 0.91 | 0.00 | 0.00 |
+| `isnan plain` | single column | 0.49 | 0.30 | 0.61 |
+| `notnan plain` | single column | 0.53 | 0.59 | 1.11 |
+| `isinf plain` | single column | 0.49 | 0.30 | 0.60 |
+| `notinf plain` | single column | 0.54 | 0.59 | 1.09 |
+| `isposinf plain` | single column | 1.17 | 1.42 | 1.21 |
+| `isneginf plain` | single column | 1.12 | 1.41 | 1.25 |
+| `isfinite plain` | single column | 0.48 | 0.37 | 0.78 |
+| `invalid plain` | single column | 1.10 | 1.37 | 1.25 |
 | `nnull plain` | single column | 0.33 | 0.06 | 0.18 |
-| `nnan plain` | single column | 0.36 | 0.32 | 0.90 |
-| `nposinf plain` | single column | 0.68 | 0.32 | 0.47 |
-| `nneginf plain` | single column | 0.63 | 0.32 | 0.51 |
-| `fillnan plain` | single column | 1.46 | 1.11 | 0.76 |
-| `fillinf plain` | single column | 1.52 | 1.09 | 0.72 |
-| `fillposinf plain` | single column | 1.72 | 2.37 | 1.38 |
-| `fillneginf plain` | single column | 1.75 | 2.32 | 1.33 |
-| `fillinvalid plain` | single column | 1.76 | 3.30 | 1.87 |
-| `dropnan plain` | single column | 1.76 | 1.57 | 0.89 |
-| `dropinf plain` | single column | 2.15 | 1.55 | 0.72 |
-| `dropposinf plain` | single column | 2.23 | 2.66 | 1.19 |
-| `dropneginf plain` | single column | 2.13 | 2.68 | 1.26 |
-| `dropinvalid plain` | single column | 4.05 | 3.58 | 0.89 |
-| `ffill plain` | single column | 0.82 | 1.17 | 1.42 |
-| `ffill limit` | single column | 0.80 | 1.10 | 1.38 |
-| `bfill plain` | single column | 0.75 | 1.10 | 1.45 |
-| `bfill limit` | single column | 1.35 | 1.10 | 0.81 |
-| `interp plain` | single column | 22.27 | 4.31 | 0.19 |
-| `interp limit` | single column | 27.96 | 4.38 | 0.16 |
-| `ffill run` | single column | 1.30 | 1.09 | 0.84 |
-| `ffill run_limit` | single column | 1.31 | 1.04 | 0.79 |
-| `bfill run` | single column | 1.39 | 1.11 | 0.80 |
-| `bfill run_limit` | single column | 1.26 | 1.03 | 0.82 |
-| `interp run` | single column | 21.58 | 4.58 | 0.21 |
-| `interp run_limit` | single column | 34.19 | 3.73 | 0.11 |
-| `replace number` | single column | 2.44 | 1.00 | 0.41 |
-| `put shelf` | single column | 1.50 | 0.59 | 0.39 |
-| `put scalar` | single column | 1.46 | 0.36 | 0.25 |
-| `put null` | single column | 1.39 | 0.48 | 0.34 |
-| `duplicated first` | single column | 5.85 | 2.71 | 0.46 |
-| `duplicated last` | single column | 5.58 | 2.60 | 0.47 |
-| `repeated plain` | single column | 5.24 | 2.10 | 0.40 |
-| `distinct plain` | single column | 5.22 | 1.48 | 0.28 |
-| `freq plain` | single column | 4.81 | 1.88 | 0.39 |
-| `take plain` | single column | 0.27 | 0.13 | 0.48 |
+| `nnan plain` | single column | 0.34 | 0.32 | 0.94 |
+| `nposinf plain` | single column | 0.78 | 0.32 | 0.41 |
+| `nneginf plain` | single column | 0.77 | 0.32 | 0.42 |
+| `fillnan plain` | single column | 1.38 | 1.09 | 0.79 |
+| `fillinf plain` | single column | 0.98 | 1.08 | 1.10 |
+| `fillposinf plain` | single column | 1.63 | 2.32 | 1.42 |
+| `fillneginf plain` | single column | 1.59 | 2.22 | 1.40 |
+| `fillinvalid plain` | single column | 1.62 | 3.22 | 1.99 |
+| `dropnan plain` | single column | 2.01 | 1.54 | 0.77 |
+| `dropinf plain` | single column | 1.90 | 1.53 | 0.81 |
+| `dropposinf plain` | single column | 2.02 | 2.66 | 1.32 |
+| `dropneginf plain` | single column | 2.24 | 2.68 | 1.19 |
+| `dropinvalid plain` | single column | 3.97 | 3.48 | 0.88 |
+| `ffill plain` | single column | 1.23 | 1.06 | 0.86 |
+| `ffill limit` | single column | 1.23 | 1.07 | 0.87 |
+| `bfill plain` | single column | 1.23 | 1.07 | 0.87 |
+| `bfill limit` | single column | 1.22 | 1.07 | 0.87 |
+| `interp plain` | single column | 20.76 | 4.28 | 0.21 |
+| `interp limit` | single column | 26.60 | 4.29 | 0.16 |
+| `ffill run` | single column | 1.22 | 1.09 | 0.89 |
+| `ffill run_limit` | single column | 1.29 | 1.03 | 0.80 |
+| `bfill run` | single column | 1.33 | 1.09 | 0.81 |
+| `bfill run_limit` | single column | 1.22 | 1.03 | 0.85 |
+| `interp run` | single column | 19.57 | 4.58 | 0.23 |
+| `interp run_limit` | single column | 32.89 | 3.65 | 0.11 |
+| `replace number` | single column | 2.12 | 0.97 | 0.46 |
+| `put shelf` | single column | 1.49 | 0.63 | 0.42 |
+| `put scalar` | single column | 1.32 | 0.36 | 0.27 |
+| `put null` | single column | 1.35 | 0.47 | 0.35 |
+| `duplicated first` | single column | 5.58 | 3.05 | 0.55 |
+| `duplicated last` | single column | 5.37 | 3.07 | 0.57 |
+| `repeated plain` | single column | 4.90 | 2.57 | 0.52 |
+| `distinct plain` | single column | 5.29 | 1.96 | 0.37 |
+| `freq plain` | single column | 4.74 | 2.34 | 0.49 |
+| `take plain` | single column | 0.24 | 0.12 | 0.51 |
 | `head plain` | single column | 0.01 | 0.00 | 0.05 |
-| `tail plain` | single column | 0.01 | 0.00 | 0.06 |
+| `tail plain` | single column | 0.01 | 0.00 | 0.05 |
 | `slice plain` | single column | 0.01 | 0.00 | 0.05 |
-| `view plain` | single column | 0.01 | 0.00 | 0.04 |
-| `top plain` | single column | 8.33 | 5.11 | 0.61 |
-| `bottom plain` | single column | 7.64 | 4.92 | 0.64 |
-| `isnull plain` | table | 2.14 | 0.67 | 0.31 |
-| `notnull plain` | table | 2.06 | 0.01 | 0.01 |
-| `isnan plain` | table | 1.50 | 0.61 | 0.41 |
-| `notnan plain` | table | 2.54 | 1.27 | 0.50 |
-| `isinf plain` | table | 2.13 | 0.63 | 0.30 |
-| `notinf plain` | table | 2.05 | 1.30 | 0.63 |
-| `isposinf plain` | table | 2.76 | 2.79 | 1.01 |
-| `isneginf plain` | table | 2.95 | 2.77 | 0.94 |
-| `invalid plain` | table | 3.03 | 2.86 | 0.95 |
-| `fillnan plain` | table | 2.36 | 2.15 | 0.91 |
-| `fillinf plain` | table | 2.71 | 2.34 | 0.86 |
-| `fillposinf plain` | table | 3.70 | 4.75 | 1.28 |
-| `fillneginf plain` | table | 3.81 | 4.64 | 1.22 |
-| `fillinvalid plain` | table | 3.65 | 5.60 | 1.54 |
-| `fillnull features` | table | 2.87 | 1.02 | 0.36 |
-| `dropnan any` | table | 4.38 | 2.89 | 0.66 |
-| `dropnan all` | table | 4.82 | 2.94 | 0.61 |
-| `dropinf any` | table | 4.13 | 2.94 | 0.71 |
-| `dropposinf any` | table | 5.50 | 5.07 | 0.92 |
-| `dropneginf any` | table | 6.18 | 5.09 | 0.82 |
-| `dropinvalid any` | table | 6.30 | 7.46 | 1.18 |
-| `dropnull all` | table | 1.98 | 0.82 | 0.41 |
-| `dropnull threshold` | table | 54.64 | 2.31 | 0.04 |
-| `dropnull subset` | table | 5.52 | 2.34 | 0.42 |
-| `ffill plain` | table | 3.88 | 1.46 | 0.38 |
-| `ffill limit` | table | 3.86 | 1.50 | 0.39 |
-| `bfill plain` | table | 3.85 | 1.48 | 0.39 |
-| `bfill limit` | table | 3.81 | 1.51 | 0.40 |
-| `interp plain` | table | 24.21 | 7.50 | 0.31 |
-| `interp limit` | table | 29.46 | 7.44 | 0.25 |
-| `replace number` | table | 2.51 | 0.97 | 0.39 |
-| `mask plain` | table | 4.32 | 2.60 | 0.60 |
-| `put shelf` | table | 10.53 | 5.90 | 0.56 |
-| `put scalar` | table | 3.27 | 5.42 | 1.65 |
-| `drop_duplicates first` | table | 4.11 | 3.23 | 0.79 |
-| `drop_duplicates last` | table | 4.10 | 3.23 | 0.79 |
-| `duplicated first` | table | 5.02 | 2.43 | 0.48 |
-| `duplicated last` | table | 4.67 | 2.37 | 0.51 |
-| `repeated plain` | table | 5.12 | 2.36 | 0.46 |
-| `freq plain` | table | 8.76 | 3.26 | 0.37 |
-| `take plain` | table | 0.75 | 0.50 | 0.67 |
+| `view plain` | single column | 0.01 | 0.00 | 0.05 |
+| `top plain` | single column | 8.93 | 5.09 | 0.57 |
+| `bottom plain` | single column | 7.41 | 4.86 | 0.66 |
+| `isnull plain` | table | 1.79 | 0.61 | 0.34 |
+| `notnull plain` | table | 2.02 | 0.01 | 0.01 |
+| `isnan plain` | table | 1.86 | 0.61 | 0.33 |
+| `notnan plain` | table | 2.24 | 1.22 | 0.54 |
+| `isinf plain` | table | 1.93 | 0.60 | 0.31 |
+| `notinf plain` | table | 2.23 | 1.22 | 0.55 |
+| `isposinf plain` | table | 3.06 | 2.87 | 0.94 |
+| `isneginf plain` | table | 3.03 | 2.85 | 0.94 |
+| `invalid plain` | table | 3.34 | 2.80 | 0.84 |
+| `fillnan plain` | table | 2.32 | 2.04 | 0.88 |
+| `fillinf plain` | table | 2.69 | 2.23 | 0.83 |
+| `fillposinf plain` | table | 3.55 | 4.57 | 1.29 |
+| `fillneginf plain` | table | 3.49 | 4.54 | 1.30 |
+| `fillinvalid plain` | table | 3.23 | 5.46 | 1.69 |
+| `fillnull features` | table | 2.65 | 1.00 | 0.38 |
+| `dropnan any` | table | 4.21 | 2.95 | 0.70 |
+| `dropnan all` | table | 4.70 | 2.96 | 0.63 |
+| `dropinf any` | table | 4.58 | 2.99 | 0.65 |
+| `dropposinf any` | table | 5.58 | 5.21 | 0.93 |
+| `dropneginf any` | table | 5.46 | 5.15 | 0.94 |
+| `dropinvalid any` | table | 5.57 | 7.59 | 1.36 |
+| `dropnull all` | table | 1.45 | 0.84 | 0.58 |
+| `dropnull threshold` | table | 54.99 | 2.38 | 0.04 |
+| `dropnull subset` | table | 5.36 | 2.37 | 0.44 |
+| `ffill plain` | table | 3.85 | 1.42 | 0.37 |
+| `ffill limit` | table | 3.85 | 1.46 | 0.38 |
+| `bfill plain` | table | 3.79 | 1.47 | 0.39 |
+| `bfill limit` | table | 3.79 | 1.47 | 0.39 |
+| `interp plain` | table | 23.07 | 7.45 | 0.32 |
+| `interp limit` | table | 28.58 | 7.42 | 0.26 |
+| `replace number` | table | 2.25 | 0.97 | 0.43 |
+| `mask plain` | table | 4.14 | 2.61 | 0.63 |
+| `put shelf` | table | 10.47 | 5.91 | 0.56 |
+| `put scalar` | table | 3.19 | 5.42 | 1.70 |
+| `drop_duplicates first` | table | 4.03 | 3.96 | 0.98 |
+| `drop_duplicates last` | table | 3.95 | 3.98 | 1.01 |
+| `duplicated first` | table | 4.83 | 3.13 | 0.65 |
+| `duplicated last` | table | 4.49 | 3.13 | 0.70 |
+| `repeated plain` | table | 5.08 | 3.13 | 0.61 |
+| `freq plain` | table | 8.55 | 3.21 | 0.38 |
+| `take plain` | table | 0.74 | 0.53 | 0.72 |
 | `head plain` | table | 0.02 | 0.00 | 0.11 |
-| `tail plain` | table | 0.02 | 0.00 | 0.12 |
-| `slice plain` | table | 0.02 | 0.00 | 0.09 |
-| `view plain` | table | 0.02 | 0.01 | 0.24 |
-| `top plain` | table | 11.63 | 5.17 | 0.44 |
-| `bottom plain` | table | 10.86 | 4.97 | 0.46 |
+| `tail plain` | table | 0.02 | 0.00 | 0.11 |
+| `slice plain` | table | 0.02 | 0.02 | 0.88 |
+| `view plain` | table | 0.02 | 0.01 | 0.27 |
+| `top plain` | table | 10.97 | 5.08 | 0.46 |
+| `bottom plain` | table | 10.26 | 4.87 | 0.47 |
 
 ## Group-by
 
@@ -1207,38 +1207,38 @@ order of the rows and are compared as they are). `filter` keeps two groups of ev
 
 | Call | Object | pandas (ms) | PlussMic (ms) | PlussMic divided by pandas |
 | --- | --- | --- | --- | --- |
-| `count plain` | table | 10.48 | 6.13 | 0.58 |
-| `ndistinct plain` | table | 104.60 | 103.46 | 0.99 |
-| `sum plain` | table | 10.68 | 4.47 | 0.42 |
-| `mean plain` | table | 10.01 | 4.52 | 0.45 |
-| `median plain` | table | 30.59 | 28.76 | 0.94 |
-| `min plain` | table | 11.06 | 4.93 | 0.45 |
-| `max plain` | table | 11.12 | 5.36 | 0.48 |
-| `std plain` | table | 10.54 | 5.67 | 0.54 |
-| `var plain` | table | 10.99 | 5.93 | 0.54 |
-| `mode plain` | table | 52.25 | 22.77 | 0.44 |
-| `mode_ties plain` | table | 27.02 | 8.64 | 0.32 |
-| `sum two_keys` | table | 28.00 | 18.89 | 0.67 |
-| `mean sorted` | table | 10.01 | 4.86 | 0.49 |
-| `sum keepnull` | table | 15.99 | 8.30 | 0.52 |
-| `sum dropnull` | table | 11.20 | 10.02 | 0.89 |
-| `agg specs` | table | 13.95 | 5.83 | 0.42 |
-| `transform specs` | table | 21.69 | 6.77 | 0.31 |
-| `filter groups` | table | 26.26 | 7.29 | 0.28 |
-| `count plain` | single column | 8.09 | 6.22 | 0.77 |
-| `ndistinct plain` | single column | 56.52 | 92.01 | 1.63 |
-| `sum plain` | single column | 8.59 | 3.34 | 0.39 |
-| `mean plain` | single column | 8.61 | 3.35 | 0.39 |
-| `median plain` | single column | 19.85 | 25.47 | 1.28 |
-| `min plain` | single column | 8.68 | 3.69 | 0.43 |
-| `max plain` | single column | 8.74 | 3.59 | 0.41 |
-| `std plain` | single column | 8.79 | 3.74 | 0.43 |
-| `var plain` | single column | 9.09 | 3.85 | 0.42 |
-| `mode plain` | single column | 53.27 | 23.02 | 0.43 |
-| `agg specs` | single column | 10.63 | 3.86 | 0.36 |
-| `transform op` | single column | 10.70 | 4.19 | 0.39 |
-| `transform specs` | single column | 21.01 | 5.40 | 0.26 |
-| `filter groups` | single column | 13.27 | 6.50 | 0.49 |
+| `count plain` | table | 8.87 | 5.82 | 0.66 |
+| `ndistinct plain` | table | 85.10 | 92.32 | 1.08 |
+| `sum plain` | table | 9.21 | 4.38 | 0.48 |
+| `mean plain` | table | 9.13 | 4.35 | 0.48 |
+| `median plain` | table | 27.83 | 26.97 | 0.97 |
+| `min plain` | table | 9.26 | 4.78 | 0.52 |
+| `max plain` | table | 9.25 | 5.08 | 0.55 |
+| `std plain` | table | 9.16 | 5.73 | 0.63 |
+| `var plain` | table | 9.15 | 5.67 | 0.62 |
+| `mode plain` | table | 48.94 | 22.39 | 0.46 |
+| `mode_ties plain` | table | 24.62 | 8.57 | 0.35 |
+| `sum two_keys` | table | 25.19 | 17.78 | 0.71 |
+| `mean sorted` | table | 8.98 | 4.65 | 0.52 |
+| `sum keepnull` | table | 13.29 | 8.05 | 0.61 |
+| `sum dropnull` | table | 9.15 | 9.77 | 1.07 |
+| `agg specs` | table | 11.68 | 6.02 | 0.52 |
+| `transform specs` | table | 17.83 | 6.69 | 0.38 |
+| `filter groups` | table | 23.15 | 7.12 | 0.31 |
+| `count plain` | single column | 6.80 | 5.92 | 0.87 |
+| `ndistinct plain` | single column | 48.94 | 81.29 | 1.66 |
+| `sum plain` | single column | 8.00 | 3.66 | 0.46 |
+| `mean plain` | single column | 7.82 | 3.50 | 0.45 |
+| `median plain` | single column | 18.75 | 24.77 | 1.32 |
+| `min plain` | single column | 7.92 | 3.65 | 0.46 |
+| `max plain` | single column | 7.86 | 3.67 | 0.47 |
+| `std plain` | single column | 7.93 | 3.81 | 0.48 |
+| `var plain` | single column | 8.04 | 3.78 | 0.47 |
+| `mode plain` | single column | 48.56 | 22.36 | 0.46 |
+| `agg specs` | single column | 9.39 | 3.90 | 0.41 |
+| `transform op` | single column | 8.64 | 4.34 | 0.50 |
+| `transform specs` | single column | 16.68 | 5.33 | 0.32 |
+| `filter groups` | single column | 11.83 | 6.47 | 0.55 |
 
 ## Sorting
 
@@ -1293,41 +1293,41 @@ answers with its own `na_position`. `head` and `tail` take 1,000 rows of the sor
 
 | Call | Object | pandas (ms) | PlussMic (ms) | PlussMic divided by pandas |
 | --- | --- | --- | --- | --- |
-| `arrange plain` | single column | 94.72 | 25.81 | 0.27 |
-| `arrange descending` | single column | 96.53 | 25.88 | 0.27 |
-| `arrange ties` | single column | 186.87 | 74.60 | 0.40 |
-| `arrange ties_descending` | single column | 195.23 | 60.25 | 0.31 |
-| `arrange nulls_last` | single column | 80.90 | 35.02 | 0.43 |
-| `arrange nulls_first` | single column | 79.72 | 35.69 | 0.45 |
-| `arrange descending_nulls_last` | single column | 82.90 | 38.03 | 0.46 |
-| `arrange descending_nulls_first` | single column | 81.48 | 38.39 | 0.47 |
-| `arrange text` | single column | 123.71 | 60.09 | 0.49 |
-| `arrange text_descending` | single column | 120.96 | 65.55 | 0.54 |
-| `order plain` | single column | 102.78 | 31.19 | 0.30 |
-| `order ties` | single column | 193.61 | 65.35 | 0.34 |
-| `order nulls_first` | single column | 83.17 | 40.55 | 0.49 |
-| `order two_keys` | single column | 299.14 | 86.99 | 0.29 |
-| `sort plain` | table | 97.41 | 35.15 | 0.36 |
-| `sort descending` | table | 98.17 | 33.91 | 0.35 |
-| `sort ties` | table | 134.80 | 70.73 | 0.52 |
-| `sort ties_descending` | table | 128.83 | 70.64 | 0.55 |
-| `sort nulls_last` | table | 81.22 | 43.56 | 0.54 |
-| `sort ascending` | table | 100.36 | 33.86 | 0.34 |
-| `sort nulls_first` | table | 82.99 | 42.21 | 0.51 |
-| `sort descending_nulls_first` | table | 84.28 | 44.80 | 0.53 |
-| `sort two_keys` | table | 299.97 | 80.48 | 0.27 |
-| `sort two_keys_descending` | table | 297.58 | 85.30 | 0.29 |
-| `sort then` | table | 285.93 | 82.49 | 0.29 |
-| `sort then_descending` | table | 292.20 | 86.05 | 0.29 |
-| `sort head` | table | 94.82 | 17.61 | 0.19 |
-| `sort tail` | table | 94.86 | 17.94 | 0.19 |
-| `sort two_keys_head` | table | 282.42 | 19.32 | 0.07 |
-| `arrange frame` | table | 95.30 | 31.75 | 0.33 |
-| `arrange frame_two` | table | 283.74 | 85.85 | 0.30 |
-| `arrange frame_specs` | table | 287.57 | 83.28 | 0.29 |
-| `arrange frame_nulls_first` | table | 75.64 | 41.63 | 0.55 |
-| `sort text` | table | 98.92 | 62.73 | 0.63 |
-| `sort text_descending` | table | 97.81 | 73.62 | 0.75 |
+| `arrange plain` | single column | 84.60 | 24.22 | 0.29 |
+| `arrange descending` | single column | 86.55 | 24.07 | 0.28 |
+| `arrange ties` | single column | 117.57 | 40.02 | 0.34 |
+| `arrange ties_descending` | single column | 111.12 | 42.16 | 0.38 |
+| `arrange nulls_last` | single column | 71.45 | 32.83 | 0.46 |
+| `arrange nulls_first` | single column | 71.17 | 32.75 | 0.46 |
+| `arrange descending_nulls_last` | single column | 73.07 | 34.44 | 0.47 |
+| `arrange descending_nulls_first` | single column | 72.98 | 34.56 | 0.47 |
+| `arrange text` | single column | 93.32 | 54.83 | 0.59 |
+| `arrange text_descending` | single column | 93.84 | 58.20 | 0.62 |
+| `order plain` | single column | 91.99 | 27.64 | 0.30 |
+| `order ties` | single column | 114.31 | 43.99 | 0.38 |
+| `order nulls_first` | single column | 75.79 | 37.23 | 0.49 |
+| `order two_keys` | single column | 273.81 | 70.09 | 0.26 |
+| `sort plain` | table | 90.46 | 31.84 | 0.35 |
+| `sort descending` | table | 90.89 | 31.60 | 0.35 |
+| `sort ties` | table | 111.61 | 48.73 | 0.44 |
+| `sort ties_descending` | table | 113.47 | 50.19 | 0.44 |
+| `sort nulls_last` | table | 75.24 | 41.55 | 0.55 |
+| `sort ascending` | table | 89.90 | 31.89 | 0.35 |
+| `sort nulls_first` | table | 74.89 | 41.02 | 0.55 |
+| `sort descending_nulls_first` | table | 77.02 | 42.97 | 0.56 |
+| `sort two_keys` | table | 273.69 | 74.63 | 0.27 |
+| `sort two_keys_descending` | table | 278.07 | 74.60 | 0.27 |
+| `sort then` | table | 273.54 | 74.47 | 0.27 |
+| `sort then_descending` | table | 276.22 | 75.34 | 0.27 |
+| `sort head` | table | 90.83 | 16.69 | 0.18 |
+| `sort tail` | table | 92.47 | 17.43 | 0.19 |
+| `sort two_keys_head` | table | 275.51 | 17.89 | 0.06 |
+| `arrange frame` | table | 92.61 | 30.87 | 0.33 |
+| `arrange frame_two` | table | 274.60 | 73.06 | 0.27 |
+| `arrange frame_specs` | table | 276.10 | 72.67 | 0.26 |
+| `arrange frame_nulls_first` | table | 72.22 | 38.88 | 0.54 |
+| `sort text` | table | 94.46 | 61.38 | 0.65 |
+| `sort text_descending` | table | 94.46 | 65.50 | 0.69 |
 
 ## Time series: shifts, returns, rolling, expanding and exponential windows
 
@@ -1381,40 +1381,40 @@ is pandas's `adjust=False` and `ignore_nulls` is `ignore_na=True`. The frame cal
 
 | Call | Object | pandas (ms) | PlussMic (ms) | PlussMic divided by pandas |
 | --- | --- | --- | --- | --- |
-| `lag one` | single column | 0.76 | 0.32 | 0.42 |
-| `lag five` | single column | 0.66 | 0.30 | 0.46 |
-| `lead one` | single column | 0.68 | 0.29 | 0.42 |
-| `lead five` | single column | 0.71 | 0.30 | 0.42 |
-| `diff three` | single column | 0.71 | 0.49 | 0.69 |
-| `returns positive` | single column | 4.27 | 1.36 | 0.32 |
-| `returns five` | single column | 4.09 | 1.35 | 0.33 |
-| `log_returns positive` | single column | 4.30 | 4.21 | 0.98 |
-| `rolling sum` | single column | 10.19 | 10.65 | 1.05 |
-| `rolling min` | single column | 13.29 | 6.06 | 0.46 |
-| `rolling max` | single column | 12.90 | 6.35 | 0.49 |
-| `rolling std` | single column | 17.31 | 13.10 | 0.76 |
-| `rolling var` | single column | 16.25 | 13.08 | 0.81 |
-| `rolling mean_wide` | single column | 10.24 | 10.68 | 1.04 |
-| `rolling sum_min_count` | single column | 10.15 | 10.70 | 1.05 |
-| `expanding mean` | single column | 7.54 | 6.50 | 0.86 |
-| `expanding sum` | single column | 7.50 | 6.48 | 0.86 |
-| `expanding max` | single column | 10.97 | 6.13 | 0.56 |
-| `ewm std` | single column | 9.15 | 3.23 | 0.35 |
-| `ewm var` | single column | 7.95 | 2.98 | 0.37 |
-| `ewm not_adjusted` | single column | 6.52 | 5.51 | 0.84 |
-| `ewm ignore_nulls` | single column | 6.40 | 2.32 | 0.36 |
-| `ewm alpha_large` | single column | 6.35 | 2.37 | 0.37 |
-| `lag one` | table | 0.37 | 0.56 | 1.50 |
-| `lead five` | table | 0.38 | 0.58 | 1.54 |
-| `diff one` | table | 0.96 | 0.80 | 0.83 |
-| `returns positive` | table | 9.22 | 2.70 | 0.29 |
-| `log_returns positive` | table | 8.77 | 8.37 | 0.95 |
-| `rolling mean` | table | 21.96 | 21.48 | 0.98 |
-| `rolling sum` | table | 22.00 | 21.49 | 0.98 |
-| `rolling min` | table | 28.64 | 12.50 | 0.44 |
-| `rolling max` | table | 27.73 | 13.10 | 0.47 |
-| `expanding mean` | table | 17.04 | 13.11 | 0.77 |
-| `ewm mean` | table | 14.87 | 4.74 | 0.32 |
+| `lag one` | single column | 0.66 | 0.27 | 0.40 |
+| `lag five` | single column | 0.67 | 0.27 | 0.40 |
+| `lead one` | single column | 0.66 | 0.27 | 0.41 |
+| `lead five` | single column | 0.64 | 0.27 | 0.42 |
+| `diff three` | single column | 0.83 | 0.49 | 0.59 |
+| `returns positive` | single column | 3.99 | 1.44 | 0.36 |
+| `returns five` | single column | 3.45 | 1.39 | 0.40 |
+| `log_returns positive` | single column | 4.04 | 4.18 | 1.03 |
+| `rolling sum` | single column | 9.87 | 10.63 | 1.08 |
+| `rolling min` | single column | 12.99 | 6.01 | 0.46 |
+| `rolling max` | single column | 12.66 | 6.03 | 0.48 |
+| `rolling std` | single column | 17.15 | 13.03 | 0.76 |
+| `rolling var` | single column | 15.86 | 13.04 | 0.82 |
+| `rolling mean_wide` | single column | 9.65 | 10.61 | 1.10 |
+| `rolling sum_min_count` | single column | 9.73 | 10.62 | 1.09 |
+| `expanding mean` | single column | 7.54 | 6.41 | 0.85 |
+| `expanding sum` | single column | 7.41 | 6.41 | 0.86 |
+| `expanding max` | single column | 11.05 | 6.05 | 0.55 |
+| `ewm std` | single column | 8.94 | 3.22 | 0.36 |
+| `ewm var` | single column | 7.80 | 2.91 | 0.37 |
+| `ewm not_adjusted` | single column | 6.42 | 5.50 | 0.86 |
+| `ewm ignore_nulls` | single column | 6.28 | 2.31 | 0.37 |
+| `ewm alpha_large` | single column | 6.27 | 2.34 | 0.37 |
+| `lag one` | table | 0.38 | 0.56 | 1.49 |
+| `lead five` | table | 0.37 | 0.56 | 1.51 |
+| `diff one` | table | 0.96 | 0.79 | 0.82 |
+| `returns positive` | table | 9.19 | 2.68 | 0.29 |
+| `log_returns positive` | table | 8.56 | 8.36 | 0.98 |
+| `rolling mean` | table | 20.60 | 21.41 | 1.04 |
+| `rolling sum` | table | 21.25 | 21.36 | 1.01 |
+| `rolling min` | table | 27.48 | 12.51 | 0.46 |
+| `rolling max` | table | 26.93 | 13.09 | 0.49 |
+| `expanding mean` | table | 16.50 | 13.11 | 0.79 |
+| `ewm mean` | table | 13.52 | 4.74 | 0.35 |
 
 ## Reshaping: pivot, pivot table, stack, lengthen, transpose and the contingency table
 
@@ -1446,17 +1446,17 @@ case labels, and the pandas row index is not compared. `stack` and `lengthen` ar
 
 | Call | Object | pandas (ms) | PlussMic (ms) | PlussMic divided by pandas |
 | --- | --- | --- | --- | --- |
-| `pivot_table sum` | table | 8.37 | 13.92 | 1.66 |
-| `pivot_table mean` | table | 8.30 | 13.91 | 1.68 |
-| `pivot_table count` | table | 7.43 | 14.07 | 1.89 |
-| `pivot_table min` | table | 7.90 | 14.07 | 1.78 |
-| `pivot_table max` | table | 8.08 | 14.05 | 1.74 |
-| `pivot_table two_values` | table | 7.87 | 14.74 | 1.87 |
-| `pivot plain` | table | 1.22 | 5.64 | 4.63 |
-| `stack plain` | table | 0.72 | 9.78 | 13.60 |
-| `lengthen plain` | table | 8.55 | 5.06 | 0.59 |
-| `transpose plain` | table | 113.59 | 2.88 | 0.03 |
-| `contingency plain` | table | 63.08 | 12.85 | 0.20 |
+| `pivot_table sum` | table | 7.05 | 13.57 | 1.92 |
+| `pivot_table mean` | table | 7.02 | 13.59 | 1.94 |
+| `pivot_table count` | table | 6.48 | 13.61 | 2.10 |
+| `pivot_table min` | table | 6.87 | 13.65 | 1.99 |
+| `pivot_table max` | table | 7.05 | 13.69 | 1.94 |
+| `pivot_table two_values` | table | 7.46 | 14.22 | 1.91 |
+| `pivot plain` | table | 1.26 | 5.49 | 4.36 |
+| `stack plain` | table | 0.66 | 9.89 | 14.95 |
+| `lengthen plain` | table | 7.41 | 5.90 | 0.80 |
+| `transpose plain` | table | 108.99 | 2.76 | 0.03 |
+| `contingency plain` | table | 59.65 | 12.50 | 0.21 |
 
 ## Combining tables: unify, extend, join and combine
 
@@ -1496,25 +1496,25 @@ join differently.
 
 | Call | Object | pandas (ms) | PlussMic (ms) | PlussMic divided by pandas |
 | --- | --- | --- | --- | --- |
-| `unify inner` | table | 6.88 | 7.10 | 1.03 |
-| `unify left` | table | 6.24 | 8.55 | 1.37 |
-| `unify right` | table | 9.26 | 7.86 | 0.85 |
-| `unify outer` | table | 13.09 | 9.10 | 0.70 |
-| `unify left_only` | table | 11.33 | 2.95 | 0.26 |
-| `unify right_only` | table | 15.86 | 1.48 | 0.09 |
-| `unify cross` | table | 4.85 | 2.45 | 0.50 |
-| `unify two_keys` | table | 11.47 | 11.70 | 1.02 |
-| `unify renamed_keys` | table | 8.11 | 7.57 | 0.93 |
-| `unify repeated_keys` | table | 12.93 | 11.62 | 0.90 |
-| `extend unite` | table | 1.22 | 0.88 | 0.72 |
-| `extend common` | table | 0.42 | 0.18 | 0.43 |
-| `extend keep_left` | table | 1.49 | 0.54 | 0.36 |
-| `extend keep_right` | table | 1.46 | 0.54 | 0.37 |
-| `extend fresh_cases` | table | 0.70 | 1.34 | 1.92 |
-| `join plain` | table | 0.98 | 1.24 | 1.27 |
-| `combine features` | table | 0.92 | 1.21 | 1.31 |
-| `combine update` | table | 1.83 | 1.87 | 1.02 |
-| `combine update_fill` | table | 1.94 | 2.35 | 1.21 |
+| `unify inner` | table | 5.43 | 6.98 | 1.29 |
+| `unify left` | table | 6.28 | 8.39 | 1.34 |
+| `unify right` | table | 8.60 | 7.64 | 0.89 |
+| `unify outer` | table | 10.77 | 8.84 | 0.82 |
+| `unify left_only` | table | 10.31 | 2.85 | 0.28 |
+| `unify right_only` | table | 14.27 | 1.48 | 0.10 |
+| `unify cross` | table | 3.85 | 2.47 | 0.64 |
+| `unify two_keys` | table | 10.07 | 11.80 | 1.17 |
+| `unify renamed_keys` | table | 7.58 | 7.90 | 1.04 |
+| `unify repeated_keys` | table | 9.84 | 11.28 | 1.15 |
+| `extend unite` | table | 0.66 | 0.86 | 1.31 |
+| `extend common` | table | 0.68 | 0.17 | 0.25 |
+| `extend keep_left` | table | 1.80 | 0.52 | 0.29 |
+| `extend keep_right` | table | 1.67 | 0.52 | 0.31 |
+| `extend fresh_cases` | table | 0.88 | 1.33 | 1.51 |
+| `join plain` | table | 0.55 | 1.19 | 2.15 |
+| `combine features` | table | 0.49 | 1.18 | 2.40 |
+| `combine update` | table | 0.88 | 1.82 | 2.07 |
+| `combine update_fill` | table | 1.25 | 2.31 | 1.85 |
 
 ## Case labels: sets, find, has, duplicates, frequencies, sorting and aligning
 
@@ -1580,52 +1580,52 @@ the column; it takes about 0.35 ms against 0.12 ms for the copy, the cost of reb
 
 | Call | Object | pandas (ms) | PlussMic (ms) | PlussMic divided by pandas |
 | --- | --- | --- | --- | --- |
-| `duplicated first` | single column | 1.00 | 0.99 | 0.99 |
-| `duplicated first` | table | 0.99 | 1.01 | 1.01 |
-| `duplicated last` | single column | 1.11 | 0.96 | 0.87 |
-| `duplicated last` | table | 0.99 | 0.96 | 0.97 |
-| `repeated plain` | single column | 1.20 | 0.85 | 0.71 |
-| `repeated plain` | table | 1.16 | 0.84 | 0.72 |
-| `distinct plain` | single column | 1.50 | 0.98 | 0.65 |
-| `distinct plain` | table | 1.29 | 0.96 | 0.75 |
-| `distinct keep_null` | single column | 3.41 | 4.92 | 1.44 |
-| `isnull plain` | single column | 0.07 | 0.26 | 3.51 |
+| `duplicated first` | single column | 0.85 | 0.93 | 1.10 |
+| `duplicated first` | table | 0.79 | 0.94 | 1.19 |
+| `duplicated last` | single column | 0.76 | 0.93 | 1.23 |
+| `duplicated last` | table | 0.76 | 0.94 | 1.24 |
+| `repeated plain` | single column | 0.84 | 0.82 | 0.97 |
+| `repeated plain` | table | 0.87 | 0.82 | 0.94 |
+| `distinct plain` | single column | 1.08 | 0.92 | 0.86 |
+| `distinct plain` | table | 1.17 | 0.92 | 0.79 |
+| `distinct keep_null` | single column | 2.91 | 4.28 | 1.47 |
+| `isnull plain` | single column | 0.07 | 0.26 | 3.66 |
 | `notnull plain` | single column | 0.08 | 0.00 | 0.01 |
-| `fillnull plain` | single column | 0.03 | 0.37 | 10.78 |
-| `has values` | single column | 2.79 | 1.57 | 0.56 |
-| `has values` | table | 2.49 | 1.30 | 0.52 |
-| `find targets` | single column | 2.44 | 1.06 | 0.44 |
-| `find targets` | table | 2.45 | 0.87 | 0.36 |
-| `intersect plain` | single column | 0.81 | 1.35 | 1.67 |
-| `intersect plain` | table | 0.76 | 1.20 | 1.57 |
-| `diff plain` | single column | 1.07 | 1.49 | 1.40 |
-| `diff plain` | table | 1.26 | 1.44 | 1.14 |
-| `symdiff plain` | single column | 1.38 | 1.95 | 1.41 |
-| `symdiff plain` | table | 1.41 | 1.62 | 1.15 |
-| `unite plain` | single column | 0.59 | 1.70 | 2.90 |
-| `unite plain` | table | 0.66 | 1.63 | 2.47 |
-| `take plain` | single column | 0.02 | 0.01 | 0.65 |
-| `take plain` | table | 0.02 | 0.01 | 0.66 |
+| `fillnull plain` | single column | 0.03 | 0.35 | 10.54 |
+| `has values` | single column | 2.34 | 1.20 | 0.51 |
+| `has values` | table | 2.38 | 1.22 | 0.51 |
+| `find targets` | single column | 1.81 | 0.85 | 0.47 |
+| `find targets` | table | 1.67 | 0.84 | 0.50 |
+| `intersect plain` | single column | 0.54 | 1.11 | 2.04 |
+| `intersect plain` | table | 0.54 | 1.10 | 2.05 |
+| `diff plain` | single column | 0.84 | 1.33 | 1.57 |
+| `diff plain` | table | 0.95 | 1.30 | 1.37 |
+| `symdiff plain` | single column | 1.35 | 1.54 | 1.15 |
+| `symdiff plain` | table | 1.53 | 1.53 | 1.00 |
+| `unite plain` | single column | 0.52 | 1.53 | 2.94 |
+| `unite plain` | table | 0.54 | 1.52 | 2.81 |
+| `take plain` | single column | 0.02 | 0.01 | 0.68 |
+| `take plain` | table | 0.02 | 0.01 | 0.67 |
 | `slice position` | single column | 0.05 | 0.00 | 0.01 |
 | `slice position` | table | 0.05 | 0.00 | 0.01 |
-| `values plain` | single column | 0.15 | 0.00 | 0.00 |
-| `values plain` | table | 0.14 | 0.00 | 0.00 |
-| `freq plain` | single column | 3.06 | 7.42 | 2.42 |
-| `freq plain` | table | 3.21 | 7.35 | 2.29 |
-| `sort ascending` | single column | 17.80 | 7.08 | 0.40 |
-| `sort descending` | single column | 18.12 | 7.72 | 0.43 |
-| `reset plain` | single column | 0.05 | 0.00 | 0.00 |
-| `monotonic unsorted` | single column | 0.00 | 0.00 | 0.13 |
-| `monotonic sorted` | single column | 0.25 | 0.57 | 2.31 |
-| `align plain` | single column | 1.35 | 4.72 | 3.49 |
-| `part level` | table | 0.54 | 0.00 | n/a |
-| `sort ascending` | table | 21.13 | 8.23 | 0.39 |
-| `sort descending` | table | 18.92 | 8.16 | 0.43 |
-| `sort two_levels` | table | 5.39 | 8.36 | 1.55 |
-| `set shelf` | table | 0.00 | 0.00 | 0.10 |
-| `reset plain` | table | 0.40 | 0.08 | 0.20 |
-| `align plain` | table | 1.88 | 5.99 | 3.19 |
-| `monotonic unsorted` | table | 0.00 | 0.00 | 0.38 |
+| `values plain` | single column | 0.13 | 0.00 | 0.00 |
+| `values plain` | table | 0.13 | 0.00 | n/a |
+| `freq plain` | single column | 2.66 | 7.13 | 2.68 |
+| `freq plain` | table | 2.69 | 7.13 | 2.65 |
+| `sort ascending` | single column | 15.65 | 6.32 | 0.40 |
+| `sort descending` | single column | 16.09 | 6.34 | 0.39 |
+| `reset plain` | single column | 0.13 | 0.00 | 0.00 |
+| `monotonic unsorted` | single column | 0.00 | 0.00 | 0.12 |
+| `monotonic sorted` | single column | 0.24 | 0.55 | 2.31 |
+| `align plain` | single column | 1.06 | 3.74 | 3.54 |
+| `part level` | table | 0.46 | 0.00 | 0.00 |
+| `sort ascending` | table | 15.86 | 7.04 | 0.44 |
+| `sort descending` | table | 15.97 | 7.32 | 0.46 |
+| `sort two_levels` | table | 3.07 | 7.68 | 2.50 |
+| `set shelf` | table | 0.00 | 0.00 | 0.12 |
+| `reset plain` | table | 0.09 | 0.08 | 0.88 |
+| `align plain` | table | 1.06 | 4.22 | 4.00 |
+| `monotonic unsorted` | table | 0.00 | 0.00 | 0.44 |
 
 ## SQL statements on a table: select, aggregate, group, join
 
@@ -1655,15 +1655,15 @@ cell reads NULL in the engine and NaN in pandas.
 
 | Call | Object | pandas (ms) | PlussMic (ms) | PlussMic divided by pandas |
 | --- | --- | --- | --- | --- |
-| `select filter` | table | 144.01 | 5.26 | 0.04 |
-| `select expression` | table | 315.60 | 44.05 | 0.14 |
-| `select order_limit` | table | 153.29 | 12.44 | 0.08 |
-| `aggregate whole` | table | 154.63 | 16.31 | 0.11 |
-| `aggregate group` | table | 200.52 | 46.80 | 0.23 |
-| `aggregate having` | table | 196.80 | 43.73 | 0.22 |
-| `select distinct` | table | 182.75 | 34.20 | 0.19 |
-| `join second_source` | table | 303.84 | 56.96 | 0.19 |
-| `join left` | table | 324.39 | 63.95 | 0.20 |
+| `select filter` | table | 136.03 | 4.59 | 0.03 |
+| `select expression` | table | 298.87 | 43.72 | 0.15 |
+| `select order_limit` | table | 141.82 | 12.33 | 0.09 |
+| `aggregate whole` | table | 145.73 | 15.98 | 0.11 |
+| `aggregate group` | table | 194.08 | 44.79 | 0.23 |
+| `aggregate having` | table | 188.73 | 43.83 | 0.23 |
+| `select distinct` | table | 174.60 | 34.27 | 0.20 |
+| `join second_source` | table | 285.37 | 53.79 | 0.19 |
+| `join left` | table | 309.28 | 62.17 | 0.20 |
 
 ## Reading and writing CSV, tab-separated text and JSON files
 
@@ -1677,7 +1677,8 @@ trimmed of white space first, and fell back to splitting on runs of white space;
 (the amount of the next column landed in the amount column). A single-character separator is now used as written (a test covers it).
 
 By design, `save_json` writes indented records (an option turns the indentation off), so its file is several times larger than the compact file pandas writes, and
-it takes longer. `load_txt` still reads through the raw text records that every other reader of that layout shares, which is slower than the direct reader behind `load_csv`.
+it takes longer. `load_txt` reads a delimited file through the same reader as `load_csv` and only falls back to the whitespace and fixed-width record path for a layout
+that has no delimiter.
 
 
 8 of the 8 calls in this family agree. Table 28 gives the accuracy of each call and Table 29 its time.
@@ -1699,14 +1700,14 @@ it takes longer. `load_txt` still reads through the raw text records that every 
 
 | Call | Object | pandas (ms) | PlussMic (ms) | PlussMic divided by pandas |
 | --- | --- | --- | --- | --- |
-| `load_csv plain` | table | 30.33 | 48.84 | 1.61 |
-| `load csv` | table | 30.92 | 48.51 | 1.57 |
-| `load_txt tab` | table | 30.29 | 111.80 | 3.69 |
-| `load_json records` | table | 189.29 | 151.57 | 0.80 |
-| `save_csv plain` | table | 214.71 | 165.72 | 0.77 |
-| `save_as csv` | table | 214.79 | 165.42 | 0.77 |
-| `save_txt tab` | table | 214.47 | 165.39 | 0.77 |
-| `save_json records` | table | 95.47 | 250.21 | 2.62 |
+| `load_csv plain` | table | 29.48 | 49.94 | 1.69 |
+| `load csv` | table | 28.47 | 49.73 | 1.75 |
+| `load_txt tab` | table | 30.91 | 49.18 | 1.59 |
+| `load_json records` | table | 190.19 | 151.29 | 0.80 |
+| `save_csv plain` | table | 215.63 | 166.40 | 0.77 |
+| `save_as csv` | table | 213.23 | 166.87 | 0.78 |
+| `save_txt tab` | table | 214.40 | 166.70 | 0.78 |
+| `save_json records` | table | 96.51 | 252.64 | 2.62 |
 
 ## Casts, per-cell callbacks and the table methods that rebuild, select or reshape columns
 
@@ -1733,9 +1734,16 @@ a slice, a take, a mask, a label, a pick), contingency tables of city, channel a
 composite label text; a pandas MultiIndex does not build that text, so the pandas side builds it after the timing, which favours pandas. A case slice in pandas returns a view
 (no copy), so `case_slice` is slower here by the cost of copying 100,000 rows.
 
-Calls still above twice the pandas time (the label calls `align` and `map`, `case_slice` and `contingency` slices excepted from the list above, are explained in the paragraph before): the callbacks `map` and `transform` (each cell builds a one-cell value for the function), `tally` (the groups are counted
-through text keys), `update` and `match` (alignment by label for each column), `align` and `conform` of labels, `select` of conditions and `bucketize` (a pass per
-bound), and `equals`.
+Defects found while making these calls faster: `equals` compared every cell as text (114 times pandas for two frames that differ in one cell, 13 times for equal ones); it
+now compares cells in place, column by column and side by side, and stops at the first difference (1.6 and 0.9 times). `tally` and `update` counted groups through text keys (14 times);
+`tally` now groups by cell codes and writes the key text once per distinct group (0.9 times), `update` aligns by label codes (1.8 times). Matching labels with `match`, `align` and `conform`
+paired labels through text keys for every column; the pairing is now one binary search per label, shared by every column (`match` unite 0.5 times, `conform` 2.0, `align` 3.4). A
+`query` comparison of a number column with a number evaluated each row through a callback; it now compares the column once. `bucketize` compared the column with every bin edge in turn
+(4.8 times); it now searches the edges once per value (0.4 to 0.5 times), and `fill_gaps` with zero or a constant replaces the gaps in one pass (0.5 to 0.7 times).
+
+Calls that stay above twice the pandas time, with the cause of each: `map`, `transform` and `labels_map`/`label_map` (12 to 16 times; the callback builds a one-cell value for each of the
+20,000 cells, and the call to the user's function costs most of the time), `case_slice` (8 times; pandas returns a view and does not copy, this copies 100,000 rows), `stack` (15 times;
+pandas builds its multi-level index lazily, this writes the case-label text), `pivot` (4 times), `contingency` slices (3 times), and `put` with a mask (2.5 times).
 
 
 101 of the 101 calls in this family agree. Table 30 gives the accuracy of each call and Table 31 its time.
@@ -1850,107 +1858,107 @@ bound), and `equals`.
 
 | Call | Object | pandas (ms) | PlussMic (ms) | PlussMic divided by pandas |
 | --- | --- | --- | --- | --- |
-| `cast_series text` | single column | 38.45 | 4.94 | 0.13 |
-| `cast_note integers` | single column | 25.72 | 3.97 | 0.15 |
-| `cast_timeline iso` | single column | 117.16 | 14.52 | 0.12 |
+| `cast_series text` | single column | 33.41 | 4.90 | 0.15 |
+| `cast_note integers` | single column | 23.26 | 4.00 | 0.17 |
+| `cast_timeline iso` | single column | 110.95 | 14.55 | 0.13 |
 | `cast_duration nanos` | single column | 0.19 | 0.13 | 0.68 |
-| `cast_series text` | table | 75.75 | 9.95 | 0.13 |
-| `cast_note integers` | table | 47.29 | 7.59 | 0.16 |
-| `cast_timeline iso` | table | 233.82 | 29.21 | 0.12 |
-| `cast_duration nanos` | table | 0.13 | 0.23 | 1.76 |
-| `bucketize bins` | single column | 1.51 | 7.06 | 4.66 |
-| `select conditions` | single column | 0.88 | 1.14 | 1.30 |
-| `weigh trailing` | single column | 0.58 | 2.71 | 4.66 |
-| `window sum` | single column | 1.51 | 1.76 | 1.17 |
-| `window mean` | single column | 1.44 | 1.74 | 1.21 |
-| `window min` | single column | 2.25 | 2.19 | 0.97 |
-| `window max` | single column | 2.29 | 2.17 | 0.95 |
-| `append plain` | single column | 0.07 | 0.08 | 1.14 |
-| `astype float32` | single column | 0.07 | 0.05 | 0.71 |
-| `astype float64` | single column | 0.09 | 0.04 | 0.47 |
-| `framerize plain` | single column | 0.04 | 0.08 | 2.00 |
-| `has value` | single column | 0.53 | 0.36 | 0.66 |
-| `has values` | single column | 0.70 | 2.09 | 3.00 |
-| `has text` | single column | 1.98 | 1.60 | 0.81 |
-| `length text` | single column | 28.92 | 0.96 | 0.03 |
-| `fillnull _zero` | single column | 0.26 | 0.67 | 2.60 |
-| `transform column` | single column | 0.06 | 0.04 | 0.74 |
-| `map cells` | single column | 2.23 | 45.41 | 20.39 |
-| `transform cells` | single column | 2.23 | 37.95 | 17.04 |
-| `map cells` | table | 4.92 | 92.65 | 18.82 |
-| `aggregate three` | table | 0.41 | 1.03 | 2.51 |
-| `align labels` | table | 1.07 | 7.02 | 6.56 |
-| `assign column` | table | 0.65 | 0.09 | 0.14 |
-| `astype float32` | table | 0.32 | 0.13 | 0.42 |
-| `bucketize bins` | table | 3.16 | 14.27 | 4.52 |
-| `conform reference` | table | 2.75 | 11.84 | 4.30 |
-| `copy plain` | table | 1.08 | 0.00 | 0.00 |
-| `drop two` | table | 0.89 | 0.00 | 0.00 |
-| `encode onehot` | table | 21.21 | 36.43 | 1.72 |
-| `encode ordinal` | table | 3.73 | 7.41 | 1.99 |
-| `equals same` | table | 2.66 | 34.83 | 13.10 |
-| `equals different` | table | 0.26 | 29.75 | 114.53 |
-| `factor city` | table | 3.47 | 7.58 | 2.19 |
-| `fillnull _zero` | table | 0.44 | 0.74 | 1.67 |
+| `cast_series text` | table | 66.84 | 9.88 | 0.15 |
+| `cast_note integers` | table | 42.20 | 7.53 | 0.18 |
+| `cast_timeline iso` | table | 222.77 | 29.02 | 0.13 |
+| `cast_duration nanos` | table | 0.22 | 0.24 | 1.09 |
+| `bucketize bins` | single column | 1.44 | 0.78 | 0.54 |
+| `select conditions` | single column | 0.77 | 1.04 | 1.34 |
+| `weigh trailing` | single column | 0.54 | 3.41 | 6.25 |
+| `window sum` | single column | 1.45 | 1.74 | 1.20 |
+| `window mean` | single column | 1.32 | 1.74 | 1.31 |
+| `window min` | single column | 2.17 | 2.17 | 1.00 |
+| `window max` | single column | 2.15 | 2.18 | 1.02 |
+| `append plain` | single column | 0.07 | 0.09 | 1.33 |
+| `astype float32` | single column | 0.07 | 0.05 | 0.64 |
+| `astype float64` | single column | 0.09 | 0.05 | 0.57 |
+| `framerize plain` | single column | 0.04 | 0.07 | 1.97 |
+| `has value` | single column | 0.54 | 0.33 | 0.61 |
+| `has values` | single column | 0.70 | 1.91 | 2.75 |
+| `has text` | single column | 1.94 | 1.60 | 0.82 |
+| `length text` | single column | 27.54 | 0.96 | 0.03 |
+| `fillnull _zero` | single column | 0.40 | 0.64 | 1.57 |
+| `transform column` | single column | 0.15 | 0.05 | 0.32 |
+| `map cells` | single column | 1.97 | 30.01 | 15.23 |
+| `transform cells` | single column | 1.99 | 31.82 | 16.01 |
+| `map cells` | table | 4.46 | 59.30 | 13.31 |
+| `aggregate three` | table | 0.57 | 1.00 | 1.76 |
+| `align labels` | table | 1.25 | 3.77 | 3.02 |
+| `assign column` | table | 0.92 | 0.10 | 0.11 |
+| `astype float32` | table | 0.60 | 0.18 | 0.30 |
+| `bucketize bins` | table | 3.34 | 1.29 | 0.39 |
+| `conform reference` | table | 2.79 | 5.40 | 1.94 |
+| `copy plain` | table | 1.46 | 0.00 | 0.00 |
+| `drop two` | table | 0.80 | 0.00 | 0.00 |
+| `encode onehot` | table | 20.09 | 36.24 | 1.80 |
+| `encode ordinal` | table | 3.51 | 7.33 | 2.09 |
+| `equals same` | table | 2.64 | 2.26 | 0.86 |
+| `equals different` | table | 0.26 | 0.42 | 1.58 |
+| `factor city` | table | 3.89 | 7.32 | 1.88 |
+| `fillnull _zero` | table | 0.75 | 0.72 | 0.96 |
 | `get column` | single column | 0.01 | 0.00 | 0.10 |
-| `has number` | table | 8.90 | 1.02 | 0.11 |
-| `has text` | table | 2.08 | 1.67 | 0.80 |
-| `insert column` | table | 1.90 | 0.05 | 0.03 |
-| `put _mask` | table | 0.75 | 1.90 | 2.53 |
-| `query expression` | table | 1.16 | 10.34 | 8.88 |
-| `rename one` | table | 1.52 | 0.00 | 0.00 |
+| `has number` | table | 8.96 | 0.98 | 0.11 |
+| `has text` | table | 1.92 | 1.60 | 0.83 |
+| `insert column` | table | 1.93 | 0.06 | 0.03 |
+| `put _mask` | table | 0.72 | 1.82 | 2.53 |
+| `query expression` | table | 1.05 | 1.24 | 1.19 |
+| `rename one` | table | 1.73 | 0.00 | 0.00 |
 | `rename _one` | table | 1.61 | 0.00 | 0.00 |
-| `reorder names` | table | 1.96 | 0.00 | 0.00 |
-| `set column` | table | 1.79 | 0.07 | 0.04 |
-| `set _column` | table | 1.25 | 0.13 | 0.10 |
-| `transform clip` | table | 3.10 | 0.29 | 0.09 |
-| `where mask` | table | 0.76 | 0.39 | 0.52 |
-| `zoom block` | table | 1.40 | 1.46 | 1.04 |
-| `tally grp` | table | 0.77 | 11.10 | 14.50 |
-| `window specs` | table | 1.54 | 2.19 | 1.42 |
-| `update other` | table | 5.33 | 76.67 | 14.38 |
-| `match unite` | table | 20.57 | 101.74 | 4.95 |
-| `select conditions` | table | 1.85 | 14.82 | 8.00 |
-| `matrix floats` | table | 0.65 | 0.87 | 1.35 |
-| `feataxis_like text` | table | 0.43 | 0.00 | 0.00 |
-| `feataxis_prefix text` | table | 3.11 | 0.00 | 0.00 |
-| `feataxis_suffix text` | table | 3.79 | 0.00 | 0.00 |
-| `feataxis_match text` | table | 0.73 | 0.01 | 0.01 |
-| `feataxis_series text` | table | 0.47 | 0.00 | 0.00 |
-| `feataxis_note text` | table | 2.77 | 0.00 | 0.00 |
+| `reorder names` | table | 2.22 | 0.00 | 0.00 |
+| `set column` | table | 1.92 | 0.08 | 0.04 |
+| `set _column` | table | 1.52 | 0.13 | 0.08 |
+| `transform clip` | table | 2.99 | 0.28 | 0.09 |
+| `where mask` | table | 0.76 | 0.41 | 0.54 |
+| `zoom block` | table | 1.49 | 1.07 | 0.72 |
+| `tally grp` | table | 0.78 | 1.07 | 1.37 |
+| `window specs` | table | 1.56 | 2.17 | 1.39 |
+| `update other` | table | 5.13 | 11.84 | 2.31 |
+| `match unite` | table | 20.07 | 10.14 | 0.51 |
+| `select conditions` | table | 1.85 | 0.72 | 0.39 |
+| `matrix floats` | table | 0.63 | 0.87 | 1.40 |
+| `feataxis_like text` | table | 0.42 | 0.00 | 0.00 |
+| `feataxis_prefix text` | table | 3.39 | 0.00 | 0.00 |
+| `feataxis_suffix text` | table | 3.23 | 0.00 | 0.00 |
+| `feataxis_match text` | table | 0.51 | 0.01 | 0.01 |
+| `feataxis_series text` | table | 0.27 | 0.00 | 0.00 |
+| `feataxis_note text` | table | 2.64 | 0.00 | 0.00 |
 | `feataxis_timeline text` | table | 0.09 | 0.00 | 0.00 |
-| `feataxis_duration text` | table | 0.09 | 0.00 | 0.00 |
-| `case_at row` | table | 0.18 | 0.23 | 1.32 |
-| `case_slice range` | table | 0.15 | 4.32 | 28.37 |
-| `case_take rows` | table | 0.36 | 0.55 | 1.53 |
-| `case_where mask` | table | 3.57 | 1.70 | 0.48 |
-| `case_labels one` | table | 7.86 | 7.35 | 0.93 |
-| `case_pick one` | table | 7.87 | 5.97 | 0.76 |
-| `contingency_freq plain` | table | 14.63 | 17.51 | 1.20 |
-| `contingency_share plain` | table | 14.38 | 17.51 | 1.22 |
-| `contingency_to_frame rows` | table | 20.14 | 25.59 | 1.27 |
-| `contingency_marginalize one` | table | 14.12 | 25.70 | 1.82 |
-| `contingency_slice one` | table | 8.61 | 25.63 | 2.98 |
-| `contingency_to_array plain` | single column | 14.34 | 35.26 | 2.46 |
-| `label_set text` | single column | 0.04 | 0.00 | 0.01 |
-| `label_pos one` | single column | 2.78 | 2.63 | 0.95 |
-| `labels_isnull plain` | single column | 4.33 | 0.26 | 0.06 |
-| `labels_notnull plain` | single column | 4.06 | 0.00 | 0.00 |
-| `labels_fillnull text` | single column | 3.79 | 0.00 | 0.00 |
-| `labels_pos one` | single column | 1.84 | 2.64 | 1.43 |
-| `labels_codes plain` | table | 7.14 | 9.71 | 1.36 |
-| `labels_levels plain` | table | 7.35 | 4.38 | 0.60 |
-| `labels_drop level` | table | 11.68 | 5.16 | 0.44 |
-| `labels_order levels` | table | 7.67 | 9.08 | 1.18 |
-| `labels_swap levels` | table | 7.83 | 9.00 | 1.15 |
-| `labels_rename level` | table | 7.52 | 0.00 | 0.00 |
-| `label_map tag` | single column | 2.14 | 11.17 | 5.21 |
-| `labels_map tag` | table | 0.91 | 11.06 | 12.15 |
-| `unstack term` | table | 39.68 | 21.11 | 0.53 |
-| `sort_asc plain` | single column | 3.89 | 2.02 | 0.52 |
-| `sort_desc plain` | single column | 5.81 | 1.82 | 0.31 |
-| `sort_within city` | table | 17.71 | 24.41 | 1.38 |
-| `align labels` | single column | 1.90 | 4.08 | 2.15 |
+| `feataxis_duration text` | table | 0.08 | 0.00 | 0.00 |
+| `case_at row` | table | 0.17 | 0.24 | 1.39 |
+| `case_slice range` | table | 0.15 | 1.20 | 8.19 |
+| `case_take rows` | table | 0.33 | 0.54 | 1.62 |
+| `case_where mask` | table | 3.53 | 1.69 | 0.48 |
+| `case_labels one` | table | 7.82 | 6.87 | 0.88 |
+| `case_pick one` | table | 7.75 | 5.85 | 0.75 |
+| `contingency_freq plain` | table | 13.94 | 17.44 | 1.25 |
+| `contingency_share plain` | table | 13.98 | 17.69 | 1.27 |
+| `contingency_to_frame rows` | table | 19.01 | 25.48 | 1.34 |
+| `contingency_marginalize one` | table | 14.12 | 25.38 | 1.80 |
+| `contingency_slice one` | table | 8.22 | 25.40 | 3.09 |
+| `contingency_to_array plain` | single column | 13.67 | 34.89 | 2.55 |
+| `label_set text` | single column | 0.16 | 0.00 | 0.00 |
+| `label_pos one` | single column | 2.50 | 2.64 | 1.06 |
+| `labels_isnull plain` | single column | 3.94 | 0.26 | 0.07 |
+| `labels_notnull plain` | single column | 4.24 | 0.00 | 0.00 |
+| `labels_fillnull text` | single column | 4.06 | 0.00 | 0.00 |
+| `labels_pos one` | single column | 2.09 | 2.61 | 1.25 |
+| `labels_codes plain` | table | 7.97 | 9.52 | 1.19 |
+| `labels_levels plain` | table | 7.18 | 4.35 | 0.61 |
+| `labels_drop level` | table | 10.58 | 5.11 | 0.48 |
+| `labels_order levels` | table | 8.33 | 9.01 | 1.08 |
+| `labels_swap levels` | table | 7.74 | 9.28 | 1.20 |
+| `labels_rename level` | table | 8.63 | 0.00 | 0.00 |
+| `label_map tag` | single column | 1.93 | 10.88 | 5.65 |
+| `labels_map tag` | table | 0.90 | 10.92 | 12.09 |
+| `unstack term` | table | 43.87 | 20.72 | 0.47 |
+| `sort_asc plain` | single column | 3.88 | 2.01 | 0.52 |
+| `sort_desc plain` | single column | 6.35 | 1.84 | 0.29 |
+| `sort_within city` | table | 17.50 | 23.96 | 1.37 |
+| `align labels` | single column | 1.84 | 3.88 | 2.10 |
 
 ## Time series on two axes: arithmetic and comparison, reindexing, gap filling, sorting by time, z-scores, weighted windows, resampling
 
@@ -1968,8 +1976,10 @@ aggregates and pandas skip it (a test and the reference page cover it); `zscore_
 skips the cell as `rolling` does; the Shelf reference page called its deviation a population deviation although the code, `rolling` and pandas all use the sample deviation.
 The speed ratios of the first run (gap filling about 270 times, arithmetic across two axes 8 times, the z-score 13 times) came from a doubling scan that
 reads the whole column 17 times, two hash tables of vectors built for every exact match, and a window statistic that costs 27 to 51 ms for 200,000 cells;
-each now runs in one pass over the column. The calls that stay above 2 times pandas are the as-of alignments (3 to 6 times: the matching kernel validates that the axes are ordered
-and the gather runs per column) and the resampler's `ffill`, `bfill` and `asfreq` (9 to 11 times, which repeat that matching for every column).
+each now runs in one pass over the column. After the second pass the as-of alignments of a frame and the resampler's `ffill`, `bfill`, `asfreq` and `nearest` build the matching once and gather every column from it (the resampler's `ffill`
+and `bfill` went from 11 times pandas to about 6, `asfreq` from 9 to 4.6, `nearest` from 4.3 to 2.3). The calls that stay above 2 times pandas are the as-of alignments of a single
+column (4 times: the matching kernel validates that the axes are ordered), the grouped windows (4 times: the window mask and the group aggregation are two passes over the table),
+`weigh` (5 to 6 times), `resample`/`resampler` of mean, first and last (2 to 5 times) and `fill_gaps` backward (2.1 times).
 
 69 of the 69 calls in this family agree. Table 32 gives the accuracy of each call and Table 33 its time.
 
@@ -2051,75 +2061,75 @@ and the gather runs per column) and the resampler's `ffill`, `bfill` and `asfreq
 
 | Call | Object | pandas (ms) | PlussMic (ms) | PlussMic divided by pandas |
 | --- | --- | --- | --- | --- |
-| `add exact` | single column | 1.41 | 2.38 | 1.69 |
-| `add exact` | table | 3.71 | 6.49 | 1.75 |
-| `sub exact` | single column | 1.38 | 2.04 | 1.48 |
-| `sub exact` | table | 3.65 | 6.38 | 1.75 |
-| `mul exact` | single column | 1.41 | 2.03 | 1.44 |
-| `mul exact` | table | 3.67 | 6.55 | 1.79 |
-| `div exact` | single column | 1.37 | 1.99 | 1.45 |
-| `div exact` | table | 3.71 | 6.40 | 1.73 |
-| `eq exact` | single column | 1.86 | 1.97 | 1.06 |
-| `eq exact` | table | 4.64 | 6.32 | 1.36 |
-| `ne exact` | single column | 1.72 | 1.96 | 1.14 |
-| `ne exact` | table | 5.27 | 6.49 | 1.23 |
-| `lt exact` | single column | 1.78 | 1.98 | 1.11 |
-| `lt exact` | table | 4.48 | 6.71 | 1.50 |
-| `le exact` | single column | 1.67 | 2.00 | 1.19 |
-| `le exact` | table | 4.59 | 6.36 | 1.39 |
-| `gt exact` | single column | 1.72 | 1.92 | 1.12 |
-| `gt exact` | table | 4.57 | 6.54 | 1.43 |
-| `ge exact` | single column | 1.67 | 1.97 | 1.18 |
-| `ge exact` | table | 5.11 | 6.55 | 1.28 |
-| `add backward` | single column | 0.53 | 1.79 | 3.36 |
-| `add backward` | table | 1.12 | 4.07 | 3.64 |
-| `align_to exact` | single column | 3.14 | 2.51 | 0.80 |
-| `align_to backward` | single column | 0.67 | 2.64 | 3.96 |
-| `align_to forward` | single column | 0.68 | 2.47 | 3.66 |
-| `align_to nearest` | single column | 4.37 | 2.91 | 0.66 |
-| `align_to exact` | table | 3.62 | 5.38 | 1.49 |
-| `align_to backward` | table | 0.89 | 5.25 | 5.88 |
-| `align_to forward` | table | 0.92 | 5.01 | 5.41 |
-| `align_to nearest` | table | 4.66 | 5.62 | 1.21 |
-| `fill_gaps forward` | single column | 0.17 | 0.14 | 0.85 |
-| `fill_gaps backward` | single column | 0.17 | 0.35 | 2.14 |
-| `fill_gaps zero` | single column | 0.23 | 0.92 | 3.92 |
-| `fill_gaps constant` | single column | 0.19 | 0.93 | 4.82 |
-| `fill_gaps forward` | table | 0.88 | 0.71 | 0.80 |
-| `fill_gaps backward` | table | 0.89 | 0.27 | 0.30 |
-| `fill_gaps zero` | table | 0.50 | 1.56 | 3.09 |
-| `sort ascending` | single column | 14.35 | 7.55 | 0.53 |
-| `sort descending` | single column | 14.00 | 8.34 | 0.60 |
-| `sort ascending` | table | 14.95 | 7.60 | 0.51 |
-| `sort descending` | table | 14.05 | 8.35 | 0.59 |
-| `zscore_rolling plain` | single column | 5.36 | 5.12 | 0.96 |
-| `zscore_rolling plain` | table | 5.26 | 5.17 | 0.98 |
-| `weigh mean` | table | 0.77 | 3.18 | 4.14 |
-| `resample sum` | single column | 3.74 | 3.92 | 1.05 |
-| `resample mean` | single column | 3.33 | 5.28 | 1.58 |
-| `resample count` | single column | 2.59 | 3.17 | 1.22 |
-| `resample first` | single column | 2.23 | 4.66 | 2.09 |
-| `resample max` | single column | 1.84 | 3.45 | 1.88 |
-| `resample sum` | table | 3.56 | 6.41 | 1.80 |
-| `resample mean` | table | 3.05 | 9.20 | 3.01 |
-| `asfreq last` | table | 2.35 | 10.71 | 4.55 |
-| `insert_gaps plain` | table | 1.93 | 9.57 | 4.96 |
-| `window mean` | table | 3.05 | 10.59 | 3.48 |
-| `window sum` | table | 2.94 | 10.68 | 3.63 |
-| `window min` | table | 2.95 | 10.64 | 3.61 |
-| `window max` | table | 2.86 | 10.68 | 3.73 |
-| `window count` | table | 2.96 | 10.59 | 3.58 |
-| `resampler sum` | table | 3.61 | 6.46 | 1.79 |
-| `resampler mean` | table | 3.06 | 9.21 | 3.01 |
-| `resampler min` | table | 2.63 | 5.67 | 2.15 |
-| `resampler max` | table | 2.69 | 5.66 | 2.11 |
-| `resampler first` | table | 2.50 | 7.70 | 3.07 |
-| `resampler last` | table | 2.14 | 10.58 | 4.94 |
-| `resampler count` | table | 2.96 | 5.19 | 1.76 |
-| `resampler asfreq` | table | 1.08 | 9.56 | 8.87 |
-| `resampler ffill` | table | 0.61 | 6.94 | 11.36 |
-| `resampler bfill` | table | 0.61 | 6.85 | 11.31 |
-| `resampler nearest` | table | 1.64 | 7.01 | 4.28 |
+| `add exact` | single column | 1.39 | 2.01 | 1.45 |
+| `add exact` | table | 3.66 | 6.33 | 1.73 |
+| `sub exact` | single column | 1.36 | 1.98 | 1.46 |
+| `sub exact` | table | 3.57 | 6.39 | 1.79 |
+| `mul exact` | single column | 1.35 | 1.92 | 1.42 |
+| `mul exact` | table | 3.62 | 6.16 | 1.70 |
+| `div exact` | single column | 1.57 | 1.90 | 1.21 |
+| `div exact` | table | 4.06 | 6.25 | 1.54 |
+| `eq exact` | single column | 1.84 | 1.99 | 1.08 |
+| `eq exact` | table | 4.66 | 6.34 | 1.36 |
+| `ne exact` | single column | 1.65 | 1.94 | 1.17 |
+| `ne exact` | table | 4.69 | 6.32 | 1.35 |
+| `lt exact` | single column | 1.68 | 1.97 | 1.17 |
+| `lt exact` | table | 4.64 | 6.33 | 1.36 |
+| `le exact` | single column | 1.67 | 1.90 | 1.14 |
+| `le exact` | table | 4.68 | 6.38 | 1.36 |
+| `gt exact` | single column | 1.67 | 1.92 | 1.15 |
+| `gt exact` | table | 4.61 | 6.35 | 1.38 |
+| `ge exact` | single column | 1.67 | 1.91 | 1.14 |
+| `ge exact` | table | 4.69 | 6.34 | 1.35 |
+| `add backward` | single column | 0.44 | 1.83 | 4.12 |
+| `add backward` | table | 1.21 | 3.98 | 3.30 |
+| `align_to exact` | single column | 3.13 | 2.66 | 0.85 |
+| `align_to backward` | single column | 0.63 | 2.52 | 4.01 |
+| `align_to forward` | single column | 0.63 | 2.51 | 3.96 |
+| `align_to nearest` | single column | 4.00 | 2.81 | 0.70 |
+| `align_to exact` | table | 3.23 | 3.07 | 0.95 |
+| `align_to backward` | table | 0.89 | 3.14 | 3.52 |
+| `align_to forward` | table | 1.06 | 3.06 | 2.88 |
+| `align_to nearest` | table | 4.84 | 3.38 | 0.70 |
+| `fill_gaps forward` | single column | 0.17 | 0.14 | 0.86 |
+| `fill_gaps backward` | single column | 0.17 | 0.35 | 2.11 |
+| `fill_gaps zero` | single column | 0.18 | 0.12 | 0.68 |
+| `fill_gaps constant` | single column | 0.18 | 0.12 | 0.69 |
+| `fill_gaps forward` | table | 0.77 | 0.50 | 0.66 |
+| `fill_gaps backward` | table | 0.76 | 0.49 | 0.65 |
+| `fill_gaps zero` | table | 0.45 | 0.22 | 0.49 |
+| `sort ascending` | single column | 14.19 | 7.73 | 0.54 |
+| `sort descending` | single column | 13.88 | 8.53 | 0.61 |
+| `sort ascending` | table | 14.49 | 7.75 | 0.53 |
+| `sort descending` | table | 14.15 | 8.53 | 0.60 |
+| `zscore_rolling plain` | single column | 4.74 | 5.16 | 1.09 |
+| `zscore_rolling plain` | table | 4.61 | 5.16 | 1.12 |
+| `weigh mean` | table | 0.65 | 3.53 | 5.42 |
+| `resample sum` | single column | 3.31 | 3.85 | 1.16 |
+| `resample mean` | single column | 2.87 | 5.19 | 1.81 |
+| `resample count` | single column | 2.19 | 3.09 | 1.41 |
+| `resample first` | single column | 1.88 | 4.60 | 2.45 |
+| `resample max` | single column | 1.74 | 3.37 | 1.94 |
+| `resample sum` | table | 3.28 | 6.30 | 1.92 |
+| `resample mean` | table | 2.89 | 8.95 | 3.10 |
+| `asfreq last` | table | 2.12 | 10.50 | 4.96 |
+| `insert_gaps plain` | table | 1.92 | 4.87 | 2.53 |
+| `window mean` | table | 2.72 | 10.58 | 3.89 |
+| `window sum` | table | 2.72 | 10.49 | 3.86 |
+| `window min` | table | 2.68 | 10.58 | 3.95 |
+| `window max` | table | 2.72 | 10.52 | 3.87 |
+| `window count` | table | 2.64 | 10.48 | 3.97 |
+| `resampler sum` | table | 3.35 | 6.31 | 1.89 |
+| `resampler mean` | table | 2.93 | 8.95 | 3.05 |
+| `resampler min` | table | 2.48 | 5.56 | 2.25 |
+| `resampler max` | table | 2.57 | 5.52 | 2.15 |
+| `resampler first` | table | 2.37 | 7.58 | 3.20 |
+| `resampler last` | table | 2.05 | 10.44 | 5.08 |
+| `resampler count` | table | 2.88 | 5.08 | 1.77 |
+| `resampler asfreq` | table | 1.07 | 4.86 | 4.55 |
+| `resampler ffill` | table | 0.62 | 3.54 | 5.69 |
+| `resampler bfill` | table | 0.60 | 3.52 | 5.84 |
+| `resampler nearest` | table | 1.56 | 3.58 | 2.30 |
 
 
 ## Differences found and fixed
@@ -2149,154 +2159,154 @@ rows in this report are from the run after the fixes. Table 34 lists the ratio (
 **Table 34. Performance: calls that were slower than pandas, before and after the fixes**
 | Family | Group | Call | Ratio before | Ratio after | PlussMic ms before | PlussMic ms after |
 | --- | --- | --- | ---: | ---: | ---: | ---: |
-| core | frame | `filter` | 127.1 | 0.49 | 848.00 | 2.39 |
-| core | series | `shift` | 15.3 | 0.28 | 13.00 | 0.18 |
+| core | frame | `filter` | 127.1 | 0.62 | 848.00 | 2.40 |
+| core | series | `shift` | 15.3 | 0.29 | 13.00 | 0.18 |
 | core | frame | `shift` | 16.7 | 0.31 | 36.00 | 0.40 |
-| core | series | `quantile` | 20.8 | 0.91 | 190.60 | 6.47 |
-| core | frame | `sum` | 12.2 | 0.19 | 31.30 | 0.42 |
-| core | frame | `drop_duplicates` | 14.1 | 0.79 | 68.60 | 3.26 |
-| reductions | series | `any__mixed` | 814.8 | 0.35 | 2.20 | 0.00 |
-| reductions | series | `all__mixed` | 758.6 | 0.32 | 2.20 | 0.00 |
-| reductions | series | `any__false` | 141.9 | 1.57 | 2.20 | 0.02 |
-| reductions | series | `all__true` | 119.6 | 1.36 | 2.20 | 0.02 |
-| reductions | frame | `sum__keepnull` | 29.3 | 0.91 | 17.30 | 0.42 |
-| reductions | frame | `mean__keepnull` | 33.3 | 0.91 | 17.30 | 0.41 |
-| reductions | series | `percentiles__five` | 18.1 | 1.12 | 175.50 | 9.27 |
-| reductions | frame | `percentiles__five` | 17.2 | 1.12 | 349.00 | 20.24 |
-| missing | frame | `mask__plain` | 83.1 | 0.60 | 524.90 | 2.60 |
-| missing | frame | `put__scalar` | 123.3 | 1.65 | 543.90 | 5.42 |
-| missing | frame | `put__shelf` | 41.3 | 0.56 | 544.00 | 5.90 |
-| missing | frame | `dropinvalid__any` | 71.2 | 1.18 | 566.40 | 7.46 |
-| missing | frame | `slice__plain` | 588.5 | 0.09 | 15.30 | 0.00 |
+| core | series | `quantile` | 20.8 | 0.91 | 190.60 | 6.58 |
+| core | frame | `sum` | 12.2 | 0.20 | 31.30 | 0.41 |
+| core | frame | `drop_duplicates` | 14.1 | 1.00 | 68.60 | 4.02 |
+| reductions | series | `any__mixed` | 814.8 | 0.19 | 2.20 | 0.00 |
+| reductions | series | `all__mixed` | 758.6 | 0.19 | 2.20 | 0.00 |
+| reductions | series | `any__false` | 141.9 | 1.61 | 2.20 | 0.02 |
+| reductions | series | `all__true` | 119.6 | 1.38 | 2.20 | 0.02 |
+| reductions | frame | `sum__keepnull` | 29.3 | 0.91 | 17.30 | 0.41 |
+| reductions | frame | `mean__keepnull` | 33.3 | 0.94 | 17.30 | 0.42 |
+| reductions | series | `percentiles__five` | 18.1 | 1.16 | 175.50 | 9.32 |
+| reductions | frame | `percentiles__five` | 17.2 | 1.20 | 349.00 | 20.32 |
+| missing | frame | `mask__plain` | 83.1 | 0.63 | 524.90 | 2.61 |
+| missing | frame | `put__scalar` | 123.3 | 1.70 | 543.90 | 5.42 |
+| missing | frame | `put__shelf` | 41.3 | 0.56 | 544.00 | 5.91 |
+| missing | frame | `dropinvalid__any` | 71.2 | 1.36 | 566.40 | 7.59 |
+| missing | frame | `slice__plain` | 588.5 | 0.88 | 15.30 | 0.02 |
 | missing | series | `nnull__plain` | 10.6 | 0.18 | 5.40 | 0.06 |
-| core | series | `diff` | 17.3 | 1.47 | 15.62 | 1.08 |
+| core | series | `diff` | 17.3 | 0.67 | 15.62 | 0.48 |
 | reductions | series | `csmax__plain` | 18.7 | 1.71 | 16.21 | 1.38 |
-| reductions | series | `csmin__plain` | 18.6 | 1.71 | 15.66 | 1.38 |
-| core | series | `nunique` | 7.4 | 0.40 | 26.57 | 1.29 |
-| core | series | `max` | 5.4 | 0.65 | 10.26 | 1.07 |
-| core | series | `min` | 5.2 | 0.67 | 10.22 | 1.08 |
-| core | series | `median` | 4.7 | 0.72 | 30.01 | 4.09 |
-| missing | frame | `dropnull__all` | 12.8 | 0.41 | 18.26 | 0.82 |
-| missing | series | `distinct__plain` | 5.7 | 0.28 | 30.84 | 1.48 |
-| missing | series | `freq__plain` | 6.8 | 0.39 | 31.20 | 1.88 |
-| text | series | `lower__plain` | 4.8 | 0.19 | 56.81 | 2.29 |
-| text | series | `upper__plain` | 3.4 | 0.13 | 56.93 | 2.26 |
-| text | series | `casefold__plain` | 4.8 | 0.21 | 57.49 | 2.65 |
-| text | series | `chars__tail` | 4.8 | 0.13 | 87.61 | 2.46 |
-| text | series | `chars__window` | 4.5 | 0.13 | 88.73 | 2.57 |
-| text | series | `count__literal` | 5.1 | 0.82 | 203.68 | 33.09 |
-| text | series | `matches__search` | 5.4 | 0.48 | 190.22 | 17.17 |
-| missing | series | `top__plain` | 4.1 | 0.61 | 30.03 | 5.11 |
-| missing | series | `bottom__plain` | 4.4 | 0.64 | 29.84 | 4.92 |
-| missing | frame | `isnan__plain` | 5.3 | 0.41 | 6.78 | 0.61 |
-| reductions | series | `corr__kendall` | 14.2 | 0.66 | 20.64 | 0.68 |
-| group | frame | `sum__keepnull` | 7.2 | 0.52 | 103.28 | 8.30 |
-| group | series | `transform__op` | 4.2 | 0.39 | 39.63 | 4.19 |
-| group | frame | `transform__specs` | 4.0 | 0.31 | 75.44 | 6.77 |
-| missing | series | `ffill__plain` | 3.2 | 1.42 | 4.02 | 1.17 |
-| missing | series | `bfill__plain` | 4.6 | 1.45 | 3.90 | 1.10 |
-| reductions | frame | `all__true` | 7.0 | 0.55 | 8.80 | 0.67 |
-| reductions | frame | `any__mixed` | 6.3 | 0.02 | 7.46 | 0.03 |
-| reductions | frame | `describe__plain` | 5.2 | 0.29 | 174.91 | 9.79 |
-| reductions | series | `describe__plain` | 4.2 | 0.46 | 87.64 | 8.88 |
-| elementwise | series | `pow__scalar` | 5.2 | 0.63 | 12.65 | 1.22 |
+| reductions | series | `csmin__plain` | 18.6 | 1.72 | 15.66 | 1.39 |
+| core | series | `nunique` | 7.4 | 0.65 | 26.57 | 2.08 |
+| core | series | `max` | 5.4 | 0.66 | 10.26 | 1.07 |
+| core | series | `min` | 5.2 | 0.66 | 10.22 | 1.07 |
+| core | series | `median` | 4.7 | 0.76 | 30.01 | 4.12 |
+| missing | frame | `dropnull__all` | 12.8 | 0.58 | 18.26 | 0.84 |
+| missing | series | `distinct__plain` | 5.7 | 0.37 | 30.84 | 1.96 |
+| missing | series | `freq__plain` | 6.8 | 0.49 | 31.20 | 2.34 |
+| text | series | `lower__plain` | 4.8 | 0.19 | 56.81 | 2.07 |
+| text | series | `upper__plain` | 3.4 | 0.14 | 56.93 | 2.21 |
+| text | series | `casefold__plain` | 4.8 | 0.20 | 57.49 | 2.21 |
+| text | series | `chars__tail` | 4.8 | 0.13 | 87.61 | 2.19 |
+| text | series | `chars__window` | 4.5 | 0.14 | 88.73 | 2.51 |
+| text | series | `count__literal` | 5.1 | 0.71 | 203.68 | 27.27 |
+| text | series | `matches__search` | 5.4 | 0.49 | 190.22 | 16.70 |
+| missing | series | `top__plain` | 4.1 | 0.57 | 30.03 | 5.09 |
+| missing | series | `bottom__plain` | 4.4 | 0.66 | 29.84 | 4.86 |
+| missing | frame | `isnan__plain` | 5.3 | 0.33 | 6.78 | 0.61 |
+| reductions | series | `corr__kendall` | 14.2 | 0.88 | 20.64 | 0.68 |
+| group | frame | `sum__keepnull` | 7.2 | 0.61 | 103.28 | 8.05 |
+| group | series | `transform__op` | 4.2 | 0.50 | 39.63 | 4.34 |
+| group | frame | `transform__specs` | 4.0 | 0.38 | 75.44 | 6.69 |
+| missing | series | `ffill__plain` | 3.2 | 0.86 | 4.02 | 1.06 |
+| missing | series | `bfill__plain` | 4.6 | 0.87 | 3.90 | 1.07 |
+| reductions | frame | `all__true` | 7.0 | 0.55 | 8.80 | 0.65 |
+| reductions | frame | `any__mixed` | 6.3 | 0.02 | 7.46 | 0.02 |
+| reductions | frame | `describe__plain` | 5.2 | 0.32 | 174.91 | 9.83 |
+| reductions | series | `describe__plain` | 4.2 | 0.47 | 87.64 | 8.96 |
+| elementwise | series | `pow__scalar` | 5.2 | 0.74 | 12.65 | 1.48 |
 | elementwise | frame | `pow__scalar` | 6.8 | 0.77 | 22.57 | 2.44 |
-| missing | frame | `top__plain` | 5.7 | 0.44 | 65.80 | 5.17 |
-| missing | frame | `bottom__plain` | 6.1 | 0.46 | 66.31 | 4.97 |
-| core | series | `dropna` | 3.3 | 0.58 | 8.90 | 1.38 |
-| core | series | `ewm_mean` | 5.2 | 0.36 | 34.77 | 2.37 |
-| core | frame | `corr` | 3.3 | 0.35 | 24.68 | 2.57 |
-| core | frame | `merge` | 2.7 | 1.89 | 71.76 | 50.00 |
-| calendar | series | `isnat__plain` | 2.5 | 1.22 | 0.66 | 0.59 |
-| missing | series | `dropnan__plain` | 2.7 | 0.89 | 7.10 | 1.57 |
-| missing | series | `dropinf__plain` | 2.6 | 0.72 | 7.02 | 1.55 |
-| missing | series | `dropposinf__plain` | 2.9 | 1.19 | 8.58 | 2.66 |
-| missing | series | `dropneginf__plain` | 3.0 | 1.26 | 8.26 | 2.68 |
-| missing | frame | `take__plain` | 4.0 | 0.67 | 1.71 | 0.50 |
-| reductions | series | `count__values` | 6.1 | 0.17 | 2.40 | 0.06 |
-| reductions | frame | `count__cases` | 3.8 | 0.04 | 4.21 | 0.06 |
-| reductions | frame | `csmax__cases` | 4.4 | 0.45 | 19.52 | 2.00 |
-| reductions | frame | `csmin__cases` | 4.4 | 0.52 | 19.58 | 2.18 |
-| reductions | frame | `corr_with__pearson` | 3.2 | 0.12 | 137.68 | 5.00 |
+| missing | frame | `top__plain` | 5.7 | 0.46 | 65.80 | 5.08 |
+| missing | frame | `bottom__plain` | 6.1 | 0.47 | 66.31 | 4.87 |
+| core | series | `dropna` | 3.3 | 0.52 | 8.90 | 1.37 |
+| core | series | `ewm_mean` | 5.2 | 0.36 | 34.77 | 2.36 |
+| core | frame | `corr` | 3.3 | 0.34 | 24.68 | 2.56 |
+| core | frame | `merge` | 2.7 | 1.26 | 71.76 | 28.21 |
+| calendar | series | `isnat__plain` | 2.5 | 2.36 | 0.66 | 0.57 |
+| missing | series | `dropnan__plain` | 2.7 | 0.77 | 7.10 | 1.54 |
+| missing | series | `dropinf__plain` | 2.6 | 0.81 | 7.02 | 1.53 |
+| missing | series | `dropposinf__plain` | 2.9 | 1.32 | 8.58 | 2.66 |
+| missing | series | `dropneginf__plain` | 3.0 | 1.19 | 8.26 | 2.68 |
+| missing | frame | `take__plain` | 4.0 | 0.72 | 1.71 | 0.53 |
+| reductions | series | `count__values` | 6.1 | 0.12 | 2.40 | 0.06 |
+| reductions | frame | `count__cases` | 3.8 | 0.06 | 4.21 | 0.06 |
+| reductions | frame | `csmax__cases` | 4.4 | 0.48 | 19.52 | 2.01 |
+| reductions | frame | `csmin__cases` | 4.4 | 0.53 | 19.58 | 2.19 |
+| reductions | frame | `corr_with__pearson` | 3.2 | 0.12 | 137.68 | 4.97 |
 | reductions | frame | `covar__ddof1` | 4.9 | 0.29 | 39.66 | 2.31 |
-| reductions | frame | `covar__complete` | 5.9 | 0.52 | 39.62 | 3.45 |
-| core | series | `filter` | 1.5 | 0.74 | 2.93 | 1.33 |
-| core | series | `rolling_mean` | 2.0 | 1.00 | 21.53 | 10.61 |
-| reductions | series | `matmul__plain` | 7.5 | 0.79 | 1.32 | 0.11 |
-| reductions | series | `mode__tied` | 3.2 | 1.09 | 13.63 | 4.20 |
-| reductions | series | `mode__single` | 1.7 | 0.77 | 8.23 | 3.69 |
-| reductions | series | `rank__lowest` | 1.6 | 0.62 | 182.08 | 76.86 |
-| reductions | series | `rank__nulls_bottom` | 1.5 | 0.92 | 115.78 | 69.86 |
-| reductions | frame | `mode__single` | 1.5 | 0.71 | 17.86 | 8.13 |
-| reductions | frame | `rank__lowest` | 2.3 | 1.09 | 318.09 | 149.34 |
-| reductions | frame | `rank__dense` | 2.0 | 1.09 | 277.12 | 149.45 |
-| missing | series | `nposinf__plain` | 1.7 | 0.47 | 1.75 | 0.32 |
-| missing | series | `nneginf__plain` | 1.8 | 0.51 | 1.68 | 0.32 |
-| missing | series | `fillinvalid__plain` | 1.9 | 1.87 | 3.76 | 3.30 |
-| missing | series | `dropinvalid__plain` | 1.7 | 0.89 | 8.31 | 3.58 |
-| missing | frame | `fillposinf__plain` | 1.7 | 1.28 | 4.99 | 4.75 |
-| missing | frame | `dropneginf__any` | 1.7 | 0.82 | 8.96 | 5.09 |
-| group | series | `transform__specs` | 2.2 | 0.26 | 44.83 | 5.40 |
-| text | series | `has__regex` | 2.1 | 0.56 | 98.54 | 29.45 |
-| text | series | `extract__plain` | 1.9 | 0.49 | 229.00 | 60.87 |
-| reshape | frame | `stack__plain` | 448.1 | 13.60 | 367.45 | 9.78 |
-| reshape | frame | `pivot__plain` | 10.0 | 4.63 | 12.93 | 5.64 |
-| reshape | frame | `pivot_table__sum` | 2.8 | 1.66 | 20.90 | 13.92 |
-| merge | frame | `unify__left` | 3.0 | 1.37 | 19.30 | 8.55 |
-| merge | frame | `unify__two_keys` | 4.5 | 1.02 | 48.00 | 11.70 |
-| merge | frame | `join__plain` | 13.3 | 1.27 | 7.70 | 1.24 |
-| merge | frame | `combine__update` | 27.6 | 1.02 | 31.70 | 1.87 |
-| merge | frame | `combine__update_fill` | 21.8 | 1.21 | 32.00 | 2.35 |
-| labels | series | `has__values` | 15,496.2 | 0.56 | 40,600.00 | 1.57 |
-| labels | frame | `align__plain` | 98.0 | 3.19 | 146.00 | 5.99 |
-| window | series | `lag__one` | 0.9 | 0.42 | 0.57 | 0.32 |
-| window | series | `lag__five` | 2.2 | 0.46 | 1.45 | 0.30 |
-| window | series | `lead__one` | 2.1 | 0.42 | 1.55 | 0.29 |
-| window | series | `diff__three` | 1.6 | 0.69 | 1.09 | 0.49 |
-| window | frame | `lag__one` | 5.1 | 1.50 | 1.88 | 0.56 |
-| window | frame | `lead__five` | 5.1 | 1.54 | 1.90 | 0.58 |
-| window | frame | `diff__one` | 1.2 | 0.83 | 1.13 | 0.80 |
-| window | series | `lag__one` | 22.5 | 0.42 | 14.81 | 0.32 |
-| window | series | `lag__five` | 21.9 | 0.46 | 14.69 | 0.30 |
-| window | series | `lead__one` | 22.5 | 0.42 | 14.66 | 0.29 |
-| window | series | `lead__five` | 22.5 | 0.42 | 14.65 | 0.30 |
-| window | series | `diff__three` | 1.6 | 0.69 | 1.08 | 0.49 |
-| window | series | `returns__positive` | 5.1 | 0.32 | 17.25 | 1.36 |
-| window | series | `returns__five` | 5.1 | 0.33 | 17.28 | 1.35 |
-| window | series | `log_returns__positive` | 5.2 | 0.98 | 19.27 | 4.21 |
-| window | series | `rolling__min` | 2.2 | 0.46 | 27.08 | 6.06 |
-| window | series | `rolling__max` | 2.4 | 0.49 | 27.03 | 6.35 |
-| window | series | `rolling__std` | 2.7 | 0.76 | 43.37 | 13.10 |
-| window | series | `rolling__var` | 2.9 | 0.81 | 42.92 | 13.08 |
-| window | series | `expanding__max` | 2.5 | 0.56 | 28.01 | 6.13 |
-| window | series | `ewm__std` | 4.6 | 0.35 | 42.31 | 3.23 |
-| window | series | `ewm__var` | 5.3 | 0.37 | 41.87 | 2.98 |
-| window | series | `ewm__not_adjusted` | 1.6 | 0.84 | 10.57 | 5.51 |
-| window | frame | `lag__one` | 78.1 | 1.50 | 28.70 | 0.56 |
-| window | frame | `lead__five` | 78.3 | 1.54 | 29.11 | 0.58 |
-| window | frame | `diff__one` | 1.9 | 0.83 | 1.89 | 0.80 |
-| window | frame | `returns__positive` | 3.7 | 0.29 | 34.44 | 2.70 |
-| window | frame | `log_returns__positive` | 4.4 | 0.95 | 38.70 | 8.37 |
-| window | frame | `rolling__min` | 1.9 | 0.44 | 53.67 | 12.50 |
-| window | frame | `rolling__max` | 2.0 | 0.47 | 54.31 | 13.10 |
-| ts | series | `fill_gaps__forward` | 267.4 | 0.85 | 72.21 | 0.14 |
-| ts | series | `fill_gaps__backward` | 278.1 | 2.14 | 72.30 | 0.35 |
-| ts | frame | `fill_gaps__forward` | 158.9 | 0.80 | 149.36 | 0.71 |
-| ts | frame | `fill_gaps__backward` | 149.1 | 0.30 | 149.06 | 0.27 |
-| ts | series | `zscore_rolling__plain` | 13.1 | 0.96 | 86.41 | 5.12 |
-| ts | frame | `zscore_rolling__plain` | 12.1 | 0.98 | 85.45 | 5.17 |
-| ts | series | `add__exact` | 8.1 | 1.69 | 12.99 | 2.38 |
-| ts | series | `div__exact` | 8.6 | 1.45 | 13.00 | 1.99 |
-| access | frame | `query__expression` | 57,820.7 | 8.88 | 81,527.20 | 10.34 |
-| access | series | `cast_timeline__iso` | 5.7 | 0.12 | 639.96 | 14.52 |
-| access | frame | `cast_timeline__iso` | 5.6 | 0.12 | 1,265.83 | 29.21 |
-| access | frame | `equals__same` | 29.0 | 13.10 | 77.39 | 34.83 |
-| access | frame | `equals__different` | 211.1 | 114.53 | 59.31 | 29.75 |
-| access | frame | `unstack__term` | 9.8 | 0.53 | 411.58 | 21.11 |
-| ts | frame | `add__exact` | 9.0 | 1.75 | 38.22 | 6.49 |
-| ts | frame | `align_to__exact` | 9.9 | 1.49 | 40.23 | 5.38 |
-| ts | frame | `asfreq__last` | 14.8 | 4.55 | 38.06 | 10.71 |
-| ts | frame | `insert_gaps__plain` | 15.5 | 4.96 | 31.86 | 9.57 |
+| reductions | frame | `covar__complete` | 5.9 | 0.52 | 39.62 | 3.21 |
+| core | series | `filter` | 1.5 | 0.88 | 2.93 | 1.29 |
+| core | series | `rolling_mean` | 2.0 | 1.03 | 21.53 | 10.70 |
+| reductions | series | `matmul__plain` | 7.5 | 0.84 | 1.32 | 0.12 |
+| reductions | series | `mode__tied` | 3.2 | 1.24 | 13.63 | 4.13 |
+| reductions | series | `mode__single` | 1.7 | 0.80 | 8.23 | 3.67 |
+| reductions | series | `rank__lowest` | 1.6 | 0.70 | 182.08 | 77.16 |
+| reductions | series | `rank__nulls_bottom` | 1.5 | 0.93 | 115.78 | 69.63 |
+| reductions | frame | `mode__single` | 1.5 | 0.74 | 17.86 | 8.20 |
+| reductions | frame | `rank__lowest` | 2.3 | 1.12 | 318.09 | 149.45 |
+| reductions | frame | `rank__dense` | 2.0 | 1.12 | 277.12 | 149.52 |
+| missing | series | `nposinf__plain` | 1.7 | 0.41 | 1.75 | 0.32 |
+| missing | series | `nneginf__plain` | 1.8 | 0.42 | 1.68 | 0.32 |
+| missing | series | `fillinvalid__plain` | 1.9 | 1.99 | 3.76 | 3.22 |
+| missing | series | `dropinvalid__plain` | 1.7 | 0.88 | 8.31 | 3.48 |
+| missing | frame | `fillposinf__plain` | 1.7 | 1.29 | 4.99 | 4.57 |
+| missing | frame | `dropneginf__any` | 1.7 | 0.94 | 8.96 | 5.15 |
+| group | series | `transform__specs` | 2.2 | 0.32 | 44.83 | 5.33 |
+| text | series | `has__regex` | 2.1 | 0.68 | 98.54 | 31.23 |
+| text | series | `extract__plain` | 1.9 | 0.67 | 229.00 | 78.35 |
+| reshape | frame | `stack__plain` | 448.1 | 14.95 | 367.45 | 9.89 |
+| reshape | frame | `pivot__plain` | 10.0 | 4.36 | 12.93 | 5.49 |
+| reshape | frame | `pivot_table__sum` | 2.8 | 1.92 | 20.90 | 13.57 |
+| merge | frame | `unify__left` | 3.0 | 1.34 | 19.30 | 8.39 |
+| merge | frame | `unify__two_keys` | 4.5 | 1.17 | 48.00 | 11.80 |
+| merge | frame | `join__plain` | 13.3 | 2.15 | 7.70 | 1.19 |
+| merge | frame | `combine__update` | 27.6 | 2.07 | 31.70 | 1.82 |
+| merge | frame | `combine__update_fill` | 21.8 | 1.85 | 32.00 | 2.31 |
+| labels | series | `has__values` | 15,496.2 | 0.51 | 40,600.00 | 1.20 |
+| labels | frame | `align__plain` | 98.0 | 4.00 | 146.00 | 4.22 |
+| window | series | `lag__one` | 0.9 | 0.40 | 0.57 | 0.27 |
+| window | series | `lag__five` | 2.2 | 0.40 | 1.45 | 0.27 |
+| window | series | `lead__one` | 2.1 | 0.41 | 1.55 | 0.27 |
+| window | series | `diff__three` | 1.6 | 0.59 | 1.09 | 0.49 |
+| window | frame | `lag__one` | 5.1 | 1.49 | 1.88 | 0.56 |
+| window | frame | `lead__five` | 5.1 | 1.51 | 1.90 | 0.56 |
+| window | frame | `diff__one` | 1.2 | 0.82 | 1.13 | 0.79 |
+| window | series | `lag__one` | 22.5 | 0.40 | 14.81 | 0.27 |
+| window | series | `lag__five` | 21.9 | 0.40 | 14.69 | 0.27 |
+| window | series | `lead__one` | 22.5 | 0.41 | 14.66 | 0.27 |
+| window | series | `lead__five` | 22.5 | 0.42 | 14.65 | 0.27 |
+| window | series | `diff__three` | 1.6 | 0.59 | 1.08 | 0.49 |
+| window | series | `returns__positive` | 5.1 | 0.36 | 17.25 | 1.44 |
+| window | series | `returns__five` | 5.1 | 0.40 | 17.28 | 1.39 |
+| window | series | `log_returns__positive` | 5.2 | 1.03 | 19.27 | 4.18 |
+| window | series | `rolling__min` | 2.2 | 0.46 | 27.08 | 6.01 |
+| window | series | `rolling__max` | 2.4 | 0.48 | 27.03 | 6.03 |
+| window | series | `rolling__std` | 2.7 | 0.76 | 43.37 | 13.03 |
+| window | series | `rolling__var` | 2.9 | 0.82 | 42.92 | 13.04 |
+| window | series | `expanding__max` | 2.5 | 0.55 | 28.01 | 6.05 |
+| window | series | `ewm__std` | 4.6 | 0.36 | 42.31 | 3.22 |
+| window | series | `ewm__var` | 5.3 | 0.37 | 41.87 | 2.91 |
+| window | series | `ewm__not_adjusted` | 1.6 | 0.86 | 10.57 | 5.50 |
+| window | frame | `lag__one` | 78.1 | 1.49 | 28.70 | 0.56 |
+| window | frame | `lead__five` | 78.3 | 1.51 | 29.11 | 0.56 |
+| window | frame | `diff__one` | 1.9 | 0.82 | 1.89 | 0.79 |
+| window | frame | `returns__positive` | 3.7 | 0.29 | 34.44 | 2.68 |
+| window | frame | `log_returns__positive` | 4.4 | 0.98 | 38.70 | 8.36 |
+| window | frame | `rolling__min` | 1.9 | 0.46 | 53.67 | 12.51 |
+| window | frame | `rolling__max` | 2.0 | 0.49 | 54.31 | 13.09 |
+| ts | series | `fill_gaps__forward` | 267.4 | 0.86 | 72.21 | 0.14 |
+| ts | series | `fill_gaps__backward` | 278.1 | 2.11 | 72.30 | 0.35 |
+| ts | frame | `fill_gaps__forward` | 158.9 | 0.66 | 149.36 | 0.50 |
+| ts | frame | `fill_gaps__backward` | 149.1 | 0.65 | 149.06 | 0.49 |
+| ts | series | `zscore_rolling__plain` | 13.1 | 1.09 | 86.41 | 5.16 |
+| ts | frame | `zscore_rolling__plain` | 12.1 | 1.12 | 85.45 | 5.16 |
+| ts | series | `add__exact` | 8.1 | 1.45 | 12.99 | 2.01 |
+| ts | series | `div__exact` | 8.6 | 1.21 | 13.00 | 1.90 |
+| access | frame | `query__expression` | 57,820.7 | 1.19 | 81,527.20 | 1.24 |
+| access | series | `cast_timeline__iso` | 5.7 | 0.13 | 639.96 | 14.55 |
+| access | frame | `cast_timeline__iso` | 5.6 | 0.13 | 1,265.83 | 29.02 |
+| access | frame | `equals__same` | 29.0 | 0.86 | 77.39 | 2.26 |
+| access | frame | `equals__different` | 211.1 | 1.58 | 59.31 | 0.42 |
+| access | frame | `unstack__term` | 9.8 | 0.47 | 411.58 | 20.72 |
+| ts | frame | `add__exact` | 9.0 | 1.73 | 38.22 | 6.33 |
+| ts | frame | `align_to__exact` | 9.9 | 0.95 | 40.23 | 3.07 |
+| ts | frame | `asfreq__last` | 14.8 | 4.96 | 38.06 | 10.50 |
+| ts | frame | `insert_gaps__plain` | 15.5 | 2.53 | 31.86 | 4.87 |
 
 The causes were these.
 

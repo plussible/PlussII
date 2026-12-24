@@ -52,6 +52,48 @@ namespace pluss::table {
 #include "table/ops/shelf/ShelfAdvancedOps.inc"
 #include "table/ops/shelf/ShelfOperatorsAndValue.inc"
 
+detail::TsAlignPlan detail::ts_align_plan(const Shelf& target_axis, const Shelf& source_axis, TsAlignMode mode, std::string_view where) {
+  return ts_make_align_plan_(target_axis, source_axis, mode, where);
+}
+Shelf detail::ts_align_apply(const detail::TsAlignPlan& plan, const Shelf& column, std::string_view where) {
+  return ts_apply_align_plan_(plan, column, where);
+}
+
+Shelf detail::ts_resample_axis(const Shelf& source_axis, const pluss::Timeline::ResampleOptions& options, std::string_view where) {
+  return Shelf(ts_axis_to_index_(source_axis, where).ordered().resample_bins(options).labels);
+}
+
+std::optional<detail::CellGroups> detail::row_groups_of(const std::vector<Shelf>& columns, std::int64_t rows) {
+  CellGroups out;
+  out.code.assign(static_cast<std::size_t>(rows), 0);
+  std::int64_t groups = rows > 0 ? 1 : 0;
+  for (const auto& column : columns) {
+    const auto cells = cell_groups(column);
+    if (!cells) return std::nullopt;
+    const auto width = static_cast<std::uint64_t>(cells->first_rows.size());
+    KeyTable table;
+    std::int64_t next = 0;
+    std::vector<std::int64_t> refined(static_cast<std::size_t>(rows));
+    std::vector<std::int64_t> id_of;
+    for (std::int64_t row = 0; row < rows; ++row) {
+      bool added = false;
+      const auto local = table.find_or_add(static_cast<std::uint64_t>(out.code[static_cast<std::size_t>(row)]) * width +
+                                               static_cast<std::uint64_t>(cells->code[static_cast<std::size_t>(row)]),
+                                           added);
+      if (added) id_of.push_back(next++);
+      refined[static_cast<std::size_t>(row)] = id_of[static_cast<std::size_t>(local)];
+    }
+    out.code.swap(refined);
+    groups = next;
+  }
+  out.first_rows.assign(static_cast<std::size_t>(groups), -1);
+  for (std::int64_t row = 0; row < rows; ++row) {
+    auto& first = out.first_rows[static_cast<std::size_t>(out.code[static_cast<std::size_t>(row)])];
+    if (first < 0) first = row;
+  }
+  return out;
+}
+
 std::optional<detail::CellGroups> detail::cell_groups_of(const Shelf& column) { return cell_groups(column); }
 
 std::optional<std::vector<std::int64_t>> detail::top_rows_of(const Shelf& column, std::int64_t n, bool largest) {
@@ -94,6 +136,100 @@ bool detail::add_observed_cases(const Shelf& column, std::int32_t* counts) {
     for (std::int64_t i = begin; i < end; ++i) counts[i] += ok[i];
   });
   return true;
+}
+
+// One whole column of each side compared in a single pass, with the type, the data pointers and the masks read once: a missing cell equals a
+// missing cell and is never compared with a value, floating-point cells treat two missing numbers as equal, and text is compared by its
+// characters. Returns 0 when the columns differ, 1 when they agree and -1 when the columns are of a kind or placement this pass does not read
+// (the caller then compares cell by cell).
+namespace {
+template <class T>
+int columns_equal_typed_(const Shelf& lhs, const Shelf& rhs, const bool* lm, const bool* rm) {
+  const T* a = reinterpret_cast<const T*>(lhs.as_series().raw_data());
+  const T* b = reinterpret_cast<const T*>(rhs.as_series().raw_data());
+  const auto n = lhs.size();
+  for (std::int64_t r = 0; r < n; ++r) {
+    const bool lv = lm == nullptr || lm[r];
+    const bool rv = rm == nullptr || rm[r];
+    if (lv != rv) {
+      return 0;
+    }
+    if (!lv) {
+      continue;
+    }
+    if constexpr (std::is_floating_point_v<T>) {
+      if (std::isnan(a[r]) || std::isnan(b[r])) {
+        if (!(std::isnan(a[r]) && std::isnan(b[r]))) {
+          return 0;
+        }
+        continue;
+      }
+    }
+    if (a[r] != b[r]) {
+      return 0;
+    }
+  }
+  return 1;
+}
+
+bool plain_mask_(const Shelf& column, const bool*& out) {
+  out = nullptr;
+  if (!detail::has_mask(column)) {
+    return true;
+  }
+  const auto& mask = *detail::validity_mask(column);
+  if (mask.platform() != pluss::codem::Platform::CPU || mask.scalar_type() != pluss::codem::ScalarType::Bool || !mask.is_contiguous()) {
+    return false;
+  }
+  out = reinterpret_cast<const bool*>(mask.raw_data());
+  return true;
+}
+
+}  // namespace
+
+int detail::columns_equal(const Shelf& lhs, const Shelf& rhs) {
+  const bool* lm = nullptr;
+  const bool* rm = nullptr;
+  if (lhs.size() != rhs.size() || !plain_mask_(lhs, lm) || !plain_mask_(rhs, rm)) {
+    return -1;
+  }
+  if (lhs.kind() == ShelfKind::Series && rhs.kind() == ShelfKind::Series) {
+    const auto& ls = lhs.as_series();
+    const auto& rs = rhs.as_series();
+    if (ls.scalar_type() != rs.scalar_type() || ls.platform() != pluss::codem::Platform::CPU || rs.platform() != pluss::codem::Platform::CPU ||
+        !ls.is_contiguous() || !rs.is_contiguous()) {
+      return -1;
+    }
+    switch (ls.scalar_type()) {
+      case pluss::codem::ScalarType::Float64:
+        return columns_equal_typed_<double>(lhs, rhs, lm, rm);
+      case pluss::codem::ScalarType::Float32:
+        return columns_equal_typed_<float>(lhs, rhs, lm, rm);
+      case pluss::codem::ScalarType::Int64:
+        return columns_equal_typed_<std::int64_t>(lhs, rhs, lm, rm);
+      case pluss::codem::ScalarType::Int32:
+        return columns_equal_typed_<std::int32_t>(lhs, rhs, lm, rm);
+      default:
+        return -1;
+    }
+  }
+  if (lhs.kind() == ShelfKind::Note && rhs.kind() == ShelfKind::Note) {
+    const auto& ln = lhs.as_note();
+    const auto& rn = rhs.as_note();
+    const auto n = lhs.size();
+    for (std::int64_t r = 0; r < n; ++r) {
+      const bool lv = lm == nullptr || lm[r];
+      const bool rv = rm == nullptr || rm[r];
+      if (lv != rv) {
+        return 0;
+      }
+      if (lv && ln.at(r) != rn.at(r)) {
+        return 0;
+      }
+    }
+    return 1;
+  }
+  return -1;
 }
 
 bool detail::equal_plain_cells(const Shelf& left, const Shelf& right) {

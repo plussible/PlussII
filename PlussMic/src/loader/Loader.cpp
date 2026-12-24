@@ -2480,6 +2480,19 @@ pluss::table::DataFrame load_csv(std::string_view filepath,
 
 pluss::table::DataFrame load_txt(std::string_view filepath, const Config& config) {
   const auto options = csv_read_options_from_config(config);
+  const auto mode = txt_parse_mode_from_config(config);
+  if (mode == TxtParseMode::Delimited || mode == TxtParseMode::Auto) {
+    // Text with a separator is read by the same reader as load_csv (it infers the columns side by side); only text that has none, whitespace or
+    // fixed-width columns, takes the record path below.
+    auto source = detail::resolve_local_or_http_source(filepath, "loader::load_txt");
+    auto csv_options = options;
+    csv_options.filepath = source.local_path();
+    PLUSS_CHECK(std::ifstream(csv_options.filepath).is_open(), "loader::read_txt_raw_batch: failed to open file '" + std::string(filepath) + "'");
+    auto batch = ::pluss::loader::read_csv_batch(csv_options);
+    if (mode == TxtParseMode::Delimited || batch.features.size() > 1) {
+      return pluss::table::DataFrame(std::move(batch.features), std::move(batch.cases));
+    }
+  }
   return dataframe_from_raw_batch_padded(read_txt_raw_batch(filepath, config), options);
 }
 
