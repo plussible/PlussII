@@ -187,6 +187,18 @@ bool plain_mask_(const Shelf& column, const bool*& out) {
 
 }  // namespace
 
+std::int64_t detail::tick_at(const Shelf& shelf, std::int64_t row) {
+  const auto& ticks = shelf.as_timeline().unsafe_ticks();
+  if (ticks.is_cpu() && ticks.is_contiguous() && ticks.dim() == 1) {
+    return reinterpret_cast<const std::int64_t*>(ticks.raw_data())[row];
+  }
+  return shelf.as_timeline().ticks()[static_cast<std::size_t>(row)];
+}
+
+std::int64_t detail::nanos_at(const Shelf& shelf, std::int64_t row) {
+  return shelf.as_duration().slice(0, row, row + 1).host().front();
+}
+
 int detail::columns_equal(const Shelf& lhs, const Shelf& rhs) {
   const bool* lm = nullptr;
   const bool* rm = nullptr;

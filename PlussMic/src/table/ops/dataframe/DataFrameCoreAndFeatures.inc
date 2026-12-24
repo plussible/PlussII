@@ -2700,20 +2700,79 @@ DataFrame DataFrame::set_caselbl(const SetLabelOptions& options) const {
     for (const auto& name : names) {
       level_shelves.push_back(features(name));
     }
-    std::vector<std::string> labels(static_cast<std::size_t>(ncases()));
-    pluss::mic::for_row_pieces(ncases(), pluss::mic::costly_row_pieces(ncases()), [&](std::int64_t begin, std::int64_t end) {
+    // Each run of rows writes its labels into its own block of text and its own list of spans; the blocks are joined once at the end.
+    const auto rows = ncases();
+    const auto pieces = std::max<std::int64_t>(1, pluss::mic::costly_row_pieces(rows));
+    const auto per = (rows + pieces - 1) / pieces;
+    struct Block_ {
+      std::vector<char> text;
+      std::vector<std::pair<std::size_t, std::size_t>> spans;
+    };
+    std::vector<Block_> blocks(static_cast<std::size_t>(pieces));
+    struct LevelRead_ {
+      const std::int64_t* ints{nullptr};
+      const pluss::Note* note{nullptr};
+    };
+    std::vector<LevelRead_> reads(level_shelves.size());
+    for (std::size_t i = 0; i < level_shelves.size(); ++i) {
+      const auto& level = level_shelves[i];
+      if (detail::has_mask(level)) continue;
+      if (level.kind() == ShelfKind::Note) {
+        reads[i].note = &level.as_note();
+      } else if (level.kind() == ShelfKind::Series) {
+        const auto& values = level.as_series();
+        if (values.is_cpu() && values.is_contiguous() && values.dim() == 1 && values.scalar_type() == pluss::codem::ScalarType::Int64) {
+          reads[i].ints = reinterpret_cast<const std::int64_t*>(values.raw_data());
+        }
+      }
+    }
+    const auto write_block = [&](std::int64_t piece) {
+      auto& block = blocks[static_cast<std::size_t>(piece)];
+      const auto begin = piece * per;
+      const auto end = std::min(rows, begin + per);
+      block.spans.reserve(static_cast<std::size_t>(std::max<std::int64_t>(0, end - begin)));
+      block.text.reserve(static_cast<std::size_t>(std::max<std::int64_t>(0, end - begin)) * 12);
       for (std::int64_t r = begin; r < end; ++r) {
-        std::string label;
+        const auto start = block.text.size();
         for (std::size_t i = 0; i < level_shelves.size(); ++i) {
           if (i > 0) {
-            label.append(options.separator.data(), options.separator.size());
+            block.text.insert(block.text.end(), options.separator.data(), options.separator.data() + options.separator.size());
           }
-          label += shelf_scalar_string_at(level_shelves[i], r);
+          // Whole numbers and text without missing cells are written straight into the block; any other cell goes through its text form.
+          if (reads[i].ints != nullptr) {
+            char digits[24];
+            const auto written = std::to_chars(digits, digits + sizeof(digits), reads[i].ints[r]);
+            block.text.insert(block.text.end(), digits, written.ptr);
+          } else if (reads[i].note != nullptr) {
+            const auto cell = reads[i].note->at(r);
+            block.text.insert(block.text.end(), cell.begin(), cell.end());
+          } else {
+            const auto cell = shelf_scalar_string_at(level_shelves[i], r);
+            block.text.insert(block.text.end(), cell.begin(), cell.end());
+          }
         }
-        labels[static_cast<std::size_t>(r)] = std::move(label);
+        block.spans.emplace_back(start, block.text.size() - start);
       }
-    });
-    case_values = make_note_shelf(labels);
+    };
+    if (pieces == 1) {
+      write_block(0);
+    } else {
+      pluss::tils::parfor(pieces, write_block);
+    }
+    std::size_t total_text = 0;
+    for (const auto& block : blocks) total_text += block.text.size();
+    std::vector<char> arena;
+    arena.reserve(total_text);
+    std::vector<std::pair<std::size_t, std::size_t>> spans;
+    spans.reserve(static_cast<std::size_t>(rows));
+    for (auto& block : blocks) {
+      const auto base = arena.size();
+      arena.insert(arena.end(), block.text.begin(), block.text.end());
+      for (const auto& [at, length] : block.spans) spans.emplace_back(base + at, length);
+    }
+    const std::array<std::int64_t, 1> label_shape{rows};
+    case_values = Shelf(pluss::coden::ops_internal::note_from_utf8_packed(
+        std::move(arena), std::move(spans), std::span<const std::int64_t>(label_shape.data(), label_shape.size())));
   }
 
   auto out = DataFrame(pluss::msharp::make_intrusive<detail::DataFrameImpl>(

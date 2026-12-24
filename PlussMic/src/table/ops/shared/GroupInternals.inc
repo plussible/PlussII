@@ -616,6 +616,7 @@ GroupFactorization_ factor_group_keys_(std::span<const Shelf> keys,
   // One integer-like key (the usual case): the value itself is the table key, so there is no hash pass, no second array of
   // hashes, and no look-up of the first row of a group to compare with.
   std::vector<std::size_t> row_hashes;
+  bool grouped_by_text = false;
   const bool single_plain_key = bytes_equal_is_key_equal && raw_keys.size() == 1;
   // One key with missing cells that are kept: the rows with a key are grouped as above, then the missing cells join one group put
   // where their first row falls among the groups.
@@ -739,7 +740,24 @@ GroupFactorization_ factor_group_keys_(std::span<const Shelf> keys,
       }
     }
   } else {
-    row_hashes = prepare_group_row_hashes_(keys, nrows);
+    // Text keys with no missing cell: the rows are put in groups by the text itself, the groups numbered as they first appear.
+    bool text_keys = !keys.empty() && factor.all_included;
+    for (const auto& key : keys) {
+      text_keys = text_keys && key.kind() == ShelfKind::Note && !detail::has_mask(key);
+    }
+    if (text_keys) {
+      if (auto cells = detail::row_groups_of(std::vector<Shelf>(keys.begin(), keys.end()), nrows)) {
+        factor.group_ids = std::move(cells->code);
+        factor.first_rows = std::move(cells->first_rows);
+        factor.included_rows.resize(static_cast<std::size_t>(nrows));
+        std::iota(factor.included_rows.begin(), factor.included_rows.end(), std::int64_t{0});
+        factor.included_group_ids = factor.group_ids;
+        grouped_by_text = true;
+      }
+    }
+    if (!grouped_by_text) {
+      row_hashes = prepare_group_row_hashes_(keys, nrows);
+    }
   }
 
   // Open addressing over (hash, group id): one flat table, no per-group allocation. The hashes are spread by a multiplicative
@@ -765,7 +783,7 @@ GroupFactorization_ factor_group_keys_(std::span<const Shelf> keys,
     }
     table.swap(bigger);
   };
-  if (!single_plain_key) {
+  if (!single_plain_key && !grouped_by_text) {
   factor.included_rows.reserve(static_cast<std::size_t>(nrows));
   factor.included_group_ids.reserve(static_cast<std::size_t>(nrows));
   for (std::int64_t row = 0; row < nrows; ++row) {

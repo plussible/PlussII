@@ -375,7 +375,7 @@ or *unresolved* (not yet compared, or a difference nobody has judged).
 | DataFrame | `transpose` | `df.T` | compared, agrees | agrees | `transpose plain` |
 | DataFrame | `truediv` | `df.truediv(x)` | compared, agrees | agrees | `truediv scalar` |
 | DataFrame | `ts` | entry to the time-series accessor, compared under its own methods | no pandas equivalent | by design: no counterpart |  |
-| DataFrame | `unify` | `df.merge(other, left_on=a, right_on=b, how=h)` | compared, agrees | agrees | `merge`, `unify inner`, `unify left`, `unify right`, `unify outer`, `unify left_only`, `unify right_only`, `unify cross`, `unify two_keys`, `unify renamed_keys`, `unify repeated_keys` |
+| DataFrame | `unify` | `df.merge(other, left_on=a, right_on=b, how=h)` | compared, agrees | agrees | `unify inner`, `unify left`, `unify right`, `unify outer`, `unify left_only`, `unify right_only`, `unify cross`, `unify two_keys`, `unify renamed_keys`, `unify repeated_keys`, `merge` |
 | DataFrame | `unsqueeze` | wraps the frame in an Atlas, a PlussMic type | no pandas equivalent | by design: no counterpart |  |
 | DataFrame | `unstack` | `df.unstack(level)` | compared, agrees | agrees | `unstack term` |
 | DataFrame | `update` | `df.update(other)` | compared, agrees | agrees | `update other` |
@@ -588,18 +588,18 @@ or *unresolved* (not yet compared, or a difference nobody has judged).
 | Shelf group | `transform` | `s.groupby(k).transform(fn)` | compared, agrees | agrees | `transform op`, `transform specs` |
 | Shelf group | `var` | `s.groupby(k).var()` | compared, agrees | agrees | `var plain` |
 | DataFrame group | `agg` | `df.groupby(k).agg(spec)` | compared, agrees | agrees | `agg specs` |
-| DataFrame group | `by` | `df.groupby(k)` | compared, agrees | agrees | `group_sum`, `count plain`, `ndistinct plain`, `sum plain`, `mean plain`, `median plain`, `min plain`, `max plain`, `std plain`, `var plain`, `mode plain`, `mode_ties plain`, `sum two_keys`, `mean sorted`, `sum keepnull`, `sum dropnull`, `agg specs`, `transform specs`, `filter groups` |
-| DataFrame group | `count` | `df.groupby(k).count()` | compared, agrees | agrees | `group_count`, `count plain` |
+| DataFrame group | `by` | `df.groupby(k)` | compared, agrees | agrees | `count plain`, `ndistinct plain`, `sum plain`, `mean plain`, `median plain`, `min plain`, `max plain`, `std plain`, `var plain`, `mode plain`, `mode_ties plain`, `sum two_keys`, `mean sorted`, `sum keepnull`, `sum dropnull`, `agg specs`, `transform specs`, `filter groups`, `group_sum` |
+| DataFrame group | `count` | `df.groupby(k).count()` | compared, agrees | agrees | `count plain`, `group_count` |
 | DataFrame group | `filter` | `df.groupby(k).filter(fn)` | compared, agrees | agrees | `filter groups` |
 | DataFrame group | `max` | `df.groupby(k).max()` | compared, agrees | agrees | `max plain` |
-| DataFrame group | `mean` | `df.groupby(k).mean()` | compared, agrees | agrees | `group_mean`, `mean plain`, `mean sorted` |
+| DataFrame group | `mean` | `df.groupby(k).mean()` | compared, agrees | agrees | `mean plain`, `mean sorted`, `group_mean` |
 | DataFrame group | `median` | `df.groupby(k).median()` | compared, agrees | agrees | `median plain` |
 | DataFrame group | `min` | `df.groupby(k).min()` | compared, agrees | agrees | `min plain` |
 | DataFrame group | `mode` | `df.groupby(k).agg(lambda x: x.mode())` | compared, agrees | agrees | `mode plain` |
 | DataFrame group | `mode_ties` | `df.groupby(k).agg(lambda x: x.mode())` | compared, agrees | agrees | `mode_ties plain` |
 | DataFrame group | `ndistinct` | `df.groupby(k).nunique()` | compared, agrees | agrees | `ndistinct plain` |
 | DataFrame group | `std` | `df.groupby(k).std()` | compared, agrees | agrees | `std plain` |
-| DataFrame group | `sum` | `df.groupby(k).sum()` | compared, agrees | agrees | `group_sum`, `sum plain`, `sum two_keys`, `sum keepnull`, `sum dropnull` |
+| DataFrame group | `sum` | `df.groupby(k).sum()` | compared, agrees | agrees | `sum plain`, `sum two_keys`, `sum keepnull`, `sum dropnull`, `group_sum` |
 | DataFrame group | `transform` | `df.groupby(k).transform(fn)` | compared, agrees | agrees | `transform specs` |
 | DataFrame group | `var` | `df.groupby(k).var()` | compared, agrees | agrees | `var plain` |
 | DataFrame group | `yield` | returns the grouped result as a frame; pandas returns it from each aggregation | no pandas equivalent | by design: no counterpart |  |

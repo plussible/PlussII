@@ -481,14 +481,19 @@ struct Access {
     // ordered operation reinterpret non-contiguous storage as packed.
     auto ticks = t.ticks_.is_contiguous() ? t.ticks_ : t.ticks_.contiguous();
     const auto* x = reinterpret_cast<const std::int64_t*>(ticks.raw_data());
-    for (std::int64_t i = 0; i < t.numel(); ++i) {
-      CODEM_CHECK(x[i] != ::pluss::codeh::Timeline::kNaT,
-                  "TimelineIndexAccessor does not allow NaT");
+    // One pass that does not branch per cell: the cells are tested together, and the check reports only after the pass.
+    const auto count = t.numel();
+    bool has_nat = false;
+    bool unsorted = false;
+    for (std::int64_t i = 0; i < count; ++i) {
+      has_nat |= (x[i] == ::pluss::codeh::Timeline::kNaT);
     }
+    CODEM_CHECK(!has_nat, "TimelineIndexAccessor does not allow NaT");
     if (require_sorted) {
-      for (std::int64_t i = 1; i < t.numel(); ++i) {
-        CODEM_CHECK(x[i - 1] <= x[i], "TimelineIndexAccessor must be sorted (non-decreasing)");
+      for (std::int64_t i = 1; i < count; ++i) {
+        unsorted |= (x[i - 1] > x[i]);
       }
+      CODEM_CHECK(!unsorted, "TimelineIndexAccessor must be sorted (non-decreasing)");
     }
     return make(::pluss::codeh::Timeline(std::move(ticks), std::string(t.tz())),
                 require_sorted);
@@ -541,6 +546,30 @@ struct Access {
   }
 
   static ::pluss::codeh::TimelineIndexAccessor::ResampleBins resample_bins(
+      const ::pluss::codeh::TimelineIndexAccessor& self,
+      const ::pluss::codeh::TimelineIndexAccessor::ResampleOptions& options) {
+    // The same axis resampled the same way again (the labels, then the counts and sums of one resampling) reuses the bins found.
+    using Bins = ::pluss::codeh::TimelineIndexAccessor::ResampleBins;
+    const auto key = options.freq + '|' + std::to_string(options.step) + '|' + std::to_string(static_cast<int>(options.closed)) + '|' +
+                     std::to_string(static_cast<int>(options.label)) + '|' + std::to_string(static_cast<int>(options.origin)) + '|' +
+                     std::to_string(options.offset_nanos);
+    auto& memo = *self.engine_.memo;
+    {
+      std::lock_guard<std::mutex> guard(memo.lock);
+      if (memo.bins && memo.key == key) {
+        return *static_cast<const Bins*>(memo.bins.get());
+      }
+    }
+    auto found = resample_bins_uncached_(self, options);
+    {
+      std::lock_guard<std::mutex> guard(memo.lock);
+      memo.key = key;
+      memo.bins = std::make_shared<const Bins>(found);
+    }
+    return found;
+  }
+
+  static ::pluss::codeh::TimelineIndexAccessor::ResampleBins resample_bins_uncached_(
       const ::pluss::codeh::TimelineIndexAccessor& self,
       const ::pluss::codeh::TimelineIndexAccessor::ResampleOptions& options) {
     using namespace std::chrono;
@@ -836,15 +865,22 @@ struct Access {
       const pluss::codem::Series& values,
       const ::pluss::codeh::TimelineIndexAccessor::ResampleOptions& options) {
     check_values_1d_match_(values, self.size());
-    auto bins = resample_bins(self, options);
+    const auto bins = resample_bins(self, options);
     const auto nb = bins.labels.numel();
-    auto sum = resample_sum(self, values.to(pluss::codem::ScalarType::Float64), options);
-    auto cnt = resample_count(self, options);
+    // The sum and the count of each bin are made in one pass over the values.
+    const auto floats = values.to(pluss::codem::ScalarType::Float64).contiguous();
+    std::vector<std::int64_t> cnt(static_cast<std::size_t>(nb), 0);
     auto out = pluss::codem::factory::empty({nb}, pluss::codem::ScalarType::Float64);
     auto* o = reinterpret_cast<double*>(out.raw_data());
-    const auto* s = reinterpret_cast<const double*>(sum.raw_data());
-    const auto* c = reinterpret_cast<const std::int64_t*>(cnt.raw_data());
-    for (std::int64_t b = 0; b < nb; ++b) o[b] = (c[b] == 0) ? std::numeric_limits<double>::quiet_NaN() : (s[b] / (double)c[b]);
+    std::fill(o, o + nb, 0.0);
+    const auto* v = reinterpret_cast<const double*>(floats.raw_data());
+    const auto* bid = reinterpret_cast<const std::int64_t*>(bins.bin_id.raw_data());
+    const auto n = floats.numel();
+    for (std::int64_t i = 0; i < n; ++i) {
+      o[bid[i]] += v[i];
+      ++cnt[static_cast<std::size_t>(bid[i])];
+    }
+    for (std::int64_t b = 0; b < nb; ++b) o[b] = (cnt[static_cast<std::size_t>(b)] == 0) ? std::numeric_limits<double>::quiet_NaN() : (o[b] / (double)cnt[static_cast<std::size_t>(b)]);
     return out;
   }
 

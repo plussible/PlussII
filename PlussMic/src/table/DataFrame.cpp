@@ -2544,6 +2544,16 @@ bool assignment_cases_match_(
     // Numeric labels are compared as numbers in one pass, not as text row by row.
     return labels.as_series().eq(src.cases_.as_series()).count(true).host<std::int64_t>().front() == src.nrows_;
   }
+  if (labels.kind() == ShelfKind::Timeline && src.cases_.kind() == ShelfKind::Timeline && !detail::has_mask(labels) && !detail::has_mask(src.cases_) &&
+      std::string_view(labels.as_timeline().tz()) == std::string_view(src.cases_.as_timeline().tz())) {
+    // Instants in the same zone are equal exactly when their ticks are: compared as numbers in one pass, not written out as dates row by row.
+    const auto& left = labels.as_timeline().unsafe_ticks();
+    const auto& right = src.cases_.as_timeline().unsafe_ticks();
+    if (left.is_cpu() && right.is_cpu() && left.is_contiguous() && right.is_contiguous() && left.dim() == 1 && right.dim() == 1 &&
+        left.numel() == src.nrows_ && right.numel() == src.nrows_) {
+      return std::memcmp(left.raw_data(), right.raw_data(), static_cast<std::size_t>(src.nrows_) * sizeof(std::int64_t)) == 0;
+    }
+  }
   for (std::int64_t row = 0; row < src.nrows_; ++row) {
     if (shelf_scalar_string_at(labels, row) != shelf_scalar_string_at(src.cases_, row)) {
       return false;

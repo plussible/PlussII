@@ -1823,3 +1823,67 @@ TEST_CASE("weigh skips masked and NaN cells, and reports a window only when enou
     for (std::size_t i = 0; i < 5; ++i) CHECK(close(a.as_series().host<double>()[i], b.as_series().host<double>()[i]));
   }
 }
+
+TEST_CASE("text keys group, count and pivot by value, in the order they first appear", "[group][pivot][contingency]") {
+  const DataFrame df({{"city", Shelf(pluss::make_note(std::vector<std::string>{"x", "y", "x", "y", "x", "z"}))},
+                      {"ch", Shelf(pluss::make_note(std::vector<std::string>{"p", "p", "q", "p", "q", "q"}))},
+                      {"v", Shelf(pluss::make_series(std::vector<double>{1, 2, 3, 4, 5, 6}))}});
+  const auto counts = df.contingency("city", "ch").to_frame();
+  CHECK(counts.features("p").as_series().to(pluss::codem::ScalarType::Int64).host<std::int64_t>() == std::vector<std::int64_t>{1, 2, 0});
+  CHECK(counts.features("q").as_series().to(pluss::codem::ScalarType::Int64).host<std::int64_t>() == std::vector<std::int64_t>{2, 0, 1});
+  const auto wide = DataFrame(df.pivot_table("city", "ch", "v"));
+  const auto p = wide.features("p");
+  const auto q = wide.features("q");
+  CHECK(p.as_series().host<double>()[0] == 1.0);
+  CHECK(p.as_series().host<double>()[1] == 3.0);
+  CHECK(q.as_series().host<double>()[0] == 4.0);
+  CHECK(q.as_series().host<double>()[2] == 6.0);
+  CHECK(p.notnull().as_series().host<bool>() == std::vector<bool>{true, true, false});
+  CHECK(q.notnull().as_series().host<bool>() == std::vector<bool>{true, false, true});
+}
+
+TEST_CASE("stack writes one label per cell from the case and the feature, joined by the unit separator", "[stack]") {
+  const DataFrame df({{"v", Shelf(pluss::make_series(std::vector<double>{1, 2, 3}))}, {"w", Shelf(pluss::make_series(std::vector<double>{10, 20, 30}))}});
+  const auto long_form = df.stack();
+  CHECK(long_form.ncases() == 6);
+  const auto labels = long_form.labels().values();
+  const std::vector<std::string> expected{"0\x1f""v", "1\x1f""v", "2\x1f""v", "0\x1f""w", "1\x1f""w", "2\x1f""w"};
+  for (std::size_t i = 0; i < expected.size(); ++i) CHECK(std::string(labels.as_note().at(static_cast<std::int64_t>(i))) == expected[i]);
+  CHECK(long_form.features("value").as_series().host<double>() == std::vector<double>{1, 2, 3, 10, 20, 30});
+}
+
+TEST_CASE("a grouped time window ends at the latest time of its group, whether or not the anchor is given", "[window][ts]") {
+  const std::int64_t day = 86400LL * 1000000000LL;
+  std::vector<std::int64_t> when, latest;
+  for (std::int64_t i = 1; i <= 8; ++i) {
+    when.push_back(i * day);
+    latest.push_back((i % 2 != 0 ? 7 : 8) * day);
+  }
+  const DataFrame df({{"g", Shelf(pluss::make_note(std::vector<std::string>{"a", "b", "a", "b", "a", "b", "a", "b"}))},
+                      {"v", Shelf(pluss::make_series(std::vector<double>{1, 2, 3, 4, 5, 6, 7, 8}))}});
+  const Shelf axis(pluss::timeline::from_epoch(when));
+  const Shelf anchor(pluss::timeline::from_epoch(latest));
+  const auto group = pluss::table::TsGroup(df.features("g"));
+  const auto read = [](const DataFrame& d, const char* name) { return d.features(name).as_series().to(pluss::codem::ScalarType::Float64).host<double>(); };
+  const auto fast = df.ts(pluss::table::TsOptions{.axis = axis, .group = group}).window("4D");
+  const auto given = df.ts(pluss::table::TsOptions{.axis = axis, .group = group, .anchor = anchor}).window("4D");
+  CHECK(read(fast.sum("v"), "sum_v") == std::vector<double>{12, 14});
+  CHECK(read(given.sum("v"), "sum_v") == std::vector<double>{12, 14});
+  CHECK(read(fast.mean("v"), "mean_v") == std::vector<double>{6, 7});
+  CHECK(read(given.mean("v"), "mean_v") == std::vector<double>{6, 7});
+  CHECK(read(fast.count("v"), "count_v") == std::vector<double>{2, 2});
+  CHECK(read(fast.min("v"), "min_v") == std::vector<double>{5, 6});
+  CHECK(read(fast.max("v"), "max_v") == std::vector<double>{7, 8});
+}
+
+TEST_CASE("resampling by mean and by first reads the bins once and gives the same values", "[resample][ts]") {
+  const std::int64_t day = 86400LL * 1000000000LL;
+  std::vector<std::int64_t> when;
+  for (std::int64_t i = 1; i <= 8; ++i) when.push_back(i * day);
+  const Shelf axis(pluss::timeline::from_epoch(when));
+  const Shelf x(pluss::make_series(std::vector<double>{1, 2, 3, 4, 5, 6, 7, 8}));
+  CHECK(x.ts().resample(axis, "2D").mean().as_series().host<double>() == std::vector<double>{1.5, 3.5, 5.5, 7.5});
+  CHECK(x.ts().resample(axis, "2D").first().as_series().host<double>() == std::vector<double>{1, 3, 5, 7});
+  CHECK(x.ts().resample(axis, "2D").sum().as_series().host<double>() == std::vector<double>{3, 7, 11, 15});
+  CHECK(x.ts().resample(axis, "2D").count().as_series().to(pluss::codem::ScalarType::Int64).host<std::int64_t>() == std::vector<std::int64_t>{2, 2, 2, 2});
+}

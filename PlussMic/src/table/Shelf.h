@@ -140,6 +140,11 @@ bool equal_plain_cells(const Shelf& left, const Shelf& right);
 // columns is not read this way and the caller compares cell by cell.
 int columns_equal(const Shelf& left, const Shelf& right);
 
+// The epoch nanoseconds of one instant, or the nanoseconds of one duration, read in place: `ticks()` and `host()` copy the whole column, so a
+// call per row made a scan over a column the square of its length. `shelf` must hold a Timeline (tick_at) or a Duration (nanos_at).
+std::int64_t tick_at(const Shelf& shelf, std::int64_t row);
+std::int64_t nanos_at(const Shelf& shelf, std::int64_t row);
+
 // One 64-bit word per cell of a number column on the CPU without missing cells, so that two cells are equal exactly when their words are (-0 and 0
 // share a word and every NaN shares one); false for any other column.
 bool key_words(const Shelf& column, std::vector<std::uint64_t>& words);

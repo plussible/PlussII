@@ -883,8 +883,6 @@ DataFrameView DataFrame::pivot_table(const PivotTableOptions& options) const {
   std::vector<std::string> col_combo_keys;
   std::vector<std::size_t> row_positions(static_cast<std::size_t>(grouped.ncases()), 0);
   std::vector<std::size_t> col_positions(static_cast<std::size_t>(grouped.ncases()), 0);
-  row_map.reserve(static_cast<std::size_t>(std::max<std::int64_t>(1, grouped.ncases())));
-  col_map.reserve(static_cast<std::size_t>(std::max<std::int64_t>(1, grouped.ncases())));
 
   if (grouped.ncases() == 0) {
     row_map.emplace("", 0);
@@ -895,26 +893,77 @@ DataFrameView DataFrame::pivot_table(const PivotTableOptions& options) const {
     }
   }
 
-  for (std::int64_t row = 0; row < grouped.ncases(); ++row) {
-    const auto row_key = plan.index.empty()
-        ? std::string()
-        : pivot_combo_key_(std::span<const Shelf>(row_key_shelves.data(), row_key_shelves.size()), row);
-    const auto [row_it, row_inserted] = row_map.emplace(row_key, row_map.size());
-    if (row_inserted) {
-      row_first_rows.push_back(row);
-      row_combo_keys.push_back(row_key);
+  // Exact cell groups when the keys can be read that way (each distinct combination found once, no key text per row); otherwise text keys.
+  std::size_t row_count = 0, col_count = 0;
+  bool fast_keys = false;
+  if (grouped.ncases() > 0) {
+    std::optional<detail::CellGroups> row_groups, col_groups;
+    bool rows_ok = true, cols_ok = true;
+    if (!plan.index.empty()) {
+      row_groups = detail::row_groups_of(row_key_shelves, grouped.ncases());
+      rows_ok = row_groups.has_value();
     }
-    row_positions[static_cast<std::size_t>(row)] = row_it->second;
+    if (!plan.columns.empty()) {
+      col_groups = detail::row_groups_of(column_key_shelves, grouped.ncases());
+      cols_ok = col_groups.has_value();
+    }
+    if (rows_ok && cols_ok) {
+      fast_keys = true;
+      if (row_groups.has_value()) {
+        for (std::int64_t row = 0; row < grouped.ncases(); ++row) row_positions[static_cast<std::size_t>(row)] = static_cast<std::size_t>(row_groups->code[static_cast<std::size_t>(row)]);
+        row_first_rows = row_groups->first_rows;
+      } else {
+        row_first_rows.push_back(0);
+      }
+      if (col_groups.has_value()) {
+        for (std::int64_t row = 0; row < grouped.ncases(); ++row) col_positions[static_cast<std::size_t>(row)] = static_cast<std::size_t>(col_groups->code[static_cast<std::size_t>(row)]);
+        col_first_rows = col_groups->first_rows;
+      } else {
+        col_first_rows.push_back(0);
+      }
+      row_count = row_first_rows.size();
+      col_count = col_first_rows.size();
+      if (options.margins) {
+        // the text key of each combination is only read to match the margin rows
+        for (const auto first : row_first_rows) {
+          row_combo_keys.push_back(plan.index.empty() ? std::string() : pivot_combo_key_(std::span<const Shelf>(row_key_shelves.data(), row_key_shelves.size()), first));
+        }
+        for (const auto first : col_first_rows) {
+          col_combo_keys.push_back(plan.columns.empty() ? std::string() : pivot_combo_key_(std::span<const Shelf>(column_key_shelves.data(), column_key_shelves.size()), first));
+        }
+      }
+    }
+  }
+  if (!fast_keys && grouped.ncases() > 0) {
+    row_map.reserve(static_cast<std::size_t>(grouped.ncases()));
+    col_map.reserve(static_cast<std::size_t>(grouped.ncases()));
+    for (std::int64_t row = 0; row < grouped.ncases(); ++row) {
+      const auto row_key = plan.index.empty()
+          ? std::string()
+          : pivot_combo_key_(std::span<const Shelf>(row_key_shelves.data(), row_key_shelves.size()), row);
+      const auto [row_it, row_inserted] = row_map.emplace(row_key, row_map.size());
+      if (row_inserted) {
+        row_first_rows.push_back(row);
+        row_combo_keys.push_back(row_key);
+      }
+      row_positions[static_cast<std::size_t>(row)] = row_it->second;
 
-    const auto col_key = plan.columns.empty()
-        ? std::string()
-        : pivot_combo_key_(std::span<const Shelf>(column_key_shelves.data(), column_key_shelves.size()), row);
-    const auto [col_it, col_inserted] = col_map.emplace(col_key, col_map.size());
-    if (col_inserted) {
-      col_first_rows.push_back(row);
-      col_combo_keys.push_back(col_key);
+      const auto col_key = plan.columns.empty()
+          ? std::string()
+          : pivot_combo_key_(std::span<const Shelf>(column_key_shelves.data(), column_key_shelves.size()), row);
+      const auto [col_it, col_inserted] = col_map.emplace(col_key, col_map.size());
+      if (col_inserted) {
+        col_first_rows.push_back(row);
+        col_combo_keys.push_back(col_key);
+      }
+      col_positions[static_cast<std::size_t>(row)] = col_it->second;
     }
-    col_positions[static_cast<std::size_t>(row)] = col_it->second;
+    row_count = row_map.size();
+    col_count = col_map.size();
+  }
+  if (grouped.ncases() == 0) {
+    row_count = row_map.size();
+    col_count = col_map.size();
   }
 
   if (plan.columns.empty() && col_first_rows.empty()) {
@@ -950,11 +999,18 @@ DataFrameView DataFrame::pivot_table(const PivotTableOptions& options) const {
     }
   };
 
+  // The rows of the grouped table that fall in each column combination, built once: each output column then reads only its own rows.
+  std::vector<std::vector<std::int64_t>> combo_rows(std::max<std::size_t>(1, col_first_rows.size()));
+  for (std::int64_t row = 0; row < grouped.ncases(); ++row) {
+    const auto at = col_positions[static_cast<std::size_t>(row)];
+    if (at < combo_rows.size()) combo_rows[at].push_back(row);
+  }
+
   std::vector<std::pair<std::string, Shelf>> out_cols;
   out_cols.reserve(plan.index.size() + plan.specs.size() * std::max<std::size_t>(1, col_first_rows.size()));
 
-  const auto out_rows = std::max<std::size_t>(row_first_rows.size(), row_map.empty() ? 0 : row_map.size());
-  const auto out_col_groups = std::max<std::size_t>(col_first_rows.size(), col_map.empty() ? 0 : col_map.size());
+  const auto out_rows = std::max<std::size_t>(row_first_rows.size(), row_count);
+  const auto out_col_groups = std::max<std::size_t>(col_first_rows.size(), col_count);
   const bool add_margin_col = options.margins && !plan.columns.empty();
   const bool add_margin_row = options.margins && !plan.index.empty();
   const auto final_rows = out_rows + (add_margin_row ? 1 : 0);
@@ -1040,6 +1096,10 @@ DataFrameView DataFrame::pivot_table(const PivotTableOptions& options) const {
     const auto source = grouped.features(spec.group_output);
     const bool integral_output =
         spec.op == GroupOp::Count || spec.op == GroupOp::Ndistinct;
+    // The values of the source are read to the host once for all the column combinations of this spec.
+    std::optional<std::vector<std::int64_t>> duration_cache;
+    std::optional<decltype(source.as_series().host<std::int64_t>())> int_cache;
+    std::optional<decltype(source.as_series().host<double>())> real_cache;
     for (std::size_t combo = 0; combo < std::max<std::size_t>(1, out_col_groups); ++combo) {
       const auto output_name = [&]() {
         if (plan.columns.empty()) {
@@ -1055,10 +1115,7 @@ DataFrameView DataFrame::pivot_table(const PivotTableOptions& options) const {
       if (source.kind() == ShelfKind::Note) {
         std::vector<std::string> values(final_rows, "");
         std::vector<bool> valid(final_rows, false);
-        for (std::int64_t row = 0; row < grouped.ncases(); ++row) {
-          if (col_positions[static_cast<std::size_t>(row)] != combo) {
-            continue;
-          }
+        for (const auto row : combo_rows[combo]) {
           const auto out_row = row_positions[static_cast<std::size_t>(row)];
           if (!detail::valid_at(source, row)) {
             continue;
@@ -1090,10 +1147,10 @@ DataFrameView DataFrame::pivot_table(const PivotTableOptions& options) const {
       } else if (source.kind() == ShelfKind::Duration) {
         std::vector<std::int64_t> values(final_rows, 0);
         std::vector<bool> valid(final_rows, false);
-        const auto source_values = source.as_duration().host();
-        for (std::int64_t row = 0; row < grouped.ncases(); ++row) {
-          if (col_positions[static_cast<std::size_t>(row)] != combo ||
-              !detail::valid_at(source, row)) {
+        if (!duration_cache) duration_cache = source.as_duration().host();
+        const auto& source_values = *duration_cache;
+        for (const auto row : combo_rows[combo]) {
+          if (!detail::valid_at(source, row)) {
             continue;
           }
           const auto value = source_values[static_cast<std::size_t>(row)];
@@ -1134,9 +1191,10 @@ DataFrameView DataFrame::pivot_table(const PivotTableOptions& options) const {
       } else if (integral_output) {
         std::vector<std::int64_t> values(final_rows, 0);
         std::vector<bool> valid(final_rows, false);
-        const auto source_values = source.as_series().host<std::int64_t>();
-        for (std::int64_t row = 0; row < grouped.ncases(); ++row) {
-          if (col_positions[static_cast<std::size_t>(row)] != combo || !detail::valid_at(source, row)) {
+        if (!int_cache) int_cache = source.as_series().host<std::int64_t>();
+        const auto& source_values = *int_cache;
+        for (const auto row : combo_rows[combo]) {
+          if (!detail::valid_at(source, row)) {
             continue;
           }
           const auto out_row = row_positions[static_cast<std::size_t>(row)];
@@ -1167,9 +1225,10 @@ DataFrameView DataFrame::pivot_table(const PivotTableOptions& options) const {
       } else {
         std::vector<double> values(final_rows, std::numeric_limits<double>::quiet_NaN());
         std::vector<bool> valid(final_rows, false);
-        const auto source_values = source.as_series().host<double>();
-        for (std::int64_t row = 0; row < grouped.ncases(); ++row) {
-          if (col_positions[static_cast<std::size_t>(row)] != combo || !detail::valid_at(source, row)) {
+        if (!real_cache) real_cache = source.as_series().host<double>();
+        const auto& source_values = *real_cache;
+        for (const auto row : combo_rows[combo]) {
+          if (!detail::valid_at(source, row)) {
             continue;
           }
           const auto out_row = row_positions[static_cast<std::size_t>(row)];

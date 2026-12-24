@@ -174,17 +174,17 @@ std::string case_label_from_axis(const Shelf& axis, std::int64_t row) {
         case pluss::codem::ScalarType::Int16:
         case pluss::codem::ScalarType::Int32:
         case pluss::codem::ScalarType::Int64:
-          return pluss::tils::OutputEngine::format("{}", s.host<std::int64_t>()[static_cast<std::size_t>(row)]);
+          return pluss::tils::OutputEngine::format("{}", s.slice(0, row, row + 1).host<std::int64_t>()[0]);
         case pluss::codem::ScalarType::UInt8:
         case pluss::codem::ScalarType::UInt16:
         case pluss::codem::ScalarType::UInt32:
         case pluss::codem::ScalarType::UInt64:
-          return pluss::tils::OutputEngine::format("{}", s.host<std::uint64_t>()[static_cast<std::size_t>(row)]);
+          return pluss::tils::OutputEngine::format("{}", s.slice(0, row, row + 1).host<std::uint64_t>()[0]);
         case pluss::codem::ScalarType::Float16:
         case pluss::codem::ScalarType::BFloat16:
         case pluss::codem::ScalarType::Float32:
         case pluss::codem::ScalarType::Float64: {
-          const auto value = s.host<double>()[static_cast<std::size_t>(row)];
+          const auto value = s.slice(0, row, row + 1).host<double>()[0];
           if (std::isfinite(value) && std::floor(value) == value) {
             return pluss::tils::OutputEngine::format("{:.0f}", value);
           }
@@ -197,9 +197,9 @@ std::string case_label_from_axis(const Shelf& axis, std::int64_t row) {
     case ShelfKind::Note:
       return normalize_case_label(std::string(axis.as_note().at(row)));
     case ShelfKind::Timeline:
-      return pluss::tils::OutputEngine::format("{}", axis.as_timeline().ticks()[static_cast<std::size_t>(row)]);
+      return pluss::tils::OutputEngine::format("{}", detail::tick_at(axis, row));
     case ShelfKind::Duration:
-      return pluss::tils::OutputEngine::format("{}", axis.as_duration().host()[static_cast<std::size_t>(row)]);
+      return pluss::tils::OutputEngine::format("{}", detail::nanos_at(axis, row));
   }
   PLUSS_FAIL("DataFrame::lengthen: unsupported case-label kind");
 }
@@ -264,12 +264,21 @@ DataFrameView DataFrame::transpose(bool render) const {
 namespace {
 // The text column that holds each of `names` for `repeat` consecutive cases, in order (n names make n * repeat cells).
 Shelf repeated_names_(const std::vector<std::string>& names, std::int64_t repeat) {
-  std::vector<std::int64_t> which(names.size() * static_cast<std::size_t>(repeat));
-  for (std::size_t block = 0; block < names.size(); ++block) {
-    std::fill(which.begin() + static_cast<std::ptrdiff_t>(block) * repeat, which.begin() + static_cast<std::ptrdiff_t>(block + 1) * repeat,
-              static_cast<std::int64_t>(block));
+  // The text of the names is written once; every case points at it, so the cells cost one offset each and no copy of the text.
+  std::vector<char> arena;
+  std::vector<std::pair<std::size_t, std::size_t>> own;
+  own.reserve(names.size());
+  for (const auto& name : names) {
+    own.emplace_back(arena.size(), name.size());
+    arena.insert(arena.end(), name.begin(), name.end());
   }
-  return Shelf(pluss::make_note(names)).take(which);
+  std::vector<std::pair<std::size_t, std::size_t>> spans(names.size() * static_cast<std::size_t>(repeat));
+  for (std::size_t block = 0; block < names.size(); ++block) {
+    std::fill(spans.begin() + static_cast<std::ptrdiff_t>(block) * repeat, spans.begin() + static_cast<std::ptrdiff_t>(block + 1) * repeat, own[block]);
+  }
+  const std::array<std::int64_t, 1> shape{static_cast<std::int64_t>(spans.size())};
+  return Shelf(pluss::coden::ops_internal::note_from_utf8_packed(std::move(arena), std::move(spans),
+                                                                  std::span<const std::int64_t>(shape.data(), shape.size())));
 }
 
 }  // namespace

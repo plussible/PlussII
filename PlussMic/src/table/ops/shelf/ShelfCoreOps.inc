@@ -3696,6 +3696,15 @@ int Shelf::compare_rows(std::int64_t lhs_row, std::int64_t rhs_row, bool nulls_l
     }
     return 0;
   };
+  auto cmp_view = [](std::string_view a, std::string_view b) -> int {
+    if (a < b) {
+      return -1;
+    }
+    if (a > b) {
+      return 1;
+    }
+    return 0;
+  };
 
   switch (kind()) {
     case ShelfKind::Series: {
@@ -3712,11 +3721,10 @@ int Shelf::compare_rows(std::int64_t lhs_row, std::int64_t rhs_row, bool nulls_l
       return cmp_string(shelf_scalar_string_at(*this, l), shelf_scalar_string_at(*this, r));
     }
     case ShelfKind::Note:
-      return cmp_string(std::string(as_note().at(l)), std::string(as_note().at(r)));
+      return cmp_view(as_note().at(l), as_note().at(r));
     case ShelfKind::Timeline: {
-      const auto ticks = as_timeline().ticks();
-      const auto lv_tick = ticks[static_cast<std::size_t>(l)];
-      const auto rv_tick = ticks[static_cast<std::size_t>(r)];
+      const auto lv_tick = detail::tick_at(*this, l);
+      const auto rv_tick = detail::tick_at(*this, r);
       if (lv_tick < rv_tick) {
         return -1;
       }
@@ -3726,9 +3734,8 @@ int Shelf::compare_rows(std::int64_t lhs_row, std::int64_t rhs_row, bool nulls_l
       return 0;
     }
     case ShelfKind::Duration: {
-      const auto nanos = as_duration().host();
-      const auto lv_nanos = nanos[static_cast<std::size_t>(l)];
-      const auto rv_nanos = nanos[static_cast<std::size_t>(r)];
+      const auto lv_nanos = detail::nanos_at(*this, l);
+      const auto rv_nanos = detail::nanos_at(*this, r);
       if (lv_nanos < rv_nanos) {
         return -1;
       }
@@ -4684,6 +4691,52 @@ Shelf grouped_window_mask_(const Shelf& axis,
   PLUSS_FAIL("detail::grouped_window_aggregate: unsupported closure");
 }
 
+// The rows of each group that lie in the window that ends at the latest time of that group, in one pass: the groups are read once, the latest time of
+// each is found, and each row is tested against its group's window with the same arithmetic as the column operations. Nothing when the keys or the
+// times have no such reading (missing cells, NaN).
+std::optional<pluss::Series> grouped_window_fast_mask_(const std::vector<Shelf>& keys,
+                                               const Shelf& axis_seconds,
+                                               std::int64_t duration_nanos,
+                                               WindowClosure closure) {
+  const auto n = axis_seconds.size();
+  if (n == 0 || axis_seconds.kind() != ShelfKind::Series) return std::nullopt;
+  if (detail::has_mask(axis_seconds)) {
+    // A mask that marks every time present (a time axis carries one) changes nothing; a missing time takes the general route.
+    const auto present = detail::validity_mask(axis_seconds)->contiguous();
+    if (!present.is_cpu() || !present.all().template item<bool>()) return std::nullopt;
+  }
+  for (const auto& key : keys) {
+    if (detail::has_mask(key)) return std::nullopt;
+  }
+  const auto times = axis_seconds.as_series().contiguous();
+  if (!times.is_cpu() || times.dim() != 1 || times.scalar_type() != ScalarType::Float64) return std::nullopt;
+  const auto* t = reinterpret_cast<const double*>(times.raw_data());
+  for (std::int64_t i = 0; i < n; ++i) {
+    if (!(t[i] == t[i])) return std::nullopt;
+  }
+  const auto groups = detail::row_groups_of(keys, n);
+  if (!groups) return std::nullopt;
+  std::vector<double> latest(groups->first_rows.size(), -std::numeric_limits<double>::infinity());
+  for (std::int64_t i = 0; i < n; ++i) {
+    auto& at = latest[static_cast<std::size_t>(groups->code[static_cast<std::size_t>(i)])];
+    if (t[i] > at) at = t[i];
+  }
+  auto mask = pluss::series::empty({n}, ScalarType::Bool);
+  auto* m = reinterpret_cast<bool*>(mask.raw_data());
+  const double width = static_cast<double>(duration_nanos);
+  for (std::int64_t i = 0; i < n; ++i) {
+    const double anchor = latest[static_cast<std::size_t>(groups->code[static_cast<std::size_t>(i)])];
+    const double lower = anchor - width;
+    switch (closure) {
+      case WindowClosure::Right: m[i] = t[i] > lower && t[i] <= anchor; break;
+      case WindowClosure::Left: m[i] = t[i] >= lower && t[i] < anchor; break;
+      case WindowClosure::Both: m[i] = t[i] >= lower && t[i] <= anchor; break;
+      case WindowClosure::Neither: m[i] = t[i] > lower && t[i] < anchor; break;
+    }
+  }
+  return mask;
+}
+
 } // namespace
 
 namespace detail {
@@ -4718,6 +4771,29 @@ DataFrame grouped_window_aggregate(const DataFrame& frame,
     internal_names.push_back(internal);
   }
   const auto key_views = grouped_window_key_views_(internal_names);
+
+  // No anchor given: the window of each group ends at its latest time, read straight from the columns.
+  if (anchor == nullptr || !anchor->defined()) {
+    if (const auto fast = grouped_window_fast_mask_(groups.keys, grouped_window_axis_shelf_(axis, where), duration_nanos, closure)) {
+      std::vector<std::string_view> needed = key_views;
+      needed.push_back(value_feature);
+      // The mask is a plain list of flags in the order of the cases, so it goes to the frame as flags, not as a column to be matched by label.
+      const auto filtered = working.features(pluss::msharp::RangeView::Of<std::string_view>(needed)).filter(*fast);
+      DataFrame fast_out = filtered.group({.dropnull = true})
+                               .by(pluss::msharp::RangeView::Of<std::string_view>(key_views))
+                               .agg({DataFrame::GroupSpec{
+                                   grouped_window_output_name_(op, value_feature),
+                                   std::string(value_feature),
+                                   grouped_window_group_op_(op),
+                               }});
+      for (std::size_t i = 0; i < internal_names.size(); ++i) {
+        if (internal_names[i] != public_names[i]) {
+          fast_out.rename_(internal_names[i], public_names[i]);
+        }
+      }
+      return fast_out;
+    }
+  }
 
   constexpr std::string_view time_axis_name = "__ts_window_time__";
   constexpr std::string_view anchor_axis_name = "__ts_window_anchor__";

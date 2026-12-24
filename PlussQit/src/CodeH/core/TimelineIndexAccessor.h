@@ -2,6 +2,8 @@
 
 #include <array>
 #include <cstdint>
+#include <memory>
+#include <mutex>
 #include <span>
 #include <string>
 #include <string_view>
@@ -27,10 +29,19 @@ struct TimeIndexEngine {
     Nondecreasing = 1,
   };
 
+  // The bin assignment of the last resampling asked of this axis, kept so the several reads of one resampling (labels, counts, sums)
+  // share it; copies of the accessor share it too, since they hold the same axis.
+  struct BinsMemo {
+    std::mutex lock;
+    std::string key;
+    std::shared_ptr<const void> bins;
+  };
+
   explicit TimeIndexEngine(Timeline value, OrderState state)
-      : timeline(std::move(value)), order_state(state) {}
+      : timeline(std::move(value)), order_state(state), memo(std::make_shared<BinsMemo>()) {}
 
   Timeline timeline;
+  std::shared_ptr<BinsMemo> memo;
   mutable OrderState order_state{OrderState::Unchecked};
 };
 

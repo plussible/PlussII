@@ -126,9 +126,9 @@ std::string nexus_label_string_at(const pluss::table::Shelf& labels, std::int64_
     case pluss::table::ShelfKind::Note:
       return std::string(labels.as_note().at(i));
     case pluss::table::ShelfKind::Timeline:
-      return std::to_string(labels.as_timeline().ticks()[static_cast<std::size_t>(i)]);
+      return std::to_string(pluss::table::detail::tick_at(labels, i));
     case pluss::table::ShelfKind::Duration:
-      return std::to_string(labels.as_duration().host()[static_cast<std::size_t>(i)]);
+      return std::to_string(pluss::table::detail::nanos_at(labels, i));
   }
   return std::string("table_") + std::to_string(i);
 }
