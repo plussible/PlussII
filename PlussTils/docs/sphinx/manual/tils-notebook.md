@@ -8,7 +8,7 @@
 
 A notebook runs a program a cell at a time and keeps what earlier cells made. PlussII has a preview of a notebook kernel for Jupyter, so you can write C++ cells, keep your variables from one cell to the next, and see tables and plots in the notebook instead of a separate window. It also runs in the notebook support of editors that use Jupyter kernels.
 
-This is a preview. It comes with the download (under `share/pluss/notebook`) and is registered with one command, `pluss kernel install`. It is tested on macOS (Apple Silicon and Intel) and on Ubuntu 24.04 (x86_64 and ARM64). It does not run on Windows yet.
+This is a preview. It comes with the download (under `share/pluss/notebook`) and is registered with one command, `pluss kernel install`. It is tested on macOS (Apple Silicon and Intel), on Ubuntu 24.04 (x86_64 and ARM64) and on Windows (x86_64, tested on Windows Server 2022 with Visual Studio 2022).
 
 ## How it works
 
@@ -34,7 +34,7 @@ A notebook is meant to be re-run, so the kernel allows it:
 | call `.show()` on a table or a plot | it appears under the cell instead of opening a window |
 | press Tab, or ask for help on a name | names from your cells and from PlussII are offered; help shows the name's signature and what it does, from the documentation in the download |
 
-What the preview does not do yet: run on Windows.
+What differs on Windows: a cell that throws an error it does not catch, and Stop on a running cell, restart the engine (the variables and functions of earlier cells are gone, and the notebook says so); and an edit to an implementation file under `src/` takes a restart of the kernel to be used. Everything else in this page works there as described.
 
 ## Worked tour
 
@@ -257,7 +257,14 @@ On Ubuntu clang-repl is installed under `/usr/lib/llvm-18/bin`, which is often n
 
 ### Windows
 
-The notebook kernel is not available on Windows yet. PlussII programs and PlussView windows themselves work there; only the notebook preview does not.
+```text
+python -m pip install ipykernel jupyter_client
+# install LLVM for Windows (its installer puts clang-repl in C:\Program Files\LLVM\bin)
+cd <download>\bin
+pluss kernel install
+```
+
+The kernel needs three things on the machine: Python with the Jupyter kernel packages, LLVM (it provides clang-repl; the installer looks in `C:\Program Files\LLVM\bin` when it is not on the `PATH`) and Visual Studio or its Build Tools with the C++ workload (the C++ libraries the notebook is joined with). `pluss kernel install` joins PlussII's libraries into one DLL in `~/.pluss` the first time and registers the kernel as `pluss`. The notebook engine that keeps earlier cells when a cell throws is built against LLVM's development libraries, which the LLVM download for Windows does not carry, so on Windows clang-repl runs the cells itself; that is the reason for the two differences listed above.
 
 ### Open it
 
