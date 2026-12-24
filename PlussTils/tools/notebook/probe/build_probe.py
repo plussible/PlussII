@@ -17,10 +17,10 @@ need = ["clangInterpreter", "clangFrontend", "clangCodeGen", "clangSema", "clang
         "clangRewrite", "clangRewriteFrontend", "clangCrossTU", "clangExtractAPI"]
 libs = [os.path.join(lib, n + ".lib") for n in need if os.path.exists(os.path.join(lib, n + ".lib"))]
 config = os.path.join(prefix, "bin", "llvm-config.exe")
-llvm_libs = subprocess.run([config, "--link-static", "--libs", "all-targets", "orcjit", "native", "option", "passes", "lto", "frontendopenmp", "coverage", "target"], capture_output=True, text=True).stdout.split()
+llvm_libs = [x for x in glob.glob(os.path.join(lib, "LLVM*.lib")) if "LLVM-C" not in x and "LLVMgold" not in x and "LTO" not in x]
 system = ["-l" + x[:-4] if x.endswith(".lib") else x for x in subprocess.run([config, "--link-static", "--system-libs"], capture_output=True, text=True).stdout.split()]
-FIX = {"zstd.dll": "zstd"}
-system = [("-l" + FIX.get(x[2:], x[2:])) for x in system if x[2:] not in ("z", "xml2")]
+FIX = {"zstd.dll": "zstd", "z": "zlib"}
+system = [("-l" + FIX.get(x[2:], x[2:])) for x in system if x[2:] not in ("xml2",)]
 print("system libs", system, [n for n in os.listdir(lib) if any(k in n.lower() for k in ("zlib", "zstd", "xml2", "libz"))], flush=True)
 compiler = os.path.join(prefix, "bin", "clang++.exe")
 out = os.path.abspath("mini_engine.exe")

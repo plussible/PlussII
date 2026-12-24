@@ -21,6 +21,7 @@ jobs:
           create-args: >-
             clangdev=20.1.8
             llvmdev=20.1.8
+            zlib
             python=3.11
       - name: Engine
         shell: pwsh
