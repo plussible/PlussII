@@ -4,11 +4,14 @@
 #include <llvm/Support/Error.h>
 #include <llvm/Support/TargetSelect.h>
 #include <llvm/Support/raw_ostream.h>
+#include <llvm/Support/DynamicLibrary.h>
 #include <iostream>
+#include <typeinfo>
 #include <string>
 #include <vector>
 
 int main(int argc, const char** argv) {
+  llvm::sys::DynamicLibrary::AddSymbol("??_7type_info@@6B@", *reinterpret_cast<void**>(const_cast<std::type_info*>(&typeid(int))));
   llvm::InitializeNativeTarget();
   llvm::InitializeNativeTargetAsmPrinter();
   std::vector<const char*> args;
