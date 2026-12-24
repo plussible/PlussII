@@ -161,6 +161,17 @@ class EngineBroken(EngineStopped):
         self.detail = detail  # everything the engine said, including the names it could not find
 
 
+def undecorate(name):
+    """A Visual C++ name in words (?answer@@YAHXZ is `int __cdecl answer(void)`), by the system's own routine."""
+    try:
+        buffer = ctypes.create_string_buffer(1024)
+        if ctypes.windll.dbghelp.UnDecorateSymbolName(name.encode(), buffer, len(buffer), 0):
+            return buffer.value.decode(errors="replace")
+    except (OSError, AttributeError):
+        pass
+    return name
+
+
 def missing_symbols(said):
     """What the JIT could not find, in words: the names it lists ("Symbols not found: [ a, b ]") demangled, with the usual cause."""
     found = re.search(r"Symbols not found: \[ (.*?) \]", said, re.S)
@@ -171,9 +182,12 @@ def missing_symbols(said):
         return ("This code uses a thread_local variable, which the notebook engine cannot run. Declare it in a .cpp file under src/ "
                 "(next to the header that needs it) and reach it through a function.")
     try:
-        demangled = subprocess.run(["c++filt"], input="\n".join(n[1:] if n.startswith("_") else n for n in names), text=True,
-                                   capture_output=True, timeout=10).stdout.split("\n")
-        shown = [d for d in demangled if d.strip()] or names
+        if sys.platform == "win32":
+            shown = [undecorate(n) for n in names]
+        else:
+            demangled = subprocess.run(["c++filt"], input="\n".join(n[1:] if n.startswith("_") else n for n in names), text=True,
+                                       capture_output=True, timeout=10).stdout.split("\n")
+            shown = [d for d in demangled if d.strip()] or names
     except (OSError, subprocess.SubprocessError):
         shown = names
     listing = "; ".join(shown[:4]) + (" and %d more" % (len(shown) - 4) if len(shown) > 4 else "")
