@@ -12,7 +12,7 @@ prefix = sys.argv[1]  # <env>\Library
 make_library.visual_studio_environment()
 lib = os.path.join(prefix, "lib")
 clangs = [p for p in glob.glob(os.path.join(lib, "clang*.lib")) if not any(x in os.path.basename(p) for x in ("Tidy", "clangd", "Format", "Index", "Rewrite", "Tooling", "StaticAnalyzer", "Refactor", "Doc", "Include", "Transformer", "Include", "Lsp", "Query", "Move", "Reorder", "Change", "Dependency", "Cpp", "ExtractAPI", "Rename", "Move"))]
-need = ["clangInterpreter", "clangFrontendTool", "clangStaticAnalyzerFrontend", "clangStaticAnalyzerCheckers", "clangStaticAnalyzerCore", "clangTooling", "clangToolingCore", "clangToolingInclusions", "clangToolingInclusionsStdlib", "clangFormat", "clangToolingRefactoring", "clangIndex", "clangTransformer", "clangFrontend", "clangCodeGen", "clangSema", "clangParse", "clangAST", "clangLex", "clangBasic",
+need = ["clangInstallAPI", "clangInterpreter", "clangFrontendTool", "clangStaticAnalyzerFrontend", "clangStaticAnalyzerCheckers", "clangStaticAnalyzerCore", "clangTooling", "clangToolingCore", "clangToolingInclusions", "clangToolingInclusionsStdlib", "clangFormat", "clangToolingRefactoring", "clangIndex", "clangTransformer", "clangFrontend", "clangCodeGen", "clangSema", "clangParse", "clangAST", "clangLex", "clangBasic",
         "clangDriver", "clangSerialization", "clangAnalysis", "clangEdit", "clangSupport", "clangASTMatchers", "clangAPINotes", "clangARCMigrate",
         "clangRewrite", "clangRewriteFrontend", "clangCrossTU", "clangExtractAPI"]
 libs = [os.path.join(lib, n + ".lib") for n in need if os.path.exists(os.path.join(lib, n + ".lib"))]
