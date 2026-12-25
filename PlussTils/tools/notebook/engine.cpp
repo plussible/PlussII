@@ -294,6 +294,7 @@ void cell_over() {
 int main(int argc, const char** argv) {
   llvm::InitializeNativeTarget();
   llvm::InitializeNativeTargetAsmPrinter();
+  llvm::InitializeNativeTargetAsmParser();  // glibc and libstdc++ headers carry module-level asm (.symver); it needs the parser
 
   std::vector<std::string> owned;
   for (int i = 1; i < argc; ++i) {
