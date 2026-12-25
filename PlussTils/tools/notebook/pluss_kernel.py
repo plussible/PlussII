@@ -292,6 +292,181 @@ def rename_identifier(code, base, new):
     return "".join(out)
 
 
+def literal_end(code, i):
+    """Where the comment, string or character literal that starts at i ends, or None when none starts there."""
+    n = len(code)
+    if code.startswith("//", i):
+        j = code.find("\n", i)
+        return n if j < 0 else j
+    if code.startswith("/*", i):
+        j = code.find("*/", i + 2)
+        return n if j < 0 else j + 2
+    if number_end(code, i) is not None:
+        return number_end(code, i)
+    if code[i] in "\"'":
+        j = i + 1
+        while j < n and code[j] != code[i]:
+            j += 2 if code[j] == "\\" else 1
+        return min(j + 1, n)
+    return None
+
+
+def group_end(code, i):
+    """Where the bracket group that opens at i closes (just after its closing bracket), or None when it never does."""
+    pairs = {"(": ")", "[": "]", "{": "}"}
+    stack, n = [], len(code)
+    while i < n:
+        j = literal_end(code, i)
+        if j is not None:
+            i = j
+            continue
+        c = code[i]
+        if c in pairs:
+            stack.append(pairs[c])
+        elif stack and c == stack[-1]:
+            stack.pop()
+            if not stack:
+                return i + 1
+        i += 1
+    return None
+
+
+def skip_space(code, i):
+    n = len(code)
+    while i < n:
+        if code[i].isspace():
+            i += 1
+        elif code.startswith("//", i) or code.startswith("/*", i):
+            i = literal_end(code, i)
+        else:
+            break
+    return i
+
+
+CALL_STATEMENT = re.compile(r"[A-Za-z_]\w*(?:\s*::\s*\w+|\s*\.\s*\w+|\s*->\s*\w+)*\s*\(")
+CAPTURE_DEFAULT = re.compile(r"\[\s*[&=]\s*[,\]]")
+NOT_A_CALL = {"if", "for", "while", "switch", "return", "sizeof", "decltype", "alignof", "static_assert", "throw", "co_return", "typeid", "catch"}
+
+
+def statement_end(code, i):
+    """Where the statement that starts at i ends: after its `;`, after the `}` of its block, or after the last `catch`
+    clause or `else` branch that follows. None when it is not a statement this knows."""
+    n = len(code)
+    word = re.match(r"[A-Za-z_]\w*", code[i:])
+    word = word.group(0) if word else ""
+    if word in ("try", "if", "for", "while", "switch"):
+        j = i + len(word)
+        if word == "try":
+            j = skip_space(code, j)
+            if j >= n or code[j] != "{":
+                return None
+            j = group_end(code, j)
+            while j is not None:
+                k = skip_space(code, j)
+                if code.startswith("catch", k) and not code[k + 5:k + 6].isalnum():
+                    k = skip_space(code, k + 5)
+                    if k >= n or code[k] != "(":
+                        return None
+                    k = group_end(code, k)
+                    if k is None:
+                        return None
+                    k = skip_space(code, k)
+                    if k >= n or code[k] != "{":
+                        return None
+                    j = group_end(code, k)
+                else:
+                    break
+            return j
+        j = skip_space(code, j)
+        if code.startswith("constexpr", j):
+            j = skip_space(code, j + 9)
+        if j >= n or code[j] != "(":
+            return None
+        j = group_end(code, j)
+        if j is None:
+            return None
+        j = skip_space(code, j)
+        if j < n and code[j] == "{":
+            j = group_end(code, j)
+        else:
+            j = statement_end(code, j) if j < n else None
+        while word == "if" and j is not None:
+            k = skip_space(code, j)
+            if code.startswith("else", k) and not code[k + 4:k + 5].isalnum():
+                k = skip_space(code, k + 4)
+                if k < n and code[k] == "{":
+                    j = group_end(code, k)
+                elif k < n:
+                    j = statement_end(code, k)
+                else:
+                    return None
+            else:
+                break
+        return j
+    if word in NOT_A_CALL or not CALL_STATEMENT.match(code, i):
+        return None
+    depth = 0
+    j = i
+    while j < n:
+        k = literal_end(code, j)
+        if k is not None:
+            j = k
+            continue
+        c = code[j]
+        if c in "([{":
+            depth += 1
+        elif c in ")]}":
+            depth -= 1
+        elif c == ";" and depth == 0:
+            return j + 1
+        j += 1
+    return None
+
+
+def wrap_statements(code):
+    """Make the statements of a cell that older clang-repl cannot take at the top level into the body of a function that
+    is called at once. A try statement declares its catch variable as a global that nothing defines, and a lambda that
+    captures by default is refused as "non-local", in clang-repl before version 19. A function body is parsed the
+    ordinary way, so the same cell behaves the same on every system; nothing a cell declares is hidden, since the
+    wrapped statements declare only inside themselves."""
+    out, i, n, at_start = [], 0, len(code), True
+    depth = 0
+    while i < n:
+        j = literal_end(code, i)
+        if j is not None:
+            out.append(code[i:j])
+            i = j
+            continue
+        c = code[i]
+        if c == "#" and at_start:
+            j = i
+            while j < n and code[j] != "\n":
+                j += 2 if code[j] == "\\" and j + 1 < n else 1
+            out.append(code[i:j])
+            i = j
+            continue
+        if depth == 0 and at_start and (c.isalpha() or c == "_"):
+            end = statement_end(code, i)
+            if end is not None:
+                text = code[i:end]
+                if re.search(r"\btry\b", text) or CAPTURE_DEFAULT.search(text):
+                    out.append("[]() {" + text + "}();")
+                    i = end
+                    at_start = True
+                    continue
+        if c in "([{":
+            depth += 1
+        elif c in ")]}":
+            depth -= 1
+        if c in ";}\n" and depth == 0:
+            at_start = True
+        elif not c.isspace():
+            at_start = False
+        out.append(c)
+        i += 1
+    return "".join(out)
+
+
 TYPE_DEFINITION = re.compile(r"\b(?:struct|class|union|enum(?:\s+class|\s+struct)?)\s+(\w+)\s*(?:final\s*)?(?::[^;{]*)?\{")
 VERSION = re.compile(r"(?<=\w)__v\d+\b")  # a lookbehind, not a lazy group: a long word is read once, not once per start
 # A cell run again defines its names again; that is renamed and retried. A name that clashes with a library's (a variable
@@ -1392,6 +1567,7 @@ class PlussKernel(Kernel):
         translated, problem = self._translated(code)
         if problem:
             return "", problem
+        translated = wrap_statements(translated)
         text = translated if getattr(self, "_reincluding", False) else self._show_last_expression(translated)
         self._cell_info = (code, text, 0)  # what an error report is about, until the run below says more
         failure, note = self._load_user_code(code)

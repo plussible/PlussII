@@ -191,5 +191,13 @@ jobs:
       - name: Run the notebook smoke test
         run: python PlussTils\tools\notebook\smoke_test.py "$env:PREFIX" --use-installed
 
+      - name: Probe a top-level try and catch
+        if: always()
+        env:
+          PLUSS_NOTEBOOK_LOG: ${{ github.workspace }}\probe.log
+        run: |
+          python -u PlussTils\tools\notebook\stress_test.py --probe
+          if (Test-Path $env:PLUSS_NOTEBOOK_LOG) { Get-Content $env:PLUSS_NOTEBOOK_LOG -Tail 60 }
+
       - name: Stress the notebook kernel
         run: python -u PlussTils\tools\notebook\stress_test.py --cells 300 --rounds 40

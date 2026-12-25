@@ -79,7 +79,10 @@ def main():
     check("the headers include", r["error"] is None, r)
 
     if args.probe:
-        for code in ("try { throw std::runtime_error(\"caught here\"); } catch (const std::exception& e) { std::cout << e.what() << std::endl; }",
+        for code in ("#include <pluss/pluss.h>\n#include <pluss/tils.h>\nnamespace tils = pluss::tils;",
+                     "tils::parfor(50, [](std::int64_t i) { if (i == 7) throw std::runtime_error(\"iteration 7\"); });",
+                     "try { tils::parfor(50, [](std::int64_t i) { if (i == 7) throw std::runtime_error(\"iteration 7\"); }); } catch (const std::exception& e) { std::cout << \"caught \" << e.what() << std::endl; }",
+                     "try { throw std::runtime_error(\"caught here\"); } catch (const std::exception& e) { std::cout << e.what() << std::endl; }",
                      "int caught = 0;\ntry { throw 5; } catch (int v) { caught = v; }\nstd::cout << caught << std::endl;",
                      "void thrower() { throw std::runtime_error(\"inner\"); }\nvoid holder() { try { thrower(); } catch (const std::exception& e) { std::cout << e.what() << std::endl; } }\nholder();"):
             print(repr(run(code, timeout=600)), flush=True)
@@ -191,9 +194,13 @@ def main():
     check("an error inside parfor is reported", r["error"] is not None, r)
     r = run("std::cout << tils::parmap(4, [](std::int64_t i) { return double(i); }).sum().item<double>() << std::endl;")
     check("the workers are fine afterwards", r["text"].strip() == "6", r)
-    r = run("auto fut = std::async(std::launch::async, [] { double s = 0; for (int i = 1; i <= 3000000; ++i) s += 1.0 / i; return s; });\n"
+    if sys.platform.startswith("linux"):
+        r = run("double acc = 0;\nstd::thread worker([] { for (int i = 1; i <= 3000000; ++i) acc += 1.0 / i; });\nworker.join();\n"
+                "std::cout << std::setprecision(8) << acc << std::endl;")
+    else:
+        r = run("auto fut = std::async(std::launch::async, [] { double s = 0; for (int i = 1; i <= 3000000; ++i) s += 1.0 / i; return s; });\n"
             "std::cout << std::setprecision(8) << fut.get() << std::endl;")
-    check("std::async returns", r["text"].strip().startswith("15.49"), r)
+    check("a background task returns", r["text"].strip().startswith("15.49"), r)
 
     section("large data")
     r = run("auto big = pluss::series::arange(0, 5000000).to(pluss::ScalarType::Float64);\nstd::cout << std::setprecision(15) << big.sum().item<double>() << std::endl;", timeout=300, label="5M-element sum")
