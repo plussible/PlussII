@@ -36,6 +36,20 @@ def run(cells, event=None, timeout=300):
     return process, head + PRELUDE + "\n".join(cells) + "\n%quit\n"
 
 
+CELLS = [
+    'try { throw 3; } catch (int v) { std::cout << "int " << v << std::endl; }',
+    'try { throw Own{7}; } catch (const Own& o) { std::cout << "own " << o.n << std::endl; }',
+    'try { throw std::runtime_error("boom"); } catch (const std::exception& e) { std::cout << "base " << e.what() << std::endl; }',
+    'try { throw std::runtime_error("exact"); } catch (const std::runtime_error& e) { std::cout << "exact " << e.what() << std::endl; }',
+    'try { std::string("ab").at(9); } catch (const std::out_of_range& e) { std::cout << "library out_of_range" << std::endl; }',
+    'try { std::string("ab").at(9); } catch (...) { std::cout << "library any" << std::endl; }',
+    'try { throw 1; } catch (...) { std::cout << "any" << std::endl; }',
+]
+for cell in CELLS:  # each alone, so a crash names its cell
+    alone, text = run([cell])
+    out, err = alone.communicate(text.encode(), timeout=300)
+    print("alone:", cell[:60], "->", hex(alone.returncode & 0xFFFFFFFF), out.decode(errors="replace").strip(), err.decode(errors="replace")[-300:])
+
 process, text = run([
     'try { throw 3; } catch (int v) { std::cout << "int " << v << std::endl; }',
     'try { throw Own{7}; } catch (const Own& o) { std::cout << "own " << o.n << std::endl; }',
