@@ -110,3 +110,7 @@ jobs:
               print("::error::" + message[:6000])
           PY
           exit $status
+
+      - name: Stress the build engine
+        shell: bash
+        run: python tools/stress_pluss_build.py "$PLUSS"

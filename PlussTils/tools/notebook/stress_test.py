@@ -183,7 +183,7 @@ def main():
 
     section("threads")
     r = run("#include <pluss/tils.h>\n#include <future>\nnamespace tils = pluss::tils;\nauto sq = tils::parmap(200, [](std::int64_t i) { return double(i * i); });\n"
-            "std::cout << sq.sum().item<double>() << std::endl;", timeout=300)
+            "std::cout << std::setprecision(15) << sq.sum().item<double>() << std::endl;", timeout=300)
     check("parmap over 200 items", r["text"].strip() == str(sum(i * i for i in range(200))) , r)
     r = run("std::atomic<long> hits{0};\ntils::parfor(10000, [&](std::int64_t) { ++hits; });\nstd::cout << hits.load() << std::endl;")
     check("parfor runs every iteration once", r["text"].strip() == "10000", r)
@@ -193,7 +193,7 @@ def main():
     check("the workers are fine afterwards", r["text"].strip() == "6", r)
     r = run("auto fut = std::async(std::launch::async, [] { double s = 0; for (int i = 1; i <= 3000000; ++i) s += 1.0 / i; return s; });\n"
             "std::cout << std::setprecision(8) << fut.get() << std::endl;")
-    check("std::async returns", r["text"].strip().startswith("15.1"), r)
+    check("std::async returns", r["text"].strip().startswith("15.49"), r)
 
     section("large data")
     r = run("auto big = pluss::series::arange(0, 5000000).to(pluss::ScalarType::Float64);\nstd::cout << std::setprecision(15) << big.sum().item<double>() << std::endl;", timeout=300, label="5M-element sum")
