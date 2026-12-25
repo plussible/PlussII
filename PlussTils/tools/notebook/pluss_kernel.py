@@ -247,15 +247,19 @@ def missing_symbols(said):
         if sys.platform == "win32":
             shown = [undecorate(n) for n in names]
         else:
-            # Mach-O puts one more underscore before every name; ELF names are already as c++filt reads them.
+            # A Mach-O name has one more underscore than an ELF one, and some demanglers take that off themselves: each name is
+            # offered as it is and without its first underscore, and the reading that changed is the one shown.
             tool = next((t for t in ("c++filt", "llvm-cxxfilt") if shutil.which(t)), None)
             if tool is None:
                 raise OSError("no demangler")
-            demangled = subprocess.run([tool], input="\n".join(n[1:] if sys.platform == "darwin" and n.startswith("_") else n for n in names), text=True,
-                                       capture_output=True, timeout=10).stdout.split("\n")
-            shown = [d for d in demangled if d.strip()] or names
+            offered = [candidate for n in names for candidate in (n, n[1:] if n.startswith("_") else n)]
+            said = subprocess.run([tool], input="\n".join(offered), text=True, capture_output=True, timeout=10).stdout.split("\n")
+            shown = []
+            for i, n in enumerate(names):
+                first, second = said[2 * i] if 2 * i < len(said) else n, said[2 * i + 1] if 2 * i + 1 < len(said) else n
+                shown.append(first if first != offered[2 * i] else second if second != offered[2 * i + 1] else plain_name(offered[2 * i + 1]))
     except (OSError, subprocess.SubprocessError):
-        shown = [plain_name(n[1:] if sys.platform == "darwin" and n.startswith("_") else n) for n in names]
+        shown = [plain_name(n[1:] if n.startswith("__Z") else n) for n in names]
     listing = "; ".join(shown[:4]) + (" and %d more" % (len(shown) - 4) if len(shown) > 4 else "")
     return ("Nothing defines %s. A function a header of your own declares needs its implementation, in a .cpp beside the header or "
             "in src/ (named like the header, e.g. include/x/y.h and src/y.cpp); a library function needs the library's header included." % listing)
