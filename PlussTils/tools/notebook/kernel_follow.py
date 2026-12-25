@@ -142,15 +142,19 @@ def make(prefix, clang_repl, say=print):
         subprocess.run([sys.executable, os.path.join(notebook, "make_library.py"), prefix, os.path.join(work, LIBRARY)],
                        check=True, stdout=subprocess.DEVNULL)
         built = False
+        why = ""
         if clang_repl:
             sys.path.insert(0, notebook)
             try:
                 import install_kernel
-                built, _ = install_kernel.build_engine(clang_repl, os.path.join(work, ENGINE))
-            except Exception:  # without the engine a cell that throws restarts clang-repl; the kernel still works
-                built = False
+                built, why = install_kernel.build_engine(clang_repl, os.path.join(work, ENGINE))
+            except Exception as error:  # without the engine a cell that throws restarts clang-repl; the kernel still works
+                built, why = False, str(error)
             finally:
                 sys.path.remove(notebook)
+        if not built and why:
+            with open(os.path.join(work, "engine_error.txt"), "w", encoding="utf-8") as handle:
+                handle.write(why + "\n")
         if os.path.isdir(folder):
             import shutil
             shutil.rmtree(folder, ignore_errors=True)

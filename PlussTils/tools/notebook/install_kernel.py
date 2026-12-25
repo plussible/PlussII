@@ -150,8 +150,8 @@ def build_engine(clang_repl, output):
     except (OSError, subprocess.TimeoutExpired) as error:
         return False, str(error)
     if done.returncode != 0 or not os.path.exists(output):
-        last = [line for line in done.stderr.splitlines() if "error" in line][:1]
-        return False, (last[0] if last else "the build failed") + " (%s)" % ENGINE_PACKAGES
+        last = [line.strip() for line in done.stderr.splitlines() if "error" in line][:4]
+        return False, ("; ".join(last) if last else "the build failed") + " (%s)" % ENGINE_PACKAGES
     return True, ""
 
 
@@ -309,6 +309,11 @@ def kernel_spec(name, prefix, clang_repl, sysroot, extra_flags, pin):
         print("built the notebook engine (a cell that throws keeps the variables of earlier cells)")
     else:
         print("could not build the notebook engine, so clang-repl runs the cells and a cell that throws restarts it (%s)" % ENGINE_PACKAGES)
+        try:
+            with open(os.path.join(os.path.dirname(library), "engine_error.txt"), encoding="utf-8") as handle:
+                print("  why: " + handle.read().strip()[:1500])
+        except OSError:
+            pass
     return {
         "argv": [sys.executable, stable_launcher(), "-f", "{connection_file}"],
         "display_name": name,  # one name: the one Jupyter knows the kernel by is the one it shows
