@@ -455,6 +455,10 @@ int main(int argc, const char** argv) {
     };
     // The vtable of std::type_info: every type description a cell makes points at it, and no DLL exports it.
     add("??_7type_info@@6B@", *reinterpret_cast<void**>(const_cast<std::type_info*>(&typeid(int))));
+    // The head of the list `type_info::name()` keeps its decorated names in: the headers read it from every cell that asks a
+    // type for its name, and no DLL exports it.
+    static char type_info_root[2 * sizeof(void*)] = {};
+    add("?__type_info_root_node@@3U__type_info_node@@A", type_info_root);
     add("_CxxThrowException", reinterpret_cast<void*>(&pluss_cxx_throw));
     add("??3@YAXPEAX_K@Z", reinterpret_cast<void*>(&delete_sized));
     add("??_V@YAXPEAX_K@Z", reinterpret_cast<void*>(&delete_sized));

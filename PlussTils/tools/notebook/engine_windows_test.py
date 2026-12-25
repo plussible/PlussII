@@ -44,6 +44,7 @@ CELLS = [
     'try { std::string("ab").at(9); } catch (const std::out_of_range& e) { std::cout << "library out_of_range" << std::endl; }',
     'try { std::string("ab").at(9); } catch (...) { std::cout << "library any" << std::endl; }',
     'try { throw 1; } catch (...) { std::cout << "any" << std::endl; }',
+    'std::cout << typeid(int).name() << " " << typeid(Own).name() << std::endl;',
 ]
 for cell in CELLS:  # each alone, so a crash names its cell
     alone, text = run([cell])
@@ -71,6 +72,7 @@ process, text = run([
     'try { std::string("ab").at(9); } catch (const std::out_of_range& e) { std::cout << "library out_of_range" << std::endl; }',
     'try { std::string("ab").at(9); } catch (...) { std::cout << "library any" << std::endl; }',
     'try { throw 1; } catch (...) { std::cout << "any" << std::endl; }',
+    'std::cout << typeid(int).name() << " " << typeid(Own).name() << std::endl;',
     'throw std::runtime_error("escapes");',
     'std::cout << "kept " << kept << std::endl;',
     'kept = 9;',
@@ -80,7 +82,7 @@ out, err = process.communicate(text.encode(), timeout=300)
 out, err = out.decode(errors="replace"), err.decode(errors="replace")
 print(out)
 print(err[-1500:])
-for expected in ("int 3", "own 7", "base boom", "exact exact", "library out_of_range", "library any", "any", "kept 5", "then 9"):
+for expected in ("int 3", "own 7", "base boom", "exact exact", "library out_of_range", "library any", "any", "int struct Own", "kept 5", "then 9"):
     check("cell prints " + expected, expected in out, out + err)
 check("an escaping error is reported", "escapes" in err and "<<pluss-uncaught>>" in err, err)
 check("the engine exits normally", process.returncode == 0, str(process.returncode))
