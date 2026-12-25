@@ -21,6 +21,7 @@ import atexit
 import ctypes
 import glob
 import hashlib
+import itertools
 import os
 import platform
 import queue
@@ -423,9 +424,13 @@ def statement_end(code, i):
     return None
 
 
+STATEMENT_NUMBER = itertools.count(1)
+
+
 def wrap_statements(code):
     """Make the statements of a cell that older clang-repl cannot take at the top level into the body of a function that
-    is called at once. A try statement declares its catch variable as a global that nothing defines, and a lambda that
+    is called at once (a function of its own name: lambdas of different cells share names in the engine, and a second one
+    ends it). A try statement declares its catch variable as a global that nothing defines, and a lambda that
     captures by default is refused as "non-local", in clang-repl before version 19. A function body is parsed the
     ordinary way, so the same cell behaves the same on every system; nothing a cell declares is hidden, since the
     wrapped statements declare only inside themselves."""
@@ -450,7 +455,8 @@ def wrap_statements(code):
             if end is not None:
                 text = code[i:end]
                 if re.search(r"\btry\b", text) or CAPTURE_DEFAULT.search(text):
-                    out.append("[]() {" + text + "}();")
+                    name = "__pluss_statement_%d" % next(STATEMENT_NUMBER)
+                    out.append("void %s() {%s} %s();" % (name, text, name))
                     i = end
                     at_start = True
                     continue
