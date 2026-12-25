@@ -42,6 +42,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <exception>
 #include <iostream>
 #include <map>
@@ -204,6 +205,64 @@ extern "C" void __stdcall pluss_cxx_throw(void* object, void* info) {
   ULONG_PTR arguments[4] = {0x19930520, reinterpret_cast<ULONG_PTR>(object), reinterpret_cast<ULONG_PTR>(info), static_cast<ULONG_PTR>(base)};
   RaiseException(0xE06D7363, EXCEPTION_NONCONTINUABLE, 4, arguments);
   std::abort();
+}
+
+// The runtime copies a thrown object (std::current_exception, std::make_exception_ptr, std::rethrow_exception) by asking the
+// system which module holds the object's description, and builds addresses from that module's base. JIT memory is no module,
+// so the question gets no answer and the copy goes wrong: current_exception() is empty, make_exception_ptr crashes, and a
+// parfor that catches what its body threw loses the error. Every module's import of the question is pointed here; an address
+// the JIT holds is answered with the base of its object (the same base `throw` above passes), any other goes to the system.
+using PcToFileHeader = PVOID(NTAPI*)(PVOID, PVOID*);
+PcToFileHeader g_real_pc_to_file_header = nullptr;
+
+PVOID NTAPI pluss_pc_to_file_header(PVOID pc, PVOID* base) {
+  const auto at = reinterpret_cast<std::uint64_t>(pc);
+  {
+    std::lock_guard<std::mutex> lock(g_sections_mutex);
+    for (const auto& s : g_sections) {
+      if (at >= s.low && at < s.high) {
+        if (base != nullptr) *base = reinterpret_cast<PVOID>(s.base);
+        return reinterpret_cast<PVOID>(s.base);
+      }
+    }
+  }
+  return g_real_pc_to_file_header(pc, base);
+}
+
+void patch_module_imports(HMODULE module) {
+  auto* image = reinterpret_cast<unsigned char*>(module);
+  const auto* dos = reinterpret_cast<const IMAGE_DOS_HEADER*>(image);
+  if (dos->e_magic != IMAGE_DOS_SIGNATURE) return;
+  const auto* nt = reinterpret_cast<const IMAGE_NT_HEADERS*>(image + dos->e_lfanew);
+  const auto& directory = nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_IMPORT];
+  if (directory.VirtualAddress == 0) return;
+  for (auto* descriptor = reinterpret_cast<const IMAGE_IMPORT_DESCRIPTOR*>(image + directory.VirtualAddress); descriptor->Name != 0; ++descriptor) {
+    auto* thunk = reinterpret_cast<IMAGE_THUNK_DATA*>(image + descriptor->FirstThunk);
+    const auto* named = reinterpret_cast<const IMAGE_THUNK_DATA*>(image + (descriptor->OriginalFirstThunk != 0 ? descriptor->OriginalFirstThunk : descriptor->FirstThunk));
+    for (; named->u1.AddressOfData != 0; ++named, ++thunk) {
+      if (IMAGE_SNAP_BY_ORDINAL(named->u1.Ordinal)) continue;
+      const auto* name = reinterpret_cast<const IMAGE_IMPORT_BY_NAME*>(image + named->u1.AddressOfData);
+      if (std::strcmp(name->Name, "RtlPcToFileHeader") != 0) continue;
+      if (thunk->u1.Function == reinterpret_cast<ULONGLONG>(&pluss_pc_to_file_header)) continue;
+      DWORD old = 0;
+      if (VirtualProtect(&thunk->u1.Function, sizeof(thunk->u1.Function), PAGE_READWRITE, &old)) {
+        thunk->u1.Function = reinterpret_cast<ULONGLONG>(&pluss_pc_to_file_header);
+        VirtualProtect(&thunk->u1.Function, sizeof(thunk->u1.Function), old, &old);
+      }
+    }
+  }
+}
+
+// Called at start and after every library is loaded: a module loaded since is patched too.
+void patch_runtime_imports() {
+  if (g_real_pc_to_file_header == nullptr) {
+    g_real_pc_to_file_header = reinterpret_cast<PcToFileHeader>(GetProcAddress(GetModuleHandleA("ntdll.dll"), "RtlPcToFileHeader"));
+    if (g_real_pc_to_file_header == nullptr) return;
+  }
+  HMODULE modules[1024];
+  DWORD needed = 0;
+  if (!EnumProcessModules(GetCurrentProcess(), modules, sizeof(modules), &needed)) return;
+  for (DWORD i = 0; i < needed / sizeof(HMODULE) && i < 1024; ++i) patch_module_imports(modules[i]);
 }
 
 // Tells the system where each object's functions are, and remembers where each section is (for `throw` above).
@@ -510,6 +569,7 @@ int main(int argc, const char** argv) {
     dylib.addGenerator(std::move(generator));
   };
 
+  patch_runtime_imports();
   DuplicateHandle(GetCurrentProcess(), GetCurrentThread(), GetCurrentProcess(), &g_cell_thread, 0, FALSE, DUPLICATE_SAME_ACCESS);
   static std::string stop_event_name;
   if (const char* name = std::getenv("PLUSS_STOP_EVENT")) {
@@ -523,9 +583,11 @@ int main(int argc, const char** argv) {
     try {
       if (line.rfind("%lib ", 0) == 0) {
         report_error(interpreter.LoadDynamicLibrary(line.substr(5).c_str()));
+        patch_runtime_imports();
         find_library_code();
       } else if (line.rfind("%userlib ", 0) == 0) {
         load_user_library(line.substr(9));
+        patch_runtime_imports();
         find_library_code();
       } else {
         Line one{&interpreter, &line};
