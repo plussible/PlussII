@@ -9,8 +9,8 @@ import sys
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.join(HERE, "probe"))
-from pluss_kernel_paths import runtime_libraries  # noqa: E402
+sys.path.insert(0, HERE)
+from windows_runtime_paths import runtime_libraries  # noqa: E402
 
 engine, prefix = sys.argv[1], sys.argv[2]
 compiler = os.path.join(prefix, "bin", "clang++.exe")
