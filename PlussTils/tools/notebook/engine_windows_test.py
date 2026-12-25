@@ -45,6 +45,8 @@ CELLS = [
     'try { std::string("ab").at(9); } catch (...) { std::cout << "library any" << std::endl; }',
     'try { throw 1; } catch (...) { std::cout << "any" << std::endl; }',
     'std::cout << typeid(int).name() << " " << typeid(Own).name() << std::endl;',
+    'double square(double v) { return v * v * 1.5; }',
+    'std::cout << square(3) << std::endl;',
 ]
 for cell in CELLS:  # each alone, so a crash names its cell
     alone, text = run([cell])
@@ -82,7 +84,7 @@ out, err = process.communicate(text.encode(), timeout=300)
 out, err = out.decode(errors="replace"), err.decode(errors="replace")
 print(out)
 print(err[-1500:])
-for expected in ("int 3", "own 7", "base boom", "exact exact", "library out_of_range", "library any", "any", "int struct Own", "kept 5", "then 9"):
+for expected in ("int 3", "own 7", "base boom", "exact exact", "library out_of_range", "library any", "any", "int struct Own", "13.5", "kept 5", "then 9"):
     check("cell prints " + expected, expected in out, out + err)
 check("an escaping error is reported", "escapes" in err and "<<pluss-uncaught>>" in err, err)
 check("the engine exits normally", process.returncode == 0, str(process.returncode))

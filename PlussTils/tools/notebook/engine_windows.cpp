@@ -435,7 +435,12 @@ int main(int argc, const char** argv) {
   }
   auto jit_builder = std::make_unique<llvm::orc::LLJITBuilder>();
   jit_builder->setObjectLinkingLayerCreator([](llvm::orc::ExecutionSession& session, const llvm::Triple&) -> llvm::Expected<std::unique_ptr<llvm::orc::ObjectLayer>> {
-    return std::make_unique<llvm::orc::RTDyldObjectLinkingLayer>(session, [] { return std::make_unique<Placement>(); });
+    auto layer = std::make_unique<llvm::orc::RTDyldObjectLinkingLayer>(session, [] { return std::make_unique<Placement>(); });
+    // As the JIT's own layer is set up for this object format: constants the code generator makes (a floating-point
+    // literal's pool entry) are in the object and in no module, so the layer claims them itself.
+    layer->setOverrideObjectFlagsWithResponsibilityFlags(true);
+    layer->setAutoClaimResponsibilityForObjectSymbols(true);
+    return layer;
   });
   llvm::Error made = llvm::Error::success();
   auto interpreter_owner = std::make_unique<Interpreter>(std::move(*compiler), made, std::move(jit_builder));
