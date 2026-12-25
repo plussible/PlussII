@@ -103,6 +103,14 @@ jobs:
             python PlussTils/tools/notebook/smoke_test.py "$PREFIX" --use-installed
           fi
 
+      - name: Probe a top-level try and catch
+        if: always()
+        env:
+          PLUSS_NOTEBOOK_LOG: ${{ github.workspace }}/probe.log
+        run: |
+          python -u PlussTils/tools/notebook/stress_test.py --probe || true
+          tail -c 6000 "$PLUSS_NOTEBOOK_LOG" || true
+
       - name: Stress the notebook kernel
         run: python -u PlussTils/tools/notebook/stress_test.py --cells 300 --rounds 40
 

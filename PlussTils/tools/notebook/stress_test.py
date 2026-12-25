@@ -29,6 +29,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--cells", type=int, default=300)
     parser.add_argument("--rounds", type=int, default=40)
+    parser.add_argument("--probe", action="store_true", help="run only a top-level try/catch and print everything it returns")
     args = parser.parse_args()
     from jupyter_client.manager import start_new_kernel
 
@@ -77,6 +78,14 @@ def main():
             "pluss::tils::OutputEngine out;", timeout=600)
     check("the headers include", r["error"] is None, r)
 
+    if args.probe:
+        for code in ("try { throw std::runtime_error(\"caught here\"); } catch (const std::exception& e) { std::cout << e.what() << std::endl; }",
+                     "int caught = 0;\ntry { throw 5; } catch (int v) { caught = v; }\nstd::cout << caught << std::endl;",
+                     "void thrower() { throw std::runtime_error(\"inner\"); }\nvoid holder() { try { thrower(); } catch (const std::exception& e) { std::cout << e.what() << std::endl; } }\nholder();"):
+            print(repr(run(code, timeout=600)), flush=True)
+        km.shutdown_kernel(now=True)
+        return
+
     section("volume: %d cells that build on each other" % args.cells)
     run("long total = 0;")
     bad = 0
@@ -104,7 +113,7 @@ def main():
     for k in range(args.rounds):
         a, b = k, k * 3 + 1
         r = run("let lo, hi = pluss::make_series({%d.0}), pluss::make_series({%d.0});\nlet gap = hi - lo;\n"
-                "std::cout << out.format(\"{lo.item<double>()}..{hi.item<double>()} gap {(long)gap.item<double>():>5}\") << std::endl;" % (a, b), label="let + format")
+                "std::cout << out.format(\"{lo.items<double>()[0]}..{hi.items<double>()[0]} gap {(long)gap.items<double>()[0]:>5}\") << std::endl;" % (a, b), label="let + format")
         want = "%d..%d gap %5d" % (a, b, b - a)
         if r["error"] or r["text"].strip() != want:
             wrong += 1
@@ -125,7 +134,7 @@ def main():
     check("format with a call and an index inside the braces", r["text"].strip() == "5000 chars, first q", r)
     r = run("let broken = ;")
     check("a bad let line is an error, not a hang", r["error"] is not None, r)
-    r = run("std::cout << out.format(\"{lo.item<double>()} and {hi.item<double>()}\") << std::endl;")
+    r = run("std::cout << out.format(\"{lo.items<double>()[0]} and {hi.items<double>()[0]}\") << std::endl;")
     check("the session still reads names after that error", r["text"].strip() == "%d and %d" % (args.rounds - 1, (args.rounds - 1) * 3 + 1), r)
 
     section("errors keep the session")
@@ -173,7 +182,7 @@ def main():
     check("stderr and stdout are separate", "to stderr" in r["err"] and "to stdout" in r["text"], r)
 
     section("threads")
-    r = run("namespace tils = pluss::tils;\nauto sq = tils::parmap(200, [](std::int64_t i) { return double(i * i); });\n"
+    r = run("#include <pluss/tils.h>\n#include <future>\nnamespace tils = pluss::tils;\nauto sq = tils::parmap(200, [](std::int64_t i) { return double(i * i); });\n"
             "std::cout << sq.sum().item<double>() << std::endl;", timeout=300)
     check("parmap over 200 items", r["text"].strip() == str(sum(i * i for i in range(200))) , r)
     r = run("std::atomic<long> hits{0};\ntils::parfor(10000, [&](std::int64_t) { ++hits; });\nstd::cout << hits.load() << std::endl;")
@@ -189,7 +198,7 @@ def main():
     section("large data")
     r = run("auto big = pluss::series::arange(0, 5000000).to(pluss::ScalarType::Float64);\nstd::cout << std::setprecision(15) << big.sum().item<double>() << std::endl;", timeout=300, label="5M-element sum")
     check("a 5,000,000-element Series sums exactly", r["text"].strip() == "12499997500000", r)
-    r = run("{\n  std::ofstream f(\"rows.csv\");\n  f << \"id,group,value\\n\";\n  for (int i = 0; i < 200000; ++i) f << i << \",g\" << (i % 7) << \",\" << (i % 100) * 0.5 << \"\\n\";\n}\n"
+    r = run("{\n  std::ofstream f(\"rows.csv\");\n  f << \"id,group,value\\n\";\n  for (int i = 0; i < 200000; ++i) f << i << \",g\" << (i % 7) << \",\" << (i % 100) * 0.5 << \"\\n\";\n  f.close();\n}\n"
             "auto table = pluss::table::DataFrame::load_csv(\"rows.csv\");\nstd::cout << table.ncases() << \" \" << table.nfeatures() << std::endl;", timeout=300, label="200k-row csv")
     check("a 200,000-row table loads", r["text"].strip() == "200000 3", r)
     r = run("auto grouped = table.sql().execute(\"SELECT \\\"group\\\", COUNT(*) AS n, AVG(value) AS m FROM df GROUP BY \\\"group\\\" ORDER BY \\\"group\\\"\");\n"
