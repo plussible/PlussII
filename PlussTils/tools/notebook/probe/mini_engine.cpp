@@ -136,71 +136,22 @@ extern "C" EXCEPTION_DISPOSITION __cdecl pluss_frame_handler(EXCEPTION_RECORD* r
 
 struct Unwind : llvm::JITEventListener {
   void notifyObjectLoaded(ObjectKey, const llvm::object::ObjectFile& obj, const llvm::RuntimeDyld::LoadedObjectInfo& info) override {
-    uint64_t text = 0, text_size = 0, pdata = 0, pdata_size = 0;
-    uint64_t lowest = ~0ull;
+    uint64_t base = ~0ull;
     for (const auto& section : obj.sections()) {
+      uint64_t at = info.getSectionLoadAddress(section);
+      if (at && at < base) base = at;  // the linker's image base: its lowest loaded section
+    }
+    if (base == ~0ull) return;
+    for (const auto& section : obj.sections()) {
+      uint64_t at = info.getSectionLoadAddress(section);
+      if (!at || !section.getSize()) continue;
+      {
+        std::lock_guard<std::mutex> lock(g_ranges_mutex);
+        g_ranges.push_back({at, at + section.getSize(), base});
+      }
       auto name = section.getName();
       if (!name) { llvm::consumeError(name.takeError()); continue; }
-      uint64_t at = info.getSectionLoadAddress(section);
-      if (at && at < lowest) lowest = at;
-      std::cerr << "section " << name->str() << " at " << (void*)at << " size " << section.getSize() << std::endl;
-      if (*name == ".text") { text = at; text_size = section.getSize(); }
-      if (*name == ".pdata") { pdata = at; pdata_size = section.getSize(); }
-    }
-    if (!pdata || !pdata_size) return;
-    auto* entries = reinterpret_cast<uint32_t*>(pdata);
-    size_t count = pdata_size / 12;
-    for (size_t i = 0; i < count && i < 2; ++i) std::cerr << "pdata " << i << ": " << entries[3 * i] << " " << entries[3 * i + 1] << " " << entries[3 * i + 2] << std::endl;
-    for (size_t i = 0; i < count; ++i) {
-      uint64_t where = lowest;  // placeholder so the dump can name the base once it is chosen
-      (void)where;
-    }
-    uint64_t candidates[] = {lowest};
-    for (uint64_t base : candidates) {
-      bool ok = count > 0;
-      for (size_t i = 0; i < count; ++i) { uint64_t b = base + entries[3 * i]; if (b < text || b >= text + text_size) std::cerr << "note: entry " << i << " lies outside .text" << std::endl; }
-      ok = count > 0;
-      for (size_t i = 0; i < count && ok; ++i) {
-        uint64_t b = base + entries[3 * i], e = base + entries[3 * i + 1];
-        ok = true;
-      }
-      std::cerr << "base " << (void*)base << (ok ? " fits" : " does not fit") << std::endl;
-      if (ok) {
-        {
-          std::lock_guard<std::mutex> lock(g_ranges_mutex);
-          for (const auto& section : obj.sections()) {
-            uint64_t at = info.getSectionLoadAddress(section);
-            if (at && section.getSize()) g_ranges.push_back({at, at + section.getSize(), base});
-          }
-        }
-        for (size_t i = 0; i < count; ++i) {
-          const uint8_t* u = reinterpret_cast<const uint8_t*>(base + entries[3 * i + 2]);
-          std::cerr << "fn " << i << " [" << entries[3 * i] << "," << entries[3 * i + 1] << ") unwind@" << entries[3 * i + 2]
-                    << " ver/flags " << int(u[0] & 7) << "/" << int(u[0] >> 3) << " prolog " << int(u[1]) << " codes " << int(u[2])
-                    << " frame " << int(u[3] & 15) << "/" << int(u[3] >> 4) << " bytes";
-          for (int k = 0; k < 40; ++k) std::cerr << ' ' << std::hex << int(u[k]) << std::dec;
-          std::cerr << std::endl;
-          if ((u[0] >> 3) & 3) {  // has an exception handler: decode the handler data after the codes
-            const uint8_t* h = u + 4 + 2 * ((u[2] + 1) & ~1);
-            uint32_t handler = *reinterpret_cast<const uint32_t*>(h), data = *reinterpret_cast<const uint32_t*>(h + 4);
-            const int32_t* fi = reinterpret_cast<const int32_t*>(base + data);
-            std::cerr << "   handler@" << handler << " funcinfo@" << data << ":";
-            for (int k = 0; k < 10; ++k) std::cerr << ' ' << fi[k];
-            std::cerr << std::endl;
-            int tries = fi[3];
-            const int32_t* tm = reinterpret_cast<const int32_t*>(base + fi[4]);
-            for (int t = 0; t < tries && t < 3; ++t) {
-              std::cerr << "   try " << t << ": low " << tm[5 * t] << " high " << tm[5 * t + 1] << " catchhigh " << tm[5 * t + 2] << " n " << tm[5 * t + 3] << std::endl;
-              const int32_t* ha = reinterpret_cast<const int32_t*>(base + tm[5 * t + 4]);
-              for (int c = 0; c < tm[5 * t + 3] && c < 3; ++c)
-                std::cerr << "     catch: adjectives " << ha[5 * c] << " type@" << ha[5 * c + 1] << " obj-offset " << ha[5 * c + 2] << " handler@" << ha[5 * c + 3] << " frame " << ha[5 * c + 4] << std::endl;
-            }
-          }
-        }
-        BOOLEAN done = RtlAddFunctionTable(reinterpret_cast<PRUNTIME_FUNCTION>(pdata), static_cast<DWORD>(count), base);
-        std::cerr << "RtlAddFunctionTable " << (int)done << " entries " << count << std::endl;
-        return;
-      }
+      if (*name == ".pdata") RtlAddFunctionTable(reinterpret_cast<PRUNTIME_FUNCTION>(at), static_cast<DWORD>(section.getSize() / sizeof(RUNTIME_FUNCTION)), base);
     }
   }
   void notifyFreeingObject(ObjectKey) override {}
