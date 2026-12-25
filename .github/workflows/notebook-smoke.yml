@@ -198,7 +198,7 @@ jobs:
           PLUSS_ENGINE_TRACE_THROW: "1"
         run: |
           python -u PlussTils\tools\notebook\stress_test.py --probe
-          if (Test-Path $env:PLUSS_NOTEBOOK_LOG) { Get-Content $env:PLUSS_NOTEBOOK_LOG -Tail 60 }
+          if (Test-Path $env:PLUSS_NOTEBOOK_LOG) { Get-Content $env:PLUSS_NOTEBOOK_LOG | Select-String "throwinfo|catchable|crash" }
 
       - name: Stress the notebook kernel
         run: python -u PlussTils\tools\notebook\stress_test.py --cells 300 --rounds 40
