@@ -20,3 +20,9 @@ jobs:
           $prefix/bin/llvm-config --version
           $prefix/bin/clang++ -std=c++17 -frtti -O1 PlussTils/tools/notebook/engine.cpp -I $prefix/include -L $prefix/lib -lclang-cpp -lLLVM -Wl,-rpath,$prefix/lib -o /tmp/pluss-engine 2>&1 | grep -E "error|Error" | head -30
           ls -la /tmp/pluss-engine || true
+      - name: Headers
+        run: |
+          prefix=/opt/homebrew/opt/llvm
+          grep -n "getExecutionEngine\|class Interpreter\|IncrementalExecutor" $prefix/include/clang/Interpreter/Interpreter.h | head -20
+          echo ---- IncrementalExecutor.h
+          sed -n 1,200p $prefix/include/clang/Interpreter/IncrementalExecutor.h | grep -v "^//" | head -150
