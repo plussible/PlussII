@@ -189,6 +189,18 @@ extern "C" void __stdcall pluss_cxx_throw(void* object, void* info) {
     std::abort();
   }
   if (std::getenv("PLUSS_ENGINE_TRACE") != nullptr) std::fprintf(stderr, "throw: object %p info %p base %llx\n", object, info, static_cast<unsigned long long>(base));
+  if (std::getenv("PLUSS_ENGINE_TRACE_THROW") != nullptr) {  // what the system reads to copy or match the thrown object: all offsets from the base
+    struct Catchable { int properties, type, mdisp, pdisp, vdisp, size, copy; };
+    const int* throw_info = static_cast<const int*>(info);
+    const int* array = reinterpret_cast<const int*>(base + static_cast<unsigned>(throw_info[3]));
+    std::fprintf(stderr, "throwinfo %p base %llx attributes %x unwind %x forward %x array %x count %d\n", info, static_cast<unsigned long long>(base),
+                 throw_info[0], throw_info[1], throw_info[2], throw_info[3], array[0]);
+    for (int i = 0; i < array[0] && i < 6; ++i) {
+      const Catchable* c = reinterpret_cast<const Catchable*>(base + static_cast<unsigned>(array[1 + i]));
+      std::fprintf(stderr, "  catchable %d: properties %x type %x (%llx) size %d copy %x (%llx)\n", i, c->properties, c->type,
+                   static_cast<unsigned long long>(base + static_cast<unsigned>(c->type)), c->size, c->copy, static_cast<unsigned long long>(base + static_cast<unsigned>(c->copy)));
+    }
+  }
   ULONG_PTR arguments[4] = {0x19930520, reinterpret_cast<ULONG_PTR>(object), reinterpret_cast<ULONG_PTR>(info), static_cast<ULONG_PTR>(base)};
   RaiseException(0xE06D7363, EXCEPTION_NONCONTINUABLE, 4, arguments);
   std::abort();
