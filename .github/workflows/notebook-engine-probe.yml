@@ -1,0 +1,22 @@
+name: Notebook engine against the newest LLVM (probe)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  mac:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: PlussTils/tools/notebook
+      - run: brew install llvm
+      - name: Build engine.cpp
+        run: |
+          prefix=/opt/homebrew/opt/llvm
+          $prefix/bin/llvm-config --version
+          $prefix/bin/clang++ -std=c++17 -frtti -O1 PlussTils/tools/notebook/engine.cpp -I $prefix/include -L $prefix/lib -lclang-cpp -lLLVM -Wl,-rpath,$prefix/lib -o /tmp/pluss-engine 2>&1 | grep -E "error|Error" | head -30
+          ls -la /tmp/pluss-engine || true
