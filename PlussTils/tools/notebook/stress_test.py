@@ -87,6 +87,11 @@ def main():
                      "std::thread([] { try { throw std::runtime_error(\"kept\"); } catch (...) { saved = std::current_exception(); } }).join();\nstd::cout << \"saved \" << (saved ? 1 : 0) << std::endl;",
                      "try { std::rethrow_exception(saved); } catch (const std::exception& e) { std::cout << \"rethrown \" << e.what() << std::endl; }",
                      "try { tils::parfor(50, [](std::int64_t i) { ++reached; if (i == 7) { ++thrown; throw std::runtime_error(\"iteration 7\"); } }); std::cout << \"parfor returned\" << std::endl; } catch (...) { std::cout << \"parfor threw\" << std::endl; }\nstd::cout << reached.load() << \" \" << thrown.load() << std::endl;",
+                     "saved = nullptr;\ntry { throw std::runtime_error(\"main a\"); } catch (...) { saved = std::current_exception(); }\nstd::cout << \"main catch-all saved \" << (saved ? 1 : 0) << std::endl;",
+                     "saved = nullptr;\ntry { throw std::runtime_error(\"main b\"); } catch (const std::exception& e) { saved = std::current_exception(); }\nstd::cout << \"main typed saved \" << (saved ? 1 : 0) << std::endl;",
+                     "auto made = std::make_exception_ptr(std::runtime_error(\"made\"));\ntry { std::rethrow_exception(made); } catch (const std::exception& e) { std::cout << \"made rethrown \" << e.what() << std::endl; }",
+                     "try { throw 7; } catch (...) { auto p = std::current_exception(); std::cout << \"int saved \" << (p ? 1 : 0) << std::endl; }",
+                     "try { throw std::runtime_error(\"x\"); } catch (...) { std::cout << \"uncaught count \" << std::uncaught_exceptions() << \" rethrow follows\" << std::endl; try { throw; } catch (const std::exception& e) { std::cout << \"bare rethrow \" << e.what() << std::endl; } }",
                      "try { throw std::runtime_error(\"caught here\"); } catch (const std::exception& e) { std::cout << e.what() << std::endl; }",
                      "int caught = 0;\ntry { throw 5; } catch (int v) { caught = v; }\nstd::cout << caught << std::endl;",
                      "void thrower() { throw std::runtime_error(\"inner\"); }\nvoid holder() { try { thrower(); } catch (const std::exception& e) { std::cout << e.what() << std::endl; } }\nholder();"):
