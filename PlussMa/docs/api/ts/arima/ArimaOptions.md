@@ -44,9 +44,9 @@ Choose the orders from the autocorrelation and partial autocorrelation functions
     <span class="label">Previous</span>
     <span class="title">ArimaFit</span>
   </a>
-  <a class="next-link" href="Sarima.html">
+  <a class="next-link" href="ForecastBand.html">
     <span class="label">Next</span>
-    <span class="title">Sarima</span>
+    <span class="title">ForecastBand</span>
   </a>
 </div>
 <!-- apiref:nav:end -->

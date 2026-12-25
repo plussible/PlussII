@@ -1121,6 +1121,7 @@ Series ArimaFit::forecast(std::int64_t horizon, const Series& y, Config cfg) con
 }
 
 ForecastBand ArimaFit::interval(std::int64_t horizon, const Series& y, double level, Config cfg) const {
+  PLUSS_CHECK(horizon > 0, "subsp::stats::ts::ArimaFit::interval: horizon must be > 0");
   PLUSS_CHECK(level > 0.0 && level < 1.0, "subsp::stats::ts::ArimaFit::interval: level must be between 0 and 1");
   PLUSS_CHECK(std::isfinite(sigma) && sigma >= 0.0, "subsp::stats::ts::ArimaFit::interval: the fit has no valid sigma");
   const auto out_cfg = f64_cfg_(cfg);

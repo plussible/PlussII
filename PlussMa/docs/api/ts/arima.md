@@ -99,6 +99,7 @@ forecast         0.2706   0.1929   0.1423
 arima/Arima
 arima/ArimaFit
 arima/ArimaOptions
+arima/ForecastBand
 arima/Sarima
 arima/SarimaFit
 arima/SarimaOptions

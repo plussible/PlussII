@@ -83,6 +83,16 @@ Same as the method of [`ArimaFit`](ArimaFit.md) of the same name, applied to the
 
 **Returns.** As for [`ArimaFit`](ArimaFit.md).
 
+### `interval`
+
+```cpp
+ts::ForecastBand interval(std::int64_t horizon, const pluss::Series& y, double level = 0.95, pluss::codem::Config cfg = {}) const;
+```
+
+Same as the method of [`ArimaFit`](ArimaFit.md) of the same name, applied to the wrapped model `core`.
+
+**Returns.** A [`ForecastBand`](ForecastBand.md).
+
 ### `simulate`
 
 ```cpp
@@ -173,6 +183,47 @@ forecast         0.2404   0.1413   0.0531   0.1265  -0.0459   0.2256
 ```
 
 
+### Example 2
+
+A seasonal model with a season of four and one seasonal difference. The band keeps the shape of the pattern in its centre line and widens with the steps.
+
+```cpp
+#include <pluss/ma.h>
+#include <pluss/tils/kit/output.h>
+
+namespace ts = pluss::subsp::stats::ts;
+using namespace pluss::tils;
+
+pluss::Series noise(std::int64_t n) {
+  const auto raw = pluss::series::arange(0.0, static_cast<double>(n), 1.0, as_f64()).mul(12.9898).add(78.233).sin().mul(43758.5453);
+  return raw.sub(raw.floor()).sub(0.5);
+}
+
+int main() {
+  OutputEngine out;
+  out.print_defaults(PrintOptions{}.fixed(2));
+  const auto t = pluss::series::arange(0.0, 96.0, 1.0, as_f64());
+  const auto y = t.mul(0.1).add(t.mul(1.5707963267948966).sin().mul(3.0)).add(noise(96).mul(0.4));
+  ts::SarimaOptions options;
+  options.p = 1;
+  options.D = 1;
+  options.s = 4;
+  const auto fit = ts::Sarima::fit_mle(y, options);
+  const auto band = fit.interval(8, y, 0.9);
+  out.writeln("mean  ", band.mean);
+  out.writeln("lower ", band.lower);
+  out.writeln("upper ", band.upper);
+}
+```
+
+Output
+
+```text
+mean   [9.74, 12.76, 9.87, 7.04, 10.14, 13.16, 10.27, 7.45]
+lower  [9.49, 12.51, 9.62, 6.79, 9.79, 12.81, 9.92, 7.09]
+upper  [9.99, 13.01, 10.12, 7.29, 10.50, 13.52, 10.63, 7.80]
+```
+
 ## Changelog
 
 - **0.1** — Initial documented surface.
@@ -181,10 +232,7 @@ forecast         0.2404   0.1413   0.0531   0.1265  -0.0459   0.2256
 
 - [`Sarima`](Sarima.md)
 - [`ArimaFit`](ArimaFit.md)
-
-<!-- apiref:toctree:start -->
-
-<!-- apiref:toctree:end -->
+- [`ForecastBand`](ForecastBand.md): what `interval` returns
 
 <!-- apiref:nav:start -->
 <div class="pluss-inline-prev-next">
@@ -198,3 +246,7 @@ forecast         0.2404   0.1413   0.0531   0.1265  -0.0459   0.2256
   </a>
 </div>
 <!-- apiref:nav:end -->
+
+<!-- apiref:toctree:start -->
+
+<!-- apiref:toctree:end -->

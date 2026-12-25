@@ -281,9 +281,9 @@ seasonal terms without s are rejected
 
 <!-- apiref:nav:start -->
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="ArimaOptions.html">
+  <a class="prev-link" href="ForecastBand.html">
     <span class="label">Previous</span>
-    <span class="title">ArimaOptions</span>
+    <span class="title">ForecastBand</span>
   </a>
   <a class="next-link" href="SarimaFit.html">
     <span class="label">Next</span>

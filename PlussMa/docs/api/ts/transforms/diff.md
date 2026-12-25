@@ -154,6 +154,10 @@ diff(x, 7)          nan      nan      nan      nan      nan      nan      nan
 
 <!-- apiref:nav:start -->
 <div class="pluss-inline-prev-next">
+  <a class="prev-link" href="Decomposition.html">
+    <span class="label">Previous</span>
+    <span class="title">Decomposition</span>
+  </a>
   <a class="next-link" href="ema.html">
     <span class="label">Next</span>
     <span class="title">ema</span>

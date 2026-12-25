@@ -156,6 +156,30 @@ Point forecasts `horizon` steps beyond the end of `y`, computed recursively from
 
 **Errors.** `horizon` must be positive.
 
+### `interval`
+
+```cpp
+ts::ForecastBand interval(std::int64_t horizon, const pluss::Series& y, double level = 0.95, pluss::codem::Config cfg = {}) const;
+```
+
+The point forecast of `forecast` together with a prediction band. The standard error of step `h` is `sigma` times the square root of the summed squares of the first `h` moving-average weights of the model, with its differencing included, so it grows with the step: slowly for a stationary model, which levels off at the spread of the series, and without limit for a differenced one. The band is the forecast plus and minus the normal quantile of `level` times that standard error.
+
+`std::int64_t horizon`
+: How many steps ahead (greater than 0).
+
+`const pluss::Series& y`
+: The observed series in time order.
+
+`double level`
+: The coverage of the band, strictly between 0 and 1 (default 0.95). A larger level widens the band.
+
+`pluss::codem::Config cfg`
+: Output configuration (dtype and platform of the returned series).
+
+**Returns.** A [`ForecastBand`](ForecastBand.md).
+
+**Errors.** `horizon` must be positive and `level` must lie strictly between 0 and 1.
+
 ### `simulate`
 
 ```cpp
@@ -387,6 +411,207 @@ information matrix is 2 x 2
 ```
 
 
+### Example 4
+
+A random walk, fitted as an ARIMA model with one difference. The band is centred on the forecast and widens with every step, because the uncertainty of a differenced model keeps adding up.
+
+```cpp
+#include <pluss/ma.h>
+#include <pluss/tils/kit/output.h>
+
+namespace ts = pluss::subsp::stats::ts;
+using namespace pluss::tils;
+
+pluss::Series noise(std::int64_t n) {
+  const auto raw = pluss::series::arange(0.0, static_cast<double>(n), 1.0, as_f64()).mul(12.9898).add(78.233).sin().mul(43758.5453);
+  return raw.sub(raw.floor()).sub(0.5);
+}
+
+int main() {
+  OutputEngine out;
+  out.print_defaults(PrintOptions{}.fixed(3));
+  const auto y = noise(150).cumsum(0);
+  ts::ArimaOptions options;
+  options.ar_order = 1;
+  options.diff_order = 1;
+  const auto fit = ts::Arima::fit_mle(y, options);
+  const auto band = fit.interval(6, y);
+  out.writeln("mean  ", band.mean);
+  out.writeln("lower ", band.lower);
+  out.writeln("upper ", band.upper);
+  out.writeln("se    ", band.se);
+}
+```
+
+Output
+
+```text
+mean   [1.250, 1.258, 1.268, 1.278, 1.289, 1.299]
+lower  [0.693, 0.500, 0.350, 0.225, 0.115, 0.016]
+upper  [1.806, 2.015, 2.186, 2.332, 2.463, 2.582]
+se     [0.284, 0.387, 0.468, 0.538, 0.599, 0.655]
+```
+
+### Example 5
+
+The same fit with a band of 80% and one of 99%. A larger level gives a wider band at every step, and the point forecast (`mean`) is the same for both.
+
+```cpp
+#include <pluss/ma.h>
+#include <pluss/tils/kit/output.h>
+
+namespace ts = pluss::subsp::stats::ts;
+using namespace pluss::tils;
+
+pluss::Series noise(std::int64_t n) {
+  const auto raw = pluss::series::arange(0.0, static_cast<double>(n), 1.0, as_f64()).mul(12.9898).add(78.233).sin().mul(43758.5453);
+  return raw.sub(raw.floor()).sub(0.5);
+}
+
+int main() {
+  OutputEngine out;
+  out.print_defaults(PrintOptions{}.fixed(3));
+  const auto y = noise(150).cumsum(0);
+  ts::ArimaOptions options;
+  options.ar_order = 1;
+  options.diff_order = 1;
+  const auto fit = ts::Arima::fit_mle(y, options);
+  for (const double level : {0.80, 0.99}) {
+    const auto band = fit.interval(4, y, level);
+    out.writeln("level", band.level, "mean", band.mean, "width", band.upper.sub(band.lower));
+  }
+}
+```
+
+Output
+
+```text
+level 0.800 mean [1.250, 1.258, 1.268, 1.278] width [0.727, 0.991, 1.200, 1.378]
+level 0.990 mean [1.250, 1.258, 1.268, 1.278] width [1.462, 1.992, 2.412, 2.769]
+```
+
+### Example 6
+
+A stationary model. The standard error of the first step is the fitted sigma, and it levels off instead of growing without limit.
+
+```cpp
+#include <pluss/ma.h>
+#include <pluss/tils/kit/output.h>
+
+namespace ts = pluss::subsp::stats::ts;
+using namespace pluss::tils;
+
+pluss::Series noise(std::int64_t n) {
+  const auto raw = pluss::series::arange(0.0, static_cast<double>(n), 1.0, as_f64()).mul(12.9898).add(78.233).sin().mul(43758.5453);
+  return raw.sub(raw.floor()).sub(0.5);
+}
+
+int main() {
+  OutputEngine out;
+  out.print_defaults(PrintOptions{}.fixed(3));
+  const auto t = pluss::series::arange(0.0, 150.0, 1.0, as_f64());
+  const auto y = t.mul(0.3).sin().mul(2.0).add(noise(150));
+  ts::ArimaOptions options;
+  options.ar_order = 2;
+  const auto fit = ts::Arima::fit_mle(y, options);
+  const auto band = fit.interval(12, y);
+  out.writeln("fitted sigma", fit.sigma);
+  out.writeln("se", band.se);
+}
+```
+
+Output
+
+```text
+fitted sigma 0.554
+se [0.554, 0.865, 1.065, 1.193, 1.274, 1.327, 1.360, 1.382, 1.397, 1.406, 1.412, 1.416]
+```
+
+### Example 7
+
+The band drawn with the forecast. `mean` is the line and `lower` and `upper` are the edges of the band, here for a six-step forecast of the random walk.
+
+```cpp
+#include <pluss/ma.h>
+#include <pluss/tils/kit/output.h>
+
+namespace ts = pluss::subsp::stats::ts;
+using namespace pluss::tils;
+
+pluss::Series noise(std::int64_t n) {
+  const auto raw = pluss::series::arange(0.0, static_cast<double>(n), 1.0, as_f64()).mul(12.9898).add(78.233).sin().mul(43758.5453);
+  return raw.sub(raw.floor()).sub(0.5);
+}
+
+int main() {
+  OutputEngine out;
+  out.print_defaults(PrintOptions{}.fixed(2));
+  const auto y = noise(150).cumsum(0);
+  ts::ArimaOptions options;
+  options.ar_order = 1;
+  options.diff_order = 1;
+  const auto band = ts::Arima::fit_mle(y, options).interval(6, y, 0.9);
+  const auto step = pluss::series::arange(1.0, 7.0, 1.0, as_f64());
+  out.writeln("step   ", step);
+  out.writeln("lower  ", band.lower);
+  out.writeln("mean   ", band.mean);
+  out.writeln("upper  ", band.upper);
+  out.writeln("level  ", band.level);
+}
+```
+
+Output
+
+```text
+step    [1.00, 2.00, 3.00, 4.00, 5.00, 6.00]
+lower   [0.78, 0.62, 0.50, 0.39, 0.30, 0.22]
+mean    [1.25, 1.26, 1.27, 1.28, 1.29, 1.30]
+upper   [1.72, 1.89, 2.04, 2.16, 2.27, 2.38]
+level   0.90
+```
+
+### Example 8
+
+A horizon of 0 and a level outside 0 to 1 are refused.
+
+```cpp
+#include <pluss/ma.h>
+#include <pluss/tils/kit/output.h>
+
+namespace ts = pluss::subsp::stats::ts;
+using namespace pluss::tils;
+
+pluss::Series noise(std::int64_t n) {
+  const auto raw = pluss::series::arange(0.0, static_cast<double>(n), 1.0, as_f64()).mul(12.9898).add(78.233).sin().mul(43758.5453);
+  return raw.sub(raw.floor()).sub(0.5);
+}
+
+int main() {
+  OutputEngine out;
+  const auto y = noise(80).cumsum(0);
+  ts::ArimaOptions options;
+  options.diff_order = 1;
+  const auto fit = ts::Arima::fit_mle(y, options);
+  try {
+    fit.interval(0, y);
+  } catch (const pluss::Error& e) {
+    out.writeln(e.message());
+  }
+  try {
+    fit.interval(3, y, 1.5);
+  } catch (const pluss::Error& e) {
+    out.writeln(e.message());
+  }
+}
+```
+
+Output
+
+```text
+subsp::stats::ts::ArimaFit::interval: horizon must be > 0
+subsp::stats::ts::ArimaFit::interval: level must be between 0 and 1
+```
+
 ## Changelog
 
 - **0.1** — Initial documented surface.
@@ -394,12 +619,9 @@ information matrix is 2 x 2
 ## See Also
 
 - [`Arima`](Arima.md)
+- [`ForecastBand`](ForecastBand.md): what `interval` returns
 - [`ArimaOptions`](ArimaOptions.md)
 - [`ljung_box`](../diagnostics/ljung_box.md)
-
-<!-- apiref:toctree:start -->
-
-<!-- apiref:toctree:end -->
 
 <!-- apiref:nav:start -->
 <div class="pluss-inline-prev-next">
@@ -413,3 +635,7 @@ information matrix is 2 x 2
   </a>
 </div>
 <!-- apiref:nav:end -->
+
+<!-- apiref:toctree:start -->
+
+<!-- apiref:toctree:end -->

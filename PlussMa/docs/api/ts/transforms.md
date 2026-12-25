@@ -75,6 +75,9 @@ rolling mean        nan      nan  11.0000  12.6667  13.3333  15.6667  16.3333
 :maxdepth: 2
 :hidden:
 
+transforms/decompose
+transforms/DecomposeOptions
+transforms/Decomposition
 transforms/diff
 transforms/ema
 transforms/ewm_mean

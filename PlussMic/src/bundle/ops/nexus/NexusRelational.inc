@@ -586,6 +586,7 @@ pluss::Series Nexus::reach(std::string_view from, std::string_view to, const plu
                   "' has " + std::to_string(target.ncases()) + " rows");
   const auto flags = keep.to(pluss::ScalarType::Float64);
   if (from == to) return flags.gt(0.5);
+  (void)src.link_cache_.path(src.keys_, src.relationships_, from, to, "Nexus::reach");   // no path is reported under reach, not under the pull it is built on
   // The marks travel as a column of the table they belong to, so the same path and joins as an ordinary pull carry them.
   static constexpr std::string_view mark = "__reach";
   auto probe = drop({to}).inject(to, target.assign(std::string(mark), pluss::table::Shelf(flags)));

@@ -11,7 +11,7 @@ path = "ts/transforms"
 page = "api/ts/transforms.md"
 title = "transforms"
 maxdepth = 2
-children = ["transforms/diff", "transforms/ema", "transforms/ewm_mean", "transforms/ewm_std", "transforms/expanding_mean", "transforms/expanding_std", "transforms/fill_gaps", "transforms/lag", "transforms/lead", "transforms/log_returns", "transforms/resample", "transforms/returns", "transforms/rolling_max", "transforms/rolling_mean", "transforms/rolling_min", "transforms/rolling_std", "transforms/rolling_sum", "transforms/rolling_var", "transforms/zscore_rolling"]
+children = ["transforms/decompose", "transforms/DecomposeOptions", "transforms/Decomposition", "transforms/diff", "transforms/ema", "transforms/ewm_mean", "transforms/ewm_std", "transforms/expanding_mean", "transforms/expanding_std", "transforms/fill_gaps", "transforms/lag", "transforms/lead", "transforms/log_returns", "transforms/resample", "transforms/returns", "transforms/rolling_max", "transforms/rolling_mean", "transforms/rolling_min", "transforms/rolling_std", "transforms/rolling_sum", "transforms/rolling_var", "transforms/zscore_rolling"]
 
 [[family]]
 path = "ts/diagnostics"
@@ -25,7 +25,7 @@ path = "ts/arima"
 page = "api/ts/arima.md"
 title = "arima"
 maxdepth = 2
-children = ["arima/Arima", "arima/ArimaFit", "arima/ArimaOptions", "arima/Sarima", "arima/SarimaFit", "arima/SarimaOptions"]
+children = ["arima/Arima", "arima/ArimaFit", "arima/ArimaOptions", "arima/ForecastBand", "arima/Sarima", "arima/SarimaFit", "arima/SarimaOptions"]
 
 [[family]]
 path = "ts/volatility"
@@ -900,3 +900,34 @@ page = "api/ts/plot/plot_residuals.md"
 summary = "Draws the residuals of a model against time into a `pluss::pl::Studio` figure."
 overloads = 1
 
+[[symbol]]
+qualname = "pluss::subsp::stats::ts::decompose"
+kind = "function"
+family = "ts/transforms"
+page = "api/ts/transforms/decompose.md"
+summary = "Splits a series into a trend, a seasonal part that repeats every period, and a residual."
+overloads = 1
+
+[[symbol]]
+qualname = "pluss::subsp::stats::ts::DecomposeOptions"
+kind = "options"
+family = "ts/transforms"
+page = "api/ts/transforms/DecomposeOptions.md"
+summary = "Options of `ts::decompose`."
+fields = ["model"]
+
+[[symbol]]
+qualname = "pluss::subsp::stats::ts::Decomposition"
+kind = "options"
+family = "ts/transforms"
+page = "api/ts/transforms/Decomposition.md"
+summary = "Result of `ts::decompose`."
+fields = ["observed", "trend", "seasonal", "residual", "seasonal_cycle"]
+
+[[symbol]]
+qualname = "pluss::subsp::stats::ts::ForecastBand"
+kind = "options"
+family = "ts/arima"
+page = "api/ts/arima/ForecastBand.md"
+summary = "A forecast with its prediction band: the result of `ArimaFit::interval` and `SarimaFit::interval`."
+fields = ["mean", "lower", "upper", "se", "level"]

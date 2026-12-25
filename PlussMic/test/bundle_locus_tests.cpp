@@ -1407,6 +1407,15 @@ void test_nexus_reach() {
   expect(through == std::vector<double>({1.0, 1.0, 0.0, 0.0}), "reach works when other links are declared");
   expect_throw([&] { (void)nexus.reach("sales", "zones", pluss::make_series({1.0})); }, "a selection of the wrong length is refused");
   expect_throw([&] { (void)nexus.reach("sales", "nowhere", pluss::make_series({1.0})); }, "an unknown table is refused");
+  {
+    // Two tables with no relationship between them: the refusal is reported under reach.
+    const auto apart = Nexus({{"zones", zones}, {"extra", extra}});
+    std::string said;
+    try {
+      (void)apart.reach("extra", "zones", pluss::make_series({1.0, 0.0, 1.0}));
+    } catch (const pluss::Error& e) { said = e.message(); }
+    expect(said.rfind("Nexus::reach: ", 0) == 0, "a missing relationship path is reported under reach");
+  }
 }
 
 void test_nexus_relationship_key_features() {

@@ -131,6 +131,7 @@ api/nexus/plan
 api/nexus/profile
 api/nexus/pull
 api/nexus/query
+api/nexus/reach
 api/nexus/read
 api/nexus/relationship
 api/nexus/relationship_audit

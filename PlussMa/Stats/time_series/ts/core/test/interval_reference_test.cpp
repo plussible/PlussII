@@ -55,6 +55,19 @@ int main() {
     compare("seasonal ar lower", band.lower, {157.69964371655217, 163.55385127046324, 157.92033815279612, 151.7867201523422, 156.5645369348085, 162.7185668725234, 157.16480819530625, 150.9981759626838}, 1e-6);
     compare("seasonal ar upper", band.upper, {164.98518918742585, 171.40062388457542, 165.85322333294081, 159.73329674690095, 166.1088555469111, 172.49432095498486, 166.9770853977974, 160.81628425610685}, 1e-6);
   }
+  {
+    // A horizon of 0 is refused by name: the message names interval, not the forecast it is built on.
+    const auto x = pluss::make_series(std::vector<double>{1.0, 2.0, 1.5, 2.5, 2.0, 3.0}, {6}, pluss::Config{});
+    ts::ArimaFit fit;
+    fit.sigma = 1.0;
+    bool named = false;
+    try {
+      fit.interval(0, x);
+    } catch (const pluss::Error& e) {
+      named = std::string(e.message()).find("ArimaFit::interval: horizon must be > 0") != std::string::npos;
+    }
+    if (!named) { ++failures; std::cout << "interval with a horizon of 0 should name interval\n"; }
+  }
   if (failures) { std::cout << failures << " mismatches\n"; return 1; }
   std::cout << "forecast bands match statsmodels\n";
   return 0;
